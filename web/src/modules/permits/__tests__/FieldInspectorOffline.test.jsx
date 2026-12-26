@@ -72,6 +72,10 @@ describe('Field Inspector drafts and photos', () => {
     await waitFor(() => expect(screen.getByLabelText('Inspection Result')).toHaveFocus());
     expect(sentTo(PATCH)).toHaveLength(0);
     submit('failed');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Write in the notes what must be corrected');
+    expect(sentTo(PATCH)).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText(/^Field Notes/), { target: { value: 'Ties missing' } });
+    submit();
     await waitFor(() => expect(sentTo(PATCH)).toHaveLength(1));
     expect(JSON.parse(sentTo(PATCH)[0][1].body).result).toBe('failed');
     await screen.findByRole('button', { name: 'Inspect Framing for 1 Elm' });

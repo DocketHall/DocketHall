@@ -1,0 +1,66 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""What must be true of an inspection before its result is saved, and before its permit is closed."""
+
+from fastapi import HTTPException
+
+from ...field_errors import field_error
+from .certificate_rule import latest_inspections
+from .inspection_checklists import inspects_permitted_work
+
+# Put before what an applicant wrote, so that it is never taken for an inspector's words.
+APPLICANT_NOTE = "From the applicant: "
+
+# A permit revoked, closed or expired since may still get the result of a visit made while it was in force.
+_ONCE_ISSUED = ("issued", "closed", "expired", "revoked")
+
+
+def inspector_words(notes: str) -> str:
+    """The notes without what the applicant wrote when asking for the visit, which is kept after the inspector's words."""
+    return notes.split(APPLICANT_NOTE)[0].strip()
+
+
+def require_reason(result: str, checklist: list[dict], notes: str) -> None:
+    """A visit that did not pass says what must be corrected: in the notes, or by a checklist item marked Fail."""
+    if result not in ("failed", "partial") or inspector_words(notes):
+        return
+    if not any(c.get("status") == "fail" for c in checklist):
+        raise field_error("Write in the notes what must be corrected, or mark the checklist items that failed.", "notes")
+
+
+def require_issued_for_pass(permit: dict, inspection_type: str, result: str) -> None:
+    """Work cannot pass before a permit allows it. A visit to the site itself, such as a setback check, may come first."""
+    if result != "passed" or permit["status"] in _ONCE_ISSUED or not inspects_permitted_work(inspection_type):
+        return
+    raise HTTPException(
+        status_code=409,
+        detail=f"This permit is not issued, so {inspection_type} cannot pass yet. Issue the permit first, "
+        "then record the result.",
+    )
+
+
+_NOT_DONE = {"failed": "did not pass", "partial": "passed only in part", "scheduled": "has not been made yet"}
+
+
+def closing_issues(inspections: list[dict]) -> list[str]:
+    """What is unfinished about a permit's inspections, in sentences. A permit that never had one needs none."""
+    latest = latest_inspections(inspections)
+    if not latest:
+        return []
+    issues = [f"{i['inspection_type']} {_NOT_DONE[i['result']]}." for i in latest if i["result"] in _NOT_DONE]
+    if not any("final" in i["inspection_type"].lower() for i in latest):
+        issues.append("No final inspection is recorded.")
+    return issues

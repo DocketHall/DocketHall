@@ -19,7 +19,7 @@ from app.dates import in_words
 
 from tests.support.clock import set_clock
 from tests.support.payments import clerk, ok, sql
-from tests.support.permits import catch_mail, pdf_text
+from tests.support.permits import catch_mail, make_contractor, pdf_text
 
 URL = "/api/permits/compliance-programs"
 
@@ -35,6 +35,8 @@ def program(admin, **over):
 
 
 def inspect(admin, made, result, day="2028-01-31", **over):
+    if result == "failed":
+        over = {"notes": "No smoke alarm", **over}
     return ok(admin.post(f"{URL}/{made['id']}/record-inspection", json={"result": result, "inspected_date": day, **over}))
 
 
@@ -51,7 +53,7 @@ def test_the_certificate_number_comes_with_the_first_pass_and_stays(admin_client
     assert (failed["status"], failed["next_inspection_date"], failed["certificate_number"]) == ("non_compliant", "2028-03-01", "")
     held = inspect(admin_client, made, "conditional", "2028-03-01")
     assert (held["status"], held["next_inspection_date"], held["certificate_number"]) == ("non_compliant", "2028-03-31", "")
-    number = f"CMP-2028-{made['id']:04d}"
+    number = f"COC-2028-{made['id']:04d}"
     passed = inspect(admin_client, made, "passed", "2028-03-31", notes="Fixed")
     assert (passed["status"], passed["certificate_number"], passed["notes"]) == ("active", number, "Fixed")
     again = inspect(admin_client, made, "passed", "2029-03-31")
@@ -80,7 +82,7 @@ def test_the_certificate_says_what_was_inspected(admin_client):
                    local_agent_name="Al Agent", local_agent_phone="555-010-0100")
     inspect(admin_client, made, "passed", inspector="Ida Inspector")
     text = pdf_text(admin_client.get(f"{URL}/{made['id']}/certificate").content)
-    for part in ("CertificateofCompliance—FIRESAFETY", f"CMP-2028-{made['id']:04d}", "12ElmSt", "PAR-7/4unit(s)", "OliveOwner",
+    for part in ("CertificateofCompliance—FIRESAFETY", f"COC-2028-{made['id']:04d}", "12ElmSt", "PAR-7/4unit(s)", "OliveOwner",
                  "AlAgent(555-010-0100)", "31Jan2028(Passed)", "IdaInspector", "31Jan2029", "StatusActive"):
         assert part in text, part
 
@@ -196,3 +198,44 @@ def test_an_older_inspection_does_not_replace_a_later_result(admin_client):
     listed, = ok(admin_client.get(URL))
     assert (listed["status"], listed["last_result"], listed["last_inspected_date"]) == ("non_compliant", "failed", "2029-06-02")
     assert inspect(admin_client, made, "passed", "2029-06-02")["status"] == "active"
+
+
+def test_a_failed_inspection_says_why_and_the_agent_is_told(admin_client, monkeypatch):
+    made = program(admin_client, local_agent_email="agent@example.com", local_agent_name="Al Agent", program_type="Fire Safety")
+    mail = catch_mail(monkeypatch)
+    refused = admin_client.post(f"{URL}/{made['id']}/record-inspection", json={"result": "failed", "inspected_date": "2028-01-31", "notes": " "})
+    assert refused.status_code == 400 and "what must be corrected" in refused.text and mail == []
+    assert inspect(admin_client, made, "failed")["agent_emailed"] is True
+    ((addresses, subject, body),) = mail
+    assert addresses == ["agent@example.com"] and "Not Passed" in subject and body.startswith("Hello Al Agent,")
+    for part in ("12 Elm St did not pass its Fire Safety inspection on 31 Jan 2028", "No smoke alarm", "due by 1 Mar 2028"):
+        assert part in body, part
+    assert "agent_emailed" not in inspect(admin_client, made, "passed", "2028-02-20")
+    assert len(mail) == 1
+
+
+def test_staff_learn_that_a_failed_inspection_reached_nobody(admin_client):
+    assert inspect(admin_client, program(admin_client), "failed")["agent_emailed"] is False
+
+
+def test_a_certificate_number_from_before_is_kept(admin_client):
+    made = program(admin_client)
+    sql("UPDATE recurring_compliance_programs SET certificate_number = 'CMP-2025-0003' WHERE id = %s", made["id"])
+    assert inspect(admin_client, made, "passed")["certificate_number"] == "CMP-2025-0003"
+
+
+def test_staff_see_how_many_reminders_would_go_out(admin_client, monkeypatch):
+    for day, email in (("2030-01-10", "a@example.com"), ("2030-02-14", "b@example.com"), ("2030-02-15", "c@example.com"),
+                       ("2030-01-20", ""), ("", "d@example.com")):
+        program(admin_client, next_inspection_date=day, local_agent_email=email)
+    assert ok(admin_client.get(f"{URL}/reminders-due")) == {"to_email": 2, "without_email": 1}
+    mail = catch_mail(monkeypatch)
+    ok(admin_client.post(f"{URL}/send-reminders"))
+    assert sorted(to for (to,), _, _ in mail) == ["a@example.com", "b@example.com"]
+
+
+def test_staff_see_how_many_contractors_would_be_reminded(admin_client):
+    for over in ({"email": "a@example.com", "license_expires_at": "2030-01-20"}, {"license_expires_at": "2030-01-20"},
+                 {"email": "b@example.com", "license_expires_at": "2099-01-01"}, {"email": "c@example.com", "status": "revoked"}):
+        make_contractor(admin_client, **over)
+    assert ok(admin_client.get("/api/permits/contractors/reminders-due")) == {"to_email": 1, "without_email": 1}

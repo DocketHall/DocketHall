@@ -22,18 +22,18 @@ The permit exists. Applicants can also ask for an inspection once their permit i
 
 1. To schedule, open the permit from [**Permit Review Queue**](/app/permits-review), open **Inspections**, enter the **Inspection Type**, date, **Preferred Window** and **Inspector** (choose their username; a name that no staff account has is marked, as the visit is then in nobody's **Assigned to Me** list), and select **Schedule Inspection**. A visit still to be made cannot be dated in the past. An applicant's request shows **Requested** and waits in Action Items as **Inspection Request** until you select **Confirm** on the permit's **Inspections** tab; naming an **Inspector** does not confirm it. Change the date or window there first if you need to. **Passed**, **Failed** and **Partial** can be chosen from the day of the visit on, and marking **Passed** with checklist items that are not **Pass** or **N/A** asks you first.
 2. In the office, open [**Field Inspector Mode**](/app/field-inspector) while connected. Leave the page open.
-3. Choose **Today's Queue**, **Assigned to Me**, **All Scheduled** or **Route Map**, and select **Inspect**. A visit whose date has passed with no result is marked **Overdue**.
+3. Choose **Today's Queue**, **Assigned to Me**, **All Scheduled** or **Route Map**, and select **Inspect**. A visit whose date has passed with no result is marked **Overdue**. Visits with a result are under **Completed**, and cancelled ones under **Cancelled**.
 4. Mark each checklist item **Pass**, **Fail** or **N/A**.
 5. Add photos with the photo control. Online, they upload right away. Offline, they wait on the device.
-6. Write in **Field Notes & Corrections**. Fill in **Signed By (Inspector / Representative)**, then draw the signature, or type a name and select **Apply Typed Signature**.
-7. Choose the **Inspection Result** and select **Submit Result**. Check the checklist first: the result you choose is saved whatever the items say. To finish the visit later, leave **Not finished yet** and select **Save Offline Draft**.
+6. Write in **Field Notes & Corrections**. Fill in **Signed By (Inspector / Representative)**, then draw the signature, or type a name and select **Apply Typed Signature**. The signature is optional.
+7. Choose the **Inspection Result** and select **Submit Result**. Check the checklist first: the result you choose is saved whatever the items say. To finish the visit later, leave **Not finished yet** and select **Save Offline Draft**. **Failed** and **Partial** need a reason: a checklist item marked **Fail**, or notes that say what must be corrected.
 8. With no connection, select **Save Offline Draft** or submit as usual. The draft stays on the device. If you go back to the queue with changes you have not saved, you are asked first.
 9. When you are back online with the page open, drafts are sent. You can also select the **Sync** button.
 
 ## What happens next
 
 - The result appears on the permit, and staff who follow activity are told.
-- The applicant is emailed when an inspection is scheduled by staff and when its result or time changes. For a **Failed** or **Partial** result the email lists the items marked **Fail** and the field notes, and says to make the corrections and ask for a new inspection. When you choose **Failed** or **Partial** on the permit's **Inspections** tab and nothing is recorded yet, **What must be corrected?** asks for the reason before anything is saved or sent.
+- The applicant is emailed when an inspection is scheduled by staff and when its result or time changes. For a **Failed** or **Partial** result the email lists the items marked **Fail** and the field notes, and says to make the corrections and ask for a new inspection. When you choose **Failed** or **Partial** on the permit's **Inspections** tab and nothing is recorded yet, **What must be corrected?** asks for the reason before anything is saved or sent. A visit saved without a date is called planned in the email, not scheduled.
 - When a permit is denied, withdrawn or revoked, its scheduled inspections are cancelled and leave the list of visits. They stay on the permit's **Inspections** tab, and no separate email is sent about them. If the permit is reinstated, schedule them again.
 - When the latest inspection of every type has passed, an issued permit is ready to close.
 
@@ -43,6 +43,7 @@ Submit a different result, or on the permit's **Inspections** tab change the **R
 
 ## If something goes wrong
 
+- "This permit is not issued, so … cannot pass yet": footing, framing, electrical, plumbing, erosion and final inspections pass only on an issued permit. Issue it first. Other visits, such as a setback check, can pass before that, and any visit can be recorded as **Failed**.
 - **Not synced yet (kept on this device)**: read the reason listed, restore the connection and sync again.
 - "The server cannot be reached. Showing the inspections last saved on this device.": keep working; save drafts.
 - "This device's storage is full, so the draft was not saved.": keep the page open and submit when connected.

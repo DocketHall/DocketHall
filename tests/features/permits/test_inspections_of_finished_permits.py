@@ -69,5 +69,5 @@ def test_scheduled_inspections_are_cancelled_and_kept(admin_client, applicant_cl
 
 def test_closing_a_permit_leaves_its_final_inspection(admin_client, applicant_client):
     permit = with_visits(admin_client, applicant_client)
-    ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"status": "closed", "override_unpaid_balance": True}))
+    ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"status": "closed", "override_unpaid_balance": True, "override_inspections": True}))
     assert queued(admin_client, permit) == ["Final"]

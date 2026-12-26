@@ -37,7 +37,7 @@ API_ROOT = REPO_ROOT / "api"
 def test_the_assistant_records_an_inspection_like_staff_do(admin_client, result, status, next_due):
 
     program = ok(admin_client.post("/api/permits/compliance-programs", json={"property_address": "1 Main St"}), 201)["id"]
-    done, _ = act("record_compliance_inspection", {"program_id": program, "result": result}, {"id": 1, "username": "admin"})
+    done, _ = act("record_compliance_inspection", {"program_id": program, "result": result, "notes": "No smoke alarm"}, {"id": 1, "username": "admin"})
     assert done["ok"], done
     row = sql("SELECT last_result, status, next_inspection_date::date - last_inspected_date::date, certificate_number <> '' "
               "FROM recurring_compliance_programs WHERE id = %s", program)

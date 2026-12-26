@@ -23,10 +23,11 @@ from psycopg import sql
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
-from ...dates import add_months, parse_optional_date
+from ...dates import add_months, in_words, parse_optional_date
 from ...db import pool
 from ...field_errors import field_error
-from ...rows import returned_row
+from ...mail import send_direct_email
+from ...rows import Conn, returned_row
 from . import compliance_certificate, queries
 from .compliance_rows import row_to_comp_program
 from .licensing_staff import require_licensing_staff
@@ -183,11 +184,29 @@ def update_compliance_program(
     return row_to_comp_program(row, city_today())
 
 
+def _tell_agent_of_failure(conn: Conn, program: dict) -> bool:
+    """Email what must be corrected, and by when, to the one address a program has. False when there is none, or email is off."""
+    return send_direct_email(
+        [program["local_agent_email"]],
+        f"[DocketHall] {program['program_type']} Inspection Not Passed — {program['property_address']}",
+        f"Hello {program['local_agent_name'] or program['owner_name'] or 'Property Representative'},\n\n"
+        f"{program['property_address']} did not pass its {program['program_type']} inspection on "
+        f"{in_words(program['last_inspected_date'])}.\n\n"
+        f"Corrections needed:\n{program['notes']}\n\n"
+        f"What to do next: make the corrections, then contact City Hall to schedule a reinspection. "
+        f"It is due by {in_words(program['next_inspection_date'])}.",
+        link_path="/directory",
+        conn=conn,
+    ) > 0
+
+
 def save_compliance_inspection(prog_id: int, body: ComplianceRecordInspectionIn, user: dict) -> dict:
     """Record an inspection result and set the next date."""
     res = body.result.strip().lower()
     if res not in ("passed", "failed", "conditional"):
         raise HTTPException(status_code=400, detail="Result must be passed, failed, or conditional")
+    if res == "failed" and not body.notes.strip():
+        raise field_error("Write in the notes what must be corrected.", "notes")
     given_d = parse_optional_date(body.inspected_date, "Inspection date must be YYYY-MM-DD")
     with pool.connection() as conn:
         insp_d = given_d or city_today(conn)
@@ -209,18 +228,21 @@ def save_compliance_inspection(prog_id: int, body: ComplianceRecordInspectionIn,
         cycle_months = cur["cycle_months"] or 12
         next_d = add_months(insp_d, max(1, cycle_months)) if res == "passed" else (insp_d + timedelta(days=30))
         next_status = "active" if res == "passed" else ("non_compliant" if res == "failed" else cur["status"])
-        cert_no = cur["certificate_number"] or (f"CMP-{insp_d.year}-{prog_id:04d}" if res == "passed" else "")
+        cert_no = cur["certificate_number"] or (compliance_certificate.new_number(insp_d.year, prog_id) if res == "passed" else "")
         notes_val = body.notes.strip() if body.notes.strip() else cur["notes"]
-        row = conn.execute(
+        row = returned_row(conn.execute(
             "UPDATE recurring_compliance_programs SET "
             "last_inspected_date = %s, next_inspection_date = %s, last_result = %s, "
             "inspector = %s, status = %s, certificate_number = %s, notes = %s, "
             "certificate_override_at = NULL, updated_at = now() "
             f"WHERE id = %s RETURNING {_COMP_COLS}",
             (insp_d, next_d, res, body.inspector.strip() or user["username"], next_status, cert_no, notes_val, prog_id),
-        ).fetchone()
+        ))
+        saved = row_to_comp_program(row, city_today(conn))
+        if res == "failed":
+            saved["agent_emailed"] = _tell_agent_of_failure(conn, saved)
     record_audit(user["username"], "permits.compliance_inspect", "recurring_compliance_programs", str(prog_id), f"Program #{prog_id} -> {res}")
-    return row_to_comp_program(row, city_today())
+    return saved
 
 
 @router.post("/compliance-programs/{prog_id}/record-inspection")

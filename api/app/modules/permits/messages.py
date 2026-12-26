@@ -24,6 +24,7 @@ from ...mail import send_direct_email
 from ...public_names import staff_name
 from .notices import (
     notify_permit_staff,
+    own_address,
     resolve_applicant_email,
 )
 from .loading import check_permit_access, get_permit_or_404
@@ -40,7 +41,11 @@ _MAX_MESSAGES_PER_PERMIT = env_settings.max_messages_per_permit
 
 # ------------------------------------------------------------------ messages
 def add_permit_message(permit_id: int, body: PermitMessageIn, user: dict, *, request: Request | None = None) -> dict:
-    """Add a message or an internal note to a permit, and tell the other side."""
+    """Add a message or an internal note to a permit, and tell the other side.
+
+    Staff also learn whether a message for the applicant was emailed: "message_emailed" is false when there is
+    no address that may be used, or when email is off.
+    """
     text = body.body.strip()
     if not text:
         raise HTTPException(status_code=400, detail="Message text is required")
@@ -88,14 +93,16 @@ def add_permit_message(permit_id: int, body: PermitMessageIn, user: dict, *, req
             request=request,
             conn=conn,
         )
-        if is_mgr and not internal and applicant_email and user["id"] != permit.get("applicant_user_id"):
-            send_direct_email(
+        if is_mgr and not internal:
+            # Staff who enter an application for someone own it, so it is the address that says who is told.
+            own = applicant_email.lower() == own_address(conn, user["username"]).lower()
+            updated["message_emailed"] = bool(applicant_email) and not own and send_direct_email(
                 [applicant_email],
                 f"[DocketHall] New Message on Permit {permit['permit_number']}",
                 f"{staff_name(conn, user['id'])} sent a message about permit {permit['permit_number']} ({permit['property_address']}):\n\n{text}",
                 link_path=f"/app#my-permits/{permit_id}",
                 conn=conn,
-            )
+            ) > 0
     return updated
 
 

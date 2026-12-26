@@ -20,6 +20,8 @@ import { api, formatDate } from '../../../core/api.js';
 import EmptyState from '../../../core/EmptyState.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
+import { useToast } from '../../../core/toast.jsx';
+import { codesInWords } from '../statuses.js';
 import type { ActivityEntry, PermitDetail, PermitMessage } from '../detailTypes.js';
 
 type FeedEntry = { key: string; created_at: string | null } & (
@@ -30,6 +32,7 @@ type FeedEntry = { key: string; created_at: string | null } & (
 export default function PermitMessages({ permit, isManager, busy, setBusy, onUpdated }: {
   permit: PermitDetail; isManager?: boolean; busy: boolean; setBusy: (busy: boolean) => void; onUpdated: (permit: PermitDetail) => void;
 }) {
+  const showToast = useToast();
   const [messageError, setMessageError] = useState<unknown>(null);
   const [msgText, setMsgText] = useState('');
   const [msgInternal, setMsgInternal] = useState(false);
@@ -86,9 +89,9 @@ export default function PermitMessages({ permit, isManager, busy, setBusy, onUpd
                 className="between surface box-pad-sm small-text"
               >
                 <span>
-                  <span className="badge neutral tag">{l.action}</span>
+                  <span className="badge neutral tag">{codesInWords(l.action)}</span>
                   <strong>{l.actor || 'system'}</strong>
-                  {l.note && <span className="muted"> — {l.note}</span>}
+                  {l.note && <span className="muted"> — {codesInWords(l.note)}</span>}
                 </span>
                 <span className="muted">{formatDate(l.created_at)}</span>
               </div>
@@ -124,6 +127,12 @@ export default function PermitMessages({ permit, isManager, busy, setBusy, onUpd
               method: 'POST',
               body: JSON.stringify({ body: msgText.trim(), is_internal: isManager && msgInternal }),
             });
+            if (updated.message_emailed !== undefined) {
+              showToast(updated.message_emailed
+                ? 'Message sent and emailed to the applicant'
+                : 'Message saved on the permit, but not emailed: there is no address to use, or email is off. Contact the applicant another way.',
+              updated.message_emailed ? 'ok' : 'error');
+            }
             setMsgText('');
             setMsgInternal(false);
             onUpdated(updated);

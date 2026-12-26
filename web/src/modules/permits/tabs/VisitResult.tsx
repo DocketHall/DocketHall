@@ -17,11 +17,8 @@
 
 import { todayIso } from '../../../core/api.js';
 import { useConfirmDialog } from '../../../core/ConfirmDialog.jsx';
-import { confirmOpenItems } from './openItems.js';
+import { confirmOpenItems, needsReason } from './openItems.js';
 import type { ChecklistEntry, Inspection, InspectionChanges } from '../detailTypes.js';
-
-// The server starts a note with this when the applicant wrote it.
-const APPLICANT_NOTE = 'From the applicant: ';
 
 /** How a visit came out. Staff enter it from the day of the visit on, and confirm a day an applicant asked for. */
 export default function VisitResult({ ins, checklist, isManager, patchInspection }: {
@@ -48,9 +45,7 @@ export default function VisitResult({ ins, checklist, isManager, patchInspection
           const result = e.target.value;
           if (result === 'passed' && !(await confirmOpenItems(ins.inspection_type, checklist))) return;
           // The applicant is emailed at once, so ask for the reason first unless one is already recorded.
-          const unexplained = (result === 'failed' || result === 'partial')
-            && !checklist.some((c) => c.status === 'fail') && (!ins.notes || ins.notes.startsWith(APPLICANT_NOTE));
-          if (!unexplained) {
+          if (!needsReason(result, checklist, ins.notes || '')) {
             await patchInspection(ins, { result });
             return;
           }

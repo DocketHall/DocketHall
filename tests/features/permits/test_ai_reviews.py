@@ -121,3 +121,17 @@ def test_a_missing_permit_or_an_unknown_check_is_refused(admin_client, permit, m
     assert check(admin_client, {"id": 0}).status_code == 404
     assert check(admin_client, permit, "zoning").status_code == 422
     assert sent == []
+
+
+@pytest.mark.parametrize(("written", "shown"), [
+    ("Per `get_permit_details`, the fee is paid.", "Per the permit record, the fee is paid."),
+    ("The get_permit_details tool shows no survey.", "The permit record shows no survey."),
+    ("I called read_permit_document(id=4) and search_city_code().", "I called the attached documents and the City Code search."),
+    ("The get_city_code_section function has it.", "The City Code has it."),
+    ("Use the **`get_permit_details`** tool.", "Use the permit record."),
+    ("Nothing is missing.", "Nothing is missing."),
+])
+def test_a_report_does_not_name_the_assistants_tools(admin_client, permit, monkeypatch, written, shown):
+    sent = fake_provider(monkeypatch, written)
+    assert check(admin_client, permit).json()["review"]["report"] == shown
+    assert "Never name the tools" in str(sent[0])

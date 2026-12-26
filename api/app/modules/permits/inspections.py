@@ -41,6 +41,7 @@ from .workflow import maybe_trigger_as_built_pending
 from .inspection_checklists import clean_checklist, default_checklist_for
 from .models import InspectionIn, InspectionPatch
 from .schema import INSPECTION_RESULTS
+from .visit_rules import APPLICANT_NOTE, inspector_words, require_issued_for_pass, require_reason
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 
 router = APIRouter()
@@ -92,8 +93,6 @@ def list_inspection_queue(
 
 
 _MAX_INSPECTIONS_PER_PERMIT = env_settings.max_inspections_per_permit
-# Put before what an applicant wrote, so that it is never taken for an inspector's words.
-APPLICANT_NOTE = "From the applicant: "
 
 
 def _withdraw_certificate_override(conn: Conn, permit_id: int) -> None:
@@ -155,9 +154,16 @@ def _open_items(result: str, checklist: list[dict]) -> str:
     return f" ({unmarked} of {len(checklist)} checklist items not passed)" if result == "passed" and unmarked else ""
 
 
-def _check_change(conn: Conn, body: InspectionPatch, before: Row) -> None:
+def _check_change(conn: Conn, body: InspectionPatch, before: Row, permit: dict) -> None:
     """The day and result an inspection would have after this change."""
     result = body.result or before["result"]
+    if result != before["result"]:
+        require_issued_for_pass(permit, before["inspection_type"], result)
+        require_reason(
+            result,
+            before["checklist"] if body.checklist is None else clean_checklist(body.checklist),
+            before["notes"] if body.notes is None else body.notes,
+        )
     day = before["scheduled_date"] if body.scheduled_date is None else body.scheduled_date.strip()
     moved = day != before["scheduled_date"]
     if body.confirm:
@@ -180,9 +186,17 @@ _RESULT_NEWS = {
 }
 
 
+_NO_DAY_YET = ("is planned, but its day is not set yet", "We will email you when it is. To ask for a day, send the city a message on the permit.")
+
+
 def _result_text(name: str, result: str, when: str, checklist: list[dict], notes: str) -> str:
-    happened, next_step = _RESULT_NEWS[result]
+    happened, next_step = _NO_DAY_YET if result == "scheduled" and not when else _RESULT_NEWS[result]
     return f"{name} {happened}{when}." + _corrections(result, checklist, notes) + (f"\n\n{next_step}" if next_step else "")
+
+
+def _subject_word(result: str, day: str) -> str:
+    """A visit with no day is not called scheduled."""
+    return "Planned" if result == "scheduled" and not day else result.title()
 
 
 def _change_notice(permit: dict, before: Row, row: Row, *, confirmed: bool) -> str:
@@ -205,8 +219,7 @@ def _corrections(result: str, checklist: list[dict], notes: str) -> str:
     if result not in ("failed", "partial"):
         return ""
     lines = [f"- {c['item']}" + (f": {c['note']}" if c.get("note") else "") for c in checklist if c.get("status") == "fail"]
-    # What the applicant wrote when asking for the visit is kept after the inspector's words, and is not sent back.
-    if own := notes.split(APPLICANT_NOTE)[0].strip():
+    if own := inspector_words(notes):
         lines.append(own)
     reason = (
         "Corrections needed:\n" + "\n".join(lines) if lines
@@ -272,6 +285,8 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
         _refuse_second_final(conn, permit_id, body.inspection_type.strip(), is_mgr)
         _check_asked_day(conn, is_mgr, result, body.scheduled_date)
         _require_visit_made(conn, result, body.scheduled_date.strip())
+        require_issued_for_pass(permit, body.inspection_type.strip(), result)
+        require_reason(result, checklist, body.notes)
         applicant_email = resolve_applicant_email(conn, permit)
         notes = body.notes.strip()
         if notes and not is_mgr:
@@ -316,7 +331,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
         if is_mgr and applicant_email:
             send_direct_email(
                 [applicant_email],
-                f"[DocketHall] Inspection {result.title()} — Permit {permit['permit_number']}",
+                f"[DocketHall] Inspection {_subject_word(result, body.scheduled_date.strip())} — Permit {permit['permit_number']}",
                 _result_text(
                     f"An inspection ({body.inspection_type.strip()}) for permit {permit['permit_number']} ({permit['property_address']})",
                     result,
@@ -351,11 +366,11 @@ def edit_inspection(
         permit = get_permit_or_404(conn, permit_id)
         _refuse_visit_to_revoked(permit, body.result)
         before = conn.execute(
-            "SELECT result, scheduled_date, requested_window, awaiting_confirmation FROM permit_inspections WHERE id = %s AND permit_id = %s FOR UPDATE",
+            "SELECT inspection_type, result, scheduled_date, requested_window, awaiting_confirmation, checklist, notes FROM permit_inspections WHERE id = %s AND permit_id = %s FOR UPDATE",
             (insp_id, permit_id),
         ).fetchone()
         if before:
-            _check_change(conn, body, before)
+            _check_change(conn, body, before, permit)
         answered = body.confirm or body.result in (*_VISIT_MADE, "cancelled")
         applicant_email = resolve_applicant_email(conn, permit)
         comp_clause = sql.SQL("")
@@ -426,7 +441,7 @@ def edit_inspection(
         if applicant_email and notice:
             send_direct_email(
                 [applicant_email],
-                f"[DocketHall] Inspection {'Confirmed' if confirmed else 'Updated (' + row['result'].title() + ')'} — Permit {permit['permit_number']}",
+                f"[DocketHall] Inspection {'Confirmed' if confirmed else 'Updated (' + _subject_word(row['result'], row['scheduled_date']) + ')'} — Permit {permit['permit_number']}",
                 notice,
                 link_path=f"/app#my-permits/{permit_id}",
                 conn=conn,

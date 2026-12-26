@@ -16,7 +16,7 @@ Staff with the **Review Permits & Manage Permit Catalog** permission.
 
 ## Before you start
 
-The application has been submitted. To enter one for someone at the counter, select **+ Add Permit** in the queue.
+The application has been submitted. To enter one for someone at the counter, select **+ Add Permit** in the queue. The form opens in the staff menu, and submitting it opens the new permit. An unfinished one saved with **Save Draft** is kept under **My Permits**.
 
 ## Steps
 
@@ -30,8 +30,8 @@ The application has been submitted. To enter one for someone at the counter, sel
 7. When money is due, record it first under **Fees & Escrow**. The permit shows as paid once the recorded payments cover the fee. See [Record permit payments, fees and escrow](permit-payments-and-fees.md).
 8. Select **Issue Permit**.
 9. To deny instead, set **Status** to **Denied** on **Overview & Review**, explain why in **Review Notes (visible to applicant)**, which a denial requires, and select **Save Review**.
-10. When an applicant asks to withdraw, set **Status** to **Withdrawn** and select **Save Review**. Its scheduled inspections are cancelled. Money already recorded stays on the permit, and the city no longer asks for the rest.
-11. To close a finished permit, select **Mark Permit Closed**, shown when every inspection has passed. Otherwise set **Status** to **Closed** and select **Save Review**.
+10. When an applicant asks to withdraw, set **Status** to **Withdrawn** and select **Save Review**. Its scheduled inspections are cancelled. Money already recorded stays on the permit, and the city no longer asks for the rest. A **Denied** application cannot be withdrawn.
+11. To close a finished permit, select **Mark Permit Closed**, shown when every inspection has passed. Otherwise set **Status** to **Closed** and select **Save Review**. If an inspection did not pass or is still to be made, or no final inspection is recorded, you are told and must confirm it.
 
 ### Print hearing letters for neighbors
 
@@ -64,7 +64,7 @@ The permit goes back to **Approved** or **Issued**, as it was, and the bills tha
 
 ## What happens next
 
-- The applicant is emailed when the status changes. A request for changes or a denial includes your notes.
+- The applicant is emailed when the status changes. A request for changes or a denial includes your notes. An approval includes them too, unless they are a request for changes that has been answered.
 - Once the application is sent back or moves on from **Needs Info**, the request for changes is taken off the permit. Its words stay in the permit's activity log.
 - The permit PDF shows the expiration date, if there is one. An approval includes how to pay, when a fee is due.
 - A colleague you send it to is emailed a link. A **Submitted** permit moves to **Under Review**.
@@ -87,6 +87,7 @@ Set **Status** back and select **Save Review**. To undo a revocation, reinstate 
 - **Issuance Readiness Check** lists what is in the way: a missing required document, a prerequisite permit, contractor compliance, an unpaid fee, escrow or unfinished steps. Fix it, or check **Override readiness & compliance checks and issue anyway** if you have authority to. When a missing document, a prerequisite permit, contractor compliance or escrow holds the permit, you must also fill in **Reason for Override**. Staff can read it in the permit's activity log and the audit log. If money was unpaid when you issued it, the amount is logged with your reason. Applicants cannot.
 - **Approval Readiness Check** lists the required documents still missing. Add them under **Documents**, or check **Override readiness checks and approve anyway** and fill in **Reason for Override**. Issuing the permit later asks again.
 - "Balance due of $… remains unpaid": record the payment, or check **Override unpaid balance and close permit anyway**.
+- **Unfinished Inspections** lists what is open when you close a permit: finish the inspections, or check **Override inspections and close permit anyway**. The override goes in the audit log.
 - "Waiting on approved As-Built drawing.": it must be approved before closing.
 - "This permit is revoked. Its status changes only when it is reinstated, with a reason.": see above.
 - "Another renewal (…) of the same permit stands": a newer renewal was started after the revocation, so the old one cannot be reinstated.

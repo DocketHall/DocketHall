@@ -171,6 +171,22 @@ describe('messages', () => {
     expect(bodies()).toEqual(['When will it be ready?', 'Waiting on survey']);
   });
 
+  it('writes the stored statuses of the activity log in words', async () => {
+    const log = [['Status -> under_review', 'needs_info -> under_review'], ['Step -> revisions_required', ''], ['Step -> na', '']]
+      .map(([action, words], id) => ({ id, action, actor: 'sam', note: words, created_at: '2026-04-03T12:00:00Z' }));
+    await show({}, { ...permit, activity_log: log });
+    click('All Activity (5)');
+    for (const text of ['Status -> under review', 'Step -> revisions required', 'Step -> not applicable']) expect(screen.getByText(text)).toBeInTheDocument();
+    expect(screen.getByText(/needs info -> under review/)).toBeInTheDocument();
+  });
+
+  it.each([[true, 'Message sent and emailed to the applicant'], [false, 'not emailed']])('says whether the applicant was emailed: %s', async (emailed, words) => {
+    await show({ [`POST ${MESSAGES}`]: { ...permit, message_emailed: emailed } });
+    type('Write a message (required)', 'Ready on Friday');
+    click('Send Message');
+    await waitFor(() => expect(document.body).toHaveTextContent(words));
+  });
+
   it('sends a message the applicant can see, unless it is marked internal', async () => {
     await show({ [`POST ${MESSAGES}`]: permit });
     type('Write a message (required)', ' Ready on Friday ');

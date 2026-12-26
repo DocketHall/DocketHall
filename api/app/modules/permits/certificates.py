@@ -31,7 +31,8 @@ from ...pdf.ua import blank, data_table_html, esc, kv_table_html, qr_img_html, r
 from ...pdf_accessibility.status import other_format_html
 from ...rows import Conn, Row
 from .certificate_rule import has_certificate_status, latest_inspections, missing_pass
-from .inspections import APPLICANT_NOTE, require_inspections_enabled
+from .inspections import require_inspections_enabled
+from .visit_rules import APPLICANT_NOTE
 from .loading import check_permit_access, get_permit_or_404
 from .models import CertificateOverrideIn
 from .printed import contractor_text, day_text, last_inspection_text, local_day_text, overdue_text, pair_text

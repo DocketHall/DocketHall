@@ -42,7 +42,9 @@ export function useActiveInspection(state: SyncedQueue) {
       } else if (tab === 'scheduled') {
         if (ins.result !== 'scheduled') return false;
       } else if (tab === 'completed') {
-        if (ins.result === 'scheduled') return false;
+        if (ins.result === 'scheduled' || ins.result === 'cancelled') return false;
+      } else if (tab === 'cancelled') {
+        if (ins.result !== 'cancelled') return false;
       }
       if (ql && !`${ins.permit_number} ${ins.property_address} ${ins.inspection_type} ${ins.inspector}`.toLowerCase().includes(ql)) {
         return false;

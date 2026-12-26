@@ -432,7 +432,7 @@ def run_recurring_renewals(
             if send_emails and bills_ok and it["email"]:
                 pending_emails.append((
                     it["email"],
-                    f"[DocketHall] Renewal Notice & Payment Link — {it['reference']}",
+                    f"[DocketHall] Renewal Notice and Bill — {it['reference']}",
                     f"Hello {it['entity_name']},\n\n"
                     f"Your {it['category_label']} ({it['reference']}) is due for renewal on {in_words(it['expires_at'])}.\n"
                     f"- Description: {it['description']}\n"

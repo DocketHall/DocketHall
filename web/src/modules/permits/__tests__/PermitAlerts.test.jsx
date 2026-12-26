@@ -27,3 +27,10 @@ it('says why a paid permit is not issued yet', () => {
   rerender(<PermitAlerts permit={{ ...permit, payment_status: 'paid' }} tab="documents" setTab={vi.fn()} />);
   expect(screen.getByText(/payment was received, but the permit is not issued/)).toHaveTextContent('Plans');
 });
+
+it('writes the status of a prerequisite in words', () => {
+  const permit = { status: 'submitted', unmet_prerequisites: [{ permit_number: 'PRM-41', permit_type_name: 'Variance', status: 'under_review' }] };
+  render(<PermitAlerts permit={permit} tab="overview" setTab={vi.fn()} />);
+  expect(screen.getByText(/PRM-41/)).toHaveTextContent('Under Review');
+  expect(screen.queryByText(/under_review/)).toBeNull();
+});

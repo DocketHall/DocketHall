@@ -17,6 +17,7 @@
 
 
 import React from 'react';
+import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 import type { PermitDetail } from '../detailTypes.js';
 
 /** Why it was revoked, documents still owed, and permits that must be approved first. */
@@ -45,7 +46,7 @@ export default function PermitAlerts({ permit, tab, setTab }: { permit: PermitDe
           className="notice warning"
         >
           <strong>Prerequisite Permit Pending:</strong>{' '}
-          {permit.unmet_prerequisites.map((p) => `${p.permit_number} (${p.permit_type_name} — ${p.status})`).join(', ')}.
+          {permit.unmet_prerequisites.map((p) => `${p.permit_number} (${p.permit_type_name} — ${formatStatusLabel(p.status)})`).join(', ')}.
           {' '}This permit depends on prerequisite approval before final issuance.
         </div>
       )}

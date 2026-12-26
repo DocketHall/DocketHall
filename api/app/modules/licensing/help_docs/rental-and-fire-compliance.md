@@ -22,14 +22,14 @@ Know the address, the owner or local agent, and how often your city inspects thi
 
 1. Open [**Rental & Fire Compliance**](/app/compliance-programs).
 2. Select **+ Register Property**, choose **Program Type**, fill in the address and contacts, set **Cycle (Months)** and **Next Inspection Due**, and select **Add Program**.
-3. After a visit, select **Record Inspection**, choose **Result**, enter the date and inspector, and select **Save Result**.
+3. After a visit, select **Record Inspection**, choose **Result**, enter the date and inspector, and select **Save Result**. A **Failed** result needs notes that say what must be corrected.
 4. Open the **Cert** PDF link to print the certificate for a property that has passed. It ends with how to get another format, from the accessibility contact or, without one, City Hall's phone number. If it has not passed, only an administrator can issue one: they select **Issue Certificate Anyway** in the row's ⋯ menu and give a reason.
-5. To remind local agents, select **Send 30-Day Reminders**.
+5. To remind local agents, select **Send 30-Day Reminders**. You are told how many emails will go out, and nothing is sent until you confirm.
 
 ## What happens next
 
-- **Passed**: the next date moves ahead by the cycle and a certificate number is given if there was none.
-- **Failed**: the program is marked **Non-Compliant** and is due again in 30 days.
+- **Passed**: the next date moves ahead by the cycle and a certificate number is given if there was none. New numbers start with COC. A number given earlier stays as it is.
+- **Failed**: the program is marked **Non-Compliant** and is due again in 30 days. The local agent is emailed your notes and the new due date. Without an **Agent Email** nobody is emailed, and the page says so.
 - **Conditional**: it is due again in 30 days and its status does not change.
 - A visit whose day has passed is marked and counted as **Overdue**, also for a **Non-Compliant** property waiting for its reinspection.
 - A certificate printed for a property that is overdue, or whose program is suspended or inactive, says so. The page its QR code opens shows the status, the last result and whether the next inspection is overdue.

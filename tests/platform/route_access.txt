@@ -650,6 +650,7 @@ POST /api/agendas/{agenda_id}/items/{item_id}/archive-to-records
 [all of: licensing.manage, permits.manage]
 GET /api/permits/contractors/{contractor_id}/documents/{doc_id}/accessibility
 GET /api/permits/compliance-programs
+GET /api/permits/compliance-programs/reminders-due
 POST /api/permits/compliance-programs
 POST /api/permits/compliance-programs/send-reminders
 DELETE /api/permits/compliance-programs/{prog_id}
@@ -660,6 +661,7 @@ GET /api/permits/contractors
 POST /api/permits/contractors
 POST /api/permits/contractors/import-csv
 GET /api/permits/contractors/import-template.csv
+GET /api/permits/contractors/reminders-due
 POST /api/permits/contractors/send-reminders
 DELETE /api/permits/contractors/{contractor_id}
 PATCH /api/permits/contractors/{contractor_id}

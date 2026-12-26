@@ -16,7 +16,7 @@
  */
 
 
-import React from 'react';
+import React, { useState } from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError, { errorFields } from '../../../core/FormError.jsx';
 import { api, formatMoney } from '../../../core/api.js';
@@ -55,7 +55,7 @@ function StatusAndReviewers({ permit, status, setReview, outstandingTags, setSen
           <option value="issued">Issued</option>
           <option value="denied">Denied</option>
           <option value="closed">Closed</option>
-          <option value="withdrawn">Withdrawn</option>
+          {permit.status !== 'denied' && <option value="withdrawn">Withdrawn</option>}
         </select>
         {permit.status === 'revoked' && (
           <span id="permitdetailworkspace-status-hint" className="muted fine-print">The status of a revoked permit changes only by reinstating it.</span>
@@ -180,6 +180,23 @@ function UnpaidBalanceWarning({ balanceCents, overrideUnpaidBalance, setOverride
   );
 }
 
+function UnfinishedInspectionsWarning({ issues, override, setOverride }: {
+  issues: string[]; override: boolean; setOverride: (override: boolean) => void;
+}) {
+  return (
+    <div role="alert" className="notice warning">
+      <strong>Unfinished Inspections:</strong>
+      <ul className="indented-list">
+        {issues.map((issue) => <li key={issue}>{issue}</li>)}
+      </ul>
+      <label className="check-label">
+        <input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} />
+        <span>Override inspections and close permit anyway</span>
+      </label>
+    </div>
+  );
+}
+
 interface Review {
   permit: PermitDetail;
   review: RecordForm<ReviewValues>;
@@ -210,7 +227,7 @@ function asksForReason({ permit, review, reviewError, contractorCheck, overrideC
   return overrideNeedsReason(permit, status, contractorCheck) || errorFields(reviewError).some((f) => f.name === 'override_reason');
 }
 
-async function saveReview(props: Review) {
+async function saveReview(props: Review, overrideInspections: boolean) {
   const { permit, review, setReviewError, setBusy, onUpdated, showToast, overrideChecks, overrideUnpaidBalance, overrideReason } = props;
   setReviewError(null);
   const changed = review.changes();
@@ -232,6 +249,7 @@ async function saveReview(props: Review) {
         ...(overrideChecks ? { override_compliance: true, override_gates: true } : {}),
         ...(needsReason ? { override_reason: overrideReason.trim() } : {}),
         ...(overrideUnpaidBalance ? { override_unpaid_balance: true } : {}),
+        ...(overrideInspections ? { override_inspections: true } : {}),
       }),
     });
     review.markSaved();
@@ -260,12 +278,17 @@ export default function ReviewForm(props: Review) {
   // What a denied permit left unpaid is due again once it is closed instead.
   const balanceCents = Number(permit.fee_summary?.balance_due_cents || 0) + Number(permit.fee_summary?.not_collected_cents || 0);
   const unpaidClose = status === 'closed' && balanceCents > 0;
+  const unfinished = (status === 'closed' && permit.status !== 'closed' && permit.closing_inspection_issues) || [];
+  // What was agreed to is these issues of this permit: others need a new answer.
+  const unfinishedKey = `${permit.id}:${unfinished.join(' ')}`;
+  const [overriddenKey, setOverriddenKey] = useState('');
+  const overrideInspections = overriddenKey === unfinishedKey;
   const awaitingAsBuilt = status === 'closed' && permit.requires_as_built && permit.as_built_status !== 'approved';
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        saveReview(props);
+        saveReview(props, unfinished.length > 0 && overrideInspections);
       }}
     >
       <FormError error={reviewError} />
@@ -278,6 +301,11 @@ export default function ReviewForm(props: Review) {
       {unpaidClose && (
         <UnpaidBalanceWarning balanceCents={balanceCents} overrideUnpaidBalance={overrideUnpaidBalance} setOverrideUnpaidBalance={setOverrideUnpaidBalance} />
       )}
+      {unfinished.length > 0 && (
+        <UnfinishedInspectionsWarning
+          issues={unfinished} override={overrideInspections} setOverride={(agreed) => setOverriddenKey(agreed ? unfinishedKey : '')}
+        />
+      )}
       <BusyButton
         type="submit"
         className="btn primary"
@@ -286,6 +314,7 @@ export default function ReviewForm(props: Review) {
           busy
           || (issuanceIssues.length > 0 && !overrideChecks)
           || (unpaidClose && !overrideUnpaidBalance)
+          || (unfinished.length > 0 && !overrideInspections)
           || awaitingAsBuilt
         }
       >

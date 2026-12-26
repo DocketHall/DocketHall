@@ -34,6 +34,7 @@ import type { UserPayload } from '../../core/types.js';
 import type { ComplianceForm, ComplianceProgram } from './types.js';
 import { reminderSummary, type ReminderResult } from '../../core/sentCount.js';
 import MailOffNote from '../../core/MailOffNote.jsx';
+import { confirmReminders } from './confirmReminders.js';
 
 const COMPLIANCE_TABS = ['directory', 'add'];
 
@@ -207,6 +208,7 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }: C
             className="btn sm"
             onClick={async () => {
               try {
+                if (!(await confirmReminders('/api/permits/compliance-programs/reminders-due', showToast))) return;
                 const res = await api<ReminderResult>('/api/permits/compliance-programs/send-reminders', { method: 'POST' });
                 const done = reminderSummary(res);
                 showToast(done.message, done.type);
@@ -251,9 +253,10 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }: C
         <RecordInspectionDialog
           program={recording}
           onClose={() => setRecording(null)}
-          onSaved={async (result) => {
+          onSaved={async (result, agentEmailed) => {
             setRecording(null);
-            showToast(result === 'passed' ? 'Inspection passed & next due date advanced' : `Inspection recorded as ${result}`, 'ok');
+            const told = result === 'failed' ? (agentEmailed ? '. The local agent was emailed the corrections' : '. Nobody was emailed: tell the owner yourself') : '';
+            showToast(result === 'passed' ? 'Inspection passed & next due date advanced' : `Inspection recorded as ${result}${told}`, 'ok');
             await load();
           }}
         />

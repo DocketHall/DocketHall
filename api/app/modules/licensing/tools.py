@@ -131,7 +131,7 @@ TOOLS: list[AssistantTool] = [
                 "program_id": {"type": "INTEGER", "description": "Compliance program ID"},
                 "result": {"type": "STRING", "description": "Result: 'pass' or 'fail'"},
                 "inspector": {"type": "STRING", "description": "Inspector name"},
-                "notes": {"type": "STRING", "description": "Inspection notes"},
+                "notes": {"type": "STRING", "description": "Inspection notes. Required with 'fail': what must be corrected; the agent is emailed it"},
             },
             "required": ["program_id", "result"],
         },

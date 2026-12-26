@@ -41,7 +41,8 @@ def pages(client, permit, paper):
 
 
 def inspect(admin, permit, result, kind="Final"):
-    ok(admin.post(f"/api/permits/{permit['id']}/inspections", json={"inspection_type": kind, "result": result}), 201)
+    body = {"inspection_type": kind, "result": result, "notes": "Handrail" if result in ("failed", "partial") else ""}
+    ok(admin.post(f"/api/permits/{permit['id']}/inspections", json=body), 201)
 
 
 @pytest.fixture
@@ -346,7 +347,7 @@ def test_a_certificate_issued_with_a_reason_ends_when_an_inspection_fails_later(
     inspect(admin_client, permit, "scheduled", "Framing")
     assert applicant_client.get(url).status_code == 200
     visit = sql("SELECT max(id) FROM permit_inspections WHERE permit_id = %s", permit["id"])[0]
-    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{visit}", json={"result": "failed"}))
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{visit}", json={"result": "failed", "notes": "Handrail"}))
     assert applicant_client.get(url).status_code == 400
 
 
@@ -362,7 +363,7 @@ def test_only_a_new_bad_result_of_the_same_permit_ends_a_certificate_issued_with
     for change in ({"notes": "Rail is loose"}, {"result": "passed"}):
         ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{visit}", json=change))
         assert agreed(permit), change
-    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{visit}", json={"result": "failed"}))
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{visit}", json={"result": "failed", "notes": "Handrail"}))
     assert (agreed(permit), agreed(other)) == (False, True)
 
 

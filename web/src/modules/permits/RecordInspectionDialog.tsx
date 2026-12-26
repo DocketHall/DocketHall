@@ -18,6 +18,7 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 import ModalHeader from '../../core/ModalHeader.jsx';
 import { api, todayIso } from '../../core/api.js';
+import { validationError } from '../../core/http.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import FormError from '../../core/FormError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -26,13 +27,14 @@ import type { ComplianceProgram } from './types.js';
 const RESULT_EFFECTS: Record<string, string> = {
   passed: 'Moves the next due date forward by one cycle and issues a compliance certificate.',
   conditional: 'Sets a follow-up inspection 30 days out. No new certificate is issued.',
-  failed: 'Marks the program non-compliant and sets a re-inspection 30 days out.',
+  failed: 'Marks the program non-compliant and sets a re-inspection 30 days out. The local agent is emailed your notes.',
 };
 
 interface RecordInspectionDialogProps {
   program: Pick<ComplianceProgram, 'id' | 'program_type' | 'property_address' | 'inspector'>;
   onClose: () => void;
-  onSaved: (result: string) => unknown;
+  /** Whether the agent was emailed is only told of a failed inspection. */
+  onSaved: (result: string, agentEmailed?: boolean) => unknown;
 }
 
 export default function RecordInspectionDialog({ program, onClose, onSaved }: RecordInspectionDialogProps) {
@@ -46,10 +48,15 @@ export default function RecordInspectionDialog({ program, onClose, onSaved }: Re
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (form.result === 'failed' && !form.notes.trim()) {
+      setError(validationError([{ loc: ['body', 'notes'], msg: 'Write in the notes what must be corrected.' }]));
+      return;
+    }
     setBusy(true);
     setError(null);
+    let saved;
     try {
-      await api(`/api/permits/compliance-programs/${program.id}/record-inspection`, {
+      saved = await api<{ agent_emailed?: boolean } | null>(`/api/permits/compliance-programs/${program.id}/record-inspection`, {
         method: 'POST',
         body: JSON.stringify(form),
       });
@@ -58,7 +65,7 @@ export default function RecordInspectionDialog({ program, onClose, onSaved }: Re
       setBusy(false);
       return;
     }
-    await onSaved(form.result);
+    await onSaved(form.result, saved?.agent_emailed);
   };
 
   return (
@@ -91,8 +98,8 @@ export default function RecordInspectionDialog({ program, onClose, onSaved }: Re
           </div>
         </div>
         <div className="field gap-below">
-          <label htmlFor="record-inspection-notes">Notes (replaces the program&rsquo;s notes when filled in)</label>
-          <textarea id="record-inspection-notes" name="notes" rows={3} value={form.notes} onChange={set('notes')} />
+          <label htmlFor="record-inspection-notes">Notes ({form.result === 'failed' ? 'required: what must be corrected' : 'replaces the program’s notes when filled in'})</label>
+          <textarea id="record-inspection-notes" name="notes" rows={3} aria-required={form.result === 'failed' || undefined} value={form.notes} onChange={set('notes')} />
         </div>
         <FormError error={error} />
         <div className="actions actions-end">

@@ -35,6 +35,12 @@ const permitsModule = {
   ],
   routes: [
     {
+      // The application form as staff use it for someone else: under the queue, so that the Staff menu stays.
+      match: (hash: string) => (hash === 'permits-review/new' ? { fromQueue: true } : null),
+      permission: 'permits.manage',
+      component: PermitApplyPage,
+    },
+    {
       match: (hash: string) => {
         const [path, qs] = hash.split('?');
         if (path !== 'permits-apply' && path !== 'permit-apply') return null;

@@ -18,6 +18,7 @@
 The assistant is passed in by ``ai_review_routes.py``: this file does not import it.
 """
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -33,6 +34,20 @@ from . import ai_review_queries as queries
 type WriteReport = Callable[[str, dict, set[str]], tuple[str, str]]
 
 _TOOLS = {"get_permit_details", "search_city_code", "get_city_code_section"}
+_FOR_STAFF = (
+    " Write the report for city staff, who read it on the permit. Say where a fact comes from in their words, such as "
+    "the application, the fee ledger or a City Code section. Never name the tools or functions you used."
+)
+# What to call each tool where the model names it all the same.
+_IN_WORDS = {
+    "get_permit_details": "the permit record",
+    "search_city_code": "the City Code search",
+    "get_city_code_section": "the City Code",
+    "read_permit_document": "the attached documents",
+}
+_TOOL_NAME = re.compile(
+    rf"(?:\b(the)\s+)?[`'\"*]*\b({'|'.join(_IN_WORDS)})\b(?:\([^()]*\))?[`'\"*]*(?:\s+(?:tool|function)s?\b)?", re.IGNORECASE
+)
 _READ_DOCUMENTS = " If the permit has attached documents, call read_permit_document to inspect their extracted text."
 
 
@@ -60,6 +75,15 @@ CHECKS = {
         "and identify any compliance issues, required variances, or conditions.",
     ),
 }
+
+
+def without_tool_names(report: str) -> str:
+    """The report with the assistant's inner names replaced by what they stand for."""
+    def in_words(found: re.Match[str]) -> str:
+        words = _IN_WORDS[found[2].lower()]
+        return words[0].upper() + words[1:] if found[1] == "The" else words
+
+    return _TOOL_NAME.sub(in_words, report)
 
 
 def _is_current(review: Row, last_modified: datetime | None) -> bool:
@@ -103,12 +127,13 @@ def evaluate(permit_id: int, check_type: str, user: dict, write_report: WriteRep
             }
     # Only the number goes in the prompt. What the applicant wrote reaches the model through
     # get_permit_details, which marks it as untrusted.
-    question = CHECKS[check_type].question.format(number=number)
+    question = CHECKS[check_type].question.format(number=number) + _FOR_STAFF
     tools = set(_TOOLS)
     if read_documents:
         question += _READ_DOCUMENTS
         tools.add("read_permit_document")
     report, model = write_report(question, user, tools)
+    report = without_tool_names(report)
     if not report:
         raise HTTPException(status_code=502, detail="AI returned an empty evaluation. Please try again.")
     with pool.connection() as conn:

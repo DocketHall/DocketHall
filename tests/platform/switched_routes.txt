@@ -84,6 +84,7 @@ DELETE /api/permits/compliance-programs/{prog_id}
 POST /api/permits/compliance-programs/{prog_id}/record-inspection
 GET /api/permits/compliance-programs/{prog_id}/certificate
 POST /api/permits/compliance-programs/{prog_id}/certificate
+GET /api/permits/compliance-programs/reminders-due
 POST /api/permits/compliance-programs/send-reminders
 
 [licensing.contractors]
@@ -108,6 +109,7 @@ GET /api/permits/contractors/{contractor_id}/documents/{doc_id}/download
 PATCH /api/permits/contractors/{contractor_id}/documents/{doc_id}/supersede
 DELETE /api/permits/contractors/{contractor_id}/documents/{doc_id}
 GET /api/permits/contractors/{contractor_id}/coi/download
+GET /api/permits/contractors/reminders-due
 POST /api/permits/contractors/send-reminders
 
 [permits.inspections]

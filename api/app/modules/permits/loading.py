@@ -30,6 +30,7 @@ from .certificate_rule import certificate_state
 from .contractors import contractors_with_insurance
 from .fees import asked_for, normalize_valuation_brackets, with_quoted_fee, compute_permit_ledger_cents, owed_on_fee_line
 from .schema import _DEFAULT_PORTAL_SETTINGS, FINISHED_PERMIT_STATUSES, UNCOLLECTED_PERMIT_STATUSES
+from .visit_rules import closing_issues
 from .workflow import effective_workflow_template
 from ...registry import is_feature_enabled, permit_types_sold_by_modules, permits_sold_by_modules
 
@@ -285,6 +286,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
             "certificate_of_occupancy": certificate_state(
                 r["status"], inspections, r["certificate_override_at"], inspections_on=inspections_on
             ),
+            "closing_inspection_issues": closing_issues(inspections) if inspections_on and include_internal else [],
             "certificate_name": f"Certificate of {'Occupancy' if r['permit_use_id'] in occupancy else 'Completion'}",
             "messages": msgs_by_permit.get(r["id"], []),
             "activity_log": logs_by_permit.get(r["id"], []) if include_internal else [],

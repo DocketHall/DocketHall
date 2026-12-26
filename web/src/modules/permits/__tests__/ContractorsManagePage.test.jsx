@@ -220,17 +220,42 @@ describe('a revoked registration', () => {
 });
 
 describe('renewal reminders', () => {
-  it('reports how many were sent and how many contractors have no email', async () => {
-    serve({ [`POST ${LIST}/send-reminders`]: { sent_count: 3, skipped_count: 2, recipients: [] } });
+  const due = { [`GET ${LIST}/reminders-due`]: { to_email: 3, without_email: 2 } };
+
+  it('says how many people will be emailed, and sends nothing until that is confirmed', async () => {
+    serve(due);
     show();
     await rowOf('Oakridge Builders');
     click('Send 30-Day Renewal Reminders');
+    const dialog = await screen.findByRole('dialog', { name: 'Send reminders now?' });
+    expect(dialog).toHaveTextContent('This sends 3 reminder emails at once. 2 more are due but have no email address.');
+    await answer('Cancel');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(apiCalls(mockApi, 'POST', `${LIST}/send-reminders`)).toHaveLength(0);
+  });
+
+  it('says that there is nobody to email', async () => {
+    serve({ [`GET ${LIST}/reminders-due`]: { to_email: 0, without_email: 1 } });
+    show();
+    await rowOf('Oakridge Builders');
+    click('Send 30-Day Renewal Reminders');
+    await message('There is nobody to email. 1 more is due but has no email address.');
+    expect(apiCalls(mockApi, 'POST', `${LIST}/send-reminders`)).toHaveLength(0);
+  });
+
+  it('reports how many were sent and how many contractors have no email', async () => {
+    serve({ ...due, [`POST ${LIST}/send-reminders`]: { sent_count: 3, skipped_count: 2, recipients: [] } });
+    show();
+    await rowOf('Oakridge Builders');
+    click('Send 30-Day Renewal Reminders');
+    await answer('Send Reminders');
     await message('Sent 3 reminder(s) (2 missing email)');
     expect(apiCalls(mockApi, 'POST', `${LIST}/send-reminders`)).toHaveLength(1);
   });
 
   it('says beforehand that email is off, and what was not sent', async () => {
     serve({
+      ...due,
       '/api/notifications/mail-status': { configured: false },
       [`POST ${LIST}/send-reminders`]: { sent_count: 0, skipped_count: 0, unsent_count: 2, recipients: [] },
     });
@@ -238,14 +263,16 @@ describe('renewal reminders', () => {
     await rowOf('Oakridge Builders');
     expect(await screen.findByText('Outgoing email is not set up, so no renewal reminders can be sent.')).toBeInTheDocument();
     click('Send 30-Day Renewal Reminders');
+    await answer('Send Reminders');
     await message('Sent 0 reminder(s) (2 not sent: check outgoing email)');
   });
 
   it('shows why they were not sent', async () => {
-    serve({ [`POST ${LIST}/send-reminders`]: new Error('Contractor renewal reminders were recently sent.') });
+    serve({ ...due, [`POST ${LIST}/send-reminders`]: new Error('Contractor renewal reminders were recently sent.') });
     show();
     await rowOf('Oakridge Builders');
     click('Send 30-Day Renewal Reminders');
+    await answer('Send Reminders');
     expect(await screen.findByRole('alert')).toHaveTextContent('Contractor renewal reminders were recently sent.');
   });
 });

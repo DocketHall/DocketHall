@@ -275,7 +275,7 @@ def update_permit_status_tool(args: dict, user: dict) -> tuple[dict, dict | None
     )
     return (
         {"ok": True, "permit_id": changed["id"], "permit_number": changed["permit_number"], "status": changed["status"]},
-        {"summary": f"Updated {changed['permit_number']} status to {changed['status']}", "route": "/app/permits-review"},
+        {"summary": f"Updated {changed['permit_number']} status to {changed['status'].replace('_', ' ')}", "route": "/app/permits-review"},
     )
 
 
@@ -429,10 +429,15 @@ def send_permit_message_tool(args: dict, user: dict) -> tuple[dict, dict | None]
     if not permit:
         return {"ok": False, "error": f"Permit {pnum} not found"}, None
     internal = bool(args.get("is_internal"))
-    add_permit_message(permit["id"], PermitMessageIn(body=text_arg(args, "body"), is_internal=internal), user)
+    posted = add_permit_message(permit["id"], PermitMessageIn(body=text_arg(args, "body"), is_internal=internal), user)
+    unsent = posted.get("message_emailed") is False
     return (
-        {"ok": True, "permit_id": permit["id"], "permit_number": permit["permit_number"], "is_internal": internal},
-        {"summary": f"Posted {'internal note' if internal else 'message'} on permit {permit['permit_number']}", "route": "/app/permits-review"},
+        {
+            "ok": True, "permit_id": permit["id"], "permit_number": permit["permit_number"], "is_internal": internal,
+            **({"note": "It was not emailed to the applicant: there is no address to use, or email is off."} if unsent else {}),
+        },
+        {"summary": f"Posted {'internal note' if internal else 'message'} on permit {permit['permit_number']}"
+         + (". It was not emailed to the applicant" if unsent else ""), "route": "/app/permits-review"},
     )
 
 

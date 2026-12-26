@@ -50,6 +50,21 @@ describe('inspection queue', () => {
   });
 });
 
+describe('finished visits', () => {
+  it('keeps cancelled visits apart from completed ones', async () => {
+    const visit = { id: 1, permit_id: 55, permit_number: 'PRM-55', property_address: '1 Elm', inspection_type: 'Framing', scheduled_date: '', result: 'passed' };
+    mockApi.mockReset();
+    mockApi.mockImplementation(async (path) => (path.includes('inspections/queue') ? [visit, { ...visit, id: 2, inspection_type: 'Final', result: 'cancelled' }] : []));
+    const { unmount } = render(<FieldInspectorPage initialTab="completed" />);
+    expect(await screen.findByText(/Framing — PRM-55/)).toBeInTheDocument();
+    expect(screen.queryByText(/Final — PRM-55/)).toBeNull();
+    unmount();
+    render(<FieldInspectorPage initialTab="cancelled" />);
+    expect(await screen.findByText(/Final — PRM-55/)).toBeInTheDocument();
+    expect(screen.queryByText(/Framing — PRM-55/)).toBeNull();
+  });
+});
+
 describe('inspection focus and signature', () => {
   const inspection = {
     id: 101, permit_id: 55, permit_number: 'PRM-55', property_address: '123 Maple St',

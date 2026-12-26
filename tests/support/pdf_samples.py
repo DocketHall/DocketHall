@@ -34,7 +34,8 @@ def office(admin):
 
 
 def _inspect(admin, permit, result, kind="Final"):
-    ok(admin.post(f"/api/permits/{permit['id']}/inspections", json={"inspection_type": kind, "result": result}), 201)
+    ok(admin.post(f"/api/permits/{permit['id']}/inspections", json={
+        "inspection_type": kind, "result": result, "notes": "Handrail missing." if result == "failed" else ""}), 201)
 
 
 def permit_papers(admin, applicant) -> dict[str, bytes]:

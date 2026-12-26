@@ -115,7 +115,7 @@ def test_the_same_status_change_is_logged_once(admin_client, applicant_client):
 def test_an_inspection_update_that_fails_midway_changes_nothing(admin_client, applicant_client, monkeypatch):
     from app.modules.permits import inspections
 
-    permit = make_permit(admin_client, applicant_client)
+    permit = permit_with_status(admin_client, applicant_client, "issued")
     url = f"/api/permits/{permit['id']}/inspections"
     ok(admin_client.post(url, json={"inspection_type": "Framing"}), 201)
     inspection, before = sql("SELECT id, result FROM permit_inspections WHERE permit_id = %s", permit["id"])
