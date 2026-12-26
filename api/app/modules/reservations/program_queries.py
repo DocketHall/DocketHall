@@ -274,7 +274,7 @@ def active_registrants(conn: Conn, program_id: int) -> list[Row]:
     """Those with a place or a turn on the waitlist who gave an email address."""
     return conn.execute(
         "SELECT registration_number, contact_email, payment_status FROM program_registrations "
-        "WHERE program_id = %s AND status IN ('confirmed', 'waitlisted') AND contact_email <> '' ORDER BY id",
+        "WHERE program_id = %s AND status IN ('confirmed', 'waitlisted') AND contact_email <> '' ORDER BY id",  # harmless: the mailer drops ""
         (program_id,),
     ).fetchall()
 

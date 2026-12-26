@@ -54,11 +54,9 @@ def list_facilities() -> list[dict]:
         return [facility_dict(r) for r in queries.all_facilities(conn)]
 
 
-def _name_in_use(conn: Conn, name: str, except_id: int = 0) -> bool:
+def _name_in_use(conn: Conn, name: str) -> bool:
     """Names that differ only in capitals would look like one facility listed twice."""
-    taken = conn.execute(
-        "SELECT 1 FROM reservable_facilities WHERE LOWER(name) = LOWER(%s) AND id <> %s", (name, except_id)
-    ).fetchone()
+    taken = conn.execute("SELECT 1 FROM reservable_facilities WHERE LOWER(name) = LOWER(%s)", (name,)).fetchone()
     return taken is not None
 
 
@@ -101,7 +99,7 @@ def update_facility(facility_id: int, body: FacilityPatch) -> dict:
                     _check_new_fees(body, stored)
                     # Two that already differ only in capitals can still be edited.
                     name = changes.get("name", stored["name"])
-                    if name.lower() != stored["name"].lower() and _name_in_use(conn, name, facility_id):
+                    if name.lower() != stored["name"].lower() and _name_in_use(conn, name):
                         raise HTTPException(status_code=409, detail="A facility with that name already exists")
                 row = queries.update_facility(conn, facility_id, changes)
         except UniqueViolation:

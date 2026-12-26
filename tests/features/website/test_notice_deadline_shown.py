@@ -15,14 +15,18 @@
 
 """The public list says when the deadline of a bid or job has passed."""
 
-from tests.support.payments import days_ago, ok
+from datetime import timedelta
+
+from app.civic_time import city_today
+from tests.support.payments import ok
 
 
 def test_a_passed_deadline_is_marked(admin_client, anon_client):
     made = {
         label: ok(admin_client.post("/api/notices", json={
             "title": f"Deadline {label}", "category": "bid", "is_published": True, "deadline_at": deadline}), 201)["id"]
-        for label, deadline in (("past", days_ago(2)), ("today", days_ago(0)), ("none", ""))
+        # The city's own date: a deadline of today has not passed, whatever date the server's clock shows.
+        for label, deadline in (("past", str(city_today() - timedelta(days=2))), ("today", str(city_today())), ("none", ""))
     }
     listed = {n["id"]: n["deadline_passed"] for n in ok(anon_client.get("/api/notices/public?q=Deadline"))}
     assert [listed[made[k]] for k in ("past", "today", "none")] == [True, False, False]

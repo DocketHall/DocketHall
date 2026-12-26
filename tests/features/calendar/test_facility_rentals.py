@@ -441,3 +441,26 @@ def test_staff_are_told_when_a_rental_falls_on_a_federal_holiday(admin_client, h
     assert {r["holiday_note"] for r in ok(admin_client.get(f"{URL}/reservations"))} == {""}
     sql("UPDATE facility_reservations SET event_date = %s, status = 'cancelled' WHERE id = %s", date(year, 12, 25), holiday["id"])
     assert {r["holiday_note"] for r in ok(admin_client.get(f"{URL}/reservations"))} == {""}
+
+
+def test_a_rental_today_starts_no_earlier_than_now(monkeypatch):
+    from datetime import date, datetime
+
+    from fastapi import HTTPException
+
+    from app.modules.reservations import reservation_rules as rules
+
+    monkeypatch.setattr(rules, "city_now", lambda: datetime(2031, 3, 5, 10, 30))
+    today = date(2031, 3, 5)
+    with pytest.raises(HTTPException):
+        rules.require_bookable_hours(today, 10 * 60 + 15, 12 * 60)
+    rules.require_bookable_hours(today, 10 * 60 + 30, 12 * 60)
+
+
+def test_a_holiday_is_still_pointed_out_on_the_day_itself():
+    from datetime import date
+
+    from app.modules.reservations.reservations import _holiday_note
+
+    july_fourth = date(2031, 7, 4)
+    assert _holiday_note({"event_date": july_fourth, "status": "pending"}, july_fourth)

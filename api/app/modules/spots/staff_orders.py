@@ -242,7 +242,7 @@ def cancel_booking(booking_id: int, body: CancelIn, username: str) -> tuple[dict
 
 def _tell_cancelled(conn: Conn, order: dict, booking_id: int, refund: Refund, method: str) -> None:
     """Email the buyer what staff cancelled, and what became of their money and permit."""
-    if not order["buyer_email"]:
+    if not order["buyer_email"]:  # harmless: the mailer drops an empty address anyway
         return
     spot = next(b for b in order["bookings"] if b["id"] == booking_id)
     lines = [f"City staff cancelled your reservation of {spot['map_name']} #{spot['spot_label']} ({order['order_number']})."]

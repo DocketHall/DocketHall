@@ -710,6 +710,9 @@ def test_my_account_lists_the_registrations_of_its_address(admin_client, api_app
     assert (item["title"], item["status"]) == ("Swim", "confirmed")
     assert item["detail"] == f"Sam. Registration {mine['registration_number']}. Fee $25.00 not paid."
     assert item["href"] == f"/reserve/program-{pid}-swim"
+    sql("UPDATE program_registrations SET fee_amount = '$0.00' WHERE registration_number = %s", mine["registration_number"])
+    [item] = listed()
+    assert item["detail"] == f"Sam. Registration {mine['registration_number']}."  # nothing to pay, so nothing is asked for
     ok(admin_client.patch(f"{URL}/{pid}", json={"status": "cancelled"}))
     [item] = listed()
     assert (item["status"], item["href"], item["detail"]) == ("cancelled", "", f"Sam. Registration {mine['registration_number']}.")
@@ -721,3 +724,19 @@ def test_confirming_by_email_answers_what_is_left_to_pay(admin_client, anon_clie
     link = next(m for m in mail() if "confirm_registration=" in m[2])
     kept = ok(open_link(anon_client, number, link), 201)
     assert (kept["id"], kept["fee_amount"], kept["payment_status"]) == (made["id"], "$25.00", "unpaid")
+
+
+def test_an_account_with_no_verified_address_is_shown_no_registrations(admin_client, anon_client):
+    from app.db import pool
+    from app.module_parts import AccountPage
+    from app.modules.reservations.pages import account_registrations
+
+    ok(join(anon_client, program(admin_client)), 201)  # by phone, so the registration has no address
+    with pool.connection() as conn:
+        assert account_registrations(AccountPage(conn=conn, user={}, email="", limit=10, offset=0)) == []
+
+
+def test_a_program_takes_registrations_through_its_deadline_day(admin_client, anon_client):
+    pid = program(admin_client, registration_deadline=city_today().isoformat())
+    [shown] = [p for p in ok(anon_client.get(f"{URL}/public")) if p["id"] == pid]
+    assert shown["status"] == "open"
