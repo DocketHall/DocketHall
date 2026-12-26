@@ -85,7 +85,7 @@ def find_or_create_parcel_for_permit(conn: Conn, permit: dict, *, allow_create: 
 def file_permit_surveys(conn: Conn, permit: dict, username: str) -> int:
     """Add survey and as-built documents already on a permit to its parcel's record."""
     docs = conn.execute(
-        "SELECT doc_category, title, filename, content_type, size_bytes, object_key, created_at FROM permit_documents d "
+        "SELECT doc_category, title, filename, content_type, size_bytes, object_key FROM permit_documents d "
         "WHERE permit_id = %s AND NOT is_superseded "
         "AND (doc_category ILIKE '%%survey%%' OR LOWER(TRIM(doc_category)) IN ('as-built', 'as_built', 'as-built drawing')) "
         "AND NOT EXISTS (SELECT 1 FROM property_surveys s WHERE s.object_key = d.object_key) ORDER BY id",
@@ -94,7 +94,6 @@ def file_permit_surveys(conn: Conn, permit: dict, username: str) -> int:
     prop_id = find_or_create_parcel_for_permit(conn, permit, allow_create=True) if docs else None
     if prop_id is None:
         return 0
-    tz = city_timezone(conn)
     for row in docs:
         cat = row["doc_category"]
         title = row["title"]
@@ -102,13 +101,12 @@ def file_permit_surveys(conn: Conn, permit: dict, username: str) -> int:
         ctype = row["content_type"]
         size = row["size_bytes"]
         key = row["object_key"]
-        created = row["created_at"]
         conn.execute(
             "INSERT INTO property_surveys "
-            "(property_id, permit_id, survey_type, survey_date, surveyor_name, filename, content_type, size_bytes, object_key, notes, uploaded_by) "
-            "VALUES (%s, %s, %s, %s, '', %s, %s, %s, %s, %s, %s)",
+            "(property_id, permit_id, survey_type, surveyor_name, filename, content_type, size_bytes, object_key, notes, uploaded_by) "
+            "VALUES (%s, %s, %s, '', %s, %s, %s, %s, %s, %s)",
             (
-                prop_id, permit["id"], "boundary" if "survey" in cat.lower() else "as_built", created.astimezone(tz).date(),
+                prop_id, permit["id"], "boundary" if "survey" in cat.lower() else "as_built",
                 filename, ctype, size, key, title, username,
             ),
         )

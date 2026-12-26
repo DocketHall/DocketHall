@@ -148,3 +148,16 @@ def test_storage_cleanup_knows_a_survey_is_in_use(admin_client):
 def test_a_document_is_saved_under_one_of_the_offered_categories(admin_client, applicant_client, sent, saved):
     permit = make_permit(admin_client, applicant_client)
     assert [d["doc_category"] for d in ok(attach(applicant_client, permit, sent), 201)["documents"]] == [saved]
+
+
+def test_an_uploaded_drawing_is_given_no_survey_date(admin_client, applicant_client):
+    permit = make_permit(admin_client, applicant_client)
+    ok(attach(admin_client, permit, "Land Survey / Photos"), 201)
+    assert sql("SELECT count(*), count(survey_date) FROM property_surveys") == (1, 0)
+
+
+def test_a_drawing_filed_when_the_parcel_is_confirmed_is_given_no_survey_date(admin_client, applicant_client):
+    permit = make_permit(admin_client, applicant_client)
+    ok(attach(applicant_client, permit, "Land Survey / Photos"), 201)
+    ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"parcel_verified": True}))
+    assert sql("SELECT count(*), count(survey_date) FROM property_surveys") == (1, 0)

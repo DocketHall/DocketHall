@@ -19,7 +19,6 @@ import React from 'react';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
-import { formatDate } from '../../../core/api.js';
 import SurveyForm from './SurveyForm.jsx';
 import FileCheckNote from '../../../core/FileCheckNote.jsx';
 import type { PropertyProfile } from '../detailTypes.js';
@@ -54,7 +53,7 @@ export default function SurveysCard({ profile, survey }: { profile: PropertyProf
           <tbody>
             {profile.surveys!.map((s) => ( // not empty, so there
               <tr key={s.id}>
-                <td>{s.survey_date || formatDate(s.created_at) || '—'}</td>
+                <td>{s.survey_date || 'Not given'}</td>
                 <td><span className="badge neutral">{formatStatusLabel(s.survey_type || 'other')}</span></td>
                 <td>{s.surveyor_name || '—'}</td>
                 <td>{s.permit_number || 'Historical Upload'}</td>

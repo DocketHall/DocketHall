@@ -78,12 +78,16 @@ function PayFee({ permit, paymentsEnabled, externalPayUrl, amountDue, busy, star
   );
 }
 
+/** A fee of zero is not "unpaid". */
+const nothingToPay = (permit: PermitDetail) => permit.payment_status === 'unpaid' && /^\$?0+(\.0+)?$/.test(permit.fee_amount || '')
+  && !Number(permit.fee_summary?.balance_due_cents || 0) && !Number(permit.fee_summary?.escrow_due_cents || 0);
+
 /** What the applicant sees of the review. */
 export default function ApplicantStatus({ permit, ...pay }: Payment) {
   return (
     <div className="record-facts">
       <div><strong>Status:</strong> {formatStatusLabel(permit.status)}</div>
-      <div><strong>Fee:</strong> {permit.fee_amount || 'TBD'} ({formatStatusLabel(permit.payment_status)})</div>
+      <div><strong>Fee:</strong> {permit.fee_amount || 'TBD'} ({nothingToPay(permit) ? 'Nothing due' : formatStatusLabel(permit.payment_status)})</div>
       <PayFee permit={permit} {...pay} />
       {permit.expires_at && <Expiry expiresAt={permit.expires_at} />}
       {permit.review_notes && (

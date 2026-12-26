@@ -53,7 +53,7 @@ export default function RouteMap({ parcels, queue, openInspection }: {
     <div className="stack">
       {pts.length === 0 ? (
         <p className="muted flush">
-          No scheduled inspections currently match parcels with latitude/longitude coordinates. Add coordinates in Property Profiles to plot inspection routes.
+          No scheduled inspections currently match parcels with latitude/longitude coordinates. Add coordinates under Parcel Directory on the Permit Review Queue to plot inspection routes.
         </p>
       ) : (
         <>

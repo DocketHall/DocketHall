@@ -22,7 +22,7 @@ Reports use what is recorded on permits, so enter payments, issue dates and insp
 
 1. Open [**Reports & Revenue**](/app/permits-reports).
 2. Read the totals: **Total Permits**, **Avg. Review Turnaround**, **Fees Collected** and **Outstanding Balance**. **Export Report CSV** saves the summary.
-3. For **Building Inspector Permit & Fee Report**, choose the year and period, then **Download CSV** or **Export PDF**. **Configure** sets the fee splits, surcharge and columns; select **Save Configuration**.
+3. For **Building Inspector Permit & Fee Report**, choose the year and period, then **Download CSV** or **Export PDF**. **Configure** sets the fee splits, surcharge and columns; select **Save Configuration**. The surcharge column is what those settings work out for the state, so it can show an amount on a permit that was not charged one. A surcharge recorded on the permit is used instead.
 4. For **Assessor Permit Log**, choose the date field, dates and **Permit Status**, then **Export CSV** or **Export PDF**.
 5. For **Active Building Inspection Summary**, choose the inspector and status, then **Export PDF** or **Export CSV**.
 6. To email the list of overdue and expiring items now, select **Send Daily Digest Now**.
