@@ -21,7 +21,7 @@ A module made for one city. ``docs/SPOT_RESERVATIONS_DESIGN.md`` describes it, a
 from ...module_parts import Account, BackupTable, Billing, Files, Jobs, PublicSite, SoldPermits, StoredFiles, TableLink
 from ...registry import CivicModule
 from ...search_words import SERVICE
-from . import account, orders, routes, schema, search
+from . import account, orders, routes, schema, search, tools
 from .migrations import MIGRATIONS
 from .online_payments import SPOT_PAYMENTS
 from .reconciliation import SPOT_FEE_LINES
@@ -106,6 +106,7 @@ MODULE = CivicModule(
     public_uploads=[(r"^/api/calendar/spots/public/orders/[^/]+/details/?$", 9 * 1024 * 1024)],
     account=Account(items=account.account_items),
     public=PublicSite(search=search.search, search_tier=SERVICE),
+    assistant_tools=tools.TOOLS,
     billing=Billing(
         payables=SPOT_PAYMENTS,
         fee_lines=SPOT_FEE_LINES,

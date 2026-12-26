@@ -67,6 +67,7 @@ RULES = [
     ([("reservations", ["calendar.manage"])],
      "list_facility_reservations create_facility create_facility_reservation decide_facility_reservation"),
     ([("reservations", EVERYONE)], "list_facilities"),
+    ([("spots", EVERYONE)], "list_spot_rentals"),
     ([("utilities", ["utilities.manage"])], "create_utility_bill list_utility_bills"),
     ([("citations", ["citations.manage"])], "create_citation list_citations"),
     ([(None, ["billing.manage", "utilities.manage", "citations.manage", "licensing.manage"])], "record_bill_payment update_bill"),
@@ -77,6 +78,7 @@ ADMIN_ONLY = "toggle_module update_branding list_users update_user_role list_aud
 PUBLIC_TOOLS = {
     "search_city_code": "codification", "get_city_code_section": "codification", "search_portal_info": None,
     "search_directory": "directory", "list_faqs": "directory", "list_calendar_events": "calendar", "list_facilities": "reservations",
+    "list_spot_rentals": "reservations",
     "list_forms": "forms", "list_agendas": "agendas", "search_agendas": "agendas", "get_agenda_details": "agendas",
     "list_notices": "notices", "list_blog_posts": "blog", "list_pages": "pages", "search_records": "records",
     "search_external_website": None, "search_help": None,
