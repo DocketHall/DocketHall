@@ -571,7 +571,8 @@ describe('staff actions', () => {
   });
 
   describe('as-built drawings', () => {
-    const waiting = { ...issued, requires_as_built: true, as_built_status: 'under_review' };
+    const drawing = { id: 9, doc_category: 'As-Built', title: 'Drawing', filename: 'drawing.pdf', is_superseded: false };
+    const waiting = { ...issued, requires_as_built: true, as_built_status: 'under_review', documents: [drawing] };
     const REVIEW = `${PERMIT}/as-built/review`;
 
     it.each([

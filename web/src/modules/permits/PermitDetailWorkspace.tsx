@@ -135,6 +135,7 @@ export default function PermitDetailWorkspace({ permit, me = null, isManager = f
       {permit.as_built_status && permit.as_built_status !== 'not_required' && (
         <AsBuiltCard
           permit={permit}
+          me={me}
           isManager={isManager}
           busy={busy}
           setBusy={setBusy}

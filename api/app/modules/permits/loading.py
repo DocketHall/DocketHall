@@ -264,11 +264,19 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
             ),
             "messages": msgs_by_permit.get(r["id"], []),
             "activity_log": logs_by_permit.get(r["id"], []) if include_internal else [],
+            "as_built_note": _revision_note(r["as_built_status"], logs_by_permit.get(r["id"], [])),
             "fee_entries": f_entries,
             "fee_summary": fee_summary,
             "watchers": watchers.get(r["id"], []) if include_internal else [],
         })
     return out
+
+
+def _revision_note(as_built_status: str, log: list[dict]) -> str:
+    """What the reviewer asked to have changed in the as-built drawing, while that is awaited."""
+    if as_built_status != "revision_requested":
+        return ""
+    return next((e["note"] for e in reversed(log) if e["action"] == "As-Built Revisions Requested"), "")
 
 
 def _visible_planning_data(raw: Any, include_internal: bool) -> dict:

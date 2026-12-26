@@ -31,6 +31,7 @@ from ...db import pool
 from ...mail import send_direct_email
 from ...registry import require_public_card_enabled
 from . import queries
+from .documents import document_category
 from .loading import _PERMIT_COLS, get_permit_or_404, hydrate_permits
 from .notices import resolve_applicant_email
 from .fees import permit_payment_received
@@ -341,6 +342,9 @@ def review_as_built(
         require_as_built_approver(conn, cur, user)
         notes_txt = body.notes.strip()
         if body.action == "approve":
+            drawings = (d for d in cur["documents"] if not d["is_superseded"])
+            if not any(document_category(d["doc_category"]) == "As-Built" for d in drawings):
+                raise HTTPException(status_code=409, detail="No as-built drawing has been uploaded, so there is nothing to approve.")
             conn.execute(
                 "UPDATE permits SET as_built_status = 'approved', "
                 "as_built_approved_by = %s, as_built_approved_at = now(), updated_at = now() "
