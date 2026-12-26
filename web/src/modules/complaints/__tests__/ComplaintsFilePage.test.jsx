@@ -35,6 +35,11 @@ beforeEach(() => {
 const sent = (key) => calls.filter((c) => c.key === key);
 
 describe('filing a complaint', () => {
+  it('warns that the description is published word for word', () => {
+    render(<ComplaintsFilePage me={null} onNavigate={() => {}} />);
+    expect(screen.getByLabelText(/Conduct/i)).toHaveAccessibleDescription(/published exactly as typed in the public Complaint Log Book/);
+  });
+
   it('retries only the refused attachment, on the complaint already created', async () => {
     let attempts = 0;
     routes['POST /api/complaints'] = () => reply({ id: 9, complaint_number: 'COM-2026-0009', upload_token: 'tok' });

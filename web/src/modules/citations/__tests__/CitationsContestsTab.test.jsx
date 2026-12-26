@@ -74,6 +74,14 @@ describe('contested citations', () => {
     expect(screen.getByText(/651-555-0100/)).toBeInTheDocument();
   });
 
+  it('tells staff that the decision and notes are emailed', async () => {
+    render(<><ConfirmDialogHost /><CitationsContestsTab /></>);
+    fireEvent.click(await screen.findByRole('button', { name: /Review/ }));
+    expect(screen.getByLabelText(/Hearing Decision/)).toHaveAccessibleDescription(/emailed the decision, a changed amount and these notes/);
+    fireEvent.click(screen.getByRole('button', { name: /Dismiss & Waive Citation/ }));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('emailed to the resident');
+  });
+
   it('leaves the citation alone when the dismissal is not confirmed', async () => {
     render(<><ConfirmDialogHost /><CitationsContestsTab /></>);
     fireEvent.click(await screen.findByRole('button', { name: /Review/ }));

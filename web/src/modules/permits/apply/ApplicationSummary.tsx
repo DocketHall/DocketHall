@@ -19,10 +19,11 @@ import React from 'react';
 import { applicationFeeText } from '../permitFees.js';
 import { documentChecklist } from './missingDocuments.js';
 import type { PermitType, PermitUse } from '../detailTypes.js';
-import type { QueuedDoc } from './useApplicationFields.js';
 
-export default function ApplicationSummary({ selectedType, selectedUse, queuedDocs }: {
-  selectedType?: PermitType | null; selectedUse?: PermitUse | null; queuedDocs: QueuedDoc[];
+export default function ApplicationSummary({ selectedType, selectedUse, fileCount }: {
+  selectedType?: PermitType | null; selectedUse?: PermitUse | null;
+  /** Files already on the saved application and those waiting to be sent. */
+  fileCount: number;
 }) {
   return (
     <aside className="card permit-summary-card" aria-label="Application Summary">
@@ -53,7 +54,7 @@ export default function ApplicationSummary({ selectedType, selectedUse, queuedDo
               <span className="muted">Optional supporting documents</span>
             )}
             <div className="muted help-text">
-              {queuedDocs.length} {queuedDocs.length === 1 ? 'file' : 'files'} attached
+              {fileCount} {fileCount === 1 ? 'file' : 'files'} attached
             </div>
           </dd>
         </div>
