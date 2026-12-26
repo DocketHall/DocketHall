@@ -166,8 +166,9 @@
 (rotor menus offered: Heading menu, Link menu, Image menu, Table menu, Text Field menu, Window Spots menu, Content Chooser menu)
 [esc] Closing Heading menu / heading level 1 City Council Regular Meeting
 === table moves ===
+[open] Preview agenda underscore packet.pdf – Page 1 of 9 window document group has keyboard focus
 --- table 1 ---
-[t] Preview agenda underscore packet.pdf – Page 1 of 9 window document group has keyboard focus / Page 4 containing
+[t] Page 4 containing
 [in] In Page 4 containing heading level 3 1.2 Staff report 9 items heading level 3 1.2 Staff report
 (could not go into it)
 --- table 2 ---
@@ -177,7 +178,7 @@
 [down] Appeal
 [down] Appeal column 1, row 3
 [next] Amount$125
-[moveUp] $100
+[moveUp] Permit$100
 [moveUp] Amount
 [moveUp] Amount column 2, row 1
 [next] FeePermit
@@ -424,11 +425,11 @@
 [esc] Closing Item Chooser menu / heading level 1 City Council Regular Meeting
 --- Item Chooser, typed: link ---
 [chooser] Item Chooser menu
-[type] Exampleville — City Council / Finalized: / 1. Variance request level 1 link / 1. Variance request level 1
+[type] Exampleville — City Council / Finalized: / 1. Variance request level 1 / 1. Variance request level 1
 [adown] 1.1 Comprehensive plan [ PDF] level 1
-[adown] 1.2 Staff report [ DOCX] level 1 link
+[adown] 1.2 Staff report [ DOCX] level 1
 [adown] 1.3 Drainage slides [ PPTX] level 1
-[adown] 1.4 Budget [ XLSX] level 1
+[adown] 1.4 Budget [ XLSX] level 1 link
 [adown] 1.5 Fees [ CSV] level 1
 [adown] 1.6 Note [ TEXT] level 1
 [adown] 1.7 Trail map [ PNG] level 1 link
@@ -447,53 +448,9 @@
 [adown] Map of the proposed trail from City Hall to the lake image
 [adown] image
 [esc] Closing Item Chooser menu / heading level 1 City Council Regular Meeting
-=== jumps: next heading ===
-[open] Safari Untitled window image
-[next] toolbar / web content
-[next] Page 1 containing Exampleville — City Council
-[in] In Page 1 containing Exampleville — City Council 26 items Exampleville — City Council
-[h] heading level 1 City Council Regular Meeting
-[h] heading level 2 Table of Contents
-[h] heading level 3 NEW BUSINESS
-[h] heading level 2 1. Variance request
-[h] heading level 3 1.1 Comprehensive plan
-[h] heading level 3 1.2 Staff report
-[h] heading level 4 Staff Report
-[h] heading level 5 Background
-[h] heading level 3 1.3 Drainage slides
-[h] heading level 4 Slide 1: Drainage project
-[h] heading level 3 1.4 Budget
-[h] heading level 4 Budget
-[h] Searching Safari / Safari not responding
-[h] Safari not responding
-=== jumps: next link ===
-[open] Safari Untitled window image / Last heading heading level 4 Budget
-[next] toolbar / web content
-[next] Page 1 containing Exampleville — City Council
-[in] In Page 1 containing Exampleville — City Council 26 items Exampleville — City Council
-[l] 1. Variance request level 1 link
-[l] actions available You are currently on a link, inside of a Page. To click this link, press Control -Option -Space. To press on the link, press Control -Option -Space. / 1.1 Comprehensive plan [ PDF] level 1 link
-[l] actions available You are currently on a link, inside of a Page. To click this link, press Control -Option -Space. To press on the link, press Control -Option -Space. / 1.2 Staff report [ DOCX] level 1 link
-[l] actions available You are currently on a link, inside of a Page. To click this link, press Control -Option -Space. To press on the link, press Control -Option -Space. / 1.3 Drainage slides [ PPTX] level 1 link
-[l] actions available You are currently on a link, inside of a Page. To click this link, press Control -Option -Space. To press on the link, press Control -Option -Space. / 1.4 Budget [ XLSX] level 1 link
-[l] actions available You are currently on a link, inside of a Page. To click this link, press Control -Option -Space. To press on the link, press Control -Option -Space. / 1.5 Fees [ CSV] level 1 link
-[l] 1.6 Note [ TEXT] level 1 link / actions available You are currently on a link, inside of a Page. To click this link, press Control -Option -Space. To press on the link, press Control -Option -Space.
-[l] 1.7 Trail map [ PNG] level 1 link
-[l] actions available You are currently on a link, inside of a Page. To click this link, press Control -Option -Space. To press on the link, press Control -Option -Space. / Open Comprehensive plan (PDF, 1 page) link
-[l] actions available You are currently on a link, inside of a Page. To click this link, press Control -Option -Space. To press on the link, press Control -Option -Space.
-[l] Searching Safari / Safari not responding
-[l] Safari not responding
-=== jumps: next picture ===
-[open] Safari Untitled window image / Last link Open Comprehensive plan (PDF, 1 page) link
-[next] toolbar / web content
-[next] Page 1 containing Exampleville — City Council
-[in] In Page 1 containing Exampleville — City Council 26 items Exampleville — City Council
-[g] Site plan showing a setback of 12 feet from Lake Street image
-[g] Photo of the flooded culvert on Oak Road image
-[g] Searching Safari / Safari not responding
-[g] Safari not responding
+(next heading, next link and next picture: not pressed)
 === table moves ===
-[open] Safari Untitled window image / Last image Photo of the flooded culvert on Oak Road image
+[open] Safari Untitled window image
 [next] toolbar / web content
 [next] Page 1 containing Exampleville — City Council
 [in] In Page 1 containing Exampleville — City Council 26 items Exampleville — City Council
@@ -504,7 +461,7 @@
 [down] Appeal
 [down] Appeal column 1, row 3
 [next] Amount$125
-[moveUp] $100
+[moveUp] Permit$100
 [moveUp] Amount
 [moveUp] Amount column 2, row 1
 [next] FeePermit
@@ -568,7 +525,7 @@
 
 ##### Chrome
 === full read-through ===
-[open] Google Chrome for Testing agenda underscore packet.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[open] Google Chrome for Testing agenda underscore packet.pdf - Google Chrome for Testing window web content
 [h] heading level 4 Exampleville — City Council
 [prev] Page 1 region
 [prev] end of banner
@@ -707,10 +664,10 @@
 [next] end of Page 9 region
 [next] end of PDF document containing 9 pages group
 === title: window chooser ===
-[open] Google Chrome for Testing agenda underscore packet.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[open] Google Chrome for Testing agenda underscore packet.pdf - Google Chrome for Testing window frame 0 has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF / Finished loading PDF Finished loading PDF Finished loading PDF
 [windows] City Council Regular Meeting — Packet (2027-03-01) - Google Chrome for Testing window 1 window 1 system dialog
 === rotor lists ===
-[open] Google Chrome for Testing agenda underscore packet.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[open] Google Chrome for Testing agenda underscore packet.pdf - Google Chrome for Testing window frame 0 has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF / Finished loading PDF Finished loading PDF Finished loading PDF
 [h] heading level 4 Exampleville — City Council
 [rotor] Links menu / On item 1. Variance request
 [adown] 1.1 Comprehensive plan [ PDF]
@@ -773,7 +730,7 @@
 
 ##### Chrome, table moves
 === table moves ===
-[wait] Google Chrome for Testing agenda underscore packet.pdf - Google Chrome for Testing window web content has keyboard focus / frame 0
+[open] Google Chrome for Testing agenda underscore packet.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
 [h] heading level 4 Exampleville — City Council
 [prev] Page 1 region
 [prev] end of banner

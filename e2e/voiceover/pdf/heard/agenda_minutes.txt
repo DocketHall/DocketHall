@@ -82,8 +82,8 @@
 [open] Safari Untitled window image
 [windows] agenda underscore minutes.pdf window 1 window 1 system dialog / web content
 === rotor lists ===
-[open] Safari Untitled window image / web content
-[next] toolbar
+[open] Safari Untitled window image
+[next] toolbar / web content
 [next] Page 1 containing MEETING MINUTES (APPROVED)
 [in] In Page 1 containing MEETING MINUTES (APPROVED) 20 items MEETING MINUTES (APPROVED)
 [h] heading level 1 City Council Regular Meeting
@@ -126,7 +126,7 @@
 
 ##### Chrome
 === full read-through ===
-[open] Google Chrome for Testing agenda underscore minutes.pdf - Google Chrome for Testing window web content has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[open] Google Chrome for Testing agenda underscore minutes.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
 [h] heading level 3 MEETING MINUTES (APPROVED)
 [prev] Page 1 region
 [prev] end of banner
@@ -153,10 +153,10 @@
 [next] end of Page 1 region
 [next] end of PDF document containing 1 page group
 === title: window chooser ===
-[open] Google Chrome for Testing agenda underscore minutes.pdf - Google Chrome for Testing window frame has keyboard focus / Finished loading PDF Finished loading PDF Finished loading PDF
+[open] Google Chrome for Testing agenda underscore minutes.pdf - Google Chrome for Testing window web content has keyboard focus
 [windows] City Council Regular Meeting — Minutes (2027-03-01) - Google Chrome for Testing window 1 window 1 system dialog
 === rotor lists ===
-[open] Google Chrome for Testing agenda underscore minutes.pdf - Google Chrome for Testing window web content has keyboard focus
+[open] Google Chrome for Testing agenda underscore minutes.pdf - Google Chrome for Testing window frame has keyboard focus
 [h] heading level 3 MEETING MINUTES (APPROVED)
 [rotor] Links menu / On item https://oakridge.example.gov/agendas/7
 [adown] https://oakridge.example.gov/agendas/7

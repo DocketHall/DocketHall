@@ -24,7 +24,8 @@
 [next] $900.00 column 7, row 2
 [out] Out of table
 [next] I hereby certify that the unpaid utility charges listed above remain delinquent and unpaid and are certified for collection with property taxes.
-[next] Signature: Date:
+[next] Signature:
+[next] Date:
 [next] City Clerk slash Utility Billing Officer
 === title: window chooser ===
 [open] Preview tax underscore roll.pdf – 1 page window document group has keyboard focus

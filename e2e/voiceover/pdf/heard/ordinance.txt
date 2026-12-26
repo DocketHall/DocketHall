@@ -1,6 +1,7 @@
 ##### Preview
 === full read-through ===
-[h] Preview ordinance.pdf – 1 page window document group has keyboard focus / heading level 1 ORDINANCE NO. 2027-02 Snow removal contract
+[open] Preview ordinance.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 ORDINANCE NO. 2027-02 Snow removal contract
 [prev] CITY OF OAKRIDGE
 --- from the top ---
 [next] heading level 1 ORDINANCE NO. 2027-02 Snow removal contract
@@ -11,7 +12,7 @@
 [next] Attest: City Clerk
 === title: window chooser ===
 [open] Preview ordinance.pdf – 1 page window document group has keyboard focus
-[windows] ordinance.pdf – 1 page window 1 window
+[windows] ordinance.pdf – 1 page window 1 window 1 system dialog
 === rotor lists ===
 [open] Preview ordinance.pdf – 1 page window document group has keyboard focus
 [h] heading level 1 ORDINANCE NO. 2027-02 Snow removal contract

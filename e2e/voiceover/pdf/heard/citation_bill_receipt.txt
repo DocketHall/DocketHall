@@ -1,6 +1,7 @@
 ##### Preview
 === full read-through ===
-[h] Preview citation underscore bill underscore receipt.pdf – 1 page window document group has keyboard focus / heading level 1 Bill
+[open] Preview citation underscore bill underscore receipt.pdf – 1 page window document group has keyboard focus
+[h] heading level 1 Bill
 [prev] 1 Town Sq · Oakridge, MN 55000 · 651-555-0100
 [prev] City of Oakridge
 --- from the top ---
@@ -8,24 +9,36 @@
 [next] heading level 1 Bill
 [next] Billing Details table No selection.
 [in] In Billing Details table No selection.column 1 of 2Reference number
-[next] column 2 of 2CIT-00004-70D75154
+[next] column 2 of 2CIT-00004-B8565DE5
 [next] column 1 of 2Type
 [next] column 2 of 2CITATION
 [next] column 1 of 2Status
 [next] column 2 of 2UNPAID
-[next] UNPAID column 2, row 3
+[next] column 1 of 2Date Issued
+[next] column 2 of 212 slash 25 slash 2026
+[next] column 1 of 2Issued To
+[next] column 2 of 2Pat Payer
+[next] column 1 of 2Service slash Property Address
+[next] column 2 of 212 Elm St
+[next] 12 Elm St column 2, row 6
 [out] Out of Billing Details table
+[next] heading level 2 Violation
+[next] Parked overnight. Elm Street side.
 [next] heading level 2 Itemized Charges
 [next] table No selection.
 [in] In table No selection. Description column 1, row 1
 [next] Amount column 2, row 1
-[next] DescriptionMunicipal Charge
+[next] DescriptionParked overnight. Elm Street side.
 [next] Amount$100.00
 [next] DescriptionTotal Billed
 [next] Amount$100.00
 [next] $100.00 column 2, row 3
 [out] Out of table
-[next] table No selection.
+[next] heading level 2 How to Pay
+[next] To pay online, go to https://oakridge.example.gov/citations and enter citation number CIT-00004-B8565DE5 with a second detail it asks for, such as your street number or last name.
+[next] To pay in person or ask how to pay by mail, contact City Hall (1 Town Sq Oakridge, MN 55000, 651-555-0100). Give citation number CIT-00004-B8565DE5.
+[next] heading level 2 How to Contest
+[next] To contest it or ask for a hearing, go to https://oakridge.example.gov/citations and enter citation number CIT-00004- B8565DE5 with a second detail it asks for, such as your street number or last name, then select Contest. Or contact City Hall (1 Town Sq Oakridge, MN 55000, 651-555-0100).
 === title: window chooser ===
 [open] Preview citation underscore bill underscore receipt.pdf – 1 page window document group has keyboard focus
 [windows] citation underscore bill underscore receipt.pdf – 1 page window 1 window 1 system dialog
@@ -33,7 +46,10 @@
 [open] Preview citation underscore bill underscore receipt.pdf – 1 page window document group has keyboard focus
 [h] heading level 1 Bill
 [rotor] Heading menu / On item 1: Bill
+[adown] 2: Violation
 [adown] 2: Itemized Charges
+[adown] 2: How to Pay
+[adown] 2: How to Contest
 [aright] Link menu / No items in Link menu
 [aright] Image menu / No items in Image menu
 [aright] Table menu / On item on page 0
@@ -50,32 +66,44 @@
 [in] In Billing Details table No selection.column 1 of 2Reference number
 [down] Type column 1, row 2
 [down] Status column 1, row 3
-[next] column 2 of 2UNPAID
+[down] Date Issued column 1, row 4
+[down] Issued To column 1, row 5
+[down] Service slash Property Address column 1, row 6
+[next] column 2 of 212 Elm St
+[moveUp] Issued ToPat Payer
+[moveUp] Date Issued12 slash 25 slash 2026
+[moveUp] StatusUNPAID
 [moveUp] TypeCITATION
-[moveUp] Reference #CIT-00004-70D75154
-[moveUp] CIT-00004-70D75154 column 2, row 1
+[moveUp] Reference #CIT-00004-B8565DE5
+[moveUp] CIT-00004-B8565DE5 column 2, row 1
 [next] column 1 of 2Type
 [down] Status column 1, row 3
-[prev] column 2 of 2CITATION
-[prev] column 1 of 2Type
-[prev] column 2 of 2CIT-00004-70D75154
-[moveUp] CIT-00004-70D75154 column 2, row 1
+[down] Date Issued column 1, row 4
+[down] Issued To column 1, row 5
+[down] Service slash Property Address column 1, row 6
+[prev] column 2 of 2Pat Payer
+[prev] column 1 of 2Issued To
+[prev] column 2 of 212 slash 25 slash 2026
+[moveUp] StatusUNPAID
+[moveUp] TypeCITATION
+[moveUp] Reference #CIT-00004-B8565DE5
+[moveUp] CIT-00004-B8565DE5 column 2, row 1
 [out] Out of Billing Details table
 --- table 2 ---
 [t] table No selection.
 [in] In table No selection. Description column 1, row 1
-[down] Municipal Charge
+[down] Parked overnight. Elm Street side.
 [down] Total Billed
 [down] Total Billed column 1, row 3
 [next] Amount$100.00
-[moveUp] Municipal Charge$100.00
+[moveUp] Parked overnight., Elm Street side.$100.00
 [moveUp] Amount
 [moveUp] Amount column 2, row 1
-[next] DescriptionMunicipal Charge
+[next] DescriptionParked overnight. Elm Street side.
 [down] Total Billed
 [down] Total Billed column 1, row 3
 [prev] Amount$100.00
-[prev] DescriptionMunicipal Charge
+[prev] DescriptionParked overnight. Elm Street side.
 [prev] Amount column 2, row 1
 [moveUp] Amount column 2, row 1
 [out] Out of table
