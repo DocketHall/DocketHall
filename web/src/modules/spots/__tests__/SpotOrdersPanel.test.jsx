@@ -343,7 +343,15 @@ describe('changing a reservation', () => {
     await openPanel([order({ payment_method: 'stripe' })]);
     press('Cancel & refund Marina A1');
     await settle();
-    expect(mockConfirm).toHaveBeenCalledWith('Cancel Marina A1 for Pat Reed and refund $40.50 to the card?');
+    expect(mockConfirm).toHaveBeenCalledWith('Cancel Marina A1 for Pat Reed and refund $40.50 to the card? pat@home.example is emailed about it, if outgoing email is set up.');
+  });
+
+  it('says to tell a buyer with no email address', async () => {
+    mockConfirm.mockResolvedValue(false);
+    await openPanel([order({ buyer_email: '' })]);
+    press('Cancel only Marina A1, without a refund');
+    await settle();
+    expect(mockConfirm).toHaveBeenCalledWith('Cancel Marina A1 for Pat Reed without a refund? No email address was given, so tell them yourself.');
   });
 
   it('cancels without a refund only after confirming, and reports a refusal', async () => {
@@ -351,7 +359,7 @@ describe('changing a reservation', () => {
     mockConfirm.mockResolvedValueOnce(false);
     press('Cancel only Marina A1, without a refund');
     await settle();
-    expect(mockConfirm).toHaveBeenCalledWith('Cancel Marina A1 for Pat Reed without a refund?');
+    expect(mockConfirm).toHaveBeenCalledWith('Cancel Marina A1 for Pat Reed without a refund? pat@home.example is emailed about it, if outgoing email is set up.');
     expect(writes()).toEqual([]);
     press('Cancel only Marina A1, without a refund');
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Only a confirmed reservation can be cancelled', expect.anything()));

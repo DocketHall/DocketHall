@@ -61,7 +61,7 @@ export default function RefundDialog({ order, booking, onRefund, onClose }: {
         <form className="form-stack" onSubmit={submit}>
           <Field label={order.payment_method === 'check' ? 'Refund check number' : 'Refund receipt number'}
             required
-            hint={`Paid by ${order.payment_method}. Give the money back yourself; this records it. The spot goes back on sale, and this cannot be undone.`}
+            hint={`Paid by ${order.payment_method}. Give the money back yourself; this records it, and emails the buyer if they gave an address. The spot goes back on sale, and this cannot be undone.`}
           >
             <input name="refund_ref" maxLength={128} value={reference} onChange={(e) => setReference(e.target.value)} />
           </Field>

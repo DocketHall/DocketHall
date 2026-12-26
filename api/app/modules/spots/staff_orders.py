@@ -235,4 +235,31 @@ def cancel_booking(booking_id: int, body: CancelIn, username: str) -> tuple[dict
         queries.set_order_state(
             conn, order_id, status="confirmed" if totals["still_booked"] else "cancelled", payment_status=payment_status
         )
-        return _load(conn, order_id), refund.cents
+        order = _load(conn, order_id)
+        _tell_cancelled(conn, order, booking_id, refund, booking["payment_method"])
+        return order, refund.cents
+
+
+def _tell_cancelled(conn: Conn, order: dict, booking_id: int, refund: Refund, method: str) -> None:
+    """Email the buyer what staff cancelled, and what became of their money and permit."""
+    if not order["buyer_email"]:
+        return
+    spot = next(b for b in order["bookings"] if b["id"] == booking_id)
+    lines = [f"City staff cancelled your reservation of {spot['map_name']} #{spot['spot_label']} ({order['order_number']})."]
+    if refund.cents:
+        amount = f"${refund.cents / 100:,.2f}"
+        lines.append(
+            f"{amount} was refunded to your card." if method == "stripe"
+            else f"A refund of {amount} was recorded, reference {refund.reference}."
+        )
+    else:
+        lines.append("No refund was made. Contact City Hall with any questions.")
+    if spot["permit_id"]:
+        lines.append("The permit that came with this spot is revoked.")
+    send_direct_email(
+        [order["buyer_email"]],
+        f"[DocketHall] Reservation cancelled: {order['order_number']}",
+        "\n\n".join(lines),
+        link_path=spot_order_page(conn, order["id"]),
+        conn=conn,
+    )
