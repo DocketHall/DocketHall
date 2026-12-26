@@ -60,3 +60,17 @@ it('does not promise FAQs on the home page or in the menu', () => {
     expect(`${words.label} ${words.description}`).not.toContain('FAQ');
   }
 });
+
+it('says so when the address names a part it does not have, and still shows the directory', async () => {
+  serve([FAQ]);
+  render(<DirectoryPublicTab initialItemId="none" />);
+  expect(await screen.findByText('That part of the directory was not found.')).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+it('knows its own parts', async () => {
+  serve([FAQ]);
+  render(<DirectoryPublicTab initialItemId="resources" />);
+  await screen.findByRole('button', { name: 'FAQs (1)' });
+  expect(screen.queryByText(/was not found/)).toBeNull();
+});

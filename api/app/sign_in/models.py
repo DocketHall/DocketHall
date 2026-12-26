@@ -45,9 +45,13 @@ class PasswordResetRequestOut(PublicAnswer):
 
 
 class PasswordResetCheckOut(PublicAnswer):
-    """Whether a reset link still works, and nothing about the account it is for. ``problem`` is empty when it does."""
+    """Whether a reset link still works, and nothing else about the account it is for. ``problem`` is empty when it does.
+
+    ``min_length`` is how long the new password must be, for a link that works.
+    """
 
     problem: str
+    min_length: int = 0
 
 
 class PasswordResetConfirmOut(PublicAnswer):

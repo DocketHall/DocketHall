@@ -25,7 +25,7 @@ You need to be able to open that email address.
 3. Enter your **Username or Email Address**.
 4. Select **Send Reset Link**.
 5. Open the email and its link within 30 minutes.
-6. Enter your new password twice. It needs at least 8 characters.
+6. Enter your new password twice. The page says how long it must be: at least 8 characters, or 12 for city staff.
 7. Select **Save New Password**, then sign in.
 
 ## What happens next

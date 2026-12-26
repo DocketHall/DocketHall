@@ -27,6 +27,7 @@ import LoadError from '../../core/LoadError.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import RowActions from '../../core/RowActions.jsx';
+import { requestToEdit } from './recordFields.js';
 import { confirmFileToSend } from './confirmFileToSend.js';
 import type { useToast } from '../../core/toast.jsx';
 import type { useRecordLists } from './useRecordLists.js';
@@ -169,14 +170,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                             type="button"
                             className="btn sm"
                             aria-label={`Edit FOIA request ${fr.request_number}`}
-                            onClick={() => setEditingFoia({
-                              id: fr.id,
-                              request_number: fr.request_number,
-                              assigned_to: fr.assigned_to || '',
-                              due_date: fr.due_date || '',
-                              fee_estimate: fr.fee_estimate || '',
-                              response_notes: fr.response_notes || '',
-                            })}
+                            onClick={() => setEditingFoia(requestToEdit(fr))}
                           >
                             Edit
                           </button>

@@ -18,6 +18,7 @@
 import React from 'react';
 import EmptyState from '../../../core/EmptyState.jsx';
 import { redundantCodeHidden, withChapter } from './format.js';
+import NotFoundNote from '../../../core/NotFoundNote.jsx';
 import LoadError from '../../../core/LoadError.jsx';
 import type { CodeChapter, OpenSection, PageHeadingProps } from '../types.js';
 
@@ -74,6 +75,7 @@ function ChapterCard({ chapter: ch, openChapter, openSection }: ChapterCardProps
 
 interface OverviewViewProps extends PageHeadingProps {
   cityTitle: string;
+  notFound: boolean;
   loading: boolean;
   loadFailed: boolean;
   loadCode: () => void;
@@ -86,6 +88,7 @@ export default function OverviewView({
   ReaderHeading,
   headingRef,
   cityTitle,
+  notFound,
   loading,
   loadFailed,
   loadCode,
@@ -104,6 +107,7 @@ export default function OverviewView({
         </p>
       </div>
 
+      {notFound && <NotFoundNote what="part of the City Code" />}
       {loading ? (
         <p className="muted" role="status">Loading Code of Ordinances…</p>
       ) : loadFailed ? (

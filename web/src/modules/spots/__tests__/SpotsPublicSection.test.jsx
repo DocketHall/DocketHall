@@ -350,6 +350,20 @@ describe('reserving spots, step by step', () => {
     expect(screen.getByText(/the longest that spots can be held/)).toBeInTheDocument();
   });
 
+  it('no longer says when the hold ends once the buyer pays later', async () => {
+    const paying = { ...season, pay_later_days: 14 };
+    const order = heldOrder({ period: paying, details_complete: true });
+    await resume({
+      'POST /extend': order,
+      'POST /pay-later': { ...order, status: 'awaiting_payment', pay_by: '2031-03-08' },
+    }, order);
+    press('Give me more time');
+    await waitFor(() => expect(spoken('polite')).toMatch(/Your spots are now held until/), { timeout: 3000 });
+    fireEvent.click(await screen.findByRole('button', { name: /^I will pay \$80\.00 by check/ }));
+    expect(await screen.findByText(/by 8 Mar 2031/)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/held (for you )?until/i);
+  });
+
   it('keeps what was typed when the time runs out, and selects the same spots again', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const { table } = await resume();

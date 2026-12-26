@@ -312,12 +312,13 @@ def test_the_contact_of_a_contest_is_for_staff_and_opens_nothing(admin_client, a
 def test_staff_are_emailed_about_a_contest(admin_client, anon_client, monkeypatch):
     sent = []
     monkeypatch.setattr("app.mail.send_notification_email", lambda *a, **k: sent.append((a, k["link_path"], k["conn"] is not None)))
-    ref = make_bill(admin_client)["reference_number"]
+    bill = make_bill(admin_client)
+    ref = bill["reference_number"]
     ok(anon_client.post(CONTEST, json={
         "reference_number": ref, "verify": "payer", "reason": "Not my car", "contact_email": "pat@example.com", "contact_phone": "651-555-0100",
     }))
     message = ("citations_contested", f"[DocketHall] Citation Contested: {ref}", f"Citation {ref} was contested online.\nReason: Not my car\nReply to: pat@example.com, 651-555-0100")
-    assert sent == [(message, "/app#citations-manage", True)]
+    assert sent == [(message, f"/app#citations-manage/contests?edit=contest-{bill['id']}", True)]
 
 
 @pytest.mark.parametrize("off", ["module", "switch"])

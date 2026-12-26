@@ -31,6 +31,7 @@ const MARK = <span aria-hidden="true"> *</span>;
 
 export default function AuthFields({
   mode,
+  minLength,
   identifier,
   setIdentifier,
   password,
@@ -51,6 +52,8 @@ export default function AuthFields({
   setTotpCode,
 }: FieldProps & {
   mode: AuthMode;
+  /** How long a new password must be. */
+  minLength: number;
   needsCode: boolean;
   totpRef: RefObject<HTMLInputElement | null>;
 }) {
@@ -72,12 +75,12 @@ export default function AuthFields({
       ) : mode === 'reset' ? (
         <>
           <div className="field">
-            <label htmlFor="auth-new-pw">New Password (at least 8 characters){MARK}</label>
+            <label htmlFor="auth-new-pw">New Password (at least {minLength} characters){MARK}</label>
             <input
               id="auth-new-pw"
               type="password"
               required
-              minLength={8}
+              minLength={minLength}
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -89,7 +92,7 @@ export default function AuthFields({
               id="auth-confirm-pw"
               type="password"
               required
-              minLength={8}
+              minLength={minLength}
               autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}

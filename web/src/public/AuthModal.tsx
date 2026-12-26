@@ -26,7 +26,7 @@ import { publicData } from '../core/publicRequest.js';
 import AuthFields from './AuthFields.jsx';
 import AuthStepLinks from './AuthStepLinks.jsx';
 import { DemoSignIn, MicrosoftSignIn } from './AuthOtherSignIns.jsx';
-import { confirmPasswordReset, requestPasswordReset, resetLinkProblem, signInOrRegister } from './authRequests.js';
+import { confirmPasswordReset, MIN_PASSWORD_LENGTH, requestPasswordReset, checkResetLink, signInOrRegister } from './authRequests.js';
 import type { ApiError } from '../core/api.js';
 import type { AuthMode } from './types.js';
 
@@ -64,6 +64,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
   const [info, setInfo] = useState('');
   const [error, setError] = useState<string | ApiError>('');
   const [busy, setBusy] = useState(false);
+  const [minLength, setMinLength] = useState(MIN_PASSWORD_LENGTH);
   const [checkingLink, setCheckingLink] = useState(Boolean(initialResetToken));
   const [needsCode, setNeedsCode] = useState(false);
   const [totpCode, setTotpCode] = useState('');
@@ -99,8 +100,9 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
     setCheckingLink(Boolean(open && initialResetToken));
     if (!open || !initialResetToken) return undefined;
     let gone = false;
-    resetLinkProblem(initialResetToken).then((problem) => {
+    checkResetLink(initialResetToken).then(({ problem, minLength }) => {
       if (gone) return;
+      setMinLength(minLength);
       setCheckingLink(false);
       if (!problem) return;
       // Straight to where they can ask for another one.
@@ -159,6 +161,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
       {checkingLink && mode === 'reset' ? <p role="status">Checking your link…</p> : <form ref={formRef} onSubmit={handleSubmit}>
         <AuthFields
           mode={mode}
+          minLength={minLength}
           identifier={identifier}
           setIdentifier={setIdentifier}
           password={password}

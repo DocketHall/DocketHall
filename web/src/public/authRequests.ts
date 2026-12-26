@@ -21,6 +21,9 @@ import { ApiError, clearClientSessionCaches, formatApiError } from '../core/api.
 import { publicData, publicRequest } from '../core/publicRequest.js';
 import type { AuthMode } from './types.js';
 
+/** What every account needs. Staff need more, which the server says for the link they opened. */
+export const MIN_PASSWORD_LENGTH = 8;
+
 type Setter<T> = (value: T) => void;
 
 /** How a step reports what happened. */
@@ -44,15 +47,15 @@ export async function requestPasswordReset(identifier: string, { setError, setIn
 }
 
 /**
- * Why an emailed link no longer works, or "". Also "" when it could not be checked: the server checks the link again
- * when a password is sent.
+ * Why an emailed link no longer works, or "", and how long the new password must be. The problem is also "" when the
+ * link could not be checked: the server checks it again when a password is sent.
  */
-export async function resetLinkProblem(token: string): Promise<string> {
+export async function checkResetLink(token: string): Promise<{ problem: string; minLength: number }> {
   try {
     const answer = await publicData('/api/password-reset/check', {}, { method: 'POST', credentials: 'same-origin', json: { token } });
-    return answer?.problem || '';
+    return { problem: answer?.problem || '', minLength: answer?.min_length || MIN_PASSWORD_LENGTH };
   } catch {
-    return '';
+    return { problem: '', minLength: MIN_PASSWORD_LENGTH };
   }
 }
 

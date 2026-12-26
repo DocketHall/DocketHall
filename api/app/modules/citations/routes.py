@@ -69,7 +69,7 @@ def contest_public_citation(body: ContestCitationIn, request: Request):
             "citations_contested",
             f"[DocketHall] Citation Contested: {ref}",
             f"Citation {ref} was contested online.\nReason: {reason}\nReply to: {contact}",
-            link_path="/app#citations-manage",
+            link_path=f"/app#citations-manage/contests?edit=contest-{row['id']}",
             conn=conn,
         )
         held = bool(body.contact_email) and not check_public_confirm_email_rate_limit(body.contact_email, "citation_contest")

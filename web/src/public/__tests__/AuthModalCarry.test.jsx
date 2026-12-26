@@ -47,7 +47,7 @@ const withResetLink = (check) => {
     : { ok: true, status: 200, json: async () => ({}) }));
   render(<AuthModal open initialResetToken="abc" nextUrl="/app" reason="" onClose={() => {}} />);
 };
-const answer = (problem) => async () => ({ ok: true, status: 200, json: async () => ({ problem }) });
+const answer = (problem, more = {}) => async () => ({ ok: true, status: 200, json: async () => ({ problem, ...more }) });
 
 it('says that a used link was used before anyone types a password, and offers a new one', async () => {
   withResetLink(answer('This password reset link has already been used.'));
@@ -95,4 +95,10 @@ it('asks for a name when creating an account, and sends it', async () => {
   expect(screen.getByLabelText(/^First Name/)).toHaveAttribute('aria-invalid', 'true');
   const [, sent] = globalThis.fetch.mock.calls.find(([path]) => path === '/api/register');
   expect(JSON.parse(sent.body)).toEqual({ first_name: 'Pat', last_name: 'Lee', email: 'pat@example.com', password: 'A-long-password-1' });
+});
+
+it('says how long the password must be for the account that the link is for', async () => {
+  withResetLink(answer('', { min_length: 12 }));
+  expect(await screen.findByLabelText(/^New Password \(at least 12 characters\)/)).toHaveAttribute('minlength', '12');
+  expect(screen.getByLabelText(/^Confirm New Password/)).toHaveAttribute('minlength', '12');
 });

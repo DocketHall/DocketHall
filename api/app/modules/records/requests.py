@@ -92,7 +92,7 @@ def submit_request(body: FoiaRequestIn, request: Request) -> dict:
                 "records_foia",
                 f"[DocketHall] New FOIA Request {full['request_number']}: {subj}",
                 f"Requester: {name or 'No name given'} ({body.requester_email.strip() or body.requester_phone.strip() or 'no contact details'})\nDue: {in_words(due)}\n\n{body.description.strip()}",
-                link_path="/app#records-repo/foia",
+                link_path=f"/app#records-repo/foia?edit=request-{req_id}",
                 conn=conn,
             )
         held = _acknowledge(full, conn=conn)
@@ -116,7 +116,7 @@ def _acknowledge(row: Row, *, conn: Conn) -> bool:
             f"Hello,\n\nThe city received your public records request. Its number is {row['request_number']}, "
             f"and a response is due by {in_words(row['due_date'])}.\n\n"
             "Keep this number: it is how you check on the request. We email you when it is answered.",
-            link_path="/#records",
+            link_path=f"/#records/{row['request_number']}",
             conn=conn,
         )
     return held

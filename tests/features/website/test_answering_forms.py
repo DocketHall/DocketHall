@@ -65,11 +65,12 @@ def refused(client, form, answers, message, *fields, **sender):
 
 
 @pytest.fixture()
-def mail(api_client):
+def mail(api_client, monkeypatch):
     """Outgoing mail is set up and staff are told of new answers. Returns a function that reads what waits to be sent."""
     from app.crypto import decrypt_secret
     from app.db import pool
 
+    monkeypatch.setenv("APP_BASE_URL", "https://city.example")
     mail_settings()
     # Staff are told once in five minutes for each form number, and an earlier test may have used the same one.
     sql("SELECT setval('city_forms_id_seq', %s)", secrets.randbelow(10**9) + 10**6)
@@ -305,6 +306,9 @@ def test_staff_the_city_and_the_sender_are_told(admin_client, anon_client, mail)
     staff, city, sender = mail()
     assert staff[:2] == ("desk@example.com", "[DocketHall] New Submission: Survey")
     assert "A new response was submitted for 'Survey' by Pat." in staff[2]
+    for text in (staff[2], city[2]):
+        assert f"https://city.example/app#forms-manage/{form}/submissions" in text
+    assert f"https://city.example/#forms/{form}" in sender[2]
     assert city[:2] == ("a@example.com, b@example.com", f"[DocketHall] Form Submission: Survey (#{number})")
     assert "\n".join([
         "Form: Survey", f"Submission ID: #{number}", "Submitted By: Pat (pat@example.com)", "", "Responses:",

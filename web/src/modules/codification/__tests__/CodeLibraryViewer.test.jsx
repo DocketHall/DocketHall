@@ -64,6 +64,25 @@ describe('public City Code reader', () => {
   });
 
   it.each([
+    [true, '/code/999'], [true, '/code?sec=999'], [true, '/code?ch=999'], [false, '/codification/999'],
+  ])('says that what the address names was not found (standalone %s, %s)', async (standalone, url) => {
+    window.history.replaceState(null, '', url);
+    render(<CodeLibraryViewer standalone={standalone} />);
+    expect(await screen.findByText('That part of the City Code was not found.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /§ 101 Purpose/ }));
+    await sectionHeading('101');
+    expect(window.location.pathname + window.location.search).toBe(standalone ? '/code?sec=101' : '/codification/101');
+    fireEvent.click(screen.getAllByRole('button', { name: /Code/ })[0]);
+    expect(screen.queryByText(/was not found/)).toBeNull();
+  });
+
+  it('opens a section named after /code/', async () => {
+    window.history.replaceState(null, '', '/code/101');
+    render(<CodeLibraryViewer standalone />);
+    await sectionHeading('101');
+  });
+
+  it.each([
     ['one section', '/code?sec=102'],
     ['the whole chapter', '/code?ch=1XX'],
   ])('marks text that is not in effect yet (%s)', async (_view, url) => {

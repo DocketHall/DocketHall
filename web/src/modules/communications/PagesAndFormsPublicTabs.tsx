@@ -28,11 +28,12 @@ import { useViewFocus } from '../../core/useViewFocus.js';
 import { countFound, useResultAnnouncement } from '../../public/useResultAnnouncement.js';
 import CustomFieldsRenderer, { answersFromContact, contactFromAnswers } from '../../core/CustomFieldsRenderer.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import NotFoundNote from '../../core/NotFoundNote.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
 import RichTextContent from '../../core/RichTextContent.jsx';
-import { isExternalHttpUrl, safeHttpUrl } from '../../core/safeUrl.js';
 import { publicJson } from '../../public/publicJson.js';
+import QuickLinks from './pages/QuickLinks.jsx';
 import AccessibilityResults from './pages/AccessibilityResults.jsx';
 import type { Dispatch, FormEvent, RefObject, SetStateAction } from 'react';
 import type { UserPayload } from '../../core/types.js';
@@ -43,33 +44,6 @@ interface TabProps {
   me?: Partial<UserPayload> | null;
   initialItemId?: string;
   onItemChange?: (itemId: string) => void;
-}
-
-function QuickLinks({ links }: { links: QuickLink[] }) {
-  return (
-    <div className="card">
-      <h2 className="gap-below flush-top">Quick Links</h2>
-      <div className="card-grid">
-        {links.map((l) => {
-          const safeUrl = safeHttpUrl(l.url) || '#';
-          const isExternal = isExternalHttpUrl(safeUrl);
-          return (
-            <a
-              key={l.id}
-              href={safeUrl}
-              target={isExternal ? '_blank' : undefined}
-              rel={isExternal ? 'noreferrer' : undefined}
-              className="surface item"
-            >
-              <strong className="text-accent">{l.label} <span aria-hidden="true">&rarr;</span></strong>
-              {l.description && <div className="muted small-text gap-above-sm">{l.description}</div>}
-              {isExternal && <span className="sr-only"> (opens in new tab)</span>}
-            </a>
-          );
-        })}
-      </div>
-    </div>
-  );
 }
 
 function PageCard({ page: p, isOpen, onToggle }: { page: PublicPage; isOpen: boolean; onToggle: () => void }) {
@@ -238,11 +212,11 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }: 
 
         {!loading && !loadError && !q.trim() && initialItemId
           && !data.pages.some((p) => p.slug === initialItemId || String(p.id) === String(initialItemId)) && (
-          <p role="status">
-            {initialItemId === 'accessibility-statement'
-              ? 'The city has not published its accessibility statement yet. If you need help using this site, or a document in another format, please contact City Hall.'
-              : 'That page is not available. It may have been moved or removed.'}
-          </p>
+          initialItemId === 'accessibility-statement' ? (
+            <p role="status">
+              The city has not published its accessibility statement yet. If you need help using this site, or a document in another format, please contact City Hall.
+            </p>
+          ) : <NotFoundNote what="page" />
         )}
 
         {initialItemId === 'accessibility-statement' && (
@@ -575,6 +549,9 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
         <p className="muted gap-below flush-top">
           Submit city applications, data requests, and vote in community polls.
         </p>
+        {initialItemId && !loading && !loadError && !forms.some((f) => String(f.id) === initialItemId) && (
+          <NotFoundNote what="form" />
+        )}
         <FormList loading={loading} loadError={loadError} forms={forms} activeFormId={activeFormId} onRetry={loadForms} onOpen={openForm} />
       </div>
 

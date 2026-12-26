@@ -24,6 +24,7 @@ import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import CitationHearingQueue from './CitationHearingQueue.jsx';
+import { useEditAddress } from '../../core/useEditAddress.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import CitationHearingReview from './CitationHearingReview.jsx';
 import type { CitationBill, Thrown } from './types.js';
@@ -102,6 +103,9 @@ export default function CitationsContestsTab() {
     setResolutionNotes(c.dispute_status === 'contested' ? '' : c.dispute_notes || '');
     setAdjustedAmount(centsToAmount(amountToCents(c.amount_due)));
   }
+
+  // The email about a contest leads to ?edit=contest-<id>.
+  useEditAddress('contest', { rows: citations, editingId: reviewing?.id, open: openReview, close: () => setReviewing(null) });
 
   async function resolveContest(outcome: CitationBill['dispute_status']) {
     if (!reviewing) return;

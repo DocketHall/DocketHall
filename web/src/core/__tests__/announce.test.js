@@ -108,3 +108,18 @@ it('waits until the focus has rested, as after a confirmation closes', () => {
   expect(lines()).toEqual(['Request received']);
   button.remove();
 });
+
+it('takes back what it said on a topic once that is no longer true', () => {
+  announce('Held until 15:16', { topic: 'hold' });
+  announce('Saved');
+  vi.advanceTimersByTime(1500);
+  announce('', { topic: 'hold' });
+  expect(lines()).toEqual(['Saved']);
+});
+
+it('leaves messages without a topic alone when there is nothing to say', () => {
+  announce('Saved');
+  vi.advanceTimersByTime(1500);
+  announce('');
+  expect(lines()).toEqual(['Saved']);
+});

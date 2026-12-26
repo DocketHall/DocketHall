@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 from .. import audit, mail, rate_limit, tenancy, user_queries
 from ..auth import session_queries
 from ..auth.config import require_not_demo_mode, session_token_hash
-from ..auth.passwords import hash_password, validate_password_strength
+from ..auth.passwords import hash_password, min_password_length, validate_password_strength
 from ..auth.sessions import current_user
 from ..db import pool
 from ..rows import Conn, Row
@@ -183,14 +183,16 @@ def check_password_reset_link(body: PasswordResetCheckIn):
     require_not_demo_mode("Password reset")
     with pool.connection() as conn:
         row = conn.execute(
-            "SELECT t.used_at IS NOT NULL AS used, t.expires_at > now() AND u.is_active "
+            "SELECT u.role, t.used_at IS NOT NULL AS used, t.expires_at > now() AND u.is_active "
             "AND (t.email = '' OR LOWER(BTRIM(t.email)) = LOWER(BTRIM(u.email))) AS works "
             "FROM password_reset_tokens t JOIN users u ON u.id = t.user_id WHERE t.token_hash = %s",
             (session_token_hash(body.token.strip()),),
         ).fetchone()
     if row and row["used"]:
         return {"problem": "This password reset link has already been used."}
-    return {"problem": "" if row and row["works"] else "This password reset link has expired or no longer works."}
+    if not row or not row["works"]:
+        return {"problem": "This password reset link has expired or no longer works."}
+    return {"problem": "", "min_length": min_password_length(row["role"])}
 
 
 @router.post("/password-reset/confirm", response_model=PasswordResetConfirmOut, response_model_exclude_unset=True)

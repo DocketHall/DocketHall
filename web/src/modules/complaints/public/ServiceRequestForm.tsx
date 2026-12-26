@@ -27,6 +27,7 @@ import type { Resident } from '../types.js';
 import type { ChangeEvent } from 'react';
 import type { useServiceRequest } from './useServiceRequest.js';
 import { receiptNote } from '../../../core/receiptNote.js';
+import { useLinkedHeading } from '../../../core/useLinkedHeading.js';
 
 type Service = ReturnType<typeof useServiceRequest>;
 
@@ -41,11 +42,12 @@ const CATEGORIES = [
 
 /** Its own form, so that Enter in the number box checks the status and never files a request. */
 function ServiceRequestTracker({ service }: { service: Service }) {
-  const { woLookupNum, setWoLookupNum, woLookupRes, woLookupErr, woLookupBusy, lookUpRequest } = service;
+  const { woLookupNum, setWoLookupNum, woLookupRes, woLookupErr, woLookupBusy, lookUpRequest, linkedNumber } = service;
+  const heading = useLinkedHeading(linkedNumber);
 
   return (
     <form className="card form-stack" onSubmit={lookUpRequest} noValidate>
-      <h2>Check on a 311 request</h2>
+      <h2 ref={heading} tabIndex={-1}>Check on a 311 request</h2>
       <Field label="Track 311 Work Order #" hint="The number you were given when you sent the request, such as WO-2026-0001-1A2B3C4D.">
         <input id="pub-311-track" name="work_order_number" autoComplete="off" spellCheck={false} maxLength={64} value={woLookupNum} onChange={(e) => setWoLookupNum(e.target.value)} />
       </Field>
