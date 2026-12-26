@@ -38,7 +38,7 @@ def make_page(admin):
 
 
 def make_form(admin):
-    return f"/forms/{ok(admin.post('/api/forms', json={'title': WORD}), 201)['id']}"
+    return f"/forms/{ok(admin.post('/api/forms', json={'title': WORD, 'fields': [{'label': 'Note'}]}), 201)['id']}"
 
 
 def make_record(admin):

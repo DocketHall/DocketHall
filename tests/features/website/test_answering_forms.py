@@ -40,7 +40,7 @@ ANSWERS = {
 
 
 def make_form(admin, *fields, **over):
-    return ok(admin.post("/api/forms", json={"title": "Survey", "fields": list(fields), **over}), 201)["id"]
+    return ok(admin.post("/api/forms", json={"title": "Survey", "fields": list(fields) or [{"label": "Note"}], **over}), 201)["id"]
 
 
 def answer(client, form, answers=None, **sender):
@@ -390,3 +390,28 @@ def test_a_sender_who_has_had_enough_confirmations_gets_no_more(admin_client, an
     ok(answer(anon_client, form, ANSWERS, submitter_name="Pat", submitter_email="pat@example.com"), 201)
     assert [to for to, _, _ in mail()] == ["desk@example.com"]
     rate_limit.rate_limiter.reset()
+
+
+@pytest.mark.parametrize(("fields", "message"), [
+    ([], "Add a question before publishing, or uncheck Published on Public Portal"),
+    ([{"label": "Pick", "type": "select", "required": True}], "'Pick' has no options to choose from. Add an option, or remove the question"),
+    ([{"label": "Note"}, {"label": "Which", "type": "radio", "options": ["  "]}],
+     "'Which' has no options to choose from. Add an option, or remove the question"),
+])
+@pytest.mark.parametrize("kind", ["form", "poll"])
+def test_a_form_nobody_could_fill_in_is_not_published(admin_client, fields, message, kind):
+    res = admin_client.post("/api/forms", json={"title": "Empty", "form_kind": kind, "fields": fields})
+    assert (res.status_code, res.json()["detail"]) == (400, message)
+    draft = ok(admin_client.post("/api/forms", json={"title": "Empty", "fields": fields, "is_public": False}), 201)["id"]
+    res = admin_client.patch(f"/api/forms/{draft}", json={"is_public": True, "title": "Changed"})
+    assert (res.status_code, res.json()["detail"]) == (400, message)
+    kept = next(f for f in ok(admin_client.get("/api/forms")) if f["id"] == draft)
+    assert (kept["is_public"], kept["title"]) == (False, "Empty")
+    ok(admin_client.patch(f"/api/forms/{draft}", json={"title": "Still a draft"}))
+
+
+def test_a_published_form_cannot_lose_all_its_questions(admin_client):
+    form = make_form(admin_client)
+    res = admin_client.patch(f"/api/forms/{form}", json={"fields": []})
+    assert res.status_code == 400
+    ok(admin_client.patch(f"/api/forms/{form}", json={"fields": [], "is_public": False}))
