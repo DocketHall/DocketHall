@@ -19,9 +19,13 @@ Callers check permission and that the agenda may be changed, and own the transac
 """
 from __future__ import annotations
 
+from datetime import date
+
 from fastapi import HTTPException
 
+from ...offers import FacilityRentals
 from ...pdf_accessibility import companions as pdf_companions
+from ...registry import find_offer
 from ...rows import Conn, Row
 from . import helpers, queries
 
@@ -64,3 +68,18 @@ def loaded_agenda(conn: Conn, agenda_id: int) -> dict:
     if agenda is None:
         raise HTTPException(status_code=404, detail="Agenda not found")
     return agenda
+
+
+def rental_warning(conn: Conn, day: date | None, meeting_time: str) -> str:
+    """What to tell staff when a meeting takes a place that is rented then. "" when nothing is.
+
+    With no Meeting Location set the meeting could be anywhere, so every rental that day is named.
+    """
+    rentals = find_offer(FacilityRentals)
+    if not rentals or not day:  # harmless: without reservations there is nothing to overlap, and no day matches none
+        return ""
+    where = helpers.load_preferences(conn)["meeting_location"]
+    if where.strip():
+        return "; ".join(rentals.overlapping(conn, where, day, meeting_time, ""))
+    found = "; ".join(rentals.that_day(conn, day))
+    return f"{found}, and no Meeting Location is set in the agenda preferences" if found else ""

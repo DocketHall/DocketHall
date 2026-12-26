@@ -58,6 +58,17 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
     if (agreed) await patchReservation(r, { status }, `${r.reservation_number} ${status}`);
   }
 
+  // A clash that staff can still approve is shown once more, at the moment of approving.
+  async function approve() {
+    if (r.city_conflict && !(await confirmAction({
+      title: `Approve reservation ${r.reservation_number}?`,
+      message: r.city_conflict,
+      confirmLabel: 'Approve Reservation',
+      cancelLabel: 'Go Back',
+    }))) return;
+    await patchReservation(r, { status: 'approved' }, `${r.reservation_number} approved`);
+  }
+
   return (
     <tr>
       <td><strong>{r.reservation_number}</strong></td>
@@ -116,7 +127,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
               data-focus-key={`res-approve-${r.id}`}
               data-focus-group="res-approve"
               busy={busyResId === r.id}
-              onClick={() => patchReservation(r, { status: 'approved' }, `${r.reservation_number} approved`)}
+              onClick={approve}
             >
               Approve
             </BusyButton>

@@ -21,6 +21,7 @@ import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { announce } from '../../../core/announce.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
+import { useRentalWarning } from '../rentalWarning.js';
 import type useMeetingDetails from './useMeetingDetails.js';
 import type { Agenda, UpdateAgenda } from '../types.js';
 
@@ -37,6 +38,7 @@ export default function MeetingDetailsForm({
   agenda, setAgenda, details, changed, setDetails, markSaved, busy, setBusy,
   saveMsg, setSaveMsg, changeCaptions, bodyOpts, unreadableTime,
 }: MeetingDetailsFormProps) {
+  const warnOfRental = useRentalWarning();
   return (
     <form
       data-no-unsaved // AgendaDetailPage declares these
@@ -60,7 +62,9 @@ export default function MeetingDetailsForm({
         setSaveMsg({ text: '', isError: false });
         setBusy(true);
         try {
-          setAgenda(await api(`/api/agendas/${agenda.id}`, { method: 'PATCH', body: JSON.stringify(payload) }));
+          const saved = await api(`/api/agendas/${agenda.id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+          setAgenda(saved);
+          warnOfRental(saved);
           markSaved(changed);
           setSaveMsg({ text: 'Saved.', isError: false });
           announce('Meeting details saved');

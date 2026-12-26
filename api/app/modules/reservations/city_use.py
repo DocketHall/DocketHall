@@ -12,7 +12,7 @@ import re
 from ...civic_time import parse_clock
 from ...offers import CityGathering, CityGatherings, FacilityRentals
 from ...registry import find_offers
-from ...rows import Conn
+from ...rows import Conn, Row
 from . import queries
 
 # How long a meeting with no end time is taken to last.
@@ -66,10 +66,40 @@ def gathering_during(
     """A meeting or event at the facility during these hours of this day."""
     asked = span(start_time, end_time) if rental_mode == "hourly" else (0, _DAY)
     for source in find_offers(CityGatherings):
-        for gathering in source.on(conn, day):
+        for gathering in source.between(conn, day, day):
             if is_at(gathering.location, facility_name) and _overlap(asked, span(gathering.start_time, gathering.end_time)):
                 return gathering
     return None
+
+
+def _gatherings(conn: Conn, first: date, last: date | None) -> list[CityGathering]:
+    return [gathering for source in find_offers(CityGatherings) for gathering in source.between(conn, first, last)]
+
+
+def unplaced_meetings(conn: Conn, first: date, last: date | None = None) -> list[CityGathering]:
+    """Council and board meetings that could be anywhere, because no Meeting Location is set."""
+    return [g for g in _gatherings(conn, first, last) if g.meeting and not g.location.strip()]
+
+
+def city_slots(conn: Conn, facilities: list[Row], first: date, last: date | None = None) -> list[dict]:
+    """The hours the city takes of these facilities, as booked slots that do not say what for."""
+    gatherings = _gatherings(conn, first, last)
+    slots = []
+    for facility in facilities:
+        for gathering in gatherings:
+            if not is_at(gathering.location, facility["name"]):
+                continue
+            start, end = span(gathering.start_time, gathering.end_time)
+            whole = (start, end) == (0, _DAY)
+            slots.append({
+                "facility_id": facility["id"],
+                "event_date": gathering.day.isoformat(),
+                "rental_mode": "full_day" if whole else "hourly",
+                "start_time": "" if whole else _clock(start),
+                # Screens have no 24:00, so midnight is the last minute of the day.
+                "end_time": "" if whole else _clock(min(end, _DAY - 1)),
+            })
+    return slots
 
 
 def overlapping_rentals(conn: Conn, location: str, day: date, start_time: str, end_time: str) -> list[str]:
@@ -83,4 +113,8 @@ def overlapping_rentals(conn: Conn, location: str, day: date, start_time: str, e
     return found
 
 
-FACILITY_RENTALS = FacilityRentals(overlapping=overlapping_rentals)
+def rentals_that_day(conn: Conn, day: date) -> list[str]:
+    return [f"{r['facility_name']} is rented that day ({r['reservation_number']})" for r in queries.approved_rentals_on(conn, day)]
+
+
+FACILITY_RENTALS = FacilityRentals(overlapping=overlapping_rentals, that_day=rentals_that_day)

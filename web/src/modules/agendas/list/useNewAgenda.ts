@@ -17,6 +17,7 @@
 
 import { useState } from 'react';
 import { api } from '../../../core/api.js';
+import { useRentalWarning } from '../rentalWarning.js';
 import type { FormEvent } from 'react';
 
 /** The New Agenda form's fields, kept while the person looks at other tabs. */
@@ -30,6 +31,7 @@ export default function useNewAgenda(onNavigate: (hash: string) => void) {
   const [templateId, setTemplateId] = useState('');
   const [formErr, setFormErr] = useState<Error | null>(null);
   const [creating, setCreating] = useState(false);
+  const warnOfRental = useRentalWarning();
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
@@ -50,6 +52,7 @@ export default function useNewAgenda(onNavigate: (hash: string) => void) {
       setTitle('');
       setMeetingDate('');
       setTemplateId('');
+      warnOfRental(created);
       onNavigate(`#agendas/${created.id}`);
     } catch (err) {
       // What a failed request or upload throws is an Error.

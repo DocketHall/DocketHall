@@ -448,17 +448,21 @@ def find_public_meeting(conn: Conn, meeting_id: int) -> PublicMeeting | None:
 PUBLIC_MEETINGS = PublicMeetings(between=public_meetings_between, find=find_public_meeting)
 
 
-def gatherings_on(conn: Conn, day: date) -> list[CityGathering]:
-    """Meetings that day, published or not, at the usual meeting place from the agenda preferences."""
+def gatherings_between(conn: Conn, first: date, last: date | None) -> list[CityGathering]:
+    """Meetings in those days, published or not, at the usual meeting place from the agenda preferences."""
     rows = conn.execute(
-        "SELECT a.title, p.meeting_location, a.meeting_time FROM agendas a JOIN agenda_preferences p ON p.id = 1 "
-        "WHERE a.meeting_date = %s ORDER BY a.id",
-        (day,),
+        "SELECT a.title, p.meeting_location, a.meeting_time, a.meeting_date FROM agendas a "
+        "JOIN agenda_preferences p ON p.id = 1 "
+        "WHERE a.meeting_date >= %s AND a.meeting_date <= COALESCE(%s::date, 'infinity') ORDER BY a.meeting_date, a.id",
+        (first, last),
     ).fetchall()
-    return [CityGathering(r["title"], r["meeting_location"], r["meeting_time"], "") for r in rows]
+    return [
+        CityGathering(r["title"], r["meeting_location"], r["meeting_time"], "", r["meeting_date"], meeting=True)
+        for r in rows
+    ]
 
 
-CITY_GATHERINGS = CityGatherings(on=gatherings_on)
+CITY_GATHERINGS = CityGatherings(between=gatherings_between)
 
 
 def check_meeting_defaults(values: dict[str, str]) -> None:

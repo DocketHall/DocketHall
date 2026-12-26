@@ -70,6 +70,22 @@ describe('events and lists', () => {
     expect(await screen.findByText('Overlaps “Parks Committee” from 18:00 to 20:00')).toBeInTheDocument();
   });
 
+  it('shows a clash once more before approving over it', async () => {
+    reservations = [reservation(7, { event_date: '2099-05-05', city_conflict: '“Regular Meeting” meets that day, and no Meeting Location is set.' })];
+    show('reservations');
+    const approve = await screen.findByRole('button', { name: 'Approve reservation RES-7' });
+    fireEvent.click(approve);
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('no Meeting Location is set');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Go Back' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls('PATCH')).toHaveLength(0);
+    fireEvent.click(approve);
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Approve Reservation' }));
+    await waitFor(() => expect(calls('PATCH')).toHaveLength(1));
+    expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ status: 'approved' });
+  });
+
   it('uses time pickers and keeps an older text time that was not changed', async () => {
     show('events');
     fireEvent.click(await screen.findByRole('button', { name: 'Edit event Event 1' }));

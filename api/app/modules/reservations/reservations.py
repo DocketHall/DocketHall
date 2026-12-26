@@ -28,7 +28,7 @@ from ...money import require_fee
 from ...rows import Conn, Cursor, Row, require_row
 from ...writes import NOW
 from . import queries
-from .city_use import gathering_during, when_text
+from .city_use import gathering_during, unplaced_meetings, when_text
 from .models import ReservationPatch
 from .reservation_mail import tell_new_status
 from .reservation_rules import find_reservation_conflict
@@ -92,12 +92,23 @@ def list_reservations(status: str, limit: int, offset: int) -> list[dict]:
 
 
 def _city_overlap(conn: Conn, row: Row, today: date) -> str:
-    """For staff: the meeting or event that a request or booking still to come collides with, as when it was added later."""
-    if row["status"] not in ("pending", "approved") or row["event_date"] < today:
+    """For staff: the meeting or event that a request or booking still to come collides with, as when it was added later.
+
+    A meeting with no place set may be in this facility, so it is named for every request that day.
+    """
+    if row["status"] not in ("unconfirmed", "pending", "approved") or row["event_date"] < today:
         return ""
     name = queries.facility_name(conn, row["facility_id"])
     gathering = gathering_during(conn, name, row["event_date"], row["rental_mode"], row["start_time"], row["end_time"])
-    return f"Overlaps “{gathering.title}”{when_text(gathering)}" if gathering else ""
+    if gathering:
+        return f"Overlaps “{gathering.title}”{when_text(gathering)}"
+    meetings = unplaced_meetings(conn, row["event_date"], row["event_date"])
+    if not meetings:
+        return ""
+    return (
+        f"“{meetings[0].title}” meets that day{when_text(meetings[0])}, and no Meeting Location is set. "
+        "Check where it meets, and set the Meeting Location in the agenda preferences."
+    )
 
 
 def _lock(conn: Conn, reservation_id: int, *, with_facility: bool) -> Row:
@@ -144,11 +155,12 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict, *, request
             _require_no_conflict(conn, before)
         if body.fee_amount is not None and body.fee_amount.strip() != before["fee_amount"]:
             require_fee(body.fee_amount, "fee_amount")
-        updated = reservation_dict(
-            require_row(queries.update_reservation(conn, res_id, _read_changes(body, user["username"])))
-        )
+        saved = require_row(queries.update_reservation(conn, res_id, _read_changes(body, user["username"])))
+        updated = reservation_dict(saved)
         if body.status and body.status != before["status"] and updated["requester_email"]:
             tell_new_status(updated, request, conn=conn)
+        if approving:
+            updated["city_conflict"] = _city_overlap(conn, saved, city_today(conn))
     record_audit(
         user["username"],
         "calendar.reservation_update",

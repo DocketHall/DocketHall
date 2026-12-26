@@ -247,6 +247,9 @@ class CityGathering(NamedTuple):
     # As staff typed them; "" when not given.
     start_time: str
     end_time: str
+    day: date
+    # A council or board meeting. Its location is the usual meeting place, "" while staff have not set one.
+    meeting: bool = False
 
 
 @dataclass(frozen=True)
@@ -255,8 +258,8 @@ class CityGatherings(Offer):
 
     from_several: ClassVar[bool] = True
 
-    # Those on this day, public or not.
-    on: Callable[[Conn, date], list[CityGathering]]
+    # Those from the first day to the last, public or not. With no last day, all that are to come.
+    between: Callable[[Conn, date, date | None], list[CityGathering]]
 
 
 @dataclass(frozen=True)
@@ -265,6 +268,8 @@ class FacilityRentals(Offer):
 
     # One line for each approved rental of the place at that day and these typed times.
     overlapping: Callable[[Conn, str, date, str, str], list[str]]
+    # One line for each approved rental of any place that day, for a meeting whose place is not set.
+    that_day: Callable[[Conn, date], list[str]]
 
 
 @dataclass(frozen=True)

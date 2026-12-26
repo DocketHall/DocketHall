@@ -19,6 +19,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../../../core/api.js';
 import PdfComplianceButton from '../../../core/PdfComplianceButton.jsx';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
+import { useRentalWarning } from '../rentalWarning.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import type { Agenda, FormMessage } from '../types.js';
@@ -42,6 +43,7 @@ export default function AgendaMoreActions({
   me = null, agenda, activeTab, loadAll, setSaveMsg, runOnce, askConfirm, onNavigate, handleStandalonePdfUpload,
 }: AgendaMoreActionsProps) {
   const moreBtnRef = useRef<HTMLButtonElement>(null);
+  const warnOfRental = useRentalWarning();
   const [moreOpen, setMoreOpen] = useState(false);
   const moreMenuRef = useRef<HTMLDivElement>(null);
 
@@ -175,6 +177,7 @@ export default function AgendaMoreActions({
             onClick={() => runOnce(async () => {
               closeMore();
               const cloned = await api(`/api/agendas/${agenda.id}/clone`, { method: 'POST' });
+              warnOfRental(cloned);
               onNavigate(`#agendas/${cloned.id}`);
             })}
           >
