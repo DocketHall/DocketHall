@@ -286,7 +286,7 @@ def issue_email_verification_token(
         "[DocketHall] Verify Your Email Address",
         (
             f"Hello {username},\n\n"
-            "Please confirm this email address for your DocketHall account.\n"
+            "Please confirm this email address for your account.\n"
             f"Open this link within 24 hours, sign in as {username}, and choose Confirm:\n{verify_url}\n\n"
             "If you did not create this account, do not confirm it. You can safely ignore this email."
         ),

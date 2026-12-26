@@ -162,9 +162,9 @@ def _record_payment(conn: Conn, bill_id: int, session_id: str, paid_amount_cents
 
 def _describe_bill(conn: Conn, bill_id: int) -> PayableItem | None:
     row = conn.execute(
-        "SELECT reference_number, payment_status FROM municipal_bills WHERE id = %s", (bill_id,)
+        "SELECT reference_number, payment_status, payer_email FROM municipal_bills WHERE id = %s", (bill_id,)
     ).fetchone()
-    return PayableItem(row["reference_number"], row["payment_status"]) if row else None
+    return PayableItem(row["reference_number"], row["payment_status"], email=row["payer_email"] or "") if row else None
 
 
 BILL_PAYMENTS = PayableKind(

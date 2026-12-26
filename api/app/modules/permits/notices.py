@@ -22,7 +22,7 @@ from ...payment_links import build_external_payment_url
 from ...auth.roles import effective_permissions, has_permission
 from ...db import pool
 from ...mail import send_direct_email, send_notification_email
-from ...stripe_api import load_stripe_row
+from ...stripe_api import get_external_payment_url, key_rejected, load_stripe_row
 from .fees import has_payable_fee
 from .loading import load_settings
 from ... import mail
@@ -140,13 +140,29 @@ def build_payment_context(conn: Conn, permit: dict) -> dict:
         return {"payable": False, "pay_url": "", "stripe_enabled": False, "instructions": ""}
     settings = load_settings(conn)
     pay_url = build_external_payment_url(settings.get("payment_url", ""), permit)
-    stripe_enabled = bool(load_stripe_row(conn).get("enabled"))
+    stripe_enabled = card_payments_on(conn)
     return {
         "payable": True,
         "pay_url": pay_url,
         "stripe_enabled": stripe_enabled,
-        "instructions": (settings.get("payment_instructions") or "").strip(),
+        "instructions": emailed_instructions(conn, settings, card_payments=stripe_enabled),
     }
+
+
+def card_payments_on(conn: Conn) -> bool:
+    """Whether an email may tell someone to pay by card."""
+    return bool(load_stripe_row(conn).get("enabled")) and not key_rejected(conn)
+
+
+def emailed_instructions(conn: Conn, settings: dict, *, card_payments: bool) -> str:
+    """The city's payment instructions, when they fit the way the email says to pay.
+
+    With card payment on, an external payment page is not used, and the instructions written beside its address
+    are about that page. So they are left out.
+    """
+    if card_payments and get_external_payment_url(conn):
+        return ""
+    return (settings.get("payment_instructions") or "").strip()
 
 
 def _payment_amount_text(permit: dict) -> str:
@@ -159,7 +175,7 @@ def _payment_amount_text(permit: dict) -> str:
 def _payment_instruction_lines(pay_ctx: dict) -> list[str]:
     lines = []
     if pay_ctx.get("stripe_enabled"):
-        lines.append("Please sign in to DocketHall to pay online by card.")
+        lines.append("Please sign in to pay online by card.")
     elif pay_ctx.get("pay_url"):
         lines.append(f"Pay online: {pay_ctx['pay_url']}")
     if pay_ctx.get("instructions"):

@@ -10,6 +10,8 @@ routes: [integrations]
 
 No email is sent until [outgoing email is set up](set-up-outgoing-email.md). A demo site sends none.
 
+Every email has your city's name at the end, and its subject begins with it. Set the name in [**General & Branding**](/app/preferences-general).
+
 Until then, the screens that send notices or reminders say that email is not set up: contractors, compliance programs, renewals, the permit reports digest, bill import, late fees, and reservation cancellations. The counts they show afterward include only messages that are really waiting to be sent.
 
 The daily compliance summary is also not sent while nobody is chosen for it, and **Send Daily Digest Now** says so.
@@ -54,7 +56,9 @@ Each new request for an accessible version of a document is emailed to the **Con
 | As-Built submitted | The approvers |
 | Contractor or program reminder (sent by staff) | The contractor, owner or agent |
 | Recurring renewal coming due (daily) | The payer |
-| Records request ready, fulfilled or denied | The requester |
+| Records request received, ready, fulfilled or denied | The requester, if they gave an email address |
+| Card payment received | The address on what was paid for, else the one given to Stripe. Spots send their own confirmation |
+| Citation contest received, and the city's decision | The person who contested it, if they gave an email address |
 | Complaint or work order update, staff message | The person who reported it |
 | Reservation request, confirmation or status change | The person booking |
 | Program registration, or a waitlist opening | The person registered |

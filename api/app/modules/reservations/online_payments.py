@@ -169,16 +169,20 @@ def _reservation_charge(conn: Conn, item_id: int, reference_number: str, user: d
 
 def _describe_reservation(conn: Conn, item_id: int) -> PayableItem | None:
     row = conn.execute(
-        "SELECT reservation_number, payment_status FROM facility_reservations WHERE id = %s", (item_id,)
+        "SELECT reservation_number, payment_status, requester_email FROM facility_reservations WHERE id = %s", (item_id,)
     ).fetchone()
-    return PayableItem(row["reservation_number"], row["payment_status"]) if row else None
+    if not row:
+        return None
+    return PayableItem(row["reservation_number"], row["payment_status"], email=row["requester_email"] or "")
 
 
 def _describe_program_registration(conn: Conn, item_id: int) -> PayableItem | None:
     row = conn.execute(
-        "SELECT registration_number, payment_status FROM program_registrations WHERE id = %s", (item_id,)
+        "SELECT registration_number, payment_status, contact_email FROM program_registrations WHERE id = %s", (item_id,)
     ).fetchone()
-    return PayableItem(row["registration_number"], row["payment_status"]) if row else None
+    if not row:
+        return None
+    return PayableItem(row["registration_number"], row["payment_status"], email=row["contact_email"] or "")
 
 
 CALENDAR_PAYMENTS = (

@@ -14,6 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Contesting a citation online. Staff decide a contest on its bill, through ``payments/bills.py``."""
+from urllib.parse import quote
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, field_validator
 
@@ -25,6 +27,7 @@ from ...payments.bill_queries import contest_bill
 from ...payments.bills import load_verified_public_bill, row_to_bill
 from ...payments.models import PublicBillOut
 from ...phone_numbers import validate_phone_field
+from ...rate_limit import check_public_confirm_email_rate_limit
 from ...registry import require_public_card_enabled
 from .queries import was_contested
 
@@ -70,4 +73,14 @@ def contest_public_citation(body: ContestCitationIn, request: Request):
             request=request,
             conn=conn,
         )
+        if body.contact_email and check_public_confirm_email_rate_limit(body.contact_email, "citation_contest"):
+            mail.send_direct_email(
+                [body.contact_email],
+                f"[DocketHall] We received your contest of citation {ref}",
+                f"Hello,\n\nThe city received your contest of citation {ref}. "
+                "You do not need to send it again. We email you when the city has decided it.",
+                link_path=f"/pay?ref={quote(ref, safe='')}",
+                request=request,
+                conn=conn,
+            )
     return row_to_bill(row, include_private=False)

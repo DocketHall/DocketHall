@@ -28,6 +28,7 @@ from ...db import pool
 from ...field_errors import field_error
 from ...money import require_plain_amount
 from ...public_limits import may_email_staff
+from ...rate_limit import check_public_confirm_email_rate_limit
 from ...rows import Conn, Row
 from ...sla import get_sla_target_days
 from ...storage import remove_storage_objects
@@ -89,7 +90,27 @@ def submit_request(body: FoiaRequestIn, request: Request) -> Row:
                 link_path="/app#records-repo/foia",
                 conn=conn,
             )
+        _acknowledge(full, request, conn=conn)
     return full
+
+
+def _acknowledge(row: Row, request: Request, *, conn: Conn) -> None:
+    """Send the requester the number of their request.
+
+    Anyone can type someone else's address, so this repeats nothing that was typed and is limited for each address.
+    """
+    email = row["requester_email"] or ""
+    if "@" in email and check_public_confirm_email_rate_limit(email, "records_request"):
+        mail.send_direct_email(
+            [email],
+            f"[DocketHall] We received your public records request {row['request_number']}",
+            f"Hello,\n\nThe city received your public records request. Its number is {row['request_number']}, "
+            f"and a response is due by {row['due_date']}.\n\n"
+            "Keep this number: it is how you check on the request. We email you when it is answered.",
+            link_path="/#records",
+            request=request,
+            conn=conn,
+        )
 
 
 def email_requester(row: Row, *, conn: Conn) -> None:

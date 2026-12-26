@@ -30,7 +30,7 @@ First search [Public Records](/records). The document may already be there. **Al
 
 ## What happens next
 
-The screen shows a target response date. The city sets this target. City staff are told, if that notice is set up, and you get email when your request is answered, if you gave an address.
+The screen shows a target response date. The city sets this target. City staff are told, if that notice is set up. If you gave an email address, you are emailed the request number, and again when your request is answered.
 
 To check, open the request form again, enter the number and select **Check Status**. You see the city's answer there. When files are ready, a download link appears there and on [**My Account**](/app/my-account).
 

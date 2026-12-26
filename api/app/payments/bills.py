@@ -20,12 +20,14 @@ import secrets
 import uuid
 from decimal import Decimal
 from typing import Annotated, Literal
+from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from psycopg import sql
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
+from .. import mail
 from ..audit import record_audit
 from ..auth.sessions import current_user
 from ..auth.config import require_not_demo_mode
@@ -120,7 +122,7 @@ def _lock_bill_for_edit(conn: Conn, bill_id: int, body: BillPatchIn, user: dict)
     """Lock the bill and its utility accounts, and refuse a change this person or this bill does not allow."""
     lock_utility_accounts(conn, [body.account_number], bill_id=bill_id)
     existing = conn.execute(
-        "SELECT bill_type, payment_status, amount_due_cents, amount_paid_cents, account_number "
+        "SELECT bill_type, payment_status, amount_due_cents, amount_paid_cents, account_number, dispute_status "
         "FROM municipal_bills WHERE id = %s FOR UPDATE",
         (bill_id,),
     ).fetchone()
@@ -275,6 +277,28 @@ def create_bill(body: BillIn, user: dict = Depends(require_billing_staff)):
     return row_to_bill(row, include_private=True)
 
 
+# How each decision on a contest is put to the person who made it.
+_DECISIONS = {
+    "upheld": "was upheld: it still stands",
+    "dismissed": "was dismissed",
+    "waived": "was waived",
+}
+
+
+def _email_decision(row: Row, *, conn: Conn) -> None:
+    """Tell whoever contested a bill what the city decided."""
+    ref = row["reference_number"]
+    what = "Citation" if row["bill_type"] == "citation" else "Bill"
+    mail.send_direct_email(
+        [row["dispute_contact_email"] or row["payer_email"] or ""],
+        f"[DocketHall] Decision on your contest: {ref}",
+        f"Hello,\n\nThe city has decided your contest. {what} {ref} {_DECISIONS[row['dispute_status']]}.\n\n"
+        "Look it up online to see what is owed, or contact City Hall with questions.",
+        link_path=f"/pay?ref={quote(ref, safe='')}",
+        conn=conn,
+    )
+
+
 def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
     """Change a bill. A changed payment is also kept in its transactions, and utility balances follow."""
     clean_due_amt = validate_bill_amount(body.amount_due, field_name="amount_due", allow_zero=False) if body.amount_due is not None else None
@@ -306,6 +330,8 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
         if new_paid != prev_paid:
             _record_paid_change(conn, bill_id, new_paid - prev_paid, row, body, user["username"])
         follow_bill(conn, existing, row)
+        if existing["dispute_status"] == "contested" and normalized_dispute in _DECISIONS:
+            _email_decision(row, conn=conn)
     record_audit(user["username"], "bill.updated", "municipal_bills", bill_id, f"Updated bill {row['reference_number']}")
     return row_to_bill(row, include_private=True)
 
