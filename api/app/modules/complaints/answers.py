@@ -100,6 +100,10 @@ class PublicComplaintLogOut(PublicAnswer):
     items: list[PublicComplaintOut]
 
 
+class PhotoAddedOut(PublicAnswer):
+    added: bool
+
+
 class FiledComplaintOut(PublicComplaintOut):
     """What the person filing gets back, without the contact details they sent. ``upload_token`` is only for a filing with no account."""
 

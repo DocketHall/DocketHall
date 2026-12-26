@@ -279,7 +279,7 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
     paper("complaint_documents", complaint_id=case, uploaded_by=owner["username"], is_confidential=True)
     new("complaint_reinspections", complaint_id=case)
     new("municipal_assets")
-    new("public_works_orders")
+    new("public_works_orders", photo_object_key=_file("photo.png"), photo_filename="photo.png")
 
     # permits
     kind = new("permit_types")

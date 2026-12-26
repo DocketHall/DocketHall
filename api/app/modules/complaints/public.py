@@ -35,6 +35,7 @@ from . import listings, settings, work_orders
 from .answers import (
     ComplaintSettingsOut,
     FiledComplaintOut,
+    PhotoAddedOut,
     PublicComplaintLogOut,
     PublicComplaintOut,
     WorkOrderOut,
@@ -154,7 +155,7 @@ def submit_public_311_request(body: PublicWorkOrderIn, request: Request):
     return work_orders.add_public_request(body, request)
 
 
-@router.post("/work-orders/public/photo", status_code=201, dependencies=[Depends(require_public_card_enabled("complaints"))])
+@router.post("/work-orders/public/photo", status_code=201, dependencies=[Depends(require_public_card_enabled("complaints"))], response_model=PhotoAddedOut)
 async def add_public_311_photo(
     request: Request, file: UploadFile = File(...), work_order_number: str = Form(..., max_length=64),
 ):
