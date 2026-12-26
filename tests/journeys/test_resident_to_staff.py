@@ -126,6 +126,7 @@ def test_utility_print_mail_api_batch_and_webhook(admin_client, anon_client, mon
     ).status_code == 201
 
     # 3. Import batch CSV for both accounts
+    assert admin_client.put("/api/utilities/settings", json={"water_rate_per_unit": 5, "sewer_rate_per_unit": 4}).status_code == 200
     csv_body = (
         "account_number,customer_name,prev_read,cur_read,total_consumption\n"
         f"{a1},Mailable Resident,1000,5000,4000\n"
@@ -142,8 +143,7 @@ def test_utility_print_mail_api_batch_and_webhook(admin_client, anon_client, mon
     # 4. Mail preview: 1 mailable, 1 paperless
     prev = admin_client.get(f"/api/utilities/batches/{batch_id}/mail-preview")
     assert prev.status_code == 200, prev.text
-    assert prev.json()["mailable_count"] == 1
-    assert prev.json()["skipped_paperless"] == 1
+    assert (prev.json()["mailable_count"], prev.json()["skipped_paperless"]) == (1, 1)
 
     # 5. Dispatch mail batch (mock external HTTP call)
     sent_calls = []

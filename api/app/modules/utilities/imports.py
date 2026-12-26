@@ -34,13 +34,13 @@ from ...email_addresses import checked_email
 from ...csv_utils import safe_csv_writer
 from ...db import pool
 from ...payments import _BILL_COLS, row_to_bill
-from ...payments.bill_emails import email_new_bill
+from ...payments.bill_emails import waits_for_release
 from ...payments.bill_queries import insert_bill, roll_over_earlier_statements
 from ...payments.schema import normalize_date
 from .balances import BACKWARDS_READING, dropped_debt_message, drops_debt, lock_utility_accounts
 from .common import INSIDE, OUTSIDE, _BAD_EMAIL, _SETTINGS_COLS, require_utilities_staff, row_to_settings
 from .queries import is_outside_city
-from .rates import OutsideRatesMissing, late_fee_label, calculate_utility_charges, rates_note
+from .rates import OutsideRatesMissing, ZeroRate, late_fee_label, calculate_utility_charges, rates_note
 from ...money import read_cents
 from ...rows import Conn, returned_row
 
@@ -294,7 +294,7 @@ def _imported_statement_meta(row: dict, checked: _ImportRow, settings: dict, bat
 
 
 def _save_imported_bill(conn: Conn, row: dict, checked: _ImportRow, settings: dict, batch_id: str, username: str) -> dict:
-    """Add the statement and roll the account's earlier unpaid ones into it."""
+    """Add the statement and roll the account's earlier unpaid ones into it. Staff release its email later."""
     calc, account_number, due_date = checked.calc, checked.account_number, checked.due_date
     customer_name, customer_email = checked.customer_name, checked.customer_email
     sp_from = row.get("service_period_from", "")
@@ -320,16 +320,13 @@ def _save_imported_bill(conn: Conn, row: dict, checked: _ImportRow, settings: di
             "line_items": Jsonb(calc["line_items"]),
             "gl_account_code": settings["gl_account_code"],
             "statement_meta": Jsonb(statement_meta),
+            "notice_held": waits_for_release(customer_email, read_cents(calc["total_due_display"])),
             "created_by": username,
         },
         _BILL_COLS,
     )
     bill = row_to_bill(br, include_private=True)
     roll_over_earlier_statements(conn, account_number, br["id"])
-    email_new_bill(
-        conn, email=customer_email, name=customer_name, bill_type="utility", reference_number=ref,
-        amount_cents=read_cents(calc["total_due_display"]) or 0, description=desc, due_date=due_date,
-    )
     return bill
 
 
@@ -376,7 +373,10 @@ def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings:
 
 
 def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
-    """Import every acceptable row in one transaction. The others are reported back."""
+    """Import every acceptable row in one transaction. The others are reported back.
+
+    A rate of $0 for something used is wrong for the whole file, so then nothing is imported.
+    """
     reader, account_numbers = _read_utility_csv(raw_bytes)
     batch_id = f"BATCH-{uuid.uuid4().hex[:8].upper()}"
     created_bills: list[dict] = []
@@ -402,6 +402,8 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
                     account_number = row.get("account_number", "").strip().upper()
                     errors.append({"row": row_num, "account_number": account_number, "error": str(problem)})
                     continue
+                except ZeroRate as exc:
+                    raise HTTPException(status_code=400, detail=f"Nothing was billed. {exc} Then upload the file again.") from None
                 created_bills.append(_save_imported_bill(conn, row, checked, settings, batch_id, username))
                 if _save_imported_account(conn, row, checked, settings):
                     new_accounts.append(checked.account_number)

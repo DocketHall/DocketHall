@@ -23,6 +23,11 @@ from ..rows import Conn
 from .bill_access import lookup_hint, pay_link
 
 
+def waits_for_release(email: str, amount_cents: int | None) -> bool:
+    """Whether a utility bill has an email that staff are still to send, after checking the bill."""
+    return bool(email) and (amount_cents or 0) > 0
+
+
 def email_new_bill(
     conn: Conn,
     *,

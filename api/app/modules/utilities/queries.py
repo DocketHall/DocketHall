@@ -25,6 +25,10 @@ from ...writes import NOW, update_row
 from .common import _ACCOUNT_COLS, _SETTINGS_COLS
 
 
+# Statements whose customer is still to be emailed. One that was paid or replaced meanwhile needs no email.
+_TO_RELEASE = "notice_held AND payer_email <> '' AND payment_status IN ('unpaid', 'partial')"
+
+
 def billing_settings(conn: Conn) -> Row:
     """The city's billing settings, added with their defaults if they are missing."""
     conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
@@ -55,6 +59,7 @@ def newest_batches(conn: Conn) -> list[Row]:
         "SELECT statement_meta->>'batch_id' AS batch_id, "
         "COUNT(*) AS bill_count, "
         "COUNT(*) FILTER (WHERE payment_status = 'paid') AS paid_count, "
+        f"COUNT(*) FILTER (WHERE {_TO_RELEASE}) AS held_count, "
         "MIN(created_at) AS created_at, "
         "MAX(statement_meta->>'billing_date') AS billing_date "
         "FROM municipal_bills "
@@ -62,6 +67,21 @@ def newest_batches(conn: Conn) -> list[Row]:
         "GROUP BY statement_meta->>'batch_id' "
         "ORDER BY MIN(created_at) DESC LIMIT 25"
     ).fetchall()
+
+
+def lock_held_statements(conn: Conn, batch_id: str, bill_id: int | None) -> list[Row]:
+    """Those of a batch, or the one with this id, that are still to be emailed."""
+    return conn.execute(
+        sql.SQL(
+            "SELECT {} FROM municipal_bills WHERE bill_type = 'utility' AND {} "
+            "AND (id = %s OR (%s <> '' AND statement_meta->>'batch_id' = %s)) ORDER BY id FOR UPDATE"
+        ).format(sql.SQL(_BILL_COLS), sql.SQL(_TO_RELEASE)),
+        (bill_id, batch_id, batch_id),
+    ).fetchall()
+
+
+def mark_released(conn: Conn, bill_ids: list[int]) -> None:
+    conn.execute("UPDATE municipal_bills SET notice_held = FALSE, updated_at = now() WHERE id = ANY(%s)", (bill_ids,))
 
 
 def search_statements(conn: Conn, text: str, payment_status: str, limit: int) -> list[Row]:

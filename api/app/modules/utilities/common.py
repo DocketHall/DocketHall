@@ -30,7 +30,8 @@ _SETTINGS_COLS = (
     "promo_notice, late_fee_mode, late_penalty_pct, late_fee_flat, late_fee_grace_days, "
     "tax_cert_min_balance, tax_cert_cutoff_month, tax_cert_admin_fee, tax_cert_county_name, "
     "water_rate_per_unit, water_unit_divisor, water_min_charge, water_tiers, "
-    "sewer_rate_per_unit, sewer_unit_divisor, sewer_min_charge, fixed_charges, gl_account_code, outside_rates"
+    "sewer_rate_per_unit, sewer_unit_divisor, sewer_min_charge, fixed_charges, gl_account_code, outside_rates, "
+    "water_zero_ok, sewer_zero_ok"
 )
 
 
@@ -91,6 +92,8 @@ def row_to_settings(r) -> dict:
         "fixed_charges": r["fixed_charges"] if isinstance(r["fixed_charges"], list) else [],
         "gl_account_code": r["gl_account_code"] or "4000-UTIL",
         "outside_rates": r["outside_rates"],
+        "water_zero_ok": r["water_zero_ok"],
+        "sewer_zero_ok": r["sewer_zero_ok"],
     }
 
 

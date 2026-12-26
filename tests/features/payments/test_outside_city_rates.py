@@ -29,7 +29,7 @@ NOT_ENTERED = "No rates are entered for accounts outside the city"
 INSIDE_RATES = {"water_rate_per_unit": 2, "water_min_charge": 1, "sewer_rate_per_unit": 1, "sewer_min_charge": 3,
                 "fixed_charges": [{"label": "Trash", "amount": 5}], "late_penalty_pct": 10}
 # Water by tiers, in other units, no sewer, and its own fixed charge.
-OUTSIDE_RATES = {"water_unit_divisor": 100, "water_min_charge": 40, "water_tiers": [{"up_to": 1000, "rate": 1}, {"rate": 2}],
+OUTSIDE_RATES = {"sewer_zero_ok": True, "water_unit_divisor": 100, "water_min_charge": 40, "water_tiers": [{"up_to": 1000, "rate": 1}, {"rate": 2}],
                  "fixed_charges": [{"label": "Outside access", "amount": 7.5}]}
 INSIDE_LINES = {"WATER CONSUMPTION": "$6.00", "SEWER CONSUMPTION": "$3.00", "SEWER MIN CHARGE": "$3.00", "Trash": "$5.00"}  # for 3,000
 OUTSIDE_LINES = {"WATER CONSUMPTION": "$50.00", "Outside access": "$7.50"}

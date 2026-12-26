@@ -15,10 +15,12 @@ import RowActions from '../../../core/RowActions.jsx';
 import statementParts from './statementParts.js';
 import type { StatementBatch } from '../types.js';
 
-export default function StatementBatches({ batches, mailingBatchId, handleMailBatch }: {
+export default function StatementBatches({ batches, mailingBatchId, handleMailBatch, emailingBatchId, handleEmailBatch }: {
   batches: StatementBatch[];
   mailingBatchId: string;
   handleMailBatch: (batchId: string) => void;
+  emailingBatchId: string;
+  handleEmailBatch: (batch: StatementBatch) => void;
 }) {
   return (
     <div className="card stack-md">
@@ -31,6 +33,7 @@ export default function StatementBatches({ batches, mailingBatchId, handleMailBa
               <th scope="col">Billing Date</th>
               <th scope="col">Bills</th>
               <th scope="col">Paid</th>
+              <th scope="col">Emails</th>
               <th scope="col"><span className="sr-only">Actions</span></th>
             </tr>
           </thead>
@@ -41,6 +44,7 @@ export default function StatementBatches({ batches, mailingBatchId, handleMailBa
                 <td>{formatDateOnly(b.billing_date, '—')}</td>
                 <td>{b.bill_count}</td>
                 <td>{b.paid_count} / {b.bill_count}</td>
+                <td>{b.held_count ? `${b.held_count} not sent yet` : '—'}</td>
                 <td>
                   <RowActions label={`More actions for batch ${b.batch_id}`}>
                   <BusyButton
@@ -52,6 +56,17 @@ export default function StatementBatches({ batches, mailingBatchId, handleMailBa
                   >
                     {mailingBatchId === b.batch_id ? 'Mailing…' : 'Send via Mail Service'}
                   </BusyButton>
+                  {(b.held_count || 0) > 0 && (
+                    <BusyButton
+                      type="button"
+                      className="btn sm primary"
+                      aria-label={`Email Residents for batch ${b.batch_id}`}
+                      busy={emailingBatchId === b.batch_id}
+                      onClick={() => handleEmailBatch(b)}
+                    >
+                      {emailingBatchId === b.batch_id ? 'Emailing…' : 'Email Residents'}
+                    </BusyButton>
+                  )}
                   {statementParts(safeHttpUrl(b.pdf_url), b.bill_count).map(({ href, range }) => {
                     const text = range ? `Statements ${range} PDF` : 'Download All Statements PDF';
                     return (

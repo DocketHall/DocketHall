@@ -14,7 +14,7 @@ import BillRow from './BillRow.jsx';
 import type { UtilityViewModel } from './useUtilityActions.js';
 
 export default function UtilityBills({ vm }: { vm: UtilityViewModel }) {
-  const { bills, listsLoaded, listsError, csvImportOn, stripeEnabled, setPaymentBill, setPayAmount, handlePayOnline } = vm;
+  const { bills, listsLoaded, listsError, csvImportOn, stripeEnabled, setPaymentBill, setPayAmount, handlePayOnline, handleEmailBill } = vm;
   return (
     <div className="card stack">
       <h2 className="card-title">Utility Bills ({bills.length}{bills.length === BILLS_LIMIT ? '+' : ''})</h2>
@@ -43,7 +43,7 @@ export default function UtilityBills({ vm }: { vm: UtilityViewModel }) {
             </thead>
             <tbody>
                 {bills.map((b) => (
-                  <BillRow key={b.id} b={b} stripeEnabled={stripeEnabled} setPaymentBill={setPaymentBill} setPayAmount={setPayAmount} handlePayOnline={handlePayOnline} />
+                  <BillRow key={b.id} b={b} stripeEnabled={stripeEnabled} setPaymentBill={setPaymentBill} setPayAmount={setPayAmount} handlePayOnline={handlePayOnline} handleEmailBill={handleEmailBill} />
                 ))}
             </tbody>
           </DataTable>

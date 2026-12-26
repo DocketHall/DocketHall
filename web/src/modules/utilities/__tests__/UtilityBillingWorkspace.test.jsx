@@ -19,6 +19,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sentBodies, serveApi } from '../../../test/api.js';
+import { findRowAction, rowAction } from '../../../test/rowMenu.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import { ApiError } from '../../../core/api.js';
 import UtilityBillingWorkspace from '../UtilityBillingWorkspace.jsx';
@@ -70,6 +71,26 @@ describe('utility rates', () => {
   });
 });
 
+describe('a charge of $0', () => {
+  it('is marked as correct for each set of rates', async () => {
+    serve({
+      'GET /api/utilities/settings': { water_rate_per_unit: 4, outside_rates: { water_rate_per_unit: 9 } },
+      'PUT /api/utilities/settings': (o) => JSON.parse(o.body),
+    });
+    show(<UtilityBillingWorkspace initialTab="rates" />);
+    await screen.findByDisplayValue('9');
+    const [inside, outside] = screen.getAllByLabelText('A $0 sewer charge is correct');
+    fireEvent.click(inside);
+    expect(inside).toBeChecked();
+    expect(outside).not.toBeChecked();
+    fireEvent.click(screen.getAllByLabelText('A $0 water charge is correct')[1]);
+    fireEvent.click(screen.getByRole('button', { name: /Save Rates/ }));
+    await waitFor(() => expect(sentBodies(mockApi, 'PUT', '/api/utilities/settings')).toEqual([
+      { sewer_zero_ok: true, outside_rates: expect.objectContaining({ water_zero_ok: true, sewer_zero_ok: false }) },
+    ]));
+  });
+});
+
 describe('rates outside the city', () => {
   const SETTINGS = { water_rate_per_unit: 4, water_unit_divisor: 748, late_fee_mode: 'percent' };
   const outside = () => within(screen.getByRole('group', { name: 'Rates Outside the City' }));
@@ -90,7 +111,7 @@ describe('rates outside the city', () => {
     fireEvent.click(screen.getByRole('button', { name: /Save Rates/ }));
     await waitFor(() => expect(sentBodies(mockApi, 'PUT', '/api/utilities/settings')).toEqual([{ outside_rates: {
       water_rate_per_unit: 9.5, water_unit_divisor: 748, water_min_charge: 0, sewer_rate_per_unit: 0, sewer_unit_divisor: 1000,
-      sewer_min_charge: 0, water_tiers: [], fixed_charges: [{ label: 'Access', amount: 12 }],
+      sewer_min_charge: 0, water_tiers: [], fixed_charges: [{ label: 'Access', amount: 12 }], water_zero_ok: false, sewer_zero_ok: false,
     } }]));
   });
 
@@ -115,6 +136,65 @@ describe('rates outside the city', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Remove Outside Rates' }));
     fireEvent.click(screen.getByRole('button', { name: /Save Rates/ }));
     await waitFor(() => expect(sentBodies(mockApi, 'PUT', '/api/utilities/settings')).toEqual([{ outside_rates: null }]));
+  });
+});
+
+describe('emails about new statements', () => {
+  const batch = { batch_id: 'B2', billing_date: '2026-12-01', bill_count: 3, paid_count: 0, held_count: 2, pdf_url: '/x.pdf' };
+  const posts = () => mockApi.mock.calls.filter(([url, o]) => o?.method === 'POST' && url.endsWith('/email')).map(([url]) => url);
+  const answer = async (name) => fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
+
+  it('are sent for a batch only after staff confirm', async () => {
+    let waiting = 2;
+    serve({
+      'GET /api/utilities/batches': () => [{ ...batch, held_count: waiting }],
+      'POST /api/utilities/import-csv': { batch_id: 'B2', created_count: 3, pdf_url: '/x.pdf', errors: [] },
+      'POST /api/utilities/batches/B2/email': () => { waiting = 0; return { emailed: 2 }; },
+    });
+    show(<UtilityBillingWorkspace initialTab="batch" />);
+    expect(await screen.findByText('2 not sent yet')).toBeInTheDocument();
+    const input = screen.getByLabelText('Meter readings CSV file');
+    fireEvent.change(input, { target: { files: [new File(['x'], 'u.csv', { type: 'text/csv' })] } });
+    fireEvent.submit(input.closest('form'));
+    expect(await screen.findByText(/Nobody has been emailed yet/)).toBeInTheDocument();
+    const button = screen.getByRole('button', { name: 'Email Residents (2)' });
+    fireEvent.click(button);
+    expect(await screen.findByText(/Email 2 resident\(s\) that their statement in batch B2 is ready\?/)).toBeInTheDocument();
+    await answer('Cancel');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(posts()).toEqual([]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Email Residents (2)' }));
+    await answer('Confirm');
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Emailed 2 statement(s)', 'ok'));
+    expect(posts()).toEqual(['/api/utilities/batches/B2/email']);
+    await waitFor(() => expect(screen.queryByText(/Nobody has been emailed yet/)).toBeNull());
+    expect(screen.queryByText('2 not sent yet')).toBeNull();
+  });
+
+  it('can be sent from the list of batches, and say why they were not', async () => {
+    serve({
+      'GET /api/utilities/batches': [batch, { ...batch, batch_id: 'B1', held_count: 0 }],
+      'POST /api/utilities/batches/B2/email': () => { throw new ApiError('Outgoing email is not set up', 409); },
+    });
+    show(<UtilityBillingWorkspace initialTab="batch" />);
+    fireEvent.click(await findRowAction('Email Residents for batch B2'));
+    await answer('Confirm');
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Outgoing email is not set up', 'error'));
+    expect(() => rowAction('Email Residents for batch B1')).toThrow();
+  });
+
+  it('can be sent for one bill that waits', async () => {
+    const bill = { id: 3, reference_number: 'UTIL-3', account_number: 'A', amount_due: '$10.00', payment_status: 'unpaid', payer_email: 'pat@example.com', notice_held: true };
+    serve({
+      'GET /api/payments/bills': [bill, { ...bill, id: 4, reference_number: 'UTIL-4', notice_held: false }],
+      'POST /api/utilities/bills/3/email': { emailed: 1 },
+    });
+    show(<UtilityBillingWorkspace initialTab="batch" />);
+    fireEvent.click(await findRowAction('Email Resident for bill UTIL-3'));
+    expect(await screen.findByText(/Email pat@example\.com that bill UTIL-3 for \$10\.00 is ready\?/)).toBeInTheDocument();
+    await answer('Confirm');
+    await waitFor(() => expect(posts()).toEqual(['/api/utilities/bills/3/email']));
+    expect(() => rowAction('Email Resident for bill UTIL-4')).toThrow();
   });
 });
 

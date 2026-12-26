@@ -57,11 +57,26 @@ def late_fee_label(settings: dict) -> str:
     return f"{amount} late payment penalty"
 
 
-class OutsideRatesMissing(ValueError):
+class RatesMissing(ValueError):
+    """Usage cannot be charged with the rates as they are."""
+
+
+class OutsideRatesMissing(RatesMissing):
     """An account outside the city cannot be charged until the city enters the rates for it."""
 
     def __init__(self) -> None:
         super().__init__("No rates are entered for accounts outside the city. Enter them on the Rates & City Rules screen first.")
+
+
+class ZeroRate(RatesMissing):
+    """Usage would be billed at nothing, which the city has not said it wants."""
+
+    def __init__(self, service: str, used: Decimal, *, outside_city: bool) -> None:
+        where = " for accounts outside the city" if outside_city else ""
+        super().__init__(
+            f"The {service} rate{where} is $0, so {used.normalize():,f} units used would not be charged. Enter the rate on the "
+            f"Rates & City Rules screen, or, if this is free, check “A $0 {service} charge is correct” there."
+        )
 
 
 def rates_for(settings: dict, *, outside_city: bool) -> dict:
@@ -116,6 +131,19 @@ def _water_charge(settings: dict, consumption: Decimal) -> Decimal:
     return _to_cents(charge)
 
 
+def _charges_nothing(settings: dict, service: str) -> bool:
+    """Whether neither a rate nor a minimum is set. Some tiers may be free, as when a first amount is included."""
+    tiers = (settings.get("water_tiers") or []) if service == "water" else []
+    rates = [tier.get("rate") or tier.get("rate_per_unit") for tier in tiers] or [settings.get(f"{service}_rate_per_unit")]
+    return not any(to_decimal(amount) > 0 for amount in (*rates, settings.get(f"{service}_min_charge")))
+
+
+def _refuse_zero_rates(settings: dict, used: dict[str, Decimal], *, outside_city: bool) -> None:
+    for service, amount in used.items():
+        if amount > 0 and not settings.get(f"{service}_zero_ok") and _charges_nothing(settings, service):
+            raise ZeroRate(service, amount, outside_city=outside_city)
+
+
 def _charge_lines(settings: dict, water_consumption: Decimal, sewer_consumption: Decimal) -> list[dict]:
     """The statement's lines: water, sewer usage, the sewer minimum, then the fixed charges."""
     water_charge = _water_charge(settings, water_consumption)
@@ -148,11 +176,18 @@ def calculate_utility_charges(
     previous_balance: float = 0.0,
     payments: float = 0.0,
     adjustments: float = 0.0,
+    rates_used: bool = True,
 ) -> dict:
-    """Compute itemized water, sewer, and fixed charges from the rates for the account's side of the city limits."""
+    """Compute itemized water, sewer, and fixed charges from the rates for the account's side of the city limits.
+
+    Raises ``RatesMissing`` when usage would go uncharged by mistake. ``rates_used`` is False when typed charges
+    take the place of these.
+    """
     settings = rates_for(settings, outside_city=outside_city)
     w_cons = max(Decimal("0"), to_decimal(water_consumption))
     s_cons = w_cons if sewer_consumption is None else max(Decimal("0"), to_decimal(sewer_consumption))
+    if rates_used:
+        _refuse_zero_rates(settings, {"water": w_cons, "sewer": s_cons}, outside_city=outside_city)
     line_items = _charge_lines(settings, w_cons, s_cons)
 
     current_charges = sum((to_decimal(str(it["amount"]).replace("$", "").replace(",", "")) for it in line_items), Decimal("0"))
@@ -226,6 +261,8 @@ class RateSetIn(BaseModel):
     sewer_unit_divisor: float = Field(default=1000.0, gt=0, le=1_000_000_000, allow_inf_nan=False)
     sewer_min_charge: float = Field(default=0.0, ge=0, le=1_000_000, allow_inf_nan=False)
     fixed_charges: list[FixedChargeIn] = Field(default_factory=list, max_length=50)
+    water_zero_ok: bool = False
+    sewer_zero_ok: bool = False
 
     def charges_something(self) -> bool:
         usage = [t.rate or t.rate_per_unit or 0 for t in self.water_tiers] or [self.water_rate_per_unit]
@@ -335,5 +372,5 @@ def preview_utility_calculation(body: CalculatePreviewIn, _: dict = Depends(requ
             payments=body.payments,
             adjustments=body.adjustments,
         )
-    except OutsideRatesMissing as exc:
+    except RatesMissing as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from None

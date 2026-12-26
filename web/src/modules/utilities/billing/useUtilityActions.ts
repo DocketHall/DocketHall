@@ -17,7 +17,7 @@ import { safeHttpUrl } from '../../../core/safeUrl.js';
 import { EMPTY_SETTINGS, outsideRateErrors, settingsPayload } from './constants.js';
 import type { FormEvent } from 'react';
 import type { useUtilityData } from './useUtilityData.js';
-import type { CsvBatchResult, Thrown, UtilityBill, UtilitySettings } from '../types.js';
+import type { CsvBatchResult, StatementBatch, Thrown, UtilityBill, UtilitySettings } from '../types.js';
 
 interface MailPreview {
   configured?: boolean;
@@ -137,6 +137,30 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
     }
   };
 
+  const [emailingBatchId, setEmailingBatchId] = useState('');
+  const sendEmails = async (url: string, question: string) => {
+    if (!(await confirmAction(question))) return;
+    try {
+      const { emailed } = await api<{ emailed: number }>(url, { method: 'POST' });
+      showToast(`Emailed ${emailed} statement(s)`, 'ok');
+    } catch (err) {
+      showToast((err as Thrown).message || 'The statements were not emailed', 'error');
+    }
+    await loadBatchesAndBills();
+  };
+  const handleEmailBatch = async (batch: StatementBatch) => {
+    setEmailingBatchId(batch.batch_id);
+    await sendEmails(
+      `/api/utilities/batches/${encodeURIComponent(batch.batch_id)}/email`,
+      `Email ${batch.held_count} resident(s) that their statement in batch ${batch.batch_id} is ready? An email cannot be taken back.`,
+    );
+    setEmailingBatchId('');
+  };
+  const handleEmailBill = (bill: UtilityBill) => sendEmails(
+    `/api/utilities/bills/${bill.id}/email`,
+    `Email ${bill.payer_email} that bill ${bill.reference_number} for ${bill.amount_due} is ready? An email cannot be taken back.`,
+  );
+
   const [recordError, setRecordError] = useState<unknown>(null);
   const handleRecordPayment = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -178,5 +202,5 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
     }
   };
 
-  return { handleSaveSettings, handleCsvUpload, handleMailBatch, handleRecordPayment, handlePayOnline, settingsSaveError, setSettingsSaveError, uploadError, setUploadError, mailingBatchId, setMailingBatchId, mailProgress, setMailProgress, recordError, setRecordError };
+  return { handleSaveSettings, handleCsvUpload, handleMailBatch, emailingBatchId, handleEmailBatch, handleEmailBill, handleRecordPayment, handlePayOnline, settingsSaveError, setSettingsSaveError, uploadError, setUploadError, mailingBatchId, setMailingBatchId, mailProgress, setMailProgress, recordError, setRecordError };
 }

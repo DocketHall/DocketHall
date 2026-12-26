@@ -32,7 +32,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "tax_cert_min_balance", "tax_cert_cutoff_month", "tax_cert_admin_fee", "tax_cert_county_name",
             "water_rate_per_unit", "water_unit_divisor", "water_min_charge", "water_tiers",
             "sewer_rate_per_unit", "sewer_unit_divisor", "sewer_min_charge", "fixed_charges",
-            "gl_account_code", "updated_at", "outside_rates",
+            "gl_account_code", "updated_at", "outside_rates", "water_zero_ok", "sewer_zero_ok",
         ],
         {"water_tiers", "fixed_charges", "outside_rates"},
         False,

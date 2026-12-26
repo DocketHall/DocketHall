@@ -50,6 +50,22 @@ def list_utility_batches(_: dict = Depends(require_utilities_staff)):
     return billing.list_batches()
 
 
+@batches_router.post("/batches/{batch_id}/email")
+def email_utility_batch(batch_id: str, request: Request, user: dict = Depends(require_utilities_staff)):
+    """Email the customers of a batch that staff have checked."""
+    # audit-exempt: billing.release_statements calls record_audit()
+    require_not_demo_mode("Emailing utility statements")
+    return billing.release_statements(batch_id.strip(), None, user["username"], request)
+
+
+@batches_router.post("/bills/{bill_id}/email")
+def email_utility_bill(bill_id: int, request: Request, user: dict = Depends(require_utilities_staff)):
+    """Email the customer of one statement that staff have checked."""
+    # audit-exempt: billing.release_statements calls record_audit()
+    require_not_demo_mode("Emailing utility statements")
+    return billing.release_statements("", bill_id, user["username"], request)
+
+
 @batches_router.get("/batches/{batch_id}/statements.pdf")
 def download_utility_batch_pdf(
     batch_id: str,

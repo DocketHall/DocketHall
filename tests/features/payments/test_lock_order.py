@@ -58,7 +58,7 @@ ACTIONS = {
     "bill import": bill_import,
     "bill import that moves it away": lambda admin, bill, account: bill_import(admin, bill, "ELSEWHERE"),
     "statement import": lambda admin, bill, account: import_file(
-        admin, "/api/utilities/import-csv", f"Account_Number,customer_name,total_consumption\n{account},Pat,1000\n"),
+        admin, "/api/utilities/import-csv", f"Account_Number,customer_name\n{account},Pat\n"),
     "tax certification": lambda admin, bill, account: admin.post("/api/utilities/tax-certification/certify?year=2030"),
 }
 

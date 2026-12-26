@@ -15,7 +15,8 @@ import FormError from '../../../core/FormError.jsx';
 import type { UtilityViewModel } from './useUtilityActions.js';
 
 export default function CsvUploadForm({ vm }: { vm: UtilityViewModel }) {
-  const { handleCsvUpload, uploadError, csvInputRef, uploadingCsv, batchResult, mailingBatchId, handleMailBatch } = vm;
+  const { handleCsvUpload, uploadError, csvInputRef, uploadingCsv, batchResult, mailingBatchId, handleMailBatch, batches, emailingBatchId, handleEmailBatch } = vm;
+  const waiting = batches.find((b) => b.batch_id === batchResult?.batch_id && b.held_count > 0);
   return (
     <form onSubmit={handleCsvUpload} className="card stack">
       <FormError error={uploadError} />
@@ -44,6 +45,9 @@ export default function CsvUploadForm({ vm }: { vm: UtilityViewModel }) {
         <div className="box-success box-pad cluster-between">
           <div>
             <strong>Batch {batchResult.batch_id}:</strong> {batchResult.created_count} utility bills generated.
+            {waiting && (
+              <p className="flush">Nobody has been emailed yet. Check the statements, then select Email Residents.</p>
+            )}
             {(batchResult.new_accounts?.length || 0) > 0 && (
               <p className="flush">
                 New customer accounts created: {batchResult.new_accounts!.join(', ')}. Check each number. A mistyped one makes a second account.
@@ -57,6 +61,16 @@ export default function CsvUploadForm({ vm }: { vm: UtilityViewModel }) {
                 <span className="sr-only"> (opens in new tab)</span>
               </a>
             ))}
+            {waiting && (
+              <BusyButton
+                type="button"
+                className="btn sm"
+                busy={emailingBatchId === waiting.batch_id}
+                onClick={() => handleEmailBatch(waiting)}
+              >
+                {emailingBatchId === waiting.batch_id ? 'Emailing…' : `Email Residents (${waiting.held_count})`}
+              </BusyButton>
+            )}
             <BusyButton
               type="button"
               className="btn sm"

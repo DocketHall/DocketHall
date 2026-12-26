@@ -237,6 +237,7 @@ def test_utility_partial_payment_late_fee_carryover_and_tax_certification(admin_
             "tax_cert_county_name": "Washington County",
             "water_rate_per_unit": 10.0,
             "water_unit_divisor": 1000.0,
+            "sewer_zero_ok": True,
         },
     )
     assert cfg.status_code == 200, cfg.text

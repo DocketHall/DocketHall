@@ -39,6 +39,8 @@ export const EMPTY_SETTINGS: UtilitySettings = {
   sewer_unit_divisor: 1000,
   sewer_min_charge: 0,
   fixed_charges: [],
+  water_zero_ok: false,
+  sewer_zero_ok: false,
   gl_account_code: '4000-UTIL',
   outside_rates: null, // null until the city enters them
 };
@@ -73,6 +75,8 @@ function outsidePayload(rates: Partial<RateValues>) {
     ...Object.fromEntries(RATE_NUMBERS.map((k) => [k, Number(rates[k] || (k.endsWith('_divisor') ? EMPTY_SETTINGS[k] : 0))])),
     water_tiers: rates.water_tiers || [],
     fixed_charges: chargesPayload(rates.fixed_charges),
+    water_zero_ok: Boolean(rates.water_zero_ok),
+    sewer_zero_ok: Boolean(rates.sewer_zero_ok),
   };
 }
 

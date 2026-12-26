@@ -41,6 +41,9 @@ export interface RateValues {
   sewer_unit_divisor: Amount;
   sewer_min_charge: Amount;
   fixed_charges: FixedCharge[];
+  /** The city does not charge for this usage, so a rate of $0 does not stop the billing. */
+  water_zero_ok: boolean;
+  sewer_zero_ok: boolean;
 }
 
 export interface UtilitySettings extends RateValues {
@@ -108,6 +111,8 @@ export interface StatementBatch {
   billing_date: string;
   bill_count: number;
   paid_count: number;
+  /** Unpaid statements whose customer staff have still to email. */
+  held_count: number;
   created_at: string;
   pdf_url: string;
 }

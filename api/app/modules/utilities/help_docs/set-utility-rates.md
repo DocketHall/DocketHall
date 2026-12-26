@@ -24,6 +24,7 @@ Have the city's adopted rates, late fee rules and remittance address at hand.
 2. Under **Utility Header & Emergency Contacts**, fill in **Utility / City Name**, the address and the phone numbers. They print on statements.
 3. Under **Water & Sewer Rates**, enter **Water Rate ($ per divisor)** and **Water Unit Divisor**. With a divisor of 1000, the rate is the price per 1,000 units used.
 4. Enter **Water Minimum Charge ($)**, **Sewer Rate ($ per divisor)**, **Sewer Unit Divisor** and **Sewer Min Charge ($)**. The water minimum is a floor. The sewer minimum is added as its own line on top of the sewer usage.
+   If the city does not charge for water or sewer usage, check **A $0 water charge is correct** or **A $0 sewer charge is correct**. Otherwise usage with a rate and a minimum of $0 stops the billing.
 5. Set **Default GL Account**, the accounting code put on utility bills.
 6. For flat fees, select **+ Add Charge** under **Fixed Charges & Surcharges** and give each a description and amount.
 7. If accounts outside the city pay different rates, go to **Rates Outside the City** and select **+ Enter Outside Rates**. Fill in the whole set: rates, minimums and fixed charges. Nothing is added from the regular rates.
@@ -50,6 +51,7 @@ Enter the old values and save again. Bills made in the meantime keep the amounts
 - The page shows an error and **Try again**: the saved settings did not load. Retry before you save.
 - A value is refused: rates and fees cannot be negative, the divisor must be above zero, and **Grace Period (Days)** can be at most 90.
 - "Enter at least one rate, minimum or fixed charge for accounts outside the city": fill in the outside rates, or select **Remove Outside Rates**.
+- "The water rate is $0" or "The sewer rate is $0" when you bill: enter the rate, or check the box that says a $0 charge is correct. Accounts outside the city have their own rates and boxes.
 - Tiered water rates: this page has no fields for tiers.
 
 ## Related

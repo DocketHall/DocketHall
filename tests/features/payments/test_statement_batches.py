@@ -32,8 +32,8 @@ def test_batches_are_listed_newest_first_with_what_is_paid(admin_client):
     listed = ok(admin_client.get(BATCHES))
     assert all(b.pop("created_at") for b in listed)
     assert listed == [
-        {"batch_id": new["batch_id"], "bill_count": 1, "paid_count": 0, "billing_date": "", "pdf_url": new["pdf_url"]},
-        {"batch_id": old["batch_id"], "bill_count": 2, "paid_count": 1, "billing_date": "2026-11-19", "pdf_url": old["pdf_url"]},
+        {"batch_id": new["batch_id"], "bill_count": 1, "paid_count": 0, "held_count": 0, "billing_date": "", "pdf_url": new["pdf_url"]},
+        {"batch_id": old["batch_id"], "bill_count": 2, "paid_count": 1, "held_count": 0, "billing_date": "2026-11-19", "pdf_url": old["pdf_url"]},
     ]
 
 

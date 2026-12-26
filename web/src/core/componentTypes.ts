@@ -235,6 +235,9 @@ export interface BillDraft {
   setForm: Setter<BillForm>;
   lineItemsText: string;
   setLineItemsText: (text: string) => void;
+  /** Whether a utility bill is emailed as it is saved. Other bills always are. */
+  emailNow: boolean;
+  setEmailNow: (on: boolean) => void;
   saving: boolean;
   createError?: unknown;
   handleCreate: (event: FormEvent<HTMLFormElement>) => void;

@@ -12,12 +12,13 @@ import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, centsToAmount, remainingCents, 
 import RowActions from '../../../core/RowActions.jsx';
 import type { UtilityBill } from '../types.js';
 
-export default function BillRow({ b, stripeEnabled, setPaymentBill, setPayAmount, handlePayOnline }: {
+export default function BillRow({ b, stripeEnabled, setPaymentBill, setPayAmount, handlePayOnline, handleEmailBill }: {
   b: UtilityBill;
   stripeEnabled: boolean;
   setPaymentBill: (bill: UtilityBill) => void;
   setPayAmount: (amount: string) => void;
   handlePayOnline: (bill: UtilityBill) => void;
+  handleEmailBill: (bill: UtilityBill) => void;
 }) {
   return (
     <tr key={b.id}>
@@ -62,6 +63,16 @@ export default function BillRow({ b, stripeEnabled, setPaymentBill, setPayAmount
                 onClick={() => handlePayOnline(b)}
               >
                 Pay Online
+              </button>
+            )}
+            {b.notice_held && b.payer_email && (
+              <button
+                type="button"
+                className="btn sm"
+                aria-label={`Email Resident for bill ${b.reference_number}`}
+                onClick={() => handleEmailBill(b)}
+              >
+                Email Resident
               </button>
             )}
           </>
