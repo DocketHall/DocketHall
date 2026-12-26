@@ -236,10 +236,11 @@ def _tag_contents_lists(pdf, elements: dict[int, dict]) -> None:
 
 _LABEL_RE = re.compile(r"\W*(?:[\w.]*\.)?(\d+|[A-Za-z]+)\b")
 _ROMAN_RE = re.compile(r"m*(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})", re.IGNORECASE)
+_BULLETS = {"disc": "Disc", "circle": "Circle", "square": "Square"}
 _MARKERS = {"upper-roman": "UpperRoman", "lower-roman": "LowerRoman", "upper-alpha": "UpperAlpha", "lower-alpha": "LowerAlpha"}
 
 
-def _list_numbering(ordered_list) -> str:
+def _typed_numbering(ordered_list) -> str:
     """How an <ol> without markers of its own is numbered, from the numbers typed in its items: PDF has five ways to say it."""
     labels = [found[1] for item in ordered_list.findall("li") if (found := _LABEL_RE.match("".join(item.itertext()).strip()))]
     if not labels or labels[0].isdigit():
@@ -249,6 +250,13 @@ def _list_numbering(ordered_list) -> str:
     return ("Upper" if labels[0].isupper() else "Lower") + ("Roman" if roman else "Alpha")
 
 
+def _list_numbering(html_list, marker: str) -> str:
+    """The PDF name for the bullets or numbers of an HTML list, or nothing when it has none."""
+    if html_list.tag == "ol":
+        return _typed_numbering(html_list) if marker == "none" else _MARKERS.get(marker, "Decimal")
+    return _BULLETS.get(marker, "") if html_list.tag == "ul" else ""
+
+
 _weasyprint_build_tags: Callable[..., Iterator[Any]]
 
 
@@ -256,7 +264,7 @@ def _build_tags(box, parent, pdf, *rest):
     """WeasyPrint's own maker of tags, and what it does not know. It calls this again for each box inside the box.
 
     HTML has no element for some PDF tags, so ``data-tag`` names one: Form (a blank to fill in on paper, which ``title``
-    describes), Note, Reference, or Watermark, which is left out of the tags.
+    describes), Note, Reference, Caption, P for a <div> of plain words, or Watermark, which is left out of the tags.
     """
     # Imported here: slow to load.
     import pydyf
@@ -279,10 +287,8 @@ def _build_tags(box, parent, pdf, *rest):
             element["A"] = pydyf.Dictionary({"O": "/PrintField", "Role": "/tv", "Desc": pydyf.String(source.get("title", ""))})
         elif named == "Note":
             element["ID"] = pydyf.String(f"note-{element.number}")
-        elif element["S"] == "/L" and source is not None and source.tag == "ol":
-            marker = box.style["list_style_type"]
-            element["A"] = pydyf.Dictionary({
-                "O": "/List", "ListNumbering": f"/{_list_numbering(source) if marker == 'none' else _MARKERS.get(marker, 'Decimal')}"})
+        elif element["S"] == "/L" and source is not None and (numbering := _list_numbering(source, box.style["list_style_type"])):
+            element["A"] = pydyf.Dictionary({"O": "/List", "ListNumbering": f"/{numbering}"})
         yield element
 
 

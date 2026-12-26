@@ -25,8 +25,11 @@ import pytest
 from pypdf import PdfReader
 
 from app.modules.agendas.agenda_pdf import build_minutes_pdf, render_single_document_pdf
+from app.modules.agendas.agenda_pdf.office_html import table_html
 from app.pdf.lists import typed_html
-from app.pdf.ua import blank, render_pdf_ua
+from app.modules.codification.body_html import code_body_html
+from app.modules.permits.certificates import qr_verification_html
+from app.pdf.ua import blank, names_the_rows, render_pdf_ua
 from pdf_ua_fixtures import docx_notes_bytes
 from tests.support.pdf_structure import elements
 
@@ -84,7 +87,7 @@ def test_a_list_with_its_labels_in_the_text_says_how_it_is_numbered(labels, numb
 
 def test_a_bulleted_list_is_not_called_numbered():
     (made,) = tags(render_pdf_ua("Steps", "<ul><li>One</li></ul>"), "L")
-    assert "/A" not in made
+    assert made["/A"]["/ListNumbering"] == "/Disc"
 
 
 def test_a_blank_to_sign_is_tagged_as_a_printed_field():  # 24-001
@@ -99,3 +102,49 @@ def test_the_notes_of_a_word_file_are_tagged_as_notes():  # 19-001 to 19-004
     assert len(tags(pdf, "Reference")) == 2
     names = [note["/ID"] for note in tags(pdf, "Note")]
     assert len(names) == len(set(names)) == 2
+
+
+ITEM = {"id": 1, "position": 1, "title": "Lake rules"}
+
+
+def attachment(kind: str, data: bytes, title: str = "Trail") -> bytes:
+    doc = {"id": 1, "position": 1, "title": title, "filename": f"file.{kind.lower()}", "doc_type": kind, "alt_text": "A trail"}
+    return render_single_document_pdf(ITEM, doc, data)
+
+
+@pytest.mark.parametrize(("column", "named"), [
+    (["Permit", "Appeal"], True), (["Permit", "Permit"], False), (["Permit", ""], False), (["2026", "2027"], False), ([], False),
+])
+def test_a_first_column_names_its_rows_when_it_holds_different_words(column, named):  # 15-001, 15-005
+    assert names_the_rows(column) is named
+
+
+def test_the_first_column_of_a_table_in_a_file_or_the_code_names_its_rows():  # 15-001, 15-005
+    assert '<th scope="row">Permit</th><td>$5</td>' in "".join(code_body_html("| Fee | Amount |\n| --- | --- |\n| Permit | $5 |\n"))
+    word = table_html([[{"html": "Fee"}, {"html": "Amount"}], [{"html": "<p>Permit</p>"}, {"html": "$5"}]], 1)
+    assert '<th scope="row"><p>Permit</p></th><td>$5</td>' in word
+    assert [cell["/A"]["/Scope"] for cell in tags(attachment("CSV", b"Fee,Amount\nPermit,5\n"), "TH")] == ["/Column", "/Column", "/Row"]
+
+
+def test_a_cell_that_reaches_over_rows_does_not_name_them():
+    rows = [[{"html": "Fee"}, {"html": "Amount"}], [{"html": "Permit", "rowspan": 2}, {"html": "$5"}], [{"html": "$6"}]]
+    assert 'scope="row"' not in table_html(rows, 1)
+
+
+def test_the_line_that_names_a_table_or_picture_is_its_caption(tmp_path):  # 13-003
+    from PIL import Image
+
+    Image.new("RGB", (40, 30), "green").save(tmp_path / "a.png")
+    assert len(tags(attachment("CSV", b"Fee,Amount\nPermit,5\n"), "Caption")) == 1
+    assert len(tags(attachment("PNG", (tmp_path / "a.png").read_bytes()), "Caption")) == 1
+    assert tags(attachment("CSV", b""), "Caption") == []
+
+
+@pytest.mark.parametrize(("title", "expected"), [("Note", "Note — Lake rules"), ("Exhibit A", "Exhibit A — Lake rules"), ("Staff report", "Staff report")])
+def test_a_title_that_says_little_names_the_agenda_item_too(title, expected):  # 06-004
+    assert PdfReader(io.BytesIO(attachment("CSV", b"Fee,Amount\nPermit,5\n", title))).metadata.title == expected
+
+
+def test_the_words_beside_a_code_to_scan_are_a_paragraph():  # 01-006
+    pdf = render_pdf_ua("Permit", qr_verification_html("Permit 7", "https://example.gov/v", alt="Code to scan"))
+    assert len(tags(pdf, "P")) == 1
