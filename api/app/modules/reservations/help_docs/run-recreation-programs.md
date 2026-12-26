@@ -30,7 +30,7 @@ Have the dates, capacity and fee.
 
 ## What happens next
 
-- Residents can register while the status is **Open** and the deadline has not passed. When the program is full they join a waitlist.
+- Residents can register while the status is **Open**, and neither the deadline nor the end date has passed. After either, the public page shows the program as closed, and ended programs are listed last. When the program is full they join a waitlist.
 - Someone who gives an email address and is not signed in with it gets a link. Their spot, or turn on the waitlist, is released after 1 day unless they open it. With a fee, they then have 7 days to pay. Registrations you enter for others do not wait for this.
 - A new spot may be held until it is paid or confirmed. Select **Confirm** beside a held registration to keep it.
 - People who give only a phone number can hold at most half of the places until you confirm them. Call them and select **Confirm**.
@@ -48,6 +48,7 @@ Set the program's **Status** to **Closed** to stop registrations or **Cancelled*
 ## If something goes wrong
 
 - "Enter a capacity of at least 1, or choose \"No limit\"": fill in one of them.
+- "The end date is before the start date" or "The registration deadline is after the program ends": correct the dates.
 - "Program is already at capacity": raise the capacity or cancel someone first.
 - "Cannot delete a program with paid registrations": close or cancel it instead.
 

@@ -114,6 +114,8 @@ def _lock_open_program(conn: Conn, program_id: int) -> Row:
         raise HTTPException(status_code=404, detail="Program not found")
     if program["status"] != "open":
         raise HTTPException(status_code=400, detail=f"Registration is currently {program['status']} for this program")
+    if program["end_date"] and program["end_date"] < city_today(conn):
+        raise HTTPException(status_code=400, detail="This program has ended")
     if program["registration_deadline"] and program["registration_deadline"] < city_today(conn):
         raise HTTPException(status_code=400, detail="Registration deadline has passed")
     return program

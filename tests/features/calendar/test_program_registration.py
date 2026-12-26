@@ -21,6 +21,7 @@ from datetime import date, datetime, timedelta, UTC
 
 import pytest
 
+from app.civic_time import city_today
 from tests.support.complaints import audits, during
 from tests.support.integrations import staff
 from tests.support.outbox import mail_settings
@@ -661,3 +662,34 @@ def test_a_cancelled_programs_emailed_link_keeps_nothing(admin_client, anon_clie
     link = next(m for m in mail() if "confirm_registration=" in m[2])
     ok(admin_client.patch(f"{URL}/{number}", json={"status": "cancelled"}))
     refused(open_link(anon_client, number, link), 400, "This program was cancelled")
+
+
+def test_an_ended_or_past_deadline_program_shows_as_closed_and_ended_ones_last(admin_client, anon_client):
+    today = city_today()
+    day = lambda n: (today + timedelta(days=n)).isoformat()  # noqa: E731
+    ended = program(admin_client, title="Ended", start_date=day(-30), end_date=day(-1))
+    late = program(admin_client, title="Late", start_date=day(10), registration_deadline=day(-1))
+    last_day = program(admin_client, title="Last day", start_date=day(-5), end_date=day(0), registration_deadline=day(0))
+    seen = ok(anon_client.get(f"{URL}/public"))
+    assert [(p["id"], p["status"]) for p in seen] == [(last_day, "open"), (late, "closed"), (ended, "closed")]
+    refused(join(anon_client, ended), 400, "This program has ended")
+    ok(join(anon_client, last_day), 201)
+    assert [p["status"] for p in ok(admin_client.get(URL))] == ["open", "open", "open"]
+
+
+@pytest.mark.parametrize(("dates", "field"), [
+    ({"end_date": "2099-05-31"}, "end_date"),
+    ({"end_date": "2099-06-10", "registration_deadline": "2099-06-11"}, "registration_deadline"),
+])
+def test_impossible_program_dates_are_refused(admin_client, dates, field):
+    res = admin_client.post(URL, json={"title": "Swim", "start_date": "2099-06-01", **dates})
+    assert (res.status_code, res.json()["detail"][0]["loc"][-1]) == (400, field)
+    pid = program(admin_client, end_date="2099-06-01", registration_deadline="2099-06-01")
+    res = admin_client.patch(f"{URL}/{pid}", json=dates)
+    assert (res.status_code, res.json()["detail"][0]["loc"][-1]) == (400, field)
+
+
+def test_dates_saved_before_they_were_checked_do_not_stop_other_changes(admin_client):
+    pid = program(admin_client)
+    sql("UPDATE recreation_programs SET end_date = '2099-01-01' WHERE id = %s", pid)
+    ok(admin_client.patch(f"{URL}/{pid}", json={"title": "Swimming"}))

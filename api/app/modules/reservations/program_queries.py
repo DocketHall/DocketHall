@@ -88,7 +88,7 @@ def program_title(conn: Conn, program_id: int) -> str | None:
 def lock_program(conn: Conn, program_id: int, *, skip_locked: bool = False) -> Row | None:
     """The program, locked until the transaction ends. With `skip_locked`, None when another request has it locked."""
     return conn.execute(
-        "SELECT id, title, status, is_public, registration_deadline, capacity, fee_amount, schedule_summary, start_date "
+        "SELECT id, title, status, is_public, registration_deadline, capacity, fee_amount, schedule_summary, start_date, end_date "
         "FROM recreation_programs WHERE id = %s FOR UPDATE" + (" SKIP LOCKED" if skip_locked else ""),
         (program_id,),
     ).fetchone()
