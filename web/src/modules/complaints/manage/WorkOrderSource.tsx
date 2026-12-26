@@ -33,7 +33,7 @@ export function WorkOrderPlace({ wo }: { wo: WorkOrder }) {
       {map && (
         <div>
           <a href={map} target="_blank" rel="noreferrer">
-            Open Map<span className="sr-only"> for {wo.work_order_number} (opens in new tab)</span>
+            Open Map <span className="sr-only">for {wo.work_order_number} (opens in new tab)</span>
           </a>
         </div>
       )}
