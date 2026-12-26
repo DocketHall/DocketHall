@@ -95,6 +95,15 @@ def test_a_denial_gives_the_reason_and_whom_to_contact(admin_client, anon_client
     assert "Contact City Hall (5 Elm St, 555-0100) if you have questions about this decision." in mail["body"]
 
 
+def test_a_denial_does_not_offer_a_file(admin_client, anon_client, sent):
+    request_id, _ = ask(anon_client)
+    sql("UPDATE public_records_requests SET fulfillment_filename = 'packet.pdf' WHERE id = %s", request_id)
+    sent.clear()
+    ok(admin_client.patch(f"/api/records/requests/{request_id}", json={"status": "denied"}))
+    (mail,) = to(sent, "noor@example.com")
+    assert "file is waiting" not in mail["body"]
+
+
 def test_a_new_record_email_names_the_record_without_a_link(admin_client, sent, monkeypatch):
     from app.env import settings
 

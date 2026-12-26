@@ -64,6 +64,8 @@ def test_subscribers_hear_that_a_published_agenda_was_withdrawn(admin_client, se
     assert to(sent, reader) == []  # nothing was published yet
     finalize(admin_client, agenda)
     sent.clear()
+    patch_agenda(admin_client, agenda, meeting_time="18:30")
+    assert to(sent, reader) == []  # a correction is not a withdrawal
     patch_agenda(admin_client, agenda, status=DRAFTS)
     (mail,) = to(sent, reader)
     assert "Meeting Agenda Withdrawn: Budget hearings" in mail["subject"]
@@ -108,6 +110,11 @@ def test_minutes_are_approved_only_once_the_day_of_the_meeting_has_come(admin_cl
     (problem,) = res.json()["detail"]
     assert problem["loc"][-1] == "minutes_status" and "2 Mar 2026" in problem["msg"]
     assert sql("SELECT minutes_status FROM agendas WHERE id = %s", agenda)[0] != "approved"
+
+
+def test_minutes_of_a_meeting_without_a_date_can_be_approved(admin_client):
+    agenda = make_agenda(admin_client, meeting_date="")["id"]
+    assert patch_agenda(admin_client, agenda, minutes_status="approved")["minutes_status"] == "approved"
 
 
 def test_minutes_approved_earlier_do_not_stop_other_changes(admin_client):
