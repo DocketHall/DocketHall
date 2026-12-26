@@ -17,6 +17,8 @@
 
 import React, { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { api } from '../../core/api.js';
+import { validationError } from '../../core/http.js';
+import { ONE_AMOUNT_MESSAGE, isOneAmount } from '../../core/money.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { useRecordForm } from '../../core/recordForm.js';
@@ -109,6 +111,10 @@ export default function ContractorProfileCard({ userEmail = '' }: { userEmail?: 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     setSaveError(null);
+    if (!isOneAmount(form.bond_amount)) {
+      setSaveError(validationError([{ loc: ['body', 'bond_amount'], msg: ONE_AMOUNT_MESSAGE }]));
+      return;
+    }
     setSaving(true);
     try {
       const res = contractor

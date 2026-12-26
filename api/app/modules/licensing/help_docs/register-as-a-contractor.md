@@ -23,7 +23,7 @@ Have your state license number, insurance policy details, bond details if any, a
 1. Open [**Contractor Registration**](/app/my-account/contractor).
 2. Enter your **Business Name (required)** and **State License # (required)**.
 3. Choose your **Trade / License Type**.
-4. Enter contact, license, insurance and bond details, with their expiry dates.
+4. Enter contact, license, insurance and bond details, with their expiry dates. The bond is one amount, such as $25,000, or empty.
 5. Select **Submit Contractor Registration**.
 6. Then select **Upload COI** and choose your certificate.
 

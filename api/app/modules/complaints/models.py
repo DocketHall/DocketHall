@@ -21,6 +21,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, field_validator
 
 from ...email_addresses import validate_email_field
+from ...money import require_one_amount
 from ...phone_numbers import validate_phone_field
 from .schema import DEFAULT_HEARING_BODY, DEFAULT_HEARING_DAYS, DEFAULT_ORDINANCE_PRESETS, check_finite_coord
 
@@ -121,6 +122,8 @@ class WorkOrderIn(BaseModel):
 
     _check_finite_coord = field_validator("latitude", "longitude")(check_finite_coord)
 
+    _one_cost = field_validator("estimated_cost")(require_one_amount)
+
 
 class WorkOrderPatch(BaseModel):
     status: str | None = Field(default=None, max_length=32)
@@ -130,6 +133,8 @@ class WorkOrderPatch(BaseModel):
     asset_record_id: int | None = None
     estimated_cost: str | None = Field(default=None, max_length=64)
     completion_notes: str | None = Field(default=None, max_length=5000)
+
+    _one_cost = field_validator("estimated_cost")(require_one_amount)
 
 
 class PublicWorkOrderIn(BaseModel):

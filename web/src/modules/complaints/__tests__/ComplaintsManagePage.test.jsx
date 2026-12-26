@@ -765,6 +765,17 @@ describe('staff work on complaints', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
+    it('does not send a cost that is not an amount', async () => {
+      await openPage([], { [WO]: [order] }, { initialTab: 'work_orders' });
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit work order WO-2026-0008' }));
+      const dialog = within(screen.getByRole('dialog', { name: /WO-2026-0008/ }));
+      fireEvent.change(dialog.getByLabelText('Estimated Cost (optional)'), { target: { value: 'abc' } });
+      fireEvent.click(dialog.getByRole('button', { name: 'Save Details' }));
+      expect(await dialog.findByRole('alert')).toHaveTextContent('Enter one amount');
+      expect(dialog.getByLabelText('Estimated Cost (optional)')).toHaveAttribute('aria-invalid', 'true');
+      expect(sent('PATCH', `${WO}/8`)).toBeUndefined();
+    });
+
     it('changes a status at once, and deletes only after confirming', async () => {
       await openPage([], { [WO]: [order], [`PATCH ${WO}/8`]: { ...order, status: 'completed' }, [`DELETE ${WO}/8`]: { deleted: true, id: 8 } }, { initialTab: 'work_orders' });
       fireEvent.change(await screen.findByLabelText('Status for work order WO-2026-0008'), { target: { value: 'completed' } });

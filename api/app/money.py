@@ -81,6 +81,15 @@ def read_cents(text: str | None) -> int | None:
     return cents
 
 
+def require_one_amount(text: str | None) -> str | None:
+    """A field validator: one dollar amount or nothing, such as "$1,500". Kept as it was typed."""
+    try:
+        read_cents(text)
+    except ValueError:
+        raise ValueError("Enter one amount, such as $1,500, or leave it empty") from None
+    return text
+
+
 def format_cents(cents: int | None) -> str:
     """Stored cents as "$1,234.50"; "" when there is no amount."""
     return "" if cents is None else format_dollars(Decimal(cents) / 100)

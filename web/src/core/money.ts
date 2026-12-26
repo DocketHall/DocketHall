@@ -42,6 +42,16 @@ export function hasPayableFee(text: string | null | undefined) {
   return feeCents(text) > 0;
 }
 
+// The browser's copy of `read_cents`: digits, with commas in threes or none, and whole cents.
+const ONE_AMOUNT = /^(?:\$?\s*(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2}0*)?|\.\d{1,2}0*))?$/;
+
+/** True for one dollar amount such as "$1,234.50", or nothing. */
+export function isOneAmount(text: string | null | undefined) {
+  return ONE_AMOUNT.test(String(text || '').trim());
+}
+
+export const ONE_AMOUNT_MESSAGE = 'Enter one amount, such as $1,500, or leave it empty';
+
 /** "$1,234.50" from a dollar amount. */
 export function formatMoney(amount: number | string | null | undefined) {
   const n = Number(amount) || 0;

@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ...email_addresses import validate_email_field, validate_optional_email
 from ...bounded_types import validate_jsonb_payload
-from ...money import read_cents
+from ...money import read_cents, require_one_amount
 from ...phone_numbers import validate_phone_field
 
 class CertificateOverrideIn(BaseModel):
@@ -316,6 +316,8 @@ class ContractorIn(BaseModel):
     def _validate_email(cls, v: str) -> str:
         return validate_optional_email(v)
 
+    _one_bond = field_validator("bond_amount")(require_one_amount)
+
 
 class ContractorSelfRegisterIn(BaseModel):
     license_number: str = Field(..., max_length=500)
@@ -338,6 +340,8 @@ class ContractorSelfRegisterIn(BaseModel):
     @classmethod
     def _validate_email(cls, v: str) -> str:
         return validate_optional_email(v)
+
+    _one_bond = field_validator("bond_amount")(require_one_amount)
 
 
 class ContractorSelfPatchIn(BaseModel):
@@ -363,6 +367,8 @@ class ContractorSelfPatchIn(BaseModel):
         if v is None:
             return None
         return validate_optional_email(v)
+
+    _one_bond = field_validator("bond_amount")(require_one_amount)
 
 
 class ContractorPatch(BaseModel):
@@ -390,6 +396,8 @@ class ContractorPatch(BaseModel):
         if v is None:
             return None
         return validate_optional_email(v)
+
+    _one_bond = field_validator("bond_amount")(require_one_amount)
 
 
 class ParcelIn(BaseModel):

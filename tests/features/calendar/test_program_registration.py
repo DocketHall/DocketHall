@@ -337,11 +337,11 @@ def test_a_paid_place_entered_by_staff_is_held_for_a_week(admin_client, mail):
     assert body == (
         f"Hello,\n\nRegistration Number: {made['registration_number']}\nProgram: Swim\nSchedule: Mondays\nStatus: Held\n"
         "Fee: $25.00 (unpaid)\n\nYour spot is held for 7 days. Pay the fee online or at City Hall to keep it.\n"
-        f"\n\nOpen it online (login required if not signed in): https://city.example/reserve/program-{pid}")
+        f"\n\nOpen it online: https://city.example/reserve/program-{pid}")
     assert office == (
         "office@example.com", f"[DocketHall] New Program Registration: {made['registration_number']} — Swim",
         "Participant: Sam\nStatus: Confirmed\nContact: kim@example.com"
-        "\n\nOpen it online (login required if not signed in): https://city.example/app#calendar-manage/programs")
+        "\n\nOpen it online (sign-in required): https://city.example/app#calendar-manage/programs")
 
 
 def test_a_free_place_is_held_one_day_for_the_emailed_link(admin_client, anon_client, mail):

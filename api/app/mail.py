@@ -164,7 +164,10 @@ def _with_link(body: str, link_path: str, request: Request | None) -> str:
     if not base:
         return body
     path = link_path if link_path.startswith("/") else f"/{link_path}"
-    return f"{body}\n\nOpen it online (login required if not signed in): {base}{path}"
+    # Only the workspace under /app asks who you are; every other page a message links to is public.
+    needs_sign_in = path == "/app" or path.startswith(("/app/", "/app#", "/app?"))
+    note = " (sign-in required)" if needs_sign_in else ""
+    return f"{body}\n\nOpen it online{note}: {base}{path}"
 
 
 def _queue_email(conn: Conn, recipients, subject: str, body: str, *, label: str, expires_in: timedelta | None = None) -> int:
