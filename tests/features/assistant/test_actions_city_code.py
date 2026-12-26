@@ -61,11 +61,11 @@ def test_changing_a_section_needs_something_to_change():
     assert refused("update_code_section", section_id=only) == "No fields provided to update"
 
 
-def test_publishing_a_section_adds_no_entry_to_its_history():
+def test_publishing_a_section_is_listed_in_its_history():
     only = section(chapter(), "9.01")
     before = history(only)
     done("update_code_section", section_id=only, is_published=True)
-    assert history(only) == before
+    assert history(only) == [*before, "Published"]
 
 
 def test_the_history_says_the_assistant_changed_the_text():

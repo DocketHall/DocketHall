@@ -95,9 +95,11 @@ def test_forms_refuse_a_bad_address_or_date(form, change):
 
 def test_a_code_section_number_used_twice_needs_the_id():
     ids = []
-    for prefix in ("Ch 1", "Ch 2"):
+    for prefix, number in (("Ch 1", "1.01"), ("Ch 2", "2.01")):
         chapter = done("create_code_chapter", code_prefix=prefix, title="T")["chapter_id"]
-        ids.append(done("create_code_section", chapter_id=chapter, section_number="1.01", title="T", body="Old")["section_id"])
+        ids.append(done("create_code_section", chapter_id=chapter, section_number=number, title="T", body="Old")["section_id"])
+    # A new number must be free, but sections saved before that rule may still share one.
+    sql("UPDATE code_sections SET section_number = '1.01' WHERE id = %s", ids[1])
     assert "Multiple code sections match" in refused("update_code_section", section_number="1.01", body="New")
     done("update_code_section", section_id=ids[0], body="New")
     assert sql("SELECT body FROM code_sections WHERE id = ANY(%s) ORDER BY id", ids) == [("New",), ("Old",)]

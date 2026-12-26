@@ -411,9 +411,10 @@ def test_codifying_does_not_change_approved_minutes(admin_client, chapter_id):
         admin_client, agenda["id"], agenda["items"][0]["id"], minutes_roll_call=[{"member": "A", "vote": "aye"}]
     )
     patch_agenda(admin_client, agenda["id"], minutes_status="approved")
+    recorded = get_agenda(admin_client, agenda["id"])["items"][0]
     assert adopt(admin_client, agenda, chapter_id, body="Signs.").status_code == 200
     item = get_agenda(admin_client, agenda["id"])["items"][0]
-    assert (item["minutes_action"], item["ordinance_number"]) == ("", "")
+    assert (item["minutes_action"], item["ordinance_number"]) == (recorded["minutes_action"], "")
 
 
 @pytest.mark.parametrize("outcome", [
