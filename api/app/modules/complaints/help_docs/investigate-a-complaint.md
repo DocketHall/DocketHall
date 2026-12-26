@@ -12,7 +12,7 @@ Log a complaint, assign it, keep the record, tell the person who complained and 
 
 ## Who can do this
 
-Staff with the **Investigate Complaints, Work Orders, Assets & Issue Notices** permission. Seeing who complained, and files a resident sent that nobody has reviewed, also takes **View Confidential Complainant Identity & Private Data**, which the **Code Enforcement Officer** position includes.
+Staff with the **Investigate Complaints, Work Orders, Assets & Issue Notices** permission. Seeing who complained, and files a resident sent that nobody has reviewed, also takes **View Confidential Complainant Identity & Private Data**, which the Code Enforcement Officer position includes.
 
 ## Before you start
 

@@ -24,7 +24,7 @@ An administrator.
 1. Open [**Manage Users**](/app/users).
 2. Select **Add User**.
 3. Enter the email address, and if you like the name and department.
-4. Choose their job under **Position**, and read the list of what they will be able to do. **Code Enforcement Officer** is the only position that can see who filed a complaint. To give that to someone else, check **View Confidential Complainant Identity & Private Data** for them.
+4. Choose their job under **Position**, and read the list of what they will be able to do. Code Enforcement Officer is the only position that can see who filed a complaint. To give that to someone else, check **View Confidential Complainant Identity & Private Data** for them.
 5. To change that, open **Customize**, then choose the **User Type** and any **Additional Module Permissions**.
 6. Select **Create User**.
 7. Copy the temporary password. It is shown only once. Give it to the person in a safe way.
