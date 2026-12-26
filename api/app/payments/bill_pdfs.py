@@ -39,6 +39,7 @@ from .bills import (
     may_open_online,
     pay_link,
 )
+from .mailing_addresses import postal_lines
 from ..pdf.letterhead import letterhead_html
 from ..pdf.ua import data_table_html, esc, esc_lines, kv_table_html, render_pdf_ua
 from ..registry import is_feature_enabled
@@ -111,9 +112,7 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False, oth
         if meta.get(key)
     )
     cust_name = meta.get("customer_name") or bill.get("payer_name") or ""
-    cust_block = "<br/>".join(
-        esc(x) for x in (cust_name, meta.get("mailing_address_line1"), meta.get("mailing_address_line2")) if x
-    )
+    cust_block = "<br/>".join(esc(x) for x in (cust_name, *postal_lines(meta)) if x)
     details = [
         (k, v) for k, v in (
             ("Billing Date", in_words(meta.get("billing_date") or "")),

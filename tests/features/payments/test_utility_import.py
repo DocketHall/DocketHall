@@ -207,3 +207,45 @@ def test_two_uploads_at_the_same_moment_bill_a_new_account_once(admin_client, ra
             jobs = [threads.submit(read_meters, admin_client, SPRING) for _ in range(2)]
             wait_until(lambda: blocked_sessions() == 2, "the uploads did not wait")
         assert sorted(job.result()["created_count"] for job in jobs) == [0, 1]
+
+
+@pytest.mark.parametrize(("city", "state", "zip_code", "reason"), [
+    ("Oakridge", "", "", "Fill in mailing_city, mailing_state and mailing_zip together"),
+    ("", "MN", "55000", "Fill in mailing_city, mailing_state and mailing_zip together"),
+    ("Oakridge", "MN", "", "Fill in mailing_city, mailing_state and mailing_zip together"),
+    ("Oakridge", "Minn", "55000", "Invalid mailing_state"),
+    ("Oakridge", "MN", "2134", "Invalid mailing_zip"),
+    ("Oakridge", "MN", "55000-12", "Invalid mailing_zip"),
+])
+def test_an_address_that_no_letter_could_use_is_reported(admin_client, city, state, zip_code, reason):
+    data = ok(upload(admin_client, URL, "account_number,customer_name,mailing_city,mailing_state,mailing_zip\n"
+                     f"BAD-2,Pat,{city},{state},{zip_code}\nGOOD-2,Pat,Oakridge,MN,55000\n"), 201)
+    assert [b["account_number"] for b in data["bills"]] == ["GOOD-2"]
+    assert [e["account_number"] for e in data["errors"]] == ["BAD-2"] and reason in data["errors"][0]["error"]
+
+
+def test_every_row_of_the_template_can_be_imported(admin_client):
+    ok(admin_client.put("/api/utilities/settings", json={"water_rate_per_unit": 1, "sewer_rate_per_unit": 1}))
+    data = ok(upload(admin_client, URL, admin_client.get("/api/utilities/csv-template").text), 201)
+    assert (data["created_count"], data["errors"]) == (2, [])
+    kept = [[b["statement_meta"][f"mailing_{part}"] for part in ("address_line2", "city", "state", "zip")] for b in data["bills"]]
+    assert kept == [["", "OAKDALE", "MN", "55000"], ["APT 4", "OAKDALE", "MN", "55000"]]
+
+
+@pytest.mark.parametrize(("address", "lines"), [
+    (("1 Main St", "Apt 4", "Oakridge", "MN", "55000"), ["1 Main St", "Apt 4", "Oakridge, MN 55000"]),
+    (("1 Main St", "", "Oakridge", "MN", "55000"), ["1 Main St", "Oakridge, MN 55000"]),
+    (("1 Main St", "Oakridge MN 55000", "Oakridge", "MN", "55000"), ["1 Main St", "Oakridge, MN 55000"]),
+    (("1 Main St", "Oakridge, MN 55000", "", "", ""), ["1 Main St", "Oakridge, MN 55000"]),
+    (("1 Main St", "Apt 4", "Oakridge", "", "55000"), ["1 Main St", "Apt 4"]),
+    (("1 Main St", "Apt 4", "", "MN", "55000"), ["1 Main St", "Apt 4"]),
+    (("1 Main St", "Apt 4", "Oakridge", "MN", ""), ["1 Main St", "Apt 4"]),
+])
+def test_a_printed_statement_shows_the_whole_address_once(address, lines):
+    from app.payments.bill_pdfs import _utility_statement_section_html
+
+    parts = ("address_line1", "address_line2", "city", "state", "zip")
+    page = _utility_statement_section_html({
+        "amount_due": "$5.00", "payer_name": "Pat Payer", "statement_meta": {f"mailing_{p}": v for p, v in zip(parts, address, strict=True)}})
+    assert "<br/>".join(["Pat Payer", *lines]) in page
+    assert page.count("Oakridge") == sum("Oakridge" in line for line in lines)

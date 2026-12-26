@@ -24,7 +24,7 @@ Staff with the **Manage Utility Accounts & Billing Statements** permission. The 
 
 1. Open [**Meter Reader & Billing**](/app/utilities-manage/batch).
 2. Select **Download CSV Template** and fill it in. Delete the sample rows.
-3. Each row needs `account_number` and `customer_name`. Usage is `cur_read` minus `prev_read`, unless you fill in `total_consumption`. A current reading lower than the previous one is not billed. Check it, or for a replaced or rolled-over meter enter the usage in `total_consumption`. Dates can be written 2026-12-31 or 12/31/2026.
+3. Each row needs `account_number` and `customer_name`. Usage is `cur_read` minus `prev_read`, unless you fill in `total_consumption`. A current reading lower than the previous one is not billed. Check it, or for a replaced or rolled-over meter enter the usage in `total_consumption`. Dates can be written 2026-12-31 or 12/31/2026. For the mailing address, put an apartment or unit in `mailing_address_line2`, and fill in `mailing_city`, `mailing_state` and `mailing_zip` together. A file without those three columns still works if the second line reads like "Oakdale, MN 55000".
 4. Decide about `previous_balance`. Leave it blank to carry over what the account still owes. If you leave it blank, leave `payments` blank too, or recorded payments are taken off twice. If you type a balance, it replaces what DocketHall has. A balance lower than what the account owes, including 0.00, is refused.
 5. Leave `outside_city` blank to keep what each account says. Enter `yes` or `no` only to change it. A new account is inside the city unless you enter `yes`.
 6. Choose the file and select **Upload CSV & Generate Bills PDF**.
@@ -53,6 +53,8 @@ A batch cannot be undone as a whole. An unpaid bill with no payments can be dele
 
 - "Not billed again: bill … already covers this usage": the account has a bill for some of the same service dates and the same meter. If that bill is wrong, delete or waive it, then upload the row again. A new period may start on the day the last one ended. Rows without service dates are compared by billing date, due date and readings.
 - "Missing account_number or customer_name": fill in both on that row.
+- "Fill in mailing_city, mailing_state and mailing_zip together": the row has only some of them. Without all three no letter can be sent.
+- "Invalid mailing_zip": a ZIP that starts with 0 loses it in some spreadsheets. Format that column as text.
 - "The current reading is lower than the previous reading": check both readings, or enter `total_consumption`.
 - "This account owes …, but the previous balance given is …": leave `previous_balance` blank. To lower the debt, record the payment or use `adjustments`. If the file replaces a statement you made by mistake, delete that bill first.
 - "Nothing was billed. The water rate is $0": the file has usage that would not be charged. Nothing in the file was saved. [Enter the rate, or mark the $0 charge as correct](set-utility-rates.md), then upload the same file again. The same goes for the sewer rate.

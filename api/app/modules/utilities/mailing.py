@@ -21,7 +21,6 @@ import hashlib
 import hmac
 import json
 import logging
-import re
 import time
 import urllib.request
 import uuid
@@ -42,6 +41,7 @@ from ...integration_queries import saved_providers
 from ...payments import _BILL_COLS, online_pay_base, render_utility_statement_pdf, row_to_bill
 from ...pdf_accessibility.status import other_format_html
 from ...payments.bill_queries import claim_for_mailing, mark_mailed, mark_mailing_failed, record_mail_progress
+from ...payments.mailing_addresses import split_city_line, unit_line
 from ...tenancy import is_multi_tenant
 from .common import require_utilities_staff
 from ...rows import Conn
@@ -54,21 +54,6 @@ _MAX_PRINT_MAIL_RESP_BYTES = 1024 * 1024
 
 
 _MAX_PRINT_MAIL_ERR_BYTES = 65536
-
-
-_CSZ_RE = re.compile(r"^(.+?),\s*([A-Za-z]{2})\s+(\d{5}(?:-\d{4})?)$")
-# A line that ends in a state and ZIP is the city line, with or without its comma.
-_CITY_LINE_RE = re.compile(r"\b[A-Za-z]{2}\s+\d{5}(?:-\d{4})?$")
-
-
-def _parse_city_state_zip(line2: str) -> tuple[str, str, str]:
-    s = (line2 or "").strip()
-    if not s:
-        return "", "", ""
-    m = _CSZ_RE.match(s)
-    if m:
-        return m.group(1).strip(), m.group(2).upper(), m.group(3).strip()
-    return "", "", ""
 
 
 def _resolve_bill_mailing_address(conn: Conn, bill: dict) -> tuple[dict | None, str]:
@@ -98,13 +83,13 @@ def _resolve_bill_mailing_address(conn: Conn, bill: dict) -> tuple[dict | None, 
     state = (meta.get("mailing_state") or (acct_row["mailing_state"] if acct_row else "") or "").strip()
     zip_code = (meta.get("mailing_zip") or (acct_row["mailing_zip"] if acct_row else "") or "").strip()
     if not (city and state and zip_code) and line2:
-        pc, ps, pz = _parse_city_state_zip(line2)
+        pc, ps, pz = split_city_line(line2)
         city = city or pc
         state = state or ps
         zip_code = zip_code or pz
     if not (line1 and city and state and zip_code):
         return None, "missing_address"
-    unit = "" if _CITY_LINE_RE.search(line2) else line2
+    unit = unit_line(line2)
     return {
         "name": (bill.get("payer_name") or meta.get("customer_name") or "Utility Customer").strip()[:40],
         "address_line1": line1,
