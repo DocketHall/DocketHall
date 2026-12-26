@@ -71,7 +71,7 @@ NAMED = [
     ("/api/residency", {"request_id": "address_verifications"}),
     ("/api/subscriptions", {"sub_id": "public_subscriptions"}),
     ("/api/users", {"user_id": "users"}),
-    ("/api/utilities", {"account_id": "utility_accounts", "batch_id": "municipal_bills.batch_id"}),
+    ("/api/utilities", {"account_id": "utility_accounts", "batch_id": "municipal_bills.batch_id", "bill_id": "municipal_bills"}),
 ]
 
 
@@ -310,7 +310,7 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
         "ON CONFLICT (provider) DO UPDATE SET enabled = TRUE, api_key = EXCLUDED.api_key", encrypt_secret("key"), encrypt_secret("sk_test_key"))
     batch = made["municipal_bills.batch_id"] = f"batch-{uid()}"
     numbered("municipal_bills", "reference_number", f"UTIL-{uid()}", bill_type="utility", payer_email=owner["email"], amount_due_cents=5000,
-             statement_meta=json.dumps({"batch_id": batch}))
+             statement_meta=json.dumps({"batch_id": batch}), notice_held=True)
     new("utility_accounts", applicant_user_id=owner["id"], status="pending")
     new("payment_reversals", kind="refund")
     new("unapplied_payments")

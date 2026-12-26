@@ -83,7 +83,7 @@ def test_the_month_leaves_out_what_is_not_public(admin_client, anon_client):
     add_event(admin_client, is_public=False)
     add_event(admin_client, event_date="2030-02-01")
     add_event(admin_client, event_date="2029-12-31")
-    book(status="pending")
+    book(status="pending", contact_verified=False)
     sql("UPDATE reservable_facilities SET is_active = FALSE")
     data = month(anon_client)
     assert (data["items"], data["booked_slots"], data["facilities"]) == ([], [], [])

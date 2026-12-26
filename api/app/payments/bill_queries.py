@@ -306,6 +306,11 @@ def certify_open_statements(conn: Conn, account_number: str, today: date, after_
             )
 
 
+def mark_released(conn: Conn, bill_ids: list[int]) -> None:
+    """The payers have been emailed, so these no longer wait for it."""
+    conn.execute("UPDATE municipal_bills SET notice_held = FALSE, updated_at = now() WHERE id = ANY(%s)", (bill_ids,))
+
+
 def claim_for_mailing(conn: Conn, bill_id: int, vendor: str) -> bool:
     """Mark a bill as being mailed. False if it was mailed, or someone else is mailing it."""
     return conn.execute(

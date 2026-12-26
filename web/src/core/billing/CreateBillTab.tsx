@@ -25,7 +25,7 @@ import { TYPE_CHOICES } from './constants.js';
 
 export default function CreateBillTab({ fixedBillType, ledger, draft }: { fixedBillType: string; ledger: Ledger; draft: BillDraft }) {
   const hasTypeChoice = ledger.types.length > 1;
-  const { form, setForm, lineItemsText, setLineItemsText, emailNow, setEmailNow, saving, createError, handleCreate, payerFrom, takeFocus } = draft;
+  const { form, setForm, lineItemsText, setLineItemsText, saving, createError, handleCreate, payerFrom, takeFocus } = draft;
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => { if (takeFocus()) headingRef.current?.focus(); });
   return (
@@ -84,15 +84,6 @@ export default function CreateBillTab({ fixedBillType, ledger, draft }: { fixedB
               onChange={e => setLineItemsText(e.target.value)}
             />
           </div>
-          {form.bill_type === 'utility' && (
-            <div className="gap-below">
-              <label className="check-option">
-                <input type="checkbox" checked={emailNow} aria-describedby="bill-email-now-hint" onChange={(e) => setEmailNow(e.target.checked)} />{' '}
-                Email this statement to the customer now
-              </label>
-              <p id="bill-email-now-hint" className="field-hint">Otherwise nobody is emailed until you select Email Resident beside the bill on the Meter Reader &amp; Billing screen.</p>
-            </div>
-          )}
           <BusyButton type="submit" className="btn primary" busy={saving}>
             {saving ? 'Saving…' : ledger.create}
           </BusyButton>

@@ -31,7 +31,7 @@ from ...payable import LateFeeRule
 from ...payments import _BILL_COLS, online_pay_base, render_utility_batch_pdf, row_to_bill, late_fees
 from ...pdf_accessibility.status import other_format_html
 from ...payments.bill_emails import email_new_bill, waits_for_release
-from ...payments.bill_queries import insert_bill, roll_over_earlier_statements
+from ...payments.bill_queries import insert_bill, mark_released, roll_over_earlier_statements
 from ...payments.schema import normalize_date
 from ...rows import Conn, Row
 from . import queries
@@ -328,7 +328,7 @@ def release_statements(batch_id: str, bill_id: int | None, username: str, reques
             )
             for r in rows
         )
-        queries.mark_released(conn, [r["id"] for r in rows])
+        mark_released(conn, [r["id"] for r in rows])
         record_audit(
             username, "utilities.release_statements", "utility_batch" if batch_id else "municipal_bills", batch_id or str(bill_id),
             f"Emailed {emailed} utility statement(s) to customers", conn=conn,

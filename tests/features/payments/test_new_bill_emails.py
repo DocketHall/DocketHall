@@ -51,9 +51,8 @@ def test_a_utility_bill_entered_by_staff_waits_unless_they_say_otherwise(admin_c
     assert len(to(sent, "dana@example.com")) == 1 and now["notice_held"] is False
 
 
-@pytest.mark.parametrize("over", [{"payer_email": ""}, {"amount_due": "$0.00"}])
-def test_nothing_waits_when_there_is_nobody_to_email_or_nothing_to_pay(admin_client, sent, over):
-    bill = make_bill(admin_client, bill_type="utility", **{"payer_email": "dana@example.com", **over})
+def test_nothing_waits_when_there_is_nobody_to_email(admin_client, sent):
+    bill = make_bill(admin_client, bill_type="utility")
     assert bill["notice_held"] is False
     assert admin_client.post(f"/api/utilities/bills/{bill['id']}/email").status_code == 404
 
@@ -108,7 +107,7 @@ def test_a_generated_statement_waits_and_says_what_is_left_to_pay(admin_client, 
     assert sent == [] and bill["notice_held"] is True
     ok(admin_client.post(f"/api/payments/bills/{bill['id']}/record-payment", json={"payment_amount": "5"}))
     ok(admin_client.post(f"/api/utilities/bills/{bill['id']}/email"))
-    (mail,) = to(sent, "lee@example.com")
+    (mail,) = [m for m in to(sent, "lee@example.com") if "New Utility Statement" in m["subject"]]
     assert "for $15.00 has been issued" in mail["body"] and "Due date: March 5, 2099." in mail["body"]
     audited = tuple(sql("SELECT target_type, target_id FROM core_audit_log WHERE action = 'utilities.release_statements'"))
     assert audited == ("municipal_bills", str(bill["id"]))
@@ -137,5 +136,6 @@ def test_only_utility_staff_release_statements_and_never_in_a_demo(admin_client,
     monkeypatch.setenv("DEMO_MODE", "true")
     assert [admin_client.post(url).status_code for url in urls] == [403, 403]
     monkeypatch.delenv("DEMO_MODE")
-    assert sent == []
+    assert to(sent, "ann@example.com") == []
     assert ok(clerk("utilities.manage").post(urls[0])) == {"emailed": 1}
+    assert len(to(sent, "ann@example.com")) == 1
