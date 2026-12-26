@@ -62,6 +62,7 @@ class CreatedReservationOut(PublicAnswer):
     updated_at: str | None
     contact_verified: bool
     needs_email_confirmation: bool
+    receipt_held_back: bool = False
 
 
 class PublicProgramOut(PublicAnswer):
@@ -108,6 +109,7 @@ class ProgramRegistrationOut(PublicAnswer):
     schedule_summary: str | None = None
     start_date: str | None = None
     confirmation_emailed: bool | None = None
+    receipt_held_back: bool = False
 
 
 class RegistrationLookupOut(PublicAnswer):

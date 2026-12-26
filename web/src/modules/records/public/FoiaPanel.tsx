@@ -27,6 +27,7 @@ import { NO_REPLY, type useFoiaRequest } from './useFoiaRequest.js';
 import SentConfirmation from '../../../core/SentConfirmation.jsx';
 import type { ChangeEvent } from 'react';
 import type { UserPayload } from '../../../core/types.js';
+import { receiptNote } from '../../../core/receiptNote.js';
 
 type Foia = ReturnType<typeof useFoiaRequest>;
 
@@ -79,6 +80,7 @@ function FoiaRequestForm({ foia }: { foia: Foia }) {
               ? 'Write the number down now. You gave no contact details, so it is the only way to see the answer and download your records. It is already filled in below.'
               : 'Keep the number: it is how you check on this request. It is already filled in below.'}
           </p>
+          {foiaResult.receipt_held_back && <p>{receiptNote(true, foiaForm.requester_email)}</p>}
         </SentConfirmation>
       )}
       <div className="form-actions">

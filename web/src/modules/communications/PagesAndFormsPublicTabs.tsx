@@ -37,6 +37,7 @@ import AccessibilityResults from './pages/AccessibilityResults.jsx';
 import type { Dispatch, FormEvent, RefObject, SetStateAction } from 'react';
 import type { UserPayload } from '../../core/types.js';
 import type { PollResults, PublicForm, PublicPage, QuickLink } from './types.js';
+import { receiptNote } from '../../core/receiptNote.js';
 
 interface TabProps {
   me?: Partial<UserPayload> | null;
@@ -528,7 +529,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
         }),
       }, 'Submission failed');
       const done = activeForm.form_kind === 'poll' ? 'Your vote has been recorded.' : 'Your form has been submitted.';
-      const thanks = `Thank you! ${done} Your confirmation number is #${data.id}.`;
+      const thanks = `Thank you! ${done} Your confirmation number is #${data.id}. ${receiptNote(data.receipt_held_back, subEmail)}`.trim();
       setMsg({ text: thanks, isError: false });
       announce(thanks);
       saveKnownContact(contactFromAnswers(formFields, responses));

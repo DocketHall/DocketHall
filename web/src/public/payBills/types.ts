@@ -24,6 +24,8 @@ export type PublicBill = Pick<BillPayload,
   'id' | 'reference_number' | 'bill_type' | 'account_number' | 'service_address' | 'amount_due'
   | 'due_date' | 'payment_status' | 'created_at' | 'amount_paid'>
   & Pick<StaffBill, 'description' | 'paid_at' | 'line_items' | 'late_fee_applied' | 'dispute_status'> & {
+  /** Only in the answer to contesting it: no receipt was emailed. */
+  receipt_held_back?: boolean;
   /** Only the details a customer may see. */
   statement_meta: Record<string, string | number | boolean | null>;
 };

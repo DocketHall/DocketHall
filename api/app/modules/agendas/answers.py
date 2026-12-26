@@ -121,6 +121,7 @@ class PublicSpeakerOut(PublicAnswer):
     item_position: int | None
     # Only in the answer to the person who has just signed up: it takes the sign-up back.
     cancel_token: str | None = None
+    receipt_held_back: bool = False
 
 
 class VoteTallyOut(PublicAnswer):

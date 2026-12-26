@@ -204,9 +204,12 @@ def request_reservation(body: PublicReservationIn, request: Request) -> dict:
             handed_over = queries.stop_waiting_for_link(conn, res["id"])
             res = reservation_dict(handed_over) if handed_over else res
         tell_staff(res, request, conn=conn)
-        if sender.known and email and check_public_confirm_email_rate_limit(email, "reservation"):
-            say_received(res, request, conn=conn)
-    return {**res, "needs_email_confirmation": False}
+        held = False
+        if sender.known and email:
+            held = not check_public_confirm_email_rate_limit(email, "reservation")
+            if not held:
+                say_received(res, request, conn=conn)
+    return {**res, "needs_email_confirmation": False, **({"receipt_held_back": True} if held else {})}
 
 
 def find_unconfirmed(token: str) -> dict | None:

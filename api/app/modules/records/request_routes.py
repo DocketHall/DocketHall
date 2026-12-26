@@ -54,6 +54,7 @@ def submit_public_foia_request(body: FoiaRequestIn, request: Request):
         "status": row["status"],
         "due_date": row["due_date"],
         "created_at": row["created_at"].isoformat() if row["created_at"] else None,
+        **({"receipt_held_back": True} if row.get("receipt_held_back") else {}),
     }
 
 

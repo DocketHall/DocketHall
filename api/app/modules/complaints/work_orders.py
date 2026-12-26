@@ -141,7 +141,7 @@ def add_public_request(body: PublicWorkOrderIn, request: Request) -> dict:
                 conn=conn,
             )
         number = wo["work_order_number"]
-        confirm_receipt(
+        held = confirm_receipt(
             conn,
             body.reporter_email.strip(),
             f"[DocketHall] We received your 311 request {number}",
@@ -152,6 +152,8 @@ def add_public_request(body: PublicWorkOrderIn, request: Request) -> dict:
             request,
             purpose="service_request",
         )
+    if held:
+        wo["receipt_held_back"] = True
     return wo
 
 
