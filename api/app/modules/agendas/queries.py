@@ -24,7 +24,13 @@ from ...offers import CityGathering, CityGatherings, AgendaBacklog, BacklogItem,
 from ...tool_helpers import require_screen_limits
 from ...writes import NOW, insert_row, update_row, upsert_row
 from ...rows import Conn, Row, returned_row
-from .helpers import AGENDA_IS_FINALIZED, require_agenda_not_finalized, require_minutes_editable, touch_agenda
+from .helpers import (
+    AGENDA_IS_FINALIZED,
+    next_item_position,
+    require_agenda_not_finalized,
+    require_minutes_editable,
+    touch_agenda,
+)
 from .models import AgendaPreferencesIn, ItemIn
 
 _ANY_AGENDA = object()
@@ -219,12 +225,6 @@ def section_end(conn: Conn, agenda_id: int, section: str) -> Row | None:
     ).fetchone()
 
 
-def last_item_position(conn: Conn, agenda_id: int) -> int:
-    return returned_row(conn.execute(
-        "SELECT COALESCE(MAX(position), 0) FROM agenda_items WHERE agenda_id = %s", (agenda_id,)
-    ))[0]
-
-
 def item_is_elsewhere(conn: Conn, agenda_id: int, item: Row) -> bool:
     """Whether the backlog or another agenda has the same item, so that nothing is lost with this one.
 
@@ -273,13 +273,6 @@ def delete_item(conn: Conn, item_id: int, agenda_id: int) -> Row | None:
     ).fetchone()
 
 
-def shift_items_down(conn: Conn, agenda_id: int, from_position: int) -> None:
-    conn.execute(
-        "UPDATE agenda_items SET position = position + 1 WHERE agenda_id = %s AND position >= %s",
-        (agenda_id, from_position),
-    )
-
-
 def next_backlog_position(conn: Conn) -> int:
     return returned_row(conn.execute("SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id IS NULL"))[0]
 
@@ -313,7 +306,7 @@ def _add_offered_meeting_item(conn: Conn, agenda_id: int, item: MeetingItem, use
     require_minutes_editable(conn, agenda_id, user)
     values = item._asdict()
     require_screen_limits(ItemIn, **values)
-    position = last_item_position(conn, agenda_id) + 1
+    position = next_item_position(conn, agenda_id, item.section, item.title)
     item_id = insert_item(conn, {"agenda_id": agenda_id, "position": position, **values})
     touch_agenda(conn, agenda_id)
     return item_id

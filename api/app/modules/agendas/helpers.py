@@ -16,6 +16,7 @@
 """Staff agenda management and supporting document object storage."""
 """Shared helpers for the agendas package."""
 import os
+import re
 from datetime import date
 from urllib.parse import urlsplit
 
@@ -271,13 +272,33 @@ def renumber_items(conn: Conn, agenda_id: int) -> None:
         )
 
 
-def next_item_position(conn: Conn, agenda_id: int, section: str) -> int:
+_ADJOURNMENT = re.compile(r"\s*(motion to\s+)?adjourn(ment)?\b", re.IGNORECASE)
+
+
+def next_item_position(conn: Conn, agenda_id: int, section: str, title: str) -> int:
     """Position for a new item: after the last one in its section, or else at the end.
 
-    Later items move down to make room.
+    An item that would follow the adjournment goes just before it. Later items move down to make room.
     """
     # Serialize inserts so two items cannot take the same position.
     conn.execute("SELECT 1 FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
+    position = _section_or_agenda_end(conn, agenda_id, section)
+    last = conn.execute(
+        "SELECT position, title FROM agenda_items WHERE agenda_id = %s ORDER BY position DESC, id DESC LIMIT 1",
+        (agenda_id,),
+    ).fetchone()
+    if not last or position <= last["position"]:  # harmless: nothing is ever given the last item's own position
+        return position
+    if not _ADJOURNMENT.match(last["title"]) or _ADJOURNMENT.match(title):
+        return position
+    conn.execute(
+        "UPDATE agenda_items SET position = position + 1 WHERE agenda_id = %s AND position >= %s",
+        (agenda_id, last["position"]),
+    )
+    return last["position"]
+
+
+def _section_or_agenda_end(conn: Conn, agenda_id: int, section: str) -> int:
     if section:
         last = returned_row(conn.execute(
             "SELECT MAX(position) FROM agenda_items WHERE agenda_id = %s AND section = %s",

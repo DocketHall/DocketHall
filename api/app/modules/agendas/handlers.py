@@ -126,10 +126,7 @@ def add_agenda_item_tool(call: ToolCall) -> ToolResult:
     sec_match = queries.section_end(conn, ag_id, section_name)
     if sec_match:
         section_name = sec_match["section"]
-        insert_pos = int(sec_match["last_position"]) + 1
-        queries.shift_items_down(conn, ag_id, insert_pos)
-    else:
-        insert_pos = queries.last_item_position(conn, ag_id) + 1
+    insert_pos = helpers.next_item_position(conn, ag_id, section_name, title)
     item_id = queries.insert_item(
         conn, {"agenda_id": ag_id, "position": insert_pos, "title": title, "section": section_name, "description": desc}
     )

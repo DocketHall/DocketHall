@@ -85,7 +85,7 @@ export default function AgendaMinutesTab({ me = null, agenda, onAgendaUpdated, o
       const { minutes_status: _status, ...typed } = changed;
       if (Object.keys(typed).length) await saveMeta(typed);
       onAgendaUpdated?.(await api(`/api/agendas/${agenda.id}/generate-minutes-draft`, { method: 'POST' }));
-      setMsg({ text: 'Auto-generated draft minutes from motions and roll-call votes.', isError: false });
+      setMsg({ text: 'Draft minutes are ready. The minutes PDF prints each item’s motion and vote.', isError: false });
     } catch (err) {
       // What a failed request or upload throws is an Error.
       setMsg({ text: (err as Error).message, isError: true, error: err });
