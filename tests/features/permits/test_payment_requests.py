@@ -17,6 +17,11 @@
 
 from __future__ import annotations
 
+import pytest
+
+from tests.support.payments import make_permit, ok, sql
+from tests.support.permits import catch_mail
+
 
 
 def test_build_external_payment_url_cpteller_prefill():
@@ -151,3 +156,47 @@ def test_permit_payment_request_sent_only_when_fee_known(admin_client, monkeypat
         assert len(sent) == 0
     finally:
         admin_client.put("/api/permits/admin/settings", json=orig_settings)
+
+
+def _requests_for_payment(sent):
+    return [subject for _, subject, _ in sent if "Payment Request" in subject]
+
+
+def test_a_calculated_fee_asks_the_applicant_to_pay_it(admin_client, applicant_client, monkeypatch):
+    sql("UPDATE users SET email = 'alex@example.com', email_verified = TRUE WHERE role = 'applicant'")
+    permit = make_permit(admin_client, applicant_client, fee="")
+    sql("UPDATE permit_portal_settings SET payment_instructions = 'Pay at City Hall.' WHERE id = 1")
+    sent = catch_mail(monkeypatch)
+    url = f"/api/permits/{permit['id']}/fees/calculate"
+    body = {"square_feet": 100, "rate_per_sqft": 2, "plan_review_pct": 0}
+    ok(admin_client.post(url, json=body))
+    assert _requests_for_payment(sent) == []
+    ok(admin_client.post(url, json={**body, "add_to_ledger": True}))
+    [subject] = _requests_for_payment(sent)
+    assert "$200.00" in subject
+
+
+@pytest.mark.parametrize(("listed", "upfront", "told"), [("$100.00", 0, "$100.00"), ("Free", 0, ""), ("$100.00", None, "")])
+def test_staff_are_told_of_a_listed_fee_that_was_not_charged(admin_client, applicant_client, listed, upfront, told):
+    kind = ok(admin_client.post("/api/permits/admin/types", json={"name": "Listed"}), 201)
+    use = ok(admin_client.post("/api/permits/admin/uses", json={
+        "permit_type_id": kind["id"], "name": "Shed", "fee_amount": listed, "upfront_fee_cents": upfront}), 201)
+    permit = ok(applicant_client.post("/api/permits", json={
+        "permit_type_id": kind["id"], "permit_use_id": use["id"], "applicant_name": "Alex",
+        "property_address": "4 Elm St", "accepted_terms": True}), 201)
+    url = f"/api/permits/{permit['id']}"
+    assert ok(admin_client.get(url))["unassessed_listed_fee"] == told
+    assert ok(applicant_client.get(url))["unassessed_listed_fee"] == ""
+    for change in ({"status": "denied"}, {"status": "under_review", "payment_status": "waived"}):
+        ok(admin_client.patch(url, json=change))
+        assert ok(admin_client.get(url))["unassessed_listed_fee"] == ""
+
+
+def test_a_charged_permit_has_no_unassessed_fee(admin_client, applicant_client):
+    permit = make_permit(admin_client, applicant_client, fee="$100.00")
+    url = f"/api/permits/{permit['id']}"
+    sql("UPDATE permits SET fee_amount = '' WHERE id = %s", permit["id"])
+    assert ok(admin_client.get(url))["unassessed_listed_fee"] == "$100.00"
+    ok(admin_client.post(f"{url}/fees", json={"description": "Fee", "amount_dollars": 5}), 201)
+    sql("UPDATE permits SET fee_amount = '' WHERE id = %s", permit["id"])
+    assert ok(admin_client.get(url))["unassessed_listed_fee"] == ""

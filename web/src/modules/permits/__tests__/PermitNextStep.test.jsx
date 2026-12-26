@@ -49,6 +49,12 @@ describe('staff next step', () => {
     expect(screen.queryByText(/Missing required documents/)).toBeNull();
   });
 
+  it('says when the listed fee has not been assessed', () => {
+    render(<PermitNextStep permit={{ id: 5, status: 'approved', workflow_steps: [], unassessed_listed_fee: '$100.00' }} onUpdated={vi.fn()} />);
+    expect(screen.getByText(/This item lists a fee of \$100\.00, and none has been assessed\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Ready to issue/)).toBeNull();
+  });
+
   it('asks the applicant for changes with a message', async () => {
     render(<PermitNextStep permit={{ id: 5, status: 'submitted', workflow_steps: [step(1, 'in_progress')] }} onUpdated={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Ask Applicant for Changes' }));
