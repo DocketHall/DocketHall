@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { formatDateOnly } from '../../../core/api.js';
 import React from 'react';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
@@ -40,7 +41,7 @@ export default function CodeCasesCard({ profile, onNavigate }: { profile: Proper
                 <td>{ce.ordinance_section || '—'}</td>
                 <td><span className="badge neutral">{formatStatusLabel(ce.enforcement_stage)}</span></td>
                 <td><StatusBadge status={ce.status} /></td>
-                <td className="muted">{ce.reinspection_date || ce.nov_compliance_deadline || '—'}</td>
+                <td className="muted">{formatDateOnly(ce.reinspection_date || ce.nov_compliance_deadline, '—')}</td>
                 <td>
                   <button type="button" className="btn sm" aria-label={`Open code enforcement case ${ce.complaint_number || ce.id}`} onClick={() => onNavigate(`#complaints-manage/${ce.id}`)}>Open</button>
                 </td>

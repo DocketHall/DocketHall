@@ -72,7 +72,7 @@ def load_catalog(conn: Conn, active_only: bool) -> dict:
     u_rows = conn.execute(
         sql.SQL(
             "SELECT id, permit_type_id, name, description, fee_amount, "
-            "       requires_plans, requires_coi, requires_survey, sort_order, is_active, gl_account_code, "
+            "       requires_plans, requires_coi, requires_survey, gives_occupancy, sort_order, is_active, gl_account_code, "
             "       upfront_fee_cents, escrow_cents, extra_documents "
             "FROM permit_uses {}ORDER BY sort_order ASC, name ASC"
         ).format(where)
@@ -113,6 +113,7 @@ def load_catalog(conn: Conn, active_only: bool) -> dict:
             "requires_plans": bool(r["requires_plans"]),
             "requires_coi": bool(r["requires_coi"]),
             "requires_survey": bool(r["requires_survey"]),
+            "gives_occupancy": bool(r["gives_occupancy"]),
             "extra_documents": r["extra_documents"],
             "sort_order": r["sort_order"],
             "is_active": bool(r["is_active"]),
@@ -245,6 +246,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
     listed_fees = related.listed_fees_by_use(conn, [r["permit_use_id"] for r in rows]) if include_internal else {}
     renewal_revoked = related.revoked_renewals(conn, ids)
     purchased = permits_sold_by_modules(conn) if include_internal else set()
+    occupancy = related.occupancy_uses(conn, sorted({r["permit_use_id"] for r in rows if r["permit_use_id"]}))
     insured = contractors_with_insurance(conn, sorted({r["contractor_id"] for r in rows if r["contractor_id"]}))
 
     today = city_today(conn)
@@ -278,6 +280,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
             "certificate_of_occupancy": certificate_state(
                 r["status"], inspections, r["certificate_override_at"], inspections_on=inspections_on
             ),
+            "certificate_name": f"Certificate of {'Occupancy' if r['permit_use_id'] in occupancy else 'Completion'}",
             "messages": msgs_by_permit.get(r["id"], []),
             "activity_log": logs_by_permit.get(r["id"], []) if include_internal else [],
             "as_built_note": _revision_note(r["as_built_status"], logs_by_permit.get(r["id"], [])),

@@ -185,7 +185,7 @@ def test_staff_are_told_only_of_what_really_changed(admin_client, permit, monkey
         return [body for to, _, body in mail if to == "permits_updated"]
 
     form = {"expires_at": "2099-05-01", "custom_data": {"fence_height": "6"}, "planning_data": {"complete_date": "2030-01-02"}}
-    lines = ("Expiration Date: 2099-05-01", "Custom Application Fields updated", "Planning & Zoning Data updated")
+    lines = ("Expiration Date: May 1, 2099", "Custom Application Fields updated", "Planning & Zoning Data updated")
     edit(admin_client, permit, **form)
     [first] = told()
     assert all(line in first for line in lines)

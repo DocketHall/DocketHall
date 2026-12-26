@@ -104,8 +104,8 @@ def _custom_data_parts(permit: dict) -> list[str]:
 
 
 def _result_words(inspection: dict) -> str:
-    """A visit nobody has been given yet is still a request, not a scheduled one."""
-    if inspection["result"] == "scheduled" and not inspection["inspector"]:
+    """A visit staff have not confirmed is still a request, not a scheduled one."""
+    if inspection["result"] == "scheduled" and inspection["awaiting_confirmation"]:
         return "requested, awaiting staff"
     return code_words(inspection["result"])
 

@@ -19,6 +19,7 @@
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
+import { formatDateOnly } from '../../../core/api.js';
 import { permitExpiryInfo } from '../MyPermitsPage.jsx';
 import { buildPermitPaymentUrl } from '../../../core/paymentUrl.js';
 import { UNPAYABLE_STATUSES } from '../statuses.js';
@@ -31,7 +32,7 @@ function Expiry({ expiresAt }: { expiresAt: string }) {
       <strong>Expires:</strong>{' '}
       {exp && exp.cls !== 'muted'
         ? <span className={exp.cls}>{exp.label}</span>
-        : expiresAt}
+        : formatDateOnly(expiresAt)}
     </div>
   );
 }

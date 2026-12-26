@@ -509,9 +509,9 @@ describe('staff actions', () => {
       expect(screen.queryByRole('button', { name: 'Confirm Property' })).toBeNull();
     });
 
-    it('is not needed before approval', async () => {
+    it('is offered while the application is still being reviewed', async () => {
       await show({ ...settled, status: 'under_review', parcel_verified: false });
-      expect(screen.queryByRole('button', { name: 'Confirm Property' })).toBeNull();
+      expect(screen.getByRole('button', { name: 'Confirm Property' })).toBeInTheDocument();
     });
 
     it('can be tried again when it is refused', async () => {
@@ -855,7 +855,7 @@ describe('accessible versions of the permit PDFs', () => {
   it('offers the applicant every PDF they can open', async () => {
     render(<PermitDetailWorkspace permit={{ ...permit, status: 'issued', certificate_of_occupancy: 'override' }} onUpdated={vi.fn()} onBack={vi.fn()} />);
     await act(async () => {});
-    expect(choices()).toEqual(['Permit summary', 'Receipt or fee statement', 'Certificate of occupancy']);
+    expect(choices()).toEqual(['Permit summary', 'Receipt or fee statement', 'Certificate of Occupancy']);
   });
 
   it('leaves out a certificate there is none of yet', async () => {

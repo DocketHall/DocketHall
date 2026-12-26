@@ -52,7 +52,7 @@ function permitPapers(permit: PermitDetail, inspectionsEnabled: boolean | undefi
   return [
     paper('Permit summary', 'pdf'),
     paper('Receipt or fee statement', 'receipt'),
-    ...(certified ? [paper('Certificate of occupancy', 'certificate-of-occupancy')] : []),
+    ...(certified ? [paper(permit.certificate_name || 'Certificate of Occupancy', 'certificate-of-occupancy')] : []),
   ];
 }
 

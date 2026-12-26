@@ -32,7 +32,7 @@ function ParcelLine({ permit, isManager, confirmingParcel, confirmParcel }: Omit
   return (
     <div>
       <strong>Parcel / Owner:</strong> {permit.parcel_id || '—'} / {permit.owner_name || '—'}
-      {isManager && ['approved', 'issued', 'closed'].includes(permit.status) && !permit.parcel_verified && (
+      {isManager && ['submitted', 'under_review', 'needs_info', 'approved', 'issued', 'closed'].includes(permit.status) && !permit.parcel_verified && (
         <div>
           <span className="muted">Property not confirmed: the applicant cannot see its survey records.</span>{' '}
           <button

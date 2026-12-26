@@ -46,7 +46,7 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
       {!entries.length ? (
         <EmptyState>No itemized fee or escrow entries recorded yet.</EmptyState>
       ) : (
-        <div role="region" tabIndex={0} aria-label="Permit fees" className="table-scroll">
+        <div role="region" tabIndex={0} aria-label="Permit fees" className="table-scroll prm-fit-table">
         <DataTable aria-label="Permit fees">
           <thead>
             <tr>

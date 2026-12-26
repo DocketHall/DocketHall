@@ -17,11 +17,14 @@
 
 import React, { useState } from 'react';
 import { api, formatDateOnly } from '../../../core/api.js';
+import { useToast } from '../../../core/toast.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import InspectionScheduling from './InspectionScheduling.jsx';
 import InspectionChecklist from './InspectionChecklist.jsx';
+import VisitDay from './VisitDay.jsx';
+import VisitResult from './VisitResult.jsx';
 import type { Inspection, InspectionChanges, PermitDetail, StaffUser } from '../detailTypes.js';
 
 /** A visit is in someone's Assigned to Me list when its inspector holds their username. */
@@ -36,21 +39,26 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
   const [openChecklistId, setOpenChecklistId] = useState<number | null>(null);
   const [newCheckItem, setNewCheckItem] = useState('');
   const [busy, setBusy] = useState(false);
+  const showToast = useToast();
 
   const inspections = permit.inspections || [];
   const docs = permit.documents || [];
 
   async function patchInspection(ins: Inspection, body: InspectionChanges) {
-    onUpdated(await api<PermitDetail>(`/api/permits/${permit.id}/inspections/${ins.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(body),
-    }));
+    try {
+      onUpdated(await api<PermitDetail>(`/api/permits/${permit.id}/inspections/${ins.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      }));
+    } catch (err) {
+      showToast((err as Error).message, 'error');
+    }
   }
 
   return (
     <div className="card">
       <h2>Inspections &amp; Field Checklists</h2>
-      {isManager && <p id="inspection-autosave-hint" className="muted">Result and checklist status save as soon as you change them, and an inspector when you leave the box.</p>}
+      {isManager && <p id="inspection-autosave-hint" className="muted">Result and checklist status save as soon as you change them, and a date, window or inspector when you leave the box. A visit can be given a result from its date on.</p>}
       {isManager && (
         <datalist id="permit-inspector-names">
           {staffUsers.filter((s) => s.can_manage_permits).map((s) => <option key={s.id} value={s.username} />)}
@@ -61,7 +69,7 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
       {!inspections.length ? (
         <EmptyState>No inspections scheduled yet.</EmptyState>
       ) : (
-        <div role="region" tabIndex={0} aria-label="Permit inspections" className="table-scroll">
+        <div role="region" tabIndex={0} aria-label="Permit inspections" className="table-scroll prm-fit-table">
         <DataTable aria-label="Permit inspections">
           <thead>
             <tr><th scope="col">Inspection</th><th scope="col">Date &amp; Window</th><th scope="col">Inspector</th><th scope="col">Checklist</th><th scope="col">Result</th><th scope="col">Notes</th>{isManager && <th scope="col">Actions</th>}</tr>
@@ -77,8 +85,12 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
                   <tr>
                     <td><strong>{ins.inspection_type}</strong></td>
                     <td>
-                      <div>{formatDateOnly(ins.scheduled_date, 'TBD')}</div>
-                      {ins.requested_window && <div className="muted fine-print">{ins.requested_window}</div>}
+                      {isManager && ins.result === 'scheduled' ? <VisitDay ins={ins} patchInspection={patchInspection} /> : (
+                        <>
+                          <div>{formatDateOnly(ins.scheduled_date, 'TBD')}</div>
+                          {ins.requested_window && <div className="muted fine-print">{ins.requested_window}</div>}
+                        </>
+                      )}
                     </td>
                     <td>
                       {isManager ? (
@@ -109,26 +121,7 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
                         {isOpen ? 'Hide' : 'Checklist'} ({passedCount}/{cl.length}{failedCount > 0 ? `, ${failedCount} fail` : ''})
                       </button>
                     </td>
-                    <td>
-                      {isManager ? (
-                        <select aria-label={`Result of ${ins.inspection_type}`}
-                          className="btn sm inline-select"
-                          value={ins.result}
-                          aria-describedby="inspection-autosave-hint"
-                          onChange={(e) => patchInspection(ins, { result: e.target.value })}
-                        >
-                          <option value="scheduled">Scheduled</option>
-                          <option value="passed">Passed</option>
-                          <option value="failed">Failed</option>
-                          <option value="partial">Partial</option>
-                          <option value="cancelled">Cancelled</option>
-                        </select>
-                      ) : (
-                        <span className={`badge ${ins.result === 'passed' ? 'active' : (ins.result === 'failed' ? 'disabled' : 'draft')}`}>
-                          {ins.result === 'scheduled' && !ins.inspector ? 'Requested — awaiting staff' : ins.result}
-                        </span>
-                      )}
-                    </td>
+                    <td><VisitResult ins={ins} checklist={cl} isManager={isManager} patchInspection={patchInspection} /></td>
                     <td className="muted">{ins.notes || '—'}</td>
                     {isManager && (
                       <td>

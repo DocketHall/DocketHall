@@ -411,7 +411,7 @@ describe('permit items', () => {
     click('Save permit item Deck');
     expect(await screen.findByRole('button', { name: 'Edit permit type Deck or porch' })).toBeInTheDocument();
     expect(sentBodies(mockApi, 'PATCH', `${USES}/7`)).toEqual([{
-      name: 'Deck or porch', fee_amount: '$80', upfront_fee_cents: null, escrow_cents: 0, gl_account_code: '', requires_coi: true, requires_plans: false, requires_survey: true, extra_documents: [],
+      name: 'Deck or porch', fee_amount: '$80', upfront_fee_cents: null, escrow_cents: 0, gl_account_code: '', requires_coi: true, requires_plans: false, requires_survey: true, gives_occupancy: false, extra_documents: [],
     }]);
     expect(cells(rows()[0]).slice(0, 4)).toEqual(['Deck or porch', '$80Charged on submission: $150.00', '—', 'COI, Survey']);
     await message('Permit item updated');

@@ -226,7 +226,7 @@ def account_inspections(page: AccountPage) -> list[dict]:
     """Inspections on the person's own permits."""
     i_rows = page.conn.execute(
         "SELECT i.id, i.permit_id, p.permit_number, p.property_address, i.inspection_type, "
-        "i.scheduled_date, i.requested_window, i.result, i.inspector "
+        "i.scheduled_date, i.requested_window, i.result, i.inspector, i.awaiting_confirmation "
         "FROM permit_inspections i JOIN permits p ON p.id = i.permit_id "
         "WHERE p.applicant_user_id = %s "
         "ORDER BY (i.scheduled_date = ''), i.scheduled_date DESC, i.id DESC LIMIT %s OFFSET %s",
@@ -241,7 +241,7 @@ def account_inspections(page: AccountPage) -> list[dict]:
             "inspection_type": r["inspection_type"],
             "scheduled_date": r["scheduled_date"] or "",
             "scheduled_time": r["requested_window"] or "",
-            "status": r["result"] or "scheduled",
+            "status": "requested" if r["awaiting_confirmation"] and r["result"] == "scheduled" else r["result"] or "scheduled",
             "inspector_name": r["inspector"] or "",
         }
         for r in i_rows
@@ -266,6 +266,6 @@ def inspection_totals(inspections: list[dict]) -> dict[str, int]:
     return {
         "upcoming_inspections": sum(
             1 for i in inspections
-            if i["status"] in ("scheduled", "pending") and (not i["scheduled_date"] or i["scheduled_date"] >= today)
+            if i["status"] in ("scheduled", "requested", "pending") and (not i["scheduled_date"] or i["scheduled_date"] >= today)
         ),
     }

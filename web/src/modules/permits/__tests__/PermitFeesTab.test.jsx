@@ -120,7 +120,7 @@ describe('recording an entry', () => {
     type('Payment Method', 'Check');
     type('Ref / Check #', '77');
     click('+ Add Fee / Entry');
-    await message('Ledger entry recorded');
+    await message('Payment recorded');
     expect(sentBodies(mockApi, 'POST', FEES)).toEqual([{
       entry_type: 'payment', category: 'other', description: 'Permit fee', amount_dollars: 200, payment_method: 'Check', reference_number: '77',
     }]);

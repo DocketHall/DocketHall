@@ -103,7 +103,7 @@ def get_certificate_of_occupancy(
         if missing and not permit["certificate_override_at"]:
             raise HTTPException(status_code=400, detail=missing)
         body = letterhead_html(conn) + _certificate_html(conn, permit, passed=not missing)
-    pdf_bytes = render_pdf_ua(f"Certificate of Occupancy — {permit['permit_number'] or permit_id}", body)
+    pdf_bytes = render_pdf_ua(f"{permit['certificate_name']} — {permit['permit_number'] or permit_id}", body)
     safe_pnum = _SAFE_FILENAME_RE.sub("_", str(permit["permit_number"] or "")).strip("._") or f"permit-{permit_id}"
     return Response(
         content=pdf_bytes,
@@ -137,14 +137,15 @@ def _certificate_html(conn: Conn, permit: dict, *, passed: bool) -> str:
         return "Passed" if i["notes"].startswith(APPLICANT_NOTE) else i["notes"] or "Passed"
 
     if passed:
-        title, text = "Certificate of Occupancy & Completion", _PASSED_TEXT
+        occupancy = permit["certificate_name"] == "Certificate of Occupancy"
+        title, text = "Certificate of Occupancy & Completion" if occupancy else permit["certificate_name"], _PASSED_TEXT
         inspections = "<h2>Completed &amp; Passed Inspections</h2>" + data_table_html(
             ["Inspection Type", "Date", "Inspector", "Notes"],
             [[i["inspection_type"], when(i), i["inspector"] or "Not recorded", inspector_note(i)]
              for i in permit["inspections"] if i["result"] == "passed"],
         )
     else:
-        title, text = "Certificate of Occupancy", _OVERRIDE_TEXT
+        title, text = permit["certificate_name"], _OVERRIDE_TEXT
         latest = [
             [i["inspection_type"], when(i), i["inspector"] or "Not recorded", (i["result"] or "Not recorded").capitalize()]
             for i in latest_inspections(permit["inspections"])

@@ -16,6 +16,7 @@
 """Action items about permits for the notification bell."""
 from __future__ import annotations
 
+from ...dates import in_words
 from ...notification_items import permit_label, snippet
 from ...rows import Cursor
 from .schema import FINISHED_PERMIT_STATUSES
@@ -217,28 +218,29 @@ def submitted_permit_items(cur: Cursor) -> list[dict]:
 
 
 def unassigned_inspection_items(cur: Cursor) -> list[dict]:
-    """Inspections asked for or scheduled that nobody has been given."""
+    """Inspections that wait for staff to confirm them, or that nobody has been given."""
     cur.execute(
         """
-        SELECT i.id, i.permit_id, i.inspection_type, i.scheduled_date, i.created_at,
+        SELECT i.id, i.permit_id, i.inspection_type, i.scheduled_date, i.created_at, i.awaiting_confirmation,
                p.permit_number, p.property_address, p.permit_type_name
         FROM permit_inspections i
         JOIN permits p ON p.id = i.permit_id
-        WHERE i.result = 'scheduled' AND i.inspector = ''
+        WHERE i.result = 'scheduled' AND (i.awaiting_confirmation OR i.inspector = '')
         ORDER BY (i.scheduled_date = ''), i.scheduled_date, i.id
         LIMIT 20
         """
     )
     items: list[dict] = []
     for row in cur.fetchall():
-        when = f" for {row['scheduled_date']}" if row["scheduled_date"] else ""
+        when = f" for {in_words(row['scheduled_date'])}" if row["scheduled_date"] else ""
+        waiting = "not confirmed yet" if row["awaiting_confirmation"] else "no inspector yet"
         items.append({
             "key": f"permit-inspection-{row['id']}",
             "category": "permits",
-            "badge": "Inspection Request",
+            "badge": "Inspection Request" if row["awaiting_confirmation"] else "Inspection",
             "severity": "action",
             "title": permit_label(row["permit_number"], row["property_address"], row["permit_type_name"]),
-            "detail": f"{row['inspection_type']}{when} — no inspector yet.",
+            "detail": f"{row['inspection_type']}{when} — {waiting}.",
             "route": f"#permits-review/{row['permit_id']}",
             "created_at": row["created_at"].isoformat() if row["created_at"] else "",
         })

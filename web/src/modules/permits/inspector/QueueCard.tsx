@@ -53,7 +53,7 @@ export default function QueueCard({ ins, hasDraft, openInspection }: {
         {overdue && <span className="badge disabled">Overdue</span>}
         {hasDraft && <span className="badge draft">Offline Draft</span>}
         <span className={`badge ${ins.result === 'passed' ? 'final' : ins.result === 'failed' ? 'disabled' : ''}`}>
-          {ins.result}
+          {ins.result === 'scheduled' && ins.awaiting_confirmation ? 'requested' : ins.result}
         </span>
         <button
           type="button"

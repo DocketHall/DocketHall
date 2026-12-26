@@ -107,7 +107,7 @@ test('staff issue a certificate of occupancy before the inspections passed only 
   await staff.getByRole('button', { name: permit.permit_number, exact: true }).click();
   const issue = async (reason) => {
     await staff.getByRole('button', { name: 'More permit actions' }).click();
-    await staff.getByRole('menuitem', { name: 'Certificate of Occupancy PDF' }).click();
+    await staff.getByRole('menuitem', { name: 'Certificate of Completion PDF' }).click();
     const dialog = staff.getByRole('dialog', { name: 'Issue the certificate anyway?' });
     await dialog.getByLabel('Reason for issuing it').fill(reason);
     await dialog.getByRole('button', { name: 'Issue Certificate' }).click();

@@ -91,6 +91,7 @@ describe('Field Inspector drafts and photos', () => {
   it('shows a server rejection instead of saving it as an offline draft', async () => {
     answers[PATCH] = () => { throw rejected; };
     await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Pass: Hurricane ties' }));
     submit('passed');
     expect(await screen.findByRole('alert')).toHaveTextContent('Inspection is locked');
     expect(readDrafts()).toEqual({});
@@ -99,6 +100,7 @@ describe('Field Inspector drafts and photos', () => {
   it('saves a draft when the server cannot be reached', async () => {
     answers[PATCH] = () => { throw offline; };
     await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Pass: Hurricane ties' }));
     submit('passed');
     await waitFor(() => expect(readDrafts()['101']?.result).toBe('passed'));
   });

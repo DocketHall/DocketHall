@@ -116,6 +116,7 @@ export interface PermitUse {
   requires_plans: boolean;
   requires_coi: boolean;
   requires_survey: boolean;
+  gives_occupancy: boolean;
   extra_documents: ChecklistDocument[];
   sort_order: number;
   is_active: boolean;
@@ -180,6 +181,8 @@ export interface Inspection {
   requested_window: string;
   inspector: string;
   result: InspectionResult;
+  /** An applicant asked for the visit and staff have not confirmed it. */
+  awaiting_confirmation?: boolean;
   notes: string;
   checklist: ChecklistEntry[];
   signature_data: string;
@@ -191,6 +194,9 @@ export interface Inspection {
 /** What PATCH /inspections/{id} accepts from these screens. The server turns an unknown status into pending. */
 export interface InspectionChanges {
   result?: string;
+  confirm?: boolean;
+  scheduled_date?: string;
+  requested_window?: string;
   inspector?: string;
   notes?: string;
   checklist?: (Omit<ChecklistEntry, 'status'> & { status: string })[];
@@ -371,6 +377,8 @@ export interface PermitDetail {
   certificate_override_at: string | null;
   /** The server's answer on the certificate of occupancy; see certificate_rule.py. */
   certificate_of_occupancy: 'passed' | 'override' | 'needs_reason' | '';
+  /** "Certificate of Occupancy" or "Certificate of Completion", by the permit item. */
+  certificate_name?: string;
   statutory_clock: StatutoryClockData;
   linked_permits: LinkedPermit[];
   unmet_prerequisites: LinkedPermit[];

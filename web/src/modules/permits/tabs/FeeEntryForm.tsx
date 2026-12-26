@@ -15,12 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { api } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
-import { FEE_CATEGORY_LABELS } from './feeLedgerFormat.js';
+import { FEE_CATEGORY_LABELS, paymentMessage } from './feeLedgerFormat.js';
 import type { PermitDetail } from '../detailTypes.js';
 
 /** Adds one fee, payment, refund, escrow movement or waiver to the ledger. */
@@ -37,9 +37,17 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, 
   const showToast = useToast();
   const amountRef = useRef<HTMLInputElement>(null);
 
+  /** What is still owed toward the chosen kind of payment, ready to be changed. */
+  function chooseType(type: string) {
+    setFeeType(type);
+    const owed = { payment: permit.fee_summary?.balance_due_cents, escrow_deposit: permit.fee_summary?.escrow_due_cents }[type];
+    setFeeAmt(Number(owed || 0) > 0 ? (Number(owed) / 100).toFixed(2) : '');
+  }
+
+  const choosePayment = useEffectEvent(() => chooseType('payment'));
   useEffect(() => {
     if (!paymentAsked) return;
-    setFeeType('payment');
+    choosePayment();
     amountRef.current?.focus();
   }, [paymentAsked]);
 
@@ -69,7 +77,7 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, 
           setFeeMethod('');
           setFeeRef('');
           onUpdated(updated);
-          showToast('Ledger entry recorded', 'ok');
+          showToast(feeType === 'payment' || feeType === 'escrow_deposit' ? paymentMessage(permit, updated) : 'Ledger entry recorded', 'ok');
         } catch (err) {
           setEntryError(err);
         } finally {
@@ -85,7 +93,7 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, 
       )}
       <div className="field field-grow">
         <label htmlFor={`fee-entry-type-${permit.id}`}>Entry Type</label>
-        <select id={`fee-entry-type-${permit.id}`} name="entry_type" value={feeType} onChange={(e) => setFeeType(e.target.value)}>
+        <select id={`fee-entry-type-${permit.id}`} name="entry_type" value={feeType} onChange={(e) => chooseType(e.target.value)}>
           <option value="fee">Fee Assessed</option>
           <option value="payment">Payment Received</option>
           <option value="refund">Payment Refund / Correction</option>
@@ -110,7 +118,7 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, 
       </div>
       <div className="field field-short">
         <label htmlFor={`fee-amt-${permit.id}`}>Amount ($) (required)</label>
-        <input id={`fee-amt-${permit.id}`} ref={amountRef} required type="number" step="0.01" min="0.01" placeholder="150.00" name="amount_dollars" value={feeAmt} onChange={(e) => setFeeAmt(e.target.value)} />
+        <input id={`fee-amt-${permit.id}`} ref={amountRef} required type="number" step="0.01" min="0.01" placeholder="0.00" name="amount_dollars" value={feeAmt} onChange={(e) => setFeeAmt(e.target.value)} />
       </div>
       <div className="field field-grow">
         <label htmlFor={`fee-method-${permit.id}`}>Payment Method</label>

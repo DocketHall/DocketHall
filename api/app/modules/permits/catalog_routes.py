@@ -306,9 +306,9 @@ def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission
     with _saving_catalog_entry("use"), pool.connection() as conn:
         row = returned_row(conn.execute(
             "INSERT INTO permit_uses "
-            "(permit_type_id, name, description, fee_amount, requires_plans, requires_coi, requires_survey, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb) "
-            "RETURNING id, permit_type_id, name, description, fee_amount, requires_plans, requires_coi, requires_survey, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents",
+            "(permit_type_id, name, description, fee_amount, requires_plans, requires_coi, requires_survey, gives_occupancy, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb) "
+            "RETURNING id, permit_type_id, name, description, fee_amount, requires_plans, requires_coi, requires_survey, gives_occupancy, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents",
             (
                 body.permit_type_id,
                 name,
@@ -317,6 +317,7 @@ def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission
                 body.requires_plans,
                 body.requires_coi,
                 body.requires_survey,
+                body.gives_occupancy,
                 body.sort_order,
                 body.is_active,
                 body.gl_account_code.strip(),
@@ -329,7 +330,7 @@ def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission
     return {
         "id": row["id"], "permit_type_id": row["permit_type_id"], "name": row["name"], "description": row["description"],
         "fee_amount": row["fee_amount"], "requires_plans": bool(row["requires_plans"]), "requires_coi": bool(row["requires_coi"]),
-        "requires_survey": bool(row["requires_survey"]), "sort_order": row["sort_order"], "is_active": bool(row["is_active"]),
+        "requires_survey": bool(row["requires_survey"]), "gives_occupancy": bool(row["gives_occupancy"]), "sort_order": row["sort_order"], "is_active": bool(row["is_active"]),
         "gl_account_code": row["gl_account_code"],
         "upfront_fee_cents": row["upfront_fee_cents"],
         "escrow_cents": int(row["escrow_cents"] or 0),
@@ -349,6 +350,7 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
             "requires_plans = COALESCE(%s, requires_plans), "
             "requires_coi = COALESCE(%s, requires_coi), "
             "requires_survey = COALESCE(%s, requires_survey), "
+            "gives_occupancy = COALESCE(%s, gives_occupancy), "
             "sort_order = COALESCE(%s, sort_order), "
             "is_active = COALESCE(%s, is_active), "
             "gl_account_code = COALESCE(%s, gl_account_code), "
@@ -356,7 +358,7 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
             "escrow_cents = COALESCE(%s, escrow_cents), "
             "extra_documents = COALESCE(%s::jsonb, extra_documents) "
             "WHERE id = %s "
-            "RETURNING id, permit_type_id, name, description, fee_amount, requires_plans, requires_coi, requires_survey, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents",
+            "RETURNING id, permit_type_id, name, description, fee_amount, requires_plans, requires_coi, requires_survey, gives_occupancy, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents",
             (
                 body.permit_type_id,
                 body.name.strip() if body.name is not None else None,
@@ -365,6 +367,7 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
                 body.requires_plans,
                 body.requires_coi,
                 body.requires_survey,
+                body.gives_occupancy,
                 body.sort_order,
                 body.is_active,
                 body.gl_account_code.strip() if body.gl_account_code is not None else None,
@@ -381,7 +384,7 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
     return {
         "id": row["id"], "permit_type_id": row["permit_type_id"], "name": row["name"], "description": row["description"],
         "fee_amount": row["fee_amount"], "requires_plans": bool(row["requires_plans"]), "requires_coi": bool(row["requires_coi"]),
-        "requires_survey": bool(row["requires_survey"]), "sort_order": row["sort_order"], "is_active": bool(row["is_active"]),
+        "requires_survey": bool(row["requires_survey"]), "gives_occupancy": bool(row["gives_occupancy"]), "sort_order": row["sort_order"], "is_active": bool(row["is_active"]),
         "gl_account_code": row["gl_account_code"],
         "upfront_fee_cents": row["upfront_fee_cents"],
         "escrow_cents": int(row["escrow_cents"] or 0),

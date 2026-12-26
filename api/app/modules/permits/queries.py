@@ -93,7 +93,7 @@ def inspection_queue(conn: Conn, result: str, inspector: str, *, limit: int, off
     return conn.execute(
         "SELECT i.id, i.permit_id, p.permit_number, p.property_address, p.permit_type_name, "
         "       i.inspection_type, i.scheduled_date, i.requested_window, i.inspector, "
-        "       i.result, i.notes, i.checklist, i.signature_data, i.signed_by, i.completed_at, i.created_at "
+        "       i.result, i.notes, i.checklist, i.signature_data, i.signed_by, i.completed_at, i.created_at, i.awaiting_confirmation "
         "FROM permit_inspections i "
         "JOIN permits p ON p.id = i.permit_id "
         "WHERE (%s = '' OR i.result = %s) "
@@ -106,7 +106,7 @@ def inspection_queue(conn: Conn, result: str, inspector: str, *, limit: int, off
 def search_inspections(conn: Conn, permit_number: str, result: str, *, limit: int) -> list[Row]:
     """Inspections by permit and result, newest first."""
     return conn.execute(
-        "SELECT p.permit_number, p.property_address, i.inspection_type, i.scheduled_date, i.inspector, i.result, i.notes, i.id "
+        "SELECT p.permit_number, p.property_address, i.inspection_type, i.scheduled_date, i.inspector, i.result, i.notes, i.id, i.awaiting_confirmation "
         "FROM permit_inspections i JOIN permits p ON p.id = i.permit_id "
         "WHERE (%s = '' OR UPPER(p.permit_number) = UPPER(%s)) "
         "AND (%s = '' OR LOWER(i.result) = %s) ORDER BY i.id DESC LIMIT %s",

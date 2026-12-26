@@ -76,7 +76,6 @@ test.describe('Oakridge Core Clerk & Resident Workflows + WCAG 2.1 AA', () => {
       headers: API_CSRF_HEADERS,
       data: {
         inspection_type: 'Setback Check',
-        scheduled_date: '2026-12-28',
         inspector_name: 'Clerk Inspector',
         notes: 'Verified 10 ft rear setback from lot line.',
         result: 'passed',
