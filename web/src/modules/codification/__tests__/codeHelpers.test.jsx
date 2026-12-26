@@ -91,3 +91,21 @@ describe('StructuredCodeBody table rendering', () => {
     expect(performance.now() - started).toBeLessThan(2500);
   });
 });
+
+describe('clauses typed one to a line', () => {
+  const parsed = (body) => parseStructuredCodeBody(body).map((b) => [b.type, b.marker || '', b.text]);
+
+  it('are shown one to a line, with wrapped lines kept with their clause', () => {
+    expect(parsed('The following apply:\r\n(a) Dogs are leashed\r\nat all times.\r\n  (b) Cats are not.\r\n(Ord. 12)')).toEqual([
+      ['paragraph', '', 'The following apply:'],
+      ['clause', '(a)', 'Dogs are leashed at all times.'],
+      ['clause', '(b)', 'Cats are not.'],
+      ['history', '', '(Ord. 12)'],
+    ]);
+  });
+
+  it('leaves wrapped text and tables as they were', () => {
+    expect(parsed('A sentence wrapped\nover two lines.')).toEqual([['paragraph', '', 'A sentence wrapped\nover two lines.']]);
+    expect(parseStructuredCodeBody('| Zone | Use |\n|---|---|\n(a) | b')[0].type).toBe('table');
+  });
+});

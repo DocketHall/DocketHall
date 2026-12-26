@@ -178,10 +178,25 @@ function parseBlock(block: string, nesting: Nesting): CodeBlock {
   return otherBlock(block);
 }
 
+/**
+ * A block whose clauses were typed one to a line, as one block for each. Other lines belong to what
+ * is above them, so text that was wrapped, as from a PDF, stays one paragraph.
+ */
+function splitAtClauses(block: string): string[] {
+  if (parseMarkdownTableBlock(block)) return [block];
+  const parts: string[][] = [];
+  for (const line of block.split(/\r?\n/).map((l) => l.trim())) {
+    if (!parts.length || matchClauseBlock(line) || HISTORY_BLOCK_RE.test(line)) parts.push([line]);
+    else parts[parts.length - 1].push(line);
+  }
+  if (parts.length === 1) return [block];
+  return parts.map((lines) => lines.join(' '));
+}
+
 export function parseStructuredCodeBody(body: string | null | undefined): CodeBlock[] {
   const raw = String(body || '').trim();
   if (!raw) return [];
-  const rawBlocks = raw.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
+  const rawBlocks = raw.split(/(?:\r?\n){2,}/).map((b) => b.trim()).filter(Boolean).flatMap(splitAtClauses);
   const nesting: Nesting = { levelStack: [], lastLowerMarker: '' };
   return rawBlocks.map((block) => parseBlock(block, nesting));
 }
