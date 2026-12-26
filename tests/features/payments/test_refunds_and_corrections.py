@@ -27,7 +27,7 @@ from datetime import date, timedelta
 import pytest
 from app import stripe_api
 from app.db import pool
-from tests.support.payments import post_bill
+from tests.support.payments import post_bill, sql
 
 
 def _create_bill(client, **over) -> dict:
@@ -94,11 +94,11 @@ def test_partial_payments_refunds_transactions_and_auto_late_fees(admin_client):
             "payer_email": "pat@example.com",
             "description": "Water Bill",
             "amount_due": "$100.00",
-            "due_date": past_due,
         },
     )
     assert bill.status_code == 201, bill.text
     bid = bill.json()["id"]
+    sql("UPDATE municipal_bills SET due_date = %s WHERE id = %s", past_due, bid)
 
     # 1. Partial payment sets status to 'partial'
     p1 = admin_client.post(

@@ -76,12 +76,11 @@ def _late_fee_cents(row, flat_cents: int, pct: float, combine: bool) -> int:
 
 
 def _charge_late_fee(conn: Conn, row, fee_cents: int) -> str | None:
-    """Add the fee to a bill. Gives the new total, or None when the bill no longer takes a fee."""
+    """Add the fee to a bill. Gives what is now owed, or None when the bill no longer takes a fee."""
     cur_cents = row["amount_due_cents"] or 0
     new_total_cents = cur_cents + fee_cents
     items = list(row["line_items"] or []) or [{"label": row["description"] or "Principal Balance", "amount": f"${cur_cents / 100:.2f}"}]
     items.append({"label": "Past-Due Late Fee", "amount": f"${fee_cents / 100:.2f}"})
-    new_amt = format_cents(new_total_cents)
     updated = conn.execute(
         "UPDATE municipal_bills SET amount_due_cents = %s, line_items = %s::jsonb, late_fee_applied = TRUE, updated_at = now() "
         "WHERE id = %s AND late_fee_applied = FALSE AND payment_status IN ('unpaid', 'partial') RETURNING id",
@@ -91,7 +90,7 @@ def _charge_late_fee(conn: Conn, row, fee_cents: int) -> str | None:
         return None
     if row["bill_type"] == "utility" and row["account_number"]:
         carry_charge_forward(conn, row["account_number"].strip(), Decimal(fee_cents) / 100)
-    return new_amt
+    return format_cents(new_total_cents - (row["amount_paid_cents"] or 0))
 
 
 # Recipient, subject, body and the bill's id.
@@ -107,10 +106,11 @@ def _how_to_pay(row) -> str:
     return f"{lookup_hint(row['bill_type'], row['reference_number'])} Or contact City Hall to pay."
 
 
-def _late_fee_email(row, fee_cents: int, new_amt: str) -> LateFeeEmail:
+def _late_fee_email(row, fee_cents: int, now_owed: str) -> LateFeeEmail:
     ref_num = row["reference_number"]
+    paid = f", after the {format_cents(row['amount_paid_cents'])} already paid" if row["amount_paid_cents"] else ""
     subj = f"[DocketHall] Past-Due Notice & Late Fee — {ref_num}"
-    body_txt = f"Hello {row['payer_name'] or 'Resident'},\n\n{_bill_noun(row)} {ref_num} (originally due {in_words(row['due_date'])}) is past due. A late fee of ${fee_cents / 100:.2f} has been applied. New total due: {new_amt}.\n\n{_how_to_pay(row)}"
+    body_txt = f"Hello {row['payer_name'] or 'Resident'},\n\n{_bill_noun(row)} {ref_num} (originally due {in_words(row['due_date'])}) is past due. A late fee of {format_cents(fee_cents)} has been applied. New total due: {now_owed}{paid}.\n\n{_how_to_pay(row)}"
     return row["payer_email"], subj, body_txt, row["id"]
 
 
@@ -130,12 +130,12 @@ def _charge_overdue(
             preview["fee_total_cents"] += fee_cents
             preview["emails"] += int(mail_on and _has_email(r))
             continue
-        new_amt = _charge_late_fee(conn, r, fee_cents)
-        if new_amt is None:
+        now_owed = _charge_late_fee(conn, r, fee_cents)
+        if now_owed is None:
             continue
         applied += 1
         if send_emails and _has_email(r):
-            pending_emails.append(_late_fee_email(r, fee_cents, new_amt))
+            pending_emails.append(_late_fee_email(r, fee_cents, now_owed))
     return applied, pending_emails
 
 
@@ -400,7 +400,7 @@ def _send_delinquency_notices(conn: Conn, bill_types: set[str], delinq_days: int
             [r["payer_email"]],
             f"[DocketHall] Delinquency Notice — {ref_num}",
             f"Hello {r['payer_name'] or 'Resident'},\n\n{_bill_noun(r)} {ref_num} (due {in_words(r['due_date'])}) has not been paid in full. "
-            f"Current amount due: {format_cents(r['amount_due_cents'])}. Please pay it now.\n\n{_how_to_pay(r)}",
+            f"Current amount due: {format_cents((r['amount_due_cents'] or 0) - (r['amount_paid_cents'] or 0))}. Please pay it now.\n\n{_how_to_pay(r)}",
             link_path=pay_link(ref_num),
             conn=conn,
         )

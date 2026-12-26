@@ -18,11 +18,12 @@
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { confirmAction } from '../ConfirmDialog.jsx';
-import { api } from '../api.js';
+import { ApiError, api } from '../api.js';
 import { centsToAmount } from '../billPayments.js';
 import { useToast } from '../toast.jsx';
 import { BILL_TYPE_LABELS } from './constants.js';
 import type { Ledger } from './constants.js';
+import type { ImportChangesWaiting } from '../componentTypes.js';
 import type { JsonAnswer } from '../types.js';
 import { mailIsSetUp } from '../mailStatus.js';
 
@@ -41,8 +42,8 @@ export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills:
   const csvRef = useRef<HTMLInputElement>(null);
 
   const [importError, setImportError] = useState<unknown>(null);
-  const handleImportCsv = async (e: FormEvent) => {
-    e.preventDefault();
+  const [importChanges, setImportChanges] = useState<ImportChangesWaiting | null>(null);
+  const importFile = async (confirm: string) => {
     setImportError(null);
     const file = csvRef.current?.files?.[0];
     if (!file) return;
@@ -52,7 +53,9 @@ export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills:
       const fd = new FormData();
       fd.append('file', file);
       fd.append('send_emails', String(sendImportEmails));
+      if (confirm) fd.append('confirm', confirm);
       const res = await api('/api/payments/bills/import-csv', { method: 'POST', body: fd });
+      setImportChanges(null);
       const failed = res.errors || [];
       setImportErrors(failed);
       showToast(
@@ -62,10 +65,21 @@ export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills:
       if (csvRef.current) csvRef.current.value = '';
       await loadBills();
     } catch (err) {
-      setImportError(err);
+      const waiting = err instanceof ApiError && err.status === 409 ? err.detail as ImportChangesWaiting | null : null;
+      setImportChanges(waiting?.changes ? waiting : null);
+      if (!waiting?.changes) setImportError(err);
     } finally {
       setImporting(false);
     }
+  };
+  const handleImportCsv = (e: FormEvent) => {
+    e.preventDefault();
+    void importFile('');
+  };
+  const confirmImport = () => { void importFile(importChanges?.confirm ?? ''); };
+  const cancelImport = () => {
+    setImportChanges(null);
+    csvRef.current?.focus();
   };
 
   const [lateFeeError, setLateFeeError] = useState<unknown>(null);
@@ -106,6 +120,7 @@ export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills:
 
   return {
     csvRef, sendImportEmails, setSendImportEmails, importing, importErrors, importError, handleImportCsv,
+    importChanges, confirmImport, cancelImport,
     lateFeeType, setLateFeeType, lateFeeFlat, setLateFeeFlat, lateFeeEmails, setLateFeeEmails,
     applyingLateFees, lateFeeError, handleApplyLateFees,
   };

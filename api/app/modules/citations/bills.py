@@ -21,6 +21,7 @@ from ...audit import record_audit
 from ...field_errors import field_error
 from ...money import parse_fee_cents
 from ...offers import FineBilling
+from ...payments.bill_emails import email_waived
 from ...payments.bill_queries import change_charge, insert_bill, waive_fine
 from ...payments.schema import normalize_date
 from ...rows import Conn
@@ -76,7 +77,7 @@ def bill_fine(
             )
     if existing:
         if not fine_cents:
-            waive_fine(conn, existing["id"])
+            email_waived(conn, waive_fine(conn, existing["id"]))
             record_audit(
                 actor_username, "bill.updated", "municipal_bills", existing["id"],
                 f"Waived bill {existing['reference_number']}: the fine on complaint {complaint_number} was cleared", conn=conn,

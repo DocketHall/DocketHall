@@ -74,7 +74,7 @@ def create_citation_tool(call: ToolCall) -> ToolResult:
     }, lambda bill_id: f"CIT-{year}-{bill_id:04d}-{secrets.token_hex(4).upper()}")
     cid, ref = row["id"], row["reference_number"]
     return (
-        {"ok": True, "citation_id": cid, "reference_number": ref, "payer_name": pname, "amount_due": amt},
+        {"ok": True, "citation_id": cid, "reference_number": ref, "payer_name": pname, "amount_due": format_cents(read_cents(amt))},
         {"tool": name, "summary": f"Issued citation {ref} (${amt}) to {pname}", "route": "/app/citations-manage"},
     )
 

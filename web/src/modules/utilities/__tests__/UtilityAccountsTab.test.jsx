@@ -135,6 +135,10 @@ describe('accounts and meters', () => {
     fireEvent.change(screen.getByLabelText(/New Account #/), {
       target: { value: 'U-101' },
     });
+    const replaced = /The meter was replaced or started again from zero \(the last reading was 1,200\)/;
+    expect(screen.queryByLabelText(replaced)).toBeNull();
+    fireEvent.change(screen.getByLabelText('Final Meter Read'), { target: { value: '50' } });
+    fireEvent.click(screen.getByLabelText(replaced));
     fireEvent.click(screen.getByRole('button', { name: 'Complete Account Transfer' }));
 
     await waitFor(() => {
@@ -143,6 +147,8 @@ describe('accounts and meters', () => {
         expect.objectContaining({ method: 'POST' }),
       );
     });
+    const [, sent] = mockApi.mock.calls.find(([url]) => url === '/api/utilities/accounts/1/transfer');
+    expect(JSON.parse(sent.body)).toMatchObject({ final_read_value: 50, meter_replaced: true });
   });
 });
 

@@ -77,9 +77,9 @@ def test_another_kind_of_bill_can_be_entered_without_an_email(admin_client, sent
     assert sent == [] and bill["notice_held"] is False
 
 
-def imported(admin):
+def imported(admin, days=30):
     """A batch with one customer to email, one without an address, and one with nothing to pay."""
-    due = date.today() + timedelta(days=30)
+    due = date.today() + timedelta(days=days)
     text = (f"account_number,customer_name,customer_email,due_date,previous_balance\nE-1,Ann Able,ann@example.com,{due},100.00\n"
             f"E-2,Bo Able,,{due},50.00\nE-3,Cy Able,cy@example.com,{due},\n")
     return ok(upload(admin, "/api/utilities/import-csv", text), 201)
@@ -105,7 +105,7 @@ def test_an_imported_batch_is_emailed_once_and_only_when_staff_release_it(admin_
 
 
 def test_releasing_one_batch_leaves_the_others_waiting(admin_client, sent):
-    first, second = imported(admin_client), imported(admin_client)
+    first, second = imported(admin_client), imported(admin_client, days=60)
     alone = make_bill(admin_client, bill_type="utility", payer_email="dana@example.com")
     assert [held(admin_client, b) for b in (first, second)] == [0, 1]  # the second one replaced the first
     ok(admin_client.post(f"/api/utilities/bills/{alone['id']}/email"))

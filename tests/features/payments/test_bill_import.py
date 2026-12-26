@@ -19,7 +19,7 @@ import re
 import pytest
 
 from app import registry
-from tests.support.payments import account, clerk, make_account, make_bill, meanwhile, ok, sql, upload
+from tests.support.payments import account, clerk, make_account, make_bill, meanwhile, ok, sql, upload, upload_confirmed
 
 URL = "/api/payments/bills/import-csv"
 COLUMNS = "reference_number,bill_type,account_number,payer_name,payer_email,amount_due,due_date\n"
@@ -72,7 +72,7 @@ def test_a_bill_paid_during_the_import_is_left_alone(admin_client):
 def test_the_amount_of_a_partly_paid_bill_is_kept(admin_client):
     made = make_bill(admin_client, reference_number="IMP-1")
     ok(admin_client.post(f"/api/payments/bills/{made['id']}/record-payment", json={"payment_amount": "40"}))
-    ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,citation,,New Name,,1.00,\n"))
+    ok(upload_confirmed(admin_client, URL, f"{COLUMNS}IMP-1,citation,,New Name,,1.00,\n"))
     assert (bill("IMP-1")["amount_due_cents"], bill("IMP-1")["payer_name"]) == (10000, "New Name")
 
 
@@ -80,7 +80,7 @@ def test_account_balances_follow_the_imported_bills(admin_client):
     first, second = make_account(admin_client, "OLD-1"), make_account(admin_client, "NEW-1")
     ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,utility,OLD-1,Pat,,75.00,\n,utility,NEW-1,Pat,,5.00,\n"))
     assert (account(first["id"])["previous_balance"], account(second["id"])["previous_balance"]) == (75, 5)
-    ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,utility,NEW-1,Pat,,75.00,\n"))
+    ok(upload_confirmed(admin_client, URL, f"{COLUMNS}IMP-1,utility,NEW-1,Pat,,75.00,\n"))
     assert (account(first["id"])["previous_balance"], account(second["id"])["previous_balance"]) == (0, 80)
 
 
@@ -209,7 +209,7 @@ def test_a_bill_that_is_no_longer_a_utility_bill_leaves_its_accounts_balance(adm
     made = make_account(admin_client, "OLD-1")
     ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,utility,OLD-1,,,75,\nIMP-2,utility,old-1,,,5,\n"))
     assert account(made["id"])["previous_balance"] == 80
-    ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,misc,OLD-1,,,75,\nIMP-3,utility,OLD-1,,,lots,\n"))
+    ok(upload_confirmed(admin_client, URL, f"{COLUMNS}IMP-1,misc,OLD-1,,,75,\nIMP-3,utility,OLD-1,,,lots,\n"))
     assert account(made["id"])["previous_balance"] == 5
 
 
@@ -241,7 +241,7 @@ def test_each_saved_bill_with_an_address_is_emailed(admin_client, monkeypatch):
     make_bill(admin_client, reference_number="IMP-9")
     sql("UPDATE municipal_bills SET payment_status = 'paid' WHERE reference_number = 'IMP-9'")
     columns = COLUMNS.replace("amount_due,", "amount_due,description,")
-    rows = (f"{columns}IMP/1,citation,,Pat,pat@example.com,1234.5,Parking,12/1/2026\n"
+    rows = (f"{columns}IMP/1,citation,,Pat,pat@example.com,1234.5,Parking,12/1/2099\n"
             "IMP-2,utility,,,sam@example.com,5,,\n"
             "IMP-3,misc,,No Address,,5,,\n"
             "IMP-4,misc,,Bad Row,bad@example.com,lots,,\n"
@@ -255,7 +255,7 @@ def test_each_saved_bill_with_an_address_is_emailed(admin_client, monkeypatch):
         (["sam@example.com"], "[DocketHall] New Utility Bill \u2014 IMP-2", "/pay?ref=IMP-2"),
     ]
     assert mails[0][2] == (
-        "Hello Pat,\n\nThe city has issued citation IMP/1 for Parking. Amount due: $1,234.50. Due date: 1 Dec 2026.\n\n"
+        "Hello Pat,\n\nThe city has issued citation IMP/1 for Parking. Amount due: $1,234.50. Due date: 1 Dec 2099.\n\n"
         "Look up and pay online with Reference #IMP/1 and one more detail from your bill: your account number, street number, or last name. "
         "Or contact City Hall to pay.\n\n"
         "To contest it or ask for a hearing, go to http://testserver/citations and look up citation number IMP/1, then select Contest. "
@@ -283,7 +283,7 @@ def test_an_import_keeps_a_balance_that_has_no_bill_behind_it(admin_client, open
     made = make_account(admin_client, "A-1", previous_balance=opening)
     ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,utility,a-1,,,10,\nIMP-2,utility,A-1,,,5,\n"))
     assert account(made["id"])["previous_balance"] == opening + 15
-    ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,utility,A-1,,,12,\n"))
+    ok(upload_confirmed(admin_client, URL, f"{COLUMNS}IMP-1,utility,A-1,,,12,\n"))
     assert account(made["id"])["previous_balance"] == opening + 17
 
 
@@ -293,7 +293,7 @@ def test_the_email_about_a_partly_paid_bill_has_the_amount_that_was_kept(admin_c
     made = make_bill(admin_client, reference_number="IMP-1")
     ok(admin_client.post(f"/api/payments/bills/{made['id']}/record-payment", json={"payment_amount": "40"}))
     bodies.clear()
-    ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,citation,,Pat,pat@example.com,1.00,\n", send_emails="true"))
+    ok(upload_confirmed(admin_client, URL, f"{COLUMNS}IMP-1,citation,,Pat,pat@example.com,1.00,\n", send_emails="true"))
     assert len(bodies) == 1 and "Amount due: $100.00." in bodies[0]
 
 
@@ -301,7 +301,7 @@ def test_bills_can_be_imported_without_the_module_that_keeps_the_accounts(admin_
     made = make_account(admin_client, "A-1")
     ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,utility,A-1,,,75,\n"))
     monkeypatch.delitem(registry._REGISTERED, "utilities")
-    assert ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,misc,A-1,,,75,\nIMP-2,misc,,,,5,\n"))["skipped"] == 0
+    assert ok(upload_confirmed(admin_client, URL, f"{COLUMNS}IMP-1,misc,A-1,,,75,\nIMP-2,misc,,,,5,\n"))["skipped"] == 0
     assert [bill(f"IMP-{n}")["bill_type"] for n in (1, 2)] == ["misc", "misc"]
     # The import leaves the module's table alone.
     assert sql("SELECT previous_balance FROM utility_accounts WHERE id = %s", made["id"])[0] == 75

@@ -50,7 +50,7 @@ def test_a_fee_of_exactly_a_million_dollars_is_accepted(permit):
 
 
 def test_a_utility_bill_of_exactly_a_million_dollars_is_accepted(admin_client):
-    assert done("create_utility_bill", payer_name="Pat", amount_due="1000000")["amount_due"] == "1000000.00"
+    assert done("create_utility_bill", payer_name="Pat", amount_due="1000000")["amount_due"] == "$1,000,000.00"
 
 
 @pytest.mark.parametrize("type_name,use_name,error", [

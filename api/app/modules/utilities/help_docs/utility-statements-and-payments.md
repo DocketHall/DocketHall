@@ -28,7 +28,7 @@ Have the bill reference number, account number, name or address.
 
 - **Mark Paid**: records the remaining balance as paid by cash or check.
 - **Refund**: records money you gave back. Choose **Also cancel this bill (nothing more is owed)** for a full refund that should not be owed again.
-- **Waive**: cancels an unpaid balance.
+- **Waive**: cancels an unpaid balance. The customer is emailed, if they have an address on file and were already emailed the bill.
 - **Reopen**: makes a paid, waived or refunded bill owed again. A reason is required.
 - **Delete**: only for an unpaid bill with no payments.
 

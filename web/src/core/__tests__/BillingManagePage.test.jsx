@@ -166,7 +166,7 @@ describe('BillingManagePage', () => {
     expect(await dialog('Replace the bill you started?')).toBeInTheDocument();
   });
 
-  it('asks a citation for its violation and a due date that has not passed, and no other bill', async () => {
+  it('asks every bill for a due date that has not passed, and only a citation for its violation', async () => {
     window.history.replaceState(null, '', '/app/citations-manage/create');
     serve({});
     const { unmount } = renderBilling({ initialTab: 'create', fixedBillType: 'citation', sectionKey: 'citations-manage' });
@@ -177,7 +177,7 @@ describe('BillingManagePage', () => {
     window.history.replaceState(null, '', '/app/license-fees/create');
     renderBilling({ initialTab: 'create', fixedBillType: 'license' });
     expect(await screen.findByLabelText('Description')).not.toBeRequired();
-    expect(screen.getByLabelText('Due Date')).not.toHaveAttribute('min');
+    expect(screen.getByLabelText('Due Date')).toHaveAttribute('min', todayIso());
     expect(screen.queryByText(/property address\.$/)).not.toBeInTheDocument();
   });
 
@@ -194,6 +194,53 @@ describe('BillingManagePage', () => {
     fireEvent.change(input, { target: { files: [new File(['x'], 'b.csv', { type: 'text/csv' })] } });
     fireEvent.submit(input.closest('form'));
     expect(await screen.findByText('Row 3 (CIT-9): Invalid due_date')).toBeInTheDocument();
+  });
+
+  describe('an import that changes existing bills', () => {
+    const path = '/api/payments/bills/import-csv';
+    const changes = [{ row: 2, reference_number: 'CIT-9', changes: [{ field: 'Payer', before: 'Pat', after: '' }] }];
+    const sent = () => mockApi.mock.calls.filter(([p]) => p === path).map(([, o]) => o.body.get('confirm'));
+
+    const choose = async () => {
+      serve({ [`POST ${path}`]: (o) => {
+        if (o.body.get('confirm') === 'abc') return { created: 0, updated: 1, emailed: 0, errors: [] };
+        throw new ApiError('This file changes 1 bill(s)', 409, { message: 'This file changes 1 bill(s)', confirm: 'abc', changes });
+      } });
+      renderBilling({ initialTab: 'tools', fixedBillType: 'license' });
+      const input = await screen.findByLabelText(/^Import bills from a CSV file/);
+      // The page reads the chosen file again when staff agree.
+      Object.defineProperty(input, 'files', { value: [new File(['x'], 'b.csv', { type: 'text/csv' })] });
+      fireEvent.submit(input.closest('form'));
+      expect(await screen.findByText('Row 2, CIT-9: Payer: Pat → blank')).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent('Nothing has been imported yet.');
+    };
+
+    it('is saved only after staff agree to those changes', async () => {
+      await choose();
+      expect(sent()).toEqual([null]);
+      fireEvent.click(screen.getByRole('button', { name: 'Import and Change These Bills' }));
+      await waitFor(() => expect(screen.queryByText(/CIT-9/)).toBeNull());
+      expect(sent()).toEqual([null, 'abc']);
+    });
+
+    it('can be given up', async () => {
+      await choose();
+      fireEvent.click(screen.getByRole('button', { name: 'Do Not Import' }));
+      expect(screen.queryByText(/CIT-9/)).toBeNull();
+      expect(sent()).toEqual([null]);
+    });
+  });
+
+  it.each([
+    [{ payer_email: 'pat@example.com' }, true],
+    [{ payer_email: 'pat@example.com', notice_held: true }, false],
+    [{}, false],
+  ])('says whether waiving a bill with %j emails the payer', async (over, emailed) => {
+    serve({ '/api/payments/bills': [{ ...BILL, payment_status: 'unpaid', amount_paid: '', ...over }] });
+    renderBilling();
+    await more(/Waive/);
+    const text = (await dialog('Waive this bill?')).textContent;
+    expect(text.includes('pat@example.com will be emailed')).toBe(emailed);
   });
 
   it('shows a load failure with a retry instead of an empty ledger', async () => {

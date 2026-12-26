@@ -11,9 +11,11 @@ test('staff create a bill, charge a late fee, take the payment and refund part o
   await staff.getByLabel('Reference # (optional)').fill(ref);
   await staff.getByLabel('Payer Name').fill(`Payer ${tag}`);
   await staff.getByLabel('Total Amount Due *').fill('$80.00');
-  await staff.getByLabel('Due Date').fill(daysFromNow(-10));
+  await staff.getByLabel('Due Date').fill(daysFromNow(10));
   await staff.locator('form').getByRole('button', { name: /Create/ }).click();
   await expect.poll(async () => (await billNow(staff, ref))?.amount_due).toBe('$80.00');
+  // A new bill cannot be overdue already, so its due date is moved back afterwards.
+  await send(staff, 'patch', `/api/payments/bills/${(await billNow(staff, ref)).id}`, { due_date: daysFromNow(-10) });
 
   await staff.getByRole('tab', { name: /Tools|Late/ }).click();
   await staff.getByLabel('Bill Type *').selectOption({ label: 'License Renewal' });

@@ -69,6 +69,7 @@ Each new request for an accessible version of a document is emailed to the **Con
 | Records request received, ready, fulfilled or denied | The requester, if they gave an email address |
 | Card payment received | The address on what was paid for, else the one given to Stripe. Spots send their own confirmation |
 | Payment receipt, when staff record a payment on a bill, permit fee, rental or program | The payer's address on that record, if there is one. For permits, the applicant |
+| Bill or citation waived | The payer, when the bill has an email address and they had been told of the bill |
 | Citation contest received, and the city's decision | The person who contested it, at the address given with the contest, or else the payer |
 | Complaint or work order update, staff message | The person who reported it |
 | Reservation request, confirmation or status change | The person booking |

@@ -16,7 +16,9 @@
 """Bulk import of bills from CSV."""
 
 import csv
+import hashlib
 import io
+import json
 import secrets
 import uuid
 from decimal import Decimal
@@ -25,15 +27,16 @@ from typing import NamedTuple
 
 from fastapi import HTTPException
 
+from ..audit import record_audit
 from ..email_addresses import validate_optional_email
 from ..db import pool
-from ..money import read_cents
+from ..money import format_cents, read_cents
 from ..registry import is_feature_enabled
-from ..rows import Conn
+from ..rows import Conn, Row
 from .account_balances import carry_charge_forward, lock_utility_accounts
 from .bill_kinds import find_bill_kind
 from .bill_queries import (
-    bill_by_reference, insert_numbered_bill, open_utility_cents, upsert_open_bill, utility_accounts_billed,
+    insert_numbered_bill, locked_bill_by_reference, open_utility_cents, upsert_open_bill, utility_accounts_billed,
 )
 from .bill_access import refuse_new_bills_while_off
 from .bill_emails import email_new_bill
@@ -69,6 +72,8 @@ class _Saved(NamedTuple):
     reference_number: str
     is_new: bool
     amount_due_cents: int  # what was saved, which a partly paid bill keeps
+    bill_id: int = 0  # of a bill that was there before
+    changes: list[dict] = []  # what is different on a bill that was there before
 
 
 def _text(row: dict, column: str) -> str:
@@ -128,10 +133,48 @@ def _add_numbered(conn: Conn, bill: _ImportRow, username: str) -> _Saved:
     return _Saved(added["reference_number"], True, values["amount_due_cents"])
 
 
+_SHOWN = {
+    "bill_type": "Type", "account_number": "Account #", "payer_name": "Payer", "payer_email": "Email",
+    "service_address": "Address", "description": "Description", "amount_due_cents": "Amount due", "due_date": "Due date",
+}
+
+
+def _changes(before: Row, after: Row) -> list[dict]:
+    """Each detail that the import changes, as staff read it."""
+    def shown(bill: Row, column: str) -> str:
+        return format_cents(bill[column]) if column == "amount_due_cents" else bill[column] or ""
+
+    return [
+        {"field": label, "before": shown(before, column), "after": shown(after, column)}
+        for column, label in _SHOWN.items() if before[column] != after[column]
+    ]
+
+
+def _refuse_unconfirmed(changed: list[dict], confirm: str) -> None:
+    """Stop before existing bills are changed, unless `confirm` is the code given with exactly these changes."""
+    code = hashlib.sha256(json.dumps(changed).encode()).hexdigest()
+    if changed and confirm != code:
+        raise HTTPException(status_code=409, detail={
+            "message": f"This file changes {len(changed)} bill(s) that you already have. Nothing was imported. "
+                       "Check the changes, then confirm them.",
+            "confirm": code,
+            "changes": changed,
+        })
+
+
+def _audit_changes(conn: Conn, changed: list[dict], username: str) -> None:
+    for bill in changed:
+        what = "; ".join(f"{c['field']}: {c['before'] or 'blank'} -> {c['after'] or 'blank'}" for c in bill["changes"])
+        record_audit(
+            username, "bill.updated", "municipal_bills", bill["bill_id"],
+            f"CSV import changed bill {bill['reference_number']}. {what}", conn=conn,
+        )
+
+
 def _save_row(conn: Conn, bill: _ImportRow, user: dict) -> _Saved:
     if not bill.reference_number:
         return _add_numbered(conn, bill, user["username"])
-    existing = bill_by_reference(conn, bill.reference_number)
+    existing = locked_bill_by_reference(conn, bill.reference_number)
     if existing:
         require_bill_type_permission(user, existing["bill_type"])
         if (existing["payment_status"] or "").strip().lower() in _TERMINAL_BILL_STATUSES:
@@ -139,7 +182,9 @@ def _save_row(conn: Conn, bill: _ImportRow, user: dict) -> _Saved:
     kept = upsert_open_bill(conn, _bill_values(bill, user["username"]))
     if not kept:
         raise _RowProblem("Bill is already settled and was not changed")
-    return _Saved(bill.reference_number, not existing, kept["amount_due_cents"])
+    if not existing:
+        return _Saved(bill.reference_number, True, kept["amount_due_cents"])
+    return _Saved(bill.reference_number, False, kept["amount_due_cents"], existing["id"], _changes(existing, kept))
 
 
 def _lock_accounts(conn: Conn, rows: list[dict]) -> set[str]:
@@ -159,11 +204,16 @@ def _update_balances(conn: Conn, accounts: set[str], owed_before: dict[str, int]
             carry_charge_forward(conn, number, Decimal(change) / 100)
 
 
-def import_bills(raw: bytes, user: dict, *, send_emails: bool) -> dict:
-    """Save every acceptable row, with its email, in one transaction. The others are reported back."""
+def import_bills(raw: bytes, user: dict, *, send_emails: bool, confirm: str = "") -> dict:
+    """Save every acceptable row, with its email, in one transaction. The others are reported back.
+
+    Changes to bills that were there before are refused as a whole until staff confirm them.
+    """
     reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig", errors="replace")))
     saved: list[tuple[_ImportRow, _Saved]] = []
     errors: list[dict] = []
+    changed: list[dict] = []
+    added: set[str] = set()  # by this file, which may list one again
     with pool.connection() as conn, conn.transaction():
         listed = list(islice(reader, MAX_BILLS_CSV_ROWS))
         accounts = _lock_accounts(conn, listed)
@@ -174,10 +224,20 @@ def import_bills(raw: bytes, user: dict, *, send_emails: bool) -> dict:
             bill_type = _permitted_bill_type(row, user)
             try:
                 bill = _check_row(row, bill_type)
-                saved.append((bill, _save_row(conn, bill, user)))
+                done = _save_row(conn, bill, user)
             except _RowProblem as problem:
                 label = _text(row, "reference_number").upper() or (row.get("account_number") or row.get("payer_name") or "").strip()
                 errors.append({"row": row_number, "reference_number": label, "error": str(problem)})
+                continue
+            saved.append((bill, done))
+            if done.is_new:
+                added.add(done.reference_number)
+            elif done.changes and done.reference_number not in added:
+                changed.append({
+                    "row": row_number, "bill_id": done.bill_id, "reference_number": done.reference_number, "changes": done.changes,
+                })
+        _refuse_unconfirmed(changed, confirm)
+        _audit_changes(conn, changed, user["username"])
         _update_balances(conn, accounts, owed_before)
         to_email = [(bill, done) for bill, done in saved if send_emails and bill.payer_email][:MAX_BILLS_CSV_EMAILS]
         emailed = 0

@@ -159,7 +159,16 @@ export interface ImportError {
   account_number?: string | null;
 }
 
+/** The refusal of an import that changes existing bills, with the code that agrees to exactly these changes. */
+export interface ImportChangesWaiting {
+  confirm: string;
+  changes: { row: number; reference_number: string; changes: { field: string; before: string; after: string }[] }[];
+}
+
 export interface BillTools {
+  importChanges: ImportChangesWaiting | null;
+  confirmImport: () => void;
+  cancelImport: () => void;
   csvRef: Ref<HTMLInputElement>;
   sendImportEmails: boolean;
   setSendImportEmails: (send: boolean) => void;

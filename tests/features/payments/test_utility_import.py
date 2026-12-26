@@ -14,9 +14,12 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """Importing utility statements from a spreadsheet of meter readings."""
 
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
 from tests.support.payments import account, make_account, ok, sql, upload
+from tests.support.waiting import blocked_sessions, wait_until
 
 URL = "/api/utilities/import-csv"
 
@@ -75,3 +78,132 @@ def test_amounts_may_be_written_with_a_currency_sign_or_left_out(text):
     from app.modules.utilities import imports as utility_imports
 
     assert utility_imports._num_field({"amt": text}, "amt") == (1234.5 if text else 0.0)
+
+
+READINGS = "account_number,customer_name,meter_id,service_period_from,service_period_to,billing_date,due_date,prev_read,cur_read\n"
+SPRING = "W-1,Pat,M-1,2099-01-01,2099-03-31,,,1000,2000\n"
+
+
+@pytest.fixture()
+def rates(admin_client):
+    ok(admin_client.put("/api/utilities/settings", json={"water_rate_per_unit": 5, "sewer_rate_per_unit": 4}))
+
+
+def read_meters(admin, *rows):
+    return ok(upload(admin, URL, READINGS + "".join(rows)), 201)
+
+
+def test_the_same_file_twice_bills_once(admin_client, rates):
+    first = read_meters(admin_client, SPRING)
+    owed = sql("SELECT previous_balance FROM utility_accounts WHERE account_number = 'W-1'")[0]
+    again = read_meters(admin_client, SPRING)
+    assert (first["created_count"], again["created_count"]) == (1, 0)
+    assert again["errors"] == [{"row": 2, "account_number": "W-1", "error": (
+        f"Not billed again: bill {first['bills'][0]['reference_number']} already covers this usage for 2099-01-01 to 2099-03-31. "
+        "To replace that bill, delete or waive it first.")}]
+    assert sql("SELECT previous_balance FROM utility_accounts WHERE account_number = 'W-1'")[0] == owed == 9
+    assert sql("SELECT count(*) FROM municipal_bills WHERE payment_status = 'unpaid'")[0] == 1
+
+
+def test_a_row_listed_twice_in_one_file_is_billed_once(admin_client, rates):
+    done = read_meters(admin_client, SPRING, SPRING.lower(), SPRING.replace("W-1", "W-2"))
+    assert [b["account_number"] for b in done["bills"]] == ["W-1", "W-2"]
+    assert [e["row"] for e in done["errors"]] == [3]
+
+
+@pytest.mark.parametrize(("start", "end", "meter", "billed"), [
+    ("2099-03-31", "2099-06-30", "M-1", True),   # starts on the day the last one ended
+    ("2099-04-01", "2099-06-30", "M-1", True),
+    ("2098-10-01", "2099-01-01", "M-1", True),   # an earlier period, sent late
+    ("2099-03-30", "2099-06-30", "M-1", False),
+    ("2098-10-01", "2099-01-02", "M-1", False),
+    ("1/1/2099", "3/31/99", "M-1", False),       # the same days, written another way
+    ("2099-02-01", "2099-02-28", "M-1", False),
+    ("", "2099-03-31", "M-1", False),
+    ("2099-03-31", "", "M-1", False),
+    ("", "2099-02-01", "m-1", False),
+    ("2099-01-01", "2099-03-31", "", False),     # no meter named
+    ("2099-01-01", "2099-03-31", "M-2", True),   # a second meter on the account
+])
+def test_only_usage_that_was_not_billed_yet_is_billed(admin_client, rates, start, end, meter, billed):
+    read_meters(admin_client, SPRING)
+    done = read_meters(admin_client, f"w-1,Pat,{meter},{start},{end},,,2000,3000\n")
+    assert (done["created_count"], len(done["errors"])) == ((1, 0) if billed else (0, 1))
+
+
+@pytest.mark.parametrize("remove", ["waive", "delete"])
+def test_usage_can_be_billed_again_once_its_bill_is_gone(admin_client, rates, remove):
+    bill = f"/api/payments/bills/{read_meters(admin_client, SPRING)['bills'][0]['id']}"
+    ok(admin_client.delete(bill) if remove == "delete" else admin_client.patch(bill, json={"payment_status": "waived"}))
+    assert read_meters(admin_client, SPRING)["created_count"] == 1
+
+
+@pytest.mark.parametrize("status", ["paid", "rolled_over", "certified_to_tax", "partial"])
+def test_a_settled_bill_still_covers_its_usage(admin_client, rates, status):
+    read_meters(admin_client, SPRING)
+    sql("UPDATE municipal_bills SET payment_status = %s", status)
+    assert read_meters(admin_client, SPRING)["created_count"] == 0
+
+
+@pytest.mark.parametrize(("again", "billed"), [
+    ("W-1,Pat,,,,2099-04-01,2099-05-01,1000,2000\n", False),
+    ("W-1,Pat,,,,2099-04-01,2099-06-01,1000,2000\n", True),
+    ("W-1,Pat,,,,2099-07-01,2099-05-01,1000,2000\n", True),
+    ("W-1,Pat,,,,2099-04-01,2099-05-01,2000,3000\n", True),
+])
+def test_rows_without_service_dates_are_told_apart_by_the_rest(admin_client, rates, again, billed):
+    read_meters(admin_client, "W-1,Pat,,,,2099-04-01,2099-05-01,1000,2000\n")
+    done = read_meters(admin_client, again)
+    assert done["created_count"] == billed
+    if not billed:
+        assert "already covers this usage. To replace" in done["errors"][0]["error"]
+
+
+def test_rows_that_say_nothing_about_when_are_all_billed(admin_client, rates):
+    row = "W-1,Pat,,,,,,,\n"
+    assert [read_meters(admin_client, row)["created_count"] for _ in range(2)] == [1, 1]
+
+
+def test_the_dates_of_the_readings_count_when_no_period_is_given(admin_client, rates):
+    head = "account_number,customer_name,meter_id,prev_date,cur_date,prev_read,cur_read\n"
+    for expected in (1, 0):
+        done = ok(upload(admin_client, URL, f"{head}W-1,Pat,M-1,2099-01-01,2099-03-31,1000,2000\n"), 201)
+        assert done["created_count"] == expected
+
+
+def test_a_statement_made_one_at_a_time_covers_its_readings(admin_client, rates):
+    made = make_account(admin_client, "W-1")
+    ok(admin_client.post("/api/utilities/generate-bill", json={"account_id": made["id"], "meter_readings": [
+        {"meter_id": "M-8", "prev_read": 1, "cur_read": 2, "prev_date": "2/1/2099", "cur_date": "2/28/2099"},
+        {"meter_id": "M-1", "prev_read": 1, "cur_read": 2, "prev_date": "1/1/2099", "cur_date": "3/31/2099"}]}), 201)
+    march = SPRING.replace("2099-01-01", "2099-03-01")
+    january = SPRING.replace("2099-03-31", "2099-01-20")
+    done = read_meters(admin_client, march, january, SPRING.replace("M-1", "M-7"))
+    assert [e["row"] for e in done["errors"]] == [2, 3] and done["created_count"] == 1
+
+
+def test_free_text_on_an_older_statement_stops_no_upload(admin_client, rates):
+    made = make_account(admin_client, "W-1")
+    ok(admin_client.post("/api/utilities/generate-bill", json={
+        "account_id": made["id"], "service_period_from": "last spring", "total_consumption": 1000}), 201)
+    assert read_meters(admin_client, SPRING)["created_count"] == 1
+
+
+@pytest.mark.parametrize(("start", "end", "error"), [
+    ("someday", "2099-03-31", "Invalid service dates; expected YYYY-MM-DD or MM/DD/YYYY"),
+    ("2099-04-01", "2099-03-31", "The service period ends before it starts"),
+])
+def test_service_dates_must_make_sense(admin_client, rates, start, end, error):
+    done = read_meters(admin_client, f"W-1,Pat,M-1,{start},{end},,,1000,2000\n")
+    assert [e["error"] for e in done["errors"]] == [error] and done["created_count"] == 0
+
+
+def test_two_uploads_at_the_same_moment_bill_a_new_account_once(admin_client, rates):
+    from app.db import pool
+
+    with ThreadPoolExecutor(2) as threads:
+        with pool.connection() as conn, conn.transaction():
+            conn.execute("SELECT pg_advisory_xact_lock(hashtext(current_schema() || ':utility_import'))")
+            jobs = [threads.submit(read_meters, admin_client, SPRING) for _ in range(2)]
+            wait_until(lambda: blocked_sessions() == 2, "the uploads did not wait")
+        assert sorted(job.result()["created_count"] for job in jobs) == [0, 1]

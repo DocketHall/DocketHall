@@ -26,7 +26,7 @@ from psycopg.types.json import Jsonb
 
 from ..money import format_dollars
 from ..writes import insert_row, insert_row_if_new, update_row
-from ..rows import Conn, Row, require_row
+from ..rows import Conn, Row, require_row, returned_row
 
 BILL_COLS = (
     "id, reference_number, bill_type, account_number, payer_name, payer_email, "
@@ -35,6 +35,10 @@ BILL_COLS = (
     "line_items, amount_paid_cents, late_fee_applied, dispute_status, dispute_notes, dispute_contact_email, dispute_contact_phone, "
     "gl_account_code, statement_meta, "
     "mail_provider, mail_job_id, mail_status, mailed_at, notice_held"
+)
+# What a row of an imported file sets on a bill.
+IMPORTED_COLS = (
+    "bill_type, account_number, payer_name, payer_email, service_address, description, amount_due_cents, due_date"
 )
 # Where the ledger looks for what staff type.
 SEARCHED_COLUMNS = ("reference_number", "account_number", "payer_name", "payer_email", "service_address", "description")
@@ -90,7 +94,7 @@ def upsert_open_bill(conn: Conn, values: dict) -> Row | None:
         "amount_due_cents = CASE WHEN municipal_bills.payment_status = 'unpaid' THEN EXCLUDED.amount_due_cents ELSE municipal_bills.amount_due_cents END, "
         "due_date = EXCLUDED.due_date, updated_at = now() "
         "WHERE municipal_bills.payment_status NOT IN ('paid', 'certified_to_tax', 'rolled_over') "
-        "RETURNING amount_due_cents",
+        f"RETURNING {IMPORTED_COLS}",
         values,
     ).fetchone()
 
@@ -126,10 +130,10 @@ def find_bills(
     ).fetchall()
 
 
-def bill_by_reference(conn: Conn, reference_number: str) -> Row | None:
-    """The bill with exactly this number, in the same capitals."""
+def locked_bill_by_reference(conn: Conn, reference_number: str) -> Row | None:
+    """The bill with exactly this number, in the same capitals. Lock its utility account first."""
     return conn.execute(
-        "SELECT id, bill_type, payment_status, account_number FROM municipal_bills WHERE reference_number = %s",
+        f"SELECT id, payment_status, {IMPORTED_COLS} FROM municipal_bills WHERE reference_number = %s FOR UPDATE",
         (reference_number,),
     ).fetchone()
 
@@ -156,13 +160,14 @@ def change_charge(
     )
 
 
-def waive_fine(conn: Conn, bill_id: int) -> None:
+def waive_fine(conn: Conn, bill_id: int) -> Row:
     """Cancel the bill of a fine that was cleared, keeping it on record with a fine of 0."""
-    conn.execute(
+    return returned_row(conn.execute(
         "UPDATE municipal_bills SET payment_status = 'waived', "
-        "statement_meta = statement_meta || '{\"citation_fine_cents\": 0}'::jsonb, updated_at = now() WHERE id = %s",
+        "statement_meta = statement_meta || '{\"citation_fine_cents\": 0}'::jsonb, updated_at = now() WHERE id = %s "
+        "RETURNING bill_type, reference_number, payer_name, payer_email, description, amount_due_cents, amount_paid_cents, notice_held",
         (bill_id,),
-    )
+    ))
 
 
 def waive_for_revocation(conn: Conn, reference_start: str) -> list[Row]:

@@ -48,13 +48,14 @@ from .bill_access import (
     require_bill_type_permission,
     require_billing_staff,
 )
-from .bill_emails import email_new_bill, waits_for_release
+from .bill_emails import email_new_bill, email_waived, waits_for_release
 from .bill_fields import (
     BillIn,
     BillPatchIn,
     BillType as BillType,
     read_bill_amount as read_bill_amount,
     check_citation_amount,
+    check_due_date,
     check_new_citation,
     row_to_bill,
     validate_bill_amount,
@@ -263,6 +264,8 @@ def create_bill(body: BillIn, user: dict = Depends(require_billing_staff)):
         values["notice_held"] = waits_for_release(values["payer_email"], values["amount_due_cents"])
     if body.bill_type == "citation":
         check_new_citation(values, body.line_items or [], city_today())
+    else:
+        check_due_date(clean_due, city_today())
     try:
         with pool.connection() as conn, conn.transaction():
             if not ref:
@@ -363,6 +366,8 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
         follow_bill(conn, existing, row)
         if existing["dispute_status"] == "contested" and normalized_dispute in _DECISIONS:
             _email_decision(row, existing, _staff_notes(body.dispute_notes, existing["dispute_notes"]), conn=conn)
+        elif row["payment_status"] == "waived" and existing["payment_status"] in ("unpaid", "partial"):
+            email_waived(conn, row)
     record_audit(user["username"], "bill.updated", "municipal_bills", bill_id, f"Updated bill {row['reference_number']}")
     return row_to_bill(row, include_private=True)
 
