@@ -47,6 +47,8 @@ export interface CityForm {
   show_poll_results: boolean;
   closes_at: string | null;
   is_public: boolean;
+  /** Past its closing date. Staff list only. */
+  is_closed?: boolean;
   sort_order: number;
   forward_emails: string;
   submission_count: number;
@@ -205,6 +207,8 @@ export interface Notice {
   is_published: boolean;
   /** Staff routes only. */
   created_by?: string;
+  /** Staff list only. */
+  past_hide_date?: boolean;
 }
 
 /** A post as the editor holds it. */

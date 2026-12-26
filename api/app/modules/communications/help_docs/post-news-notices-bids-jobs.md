@@ -45,7 +45,7 @@ In the post's ⋯ menu, **Unpublish** hides it and **Delete** removes it for goo
 
 - "Saved as a draft, not published.": the attachment was refused. Read the rest of the message, fix it and save again. Files must be under 25 MB.
 - "Attachment URL must start with https://, http://, or /": correct the address.
-- A post is missing from the site: check **Published** and the hide date.
+- A post is missing from the site: its status in the list must be **Published**, not **Draft** or **Past Hide Date**.
 
 ## Related
 

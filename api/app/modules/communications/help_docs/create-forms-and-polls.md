@@ -26,7 +26,7 @@ Staff with the **Manage Custom Forms, Polls & Submissions** permission. The webs
 3. For each question, choose a type, enter **Question / Field Label**, check **Required** if needed and select **+ Add Question**. Choice questions also need options. **Sender's Name**, **Sender's Email**, **Sender's Phone** and **Sender's Address** are filled in from what the city site already knows about the person, and the email and phone are checked. For a date that must follow another, such as an end date, choose the earlier one under **Not before**.
 4. To email each response to someone, fill in **Forward Submissions To**.
 5. For a form, **Allow anonymous submissions** makes name and email optional. For a poll, the box lets people vote without signing in, and more than once. **Show live poll results to residents** shows the totals.
-6. Leave **Published on Public Portal** checked and select **Create Form**.
+6. Leave **Published on Public Portal** checked and select **Create Form**. A published form needs at least one question, and each choice question needs options. To save an unfinished one, clear the box.
 
 To read answers, select **Responses** on the form's row. Set each status to **New**, **Reviewed** or **Archived** and add staff notes. **Export CSV** downloads all of them, and **PDF** opens one.
 
@@ -49,7 +49,8 @@ Edit the form and clear **Published on Public Portal** to stop taking responses.
 - A forwarding address is refused: separate addresses with commas.
 - "Submission limit reached for this form": a form holds 10,000 responses that are not **Archived**. After that, each internet connection can send only 5 more a day. Archive old ones to make room. **Export CSV** holds the newest 10,000.
 - "Too many requests": one internet connection can send 100 responses to a form in an hour. For an event where everyone shares a connection, spread them out or use paper.
-- The form is not on the site: check that it is **Public** and that the closing date has not passed.
+- "Add a question before publishing" or "has no options to choose from": finish the question list, or clear **Published on Public Portal**.
+- The form is not on the site: its status in the list must be **Public**, not **Hidden** or **Closed**.
 
 ## Related
 
