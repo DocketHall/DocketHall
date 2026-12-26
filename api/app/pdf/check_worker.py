@@ -160,7 +160,8 @@ def _encrypted_report(filename: str, opens_without_password: bool) -> dict[str, 
     detail = (
         "This PDF is locked against some changes, so it was not checked. A screen reader may still read it. "
         "Save a copy without the lock and check that." if opens_without_password else
-        "PDF is encrypted/password-protected and cannot be inspected or read reliably by screen readers."
+        "This PDF is locked with a password, so it was not checked, and nobody can read it without the password. "
+        "Save a copy without a password and check that."
     )
     return with_strict_result({
         "filename": filename or "document.pdf", "page_count": 0, "compliant": False,
