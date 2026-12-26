@@ -19,8 +19,8 @@
 export default {
   order: 20,
   tiles: ({ counts }: { counts: Record<string, number | undefined> }) => [
-    { label: 'Open 311 Requests', value: counts.open_complaints, detail: `${counts.total_complaints ?? 0} total`, to: 'my-complaints' },
+    { label: 'Open Code Complaints', value: counts.open_complaints, detail: `${counts.total_complaints ?? 0} total`, to: 'my-complaints' },
   ],
   links: ({ complaints = [] }: { complaints?: unknown[] }) => [{ label: `My Reports (${complaints.length}) →`, to: 'my-complaints' }],
-  manages: '311 requests',
+  manages: 'code complaints',
 };
