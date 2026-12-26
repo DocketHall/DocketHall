@@ -22,6 +22,7 @@ from .bookings import PUBLIC_BOOKINGS
 from .city_use import FACILITY_RENTALS
 from .migrations import MIGRATIONS
 from .online_payments import CALENDAR_PAYMENTS
+from .reconciliation import RESERVATION_FEE_LINES
 
 BACKUP_TABLES: list[BackupTable] = [
     (
@@ -103,7 +104,7 @@ MODULE = CivicModule(
         own_events=("calendar_reservation_", "program."),
         bell=BellItems(pages.action_items, keys=("reservation-", "program-reg-")),
     ),
-    billing=Billing(payables=CALENDAR_PAYMENTS),
+    billing=Billing(payables=CALENDAR_PAYMENTS, fee_lines=RESERVATION_FEE_LINES),
     assistant_tools=tools.TOOLS,
     offers=(PUBLIC_BOOKINGS, FACILITY_RENTALS),
 )

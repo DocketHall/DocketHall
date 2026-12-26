@@ -44,6 +44,7 @@ export default function ReconciliationTab({ ledger, rec }: { ledger: Ledger; rec
                 <option value={allTypes}>All Types</option>
                 {ledger.types.map((k) => <option key={k} value={k}>{(BILL_TYPE_LABELS as Record<string, string>)[k]}</option>)}
                 <option value="permit">Permit Fee</option>
+                <option value="reservation">Rental &amp; Program Fee</option>
                 <option value="">All city billing</option>
               </select></label>
             )}
