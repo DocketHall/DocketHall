@@ -356,7 +356,8 @@ def test_a_free_place_is_held_one_day_for_the_emailed_link(admin_client, anon_cl
     assert f"/reserve/program-{pid}?program={pid}&" in body
     kept = ok(anon_client.post(f"{URL}/{pid}/register", json={"confirm_token": token}), 201)
     assert kept == {"id": made["id"], "registration_number": made["registration_number"], "program_id": pid,
-                    "status": "confirmed", "program_title": "Swim", "hold_expires_at": None}
+                    "status": "confirmed", "program_title": "Swim", "hold_expires_at": None,
+                    "fee_amount": "Free", "payment_status": "waived"}
 
 
 def test_a_link_only_confirms_a_place_in_its_own_program_that_is_still_held(admin_client, anon_client, mail):
