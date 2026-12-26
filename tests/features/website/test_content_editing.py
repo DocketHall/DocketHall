@@ -248,7 +248,7 @@ def test_location_coordinates_can_be_cleared_and_omitted_ones_stay(admin_client)
     "path,body,field",
     [
         ("contacts", {"name": "Clerk"}, "name"),
-        ("faqs", {"question": "When?"}, "question"),
+        ("faqs", {"question": "When?", "answer": "Monday"}, "question"),
         ("resources", {"name": "Shop"}, "name"),
         ("boards", {"board_name": "Parks"}, "board_name"),
         ("locations", {"name": "Park"}, "name"),

@@ -150,7 +150,9 @@ def test_an_answer_of_the_wrong_kind_is_refused(admin_client, anon_client, key, 
 
 
 def test_only_the_listed_choices_are_taken(admin_client, anon_client):
-    form = make_form(admin_client, *FIELDS, {"key": "open", "label": "Open", "type": "select"})
+    # A choice without options can no longer be published, but forms saved before that still take any answer.
+    form = make_form(admin_client, *FIELDS, {"key": "open", "label": "Open", "type": "select"}, is_public=False)
+    sql("UPDATE city_forms SET is_public = TRUE WHERE id = %s", form)
     for key, label in (("color", "Color"), ("park", "Park")):
         refused(anon_client, form, {key: "Green"}, f"Invalid option for '{label}'", ["responses", key])
     ok(answer(anon_client, form, {"color": " Red ", "open": "Anything"}), 201)
@@ -325,7 +327,7 @@ def test_no_answer_is_kept_if_its_mail_cannot_be_saved(admin_client, anon_client
 
 
 def test_questions_are_tidied_when_a_form_is_saved(admin_client):
-    made = ok(admin_client.post("/api/forms", json={"title": " Survey ", "fields": [
+    made = ok(admin_client.post("/api/forms", json={"title": " Survey ", "is_public": False, "fields": [
         {"label": " First Name "}, {"key": "First-Name", "label": "Again", "type": "magic"}, {"label": ""},
         {"key": "first_name", "label": "Third", "type": "select", "options": " A \n\nB", "required": 1, "section": " S ", "help_text": " H "},
         {"key": "--", "label": "??", "type": "impervious_table", "rows": [" Roof ", ""]},

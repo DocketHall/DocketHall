@@ -15,6 +15,8 @@
 
 """Who is written to when a card payment arrives, a citation is contested and a contest is decided."""
 
+import re
+
 import pytest
 
 from app import rate_limit, stripe_api
@@ -55,7 +57,8 @@ def test_a_card_payment_is_receipted_once(admin_client, anon_client, stripe_on, 
     ok(deliver(anon_client, body))
     [(to, subject, text)] = receipts(mail)
     assert (to, subject) == ("owner@example.com", f"[DocketHall] Payment receipt: bill {bill['reference_number']}")
-    assert text.startswith(f"We received your card payment of $100.00 USD for bill {bill['reference_number']} on 2")
+    opening = f"We received your card payment of $100.00 USD for bill {bill['reference_number']} on "
+    assert re.match(re.escape(opening) + r"[A-Z][a-z]+ \d{1,2}, \d{4}\.", text)
     assert "Keep this email as your receipt." in text
 
 
