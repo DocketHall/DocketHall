@@ -24,7 +24,7 @@ Staff with permission to manage agendas.
 1. Open [**Manage Agendas**](/app/agendas), open the meeting and select **Meeting & Minutes**.
 2. Keep **Live Clerk Console** selected.
 3. Select **Call to Order** to note the time. **Adjourn** works only after this.
-4. To show the current item and votes to the public, select **Broadcast Board**. **Open Voting Board** shows the board itself. It opens once the agenda is finalized, and residents see nothing until then.
+4. To show the current item and votes to the public, select **Broadcast Board**. **Open Voting Board** shows the board itself. It opens once the agenda is finalized, and residents see nothing until then, even while the board is on.
 5. Move between items with **Prev Item**, **Next Item** or the item list.
 6. For public comment, find the **Speaker Queue**. It shows the organization and topic that people typed when they signed up. The public sees the organization once you call the speaker up, and never the topic. Add people who sign up at the meeting with **Add walk-in speaker** and **Add**. Select **Call Up** to start their time, then **Done** or **Skip**.
 7. You can also run the **Public Comment Speaker Timer** yourself with **Start**, **Pause** and **Reset**.
