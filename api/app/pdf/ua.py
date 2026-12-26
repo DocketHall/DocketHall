@@ -21,7 +21,8 @@ import html
 import io
 import logging
 import re
-from collections.abc import Iterable, Sequence
+import textwrap
+from collections.abc import Iterable, Iterator, Sequence
 
 from .lists import has_typed_list, typed_html
 from .typesetting import typeset
@@ -117,12 +118,61 @@ def _td(value: object, tag: str = "td", attrs: str = "") -> str:
     return f"<{tag}{attrs}>{content}</{tag}>"
 
 
+# A row that is taller than a page would lose the table's headers, and go on without its name on the next page.
+_MOST_LINES_IN_A_ROW = 30
+_LINES_IN_A_PIECE = 20
+_LETTERS_ACROSS = 110  # on a line of the narrowest page
+_NARROW_COLUMN = 20
+_VALUE_COLUMN = 80  # beside the names of a table of names and values
+
+
+def _lines_of(text: str, width: int) -> int:
+    return sum(max(1, -(-len(line) // width)) for line in text.splitlines())
+
+
+def _pieces(text: str, width: int) -> list[str]:
+    """The text in pieces of a few lines each, cut between lines or words."""
+    pieces: list[str] = []
+    lines: list[str] = []
+    for line in text.splitlines():
+        parts = [line]
+        if _lines_of(line, width) > _LINES_IN_A_PIECE:
+            parts = textwrap.wrap(line, width * _LINES_IN_A_PIECE, break_on_hyphens=False)
+        for at, part in enumerate(parts):
+            if lines and (at or _lines_of("\n".join([*lines, part]), width) > _LINES_IN_A_PIECE):
+                pieces.append("\n".join(lines))
+                lines = []
+            lines.append(part)
+    return [*pieces, "\n".join(lines)]
+
+
+def rows_that_fit(rows: Iterable[Sequence[object]], *, name_at: int = 0, value_width: int = 0) -> Iterator[list[str]]:
+    """The rows, with a very tall one as several. Each of those repeats the row's name and says that it goes on."""
+    for row in rows:
+        texts = [str(cell if cell is not None else "") for cell in row]
+        width = value_width or max(_NARROW_COLUMN, _LETTERS_ACROSS // len(texts))
+        if all(len(text) <= width and "\n" not in text or _lines_of(text, width) <= _MOST_LINES_IN_A_ROW for text in texts):
+            yield texts
+            continue
+        pieces = [[text] if at == name_at else _pieces(text, width) for at, text in enumerate(texts)]
+        for number in range(max(map(len, pieces))):
+            part = [cell[number] if number < len(cell) else "" for cell in pieces]
+            part[name_at] = f"{texts[name_at]} (continued)" if number else texts[name_at]
+            yield part
+
+
+def columns_caption(first: int, last: int, total: int) -> str:
+    """Names one part of a table that is too wide for the page."""
+    which = f"Column {last}" if first == last else f"Columns {first} to {last}"
+    return f"<caption>{which} of {total}</caption>"
+
+
 def kv_table_html(rows: Iterable[tuple[str, object]], *, caption: str = "") -> str:
     """Render an accessible key/value table with scope='row' headers."""
     cap = f"<caption>{esc(caption)}</caption>" if caption else ""
     body = "".join(
-        f'<tr><th scope="row">{cell_text(k)}</th>{_td(v)}</tr>'
-        for k, v in rows
+        f'<tr><th scope="row">{cell_text(str(k))}</th>{_td(v)}</tr>'
+        for k, v in rows_that_fit(rows, value_width=_VALUE_COLUMN)
     )
     return f'<table class="kv-table">{cap}<tbody>{body}</tbody></table>'
 
@@ -151,7 +201,7 @@ def data_table_html(
         "<tr>" + "".join(
             _td(cell, "th", ' scope="row"') if at == row_header else _td(cell) for at, cell in enumerate(row)
         ) + "</tr>"
-        for row in rows
+        for row in rows_that_fit(rows, name_at=row_header)
     )
     return f'<table class="data-table">{cap}<thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>'
 

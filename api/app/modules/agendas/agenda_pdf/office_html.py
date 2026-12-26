@@ -51,6 +51,7 @@ _MAX_SPAN = 100
 # A Word or PowerPoint table with more columns than this is printed in parts: narrower columns break words and amounts.
 _COLUMNS_PER_TABLE = 7
 _MOST_COLUMNS_SPLIT = 100  # Word allows 63; past this the spans are not those of a real table
+_SHORT_CELL_CHARS = 300
 _MAX_ALT_CHARS = 1000
 _MAX_URL_CHARS = 2000
 _MAX_LABEL_CHARS = 50
@@ -233,6 +234,12 @@ def table_html(rows: list[list[dict]], header_rows: int, *, caption: str = "") -
     return "".join(parts)
 
 
+def _row_tag(cells: list[dict]) -> str:
+    """A short row stays on one page: on the next, its rest would have no name. A tall one may break."""
+    short = all(len(cell["html"]) <= _SHORT_CELL_CHARS and "<img" not in cell["html"] for cell in cells)
+    return '<tr class="short">' if short else "<tr>"
+
+
 def _one_table(rows: list[list[dict]], header_rows: int, caption: str) -> str:
     def _cell(cell: dict, tag: str) -> str:
         attrs = ' scope="col"' if tag == "th" else ""
@@ -244,7 +251,7 @@ def _one_table(rows: list[list[dict]], header_rows: int, caption: str) -> str:
         return f"<{tag}{attrs}>{cell['html']}</{tag}>"
 
     head = "".join("<tr>" + "".join(_cell(c, "th") for c in r) + "</tr>" for r in rows[:header_rows])
-    body = "".join("<tr>" + "".join(_cell(c, "td") for c in r) + "</tr>" for r in rows[header_rows:])
+    body = "".join(_row_tag(r) + "".join(_cell(c, "td") for c in r) + "</tr>" for r in rows[header_rows:])
     return (
         '<table class="att-table">' + (f"<caption>{caption}</caption>" if caption else "") +
         f"<thead>{head}</thead>" + (f"<tbody>{body}</tbody>" if body else "") + "</table>"
