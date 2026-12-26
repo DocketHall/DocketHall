@@ -23,7 +23,7 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The *
 
 1. Open [**Pick-a-Spot**](/app/spots) and select **Maps & Layout**.
 2. Enter **New map name** and select **Add map**.
-3. Under **Add a group of spots**, set the name, **Rows**, **Spots per row**, **First number**, any **Number prefix** and the diagram position. Select **Add spots**. To draw a map's surroundings, set **Picture above the spots**, **Picture below the spots** and **Draw groups as** under **Maps**.
+3. Under **Add a group of spots**, set the name, **Rows**, **Spots per row**, **First number**, any **Number prefix** and the diagram position. Select **Add spots**. A group asked for where another already is goes in the next free position instead. To draw a map's surroundings, set **Picture above the spots**, **Picture below the spots** and **Draw groups as** under **Maps**.
 4. Check the diagram. Select a spot to block it from sale.
 5. Choose **Shown to the public**. If each spot needs a permit, choose it under **Issue this permit with each spot**. Only staff who also have the **Review Permits & Manage Permit Catalog** permission can choose or change it, because every sale then issues that permit without a review. Other staff can sell spots on the map.
 6. Select **Seasons & Sales**. Fill in **Name**, **Sales open**, **Sales close**, **Starts**, **Ends** and **Price per spot ($)**.
