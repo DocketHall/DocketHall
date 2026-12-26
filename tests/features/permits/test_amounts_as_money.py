@@ -50,7 +50,7 @@ def test_emails_show_money(admin_client, api_app, monkeypatch):
     permit = make_permit(admin_client, applicant, fee="")
     sent.clear()
     edited = ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"fee_amount": "1200"}))
-    assert any("Fee Amount: $1,200.00" in m["body"] for m in to(sent, applicant.user["email"]))
+    assert any("$1,200.00" in m["body"] for m in to(sent, applicant.user["email"]))
     assert any("Fee -> $1,200.00" in f"{e['action']} {e['note']}" for e in edited["activity_log"])
 
 

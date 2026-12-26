@@ -200,7 +200,7 @@ _OWN_PERMIT_SQL = "(NOT %s OR LOWER(TRIM(applicant_email)) = NULLIF(LOWER(TRIM(%
 
 
 def _own_permit_params(page: AccountPage) -> tuple[bool, str]:
-    return has_permission(page.user, "permits.manage"), page.user["email"]
+    return has_permission(page.user, "permits.manage"), page.user.get("email") or ""
 
 
 def account_permits(page: AccountPage) -> list[dict]:

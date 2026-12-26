@@ -55,7 +55,8 @@ def test_an_override_is_recorded(admin_client, permit, status, action):
     saved = ok(patch(admin_client, permit, status=status, override_gates=True, override_reason="Plans are on paper"))
     assert saved["status"] == status
     [entry] = [a for a in saved["activity_log"] if a["action"] == action]
-    assert entry["note"] == f"Plans are on paper (Overrode: required documents were missing: {MISSING})"
+    unpaid = "; a balance of $100.00 was unpaid" if status == "issued" else ""
+    assert entry["note"] == f"Plans are on paper (Overrode: required documents were missing: {MISSING}{unpaid})"
     logged = sql("SELECT summary FROM core_audit_log WHERE action = 'permits.gates_override'")[0]
     assert logged.startswith(f"{status.title()} {permit['permit_number']} although required documents were missing")
 
