@@ -174,9 +174,19 @@ def _mark_accepted(
     email_submitter(
         conn, sub["submitted_by"],
         f"[DocketHall] Agenda Item Proposal Accepted: {sub['title']}",
-        f"Your proposed agenda item '{sub['title']}' has been accepted onto an agenda by {user['username']}.",
-        link_path=f"/app#agendas/{agenda_id}", request=request,
+        f"Your proposed agenda item '{sub['title']}' has been accepted by {user['username']} "
+        f"onto the agenda for {_meeting_named(conn, agenda_id)}.",
+        # The agenda itself is a staff screen; My Submissions is one its author can open.
+        link_path="/app#council", request=request,
     )
+
+
+def _meeting_named(conn: Conn, agenda_id: int) -> str:
+    """The meeting as its author would know it: its name, the board and the day."""
+    row = returned_row(conn.execute("SELECT title, body, meeting_date FROM agendas WHERE id = %s", (agenda_id,)))
+    day = row["meeting_date"]
+    when = f", {day:%B} {day.day}, {day.year}" if day else ", date to be set"
+    return f"{row['title']} ({row['body']}{when})"
 
 
 def accept_submission(
