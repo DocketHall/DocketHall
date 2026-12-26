@@ -30,6 +30,20 @@ Non-Administrative Staff accounts are regranted by hand if they should propose.
 This includes accounts created by single sign-on, whose default type is
 Non-Administrative Staff.
 
+## 311 and code enforcement
+
+`complaints.manage` used to open all of 311. It is now four permissions:
+
+| Permission | Allows |
+|---|---|
+| `complaints.manage` | Investigating complaints, reinspections and notices |
+| `complaints.work_orders` | Work orders and assets |
+| `complaints.delete` | Deleting a record for good, with the permission for that record |
+| `complaints.settings` | The 311 settings, and who gets 311 alerts |
+
+Administrative Staff have all four. A migration gives `complaints.work_orders` to
+whoever was given `complaints.manage` by hand; the other two must be granted.
+
 ## Positions
 
 A position is a suggested user type plus extra permissions. The list is in
@@ -42,8 +56,8 @@ A position is a suggested user type plus extra permissions. The list is in
 | Treasurer or Finance | Non-Administrative Staff | utilities, citations, view records, propose items |
 | Utility Billing Clerk | Non-Administrative Staff | utilities |
 | Building Inspector | Non-Administrative Staff | permits, complaints, licensing |
-| Code Enforcement Officer | Non-Administrative Staff | complaints, who complained, citations |
-| Public Works | Non-Administrative Staff | complaints |
+| Code Enforcement Officer | Non-Administrative Staff | complaints, work orders, who complained, citations |
+| Public Works | Non-Administrative Staff | work orders and assets |
 | Communications | Non-Administrative Staff | notices, pages, blog, photos, calendar |
 | Mayor or Council Member | Council Member | none |
 | Other Employee or Contractor | Non-Administrative Staff | none |

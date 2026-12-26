@@ -65,7 +65,7 @@ def _switches(m: CivicModule) -> Iterator[str]:
 
 
 def _alert_groups(m: CivicModule) -> Iterator[str]:
-    if unknown := {f"{group}.manage" for group in m.alerts.groups} - {p["key"] for p in m.permissions}:
+    if unknown := {m.alerts.chosen_with.get(group, f"{group}.manage") for group in m.alerts.groups} - {p["key"] for p in m.permissions}:
         yield f"its alert groups need these permissions: {_listed(unknown)}"
 
 

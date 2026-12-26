@@ -28,12 +28,12 @@ const complaintsModule = {
   advancedSections: ['complaints-manage/assets', 'preferences-complaints'],
   featurePages: [[/^complaints-manage\/work_orders$/, 'work_orders']],
   prefNavItems: [
-    { section: 'preferences-complaints', label: '311 & Code Preferences', permission: 'complaints.manage' },
+    { section: 'preferences-complaints', label: '311 & Code Preferences', permission: 'complaints.settings' },
   ],
   routes: [
     {
       match: (hash: string) => (hash === 'preferences-complaints' ? {} : null),
-      permission: 'complaints.manage',
+      permission: 'complaints.settings',
       component: ComplaintPrefsPage,
     },
     {
@@ -61,10 +61,18 @@ const complaintsModule = {
     },
     {
       match: (hash: string) => {
+        const tab = hash.match(/^complaints-manage\/(work_orders|assets)$/);
+        return tab ? { initialTab: tab[1] } : null;
+      },
+      permission: 'complaints.work_orders',
+      component: ComplaintsManagePage,
+    },
+    {
+      match: (hash: string) => {
         if (hash === 'complaints-manage') return {};
         const num = hash.match(/^complaints-manage\/(\d+)$/);
         if (num) return { initialId: Number(num[1]) };
-        const tab = hash.match(/^complaints-manage\/([a-z_]+)$/);
+        const tab = hash.match(/^complaints-manage\/(queue|reinspection|intake)$/);
         return tab ? { initialTab: tab[1] } : null;
       },
       permission: 'complaints.manage',

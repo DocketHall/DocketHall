@@ -173,7 +173,7 @@ def create_work_order_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     )
     return (
         {"ok": True, "work_order_id": row["id"], "work_order_number": row["work_order_number"], "location": row["location"]},
-        {"summary": f"Created work order {row['work_order_number']} ({row['location']})", "route": "/app/complaints-manage"},
+        {"summary": f"Created work order {row['work_order_number']} ({row['location']})", "route": "/app/complaints-manage/work_orders"},
     )
 
 
@@ -192,5 +192,5 @@ def update_work_order_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     row = edit_work_order(wo_id, WorkOrderPatch.model_validate(fields), user)
     return (
         {"ok": True, "work_order_id": row["id"], "work_order_number": row["work_order_number"], "status": row["status"]},
-        {"summary": f"Updated work order {row['work_order_number']} ({row['status']})", "route": "/app/complaints-manage"},
+        {"summary": f"Updated work order {row['work_order_number']} ({row['status']})", "route": "/app/complaints-manage/work_orders"},
     )

@@ -38,7 +38,7 @@ export async function makeSamples(page, browser, baseURL) {
     return cookies;
   };
   const users = await api('get', '/api/users');
-  for (const [name, role, permissions] of [['clerk', 'non_admin_staff', ['permits.manage', 'complaints.manage']], ['council', 'council_member'], ['resident', 'applicant']]) {
+  for (const [name, role, permissions] of [['clerk', 'non_admin_staff', ['permits.manage', 'complaints.manage', 'complaints.work_orders']], ['council', 'council_member'], ['resident', 'applicant']]) {
     const username = `sample-${name}`;
     const before = (users.users || users).find((u) => u.username === username);
     const user = before ? await post(`/api/users/${before.id}/reset-password`)

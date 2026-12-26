@@ -64,6 +64,7 @@ def _bill(**about):
     ({"assistant_tools": _tool(features=("sell",))}, "not in its features: sell"),
     ({"billing": _bill(late_fee_feature="late")}, "not in its features: late"),
     ({"alerts": Alerts(groups=("shed",))}, "need these permissions: shed.manage"),
+    ({"alerts": Alerts(groups=("sheds",), chosen_with={"sheds": "sheds.alerts"})}, "need these permissions: sheds.alerts"),
     ({"assistant_tools": _tool(public_section=PublicSection("sheds", ("sheds.manage",)))}, "no module has these sections of the home page: sheds"),
     ({"billing": _bill(public_card="sheds")}, "not in its cards: sheds"),
     ({"billing": _bill(module="utilities")}, "name another module: shed"),

@@ -21,8 +21,9 @@ import type { ReinspectionDraft } from './caseForms.js';
 import type { useCaseEntryActions } from './useCaseEntryActions.js';
 import type { Complaint } from '../types.js';
 
-export default function CaseReinspections({ selected, reinspForm, setReinspForm, error, actions }: {
+export default function CaseReinspections({ selected, canDelete, reinspForm, setReinspForm, error, actions }: {
   selected: Complaint;
+  canDelete: boolean;
   reinspForm: ReinspectionDraft;
   setReinspForm: (draft: ReinspectionDraft) => void;
   error: unknown;
@@ -51,15 +52,17 @@ export default function CaseReinspections({ selected, reinspForm, setReinspForm,
                 <strong>{ri.outcome === 'extended' ? 'New deadline ' : ''}{formatDateOnly(ri.inspect_date, 'TBD')}</strong> · <span className="badge draft">{ri.outcome.replace('_', ' ')}</span> ({ri.inspector})
                 {ri.notes ? ` — ${ri.notes}` : ''}
               </span>
-              <button
-                type="button"
-                className="btn sm danger"
-                aria-label={`Remove reinspection on ${formatDateOnly(ri.inspect_date, 'TBD')}`}
-                data-focus-group="reinspection"
-                onClick={(e) => handleRemoveReinspection(e, ri)}
-              >
-                ×
-              </button>
+              {canDelete && (
+                <button
+                  type="button"
+                  className="btn sm danger"
+                  aria-label={`Remove reinspection on ${formatDateOnly(ri.inspect_date, 'TBD')}`}
+                  data-focus-group="reinspection"
+                  onClick={(e) => handleRemoveReinspection(e, ri)}
+                >
+                  ×
+                </button>
+              )}
             </div>
           ))}
         </div>

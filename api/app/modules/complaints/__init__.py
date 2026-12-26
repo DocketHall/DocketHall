@@ -123,7 +123,10 @@ MODULE = CivicModule(
     backup_tables=BACKUP_TABLES,
     retention=[RetentionRule("retention_complaints_years", "complaints_pruned", delete_old_complaints)],
     permissions=[
-        {"key": "complaints.manage", "label": "Investigate Complaints, Work Orders, Assets & Issue Notices"},
+        {"key": "complaints.manage", "label": "Investigate Complaints & Issue Notices"},
+        {"key": "complaints.work_orders", "label": "Manage 311 Work Orders & Assets"},
+        {"key": "complaints.delete", "label": "Permanently Delete Complaints, Work Orders & Assets"},
+        {"key": "complaints.settings", "label": "Change 311 Settings & Who Gets 311 Alerts"},
         {"key": "complaints.view_private", "label": "View Confidential Complainant Identity & Private Data"},
         {"key": "complaints.submit", "label": "Report Issues & Track My Reports"},
         {"key": "complaints.log", "label": "View Public Complaint Log Book"},
@@ -137,12 +140,11 @@ MODULE = CivicModule(
             "id": "complaints-staff",
             "label": "311 & Code Enforcement",
             "section_title": "Staff",
-            "permission": "complaints.manage",
             "items": [
                 {"section": "complaints-manage", "label": "Complaint Queue & Investigations", "permission": "complaints.manage"},
-                {"section": "complaints-manage/work_orders", "label": "Work Orders", "permission": "complaints.manage", "icon": "work_orders_plus"},
-                {"section": "complaints-manage/assets", "label": "Assets & Preventive Maintenance", "permission": "complaints.manage", "icon": "assets"},
-                {"section": "preferences-complaints", "label": "311 & Code Preferences", "permission": "complaints.manage"},
+                {"section": "complaints-manage/work_orders", "label": "Work Orders", "permission": "complaints.work_orders", "icon": "work_orders_plus"},
+                {"section": "complaints-manage/assets", "label": "Assets & Preventive Maintenance", "permission": "complaints.work_orders", "icon": "assets"},
+                {"section": "preferences-complaints", "label": "311 & Code Preferences", "permission": "complaints.settings"},
             ],
         },
         {
@@ -187,7 +189,8 @@ MODULE = CivicModule(
     ),
     alerts=Alerts(
         groups=("complaints",),
-        everyone_unless_chosen={"complaints_submitted": "complaints.manage", "complaints_work_order": "complaints.manage"},
+        chosen_with={"complaints": "complaints.settings"},
+        everyone_unless_chosen={"complaints_submitted": "complaints.manage", "complaints_work_order": "complaints.work_orders"},
         webhooks={
             "complaint.created": "311 / Code Complaint Filed",
             "work_order.created": "Public Works Order Created",

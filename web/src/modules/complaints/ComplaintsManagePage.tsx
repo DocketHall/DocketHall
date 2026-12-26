@@ -45,18 +45,25 @@ import type { UserPayload } from '../../core/types.js';
 import type { EditingWorkOrder } from './manage/WorkOrderDialog.jsx';
 import type { Complaint, WorkOrder } from './types.js';
 
-const COMPLAINT_TABS = ['queue', 'reinspection', 'work_orders', 'assets', 'intake'];
+const CASE_TABS = ['queue', 'reinspection', 'intake'];
+const ORDER_TABS = ['work_orders', 'assets'];
 
 export default function ComplaintsManagePage({ me, initialId = null, initialTab = '' }: { me?: UserPayload | null; initialId?: number | null; initialTab?: string }) {
   const showToast = useToast();
   const canViewPrivate = hasPermission(me, 'complaints.view_private');
+  const canDelete = hasPermission(me, 'complaints.delete');
+  const managesCases = hasPermission(me, 'complaints.manage');
+  const managesOrders = hasPermission(me, 'complaints.work_orders');
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
   const workOrdersOn = useFeature('complaints', 'work_orders');
   const novOn = useFeature('complaints', 'nov_enforcement');
-  const tabs = useMemo(() => COMPLAINT_TABS.filter((t) => t !== 'work_orders' || workOrdersOn), [workOrdersOn]);
-  const [tab, setTab] = useUrlTab('complaints-manage', tabs, 'queue', initialTab);
+  const tabs = useMemo(() => [
+    ...(managesCases ? CASE_TABS : []),
+    ...(managesOrders ? ORDER_TABS.filter((t) => t !== 'work_orders' || workOrdersOn) : []),
+  ], [managesCases, managesOrders, workOrdersOn]);
+  const [tab, setTab] = useUrlTab('complaints-manage', tabs, managesCases ? 'queue' : tabs[0] || '', initialTab);
 
   const selection = useCaseSelection();
   const { selected, editForm, selectedIdRef, applyCase } = selection;
@@ -77,7 +84,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
   usePageTitle(tab === 'queue' && selected ? selected.complaint_number
     : ({ reinspection: 'Reinspection and Deadlines', intake: 'Log Complaint', work_orders: 'Work Orders', assets: 'Assets' } as Record<string, string>)[tab] || ''); // other tabs have no title of their own
 
-  const { stats, queue, pg, workOrders, reinspections } = useManageLists({ q, statusFilter, tab });
+  const { stats, queue, pg, workOrders, reinspections } = useManageLists({ q, statusFilter, tab, managesCases });
   const loadAll = queue.reload;
   const items: Complaint[] = queue.items;
   const woList: WorkOrder[] = workOrders.items;
@@ -105,10 +112,10 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
       )}
 
       {tab === 'work_orders' && (
-        <WorkOrdersTab list={workOrders} woList={woList} setWoList={setWoList} setEditingWo={setEditingWo} showToast={showToast} />
+        <WorkOrdersTab list={workOrders} woList={woList} setWoList={setWoList} setEditingWo={setEditingWo} canDelete={canDelete} showToast={showToast} />
       )}
       {tab === 'assets' && (
-        <AssetsManageTab />
+        <AssetsManageTab canDelete={canDelete} />
       )}
       {tab === 'reinspection' && (
         <ReinspectionQueueTab list={reinspections} onOpen={(id) => guardNavigation(() => openById(id))} />
@@ -136,7 +143,8 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                 codeSections={codeSections}
                 codeSectionsFailed={codeSectionsFailed}
                 novOn={novOn}
-                workOrdersOn={workOrdersOn}
+                workOrdersOn={workOrdersOn && managesOrders}
+                canDelete={canDelete}
                 canViewPrivate={canViewPrivate}
                 headingRef={detailHeadingRef}
                 onClose={() => guardNavigation(() => closeCase())}

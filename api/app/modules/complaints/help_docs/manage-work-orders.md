@@ -12,7 +12,7 @@ Assign and finish repair and upkeep jobs, from resident 311 requests, code cases
 
 ## Who can do this
 
-Staff with the **Investigate Complaints, Work Orders, Assets & Issue Notices** permission. **311 Public Works Orders** must be turned on.
+Staff with the **Manage 311 Work Orders & Assets** permission. **311 Public Works Orders** must be turned on. Deleting an order also takes the **Permanently Delete Complaints, Work Orders & Assets** permission. Making an order from a complaint also takes **Investigate Complaints & Issue Notices**.
 
 ## Before you start
 

@@ -25,7 +25,7 @@ import type { useCaseActions } from './useCaseActions.js';
 import type { CodeSection, Complaint } from '../types.js';
 
 export default function CaseForm({
-  selected, editForm, setEditForm, codeSections, codeSectionsFailed, error, novOn, workOrdersOn, showNov, setShowNov, actions,
+  selected, editForm, setEditForm, codeSections, codeSectionsFailed, error, novOn, workOrdersOn, canDelete, showNov, setShowNov, actions,
 }: {
   selected: Complaint;
   editForm: CaseEditForm;
@@ -35,6 +35,7 @@ export default function CaseForm({
   error: unknown;
   novOn: boolean;
   workOrdersOn: boolean;
+  canDelete: boolean;
   showNov: boolean;
   setShowNov: Dispatch<SetStateAction<boolean>>;
   actions: ReturnType<typeof useCaseActions>;
@@ -154,13 +155,15 @@ export default function CaseForm({
             </BusyButton>
           )}
         </div>
-        <button
-          type="button"
-          className="btn danger"
-          onClick={() => handleDeleteCase(selected)}
-        >
-          Delete
-        </button>
+        {canDelete && (
+          <button
+            type="button"
+            className="btn danger"
+            onClick={() => handleDeleteCase(selected)}
+          >
+            Delete
+          </button>
+        )}
       </div>
     </form>
   );

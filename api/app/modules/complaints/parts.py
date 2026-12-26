@@ -169,7 +169,7 @@ def action_items(bell: Bell) -> list[dict]:
     if (
         table_exists(bell.cur, "public_works_orders")
         and is_feature_enabled("complaints", "work_orders")
-        and bell.shows("complaints_work_order", "complaints.manage")
+        and bell.shows("complaints_work_order", "complaints.work_orders")
     ):
         items += work_order_items(bell.cur)
     return items

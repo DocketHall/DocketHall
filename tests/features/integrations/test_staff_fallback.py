@@ -44,7 +44,7 @@ def contest(anon, admin):
 
 
 INCOMING = [("complaints", "complaints.manage", "complaints_submitted", complaint),
-            ("complaints", "complaints.manage", "complaints_work_order", work_order),
+            ("complaints", "complaints.work_orders", "complaints_work_order", work_order),
             ("citations", "citations.manage", "citations_contested", contest)]
 
 

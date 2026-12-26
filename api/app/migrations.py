@@ -325,6 +325,17 @@ MIGRATIONS: tuple[Migration, ...] = (
         # What people here call the law on public records, shown on the request form. Each state has its own.
         "ALTER TABLE site_settings ADD COLUMN records_law_name TEXT NOT NULL DEFAULT ''",
     ),
+    Migration(
+        "0015",
+        "work_order_permission",
+        # complaints.manage used to open work orders and assets too. Whoever was given it by hand keeps them. Deleting
+        # for good and changing the 311 settings are now given separately, by an administrator.
+        """
+        UPDATE users SET permissions = permissions || '["complaints.work_orders"]'::jsonb
+        WHERE permissions ? 'complaints.manage' AND NOT permissions ? 'complaints.work_orders'
+        """,
+        repeat_on_restore=True,
+    ),
 )
 
 

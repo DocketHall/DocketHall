@@ -26,7 +26,9 @@ const QUEUE_PAGE_SIZE = 500;
 const EMPTY_STATS: QueueStatsData = { total: 0, open_count: 0, overdue_nov_count: 0, avg_resolution_days: null };
 
 /** The queue with its totals, plus the work order and reinspection lists. */
-export function useManageLists({ q, statusFilter, tab }: { q: string; statusFilter: string; tab: string }) {
+export function useManageLists({ q, statusFilter, tab, managesCases }: {
+  q: string; statusFilter: string; tab: string; managesCases: boolean;
+}) {
   const [stats, setStats] = useState<QueueStatsData>(EMPTY_STATS);
 
   const loadQueuePage = useCallback(async (offset: number): Promise<Complaint[]> => {
@@ -39,7 +41,7 @@ export function useManageLists({ q, statusFilter, tab }: { q: string; statusFilt
     if (data.stats) setStats(data.stats);
     return data.items || [];
   }, [q, statusFilter]);
-  const queue = usePagedList(loadQueuePage, { pageSize: QUEUE_PAGE_SIZE, delay: q ? 150 : 0 });
+  const queue = usePagedList(loadQueuePage, { pageSize: QUEUE_PAGE_SIZE, delay: q ? 150 : 0, enabled: managesCases });
   const items: Complaint[] = queue.items;
   const pg = usePagination(items, 25);
 

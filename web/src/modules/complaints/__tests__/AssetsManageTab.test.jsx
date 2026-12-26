@@ -22,7 +22,7 @@ describe('AssetsManageTab', () => {
       return jsonResponse({});
     });
 
-    render(<AssetsManageTab />);
+    render(<AssetsManageTab canDelete />);
     fireEvent.click(screen.getByRole('button', { name: '+ Add Asset' }));
     fireEvent.change(screen.getByPlaceholderText('e.g. Oak & Main Fire Hydrant'), { target: { value: 'Culvert #4' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add Asset' }));

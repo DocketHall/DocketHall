@@ -302,27 +302,35 @@ POST /api/codification/sections/{section_id}/split
 [any of: complaints.manage]
 GET /api/complaints/documents/{doc_id}/accessibility
 GET /api/complaints
-GET /api/complaints/assets
-POST /api/complaints/assets
-POST /api/complaints/assets/generate-pm-orders
-DELETE /api/complaints/assets/{asset_id}
-PATCH /api/complaints/assets/{asset_id}
 GET /api/complaints/reinspections/queue
-PUT /api/complaints/settings
-GET /api/complaints/work-orders
-GET /api/complaints/work-orders/{wo_id}/photo
-POST /api/complaints/work-orders
-DELETE /api/complaints/work-orders/{wo_id}
-PATCH /api/complaints/work-orders/{wo_id}
-DELETE /api/complaints/{complaint_id}
 GET /api/complaints/{complaint_id}
 PATCH /api/complaints/{complaint_id}
-DELETE /api/complaints/{complaint_id}/documents/{doc_id}
 PATCH /api/complaints/{complaint_id}/documents/{doc_id}
 POST /api/complaints/{complaint_id}/nov
 GET /api/complaints/{complaint_id}/nov-pdf
 POST /api/complaints/{complaint_id}/reinspections
+
+[any of: complaints.settings]
+PUT /api/complaints/settings
+
+[any of: complaints.work_orders]
+GET /api/complaints/assets
+POST /api/complaints/assets
+POST /api/complaints/assets/generate-pm-orders
+PATCH /api/complaints/assets/{asset_id}
+GET /api/complaints/work-orders
+GET /api/complaints/work-orders/{wo_id}/photo
+POST /api/complaints/work-orders
+PATCH /api/complaints/work-orders/{wo_id}
+
+[all of: complaints.delete, complaints.manage]
+DELETE /api/complaints/{complaint_id}
+DELETE /api/complaints/{complaint_id}/documents/{doc_id}
 DELETE /api/complaints/{complaint_id}/reinspections/{reinsp_id}
+
+[all of: complaints.delete, complaints.work_orders]
+DELETE /api/complaints/assets/{asset_id}
+DELETE /api/complaints/work-orders/{wo_id}
 
 [any of: complaints.manage, complaints.submit]
 POST /api/complaints
@@ -634,7 +642,7 @@ POST /api/pdf/reviews/{source_type}/{source_id}
 PUT /api/pdf/triage/{source_type}/{source_id}
 POST /api/pdf/verapdf
 
-[any of: agendas.manage, blog.manage, calendar.manage, citations.manage, complaints.manage, forms.manage, notices.manage, permits.manage, records.manage, settings.manage]
+[any of: agendas.manage, blog.manage, calendar.manage, citations.manage, complaints.settings, forms.manage, notices.manage, permits.manage, records.manage, settings.manage]
 GET /api/integrations/notification-users
 GET /api/integrations/notifications/{module_id}
 PUT /api/integrations/notifications/{module_id}

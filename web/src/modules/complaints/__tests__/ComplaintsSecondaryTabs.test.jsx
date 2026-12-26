@@ -30,7 +30,7 @@ const loaded = { loading: false, error: '', reload: vi.fn() };
 
 function WorkOrders({ showToast, setEditingWo }) {
   const [orders, setOrders] = useState([ORDER]);
-  return <WorkOrdersTab list={loaded} woList={orders} setWoList={setOrders} setEditingWo={setEditingWo} showToast={showToast} />;
+  return <WorkOrdersTab list={loaded} woList={orders} setWoList={setOrders} setEditingWo={setEditingWo} canDelete showToast={showToast} />;
 }
 
 beforeEach(() => vi.mocked(api).mockReset());
@@ -117,7 +117,7 @@ describe('WorkOrdersTab: where and who', () => {
     { ...ORDER, location: '', latitude: 45.1, longitude: -92.9, description: 'Broken bench', created_at: '2026-05-01T12:00:00Z', reporter_name: 'Pat Doe', reporter_email: 'pat@example.com' },
     { id: 6, work_order_number: 'WO-6', category: 'Streets', location: 'Oak Ave', description: 'Pothole', status: 'completed', latitude: null, longitude: null, reporter_name: '', reporter_email: '' },
   ];
-  const show = () => render(<WorkOrdersTab list={loaded} woList={orders} setWoList={vi.fn()} setEditingWo={vi.fn()} showToast={vi.fn()} />);
+  const show = () => render(<WorkOrdersTab list={loaded} woList={orders} setWoList={vi.fn()} setEditingWo={vi.fn()} canDelete showToast={vi.fn()} />);
 
   it('shows the pin, the reporter and the day it came in', () => {
     show();

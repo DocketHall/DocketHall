@@ -32,7 +32,7 @@ import type { CodeSection } from '../types.js';
 /** The open case panel beside the queue. Its drafts and busy flags live in the page. */
 export default function CaseDetail({
   selection, drafts, caseActions, documentActions, entryActions,
-  codeSections, codeSectionsFailed, novOn, workOrdersOn, canViewPrivate, headingRef, onClose,
+  codeSections, codeSectionsFailed, novOn, workOrdersOn, canDelete, canViewPrivate, headingRef, onClose,
 }: {
   selection: ReturnType<typeof useCaseSelection>;
   drafts: ReturnType<typeof useCaseDrafts>;
@@ -43,6 +43,7 @@ export default function CaseDetail({
   codeSectionsFailed: boolean;
   novOn: boolean;
   workOrdersOn: boolean;
+  canDelete: boolean;
   canViewPrivate: boolean;
   headingRef: Ref<HTMLHeadingElement>;
   onClose: () => void;
@@ -65,6 +66,7 @@ export default function CaseDetail({
         error={errors.case}
         novOn={novOn}
         workOrdersOn={workOrdersOn}
+        canDelete={canDelete}
         showNov={showNov}
         setShowNov={setShowNov}
         actions={caseActions}
@@ -86,11 +88,13 @@ export default function CaseDetail({
         reinspForm={drafts.reinspForm}
         setReinspForm={drafts.setReinspForm}
         error={errors.reinsp}
+        canDelete={canDelete}
         actions={entryActions}
       />
 
       <CaseDocuments
         selected={selected}
+        canDelete={canDelete}
         docCategory={drafts.docCategory}
         setDocCategory={drafts.setDocCategory}
         docConfidential={drafts.docConfidential}

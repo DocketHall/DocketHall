@@ -57,7 +57,7 @@ _MAX_FILINGS_PER_VISITOR = 50
 def get_complaint_settings(request: Request):
     if not is_public_card_enabled("complaints"):
         user = current_user(request)
-        if not user or not has_permission(user, "complaints.manage"):
+        if not user or not any(has_permission(user, p) for p in ("complaints.manage", "complaints.settings")):
             raise HTTPException(status_code=404, detail="Not found")
     with pool.connection() as conn:
         return load_complaint_settings(conn)
@@ -66,7 +66,7 @@ def get_complaint_settings(request: Request):
 @router.put("/settings")
 def update_complaint_settings(
     body: ComplaintSettingsIn,
-    user: dict = Depends(require_permission("complaints.manage")),
+    user: dict = Depends(require_permission("complaints.settings")),
 ):
     saved = settings.save_settings(body)
     record_audit(user["username"], "complaints.settings.update", "complaint_settings", "1", "Updated complaint settings")
@@ -172,7 +172,7 @@ async def add_public_311_photo(
     return {"added": True}
 
 
-@router.get("/work-orders/{wo_id}/photo", dependencies=[Depends(require_permission("complaints.manage"))])
+@router.get("/work-orders/{wo_id}/photo", dependencies=[Depends(require_permission("complaints.work_orders"))])
 def download_work_order_photo(wo_id: int):
     stored, media_type, name = work_orders.open_photo(wo_id)
     return StoredFileResponse(
@@ -195,7 +195,7 @@ def lookup_public_311_request(request: Request, work_order_number: str = Query("
 def list_work_orders(
     response: Response,
     status: Annotated[str, Query(max_length=64)] = "",
-    _: dict = Depends(require_permission("complaints.manage")),
+    _: dict = Depends(require_permission("complaints.work_orders")),
     limit: Limit = PAGE_SIZE,
     offset: Offset = 0,
 ):
@@ -205,19 +205,19 @@ def list_work_orders(
 
 
 @router.post("/work-orders", status_code=201)
-def create_work_order_staff(body: WorkOrderIn, user: dict = Depends(require_permission("complaints.manage"))):
+def create_work_order_staff(body: WorkOrderIn, user: dict = Depends(require_permission("complaints.work_orders"))):
     # audit-exempt: add_work_order calls record_audit()
     return add_work_order(body, user)
 
 
 @router.patch("/work-orders/{wo_id}")
-def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(require_permission("complaints.manage"))):
+def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(require_permission("complaints.work_orders"))):
     # audit-exempt: edit_work_order calls record_audit()
     return edit_work_order(wo_id, body, user)
 
 
-@router.delete("/work-orders/{wo_id}")
-def delete_work_order(wo_id: int, user: dict = Depends(require_permission("complaints.manage"))):
+@router.delete("/work-orders/{wo_id}", dependencies=[Depends(require_permission("complaints.delete"))])
+def delete_work_order(wo_id: int, user: dict = Depends(require_permission("complaints.work_orders"))):
     # audit-exempt: delete_order calls record_audit()
     require_not_demo_mode("Deleting work orders")
     work_orders.delete_order(wo_id, user)

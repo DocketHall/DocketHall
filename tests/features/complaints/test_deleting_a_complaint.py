@@ -40,14 +40,14 @@ def test_a_complaint_with_confidential_files_is_deleted_only_by_someone_who_may_
     case = file_complaint(admin_client, "")
     ok(attach(admin_client, case, b"witness", "witness.txt", is_confidential="true"))
     before, url = stored(), f"/api/complaints/{case['id']}"
-    clerk = staff(api_app, "complaints.manage")
+    clerk = staff(api_app, "complaints.manage", "complaints.delete")
     res = clerk.delete(url)
     assert res.status_code == 403
     assert "witness" not in res.text
     assert stored() == before
     assert ok(admin_client.get(url))["id"] == case["id"]
 
-    ok(staff(api_app, "complaints.manage", "complaints.view_private").delete(url))
+    ok(staff(api_app, "complaints.manage", "complaints.delete", "complaints.view_private").delete(url))
     ordinary = file_complaint(admin_client, "")
     ok(attach(admin_client, ordinary))
     ok(clerk.delete(f"/api/complaints/{ordinary['id']}"))

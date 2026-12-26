@@ -56,6 +56,15 @@ def test_each_user_type_says_what_it_already_allows(admin_client):
     assert "agendas.view" in allowed["non_admin_staff"]
 
 
+def test_public_works_has_work_orders_and_nothing_else_of_311(admin_client):
+    assert positions(admin_client)["public_works"]["permissions"] == ["complaints.work_orders"]
+
+
+def test_no_position_deletes_311_records_or_changes_311_settings(admin_client):
+    given = {p for position in positions(admin_client).values() for p in position["permissions"]}
+    assert not given & {"complaints.delete", "complaints.settings"}
+
+
 def test_only_the_code_enforcement_position_sees_who_complained(admin_client):
     may = {key for key, p in positions(admin_client).items() if "complaints.view_private" in p["permissions"]}
     assert may == {"code_enforcement"}

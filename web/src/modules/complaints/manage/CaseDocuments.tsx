@@ -33,8 +33,9 @@ function DocStatusBadges({ doc }: { doc: ComplaintDocument }) {
   );
 }
 
-export default function CaseDocuments({ selected, docCategory, setDocCategory, docConfidential, setDocConfidential, actions }: {
+export default function CaseDocuments({ selected, canDelete, docCategory, setDocCategory, docConfidential, setDocConfidential, actions }: {
   selected: Complaint;
+  canDelete: boolean;
   docCategory: string;
   setDocCategory: (category: string) => void;
   docConfidential: boolean;
@@ -107,9 +108,11 @@ export default function CaseDocuments({ selected, docCategory, setDocCategory, d
                 Make Confidential
               </button>
             )}
-            <button type="button" className="btn sm danger" aria-label={`Delete document ${d.filename}`} data-focus-group="complaint-doc" onClick={() => handleDeleteDoc(d)}>
-              Delete
-            </button>
+            {canDelete && (
+              <button type="button" className="btn sm danger" aria-label={`Delete document ${d.filename}`} data-focus-group="complaint-doc" onClick={() => handleDeleteDoc(d)}>
+                Delete
+              </button>
+            )}
           </span>
         </div>
       ))}
