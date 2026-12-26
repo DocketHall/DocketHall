@@ -35,7 +35,7 @@ from .documents import document_category
 from .loading import _PERMIT_COLS, get_permit_or_404, hydrate_permits
 from .notices import resolve_applicant_email
 from .fees import permit_payment_received
-from .workflow import maybe_trigger_as_built_pending, require_as_built_approver
+from .workflow import clear_answered_request, maybe_trigger_as_built_pending, require_as_built_approver
 from .status_changes import apply_permit_status_change
 from .models import AsBuiltReviewIn, PermitPatchIn
 from .schema import DECIDED_PERMIT_STATUSES, FINISHED_PERMIT_STATUSES, PAYMENT_STATUSES, PERMIT_STATUSES
@@ -272,6 +272,8 @@ def edit_permit(permit_id: int, body: PermitPatchIn, user: dict, *, request: Req
         notes_changed = body.review_notes is not None and body.review_notes.strip() != cur["review_notes"]
         if notes_changed:
             email_changes.append("Review Notes updated")
+        if cur["status"] == "needs_info" and next_status not in ("needs_info", "denied") and not notes_changed:
+            clear_answered_request(conn, permit_id, user["username"])
         if status_change and status_change["balance_overridden"]:
             changes.append("Closed with Unpaid Balance Override")
             email_changes.append("Closed with unpaid balance override")

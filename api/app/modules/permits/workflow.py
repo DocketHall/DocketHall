@@ -78,12 +78,28 @@ def reopen_on_applicant_resubmission(conn: Conn, permit_id: int, actor_username:
     first_assignee = next((r["assigned_to"] for r in rev_rows if r["assigned_to"]), "")
     if first_assignee:
         conn.execute("UPDATE permits SET assigned_to = %s WHERE id = %s", (first_assignee, permit_id))
+    clear_answered_request(conn, permit_id, actor_username)
     conn.execute(
         "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
         "VALUES (%s, 'Applicant Resubmitted', %s, 'needs_info -> under_review')",
         (permit_id, actor_username),
     )
     return True
+
+
+def clear_answered_request(conn: Conn, permit_id: int, actor_username: str) -> None:
+    """Take a request for changes off the permit once the application has moved on. The history keeps its words.
+
+    Left there, "please add plans" would show on the permit, and print on it, long after the plans arrived.
+    """
+    asked = returned_row(conn.execute("SELECT review_notes FROM permits WHERE id = %s", (permit_id,)))["review_notes"]
+    if not asked:
+        return
+    conn.execute("UPDATE permits SET review_notes = '' WHERE id = %s", (permit_id,))
+    conn.execute(
+        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) VALUES (%s, 'Change Request Closed', %s, %s)",
+        (permit_id, actor_username, asked),
+    )
 
 
 _AS_BUILT_ROLE_LABELS = {

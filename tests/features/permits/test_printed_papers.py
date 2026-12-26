@@ -163,7 +163,7 @@ def test_a_permit_that_is_not_issued_gets_no_certificate(admin_client, applicant
 # ------------------------------------------------------------------ hearing letters
 
 HEARING = {
-    "public_hearing_date": "2027-01-12", "hearing_time": "18:30", "hearing_place": "Council Chambers\n1 Town Sq",
+    "public_hearing_date": "2099-01-12", "hearing_time": "18:30", "hearing_place": "Council Chambers\n1 Town Sq",
     "hearing_comments_to": "planning@oakridge.example", "abutting_owners": [{"name": "Pat"}, {"name": "Sam"}],
 }
 
@@ -178,7 +178,7 @@ def test_each_hearing_letter_says_when_where_and_where_to_write_and_starts_at_pa
     first, second, roster = pages(admin_client, permit, "neighbor-notices-pdf")
     for letter, name in ((first, "Pat"), (second, "Sam")):
         assert letter.startswith("City of Oakridge") and f"Dear {name}," in letter
-        assert "Hearing: January 12, 2027 at 6:30 PM Place: Council Chambers 1 Town Sq" in letter
+        assert "Hearing: January 12, 2099 at 6:30 PM Place: Council Chambers 1 Town Sq" in letter
         assert "Send written comments to: planning@oakridge.example" in letter
         assert letter.endswith("Page 1")
     assert roster.endswith("Page 1")
@@ -235,6 +235,13 @@ def test_the_summary_keeps_typed_lines_and_prints_local_times(admin_client, appl
         lines = [line.strip() for page in doc for line in page.get_text().splitlines()]
     assert {"First line", "Second line", "Note one", "Note two"} <= set(lines)
     assert "January 12, 2027 at 6:05 PM" in lines
+
+
+@pytest.mark.parametrize(("expires", "shown"), [("2027-03-01", "Expires March 1, 2027"), (None, "Expires No expiration date")])
+def test_the_printed_permit_says_when_it_expires(admin_client, applicant_client, expires, shown):
+    permit = make_permit(admin_client, applicant_client)
+    sql("UPDATE permits SET expires_at = %s WHERE id = %s", expires, permit["id"])
+    assert any(shown in page for page in pages(applicant_client, permit, "pdf"))
 
 
 # ------------------------------------------------------------------ checking a printed paper
