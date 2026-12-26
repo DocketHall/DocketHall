@@ -125,7 +125,7 @@ def test_daily_notices_are_saved_with_the_changes(admin_client, sent):
 
     overdue(admin_client)
     charged = overdue(admin_client)
-    sql("UPDATE municipal_bills SET late_fee_applied = TRUE WHERE id = %s", charged)
+    sql("UPDATE municipal_bills SET late_fee_applied = TRUE WHERE id = %s", charged["id"])
     automatic(admin_client)
     payments.run_daily_late_fees_and_delinquency()
     # One each: the bill charged now gets only its late fee notice, the other only the reminder.
@@ -137,7 +137,7 @@ def test_a_notice_is_not_repeated_the_next_time(admin_client, sent):
     from app import payments
 
     bill = overdue(admin_client)
-    sql("UPDATE municipal_bills SET late_fee_applied = TRUE WHERE id = %s", bill)
+    sql("UPDATE municipal_bills SET late_fee_applied = TRUE WHERE id = %s", bill["id"])
     automatic(admin_client)
     assert [payments.run_daily_late_fees_and_delinquency()["delinquency_notices"] for _ in range(2)] == [1, 0]
 
@@ -160,7 +160,9 @@ def test_reminders_go_out_for_unpaid_bills_once_the_citys_days_have_passed(admin
     from app import payments
 
     bill = overdue(admin_client)
-    sql("UPDATE municipal_bills SET due_date = %s, payment_status = %s WHERE id = %s", city_days_ago(days), status, bill["id"])
+    # Already charged, so the run can only remind: a late fee notice would count as the reminder.
+    sql("UPDATE municipal_bills SET due_date = %s, payment_status = %s, late_fee_applied = TRUE WHERE id = %s",
+        city_days_ago(days), status, bill["id"])
     automatic(admin_client, delinquency_notice_days=10)
     assert payments.run_daily_late_fees_and_delinquency()["delinquency_notices"] == reminders
 
@@ -187,7 +189,8 @@ def test_a_bill_being_paid_does_not_hold_up_the_others(admin_client, sent):
     from app import payments
     from app.db import pool
 
-    busy, other = overdue(admin_client), overdue(admin_client)
+    busy, other, charged = overdue(admin_client), overdue(admin_client), overdue(admin_client)
+    sql("UPDATE municipal_bills SET late_fee_applied = TRUE WHERE id = %s", charged["id"])
     automatic(admin_client)
     with ThreadPoolExecutor(1) as thread, pool.connection() as conn, conn.transaction():
         conn.execute("SELECT 1 FROM municipal_bills WHERE id = %s FOR UPDATE", (busy["id"],))
@@ -367,10 +370,9 @@ def test_the_notices_name_what_is_owed(admin_client, monkeypatch, bill_type, nou
     monkeypatch.setattr("app.mail.send_direct_email", lambda _to, _subject, body, **_k: bodies.append(body) or True)
     bill = overdue(admin_client, bill_type)
     charged = overdue(admin_client, bill_type)
-    sql("UPDATE municipal_bills SET late_fee_applied = TRUE WHERE id = %s", charged)
+    sql("UPDATE municipal_bills SET late_fee_applied = TRUE WHERE id = %s", charged["id"])
     automatic(admin_client)
     payments.run_daily_late_fees_and_delinquency()
-    number = lambda i: sql("SELECT reference_number FROM municipal_bills WHERE id = %s", i)[0]  # noqa: E731
     assert len(bodies) == 2
-    assert any(f"{noun} {number(bill)} (originally due" in b for b in bodies)
-    assert any(f"{noun} {number(charged)} (due" in b and "has not been paid in full" in b for b in bodies)
+    assert any(f"{noun} {bill['reference_number']} (originally due" in b for b in bodies)
+    assert any(f"{noun} {charged['reference_number']} (due" in b and "has not been paid in full" in b for b in bodies)
