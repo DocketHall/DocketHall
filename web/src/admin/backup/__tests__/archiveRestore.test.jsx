@@ -65,6 +65,19 @@ it('lists what a restored archive was made without', async () => {
   expect(screen.getByRole('alert')).toHaveTextContent('made without some stored files');
 });
 
+it('lists what has to be set up again after a restore', async () => {
+  answers['/api/backup/import'] = { row_counts: {}, restored_files: 0, must_reenter: ['Stripe secret key', 'Two-factor sign-in for pat'] };
+  show('manual');
+  const input = screen.getByLabelText(/Restore from Archive/);
+  fireEvent.change(input, { target: { files: [new File(['x'], 'backup.zip')] } });
+  fireEvent.submit(input.closest('form'));
+  const dialog = await screen.findByRole('dialog');
+  expect(dialog).toHaveTextContent('Archives hold no passwords, keys or two-factor settings');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Replace everything' }));
+  expect(await screen.findByText('Two-factor sign-in for pat')).toBeInTheDocument();
+  expect(screen.getByRole('alert')).toHaveTextContent('Set these up again.');
+});
+
 it.each([
   ['/app/integrations', 1], ['javascript:alert(1)', 0], ['//evil.example/x', 0],
 ])('links the launch checklist to %s only if it is safe', async (route, links) => {

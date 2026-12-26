@@ -157,5 +157,7 @@ export interface RestoreResult {
   includes_users: boolean;
   row_counts: Record<string, number>;
   restored_files: number;
+  /** Passwords, keys and two-factor settings the archive did not hold and this server did not have. */
+  must_reenter?: string[];
   warnings?: string[];
 }
