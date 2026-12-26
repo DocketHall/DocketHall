@@ -95,3 +95,25 @@ def test_the_confirmation_email_says_what_was_done(admin_client, anon_client, ki
         queued = conn.execute("SELECT payload FROM core_outbox WHERE recipient = %s", (f"{kind}@example.com",)).fetchall()
 
     assert [f"Thank you for {did} 'Parks'." in json.loads(decrypt_secret(r["payload"]))["body"] for r in queued] == [True]
+
+
+@pytest.mark.parametrize(("change", "public"), [
+    ("SELECT 1", False),
+    ("UPDATE city_forms SET slug = 'ask-for-records'", True),
+    ("UPDATE city_forms SET created_by = 'clerk'", True),
+    ("UPDATE city_forms SET updated_at = created_at + interval '1 day'", True),
+    ("UPDATE core_modules SET enabled = FALSE WHERE module_id = 'records'", True),
+    ("""UPDATE core_modules SET features = '{"foia_requests": false}' WHERE module_id = 'records'""", True),
+    ("""UPDATE core_modules SET features = '{"foia_requests": true}' WHERE module_id = 'records'""", False),
+])
+def test_the_old_records_form_comes_down_where_records_requests_are_taken(api_client, change, public):
+    from app.db import pool
+    from app.modules.communications.migrations import MIGRATIONS
+
+    sql("INSERT INTO city_forms (slug, title, created_by) VALUES ('data-request', 'Records', 'system')")
+    sql(change)
+    added = next(m for m in MIGRATIONS if m.name == "one_way_to_ask_for_records")
+    assert added.repeat_on_restore, "a backup made before this shows the form again"
+    with pool.connection() as conn:
+        added.apply(conn)
+    assert sql("SELECT is_public FROM city_forms")[0] is public
