@@ -313,13 +313,13 @@ def list_batches() -> list[dict]:
 def release_statements(batch_id: str, bill_id: int | None, username: str, request: Request) -> dict:
     """Email the customers of one batch, or of one bill, whose statements wait for it."""
     with pool.connection() as conn, conn.transaction():
+        rows = queries.lock_held_statements(conn, batch_id, bill_id)
+        if not rows:
+            raise HTTPException(status_code=404, detail="No statements are waiting to be emailed. They were sent already, paid, or replaced by a newer one.")
         if not mail.is_set_up(conn):
             raise HTTPException(
                 status_code=409, detail="Outgoing email is not set up, so nobody was emailed. An administrator can set it up under Email & Integrations."
             )
-        rows = queries.lock_held_statements(conn, batch_id, bill_id)
-        if not rows:
-            raise HTTPException(status_code=404, detail="No statements are waiting to be emailed. They were sent already, paid, or replaced by a newer one.")
         emailed = sum(
             email_new_bill(
                 conn, email=r["payer_email"], name=r["payer_name"], bill_type="utility", reference_number=r["reference_number"],

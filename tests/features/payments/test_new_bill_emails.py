@@ -121,6 +121,14 @@ def test_a_bill_paid_meanwhile_is_not_emailed(admin_client, sent):
     assert sent == []
 
 
+def test_only_utility_bills_are_released_here(admin_client, sent):
+    citation = make_bill(admin_client, payer_email="dana@example.com")
+    sql("UPDATE municipal_bills SET notice_held = TRUE WHERE id = %s", citation["id"])
+    sent.clear()
+    assert admin_client.post(f"/api/utilities/bills/{citation['id']}/email").status_code == 404
+    assert sent == []
+
+
 def test_nothing_is_released_while_mail_is_off(admin_client):
     batch = imported(admin_client)
     res = admin_client.post(f"/api/utilities/batches/{batch['batch_id']}/email")
