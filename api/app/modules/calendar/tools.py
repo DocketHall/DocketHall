@@ -42,7 +42,8 @@ TOOLS: list[AssistantTool] = [
     ),
     AssistantTool(
         name="list_calendar_events",
-        description="List or search upcoming municipal calendar events.",
+        description="List or search upcoming calendar events and meetings with a published agenda, in order of date. "
+                    "For the date of the next meeting, use next_meeting.",
         handler=handlers.list_calendar_events_tool,
         permissions=(),
         parameters={

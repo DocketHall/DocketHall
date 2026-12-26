@@ -126,7 +126,8 @@ TOOLS: list[AssistantTool] = [
     ),
     AssistantTool(
         name="list_agendas",
-        description="List recent or upcoming agendas in DocketHall.",
+        description="List agendas in DocketHall, the latest meeting date first. This is not a list of what is next: "
+                    "for the next meeting use list_calendar_events, when it is offered.",
         handler=handlers.list_agendas_tool,
         permissions=("agendas.manage", "agendas.view"),
         parameters={
