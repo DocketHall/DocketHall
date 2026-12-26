@@ -118,7 +118,7 @@ def _upload_refusal(report: dict[str, Any], user: dict) -> str:
     elif _publishes_files(user):
         last_resort = ["If it must go out as it is, ask an administrator to upload it."]
     return " ".join([
-        "This file was not accepted, because it did not pass the accessibility checks and some residents could not read it.",
+        "This file was not accepted, because it did not pass the accessibility checks and some residents may not be able to read it.",
         *dict.fromkeys(problems),
         f"Correct it in the program that made it and upload it again, {_other_way_out(user)}.",
         *last_resort,

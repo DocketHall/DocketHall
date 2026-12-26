@@ -7,7 +7,7 @@ from PIL import Image
 from pypdf import PdfWriter
 from pypdf.generic import NameObject, NullObject
 
-from app.pdf.check import check_pdf_compliance
+from app.pdf.check import check_pdf_compliance, problem_in_words
 from app.pdf.ua import render_pdf_ua
 
 
@@ -42,9 +42,11 @@ def test_a_locked_file_is_described_by_what_the_lock_stops(password, readable):
     writer.encrypt(user_password=password, owner_password="owner")
     out = io.BytesIO()
     writer.write(out)
-    detail = _result(out.getvalue(), "encryption")["detail"]
+    check = _result(out.getvalue(), "encryption")
+    detail = check["detail"]
+    assert problem_in_words(check) == detail  # what staff read
     assert ("may still read it" in detail) is readable
-    assert ("cannot be inspected or read" in detail) is not readable
+    assert ("nobody can read it without the password" in detail) is not readable
 
 
 def test_a_null_title_counts_as_no_title():

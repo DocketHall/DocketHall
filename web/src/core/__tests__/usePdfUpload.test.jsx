@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { reply, serveFetch } from '../../test/fetch.js';
 import { usePdfUpload } from '../usePdfUpload.js';
 
-const REFUSAL = 'This file was not accepted, because it did not pass the accessibility checks and some residents could not read it. No title is set.';
+const REFUSAL = 'This file was not accepted, because it did not pass the accessibility checks and some residents may not be able to read it. No title is set.';
 const file = new File(['x'], 'plan.pdf');
 
 function Upload({ me }) {

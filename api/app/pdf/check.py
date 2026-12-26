@@ -60,8 +60,8 @@ _CHECK_LIMIT_DETAIL = (
 
 
 # What each automatic check means to the person holding the file, and how to correct it, by the check's id.
+# A locked file is not here: its detail says what the lock stops.
 _PROBLEMS = {
-    "encryption": "It is locked with a password or encryption. Save a copy without it.",
     "title": "It has no title of its own. Set one in the document properties.",
     "language": "It does not say which language it is in. Set the document language.",
     "tagged": "It has no tags, the hidden structure that gives a screen reader the headings, lists and reading order. "
