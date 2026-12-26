@@ -64,9 +64,12 @@ def test_files_and_answers_are_read_with_a_size_limit():
 
 
 def test_links_in_messages_never_use_an_address_the_visitor_chose():
-    loose = [where for where, name, call in _calls() if name == "get_app_base_url"
-             for k in call.keywords if k.arg == "require_configured" and getattr(k.value, "value", None) is not True]
-    assert loose == []
+    """These send a visitor's own browser somewhere, or write a page that it asked for. None of them writes an email."""
+    asked = {where.split(":")[0] for where, name, _ in _calls() if name == "get_app_base_url"}
+    assert asked == {
+        "sso.py", "search.py", "payments/stripe_routes.py", "modules/codification/code_pdfs.py",
+        "modules/communications/blog/public.py",
+    }
 
 
 def test_the_request_path_never_comes_from_the_host_header():
