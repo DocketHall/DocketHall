@@ -27,7 +27,7 @@ export const PROJECT_CATEGORIES = [
   {
     id: 'business',
     title: 'Run a business, animal, or special event',
-    examples: 'Home occupation, chickens, dog license, boat rack',
+    examples: 'Home businesses, pets and animals, events, boat storage',
     match: /\b(home occupation|chicken|dog|pig|animal|boat|small craft|recreation|business|event|conditional)\b/i,
   },
   {

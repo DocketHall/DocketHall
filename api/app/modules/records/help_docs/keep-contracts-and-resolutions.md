@@ -22,7 +22,7 @@ Have the document files and their dates. Each file can be up to 50 MB. Decide wh
 
 1. Open [**Contracts & Resolutions**](/app/records-repo).
 2. Select **+ Add Record**.
-3. Fill in **Title**, **Category** and **Status**. Add the document number, counterparty, dates and tags if you have them.
+3. Fill in **Title**, **Category** and **Status**. Add the document number, counterparty, dates and tags if you have them. Residents filter public records by the year of **Effective Date**; without one, a record is filed under the year it was added.
 4. Set **Renewal Notice (days)** to how early you want a warning before expiry.
 5. Check **Publish to public repository endpoint** only if the public may see it. **Auto-unpublish from Public Portal after Expiration Date** hides it when it expires.
 6. Select **Save Record**.

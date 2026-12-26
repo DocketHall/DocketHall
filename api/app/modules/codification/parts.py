@@ -19,6 +19,7 @@ import re
 
 from .published import VISIBLE_SECTIONS_CTE
 from ...rows import Conn
+from ...search_words import each_word
 
 IMAGE_FOLDER = "codification/images/"
 _IMAGE_LINK = re.compile(r"/api/codification/images/(\d+)/([a-f0-9]{12}\.(?:png|jpg|gif|webp))")
@@ -40,8 +41,12 @@ def search(conn: Conn, like: str) -> list[dict]:
         f"{VISIBLE_SECTIONS_CTE}"
         "SELECT section_number, title FROM vis "
         f"WHERE (section_number ILIKE %(like)s OR title ILIKE %(like)s OR {_TEXT_MATCHES}) "
-        "ORDER BY sort_order ASC, section_number ASC LIMIT 6",
-        {"like": like, "query": term, "starts": " & ".join(f"{word}:*" for word in re.findall(r"[^\W_]+", term))},
+        # Sections named for any of the words come first, so that the limit does not cut them off.
+        "ORDER BY (title ILIKE ANY(%(words)s)) DESC, sort_order ASC, section_number ASC LIMIT 6",
+        {
+            "like": like, "words": each_word(like), "query": term,
+            "starts": " & ".join(f"{word}:*" for word in re.findall(r"[^\W_]+", term)),
+        },
     ).fetchall():
         results.append({
             "module_id": "codification",

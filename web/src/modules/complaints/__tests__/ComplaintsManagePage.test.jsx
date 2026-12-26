@@ -448,7 +448,7 @@ describe('staff work on complaints', () => {
 
     it('fills in the ordinance when a city code section is linked', async () => {
       await openCase({}, { [`PATCH ${CASE}`]: makeCase() });
-      type(/^Link City Code Section/, '7');
+      type('Ordinance Section', '§ 10.05 — Noise');
       press('Save Case');
       await waitFor(() => expect(sent('PATCH', CASE)).toEqual({ code_section_id: 7, ordinance_section: '§ 10.05 — Noise' }));
       await settle();

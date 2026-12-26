@@ -69,9 +69,19 @@ def relevance(hit: dict, searches: list[str]) -> int:
     return best
 
 
+def title_words(hit: dict, searches: list[str]) -> int:
+    """How many of the searched words are in the title of a hit."""
+    title = str(hit.get("title") or "")
+    return max((sum(has_every_word(title, word) for word in words.split()) for words in searches), default=0)
+
+
 def ranked(hits: list[dict], searches: list[str]) -> list[dict]:
-    """Best match first; then services before reference and records. Otherwise the order they were found in."""
-    return sorted(hits, key=lambda hit: (-relevance(hit, searches), hit.get("tier", ORDINARY)))
+    """Best match first; then services before reference and records; then more of the words in the title.
+    Otherwise the order they were found in."""
+    return sorted(
+        hits,
+        key=lambda hit: (-relevance(hit, searches), hit.get("tier", ORDINARY), -title_words(hit, searches)),
+    )
 
 
 def identity(hit: dict) -> tuple:

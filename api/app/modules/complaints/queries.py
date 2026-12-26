@@ -142,7 +142,8 @@ def set_case_number(conn: Conn, complaint_id: int, number: str) -> Row:
 def lock_before_change(conn: Conn, complaint_id: int) -> Row | None:
     """What an edit is compared with, locked until the transaction ends."""
     return conn.execute(
-        "SELECT status, citation_amount_cents, final_resolution, investigation_report, nov_issued_at, nov_observed_violation "
+        "SELECT status, enforcement_stage, citation_amount_cents, final_resolution, investigation_report, "
+        "nov_issued_at, nov_observed_violation "
         "FROM complaints WHERE id = %s FOR UPDATE",
         (complaint_id,),
     ).fetchone()

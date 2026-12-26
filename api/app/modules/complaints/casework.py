@@ -100,6 +100,15 @@ def _stage_changes(typed: str | None) -> Changes:
     return changes
 
 
+def _stage_after(status: str, stage: str) -> str:
+    """The enforcement stage that goes with a new status: the two never say different things."""
+    if status in ("resolved", "dismissed"):
+        return "closed"
+    if status == "notice_of_violation" and stage in ("intake", "courtesy_warning", "closed"):
+        return "formal_nov"
+    return "intake" if stage == "closed" else stage
+
+
 def _fine_changes(typed: str | None) -> tuple[Changes, int | None]:
     """The changes, and the fine to bill."""
     if typed is None:
@@ -212,6 +221,11 @@ def edit_complaint(
         # The stage and the fine both set when the citation was issued, and SQL takes a column only once.
         row = queries.update_case(conn, complaint_id, list(dict(changes).items()))
         _check_explained(row, prev)  # refusing here undoes the change just made
+        # A new status moves the stage with it, unless the stage was changed by hand in the same save.
+        if row["status"] != prev["status"] and row["enforcement_stage"] == prev["enforcement_stage"]:
+            stage = _stage_after(row["status"], row["enforcement_stage"])
+            if stage != row["enforcement_stage"]:
+                row = queries.update_case(conn, complaint_id, [("enforcement_stage", stage)])
         # Re-saving the same fine must not reset a bill that has since gained a late fee.
         if fine_changes and (fine or 0) != (prev["citation_amount_cents"] or 0):
             _bill_fine(conn, row, fine or 0, user["username"])

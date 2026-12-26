@@ -26,7 +26,7 @@ Have these ready:
 ## Steps
 
 1. Go to the [permits page](/permits) on the city website.
-2. Find your kind of work and select **Apply Online**.
+2. Find your kind of work and select **Apply Online**. One that comes with a reservation, such as a numbered spot, has **Reserve a Spot** instead.
 3. Sign in, or create an account.
 4. Check the permit type and use. If you are not sure, describe your project and select **Find Right Permit**. It picks the closest match and may name others to check. If nothing fits, choose the type and use yourself.
 5. Fill in your details and the property address. Fields marked "required" must be filled in. The city needs an email or a phone number to reply to you; the email of your account is enough.

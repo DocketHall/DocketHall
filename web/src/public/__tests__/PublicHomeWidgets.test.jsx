@@ -133,3 +133,23 @@ describe('home page parts that cannot be loaded', () => {
     expect(screen.queryByText(/could not be loaded/)).toBeNull();
   });
 });
+
+describe('the latest blog posts on the home page', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const show = async (post) => {
+    vi.stubGlobal('fetch', vi.fn(async () => reply({ posts: [{ id: 1, slug: 'a', title: 'A post', tags: [], lead_in: '', body: '', ...post }] })));
+    render(<LatestBlogPreviewCard enabled onOpenPost={() => {}} onViewAll={() => {}} />);
+    await screen.findByText('A post');
+  };
+
+  it('shows the start of a post that has no summary', async () => {
+    await show({ body: '## Hello\n\nSee the [new dock](/gallery).' });
+    expect(screen.getByText('Hello See the new dock.')).toBeInTheDocument();
+  });
+
+  it('shows the picture of a post that is only a picture', async () => {
+    await show({ body: '![The city logo](/api/gallery/public/photos/1/image)' });
+    expect(screen.getByRole('img', { name: 'The city logo' })).toBeInTheDocument();
+  });
+});

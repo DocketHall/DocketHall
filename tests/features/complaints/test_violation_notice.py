@@ -271,3 +271,10 @@ def test_a_visit_keeps_the_resolution_already_written(admin_client):
     ok(admin_client.patch(case, json={"final_resolution": "Owner cleared the lot"}))
     closed = ok(admin_client.post(f"{case}/reinspections", json={"outcome": "in_compliance", "resolve_if_compliant": True}), 201)
     assert closed["final_resolution"] == "Owner cleared the lot"
+
+
+def test_the_enforcement_stage_follows_the_status(admin_client, case):
+    assert ok(issue(admin_client, case))["enforcement_stage"] == "formal_nov"
+    closed = ok(admin_client.patch(case, json={"status": "resolved", "final_resolution": "Cleared"}))
+    assert closed["enforcement_stage"] == "closed"
+    assert ok(admin_client.patch(case, json={"status": "investigating"}))["enforcement_stage"] == "intake"

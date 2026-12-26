@@ -19,6 +19,9 @@ import { ASSISTING_AGENCIES, COMPLAINT_STATUSES, ENFORCEMENT_STAGES } from '../c
 import type { CaseEditForm } from './caseForms.js';
 import type { CodeSection } from '../types.js';
 
+/** Stages that only say again what the status says, so they are not chosen by hand. */
+const STAGES_SET_BY_STATUS = ['formal_nov', 'closed'];
+
 /** The short fields of a case. */
 export default function CaseFields({ editForm, setEditForm, codeSections, codeSectionsFailed }: {
   editForm: CaseEditForm;
@@ -26,6 +29,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
   codeSections: CodeSection[];
   codeSectionsFailed: boolean;
 }) {
+  const linked = codeSections.find((s) => s.id === editForm.code_section_id);
   return (
     <div className="field-row">
       <label>
@@ -48,16 +52,29 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
           onChange={(e) => setEditForm({ ...editForm, subject_person_name: e.target.value })}
         />
       </label>
-      <label>
-        <div className="muted small-text">Ordinance Section</div>
-        <input
-          className="input"
-          maxLength={200}
-          data-field="ordinance_section"
-          value={editForm.ordinance_section}
-          onChange={(e) => setEditForm({ ...editForm, ordinance_section: e.target.value })}
-        />
-      </label>
+      <div>
+        <label>
+          <div className="muted small-text">Ordinance Section</div>
+          <input
+            className="input"
+            maxLength={200}
+            data-field="ordinance_section"
+            list="case-code-sections"
+            aria-describedby="case-ordinance-hint"
+            value={editForm.ordinance_section || linked?.label || ''}
+            onChange={(e) => {
+              const typed = e.target.value;
+              setEditForm({ ...editForm, ordinance_section: typed, code_section_id: codeSections.find((s) => s.label === typed)?.id || 0 });
+            }}
+          />
+          <datalist id="case-code-sections">
+            {codeSections.map((sec) => <option key={sec.id} value={sec.label} />)}
+          </datalist>
+        </label>
+        <div className="muted small-text" id="case-ordinance-hint">
+          Type a section number or words to search the City Code, or write the ordinance in your own words.
+        </div>
+      </div>
       <label>
         <div className="muted small-text">Status</div>
         <select
@@ -101,19 +118,23 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
           onChange={(e) => setEditForm({ ...editForm, council_meeting_date: e.target.value })}
         />
       </label>
-      <label>
-        <div className="muted small-text">Enforcement Stage</div>
-        <select
-          className="input"
-          data-field="enforcement_stage"
-          value={editForm.enforcement_stage}
-          onChange={(e) => setEditForm({ ...editForm, enforcement_stage: e.target.value })}
-        >
-          {ENFORCEMENT_STAGES.map((st) => (
-            <option key={st.value} value={st.value}>{st.label}</option>
-          ))}
-        </select>
-      </label>
+      <div>
+        <label>
+          <div className="muted small-text">Enforcement Stage</div>
+          <select
+            className="input"
+            data-field="enforcement_stage"
+            aria-describedby="case-stage-hint"
+            value={editForm.enforcement_stage}
+            onChange={(e) => setEditForm({ ...editForm, enforcement_stage: e.target.value })}
+          >
+            {ENFORCEMENT_STAGES.filter((st) => !STAGES_SET_BY_STATUS.includes(st.value) || st.value === editForm.enforcement_stage).map((st) => (
+              <option key={st.value} value={st.value}>{st.value === 'intake' ? 'No step taken yet' : st.label}</option>
+            ))}
+          </select>
+        </label>
+        <div className="muted small-text" id="case-stage-hint">A step beyond the status. A notice or closing the case sets this itself.</div>
+      </div>
       <label>
         <div className="muted small-text">Next Reinspection Date</div>
         <input
@@ -136,32 +157,8 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
       </label>
       {codeSectionsFailed && (
         <div role="status" className="muted row-full">
-          City code sections could not be loaded, so none can be linked. Reload the page to try again.
+          City code sections could not be loaded, so none can be searched. Reload the page to try again.
         </div>
-      )}
-      {codeSections.length > 0 && (
-        <label className="row-full">
-          <div className="muted small-text">Link City Code Section (§)</div>
-          <select
-            className="input"
-            data-field="code_section_id"
-            value={editForm.code_section_id || 0}
-            onChange={(e) => {
-              const cid = Number(e.target.value) || 0;
-              const sec = codeSections.find((s) => s.id === cid);
-              setEditForm({
-                ...editForm,
-                code_section_id: cid,
-                ordinance_section: sec ? sec.label : editForm.ordinance_section,
-              });
-            }}
-          >
-            <option value={0}>— Select Municipal Code Section (optional) —</option>
-            {codeSections.map((sec) => (
-              <option key={sec.id} value={sec.id}>{sec.optionLabel}</option>
-            ))}
-          </select>
-        </label>
       )}
     </div>
   );

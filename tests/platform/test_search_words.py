@@ -16,6 +16,7 @@
 """The public search's synonyms, word matching and order."""
 import pytest
 
+from app import search_words
 from app.search_words import ORDINARY, each_word, has_every_word, identity, ranked, relevance, variants
 
 
@@ -91,3 +92,14 @@ def test_the_same_hit_found_twice_is_one():
 ])
 def test_each_word_typed_is_looked_for_on_its_own(typed, patterns):
     assert each_word(f"%{typed}%") == patterns
+
+
+def test_a_title_with_one_of_the_words_comes_before_others_that_only_mention_them():
+    hits = [
+        {"title": "§ 3.1 — Definitions", "tier": 3},
+        {"title": "§ 5.2 — Winter Parking", "tier": 3},
+        {"title": "Winter Snow Plowing & Parking Policy", "tier": 1},
+    ]
+    assert [h["title"] for h in search_words.ranked(hits, ["snow parking"])] == [
+        "Winter Snow Plowing & Parking Policy", "§ 5.2 — Winter Parking", "§ 3.1 — Definitions",
+    ]

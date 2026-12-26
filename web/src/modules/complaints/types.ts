@@ -231,6 +231,4 @@ export interface CodeSection {
   title: string;
   summary: string;
   label: string;
-  /** The label as the picker lists it, which sets a subsection apart. */
-  optionLabel: string;
 }
