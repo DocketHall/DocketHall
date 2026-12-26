@@ -134,3 +134,28 @@ def test_sections_that_already_share_a_number_can_still_be_edited_and_renumbered
     sql("UPDATE code_sections SET section_number = %s WHERE id = %s", number, twin)
     ok(admin_client.patch(f"{URL}/sections/{twin}", json={"title": "Hedges", "section_number": number.upper()}))
     ok(admin_client.patch(f"{URL}/sections/{twin}", json={"section_number": uid()}))
+
+
+def history(section):
+    return sql(
+        "SELECT array_agg(change_summary || '|' || (new_body <> '')::text ORDER BY id) FROM code_revisions WHERE section_id = %s",
+        section,
+    )[0]
+
+
+def test_the_history_says_when_a_section_was_published_or_unpublished(admin_client):
+    chapter = make_chapter(admin_client)
+    section = make_section(admin_client, chapter, uid(), body="Text.", is_published=False)
+    url = f"{URL}/sections/{section}"
+    for change in (
+        {"is_published": True}, {"is_published": False}, {"is_published": True, "body": "New."},
+        {"is_published": False, "change_summary": "Withdrawn"},
+    ):
+        ok(admin_client.patch(url, json=change))
+    bulk = {"section_ids": [section]}
+    for action in ("publish", "publish", "unpublish"):
+        ok(admin_client.post(f"{URL}/sections/bulk-action", json={**bulk, "action": action}))
+    assert history(section)[1:] == [
+        "Published|false", "Unpublished|false", "Section updated — Published|true", "Withdrawn — Unpublished|true",
+        "Published|false", "Unpublished|false",
+    ]
