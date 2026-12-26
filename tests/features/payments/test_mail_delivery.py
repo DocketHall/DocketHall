@@ -257,14 +257,17 @@ def test_the_second_address_line_is_mailed_unless_it_is_the_city_line(admin_clie
         return io.BytesIO(b'{"id": "ltr_1"}')
 
     monkeypatch.setattr(http_client, "public_urlopen", answer)
-    batch = import_batch(admin_client, mailing_address_line2=line2, mailing_city="Oakridge", mailing_state="MN", mailing_zip="55000")
+    batch = import_batch(admin_client, mailing_address_line2=line2)
+    # The import file has no columns for these: staff type them on the account.
+    sql("UPDATE utility_accounts SET mailing_city = 'Oakridge', mailing_state = 'MN', mailing_zip = '55000' WHERE UPPER(account_number) IN "
+        "(SELECT UPPER(account_number) FROM municipal_bills WHERE statement_meta->>'batch_id' = %s)", str(batch["batch_id"]))
     assert ok(mail(admin_client, batch))["sent_count"] == 1
     [request] = requests
-    field = b'name="to[address_line2]"\\r\\n\\r\\n'
+    field = b'name="to[address_line2]"\r\n\r\n'
     if sent is None:
         assert field not in request.data
     else:
-        assert field + sent.encode() + b"\\r\\n" in request.data
+        assert field + sent.encode() + b"\r\n" in request.data
 
 
 def test_a_vendor_saved_without_its_address_gets_its_own(admin_client):
