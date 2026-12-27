@@ -619,10 +619,10 @@ describe('staff work on complaints', () => {
       press('Log');
       await settle();
       expect(writes()).toEqual([]);
-      type('New compliance deadline', '2026-04-01');
+      type('New compliance deadline (required)', '2026-04-01');
       press('Log');
       expect(await screen.findByRole('alert')).toHaveTextContent('The new deadline must be later');
-      expect(screen.getByLabelText('New compliance deadline')).toHaveValue('2026-04-01');
+      expect(screen.getByLabelText('New compliance deadline (required)')).toHaveValue('2026-04-01');
     });
 
     it('removes a reinspection', async () => {

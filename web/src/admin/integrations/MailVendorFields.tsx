@@ -17,6 +17,7 @@
 
 import React from 'react';
 import LiveStatus from '../../core/LiveStatus.jsx';
+import RequiredMark from '../../core/RequiredMark.jsx';
 import type { PrintMail } from './usePrintMail.js';
 import type { MailVendor } from './types.js';
 
@@ -45,7 +46,7 @@ export default function MailVendorFields({ mail }: { mail: PrintMail }) {
 
       <div className="row">
         <div className="field field-lg">
-          <label htmlFor="mail-api-key">API Key {cfg?.has_api_key ? `(saved: ${cfg.api_key_masked})` : ''}</label>
+          <label htmlFor="mail-api-key">API Key {cfg?.has_api_key ? `(saved: ${cfg.api_key_masked})` : ''}{needsNewKey && <RequiredMark />}</label>
           <input
             id="mail-api-key"
             type="password"

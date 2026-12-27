@@ -16,6 +16,7 @@
  */
 
 import BusyButton from '../../../core/BusyButton.jsx';
+import Field from '../../../core/Field.jsx';
 import FormError from '../../../core/FormError.jsx';
 import type { FormEvent } from 'react';
 import type { ReinspectionDraft } from './caseForms.js';
@@ -31,21 +32,21 @@ export default function ReinspectionForm({ selected, reinspForm, setReinspForm, 
   busy: boolean;
   error: unknown;
 }) {
+  const extended = reinspForm.outcome === 'extended';
   return (
     <form
       className="cluster-center"
       onSubmit={onSubmit}
     >
-      <input
-        aria-label={reinspForm.outcome === 'extended' ? 'New compliance deadline' : 'Inspect date'}
-        title={reinspForm.outcome === 'extended' ? 'New compliance deadline' : 'Inspect date'}
-        type="date"
-        required={reinspForm.outcome === 'extended'}
-        className="input fit-width"
-        data-field="inspect_date"
-        value={reinspForm.inspect_date}
-        onChange={(e) => setReinspForm({ ...reinspForm, inspect_date: e.target.value })}
-      />
+      <Field label={extended ? 'New compliance deadline' : 'Inspect date'} required={extended}>
+        <input
+          type="date"
+          className="input fit-width"
+          data-field="inspect_date"
+          value={reinspForm.inspect_date}
+          onChange={(e) => setReinspForm({ ...reinspForm, inspect_date: e.target.value })}
+        />
+      </Field>
       <select aria-label="Outcome"
         className="input fit-width"
         data-field="outcome"
@@ -74,7 +75,7 @@ export default function ReinspectionForm({ selected, reinspForm, setReinspForm, 
           <span>Resolve case</span>
         </label>
       )}
-      {reinspForm.outcome === 'extended' && (
+      {extended && (
         <span className="muted small-text">
           The date is the new deadline (current: {formatDateOnly(selected.nov_compliance_deadline || selected.reinspection_date, 'none')}).
         </span>

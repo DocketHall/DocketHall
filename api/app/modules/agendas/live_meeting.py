@@ -179,10 +179,7 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
     user = current_user(request) or {}
     with pool.connection() as conn, conn.transaction():
         _require_signup_open(conn, agenda_id)
-        try:
-            name = comment_display_name(conn, user, body.speaker_name)
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        name = comment_display_name(conn, user, body.speaker_name, "speaker_name")
         conn.execute("SELECT id FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
         client = client_key(get_client_ip(request), f"agenda-speaker:{agenda_id}")
         counts = returned_row(conn.execute(

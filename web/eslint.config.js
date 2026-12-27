@@ -107,12 +107,16 @@ const BADGE = {
 
 const REQUIRED_MARK = [
   {
-    selector: ":matches(JSXText, Literal, TemplateElement):matches([value=/\\(required\\)/i], [value.raw=/\\(required\\)/i])",
+    selector: ":matches(JSXText, Literal, TemplateElement):matches([value=/\\(required( unless.*)?\\)/i], [value.raw=/\\(required( unless.*)?\\)/i])",
     message: 'Use Field with `required`, or RequiredMark, from core/. A screen reader would say "required" twice.',
   },
   {
     selector: "JSXElement[openingElement.name.name=/^(label|legend|span)$/] > :matches(JSXText[value=/\\*\\s*$/], JSXExpressionContainer > ConditionalExpression > Literal[value=/\\s\\*$/])",
     message: 'Use Field with `required`, or RequiredMark, from core/. A star has to be explained on every form.',
+  },
+  {
+    selector: "JSXElement:not([openingElement.name.name='Field']):not(:has(JSXOpeningElement[name.name='RequiredMark'])) > JSXElement[openingElement.name.name=/^(input|select|textarea)$/]:not(:matches(JSXElement[openingElement.name.name='Question'], JSXElement[openingElement.name.name='fieldset']:has(JSXOpeningElement[name.name='RequiredMark'])) *) > JSXOpeningElement > JSXAttribute[name.name='required']",
+    message: 'Use Field with `required`, or RequiredMark, from core/. The label must say that the field is required.',
   },
 ];
 

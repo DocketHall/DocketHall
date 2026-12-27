@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import RequiredMark from '../../../core/RequiredMark.jsx';
 import RowTextBox from '../../../core/RowTextBox.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import { useSubmit } from '../../../core/useSubmit.js';
@@ -91,8 +92,8 @@ export default function InspectionChecklist({
             onSubmit={addItem}
           >
             <label className="labelled-field">
-              <span>Add custom checklist item</span>
-              <input aria-label="Add custom checklist item"
+              <span>Add custom checklist item<RequiredMark /></span>
+              <input
                 placeholder="Add custom checklist item…"
                 required
                 pattern=".*\S.*"

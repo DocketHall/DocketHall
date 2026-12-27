@@ -101,10 +101,7 @@ def submit_public_comment(
         if not comments_open(conn, *meeting_of(conn, agenda_id)):
             raise HTTPException(status_code=409, detail=COMMENTS_CLOSED)
         # The comment is always tied to the signed-in account; the typed name only sets what the public sees.
-        try:
-            author_name = comment_display_name(conn, user, body.author_name)
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        author_name = comment_display_name(conn, user, body.author_name, "author_name")
         conn.execute("SELECT id FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
         client = client_key(get_client_ip(request), f"agenda-comment:{agenda_id}")
         _require_room(conn, agenda_id, user["id"], client)

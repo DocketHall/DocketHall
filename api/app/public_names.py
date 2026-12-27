@@ -18,6 +18,7 @@ import re
 import unicodedata
 
 from .auth.roles import CITY_ROLES
+from .field_errors import field_error
 from .registry import get_all_registered_modules
 from .rows import Conn
 
@@ -146,11 +147,18 @@ def _require_name_shape(typed: str) -> None:
         raise ValueError("Please enter a name using letters, spaces, periods, commas, hyphens and apostrophes only.")
 
 
-def comment_display_name(conn: Conn, user: dict, requested: str) -> str:
-    """Choose the public name for a signed-in commenter. Raises ValueError with a message for the commenter.
+def comment_display_name(conn: Conn, user: dict, requested: str, field: str) -> str:
+    """Choose the public name for a signed-in commenter. `field` is where the form asks for it, for a refusal.
 
     The comment stays tied to the account; this only decides what the public page shows.
     """
+    try:
+        return _display_name(conn, user, requested)
+    except ValueError as exc:
+        raise field_error(str(exc), field) from exc
+
+
+def _display_name(conn: Conn, user: dict, requested: str) -> str:
     user_id = user.get("id") or None
     is_staff = user.get("role") in CITY_ROLES
     typed = " ".join(unicodedata.normalize("NFKC", requested or "").split())

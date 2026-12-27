@@ -193,11 +193,11 @@ describe('the field checklist', () => {
     click(/^Checklist/);
     await act(async () => click('Add Item to Framing checklist'));
     expect(mockApi).not.toHaveBeenCalled();
-    type('Add custom checklist item', ' Straps ');
+    type('Add custom checklist item (required)', ' Straps ');
     click('Add Item to Framing checklist');
     expect(await screen.findByLabelText('Status of Straps')).toBeInTheDocument();
     expect(sent()).toEqual([[...checklist, { item: 'Straps', status: 'pending', note: '' }]]);
-    await waitFor(() => expect(screen.getByLabelText('Add custom checklist item')).toHaveValue(''));
+    await waitFor(() => expect(screen.getByLabelText('Add custom checklist item (required)')).toHaveValue(''));
   });
 
   it('can only be read by applicants', async () => {
@@ -205,7 +205,7 @@ describe('the field checklist', () => {
     click(/^Checklist/);
     expect(screen.getByText('Anchors').parentElement).toHaveTextContent('AnchorsPending');
     expect(screen.queryByLabelText('Status of Anchors')).toBeNull();
-    expect(screen.queryByLabelText('Add custom checklist item')).toBeNull();
+    expect(screen.queryByLabelText('Add custom checklist item (required)')).toBeNull();
     expect(screen.queryByLabelText('Result of Framing')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Remove inspection Framing' })).toBeNull();
   });

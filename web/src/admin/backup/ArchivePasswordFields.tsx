@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Field from '../../core/Field.jsx';
 import type { BackupPolicy, SetPolicy } from './types.js';
 
 interface ArchivePasswordFieldsProps {
@@ -45,34 +46,28 @@ export default function ArchivePasswordFields({ policy, setPolicy }: ArchivePass
       </p>
       {on && (
         <>
-        <div className="field">
-          <label htmlFor="bk-archive-pw" className="muted">
-            Archive Password (at least 12 characters) {saved ? '(saved)' : ''}
-          </label>
+        <Field label={`Archive Password (at least 12 characters)${saved ? ' (saved)' : ''}`} required={!saved}>
           <input
             id="bk-archive-pw"
             type="password"
             autoComplete="new-password"
             minLength={12}
             maxLength={256}
-            required={!saved}
             placeholder={saved ? '••••••••' : ''}
             value={policy.archive_password}
             onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, archive_password: value })); }}
           />
-        </div>
-        <div className="field">
-          <label htmlFor="bk-archive-pw-confirm" className="muted">Confirm Archive Password</label>
+        </Field>
+        <Field label="Confirm Archive Password" required={!saved || !!policy.archive_password}>
           <input
             id="bk-archive-pw-confirm"
             type="password"
             autoComplete="new-password"
             maxLength={256}
-            required={!saved || !!policy.archive_password}
             value={policy.archive_password_confirm}
             onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, archive_password_confirm: value })); }}
           />
-        </div>
+        </Field>
         </>
       )}
     </div>

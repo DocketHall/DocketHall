@@ -146,8 +146,7 @@ export default function ReauthDialogHost() {
               onChange={(e) => setPassword(e.target.value)} />
           </Field>
           {needsCode && (
-            <div className="field">
-              <label htmlFor={codeId}>Authenticator code</label>
+            <Field label="Authenticator code" required>
               <input
                 id={codeId}
                 type="text"
@@ -156,9 +155,8 @@ export default function ReauthDialogHost() {
                 maxLength={16}
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
-                required
               />
-            </div>
+            </Field>
           )}
           {error && <div className="error-msg" role="alert">{error}</div>}
           <div className="actions actions-end gap-above-sm">

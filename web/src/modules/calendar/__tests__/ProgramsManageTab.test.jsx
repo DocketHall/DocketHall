@@ -80,7 +80,7 @@ describe('rosters and registration', () => {
 
   it('opens unlimited registration only when that is chosen', async () => {
     fireEvent.click(await findRowAction('Edit program Program 1'));
-    fireEvent.change(screen.getByLabelText('Capacity (required unless no limit)'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Capacity (required)'), { target: { value: '' } });
     fireEvent.submit(screen.getByRole('button', { name: 'Save Changes' }).closest('form'));
     expect(await screen.findByText(/Enter a capacity of at least 1/)).toBeInTheDocument();
     expect(patches()).toEqual([]);
@@ -92,7 +92,7 @@ describe('rosters and registration', () => {
   it('names the people confirmed from the waitlist when capacity goes up', async () => {
     patchResult = { promoted_registration_numbers: ['REG-8', 'REG-9'] };
     fireEvent.click(await findRowAction('Edit program Program 1'));
-    fireEvent.change(screen.getByLabelText('Capacity (required unless no limit)'), { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText('Capacity (required)'), { target: { value: '12' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
     expect(await screen.findByText(/REG-8, REG-9/)).toBeInTheDocument();
     expect(patches()).toEqual([{ capacity: 12 }]);

@@ -31,7 +31,6 @@ from ....images import detect_safe_image_type
 from .rules import build_rss_xml, effective_comment_policy, validate_comment_input
 from ....db import pool
 from ....site_settings.queries import load_city_title
-from ....field_errors import field_error
 from ....public_limits import enforce_visitor_limit, may_add_when_full, may_email_staff
 from ....public_names import comment_display_name, public_author_name, public_byline
 from ....registry import require_public_card_enabled
@@ -234,10 +233,7 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
 
         # Before the name is checked, so that nobody can try name after name to find the city's accounts.
         enforce_visitor_limit(request, f"blog_comments:{post_id}", _MAX_COMMENTS_PER_VISITOR_AN_HOUR, 3600)
-        try:
-            author_name = comment_display_name(conn, user, author_name)
-        except ValueError as exc:
-            raise field_error(str(exc), "author_name") from exc
+        author_name = comment_display_name(conn, user, author_name, "author_name")
 
         comment_cnt = returned_row(conn.execute(
             "SELECT COUNT(*) FROM blog_comments WHERE post_id = %s AND status <> 'rejected'",

@@ -90,15 +90,15 @@ describe('policies and restore', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Encrypt Offsite Backups' }));
     const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
     type(/^Archive Password/, 'correct horse battery');
-    type('Confirm Archive Password', 'correct horse batery');
-    const save = () => fireEvent.submit(screen.getByLabelText('Confirm Archive Password').closest('form'));
+    type('Confirm Archive Password (required)', 'correct horse batery');
+    const save = () => fireEvent.submit(screen.getByLabelText(/^Confirm Archive Password/).closest('form'));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save Offsite Policy' })).not.toHaveAttribute('aria-disabled'));
     save();
     expect(await screen.findByText(/do not match/)).toBeInTheDocument();
-    expect(screen.getByLabelText('Confirm Archive Password')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText(/^Confirm Archive Password/)).toHaveAttribute('aria-invalid', 'true');
     expect(calls('PUT', '/api/backup/policy')).toHaveLength(0);
 
-    type('Confirm Archive Password', 'correct horse battery');
+    type('Confirm Archive Password (required)', 'correct horse battery');
     save();
     await waitFor(() => expect(calls('PUT', '/api/backup/policy')).toHaveLength(1));
     expect(sentBody('PUT', '/api/backup/policy')).toMatchObject({ encrypt_archives: true, archive_password: 'correct horse battery' });

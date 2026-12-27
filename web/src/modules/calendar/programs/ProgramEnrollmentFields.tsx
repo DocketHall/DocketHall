@@ -38,7 +38,7 @@ export default function ProgramEnrollmentFields({ form, setForm }: { form: Progr
         <input id="programsmanagetab-registration-deadline" type="date" value={form.registration_deadline} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, registration_deadline: value })); }} />
       </div>
       <div>
-        <label htmlFor="programsmanagetab-capacity" className="muted hint-label">Capacity (required unless no limit)</label>
+        <label htmlFor="programsmanagetab-capacity" className="muted hint-label">Capacity{!form.no_limit && <RequiredMark />}</label>
         <input id="programsmanagetab-capacity" type="number" min={1} max={10000} required={!form.no_limit} disabled={form.no_limit} value={form.no_limit ? '' : form.capacity} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, capacity: value })); }} />
         <label className="check-label">
           <input type="checkbox" checked={form.no_limit} onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, no_limit: checked })); }} />

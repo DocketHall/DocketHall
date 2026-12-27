@@ -18,6 +18,7 @@
 import React from 'react';
 import { formatDate } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
+import Field from '../../../core/Field.jsx';
 import FormError from '../../../core/FormError.jsx';
 import SentConfirmation from '../../../core/SentConfirmation.jsx';
 import SpeakerSignupSection from '../SpeakerSignupSection.jsx';
@@ -83,37 +84,33 @@ function CommentForm({ items, draft, onSubmit }: CommentFormProps) {
           ))}
         </select>
       </div>
-      <div>
-        <label htmlFor="public-comment-name" className="small-text">Name shown publicly</label>
+      <Field
+        label="Name shown publicly"
+        hint="Everyone can see this name beside your comment. Your email address is never shown. City staff can see which account posted it."
+        required
+      >
         <input
-          id="public-comment-name"
+          data-field="author_name"
           type="text"
           autoComplete="name"
           maxLength={80}
           value={commentName}
           onChange={(e) => setTypedCommentName(e.target.value)}
-          aria-describedby="public-comment-name-help"
-          required
         />
-        <div id="public-comment-name-help" className="muted small-text">
-          Everyone can see this name beside your comment. Your email address is never shown. City staff can see which account posted it.
-        </div>
-      </div>
-      <label className="labelled-field">
-        <span>Public comment for the record</span>
+      </Field>
+      <Field label="Public comment for the record" required>
         <textarea
+          data-field="body"
           rows={3}
-          aria-label="Public comment for the record"
           placeholder="Write your public comment for the record…"
           value={commentBody}
           onChange={(e) => setCommentBody(e.target.value)}
-          required
         />
-      </label>
+      </Field>
       <FormError error={commentErr} />
       {commentMsg && <SentConfirmation heading={commentMsg} />}
       <div>
-        <BusyButton type="submit" className="btn sm primary" busy={commentSubmitting} disabled={!commentName.trim()}>
+        <BusyButton type="submit" className="btn sm primary" busy={commentSubmitting}>
           {commentSubmitting ? 'Submitting…' : 'Submit Public Comment'}
         </BusyButton>
       </div>
