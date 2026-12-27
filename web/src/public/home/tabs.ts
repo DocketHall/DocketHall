@@ -20,8 +20,12 @@ import type { PublicTab } from '../../core/siteParts.js';
 import type { ModulePageInfo, PublicFeatures, ServiceCard } from '../types.js';
 import { hasModulePage } from './ModulePage.jsx';
 
-// The pages that belong to no module, by address, with their headings.
-const SHARED_PAGES: Record<string, string> = { pay: 'Pay Bills', transparency: 'Performance Dashboard', help: 'Help' };
+// The pages that belong to no module, by address.
+const SHARED_PAGES: Record<string, { heading: string; opensItems?: boolean }> = {
+  pay: { heading: 'Pay Bills' },
+  transparency: { heading: 'Performance Dashboard' },
+  help: { heading: 'Help', opensItems: true },
+};
 
 export const findTab = (tabId: string) => PUBLIC_TABS.find((t) => t.id === tabId);
 
@@ -56,7 +60,10 @@ export function isPublicTabAllowed(tabId: string, enabledList: string[] | null, 
 }
 
 /** Whether a page can have more in its address than its name. A page that a module supplies reads the rest itself. */
-const takesSlug = (tabId: string) => (findTab(tabId) ? Boolean(findTab(tabId)?.opensItems) : hasModulePage(tabId));
+const takesSlug = (tabId: string) => {
+  const page = findTab(tabId) || SHARED_PAGES[tabId];
+  return page ? Boolean(page.opensItems) : hasModulePage(tabId);
+};
 
 /** The name a tab goes by in the home page's hidden-cards setting. */
 export const cardOf = (tabId: string) => findTab(tabId)?.card || tabId;
@@ -125,7 +132,7 @@ export function buildVisibleTabs(
 /** The heading of a page whose card is not shown. */
 export function fallbackHeading(activeTab: string, publicFeatures: PublicFeatures) {
   const tab = findTab(activeTab);
-  if (!tab) return SHARED_PAGES[activeTab] || '';
+  if (!tab) return SHARED_PAGES[activeTab]?.heading || '';
   const worded: PublicTab = { ...tab, ...tab.wording?.(publicFeatures) };
   return worded.heading || worded.label;
 }

@@ -97,7 +97,8 @@ describe('a public page', () => {
     expect(isPublicTabAllowed(id, [tab.moduleId], {}, 'marker')).toBe(Boolean(tab.opensItems) && isPublicTabAllowed(id, [tab.moduleId], {}));
   });
 
-  it('such as the one for payments has nothing at a longer address', () => {
-    expect(['pay', 'help'].map((id) => isPublicTabAllowed(id, ['calendar', 'permits'], {}, '999'))).toEqual([false, false]);
+  it('that belongs to no module opens things by address only when it has any', () => {
+    const allowed = ['pay', 'transparency', 'help'].map((id) => isPublicTabAllowed(id, ['calendar', 'permits'], {}, '999'));
+    expect(allowed).toEqual([false, false, true]);
   });
 });
