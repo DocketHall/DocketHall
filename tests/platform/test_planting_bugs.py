@@ -284,8 +284,21 @@ def test_the_summary_of_a_change_says_what_got_past_what_was_not_tried_and_what_
     said = plant_bugs.changes_report(changes, plant_bugs.Tests({}, ["tests/x.py::t"]), [plant_bugs.Result(tried, "not run")])
     assert "Failed. 1 of 2" in said and "No test runs the line" in said and "Not tried: 1" in said
     assert "api/app/z.py, line 1" in said and "tests fail without any bug" in said and "tests/x.py::t" in said
+    elsewhere = plant_bugs.changes_report(changes, plant_bugs.Tests({}, []), [plant_bugs.Result(untried, "missed")])
+    assert "Passed. 1 of 2" in elsewhere and "No test noticed" in elsewhere and "fails the check: 0." in elsewhere
     passed = plant_bugs.changes_report(changes, plant_bugs.Tests({}, []), [plant_bugs.Result(tried, "broke")])
     assert "Passed. No bug got past" in passed and "Broke the app: 1" in passed
+
+
+@pytest.mark.parametrize(("path", "stops"), [
+    ("api/app/payments/late_fees.py", True), ("api/app/money.py", True), ("api/app/sso.py", True), ("api/app/storage/routes.py", True),
+    ("api/app/modules/agendas/queries.py", False), ("api/app/payments_report.py", False),
+])
+def test_only_money_sign_in_and_who_sees_what_stop_a_merge(monkeypatch, capsys, path, stops):
+    bug = plant_bugs.bugs_in(path, b"x = a < b\n")[0]
+    monkeypatch.setattr(plant_bugs, "run", lambda bugs, *_: (plant_bugs.Tests({}, []), [plant_bugs.Result(bug, "missed")]))
+    assert plant_bugs._try_changes(plant_bugs.Changes([bug]), "HEAD", None, 1, 1) == (1 if stops else 0)
+    assert f"::{'error' if stops else 'warning'} file={path}" in capsys.readouterr().out
 
 
 CHANGES = yaml.safe_load((plant_bugs.ROOT / ".github/workflows/planted-bugs-on-changes.yml").read_text(encoding="utf-8"))
@@ -301,6 +314,17 @@ def test_the_one_result_of_a_pull_request(bugs, results, passes):
     step = CHANGES["jobs"]["result"]["steps"][0]
     done = subprocess.run(["bash", "-eo", "pipefail", "-c", step["run"]], env={"BUGS": bugs, "RESULTS": results}, capture_output=True)
     assert (done.returncode == 0) is passes
+
+
+@pytest.mark.parametrize(("bugs", "blocking", "only_report", "planted", "left"), [
+    ("5", "0", "false", "0", "5"), ("5", "0", "true", "5", "0"), ("5", "2", "false", "5", "0"), ("0", "0", "false", "0", "0"),
+])
+def test_bugs_that_cannot_stop_a_merge_are_left_for_the_report(tmp_path, bugs, blocking, only_report, planted, left):
+    (step,) = [s for s in CHANGES["jobs"]["find"]["steps"] if s.get("id") == "now"]
+    output = tmp_path / "output"
+    given = {"BUGS": bugs, "BLOCKING": blocking, "ONLY_REPORT": only_report, "GITHUB_OUTPUT": str(output)}
+    subprocess.run(["bash", "-eo", "pipefail", "-c", step["run"]], env=given, check=True)
+    assert output.read_text().splitlines() == [f"bugs={planted}", f"left-to-report={left}"]
 
 
 CI = yaml.safe_load((plant_bugs.ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
@@ -320,3 +344,9 @@ def test_the_required_check_fails_when_the_bugs_were_not_planted(result, passes)
     assert required["needs"] == "planted-bugs" and "!cancelled()" in required["if"]
     done = subprocess.run(["bash", "-eo", "pipefail", "-c", required["steps"][0]["run"]], env={"RESULT": result}, capture_output=True)
     assert (done.returncode == 0) is passes
+
+
+def test_no_required_check_waits_for_the_report():
+    report = CI["jobs"]["planted-bugs-report"]
+    assert report["needs"] == "planted-bugs" and report["with"] == {"only-report": True}
+    assert not [name for name, job in CI["jobs"].items() if "planted-bugs-report" in str(job.get("needs", ""))]
