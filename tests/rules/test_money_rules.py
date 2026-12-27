@@ -67,3 +67,12 @@ def test_a_payment_page_is_opened_only_with_an_amount_in_cents():
     """Reading the amount out of a text left it off for "$100 + $50 deposit" and took a part payment off twice."""
     assert _places(API, (".py",), r"cpteller\.com\"", {"payment_links.py"}) == [], "Use build_external_payment_url()"
     assert _places(WEB, (".ts", ".tsx"), r"cpteller\.com'", {"core/paymentUrl.ts"}) == [], "Use buildPaymentUrl()"
+
+
+def test_only_catalog_price_reads_what_an_application_costs():
+    """An application, a renewal and a renewal bill are all priced by value_fees.catalog_price."""
+    readers = [
+        path.name for path in sorted((REPO / "api" / "app" / "modules" / "permits").glob("*.py"))
+        if re.search(r"""_row\["(base_fee_cents|upfront_fee_cents|pricing_mode)"\]""", path.read_text(encoding="utf-8"))
+    ]
+    assert readers == ["applications.py", "value_fees.py"]  # applications.py asks for a value when the type is priced by it

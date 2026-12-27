@@ -60,10 +60,12 @@ def card_payments(conn: Conn, item_types: Iterable[str]) -> list[dict]:
 
 
 def insert_bill(conn: Conn, values: dict, returning: str = "id") -> Row:
-    # A statement that comes to nothing owes nothing: it is not unpaid, overdue or due a late fee.
-    if values.get("amount_due_cents") == 0:
-        values = {**values, "payment_status": "paid"}
-    return insert_row(conn, "municipal_bills", values, returning)
+    return insert_row(conn, "municipal_bills", _paid_if_nothing_is_due(values), returning)
+
+
+def _paid_if_nothing_is_due(values: dict) -> dict:
+    """A statement that comes to nothing owes nothing: it is not unpaid, overdue or due a late fee."""
+    return {**values, "payment_status": "paid"} if values.get("amount_due_cents") == 0 else values
 
 
 def insert_numbered_bill(conn: Conn, values: dict, number_for: Callable[[int], str], returning: str = "id, reference_number") -> Row:
@@ -74,7 +76,7 @@ def insert_numbered_bill(conn: Conn, values: dict, number_for: Callable[[int], s
 
 def insert_bill_if_new(conn: Conn, values: dict) -> Row | None:
     """Insert unless a bill already has this reference number; then None."""
-    return insert_row_if_new(conn, "municipal_bills", "reference_number", values)
+    return insert_row_if_new(conn, "municipal_bills", "reference_number", _paid_if_nothing_is_due(values))
 
 
 def upsert_open_bill(conn: Conn, values: dict) -> Row | None:
@@ -182,6 +184,15 @@ def waive_for_revocation(conn: Conn, reference_start: str) -> list[Row]:
         "RETURNING id, reference_number, COALESCE(amount_paid_cents, 0) AS paid_cents",
         (reference_start + "%",),
     ).fetchall()
+
+
+def standing_bill(conn: Conn, reference: str) -> Row | None:
+    """The bill with this reference, unless it was refunded or waived because of a revocation."""
+    return conn.execute(
+        "SELECT id, reference_number FROM municipal_bills WHERE reference_number = %s "
+        "AND payment_status <> 'refunded' AND NOT (payment_status = 'waived' AND statement_meta ? 'waived_on_revocation')",
+        (reference,),
+    ).fetchone()
 
 
 def restore_revocation_waivers(conn: Conn, reference_start: str) -> list[Row]:

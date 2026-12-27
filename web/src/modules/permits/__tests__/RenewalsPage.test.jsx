@@ -30,10 +30,10 @@ const GENERATE = '/api/permits/renewals/generate';
 const license = {
   category: 'business_license', category_label: 'Annual License', source_id: 5, reference: 'LIC-5', bill_reference: 'REN-LIC-5-2026',
   entity_name: 'Oakridge Cafe', email: 'cafe@example.com', address: '1 Elm St', expires_at: '2026-12-31', days_remaining: 45,
-  bill_exists: false, payment_status: '',
+  bill_exists: false, payment_status: '', fee_cents: 12050,
 };
 const rental = {
-  ...license, category: 'compliance_program', category_label: 'Rental Inspection', source_id: 6, reference: 'COMP-6', bill_reference: 'REN-COMP-6-2026',
+  ...license, category: 'compliance_program', category_label: 'Rental Inspection', source_id: 6, fee_cents: null, reference: 'COMP-6', bill_reference: 'REN-COMP-6-2026',
   entity_name: 'Pat', address: '', expires_at: '2026-11-01', days_remaining: -12,
 };
 const contractor = {
@@ -78,9 +78,9 @@ describe('upcoming renewals', () => {
     show();
     expect(screen.queryByText(/already has a renewal bill|nothing to bill/)).toBeNull();
     const [, first, second, third] = within(await screen.findByRole('table')).getAllByRole('row');
-    expect(cells(first)).toEqual(['Rental Inspection', 'COMP-6', 'Patcafe@example.com', '1 Nov 2026', 'Expired (12d)', 'Not generated']);
+    expect(cells(first)).toEqual(['Rental Inspection', 'COMP-6', 'Patcafe@example.com', '1 Nov 2026', 'Expired (12d)', 'Not generated (default fee)']);
     expect(cells(second)).toEqual(['Contractor Registration', 'GC-7', 'Sam Electric—', '31 Dec 2026', 'In 3d', 'REN-CTR-7-2026 (paid)']);
-    expect(cells(third)).toEqual(['Annual License', 'LIC-5', 'Oakridge Cafe1 Elm St', '31 Dec 2026', 'In 45d', 'Not generated']);
+    expect(cells(third)).toEqual(['Annual License', 'LIC-5', 'Oakridge Cafe1 Elm St', '31 Dec 2026', 'In 45d', 'Not generated ($120.50)']);
     for (const [label, count] of [['Total Upcoming (60d)', '3'], ['Annual Licenses', '11'], ['Rental / Fire Inspections', '22'], ['Contractor Registrations', '33']]) {
       expect(screen.getByText(label).closest('.card')).toHaveTextContent(`${label}${count}`);
     }

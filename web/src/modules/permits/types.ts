@@ -118,7 +118,8 @@ export interface RenewalItem {
   email: string;
   address: string;
   description: string;
-  suggested_fee: string;
+  /** Null when no catalog names an amount, so the default fee is billed. */
+  fee_cents: number | null;
   expires_at: string;
   days_remaining: number;
   /** The bill's status and amount are blank without one, or for someone who may not read it. */

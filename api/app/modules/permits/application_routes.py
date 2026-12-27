@@ -286,19 +286,10 @@ def submit_draft_permit(
 
         refuse_if_sold_by_module(conn, cur.get("permit_type_id"))
 
-        t_row = conn.execute(
-            "SELECT id, name, kind, required_fields, custom_fields, workflow_template, "
-            "       pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment "
-            "FROM permit_types WHERE id = %s AND is_active = TRUE",
-            (cur.get("permit_type_id"),),
-        ).fetchone()
+        t_row = queries.active_type(conn, cur["permit_type_id"])
         if not t_row:
             raise HTTPException(status_code=400, detail="Selected permit type not found")
-        u_row = conn.execute(
-            "SELECT id, name, fee_amount, upfront_fee_cents, escrow_cents FROM permit_uses "
-            "WHERE id = %s AND permit_type_id = %s AND is_active = TRUE",
-            (cur.get("permit_use_id"), cur.get("permit_type_id")),
-        ).fetchone()
+        u_row = queries.active_use(conn, cur["permit_use_id"], cur["permit_type_id"])
         if not u_row:
             raise HTTPException(status_code=400, detail="Selected permit use not found")
 
@@ -314,7 +305,8 @@ def submit_draft_permit(
             (permit_id,),
         )
         initial_reviewer_emails = finalize_permit_submission(
-            conn, permit_id, t_row, u_row, user, contractor_id=cid, contractor_license=clicense
+            conn, permit_id, t_row, u_row, user,
+            estimated_value=cur["estimated_value"], contractor_id=cid, contractor_license=clicense,
         )
         result = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         applicant_email = resolve_applicant_email(conn, result)

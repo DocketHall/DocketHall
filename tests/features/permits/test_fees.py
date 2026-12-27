@@ -165,7 +165,7 @@ class FeesTests(unittest.TestCase):
             "email": "acme@example.com",
             "address": "1 Main",
             "description": "Renewal",
-            "suggested_fee": "100.00",
+            "fee_cents": 10000,
             "expires_at": "2026-12-31",
             "days_remaining": 10,
             "bill_exists": False,

@@ -20,6 +20,7 @@ from .activity import log_activity
 from ...audit import record_audit
 from ...payments.bill_queries import restore_revocation_waivers, waive_for_revocation
 from ...rows import Conn, Row
+from .renewal_bills import license_bill_start
 
 
 def cancel_scheduled_inspections(conn: Conn, permit_id: int, *, actor: str, permit_status: str) -> None:
@@ -80,10 +81,10 @@ def _waive_license_bills(conn: Conn, permit_id: int, *, actor: str) -> None:
 
     A revoked renewal is final, so that is also the license it renewed.
     """
-    own = waive_for_revocation(conn, f"REN-LIC-{permit_id}-")
+    own = waive_for_revocation(conn, license_bill_start(permit_id))
     _audit_waived(conn, own, actor=actor, why="waived, this license was revoked")
     # A permit that renewed none has None here, which no bill's reference holds.
-    renewed = waive_for_revocation(conn, f"REN-LIC-{_renewed_license(conn, permit_id)}-")
+    renewed = waive_for_revocation(conn, license_bill_start(_renewed_license(conn, permit_id)))
     _audit_waived(conn, renewed, actor=actor, why="waived, the renewal of this license was revoked")
 
 
@@ -99,7 +100,7 @@ def reopen_license_bills(conn: Conn, permit_id: int, *, actor: str) -> None:
         ).fetchone()
         if still_revoked:
             continue
-        for bill in restore_revocation_waivers(conn, f"REN-LIC-{license_id}-"):
+        for bill in restore_revocation_waivers(conn, license_bill_start(license_id)):
             record_audit(
                 actor, "bill.reopened", "municipal_bills", str(bill["id"]),
                 f"{bill['reference_number']}: open again, the permit was reinstated", conn=conn,

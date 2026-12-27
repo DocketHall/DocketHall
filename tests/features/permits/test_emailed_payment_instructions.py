@@ -63,7 +63,7 @@ def test_renewal_notices_follow_the_same_rule(admin_client, monkeypatch, card, s
     monkeypatch.setattr(renewals, "_collect_upcoming_renewals", lambda *_a, **_k: [{
         "category": "contractor", "category_label": "Contractor License", "reference": "C-1", "bill_reference": "REN-C-1",
         "bill_type": "license", "entity_name": "Acme", "email": "acme@example.com", "address": "1 Test St",
-        "description": "Renewal", "expires_at": "2027-01-01", "suggested_fee": "$10.00", "bill_exists": False,
+        "description": "Renewal", "expires_at": "2027-01-01", "fee_cents": 1000, "bill_exists": False,
     }])
     configure(admin_client, card=card, page=PAGE)
     renewals.run_recurring_renewals()

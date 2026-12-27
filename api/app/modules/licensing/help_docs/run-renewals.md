@@ -18,7 +18,7 @@ You need two permissions: **Manage Contractors, Compliance Programs & Renewals**
 
 Records need expiration or next inspection dates. Email must be set up if notices should go out.
 
-The server also does this by itself once a day, looking 60 days ahead, with email on and default fees of $100 for licenses and contractors and $75 for inspections. An annual license uses the fee on the permit. Keep your records right even if you never use the button.
+The server also does this by itself once a day, looking 60 days ahead, with email on and default fees of $100 for licenses and contractors and $75 for inspections. An annual license is billed what the permit catalog charges for it today, not what the old permit cost. The default is used only when the catalog names no amount. Keep your records right even if you never use the button.
 
 ## Steps
 
@@ -31,6 +31,7 @@ The server also does this by itself once a day, looking 60 days ahead, with emai
 ## What happens next
 
 - A bill is created once per item per year. Items that already have one are skipped.
+- A renewal is charged once. If the holder has already sent in a renewal, no bill is made. If the bill came first, the renewal shows a fee of $0.00 and its history names the bill.
 - Bills appear under [**License & Other Fees**](/app/license-fees).
 - A revoked renewal is final. The license it renewed gets no reminder and no new bill, its open renewal bill is waived, and money already paid stays recorded. The holder cannot renew it online. To let them renew, select **Renew** yourself in the [**Permit Review Queue**](/app/permits-review). A renewal that was denied, withdrawn or cancelled leaves the license due as before.
 - Paying a bill does not change an expiration date. Update the license, program or permit yourself. For an annual license permit, select **Renew** in the [**Permit Review Queue**](/app/permits-review).

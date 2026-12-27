@@ -37,7 +37,7 @@ def active_type(conn: Conn, type_id: int) -> Row | None:
 
 def active_use(conn: Conn, use_id: int, type_id: int) -> Row | None:
     return conn.execute(
-        "SELECT id, name, fee_amount, upfront_fee_cents, escrow_cents FROM permit_uses "
+        "SELECT id, name, fee_amount, upfront_fee_cents, escrow_cents, requires_plans FROM permit_uses "
         "WHERE id = %s AND permit_type_id = %s AND is_active = TRUE",
         (use_id, type_id),
     ).fetchone()

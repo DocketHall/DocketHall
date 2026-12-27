@@ -17,6 +17,7 @@
 
 import React, { useCallback, useEffect, useState, useRef } from 'react';
 import { api, formatDateOnly } from '../../core/api.js';
+import { formatCents } from '../../core/money.js';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
@@ -209,7 +210,7 @@ export default function RenewalsPage() {
                         {it.bill_reference}{it.payment_status ? ` (${it.payment_status})` : ''}
                       </span>
                     ) : (
-                      <span className="muted small-text">Not generated</span>
+                      <span className="muted small-text">Not generated ({it.fee_cents === null ? 'default fee' : formatCents(it.fee_cents)})</span>
                     )}
                   </td>
                 </tr>

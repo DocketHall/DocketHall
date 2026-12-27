@@ -86,5 +86,5 @@ def test_the_scheduled_run_bills_nothing_in_the_demo(admin_client, monkeypatch):
 def test_a_fee_that_is_not_a_plain_dollar_amount_is_refused(fee):
     from app.modules.permits.renewals import RenewalsGenerateIn
 
-    with pytest.raises(ValueError, match="Fee must be a positive dollar amount"):
+    with pytest.raises(ValueError, match="Enter a dollar amount, such as"):
         RenewalsGenerateIn(default_contractor_fee=fee)

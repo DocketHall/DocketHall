@@ -17,7 +17,7 @@
 from collections.abc import Callable
 import json
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 from datetime import timedelta
 
 from ...civic_time import city_today
@@ -45,11 +45,15 @@ from .whose_permit import resolve_applicant_email
 from .licensing_staff import require_licensing_staff
 from .loading import check_permit_access, get_permit_or_404, load_settings
 from . import applications
+from .application_queries import active_type, active_use
 from .applications import validate_submission_fields
+from .renewal_bills import bill_for_renewal, license_bill_reference
 from .schema import FAILED_RENEWAL_STATUSES, FINISHED_PERMIT_STATUSES, RENEWABLE_PERMIT_STATUSES
+from .value_fees import catalog_price
 from .reviewers import send_review_request_email
-from ...money import cents_above_zero, format_cents, parse_fee_cents
-from ...rows import Conn, returned_row
+from ...bounded_types import TypedCents
+from ...money import format_cents, read_cents
+from ...rows import Conn, Row, returned_row
 from ...dates import in_words
 from .links import own_permit_link, staff_permit_link
 
@@ -92,29 +96,22 @@ def renew_permit(
                 status_code=409,
                 detail=f"An active renewal ({existing_renewal['permit_number']}) already exists for this permit",
             )
-        t_row = conn.execute(
-            "SELECT id, name, kind, required_fields, custom_fields, workflow_template, "
-            "       pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment "
-            "FROM permit_types WHERE id = %s AND is_active = TRUE",
-            (src.get("permit_type_id"),),
-        ).fetchone()
+        t_row = active_type(conn, src["permit_type_id"])
         if not t_row:
             raise HTTPException(status_code=400, detail="Selected permit type is no longer active")
-        u_row = conn.execute(
-            "SELECT id, name, fee_amount, upfront_fee_cents, escrow_cents FROM permit_uses "
-            "WHERE id = %s AND permit_type_id = %s AND is_active = TRUE",
-            (src.get("permit_use_id"), src.get("permit_type_id")),
-        ).fetchone()
+        u_row = active_use(conn, src["permit_use_id"], src["permit_type_id"])
         if not u_row:
             raise HTTPException(status_code=400, detail="Selected permit use is no longer active")
 
         custom_data = validate_submission_fields(t_row, src)
-        fee_val = u_row["fee_amount"] or src.get("fee_amount") or ""
+        billed_on = bill_for_renewal(conn, permit_id, src["expires_at"])
+        fee_cents = catalog_price(conn, t_row, u_row, src["estimated_value"]).total_cents
+        listed_fee = f"Its listed fee is {format_cents(fee_cents)}." if fee_cents is not None else ""
         ask_first(
             "permits.renew", f"Renew permit {src['permit_number']}?",
             because=[
                 f"A new application for {t_row['name']} — {u_row['name']} is sent to the city with the details of this permit.",
-                f"Its listed fee is {fee_val}." if fee_val else "",
+                f"Its fee is on bill {billed_on}, so nothing more is charged for it." if billed_on else listed_fee,
             ],
             button="Renew",
         )
@@ -151,7 +148,7 @@ def renew_permit(
                 src["project_description"],
                 src["estimated_value"],
                 bool(src.get("accepted_terms")),
-                fee_val,
+                u_row["fee_amount"] or "",
                 t_row["kind"] or "construction",
                 src.get("project_name") or "",
                 json.dumps(custom_data),
@@ -171,10 +168,15 @@ def renew_permit(
             t_row,
             u_row,
             user,
+            estimated_value=src["estimated_value"],
+            billed_on=billed_on,
             contractor_id=src.get("contractor_id"),
             contractor_license=src.get("contractor_license") or "",
         )
-        log_activity(conn, new_id, "Renewal Submitted", user["username"], f"Renewed from {src['permit_number']}")
+        log_activity(
+            conn, new_id, "Renewal Submitted", user["username"],
+            f"Renewed from {src['permit_number']}" + (f". The fee is on bill {billed_on}." if billed_on else ""),
+        )
         record_audit(user["username"], "permits.renewed", "permits", str(new_id), f"Renewed from {src['permit_number']}", conn=conn)
         result = get_permit_or_404(conn, new_id, include_internal=has_permission(user, "permits.manage"))
         applicant_email = resolve_applicant_email(conn, result)
@@ -200,6 +202,7 @@ def renew_permit(
             email_body = (
                 f"Your renewal application {final_num} ({t_row['name']} — {u_row['name']}) "
                 f"from {src['permit_number']} has been received and is waiting for review."
+                + (f" The renewal fee is on bill {billed_on}, so nothing more is charged for it here." if billed_on else "")
                 + received_text(result, pay_ctx)
             )
             send_direct_email(
@@ -212,25 +215,25 @@ def renew_permit(
     return result
 
 
-def _validate_positive_fee(raw: str) -> str:
-    return format_cents(cents_above_zero(raw))
-
-
 class RenewalsGenerateIn(BaseModel):
-    days_ahead: int = Field(default=60, ge=1, le=365)
-    default_license_fee: str = Field(default="100.00", max_length=500)
-    default_compliance_fee: str = Field(default="75.00", max_length=500)
-    default_contractor_fee: str = Field(default="100.00", max_length=500)
-    send_emails: bool = True
+    """The default fees are for items that no catalog or record prices."""
 
-    @field_validator("default_license_fee", "default_compliance_fee", "default_contractor_fee")
-    @classmethod
-    def _validate_fee(cls, v: str) -> str:
-        return _validate_positive_fee(v)
+    days_ahead: int = Field(default=60, ge=1, le=365)
+    default_license_fee: TypedCents = 10000
+    default_compliance_fee: TypedCents = 7500
+    default_contractor_fee: TypedCents = 10000
+    send_emails: bool = True
 
 
 # Items that lapsed longer ago than this are treated as abandoned and are not billed.
 _RENEWAL_LOOKBACK_DAYS = 90
+
+
+def _license_price(conn: Conn, license_row: Row) -> int | None:
+    """What renewing this license costs today. None when the catalog names no amount or no longer lists it."""
+    t_row = active_type(conn, license_row["permit_type_id"])
+    u_row = active_use(conn, license_row["permit_use_id"], license_row["permit_type_id"])
+    return catalog_price(conn, t_row, u_row, license_row["estimated_value"]).total_cents if t_row and u_row else None
 
 
 def _collect_upcoming_renewals(conn: Conn, days_ahead: int = 60) -> list[dict]:
@@ -243,7 +246,7 @@ def _collect_upcoming_renewals(conn: Conn, days_ahead: int = 60) -> list[dict]:
     # Nor are those that came with a purchase: the holder buys again when sales reopen.
     p_rows = conn.execute(
         "SELECT id, permit_number, permit_type_name, permit_kind, applicant_name, applicant_email, "
-        "       property_address, fee_amount, expires_at "
+        "       property_address, permit_type_id, permit_use_id, estimated_value, expires_at "
         "FROM permits "
         "WHERE permit_kind = 'annual_license' AND expires_at BETWEEN %s AND %s AND status IN ('approved', 'issued') "
         "AND NOT EXISTS (SELECT 1 FROM permits n WHERE n.renewed_from_id = permits.id AND n.status <> ALL(%s)) "
@@ -254,21 +257,20 @@ def _collect_upcoming_renewals(conn: Conn, days_ahead: int = 60) -> list[dict]:
     ).fetchall()
     for r in p_rows:
         exp_d = r["expires_at"]
-        yr = exp_d.year if exp_d else today.year
         items.append({
             "category": "business_license",
             "category_label": "Annual License",
             "source_id": r["id"],
             "reference": r["permit_number"],
-            "bill_reference": f"REN-LIC-{r['id']}-{yr}",
+            "bill_reference": license_bill_reference(r["id"], exp_d.isoformat()),
             "bill_type": "license",
             "entity_name": r["applicant_name"] or r["permit_type_name"] or "License Holder",
             "email": resolve_applicant_email(conn, {"id": r["id"], "applicant_email": r["applicant_email"]}),
             "address": r["property_address"] or "",
             "description": f"Annual Renewal: {r['permit_type_name'] or r['permit_number']}",
-            "suggested_fee": (r["fee_amount"] or "").strip(),
-            "expires_at": exp_d.isoformat() if exp_d else "",
-            "days_remaining": (exp_d - today).days if exp_d else 0,
+            "fee_cents": _license_price(conn, r),
+            "expires_at": exp_d.isoformat(),
+            "days_remaining": (exp_d - today).days,
         })
 
     # 2. Recurring Rental & Fire Compliance Inspections
@@ -293,7 +295,7 @@ def _collect_upcoming_renewals(conn: Conn, days_ahead: int = 60) -> list[dict]:
             "email": (r["local_agent_email"] or "").strip(),
             "address": r["property_address"] or "",
             "description": f"{r['program_type']} Inspection Renewal — {r['property_address']}",
-            "suggested_fee": "",
+            "fee_cents": None,
             "expires_at": exp_d.isoformat() if exp_d else "",
             "days_remaining": (exp_d - today).days if exp_d else 0,
         })
@@ -320,7 +322,7 @@ def _collect_upcoming_renewals(conn: Conn, days_ahead: int = 60) -> list[dict]:
             "email": (r["email"] or "").strip(),
             "address": r["address"] or "",
             "description": f"Contractor Registration Renewal ({r['license_number']} — {r['business_name']})",
-            "suggested_fee": "",
+            "fee_cents": None,
             "expires_at": exp_d.isoformat() if exp_d else "",
             "days_remaining": (exp_d - today).days if exp_d else 0,
         })
@@ -365,7 +367,7 @@ def _nobody_to_ask(_bills: list[dict], _emailed: int) -> None:
 def _ask_before_billing(bills: list[dict], emailed: int) -> None:
     if not bills:
         return
-    total = sum(parse_fee_cents(bill["bill_amount"]) for bill in bills)
+    total = sum(read_cents(bill["bill_amount"]) or 0 for bill in bills)
     ask_first(
         "permits.renewal_bills", f"Create {len(bills)} renewal bill(s) for {format_cents(total)} in all?",
         because=f"People emailed a notice of their bill: {emailed}." if emailed else "Nobody is emailed.",
@@ -376,9 +378,9 @@ def _ask_before_billing(bills: list[dict], emailed: int) -> None:
 def run_recurring_renewals(
     days_ahead: int = 60,
     *,
-    default_license_fee: str = "100.00",
-    default_compliance_fee: str = "75.00",
-    default_contractor_fee: str = "100.00",
+    default_license_fee: int = 10000,
+    default_compliance_fee: int = 7500,
+    default_contractor_fee: int = 10000,
     send_emails: bool = True,
     actor_username: str = "system",
     agree: Callable[[list[dict], int], None] = _nobody_to_ask,
@@ -398,6 +400,9 @@ def run_recurring_renewals(
         }
     pending_emails: list[tuple[str, str, str]] = []
     with pool.connection() as conn, conn.transaction():
+        # Somebody renewing a license holds this lock, so the list below sees either their renewal or none.
+        # harmless: without a condition it locks more permits than it has to
+        conn.execute("SELECT id FROM permits WHERE permit_kind = 'annual_license' AND expires_at IS NOT NULL ORDER BY id FOR UPDATE")
         items = _collect_upcoming_renewals(conn, days_ahead=days_ahead)
         # A renewal is paid as a bill, by card when the city takes cards.
         # harmless: the note is only used when an email is sent about an item
@@ -411,15 +416,13 @@ def run_recurring_renewals(
         skipped_existing = 0
         emailed = 0
         fee_defaults = {
-            "business_license": default_license_fee.strip() or "100.00",
-            "compliance_program": default_compliance_fee.strip() or "75.00",
-            "contractor": default_contractor_fee.strip() or "100.00",
+            "business_license": default_license_fee,
+            "compliance_program": default_compliance_fee,
+            "contractor": default_contractor_fee,
         }
         for it in items:
-            raw_amt = it["suggested_fee"] or fee_defaults.get(it["category"], "$100.00")
-            amt = raw_amt.strip()
-            if amt and not amt.startswith("$"):
-                amt = f"${amt}"
+            cents = fee_defaults[it["category"]] if it["fee_cents"] is None else it["fee_cents"]
+            amt = format_cents(cents)
             if it["bill_exists"]:
                 skipped_existing += 1
                 continue
@@ -432,8 +435,7 @@ def run_recurring_renewals(
                     "payer_email": it["email"],
                     "service_address": it["address"],
                     "description": it["description"],
-                    # What checkout would charge for this fee text; no amount when it names none.
-                    "amount_due_cents": parse_fee_cents(amt) or None,
+                    "amount_due_cents": cents,
                     "due_date": it["expires_at"],
                     "created_by": actor_username,
                 })
@@ -441,7 +443,7 @@ def run_recurring_renewals(
                     skipped_existing += 1
                     continue
                 it["bill_exists"] = True
-                it["payment_status"] = "unpaid"
+                it["payment_status"] = "unpaid" if cents else "paid"
                 it["bill_amount"] = amt
                 new_bills.append(it)
 
@@ -454,9 +456,10 @@ def run_recurring_renewals(
                     f"- Description: {it['description']}\n"
                     f"- Renewal Fee: {amt}\n"
                     f"- Payment Reference #: {it['bill_reference']}\n\n"
+                    + ("Nothing is due for this renewal." if not cents else
                     f"To pay, sign in to My Account with this email address ({it['email']}) and open this bill, "
                     "or contact City Hall and quote the Payment Reference #."
-                    + (f"\n\n{pay_note}" if pay_note else ""),
+                    + (f"\n\n{pay_note}" if pay_note else "")),
                 ))
         for recipient, subject, body_txt in pending_emails:
             if send_direct_email([recipient], subject, body_txt, link_path="/app/my-account", conn=conn):

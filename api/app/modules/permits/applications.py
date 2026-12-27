@@ -36,8 +36,8 @@ from .loading import check_permit_access, get_permit_or_404
 from .notices import applicant_notice_allowed, build_payment_context, received_text
 from .reviewers import send_review_request_email
 from .whose_permit import link_counter_applications, resolve_applicant_email
-from .fees import remove_quoted_fee_entry, sync_permit_fee_totals, quoted_fee_for_submission
-from .value_fees import SURCHARGE_DESCRIPTION, VALUATION_MODE, charge_by_value, surcharge_by_value
+from .fees import remove_quoted_fee_entry, sync_permit_fee_totals
+from .value_fees import SURCHARGE_DESCRIPTION, VALUATION_MODE, CatalogPrice, add_value_fee, catalog_price
 from .contractors import check_contractor_compliance, refuse_expired_insurance, resolve_contractor_link
 from .reviewers import Reviewer, reviewer_of_step
 from .workflow import seed_permit_workflow_steps
@@ -103,31 +103,23 @@ def validate_submission_fields(t_row: Row, payload: dict) -> dict:
 # ------------------------------------------------------------------ what happens when it is sent in
 
 
-def _charge_submission_fees(conn: Conn, permit_id: int, t_row: Row, u_row: Row, username: str) -> None:
-    """Put the fees due on applying in the ledger, or show the listed fee when staff must quote one."""
-    pricing_mode = t_row["pricing_mode"] or "quote_required"
-    use_fee_cents = u_row["upfront_fee_cents"]
-    base_fee_cents = t_row["base_fee_cents"] if use_fee_cents is None else use_fee_cents
-    surcharge_cents = int(t_row["state_surcharge_cents"] or 0)
-    has_base_fee = (use_fee_cents is not None or pricing_mode in ("fixed_instant", "base_plus_review")) and (base_fee_cents or 0) > 0
-    # A use with its own amount, charged now or listed, is not priced by value.
-    by_value = (
-        pricing_mode == VALUATION_MODE
-        and use_fee_cents is None
-        and not quoted_fee_for_submission(u_row["fee_amount"])
-        and charge_by_value(conn, permit_id, username)
-    )
-    if has_base_fee or by_value:
-        if has_base_fee:
+def _charge_submission_fees(conn: Conn, permit_id: int, t_row: Row, u_row: Row, username: str, estimated_value: str, billed_on: str) -> None:
+    """Put the fees due on applying in the ledger, or show the listed fee when staff must quote one.
+
+    The fee of a renewal that is on a bill already is not charged again.
+    """
+    price = CatalogPrice(quoted="$0.00") if billed_on else catalog_price(conn, t_row, u_row, estimated_value)
+    if price.base_cents or price.by_value:
+        if price.by_value:
+            add_value_fee(conn, permit_id, price.by_value, username)
+        else:
             remove_quoted_fee_entry(conn, permit_id)
-            queries.insert_unpaid_fee(conn, permit_id, "base_permit", f"{t_row['name']} Base Fee", int(base_fee_cents), username)
-        if by_value:
-            surcharge_cents = surcharge_by_value(conn, permit_id)
-        if surcharge_cents > 0:
-            queries.insert_unpaid_fee(conn, permit_id, "state_surcharge", SURCHARGE_DESCRIPTION, surcharge_cents, username)
+            queries.insert_unpaid_fee(conn, permit_id, "base_permit", f"{t_row['name']} Base Fee", price.base_cents, username)
+        if price.surcharge_cents > 0:
+            queries.insert_unpaid_fee(conn, permit_id, "state_surcharge", SURCHARGE_DESCRIPTION, price.surcharge_cents, username)
         sync_permit_fee_totals(conn, permit_id)
     else:
-        queries.set_quoted_fee(conn, permit_id, "$0.00" if use_fee_cents == 0 else quoted_fee_for_submission(u_row["fee_amount"]))
+        queries.set_quoted_fee(conn, permit_id, price.quoted)
     queries.set_escrow_required(conn, permit_id, int(u_row["escrow_cents"] or 0))
 
 
@@ -151,13 +143,16 @@ def finalize_permit_submission(
     t_row: Row,
     u_row: Row,
     user: dict,
+    *,
+    estimated_value: str,
+    billed_on: str = "",
     contractor_id: int | None = None,
     contractor_license: str = "",
 ) -> list[Reviewer]:
     """Seed workflow steps, create upfront fee entries, log submission, and return reviewer emails."""
     seed_permit_workflow_steps(conn, permit_id, t_row["workflow_template"])
     link_counter_applications(conn, permit_id=permit_id)
-    _charge_submission_fees(conn, permit_id, t_row, u_row, user["username"])
+    _charge_submission_fees(conn, permit_id, t_row, u_row, user["username"], estimated_value, billed_on)
     log_activity(conn, permit_id, "Submitted", user["username"], f"{t_row['name']} — {u_row['name']}")
     _note_contractor_problems(conn, permit_id, contractor_id, contractor_license, user["username"])
     return _first_reviewers(conn, permit_id)
@@ -342,7 +337,8 @@ def apply_for_permit(
 
         contractor_id, _, contractor_license = checked.contractor
         reviewers = finalize_permit_submission(
-            conn, permit_id, checked.ptype, checked.use, user, contractor_id=contractor_id, contractor_license=contractor_license
+            conn, permit_id, checked.ptype, checked.use, user,
+            estimated_value=body.estimated_value, contractor_id=contractor_id, contractor_license=contractor_license,
         )
         result = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         send_submission_emails(
