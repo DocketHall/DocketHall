@@ -102,7 +102,7 @@ def start_next_step(conn: Conn, permit_id: int, step_id: int) -> Row | None:
     """Put the next pending step in progress, and return it."""
     next_row = conn.execute(
         "SELECT id, assigned_to, department, notes FROM permit_workflow_steps "
-        "WHERE permit_id = %s AND id > %s AND status = 'pending' "
+        "WHERE permit_id = %s AND id > %s AND status = 'pending' "  # harmless: the step itself was just finished, so it is not pending
         "ORDER BY id ASC LIMIT 1 FOR UPDATE SKIP LOCKED",
         (permit_id, step_id),
     ).fetchone()

@@ -238,7 +238,7 @@ def tell_webhooks_of_status(change: dict, *, conn: Conn) -> None:
 def notify_permit_status_change(change: dict, *, payment_text: str = "", conn: Conn) -> str:
     """Tell the webhooks and the applicant about a change that `move_permit` made. Answers in words whether the applicant was emailed."""
     tell_webhooks_of_status(change, conn=conn)
-    if not change["applicant_email"]:
+    if not change["applicant_email"]:  # harmless: the mailer sends nothing without an address, and the answer is the same
         return was_told("", None)
     headline, happened, next_step = status_news(
         change["status"], change["previous_status"], f"{change['permit_number']} ({change['property_address']})", change["step"]
