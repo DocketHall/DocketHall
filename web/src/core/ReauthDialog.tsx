@@ -4,6 +4,7 @@
  */
 
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { notNeeded } from './notNeeded.js';
 import { publicFetch } from './publicFetch.js';
 import Field from './Field.jsx';
 import type { FormEvent } from 'react';
@@ -53,7 +54,7 @@ function MicrosoftConfirm({ onConfirmed }: { onConfirmed: () => void }) {
           rel="noopener"
           onClick={() => {
             const asked = signedInAs();
-            asked.catch(() => {}); // told when they continue
+            asked.catch(notNeeded('the password confirms too'));
             setAccount(asked);
           }}
         >

@@ -189,9 +189,9 @@ describe('property records', () => {
     expect(screen.getByRole('button', { name: 'Open Property Profile' })).toHaveAttribute('aria-disabled', 'true');
     type('Street Address', ' 1 Elm St ');
     click('Open Property Profile');
-    await message('Service temporarily unavailable');
+    expect(await screen.findByText('This property could not be loaded: Service temporarily unavailable')).toBeInTheDocument();
     refused = false;
-    click('Open Property Profile');
+    click('Try Again');
     expect(await opened('1 Elm St')).toBeInTheDocument();
   });
 

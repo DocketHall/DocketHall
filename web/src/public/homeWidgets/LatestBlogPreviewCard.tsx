@@ -15,13 +15,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { publicFetch } from '../../core/publicFetch.js';
 import Tag from '../../core/Tag.jsx';
 import { formatDate } from '../../core/api.js';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
 import RichTextContent from '../../core/RichTextContent.jsx';
-import MissingPart from './MissingPart.jsx';
+import LoadError from '../../core/LoadError.jsx';
+import { useLoad } from '../../core/useLoad.js';
 import { counted } from '../../core/words.js';
 
 /** A post as `/api/blog/public` sends it, with what this card shows. */
@@ -64,26 +65,15 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
   onViewAll: () => void;
 }) {
   const [posts, setPosts] = useState<PreviewPost[]>([]);
-  const [failed, setFailed] = useState(false);
   const safeLimit = Math.max(1, Math.min(20, Number(limit) || 3));
 
-  useEffect(() => {
-    if (!enabled) {
-      setPosts([]);
-      return;
-    }
-    publicFetch(`/api/blog/public?home_only=true&limit=${safeLimit}`, { ifRefused: { posts: [] } })
-      .then((d) => {
-        setPosts(Array.isArray(d?.posts) ? d.posts : []);
-        setFailed(false);
-      })
-      .catch(() => {
-        setPosts([]);
-        setFailed(true);
-      });
+  const load = useCallback(async () => {
+    const d = enabled ? await publicFetch(`/api/blog/public?home_only=true&limit=${safeLimit}`, { ifRefused: { posts: [] } }) : null;
+    setPosts(Array.isArray(d?.posts) ? d.posts : []);
   }, [enabled, safeLimit]);
+  const { loadError, reload } = useLoad(load);
 
-  if (enabled && failed) return <MissingPart>Recent blog posts could not be loaded.</MissingPart>;
+  if (enabled && loadError) return <LoadError what="Recent blog posts" onRetry={reload} />;
   if (!enabled || posts.length === 0) return null;
   const sectionTitle = (heading || '').trim() || 'Latest from the Blog';
 

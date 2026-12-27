@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { publicFetch } from '../../core/publicFetch.js';
 import Field from '../../core/Field.jsx';
 import type { FormEvent } from 'react';
@@ -26,7 +26,8 @@ import SentConfirmation from '../../core/SentConfirmation.jsx';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
 import { loadKnownContact, useLateContact, saveKnownContact } from '../../core/contactPrefill.js';
 import RequiredMark from '../../core/RequiredMark.jsx';
-import MissingPart from './MissingPart.jsx';
+import LoadError from '../../core/LoadError.jsx';
+import { useLoad } from '../../core/useLoad.js';
 import { EMAIL_LENGTH } from '../../core/contactLimits.js';
 
 /** One thing to be told about, from `/api/subscriptions/topics`. */
@@ -48,15 +49,12 @@ export default function NotifyMeCard({ t = (k) => k, me = null }: {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState('');
   const [error, setError] = useState<unknown>(null);
-  const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
-    publicFetch('/api/subscriptions/topics', { ifRefused: { topics: [] } })
-      .then((d) => {
-        setTopics(Array.isArray(d.topics) ? d.topics : []);
-      })
-      .catch(() => setFailed(true));
+  const load = useCallback(async () => {
+    const d = await publicFetch('/api/subscriptions/topics', { ifRefused: { topics: [] } });
+    setTopics(Array.isArray(d.topics) ? d.topics : []);
   }, []);
+  const { loadError, reload } = useLoad(load);
 
   // The card is on screen before the server has said who is signed in. Only typing outranks that.
   useLateContact(me, (known) => { if (!typed.current) setEmail(known.email); });
@@ -67,7 +65,7 @@ export default function NotifyMeCard({ t = (k) => k, me = null }: {
     if (topics.length && new URLSearchParams(location.search).has('alerts')) headingRef.current?.focus();
   }, [topics]);
 
-  if (failed) return <MissingPart>Email alert sign-up could not be loaded.</MissingPart>;
+  if (loadError) return <LoadError what="Email alert sign-up" onRetry={reload} />;
 
   if (!topics.length) return null;
 

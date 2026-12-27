@@ -15,7 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useLoad } from '../../../core/useLoad.js';
 import { publicFetch } from '../../../core/publicFetch.js';
 import type { CodeSection } from '../types.js';
 
@@ -39,15 +40,11 @@ function inReadingOrder(sections: PublicSection[], parent = ''): CodeSection[] {
 /** City code sections a case can be linked to. */
 export function useCodeSections() {
   const [codeSections, setCodeSections] = useState<CodeSection[]>([]);
-  const [codeSectionsFailed, setCodeSectionsFailed] = useState(false);
 
-  useEffect(() => {
-    publicFetch('/api/codification/public', { ifRefused: null })
-      .then((d: { chapters?: { sections?: PublicSection[] }[] } | null) => {
-        setCodeSections((d?.chapters || []).flatMap((ch) => inReadingOrder(ch.sections || [])));
-      })
-      .catch(() => setCodeSectionsFailed(true));
+  const load = useCallback(async () => {
+    const d: { chapters?: { sections?: PublicSection[] }[] } = await publicFetch('/api/codification/public', { ifRefused: {} });
+    setCodeSections((d.chapters || []).flatMap((ch) => inReadingOrder(ch.sections || [])));
   }, []);
 
-  return { codeSections, codeSectionsFailed };
+  return { codeSections, codeLoad: useLoad(load) };
 }

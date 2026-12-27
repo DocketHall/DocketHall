@@ -438,7 +438,8 @@ describe('staff work on complaints', () => {
 
     it('reports a case from a link that cannot be opened', async () => {
       await openPage([makeCase()], { [`${BASE}/99`]: new Error('Complaint not found') }, { initialId: 99 });
-      await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Complaint not found', 'error'));
+      expect(await screen.findByText('That complaint could not be opened: Complaint not found')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Try Again' })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
     });
   });

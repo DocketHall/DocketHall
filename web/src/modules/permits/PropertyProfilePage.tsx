@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
@@ -59,7 +60,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
   const { parcels, mapParcels, parcelsError, mapError, loadParcels, mapRegion, setMapRegion } = useParcelDirectory();
   const allParcels = useMemo(() => (mapParcels.length > 0 ? mapParcels : parcels), [mapParcels, parcels]);
   const map = useParcelMap({ mapParcels, mapRegion, parcelId, address });
-  const { loading, loadProfile } = useProfileLoader(setProfile, showToast);
+  const { loading, loadProfile, profileError, retryProfile } = useProfileLoader(setProfile);
 
   useEffect(() => {
     if (initialParcel || initialAddress) {
@@ -136,6 +137,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
         />
       )}
 
+      {profileError && <LoadError what="This property" message={profileError} onRetry={retryProfile} />}
       {profile && !profile.found && <NotFoundNote what="property" hint="The city has no parcel, permit or case with this parcel ID or address. Check it, or add the property." />}
       {profile?.found && (
         <>

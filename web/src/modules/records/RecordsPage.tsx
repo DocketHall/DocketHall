@@ -42,8 +42,8 @@ import {
 } from './recordFields.js';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../core/types.js';
-import type { EditingFoia, FoiaRequest, RepositoryRecord, Thrown } from './types.js';
-import NotFoundNote from '../../core/NotFoundNote.jsx';
+import type { EditingFoia, FoiaRequest, RepositoryRecord } from './types.js';
+import OpenProblem from '../../core/OpenProblem.jsx';
 
 export default function RecordsPage({ me, initialTab = '', initialId = null }: { me?: UserPayload | null; initialTab?: string; initialId?: number | null }) {
   const keepRef = useKeepFocus();
@@ -109,7 +109,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
     if (pushUrl && location.pathname !== '/app/records-repo') pushAppUrl('/app/records-repo');
   }
 
-  const missing = useDetailFromUrl({
+  const opened = useDetailFromUrl({
     initialId,
     selectedId: selected?.id,
     items,
@@ -117,7 +117,6 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
     onOpen: (rec: RepositoryRecord) => openDetail(rec, false),
     onClose: () => closeDetail(false),
     fetchOne: (id: number) => api<RepositoryRecord>(`/api/records/${id}`),
-    onError: (err: Thrown) => showToast(err.message || 'That record could not be opened', 'error'),
   });
 
   async function handleCreate(e: FormEvent<HTMLFormElement>) {
@@ -156,7 +155,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
     <div ref={keepRef} className="stack-lg">
       <RecordsHeader tab={tab} setTab={setTab} foiaOn={foiaShown} canManage={canManage} items={items} hasMore={list.hasMore} />
 
-      {missing && <NotFoundNote what="record" />}
+      <OpenProblem opened={opened} what="record" />
       {tab === 'foia' && (
         <FoiaRequestsTab list={foiaList} canManage={canManage} setEditingFoia={setEditingFoia} showToast={showToast} />
       )}

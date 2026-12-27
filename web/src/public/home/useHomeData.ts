@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { publicFetch } from '../../core/publicFetch.js';
 import { fetchBrandingWithRetry, loadCachedBranding } from '../../core/theme.js';
 import { expireFieldWork } from '../../core/fieldWork.js';
@@ -110,16 +110,18 @@ export default function useHomeData(params: URLSearchParams) {
   const [activeItemSlug, setActiveItemSlug] = useState('');
   const [notFound, setNotFound] = useState(false);
 
+  const reloadCatalog = useCallback(() => loadCatalog({
+    setEnabledModules, setPublicFeatures, setModulePages, setCatalogState, setActiveTab, setActiveItemSlug, setNotFound,
+  }), []);
+
   useEffect(() => {
     const cancelBranding = fetchBrandingWithRetry((b: PublicBranding) => {
       setBranding(b);
     });
     loadMe(params, setMe);
-    loadCatalog({
-      setEnabledModules, setPublicFeatures, setModulePages, setCatalogState, setActiveTab, setActiveItemSlug, setNotFound,
-    });
+    reloadCatalog();
     return cancelBranding;
-  }, [params]);
+  }, [params, reloadCatalog]);
 
   useEffect(() => {
     const onRoute = () => {
@@ -151,7 +153,7 @@ export default function useHomeData(params: URLSearchParams) {
   }, [activeTab, hiddenCards]);
 
   return {
-    branding, setBranding, enabledModules, publicFeatures, modulePages, switches, me, setMe, catalogState,
+    branding, setBranding, enabledModules, publicFeatures, modulePages, switches, me, setMe, catalogState, reloadCatalog,
     activeTab, setActiveTab, activeItemSlug, setActiveItemSlug, notFound, setNotFound, hiddenCards,
   };
 }

@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import Tag from '../../core/Tag.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
@@ -24,9 +25,10 @@ import type { Readiness } from './types.js';
 interface ReadinessCardProps {
   readiness: Readiness | null;
   readinessErr: string;
+  onRetry: () => unknown;
 }
 
-export default function ReadinessCard({ readiness, readinessErr }: ReadinessCardProps) {
+export default function ReadinessCard({ readiness, readinessErr, onRetry }: ReadinessCardProps) {
   return (
     <div className="card flush">
       <h2>City Launch Readiness Checklist</h2>
@@ -34,7 +36,7 @@ export default function ReadinessCard({ readiness, readinessErr }: ReadinessCard
         Verify core configuration before sharing your public portal with residents.
       </p>
       {readinessErr ? (
-        <p role="alert" className="error-msg">{readinessErr}</p>
+        <LoadError what="The checklist" message={readinessErr} onRetry={onRetry} />
       ) : !readiness ? (
         <LoadingSkeleton variant="table" label="Loading readiness checks…" />
       ) : (

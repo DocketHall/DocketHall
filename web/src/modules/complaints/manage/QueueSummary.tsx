@@ -18,13 +18,14 @@
 import { averageDays } from '../../../core/averageDays.js';
 import type { QueueStatsData } from '../types.js';
 import WordOptions from '../../../core/WordOptions.jsx';
-import NotFoundNote from '../../../core/NotFoundNote.jsx';
+import OpenProblem from '../../../core/OpenProblem.jsx';
+import type { OpenedByAddress } from '../../../core/useDetailFromUrl.js';
 import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
-export function QueueStats({ stats, missing }: { stats: QueueStatsData; missing: boolean }) {
+export function QueueStats({ stats, opened }: { stats: QueueStatsData; opened: OpenedByAddress }) {
   return (
     <>
-    {missing && <NotFoundNote what="complaint" />}
+    <OpenProblem opened={opened} what="complaint" />
     <div className="cluster">
       <div className="panel box-pad field-sm">
         <div className="muted small-text">Total Complaints</div>

@@ -16,9 +16,10 @@
  */
 
 import { api, PERMIT_PREFILL_STORAGE_KEY } from '../../../core/api.js';
+import { notNeeded } from '../../../core/notNeeded.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import type { Dispatch, SetStateAction } from 'react';
-import type { Catalog, Contractor, PermitDetail, ShowToast } from '../detailTypes.js';
+import type { Catalog, Contractor, PermitDetail } from '../detailTypes.js';
 import type { ApplicationSetters, LinkCandidate } from './useApplicationFields.js';
 
 const text = (value: string | null | undefined) => value || '';
@@ -39,28 +40,22 @@ function preselect(data: Catalog, initialTypeId: InitialId, initialUseId: Initia
   }
 }
 
-export function loadCatalog({ initialTypeId, initialUseId, setCatalog, set, showToast }: {
-  initialTypeId: InitialId; initialUseId: InitialId; setCatalog: Dispatch<SetStateAction<Catalog>>;
-  set: ApplicationSetters; showToast: ShowToast;
+export async function loadCatalog({ initialTypeId, initialUseId, setCatalog, set }: {
+  initialTypeId: InitialId; initialUseId: InitialId; setCatalog: Dispatch<SetStateAction<Catalog>>; set: ApplicationSetters;
 }) {
-  api<Catalog>('/api/permits/catalog')
-    .then((data) => {
-      setCatalog(data);
-      preselect(data, initialTypeId, initialUseId, set);
-    })
-    .catch(e => showToast(e.message, 'error'));
+  const data = await api<Catalog>('/api/permits/catalog');
+  setCatalog(data);
+  preselect(data, initialTypeId, initialUseId, set);
 }
 
-export function loadLinkCandidates({ setLinkCandidates, showToast }: Pick<ApplicationSetters, 'setLinkCandidates'> & { showToast: ShowToast }) {
-  api<LinkCandidate[]>('/api/permits/link-candidates')
-    .then((rows) => setLinkCandidates(Array.isArray(rows) ? rows : []))
-    .catch((e) => showToast(`Your permits could not be loaded, so none can be linked: ${e.message}`, 'error'));
+export async function loadLinkCandidates({ setLinkCandidates }: ApplicationSetters) {
+  const rows = await api<LinkCandidate[]>('/api/permits/link-candidates');
+  setLinkCandidates(Array.isArray(rows) ? rows : []);
 }
 
-export function loadRegisteredContractors({ setRegisteredContractors, showToast }: Pick<ApplicationSetters, 'setRegisteredContractors'> & { showToast: ShowToast }) {
-  fetchAllPages('/api/permits/contractors/registered', { firstPageBare: true })
-    .then((rows) => setRegisteredContractors(Array.isArray(rows) ? rows : []))
-    .catch((e) => showToast(`Registered contractors could not be loaded. Enter the contractor by hand: ${e.message}`, 'error'));
+export async function loadRegisteredContractors({ setRegisteredContractors }: ApplicationSetters) {
+  const rows = await fetchAllPages('/api/permits/contractors/registered', { firstPageBare: true });
+  setRegisteredContractors(Array.isArray(rows) ? rows : []);
 }
 
 function fillFromContractor(c: Partial<Contractor>, set: ApplicationSetters) {
@@ -84,7 +79,7 @@ export function loadOwnContractor(set: ApplicationSetters) {
       if (!c) return;
       fillFromContractor(c, set);
     })
-    .catch(() => {}); // only fills in blanks, which can be typed instead
+    .catch(notNeeded('it only fills in blanks, which can be typed instead'));
 }
 
 export function loadOwnContact({ setApplicantName, setApplicantEmail, setApplicantPhone }: ApplicationSetters) {
@@ -97,7 +92,7 @@ export function loadOwnContact({ setApplicantName, setApplicantEmail, setApplica
       if (email) setApplicantEmail(prev => prev || email.trim());
       if (phone) setApplicantPhone(prev => prev || phone.trim());
     })
-    .catch(() => {}); // only fills in blanks, which can be typed instead
+    .catch(notNeeded('it only fills in blanks, which can be typed instead'));
 }
 
 function restoreContractor(d: PermitDetail, set: ApplicationSetters) {
@@ -176,17 +171,19 @@ function applyPrefill(pf: Prefill, set: ApplicationSetters) {
   if (pf.prerequisite_permit_id) set.setPrerequisitePermitId(String(pf.prerequisite_permit_id));
 }
 
-/** A draft to resume, or details carried over from another page, handed over in session storage. */
-export function loadHandoff({ set, showToast }: { set: ApplicationSetters; showToast: ShowToast }) {
+export async function loadDraft(id: number, set: ApplicationSetters) {
+  const d = await api<PermitDetail>(`/api/permits/${id}`);
+  if (d && ['draft', 'needs_info'].includes(d.status)) restoreDraft(d, set);
+}
+
+/** Fill in the details carried over from another page in session storage. Returns the draft to resume, if one is. */
+export function takeHandoff(set: ApplicationSetters): number | null {
+  let draftId = null;
   try {
     const draftRaw = sessionStorage.getItem('dockethall_permit_draft_id');
     if (draftRaw) {
       sessionStorage.removeItem('dockethall_permit_draft_id');
-      api<PermitDetail>(`/api/permits/${Number(draftRaw)}`)
-        .then((d) => {
-          if (d && ['draft', 'needs_info'].includes(d.status)) restoreDraft(d, set);
-        })
-        .catch((e) => showToast(e.message, 'error'));
+      draftId = Number(draftRaw);
     }
     const raw = sessionStorage.getItem(PERMIT_PREFILL_STORAGE_KEY);
     if (raw) {
@@ -194,4 +191,5 @@ export function loadHandoff({ set, showToast }: { set: ApplicationSetters; showT
       applyPrefill(JSON.parse(raw), set);
     }
   } catch {} // private browsing or a damaged handoff: the form starts blank
+  return draftId;
 }

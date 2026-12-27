@@ -17,14 +17,14 @@
 
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import { useAssistantChanges } from '../../../core/assistantChanges.js';
-import type { ShowToast } from '../../../core/toast.jsx';
 import type { BlogCategory, BlogPost, CommentQueue, PostForm, QueuedComment } from './types.js';
+import { useLoad } from '../../../core/useLoad.js';
 import { api } from '../../../core/api.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import { usePagination } from '../../../core/Pagination.jsx';
 
 /** Categories, posts and comments with their filters, reloaded after assistant actions. */
-export function useBlogData(setPostForm: Dispatch<SetStateAction<PostForm>>, showToast: ShowToast) {
+export function useBlogData(setPostForm: Dispatch<SetStateAction<PostForm>>) {
   const [categories, setCategories] = useState<BlogCategory[]>([]);
   const [posts, setPosts] = useState<BlogPost[]>([]);
   const [loaded, setLoaded] = useState({ posts: false, categories: false });
@@ -93,9 +93,7 @@ export function useBlogData(setPostForm: Dispatch<SetStateAction<PostForm>>, sho
     }
   }, [commentFilter]);
 
-  useEffect(() => {
-    loadCategories().catch((e: Error) => showToast(e.message, 'error'));
-  }, [loadCategories, showToast]);
+  const { loadError: categoriesError, reload: retryCategories } = useLoad(loadCategories);
 
   useEffect(() => {
     loadPosts();
@@ -108,7 +106,7 @@ export function useBlogData(setPostForm: Dispatch<SetStateAction<PostForm>>, sho
   useAssistantChanges(() => Promise.all([loadPosts(), loadCategories(), loadComments()]));
 
   return {
-    categories, posts, loaded, postsPg, postsError, commentsError, commentData,
+    categories, categoriesError, retryCategories, posts, loaded, postsPg, postsError, commentsError, commentData,
     catFilter, setCatFilter, statusFilter, setStatusFilter, q, setQ,
     commentFilter, setCommentFilter, loadCategories, loadPosts, loadComments,
   };

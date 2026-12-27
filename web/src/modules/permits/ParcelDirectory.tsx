@@ -16,6 +16,7 @@
  */
 
 import React, { type Dispatch, type SetStateAction } from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import Field from '../../core/Field.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
@@ -40,12 +41,13 @@ interface ParcelDirectoryProps {
   parcels?: Parcel[] | null;
   parcelQuery: string;
   setParcelQuery: (query: string) => void;
-  loadParcels: (query: string) => unknown;
+  loadParcels: () => unknown;
+  loadError: string;
 }
 
 /** The saved parcels, with a form that adds one. */
 export default function ParcelDirectory({
-  newParcel, setNewParcel, busy, setBusy, parcelError, setParcelError, parcels, parcelQuery, setParcelQuery, loadParcels,
+  newParcel, setNewParcel, busy, setBusy, parcelError, setParcelError, parcels, parcelQuery, setParcelQuery, loadParcels, loadError,
 }: ParcelDirectoryProps) {
   const showToast = useToast();
   return (
@@ -71,7 +73,7 @@ export default function ParcelDirectory({
           }
           setNewParcel(EMPTY_PARCEL);
           showToast('Parcel added', 'ok');
-          await loadParcels(parcelQuery);
+          await loadParcels();
         }}
       >
         <FormError error={parcelError} fields={{ parcel_id: 'permitsreviewpage-parcel-id', address: 'permitsreviewpage-address', owner_name: 'permitsreviewpage-owner-name', building_name: 'permitsreviewpage-building', suite_name: 'permitsreviewpage-suite-unit', zoning_district: 'permitsreviewpage-zoning', latitude: 'permitsreviewpage-lat', longitude: 'permitsreviewpage-lon' }} />
@@ -112,7 +114,9 @@ export default function ParcelDirectory({
         <label htmlFor="perm-parcel-search">Search parcels</label>
         <input id="perm-parcel-search" maxLength={SEARCH_LENGTH} type="search" placeholder="Parcel ID, address or owner" value={parcelQuery} onChange={(e) => setParcelQuery(e.target.value)} />
       </div>
-      {!parcels ? (
+      {loadError ? (
+        <LoadError what="Saved parcels" message={loadError} onRetry={loadParcels} />
+      ) : !parcels ? (
         <p role="status" className="muted">Loading parcels…</p>
       ) : !parcels.length ? (
         <EmptyState>{parcelQuery.trim() ? 'No saved parcels match.' : 'No saved parcels yet.'}</EmptyState>
@@ -136,7 +140,7 @@ export default function ParcelDirectory({
                     aria-label={`Delete parcel ${pr.parcel_id}`}
                     onClick={async () => {
                       await api(`/api/permits/parcels/${pr.id}`, { method: 'DELETE' });
-                      await loadParcels(parcelQuery);
+                      await loadParcels();
                     }}
                   >
                     Delete

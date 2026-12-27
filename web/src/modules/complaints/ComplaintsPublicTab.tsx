@@ -65,7 +65,7 @@ export interface ComplaintsPublicTabProps {
 }
 
 export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, initialItemId = '', onItemChange }: ComplaintsPublicTabProps) {
-  const presets = useOrdinancePresets();
+  const ordinances = useOrdinancePresets();
   const [picked, setPicked] = useState(() => viewOfSlug(initialItemId)); // '' | 'log' | 'file' | '311'
   useEffect(() => { setPicked(viewOfSlug(initialItemId)); }, [initialItemId]);
   const takesRequests = features.work_orders !== false;
@@ -99,7 +99,7 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
           onFinish={() => finishFiling(pending.complaint)}
         />
       ) : subView === 'file' ? (
-        <ComplaintForm me={me} onRequireAuth={onRequireAuth} filing={filing} presets={presets} />
+        <ComplaintForm me={me} onRequireAuth={onRequireAuth} filing={filing} ordinances={ordinances} />
       ) : (
         <ComplaintLog state={state} onItemChange={showRecord} />
       )}

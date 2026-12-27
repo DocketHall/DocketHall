@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { notNeeded } from '../../../core/notNeeded.js';
 import { useAssistantChanges } from '../../../core/assistantChanges.js';
 import { api } from '../../../core/api.js';
 import type { BrandingPayload } from '../../../core/types.js';
@@ -56,7 +57,7 @@ export function useParcelDirectory() {
           return t;
         });
       })
-      .catch(() => {}); // only suggests a region for address lookups, which can be typed
+      .catch(notNeeded('it only suggests a region for address lookups, which can be typed'));
   }, [loadParcels]);
 
   useAssistantChanges(loadParcels);

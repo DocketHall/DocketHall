@@ -570,7 +570,7 @@ describe('staff suggestions', () => {
   it('says to type the username when the staff list cannot be loaded', async () => {
     serveCatalog({}, { '/api/permits/staff-users': new Error('Server error') });
     await openEditor();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Staff names could not be suggested: Server error Type the username instead.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Staff names could not be loaded: Server error You can also type the username.');
   });
 });
 

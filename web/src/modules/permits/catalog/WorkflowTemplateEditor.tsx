@@ -15,7 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import LoadError from '../../../core/LoadError.jsx';
+import { useLoad } from '../../../core/useLoad.js';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
@@ -34,12 +36,11 @@ export default function WorkflowTemplateEditor({ permitType, onSave }: {
   const [dept, setDept] = useState('');
   const [assignee, setAssignee] = useState('');
   const [staff, setStaff] = useState<StaffUser[]>([]);
-  const [staffError, setStaffError] = useState('');
-  useEffect(() => {
-    api<StaffUser[]>('/api/permits/staff-users')
-      .then((rows) => setStaff(Array.isArray(rows) ? rows : []))
-      .catch((e) => setStaffError(e.message || 'Request failed.'));
+  const loadStaff = useCallback(async () => {
+    const rows = await api<StaffUser[]>('/api/permits/staff-users');
+    setStaff(Array.isArray(rows) ? rows : []);
   }, []);
+  const { loadError: staffError, reload: reloadStaff } = useLoad(loadStaff);
 
   const [saveError, setSaveError] = useState<unknown>(null);
   /** Whether the new list of steps was saved. A refusal is shown with the steps. */
@@ -187,7 +188,7 @@ export default function WorkflowTemplateEditor({ permitType, onSave }: {
         <datalist id={`workflow-staff-${permitType.id}`}>
           {staff.map((u) => <option key={u.id} value={u.username}>{u.title || u.username}</option>)}
         </datalist>
-        {staffError && <div role="alert" className="error-msg">Staff names could not be suggested: {staffError} Type the username instead.</div>}
+        {staffError && <LoadError what="Staff names" message={staffError} onRetry={reloadStaff}>You can also type the username.</LoadError>}
         <button type="button" className="btn sm primary" onClick={addStep}>
           + Add Step
         </button>

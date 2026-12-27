@@ -17,6 +17,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../../../core/api.js';
+import { useLoad } from '../../../../core/useLoad.js';
 import { useToast } from '../../../../core/toast.jsx';
 import { useUrlTab } from '../../../../core/useUrlTab.js';
 import { usePagination } from '../../../../core/Pagination.jsx';
@@ -26,7 +27,6 @@ import type { CityForm, FormDraft, FormSubmission } from '../../types.js';
 
 export function useFormsData({ initialTab }: { initialTab: string }) {
   const [forms, setForms] = useState<CityForm[]>([]);
-  const [formsError, setFormsError] = useState('');
   const [editingId, setEditingId] = useState<number | null>(null);
   const [saveError, setSaveError] = useState<unknown>(null);
   useEffect(() => { setSaveError(null); }, [editingId]);
@@ -64,17 +64,11 @@ export function useFormsData({ initialTab }: { initialTab: string }) {
   const [busy, setBusy] = useState(false);
   const showToast = useToast();
 
-  const loadForms = useCallback(async () => {
-    try {
-      const rows = await api('/api/forms');
-      setForms(Array.isArray(rows) ? rows : []);
-      setFormsError('');
-    } catch (err) {
-      setFormsError((err as Error /* api() throws nothing else */).message);
-    }
+  const readForms = useCallback(async () => {
+    const rows = await api('/api/forms');
+    setForms(Array.isArray(rows) ? rows : []);
   }, []);
-
-  useEffect(() => { loadForms(); }, [loadForms]);
+  const { loading: formsLoading, loadError: formsError, reload: loadForms } = useLoad(readForms, 'Forms could not be loaded.');
 
   const populateEditDraft = useCallback((frm: CityForm) => {
     setEditingId(frm.id);
@@ -83,5 +77,5 @@ export function useFormsData({ initialTab }: { initialTab: string }) {
     resetFieldBuilder();
   }, [resetFieldBuilder]);
 
-  return { editHeadingRef, resetFieldBuilder, responsesHeadingRef, subPg, showToast, loadForms, populateEditDraft, forms, setForms, formsError, setFormsError, editingId, setEditingId, saveError, setSaveError, editingForm, setEditingForm, tab, setTab, formDraft, setFormDraft, editingFieldIdx, setEditingFieldIdx, fSection, setFSection, fLabel, setFLabel, fType, setFType, fOptionList, setFOptionList, fReq, setFReq, fNotBefore, setFNotBefore, selectedForm, setSelectedForm, submissions, setSubmissions, subsLoading, setSubsLoading, subsError, setSubsError, busy, setBusy };
+  return { editHeadingRef, resetFieldBuilder, responsesHeadingRef, subPg, showToast, loadForms, populateEditDraft, forms, setForms, formsLoading, formsError, editingId, setEditingId, saveError, setSaveError, editingForm, setEditingForm, tab, setTab, formDraft, setFormDraft, editingFieldIdx, setEditingFieldIdx, fSection, setFSection, fLabel, setFLabel, fType, setFType, fOptionList, setFOptionList, fReq, setFReq, fNotBefore, setFNotBefore, selectedForm, setSelectedForm, submissions, setSubmissions, subsLoading, setSubsLoading, subsError, setSubsError, busy, setBusy };
 }

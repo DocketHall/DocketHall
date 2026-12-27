@@ -32,7 +32,8 @@ import NoticeResponses from './manage/NoticeResponses.jsx';
 import { useEditAddress } from '../../../core/useEditAddress.js';
 import { guardNavigation } from '../../../core/unsavedChanges.js';
 import type { Notice, NoticeResponse } from '../types.js';
-import NotFoundNote from '../../../core/NotFoundNote.jsx';
+import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
+import OpenProblem from '../../../core/OpenProblem.jsx';
 
 interface NoticesManagePageProps {
   initialTab?: string;
@@ -63,7 +64,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
     window.scrollTo({ top: 0, behavior: scrollBehavior() });
   }
 
-  const missing = useDetailFromUrl({
+  const opened = useDetailFromUrl({
     initialId: initialNoticeId,
     selectedId: editingId,
     items,
@@ -71,8 +72,9 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
     onOpen: (n: Notice) => startEdit(n, false),
     onClose: () => { if (editingId) stopEditing(); },
     fetchOne: (id: number) => api(`/api/notices/${id}`),
-    onError: (err: Error) => showToast(err.message || 'That post could not be opened', 'error'),
   });
+
+  const notOpened = opened.missing || Boolean(opened.failed);
 
   async function openResponses(n: Notice) {
     try {
@@ -109,10 +111,11 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
           ['notifications', 'Email Notifications'],
         ]}
       />
-      {missing && <NotFoundNote what="post" />}
-      {tab === 'create' && !missing && <NoticeForm vm={vm} />}
+      <OpenProblem opened={opened} what="post" />
+      {tab === 'create' && opened.opening && <LoadingSkeleton label="Loading the post…" />}
+      {tab === 'create' && !opened.opening && !notOpened && <NoticeForm vm={vm} />}
 
-      {(tab === 'list' || missing) && (
+      {(tab === 'list' || notOpened) && (
       <>
       <PostsCard vm={{ ...vm, startEdit, openResponses }} />
 

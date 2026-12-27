@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -170,12 +171,10 @@ export default function StorageFilesPanel() {
         </div>
 
         {error && (
-          <div role="alert" className="text-error gap-below">
-            {error}
-          </div>
+          <LoadError what="Stored files" message={error} busy={loading} onRetry={loadStorage} />
         )}
 
-        {!loading && items.length === 0 ? (
+        {!loading && !error && items.length === 0 ? (
           <div className="empty-state">No storage objects match the current filter.</div>
         ) : (
           <StorageFilesTable items={items} deletingKey={deletingKey} handleDelete={handleDelete} />

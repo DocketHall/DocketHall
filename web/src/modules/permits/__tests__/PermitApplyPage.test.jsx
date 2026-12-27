@@ -441,7 +441,8 @@ describe('filling in an application', () => {
 
   it('says why the permit types could not be loaded', async () => {
     await show({ 'GET /api/permits/catalog': new Error('Service temporarily unavailable') });
-    await message('Service temporarily unavailable');
+    expect(await screen.findByText('Permit types could not be loaded: Service temporarily unavailable')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try Again' })).toBeInTheDocument();
   });
 
   it('keeps staff who came from the queue in the staff menu', async () => {
@@ -696,6 +697,6 @@ describe('lookups that fail', () => {
       'GET /api/permits/link-candidates': new Error('Server error'),
     });
     render(<ToastProvider><PermitApplyPage onNavigate={vi.fn()} /></ToastProvider>);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Your permits could not be loaded, so none can be linked: Server error');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your permits could not be loaded: Server error None can be linked until then.');
   });
 });

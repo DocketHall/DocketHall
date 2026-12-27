@@ -27,6 +27,9 @@ import { useFormsData } from './manage/useFormsData.js';
 import { useFormsEditor } from './manage/useFormsEditor.js';
 import FormEditor from './manage/FormEditor.jsx';
 import FormsList from './manage/FormsList.jsx';
+import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
+import OpenProblem from '../../../core/OpenProblem.jsx';
+import type { OpenedByAddress } from '../../../core/useDetailFromUrl.js';
 import FormResponses, { type OpenFormVm } from './manage/FormResponses.jsx';
 
 interface FormsManagePageProps {
@@ -67,6 +70,13 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
 
   const vm = { ...state, ...useFormsEditor(state, loadSubmissions, openedRef, initialFormId, initialView) };
   const { forms, tab, setTab, selectedForm, openNewForm } = vm;
+  // The form in the address, until it is open: an empty form in its place would look like the saved one.
+  const notOpen: OpenedByAddress | null = initialFormId && vm.editingId !== initialFormId ? {
+    missing: !vm.formsLoading && !vm.formsError && !forms.some((f) => f.id === initialFormId),
+    failed: vm.formsLoading ? '' : vm.formsError,
+    opening: vm.formsLoading,
+    retry: vm.loadForms,
+  } : null;
 
   return (
     <section ref={keepRef} id="section-forms-manage">
@@ -91,7 +101,8 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
           ['notifications', 'Email Notifications'],
         ]}
       />
-      {tab === 'create' && <FormEditor vm={vm} />}
+      {tab === 'create' && (notOpen ? <OpenProblem opened={notOpen} what="form" /> : <FormEditor vm={vm} />)}
+      {tab === 'create' && notOpen?.opening && <LoadingSkeleton label="Loading the form…" />}
 
       {tab === 'list' && (
       <>

@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { notNeeded } from '../../../core/notNeeded.js';
 import { publicFetch } from '../../../core/publicFetch.js';
 import { usePagedList } from '../../../core/usePagedList.js';
 import { CATEGORIES } from '../recordFields.js';
@@ -29,10 +30,9 @@ function useRecordFilterOptions() {
   useEffect(() => {
     publicFetch('/api/records/public/filters')
       .then((d: { categories?: string[]; years?: string[] } | null) => {
-        // Without an answer, the usual categories still narrow the list.
         if (d?.categories && d.years) setOptions({ categories: d.categories, years: d.years });
       })
-      .catch(() => {});
+      .catch(notNeeded('the usual categories still narrow the list'));
   }, []);
   return options;
 }
@@ -44,7 +44,7 @@ export function useRecordList({ q, category, year }: { q: string; category: stri
   useEffect(() => {
     publicFetch('/api/pdf/public/companions?source_type=record')
       .then((d: { updating?: { source_id: number }[] } | null) => setUpdatingIds(new Set((d?.updating || []).map((c) => Number(c.source_id)))))
-      .catch(() => {});
+      .catch(notNeeded('it only adds that a web version is being updated'));
   }, []);
 
   const loadPage = useCallback(async (offset: number): Promise<RepositoryRecord[]> => {

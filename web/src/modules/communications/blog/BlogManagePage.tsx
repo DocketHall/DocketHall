@@ -16,6 +16,7 @@
  */
 
 import { useRef, useState } from 'react';
+import LoadError from '../../../core/LoadError.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import { pushAppUrl, useUrlTab } from '../../../core/useUrlTab.js';
 import { usePageTitle } from '../../../core/pageTitle.js';
@@ -43,7 +44,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
   const [saving, setSaving] = useState(false);
   const showToast = useToast();
 
-  const data = useBlogData(post.setPostForm, showToast);
+  const data = useBlogData(post.setPostForm);
   const home = useHomeBlogSettings(showToast);
 
   // The item address already acted on, so that later list reloads do not open a form again.
@@ -80,11 +81,14 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
       <BlogManageHeader tab={tab} setTab={setTab} postCount={posts.length} categoryCount={categories.length} pendingCount={pendingCount} />
 
       {missing && <NotFoundNote what={missing} />}
+      {(tab === 'posts' || tab === 'categories') && data.categoriesError && (
+        <LoadError what="Blog categories" message={data.categoriesError} onRetry={data.retryCategories} />
+      )}
       {tab === 'posts' && (
         <BlogPostsTab post={post} data={data} saving={saving} showToast={showToast} actions={postActions} />
       )}
 
-      {tab === 'categories' && (
+      {tab === 'categories' && data.loaded.categories && (
         <BlogCategoriesTab
           headingRef={category.catHeadingRef}
           categories={categories} editCatId={category.editCatId}

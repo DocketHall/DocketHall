@@ -15,7 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
+import LoadError from '../../core/LoadError.jsx';
+import { useLoad } from '../../core/useLoad.js';
 import { publicFetch } from '../../core/publicFetch.js';
 import { PUBLIC_TABS } from '../../core/siteParts.js';
 import type { BrandingForm, SetField, SetForm } from './types.js';
@@ -34,15 +36,16 @@ interface HomeServiceCardsProps {
 /** Which service cards and tabs the public home page shows. */
 export default function HomeServiceCards({ form, setForm, setField }: HomeServiceCardsProps) {
   const [pages, setPages] = useState<[string, string][]>([]);
-  useEffect(() => {
-    // Only what modules add; the cards above are always listed.
-    publicFetch('/api/modules/public')
-      .then((d: { pages?: { id: string; label: string }[] } ) => setPages((d.pages || []).map((page): [string, string] => [page.id, page.label])))
-      .catch(() => {});
+  // Only what modules add; the cards above are always listed.
+  const loadPages = useCallback(async () => {
+    const d: { pages?: { id: string; label: string }[] } = await publicFetch('/api/modules/public');
+    setPages((d.pages || []).map((page): [string, string] => [page.id, page.label]));
   }, []);
+  const { loadError, reload } = useLoad(loadPages);
   const cards = [...SERVICE_CARDS, ...pages];
   return (
     <>
+    {loadError && <LoadError what="The cards that modules add" onRetry={reload} />}
     <div className="cluster-between gap-below">
       <h2 className="subheading flush-top flush">Public Home Page Service Cards</h2>
       <div className="cluster">

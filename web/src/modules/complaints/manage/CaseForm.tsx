@@ -16,6 +16,7 @@
  */
 
 import BusyButton from '../../../core/BusyButton.jsx';
+import type { useLoad } from '../../../core/useLoad.js';
 import RequiredMark from '../../../core/RequiredMark.jsx';
 import FormError from '../../../core/FormError.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
@@ -27,13 +28,13 @@ import type { useCaseActions } from './useCaseActions.js';
 import type { CodeSection, Complaint } from '../types.js';
 
 export default function CaseForm({
-  selected, editForm, setEditForm, codeSections, codeSectionsFailed, error, novOn, workOrdersOn, canDelete, showNov, setShowNov, actions,
+  selected, editForm, setEditForm, codeSections, codeLoad, error, novOn, workOrdersOn, canDelete, showNov, setShowNov, actions,
 }: {
   selected: Complaint;
   editForm: CaseEditForm;
   setEditForm: (form: CaseEditForm) => void;
   codeSections: CodeSection[];
-  codeSectionsFailed: boolean;
+  codeLoad: ReturnType<typeof useLoad>;
   error: unknown;
   novOn: boolean;
   workOrdersOn: boolean;
@@ -49,7 +50,7 @@ export default function CaseForm({
   const closing = isClosedStatus(editForm.status) && editForm.status !== selected.status;
   return (
     <form onSubmit={handleSaveCase} className="stack">
-      <CaseFields editForm={editForm} setEditForm={setEditForm} codeSections={codeSections} codeSectionsFailed={codeSectionsFailed} />
+      <CaseFields editForm={editForm} setEditForm={setEditForm} codeSections={codeSections} codeLoad={codeLoad} />
       {selected.linked_code_section && (
         <div className="surface box-pad small-text">
           <strong>Cited Code § {selected.linked_code_section.section_number} ({selected.linked_code_section.title}):</strong>{' '}

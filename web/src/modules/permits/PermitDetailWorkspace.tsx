@@ -17,6 +17,7 @@
 
 
 import React from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import { useFeature } from '../../core/features.js';
 import { useToast } from '../../core/toast.jsx';
 import { amountDue as amountDueOn } from './permitFees.js';
@@ -103,9 +104,7 @@ export default function PermitDetailWorkspace({ permit, me, isManager = false, i
       />
 
       {data.lookupFailures.length > 0 && (
-        <div role="alert" className="error-msg">
-          Could not load {data.lookupFailures.join(', ')}. Some choices may be missing; reload the page to try again.
-        </div>
+        <LoadError message={`Could not load ${data.lookupFailures.join(', ')}. Some choices may be missing.`} onRetry={data.retryLookups} />
       )}
 
       <FeeStrip

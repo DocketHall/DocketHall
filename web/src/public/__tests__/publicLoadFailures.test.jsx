@@ -16,11 +16,12 @@
  */
 
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { reply, serveFetch } from '../../test/fetch.js';
 import PermitsPublicTab from '../../modules/permits/PermitsPublicTab.jsx';
 import RecordsPublicTab from '../../modules/records/RecordsPublicTab.jsx';
+import PayBillsPublicTab from '../PayBillsPublicTab.jsx';
 import TransparencyPublicTab from '../transparency/TransparencyPublicTab.jsx';
 import ComplaintsPublicTab from '../../modules/complaints/ComplaintsPublicTab.jsx';
 import DirectoryPublicTab from '../../modules/communications/directory/DirectoryPublicTab.jsx';
@@ -51,4 +52,12 @@ describe('public lists that cannot be loaded', () => {
     expect(screen.getByRole('button', { name: 'Try Again' })).toBeInTheDocument();
     expect(screen.queryByText(/^No /)).not.toBeInTheDocument();
   });
+});
+
+it('says that online payment could not be loaded, and tries again', async () => {
+  render(<PayBillsPublicTab />);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Online payment could not be loaded.');
+  routes['GET /api/payments/config'] = () => reply({ enabled: true });
+  fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
 });

@@ -16,10 +16,12 @@
  */
 
 import React from 'react';
-import type { ReactNode } from 'react';
-import LiveStatus from '../../core/LiveStatus.jsx';
+import LoadError from './LoadError.jsx';
+import NotFoundNote from './NotFoundNote.jsx';
+import type { OpenedByAddress } from './useDetailFromUrl.js';
 
-/** Says that a part of the home page is missing, rather than leaving it out without a word. */
-export default function MissingPart({ children }: { children: ReactNode }) {
-  return <LiveStatus className="muted">{children} Reload the page to try again.</LiveStatus>;
+/** Why the record in the address is not open: there is none, or it could not be read. For what `useDetailFromUrl` returns. */
+export default function OpenProblem({ opened, what, hint }: { opened: OpenedByAddress; what: string; hint?: string }) {
+  if (opened.missing) return <NotFoundNote what={what} hint={hint} />;
+  return opened.failed ? <LoadError message={`That ${what} could not be opened: ${opened.failed}`} onRetry={opened.retry} /> : null;
 }

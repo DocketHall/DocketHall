@@ -16,6 +16,8 @@
  */
 
 import React from 'react';
+import OrdinancePresets from '../OrdinancePresets.jsx';
+import type { useOrdinancePresets } from '../useOrdinancePresets.js';
 import AddressPicker from '../../../core/AddressPicker.jsx';
 import { todayIso } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
@@ -33,7 +35,7 @@ type Filing = ReturnType<typeof useComplaintFiling>;
 /** Sends the reader to sign in or register, then back to `path`. */
 export type RequireAuth = (path: string, register: boolean, message: string) => void;
 
-function IncidentFields({ filing, presets, me }: { filing: Filing; presets: string[]; me?: Resident | null }) {
+function IncidentFields({ filing, ordinances, me }: { filing: Filing; ordinances: ReturnType<typeof useOrdinancePresets>; me?: Resident | null }) {
   const {
     conduct, setConduct, subjectProperty, setSubjectProperty, subjectPerson, setSubjectPerson,
     ordinance, setOrdinance, dateObserved, setDateObserved,
@@ -66,10 +68,8 @@ function IncidentFields({ filing, presets, me }: { filing: Filing; presets: stri
         <Field label="Ordinance Provision (if known)">
           <input className="input" name="ordinance_section" list="pub-ord-presets" maxLength={200} value={ordinance} onChange={(e) => setOrdinance(e.target.value)} />
         </Field>
-        <datalist id="pub-ord-presets">
-          {presets.map((o) => <option key={o} value={o} />)}
-        </datalist>
       </div>
+      <OrdinancePresets id="pub-ord-presets" ordinances={ordinances} />
       <LocationFields filing={filing} />
     </fieldset>
   );
@@ -150,11 +150,11 @@ function ComplainantFields({ filing, me }: { filing: Filing; me?: Resident | nul
 }
 
 /** `heading` is left out on a page that already has this title. */
-export default function ComplaintForm({ me, onRequireAuth, filing, presets, heading = 'File a Code Complaint' }: {
+export default function ComplaintForm({ me, onRequireAuth, filing, ordinances, heading = 'File a Code Complaint' }: {
   me?: Resident | null;
   onRequireAuth?: RequireAuth;
   filing: Filing;
-  presets: string[];
+  ordinances: ReturnType<typeof useOrdinancePresets>;
   heading?: string;
 }) {
   const {
@@ -176,7 +176,7 @@ export default function ComplaintForm({ me, onRequireAuth, filing, presets, head
           </>
         )}
       </p>
-      <IncidentFields filing={filing} presets={presets} me={me} />
+      <IncidentFields filing={filing} ordinances={ordinances} me={me} />
       <fieldset className="form-section">
         <legend>Photos or documents</legend>
         <Field label="Supporting Photos or Documents (optional)">

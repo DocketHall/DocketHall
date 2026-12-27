@@ -16,7 +16,7 @@
  */
 
 import React, { useState } from 'react';
-import type { SyntheticEvent } from 'react';
+import LoadError from './LoadError.jsx';
 import { api } from './api.js';
 
 const HEADINGS = { no_results: 'Searches that found nothing', unhelpful: 'Marked not helpful', helpful: 'Marked helpful' };
@@ -25,15 +25,14 @@ const HEADINGS = { no_results: 'Searches that found nothing', unhelpful: 'Marked
 export default function HelpFeedbackSummary() {
   const [rows, setRows] = useState<{ kind: string; subject: string; hits: number }[] | null>(null);
   const [error, setError] = useState('');
-  const load = (e: SyntheticEvent<HTMLDetailsElement>) => {
-    if (!e.currentTarget.open) return;
+  const load = () => {
     setError('');
     api('/api/docs/feedback').then((r) => setRows(Array.isArray(r) ? r : [])).catch((err: Error) => setError(err.message));
   };
   return (
-    <details className="help-no-print" onToggle={load}>
+    <details className="help-no-print" onToggle={(e) => { if (e.currentTarget.open) load(); }}>
       <summary>Reader feedback</summary>
-      {error && <p role="alert" className="error-msg">{error}</p>}
+      {error && <LoadError what="Reader feedback" message={error} onRetry={load} />}
       {rows && !rows.length && <p className="muted">No feedback yet.</p>}
       {Object.entries(HEADINGS).map(([kind, heading]) => {
         const list = (rows || []).filter((r) => r.kind === kind);

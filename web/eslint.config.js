@@ -130,6 +130,15 @@ const TRY_AGAIN = {
   message: 'Use LoadError from core/. It has the wording, and keeps the focus when the button goes away.',
 };
 
+/** A request that only reads: it has an address and nothing else. */
+const READ = 'CallExpression[callee.name=/^(api|publicFetch|fetchAllPages)$/][arguments.length=1]';
+const FAILED_LOAD = 'Use useLoad and LoadError from core/, so that the person sees what is missing and can try again. If nothing is lost by it: .catch(notNeeded(why)) from core/notNeeded.js.';
+const LOST_LOADS = [
+  { selector: `CallExpression[callee.property.name='catch']:has(${READ}) > ArrowFunctionExpression:matches([body.type='BlockStatement'][body.body.length=0], :has(CallExpression[callee.name='showToast']))`, message: FAILED_LOAD },
+  { selector: "CallExpression[callee.name='useEffect'] CallExpression[callee.property.name='catch'][callee.object.callee.name=/^(load|read|fetch)/] CallExpression[callee.name='showToast']", message: FAILED_LOAD },
+  { selector: ':matches(JSXText[value=/(reload|refresh) the page to try again/i], Literal[value=/(reload|refresh) the page to try again/i])', message: FAILED_LOAD },
+];
+
 const ASSISTANT = { selector: "Literal[value='dockethall:ai-action']", message: 'Use useAssistantChanges from core/assistantChanges.js.' };
 
 const FETCH = {
@@ -145,7 +154,7 @@ const LATE_CONTACT = {
 
 /** The files that own what the others may not write for themselves. */
 const OWNERS = ['src/core/contactPrefill.ts', 'src/core/{http,publicFetch}.ts', 'src/core/assistantChanges.ts', 'src/core/safeUrl.{js,ts}', 'src/core/{FilterChips,SearchForm,Tag,RequiredMark,TabList,LoadError}.tsx', 'src/core/shell/ViewTabs.tsx', 'src/core/{ModalHeader,ModalDialog,ConfirmDialog,ReauthDialog}.tsx'];
-const ONE_OWNER = [...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE, ...DIALOG_STATE, SPOKEN_CODE, ...SUBMIT_BUTTON, BADGE, ...REQUIRED_MARK, TABS, TRY_AGAIN, ASSISTANT, FETCH, LATE_CONTACT];
+const ONE_OWNER = [...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE, ...DIALOG_STATE, SPOKEN_CODE, ...SUBMIT_BUTTON, BADGE, ...REQUIRED_MARK, TABS, TRY_AGAIN, ...LOST_LOADS, ASSISTANT, FETCH, LATE_CONTACT];
 
 export default [
   { ignores: ['dist/**', 'node_modules/**', 'scripts/**'] },

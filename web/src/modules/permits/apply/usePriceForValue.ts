@@ -16,6 +16,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { notNeeded } from '../../../core/notNeeded.js';
 import { api } from '../../../core/api.js';
 import { projectValueProblem } from '../permitFees.js';
 import type { PermitType, PermitUse } from '../detailTypes.js';
@@ -35,7 +36,7 @@ export function usePriceForValue(type: PermitType | null | undefined, use: Permi
     const timer = setTimeout(() => {
       api<{ fee_text: string }>(url)
         .then((res) => { if (current) setPriced({ url, text: res.fee_text }); })
-        .catch(() => {}); // the summary keeps the general wording, and the fee is worked out when the application is sent
+        .catch(notNeeded('the summary keeps the general wording, and the fee is worked out when the application is sent'));
     }, WAIT_MS);
     return () => { current = false; clearTimeout(timer); };
   }, [url]);

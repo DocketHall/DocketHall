@@ -15,31 +15,44 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useLoad } from '../../../core/useLoad.js';
 import {
-  loadCatalog, loadHandoff, loadLinkCandidates, loadOwnContact, loadOwnContractor, loadRegisteredContractors,
+  loadCatalog, loadDraft, loadLinkCandidates, loadOwnContact, loadOwnContractor, loadRegisteredContractors, takeHandoff,
 } from './loadApplication.js';
 import { useLateContact } from '../../../core/contactPrefill.js';
-import type { Catalog, Me, ShowToast } from '../detailTypes.js';
+import type { Catalog, Me } from '../detailTypes.js';
 import type { ApplicationSetters } from './useApplicationFields.js';
 
 /** Loads the catalog and fills in whatever is already known about this application. */
-export function useLoadApplication({ initialTypeId, initialUseId, me, forSomeoneElse, contractorsOn, set, showToast }: {
+export function useLoadApplication({ initialTypeId, initialUseId, me, forSomeoneElse, contractorsOn, set }: {
   initialTypeId?: number | null; initialUseId?: number | null; me?: Me | null; forSomeoneElse: boolean;
-  contractorsOn: boolean; set: ApplicationSetters; showToast: ShowToast;
+  contractorsOn: boolean; set: ApplicationSetters;
 }) {
   const [catalog, setCatalog] = useState<Catalog>({ settings: {}, types: [], uses: [] });
+  const [draftId, setDraftId] = useState<number | null>(null);
+
+  const readCatalog = useCallback(
+    () => loadCatalog({ initialTypeId, initialUseId, setCatalog, set }), [initialTypeId, initialUseId, set],
+  );
+  const readPermits = useCallback(() => loadLinkCandidates(set), [set]);
+  const readContractors = useCallback(async () => { if (contractorsOn) await loadRegisteredContractors(set); }, [contractorsOn, set]);
+  const readDraft = useCallback(async () => { if (draftId) await loadDraft(draftId, set); }, [draftId, set]);
+  const loads: ({ what: string; meanwhile?: string } & ReturnType<typeof useLoad>)[] = [
+    { what: 'The application you were continuing', ...useLoad(readDraft) },
+    { what: 'Permit types', ...useLoad(readCatalog) },
+    { what: 'Your permits', meanwhile: 'None can be linked until then.', ...useLoad(readPermits) },
+    { what: 'Registered contractors', meanwhile: 'You can also enter the contractor by hand.', ...useLoad(readContractors) },
+  ];
 
   useEffect(() => {
-    loadCatalog({ initialTypeId, initialUseId, setCatalog, set, showToast });
-    loadLinkCandidates({ ...set, showToast });
-    if (contractorsOn) loadRegisteredContractors({ ...set, showToast });
     if (contractorsOn && !forSomeoneElse) loadOwnContractor(set);
     if (!forSomeoneElse) loadOwnContact(set);
-    loadHandoff({ set, showToast });
-  }, [initialTypeId, initialUseId, showToast, forSomeoneElse, contractorsOn, set]);
+    const handed = takeHandoff(set);
+    if (handed) setDraftId(handed);
+  }, [initialTypeId, initialUseId, forSomeoneElse, contractorsOn, set]);
 
   useLateContact(forSomeoneElse ? null : me, ({ email }) => set.setApplicantEmail((typed) => typed || email));
 
-  return catalog;
+  return { catalog, failed: loads.filter((l) => l.loadError) };
 }

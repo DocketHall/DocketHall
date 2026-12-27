@@ -54,7 +54,7 @@ export function useUtilityData() {
       const [batchList, billList, payCfg] = await Promise.all([
         api<StatementBatch[]>('/api/utilities/batches'),
         api<UtilityBill[]>(`/api/payments/bills?bill_type=utility&limit=${BILLS_LIMIT}`),
-        api<{ enabled?: boolean }>('/api/payments/config').catch(() => ({ enabled: false })),
+        api<{ enabled?: boolean }>('/api/payments/config'),
       ]);
       setBatches(Array.isArray(batchList) ? batchList : []);
       setBills(Array.isArray(billList) ? billList : []);

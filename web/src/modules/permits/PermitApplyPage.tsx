@@ -16,6 +16,7 @@
  */
 
 import React, { useMemo, useRef, type FormEvent } from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import { useFeature } from '../../core/features.js';
 import { hasPermission } from '../../core/api.js';
 import { loadKnownContact } from '../../core/contactPrefill.js';
@@ -98,8 +99,8 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
   const contractorsOn = useFeature('licensing', 'contractors');
   const contractorSeqRef = useRef(0);
   const showToast = useToast();
-  const catalog = useLoadApplication({
-    initialTypeId, initialUseId, me, forSomeoneElse, contractorsOn, set: setters, showToast,
+  const { catalog, failed } = useLoadApplication({
+    initialTypeId, initialUseId, me, forSomeoneElse, contractorsOn, set: setters,
   });
   const surveyNotice = useSurveyNotice(form.propertyAddress, form.parcelId);
   const { selectedType, selectedUse, availableUses, isAnnualLicense, isReq } = useSelection(catalog, form.typeId, form.useId);
@@ -122,6 +123,9 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
       {!form.checking && <ApplyIntro form={form} settings={catalog.settings} forSomeoneElse={forSomeoneElse} />}
       <ApplySteps form={form} isAnnualLicense={isAnnualLicense} documentsMissing={formMissingDocuments(form, selectedUse).length > 0} />
 
+      {failed.map(({ what, meanwhile, loadError, loading, reload }) => (
+        <LoadError key={what} what={what} message={loadError} busy={loading} onRetry={reload}>{meanwhile}</LoadError>
+      ))}
       <div className="permit-apply-layout">
       <div className="card flush-bottom">
         {!form.correcting && !form.checking && <ProjectFinder catalog={catalog} form={form} />}

@@ -14,7 +14,7 @@ describe('useCodeSections', () => {
   it('reports a server fault', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => reply({}, 500)));
     const { result } = renderHook(() => useCodeSections());
-    await waitFor(() => expect(result.current.codeSectionsFailed).toBe(true));
+    await waitFor(() => expect(result.current.codeLoad.loadError).not.toBe(''));
   });
 
   it('lists subsections after their section, told apart from it', async () => {
@@ -37,6 +37,7 @@ describe('useCodeSections', () => {
     vi.stubGlobal('fetch', vi.fn(async () => reply({}, 404)));
     const { result } = renderHook(() => useCodeSections());
     await act(async () => {});
-    expect(result.current).toEqual({ codeSections: [], codeSectionsFailed: false });
+    expect(result.current.codeSections).toEqual([]);
+    expect(result.current.codeLoad.loadError).toBe('');
   });
 });

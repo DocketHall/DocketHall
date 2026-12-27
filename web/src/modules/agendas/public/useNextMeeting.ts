@@ -4,6 +4,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { notNeeded } from '../../../core/notNeeded.js';
 import { publicFetch } from '../../../core/publicFetch.js';
 import { todayIso } from '../../../core/api.js';
 
@@ -43,7 +44,7 @@ export function useNextMeeting() {
           return;
         }
       }
-    })().catch(() => {}); // The calendar is off or unreachable: the published agendas still answer.
+    })().catch(notNeeded('the published agendas still answer when the calendar is off'));
     return () => { gone = true; };
   }, []);
   return meeting;

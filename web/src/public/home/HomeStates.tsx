@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import type { CatalogState, SelectTab } from '../types.js';
 
@@ -25,14 +26,11 @@ export function CatalogLoading() {
   );
 }
 
-export function CatalogEmpty({ catalogState }: { catalogState: CatalogState }) {
+export function CatalogEmpty({ catalogState, onRetry }: { catalogState: CatalogState; onRetry: () => void }) {
+  if (catalogState === 'error') return <LoadError what="City services" onRetry={onRetry} />;
   return (
     <div className="card">
-      <p className="muted flush" role={catalogState === 'error' ? 'alert' : undefined}>
-        {catalogState === 'error'
-          ? 'City services could not be loaded. Please refresh the page to try again.'
-          : 'No public modules are currently enabled. Please sign in to access administration.'}
-      </p>
+      <p className="muted flush">No public modules are currently enabled. Please sign in to access administration.</p>
     </div>
   );
 }

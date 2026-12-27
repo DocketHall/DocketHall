@@ -60,5 +60,5 @@ export function useReadiness() {
     }
   };
 
-  return { readiness, readinessErr, seedingDemo, seedDemo };
+  return { readiness, readinessErr, loadReadiness, seedingDemo, seedDemo };
 }

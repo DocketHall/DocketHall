@@ -151,10 +151,10 @@ function FloatingTools({ activeTab, enabledModules, publicFeatures }: {
     ));
 }
 
-function HomeContent(props: Omit<HomeContentProps, 'enabledModules'> & { enabledModules: string[] | null }) {
-  const { enabledModules, visibleTabs, catalogState, notFound, selectTab, setSearchOpen, activeTab } = props;
+function HomeContent(props: Omit<HomeContentProps, 'enabledModules'> & { enabledModules: string[] | null; reloadCatalog: () => void }) {
+  const { enabledModules, visibleTabs, catalogState, reloadCatalog, notFound, selectTab, setSearchOpen, activeTab } = props;
   if (enabledModules === null) return <CatalogLoading />;
-  if (visibleTabs.length === 0) return <CatalogEmpty catalogState={catalogState} />;
+  if (visibleTabs.length === 0) return <CatalogEmpty catalogState={catalogState} onRetry={reloadCatalog} />;
   if (notFound) return <PageNotFound selectTab={selectTab} setSearchOpen={setSearchOpen} />;
   const shown = { ...props, enabledModules };
   if (activeTab === 'overview') return <HomeOverview {...shown} />;

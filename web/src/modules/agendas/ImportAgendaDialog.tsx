@@ -133,7 +133,7 @@ export default function ImportAgendaDialog({ currentAgendaId, onClose, onImporte
         {listErr && <LoadError message={listErr} onRetry={loadList} />}
         {!listErr && !others.length && <p className="muted">Create another agenda first to import items from it.</p>}
         {loading && <LoadingSkeleton variant="table" label="Loading…" />}
-        {err && <p role="alert" className="error-msg">{err}</p>}
+        {err && <LoadError what="This agenda" message={err} onRetry={() => setReloads((n) => n + 1)} />}
         {source && !(source.items || []).length && <p className="muted">This agenda has no items.</p>}
         <ImportableSections items={source?.items} busy={busy} importHere={importHere} />
       </div>

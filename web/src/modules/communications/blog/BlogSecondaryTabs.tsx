@@ -366,7 +366,7 @@ type BlogSettingsTabProps = ReturnType<typeof useHomeBlogSettings> & {
 export function BlogSettingsTab({
   homeBlogEnabled, setHomeBlogEnabled, homeBlogCount, setHomeBlogCount,
   homeBlogStyle, setHomeBlogStyle, homeBlogPosition, setHomeBlogPosition,
-  homeBlogHeading, setHomeBlogHeading, savingHomeBlog, handleSaveHomeBlogSettings, formError, events,
+  homeBlogHeading, setHomeBlogHeading, savingHomeBlog, handleSaveHomeBlogSettings, formError, events, homeLoadError, reloadHomeBlog,
 }: BlogSettingsTabProps) {
   return (
         <>
@@ -376,6 +376,8 @@ export function BlogSettingsTab({
               Control whether recent blog entries appear on the public main page, how many entries to show, and how they are presented.
               Only categories with <strong>Show Posts on Portal Homepage Feed</strong> enabled appear on the main page.
             </p>
+            {/* Saving without the settings read would replace them with the usual ones. */}
+            {homeLoadError ? <LoadError what="These settings" onRetry={reloadHomeBlog} /> : (
             <form onSubmit={handleSaveHomeBlogSettings}>
               <FormError error={formError} />
               <label className="check-option strong gap-below">
@@ -437,6 +439,7 @@ export function BlogSettingsTab({
                 {savingHomeBlog ? 'Saving…' : 'Save Display Settings'}
               </BusyButton>
             </form>
+            )}
           </div>
 
           <ModuleNotificationsCard

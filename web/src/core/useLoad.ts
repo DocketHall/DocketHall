@@ -25,7 +25,7 @@ import { useCallback, useEffect, useState } from 'react';
  * @param options `quiet`: only the first load is `loading`, for screens that
  *   swap their content for a placeholder and must not do so each time they refresh.
  */
-export function useLoad(load: () => Promise<unknown>, fallback: string, { quiet = false }: { quiet?: boolean } = {}) {
+export function useLoad(load: () => Promise<unknown>, fallback = 'The city did not answer.', { quiet = false }: { quiet?: boolean } = {}) {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 

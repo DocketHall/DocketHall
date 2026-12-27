@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from 'react';
 import { publicFetch } from '../core/publicFetch.js';
+import { usePaymentConfig } from './usePaymentConfig.js';
 import { replaceUrl } from '../core/router.js';
 import { PAYMENT_NOT_APPLIED } from '../core/paymentMessages.js';
 
@@ -13,14 +14,11 @@ import { PAYMENT_NOT_APPLIED } from '../core/paymentMessages.js';
  * @param verify false where an enclosing page already looks the payment up
  */
 export function useCheckoutReturn(verify = true) {
-  const [paymentsEnabled, setPaymentsEnabled] = useState(false);
+  const config = usePaymentConfig();
   const [paymentChecks, setPaymentChecks] = useState(0);
   const [payMsg, setPayMsg] = useState({ text: '', isError: false });
 
   useEffect(() => {
-    publicFetch('/api/payments/config')
-      .then((d) => setPaymentsEnabled(Boolean(d?.enabled)))
-      .catch(() => {});
     const params = new URLSearchParams(window.location.search);
     const sid = params.get('session_id');
     if (verify && params.get('payment') === 'cancelled') {
@@ -46,5 +44,5 @@ export function useCheckoutReturn(verify = true) {
     }
   }, [verify]);
 
-  return { paymentsEnabled, paymentChecks, payMsg };
+  return { config, paymentsEnabled: config.paymentsEnabled, paymentChecks, payMsg };
 }

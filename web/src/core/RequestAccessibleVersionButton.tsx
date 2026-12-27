@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useId, useState } from 'react';
+import { notNeeded } from './notNeeded.js';
 import { publicFetch } from './publicFetch.js';
 import type { FormEvent } from 'react';
 import { api } from './api.js';
@@ -67,7 +68,7 @@ function useCityContact() {
     let active = true;
     publicFetch('/api/pdf/public/accessibility-contact')
       .then((d) => { if (active) setContact(d); })
-      .catch(() => {});
+      .catch(notNeeded('the form itself is the way to ask'));
     return () => { active = false; };
   }, []);
   return contact;

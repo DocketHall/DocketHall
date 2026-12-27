@@ -31,6 +31,8 @@ import type { UserPayload } from '../core/types.js';
 import BillResults from './payBills/BillResults.jsx';
 import ContestCitation from './payBills/ContestCitation.jsx';
 import { keepProofForReturn, takeProofForReturn } from './payBills/payReturn.js';
+import PaymentConfigError from './PaymentConfigError.jsx';
+import { usePaymentConfig } from './usePaymentConfig.js';
 import { useOpenedAddress } from './payBills/useOpenedAddress.js';
 import type { PublicBill } from './payBills/types.js';
 import type { PublicFeatures } from './types.js';
@@ -106,7 +108,8 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
     showBills(found, ref, detail);
   };
 
-  const { paymentsEnabled, externalPaymentUrl } = useOpenedAddress({ openNamedBill, setPayMsg, setPayErr });
+  useOpenedAddress({ openNamedBill, setPayMsg, setPayErr });
+  const config = usePaymentConfig();
 
   const lookup = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -184,6 +187,7 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
         </SentConfirmation>
       )}
       {payErr && <div className="error-msg gap-below" role="alert">{payErr}</div>}
+      <PaymentConfigError config={config} />
       <form data-no-unsaved onSubmit={lookup} className="form-stack gap-below">
         <div className="field-row">
           <Field label="Account # or Reference / Citation #" hint="Printed on your bill or citation." required>
@@ -211,8 +215,8 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
           proofFor={proofFor}
           me={me}
           canContest={canContest}
-          paymentsEnabled={paymentsEnabled}
-          externalPaymentUrl={externalPaymentUrl}
+          paymentsEnabled={config.paymentsEnabled}
+          externalPaymentUrl={config.externalPaymentUrl}
           payingId={payingId}
           onPay={startPay}
           onContest={setContestBill}

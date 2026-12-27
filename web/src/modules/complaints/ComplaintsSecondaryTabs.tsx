@@ -17,6 +17,7 @@
 
 
 import React, { useState } from 'react';
+import OrdinancePresets from './OrdinancePresets.jsx';
 import RequiredMark from '../../core/RequiredMark.jsx';
 import Tag from '../../core/Tag.jsx';
 import { withTold } from '../../core/mailStatus.js';
@@ -229,7 +230,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
   saving: boolean;
   error: unknown;
 }) {
-  const presets = useOrdinancePresets();
+  const ordinances = useOrdinancePresets();
   return (
         <form className="card stack" onSubmit={handleLogOral}>
           <h2 className="flush">Log Oral, Anonymous, or Written Complaint</h2>
@@ -281,11 +282,9 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
                 value={oralForm.ordinance_section}
                 onChange={(e) => setOralForm({ ...oralForm, ordinance_section: e.target.value })}
               />
-              <datalist id="staff-ordinance-presets">
-                {presets.map((o) => <option key={o} value={o} />)}
-              </datalist>
             </label>
           </div>
+          <OrdinancePresets id="staff-ordinance-presets" ordinances={ordinances} />
           <label>
             <div className="muted small-text">Conduct Description<RequiredMark /></div>
             <textarea

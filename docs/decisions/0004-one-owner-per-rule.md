@@ -103,7 +103,7 @@ A rule is written once, on the server where that is possible, and everything els
 | The kinds of short message at the edge of the screen | `ToastKind` in `web/src/core/toast.tsx` |
 | How a form says that a field must be filled in | `web/src/core/RequiredMark.tsx`, which `core/Field.tsx` puts there with `required` |
 | The tabs above a page's sections | `web/src/core/TabList.tsx` |
-| A list or page that could not be loaded, and trying again | `web/src/core/LoadError.tsx` |
+| A list or page that could not be loaded, and trying again | `web/src/core/LoadError.tsx`, with `core/useLoad.ts` to load, `core/OpenProblem.tsx` for the record in the address, and `core/notNeeded.ts` where nothing is lost |
 | Loading a screen again after the assistant changed something | `web/src/core/assistantChanges.ts` |
 | Asking the server from a page that anyone may open | `web/src/core/publicFetch.ts` |
 | A register that staff keep (contractors, rental and fire programs) | `web/src/modules/permits/useRegister.ts` |

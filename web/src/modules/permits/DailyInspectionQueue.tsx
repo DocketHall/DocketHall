@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import Tag from '../../core/Tag.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
@@ -25,14 +26,18 @@ import type { ScheduledInspection } from './types.js';
 /** The scheduled inspections across all permits. */
 interface DailyInspectionQueueProps {
   inspQueue?: ScheduledInspection[] | null;
+  loadError: string;
+  onRetry: () => unknown;
   onOpen: (permitId: number) => void;
 }
 
-export default function DailyInspectionQueue({ inspQueue, onOpen }: DailyInspectionQueueProps) {
+export default function DailyInspectionQueue({ inspQueue, loadError, onRetry, onOpen }: DailyInspectionQueueProps) {
   return (
     <div className="card">
       <h2>Daily Inspection Queue (Scheduled)</h2>
-      {!inspQueue ? (
+      {loadError ? (
+        <LoadError what="Scheduled inspections" message={loadError} onRetry={onRetry} />
+      ) : !inspQueue ? (
         <p role="status" className="muted">Loading scheduled inspections…</p>
       ) : !inspQueue.length ? (
         <EmptyState>No scheduled inspections in the queue.</EmptyState>

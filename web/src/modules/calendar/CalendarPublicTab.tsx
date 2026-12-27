@@ -25,6 +25,7 @@ import { useReservationLookup } from './public/useReservationLookup.js';
 import BrowseRentalsCard from './public/BrowseRentalsCard.jsx';
 import PaymentNotice from './public/PaymentNotice.jsx';
 import { useCheckoutReturn } from '../../public/useCheckoutReturn.js';
+import PaymentConfigError from '../../public/PaymentConfigError.jsx';
 import ProgramsPublicSection from './ProgramsPublicSection.jsx';
 
 /**
@@ -45,7 +46,7 @@ export default function CalendarPublicTab({
 }) {
   const single = mode === 'facility';
   const [busy, setBusy] = useState(false);
-  const { paymentsEnabled, payMsg } = useCheckoutReturn(!single);
+  const { config, paymentsEnabled, payMsg } = useCheckoutReturn(!single);
   const calendar = useCalendarData({ single, facilityId, day });
   const lookup = useReservationLookup(setBusy);
   const request = useReservationForm({ me, calendar, busy, setBusy, paymentsEnabled, setResLookupNum: lookup.setNumber });
@@ -54,6 +55,7 @@ export default function CalendarPublicTab({
   return (
     <div className="stack-lg">
       <PaymentNotice payMsg={payMsg} />
+      {mode !== 'calendar' && <PaymentConfigError config={config} />}
       {!single && <CalendarCard calendar={calendar} features={features} />}
 
       {mode === 'calendar' && onBrowseRentals && <BrowseRentalsCard onBrowseRentals={onBrowseRentals} />}

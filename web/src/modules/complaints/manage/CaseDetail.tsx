@@ -16,6 +16,7 @@
  */
 
 import CaseDocuments from './CaseDocuments.jsx';
+import type { useLoad } from '../../../core/useLoad.js';
 import CaseForm from './CaseForm.jsx';
 import CaseMessages from './CaseMessages.jsx';
 import CaseReinspections from './CaseReinspections.jsx';
@@ -32,7 +33,7 @@ import type { CodeSection } from '../types.js';
 /** The open case panel beside the queue. Its drafts and busy flags live in the page. */
 export default function CaseDetail({
   selection, drafts, caseActions, documentActions, entryActions,
-  codeSections, codeSectionsFailed, novOn, workOrdersOn, canDelete, canViewPrivate, headingRef, onClose,
+  codeSections, codeLoad, novOn, workOrdersOn, canDelete, canViewPrivate, headingRef, onClose,
 }: {
   selection: ReturnType<typeof useCaseSelection>;
   drafts: ReturnType<typeof useCaseDrafts>;
@@ -40,7 +41,7 @@ export default function CaseDetail({
   documentActions: ReturnType<typeof useDocumentActions>;
   entryActions: ReturnType<typeof useCaseEntryActions>;
   codeSections: CodeSection[];
-  codeSectionsFailed: boolean;
+  codeLoad: ReturnType<typeof useLoad>;
   novOn: boolean;
   workOrdersOn: boolean;
   canDelete: boolean;
@@ -62,7 +63,7 @@ export default function CaseDetail({
         editForm={editForm}
         setEditForm={setEditForm}
         codeSections={codeSections}
-        codeSectionsFailed={codeSectionsFailed}
+        codeLoad={codeLoad}
         error={errors.case}
         novOn={novOn}
         workOrdersOn={workOrdersOn}

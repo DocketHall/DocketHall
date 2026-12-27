@@ -36,7 +36,7 @@ import type { Ref } from 'react';
 import type { Complaint, ComplaintDocument } from './types.js';
 import StatusBadge from '../../core/StatusBadge.jsx';
 import { inWords, wordChoices } from '../../core/words.js';
-import NotFoundNote from '../../core/NotFoundNote.jsx';
+import OpenProblem from '../../core/OpenProblem.jsx';
 import { SEARCH_LENGTH } from '../../core/searchWords.js';
 
 const LOG_PAGE_SIZE = 100;
@@ -267,7 +267,7 @@ export default function ComplaintLogPage({ initialId = null }: { initialId?: num
     setSelected((prev) => (prev ? items.find((r) => r.id === prev.id) || prev : null));
   }, [items]);
 
-  const missing = useDetailFromUrl({
+  const opened = useDetailFromUrl({
     initialId,
     selectedId: selected?.id,
     items,
@@ -275,7 +275,6 @@ export default function ComplaintLogPage({ initialId = null }: { initialId?: num
     onOpen: (c) => selectCase(c, false),
     onClose: () => setSelected(null),
     fetchOne: () => Promise.reject(Object.assign(new Error(), { status: 404 })), // the log has no request for one entry
-    onError: () => {},
   });
 
   return (
@@ -288,7 +287,7 @@ export default function ComplaintLogPage({ initialId = null }: { initialId?: num
         </p>
       </div>
 
-      {missing && <NotFoundNote what="complaint" hint="It may be older than the entries listed here. Search for its number." />}
+      <OpenProblem opened={opened} what="complaint" hint="It may be older than the entries listed here. Search for its number." />
       <LogFilters q={q} setQ={setQ} statusFilter={statusFilter} setStatusFilter={setStatusFilter} />
 
       <div className={`split-detail-layout${selected ? '' : ' single'}`}>

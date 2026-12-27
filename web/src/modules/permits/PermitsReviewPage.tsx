@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLoad } from '../../core/useLoad.js';
 import { useAssistantChanges } from '../../core/assistantChanges.js';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
@@ -74,29 +75,26 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
     }
   }, []);
 
-  const loadParcels = useCallback(async (q = '') => {
+  const readParcels = useCallback(async () => {
+    if (!showParcels) return;
     const seq = ++parcelSeqRef.current;
-    const list = await api<Parcel[]>(`/api/permits/parcels?q=${encodeURIComponent(q)}`);
+    const list = await api<Parcel[]>(`/api/permits/parcels?q=${encodeURIComponent(parcelQuery)}`);
     if (seq === parcelSeqRef.current) setParcels(Array.isArray(list) ? list : []);
-  }, []);
+  }, [showParcels, parcelQuery]);
+  const { loadError: parcelsError, reload: loadParcels } = useLoad(readParcels, 'Saved parcels could not be loaded.');
+
+  const readQueue = useCallback(async () => {
+    if (!showInspQueue) return;
+    const rows = await fetchAllPages<ScheduledInspection>('/api/permits/inspections/queue?result=scheduled', { firstPageBare: true });
+    setInspQueue(Array.isArray(rows) ? rows : []);
+  }, [showInspQueue]);
+  const { loadError: queueError, reload: loadQueue } = useLoad(readQueue, 'Scheduled inspections could not be loaded.');
 
   useEffect(() => {
     loadAll();
   }, [loadAll]);
 
   useAssistantChanges(loadAll);
-
-  useEffect(() => {
-    if (showParcels) loadParcels(parcelQuery).catch((e) => showToast(e.message, 'error'));
-  }, [showParcels, parcelQuery, loadParcels, showToast]);
-
-  useEffect(() => {
-    if (showInspQueue) {
-      fetchAllPages<ScheduledInspection>('/api/permits/inspections/queue?result=scheduled', { firstPageBare: true })
-        .then((rows) => setInspQueue(Array.isArray(rows) ? rows : []))
-        .catch((e) => showToast(e.message, 'error'));
-    }
-  }, [showInspQueue, showToast]);
 
 
   const filtered = useMemo(() => filterPermits(permits, statusFilter, search, me), [permits, statusFilter, search, me]);
@@ -154,12 +152,12 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
       </div>
 
       {loaded && !loadError && Boolean(selectedId) && <NotFoundNote what="permit" />}
-      {showInspQueue && <DailyInspectionQueue inspQueue={inspQueue} onOpen={setSelectedId} />}
+      {showInspQueue && <DailyInspectionQueue inspQueue={inspQueue} loadError={queueError} onRetry={loadQueue} onOpen={setSelectedId} />}
 
       {showParcels && (
         <ParcelDirectory
           newParcel={newParcel} setNewParcel={setNewParcel} busy={busy} setBusy={setBusy} parcelError={parcelError} setParcelError={setParcelError}
-          parcels={parcels} parcelQuery={parcelQuery} setParcelQuery={setParcelQuery} loadParcels={loadParcels}
+          parcels={parcels} parcelQuery={parcelQuery} setParcelQuery={setParcelQuery} loadParcels={loadParcels} loadError={parcelsError}
         />
       )}
 

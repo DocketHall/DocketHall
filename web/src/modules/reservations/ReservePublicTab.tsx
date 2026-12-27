@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { publicFetch } from '../../core/publicFetch.js';
 import { anyOf, useModuleRentals } from './moduleRentals.js';
 import { useCheckoutReturn } from '../../public/useCheckoutReturn.js';
+import PaymentConfigError from '../../public/PaymentConfigError.jsx';
 import ReserveIndex from './ReserveIndex.jsx';
 import ReserveItem from './ReserveItem.jsx';
 import type { CSSProperties } from 'react';
@@ -58,7 +59,7 @@ export default function ReservePublicTab({ me = null, features = {}, modules = [
   onSelect: (slug: string) => void;
   onTitle?: (title: string) => void;
 }) {
-  const { paymentsEnabled, paymentChecks, payMsg } = useCheckoutReturn();
+  const { config, paymentsEnabled, paymentChecks, payMsg } = useCheckoutReturn();
   const facilities = useOffered(features.reservations !== false, '/api/calendar/facilities/public', pickFacilities);
   const rentals = useModuleRentals(modules);
   const programs = useOffered(features.programs !== false, '/api/calendar/programs/public', pickPrograms);
@@ -79,6 +80,7 @@ export default function ReservePublicTab({ me = null, features = {}, modules = [
 
   return (
     <div style={column}>
+      {slug && <PaymentConfigError config={config} />}
       {!slug ? (
         <ReserveIndex banner={banner} facilities={facilities} programs={programs} rentals={rentals} onSelect={onSelect} />
       ) : (

@@ -26,10 +26,10 @@ interface OnboardingTabProps {
 }
 
 export default function OnboardingTab({ checklist, isAdmin }: OnboardingTabProps) {
-  const { readiness, readinessErr, seedingDemo, seedDemo } = checklist;
+  const { readiness, readinessErr, loadReadiness, seedingDemo, seedDemo } = checklist;
   return (
   <div className="stack-lg">
-      <ReadinessCard readiness={readiness} readinessErr={readinessErr} />
+      <ReadinessCard readiness={readiness} readinessErr={readinessErr} onRetry={loadReadiness} />
 
 {isAdmin && <div className="card flush">
   <h2>One-Click Demo / Sample City Data</h2>
