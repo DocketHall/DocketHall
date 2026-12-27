@@ -46,9 +46,10 @@ def add(admin, permit, kind, dollars):
 
 
 def only(sent, applicant):
-    (mail,) = to(sent, applicant.user["email"])
+    mails = to(sent, applicant.user["email"])
+    assert len(mails) == 1, [mail["subject"] for mail in mails]
     sent.clear()
-    return mail
+    return mails[0]
 
 
 @pytest.mark.parametrize(("first", "kind", "subject", "words"), [

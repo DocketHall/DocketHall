@@ -70,7 +70,7 @@ def test_adding_a_file_is_recorded(admin_client, complaint):
     ok(attach(admin_client, complaint))
     assert audits("complaints.document") == [("admin", "complaints.document_uploaded", "complaints", str(complaint["id"]))]
     assert sql("SELECT actor_username, note FROM complaint_activity_log WHERE action = 'document_uploaded'") == (
-        "admin", "Uploaded evidence: note.txt")
+        "admin", "Uploaded evidence / photo: note.txt")
 
 
 @pytest.fixture()
