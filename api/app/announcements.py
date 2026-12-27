@@ -66,7 +66,8 @@ def ask_to_publish(
         when = f"It is published on {date_and_time(goes_out.astimezone(city_timezone(conn)))}. {_PUBLIC}"
     return ask_first(
         "publish", f"{verb} {name}?", because=[*because, when, told if emails else ""],
-        button=f"{verb} and Email" if emails and first else verb, reason=reason,
+        # Somebody may sign up before a scheduled one goes out.
+        button=f"{verb} and Email" if emails and first and (goes_out or count_recipients(conn, topic)) else verb, reason=reason,
     )
 
 

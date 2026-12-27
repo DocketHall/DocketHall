@@ -23,6 +23,7 @@ import os
 import unittest
 import uuid
 from contextlib import contextmanager
+from datetime import date, timedelta
 from types import SimpleNamespace
 from unittest import mock
 from unittest.mock import MagicMock, patch
@@ -271,7 +272,7 @@ def test_multi_tenant_city_a_cannot_read_city_b_data_or_files_and_writes_are_aud
         # City B creates and finalizes an agenda
         ag_b = client_b.post(
             "/api/agendas",
-            json={"title": f"City B Council {suffix}", "body": "City Council", "meeting_date": "2026-12-30"},
+            json={"title": f"City B Council {suffix}", "body": "City Council", "meeting_date": str(date.today() + timedelta(days=60))},
         )
         assert ag_b.status_code == 201, ag_b.text
         ag_b_id = ag_b.json()["id"]

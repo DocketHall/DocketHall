@@ -69,7 +69,9 @@ def _short_notice(conn: Conn, agenda: Row | dict, posted: datetime) -> str:
     left = (starts - posted).total_seconds() / 3600
     if left >= hours:
         return ""
-    when = "is over" if left < 0 else f"starts {int(left)} hour(s) after that"
+    whole = int(left)
+    after = "less than an hour" if whole < 1 else "1 hour" if whole == 1 else f"{whole} hours"
+    when = "is over" if left < 0 else f"starts {after} after this is posted"
     return f"The meeting {when}, and the city posts agendas at least {hours} hours before."
 
 

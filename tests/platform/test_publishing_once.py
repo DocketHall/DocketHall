@@ -49,6 +49,13 @@ def _agenda(admin):
     return f"/api/agendas/{make_agenda(admin)['id']}", {"status": "Finalized Agendas"}, {"status": "In-Progress Agendas"}
 
 
+def test_the_button_does_not_promise_an_email_that_nobody_gets(admin_client, sent):
+    sql("DELETE FROM public_subscriptions")
+    url, publish, _ = _notice(admin_client)
+    asked = question(admin_client.patch(url, json=publish))
+    assert asked["button"] == "Publish" and asked["because"][-1].startswith("This emails nobody now")
+
+
 @pytest.mark.parametrize(("topic", "draft"), [("notices", _notice), ("blog", _post), ("records", _record), ("agendas", _agenda)])
 def test_publishing_again_emails_nobody(admin_client, sent, topic, draft):
     reader = subscribe(topic)

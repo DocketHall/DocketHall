@@ -155,7 +155,8 @@ def test_less_notice_than_promised_needs_a_reason_while_the_meeting_is_to_come(a
 
 
 @pytest.mark.parametrize(("promised", "before", "said"), [
-    (72, 72, ""), (72, 71.5, "The meeting starts 71 hour(s) after that"), (72, 0, "The meeting starts 0 hour(s) after that"),
+    (72, 72, ""), (72, 71.5, "The meeting starts 71 hours after this is posted"), (72, 1.5, "The meeting starts 1 hour after this is posted"),
+    (72, 0, "The meeting starts less than an hour after this is posted"),
     (72, -1, "The meeting is over"), (0, -1, ""),
 ])
 def test_notice_is_counted_to_the_start_of_the_meeting(admin_client, promised, before, said):
