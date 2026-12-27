@@ -125,7 +125,7 @@ def add_visit(complaint_id: int, body: ReinspectionIn, user: dict) -> dict:
         )
         record_audit(
             user["username"],
-            "complaint.reinspection_added",
+            "complaints.reinspection_added",
             "complaints",
             str(complaint_id),
             f"Added reinspection ({outcome}) on {in_words(visit_date)}",

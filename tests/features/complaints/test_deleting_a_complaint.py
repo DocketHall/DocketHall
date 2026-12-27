@@ -33,7 +33,7 @@ def test_a_deleted_complaint_takes_its_files_and_messages_with_it(admin_client):
     assert admin_client.get(url).status_code == admin_client.delete(url).status_code == 404
     assert sql("SELECT count(*) FROM complaint_documents WHERE complaint_id = %s", gone["id"]) == (0,)
     assert ok(admin_client.get(f"/api/complaints/{kept['id']}"))["id"] == kept["id"]
-    assert audits("complaint.deleted") == [("admin", "complaint.deleted", "complaints", gone["complaint_number"])]
+    assert audits("complaints.deleted") == [("admin", "complaints.deleted", "complaints", gone["complaint_number"])]
 
 
 def test_a_complaint_with_confidential_files_is_deleted_only_by_someone_who_may_see_them(admin_client, api_app):

@@ -52,7 +52,7 @@ def list_contacts(_: dict = Depends(require_permission("directory.manage"))):
 def create_contact(body: ContactIn, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Creating directory contacts")
     contact = entries.add_contact(body)
-    record_audit(user["username"], "directory.contact_create", "directory_contact", contact["id"], contact["name"])
+    record_audit(user["username"], "directory.contact_create", "city_directory_entries", contact["id"], contact["name"])
     return contact
 
 
@@ -60,7 +60,7 @@ def create_contact(body: ContactIn, user: dict = Depends(require_permission("dir
 def update_contact(contact_id: int, body: ContactPatch, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Updating directory contacts")
     contact = entries.change_contact(contact_id, body)
-    record_audit(user["username"], "directory.contact_update", "directory_contact", contact_id, f"Updated contact #{contact_id}")
+    record_audit(user["username"], "directory.contact_update", "city_directory_entries", contact_id, f"Updated contact #{contact_id}")
     return contact
 
 
@@ -68,7 +68,7 @@ def update_contact(contact_id: int, body: ContactPatch, user: dict = Depends(req
 def delete_contact(contact_id: int, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Deleting directory contacts")
     name = entries.remove_contact(contact_id)
-    record_audit(user["username"], "directory.contact_delete", "directory_contact", contact_id, f"Deleted contact #{contact_id}: {name}")
+    record_audit(user["username"], "directory.contact_delete", "city_directory_entries", contact_id, f"Deleted contact #{contact_id}: {name}")
     return {"deleted": True, "id": contact_id}
 
 
@@ -81,7 +81,7 @@ def list_faqs(_: dict = Depends(require_permission("directory.manage"))):
 def create_faq(body: FaqIn, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Creating FAQs")
     faq = entries.add_faq(body)
-    record_audit(user["username"], "directory.faq_create", "directory_faq", faq["id"], faq["question"][:80])
+    record_audit(user["username"], "directory.faq_create", "city_faqs", faq["id"], faq["question"][:80])
     return faq
 
 
@@ -89,7 +89,7 @@ def create_faq(body: FaqIn, user: dict = Depends(require_permission("directory.m
 def update_faq(faq_id: int, body: FaqPatch, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Updating FAQs")
     faq = entries.change_faq(faq_id, body)
-    record_audit(user["username"], "directory.faq_update", "directory_faq", faq_id, f"Updated FAQ #{faq_id}")
+    record_audit(user["username"], "directory.faq_update", "city_faqs", faq_id, f"Updated FAQ #{faq_id}")
     return faq
 
 
@@ -97,7 +97,7 @@ def update_faq(faq_id: int, body: FaqPatch, user: dict = Depends(require_permiss
 def delete_faq(faq_id: int, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Deleting FAQs")
     entries.remove_faq(faq_id)
-    record_audit(user["username"], "directory.faq_delete", "directory_faq", faq_id, f"Deleted FAQ #{faq_id}")
+    record_audit(user["username"], "directory.faq_delete", "city_faqs", faq_id, f"Deleted FAQ #{faq_id}")
     return {"deleted": True, "id": faq_id}
 
 

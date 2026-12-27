@@ -19,7 +19,6 @@ from typing import Literal
 from fastapi import APIRouter, Depends, File, UploadFile
 from pydantic import BaseModel, Field
 
-from .audit import record_audit
 from .auth.config import require_not_demo_mode
 from .auth.sessions import require_permission
 from .branding_models import BrandingOut
@@ -81,9 +80,8 @@ async def upload_branding_logo(
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("settings.manage")),
 ):
-    res = await images.upload_preferences_logo(file=file, _=user)
-    record_audit(user["username"], "branding.logo_uploaded", "agenda_preferences", 1, "Uploaded site branding logo")
-    return res
+    # audit-exempt: site_settings/images.py records it with the change
+    return await images.upload_preferences_logo(file=file, _=user)
 
 
 @router.delete("/logo")
@@ -91,9 +89,8 @@ def delete_branding_logo(
     user: dict = Depends(require_permission("settings.manage")),
 ):
     require_not_demo_mode("Deleting branding logo")
-    res = images.delete_preferences_logo(user)
-    record_audit(user["username"], "branding.logo_deleted", "agenda_preferences", 1, "Deleted site branding logo")
-    return res
+    # audit-exempt: site_settings/images.py records it with the change
+    return images.delete_preferences_logo(user)
 
 
 @router.get("/hero")
@@ -106,9 +103,8 @@ async def upload_branding_hero(
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("settings.manage")),
 ):
-    res = await images.upload_preferences_hero(file=file, _=user)
-    record_audit(user["username"], "branding.hero_uploaded", "agenda_preferences", 1, "Uploaded site branding hero image")
-    return res
+    # audit-exempt: site_settings/images.py records it with the change
+    return await images.upload_preferences_hero(file=file, _=user)
 
 
 @router.delete("/hero")
@@ -116,6 +112,5 @@ def delete_branding_hero(
     user: dict = Depends(require_permission("settings.manage")),
 ):
     require_not_demo_mode("Deleting branding hero image")
-    res = images.delete_preferences_hero(user)
-    record_audit(user["username"], "branding.hero_deleted", "agenda_preferences", 1, "Deleted site branding hero image")
-    return res
+    # audit-exempt: site_settings/images.py records it with the change
+    return images.delete_preferences_hero(user)

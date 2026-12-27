@@ -368,7 +368,7 @@ def update_directory_entry_tool(call: ToolCall) -> ToolResult:
     row = directory_queries.update_contact(conn, matches[0]["id"], changes, "id, name") if matches else None
     if not row:
         return {"ok": False, "error": "Directory contact not found"}, None
-    audit.record_audit(username, "directory.updated", "city_directory_entries", row["id"], f"Updated directory contact '{row['name']}' via AI assistant", conn=conn)
+    audit.record_audit(username, "directory.contact_update", "city_directory_entries", row["id"], f"Updated directory contact '{row['name']}' via AI assistant", conn=conn)
     return (
         {"ok": True, "entry_id": row["id"], "name": row["name"]},
         {"tool": name, "summary": f"Updated directory contact '{row['name']}'", "route": "/app/directory-manage"},
@@ -398,7 +398,7 @@ def update_faq_tool(call: ToolCall) -> ToolResult:
     row = directory_queries.update_faq(conn, fid, changes, "id, question")
     if not row:
         return {"ok": False, "error": f"FAQ #{fid} not found"}, None
-    audit.record_audit(username, "faq.updated", "city_faqs", row["id"], f"Updated FAQ #{row['id']} via AI assistant", conn=conn)
+    audit.record_audit(username, "directory.faq_update", "city_faqs", row["id"], f"Updated FAQ #{row['id']} via AI assistant", conn=conn)
     return (
         {"ok": True, "faq_id": row["id"], "question": row["question"]},
         {"tool": name, "summary": f"Updated FAQ #{row['id']}", "route": "/app/directory-manage"},
@@ -453,7 +453,7 @@ def update_form_tool(call: ToolCall) -> ToolResult:
     row = form_queries.update_form(conn, where, changes, "id, slug, title")
     if not row:
         return {"ok": False, "error": "Form not found"}, None
-    audit.record_audit(username, "form.updated", "city_forms", row["id"], f"Updated form '{row['title']}' via AI assistant", conn=conn)
+    audit.record_audit(username, "form.update", "city_forms", row["id"], f"Updated form '{row['title']}' via AI assistant", conn=conn)
     return (
         {"ok": True, "form_id": row["id"], "slug": row["slug"], "title": row["title"]},
         {"tool": name, "summary": f"Updated form '{row['title']}' (#{row['id']})", "route": "/app/forms-manage"},

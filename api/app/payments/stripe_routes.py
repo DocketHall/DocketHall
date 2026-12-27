@@ -191,7 +191,7 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
             "last_status": new_status,
             "updated_by": admin["username"],
         })
-        record_audit(admin["username"], "integrations.stripe_update", "integration", "stripe", f"Updated Stripe configuration (enabled={new_enabled})", conn=conn)
+        record_audit(admin["username"], "integrations.stripe_update", "core_integrations", "stripe", f"Updated Stripe configuration (enabled={new_enabled})", conn=conn)
         return load_stripe_row(conn)
 
 

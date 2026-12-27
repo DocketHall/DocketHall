@@ -147,7 +147,7 @@ def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depen
             }),
             "updated_by": admin["username"],
         })
-    record_audit(admin["username"], "integrations.o365_update", "integration", _PROVIDER_KEY, f"Updated M365 SSO (enabled={body.enabled})")
+    record_audit(admin["username"], "integrations.o365_update", "core_integrations", _PROVIDER_KEY, f"Updated M365 SSO (enabled={body.enabled})")
     return get_o365_config(request, admin)
 
 
@@ -156,7 +156,7 @@ def delete_o365_config(admin: dict = Depends(require_admin_recent_reauth)):
     require_not_demo_mode("Removing Microsoft 365 SSO configuration")
     with pool.connection() as conn:
         delete_provider(conn, _PROVIDER_KEY)
-    record_audit(admin["username"], "integrations.o365_delete", "integration", _PROVIDER_KEY, "Removed Microsoft 365 SSO configuration")
+    record_audit(admin["username"], "integrations.o365_delete", "core_integrations", _PROVIDER_KEY, "Removed Microsoft 365 SSO configuration")
     return {"deleted": True}
 
 
@@ -514,7 +514,7 @@ def o365_login_callback(
         _retire_temporary_password(conn, row["id"])
         session_token = _start_o365_session(conn, row["id"], claims)
         conn.execute("UPDATE users SET last_login_at = now() WHERE id = %s", (row["id"],))
-        record_audit(row["username"], "auth.login_o365", "user", str(row["id"]), f"Microsoft 365 SSO login ({who.email})", conn=conn)
+        record_audit(row["username"], "auth.login_o365", "users", str(row["id"]), f"Microsoft 365 SSO login ({who.email})", conn=conn)
 
     resp = _o365_redirect(entry["next"])
     resp.set_cookie(

@@ -411,7 +411,7 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
                 if checked.moved:
                     side = (OUTSIDE if checked.calc["outside_city"] else INSIDE).lower()
                     record_audit(
-                        username, "utilities.update_account", "utility_account", checked.account_number,
+                        username, "utilities.update_account", "utility_accounts", checked.account_number,
                         f"Import {batch_id}: utility account {checked.account_number} is now {side}", conn=conn,
                     )
 

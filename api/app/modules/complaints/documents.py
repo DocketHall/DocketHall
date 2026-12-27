@@ -155,7 +155,7 @@ def _record(complaint_id: int, sender: Sender, document: dict) -> dict:
         )
         record_audit(
             uploader,
-            "complaint.document_uploaded",
+            "complaints.document_uploaded",
             "complaints",
             str(complaint_id),
             f"Uploaded {category} document '{name}' (confidential={is_confidential})",
@@ -261,7 +261,7 @@ def set_visibility(complaint_id: int, doc_id: int, is_confidential: bool, user: 
             queries.review_document(conn, doc_id, is_confidential)
             record_audit(
                 user["username"],
-                "complaint.document_visibility",
+                "complaints.document_visibility",
                 "complaints",
                 str(complaint_id),
                 f"Marked '{doc['filename']}' {'confidential' if is_confidential else 'public'}",
@@ -276,7 +276,7 @@ def delete_document(complaint_id: int, doc_id: int, user: dict) -> dict:
         queries.delete_document(conn, doc_id)
         record_audit(
             user["username"],
-            "complaint.document_deleted",
+            "complaints.document_deleted",
             "complaints",
             str(complaint_id),
             f"Deleted document '{doc['filename']}'",

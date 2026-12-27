@@ -1,6 +1,7 @@
 """Rules that have one owner on the server: docs/decisions/0004-one-owner-per-rule.md. Each check fails on a new copy."""
 
 import ast
+import re
 from functools import cache
 
 from tests.support.paths import REPO
@@ -92,3 +93,55 @@ def test_what_the_public_may_see_now_is_decided_in_one_place_for_each_kind():
     records = {name for name, tree in _trees().items() for text in ast.walk(tree) if isinstance(text, ast.Constant)
                and isinstance(text.value, str) and "NOT auto_unpublish_on_expire" in text.value}
     assert records == {"modules/records/queries.py"}, "Use PUBLIC_RECORDS in modules/records/queries.py"
+
+
+def _said(node):
+    """The names an argument can stand for. A part that is only known as the program runs becomes ``*``."""
+    if node is None:
+        return [""]
+    if isinstance(node, ast.IfExp):
+        return _said(node.body) + _said(node.orelse)
+    if isinstance(node, ast.JoinedStr):
+        return ["".join(part.value if isinstance(part, ast.Constant) else "*" for part in node.values)]
+    return [node.value] if isinstance(node, ast.Constant) else ["*"]
+
+
+def _audit_names():
+    """tests/rules/audit_names.txt as {kind of thing: [what is done to it]}."""
+    names = {}
+    for line in (REPO / "tests" / "rules" / "audit_names.txt").read_text(encoding="utf-8").splitlines():
+        if line.startswith("["):
+            names[line.strip("[]")] = actions = []
+        elif line and not line.startswith("#"):
+            actions.append(line)
+    return names
+
+
+def test_the_audit_log_has_one_name_for_each_thing_and_action():
+    from app.audit_names import OLD_ACTIONS, OLD_TARGETS
+
+    names = _audit_names()
+
+    used, unlisted = set(), []
+    for name, tree in _trees().items():
+        for call in [*_calls(tree, "record_audit"), *_calls(tree, "Downloaded")]:
+            given = {word.arg: word.value for word in call.keywords}
+            action, target = (given.get(word) or (call.args[at] if len(call.args) > at else None)
+                              for word, at in (("action", 1), ("target_type", 2)))
+            for kind in _said(target):
+                for done in _said(action):
+                    if "*" in kind or "*" in done:
+                        continue
+                    used.add((kind, done))
+                    if done not in names.get(kind, ()):
+                        unlisted.append(f"\n  {name}:{call.lineno} {kind} {done}")
+    assert not unlisted, f"Use a name in audit_names.txt, or add one that says something new:{''.join(unlisted)}"
+    listed = {(kind, done) for kind, actions in names.items() for done in actions}
+    assert listed == used, f"Nothing uses these any more: {sorted(listed - used)}"
+    actions = {done for _, done in listed}
+    assert not actions & OLD_ACTIONS.keys() and actions >= set(OLD_ACTIONS.values())
+    assert not names.keys() & OLD_TARGETS.keys() and names.keys() >= set(OLD_TARGETS.values())
+    # "update" and "updated", or "user" and "users", are one thing with two names.
+    for group in (actions, names.keys()):
+        short = [re.sub(r"(d|s)$", "", word) for word in group]
+        assert not {word for word in short if short.count(word) > 1}

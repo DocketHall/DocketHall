@@ -47,7 +47,7 @@ def test_a_new_role_drops_the_extra_permissions_and_is_in_the_audit_log():
     assert sql("SELECT permissions FROM users WHERE username = 'pat'") == [(["records.manage"],)]
     assert done("update_user_role", username="pat", role="council_member")["role"] == "council_member"
     assert sql("SELECT permissions FROM users WHERE username = 'pat'") == [([],)]
-    assert sql("SELECT actor_username FROM core_audit_log WHERE action = 'user.update'") == [("admin",)] * 2
+    assert sql("SELECT actor_username FROM core_audit_log WHERE action = 'user.updated'") == [("admin",)] * 2
 
 
 def test_disabling_an_account_signs_it_out():

@@ -99,7 +99,7 @@ def test_closing_a_case_records_when_and_why(admin_client, case):
     closed = change(admin_client, case, status="resolved", final_resolution=" Mowed ", investigation_report="Visited")
     assert (closed["status"], closed["final_resolution"], bool(closed["resolved_at"])) == ("resolved", "Mowed", True)
     assert closed["activity"][0]["note"] == "Status set to resolved; Final resolution updated; Investigation report updated"
-    assert audits("complaint.updated") == [("admin", "complaint.updated", "complaints", number)]
+    assert audits("complaints.updated") == [("admin", "complaints.updated", "complaints", number)]
     assert change(admin_client, case, status="dismissed")["resolved_at"] == closed["resolved_at"]
 
 
@@ -207,7 +207,7 @@ def test_a_visit_needs_a_known_outcome_and_can_be_deleted(admin_client, case):
     assert visit["inspect_date"] == day(0)
     assert ok(admin_client.delete(f"{case}/reinspections/{visit['id']}"))["reinspections"] == []
     ok(admin_client.delete(f"{case}/reinspections/{visit['id']}"))
-    assert audits("complaints.reinspection") == [
+    assert audits("complaints.reinspection_deleted") == [
         ("admin", "complaints.reinspection_deleted", "complaint_reinspections", str(visit["id"]))]
 
 

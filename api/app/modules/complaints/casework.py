@@ -258,7 +258,7 @@ def edit_complaint(
             queries.add_activity(conn, complaint_id, "updated", user["username"], note)
         record_audit(
             user["username"],
-            "complaint.updated",
+            "complaints.updated",
             "complaints",
             str(complaint_id),
             f"Updated complaint {row['complaint_number']}" + (f": {note}" if note else ""),

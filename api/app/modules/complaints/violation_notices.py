@@ -134,7 +134,7 @@ def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict) -> di
             )
             record_audit(
                 user["username"],
-                "complaint.nov_issued",
+                "complaints.nov_issued",
                 "complaints",
                 str(complaint_id),
                 f"Issued Notice of Violation by {official} (deadline {deadline})",

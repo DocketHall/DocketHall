@@ -54,7 +54,7 @@ def test_calendar_events_can_be_changed_and_deleted():
 def test_contacts_can_be_changed_by_name(contact):
     assert done("update_directory_entry", name_match="pat clerk", phone="555-0100", is_public=True)["entry_id"] == contact
     assert sql("SELECT phone, email, is_public FROM city_directory_entries WHERE id = %s", contact) == [("555-0100", "pat@example.com", True)]
-    assert audited("directory.updated") == [(str(contact),)]
+    assert audited("directory.contact_update") == [(str(contact),)]
     assert "No fields" in refused("update_directory_entry", entry_id=contact)
     assert "not found" in refused("update_directory_entry", name_match="Nobody", phone="911")
 
@@ -70,7 +70,7 @@ def test_faqs_can_be_changed_and_searched():
     faq = done("create_faq", question="When is pickup?", answer="Monday")["faq_id"]
     assert (str(faq),) in audited("ai.create_faq")
     done("update_faq", faq_id=faq, answer="Tuesday", is_public=True)
-    assert audited("faq.updated") == [(str(faq),)]
+    assert audited("directory.faq_update") == [(str(faq),)]
     assert [(f["answer"], f["is_public"]) for f in done("list_faqs", search="pickup")["faqs"]] == [("Tuesday", True)]
     assert "not found" in refused("update_faq", faq_id=999999, answer="x")
 
@@ -82,7 +82,7 @@ def test_forms_can_be_changed(form):
         "SELECT title, closes_at::text, is_public, forward_emails, fields FROM city_forms WHERE id = %s", form)[0]
     assert (title, closes, public, forward) == ("Pool passes", "2027-09-01", True, "clerk@example.com")
     assert [f["label"] for f in fields] == ["Name"]
-    assert audited("form.updated") == [(str(form),)]
+    assert audited("form.update") == [(str(form),)]
 
 
 @pytest.mark.parametrize("change", [{"forward_emails": "not-an-email"}, {"closes_at": "next week"}])

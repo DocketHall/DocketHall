@@ -22,6 +22,7 @@ from ..rows import Conn, Row
 from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult
 from .. import audit, registry, user_queries
+from ..audit_names import ENTRIES
 from ..offers import MeetingDefaults
 from ..site_settings.models import GeneralPreferencesIn
 from ..site_settings.queries import save_preference_columns
@@ -154,7 +155,7 @@ def _update_user_role(call: ToolCall) -> ToolResult:
         user_queries.drop_reset_tokens(conn, target_id)
     audit.record_audit(
         username,
-        "user.update",
+        "user.updated",
         "users",
         row["id"],
         f"Updated user '{row['username']}' (role={row['role']}, is_active={row['is_active']}) via AI assistant",
@@ -170,16 +171,13 @@ def _list_audit_log(call: ToolCall) -> ToolResult:
     conn, args = call.conn, call.args
     lim = max(1, min(int(args.get("limit") or 20), 50))
     q = str(args.get("action_filter") or "").strip()
-    if q:
-        rows = conn.execute(
-            "SELECT id, actor_username, action, target_type, summary, created_at FROM core_audit_log WHERE action ILIKE %s OR summary ILIKE %s ORDER BY id DESC LIMIT %s",
-            (f"%{q}%", f"%{q}%", lim),
-        ).fetchall()
-    else:
-        rows = conn.execute(
-            "SELECT id, actor_username, action, target_type, summary, created_at FROM core_audit_log ORDER BY id DESC LIMIT %s",
-            (lim,),
-        ).fetchall()
+    rows = conn.execute(
+        sql.SQL(
+            "SELECT id, actor_username, action, target_type, summary, created_at FROM {} "
+            "WHERE action ILIKE %s OR summary ILIKE %s ORDER BY id DESC LIMIT %s"
+        ).format(ENTRIES),
+        (f"%{q}%", f"%{q}%", lim),
+    ).fetchall()
     return (
         {"ok": True, "audit_log": [{"id": r["id"], "actor": r["actor_username"], "action": r["action"], "target_type": r["target_type"], "summary": wrap_untrusted(r["summary"]), "created_at": r["created_at"].isoformat() if r["created_at"] else None} for r in rows]},
         None,

@@ -17,21 +17,11 @@
 from fastapi import APIRouter, Depends, Query
 from psycopg import sql
 
+from .audit_names import ENTRIES
 from .auth.sessions import require_admin
 from .db import pool
 
 router = APIRouter(prefix="/api/audit", tags=["audit"])
-
-# Older entries saved a description where the category belongs. Their category is the start of the action,
-# and the description is shown as the summary, so the category list is not one line for each of them.
-# Generated utility bills were once saved as "municipal_bill"; they belong with the other bills.
-_ENTRIES = sql.SQL(
-    "(SELECT id, actor_username, action, target_id, created_at, "
-    "CASE WHEN target_type = 'municipal_bill' THEN 'municipal_bills' "
-    "WHEN target_type ~ '^[a-z0-9_.-]{0,64}$' THEN target_type ELSE split_part(action, '.', 1) END AS target_type, "
-    "CASE WHEN target_type ~ '^[a-z0-9_.-]{0,64}$' OR summary <> '' THEN summary ELSE target_type END AS summary "
-    "FROM core_audit_log) AS entries"
-)
 
 
 @router.get("")
@@ -66,13 +56,13 @@ def list_audit_log(
             sql.SQL(
                 "SELECT id, actor_username, action, target_type, target_id, summary, created_at "
                 "FROM {} WHERE {} ORDER BY id DESC LIMIT %s"
-            ).format(_ENTRIES, where_sql),
+            ).format(ENTRIES, where_sql),
             params,
         ).fetchall()
         types = [
             r[0]
             for r in conn.execute(
-                sql.SQL("SELECT DISTINCT target_type FROM {} WHERE target_type <> '' ORDER BY target_type").format(_ENTRIES)
+                sql.SQL("SELECT DISTINCT target_type FROM {} WHERE target_type <> '' ORDER BY target_type").format(ENTRIES)
             ).fetchall()
         ]
     has_more = len(rows) > limit

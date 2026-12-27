@@ -105,7 +105,7 @@ def _sign_in_support(body: LoginIn, request: Request, response: Response, client
         raise
     forget_failures(support_user, client_ip)
     token = issue_platform_token()
-    audit.record_audit(support_user, "auth.login", "user", "platform_support", "Platform support logged in")
+    audit.record_audit(support_user, "auth.login", "users", "platform_support", "Platform support logged in")
     set_session_cookie(response, token)
     remember_device(response, support_user)
     return {"username": support_user, "is_platform_support": True}
@@ -135,7 +135,7 @@ def _start_session_for(found: Row, totp_code: str) -> tuple[str, str]:
         token = session_queries.start_session(conn, row["id"])
         account_writes.record_sign_in(conn, row["id"], step)
         canonical_username = row["username"]
-        audit.record_audit(canonical_username, "auth.login", "user", str(row["id"]), "User logged in", conn=conn)
+        audit.record_audit(canonical_username, "auth.login", "users", str(row["id"]), "User logged in", conn=conn)
     return token, canonical_username
 
 
@@ -207,7 +207,7 @@ def demo_login(body: DemoLoginIn, response: Response):
             pw_hash = hash_password(secrets.token_urlsafe(24))
             uid = account_writes.create_demo_account(conn, uname, pw_hash, db_role, explicit_perms, email)
         token = session_queries.start_session(conn, uid)
-        audit.record_audit(uname, "auth.login", "user", str(uid), f"Demo login ({key})", conn=conn)
+        audit.record_audit(uname, "auth.login", "users", str(uid), f"Demo login ({key})", conn=conn)
     set_session_cookie(response, token)
     return {"username": uname, "role": db_role}
 

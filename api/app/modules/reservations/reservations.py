@@ -235,7 +235,7 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict) -> dict:
     record_audit(
         user["username"],
         "calendar.reservation_update",
-        "reservation",
+        "facility_reservations",
         str(res_id),
         f"Updated reservation {updated['reservation_number']} (status={updated['status']}, payment={updated['payment_status']})",
     )

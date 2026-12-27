@@ -19,6 +19,7 @@ import re
 
 from psycopg.pq import TransactionStatus
 
+from .audit_names import OLD_TARGETS
 from .db import pool
 from .rows import Conn
 
@@ -72,7 +73,7 @@ def record_audit(
         params = (
             clean_actor,
             clean_action,
-            clean_target_type,
+            OLD_TARGETS.get(clean_target_type, clean_target_type),
             clean_target_id,
             clean_summary,
         )

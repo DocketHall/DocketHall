@@ -85,7 +85,7 @@ def change_password(body: ChangePasswordIn, request: Request, response: Response
         user_queries.drop_reset_tokens(conn, user["id"])
         new_token = session_queries.start_session(conn, user["id"])
 
-        audit.record_audit(user["username"], "auth.password_changed", "user", str(user["id"]), "User changed password", conn=conn)
+        audit.record_audit(user["username"], "auth.password_changed", "users", str(user["id"]), "User changed password", conn=conn)
     forget_wrong_confirmations(user, request)
 
     set_session_cookie(response, new_token)
@@ -221,5 +221,5 @@ def confirm_password_reset(body: PasswordResetConfirmIn):
             session_queries.drop_verification_tokens(conn, uid)
         user_queries.end_sessions(conn, uid)
 
-    audit.record_audit(uname, "user.password_reset", "user", str(uid), "Completed self-service password reset")
+    audit.record_audit(uname, "user.password_reset", "users", str(uid), "Completed self-service password reset")
     return {"ok": True, "username": uname}

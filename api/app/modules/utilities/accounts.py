@@ -168,7 +168,7 @@ def create_utility_account(body: UtilityAccountIn, user: dict = Depends(require_
                 ).fetchone()
         except UniqueViolation:
             raise HTTPException(status_code=409, detail=f"Account {acct} already exists") from None
-    record_audit(user["username"], "utilities.create_account", "utility_account", acct, f"Created utility account {acct}" + (f", {OUTSIDE.lower()}" if body.outside_city else ""))
+    record_audit(user["username"], "utilities.create_account", "utility_accounts", acct, f"Created utility account {acct}" + (f", {OUTSIDE.lower()}" if body.outside_city else ""))
     return row_to_account(r)
 
 
@@ -197,7 +197,7 @@ def update_utility_account(account_id: int, body: UtilityAccountPatchIn, user: d
         if not before or not r:
             raise HTTPException(status_code=404, detail="Account not found")
     moved = f"; now {(OUTSIDE if r['outside_city'] else INSIDE).lower()}" if r["outside_city"] != before["outside_city"] else ""
-    record_audit(user["username"], "utilities.update_account", "utility_account", str(account_id), f"Updated utility account {r['account_number']}{moved}")
+    record_audit(user["username"], "utilities.update_account", "utility_accounts", str(account_id), f"Updated utility account {r['account_number']}{moved}")
     return row_to_account(r)
 
 
@@ -222,7 +222,7 @@ def delete_utility_account(account_id: int, user: dict = Depends(require_utiliti
         if open_bill:
             raise HTTPException(status_code=409, detail="Cannot delete a utility account with unpaid or partial bills")
         conn.execute("DELETE FROM utility_accounts WHERE id = %s", (account_id,))
-    record_audit(user["username"], "utilities.delete_account", "utility_account", str(account_id), f"Deleted utility account {existing['account_number']}")
+    record_audit(user["username"], "utilities.delete_account", "utility_accounts", str(account_id), f"Deleted utility account {existing['account_number']}")
     return {"deleted": True}
 
 
@@ -303,7 +303,7 @@ def transfer_utility_account(
     record_audit(
         user["username"],
         "utilities.transfer_account",
-        "utility_account",
+        "utility_accounts",
         new_acct_num,
         f"Transferred meter {old_acct['meter_id'] or old_acct['service_address']} from {old_acct['account_number']} to {new_acct_num}",
     )
@@ -375,7 +375,7 @@ def apply_for_utility_account(
                 user["id"],
             ),
         ).fetchone()
-    record_audit(user["username"], "utilities.apply_account", "utility_account", acct_num, f"Utility account application for {clean_addr}")
+    record_audit(user["username"], "utilities.apply_account", "utility_accounts", acct_num, f"Utility account application for {clean_addr}")
     return row_to_account(r)
 
 
@@ -445,7 +445,7 @@ def approve_utility_account(
             ).format(sql.SQL(_ACCOUNT_COLS)),
             (prev_id, carry_read, carry_date or "", carry_meter, carry_meter, carry_outside, account_id),
         ).fetchone()
-    record_audit(user["username"], "utilities.approve_account", "utility_account", acct["account_number"], f"Approved utility account {acct['account_number']}" + (f"; closed prior account {prior_label}" if prev_id is not None else "") + (f"; now {OUTSIDE.lower()}" if carry_outside and not acct["outside_city"] else ""))
+    record_audit(user["username"], "utilities.approve_account", "utility_accounts", acct["account_number"], f"Approved utility account {acct['account_number']}" + (f"; closed prior account {prior_label}" if prev_id is not None else "") + (f"; now {OUTSIDE.lower()}" if carry_outside and not acct["outside_city"] else ""))
     out = row_to_account(updated)
     if prev_id is not None:
         out["closed_prior_balance"] = closed_prior_balance

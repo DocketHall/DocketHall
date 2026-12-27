@@ -67,7 +67,7 @@ def test_files_sent_at_the_same_moment_count_too(applicant_client, complaint):
 
 def test_adding_a_file_is_recorded(admin_client, complaint):
     ok(attach(admin_client, complaint))
-    assert audits("complaint.document") == [("admin", "complaint.document_uploaded", "complaints", str(complaint["id"]))]
+    assert audits("complaints.document") == [("admin", "complaints.document_uploaded", "complaints", str(complaint["id"]))]
     assert sql("SELECT actor_username, note FROM complaint_activity_log WHERE action = 'document_uploaded'") == (
         "admin", "Uploaded evidence: note.txt")
 

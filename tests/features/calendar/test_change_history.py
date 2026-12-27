@@ -25,7 +25,7 @@ def test_facility_changes_are_recorded(admin_client):
     ok(admin_client.patch(f"/api/calendar/facilities/{hall}", json={"name": "Old hall"}))
     ok(admin_client.delete(f"/api/calendar/facilities/{hall}"))
     assert audits("calendar.facility") == [
-        ("admin", f"calendar.facility_{what}", "facility", str(hall)) for what in ("create", "update", "delete")]
+        ("admin", f"calendar.facility_{what}", "reservable_facilities", str(hall)) for what in ("create", "update", "delete")]
 
 
 def test_reservation_changes_are_recorded(admin_client):
@@ -33,7 +33,7 @@ def test_reservation_changes_are_recorded(admin_client):
     ok(admin_client.patch(f"/api/calendar/reservations/{number}", json={"status": "cancelled"}))
     ok(admin_client.delete(f"/api/calendar/reservations/{number}"))
     assert audits("calendar.reservation") == [
-        ("admin", f"calendar.reservation_{what}", "reservation", str(number)) for what in ("update", "delete")]
+        ("admin", f"calendar.reservation_{what}", "facility_reservations", str(number)) for what in ("update", "delete")]
 
 
 def test_program_changes_are_recorded(admin_client):

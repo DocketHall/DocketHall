@@ -35,7 +35,7 @@ NOT_SHARED = {"modules", *LAYERS["features"].split()} - {"sla"}
 # the default storage bucket, and a job title.
 NOT_THE_MODULE = {
     ("ai_assistant/executor.py", "agendas"), ("ai_assistant/executor.py", "complaints"),
-    ("ai_assistant/executor.py", "permits"), ("ai_assistant/executor.py", "records"),
+    ("ai_assistant/executor.py", "permits"), ("audit_names.py", "permits"), ("audit_names.py", "records"),
     ("storage/paths.py", "records"), ("positions.py", "communications"),
 }
 

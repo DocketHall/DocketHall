@@ -135,5 +135,5 @@ def post_complaint_message(
 def delete_complaint(complaint_id: int, user: dict = Depends(require_permission("complaints.manage"))):
     require_not_demo_mode("Deleting complaints")
     number = casework.delete_case(complaint_id, user)
-    record_audit(user["username"], "complaint.deleted", "complaints", number, f"Deleted complaint {number}")
+    record_audit(user["username"], "complaints.deleted", "complaints", number, f"Deleted complaint {number}")
     return {"deleted": True, "id": complaint_id}

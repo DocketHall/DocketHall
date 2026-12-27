@@ -15,6 +15,7 @@ A rule is written once, on the server where that is possible, and everything els
 | How often staff are emailed about what the public sends in | `may_email_staff` in `api/app/public_limits.py` |
 | Whether a photo, notice or blog post is on show today | `on_show` in `api/app/civic_time.py` |
 | Whether residents may see a record now | `PUBLIC_RECORDS` in `api/app/modules/records/queries.py` |
+| What a thing and an action are called in the audit log | `tests/rules/audit_names.txt`; names of older entries in `api/app/audit_names.py` |
 | Reading an uploaded spreadsheet: encoding, headings, extra columns, limits | `read_csv_upload` in `api/app/csv_utils.py` |
 | Whether a stored file is still used, before it is deleted | `api/app/file_use.py`, from the columns modules list in `Files.stored` |
 

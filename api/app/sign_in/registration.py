@@ -140,7 +140,7 @@ def _create_applicant_account(
             if clean_email and base_url:
                 pending_verify_email = issue_email_verification_token(conn, user_id, username, clean_email, base_url)
 
-            audit.record_audit(username, "auth.register", "user", str(user_id), "Self-registered applicant account", conn=conn)
+            audit.record_audit(username, "auth.register", "users", str(user_id), "Self-registered applicant account", conn=conn)
             if pending_verify_email:
                 mail.send_direct_email(*pending_verify_email, conn=conn)
     except UniqueViolation as exc:

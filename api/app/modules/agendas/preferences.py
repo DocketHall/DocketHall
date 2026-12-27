@@ -104,7 +104,7 @@ def update_preferences(body: AgendaPreferencesIn, user: dict = Depends(get_staff
         if actor:
             record_audit(
                 actor,
-                "agendas.preferences_update",
+                "agenda.preferences_update",
                 "preferences",
                 "1",
                 "Updated agenda preferences",

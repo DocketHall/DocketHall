@@ -27,7 +27,7 @@ from tests.support.rows import row
 
 
 def test_login_records_auth_login_in_audit_log(admin_client):
-    audit_res = admin_client.get("/api/audit", params={"target_type": "user", "q": "auth.login"})
+    audit_res = admin_client.get("/api/audit", params={"target_type": "users", "q": "auth.login"})
     assert audit_res.status_code == 200
     items = audit_res.json().get("items", [])
     assert any(it.get("action") == "auth.login" for it in items)
