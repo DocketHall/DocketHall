@@ -83,32 +83,6 @@ def send_filing(client, kind):
     return client.post("/api/records/requests/public", json={"subject": "Budget"}).status_code
 
 
-FILINGS = {
-    "complaints_submitted": ("complaints", "app.modules.complaints.filing"),
-    "complaints_work_order": ("public_works_orders", "app.modules.complaints.work_orders"),
-    "records_foia": ("public_records_requests", "app.mail"),
-}
-
-
-@pytest.mark.parametrize("kind", FILINGS)
-def test_a_flood_of_filings_is_kept_but_does_not_flood_the_staff_with_email(admin_client, anon_client, monkeypatch, kind):
-    table, module = FILINGS[kind]
-    told = []
-    monkeypatch.setattr(f"{module}.send_notification_email", lambda event, *a, **kw: told.append(event))
-    monkeypatch.setattr("app.public_limits._STAFF_MAILS_PER_KIND", 7)
-    limit_visitors(monkeypatch)
-    before = sql(f"SELECT count(*) FROM {table}")[0]
-    counts = []
-    for address, times in (("198.51.100.7", 6), ("198.51.100.8", 1), ("198.51.100.9", 1), ("198.51.100.10", 1)):
-        from_address(monkeypatch, address)
-        for _ in range(times):
-            assert send_filing(anon_client, kind) in (200, 201)
-        counts.append(len(told))
-    assert counts == [5, 6, 7, 7]
-    assert set(told) == {kind}
-    assert sql(f"SELECT count(*) FROM {table}")[0] == before + 9
-
-
 @pytest.mark.parametrize(("kind", "limit"), [
     ("complaints_submitted", "app.modules.complaints.public._MAX_FILINGS_PER_VISITOR"),
     ("complaints_work_order", "app.modules.complaints.public._MAX_FILINGS_PER_VISITOR"),

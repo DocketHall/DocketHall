@@ -61,10 +61,7 @@ def test_a_records_request(anon_client, body):
     assert leads_to(body(), f"/app#records-repo/foia?edit=request-{request_id}")
 
 
-def test_a_comment_that_waits_for_approval(admin_client, anon_client, body, monkeypatch):
-    from app.modules.communications.blog import public
-
-    monkeypatch.setattr(public, "_BLOG_COMMENT_NOTIFY_LAST", {})
+def test_a_comment_that_waits_for_approval(admin_client, anon_client, body):
     category = ok(admin_client.post("/api/blog/categories", json={"name": f"News {uid()}", "comment_policy": "moderated"}), 201)["id"]
     post = ok(admin_client.post("/api/blog/posts", json={
         "category_id": category, "title": "Parks", "body": "Text", "is_published": True}), 201)["id"]

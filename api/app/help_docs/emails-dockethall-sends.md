@@ -39,7 +39,7 @@ A new permit application is one email for each person. It lists the documents th
 
 Staff who watch a permit also get its updates.
 
-For new complaints, 311 requests and records requests from the public, at most 20 emails of each kind are sent in an hour, and 5 for one internet connection. The rest are saved without an email, so check the list itself after a busy day.
+Each complaint, 311 request, records request, form response, agenda comment, speaker sign-up, blog comment that waits for approval, response to a job or bid, and accessibility request from the public sends its own email. At most 20 emails of each kind are sent in an hour, and 5 for one internet connection. The rest are saved without an email. They wait under the bell and in their own list, so check the list itself after a busy day.
 
 Many emails end with a link. It says that sign-in is required when it opens a page that only signed-in people can see. The pages that an emailed confirmation or unsubscribe link opens show your city's name and logo, as set in your city's branding.
 

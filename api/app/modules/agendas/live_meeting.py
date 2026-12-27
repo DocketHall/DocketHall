@@ -17,8 +17,6 @@
 
 import hashlib
 import secrets
-import threading
-import time
 from typing import Literal
 from urllib.parse import urlencode
 
@@ -37,11 +35,10 @@ from ...field_errors import field_error
 from ...db import pool
 from ...mail import email_base_url, send_direct_email, send_notification_email
 from ...phone_numbers import validate_phone_field
-from ...public_limits import client_key
+from ...public_limits import client_key, may_email_staff
 from ...public_names import comment_display_name, public_author_name
 from ...rate_limit import check_public_confirm_email_rate_limit, get_client_ip
 from ...registry import require_public_card_enabled
-from ...tenancy import get_current_tenant_slug
 from ...rows import Conn, Row, returned_row
 from .helpers import is_council_finalized, get_staff_user
 from .participation import SIGNUP_CLOSED, meeting_of, speakers_open
@@ -164,20 +161,6 @@ MAX_PUBLIC_SPEAKERS_PER_AGENDA = 200
 MAX_PUBLIC_SPEAKERS_PER_CLIENT = 10
 # Once the list is full, a connection with fewer than this may still sign up, so a flood does not close it to others.
 MAX_PUBLIC_SPEAKERS_PER_CLIENT_WHEN_FULL = 3
-_SPEAKER_NOTIFY_COOLDOWN_SECONDS = 300.0
-_SPEAKER_NOTIFY_LAST: dict[tuple[str, int], float] = {}
-_SPEAKER_NOTIFY_LOCK = threading.Lock()
-
-
-def _should_send_speaker_notification(agenda_id: int) -> bool:
-    now = time.monotonic()
-    key = (get_current_tenant_slug() or "default", agenda_id)
-    with _SPEAKER_NOTIFY_LOCK:
-        last = _SPEAKER_NOTIFY_LAST.get(key)
-        if last is not None and now - last < _SPEAKER_NOTIFY_COOLDOWN_SECONDS:
-            return False
-        _SPEAKER_NOTIFY_LAST[key] = now
-        return True
 
 
 def _require_signup_open(conn: Conn, agenda_id: int) -> None:
@@ -261,7 +244,7 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
         conn.execute("UPDATE agenda_speakers SET cancel_token_hash = %s WHERE id = %s", (_hash_token(cancel_token), row["id"]))
         held = _confirm_to_speaker(conn, agenda_id, body.email.strip(), cancel_token)
         full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (row["id"],)).fetchone()
-        if _should_send_speaker_notification(agenda_id):
+        if may_email_staff(request, "agendas_speaker_signup"):
             send_notification_email(
                 "agendas_speaker_signup",
                 f"[DocketHall] New Speaker Sign-up: {name}",

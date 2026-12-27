@@ -55,3 +55,30 @@ def test_uploaded_spreadsheets_are_read_in_one_place():
     readers = {name for name, tree in _trees().items() if _calls(tree, "DictReader")
                or "csv.reader(" in ast.unparse(tree)}
     assert readers == {"csv_utils.py", "modules/agendas/agenda_pdf/doc_renderers.py"}, "Use csv_utils.read_csv_upload"
+
+
+# What the public can send without being asked. Anyone can send many, so each email to staff about one passes the shared limit.
+SENT_IN_BY_THE_PUBLIC = {
+    "agendas_public_comment", "agendas_speaker_signup", "blog_comment_pending", "complaints_submitted", "complaints_work_order",
+    "forms_submitted", "notices_responses", "pdf_remediation_request", "records_foia",
+}
+
+
+def test_one_limit_decides_whether_staff_are_emailed_about_a_submission():
+    limited, timers, unlimited = set(), [], []
+    for name, tree in _trees().items():
+        limited |= {ast.literal_eval(call.args[1]) for call in _calls(tree, "may_email_staff")}
+        # The city code import has a time limit for one job, which is no wait between two emails.
+        if name.startswith("modules/") and not name.startswith("modules/codification/"):
+            timers += [f"\n  {name}:{call.lineno}" for call in _calls(tree, "monotonic")]
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.FunctionDef):
+                continue
+            sender_known = any(a.annotation and ast.unparse(a.annotation) == "Request" for a in [*node.args.args, *node.args.kwonlyargs])
+            if node.name == "contest_public_citation":  # a citation is contested once, so nobody can send many
+                continue
+            if sender_known and _calls(node, "send_notification_email") and not _calls(node, "may_email_staff"):
+                unlimited.append(f"\n  {name}:{node.name}")
+    assert limited == SENT_IN_BY_THE_PUBLIC
+    assert not timers, f"Use public_limits.may_email_staff in place of a timer:{''.join(timers)}"
+    assert not unlimited, f"Ask public_limits.may_email_staff before the email to staff:{''.join(unlimited)}"

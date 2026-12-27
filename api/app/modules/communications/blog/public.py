@@ -17,8 +17,6 @@
 from __future__ import annotations
 
 import re
-import threading
-import time
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
@@ -33,32 +31,16 @@ from ....civic_time import CITY_TODAY_SQL
 from ....db import pool
 from ....site_settings.queries import load_city_title
 from ....field_errors import field_error
-from ....public_limits import enforce_visitor_limit, may_add_when_full
+from ....public_limits import enforce_visitor_limit, may_add_when_full, may_email_staff
 from ....public_names import comment_display_name, public_author_name, public_byline
 from ....registry import require_public_card_enabled
 from ....mail import get_app_base_url, send_notification_email
-from ....tenancy import get_current_tenant_slug
 from .answers import PublicBlogOut, PublicBlogPostPageOut, SubmittedBlogCommentOut
 
 _MAX_IMAGE_BYTES = 10 * 1024 * 1024
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
 _MAX_COMMENTS_PER_POST = 500
 _MAX_COMMENTS_PER_VISITOR_AN_HOUR = 30  # people at a library or City Hall share one address
-_BLOG_COMMENT_NOTIFY_COOLDOWN_SECONDS = 300.0
-_BLOG_COMMENT_NOTIFY_LAST: dict[tuple[str, int], float] = {}
-_BLOG_COMMENT_NOTIFY_LOCK = threading.Lock()
-
-
-def _should_send_blog_comment_notification(post_id: int) -> bool:
-    now = time.monotonic()
-    key = (get_current_tenant_slug() or "default", post_id)
-    with _BLOG_COMMENT_NOTIFY_LOCK:
-        last = _BLOG_COMMENT_NOTIFY_LAST.get(key)
-        if last is not None and now - last < _BLOG_COMMENT_NOTIFY_COOLDOWN_SECONDS:
-            return False
-        _BLOG_COMMENT_NOTIFY_LAST[key] = now
-        return True
-
 
 from .helpers import (
     CommentIn,
@@ -70,6 +52,7 @@ from .queries import CATEGORY_COLS, COMMENT_COUNTS_JOIN, POST_COLS, PUBLIC_POSTS
 from ....rows import returned_row
 
 router = APIRouter()
+
 
 @router.get(
     "/public", dependencies=[Depends(require_public_card_enabled("blog"))],
@@ -278,7 +261,7 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
             (post_id, author_name, author_email, text, status),
         ))
         if status == "pending":
-            if _should_send_blog_comment_notification(post_id):
+            if may_email_staff(request, "blog_comment_pending"):
                 send_notification_email(
                     "blog_comment_pending",
                     f"[DocketHall] Blog Comment Awaiting Moderation: {row['title']}",

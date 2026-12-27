@@ -15,8 +15,6 @@
 
 """Notices, bids and job postings: when the public can see one, and how responses to it are handled."""
 
-import time
-from types import SimpleNamespace
 
 import pytest
 
@@ -64,18 +62,6 @@ def test_a_posting_takes_a_limited_number_of_responses(anon_client, notice, monk
     hold = ("SELECT 1 FROM city_notices WHERE id = %s FOR UPDATE", (notice,))
     answers = at_the_same_moment(hold, *[lambda: respond(anon_client, notice)] * 2)
     assert sorted(r.status_code for r in answers) == [201, 409]
-
-
-def test_staff_get_one_email_for_a_burst_of_responses(anon_client, notice, monkeypatch):
-    from app.modules.communications.notices import responses
-
-    sent = []
-    monkeypatch.setattr(responses, "send_notification_email", lambda *a, **kw: sent.append(a[0]))
-    monkeypatch.setattr(responses, "_NOTIFY_LAST", {})  # an earlier test may have used the same number
-    just_started = SimpleNamespace(**{**vars(time), "monotonic": lambda: 5.0})
-    monkeypatch.setattr(responses, "time", just_started)  # the first email must not wait then either
-    assert [respond(anon_client, notice).status_code for _ in range(2)] == [201, 201]
-    assert sent == ["notices_responses"]
 
 
 def test_notice_changes_are_recorded(admin_client):

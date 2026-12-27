@@ -14,8 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Job applications and plan holders: what people send in answer to a job or bid posting."""
-import threading
-import time
 
 from fastapi import HTTPException, Request, Response
 
@@ -26,31 +24,16 @@ from ....db import pool
 from ....field_errors import field_error
 from ....mail import send_notification_email
 from .categories import require_notice_category
-from ....public_limits import client_key
+from ....public_limits import client_key, may_email_staff
 from ....rate_limit import get_client_ip
 from ....paging import cut_page
 from ....rows import Cursor, Row
-from ....tenancy import get_current_tenant_slug
 
 _MAX_RESPONSES_PER_NOTICE = 500
 # People at a library or a job center share one address, so this is far more than one person needs.
 _MAX_RESPONSES_PER_CLIENT = 40
 # Once a posting is full, a connection that sent fewer than this may still respond, so a flood does not close it to others.
 _MAX_RESPONSES_PER_CLIENT_WHEN_FULL = 5
-_NOTIFY_COOLDOWN_SECONDS = 300.0
-_NOTIFY_LAST: dict[tuple[str, int], float] = {}
-_NOTIFY_LOCK = threading.Lock()
-
-
-def _should_notify(notice_id: int) -> bool:
-    now = time.monotonic()
-    key = (get_current_tenant_slug() or "default", notice_id)
-    with _NOTIFY_LOCK:
-        last = _NOTIFY_LAST.get(key)
-        if last is not None and now - last < _NOTIFY_COOLDOWN_SECONDS:
-            return False
-        _NOTIFY_LAST[key] = now
-        return True
 
 
 def _require_open(posting: Row | None) -> Row:
@@ -95,7 +78,7 @@ def submit(notice_id: int, body: NoticeResponseIn, *, request: Request) -> dict:
             "cover_note": body.cover_note.strip(),
             "client_key": client,
         })
-        if _should_notify(notice_id):
+        if may_email_staff(request, "notices_responses"):
             send_notification_email(
                 "notices_responses",
                 f"[DocketHall] New {'Job Application' if is_job else 'Bid Plan-Holder'}: {posting['title']}",

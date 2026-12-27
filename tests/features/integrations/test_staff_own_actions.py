@@ -32,11 +32,6 @@ EVENTS = ("agendas_public_comment", "agendas_council_submission", "agendas_final
 @pytest.fixture()
 def pair(api_app, monkeypatch):
     """Two administrators who are both chosen for every notice, and the mail that is sent."""
-    from app.modules.agendas import comments
-    from app.modules.communications.blog import public
-
-    monkeypatch.setattr(comments, "_COMMENT_NOTIFY_LAST", {})
-    monkeypatch.setattr(public, "_BLOG_COMMENT_NOTIFY_LAST", {})
     acting, other = (sign_up(api_app, "admin") for _ in range(2))
     rule = {"user_ids": [acting.user["id"], other.user["id"]]}
     sql("INSERT INTO core_integrations (provider, enabled, config) VALUES ('email_routing', TRUE, %s::jsonb) "

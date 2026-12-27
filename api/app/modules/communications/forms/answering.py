@@ -15,8 +15,6 @@
 
 """Taking an answer to a form or poll from the public, and telling the people who should know."""
 import json
-import threading
-import time
 from dataclasses import dataclass
 from typing import Any
 
@@ -27,10 +25,9 @@ from .... import mail
 from ....db import pool
 from ....field_errors import field_error
 from ....mail import send_notification_email
-from ....public_limits import enforce_visitor_limit, may_add_when_full
+from ....public_limits import enforce_visitor_limit, may_add_when_full, may_email_staff
 from ....rate_limit import check_public_confirm_email_rate_limit
 from ....rows import Conn, Row
-from ....tenancy import get_current_tenant_slug
 from .definitions import lock_open_form, shown_results
 from .models import FormSubmitIn
 from .polls import check_voter
@@ -38,20 +35,6 @@ from .questions import known_answers, questions_on, refuse_oversized, require_an
 
 _MAX_SUBMISSIONS_PER_FORM = 10000
 _MAX_ANSWERS_PER_VISITOR_AN_HOUR = 100  # people at a library or City Hall share one address
-_FORM_NOTIFY_COOLDOWN_SECONDS = 300.0
-_FORM_NOTIFY_LAST: dict[tuple[str, int], float] = {}
-_FORM_NOTIFY_LOCK = threading.Lock()
-
-
-def _should_send_form_notification(form_id: int) -> bool:
-    now = time.monotonic()
-    key = (get_current_tenant_slug() or "default", form_id)
-    with _FORM_NOTIFY_LOCK:
-        last = _FORM_NOTIFY_LAST.get(key)
-        if last is not None and now - last < _FORM_NOTIFY_COOLDOWN_SECONDS:
-            return False
-        _FORM_NOTIFY_LAST[key] = now
-        return True
 
 
 @dataclass(frozen=True)
@@ -76,8 +59,8 @@ def _check_sender(conn: Conn, form: Row, name: str, email: str, phone: str, user
     return "", ""
 
 
-def _tell_staff(conn: Conn, form: Row, answer: _Answer) -> None:
-    if not _should_send_form_notification(form["id"]):
+def _tell_staff(conn: Conn, form: Row, answer: _Answer, request: Request) -> None:
+    if not may_email_staff(request, "forms_submitted"):
         return
     send_notification_email(
         "forms_submitted",
@@ -140,7 +123,7 @@ def submit(form_id: int, body: FormSubmitIn, user: dict | None, *, request: Requ
         })
         results = shown_results(conn, form)
         answer = _Answer(saved["id"], name, email, responses)
-        _tell_staff(conn, form, answer)
+        _tell_staff(conn, form, answer, request)
         _forward(conn, form, answer)
         held = _confirm(conn, form, answer)
     return {
