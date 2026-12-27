@@ -39,7 +39,7 @@ const LISTS = {
 
 beforeEach(() => {
   localStorage.clear();
-  const missing = /\/(999|nope|public-lookup)$/;
+  const missing = /\/(999|nope|public-lookup|closed)$/;
   vi.stubGlobal('fetch', vi.fn(async (url) => {
     const path = String(url?.url || url).split('?')[0];
     if (missing.test(path)) return reply({ detail: 'Not found' }, 404);

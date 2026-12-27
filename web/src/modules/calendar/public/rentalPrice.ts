@@ -5,7 +5,6 @@
 
 import { feeCents, formatCents } from '../../../core/money.js';
 import { counted } from '../../../core/words.js';
-import { counted } from '../../../core/useResultAnnouncement.js';
 import type { Facility } from '../types.js';
 
 const minutes = (time: string) => {

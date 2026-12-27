@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { counted } from '../useResultAnnouncement.js';
+import { counted } from '../words.js';
 import type { AccountData, AccountPart, Navigate } from '../componentTypes.js';
 
 /** The count tiles, each opening the list it counts. */

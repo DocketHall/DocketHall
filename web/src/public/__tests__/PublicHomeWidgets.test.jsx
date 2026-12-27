@@ -135,7 +135,7 @@ describe('GlobalSearchBar', () => {
     vi.stubGlobal('fetch', vi.fn(async () => reply({ results: [] })));
     history.replaceState(null, '', `/?search=${'a'.repeat(201)}`);
     render(<GlobalSearchBar onSelectTab={() => {}} />);
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith(`/api/public/search?q=${'a'.repeat(200)}`));
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(`/api/public/search?q=${'a'.repeat(200)}`, expect.anything()));
     expect(screen.getByRole('searchbox')).toHaveAttribute('maxlength', '200');
     await screen.findByText(/No matching public items/);
   });

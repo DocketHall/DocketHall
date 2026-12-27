@@ -17,7 +17,7 @@
 
 import { useCallback } from 'react';
 import { api } from '../../core/api.js';
-import { counted } from '../../core/useResultAnnouncement.js';
+import { counted } from '../../core/words.js';
 import { useToast } from '../../core/toast.jsx';
 
 /** Says so when a meeting that was just saved takes a place that is rented then. The server sends the words. */

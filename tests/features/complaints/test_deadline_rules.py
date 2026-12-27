@@ -203,3 +203,7 @@ def test_the_digest_names_what_is_late(admin_client, monkeypatch):
             "• Permit Review Stalled Threshold: 1 overdue, 0 approaching deadline",
         ),
     ]
+
+
+def test_a_rule_that_is_not_there_is_not_changed(admin_client):
+    assert admin_client.patch("/api/sla/rules/nothing", json={"target_days": 5, "warning_days": 9}).status_code == 404

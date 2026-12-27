@@ -97,7 +97,7 @@ export async function signInOrRegister(
       body: registerMode
         ? { first_name: firstName.trim(), last_name: lastName.trim(), email: email.trim(), password }
         : { username: username.trim(), password, ...(needsCode ? { totp_code: totpCode.trim() } : {}) },
-      fallback: registerMode ? 'Registration failed.' : 'Invalid email or password.',
+      fallback: registerMode ? 'Registration failed.' : 'Invalid username or password',
     });
     clearClientSessionCaches({ signingInAs: registerMode ? email : username });
     location.replace(safeNext);

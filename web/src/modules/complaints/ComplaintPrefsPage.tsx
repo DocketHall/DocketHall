@@ -157,18 +157,16 @@ export default function ComplaintPrefsPage() {
                 onChange={setField('privacy_statute')}
               />
             </div>
-            <div className="field input-sm">
-              <label htmlFor="cp-max-days">Max NOV Compliance Days (0 = none)<RequiredMark /></label>
+            <Field label="Max NOV Compliance Days (0 = none)" className="input-sm" required>
               <input
                 id="cp-max-days"
                 type="number"
                 min={0}
                 max={3650}
-                required
                 value={edit.form.max_compliance_days}
                 onChange={setField('max_compliance_days')}
               />
-            </div>
+            </Field>
           </div>
           {novOn && (
             <>
