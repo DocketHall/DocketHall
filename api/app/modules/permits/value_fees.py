@@ -26,10 +26,10 @@ from .fees import (
 )
 from .doli_ledger import load_ledger_config
 from .loading import load_settings
+from .schema import UNDECIDED_PERMIT_STATUSES
 
 VALUATION_MODE = "valuation"
 SURCHARGE_DESCRIPTION = "State Building Permit Surcharge"
-_UNDECIDED = ("submitted", "under_review", "needs_info")
 
 
 def _value_cents(text: str | None) -> int:
@@ -90,7 +90,7 @@ def recharge_after_value_change(conn: Conn, permit_id: int, username: str) -> No
         "            AND e.entry_type = 'fee' AND e.description LIKE 'Calculated Permit Fee (%%') "
         "AND NOT EXISTS (SELECT 1 FROM permit_fee_entries e WHERE e.permit_id = p.id "
         "                AND (e.entry_type IN ('adjustment', 'waiver') OR e.status = 'waived'))",
-        (permit_id, VALUATION_MODE, list(_UNDECIDED)),
+        (permit_id, VALUATION_MODE, list(UNDECIDED_PERMIT_STATUSES)),
     ).fetchone()
     if applies and charge_by_value(conn, permit_id, username):
         conn.execute(

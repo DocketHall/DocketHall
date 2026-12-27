@@ -26,6 +26,12 @@ PAYMENT_STATUSES = ("unpaid", "paid", "waived")
 # Everything the permits table allows. The other values are not chosen by staff, but an old permit may be recorded with one.
 STORED_PERMIT_STATUSES = (*PERMIT_STATUSES, "revoked", "expired", "cancelled")
 STORED_PAYMENT_STATUSES = (*PAYMENT_STATUSES, "refunded")
+# Which permits wait for the city is written here only. In review: staff look at the application.
+REVIEW_PERMIT_STATUSES = ("submitted", "under_review")
+# The city has the next step: to decide, or to issue. The queue opens on these.
+CITY_ACTION_PERMIT_STATUSES = (*REVIEW_PERMIT_STATUSES, "approved")
+# Not decided. The wait for the applicant's answer counts towards the city's target for a decision.
+UNDECIDED_PERMIT_STATUSES = (*REVIEW_PERMIT_STATUSES, "needs_info")
 # A permit with one of these is over: it is not open work, and the applicant cannot add to it. Staff still can
 # where records or money call for it. The web app keeps the same list in statuses.ts.
 FINISHED_PERMIT_STATUSES = ("denied", "closed", "revoked", "withdrawn", "expired", "cancelled")

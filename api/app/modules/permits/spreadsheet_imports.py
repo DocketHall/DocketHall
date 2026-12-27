@@ -41,7 +41,7 @@ from .models import (
 from .fees import quoted_fee_for_submission
 from .licensing_staff import require_licensing_staff
 from .revocation import follow_contractor_status
-from .schema import PERMIT_KINDS, STORED_PAYMENT_STATUSES, STORED_PERMIT_STATUSES, REVOCATION_REASON_LIMIT
+from .schema import PERMIT_KINDS, STORED_PAYMENT_STATUSES, STORED_PERMIT_STATUSES, REVOCATION_REASON_LIMIT, UNDECIDED_PERMIT_STATUSES
 from .workflow import seed_permit_workflow_steps
 
 _PERMIT_NUMBER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
@@ -255,7 +255,7 @@ def download_permit_import_template(_: dict = Depends(require_permission("permit
 
 def _add_review_steps(conn: Conn, number: str, status: str, kind: str) -> None:
     """An imported permit that is still under review gets the usual steps."""
-    if status in ("submitted", "under_review", "needs_info"):
+    if status in UNDECIDED_PERMIT_STATUSES:
         permit_id = require_row(queries.permit_by_number(conn, number))["id"]
         seed_permit_workflow_steps(conn, permit_id, None, kind, waits_for_applicant=status == "needs_info")
 

@@ -84,3 +84,9 @@ def test_the_address_of_a_record_is_written_once():
               r"""|citations-manage|citations-manage/contests|contractors)(/\{|\?edit=)"""
     owners = {f"modules/{name}/links.py" for name in ("permits", "complaints", "records", "citations")}
     assert files_with(APP, address) == owners
+
+
+def test_which_permits_wait_is_written_once():
+    """Each list had its own statuses for "waits for review", and one had four that no permit can have."""
+    assert files_with(PERMITS, r"""["']under_review["'],\s*["'](needs_info|approved)["']""") == {"schema.py"}
+    assert files_with(PERMITS, r"""["'](in_review|incomplete|corrections_required)["']""") == set()

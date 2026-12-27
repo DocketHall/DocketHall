@@ -17,7 +17,7 @@ You need the **Review Permits & Manage Permit Catalog** permission. An administr
 
 ## 1. See what is waiting
 
-Open [**Permit Review Queue**](/app/permits-review). The list starts on **Needs City Action**, with the oldest application first. To see only your own work, set **Status** to **Waiting on Me**.
+Open [**Permit Review Queue**](/app/permits-review). The list starts on **Needs City Action**, with the oldest application first. To see only your own work, set **Status** to **Waiting on Me**. A permit in review that nobody is assigned to is also in your Action Items, as Nobody Assigned.
 
 ## 2. Open an application
 

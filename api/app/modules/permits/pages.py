@@ -35,8 +35,9 @@ from .notifications import (
     routed_step_items,
     submitted_permit_items,
     unassigned_inspection_items,
+    unassigned_review_items,
 )
-from .schema import FINISHED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
+from .schema import FINISHED_PERMIT_STATUSES, UNDECIDED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
 from .whose_permit import OWN_ADDRESS_SQL, link_counter_applications
 from .links import staff_permit_link
 
@@ -131,8 +132,9 @@ def _open_reviews(conn: Conn, last_day: Callable[[datetime], date]) -> list[Open
         "SELECT id, permit_number, property_address, permit_type_name, status, "
         "COALESCE(updated_at, created_at) AS touched_at "
         "FROM permits "
-        "WHERE status IN ('submitted', 'under_review', 'in_review', 'needs_info', 'pending', 'incomplete', 'corrections_required') "
-        "ORDER BY COALESCE(updated_at, created_at) ASC LIMIT 500"
+        "WHERE status = ANY(%s) "
+        "ORDER BY COALESCE(updated_at, created_at) ASC LIMIT 500",
+        (list(UNDECIDED_PERMIT_STATUSES),),
     ).fetchall()
     return [
         OpenCase(
@@ -173,6 +175,9 @@ def action_items(bell: Bell) -> list[dict]:
         items += routed_step_items(bell.cur, bell.username, bell.user_title)
     if bell.shows("permits_submitted", "permits.manage"):
         items += submitted_permit_items(bell.cur)
+        # Not again those listed above for the person's department.
+        listed = {item["route"] for item in items}
+        items += [item for item in unassigned_review_items(bell.cur) if item["route"] not in listed]
     if bell.shows("permits_updated", "permits.manage"):
         items += as_built_items(bell.cur)
         if is_feature_enabled("permits", "inspections"):

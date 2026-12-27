@@ -22,7 +22,7 @@ from ...dates import in_words
 from ...notification_items import permit_label, snippet
 from ...rows import Cursor
 from .visit_rules import visit_state
-from .schema import FINISHED_PERMIT_STATUSES
+from .schema import FINISHED_PERMIT_STATUSES, REVIEW_PERMIT_STATUSES
 from .links import own_permit_link, staff_permit_link
 
 
@@ -246,6 +246,37 @@ def unassigned_inspection_items(cur: Cursor) -> list[dict]:
             "created_at": row["created_at"].isoformat() if row["created_at"] else "",
         })
     return items
+
+
+def unassigned_review_items(cur: Cursor) -> list[dict]:
+    """Permits in review that nobody was asked to look at. They are in the queue, and nobody was told."""
+    cur.execute(
+        """
+        SELECT p.id, p.permit_number, p.property_address, p.permit_type_name, p.updated_at
+        FROM permits p
+        WHERE p.status = ANY(%s) AND p.status <> 'submitted' AND p.assigned_to = ''
+          AND NOT EXISTS (
+            SELECT 1 FROM permit_workflow_steps w
+            WHERE w.permit_id = p.id AND w.status = 'in_progress' AND w.assigned_to <> ''
+          )
+        ORDER BY p.updated_at
+        LIMIT 20
+        """,
+        (list(REVIEW_PERMIT_STATUSES),),
+    )
+    return [
+        {
+            "key": f"permit-unassigned-{row['id']}",
+            "category": "permits",
+            "badge": "Nobody Assigned",
+            "severity": "action",
+            "title": permit_label(row["permit_number"], row["property_address"], row["permit_type_name"]),
+            "detail": "In review, and nobody is assigned to it.",
+            "route": staff_permit_link(row["id"]),
+            "created_at": row["updated_at"].isoformat() if row["updated_at"] else "",
+        }
+        for row in cur.fetchall()
+    ]
 
 
 def as_built_items(cur: Cursor) -> list[dict]:

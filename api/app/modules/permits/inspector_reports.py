@@ -31,6 +31,7 @@ from ...pdf.file_names import named_for_title
 from ...rows import Conn, Row
 from .report_common import BAD_DATE
 from .report_pdf import render_landscape_table_pdf
+from .schema import CITY_ACTION_PERMIT_STATUSES
 
 router = APIRouter()
 
@@ -38,7 +39,7 @@ router = APIRouter()
 
 def _inspector_clauses(tz: ZoneInfo, status: str, start_date: date | None, end_date: date | None) -> tuple[sql.Composable, list]:
     local_date = sql.SQL("(COALESCE(p.issued_at, p.created_at) AT TIME ZONE {})::date").format(sql.Literal(tz.key))
-    clauses: list[sql.Composable] = [sql.SQL("p.status IN ('submitted', 'under_review', 'approved', 'issued')")]
+    clauses: list[sql.Composable] = [sql.SQL("p.status = ANY({})").format(sql.Literal([*CITY_ACTION_PERMIT_STATUSES, "issued"]))]
     params: list = []
     if status == "issued":
         clauses.append(sql.SQL("p.status = 'issued'"))

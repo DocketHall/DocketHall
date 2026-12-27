@@ -21,7 +21,7 @@ import { DECIDED_STATUSES, FINISHED_STATUSES } from './statuses.js';
 import type { UserPayload } from '../../core/types.js';
 import type { PermitRecord, ReviewTag } from './types.js';
 
-/** Statuses where the city has something to do; keep in step with _QUEUE_FILTER_SQL in routes.py. */
+/** Statuses where the city has something to do; the server's CITY_ACTION_PERMIT_STATUSES, in modules/permits/schema.py. */
 export const NEEDS_ACTION = ['submitted', 'under_review', 'approved'];
 
 type Viewer = Pick<UserPayload, 'username'> | null | undefined;
@@ -44,7 +44,7 @@ function isWaitingOn(p: PermitRecord, me?: Viewer) {
   return Boolean(matchesStep || matchesAssigned);
 }
 
-/** The queue filters that are not permit statuses. */
+/** The queue filters that are not permit statuses. The server's are tested against the same tests/fixtures/permit_queue_filters.json. */
 const QUEUE_FILTERS: Record<string, (p: PermitRecord, me?: Viewer) => boolean> = {
   expiring: isExpiring,
   statutory_clock: (p) => Boolean(p.statutory_clock?.started),

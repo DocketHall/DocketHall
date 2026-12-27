@@ -31,7 +31,7 @@ from .loading import get_permit_or_404
 from .notices import applicant_notice_allowed, build_payment_context, payment_request_text
 from .whose_permit import resolve_applicant_email
 from .revocation import follow_permit_status
-from .schema import PERMIT_STATUSES
+from .schema import CITY_ACTION_PERMIT_STATUSES, PERMIT_STATUSES
 from .status_emails import status_news
 from .holds import ask_to_go_past, holding_back
 from .workflow import clear_answered_request, end_open_steps, maybe_trigger_as_built_pending, resume_steps_after_revisions
@@ -299,7 +299,7 @@ def maybe_auto_issue_permit(conn: Conn, permit_id: int, actor_username: str) -> 
         pricing_mode == "fixed_instant"
         and bool(auto_issue)
         and pay_status == "paid"
-        and cur_status in ("submitted", "under_review", "approved")
+        and cur_status in CITY_ACTION_PERMIT_STATUSES
     ):
         permit = get_permit_or_404(conn, permit_id)
         blocker = _auto_issue_blocker(conn, permit)
