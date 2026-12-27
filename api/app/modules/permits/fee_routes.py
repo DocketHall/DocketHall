@@ -26,7 +26,7 @@ from ...auth.sessions import require_permission
 from ...civic_time import city_timezone, city_today
 from ...db import pool
 from ...field_errors import field_error
-from ...money import exact, round_dollars
+from ...money import exact, format_cents, round_dollars
 from ...payment_receipts import ask_about_overpayment, email_payment_receipt
 from .activity import log_activity
 from .models import FEE_CATEGORIES, FEE_ENTRY_TYPES, FEE_ITEM_STATUSES, FeeEntryIn, FeeEntryPatch
@@ -117,10 +117,23 @@ def _paid_cents(amount_paid_cents: int | None) -> int:
     return amount_paid_cents
 
 
-def _ask_about_overpayment(conn: Conn, permit_id: int, cents: int) -> None:
+def _still_owed(conn: Conn, permit_id: int) -> tuple[str, int]:
+    """The permit's number, and what is left on it, asked for or not."""
     permit = get_permit_or_404(conn, permit_id)
     summary = permit["fee_summary"]
-    ask_about_overpayment(f"permit {permit['permit_number']}", cents, summary["balance_due_cents"] + summary["not_collected_cents"])
+    return permit["permit_number"], summary["balance_due_cents"] + summary["not_collected_cents"]
+
+
+def _ask_about_overpayment(conn: Conn, permit_id: int, cents: int) -> None:
+    number, owed = _still_owed(conn, permit_id)
+    ask_about_overpayment(f"permit {number}", cents, owed)
+
+
+def _refuse_waiving_more_than_owed(conn: Conn, permit_id: int, cents: int) -> None:
+    """The rest of a larger waiver would silently take off the next fee."""
+    owed = _still_owed(conn, permit_id)[1]
+    if cents > owed:
+        raise field_error(f"Only {format_cents(owed)} is owed, so no more than that can be waived", "amount_dollars")
 
 
 def _insert_entry(conn: Conn, permit_id: int, entry: _NewEntry, body: FeeEntryIn, username: str) -> int:
@@ -242,6 +255,8 @@ def record_fee_entry(
             ensure_quoted_fee_entry(conn, permit_id, user["username"])
         if etype == "payment":
             _ask_about_overpayment(conn, permit_id, cents)
+        if etype == "waiver":
+            _refuse_waiving_more_than_owed(conn, permit_id, cents)
         if etype == "refund":
             received = get_permit_or_404(conn, permit_id)["fee_summary"]["payments_cents"]
             if cents > received:
@@ -284,6 +299,14 @@ def _amount_marking_paid(body: FeeEntryPatch, marks_paid: bool) -> int:
     return 0
 
 
+def _newly_waived(existing: Row, new_cents: int | None, new_status: str | None) -> int:
+    """The cents that an edit waives, by raising a waiver or by waiving a fee line."""
+    if existing["entry_type"] == "waiver":
+        return 0 if new_cents is None else new_cents - existing["amount_cents"]
+    is_waived_now = existing["entry_type"] == "fee" and new_status == "waived" and existing["status"] != "waived"
+    return existing["amount_cents"] if is_waived_now else 0
+
+
 def _status_after_edit(existing: Row, new_cents: int | None, new_status: str | None, marks_paid: bool) -> str | None:
     """The status to save. A fee becomes paid only through its payment, and the added part of a paid fee is unpaid."""
     if marks_paid:
@@ -323,6 +346,7 @@ def update_fee_entry(
         _require_mutable_fee_entry(existing["entry_type"], existing["payment_method"], action="modify")
         marks_paid = existing["entry_type"] == "fee" and existing["status"] != "paid" and new_status == "paid"
         paid_cents = _amount_marking_paid(body, marks_paid)
+        _refuse_waiving_more_than_owed(conn, permit_id, _newly_waived(existing, new_cents, new_status))
         new_status = _status_after_edit(existing, new_cents, new_status, marks_paid)
         row = conn.execute(
             "UPDATE permit_fee_entries SET "

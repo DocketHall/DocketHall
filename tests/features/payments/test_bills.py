@@ -290,12 +290,12 @@ def test_a_line_of_a_bill_needs_more_than_spaces_for_its_name():
         BillLineItemIn(label="   ", amount="1.00")
 
 
-def test_a_line_item_may_be_free_or_have_no_amount(admin_client):
-    items = [{"label": "Water", "amount": "$100.00"}, {"label": "Meter note", "amount": ""}, {"label": "Fee waived", "amount": "0"}]
+def test_a_line_item_may_be_free(admin_client):
+    items = [{"label": "Water", "amount": "$100.00"}, {"label": "Fee waived", "amount": "0"}]
     res = admin_client.post("/api/payments/bills", json={
         "bill_type": "citation", "payer_name": "Pat Payer", "description": "Water", "amount_due": "$100.00", "line_items": items})
     assert res.status_code == 201, res.text
-    assert [line["amount"] for line in res.json()["line_items"]] == ["$100.00", "", "$0.00"]
+    assert [line["amount"] for line in res.json()["line_items"]] == ["$100.00", "$0.00"]
 
 
 def test_a_due_date_without_dashes_is_refused(admin_client):

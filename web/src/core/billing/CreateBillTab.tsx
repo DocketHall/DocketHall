@@ -74,7 +74,7 @@ export default function CreateBillTab({ fixedBillType, ledger, draft }: { fixedB
         <BillPayerFields form={form} setForm={setForm} />
           <div className="field gap-below">
             <label htmlFor="bill-lines">Line Items (optional)</label>
-            <p id="bill-lines-hint" className="field-hint">One per line, as <code>Label: $Amount</code></p>
+            <p id="bill-lines-hint" className="field-hint">One per line, as <code>Label: $Amount</code>. They must add up to the total.</p>
             <textarea
               id="bill-lines"
               aria-describedby="bill-lines-hint"

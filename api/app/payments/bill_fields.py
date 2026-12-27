@@ -18,7 +18,7 @@
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from ..dates import date_text
 from ..bounded_types import Email, RequiredText
@@ -44,18 +44,18 @@ class BillLineItemIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     label: RequiredText = Field(..., max_length=200)
-    amount: str = Field(default="", max_length=32)
+    amount: RequiredText = Field(..., max_length=32)
 
     @field_validator("amount")
     @classmethod
-    def _clean_amount(cls, v: str) -> str:
-        cleaned = v.strip()
-        if not cleaned:
-            return ""
+    def _clean_amount(cls, v: str, info: ValidationInfo) -> str:
         try:
-            return format_cents(read_cents(cleaned))
+            cents = read_cents(v)
         except ValueError:
-            raise ValueError("Enter a dollar amount for each line item, such as $1,234.50") from None
+            cents = None
+        if cents is None:
+            raise ValueError(f"Enter a dollar amount for the line \"{info.data.get('label', '')}\", such as $1,234.50")
+        return format_cents(cents)
 
 
 class BillIn(BaseModel):
@@ -205,7 +205,16 @@ def check_due_date(due_date: str, today: date) -> None:
         raise field_error("The due date cannot be in the past", "due_date")
 
 
-def check_new_citation(values: dict, line_items: list[BillLineItemIn], today: date) -> None:
+def check_line_items(line_items: list[BillLineItemIn] | None, total_cents: int) -> None:
+    """The lines of a bill say what its total is made of. A bill may have none."""
+    added = sum(read_cents(item.amount) or 0 for item in line_items or [])
+    if line_items and added != total_cents:
+        raise field_error(
+            f"The line items add up to {format_cents(added)}, not the total of {format_cents(total_cents)}", "line_items"
+        )
+
+
+def check_new_citation(values: dict, today: date) -> None:
     """What a citation entered by hand must say. ``values`` are those about to be saved."""
     check_citation_amount(values["amount_due_cents"])
     if not values["description"]:
@@ -213,10 +222,3 @@ def check_new_citation(values: dict, line_items: list[BillLineItemIn], today: da
     if not values["payer_name"] and not values["service_address"]:
         raise field_error("Enter the payer's name or the property address", "payer_name", "service_address")
     check_due_date(values["due_date"], today)
-    amounts = [read_cents(item.amount) or 0 for item in line_items if item.amount]
-    if amounts and sum(amounts) != values["amount_due_cents"]:
-        raise field_error(
-            f"The line items add up to {format_cents(sum(amounts))}, not the total of "
-            f"{format_cents(values['amount_due_cents'])}",
-            "line_items",
-        )

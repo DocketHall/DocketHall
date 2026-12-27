@@ -49,7 +49,7 @@ def create_citation_tool(call: ToolCall) -> ToolResult:
         check_new_citation(
             {"amount_due_cents": cents, "description": desc, "payer_name": pname,
              "service_address": addr, "due_date": due},
-            [], today,
+            today,
         )
     except HTTPException as exc:
         return {"ok": False, "error": error_text(exc)}, None

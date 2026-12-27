@@ -55,6 +55,7 @@ Unpaid fees, waivers and escrow lines can be taken out with **Remove**. Removing
 
 - "Refund is more than the $… received": enter no more than was paid.
 - "Only $… is owed on this fee": enter no more than that. Record a larger payment as **Payment Received**.
+- "Only $… is owed, so no more than that can be waived": waive what is still owed. When a fee was paid in part, add a **Fee Waiver / Credit** for the rest instead of selecting **Waive** on it.
 - "Cannot add or change charges on a closed permit" (or another finished status): record the money as a payment or refund, or select **Escrow Refund / Release**. A fee line cannot be added, adjusted or removed.
 - "Cannot modify a paid payment ledger entry. Record a refund to correct it.": use a refund line.
 - "Escrow releases would be $… more than was deposited.": release no more than **Escrow Held**. A deposit that has been released cannot be removed or lowered below what was given back.

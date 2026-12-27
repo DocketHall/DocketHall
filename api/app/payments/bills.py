@@ -54,6 +54,7 @@ from .bill_fields import (
     BillType as BillType,
     check_citation_amount,
     check_due_date,
+    check_line_items,
     check_new_citation,
     row_to_bill,
     due_date_text,
@@ -264,9 +265,10 @@ def create_bill(body: BillIn, user: dict = Depends(require_billing_staff)):
     if body.bill_type == "utility" and not email_now:
         values["notice_held"] = waits_for_release(values["payer_email"], values["amount_due_cents"])
     if body.bill_type == "citation":
-        check_new_citation(values, body.line_items or [], city_today())
+        check_new_citation(values, city_today())
     else:
         check_due_date(clean_due, city_today())
+    check_line_items(body.line_items, due_cents)
     try:
         with pool.connection() as conn, conn.transaction():
             if not ref:
@@ -348,6 +350,9 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
         new_due = (existing["amount_due_cents"] or 0) if due_cents is None else due_cents
         if body.payment_status == "paid":
             new_paid = max(new_paid, new_due)
+        # A utility statement's total also carries a balance that is not a line.
+        if (body.bill_type or existing["bill_type"]) != "utility":
+            check_line_items(body.line_items, new_due)
         status = _status_after_edit(body.payment_status, existing["payment_status"], new_due, new_paid)
         sets, params = _bill_changes(body, due_cents, new_paid if new_paid != prev_paid else None, status, normalized_dispute)
         params.append(bill_id)

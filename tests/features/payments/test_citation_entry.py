@@ -41,8 +41,8 @@ def test_a_citation_that_cannot_be_right_is_refused(admin_client, change, fields
     {"amount_due": "$1,000,000"},
     {"payer_name": "", "service_address": "12 Elm St"},
     {"due_date": ""},
-    {"line_items": [{"label": "Fine", "amount": "60"}, {"label": "Fee", "amount": "40"}, {"label": "Note"}]},
-    {"line_items": [{"label": "Expired meter"}]},
+    {"line_items": [{"label": "Fine", "amount": "60"}, {"label": "Fee", "amount": "40"}, {"label": "Second notice", "amount": "0"}]},
+    {"line_items": []},
 ])
 def test_a_citation_that_says_enough_is_saved(admin_client, change):
     assert enter(admin_client, **change).status_code == 201
@@ -55,8 +55,36 @@ def test_a_citation_can_be_due_today_and_no_earlier(admin_client):
 
 def test_other_bills_need_none_of_this(admin_client):
     ok(admin_client.post(BILLS, json={
-        "bill_type": "utility", "amount_due": "$2,000,000",
-        "line_items": [{"label": "Water", "amount": "1"}]}), 201)
+        "bill_type": "utility", "amount_due": "$2,000,000"}), 201)
+
+
+BILL_TYPES = pytest.mark.parametrize("bill_type", ["utility", "citation", "license", "misc"])
+
+
+@BILL_TYPES
+def test_the_lines_of_every_kind_of_bill_add_up_to_its_total(admin_client, bill_type):
+    lines = [{"label": "Base", "amount": "60"}, {"label": "Fee", "amount": "40"}]
+    refused = enter(admin_client, bill_type=bill_type, line_items=lines[:1])
+    assert refused.status_code == 400
+    assert refused.json()["detail"][0]["msg"] == "The line items add up to $60.00, not the total of $100.00"
+    ok(enter(admin_client, bill_type=bill_type, line_items=lines), 201)
+
+
+@BILL_TYPES
+@pytest.mark.parametrize("line", [{"label": "Expired meter"}, {"label": "Fine 60", "amount": ""}, {"label": "Fine", "amount": "1,23"}])
+def test_a_line_with_no_amount_is_refused(admin_client, bill_type, line):
+    """The form sends a line without a colon as a name with no amount."""
+    refused = enter(admin_client, bill_type=bill_type, line_items=[{"label": "Base", "amount": "100"}, line])
+    assert (refused.status_code, sql("SELECT count(*) FROM municipal_bills")) == (422, (0,))
+
+
+def test_new_lines_of_a_saved_bill_add_up_too(admin_client):
+    bill = make_bill(admin_client, bill_type="misc")
+    url, lines = f"{BILLS}/{bill['id']}", [{"label": "Permit", "amount": "80"}]
+    assert admin_client.patch(url, json={"line_items": lines}).status_code == 400
+    assert ok(admin_client.patch(url, json={"line_items": lines, "amount_due": "80"}))["amount_due"] == "$80.00"
+    statement = make_bill(admin_client, bill_type="utility")
+    ok(admin_client.patch(f"{BILLS}/{statement['id']}", json={"line_items": lines}))  # the other $20 is an old balance
 
 
 def test_a_citation_is_not_raised_past_the_limit(admin_client):

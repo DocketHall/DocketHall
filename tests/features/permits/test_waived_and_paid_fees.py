@@ -346,3 +346,39 @@ def test_a_payment_of_nothing_is_not_credited_to_a_permit(admin_client):
         PERMIT_PAYMENTS.record_payment(conn, pid, "cs_test_nothing", 0)
     permit = _get(admin_client, pid)
     assert (permit["payment_status"], _payments(permit)) == ("unpaid", [])
+
+
+def _waive(admin, pid, amount):
+    return admin.post(f"/api/permits/{pid}/fees", json={"entry_type": "waiver", "description": "Hardship", "amount_dollars": amount})
+
+
+def test_no_more_is_waived_than_is_owed(admin_client):
+    """$1,000 on a $55 balance was saved, and paid for the next fee too."""
+    pid = _permit(admin_client)
+    _add(admin_client, pid, "payment", 45)
+    refused = _waive(admin_client, pid, "55.01")
+    assert refused.status_code == 400
+    assert refused.json()["detail"][0] == {**refused.json()["detail"][0], "msg": "Only $55.00 is owed, so no more than that can be waived"}
+    assert _waive(admin_client, pid, "50").status_code == 201
+    waiver = next(e for e in _get(admin_client, pid)["fee_entries"] if e["entry_type"] == "waiver")
+    url = f"/api/permits/{pid}/fees/{waiver['id']}"
+    assert admin_client.patch(url, json={"amount_dollars": "55.01"}).status_code == 400
+    assert admin_client.patch(url, json={"amount_dollars": "55"}).status_code == 200
+    assert admin_client.patch(url, json={"amount_dollars": "20"}).status_code == 200
+    assert _get(admin_client, pid)["fee_summary"]["balance_due_cents"] == 3500
+
+
+def test_a_fee_paid_in_part_is_not_waived_whole(admin_client):
+    pid = _permit(admin_client)
+    [fee] = _fees(_get(admin_client, pid))
+    url = f"/api/permits/{pid}/fees/{fee['id']}"
+    _add(admin_client, pid, "payment", 45)
+    assert admin_client.patch(url, json={"status": "waived"}).status_code == 400
+    assert _fees(_get(admin_client, pid))[0]["status"] == "unpaid"
+
+
+def test_a_fee_left_on_a_denied_permit_can_still_be_waived(admin_client):
+    pid = _permit(admin_client)
+    sql("UPDATE permits SET status = 'denied' WHERE id = %s", pid)
+    assert _waive(admin_client, pid, "100.01").status_code == 400
+    assert _waive(admin_client, pid, "100").status_code == 201
