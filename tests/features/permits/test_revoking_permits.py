@@ -356,6 +356,7 @@ def test_a_renewal_waiting_for_a_decision_is_denied_with_the_license(admin_clien
     [mail] = [body for _, subject, body in sent if subject.endswith(f"Permit {renewal['permit_number']}: Denied")]
     assert f"Notes from the city:\n{note}" in mail
     assert stored(others)[0] == "submitted"
+    assert ok(admin_client.get(f"/api/permits/{others['id']}"))["review_notes"] == ""
 
     # Reinstating does not bring the application back. The license is due again instead.
     ok(reinstate(admin_client, license_))

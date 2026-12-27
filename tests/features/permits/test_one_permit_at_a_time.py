@@ -145,6 +145,24 @@ def test_only_working_staff_watch_a_permit(admin_client, applicant_client, api_a
     assert [w["username"] for w in watching] == [here.user["username"]]
 
 
+def test_choosing_who_watches_a_permit_leaves_the_others_as_they_are(admin_client, applicant_client):
+    mine, other = two_permits(admin_client, applicant_client)
+    me = {"user_ids": [sql("SELECT id FROM users WHERE username = 'admin'")[0]]}
+    for permit in (mine, other):
+        ok(admin_client.put(f"/api/permits/{permit['id']}/watchers", json=me))
+    ok(admin_client.put(f"/api/permits/{mine['id']}/watchers", json={"user_ids": []}))
+    left = [ok(admin_client.get(f"/api/permits/{permit['id']}"))["watchers"] for permit in (mine, other)]
+    assert [len(watchers) for watchers in left] == [0, 1]
+
+
+def test_only_a_closed_permit_has_a_closing_date(admin_client, applicant_client):
+    permit = make_permit(admin_client, applicant_client)
+    url = f"/api/permits/{permit['id']}"
+    for status in ("under_review", "issued", "closed"):
+        ok(agree(admin_client, "PATCH", url, json={"status": status}, reason="Agreed at the counter"))
+        assert bool(ok(admin_client.get(url))["closed_at"]) == (status == "closed")
+
+
 def test_reviewers_are_named_on_a_step_in_progress(admin_client, applicant_client):
     from app.modules.permits import application_queries as queries
 
