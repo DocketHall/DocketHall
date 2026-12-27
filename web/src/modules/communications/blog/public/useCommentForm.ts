@@ -15,11 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { publicFetch } from '../../../../core/publicFetch.js';
 import type { UserPayload } from '../../../../core/types.js';
 import type { PostDetail } from '../types.js';
-import { loadKnownContact, saveKnownContact } from '../../../../core/contactPrefill.js';
+import { loadKnownContact, useLateContact, saveKnownContact } from '../../../../core/contactPrefill.js';
 
 export interface CommentMessage {
   text: string;
@@ -40,12 +40,10 @@ export function useCommentForm({ me, detail, loadPostDetail, cMsg, setCMsg }: Co
   const initialContact = loadKnownContact(me);
   const [cName, setCName] = useState(initialContact.name);
   const [cEmail, setCEmail] = useState(initialContact.email);
-  // The account loads after the page.
-  useEffect(() => {
-    const known = loadKnownContact(me);
+  useLateContact(me, (known) => {
     setCName((typed) => typed || known.name);
     setCEmail((typed) => typed || known.email);
-  }, [me]);
+  });
   const [cBody, setCBody] = useState('');
   const [cWebsite, setCWebsite] = useState('');
   const [cBusy, setCBusy] = useState(false);

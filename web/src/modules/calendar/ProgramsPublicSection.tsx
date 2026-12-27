@@ -19,7 +19,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { publicFetch } from '../../core/publicFetch.js';
 import LoadError from '../../core/LoadError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
-import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
+import { loadKnownContact, useLateContact, fillBlanks, saveKnownContact } from '../../core/contactPrefill.js';
 import { hasPayableFee } from '../../core/money.js';
 import { startCheckout } from '../../public/startCheckout.js';
 import { replaceUrl } from '../../core/router.js';
@@ -60,11 +60,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
     contact_email: initialContact.email,
     contact_phone: initialContact.phone,
   });
-  useEffect(() => {
-    if (me?.email) {
-      setRegForm((f) => (f.contact_email ? f : { ...f, contact_email: me.email!.trim() })); // checked just above
-    }
-  }, [me?.email]);
+  useLateContact(me, ({ email, phone }) => setRegForm((typed) => fillBlanks(typed, { contact_email: email, contact_phone: phone })));
   const setReg = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     setRegForm((f) => ({ ...f, [name]: value }));

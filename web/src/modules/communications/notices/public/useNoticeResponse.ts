@@ -15,9 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { publicFetch } from '../../../../core/publicFetch.js';
-import { loadKnownContact, saveKnownContact } from '../../../../core/contactPrefill.js';
+import { loadKnownContact, useLateContact, fillBlanks, saveKnownContact } from '../../../../core/contactPrefill.js';
 import { receiptNote } from '../../../../core/receiptNote.js';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../../../core/types.js';
@@ -42,11 +42,9 @@ export function useNoticeResponse(me?: UserPayload | null) {
     organization: initialContact.organization,
     cover_note: '',
   });
-  useEffect(() => {
-    if (me?.email) {
-      setRespForm((f) => (f.applicant_email ? f : { ...f, applicant_email: me.email! /* checked above */.trim() }));
-    }
-  }, [me?.email]);
+  useLateContact(me, ({ name, email, phone, organization }) => (
+    setRespForm((typed) => fillBlanks(typed, { applicant_name: name, applicant_email: email, applicant_phone: phone, organization }))
+  ));
   const [sent, setSent] = useState<SentResponse | null>(null);
   const [respErr, setRespErr] = useState<unknown>(null);
   const [responding, setResponding] = useState(false);

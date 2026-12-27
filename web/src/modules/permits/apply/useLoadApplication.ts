@@ -19,6 +19,7 @@ import { useEffect, useState } from 'react';
 import {
   loadCatalog, loadHandoff, loadLinkCandidates, loadOwnContact, loadOwnContractor, loadRegisteredContractors,
 } from './loadApplication.js';
+import { useLateContact } from '../../../core/contactPrefill.js';
 import type { Catalog, Me, ShowToast } from '../detailTypes.js';
 import type { ApplicationSetters } from './useApplicationFields.js';
 
@@ -38,13 +39,7 @@ export function useLoadApplication({ initialTypeId, initialUseId, me, forSomeone
     loadHandoff({ set, showToast });
   }, [initialTypeId, initialUseId, showToast, forSomeoneElse, contractorsOn, set]);
 
-  const { setApplicantEmail } = set;
-  useEffect(() => {
-    if (me?.email && !forSomeoneElse) {
-      const email = me.email;
-      setApplicantEmail(prev => prev || email.trim());
-    }
-  }, [me?.email, forSomeoneElse, setApplicantEmail]);
+  useLateContact(forSomeoneElse ? null : me, ({ email }) => set.setApplicantEmail((typed) => typed || email));
 
   return catalog;
 }

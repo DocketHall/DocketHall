@@ -24,7 +24,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import SentConfirmation from '../../core/SentConfirmation.jsx';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
-import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
+import { loadKnownContact, useLateContact, saveKnownContact } from '../../core/contactPrefill.js';
 import RequiredMark from '../../core/RequiredMark.jsx';
 import MissingPart from './MissingPart.jsx';
 import { EMAIL_LENGTH } from '../../core/contactLimits.js';
@@ -59,9 +59,7 @@ export default function NotifyMeCard({ t = (k) => k, me = null }: {
   }, []);
 
   // The card is on screen before the server has said who is signed in. Only typing outranks that.
-  useEffect(() => {
-    if (me?.email && !typed.current) setEmail(me.email);
-  }, [me?.email]);
+  useLateContact(me, (known) => { if (!typed.current) setEmail(known.email); });
 
   if (failed) return <MissingPart>Email alert sign-up could not be loaded.</MissingPart>;
 

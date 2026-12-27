@@ -19,7 +19,7 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import { publicFetch } from '../../../core/publicFetch.js';
 import { announce } from '../../../core/announce.js';
 import { validationError } from '../../../core/http.js';
-import { loadKnownContact, saveKnownContact } from '../../../core/contactPrefill.js';
+import { loadKnownContact, useLateContact, fillBlanks, saveKnownContact } from '../../../core/contactPrefill.js';
 import { useStatusLookup } from '../../../core/useStatusLookup.js';
 import { coordinateErrors } from './coordinates.js';
 import type { FormEvent } from 'react';
@@ -49,12 +49,7 @@ export function useServiceRequest(me?: UserPayload | null, linkedNumber = '') {
   const [woSubmitting, setWoSubmitting] = useState(false);
   const [woErr, setWoErr] = useState<unknown>(null);
 
-  useEffect(() => {
-    if (me?.email) {
-      const em = me.email.trim();
-      setWoForm((f) => (f.reporter_email ? f : { ...f, reporter_email: em }));
-    }
-  }, [me?.email]);
+  useLateContact(me, ({ name, email }) => setWoForm((typed) => fillBlanks(typed, { reporter_name: name, reporter_email: email })));
 
   async function submitRequest(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

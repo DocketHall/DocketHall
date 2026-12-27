@@ -23,8 +23,8 @@ import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import { remainingCents } from '../../core/billPayments.js';
 import { formatCents } from '../../core/money.js';
-import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
 import ContactHint from '../../core/ContactHint.jsx';
+import { loadKnownContact, useLateContact, fillBlanks, saveKnownContact } from '../../core/contactPrefill.js';
 import { ApiError, validationError } from '../../core/http.js';
 import type { PublicBill } from './types.js';
 import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
@@ -64,6 +64,7 @@ export default function ContestCitation({ bill, verify, me = null, onClose, onCo
     const { email, phone } = loadKnownContact(me);
     return { reason: '', contact_email: email, contact_phone: phone };
   });
+  useLateContact(me, ({ email, phone }) => setAnswers((typed) => fillBlanks(typed, { contact_email: email, contact_phone: phone })));
   // `field` is the answer to change, when the form is opened again for one.
   const [{ step, field }, setView] = useState({ step: 'form', field: '' });
   const [error, setError] = useState<unknown>(null);

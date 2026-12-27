@@ -95,6 +95,7 @@ A rule is written once, on the server where that is possible, and everything els
 | Asking the server from a page that anyone may open | `web/src/core/publicFetch.ts` |
 | A register that staff keep (contractors, rental and fire programs) | `web/src/modules/permits/useRegister.ts` |
 | The form for a new to-do of the clerk | `web/src/modules/agendas/backlog/TodoFields.tsx` and `useTodoForm.ts` |
+| Filling a public form when the server says who is signed in | `useLateContact` in `web/src/core/contactPrefill.ts` |
 
 When you change a rule:
 

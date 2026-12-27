@@ -32,7 +32,7 @@ import CustomFieldsRenderer, { answersFromContact, contactFromAnswers } from '..
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import NotFoundNote from '../../core/NotFoundNote.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
-import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
+import { loadKnownContact, useLateContact, saveKnownContact } from '../../core/contactPrefill.js';
 import RichTextContent from '../../core/RichTextContent.jsx';
 import QuickLinks from './pages/QuickLinks.jsx';
 import AccessibilityResults from './pages/AccessibilityResults.jsx';
@@ -443,10 +443,11 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
   const [subName, setSubName] = useState(initialContact.name);
   const [subEmail, setSubEmail] = useState(initialContact.email);
   const [subPhone, setSubPhone] = useState(initialContact.phone);
-  useEffect(() => {
-    const email = me?.email;
-    if (email) setSubEmail((prev) => prev || email.trim());
-  }, [me?.email]);
+  useLateContact(me, (known) => {
+    setSubName((typed) => typed || known.name);
+    setSubEmail((typed) => typed || known.email);
+    setSubPhone((typed) => typed || known.phone);
+  });
   const [responses, setResponses] = useState<Record<string, unknown>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);

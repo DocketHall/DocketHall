@@ -15,12 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { publicFetch } from '../../../core/publicFetch.js';
 import { announce } from '../../../core/announce.js';
 import { todayIso } from '../../../core/api.js';
 import { validationError } from '../../../core/http.js';
-import { loadKnownContact, saveKnownContact } from '../../../core/contactPrefill.js';
+import { loadKnownContact, useLateContact, saveKnownContact } from '../../../core/contactPrefill.js';
 import { coordinateErrors } from './coordinates.js';
 import { uploadEvidence } from '../EvidenceUpload.jsx';
 import type { FormEvent } from 'react';
@@ -44,12 +44,12 @@ export function useComplaintFiling(me: UserPayload | null | undefined, onFiled: 
   const [complainantPhone, setComplainantPhone] = useState(() => initialContact.phone);
   const [complainantAddress, setComplainantAddress] = useState(() => initialContact.address);
 
-  useEffect(() => {
-    if (me?.email) {
-      const em = me.email.trim();
-      setComplainantEmail((prev) => prev || em);
-    }
-  }, [me?.email]);
+  useLateContact(me, (known) => {
+    setComplainantName((typed) => typed || known.name);
+    setComplainantEmail((typed) => typed || known.email);
+    setComplainantPhone((typed) => typed || known.phone);
+    setComplainantAddress((typed) => typed || known.address);
+  });
   const [subjectProperty, setSubjectProperty] = useState('');
   const [subjectPerson, setSubjectPerson] = useState('');
   const [ordinance, setOrdinance] = useState('');

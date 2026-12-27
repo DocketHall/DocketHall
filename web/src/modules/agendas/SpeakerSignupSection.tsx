@@ -23,7 +23,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
-import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
+import { loadKnownContact, useLateContact, saveKnownContact } from '../../core/contactPrefill.js';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../core/types.js';
 import type { AgendaItem, Speaker } from './types.js';
@@ -74,13 +74,12 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
     loadSpeakers();
   }, [loadSpeakers]);
 
-  // Who is signed in can be known only after the form is shown. What was typed stays.
-  useEffect(() => {
-    if (!me) return;
-    const known = loadKnownContact(me);
+  useLateContact(me, (known) => {
     setSpeakerName((typed) => typed || known.name);
+    setOrganization((typed) => typed || known.organization);
     setEmail((typed) => typed || known.email);
-  }, [me]);
+    setPhone((typed) => typed || known.phone);
+  });
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();

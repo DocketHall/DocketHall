@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useEffect, useEffectEvent } from 'react';
 import { mailingAddressText } from './savedAddresses.js';
 import type { SavedAddress } from './types.js';
 
@@ -73,6 +74,8 @@ export function isKnownContactOf(email: string | null | undefined) {
   return Boolean(str(email)) && sameEmail(readStored().email, email);
 }
 
+type ContactOwner = Parameters<typeof loadKnownContact>[0];
+
 /**
  * Load the contact details typed into earlier forms in this tab and merge with authenticated
  * user metadata (WCAG 2.2 SC 3.3.7 Redundant Entry). A signed-in person's details are given
@@ -94,6 +97,21 @@ export function loadKnownContact(me: {
     address: mailingAddressText(me) || str(stored.address),
     organization: str(stored.organization),
   };
+}
+
+/**
+ * A form can be on screen before the server has said who is signed in. `fill` is given what is known about the person
+ * as soon as that is told. It must leave what was typed as it is, as `fillBlanks` does.
+ */
+export function useLateContact(me: ContactOwner | undefined, fill: (known: ReturnType<typeof loadKnownContact>) => void) {
+  const fillNow = useEffectEvent(() => fill(loadKnownContact(me)));
+  const email = me?.email;
+  useEffect(() => { if (email) fillNow(); }, [email]);
+}
+
+/** The form with its empty fields filled from `known`. */
+export function fillBlanks<Form extends object>(form: Form, known: Partial<Form>): Form {
+  return { ...form, ...Object.fromEntries(Object.entries(known).filter(([name]) => !form[name as keyof Form])) };
 }
 
 /**

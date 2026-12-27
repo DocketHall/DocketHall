@@ -15,9 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { publicFetch } from '../../../core/publicFetch.js';
-import { loadKnownContact, saveKnownContact } from '../../../core/contactPrefill.js';
+import { loadKnownContact, useLateContact, fillBlanks, saveKnownContact } from '../../../core/contactPrefill.js';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { validationError } from '../../../core/http.js';
 import { useStatusLookup } from '../../../core/useStatusLookup.js';
@@ -37,11 +37,9 @@ export function useFoiaRequest(me?: UserPayload | null) {
     subject: '',
     description: '',
   });
-  useEffect(() => {
-    if (me?.email) {
-      setFoiaForm((f) => (f.requester_email ? f : { ...f, requester_email: me.email!.trim() }));
-    }
-  }, [me?.email]);
+  useLateContact(me, ({ name, email, phone }) => (
+    setFoiaForm((typed) => fillBlanks(typed, { requester_name: name, requester_email: email, requester_phone: phone }))
+  ));
   const [foiaResult, setFoiaResult] = useState<(RecordsRequestReceipt & { noReply: boolean }) | null>(null);
   const [foiaErr, setFoiaErr] = useState<unknown>(null);
   const [foiaSubmitting, setFoiaSubmitting] = useState(false);

@@ -15,10 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { publicFetch } from '../../../core/publicFetch.js';
 import { formatDateOnly, formatTime } from '../../../core/api.js';
-import { loadKnownContact, saveKnownContact } from '../../../core/contactPrefill.js';
+import { loadKnownContact, useLateContact, saveKnownContact } from '../../../core/contactPrefill.js';
 import { hasPayableFee } from '../../../core/money.js';
 import { rentalPrice } from './rentalPrice.js';
 import type { FormEvent } from 'react';
@@ -59,9 +59,11 @@ export function useReservationForm({ me, calendar, busy, setBusy, paymentsEnable
   const [reqEmail, setReqEmail] = useState(initialContact.email);
   const [reqPhone, setReqPhone] = useState(initialContact.phone);
 
-  useEffect(() => {
-    if (me?.email) setReqEmail((prev) => prev || me.email!.trim()); // checked just before
-  }, [me?.email]);
+  useLateContact(me, (known) => {
+    setReqName((typed) => typed || known.name);
+    setReqEmail((typed) => typed || known.email);
+    setReqPhone((typed) => typed || known.phone);
+  });
   const [reqNotes, setReqNotes] = useState('');
   const [msg, setMsg] = useState<{ text: string; isError: boolean; error?: unknown; number?: string }>({ text: '', isError: false });
 
