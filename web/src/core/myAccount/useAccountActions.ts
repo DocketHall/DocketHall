@@ -76,7 +76,7 @@ export function useAccountActions({ data, load, profile }: {
         phone: clean.phone,
       });
       window.dispatchEvent(new CustomEvent('dockethall:me-updated', { detail: clean }));
-      showToast('Profile updated', 'success');
+      showToast('Profile updated', 'ok');
       await load();
     } catch (err) {
       setProfileError(err);
@@ -89,7 +89,7 @@ export function useAccountActions({ data, load, profile }: {
     setSendingVerify(true);
     try {
       const res = await api('/api/my-account/verify-email/request', { method: 'POST' });
-      showToast(res?.message || 'Verification email sent', 'success');
+      showToast(res?.message || 'Verification email sent', 'ok');
       if (res?.already_verified) {
         await load();
       }

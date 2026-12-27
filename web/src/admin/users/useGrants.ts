@@ -84,7 +84,7 @@ export function useGrants({ positions, loadUsers }: { positions: Position[]; loa
       });
       setGrantsUser(null);
       await loadUsers();
-      showToast('Access updated.', 'success');
+      showToast('Access updated.', 'ok');
     } catch (error) {
       setGrantsError(error);
     } finally {

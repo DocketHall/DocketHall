@@ -88,7 +88,7 @@ export default function AddressesCard({ addresses, checks = null, onChange }: Ad
   const handleSaved = (list: SavedAddress[], done = 'Address saved') => {
     onChange(list);
     setEditing('');
-    showToast(done, 'success');
+    showToast(done, 'ok');
   };
 
   const handleWithdraw = async (address: SavedAddress) => {
@@ -102,7 +102,7 @@ export default function AddressesCard({ addresses, checks = null, onChange }: Ad
     try {
       const res = await api(`/api/my-account/addresses/${address.id}/verification`, { method: 'DELETE' });
       onChange(res.addresses);
-      showToast('Request withdrawn', 'success');
+      showToast('Request withdrawn', 'ok');
     } catch (err) {
       showToast((err as Error).message || 'The request could not be withdrawn', 'error'); // api() throws errors
     }
@@ -119,7 +119,7 @@ export default function AddressesCard({ addresses, checks = null, onChange }: Ad
     try {
       const res = await api(`/api/my-account/addresses/${address.id}`, { method: 'DELETE' });
       onChange(res.addresses);
-      showToast('Address deleted', 'success');
+      showToast('Address deleted', 'ok');
     } catch (err) {
       showToast((err as Error).message || 'The address could not be deleted', 'error');
     }

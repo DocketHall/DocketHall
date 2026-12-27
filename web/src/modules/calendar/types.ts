@@ -232,4 +232,3 @@ export interface RegistrationChange {
   staff_notes?: string;
 }
 
-export type ShowToast = (message: string, type?: string) => void;

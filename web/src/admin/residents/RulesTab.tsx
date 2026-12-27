@@ -60,7 +60,7 @@ export default function RulesTab() {
         method: 'PUT',
         body: JSON.stringify({ ...loaded, owner_years: Number(loaded.owner_years), renter_years: Number(loaded.renter_years) }),
       }));
-      showToast('Rules saved', 'success');
+      showToast('Rules saved', 'ok');
     } catch (err) {
       setError(err);
     } finally {

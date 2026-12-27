@@ -81,7 +81,7 @@ export default function LateFeesPage() {
       const loaded = form as LateFeeForm;
       const body = toBody(loaded);
       setForm(toForm(await api<LateFeeSettings>(URL, { method: 'PUT', body })));
-      showToast(loaded.auto_late_fees_enabled ? 'Saved. Late fees are charged automatically.' : 'Saved. Automatic late fees are off.', 'success');
+      showToast(loaded.auto_late_fees_enabled ? 'Saved. Late fees are charged automatically.' : 'Saved. Automatic late fees are off.', 'ok');
     } catch (err) {
       setError(err);
     } finally {

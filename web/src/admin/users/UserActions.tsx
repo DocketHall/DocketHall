@@ -41,7 +41,7 @@ export default function UserActions({ user: u, isSelf, loadUsers, showPassword }
             onClick: async () => {
               try {
                 const res = await api<VerificationSent>(`/api/users/${u.id}/send-verification-email`, { method: 'POST' });
-                showToast(res?.message || `Verification link sent to ${u.email}`, 'success');
+                showToast(res?.message || `Verification link sent to ${u.email}`, 'ok');
                 if (res?.already_verified) await loadUsers();
               } catch (error) {
                 showToast((error as Error).message || 'Failed to send verification email', 'error');

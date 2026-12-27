@@ -16,9 +16,8 @@
  */
 
 import { checkPdfFileBeforeUpload } from './a11y.js';
+import type { ShowToast } from './toast.jsx';
 import { isOfficeFile } from './fileProblems.js';
-
-type Toast = (message: string, kind?: string) => unknown;
 
 /** The warning for a Word, Excel or PowerPoint file that failed the pre-check, in the words of the check. '' when it passed. */
 export function officeWarning(file: { name: string }, check: { problems?: string[] } | null) {
@@ -28,7 +27,7 @@ export function officeWarning(file: { name: string }, check: { problems?: string
 
 /** Tell staff when a file they are uploading fails the accessibility pre-check. */
 
-export async function warnPdf(file: File, showToast: Toast) {
+export async function warnPdf(file: File, showToast: ShowToast) {
   const res = await Promise.resolve(checkPdfFileBeforeUpload(file)).catch(() => null);
   if (!res || res.compliant) return;
   if (isOfficeFile(file.name)) {
@@ -50,7 +49,7 @@ export async function warnPdf(file: File, showToast: Toast) {
  * large file is not sent a second time. A file accepted for a stated reason was already discussed.
  */
 export function warnUploadCheck(
-  check: { compliant?: boolean; reason?: string } | null | undefined, file: { name: string }, showToast: Toast,
+  check: { compliant?: boolean; reason?: string } | null | undefined, file: { name: string }, showToast: ShowToast,
 ) {
   if (!check || check.compliant || check.reason) return;
   showToast(

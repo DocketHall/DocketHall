@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import type { ShowToast } from '../../core/toast.jsx';
 import Tag from '../../core/Tag.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
@@ -35,7 +36,7 @@ interface RowProps {
   setBusy: (busy: boolean) => void;
   loadAll: () => unknown;
   setSelectedId: (id: number) => void;
-  showToast: (message: string, type?: string) => void;
+  showToast: ShowToast;
 }
 
 function PermitQueueRow({ p, busy, setBusy, loadAll, setSelectedId, showToast }: RowProps & { p: PermitRecord }) {

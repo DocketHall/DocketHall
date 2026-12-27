@@ -28,12 +28,15 @@ interface ToastAction {
   onClick: () => void;
 }
 
-export type ShowToast = (message: string, type?: string | boolean, action?: ToastAction | null) => void;
+/** Done; done, but look at something; or not done. The last two stay until they are closed. */
+export type ToastKind = 'ok' | 'warning' | 'error';
+
+export type ShowToast = (message: string, type?: ToastKind, action?: ToastAction | null) => void;
 
 interface Toast {
   id: number;
   message: string;
-  type: string | boolean;
+  type: ToastKind;
   action: ToastAction | null;
   duration: number;
   /** Which of the person's actions it answered. */
@@ -166,7 +169,7 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const showToast = useCallback<ShowToast>((message, type = 'info', action = null) => {
+  const showToast = useCallback<ShowToast>((message, type = 'ok', action = null) => {
     if (message === NOT_CONFIRMED) return;
     // Errors use role="alert" on the toast; other messages go through the live region
     // that already exists, because a new region with content in it is often skipped.

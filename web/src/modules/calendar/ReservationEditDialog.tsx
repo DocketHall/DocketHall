@@ -16,6 +16,7 @@
  */
 
 import ModalHeader from '../../core/ModalHeader.jsx';
+import type { ShowToast } from '../../core/toast.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import CloseDialogButton from '../../core/CloseDialogButton.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -24,7 +25,7 @@ import { api } from '../../core/api.js';
 import { withTold } from '../../core/mailStatus.js';
 import { changedFields } from '../../core/formFields.js';
 import type { Dispatch, SetStateAction } from 'react';
-import type { Reservation, SavedReservation, ShowToast } from './types.js';
+import type { Reservation, SavedReservation } from './types.js';
 
 /** The reservation in the dialog, with the fee and notes as typed. */
 export interface EditingReservation {

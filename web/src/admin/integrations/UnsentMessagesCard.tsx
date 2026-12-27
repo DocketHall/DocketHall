@@ -44,7 +44,7 @@ export default function UnsentMessagesCard() {
     setRetrying(message.id);
     try {
       await api(`/api/integrations/outbox/${message.id}/retry`, { method: 'POST' });
-      showToast('The message will be sent again.', 'success');
+      showToast('The message will be sent again.', 'ok');
       await load();
       // The row and its button are gone, so focus moves to the list's heading.
       heading.current?.focus();

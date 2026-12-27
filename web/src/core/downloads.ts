@@ -16,9 +16,8 @@
  */
 
 import { ApiError, apiFetch, formatApiError } from './http.js';
+import type { ShowToast } from './toast.jsx';
 import { clearClientSessionCaches } from './session.js';
-
-type Toast = (message: string, kind?: string) => unknown;
 
 /** Save the answer as a file. False when the session has ended and the page is going away. */
 async function _saveResponse(res: Response, fallbackFilename: string, errorPrefix: string) {
@@ -46,7 +45,7 @@ async function _saveResponse(res: Response, fallbackFilename: string, errorPrefi
   return true;
 }
 
-export async function downloadBackupArchive(onAfter?: (() => unknown) | null, showToast?: Toast) {
+export async function downloadBackupArchive(onAfter?: (() => unknown) | null, showToast?: ShowToast) {
   const res = await apiFetch('/api/backup/export', { skipAuthRedirect: true });
   const downloaded = await _saveResponse(res, 'dockethall_backup.zip', 'Backup export failed');
   if (!downloaded) return;
@@ -54,7 +53,7 @@ export async function downloadBackupArchive(onAfter?: (() => unknown) | null, sh
   if (showToast) showToast('Backup archive downloaded', 'ok');
 }
 
-export async function downloadOffsiteSnapshot(objectKey: string, showToast?: Toast) {
+export async function downloadOffsiteSnapshot(objectKey: string, showToast?: ShowToast) {
   const res = await apiFetch(`/api/backup/snapshots/download?key=${encodeURIComponent(objectKey)}`, {
     skipAuthRedirect: true,
   });
@@ -68,7 +67,7 @@ export async function downloadOffsiteSnapshot(objectKey: string, showToast?: Toa
  * Download a spreadsheet that the server makes. What the server has to say about it, such as that rows are missing,
  * stays on the screen until it is dismissed.
  */
-export async function downloadSpreadsheet(url: string, showToast: Toast) {
+export async function downloadSpreadsheet(url: string, showToast: ShowToast) {
   try {
     const res = await apiFetch(url, { skipAuthRedirect: true });
     if (!(await _saveResponse(res, 'export.csv', 'The export failed'))) return;

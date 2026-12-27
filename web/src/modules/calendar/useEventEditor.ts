@@ -16,13 +16,14 @@
  */
 
 import { useRef, useState } from 'react';
+import type { ShowToast } from '../../core/toast.jsx';
 import { api } from '../../core/api.js';
 import { changedFields, formPayload } from '../../core/formFields.js';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { EMPTY_EVENT } from './calendarEvents.js';
 import type { FormEvent } from 'react';
-import type { CalendarEvent, ShowToast } from './types.js';
+import type { CalendarEvent } from './types.js';
 
 /** The event form: which event it holds and its values. */
 export function useEventFormState() {

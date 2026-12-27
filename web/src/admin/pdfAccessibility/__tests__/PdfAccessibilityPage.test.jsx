@@ -768,7 +768,7 @@ describe('PDF accessibility staff actions', () => {
       press('Fix Metadata / OCR Only');
       expect(await screen.findByText(/Nothing in this file was changed, so/)).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Download Updated PDF' })).not.toBeInTheDocument();
-      expect(mockToast).toHaveBeenCalledWith('Nothing in this file was changed. It still needs human review.', 'info');
+      expect(mockToast).toHaveBeenCalledWith('Nothing in this file was changed. It still needs human review.', 'ok');
     });
 
     it('converts it to a web page, or shows why not', async () => {

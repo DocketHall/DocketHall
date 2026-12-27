@@ -109,7 +109,7 @@ export function useUploadActions(upload: ReturnType<typeof useUploadState>, { pr
       setUploadResult(res);
       const left = res.remaining_problems?.length || 0;
       const outcome = res.changed ? 'The updated file is ready.' : 'Nothing in this file was changed.';
-      showToast(left ? `${outcome} ${left} problem(s) remain.` : `${outcome} It still needs human review.`, 'info');
+      showToast(left ? `${outcome} ${left} problem(s) remain.` : `${outcome} It still needs human review.`, left ? 'warning' : 'ok');
     } catch (err) {
       setUploadError(err);
     } finally {

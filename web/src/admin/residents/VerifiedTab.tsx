@@ -44,7 +44,7 @@ export default function VerifiedTab() {
 
   const end = async (person: ResidencyRecord, reason: string) => {
     await api(`/api/residency/verified/${person.id}/end`, { method: 'POST', body: JSON.stringify({ reason }) });
-    showToast(`${person.name} is no longer verified`, 'success');
+    showToast(`${person.name} is no longer verified`, 'ok');
     setEnding(0);
     list.setItems((all) => all.filter((p) => p.id !== person.id));
     heading.current?.focus();

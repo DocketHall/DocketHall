@@ -378,7 +378,7 @@ describe('what can be done to an account', () => {
     });
     for (const name of ['sam', lee.username, 'max']) expect(menuItems(name)).not.toContain('Send Verification Email');
     choose(pat.username, 'Send Verification Email');
-    await waitFor(() => expect(mockToast).toHaveBeenCalledWith(`Verification link sent to ${pat.email}.`, 'success'));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith(`Verification link sent to ${pat.email}.`, 'ok'));
     expect(calls('GET', '/api/users')).toHaveLength(1);
 
     routes['POST /api/users/2/send-verification-email'] = new Error('Too many verification emails sent for this user.');

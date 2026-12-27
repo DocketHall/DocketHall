@@ -87,6 +87,7 @@ A rule is written once, on the server where that is possible, and everything els
 | Checking on something by its number: an empty box, an error, and the status in words | `web/src/core/StatusLookup.tsx` with `useStatusLookup.ts`; the permit lookup also searches by address, so it stays a list |
 | The button that sends a form, which works once until there is an answer | `web/src/core/BusyButton.tsx` with `useSubmit.ts` |
 | The look of a status, and of any other small label | `web/src/core/StatusBadge.tsx` for the status of a record, `core/Tag.tsx` for the rest |
+| The kinds of short message at the edge of the screen | `ToastKind` in `web/src/core/toast.tsx` |
 
 When you change a rule:
 

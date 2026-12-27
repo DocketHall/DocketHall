@@ -66,7 +66,7 @@ export default function TwoFactorCard({ enabled, loaded, onChanged }: TwoFactorC
       setSetup(null);
       setPassword('');
       setCode('');
-      showToast(enabled ? 'Two-factor sign-in is off.' : 'Two-factor sign-in is on. Other sessions were signed out.', 'success');
+      showToast(enabled ? 'Two-factor sign-in is off.' : 'Two-factor sign-in is on. Other sessions were signed out.', 'ok');
       await onChanged().catch(() => {});
     });
   };

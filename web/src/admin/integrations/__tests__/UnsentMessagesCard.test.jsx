@@ -24,7 +24,7 @@ describe('UnsentMessagesCard', () => {
     serveApi(mockApi, { '/api/integrations/outbox': { waiting: 1, messages: [message] } });
     render(<UnsentMessagesCard />);
     fireEvent.click(await screen.findByRole('button', { name: 'Retry Permit update to r@x.org' }));
-    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('The message will be sent again.', 'success'));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('The message will be sent again.', 'ok'));
     expect(apiCalls(mockApi, 'POST', '/api/integrations/outbox/4/retry')).toHaveLength(1);
     await waitFor(() => expect(screen.getByRole('heading', { name: /Unsent Messages/ })).toHaveFocus());
   });

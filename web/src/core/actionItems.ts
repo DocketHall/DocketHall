@@ -134,7 +134,7 @@ export function useActionItems(me: object | null | undefined, fallback: () => HT
     if (!shown.length) return;
     await run('__all__', shown.map((it) => it.key), () => {
       done();
-      showToast(`${number} resolved.`, 'success');
+      showToast(`${number} resolved.`, 'ok');
       focusElement(fallback());
     });
   };
