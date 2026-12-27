@@ -105,20 +105,3 @@ def test_a_title_that_staff_typed_stays(admin_client, anon_client):
     sql("UPDATE agenda_items SET presenter = 'Mayor' WHERE agenda_id = %s", agenda)
     finalize(admin_client, agenda)
     assert ok(anon_client.get(f"/api/agendas/public/{agenda}"))["items"][0]["presenter"] == "Mayor"
-
-
-def test_an_upgrade_puts_names_in_agendas_whose_minutes_are_open(admin_client, member):
-    from app.db import pool
-    from app.modules.agendas.migrations import MIGRATIONS
-
-    open_minutes, approved = (make_agenda(admin_client, "Budget", "Roads")["id"] for _ in range(2))
-    for agenda in (open_minutes, approved):
-        _record_sign_in_name(agenda, member.sign_in_name)
-    patch_agenda(admin_client, approved, meeting_date=HELD, minutes_status="approved")
-    (migration,) = (m for m in MIGRATIONS if m.name == "names_of_members")
-    with pool.connection() as conn:
-        migration.apply(conn)
-    for item in get_agenda(admin_client, open_minutes)["items"]:
-        assert (item["presenter"], item["minutes_motion_by"], item["minutes_second_by"]) == ("Ana Ruiz", "Ana Ruiz", "Pat Lee")
-        assert item["minutes_roll_call"] == [{"member": "Ana Ruiz", "vote": "aye"}, {"member": "Pat Lee", "vote": "nay"}]
-    assert get_agenda(admin_client, approved)["items"][0]["presenter"] == member.sign_in_name

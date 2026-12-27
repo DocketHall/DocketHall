@@ -94,6 +94,8 @@ CREATE TABLE complaints (
     nov_violation_datetime     TEXT NOT NULL DEFAULT '',
     nov_required_action        TEXT NOT NULL DEFAULT '',
     nov_compliance_deadline    TEXT NOT NULL DEFAULT '',
+    nov_observed_violation     TEXT NOT NULL DEFAULT '',
+    nov_hearing_days           INTEGER NOT NULL DEFAULT 10,
     hearing_requested_at       TIMESTAMPTZ,
     council_meeting_date       TEXT NOT NULL DEFAULT '',
     -- Final resolution (Section 618.070)
@@ -181,8 +183,11 @@ CREATE TABLE complaint_settings (
     id                  INTEGER PRIMARY KEY CHECK (id = 1),
     code_citation       TEXT NOT NULL DEFAULT '',
     privacy_statute     TEXT NOT NULL DEFAULT '',
-    max_compliance_days INTEGER NOT NULL DEFAULT 60,
-    ordinance_presets   JSONB NOT NULL DEFAULT '["Zoning / Land Use","Property Maintenance / Nuisance","Noise / Animal Control","Sign / Right-of-Way","Other / Unknown"]'::jsonb,
+    max_compliance_days  INTEGER NOT NULL DEFAULT 60,
+    hearing_body         TEXT NOT NULL DEFAULT 'City Council',
+    hearing_request_days INTEGER NOT NULL DEFAULT 10,
+    hearing_instructions TEXT NOT NULL DEFAULT '',
+    ordinance_presets    JSONB NOT NULL DEFAULT '["Zoning / Land Use","Property Maintenance / Nuisance","Noise / Animal Control","Sign / Right-of-Way","Other / Unknown"]'::jsonb,
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -211,6 +216,7 @@ CREATE TABLE municipal_assets (
     created_at                TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at                TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE UNIQUE INDEX municipal_assets_asset_tag_any_case_uniq ON municipal_assets (LOWER(asset_tag)) WHERE asset_tag <> '';
 
 CREATE TABLE public_works_orders (
     id                  BIGSERIAL PRIMARY KEY,
@@ -238,7 +244,9 @@ CREATE TABLE public_works_orders (
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
     latitude            DOUBLE PRECISION,
     longitude           DOUBLE PRECISION,
-    asset_record_id     BIGINT REFERENCES municipal_assets(id) ON DELETE SET NULL
+    asset_record_id     BIGINT REFERENCES municipal_assets(id) ON DELETE SET NULL,
+    photo_object_key    TEXT NOT NULL DEFAULT '',
+    photo_filename      TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX pwo_status_idx ON public_works_orders (status, id DESC);
 CREATE INDEX idx_pwo_asset_record ON public_works_orders (asset_record_id);

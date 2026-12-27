@@ -45,7 +45,10 @@ CREATE TABLE users (
     email_verified      BOOLEAN NOT NULL DEFAULT FALSE,
     totp_secret         TEXT NOT NULL DEFAULT '',
     totp_enabled        BOOLEAN NOT NULL DEFAULT FALSE,
-    totp_last_step      BIGINT NOT NULL DEFAULT 0
+    totp_last_step      BIGINT NOT NULL DEFAULT 0,
+    phone               TEXT NOT NULL DEFAULT '',
+    preferred_contact   TEXT NOT NULL DEFAULT ''
+        CONSTRAINT users_preferred_contact_allowed CHECK (preferred_contact IN ('', 'email', 'phone', 'text'))
 );
 CREATE UNIQUE INDEX users_lower_email_uniq ON users (LOWER(email)) WHERE email <> '';
 CREATE UNIQUE INDEX users_lower_username_uniq ON users (LOWER(username));
@@ -87,6 +90,63 @@ CREATE TABLE oidc_states (
     next_url   TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+
+CREATE TABLE user_addresses (
+    id         BIGSERIAL PRIMARY KEY,
+    user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    label      TEXT NOT NULL,
+    line1      TEXT NOT NULL,
+    line2      TEXT NOT NULL DEFAULT '',
+    city       TEXT NOT NULL,
+    state      TEXT NOT NULL,
+    zip_code   TEXT NOT NULL,
+    connection TEXT NOT NULL
+        CONSTRAINT user_addresses_connection_allowed
+        CHECK (connection IN ('owner', 'renter', 'manager', 'business', 'other')),
+    is_mailing BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX user_addresses_user_id_idx ON user_addresses (user_id);
+CREATE UNIQUE INDEX user_addresses_one_mailing_uniq ON user_addresses (user_id) WHERE is_mailing;
+
+CREATE TABLE residency_settings (
+    id              INTEGER PRIMARY KEY DEFAULT 1
+        CONSTRAINT residency_settings_id_single_row CHECK (id = 1),
+    enabled         BOOLEAN NOT NULL DEFAULT FALSE,
+    connections     TEXT[] NOT NULL DEFAULT '{owner,renter}',
+    must_live_there BOOLEAN NOT NULL DEFAULT TRUE,
+    owner_years     INTEGER NOT NULL DEFAULT 3
+        CONSTRAINT residency_settings_owner_years_allowed CHECK (owner_years BETWEEN 1 AND 10),
+    renter_years    INTEGER NOT NULL DEFAULT 1
+        CONSTRAINT residency_settings_renter_years_allowed CHECK (renter_years BETWEEN 1 AND 10),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE address_verifications (
+    id              BIGSERIAL PRIMARY KEY,
+    user_id         BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    address_id      BIGINT REFERENCES user_addresses(id) ON DELETE SET NULL,
+    address_text    TEXT NOT NULL,
+    household_key   TEXT NOT NULL,
+    connection      TEXT NOT NULL,
+    lives_there     BOOLEAN NOT NULL DEFAULT FALSE,
+    status          TEXT NOT NULL DEFAULT 'waiting'
+        CONSTRAINT address_verifications_status_allowed
+        CHECK (status IN ('waiting', 'approved', 'declined', 'ended', 'cancelled')),
+    proof_kind      TEXT NOT NULL,
+    proof_file_key  TEXT NOT NULL DEFAULT '',
+    proof_file_name TEXT NOT NULL DEFAULT '',
+    reason          TEXT NOT NULL DEFAULT '',
+    requested_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    decided_by      TEXT NOT NULL DEFAULT '',
+    decided_at      TIMESTAMPTZ,
+    expires_on      DATE
+);
+CREATE INDEX address_verifications_user_idx ON address_verifications (user_id);
+CREATE INDEX address_verifications_household_idx ON address_verifications (household_key) WHERE status = 'approved';
+CREATE UNIQUE INDEX address_verifications_one_waiting_uniq ON address_verifications (address_id) WHERE status = 'waiting';
+CREATE UNIQUE INDEX address_verifications_one_approved_uniq ON address_verifications (address_id) WHERE status = 'approved';
 """
 
 

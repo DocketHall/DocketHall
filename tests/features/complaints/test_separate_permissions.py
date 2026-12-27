@@ -96,21 +96,3 @@ def test_the_bell_shows_only_the_work_a_person_does(api_app, admin_client, permi
 ])
 def test_the_menu_offers_only_what_a_person_can_open(api_app, permission, sections):
     assert menu(staff(api_app, permission)) == sections
-
-
-def test_staff_who_managed_complaints_keep_work_orders(admin_client):
-    from app.db import pool
-    from app.migrations import MIGRATIONS
-
-    given = {
-        "cases": ["complaints.manage"], "both": ["complaints.manage", "complaints.work_orders"], "permits": ["permits.manage"],
-    }
-    for name, permissions in given.items():
-        sql("INSERT INTO users (username, password_hash, role, permissions) VALUES (%s, 'x', 'non_admin_staff', %s::jsonb)",
-            name, json.dumps(permissions))
-    upgrade, = [m for m in MIGRATIONS if m.name == "work_order_permission"]
-    with pool.connection() as conn:
-        upgrade.apply(conn)
-    kept = {name: sorted(sql("SELECT permissions FROM users WHERE username = %s", name)[0]) for name in given}
-    both = ["complaints.manage", "complaints.work_orders"]
-    assert kept == {"cases": both, "both": both, "permits": ["permits.manage"]}

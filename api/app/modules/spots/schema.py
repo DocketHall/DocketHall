@@ -31,6 +31,7 @@ CREATE TABLE spot_maps (
         CONSTRAINT spot_maps_group_style_allowed CHECK (group_style IN ('', 'rack')),
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE UNIQUE INDEX spot_maps_name_any_case_uniq ON spot_maps (LOWER(name)) WHERE name <> '';
 
 CREATE TABLE spot_groups (
     id          BIGSERIAL PRIMARY KEY,
@@ -54,11 +55,13 @@ CREATE TABLE spots (
     UNIQUE (map_id, label)
 );
 CREATE INDEX spots_group_idx ON spots (group_id);
+CREATE UNIQUE INDEX spots_label_any_case_uniq ON spots (map_id, LOWER(label)) WHERE label <> '';
 
 CREATE TABLE spot_periods (
     id                     BIGSERIAL PRIMARY KEY,
     name                   TEXT NOT NULL,
     sales_open_at          TIMESTAMPTZ NOT NULL,
+    sales_close_at         TIMESTAMPTZ,
     starts_at              TIMESTAMPTZ NOT NULL,
     ends_at                TIMESTAMPTZ NOT NULL,
     price_cents            INTEGER NOT NULL DEFAULT 0
@@ -72,11 +75,15 @@ CREATE TABLE spot_periods (
     is_active              BOOLEAN NOT NULL DEFAULT TRUE,
     pay_later_days         INTEGER NOT NULL DEFAULT 0,
     pay_later_instructions TEXT NOT NULL DEFAULT '',
+    residents_only         BOOLEAN NOT NULL DEFAULT FALSE,
+    household_limit        INTEGER NOT NULL DEFAULT 0
+        CONSTRAINT spot_periods_household_limit_not_negative CHECK (household_limit >= 0),
     -- The public address, /reserve/<link_name>. Blank means it is made from the name.
     link_name              TEXT NOT NULL DEFAULT '',
     created_at             TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT spot_periods_ends_at_after_start CHECK (ends_at > starts_at),
-    CONSTRAINT spot_periods_sales_open_at_before_end CHECK (sales_open_at < ends_at)
+    CONSTRAINT spot_periods_sales_open_at_before_end CHECK (sales_open_at < ends_at),
+    CONSTRAINT spot_periods_sales_close_at_after_open CHECK (sales_close_at > sales_open_at)
 );
 
 CREATE TABLE spot_period_maps (
@@ -114,10 +121,16 @@ CREATE TABLE spot_orders (
     details_completed_at TIMESTAMPTZ,
     created_by           TEXT NOT NULL DEFAULT '',
     created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
-    paid_at              TIMESTAMPTZ
+    paid_at              TIMESTAMPTZ,
+    client_key           TEXT NOT NULL DEFAULT '',
+    confirm_token_hash   TEXT NOT NULL DEFAULT '',
+    household_key        TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX spot_orders_hold_idx ON spot_orders (status, hold_expires_at);
 CREATE INDEX spot_orders_period_idx ON spot_orders (period_id);
+CREATE INDEX spot_orders_client_idx ON spot_orders (client_key) WHERE client_key <> '';
+CREATE INDEX spot_orders_token_idx ON spot_orders (confirm_token_hash) WHERE confirm_token_hash <> '';
+CREATE INDEX spot_orders_household_idx ON spot_orders (period_id, household_key) WHERE household_key <> '';
 
 CREATE TABLE spot_bookings (
     id             BIGSERIAL PRIMARY KEY,

@@ -102,7 +102,7 @@ CREATE TABLE pdf_accessibility_settings (
         CHECK (publish_policy IN ('advisory', 'strict')),
     remediation_sla_days INTEGER NOT NULL DEFAULT 5,
     updated_by           TEXT NOT NULL DEFAULT '',
-    compliance_date      DATE NOT NULL DEFAULT '2027-04-26',
+    compliance_date      DATE NOT NULL DEFAULT '2028-04-26',
     contact_name         TEXT NOT NULL DEFAULT '',
     contact_title        TEXT NOT NULL DEFAULT '',
     contact_phone        TEXT NOT NULL DEFAULT '',
@@ -118,8 +118,9 @@ CREATE TABLE pdf_original_versions (
     object_key  TEXT NOT NULL,
     sha256      TEXT NOT NULL DEFAULT '',
     size_bytes  BIGINT NOT NULL DEFAULT 0,
-    created_by  TEXT NOT NULL DEFAULT '',
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_by      TEXT NOT NULL DEFAULT '',
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    repaired_sha256 TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX idx_pdf_original_versions_source ON pdf_original_versions (source_type, source_id);
 
@@ -131,6 +132,17 @@ CREATE TABLE pdf_human_reviews (
     note          TEXT NOT NULL DEFAULT '',
     reviewed_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (source_type, source_id)
+);
+
+CREATE TABLE pdf_conversions (
+    source_type   TEXT NOT NULL,
+    source_id     BIGINT NOT NULL,
+    html_sha256   TEXT NOT NULL,
+    source_sha256 TEXT NOT NULL,
+    used_ocr      BOOLEAN NOT NULL DEFAULT FALSE,
+    warnings      JSONB NOT NULL DEFAULT '[]'::jsonb,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (source_type, source_id, html_sha256)
 );
 """
 

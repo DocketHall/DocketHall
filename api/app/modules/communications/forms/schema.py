@@ -47,15 +47,19 @@ CREATE TABLE city_form_submissions (
     form_id         BIGINT NOT NULL REFERENCES city_forms(id) ON DELETE CASCADE,
     submitter_name  TEXT NOT NULL DEFAULT '',
     submitter_email TEXT NOT NULL DEFAULT '',
+    submitter_phone TEXT NOT NULL DEFAULT '',
     responses       JSONB NOT NULL DEFAULT '{}'::jsonb,
     status          TEXT NOT NULL DEFAULT 'new'
         CONSTRAINT city_form_submissions_status_allowed CHECK (status IN ('new', 'reviewed', 'archived')),
     staff_notes     TEXT NOT NULL DEFAULT '',
     voter_user_key  TEXT NOT NULL DEFAULT '',
     voter_email_key TEXT NOT NULL DEFAULT '',
+    forward_status  TEXT NOT NULL DEFAULT ''
+        CONSTRAINT city_form_submissions_forward_status_allowed CHECK (forward_status IN ('', 'waiting', 'sent', 'not_sent')),
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX city_form_subs_form_idx ON city_form_submissions (form_id, id DESC);
+CREATE INDEX city_form_subs_waiting_idx ON city_form_submissions (form_id, id) WHERE forward_status = 'waiting';
 """
 
 _SEED_FORMS: list[dict[str, Any]] = [

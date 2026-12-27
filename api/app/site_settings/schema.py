@@ -58,6 +58,9 @@ CREATE TABLE site_settings (
         CONSTRAINT site_settings_home_blog_position_allowed CHECK (home_blog_position IN ('above_services', 'below_services')),
     home_blog_heading        TEXT NOT NULL DEFAULT '',
     home_hidden_cards        JSONB NOT NULL DEFAULT '[]'::jsonb,
+    office_address           TEXT NOT NULL DEFAULT '',
+    office_phone             TEXT NOT NULL DEFAULT '',
+    records_law_name         TEXT NOT NULL DEFAULT '',
     updated_at               TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 """

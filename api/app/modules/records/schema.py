@@ -38,20 +38,29 @@ CREATE TABLE repository_documents (
     updated_at               TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX repo_docs_cat_idx ON repository_documents (category, status, id DESC);
+CREATE UNIQUE INDEX repository_documents_doc_number_any_case_uniq ON repository_documents (LOWER(doc_number)) WHERE doc_number <> '';
 
 CREATE TABLE repository_files (
-    id           BIGSERIAL PRIMARY KEY,
-    document_id  BIGINT NOT NULL REFERENCES repository_documents(id) ON DELETE CASCADE,
-    title        TEXT NOT NULL DEFAULT '',
-    filename     TEXT NOT NULL,
-    content_type TEXT NOT NULL DEFAULT 'application/octet-stream',
-    size_bytes   BIGINT NOT NULL DEFAULT 0,
-    sha256       TEXT NOT NULL DEFAULT '',
-    object_key   TEXT NOT NULL,
-    uploaded_by  TEXT NOT NULL DEFAULT '',
-    created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+    id             BIGSERIAL PRIMARY KEY,
+    document_id    BIGINT NOT NULL REFERENCES repository_documents(id) ON DELETE CASCADE,
+    title          TEXT NOT NULL DEFAULT '',
+    filename       TEXT NOT NULL,
+    content_type   TEXT NOT NULL DEFAULT 'application/octet-stream',
+    size_bytes     BIGINT NOT NULL DEFAULT 0,
+    sha256         TEXT NOT NULL DEFAULT '',
+    object_key     TEXT NOT NULL,
+    uploaded_by    TEXT NOT NULL DEFAULT '',
+    file_stored_at TIMESTAMPTZ,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX repo_files_doc_idx ON repository_files (document_id, id);
+CREATE FUNCTION repository_files_file_stored_at() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.file_stored_at := now();
+    RETURN NEW;
+END $$;
+CREATE TRIGGER repository_files_file_stored_at BEFORE UPDATE OF object_key ON repository_files
+    FOR EACH ROW WHEN (NEW.object_key IS DISTINCT FROM OLD.object_key) EXECUTE FUNCTION repository_files_file_stored_at();
 
 CREATE TABLE public_records_requests (
     id                     BIGSERIAL PRIMARY KEY,

@@ -126,23 +126,6 @@ def test_staff_for_city_settings_do_not_handle_bills(api_client, url):
     ok(clerk("billing.manage").get(url))
 
 
-def test_staff_who_were_given_the_settings_permission_keep_their_access_to_bills(admin_client):
-    from app.db import pool
-    from app.migrations import MIGRATIONS
-
-    given = {"settings": ["settings.manage"], "both": ["settings.manage", "billing.manage"], "permits": ["permits.manage"]}
-    for name, permissions in given.items():
-        sql("INSERT INTO users (username, password_hash, role, permissions) VALUES (%s, 'x', 'non_admin_staff', %s::jsonb)",
-            name, json.dumps(permissions))
-    upgrade, = [m for m in MIGRATIONS if m.name == "billing_permission"]
-    with pool.connection() as conn:
-        upgrade.apply(conn)
-    kept = {name: sorted(sql("SELECT permissions FROM users WHERE username = %s", name)[0]) for name in given}
-    assert kept == {
-        "settings": ["billing.manage", "settings.manage"], "both": ["billing.manage", "settings.manage"], "permits": ["permits.manage"],
-    }
-
-
 def test_permit_fees_are_totalled_only_for_permit_staff(admin_client, applicant_client):
     permit = make_permit(admin_client, applicant_client)
     url = "/api/payments/reconciliation.csv"

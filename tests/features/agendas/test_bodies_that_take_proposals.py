@@ -20,7 +20,6 @@ import pytest
 
 from app.civic_time import city_today
 from app.db import pool
-from app.modules.agendas.migrations import MIGRATIONS
 from tests.support.agendas import get_agenda
 from tests.support.payments import ok, sql
 
@@ -92,17 +91,3 @@ def test_a_new_meeting_has_a_body_when_none_takes_proposals(admin_client):
     proposal = ok(propose(admin_client, None), 201)["id"]
     done = ok(admin_client.post(f"{PROPOSALS}/{proposal}/accept", json={"new_agenda_title": "Extra"}))
     assert get_agenda(admin_client, done["agenda_id"])["body"] == "Planning"
-
-
-@pytest.mark.parametrize(("bodies", "taking"), [
-    ('["Parks", "Youth COUNCIL", "City Council"]', ["Youth COUNCIL", "City Council"]), ('["Parks"]', []),
-])
-def test_an_existing_city_starts_with_its_councils(admin_client, bodies, taking):
-    """Also after restoring a backup from before, which brings the bodies but not the choice."""
-    settings(admin_client, bodies=["Parks"])
-    sql("UPDATE agenda_preferences SET bodies = %s::jsonb", bodies)
-    start, = (m for m in MIGRATIONS if m.name == "councils_take_proposals")
-    assert start.repeat_on_restore
-    with pool.connection() as conn:
-        start.apply(conn)
-    assert ok(admin_client.get(PREFS))["proposal_bodies"] == taking

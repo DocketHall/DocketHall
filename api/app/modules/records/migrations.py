@@ -15,21 +15,5 @@
 
 """Changes to the tables of public records since they were first made."""
 from ...migrations import Migration
-from ...unique_names import Name, OneOfEach
 
-MIGRATIONS = (
-    # When the file there now was stored (pdf_accessibility/exemptions.py). Only a repair replaces one, so a file from
-    # before this was recorded counts from when it was added.
-    Migration("0001", "when_files_were_stored", """
-        ALTER TABLE repository_files ADD COLUMN file_stored_at TIMESTAMPTZ;
-        CREATE FUNCTION repository_files_file_stored_at() RETURNS trigger LANGUAGE plpgsql AS $$
-        BEGIN
-            NEW.file_stored_at := now();
-            RETURN NEW;
-        END $$;
-        CREATE TRIGGER repository_files_file_stored_at BEFORE UPDATE OF object_key ON repository_files
-            FOR EACH ROW WHEN (NEW.object_key IS DISTINCT FROM OLD.object_key) EXECUTE FUNCTION repository_files_file_stored_at();
-    """),
-    # A number names one record.
-    OneOfEach("0002", "one_record_number_of_each", names=(Name("repository_documents", "doc_number"),)),
-)
+MIGRATIONS: tuple[Migration, ...] = ()

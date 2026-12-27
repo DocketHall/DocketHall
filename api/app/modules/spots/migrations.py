@@ -15,42 +15,5 @@
 
 """Changes to the tables of Pick-a-Spot since they were first released."""
 from ...migrations import Migration
-from ...unique_names import Name, OneOfEach
 
-MIGRATIONS = (
-    Migration(
-        "0001",
-        "confirm_pay_later_by_email",
-        # client_key: whose limit an order's spots count toward (public_limits.visitor_key). Emptied when they no longer do.
-        """
-        ALTER TABLE spot_orders ADD COLUMN client_key TEXT NOT NULL DEFAULT '';
-        ALTER TABLE spot_orders ADD COLUMN confirm_token_hash TEXT NOT NULL DEFAULT '';
-        CREATE INDEX spot_orders_client_idx ON spot_orders (client_key) WHERE client_key <> '';
-        CREATE INDEX spot_orders_token_idx ON spot_orders (confirm_token_hash) WHERE confirm_token_hash <> '';
-        """,
-    ),
-    Migration(
-        "0002",
-        "sales_close_time",
-        # When residents can no longer start a reservation. NULL means they can until the period ends.
-        """
-        ALTER TABLE spot_periods ADD COLUMN sales_close_at TIMESTAMPTZ;
-        ALTER TABLE spot_periods ADD CONSTRAINT spot_periods_sales_close_at_after_open CHECK (sales_close_at > sales_open_at);
-        """,
-    ),
-    Migration(
-        "0003",
-        "residents_only",
-        # household_key: the verified address (residency.py) a residents-only order was made for. The limit counts by it.
-        # household_limit: 0 is no limit.
-        """
-        ALTER TABLE spot_periods ADD COLUMN residents_only BOOLEAN NOT NULL DEFAULT FALSE;
-        ALTER TABLE spot_periods ADD COLUMN household_limit INTEGER NOT NULL DEFAULT 0
-            CONSTRAINT spot_periods_household_limit_not_negative CHECK (household_limit >= 0);
-        ALTER TABLE spot_orders ADD COLUMN household_key TEXT NOT NULL DEFAULT '';
-        CREATE INDEX spot_orders_household_idx ON spot_orders (period_id, household_key) WHERE household_key <> '';
-        """,
-    ),
-    # Two spots with one number would both be sold.
-    OneOfEach("0004", "one_map_and_spot_of_each_name", names=(Name("spot_maps", "name"), Name("spots", "label", within="map_id"))),
-)
+MIGRATIONS: tuple[Migration, ...] = ()

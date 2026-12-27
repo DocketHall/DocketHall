@@ -66,17 +66,26 @@ CREATE TABLE agendas (
     minutes_status           TEXT NOT NULL DEFAULT 'draft'
         CONSTRAINT agendas_minutes_status_allowed CHECK (minutes_status IN ('draft', 'approved')),
     amended_at               TIMESTAMPTZ,
-    uploaded_packet_key      TEXT NOT NULL DEFAULT '',
-    uploaded_packet_name     TEXT NOT NULL DEFAULT '',
-    uploaded_packet_text     TEXT NOT NULL DEFAULT '',
-    uploaded_minutes_key     TEXT NOT NULL DEFAULT '',
-    uploaded_minutes_name    TEXT NOT NULL DEFAULT '',
-    uploaded_minutes_text    TEXT NOT NULL DEFAULT '',
-    scheduled_publish_at     TIMESTAMPTZ,
-    live_item_id             BIGINT,
-    live_board_active        BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at               TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at               TIMESTAMPTZ NOT NULL DEFAULT now()
+    uploaded_packet_key       TEXT NOT NULL DEFAULT '',
+    uploaded_packet_name      TEXT NOT NULL DEFAULT '',
+    uploaded_packet_text      TEXT NOT NULL DEFAULT '',
+    uploaded_packet_stored_at TIMESTAMPTZ,
+    uploaded_minutes_key      TEXT NOT NULL DEFAULT '',
+    uploaded_minutes_name     TEXT NOT NULL DEFAULT '',
+    uploaded_minutes_text     TEXT NOT NULL DEFAULT '',
+    uploaded_minutes_stored_at TIMESTAMPTZ,
+    scheduled_publish_at      TIMESTAMPTZ,
+    live_item_id              BIGINT,
+    live_board_active         BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at                TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at                TIMESTAMPTZ NOT NULL DEFAULT now(),
+    public_search             tsvector GENERATED ALWAYS AS (
+        to_tsvector(
+            'english',
+            title || ' ' || body || ' ' || uploaded_packet_text || ' ' ||
+            CASE WHEN minutes_status = 'approved' THEN uploaded_minutes_text ELSE '' END
+        )
+    ) STORED
 );
 CREATE INDEX agendas_pdf_fts_idx ON agendas USING GIN (
     to_tsvector(
@@ -85,8 +94,23 @@ CREATE INDEX agendas_pdf_fts_idx ON agendas USING GIN (
         coalesce(uploaded_packet_text, '') || ' ' || coalesce(uploaded_minutes_text, '')
     )
 );
+CREATE INDEX agendas_public_search_idx ON agendas USING GIN (public_search);
 CREATE INDEX agendas_created_by_idx ON agendas (created_by) WHERE created_by IS NOT NULL;
 CREATE INDEX agendas_live_item_idx ON agendas (live_item_id) WHERE live_item_id IS NOT NULL;
+CREATE FUNCTION agendas_uploaded_packet_stored_at() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.uploaded_packet_stored_at := now();
+    RETURN NEW;
+END $$;
+CREATE TRIGGER agendas_uploaded_packet_stored_at BEFORE UPDATE OF uploaded_packet_key ON agendas
+    FOR EACH ROW WHEN (NEW.uploaded_packet_key IS DISTINCT FROM OLD.uploaded_packet_key) EXECUTE FUNCTION agendas_uploaded_packet_stored_at();
+CREATE FUNCTION agendas_uploaded_minutes_stored_at() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.uploaded_minutes_stored_at := now();
+    RETURN NEW;
+END $$;
+CREATE TRIGGER agendas_uploaded_minutes_stored_at BEFORE UPDATE OF uploaded_minutes_key ON agendas
+    FOR EACH ROW WHEN (NEW.uploaded_minutes_key IS DISTINCT FROM OLD.uploaded_minutes_key) EXECUTE FUNCTION agendas_uploaded_minutes_stored_at();
 
 CREATE TABLE agenda_items (
     id                 BIGSERIAL PRIMARY KEY,
@@ -154,10 +178,11 @@ CREATE TABLE agenda_speakers (
         CONSTRAINT agenda_speakers_status_allowed CHECK (status IN (
             'waiting', 'speaking', 'completed', 'skipped', 'cancelled'
         )),
-    speaking_seconds INTEGER NOT NULL DEFAULT 180,
-    client_key       TEXT NOT NULL DEFAULT '',
-    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+    speaking_seconds  INTEGER NOT NULL DEFAULT 180,
+    client_key        TEXT NOT NULL DEFAULT '',
+    cancel_token_hash TEXT NOT NULL DEFAULT '',
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX idx_agenda_speakers_agenda ON agenda_speakers (agenda_id, queue_order, id);
 CREATE INDEX agenda_speakers_agenda_item_idx ON agenda_speakers (agenda_item_id) WHERE agenda_item_id IS NOT NULL;
@@ -173,6 +198,7 @@ CREATE TABLE agenda_public_comments (
     body           TEXT NOT NULL,
     status         TEXT NOT NULL DEFAULT 'approved'
         CONSTRAINT agenda_public_comments_status_allowed CHECK (status IN ('approved', 'hidden')),
+    client_key     TEXT NOT NULL DEFAULT '',
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX agenda_comments_agenda_idx ON agenda_public_comments (agenda_id, id DESC);
@@ -198,6 +224,7 @@ CREATE TABLE agenda_templates (
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE UNIQUE INDEX agenda_templates_name_any_case_uniq ON agenda_templates (LOWER(name)) WHERE name <> '';
 
 CREATE TABLE document_templates (
     id            BIGSERIAL PRIMARY KEY,
@@ -209,6 +236,7 @@ CREATE TABLE document_templates (
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE UNIQUE INDEX document_templates_name_any_case_uniq ON document_templates (LOWER(name)) WHERE name <> '';
 
 CREATE TABLE agenda_documents (
     id             BIGSERIAL PRIMARY KEY,
@@ -222,10 +250,18 @@ CREATE TABLE agenda_documents (
     object_key     TEXT NOT NULL,
     uploaded_by    BIGINT REFERENCES users(id) ON DELETE SET NULL,
     alt_text       TEXT NOT NULL DEFAULT '',
+    file_stored_at TIMESTAMPTZ,
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX agenda_docs_item_idx ON agenda_documents (agenda_item_id, position);
 CREATE INDEX agenda_documents_uploaded_by_idx ON agenda_documents (uploaded_by) WHERE uploaded_by IS NOT NULL;
+CREATE FUNCTION agenda_documents_file_stored_at() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    NEW.file_stored_at := now();
+    RETURN NEW;
+END $$;
+CREATE TRIGGER agenda_documents_file_stored_at BEFORE UPDATE OF object_key ON agenda_documents
+    FOR EACH ROW WHEN (NEW.object_key IS DISTINCT FROM OLD.object_key) EXECUTE FUNCTION agenda_documents_file_stored_at();
 
 CREATE TABLE council_submissions (
     id                 BIGSERIAL PRIMARY KEY,
@@ -273,6 +309,7 @@ CREATE TABLE council_submission_documents (
     reviewed_by       BIGINT REFERENCES users(id) ON DELETE SET NULL,
     reviewed_username TEXT NOT NULL DEFAULT '',
     agenda_doc_id     BIGINT REFERENCES agenda_documents(id) ON DELETE SET NULL,
+    review_note       TEXT NOT NULL DEFAULT '',
     created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
     reviewed_at       TIMESTAMPTZ
 );
@@ -290,6 +327,7 @@ CREATE TABLE agenda_preferences (
     other_notes               TEXT NOT NULL DEFAULT '',
     footer_disclosures        TEXT NOT NULL DEFAULT '',
     bodies                    JSONB NOT NULL DEFAULT '["City Council", "Parks Committee", "Planning Commission"]'::jsonb,
+    proposal_bodies           JSONB NOT NULL DEFAULT '["City Council"]'::jsonb,
     sections                  JSONB NOT NULL DEFAULT '["Opening", "Consent", "Old Business", "New Business", "Public Hearing", "Closing"]'::jsonb,
     categories                JSONB NOT NULL DEFAULT '[{"name": "In-Progress Agendas", "warn_on_leave": false}, {"name": "Finalized Agendas", "warn_on_leave": true}]'::jsonb,
     posting_notice_hours      INTEGER NOT NULL DEFAULT 72,
@@ -302,6 +340,13 @@ CREATE TABLE agenda_packet_queue (
     next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     attempts        INTEGER NOT NULL DEFAULT 0,
     last_error      TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE agenda_pdf_sizes (
+    agenda_id  BIGINT NOT NULL REFERENCES agendas(id) ON DELETE CASCADE,
+    kind       TEXT NOT NULL,
+    size_bytes BIGINT NOT NULL,
+    PRIMARY KEY (agenda_id, kind)
 );
 """
 

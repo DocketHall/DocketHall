@@ -97,7 +97,7 @@ CREATE TABLE permit_types (
     workflow_template          JSONB NOT NULL DEFAULT '[]'::jsonb,
     pricing_mode               TEXT NOT NULL DEFAULT 'quote_required'
         CONSTRAINT permit_types_pricing_mode_allowed CHECK (pricing_mode IN (
-            'fixed_instant', 'base_plus_review', 'quote_required'
+            'fixed_instant', 'base_plus_review', 'quote_required', 'valuation'
         )),
     base_fee_cents             INTEGER,
     state_surcharge_cents      INTEGER NOT NULL DEFAULT 0,
@@ -109,6 +109,7 @@ CREATE TABLE permit_types (
             'building_inspector', 'city_engineer', 'zoning_admin', 'clerk'
         ))
 );
+CREATE UNIQUE INDEX permit_types_name_any_case_uniq ON permit_types (LOWER(name)) WHERE name <> '';
 
 CREATE TABLE permit_uses (
     id                BIGSERIAL PRIMARY KEY,
@@ -116,9 +117,12 @@ CREATE TABLE permit_uses (
     name              TEXT NOT NULL,
     description       TEXT NOT NULL DEFAULT '',
     fee_amount        TEXT NOT NULL DEFAULT '',
+    fee_note          TEXT NOT NULL DEFAULT '',
     requires_plans    BOOLEAN NOT NULL DEFAULT FALSE,
     requires_coi      BOOLEAN NOT NULL DEFAULT FALSE,
     requires_survey   BOOLEAN NOT NULL DEFAULT FALSE,
+    extra_documents   JSONB NOT NULL DEFAULT '[]'::jsonb,
+    gives_occupancy   BOOLEAN NOT NULL DEFAULT FALSE,
     sort_order        INTEGER NOT NULL DEFAULT 0,
     is_active         BOOLEAN NOT NULL DEFAULT TRUE,
     gl_account_code   TEXT NOT NULL DEFAULT '',
@@ -129,6 +133,7 @@ CREATE TABLE permit_uses (
     UNIQUE (permit_type_id, name)
 );
 CREATE INDEX permit_uses_type_idx ON permit_uses (permit_type_id, sort_order, id);
+CREATE UNIQUE INDEX permit_uses_name_any_case_uniq ON permit_uses (permit_type_id, LOWER(name)) WHERE name <> '';
 
 CREATE TABLE permit_parcels (
     id              BIGSERIAL PRIMARY KEY,
@@ -146,6 +151,7 @@ CREATE TABLE permit_parcels (
     zoning_district TEXT NOT NULL DEFAULT '',
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+CREATE UNIQUE INDEX permit_parcels_parcel_id_any_case_uniq ON permit_parcels (LOWER(parcel_id)) WHERE parcel_id <> '';
 
 CREATE TABLE contractor_licenses (
     id                   BIGSERIAL PRIMARY KEY,
@@ -172,11 +178,13 @@ CREATE TABLE contractor_licenses (
     coi_size_bytes       BIGINT NOT NULL DEFAULT 0,
     coi_object_key       TEXT NOT NULL DEFAULT '',
     user_id              BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    license_checked      BOOLEAN NOT NULL DEFAULT TRUE,
     created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at           TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX contractor_licenses_user_idx ON contractor_licenses (user_id);
 CREATE INDEX contractor_licenses_status_idx ON contractor_licenses (status, business_name);
+CREATE UNIQUE INDEX contractor_licenses_license_number_any_case_uniq ON contractor_licenses (LOWER(license_number)) WHERE license_number <> '';
 
 CREATE TABLE permits (
     id                     BIGSERIAL PRIMARY KEY,
@@ -231,8 +239,14 @@ CREATE TABLE permits (
     applicant_email_set_by TEXT NOT NULL DEFAULT '',
     escrow_required_cents  INTEGER NOT NULL DEFAULT 0,
     assessment_final_date  DATE,
-    assigned_to            TEXT NOT NULL DEFAULT '',
-    closed_at              TIMESTAMPTZ
+    assigned_to                 TEXT NOT NULL DEFAULT '',
+    closed_at                   TIMESTAMPTZ,
+    certificate_override_reason TEXT NOT NULL DEFAULT '',
+    certificate_override_by     TEXT NOT NULL DEFAULT '',
+    certificate_override_at     TIMESTAMPTZ,
+    verify_code                 TEXT NOT NULL DEFAULT replace(gen_random_uuid()::text, '-', ''),
+    revocation_reason           TEXT NOT NULL DEFAULT '',
+    revoked_from_status         TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX permits_user_idx ON permits (applicant_user_id, created_at DESC);
 CREATE INDEX permits_status_idx ON permits (status, created_at DESC);
@@ -242,6 +256,7 @@ CREATE INDEX permits_permit_type_idx ON permits (permit_type_id) WHERE permit_ty
 CREATE INDEX permits_permit_use_idx ON permits (permit_use_id) WHERE permit_use_id IS NOT NULL;
 -- Numbers are looked up ignoring case.
 CREATE INDEX permits_number_upper_idx ON permits (UPPER(permit_number));
+CREATE UNIQUE INDEX permits_verify_code_uniq ON permits (verify_code);
 
 CREATE TABLE permit_watchers (
     permit_id  BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
@@ -325,9 +340,10 @@ CREATE TABLE permit_inspections (
     notes            TEXT NOT NULL DEFAULT '',
     checklist        JSONB NOT NULL DEFAULT '[]'::jsonb,
     signature_data   TEXT NOT NULL DEFAULT '',
-    signed_by        TEXT NOT NULL DEFAULT '',
-    completed_at     TIMESTAMPTZ,
-    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+    signed_by             TEXT NOT NULL DEFAULT '',
+    completed_at          TIMESTAMPTZ,
+    awaiting_confirmation BOOLEAN NOT NULL DEFAULT FALSE,
+    created_at            TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX permit_inspections_permit_idx ON permit_inspections (permit_id, id);
 
@@ -345,6 +361,7 @@ CREATE TABLE permit_documents (
     inspection_id  BIGINT REFERENCES permit_inspections(id) ON DELETE SET NULL,
     revision_round INTEGER NOT NULL DEFAULT 1,
     is_superseded  BOOLEAN NOT NULL DEFAULT FALSE,
+    checklist_item TEXT NOT NULL DEFAULT '',
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX permit_documents_permit_idx ON permit_documents (permit_id, id);
@@ -373,6 +390,7 @@ CREATE TABLE contractor_documents (
     uploaded_by    TEXT NOT NULL DEFAULT '',
     revision_round INTEGER NOT NULL DEFAULT 1,
     is_superseded  BOOLEAN NOT NULL DEFAULT FALSE,
+    checklist_item TEXT NOT NULL DEFAULT '',
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX contractor_documents_cid_idx ON contractor_documents (contractor_id, id);
@@ -394,6 +412,7 @@ CREATE TABLE permit_fee_entries (
     status           TEXT NOT NULL DEFAULT 'unpaid'
         CONSTRAINT permit_fee_entries_status_allowed CHECK (status IN ('unpaid', 'paid', 'waived')),
     invoice_ref      TEXT NOT NULL DEFAULT '',
+    paid_fee_id      BIGINT,
     paid_at          TIMESTAMPTZ,
     created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT permit_fee_entries_entry_type_allowed CHECK (entry_type IN (
@@ -426,11 +445,16 @@ CREATE TABLE recurring_compliance_programs (
         CONSTRAINT recurring_compliance_programs_status_allowed CHECK (status IN (
             'active', 'non_compliant', 'suspended', 'inactive'
         )),
-    notes                TEXT NOT NULL DEFAULT '',
-    created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at           TIMESTAMPTZ NOT NULL DEFAULT now()
+    notes                       TEXT NOT NULL DEFAULT '',
+    certificate_override_reason TEXT NOT NULL DEFAULT '',
+    certificate_override_by     TEXT NOT NULL DEFAULT '',
+    certificate_override_at     TIMESTAMPTZ,
+    verify_code                 TEXT NOT NULL DEFAULT replace(gen_random_uuid()::text, '-', ''),
+    created_at                  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at                  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX recurring_comp_next_idx ON recurring_compliance_programs (status, next_inspection_date);
+CREATE UNIQUE INDEX recurring_compliance_programs_verify_code_uniq ON recurring_compliance_programs (verify_code);
 
 CREATE TABLE permit_ai_reviews (
     id         BIGSERIAL PRIMARY KEY,

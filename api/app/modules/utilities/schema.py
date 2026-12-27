@@ -53,6 +53,9 @@ CREATE TABLE utility_billing_settings (
     sewer_min_charge       NUMERIC(12, 2) NOT NULL DEFAULT 0,
     fixed_charges          JSONB NOT NULL DEFAULT '[]'::jsonb,
     gl_account_code        TEXT NOT NULL DEFAULT '4000-UTIL',
+    outside_rates          JSONB,
+    water_zero_ok          BOOLEAN NOT NULL DEFAULT FALSE,
+    sewer_zero_ok          BOOLEAN NOT NULL DEFAULT FALSE,
     updated_at             TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -83,6 +86,8 @@ CREATE TABLE utility_accounts (
     transferred_from_account_id BIGINT REFERENCES utility_accounts(id) ON DELETE SET NULL,
     tax_certified_year          INTEGER,
     tax_certified_at            TIMESTAMPTZ,
+    applicant_user_id           BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    outside_city                BOOLEAN NOT NULL DEFAULT FALSE,
     created_at                  TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at                  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -90,6 +95,7 @@ CREATE UNIQUE INDEX utility_accounts_account_number_upper_idx ON utility_account
 CREATE INDEX utility_accounts_meter_idx ON utility_accounts (meter_id);
 CREATE INDEX utility_accounts_status_idx ON utility_accounts (status);
 CREATE INDEX utility_accounts_transferred_from_account_idx ON utility_accounts (transferred_from_account_id) WHERE transferred_from_account_id IS NOT NULL;
+CREATE INDEX utility_accounts_applicant_user_idx ON utility_accounts (applicant_user_id) WHERE applicant_user_id IS NOT NULL;
 
 CREATE TABLE utility_tax_certifications (
     id              BIGSERIAL PRIMARY KEY,
@@ -110,34 +116,7 @@ CREATE UNIQUE INDEX utility_tax_certifications_year_acct_idx ON utility_tax_cert
 CREATE INDEX utility_tax_certifications_account_idx ON utility_tax_certifications (account_id);
 """
 
-MIGRATIONS = (
-    Migration(
-        "0001",
-        "who_applied",
-        """
-        ALTER TABLE utility_accounts ADD COLUMN applicant_user_id BIGINT REFERENCES users(id) ON DELETE SET NULL;
-        CREATE INDEX utility_accounts_applicant_user_idx ON utility_accounts (applicant_user_id) WHERE applicant_user_id IS NOT NULL;
-        """,
-    ),
-    Migration(
-        "0002",
-        "outside_city_rates",
-        """
-        ALTER TABLE utility_accounts ADD COLUMN outside_city BOOLEAN NOT NULL DEFAULT FALSE;
-        -- The second set of rates, whole. NULL until the city enters one.
-        ALTER TABLE utility_billing_settings ADD COLUMN outside_rates JSONB;
-        """,
-    ),
-    Migration(
-        "0003",
-        "zero_rates_on_purpose",
-        # The city says that it does not charge for this usage. Otherwise a rate of $0 stops the billing.
-        """
-        ALTER TABLE utility_billing_settings ADD COLUMN water_zero_ok BOOLEAN NOT NULL DEFAULT FALSE;
-        ALTER TABLE utility_billing_settings ADD COLUMN sewer_zero_ok BOOLEAN NOT NULL DEFAULT FALSE;
-        """,
-    ),
-)
+MIGRATIONS: tuple[Migration, ...] = ()
 
 
 def add_defaults(conn: Conn) -> None:

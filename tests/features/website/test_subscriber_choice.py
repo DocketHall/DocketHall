@@ -135,18 +135,6 @@ def test_only_people_who_can_be_reached_are_counted(api_client, monkeypatch):
     assert count() == 0
 
 
-def test_drafts_from_before_the_choice_was_asked_email_nobody(api_client):
-    from app.db import pool
-    from app.modules.communications.migrations import MIGRATIONS
-
-    for title, published in (("Draft", False), ("Posted", True)):
-        sql("INSERT INTO city_notices (title, is_published, notify_subscribers) VALUES (%s, %s, TRUE)", title, published)
-    with pool.connection() as conn:
-        next(m for m in MIGRATIONS if m.name == "emailing_a_notice_is_chosen").apply(conn)
-    sql("INSERT INTO city_notices (title) VALUES ('New')")
-    assert [sql("SELECT notify_subscribers FROM city_notices WHERE title = %s", t)[0] for t in ("Draft", "Posted", "New")] == [False, True, False]
-
-
 def post(admin, **over):
     category = ok(admin.post("/api/blog/categories", json={"name": f"News {uid()}"}), 201)
     return ok(agree(admin, "POST", "/api/blog/posts", json={"category_id": category["id"], "title": f"Parade {uid()}", "body": "Saturday", **over}), 201)

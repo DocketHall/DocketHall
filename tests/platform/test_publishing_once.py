@@ -100,25 +100,6 @@ def test_nobody_signed_up_is_said_too(admin_client, sent):
     assert question(admin_client.patch(url, json=publish))["because"][-1].startswith("This emails nobody now:")
 
 
-def test_what_was_public_before_the_upgrade_counts_as_announced(api_client):
-    from app.db import pool
-    from app.migrations import MIGRATIONS
-
-    public, draft = (
-        sql("INSERT INTO city_notices (title, category, is_published) VALUES ('Water off', 'news', %s) RETURNING id", shown)[0] for shown in (True, False)
-    )
-    category = sql("INSERT INTO blog_categories (slug, name) VALUES (%s, 'News') RETURNING id", uid())[0]
-    out, waiting = (
-        sql("INSERT INTO blog_posts (category_id, slug, title, is_published, pending_announcement) VALUES (%s, %s, 'Parade', TRUE, %s) RETURNING id",
-            category, uid(), pending)[0] for pending in ("", "subscribers")
-    )
-    with pool.connection() as conn:
-        next(m for m in MIGRATIONS if m.name == "note_what_is_public_already").apply(conn)
-        noted = {tuple(r) for r in conn.execute("SELECT topic, item_id FROM first_publications").fetchall()}
-    assert {("notices", public), ("blog", out)} <= noted
-    assert not {("notices", draft), ("blog", waiting)} & noted
-
-
 def test_a_notice_published_now_is_public_now_whatever_date_it_waited_for(admin_client, anon_client, sent):
     reader = subscribe("notices")
     url, publish, hide = _notice(admin_client)
