@@ -55,6 +55,20 @@ describe('looking up and paying', () => {
     expect(await screen.findByRole('button', { name: 'Pay Online for bill UTIL-1' })).toBeInTheDocument();
   });
 
+  it.each([
+    ['a utility bill', { bill_type: 'utility' }, undefined, '$100.00', '$40.10', '59.90'],
+    ['a citation', { bill_type: 'citation' }, 'citation', '$1,100.00', '$40.10', '1059.90'],
+    ['a bill with nothing paid', { payment_status: 'unpaid' }, undefined, '$100.00', '', '100.00'],
+  ])("sends what is still due to the city's payment page for %s", async (_name, fields, billType, due, paid, owed) => {
+    responses['/api/payments/config'] = { body: { enabled: false, external_payment_url: 'https://secure.cpteller.com/terminal/portal/?op=X' } };
+    responses['/api/payments/bills/public-lookup'] = { body: [{ ...BILL, ...fields, amount_due: due, amount_paid: paid }] };
+    render(<PayBillsPublicTab billType={billType} />);
+    fireEvent.change(screen.getByLabelText(/Account # or Reference/), { target: { value: 'A-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
+    const link = await screen.findByRole('link', { name: /Pay Online for bill UTIL-1/ });
+    expect(new URL(link.href).searchParams.get('Amount')).toBe(owed);
+  });
+
   it('records an accessible version request at an address the resident can open', async () => {
     responses['/api/payments/bills/public-lookup'] = { body: [BILL] };
     responses['/api/pdf/public/remediation-requests'] = { body: { message: 'Received' } };
