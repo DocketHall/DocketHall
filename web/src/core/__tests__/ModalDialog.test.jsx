@@ -142,6 +142,14 @@ describe('the second press of whoever clicks or presses Enter twice', () => {
     expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true);
   });
 
+  it('is meant once a field was filled in, as by a password manager', () => {
+    render(<ModalDialog ariaLabel="D" onClose={() => {}}><input aria-label="Name" /></ModalDialog>);
+    const input = screen.getByLabelText('Name');
+    expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(false);
+    fireEvent.input(input, { target: { value: 'someone' } });
+    expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(true);
+  });
+
   it('is a press like any other when it is a single one, and writes a new line in a long box', () => {
     const closed = vi.fn();
     render(<ModalDialog ariaLabel="D" onClose={closed}><textarea aria-label="Notes" /></ModalDialog>);
