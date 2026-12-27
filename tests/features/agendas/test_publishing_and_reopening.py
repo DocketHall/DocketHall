@@ -213,6 +213,8 @@ def test_every_changed_detail_of_a_published_agenda_is_recorded(clerk, admin_cli
     assert audited(agenda)[-1] == ("agenda.details_amended", f"Amended finalized agenda #{agenda}: {note}")
     patch_agenda(clerk, agenda, meeting_time="")
     assert log(agenda)[-1] == ("details_amended", "meeting time: 7:00 PM → (none)")
+    patch_agenda(clerk, agenda, title="6:15 PM Budget Meeting")
+    assert log(agenda)[-1] == ("details_amended", "title: July → 6:15 PM Budget Meeting")
 
 
 @pytest.mark.parametrize("fields", [{"title": " June "}, {"title": "June"}, {"minutes_notes": "Called to order"},

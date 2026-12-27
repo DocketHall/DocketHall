@@ -99,6 +99,15 @@ describe('BillingManagePage', () => {
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/api/payments/bills/1/reopen', { method: 'POST' }));
   });
 
+  it('says that a refund on a waived bill is not owed again', async () => {
+    serve({ '/api/payments/bills': [{ ...BILL, payment_status: 'waived', amount_paid: '$40.00', balance_due: '$0.00' }] });
+    renderBilling();
+    await more(/Refund/);
+    expect(screen.getByText(/The refunded amount is not owed again/)).toBeInTheDocument();
+    expect(screen.queryByText(/Otherwise the refunded amount/)).toBeNull();
+    expect(screen.queryByLabelText(/Also cancel this bill/)).toBeNull();
+  });
+
   it('cancels the debt on a full refund only when staff choose to', async () => {
     serve({ '/api/payments/bills': [{ ...BILL, payment_status: 'paid', amount_paid: '$1,100.00', balance_due: '$0.00' }] });
     renderBilling();

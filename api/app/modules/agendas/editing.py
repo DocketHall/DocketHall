@@ -178,15 +178,15 @@ def _new_details(before: _Details, body: AgendaPatch) -> _Details:
     )
 
 
-def _said(detail: str | date | None) -> str:
-    return in_words(detail) if isinstance(detail, date) else clock_in_words(detail or "")
+def _in_words(details: _Details) -> tuple[str, str, str, str]:
+    return details.title, details.body, in_words(details.meeting_date), clock_in_words(details.meeting_time)
 
 
 def _amendments(before: _Details, after: _Details) -> str:
     """Each changed detail with its old and new value, for the log."""
     return "; ".join(
-        f"{label}: {_said(old) or '(none)'} → {_said(new) or '(none)'}"
-        for label, old, new in zip(_DETAIL_LABELS, before, after, strict=True)
+        f"{label}: {old or '(none)'} → {new or '(none)'}"
+        for label, old, new in zip(_DETAIL_LABELS, _in_words(before), _in_words(after), strict=True)
         if new != old
     )
 
