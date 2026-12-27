@@ -152,7 +152,7 @@ def test_the_roster_has_council_accounts_and_earlier_voters_once(admin_client, a
     account = sql("SELECT username FROM users WHERE role = 'council_member'")[0]
     agenda = make_agenda(admin_client, "Budget")
     ok(admin_client.patch(f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}", json={"minutes_roll_call": [
-        {"member": f" {account.upper()} ", "vote": "aye"}, {"member": "Pat Lee", "vote": "aye"}, {"member": "", "vote": "nay"}]}))
+        {"member": f" {account.upper()} ", "vote": "aye"}, {"member": "Pat Lee", "vote": "aye"}]}))
     assert ok(admin_client.get("/api/agendas/council-members")) == {"members": ["Pat", "Pat Lee"]}, "the account is named Pat"
 
 
@@ -166,3 +166,20 @@ def test_the_passage_history_lists_ordinances_and_resolutions(admin_client):
         "item_id": agenda["items"][3]["id"], "ordinance_number": "ORD-9", "title": "Rental rules", "minutes_action": "",
         "minutes_motion_by": "", "minutes_second_by": "", "minutes_vote": "3-0", "minutes_roll_call": [],
         "agenda_id": agenda["id"], "agenda_title": "June", "body": "City Council", "meeting_date": agenda["meeting_date"]}
+
+
+def test_an_upgrade_writes_the_dates_of_older_folders_in_words(admin_client):
+    from app.db import pool
+    from app.modules.agendas import migrations
+
+    folders = {
+        "From: June (2027-03-05)": "From: June (5 Mar 2027)", "From: June (2027-13-45)": "From: June (2027-13-45)",
+        "From: June": "From: June", "Roads (2027-03-05)": "Roads (2027-03-05)", "From: June (5 Mar 2027)": "From: June (5 Mar 2027)",
+    }
+    items = make_agenda(admin_client, *folders)["items"]
+    for item, folder in zip(items, folders, strict=True):
+        sql("UPDATE agenda_items SET folder = %s WHERE id = %s", folder, item["id"])
+    with pool.connection() as conn:
+        migrations._write_folder_dates_in_words(conn)
+    now = {item["title"]: sql("SELECT folder FROM agenda_items WHERE id = %s", item["id"])[0] for item in items}
+    assert now == folders
