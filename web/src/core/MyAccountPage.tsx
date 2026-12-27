@@ -118,7 +118,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }: MyAcc
         handleRequestVerification={actions.handleRequestVerification}
       />
 
-      <ProfileCard account={account} actions={actions} />
+      <ProfileCard account={account} username={user.username} actions={actions} />
 
       <AddressesCard addresses={user.addresses || []} checks={data?.address_checks} onChange={account.setAddresses} />
 

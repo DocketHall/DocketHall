@@ -32,6 +32,7 @@ from .audit import record_audit
 from .auth.sessions import verify_recent_reauth_for_user, issue_email_verification_token, require_authenticated
 from .auth.config import require_not_demo_mode
 from .auth.session_queries import drop_verification_tokens, verification_waiting
+from .auth.usernames import address_taken
 from .sign_in import account_writes
 from .user_queries import drop_reset_tokens
 from .crypto import decrypt_secret
@@ -114,13 +115,8 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
             email_changed = new_email is not None and new_email.lower() != cur_email.strip().lower()
             if email_changed:
                 verify_recent_reauth_for_user(request, user, conn=conn)
-            if new_email:
-                dup = conn.execute(
-                    "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) AND id <> %s AND email <> ''",
-                    (new_email, user["id"]),
-                ).fetchone()
-                if dup:
-                    raise HTTPException(status_code=409, detail="Email address is already in use")
+            if new_email and address_taken(conn, new_email, by_other_than=user_id):
+                raise HTTPException(status_code=409, detail="Email address is already in use")
             updated = returned_row(conn.execute(
                 "UPDATE users SET "
                 "email = COALESCE(%s, email), "
@@ -134,7 +130,7 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
             if email_changed:
                 drop_verification_tokens(conn, user_id)
                 drop_reset_tokens(conn, user_id)
-                account_writes.tell_email_changed(conn, saved)
+                account_writes.tell_email_changed(conn, saved, updated["email"])
     except UniqueViolation as exc:
         raise HTTPException(status_code=409, detail="Email address is already in use") from exc
     record_audit(user["username"], "user.profile_updated", "users", user["id"], "Updated account profile")

@@ -37,6 +37,7 @@ from ..auth.platform_support import (
     verify_platform_token,
 )
 from ..auth.passwords import min_password_length
+from ..auth.usernames import NAMED_ACCOUNT
 from ..auth.roles import browses_as_resident, does_staff_work, has_workspace
 from ..auth.sessions import (
     REAUTH_TTL_SECONDS,
@@ -116,7 +117,7 @@ def _find_account(ident: str) -> Row | None:
     with pool.connection() as conn:
         return conn.execute(
             "SELECT id, username, password_hash FROM users WHERE is_active "
-            "AND (LOWER(username) = LOWER(%s) OR (email <> '' AND LOWER(email) = LOWER(%s))) "
+            f"AND {NAMED_ACCOUNT} "
             "ORDER BY CASE WHEN LOWER(username) = LOWER(%s) THEN 0 ELSE 1 END LIMIT 1",
             (ident, ident, ident),
         ).fetchone()

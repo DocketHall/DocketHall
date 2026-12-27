@@ -31,6 +31,7 @@ from .platform_support import (
     verify_platform_token,
 )
 from .roles import effective_permissions, has_permission
+from .usernames import sign_in_name
 from ..rows import Conn
 
 def _device_signature(account: str, nonce: str) -> str:
@@ -295,7 +296,7 @@ def issue_email_verification_token(
         (
             f"Hello{' ' + first_name if first_name else ''},\n\n"
             "Please confirm this email address for your account.\n"
-            f"Open this link within 24 hours, sign in as {username}, and choose Confirm:\n{verify_url}\n\n"
+            f"Open this link within 24 hours, sign in as {sign_in_name(username, clean_email)}, and choose Confirm:\n{verify_url}\n\n"
             "If you did not create this account, do not confirm it. You can safely ignore this email."
         ),
     )

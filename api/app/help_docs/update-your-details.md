@@ -24,7 +24,8 @@ For a new password, know your current one.
 2. Under **Profile**, change **First Name**, **Last Name**, **Email address** or **Phone**.
 3. Select **Save Profile**.
 4. If you are asked to confirm your password, enter it and select **Confirm**.
-5. If you changed your email, select **Verify Email**, then open the link we send you. If your old address was verified, it gets an email that says it was replaced.
+5. If you changed your email, sign in with the new address from now on. The old one no longer works. Your username, if you have another one, still does.
+6. Select **Verify Email**, then open the link we send you. If your old address was verified, it gets an email that says it was replaced.
 
 To save an address, such as your home, a cabin or a rental:
 

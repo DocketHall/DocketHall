@@ -25,6 +25,7 @@ from ..auth import session_queries
 from ..auth.config import require_not_demo_mode, session_token_hash
 from ..auth.passwords import hash_password, min_password_length, validate_password_strength
 from ..auth.sessions import current_user
+from ..auth.usernames import NAMED_ACCOUNT
 from ..db import pool
 from ..rows import Conn, Row
 from . import account_writes
@@ -126,7 +127,7 @@ def request_password_reset(body: PasswordResetRequestIn):
         rows = conn.execute(
             "SELECT id, first_name, email FROM users "
             "WHERE is_active = TRUE AND email <> '' "
-            "  AND (lower(username) = lower(%s) OR lower(email) = lower(%s)) "
+            f"  AND {NAMED_ACCOUNT} "
             "ORDER BY id ASC LIMIT 5",
             (ident, ident),
         ).fetchall()

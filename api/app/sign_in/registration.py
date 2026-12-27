@@ -19,7 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
-from ..auth.usernames import refuse_reserved_username, require_plain_username
+from ..auth.usernames import address_taken, refuse_reserved_username, require_plain_username
 from ..bounded_types import Email, RequiredText
 from .. import audit, mail, rate_limit, tenancy
 from ..auth import session_queries
@@ -96,13 +96,8 @@ def _refuse_taken_names(conn: Conn, request: Request | None, username: str, clea
         ).fetchone()
         if dup_user:
             _reject_taken(request, _taken(username, clean_email))
-        if clean_email:
-            dup = conn.execute(
-                "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) AND email <> ''",
-                (clean_email,),
-            ).fetchone()
-            if dup:
-                _reject_taken(request, "Email address is already registered")
+        if address_taken(conn, clean_email):
+            _reject_taken(request, "Email address is already registered")
 
 
 def _create_applicant_account(

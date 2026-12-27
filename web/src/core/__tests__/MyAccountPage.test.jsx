@@ -146,6 +146,17 @@ describe('fees, profile and forms', () => {
     expect(screen.getByText('Block Party Form')).toBeInTheDocument();
   });
 
+  it.each([
+    ['pat', 'You sign in with your username, pat, or with this address.'],
+    ['old@example.com', 'You sign in with this address.'],
+  ])('says before a change which address signs in after it (%s)', async (username, said) => {
+    mockApi.mockResolvedValue({ ...account, user: { ...account.user, username } });
+    render(<MyAccountPage onNavigate={vi.fn()} />);
+    const box = await screen.findByLabelText('Email address');
+    expect(box).toHaveAccessibleDescription(`${said} After you change it, only the new address signs in, not the old one.`);
+    expect(screen.getByText('Signed in as', { exact: false })).not.toHaveTextContent('old@example.com');
+  });
+
   it('sends only the profile fields that changed', async () => {
     mockApi.mockResolvedValue(account);
     render(<MyAccountPage onNavigate={vi.fn()} />);

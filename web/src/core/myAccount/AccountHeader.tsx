@@ -40,7 +40,7 @@ export default function AccountHeader({ user, displayName, parts, loading, load,
         <div className="muted cluster-center">
           <span>
             Signed in as <strong>{displayName || user.username}</strong>
-            {displayName && displayName !== user.username && user.username !== user.email ? ` (${user.username})` : ''} ({(ROLE_LABELS as Record<string, string>)[user.role ?? ''] || user.role})
+            {displayName && displayName !== user.username && !user.username.includes('@') ? ` (${user.username})` : ''} ({(ROLE_LABELS as Record<string, string>)[user.role ?? ''] || user.role})
           </span>
           {user.email ? (
             <>
