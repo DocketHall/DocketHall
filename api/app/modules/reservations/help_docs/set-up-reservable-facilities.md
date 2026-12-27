@@ -43,7 +43,7 @@ To change the name, description, capacity or rules, select **Edit** in the ⋯ m
 ## If something goes wrong
 
 - "Facility ... already exists": use a different name.
-- A fee is refused: enter one amount, such as $75.00. The box keeps your text with the reason under it.
+- A fee is refused: enter one amount, such as $75.00. A daily fee cannot hold an hourly rate, so put that in **Hourly Fee (opt.)**. The box keeps your text with the reason under it.
 - "Enter how many people fit as a whole number": type the capacity in digits only, or leave it empty.
 - "Cannot delete a facility with paid reservations": hide it instead.
 

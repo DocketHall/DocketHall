@@ -4,6 +4,8 @@ import uuid
 
 import pytest
 
+from tests.support.payments import sql
+
 
 def _apply(client, admin, *, type_fields=None, **use_fields):
     tag = uuid.uuid4().hex[:8]
@@ -69,3 +71,16 @@ def test_escrow_is_required_before_issuance_and_stays_out_of_the_fee(admin_clien
     release = {"entry_type": "escrow_refund", "description": "Released", "amount_dollars": 3500}
     after = admin_client.post(f"{url}/fees", json=release).json()["fee_summary"]
     assert (after["escrow_held_cents"], after["escrow_due_cents"]) == (0, 0)
+
+
+@pytest.mark.parametrize("described", ["$150 + $100/hr after 1 hr", "$120 + $3,500 refundable escrow"])
+def test_a_described_fee_is_never_charged(admin_client, applicant_client, described):
+    """The text can be on a permit from an old draft or an import. It was read as $250.00 and $3,620.00."""
+    permit, _ = _apply(applicant_client, admin_client, fee_amount="$75.00")
+    sql("UPDATE permits SET fee_amount = %s WHERE id = %s", described, permit["id"])
+    url = f"/api/permits/{permit['id']}"
+    summary = admin_client.get(url).json()["fee_summary"]
+    assert (summary["fees_assessed_cents"], summary["balance_due_cents"]) == (0, 0)
+    payment = {"entry_type": "escrow_deposit", "description": "Check", "amount_dollars": 10}
+    after = admin_client.post(f"{url}/fees", json=payment)
+    assert after.json()["fee_summary"]["fees_assessed_cents"] == 0, after.text

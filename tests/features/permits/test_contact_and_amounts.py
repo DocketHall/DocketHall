@@ -74,8 +74,9 @@ def test_a_new_quoted_fee_must_say_what_is_charged(admin_client, applicant_clien
     sql("UPDATE permits SET fee_amount = 'Call us' WHERE id = %s", permit["id"])
     url = f"/api/permits/{permit['id']}"
     assert ok(admin_client.patch(url, json={"fee_amount": "Call us", "review_notes": "Seen"}))["fee_amount"] == "Call us"
-    assert blamed(admin_client.patch(url, json={"fee_amount": "To be decided"})) == ["fee_amount"]
-    for fee in ("$120 + $3,500 refundable escrow", "Free", ""):
+    for fee in ("To be decided", "$120 + $3,500 refundable escrow", "$150 + $100/hr after 1 hr"):
+        assert blamed(admin_client.patch(url, json={"fee_amount": fee})) == ["fee_amount"]
+    for fee in ("$1,120", "Free", ""):
         assert ok(admin_client.patch(url, json={"fee_amount": fee}))["fee_amount"] == fee
 
 

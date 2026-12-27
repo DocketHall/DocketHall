@@ -26,7 +26,7 @@ from ...ask_first import ask_first
 from ...civic_time import city_today
 from ...dates import in_words, parse_optional_date
 from ...field_errors import field_error
-from ...money import money_text, require_fee
+from ...money import money_text, require_plain_amount
 from ...phone_numbers import validate_optional_phone
 from ...told import was_told
 from .activity import log_activity
@@ -120,7 +120,7 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
     # Before the update below, so that a payment status sent with the new fee wins over the recomputed one.
     next_fee = body.fee_amount.strip() if body.fee_amount is not None else None
     if next_fee is not None and next_fee != cur["fee_amount"]:
-        require_fee(next_fee, "fee_amount")
+        require_plain_amount(next_fee, "fee_amount")
         if override_assessed_fee(conn, permit_id, cur["status"], next_fee, user["username"]):
             next_fee = None  # the ledger has set the formatted total
         elif cur["payment_status"] == "paid":

@@ -57,6 +57,8 @@ A rule is written once, on the server where that is possible, and everything els
 | What a permit charges, received and still asks for | `permit_fee_totals` in `api/app/modules/permits/fees.py` |
 | What a bill still asks for, and which statuses are open | `api/app/payments/bill_status.py` |
 | What a permit, a renewal or a renewal bill costs today | `catalog_price` in `api/app/modules/permits/value_fees.py`; one bill or one application asks for it, `renewal_bills.py` |
+| Whether a permit's fee text is an amount or a description | `quoted_fee_cents` in `api/app/modules/permits/fees.py` |
+| The price of a rental | `compute_reservation_fee` in `api/app/modules/reservations/reservation_rules.py`; the form's copy is tested with the same file, `tests/fixtures/rental_prices.json` |
 | Reading and writing a dollar amount | `api/app/money.py`; in the browser `web/src/core/money.ts` |
 | The city's own payment page, with what is owed filled in | `api/app/payment_links.py`; in the browser `web/src/core/paymentUrl.ts` |
 | Billed, collected and outstanding in the accounting report | Whoever keeps the record, as a `LedgerLine` (`api/app/payable.py`); the report only adds up |

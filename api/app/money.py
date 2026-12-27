@@ -45,6 +45,9 @@ _ESTIMATE_RE = re.compile(r"-?(?:\d+(?:\.\d+)?|\.\d+)")
 # A number with no "$" is only clear when nothing but a unit follows it.
 _BARE_RE = re.compile(rf"{_NUM}\s*(?:deposit|each|/\s*[a-z]+|per [a-z]+)?", re.IGNORECASE)
 _FREE_RE = re.compile(r"(?:free(?: of charge)?|no (?:charge|fee|cost)|none|n/a|waived)\.?", re.IGNORECASE)
+# An hourly rate names no total: "$150 + $100/hr after 1 hr" is not $250.
+_HOURLY_RE = re.compile(r"(?:/\s*|\b(?:per|an|each)\s+)(?:hr|hour)s?\b|\bhourly\b", re.IGNORECASE)
+_UNIT_RE = re.compile(r"/|\b(?:per|each)\b", re.IGNORECASE)
 _WITH_COMMAS_RE = re.compile(r"[0-9][0-9,]*,[0-9]+")
 _THOUSANDS_RE = re.compile(r"[0-9]{1,3}(?:,[0-9]{3})+")
 
@@ -222,35 +225,33 @@ def shown_fee(text: str | None) -> str:
     return " + ".join(parts) if len(parts) == 1 or all(parts) else str(text)
 
 
+def _is_clear_part(part: str, *, first: bool) -> bool:
+    """Whether this part of a fee, between plus signs, is one amount or "Free"."""
+    if _FREE_RE.fullmatch(part):
+        return True
+    if _NEGATIVE_RE.search(part) or (not first and _UNIT_RE.search(part)):
+        return False  # "$50 + $10 per child" names no total
+    if "$" in part:
+        return part.count("$") == 1 and bool(_DOLLAR_RE.search(part))
+    return bool((_BARE_RE if first else _LATER_RE).fullmatch(part))
+
+
 def _is_clear_fee(text: str) -> bool:
     """Whether `parse_fee_cents` reads all of what this text says about money."""
     if not text.strip():
         return True
-    if not all(_THOUSANDS_RE.fullmatch(number) for number in _WITH_COMMAS_RE.findall(text)):
+    if _HOURLY_RE.search(text) or not all(_THOUSANDS_RE.fullmatch(number) for number in _WITH_COMMAS_RE.findall(text)):
         return False  # "$1,23" may mean 1.23 or 123
-    understood = False
-    for index, segment in enumerate(_segments(text)):
-        if not any(c.isalnum() or c == "$" for c in segment):
-            continue  # what is left of "ages 6+)"
-        if _FREE_RE.fullmatch(segment):
-            understood = True
-            continue
-        if _NEGATIVE_RE.search(segment):
-            return False
-        if "$" in segment:
-            if segment.count("$") != 1 or not _DOLLAR_RE.search(segment):
-                return False
-        elif not (_BARE_RE if index == 0 else _LATER_RE).fullmatch(segment):
-            return False
-        understood = True
-    return understood
+    # What is left of "ages 6+)" says nothing.
+    parts = [_is_clear_part(part, first=index == 0) for index, part in enumerate(_segments(text)) if any(c.isalnum() or c == "$" for c in part)]
+    return bool(parts) and all(parts)
 
 
 def require_fee(text: str, field: str) -> None:
     """Refuse to save a fee that would not be charged as written."""
     if not _is_clear_fee(text):
         raise field_error(
-            'Enter a fee such as "$25.00" or "$50.00 + $100.00 deposit", or "Free"', field
+            'Enter a fee such as "$25.00" or "$50.00 + $100.00 deposit", or "Free". An hourly rate is not a total', field
         )
 
 

@@ -76,3 +76,10 @@ def test_only_catalog_price_reads_what_an_application_costs():
         if re.search(r"""_row\["(base_fee_cents|upfront_fee_cents|pricing_mode)"\]""", path.read_text(encoding="utf-8"))
     ]
     assert readers == ["applications.py", "value_fees.py"]  # applications.py asks for a value when the type is priced by it
+
+
+def test_a_permit_reads_its_quoted_fee_in_one_way():
+    """`parse_fee_cents` adds up a description, so "$150 + $100/hr" was shown and charged as $250."""
+    permits = REPO / "api" / "app" / "modules" / "permits"
+    readers = [path.name for path in sorted(permits.glob("*.py")) if "parse_fee_cents(" in path.read_text(encoding="utf-8")]
+    assert readers == ["loading.py"], "Use quoted_fee_cents() from permits/fees.py"  # it only asks whether a listing names money

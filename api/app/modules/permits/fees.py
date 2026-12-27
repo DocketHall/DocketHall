@@ -20,7 +20,7 @@ import re
 from fastapi import HTTPException
 from typing import Any
 
-from ...money import exact, parse_fee_cents, round_dollars, read_cents
+from ...money import exact, round_dollars, read_cents
 from .activity import log_activity
 from .schema import DEFAULT_VALUATION_BRACKETS, FINISHED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
 from ...rows import Conn, Row
@@ -188,7 +188,7 @@ def with_quoted_fee(entries: list, fee_amount: str, payment_status: str) -> list
     """Add the fee held only in `permits.fee_amount` when the ledger has no fee entry yet."""
     if any(e["entry_type"] == "fee" for e in entries):
         return entries
-    cents = parse_fee_cents(fee_amount or "")
+    cents = quoted_fee_cents(fee_amount)
     if cents <= 0:
         return entries
     status = "waived" if payment_status == "waived" else "unpaid"
@@ -226,12 +226,19 @@ def quoted_fee_for_submission(listed_fee: str) -> str:
     Listings such as "$150 + $100/hr" or "Valuation-based: $29.50 to $5,608.75" describe a fee; they are
     not an amount an applicant can be asked to pay.
     """
-    text = (listed_fee or "").strip()
+    return "" if _listed_cents(listed_fee) is None else (listed_fee or "").strip()
+
+
+def _listed_cents(text: str | None) -> int | None:
     try:
-        read_cents(_PER_YEAR_RE.sub("", text.strip()))
+        return read_cents(_PER_YEAR_RE.sub("", (text or "").strip()))
     except ValueError:
-        return ""
-    return text
+        return None
+
+
+def quoted_fee_cents(text: str | None) -> int:
+    """The cents of a fee quoted on a permit; 0 when the text describes a fee instead of naming one amount."""
+    return _listed_cents(text) or 0
 
 
 QUOTED_FEE_DESCRIPTION = "Assessed permit fee"
@@ -250,7 +257,7 @@ def ensure_quoted_fee_entry(conn: Conn, permit_id: int, recorded_by: str) -> boo
     ).fetchone()
     if not row or row["has_fee_entry"]:
         return False
-    cents = parse_fee_cents(row["fee_amount"] or "")
+    cents = quoted_fee_cents(row["fee_amount"])
     if cents <= 0:
         return False
     status = "waived" if row["payment_status"] == "waived" else "unpaid"
@@ -275,7 +282,7 @@ def override_assessed_fee(conn: Conn, permit_id: int, status: str, new_fee: str,
     ).fetchall()
     if not any(r["entry_type"] == "fee" for r in rows):
         return False
-    target = parse_fee_cents(new_fee)
+    target = quoted_fee_cents(new_fee)
     assessed = compute_permit_ledger_cents(rows)["fees_assessed_cents"]
     if target == assessed:
         return True

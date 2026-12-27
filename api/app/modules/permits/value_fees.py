@@ -16,13 +16,14 @@
 """Fees of permit types priced by project value, worked out as the staff calculator does."""
 from dataclasses import dataclass
 
-from ...money import exact, parse_fee_cents, read_cents, round_dollars
+from ...money import exact, read_cents, round_dollars
 from ...rows import Conn, Row
 from .fees import (
     PLAN_REVIEW_PCT,
     add_calculated_fees,
     compute_valuation_fee,
     plan_review_share,
+    quoted_fee_cents,
     quoted_fee_for_submission,
     remove_superseded_fees,
     sync_permit_fee_totals,
@@ -71,7 +72,7 @@ class CatalogPrice:
         """None when the catalog names no amount."""
         if self.base_cents or self.by_value:
             return self.base_cents + (self.by_value.cents if self.by_value else 0) + self.surcharge_cents
-        return parse_fee_cents(self.quoted) if self.quoted else None
+        return quoted_fee_cents(self.quoted) if self.quoted else None
 
 
 def _value_fee(conn: Conn, estimated_value: str | None, requires_plans: bool) -> ValueFee | None:

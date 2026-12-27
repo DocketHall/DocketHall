@@ -30,7 +30,6 @@ from ...auth.sessions import require_permission
 from ...email_addresses import validate_optional_email
 from ...field_errors import error_text
 from ...db import pool
-from ...money import parse_fee_cents
 from ...rows import Conn, require_row, returned_row
 from .activity import log_activity
 from . import queries
@@ -39,7 +38,7 @@ from .contractors import contractor_update_summary, refuse_approving_expired_lic
 from .models import (
     CONTRACTOR_STATUSES,
 )
-from .fees import quoted_fee_for_submission
+from .fees import quoted_fee_cents, quoted_fee_for_submission
 from .licensing_staff import require_licensing_staff
 from .revocation import follow_contractor_status
 from .schema import PERMIT_KINDS, STORED_PAYMENT_STATUSES, STORED_PERMIT_STATUSES, REVOCATION_REASON_LIMIT, UNDECIDED_PERMIT_STATUSES
@@ -329,7 +328,7 @@ def _paid_fee_cents(r: dict[str, str], payment_status: str) -> int:
     fee = quoted_fee_for_submission(r.get("fee_amount", ""))
     if not fee and (r.get("payment_status") or r.get("fee_amount")):
         raise ValueError("a paid permit needs the amount paid as one plain figure in fee_amount, such as $150.00")
-    return parse_fee_cents(fee)
+    return quoted_fee_cents(fee)
 
 
 def _record_past_payment(conn: Conn, number: str, cents: int, username: str) -> None:

@@ -25,17 +25,12 @@ from ...env import settings as env_settings
 from ...auth.roles import has_permission
 from ...rows import Conn, Row
 from ...civic_time import city_today
-from ...money import parse_fee_cents
+from ...money import money_text, parse_fee_cents
 from . import related_records as related
 from .certificate_rule import certificate_state
 from .contractors import contractors_with_insurance
-from .fees import normalize_valuation_brackets, owed_on_fee_line, permit_fee_totals
-from .schema import (
-    _DEFAULT_PORTAL_SETTINGS,
-    FINISHED_PERMIT_STATUSES,
-    RENEWABLE_PERMIT_STATUSES,
-    UNPAYABLE_PERMIT_STATUSES,
-)
+from .fees import normalize_valuation_brackets, owed_on_fee_line, permit_fee_totals, quoted_fee_cents
+from .schema import _DEFAULT_PORTAL_SETTINGS, FINISHED_PERMIT_STATUSES, RENEWABLE_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
 from .visit_rules import closing_issues
 from .whose_permit import entered_for_others
 from .reviewers import as_built_deciders, as_built_job, reviewers
@@ -173,10 +168,11 @@ def _unassessed_fee(r: Row, f_entries: list[dict], listed_fees: dict[int, str]) 
     """The fee the item lists, when the permit has been charged nothing: staff may still have to assess it."""
     if r["status"] in ("draft", *FINISHED_PERMIT_STATUSES) or r["payment_status"] == "waived":
         return ""
-    if any(e["entry_type"] == "fee" for e in f_entries) or parse_fee_cents(r["fee_amount"]):
+    if any(e["entry_type"] == "fee" for e in f_entries) or quoted_fee_cents(r["fee_amount"]):
         return ""
-    cents = parse_fee_cents(listed_fees.get(r["permit_use_id"]))
-    return f"${cents / 100:,.2f}" if cents else ""
+    listed = listed_fees.get(r["permit_use_id"]) or ""
+    # A description such as "$150 + $100/hr" is shown as the city wrote it: it names no amount to charge.
+    return money_text(listed) if parse_fee_cents(listed) else ""
 
 
 def _permit_fields(r: Row, include_internal: bool, type_info: dict, today: date) -> dict:

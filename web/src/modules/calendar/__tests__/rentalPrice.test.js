@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import cases from '../../../../../tests/fixtures/rental_prices.json';
+import { feeCents } from '../../../core/money.js';
 import { rentalPrice } from '../public/rentalPrice.js';
 
 describe('the total of a rental request', () => {
   const hall = { daily_fee: '$75.00', hourly_fee: '$25.00', deposit_amount: '$100.00' };
+
+  it.each(cases)('is what the server charges for $hall, $mode, $from to $to', ({ hall: [daily_fee, hourly_fee, deposit_amount], mode, from, to, cents }) => {
+    expect(feeCents(rentalPrice({ daily_fee, hourly_fee, deposit_amount }, mode, from, to).total)).toBe(cents);
+  });
 
   it('adds the deposit to the day or the hours', () => {
     expect(rentalPrice(hall, 'full_day', '', '').total).toBe('$175.00');

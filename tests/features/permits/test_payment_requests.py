@@ -149,7 +149,8 @@ def test_a_calculated_fee_asks_the_applicant_to_pay_it(admin_client, applicant_c
     assert "$200.00" in subject
 
 
-@pytest.mark.parametrize(("listed", "upfront", "told"), [("$100.00", 0, "$100.00"), ("Free", 0, ""), ("$100.00", None, "")])
+@pytest.mark.parametrize(("listed", "upfront", "told"), [("$100.00", 0, "$100.00"), ("Free", 0, ""), ("$100.00", None, ""),
+                                                      ("120", 0, "$120.00"), ("$150 + $100/hr after 1 hr", None, "$150 + $100/hr after 1 hr")])
 def test_staff_are_told_of_a_listed_fee_that_was_not_charged(admin_client, applicant_client, listed, upfront, told):
     kind = ok(admin_client.post("/api/permits/admin/types", json={"name": "Listed"}), 201)
     use = ok(admin_client.post("/api/permits/admin/uses", json={
