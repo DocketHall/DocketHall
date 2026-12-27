@@ -223,9 +223,9 @@ def _seconds_left(order: Row) -> int:
 def _payment_url(base_url: str, order: Row) -> str:
     """The city's payment page, with this order's amount, reference number, and payer details where supported."""
     payer = {
-        "name": order.get("buyer_name"),
-        "email": order.get("buyer_email"),
-        "phone": order.get("buyer_phone"),
+        "name": order["buyer_name"],
+        "email": order["buyer_email"],
+        "phone": order["buyer_phone"],
     }
     return build_external_payment_url(base_url, order["order_number"], order["total_cents"], payer=payer)
 
