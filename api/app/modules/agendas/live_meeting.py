@@ -39,7 +39,8 @@ from ...public_names import comment_display_name, public_author_name
 from ...rate_limit import check_public_confirm_email_rate_limit, get_client_ip
 from ...registry import require_public_card_enabled
 from ...rows import Conn, Row, returned_row
-from .helpers import is_council_finalized, get_staff_user
+from .finality import is_council_finalized
+from .helpers import get_staff_user
 from .participation import SIGNUP_CLOSED, meeting_of, speakers_open
 from .answers import LiveBoardOut, PublicSpeakerOut
 from .member_names import with_public_names

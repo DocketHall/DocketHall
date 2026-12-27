@@ -31,14 +31,8 @@ from ...storage import document_bucket, document_storage, staged_object
 from ...tenancy import tenant_object_key
 from ...rows import returned_row
 from .agenda_pdf.packet_and_minutes import MINUTES_DRAFT_END
-from .helpers import (
-    load_agenda,
-    load_preferences,
-    next_item_position,
-    require_agenda_not_finalized,
-    require_minutes_editable,
-    get_staff_user,
-)
+from .finality import require_agenda_not_finalized, require_minutes_editable
+from .helpers import load_agenda, load_preferences, next_item_position, get_staff_user
 from .member_names import with_public_names
 from .schema import _SAFE_NAME_RE
 from .packets import get_or_render_minutes_bytes

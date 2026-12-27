@@ -39,7 +39,7 @@ On the **Packet & Publish** stage, set **Publish At** and select **Schedule Publ
 - A long packet can take a few minutes to prepare. Until then, people who open it are asked to come back shortly.
 - People who subscribed to agenda alerts get an email with the date, time and place, and so do the staff addresses set up for this notice. Email must be configured first.
 - The page shows when the agenda was posted.
-- You can no longer add or remove items. A change to the wording of an item marks the agenda **Amended**.
+- You can no longer add or remove items, or change their order or section. You can still correct their wording, and so can the assistant. A change to the wording of an item marks the agenda **Amended**.
 
 ## How to undo it
 

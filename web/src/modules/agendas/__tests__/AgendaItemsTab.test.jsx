@@ -75,6 +75,38 @@ describe('item names, order and errors', () => {
   });
 });
 
+describe('an agenda that is final', () => {
+  const show = (change) => render(
+    <ToastProvider>
+      <AgendaItemsTab
+        agenda={{ ...initial, items: [{ ...item(1, 1, 'Minutes'), section: 'Consent' }], ...change }}
+        agendasList={[{ id: 8, title: 'July Meeting', meeting_date: null, status: 'Drafts', finalized_at: null }]}
+        configuredBodies={[]} configuredSections={[]} onAgendaUpdated={() => {}}
+      />
+    </ToastProvider>,
+  );
+  const MOVING = ['Remove Item: Minutes', 'To Backlog: Minutes', 'Move item "Minutes" up', 'Move section "Consent" down'];
+  const names = () => screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') || b.textContent);
+  const transfers = () => [...document.querySelectorAll('.item-move-select optgroup')].map((g) => g.label);
+
+  it('offers wording and copying, but nothing that adds, removes or moves an item', () => {
+    show({ finalized_at: '2026-05-01T00:00:00Z' });
+    expect(names().filter((n) => MOVING.includes(n))).toEqual([]);
+    expect(screen.queryByLabelText('Item Title (required)')).toBeNull();
+    expect(screen.getByText(/items cannot be added, removed or put in another order/)).toBeTruthy();
+    expect(names()).toContain('Create Todo: Minutes');
+    expect(transfers()).toEqual(['Copy to…']);
+    expect(document.querySelectorAll('.drag-handle')).toHaveLength(document.querySelectorAll('.doc-row .drag-handle').length);
+  });
+
+  it('offers them all on a draft', () => {
+    show({ finalized_at: null, status: 'Drafts' });
+    expect(names().filter((n) => MOVING.includes(n))).toHaveLength(MOVING.length);
+    expect(screen.getByLabelText('Item Title (required)')).toBeTruthy();
+    expect(transfers()).toEqual(['Move to…', 'Copy to…']);
+  });
+});
+
 describe('working on the items of an agenda', () => {
   const ITEMS = '/api/agendas/7/items';
   const memo = { id: 40, position: 1, title: 'Memo', filename: 'memo.txt', doc_type: 'TXT', size_bytes: 10, alt_text: '' };

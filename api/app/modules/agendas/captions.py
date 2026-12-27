@@ -23,11 +23,8 @@ from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...db import pool
 from ...registry import require_public_card_enabled
-from .helpers import (
-    is_council_finalized,
-    load_agenda,
-    get_staff_user,
-)
+from .finality import is_council_finalized
+from .helpers import load_agenda, get_staff_user
 
 router = APIRouter()
 

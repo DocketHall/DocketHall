@@ -18,6 +18,7 @@
 import React from 'react';
 import { api } from '../../../core/api.js';
 import { InlineEditable } from '../../../core/InlineEditable.jsx';
+import { isAgendaFinalized } from '../backlog/agendaRules.js';
 import { announce } from '../../../core/announce.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
@@ -39,6 +40,7 @@ interface ItemHeadingProps {
 export default function ItemHeading({
   agenda, item, docs, collapsed, onToggleCollapse, onAgendaUpdated, cardRef, dragItemRef,
 }: ItemHeadingProps) {
+  const final = isAgendaFinalized(agenda);
   const itemMeta = [
     item.presenter && `Presenter: ${item.presenter}`,
     item.recommended_motion && `Motion: ${item.recommended_motion}`,
@@ -47,6 +49,8 @@ export default function ItemHeading({
 
   return (
     <div className="align-top inline-group shrinkable">
+      {!final && (
+        <>
       <span
         className="drag-handle"
         aria-hidden="true"
@@ -95,6 +99,8 @@ export default function ItemHeading({
       >
         &darr;
       </BusyButton>
+        </>
+      )}
       <button
         type="button"
         className="btn sm agd-tiny-btn"
@@ -109,6 +115,7 @@ export default function ItemHeading({
         <div>
           {item.section && (
             <>
+              {final ? <span className="badge neutral">{item.section}</span> : (
               <InlineEditable
                 value={item.section}
                 listId="agenda-sections-datalist"
@@ -117,7 +124,8 @@ export default function ItemHeading({
                 onSave={async (next: string) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
                   method: 'PATCH', body: JSON.stringify({ section: next }),
                 }))}
-              />{' '}
+              />
+              )}{' '}
             </>
           )}
           <span className="strong">{item.position}. </span>
@@ -169,7 +177,7 @@ export default function ItemHeading({
                 }))}
               />
             </div>
-            {!item.section && (
+            {!item.section && !final && (
               <InlineEditable
                 as="div"
                 value=""

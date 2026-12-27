@@ -29,7 +29,8 @@ from ...rows import Conn, Row
 from ...storage import document_bucket, document_storage, remove_storage_objects
 from ...tenancy import tenant_object_key
 from ... import registry
-from .helpers import get_staff_user, is_council_finalized, log_agenda_event, touch_agenda
+from .finality import is_council_finalized
+from .helpers import get_staff_user, log_agenda_event, touch_agenda
 from .models import AdoptToCodeIn
 from .schema import CopySource, _SAFE_NAME_RE
 

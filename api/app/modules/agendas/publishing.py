@@ -35,16 +35,13 @@ from ...site_settings.contact import city_hall
 from ...subscriptions import notify_topic_subscribers
 from ...writes import NOW
 from . import packet_queue, queries
+from .finality import named_finalized
 from .helpers import load_preferences, log_agenda_event, require_image_descriptions, require_media_accessibility
 from .services import loaded_agenda
 from ...dates import in_words
 
 
 _TOPIC = "agendas"
-
-
-def named_finalized(status: str | None) -> bool:
-    return (status or "").lower().startswith("finalized")
 
 
 def _finalized_category(conn: Conn) -> str:

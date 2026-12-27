@@ -29,10 +29,8 @@ from ...public_names import comment_display_name
 from ...rate_limit import get_client_ip
 from ...registry import require_public_card_enabled
 from ...rows import Conn, returned_row
-from .helpers import (
-    is_council_finalized,
-    get_staff_user,
-)
+from .finality import is_council_finalized
+from .helpers import get_staff_user
 from .participation import COMMENTS_CLOSED, comments_open, meeting_of
 from .answers import SubmittedCommentOut
 

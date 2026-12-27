@@ -27,11 +27,13 @@ interface TransferSelectProps {
   placeholder: string;
   ariaLabel: string;
   subjectLabel: string;
+  /** What is on a finalized agenda stays on it. */
+  copyOnly?: boolean;
   onTransfer: (targetId: number, copy: boolean) => Promise<void>;
   onNavigate: (hash: string) => void;
 }
 
-export default function TransferSelect({ otherAgendas, className, placeholder, ariaLabel, subjectLabel, onTransfer, onNavigate }: TransferSelectProps) {
+export default function TransferSelect({ otherAgendas, className, placeholder, ariaLabel, subjectLabel, copyOnly = false, onTransfer, onNavigate }: TransferSelectProps) {
   const showToast = useToast();
   const [busy, setBusy] = useState(false);
   if (!otherAgendas.length) return null;
@@ -73,7 +75,7 @@ export default function TransferSelect({ otherAgendas, className, placeholder, a
       }}
     >
       <option value="">{placeholder}</option>
-      {[['move', 'Move to…'], ['copy', 'Copy to…']].map(([mode, grpLbl]) => (
+      {[['move', 'Move to…'], ['copy', 'Copy to…']].slice(copyOnly ? 1 : 0).map(([mode, grpLbl]) => (
         <optgroup key={mode} label={grpLbl}>
           {otherAgendas.map(oa => (
             <option key={`${mode}-${oa.id}`} value={`${mode}:${oa.id}`}>

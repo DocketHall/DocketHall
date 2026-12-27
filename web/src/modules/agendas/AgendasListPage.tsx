@@ -22,6 +22,7 @@ import AgendaQuickGuideModal from './AgendaQuickGuideModal.jsx';
 import BacklogPage from './BacklogPage.jsx';
 import { useFeature } from '../../core/features.js';
 import LoadError from '../../core/LoadError.jsx';
+import { isAgendaFinalized } from './backlog/agendaRules.js';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import { announce } from '../../core/announce.js';
 import FormError from '../../core/FormError.jsx';
@@ -97,10 +98,7 @@ export default function AgendasListPage({ me = null, onNavigate, onBadge, initia
   }, [loaded]);
 
   const hasAnyAgenda = agendas.length > 0;
-  const hasFinalizedAgenda = agendas.some(a => {
-    const cfg = categories.find(c => c.name === a.status);
-    return Boolean(cfg?.warn_on_leave || (a.status || '').toLowerCase().startsWith('finalized'));
-  });
+  const hasFinalizedAgenda = agendas.some(a => isAgendaFinalized(a, categories));
   const hasTemplate = templates.length > 0;
   return (
     <section id="section-agendas">

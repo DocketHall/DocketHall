@@ -23,7 +23,7 @@ from ...mail import send_direct_email
 from ...rows import Conn, Row, returned_row
 from ...storage import document_bucket, document_storage
 from ...tenancy import tenant_object_key
-from .helpers import final_category_names, require_agenda_not_finalized
+from .finality import AGENDA_IS_OPEN, final_category_names, require_agenda_not_finalized
 from .schema import CopySource
 
 
@@ -31,10 +31,7 @@ class DeclineSubmissionIn(BaseModel):
     review_note: str = Field(default="", max_length=1000)
 
 
-OPEN_COUNCIL_AGENDA_WHERE = (
-    "STRPOS(LOWER(body), 'council') > 0 AND finalized_at IS NULL "
-    "AND LOWER(status) NOT LIKE 'finalized%%' AND status <> ALL(%s::text[])"
-)
+OPEN_COUNCIL_AGENDA_WHERE = f"STRPOS(LOWER(body), 'council') > 0 AND {AGENDA_IS_OPEN}"
 
 
 def require_target_agenda_available(conn: Conn, agenda_id: int) -> None:

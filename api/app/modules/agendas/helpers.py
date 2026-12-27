@@ -20,7 +20,6 @@ import re
 from datetime import date
 
 from fastapi import HTTPException, Request
-from psycopg import sql
 
 from ...web_addresses import web_address
 from ...dates import add_months
@@ -32,6 +31,7 @@ from ...pdf.ua import is_placeholder_alt
 from ...rows import Conn, returned_row
 from ...site_settings.queries import load_city_name, load_site_settings
 from ...storage import AGENDA_FILE, validate_document_upload
+from .finality import is_council_finalized
 from .office_files import MAX_PART_BYTES, MAX_PARTS, MAX_TOTAL_BYTES, OfficeFileTooLarge, is_readable_office_file
 from .schema import (
     DEFAULT_BODIES,
@@ -74,63 +74,12 @@ def get_council_or_staff_user(request: Request) -> dict:
     return user
 
 
-# What people who do not manage agendas may see. Both name the agendas table "a".
-AGENDA_IS_FINALIZED = "(a.finalized_at IS NOT NULL OR STARTS_WITH(LOWER(a.status), 'finalized'))"
-MINUTES_ARE_APPROVED = "COALESCE(a.minutes_status, 'draft') = 'approved'"
-
-
-def is_council_finalized(conn: Conn, agenda_id: int) -> bool:
-    """Return True if agenda_id is a finalized agenda."""
-    row = conn.execute(
-        sql.SQL("SELECT 1 FROM agendas a WHERE a.id = %s AND {}").format(
-            sql.SQL(AGENDA_IS_FINALIZED)
-        ),
-        (agenda_id,),
-    ).fetchone()
-    return row is not None
-
-
 def first_category_name(conn: Conn) -> str:
     """The status a new agenda starts with: the city's first category."""
     row = conn.execute("SELECT categories FROM agenda_preferences WHERE id = 1").fetchone()
     categories = row["categories"] if row and isinstance(row["categories"], list) else []
     first = categories[0] if categories else None
     return (first.get("name") if isinstance(first, dict) else "") or "In Progress"
-
-
-def final_category_names(conn: Conn) -> list[str]:
-    """Return the configured category names that mean an agenda is final."""
-    row = conn.execute("SELECT categories FROM agenda_preferences WHERE id = 1").fetchone()
-    return [
-        c["name"]
-        for c in (row["categories"] if row and isinstance(row["categories"], list) else [])
-        if isinstance(c, dict) and (c.get("warn_on_leave") or c.get("is_final")) and c.get("name")
-    ]
-
-
-def require_agenda_not_finalized(
-    conn: Conn,
-    agenda_id: int,
-    not_found_detail: str = "Agenda not found",
-    conflict_detail: str = "This agenda is finalized and cannot be changed. An administrator can reopen it.",
-) -> None:
-    """Raise 404 if agenda does not exist, or 400 if it is finalized. Locks the agenda row."""
-    ag = conn.execute(
-        "SELECT status, finalized_at FROM agendas WHERE id = %s FOR UPDATE",
-        (agenda_id,),
-    ).fetchone()
-    if not ag:
-        raise HTTPException(status_code=404, detail=not_found_detail)
-    ag_status = str(ag["status"] or "")
-    if ag["finalized_at"] is not None or ag_status.lower().startswith("finalized") or ag_status in final_category_names(conn):
-        raise HTTPException(status_code=400, detail=conflict_detail)
-
-
-def require_minutes_editable(conn: Conn, agenda_id: int, user: dict) -> None:
-    """Raise 403 if the agenda's minutes are approved and the user is not an administrator."""
-    row = conn.execute("SELECT minutes_status FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
-    if row and row["minutes_status"] == "approved" and user.get("role") != "admin":
-        raise HTTPException(status_code=403, detail="Only an administrator can modify approved minutes")
 
 
 def clear_item_minutes(conn: Conn, item_id: int) -> str:

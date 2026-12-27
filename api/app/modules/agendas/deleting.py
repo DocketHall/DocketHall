@@ -23,7 +23,8 @@ from fastapi import HTTPException
 from ...pdf_accessibility import companions as pdf_companions
 from ...rows import Conn
 from . import queries
-from .publishing import named_finalized, withdraw_agenda
+from .finality import is_final, minutes_locked
+from .publishing import withdraw_agenda
 
 
 @dataclass(frozen=True)
@@ -44,8 +45,7 @@ def delete_agenda(conn: Conn, agenda_id: int, user: dict) -> DeletedAgenda:
     agenda = queries.lock_agenda(conn, agenda_id)
     if not agenda:
         raise HTTPException(status_code=404, detail="Agenda not found")
-    is_finalized = agenda["finalized_at"] is not None or named_finalized(agenda["status"])
-    if (is_finalized or agenda["minutes_status"] == "approved") and user.get("role") != "admin":
+    if minutes_locked(agenda, user) or (is_final(conn, agenda) and user.get("role") != "admin"):
         raise HTTPException(
             status_code=403,
             detail="Only an administrator can delete a finalized agenda or approved minutes",

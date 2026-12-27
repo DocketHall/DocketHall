@@ -35,13 +35,17 @@ export function recurrenceLabel(item: Pick<BacklogItem, 'recurrence' | 'recurren
   return 'One-time';
 }
 
+/** A category that means an agenda is final: by its name, or because the city marked it. As `means_final` on the server. */
+export function isFinalCategory(name: string | null | undefined, categories: AgendaCategory[] = []) {
+  const wanted = String(name || '').trim();
+  return wanted.toLowerCase().startsWith('finalized')
+    || (Array.isArray(categories) && categories.some((c) => c && (c.warn_on_leave || c.is_final) && c.name === wanted));
+}
+
 export function isAgendaFinalized(
   agenda: { finalized_at?: string | null; status?: string } | null | undefined,
   categories: AgendaCategory[] = [],
 ) {
   if (!agenda) return false;
-  if (agenda.finalized_at) return true;
-  const st = String(agenda.status || '').trim();
-  if (st.toLowerCase().startsWith('finalized')) return true;
-  return Array.isArray(categories) && categories.some(c => c && (c.warn_on_leave || c.is_final) && c.name === st);
+  return Boolean(agenda.finalized_at) || isFinalCategory(agenda.status, categories);
 }

@@ -25,13 +25,8 @@ from ...offers import CityGathering, CityGatherings, AgendaBacklog, BacklogItem,
 from ...tool_helpers import require_screen_limits
 from ...writes import NOW, insert_row, update_row, upsert_row
 from ...rows import Conn, Row, returned_row
-from .helpers import (
-    AGENDA_IS_FINALIZED,
-    next_item_position,
-    require_agenda_not_finalized,
-    require_minutes_editable,
-    touch_agenda,
-)
+from .finality import AGENDA_IS_FINALIZED, require_agenda_not_finalized, require_minutes_editable
+from .helpers import next_item_position, touch_agenda
 from .models import AgendaPreferencesIn, ItemIn
 
 _ANY_AGENDA = object()

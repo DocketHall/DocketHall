@@ -17,6 +17,7 @@
 
 
 import React, { useState } from 'react';
+import { isAgendaFinalized } from './backlog/agendaRules.js';
 import { api, formatDateOnly, todayIso } from '../../core/api.js';
 import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -360,7 +361,7 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }: ItemFormProps
   const [counterparty, setCounterparty] = useState('');
   const [effectiveDate, setEffectiveDate] = useState(agenda.meeting_date || '');
   const [expirationDate, setExpirationDate] = useState('');
-  const finalized = Boolean(agenda.finalized_at) || String(agenda.status || '').toLowerCase().startsWith('finalized');
+  const finalized = isAgendaFinalized(agenda);
   const [publishChoice, setIsPublic] = useState(true);
   const isPublic = finalized && publishChoice;
   const [busy, setBusy] = useState(false);

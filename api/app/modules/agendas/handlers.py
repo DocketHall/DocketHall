@@ -39,9 +39,10 @@ from ...untrusted_text import wrap_untrusted
 from . import helpers, member_names, queries, text_search
 from .backlog import assign_backlog_item_to_agenda
 from .council_submissions import CouncilSubmissionIn, CouncilSubmissionPatch
-from .helpers import require_agenda_not_finalized, require_minutes_editable
+from .finality import is_council_finalized, require_agenda_not_finalized, require_minutes_editable
 from .models import AgendaIn, BacklogItemIn, BacklogItemPatch, ItemIn, ItemPatch, TextDocIn
 from .item_documents import create_text_document
+from .item_updates import change_item
 from .publishing import finalize_agenda, notify_agenda_finalized
 from .services import add_backlog_item, remove_item, rental_warning, require_configured_body
 from .submission_review import AcceptSubmissionIn, accept_submission, decline_submission
@@ -111,13 +112,7 @@ def add_agenda_item_tool(call: ToolCall) -> ToolResult:
     ag_exists = queries.agenda_details(conn, ag_id)
     if not ag_exists:
         return {"ok": False, "error": f"Agenda #{ag_id} not found"}, None
-    final_cats = set(helpers.final_category_names(conn))
-    ag_status = str(ag_exists["status"] or "")
-    if ag_exists["finalized_at"] is not None or ag_status.lower().startswith("finalized") or ag_status in final_cats:
-        return {
-            "ok": False,
-            "error": f"Agenda #{ag_id} ('{ag_exists['title']}') is finalized and cannot be modified.",
-        }, None
+    require_agenda_not_finalized(conn, ag_id)
     require_minutes_editable(conn, ag_id, user)
     title = str(args.get("title") or "").strip()
     section_name = str(args.get("section_name") or "New Business").strip()
@@ -144,14 +139,6 @@ def update_agenda_item_tool(call: ToolCall) -> ToolResult:
     ag_exists = queries.agenda_details(conn, ag_id)
     if not ag_exists:
         return {"ok": False, "error": f"Agenda #{ag_id} not found"}, None
-    final_cats = set(helpers.final_category_names(conn))
-    ag_status = str(ag_exists["status"] or "")
-    if ag_exists["finalized_at"] is not None or ag_status.lower().startswith("finalized") or ag_status in final_cats:
-        return {
-            "ok": False,
-            "error": f"Agenda #{ag_id} ('{ag_exists['title']}') is finalized and cannot be modified.",
-        }, None
-    require_minutes_editable(conn, ag_id, user)
     it_row = queries.agenda_item(conn, ag_id, item_id)
     if not it_row:
         return {"ok": False, "error": f"Agenda item #{item_id} not found on agenda #{ag_id}"}, None
@@ -167,8 +154,7 @@ def update_agenda_item_tool(call: ToolCall) -> ToolResult:
     if not changes:
         return {"ok": False, "error": "No fields provided to update"}, None
     require_screen_limits(ItemPatch, **changes)
-    queries.update_item(conn, item_id, changes, agenda_id=ag_id)
-    helpers.touch_agenda(conn, ag_id)
+    change_item(conn, ag_id, item_id, ItemPatch.model_validate(changes), user)
     new_title = str(args.get("title") or it_row["title"]).strip()
     return (
         {"ok": True, "item_id": item_id, "agenda_id": ag_id, "title": new_title},
@@ -503,15 +489,13 @@ def archive_item_to_records_tool(call: ToolCall) -> ToolResult:
     cat = str(args.get("category") or "").strip() or "Resolution"
     is_public = bool(args["is_public"]) if args.get("is_public") is not None else False
     it = conn.execute(
-        "SELECT i.title, i.description, a.finalized_at, a.status "
-        "FROM agenda_items i JOIN agendas a ON a.id = i.agenda_id "
+        "SELECT i.title, i.description FROM agenda_items i "
         "WHERE i.id = %s AND i.agenda_id = %s",
         (item_id, ag_id),
     ).fetchone()
     if not it:
         return {"ok": False, "error": f"Item #{item_id} not found on agenda #{ag_id}"}, None
-    is_finalized = bool(it["finalized_at"] is not None or str(it["status"] or "").lower().startswith("finalized"))
-    if is_public and not is_finalized:
+    if is_public and not is_council_finalized(conn, ag_id):
         return {"ok": False, "error": "Cannot publish an unfinalized draft agenda item publicly; finalize the agenda first or set is_public=false."}, None
     doc_id, dnum = records.archive_with_number(conn, ArchivedRecord(
         doc_number="",

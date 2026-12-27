@@ -21,11 +21,8 @@ from ...civic_time import city_today
 from ...db import pool
 from ...public_names import public_author_name
 from ...registry import require_public_card_enabled
-from .helpers import (
-    is_council_finalized,
-    load_agenda,
-    load_preferences,
-)
+from .finality import is_council_finalized
+from .helpers import load_agenda, load_preferences
 from .answers import PublicAgendaOut
 from .member_names import with_public_names
 from .participation import comments_open, meeting_of, speakers_open

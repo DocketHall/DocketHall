@@ -20,7 +20,7 @@ import re
 
 from ...search_words import containing
 from ...rows import Conn, Row
-from .helpers import AGENDA_IS_FINALIZED, MINUTES_ARE_APPROVED
+from .finality import AGENDA_IS_FINALIZED, MINUTES_ARE_APPROVED
 
 _EXCERPT = (
     "ts_headline('english', {column}, websearch_to_tsquery('english', %(query)s), "

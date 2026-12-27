@@ -23,6 +23,7 @@ from ...audit import record_audit
 from ...db import pool
 from ...rows import Conn, Row
 from . import queries
+from .finality import is_final, require_minutes_unlocked
 from .helpers import get_staff_user, load_agenda, log_agenda_event, touch_agenda
 from .models import ItemBasis, ItemPatch
 from .vote_rules import require_sound_vote
@@ -57,7 +58,7 @@ def _lock_item(conn: Conn, agenda_id: int, item_id: int) -> tuple[Row, Row]:
     if not ag_row:
         raise HTTPException(status_code=404, detail="Agenda not found")
     cur = conn.execute(
-        "SELECT id, position, minutes_action, minutes_motion_by, minutes_second_by, minutes_vote, minutes_roll_call, "
+        "SELECT id, position, section, minutes_action, minutes_motion_by, minutes_second_by, minutes_vote, minutes_roll_call, "
         "       minutes_notes, ordinance_number "
         "FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
         (item_id, agenda_id),
@@ -162,9 +163,8 @@ def _record_change(conn: Conn, agenda_id: int, item_id: int, ag_row: Row, body: 
     """Mark the agenda as changed, and log a change to a finalized agenda or to the minutes."""
     editing_minutes = _sent(body, _MINUTES_FIELDS)
     only_minutes = not _sent(body, _AGENDA_FIELDS)
-    is_finalized = bool(ag_row["finalized_at"] is not None or (ag_row["status"] or "").lower().startswith("finalized"))
     touch_agenda(conn, agenda_id, mark_amended=not only_minutes)
-    if (is_finalized and not only_minutes) or editing_minutes:
+    if (is_final(conn, ag_row) and not only_minutes) or editing_minutes:
         action_label = "minutes_updated" if editing_minutes else "item_amended"
         log_agenda_event(conn, agenda_id, action_label, user["username"], f"Updated item #{item_id}")
         record_audit(
@@ -177,27 +177,42 @@ def _record_change(conn: Conn, agenda_id: int, item_id: int, ag_row: Row, body: 
         )
 
 
+def _require_place_kept(conn: Conn, ag_row: Row, cur: Row, body: ItemPatch) -> None:
+    """On a final agenda an item stays where it is: another section would list it under another heading."""
+    moves = body.position is not None or body.direction is not None
+    if (moves or (body.section is not None and body.section.strip() != cur["section"])) and is_final(conn, ag_row):
+        raise HTTPException(
+            status_code=400,
+            detail="This agenda is finalized, so its items keep their order and sections. An administrator can reopen it.",
+        )
+
+
+def change_item(conn: Conn, agenda_id: int, item_id: int, body: ItemPatch, user: dict) -> None:
+    """Change one item in the caller's transaction, for the screen and the assistant alike."""
+    ag_row, cur = _lock_item(conn, agenda_id, item_id)
+    # The approved minutes print each item's title, section and order as well as its outcome.
+    # Video timestamps only link to the recording, so they can still be set.
+    if body.model_dump(exclude={"video_timestamp", "based_on"}, exclude_none=True):
+        require_minutes_unlocked(ag_row, user)
+    _require_place_kept(conn, ag_row, cur, body)
+    _require_outcome_unchanged(body, cur)
+    require_sound_vote(body, cur)
+
+    if _sent(body, _STORED_FIELDS):
+        queries.update_item(conn, item_id, _changed_columns(body))
+
+    if body.position is not None:
+        _move_to_position(conn, agenda_id, item_id, body.position)
+    elif body.direction in ("up", "down"):
+        _swap_with_neighbor(conn, agenda_id, item_id, cur["position"], body.direction)
+
+    _record_change(conn, agenda_id, item_id, ag_row, body, user)
+
+
 @router.patch("/{agenda_id}/items/{item_id}")
 def update_item(
     agenda_id: int, item_id: int, body: ItemPatch, user: dict = Depends(get_staff_user)
 ):
     with pool.connection() as conn, conn.transaction():
-        ag_row, cur = _lock_item(conn, agenda_id, item_id)
-        # The approved minutes print each item's title, section and order as well as its outcome.
-        # Video timestamps only link to the recording, so they can still be set.
-        changes_record = bool(body.model_dump(exclude={"video_timestamp", "based_on"}, exclude_none=True))
-        if ag_row["minutes_status"] == "approved" and changes_record and user.get("role") != "admin":
-            raise HTTPException(status_code=403, detail="Only an administrator can modify approved minutes")
-        _require_outcome_unchanged(body, cur)
-        require_sound_vote(body, cur)
-
-        if _sent(body, _STORED_FIELDS):
-            queries.update_item(conn, item_id, _changed_columns(body))
-
-        if body.position is not None:
-            _move_to_position(conn, agenda_id, item_id, body.position)
-        elif body.direction in ("up", "down"):
-            _swap_with_neighbor(conn, agenda_id, item_id, cur["position"], body.direction)
-
-        _record_change(conn, agenda_id, item_id, ag_row, body, user)
+        change_item(conn, agenda_id, item_id, body, user)
         return load_agenda(conn, agenda_id)

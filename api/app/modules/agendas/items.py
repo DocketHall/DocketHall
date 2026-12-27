@@ -29,6 +29,7 @@ from ...rows import Conn, Row, returned_row
 from ...tenancy import tenant_object_key
 from ...storage import document_bucket, document_storage, remove_storage_objects
 from . import queries
+from .finality import require_agenda_not_finalized, require_minutes_editable
 from .services import remove_item
 from .helpers import (
     clear_item_minutes,
@@ -36,8 +37,6 @@ from .helpers import (
     log_agenda_event,
     next_item_position,
     renumber_items,
-    require_agenda_not_finalized,
-    require_minutes_editable,
     touch_agenda,
     get_staff_user,
 )

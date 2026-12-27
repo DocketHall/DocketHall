@@ -28,7 +28,8 @@ from ...db import pool
 from ...rows import Conn, Row, returned_row
 from ...storage import document_bucket, document_storage, staged_object
 from ...tenancy import tenant_object_key
-from .helpers import get_staff_user, load_agenda, renumber_docs, require_agenda_not_finalized, touch_agenda
+from .finality import require_agenda_not_finalized
+from .helpers import get_staff_user, load_agenda, renumber_docs, touch_agenda
 from .models import DocPatch
 from .schema import _SAFE_NAME_RE
 

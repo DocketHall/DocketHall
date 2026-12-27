@@ -34,13 +34,12 @@ from ...field_errors import field_error
 from ...rows import Conn, Row, require_row
 from ...writes import NOW
 from . import queries
+from .finality import final_category_names, is_final, means_final, require_minutes_unlocked
 from .helpers import (
     load_preferences, log_agenda_event, media_row, media_text_problem, require_image_descriptions, validate_media,
 )
 from .models import AgendaPatch
-from .publishing import (
-    ask_to_publish, finalize_agenda, named_finalized, notify_agenda_finalized, require_meeting_date, withdraw_agenda,
-)
+from .publishing import ask_to_publish, finalize_agenda, notify_agenda_finalized, require_meeting_date, withdraw_agenda
 from .services import loaded_agenda, rental_warning, require_configured_body
 
 
@@ -106,29 +105,22 @@ def _sent(**columns) -> dict:
 
 def _check_category(conn: Conn, prev: Row, body: AgendaPatch) -> _CategoryChange:
     """Refuse a governing body or category that the city has not set up, and say what the change of category means."""
-    # The settings are read only when one of the two was sent; otherwise only the name tells whether a category is final.
+    # The settings are read only when one of the two was sent.
     prefs = load_preferences(conn) if (body.body is not None or body.status is not None) else {"categories": []}
     governing_body, status = _stripped(body.body), _stripped(body.status)
     # An agenda may keep a body that has since been removed from the preferences.
     if governing_body is not None and governing_body != prev["body"]:
         require_configured_body(prefs, governing_body)
-    marked_final = {c["name"]: c["warn_on_leave"] for c in prefs["categories"]}
-    if status and status not in marked_final:
+    if status and status not in [c["name"] for c in prefs["categories"]]:
         raise HTTPException(status_code=400, detail="Category must be one of the configured agenda categories")
-
-    def is_final(name: str | None) -> bool:
-        return bool(name and (marked_final.get(name) or named_finalized(name)))
-
-    return _CategoryChange(
-        status, was_final=prev["finalized_at"] is not None or is_final(prev["status"]), is_final=is_final(status)
-    )
+    return _CategoryChange(status, was_final=is_final(conn, prev), is_final=means_final(status, final_category_names(conn)))
 
 
-def _require_approved_minutes_unchanged(body: AgendaPatch) -> None:
+def _require_approved_minutes_unchanged(prev: Row, body: AgendaPatch, user: dict) -> None:
     if body.minutes_status is not None and body.minutes_status != "approved":
-        raise HTTPException(status_code=403, detail="Only an administrator can revert approved minutes")
+        require_minutes_unlocked(prev, user, "revert")
     if body.minutes_notes is not None or body.minutes_attendance is not None:
-        raise HTTPException(status_code=403, detail="Only an administrator can modify approved minutes")
+        require_minutes_unlocked(prev, user)
 
 
 def _require_meeting_held(conn: Conn, day: date | None) -> None:
@@ -247,12 +239,9 @@ def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict) -> EditedAgenda:
         if not prev:
             raise HTTPException(status_code=404, detail="Agenda not found")
         category = _check_category(conn, prev, body)
-        is_admin = user.get("role") == "admin"
-        if category.reopens and not is_admin:
+        if category.reopens and user.get("role") != "admin":
             raise HTTPException(status_code=403, detail="Only an administrator can un-finalize a finalized agenda")
-        minutes_locked = prev["minutes_status"] == "approved" and not is_admin
-        if minutes_locked:
-            _require_approved_minutes_unchanged(body)
+        _require_approved_minutes_unchanged(prev, body, user)
         url, kind = validate_media(body.media_url, body.media_type)
         recording = _Recording(*media_row(conn, agenda_id))
         schedule = _schedule_changes(conn, agenda_id, body)
@@ -260,9 +249,8 @@ def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict) -> EditedAgenda:
         details = _new_details(before, body)
         if schedule.get("scheduled_publish_at"):
             require_meeting_date(details.meeting_date)
-        if minutes_locked and details != before:
-            # These details are printed at the top of the approved minutes.
-            raise HTTPException(status_code=403, detail="Only an administrator can modify approved minutes")
+        if details != before:  # They are printed at the top of the approved minutes.
+            require_minutes_unlocked(prev, user)
         if body.minutes_status == "approved" and prev["minutes_status"] != "approved":
             _require_meeting_held(conn, details.meeting_date)
         amended = _amendments(before, details) if category.stays_final else ""

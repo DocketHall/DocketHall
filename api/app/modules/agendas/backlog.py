@@ -46,6 +46,7 @@ from ...tenancy import tenant_object_key
 from ...writes import NOW
 from . import queries
 from .backlog_due import Meeting, is_due, is_first_in_month
+from .finality import require_agenda_not_finalized, require_minutes_editable
 from .queries import update_item
 from .services import add_backlog_item, files_of
 from .items import copy_sources_in_storage, fetch_copy_sources, insert_copied_item
@@ -56,8 +57,6 @@ from .helpers import (
     log_agenda_event,
     next_item_position,
     renumber_docs,
-    require_agenda_not_finalized,
-    require_minutes_editable,
     touch_agenda,
     validate_doc,
     get_staff_user,

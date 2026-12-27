@@ -33,7 +33,8 @@ from ...field_errors import field_error
 from ...mail import send_direct_email, send_notification_email
 from ...paging import Limit, Offset, cut_page
 from ...rows import Conn, returned_row
-from .helpers import final_category_names, get_council_or_staff_user
+from .helpers import get_council_or_staff_user
+from .finality import final_category_names
 from .queries import insert_submission, own_submissions, submissions_to_review, update_submission
 from .submission_rules import OPEN_COUNCIL_AGENDA_WHERE, require_target_agenda_available
 

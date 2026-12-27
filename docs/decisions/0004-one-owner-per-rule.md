@@ -35,6 +35,7 @@ A rule is written once, on the server where that is possible, and everything els
 | What staff write for each other never reaches the public; a message to somebody has a field of its own | `tell_new_status` in `reservations/reservation_mail.py`; checked everywhere by `tests/rules/test_private_notes.py` |
 | A file staff add to a complaint is confidential, and is made public only after a question | `_ask_to_publish` in `complaints/documents.py` |
 | Publishing asks first and says how many people it emails; subscribers are emailed once, the first time | `api/app/announcements.py` |
+| Whether an agenda is final, what may still change then, and who changes approved minutes | `api/app/modules/agendas/finality.py`; for the screens, `backlog/agendaRules.ts` |
 
 When you change a rule:
 

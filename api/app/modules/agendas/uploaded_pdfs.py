@@ -28,10 +28,11 @@ from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
-from ...rows import Conn
+from ...rows import Conn, Row
 from ...storage import PDF_FILE, document_bucket, document_storage, staged_object, validate_document_upload
 from ...tenancy import tenant_object_key
-from .helpers import final_category_names, get_staff_user, is_council_finalized, log_agenda_event
+from .finality import is_final, minutes_locked
+from .helpers import get_staff_user, log_agenda_event
 from .schema import _SAFE_NAME_RE, extract_pdf_text
 from . import pdf_sizes
 
@@ -68,24 +69,13 @@ _STANDALONE_PDF_KINDS = {
 }
 
 
-def _in_final_category(conn: Conn, agenda_id: int) -> bool:
-    """Whether the agenda's category is marked as final now, even if it was not when the agenda was put there.
-
-    Only for protecting files: `is_council_finalized` alone decides what the public can open.
-    """
-    row = conn.execute("SELECT status FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
-    return row is not None and row["status"] in final_category_names(conn)
-
-
 def _require_replaceable(
-    conn: Conn, agenda_id: int, user: dict, kind: str, minutes_status: str | None, change: str
+    conn: Conn, agenda: Row, user: dict, kind: str, change: str
 ) -> None:
     """Only an administrator changes the packet of a finalized agenda, or approved minutes."""
-    if user.get("role") == "admin":
-        return
-    if kind == "packet" and (is_council_finalized(conn, agenda_id) or _in_final_category(conn, agenda_id)):
+    if kind == "packet" and user.get("role") != "admin" and is_final(conn, agenda):
         raise HTTPException(status_code=409, detail=f"Finalized agenda packet PDF can only be {change} by an administrator")
-    if kind == "minutes" and (minutes_status or "") == "approved":
+    if kind == "minutes" and minutes_locked(agenda, user):
         raise HTTPException(status_code=409, detail=f"Approved minutes PDF can only be {change} by an administrator")
 
 
@@ -127,7 +117,7 @@ def _upload_standalone_agenda_pdf(
         ).fetchone()
         if not pre:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        _require_replaceable(conn, agenda_id, user, kind, pre["minutes_status"], "replaced")
+        _require_replaceable(conn, pre, user, kind, "replaced")
         check = pdf_companions.enforce_pdf_upload_policy(
             conn,
             user,
@@ -151,7 +141,7 @@ def _upload_standalone_agenda_pdf(
             ).fetchone()
             if not row:
                 raise HTTPException(status_code=404, detail="Agenda not found")
-            _require_replaceable(conn, agenda_id, user, kind, row["minutes_status"], "replaced")
+            _require_replaceable(conn, row, user, kind, "replaced")
             old_key = row["object_key"] or ""
             conn.execute(
                 sql.SQL(
@@ -188,7 +178,7 @@ def _clear_standalone_agenda_pdf(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        _require_replaceable(conn, agenda_id, user, kind, row["minutes_status"], "reverted")
+        _require_replaceable(conn, row, user, kind, "reverted")
         old_key = row["object_key"] or ""
         conn.execute(
             sql.SQL(

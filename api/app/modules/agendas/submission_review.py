@@ -25,15 +25,8 @@ from ...audit import record_audit
 from ...db import pool
 from ...rows import Conn, Row, returned_row
 from ...storage import remove_storage_objects
-from .helpers import (
-    get_staff_user,
-    load_preferences,
-    log_agenda_event,
-    next_item_position,
-    require_agenda_not_finalized,
-    require_minutes_editable,
-    touch_agenda,
-)
+from .finality import require_agenda_not_finalized, require_minutes_editable
+from .helpers import get_staff_user, load_preferences, log_agenda_event, next_item_position, touch_agenda
 from .member_names import account_name
 from .queries import submitter_name
 from .submission_rules import (

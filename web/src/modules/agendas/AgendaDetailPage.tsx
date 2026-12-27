@@ -19,7 +19,7 @@ import React, { useState } from 'react';
 import { api } from '../../core/api.js';
 import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
-import { isAgendaFinalized } from './BacklogPage.jsx';
+import { isAgendaFinalized, isFinalCategory } from './backlog/agendaRules.js';
 import AgendaItemsTab from './AgendaItemsTab.jsx';
 import ImportAgendaDialog from './ImportAgendaDialog.jsx';
 import { announce } from '../../core/announce.js';
@@ -117,7 +117,7 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }
   };
 
   const publish = async () => {
-    const nextStatus = configuredCategories.find((c) => c.warn_on_leave || c.name.toLowerCase().startsWith('finalized'))?.name
+    const nextStatus = configuredCategories.find((c) => isFinalCategory(c.name, configuredCategories))?.name
       || 'Finalized Agendas';
     await runOnce(async () => {
       setAgenda(await api(`/api/agendas/${agenda.id}`, { method: 'PATCH', body: JSON.stringify({ status: nextStatus }) }));

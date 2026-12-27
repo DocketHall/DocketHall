@@ -22,8 +22,8 @@ from ...module_parts import LinkPreview
 from ...notification_items import Bell, table_exists
 from ...registry import is_feature_enabled
 from ...rows import Conn, returned_row
-from ...search_words import each_word, containing
-from .helpers import AGENDA_IS_FINALIZED, MINUTES_ARE_APPROVED
+from ...search_words import containing, each_word
+from .finality import AGENDA_IS_FINALIZED, MINUTES_ARE_APPROVED
 from .notifications import (
     council_proposal_items,
     missing_packet_items,

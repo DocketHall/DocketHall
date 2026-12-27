@@ -45,15 +45,8 @@ from ...storage import (
 from ...tenancy import tenant_object_key
 from ...rows import returned_row
 from .agenda_pdf import render_legislative_document_pdf, render_single_document_pdf
-from .helpers import (
-    load_agenda,
-    load_preferences,
-    renumber_docs,
-    require_agenda_not_finalized,
-    touch_agenda,
-    validate_doc,
-    get_staff_user,
-)
+from .finality import require_agenda_not_finalized
+from .helpers import load_agenda, load_preferences, renumber_docs, touch_agenda, validate_doc, get_staff_user
 from .models import GenerateDocIn, TextDocIn
 from .schema import MAX_DOC_BYTES, _SAFE_NAME_RE
 from .services import files_of
