@@ -37,7 +37,7 @@ describe('payment links and contractor view', () => {
     enabled_modules: ['permits', 'complaints', 'calendar', 'reservations', 'records', 'communications'],
     stripe_enabled: false,
     external_payment_url: 'https://secure.cpteller.com/terminal/portal/?op=DEMO_PORTAL_OP',
-    counts: { unpaid_items: 2, open_permits: 1, total_permits: 1, upcoming_inspections: 0, open_complaints: 1, total_complaints: 1 },
+    counts: { open_permits: 1, total_permits: 1, upcoming_inspections: 0, open_complaints: 1, total_complaints: 1 },
     permits: [
       { id: 42, permit_number: 'PRM-2026-0042', permit_type_name: 'Fence', property_address: '10 Oak St', payment_status: 'unpaid', fee_amount: '$120.00', fee_summary: { balance_due_cents: 12000 } },
     ],
@@ -45,7 +45,7 @@ describe('payment links and contractor view', () => {
       { id: 5, reservation_number: 'RES-2026-0005', facility_name: 'Pavilion', event_date: '2026-08-01', status: 'confirmed', payment_status: 'unpaid', fee_amount: '$50.00 + $100.00 deposit' },
     ],
     bills: [
-      { id: 9, bill_type: 'citation', reference_number: 'CIT-2026-0009', description: 'Parking', payment_status: 'partial', amount_due: '$59.90', amount_paid: '$40.10', service_address: '10 Oak St' },
+      { id: 9, bill_type: 'citation', reference_number: 'CIT-2026-0009', description: 'Parking', payment_status: 'partial', amount_due: '$59.90', balance_due: '$19.80', amount_paid: '$40.10', service_address: '10 Oak St' },
     ],
     complaints: [{ id: 1, complaint_number: 'CMP-1' }],
     inspections: [],
@@ -99,7 +99,7 @@ describe('payment links and contractor view', () => {
 
 describe('fees, profile and forms', () => {
   const BILL = {
-    id: 1, bill_type: 'utility', reference_number: 'UTIL-1', amount_due: '$1,100.00', amount_paid: '$40.00',
+    id: 1, bill_type: 'utility', reference_number: 'UTIL-1', amount_due: '$1,100.00', balance_due: '$1,060.00', amount_paid: '$40.00',
     payment_status: 'partial', due_date: '2026-12-01', payer_name: 'Pat', dispute_status: '',
   };
   const calls = (path) => mockApi.mock.calls.filter(([p]) => p === path).map(([, o]) => JSON.parse(o.body));
@@ -118,7 +118,7 @@ describe('fees, profile and forms', () => {
       { id: 1, reservation_number: 'R-1', status: 'pending', payment_status: 'unpaid', fee_amount: '$20', event_date: '2026-12-24' },
       { id: 2, reservation_number: 'R-2', status: 'approved', payment_status: 'waived', fee_amount: '$20', event_date: '2026-12-24' },
     ],
-    bills: [BILL, { ...BILL, id: 2, reference_number: 'UTIL-2', payment_status: 'waived' }],
+    bills: [BILL, { ...BILL, id: 2, reference_number: 'UTIL-2', payment_status: 'waived', balance_due: '$0.00' }],
     form_submissions: [{ id: 1, form_title: 'Block Party Form', form_kind: 'form', status: 'new', created_at: '2026-12-01T12:00:00Z' }],
   };
 

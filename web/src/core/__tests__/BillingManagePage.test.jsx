@@ -27,7 +27,7 @@ const mockApi = vi.fn();
 vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
 
 const BILL = {
-  id: 1, bill_type: 'utility', reference_number: 'UTIL-1', amount_due: '$1,100.00', amount_paid: '$40.00',
+  id: 1, bill_type: 'utility', reference_number: 'UTIL-1', amount_due: '$1,100.00', balance_due: '$1,060.00', amount_paid: '$40.00',
   payment_status: 'partial', due_date: '2026-12-01', payer_name: 'Pat', dispute_status: '',
 };
 const calls = (path) => mockApi.mock.calls.filter(([p]) => p === path).map(([, o]) => sentBody(o));
@@ -61,7 +61,7 @@ describe('BillingManagePage', () => {
   });
 
   it('asks before marking paid or waiving', async () => {
-    serve({ '/api/payments/bills': [{ ...BILL, payment_status: 'unpaid', amount_paid: '' }] });
+    serve({ '/api/payments/bills': [{ ...BILL, payment_status: 'unpaid', amount_paid: '', balance_due: '$1,100.00' }] });
     renderBilling();
     await more(/Mark Paid/);
     fireEvent.click(within(await dialog('Mark as paid?')).getByRole('button', { name: 'Cancel' }));
@@ -73,7 +73,7 @@ describe('BillingManagePage', () => {
   });
 
   it('can reopen a settled bill and does not offer to pay or delete one', async () => {
-    serve({ '/api/payments/bills': [{ ...BILL, payment_status: 'paid', amount_paid: '$1,100.00' }] });
+    serve({ '/api/payments/bills': [{ ...BILL, payment_status: 'paid', amount_paid: '$1,100.00', balance_due: '$0.00' }] });
     renderBilling();
     fireEvent.click(await screen.findByRole('button', { name: 'More actions for bill UTIL-1' }));
     expect(screen.queryByRole('button', { name: /Record Payment for/ })).toBeNull();
@@ -85,7 +85,7 @@ describe('BillingManagePage', () => {
   });
 
   it('cancels the debt on a full refund only when staff choose to', async () => {
-    serve({ '/api/payments/bills': [{ ...BILL, payment_status: 'paid', amount_paid: '$1,100.00' }] });
+    serve({ '/api/payments/bills': [{ ...BILL, payment_status: 'paid', amount_paid: '$1,100.00', balance_due: '$0.00' }] });
     renderBilling();
     await more(/Refund/);
     const cancel = screen.getByLabelText(/Also cancel this bill/);
@@ -103,7 +103,7 @@ describe('BillingManagePage', () => {
     ['card', '', true],
     ['check', 'stripe', true],
   ])('says a %s refund of a bill paid by %j sends no money to a card: %s', async (method, paidBy, warned) => {
-    serve({ '/api/payments/bills': [{ ...BILL, payment_status: 'paid', amount_paid: '$1,100.00', payment_method: paidBy }] });
+    serve({ '/api/payments/bills': [{ ...BILL, payment_status: 'paid', amount_paid: '$1,100.00', balance_due: '$0.00', payment_method: paidBy }] });
     renderBilling();
     await more(/Refund/);
     fireEvent.change(screen.getByLabelText('Method'), { target: { value: method } });
@@ -226,7 +226,7 @@ describe('BillingManagePage', () => {
     [{ payer_email: 'pat@example.com', notice_held: true }, false],
     [{}, false],
   ])('says whether waiving a bill with %j emails the payer', async (over, emailed) => {
-    serve({ '/api/payments/bills': [{ ...BILL, payment_status: 'unpaid', amount_paid: '', ...over }] });
+    serve({ '/api/payments/bills': [{ ...BILL, payment_status: 'unpaid', amount_paid: '', balance_due: '$1,100.00', ...over }] });
     renderBilling();
     await more(/Waive/);
     const text = (await dialog('Waive this bill?')).textContent;

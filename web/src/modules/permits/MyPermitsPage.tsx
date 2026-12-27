@@ -25,7 +25,7 @@ import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import PermitDetailWorkspace from './PermitDetailWorkspace.jsx';
 import { buildPaymentUrl } from '../../core/paymentUrl.js';
 import { owedCents } from './permitFees.js';
-import { NOT_ISSUED_STATUSES, UNPAYABLE_STATUSES } from './statuses.js';
+import { NOT_ISSUED_STATUSES } from './statuses.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
@@ -135,7 +135,7 @@ function submittedActions(p: PermitDetail, { paymentUrl, renewingId, setRenewing
     <>
       <button type="button" className="btn sm primary" aria-label={`Open permit ${p.permit_number}`} onClick={() => openPermit(p.id)}>Open</button>
       <a className="btn sm" aria-label={`PDF for permit ${p.permit_number} (opens in new tab)`} href={`/api/permits/${p.id}/pdf`} target="_blank" rel="noreferrer">PDF<span className="sr-only"> (opens in new tab)</span></a>
-      {safeHttpUrl(paymentUrl) && !UNPAYABLE_STATUSES.includes(p.status) && owedCents(p) > 0 && (
+      {safeHttpUrl(paymentUrl) && owedCents(p) > 0 && (
         <a
           className="btn sm"
           aria-label={`Pay for permit ${p.permit_number} (opens in new tab)`}
@@ -174,9 +174,7 @@ function submittedActions(p: PermitDetail, { paymentUrl, renewingId, setRenewing
 /** What the applicant still owes the city, in documents and money. */
 function Outstanding({ p }: { p: PermitDetail }) {
   const missing = NOT_ISSUED_STATUSES.includes(p.status) ? p.missing_documents || [] : [];
-  const cents = UNPAYABLE_STATUSES.includes(p.status)
-    ? 0
-    : owedCents(p) + Number(p.fee_summary?.escrow_due_cents || 0);
+  const cents = owedCents(p) + Number(p.fee_summary?.escrow_due_cents || 0);
   return (
     <>
       {missing.length > 0 && <div className="gap-above-sm small-text">Missing documents: {missing.join(', ')}</div>}

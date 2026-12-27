@@ -27,6 +27,7 @@ from ..search_words import each_word
 from ..money import format_cents, read_signed_cents
 from ..writes import insert_row, insert_row_if_new, update_row
 from ..rows import Conn, Row, require_row, returned_row
+from .bill_status import unpaid_cents
 
 BILL_COLS = (
     "id, reference_number, bill_type, account_number, payer_name, payer_email, "
@@ -287,7 +288,7 @@ def certify_open_statements(conn: Conn, account_number: str, today: date, after_
         (account_number,),
     ).fetchall()
     for bill in bills:
-        owed = (bill["amount_due_cents"] or 0) - (bill["amount_paid_cents"] or 0)
+        owed = unpaid_cents(bill)
         brought_forward = max(0, owed - _own_charge_cents(bill))
         past_due = bool(bill["due_date"]) and bill["due_date"] < today.isoformat()
         if past_due or (brought_forward and brought_forward >= owed):

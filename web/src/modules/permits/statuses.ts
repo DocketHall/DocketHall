@@ -37,9 +37,6 @@ export const DECIDED_STATUSES: string[] = [
   'approved', 'issued', 'denied', 'closed', 'revoked', 'withdrawn', 'expired', 'cancelled',
 ] satisfies PermitStatus[];
 
-/** Checkout refuses these. A closed or expired permit can still pay what it owes. */
-export const UNPAYABLE_STATUSES: string[] = ['draft', 'denied', 'revoked', 'withdrawn', 'cancelled'] satisfies PermitStatus[];
-
 export const REVOCABLE_STATUSES: string[] = ['approved', 'issued'] satisfies PermitStatus[];
 
 /** A missing document still holds the application. */

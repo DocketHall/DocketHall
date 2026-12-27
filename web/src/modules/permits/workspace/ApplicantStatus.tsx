@@ -24,7 +24,6 @@ import { formatDateOnly } from '../../../core/api.js';
 import { permitExpiryInfo } from '../MyPermitsPage.jsx';
 import { buildPaymentUrl } from '../../../core/paymentUrl.js';
 import { owedCents } from '../permitFees.js';
-import { UNPAYABLE_STATUSES } from '../statuses.js';
 import type { PermitDetail } from '../detailTypes.js';
 
 function Expiry({ expiresAt }: { expiresAt: string }) {
@@ -50,8 +49,6 @@ interface Payment {
 }
 
 function PayFee({ permit, paymentsEnabled, externalPayUrl, payInstructions, amountDue, busy, startPermitCheckout }: Payment) {
-  // Checkout refuses these; a balance still owed is settled with the city.
-  if (UNPAYABLE_STATUSES.includes(permit.status)) return null;
   return (
     <>
       {paymentsEnabled && amountDue && (

@@ -19,7 +19,7 @@ import { describe, expect, it } from 'vitest';
 import { amountToCents, remainingCents } from '../billPayments.js';
 
 const BILL = {
-  id: 1, bill_type: 'utility', reference_number: 'UTIL-1', amount_due: '$1,100.00', amount_paid: '$40.00',
+  id: 1, bill_type: 'utility', reference_number: 'UTIL-1', amount_due: '$1,100.00', balance_due: '$1,060.00', amount_paid: '$40.00',
   payment_status: 'partial', due_date: '2026-12-01', payer_name: 'Pat', dispute_status: '',
 };
 

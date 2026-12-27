@@ -59,6 +59,7 @@ from .bill_fields import (
     due_date_text,
 )
 from .bill_kinds import find_bill_kind, public_bill_types
+from .bill_status import OPEN_BILL_STATUSES, SETTLED_BILL_STATUSES, open_status, owed_cents
 from .bill_queries import BILL_COLS, find_bills, insert_bill, insert_numbered_bill
 from .account_balances import carry_charge_forward, follow_bill, lock_utility_accounts
 from ..paging import cut_page
@@ -92,9 +93,6 @@ def public_lookup_bills(
         raise HTTPException(status_code=400, detail="Enter at least 3 characters")
     rows = find_public_bills(term, verify, user, request)
     return [row_to_bill(r, include_private=False) for r in rows if may_open_online(user, r, open_types)]
-
-
-_TERMINAL_BILL_STATUSES = frozenset({"paid", "certified_to_tax", "rolled_over"})
 
 
 _VALID_DISPUTE_STATUSES = frozenset({"", "none", "contested", "upheld", "dismissed", "waived"})
@@ -133,7 +131,7 @@ def _lock_bill_for_edit(conn: Conn, bill_id: int, body: BillPatchIn, user: dict)
         require_bill_type_permission(user, body.bill_type)
         refuse_new_bills_while_off(body.bill_type)
     cur_status = (existing["payment_status"] or "").strip().lower()
-    if cur_status in _TERMINAL_BILL_STATUSES and any(
+    if cur_status in SETTLED_BILL_STATUSES and any(
         v is not None
         for v in (body.amount_due, body.amount_paid, body.payment_status, body.line_items, body.bill_type)
     ):
@@ -145,7 +143,7 @@ def _lock_bill_for_edit(conn: Conn, bill_id: int, body: BillPatchIn, user: dict)
 
 
 def _bill_changes(
-    body: BillPatchIn, due_cents: int | None, paid_cents: int | None, dispute_status: str | None
+    body: BillPatchIn, due_cents: int | None, paid_cents: int | None, status: str, dispute_status: str | None
 ) -> tuple[list[sql.Composable], list]:
     """The assignments of the UPDATE and their values."""
     sets: list[sql.Composable] = [sql.SQL("updated_at = now()")]
@@ -167,14 +165,20 @@ def _bill_changes(
     if body.line_items is not None:
         sets.append(sql.SQL("line_items = %s::jsonb"))
         params.append(json.dumps([li.model_dump() for li in body.line_items]))
-    if body.payment_status is not None:
-        sets.append(sql.SQL("payment_status = %s"))
-        params.append(body.payment_status)
-        if body.payment_status == "paid":
-            sets.append(sql.SQL("paid_at = COALESCE(paid_at, now())"))
-        elif body.payment_status == "unpaid":
-            sets.append(sql.SQL("paid_at = NULL"))
+    sets.append(sql.SQL("payment_status = %s"))
+    params.append(status)
+    if status == "paid":
+        sets.append(sql.SQL("paid_at = COALESCE(paid_at, now())"))
+    elif status in OPEN_BILL_STATUSES:
+        sets.append(sql.SQL("paid_at = NULL"))
     return sets, params
+
+
+def _status_after_edit(wanted: str | None, current: str, due_cents: int, paid_cents: int) -> str:
+    """What the bill becomes. An open bill follows its amounts, whichever of them staff corrected."""
+    if wanted in ("paid", "waived"):
+        return wanted
+    return open_status(due_cents, paid_cents) if wanted == "unpaid" or current in OPEN_BILL_STATUSES else current
 
 
 def _record_paid_change(conn: Conn, bill_id: int, change_cents: int, row: Row, body: BillPatchIn, username: str) -> None:
@@ -341,9 +345,11 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
         # Money only changes together with a ledger entry, so it can be refunded or voided later.
         prev_paid = existing["amount_paid_cents"] or 0
         new_paid = prev_paid if typed_paid is None else typed_paid
+        new_due = (existing["amount_due_cents"] or 0) if due_cents is None else due_cents
         if body.payment_status == "paid":
-            new_paid = max(new_paid, (existing["amount_due_cents"] or 0) if due_cents is None else due_cents)
-        sets, params = _bill_changes(body, due_cents, new_paid if new_paid != prev_paid else None, normalized_dispute)
+            new_paid = max(new_paid, new_due)
+        status = _status_after_edit(body.payment_status, existing["payment_status"], new_due, new_paid)
+        sets, params = _bill_changes(body, due_cents, new_paid if new_paid != prev_paid else None, status, normalized_dispute)
         params.append(bill_id)
         row = conn.execute(
             sql.SQL("UPDATE municipal_bills SET {} WHERE id = %s RETURNING {}").format(
@@ -363,7 +369,7 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
         follow_bill(conn, existing, row)
         if existing["dispute_status"] == "contested" and normalized_dispute in _DECISIONS:
             _email_decision(row, existing, _staff_notes(body.dispute_notes, existing["dispute_notes"]), conn=conn)
-        elif row["payment_status"] == "waived" and existing["payment_status"] in ("unpaid", "partial"):
+        elif row["payment_status"] == "waived" and existing["payment_status"] in OPEN_BILL_STATUSES:
             email_waived(conn, row)
     record_audit(user["username"], "bill.updated", "municipal_bills", bill_id, f"Updated bill {row['reference_number']}")
     return row_to_bill(row, include_private=True)
@@ -392,7 +398,7 @@ def delete_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
         if not existing:
             raise HTTPException(status_code=404, detail="Bill not found")
         require_bill_type_permission(user, existing["bill_type"])
-        if (existing["payment_status"] or "").lower() in _TERMINAL_BILL_STATUSES:
+        if (existing["payment_status"] or "").lower() in SETTLED_BILL_STATUSES:
             raise HTTPException(status_code=409, detail="Cannot delete a paid, rolled-over, or tax-certified bill")
         if (existing["payment_status"] or "").lower() != "unpaid" or existing["has_transactions"] or (existing["amount_paid_cents"] or 0) > 0:
             raise HTTPException(
@@ -439,13 +445,6 @@ def list_bill_transactions(bill_id: int, user: dict = Depends(require_billing_st
     ]
 
 
-def open_status(due_cents: int, paid_cents: int) -> str:
-    """Status of a bill that is not waived, cancelled, rolled over or certified."""
-    if due_cents > 0 and paid_cents >= due_cents:
-        return "paid"
-    return "partial" if paid_cents > 0 else "unpaid"
-
-
 def apply_bill_payment(
     conn: Conn,
     bill_id: int,
@@ -468,15 +467,14 @@ def apply_bill_payment(
     if not r:
         return None
     cur_status = (r["payment_status"] or "").strip().lower()
-    if cur_status in ("paid", "waived", "refunded", "rolled_over", "certified_to_tax"):
+    if cur_status not in OPEN_BILL_STATUSES:
         raise HTTPException(status_code=409, detail=f"Cannot record payment on a {cur_status.replace('_', ' ')} bill")
     due_cents = r["amount_due_cents"] or 0
     prev_paid = r["amount_paid_cents"] or 0
-    remaining = max(0, due_cents - prev_paid)
     if due_cents > 0:
-        ask_about_overpayment(r["reference_number"], pay_cents, remaining)
+        ask_about_overpayment(r["reference_number"], pay_cents, owed_cents(r))
     new_paid = prev_paid + pay_cents
-    next_status = "paid" if (due_cents > 0 and new_paid >= due_cents) else "partial"
+    next_status = open_status(due_cents, new_paid)
     row = returned_row(conn.execute(
         sql.SQL(
             "UPDATE municipal_bills SET "

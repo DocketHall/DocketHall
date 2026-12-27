@@ -29,12 +29,13 @@ from ...money import parse_fee_cents
 from . import related_records as related
 from .certificate_rule import certificate_state
 from .contractors import contractors_with_insurance
-from .fees import (
-    normalize_valuation_brackets,
-    owed_on_fee_line,
-    permit_fee_totals,
+from .fees import normalize_valuation_brackets, owed_on_fee_line, permit_fee_totals
+from .schema import (
+    _DEFAULT_PORTAL_SETTINGS,
+    FINISHED_PERMIT_STATUSES,
+    RENEWABLE_PERMIT_STATUSES,
+    UNPAYABLE_PERMIT_STATUSES,
 )
-from .schema import _DEFAULT_PORTAL_SETTINGS, FINISHED_PERMIT_STATUSES, RENEWABLE_PERMIT_STATUSES, UNCOLLECTED_PERMIT_STATUSES
 from .visit_rules import closing_issues
 from .whose_permit import entered_for_others
 from .reviewers import as_built_deciders, as_built_job, reviewers
@@ -164,7 +165,7 @@ def _fee_summary(r: Row, f_entries: list[dict]) -> dict:
     fee_summary["escrow_required_cents"] = escrow_required
     # Counts deposits, not the balance held, so releasing escrow does not ask for it again.
     escrow_due = max(0, escrow_required - fee_summary["escrow_deposited_cents"])
-    fee_summary["escrow_due_cents"] = 0 if r["status"] in UNCOLLECTED_PERMIT_STATUSES else escrow_due
+    fee_summary["escrow_due_cents"] = 0 if r["status"] in UNPAYABLE_PERMIT_STATUSES else escrow_due
     return fee_summary
 
 

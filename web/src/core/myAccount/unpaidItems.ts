@@ -15,13 +15,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { OPEN_BILL_STATUSES, remainingCents } from '../billPayments.js';
+import { remainingCents } from '../billPayments.js';
 
 import type { AccountPart } from '../componentTypes.js';
 import type { AccountData, UnpaidItem } from './types.js';
 
 const billItems = (data: AccountData): UnpaidItem[] => (data.bills || [])
-  .filter((b) => OPEN_BILL_STATUSES.includes(b.payment_status) && remainingCents(b) > 0)
+  .filter((b) => remainingCents(b) > 0)
   .map((b) => ({
     key: `bill-${b.id}`,
     item_type: 'bill',

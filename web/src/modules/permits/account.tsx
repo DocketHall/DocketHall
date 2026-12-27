@@ -16,7 +16,6 @@
  */
 
 import { owedCents } from './permitFees.js';
-import { UNPAYABLE_STATUSES } from './statuses.js';
 
 
 interface AccountPermit {
@@ -48,9 +47,9 @@ export default {
   ],
   links: ({ permits = [] }: Pick<AccountData, 'permits'>) => [{ label: `My Permits (${permits.length}) →`, to: 'my-permits' }],
   manages: 'permit applications',
-  // The same rules checkout applies, so everything listed as unpaid can be paid.
+  // The server gives a balance only to a permit that can be paid.
   unpaid: ({ permits = [] }: Pick<AccountData, 'permits'>) => permits
-    .filter((p) => p.payment_status === 'unpaid' && !UNPAYABLE_STATUSES.includes(p.status) && owedCents(p) > 0)
+    .filter((p) => owedCents(p) > 0)
     .map((p) => ({
       key: `permit-${p.id}`,
       item_type: 'permit',

@@ -26,7 +26,7 @@ vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), ap
 vi.mock('../../../core/ModuleNotificationsCard.jsx', () => ({ default: () => null }));
 
 describe('contested citations', () => {
-  const CITATION = { id: 1, reference_number: 'CIT-1', payer_name: 'Pat', amount_due: '$1,050.00', dispute_status: 'contested', dispute_notes: '' };
+  const CITATION = { id: 1, reference_number: 'CIT-1', payer_name: 'Pat', amount_due: '$1,050.00', balance_due: '$1,050.00', dispute_status: 'contested', dispute_notes: '' };
 
   beforeEach(() => {
     mockApi.mockReset();
@@ -37,7 +37,7 @@ describe('contested citations', () => {
     render(<CitationsContestsTab />);
     expect(await screen.findByText('$1,050.00')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Review/ }));
-    expect(screen.getByLabelText(/Adjusted Fine Amount/)).toHaveValue(1050);
+    expect(screen.getByLabelText(/Adjusted Fine Amount/)).toHaveValue('1050.00');
     fireEvent.click(screen.getByRole('button', { name: 'Uphold Citation' }));
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/api/payments/bills/1', {
       method: 'PATCH', body: JSON.stringify({ dispute_status: 'upheld', dispute_notes: '' }),
@@ -128,7 +128,7 @@ describe('hearing outcomes', () => {
         payer_name: 'Jordan Driver',
         payer_email: 'jordan@example.com',
         description: 'Overnight Parking',
-        amount_due: '50.00',
+        amount_due: '50.00', balance_due: '$50.00',
         dispute_status: 'contested',
         dispute_notes: 'Pass fell off mirror.',
       },
@@ -204,7 +204,7 @@ describe('a refused decision', () => {
           detail: [{ loc: ['body', 'amount_due'], msg: 'Fine must be positive' }],
         });
       }
-      return [{ id: 1, reference_number: 'CIT-1', payer_name: 'Ann', amount_due: '50.00', dispute_status: 'contested' }];
+      return [{ id: 1, reference_number: 'CIT-1', payer_name: 'Ann', amount_due: '50.00', balance_due: '$50.00', dispute_status: 'contested' }];
     });
     render(<CitationsContestsTab />);
     fireEvent.click(await screen.findByRole('button', { name: 'Review / Resolve citation CIT-1' }));
@@ -218,7 +218,7 @@ describe('a refused decision', () => {
 
   it('keeps a long decision whole under a long reason, and stops at what fits', async () => {
     const bill = {
-      id: 12, reference_number: 'CIT-2026-0012', payer_name: 'Sam Roe', description: 'Parking', amount_due: '$50.00',
+      id: 12, reference_number: 'CIT-2026-0012', payer_name: 'Sam Roe', description: 'Parking', amount_due: '$50.00', balance_due: '$50.00',
       amount_paid: '$0.00', dispute_status: 'contested', dispute_notes: 'r'.repeat(2000), payment_status: 'unpaid',
     };
     mockApi.mockImplementation(async (url, opts) => (opts?.method === 'PATCH' ? {} : url.startsWith('/api/payments/bills?') ? [bill] : {}));

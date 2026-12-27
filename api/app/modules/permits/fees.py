@@ -22,7 +22,7 @@ from typing import Any
 
 from ...money import exact, parse_fee_cents, round_dollars, read_cents
 from .activity import log_activity
-from .schema import DEFAULT_VALUATION_BRACKETS, FINISHED_PERMIT_STATUSES, UNCOLLECTED_PERMIT_STATUSES
+from .schema import DEFAULT_VALUATION_BRACKETS, FINISHED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
 from ...rows import Conn, Row
 
 def normalize_valuation_brackets(raw: Any) -> list[dict]:
@@ -179,8 +179,8 @@ def compute_permit_ledger_cents(entries) -> dict[str, int]:
 
 
 def asked_for(summary: dict[str, int], status: str) -> dict[str, int]:
-    """The totals of a permit with this status. What a denied or revoked permit left unpaid is not collected, so not due."""
-    dropped = summary["balance_due_cents"] if status in UNCOLLECTED_PERMIT_STATUSES else 0
+    """The totals of a permit with this status. What is left on a draft or on a denied or revoked permit is not asked for."""
+    dropped = summary["balance_due_cents"] if status in UNPAYABLE_PERMIT_STATUSES else 0
     return {**summary, "balance_due_cents": summary["balance_due_cents"] - dropped, "not_collected_cents": dropped}
 
 
@@ -198,9 +198,11 @@ def with_quoted_fee(entries: list, fee_amount: str, payment_status: str) -> list
 def permit_fee_totals(permit: Row | dict, entries: list) -> dict[str, int]:
     """What a permit charges, received and still asks for. Every screen, report and email uses this.
 
-    `permit` has its status, fee_amount and payment_status, and `entries` its ledger. What a draft quotes is not charged yet.
+    `permit` has its status, fee_amount and payment_status, and `entries` its ledger. A draft is not charged anything yet.
+    So whoever has a balance here can pay it: a permit that takes no payment has none.
     """
-    charged = entries if permit["status"] == "draft" else with_quoted_fee(entries, permit["fee_amount"], permit["payment_status"])
+    is_draft = permit["status"] == "draft"
+    charged = entries if is_draft else with_quoted_fee(entries, permit["fee_amount"], permit["payment_status"])
     return asked_for(compute_permit_ledger_cents(charged), permit["status"])
 
 

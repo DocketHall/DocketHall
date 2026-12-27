@@ -339,8 +339,7 @@ def test_a_bill_that_earlier_payments_still_cover_is_not_reopened(admin_client):
     bill = _create_bill(admin_client)
     _pay(admin_client, bill, "60")
     res = admin_client.patch(f"/api/payments/bills/{bill['id']}", json={"amount_due": "50"})
-    assert res.status_code == 200, res.text
-    _pay(admin_client, bill, "10")
+    assert res.json()["payment_status"] == "paid", res.text
     refused = _reopen(admin_client, bill)
     assert refused.status_code == 409 and "Earlier payments" in refused.json()["detail"], refused.text
 

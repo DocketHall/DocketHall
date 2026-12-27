@@ -251,10 +251,6 @@ def permit_totals(permits: list[dict]) -> dict[str, int]:
     return {
         "open_permits": sum(1 for p in permits if p["status"] not in FINISHED_PERMIT_STATUSES),
         "total_permits": len(permits),
-        "unpaid_items": sum(
-            1 for p in permits
-            if p["payment_status"] == "unpaid" and p["fee_summary"]["balance_due_cents"] > 0
-        ),
     }
 
 

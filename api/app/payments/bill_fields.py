@@ -24,6 +24,7 @@ from ..dates import date_text
 from ..bounded_types import Email, RequiredText
 from ..field_errors import field_error
 from ..money import format_cents, read_cents, read_signed_cents
+from .bill_status import owed_cents
 
 
 BillType = Literal["utility", "citation", "license", "misc"]
@@ -162,6 +163,7 @@ def row_to_bill(r, include_private: bool = True) -> dict:
         "created_at": r["created_at"].isoformat() if r["created_at"] else None,
         "line_items": _charge_lines(r),
         "amount_paid": format_cents(r["amount_paid_cents"]),
+        "balance_due": format_cents(owed_cents(r)),
         "late_fee_applied": bool(r["late_fee_applied"]),
         "dispute_status": r["dispute_status"] or "",
         "gl_account_code": r["gl_account_code"] or "",

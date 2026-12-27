@@ -102,7 +102,7 @@ def test_the_browsers_status_lists_are_the_servers():
 
     text = (WEB / "statuses.ts").read_text(encoding="utf-8")
     lists = dict(re.findall(r"export const (\w+)_STATUSES: string\[\] = \[([^\]]*)\]", text))
-    assert len(lists) == text.count("satisfies PermitStatus[]") == 7
+    assert len(lists) == text.count("satisfies PermitStatus[]") == 6
     for name, statuses in lists.items():
         assert set(re.findall(r"'(\w+)'", statuses)) == set(getattr(schema, f"{name}_PERMIT_STATUSES")), name
     # Elsewhere in the browser they are used by name.

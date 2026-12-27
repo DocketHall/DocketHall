@@ -22,7 +22,7 @@ import CalendarPublicTab from '../../modules/calendar/CalendarPublicTab.jsx';
 import { ConfirmDialogHost } from '../../core/ConfirmDialog.jsx';
 import PayBillsPublicTab from '../PayBillsPublicTab.jsx';
 
-const BILL = { id: 1, bill_type: 'utility', reference_number: 'UTIL-1', account_number: 'A-1', amount_due: '$100.00', amount_paid: '$0.00', payment_status: 'unpaid', due_date: '2099-12-01', dispute_status: '' };
+const BILL = { id: 1, bill_type: 'utility', reference_number: 'UTIL-1', account_number: 'A-1', amount_due: '$100.00', balance_due: '$100.00', amount_paid: '$0.00', payment_status: 'unpaid', due_date: '2099-12-01', dispute_status: '' };
 let answers;
 
 beforeEach(() => {

@@ -184,6 +184,8 @@ export interface BillPayload {
   description?: string;
   amount_due: string;
   amount_paid: string;
+  /** What is still owed. "$0.00" on a bill that was paid, waived or replaced. */
+  balance_due: string;
   /** YYYY-MM-DD, or "" */
   due_date: string;
   payment_status: BillPaymentStatus;

@@ -37,7 +37,6 @@ from .crypto import decrypt_secret
 from .db import pool
 from .module_answers import answer_of
 from .module_parts import AccountItem, AccountPage
-from .money import parse_fee_cents
 from .payments.my_bills import bills_for_email
 from .rows import require_row, returned_row
 from .stripe_api import get_external_payment_url, key_rejected
@@ -275,7 +274,6 @@ def _account_lists(page: AccountPage, failed: list[str]) -> dict[str, list[dict]
 def _account_counts(lists: dict[str, list[dict]], failed: list[str]) -> dict[str, int]:
     """The totals shown above the lists."""
     counts = Counter({
-        "unpaid_items": sum(1 for b in lists["bills"] if parse_fee_cents(b["balance_due"]) > 0),
         "subscriptions": len(lists["subscriptions"]),
         "bills": len(lists["bills"]),
     })

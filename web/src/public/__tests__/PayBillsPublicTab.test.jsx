@@ -25,7 +25,7 @@ import { keepProofForReturn } from '../payBills/payReturn.js';
 import PayBillsPublicTab from '../PayBillsPublicTab.jsx';
 
 describe('looking up and paying', () => {
-  const BILL = { id: 1, bill_type: 'utility', reference_number: 'UTIL-1', account_number: 'A-1', amount_due: '$100.00', amount_paid: '$40.00', payment_status: 'partial', due_date: '2026-12-01', dispute_status: '' };
+  const BILL = { id: 1, bill_type: 'utility', reference_number: 'UTIL-1', account_number: 'A-1', amount_due: '$100.00', balance_due: '$60.00', amount_paid: '$40.00', payment_status: 'partial', due_date: '2026-12-01', dispute_status: '' };
   let responses;
   const fetchMock = vi.fn(async (url) => {
     const key = Object.keys(responses).find((k) => String(url).startsWith(k));
@@ -61,7 +61,7 @@ describe('looking up and paying', () => {
     ['a bill with nothing paid', { payment_status: 'unpaid' }, undefined, '$100.00', '', '100.00'],
   ])("sends what is still due to the city's payment page for %s", async (_name, fields, billType, due, paid, owed) => {
     responses['/api/payments/config'] = { body: { enabled: false, external_payment_url: 'https://secure.cpteller.com/terminal/portal/?op=X' } };
-    responses['/api/payments/bills/public-lookup'] = { body: [{ ...BILL, ...fields, amount_due: due, amount_paid: paid }] };
+    responses['/api/payments/bills/public-lookup'] = { body: [{ ...BILL, ...fields, amount_due: due, amount_paid: paid, balance_due: owed }] };
     render(<PayBillsPublicTab billType={billType} />);
     fireEvent.change(screen.getByLabelText(/Account # or Reference/), { target: { value: 'A-1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
@@ -174,7 +174,7 @@ describe('looking up and paying', () => {
     fetchMock.mockClear();
 
     responses['/api/payments/verify-session'] = { body: { paid: true } };
-    responses[LOOKUP] = { body: [{ ...BILL, payment_status: 'paid', amount_paid: '$100.00' }] };
+    responses[LOOKUP] = { body: [{ ...BILL, payment_status: 'paid', amount_paid: '$100.00', balance_due: '$0.00' }] };
     window.history.replaceState(null, '', '/pay?payment=success&session_id=cs_1&ref=UTIL-1');
     render(<PayBillsPublicTab />);
     expect(await screen.findByRole('link', { name: /PDF receipt for bill UTIL-1/ })).toHaveAttribute('href', '/api/payments/public/bills/UTIL-1/receipt.pdf?verify=Payer');
@@ -246,7 +246,7 @@ describe('contesting a citation', () => {
               reference_number: 'CIT-2026-0055',
               payer_name: 'Jordan Driver',
               description: 'Overnight Parking',
-              amount_due: '35.00',
+              amount_due: '35.00', balance_due: '$35.00',
               due_date: '2026-12-31',
               payment_status: 'unpaid',
               dispute_status: '',
@@ -304,7 +304,7 @@ describe('contesting a citation', () => {
   });
 
   it('goes back to the field when the server refuses an answer', async () => {
-    const citation = { id: 2, bill_type: 'citation', reference_number: 'CIT-1', amount_due: '$35.00', payment_status: 'unpaid', dispute_status: '' };
+    const citation = { id: 2, bill_type: 'citation', reference_number: 'CIT-1', amount_due: '$35.00', balance_due: '$35.00', payment_status: 'unpaid', dispute_status: '' };
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
       if (String(url).startsWith('/api/payments/bills/public-lookup')) return Response.json([citation]);
       if (url === '/api/payments/public/bills/contest') {
@@ -327,7 +327,7 @@ describe('contesting a citation', () => {
 });
 
 describe('online contest switched off', () => {
-  const citation = { id: 2, bill_type: 'citation', reference_number: 'CIT-1', amount_due: '$35.00', payment_status: 'unpaid', dispute_status: '' };
+  const citation = { id: 2, bill_type: 'citation', reference_number: 'CIT-1', amount_due: '$35.00', balance_due: '$35.00', payment_status: 'unpaid', dispute_status: '' };
 
   beforeEach(() => {
     window.history.replaceState(null, '', '/pay?ref=CIT-1');

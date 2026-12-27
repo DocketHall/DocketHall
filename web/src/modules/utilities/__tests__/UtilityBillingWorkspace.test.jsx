@@ -184,7 +184,7 @@ describe('emails about new statements', () => {
   });
 
   it('can be sent for one bill that waits', async () => {
-    const bill = { id: 3, reference_number: 'UTIL-3', account_number: 'A', amount_due: '$10.00', payment_status: 'unpaid', payer_email: 'pat@example.com', notice_held: true };
+    const bill = { id: 3, reference_number: 'UTIL-3', account_number: 'A', amount_due: '$10.00', balance_due: '$10.00', payment_status: 'unpaid', payer_email: 'pat@example.com', notice_held: true };
     serve({
       'GET /api/payments/bills': [bill, { ...bill, id: 4, reference_number: 'UTIL-4', notice_held: false }],
       'POST /api/utilities/bills/3/email': { emailed: 1 },
@@ -253,8 +253,8 @@ describe('utility batches', () => {
 
   it('starts a payment at the remaining balance and lists rejected import rows', async () => {
     serve({
-      'GET /api/payments/bills': [{ id: 3, reference_number: 'UTIL-3', account_number: 'A', amount_due: '$1,100.00', amount_paid: '$100.00', payment_status: 'partial' },
-        { id: 4, reference_number: 'UTIL-4', account_number: 'A', amount_due: '$5.00', payment_status: 'rolled_over' }],
+      'GET /api/payments/bills': [{ id: 3, reference_number: 'UTIL-3', account_number: 'A', amount_due: '$1,100.00', balance_due: '$1,000.00', amount_paid: '$100.00', payment_status: 'partial' },
+        { id: 4, reference_number: 'UTIL-4', account_number: 'A', amount_due: '$5.00', balance_due: '$0.00', payment_status: 'rolled_over' }],
       'POST /api/utilities/import-csv': { batch_id: 'B2', created_count: 1, errors: [{ row: 4, account_number: 'A-9', error: 'Invalid due_date' }] },
     });
     show(<UtilityBillingWorkspace initialTab="batch" />);

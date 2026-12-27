@@ -25,11 +25,12 @@ from .. import mail
 from ..auth.sessions import current_user
 from ..civic_time import city_timezone
 from ..db import pool
-from ..money import format_cents, read_cents
+from ..money import read_cents
 from ..rows import Conn
 from ..stripe_api import get_external_payment_url
 from .bill_emails import citations_site
 from .bill_kinds import public_bill_types
+from .bill_status import OPEN_BILL_STATUSES
 from .bills import (
     _BILL_COLS,
     require_bill_type_permission,
@@ -53,7 +54,7 @@ router = APIRouter()
 def _pay_online_html(bill: dict, pay_page: str) -> str:
     """Where to pay this statement online. Nothing when the city takes no online payment or nothing is owed."""
     reference = bill.get("reference_number")
-    if not pay_page or not reference or bill.get("payment_status") not in ("unpaid", "partial") or not read_cents(bill.get("amount_due")):
+    if not pay_page or not reference or not read_cents(bill["balance_due"]):
         return ""
     return f"<p><strong>Pay online:</strong> {esc(pay_page + pay_link(reference))}</p>"
 
@@ -72,7 +73,7 @@ def _still_due(bill: dict) -> str:
     """What is left to pay on a bill that is paid in part. Empty for any other."""
     if bill.get("payment_status") != "partial":
         return ""
-    return format_cents(max(0, (read_cents(bill.get("amount_due")) or 0) - (read_cents(bill.get("amount_paid")) or 0)))
+    return bill["balance_due"]
 
 
 def _paid_rows(bill: dict) -> list[list[str]]:
@@ -264,7 +265,7 @@ def _issued_on(conn: Conn, bill: dict) -> str:
 
 def _citation_instructions_html(conn: Conn, bill: dict) -> str:
     """How to pay a citation that is still owed, and how to contest it, for the paper handed to the person."""
-    if bill.get("bill_type") != "citation" or bill.get("payment_status") not in ("unpaid", "partial"):
+    if bill.get("bill_type") != "citation" or bill.get("payment_status") not in OPEN_BILL_STATUSES:
         return ""
     ref = esc(bill["reference_number"])
     where = esc(city_hall(conn))

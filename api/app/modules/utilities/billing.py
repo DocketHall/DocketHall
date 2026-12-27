@@ -31,6 +31,7 @@ from ...payable import LateFeeRule
 from ...payments import _BILL_COLS, online_pay_base, render_utility_batch_pdf, row_to_bill, late_fees
 from ...pdf_accessibility.status import other_format_html
 from ...payments.bill_emails import email_new_bill, waits_for_release
+from ...payments.bill_status import owed_cents
 from ...payments.bill_queries import insert_bill, mark_released, roll_over_earlier_statements
 from ...rows import Conn, Row
 from . import queries
@@ -325,7 +326,7 @@ def release_statements(batch_id: str, bill_id: int | None, username: str) -> dic
         emailed = sum(
             email_new_bill(
                 conn, email=r["payer_email"], name=r["payer_name"], bill_type="utility", reference_number=r["reference_number"],
-                amount_cents=(r["amount_due_cents"] or 0) - (r["amount_paid_cents"] or 0), description=r["description"],
+                amount_cents=owed_cents(r), description=r["description"],
                 due_date=r["due_date"],
             )
             for r in rows

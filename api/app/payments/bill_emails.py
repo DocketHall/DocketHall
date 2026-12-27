@@ -23,6 +23,7 @@ from ..rows import Conn, Row
 from ..registry import is_feature_enabled, is_public_card_enabled
 from ..site_settings.contact import city_hall
 from .bill_access import lookup_hint, pay_link
+from .bill_status import unpaid_cents
 
 
 def waits_for_release(email: str, amount_cents: int | None) -> bool:
@@ -86,7 +87,7 @@ def email_new_bill(
 
 def email_waived(conn: Conn, bill: Row) -> None:
     """Tell the payer that they no longer owe a bill. Nothing is sent about one they were never told of."""
-    owed = (bill["amount_due_cents"] or 0) - (bill["amount_paid_cents"] or 0)
+    owed = unpaid_cents(bill)
     if not bill["payer_email"] or bill["notice_held"] or owed <= 0:
         return
     ref, about = bill["reference_number"], f" for {bill['description']}" if bill["description"] else ""

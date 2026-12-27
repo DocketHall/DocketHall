@@ -39,7 +39,8 @@ from .bill_queries import (
 )
 from .bill_access import BillType, refuse_new_bills_while_off
 from .bill_emails import email_new_bill
-from .bills import ALL_BILL_TYPES, _TERMINAL_BILL_STATUSES, require_bill_type_permission
+from .bill_status import SETTLED_BILL_STATUSES
+from .bills import ALL_BILL_TYPES, require_bill_type_permission
 
 MAX_BILLS_CSV_EMAILS = 200
 
@@ -171,7 +172,7 @@ def _save_row(conn: Conn, bill: _ImportRow, user: dict) -> _Saved:
     existing = locked_bill_by_reference(conn, bill.reference_number)
     if existing:
         require_bill_type_permission(user, existing["bill_type"])
-        if (existing["payment_status"] or "").strip().lower() in _TERMINAL_BILL_STATUSES:
+        if (existing["payment_status"] or "").strip().lower() in SETTLED_BILL_STATUSES:
             raise _RowProblem(f"Bill is already {existing['payment_status']} and was not changed")
     kept = upsert_open_bill(conn, _bill_values(bill, user["username"]))
     if not kept:

@@ -80,8 +80,7 @@ def test_my_account_shows_what_is_still_owed(anon_client, admin_client):
     admin_client.post(f"/api/payments/bills/{partial['id']}/record-payment", json={"payment_amount": "40"})
     admin_client.patch(f"/api/payments/bills/{waived['id']}", json={"payment_status": "waived"})
     summary = anon_client.get("/api/my-account/summary").json()
-    assert {b["id"]: b["balance_due"] for b in summary["bills"]} == {partial["id"]: "$60.00", waived["id"]: ""}
-    assert summary["counts"]["unpaid_items"] == 1
+    assert {b["id"]: b["balance_due"] for b in summary["bills"]} == {partial["id"]: "$60.00", waived["id"]: "$0.00"}
 
 
 def test_public_bill_lookup_redacts_statement_meta_pii_and_citation_contest_no_overwrite(admin_client, anon_client):

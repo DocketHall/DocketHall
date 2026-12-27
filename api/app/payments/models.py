@@ -41,6 +41,7 @@ class BillOut(Answer):
     created_at: str | None
     line_items: list[Any]
     amount_paid: str
+    balance_due: str
     late_fee_applied: bool
     dispute_status: str
     gl_account_code: str
@@ -102,6 +103,7 @@ class PublicBillOut(PublicAnswer):
     created_at: str | None
     line_items: list[BillLineOut]
     amount_paid: str
+    balance_due: str
     late_fee_applied: bool
     dispute_status: str
     statement_meta: PublicStatementMetaOut

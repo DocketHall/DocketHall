@@ -27,7 +27,8 @@ from ..auth.roles import has_permission
 from ..db import pool
 from ..money import require_amount
 from .account_balances import follow_bill, lock_utility_accounts
-from .bills import _BILL_COLS, bill_types_allowed_for, open_status, require_bill_type_permission, require_billing_staff, row_to_bill, apply_bill_payment
+from .bill_status import open_status
+from .bills import _BILL_COLS, bill_types_allowed_for, require_bill_type_permission, require_billing_staff, row_to_bill, apply_bill_payment
 from ..stripe_api import load_stripe_row
 from .models import BillOut, OkOut, UnappliedPaymentOut
 from ..rows import returned_row

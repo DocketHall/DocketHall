@@ -101,12 +101,6 @@ def account_reservations(page: AccountPage) -> list[dict]:
 def reservation_totals(reservations: list[dict]) -> dict[str, int]:
     return {
         "reservations": len(reservations),
-        "unpaid_items": sum(
-            1 for r in reservations
-            if r["payment_status"] == "unpaid"
-            and r["status"] in ("approved", "confirmed")
-            and parse_fee_cents(r["fee_amount"]) > 0
-        ),
     }
 
 

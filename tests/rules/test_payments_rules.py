@@ -14,6 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """Source rules for billing that no request could show."""
 
+import re
+
 from tests.support.paths import REPO
 
 
@@ -37,3 +39,32 @@ def test_the_reconciliation_report_only_adds_up():
     """What counts as billed or outstanding is decided by whoever keeps the record, bill by bill and permit by permit."""
     text = dict(_app_files("payments"))["payments/reconciliation.py"]
     assert "rolled_over" not in text and "parse_fee_cents" not in text and "max(0" not in text
+
+
+def test_what_a_bill_owes_is_worked_out_in_one_place():
+    copies = [
+        f"{name}:{number}" for name, text in _app_files() for number, line in enumerate(text.splitlines(), 1)
+        if re.search(r"amount_due_cents.* - .*amount_paid_cents", line) and name != "payments/bill_status.py" and "SUM(" not in line
+    ]
+    assert copies == [], "Use owed_cents() or unpaid_cents() from payments/bill_status.py"
+
+
+def test_queries_name_the_same_open_and_settled_bills_as_the_code():
+    """SQL has to spell the statuses out, so this compares them with the constants."""
+    from app.payments.bill_status import OPEN_BILL_STATUSES, SETTLED_BILL_STATUSES
+
+    known = {frozenset(OPEN_BILL_STATUSES), frozenset(SETTLED_BILL_STATUSES)}
+    given_back = frozenset({"waived", "refunded"})  # a period billed for nothing may be billed again
+    for name, text in _app_files():
+        if name.startswith(("payments/", "modules/utilities/", "modules/citations/")) and not name.endswith("schema.py"):
+            for found in re.findall(r"payment_status (?:NOT )?IN \(([^)]*)\)", text):
+                statuses = frozenset(re.findall(r"'(\w+)'", found))
+                assert statuses in known or (statuses == given_back and name.endswith("billed_periods.py")), f"{name}: {found}"
+        assert name == "payments/bill_status.py" or not re.search(r'"(unpaid|partial)", "(partial|unpaid)"', text), name
+
+
+def test_the_browser_does_not_work_out_what_a_bill_owes():
+    web = REPO / "web" / "src"
+    copies = [str(p.relative_to(web)) for p in web.rglob("*.ts*") if "__tests__" not in p.parts
+              and re.search(r"amount_due\)? *- .*amount_paid", p.read_text(encoding="utf-8"))]
+    assert copies == [], "Use remainingCents() from core/billPayments.ts"

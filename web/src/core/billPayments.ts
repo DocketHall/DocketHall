@@ -64,9 +64,9 @@ export function centsToAmount(cents: number) {
   return (cents / 100).toFixed(2);
 }
 
-/** What is still owed on a bill, in cents. */
-export function remainingCents(bill: { amount_due?: string | null; amount_paid?: string | null } | null | undefined) {
-  return Math.max(0, amountToCents(bill?.amount_due) - amountToCents(bill?.amount_paid));
+/** What is still owed on a bill, in cents. The server works it out: nothing on a bill that was paid, waived or replaced. */
+export function remainingCents(bill: { balance_due: string }) {
+  return amountToCents(bill.balance_due);
 }
 
 /**

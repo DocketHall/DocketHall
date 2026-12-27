@@ -36,6 +36,7 @@ from ..registry import is_feature_enabled, is_module_enabled, module_bill_kinds
 from .account_balances import carry_charge_forward, lock_utility_accounts
 from .bill_kinds import GENERAL_KINDS, find_bill_kind
 from .bill_access import lookup_hint
+from .bill_status import owed_cents
 from .bills import BillType, _BILL_COLS, bill_types_allowed_for, pay_link, require_bill_type_permission, require_billing_staff
 from .models import BillingAutomationOut, LateFeesOut
 from ..rows import Conn
@@ -67,7 +68,7 @@ def _has_email(row) -> bool:
 
 def _late_fee_cents(row, flat_cents: int, pct: float, combine: bool) -> int:
     """The late fee for an overdue bill, or nothing when the bill has no balance left."""
-    remaining_cents = max(0, (row["amount_due_cents"] or 0) - (row["amount_paid_cents"] or 0))
+    remaining_cents = owed_cents(row)
     if remaining_cents <= 0:
         return 0
     pct_cents = int((Decimal(remaining_cents) * Decimal(str(pct)) / 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
@@ -397,7 +398,7 @@ def _send_delinquency_notices(conn: Conn, bill_types: set[str], delinq_days: int
             [r["payer_email"]],
             f"[DocketHall] Delinquency Notice — {ref_num}",
             f"Hello {r['payer_name'] or 'Resident'},\n\n{_bill_noun(r)} {ref_num} (due {in_words(r['due_date'])}) has not been paid in full. "
-            f"Current amount due: {format_cents((r['amount_due_cents'] or 0) - (r['amount_paid_cents'] or 0))}. Please pay it now.\n\n{_how_to_pay(r)}",
+            f"Current amount due: {format_cents(owed_cents(r))}. Please pay it now.\n\n{_how_to_pay(r)}",
             link_path=pay_link(ref_num),
             conn=conn,
         )

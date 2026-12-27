@@ -188,7 +188,7 @@ def test_a_closed_bill_says_why_it_cannot_be_deleted(admin_client):
 
 
 def test_a_bill_for_nothing_is_never_marked_paid_by_a_payment(admin_client):
-    from app.payments.bills import open_status
+    from app.payments.bill_status import open_status
 
     assert open_status(0, 0) == "unpaid"
     bill = make_bill(admin_client, reference_number=f"ZERO-{uid()}")

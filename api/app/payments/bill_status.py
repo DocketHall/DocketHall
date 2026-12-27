@@ -17,8 +17,10 @@
 """What the status of a bill means for its money."""
 from ..rows import Row
 
-# The payer still owes what is left. A bill with any other status asks for nothing.
+# The payer still owes what is left, and can pay it. A bill with any other status asks for nothing and takes no payment.
 OPEN_BILL_STATUSES = ("unpaid", "partial")
+# The money of these is settled, so their amounts and status are not edited. Refunding or reopening says what happened.
+SETTLED_BILL_STATUSES = ("paid", "certified_to_tax", "rolled_over")
 
 
 def unpaid_cents(bill: Row | dict) -> int:
@@ -34,3 +36,10 @@ def owed_cents(bill: Row | dict) -> int:
 def billed_cents(bill: Row | dict) -> int:
     """What a bill charges by itself. The unpaid rest of a rolled-over one is on the statement that followed it."""
     return (bill["amount_paid_cents"] if bill["payment_status"] == "rolled_over" else bill["amount_due_cents"]) or 0
+
+
+def open_status(due_cents: int, paid_cents: int) -> str:
+    """The status of a bill that is not waived, cancelled, rolled over or certified."""
+    if due_cents > 0 and paid_cents >= due_cents:
+        return "paid"
+    return "partial" if paid_cents > 0 else "unpaid"

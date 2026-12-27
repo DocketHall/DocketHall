@@ -22,6 +22,7 @@ from decimal import Decimal
 
 from ..registry import find_billed_accounts
 from ..rows import Conn, Row
+from .bill_status import owed_cents
 
 
 def lock_utility_accounts(conn: Conn, account_numbers: Iterable[str | None] = (), *, bill_id: int | None = None) -> None:
@@ -36,11 +37,9 @@ def carry_charge_forward(conn: Conn, account_number: str, amount: Decimal) -> No
         accounts.carry_forward(conn, account_number, amount)
 
 
-def _owed_cents(bill: Row) -> int:
-    """What a bill adds to its account's balance: the part still owed, while the bill is open."""
-    if bill["bill_type"] != "utility" or bill["payment_status"] not in ("unpaid", "partial"):
-        return 0
-    return max(0, (bill["amount_due_cents"] or 0) - (bill["amount_paid_cents"] or 0))
+def _carried_cents(bill: Row) -> int:
+    """What a bill adds to its account's balance."""
+    return owed_cents(bill) if bill["bill_type"] == "utility" else 0
 
 
 def follow_bill(conn: Conn, before: Row, after: Row | None) -> None:
@@ -50,7 +49,7 @@ def follow_bill(conn: Conn, before: Row, after: Row | None) -> None:
     bill shows. Both rows need the bill's type, status, account number and amounts, read while the bill is locked.
     """
     changes: dict[str, int] = {}
-    for bill, cents in ((before, -_owed_cents(before)), (after, _owed_cents(after) if after else 0)):
+    for bill, cents in ((before, -_carried_cents(before)), (after, _carried_cents(after) if after else 0)):
         if bill and cents:
             number = (bill["account_number"] or "").strip().upper()
             changes[number] = changes.get(number, 0) + cents
