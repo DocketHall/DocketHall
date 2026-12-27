@@ -31,7 +31,7 @@ export function useComplaintLog(recordSlug: string) {
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [selected, setSelected] = useState<Complaint | null>(null);
-  const [trackErr, setTrackErr] = useState('');
+  const [linkErr, setLinkErr] = useState('');
 
   // Public complaint filing state
 
@@ -67,11 +67,12 @@ export function useComplaintLog(recordSlug: string) {
     if (!log.loaded || /^\d+$/.test(String(recordSlug))) return undefined;
     // Linked complaints can be older than the entries loaded so far.
     let active = true;
+    setLinkErr('');
     publicFetch(`/api/complaints/public-lookup?number=${encodeURIComponent(recordSlug)}`, { fallback: 'Complaint not found' })
       .then((d) => { if (active) setSelected(d); })
-      .catch((err: Thrown) => { if (active) setTrackErr(err.message); });
+      .catch((err: Thrown) => { if (active) setLinkErr(err.message); });
     return () => { active = false; };
   }, [recordSlug, isOpen, items, log.loaded]);
 
-  return { q, setQ, statusFilter, setStatusFilter, selected, setSelected, trackErr, setTrackErr, log, items, pg, detailHeadingRef };
+  return { q, setQ, statusFilter, setStatusFilter, selected, setSelected, linkErr, log, items, pg, detailHeadingRef };
 }

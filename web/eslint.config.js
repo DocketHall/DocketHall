@@ -78,9 +78,14 @@ const DIALOG_CLOSE = [
   { selector: "JSXAttribute[name.name='aria-label'][value.value='Close dialog']", message: 'Use ModalHeader from core/. Its close button asks before changes are lost.' },
 ];
 
+const SPOKEN_CODE = {
+  selector: "CallExpression[callee.name='announce'] > TemplateLiteral > :matches(MemberExpression[property.name='status'], Identifier[name='status'])",
+  message: 'A screen reader would say the code. Use inWords() from core/words.js.',
+};
+
 /** The files that own what the others may not write for themselves. */
 const OWNERS = ['src/core/safeUrl.{js,ts}', 'src/core/FilterChips.tsx', 'src/core/{ModalHeader,ModalDialog,ConfirmDialog,ReauthDialog}.tsx'];
-const ONE_OWNER = [...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE];
+const ONE_OWNER = [...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE, SPOKEN_CODE];
 
 export default [
   { ignores: ['dist/**', 'node_modules/**', 'scripts/**'] },

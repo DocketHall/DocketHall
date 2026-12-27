@@ -27,7 +27,7 @@ import ProgramRegistrationForm from './public/ProgramRegistrationForm.jsx';
 import ProgramStatusLookup from './public/ProgramStatusLookup.jsx';
 import RegistrationMessage from './public/RegistrationMessage.jsx';
 import { confirmedNotice, pendingConfirmation, registeredNotice } from './public/programRegistrationText.js';
-import useProgramStatusLookup from './public/useProgramStatusLookup.js';
+import { useStatusLookup } from '../../core/useStatusLookup.js';
 import type { ChangeEvent, FormEvent } from 'react';
 import type { PlaceNotice } from './public/RegistrationMessage.jsx';
 import type { Program, PublicRegistration } from './types.js';
@@ -77,7 +77,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
   const [toConfirm, setToConfirm] = useState(pendingConfirmation);
   const [confirming, setConfirming] = useState(false);
 
-  const { lookupNum, setLookupNum, lookupRes, lookupErr, lookupBusy, checkStatus } = useProgramStatusLookup();
+  const lookup = useStatusLookup<PublicRegistration>('/api/calendar/programs/registrations/public-lookup', 'registration_number');
 
   const loadPrograms = useCallback(async () => {
     try {
@@ -124,7 +124,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
         body: JSON.stringify({ confirm_token: toConfirm!.token }),
       }, 'Your spot could not be confirmed');
       setPlace(confirmedNotice(d));
-      setLookupNum(d.registration_number);
+      lookup.setNumber(d.registration_number);
       setToConfirm(null);
       const rest = new URLSearchParams(window.location.search);
       rest.delete('confirm_registration');
@@ -151,7 +151,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
         body: JSON.stringify(regForm),
       }, 'Registration failed');
       setPlace(registeredNotice(d, regForm.contact_email));
-      setLookupNum(d.registration_number || '');
+      lookup.setNumber(d.registration_number || '');
       saveKnownContact({
         email: regForm.contact_email,
         phone: regForm.contact_phone,
@@ -181,7 +181,8 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
     }
   }
 
-  const canPay = (reg: PublicRegistration | null) => stripeEnabled && reg?.id && reg.status === 'confirmed' && reg.payment_status === 'unpaid' && hasPayableFee(reg.fee_amount);
+  const canPay = (reg: PublicRegistration) => Boolean(stripeEnabled && reg.id && reg.status === 'confirmed'
+    && reg.payment_status === 'unpaid' && hasPayableFee(reg.fee_amount));
 
   return (
     <div className="card gap-above">
@@ -233,17 +234,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
         />
       )}
 
-      <ProgramStatusLookup
-        lookupNum={lookupNum}
-        setLookupNum={setLookupNum}
-        lookupRes={lookupRes}
-        lookupErr={lookupErr}
-        lookupBusy={lookupBusy}
-        checkStatus={checkStatus}
-        showPay={canPay(lookupRes)}
-        paying={paying}
-        startPayment={startPayment}
-      />
+      <ProgramStatusLookup lookup={lookup} canPay={canPay} paying={paying} startPayment={startPayment} />
     </div>
   );
 }

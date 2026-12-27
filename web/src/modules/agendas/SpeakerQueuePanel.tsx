@@ -92,7 +92,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
         onCallSpeaker?.(s);
       }
       await loadSpeakers();
-      if (status !== 'speaking') announce(`${s.speaker_name}: ${status}`);
+      if (status !== 'speaking') announce(`${s.speaker_name}: ${inWords('speaker_status', status)}`);
       restore();
     } catch (err) {
       showToast((err as Error).message || 'Failed to update speaker', 'error');

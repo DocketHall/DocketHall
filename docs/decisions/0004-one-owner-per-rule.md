@@ -84,6 +84,7 @@ A rule is written once, on the server where that is possible, and everything els
 | Asking before a dialog loses what was typed in it, however it is closed | `web/src/core/ModalDialog.tsx`, with `CloseDialogButton` and `ModalHeader` for its buttons; the page itself is watched by `core/unsavedChanges.ts` |
 | What a person sees once a public form has arrived, with the number they need later | `web/src/core/SentConfirmation.tsx`; `tests/rules/test_public_forms.py` finds a form without it |
 | The email that says a public form has arrived, and its limit for each address | `send_receipt` in `api/app/receipts.py` |
+| Checking on something by its number: an empty box, an error, and the status in words | `web/src/core/StatusLookup.tsx` with `useStatusLookup.ts`; the permit lookup also searches by address, so it stays a list |
 
 When you change a rule:
 

@@ -19,6 +19,7 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import { announce } from '../../../core/announce.js';
 import { validationError } from '../../../core/http.js';
 import { loadKnownContact, saveKnownContact } from '../../../core/contactPrefill.js';
+import { useStatusLookup } from '../../../core/useStatusLookup.js';
 import { publicFetch } from '../../../core/publicFetch.js';
 import { coordinateErrors } from './coordinates.js';
 import type { FormEvent } from 'react';
@@ -44,10 +45,7 @@ export function useServiceRequest(me?: UserPayload | null, linkedNumber = '') {
   const [photo, setPhoto] = useState<File | null>(null);
   // A new key empties the file box.
   const [photoBox, setPhotoBox] = useState(0);
-  const [woLookupNum, setWoLookupNum] = useState('');
-  const [woLookupRes, setWoLookupRes] = useState<ServiceRequestStatus | null>(null);
-  const [woLookupErr, setWoLookupErr] = useState<unknown>(null);
-  const [woLookupBusy, setWoLookupBusy] = useState(false);
+  const lookup = useStatusLookup<ServiceRequestStatus>('/api/complaints/work-orders/public-lookup', 'work_order_number');
   const [woSubmitting, setWoSubmitting] = useState(false);
   const [woErr, setWoErr] = useState<unknown>(null);
 
@@ -95,8 +93,8 @@ export function useServiceRequest(me?: UserPayload | null, linkedNumber = '') {
       setWoDone({ ...done, photoError });
       // Kept for the next request and the next form, and the number is ready to check.
       saveKnownContact({ name: woForm.reporter_name, email: woForm.reporter_email });
-      setWoLookupNum(done.work_order_number || '');
-      setWoLookupRes(null);
+      lookup.setNumber(done.work_order_number || '');
+      lookup.setFound(null);
       setWoForm((f) => ({ ...f, category: 'Pothole / Street', location: '', description: '', latitude: '', longitude: '' }));
     } catch (err) {
       setWoErr(err);
@@ -130,45 +128,11 @@ export function useServiceRequest(me?: UserPayload | null, linkedNumber = '') {
     announce('The map location was added to the form.');
   }
 
-  function lookUpRequest(e?: FormEvent<HTMLFormElement>) {
-    e?.preventDefault?.();
-    return lookUp(woLookupNum);
-  }
-
-  async function lookUp(typed: string) {
-    if (woLookupBusy) return;
-    setWoLookupErr(null);
-    setWoLookupRes(null);
-    const number = typed.trim();
-    if (!number) {
-      const msg = 'Enter the work order number you were given.';
-      setWoLookupErr({ message: msg, detail: [{ loc: ['query', 'work_order_number'], msg }] });
-      return;
-    }
-    setWoLookupBusy(true);
-    try {
-      const found = await publicFetch(
-        `/api/complaints/work-orders/public-lookup?work_order_number=${encodeURIComponent(number)}`,
-        { fallback: 'The status could not be checked. Please try again.' },
-      );
-      setWoLookupRes(found);
-      announce(`${found.work_order_number}: ${found.status}`);
-    } catch (err) {
-      const msg = (err as Thrown).message || 'The status could not be checked. Please try again.';
-      setWoLookupErr({ message: msg, detail: [{ loc: ['query', 'work_order_number'], msg }] });
-    } finally {
-      setWoLookupBusy(false);
-    }
-  }
-
-  const openLinked = useEffectEvent((number: string) => {
-    setWoLookupNum(number);
-    lookUp(number);
-  });
+  const openLinked = useEffectEvent((number: string) => { lookup.lookUp(number); });
   useEffect(() => { if (linkedNumber) openLinked(linkedNumber); }, [linkedNumber]);
 
   return {
     woForm, setWoForm, woDone, woErr, woSubmitting, submitRequest, pinLocation, chooseLocation, setPhoto, photoBox,
-    woLookupNum, setWoLookupNum, woLookupRes, woLookupErr, woLookupBusy, lookUpRequest, linkedNumber,
+    lookup, linkedNumber,
   };
 }

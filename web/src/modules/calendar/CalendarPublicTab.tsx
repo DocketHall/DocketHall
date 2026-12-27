@@ -45,7 +45,7 @@ export default function CalendarPublicTab({
   const { paymentsEnabled, payMsg } = useCheckoutReturn(!single);
   const calendar = useCalendarData({ single, facilityId });
   const lookup = useReservationLookup(setBusy);
-  const request = useReservationForm({ me, calendar, busy, setBusy, paymentsEnabled, setResLookupNum: lookup.setResLookupNum });
+  const request = useReservationForm({ me, calendar, busy, setBusy, paymentsEnabled, setResLookupNum: lookup.setNumber });
   const { data, loadError, loadMonth } = calendar;
 
   return (

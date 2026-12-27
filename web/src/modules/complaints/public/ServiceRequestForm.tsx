@@ -21,6 +21,7 @@ import AddressPicker from '../../../core/AddressPicker.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
 import FormError from '../../../core/FormError.jsx';
+import StatusLookup from '../../../core/StatusLookup.jsx';
 import SentConfirmation from '../../../core/SentConfirmation.jsx';
 import type { Resident } from '../types.js';
 import type { ChangeEvent } from 'react';
@@ -28,7 +29,6 @@ import type { useServiceRequest } from './useServiceRequest.js';
 import { receiptNote } from '../../../core/receiptNote.js';
 import { useLinkedHeading } from '../../../core/useLinkedHeading.js';
 import FileInput from '../../../core/FileInput.jsx';
-import { inWords } from '../../../core/words.js';
 import { EMAIL_LENGTH } from '../../../core/contactLimits.js';
 
 type Service = ReturnType<typeof useServiceRequest>;
@@ -42,31 +42,20 @@ const CATEGORIES = [
   ['Other', 'Other'],
 ];
 
-/** Its own form, so that Enter in the number box checks the status and never files a request. */
-function ServiceRequestTracker({ service }: { service: Service }) {
-  const { woLookupNum, setWoLookupNum, woLookupRes, woLookupErr, woLookupBusy, lookUpRequest, linkedNumber } = service;
+function ServiceRequestTracker({ service: { lookup, linkedNumber } }: { service: Service }) {
   const heading = useLinkedHeading(linkedNumber);
-
   return (
-    <form className="card form-stack" onSubmit={lookUpRequest} noValidate>
-      <h2 ref={heading} tabIndex={-1}>Check on a 311 request</h2>
-      <Field label="Track 311 Work Order #" hint="The number you were given when you sent the request, such as WO-2026-0001-1A2B3C4D.">
-        <input id="pub-311-track" name="work_order_number" autoComplete="off" spellCheck={false} maxLength={64} value={woLookupNum} onChange={(e) => setWoLookupNum(e.target.value)} />
-      </Field>
-      <FormError error={woLookupErr} fields={{ work_order_number: 'pub-311-track' }} />
-      <div className="form-actions">
-        <BusyButton type="submit" className="btn" busy={woLookupBusy}>{woLookupBusy ? 'Checking…' : 'Check 311 Status'}</BusyButton>
-      </div>
-      {woLookupRes && (
-        <div className="form-success">
-          <p>
-            <span className="reference">{woLookupRes.work_order_number}</span>: {inWords('work_order_status', woLookupRes.status)}
-            {' '}({woLookupRes.category}{woLookupRes.assigned_crew ? ` · ${woLookupRes.assigned_crew}` : ''})
-          </p>
-          {woLookupRes.completion_notes && <p className="preserve-lines">The city’s answer: {woLookupRes.completion_notes}</p>}
-        </div>
-      )}
-    </form>
+    <StatusLookup
+      className="card"
+      lookup={lookup}
+      heading={<h2 ref={heading} tabIndex={-1}>Check on a 311 request</h2>}
+      label="Track 311 Work Order #"
+      hint="The number you were given when you sent the request, such as WO-2026-0001-1A2B3C4D."
+      kind="work_order_status"
+      about={(found) => [found.category, found.assigned_crew].filter(Boolean).join(' · ')}
+    >
+      {(found) => found.completion_notes && <p className="preserve-lines">The city’s answer: {found.completion_notes}</p>}
+    </StatusLookup>
   );
 }
 
