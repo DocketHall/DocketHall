@@ -31,7 +31,8 @@ A rule is written once, on the server where that is possible, and everything els
 | That a form needs an email address or a phone number, and the length of each | `require_contact` in `api/app/field_errors.py`, `Email` and `Phone` in `api/app/bounded_types.py`; the browser has the sentence and lengths in `web/src/core/contactLimits.ts` |
 | Names and numbers of which a city has only one, whatever the capitals | an index made by a `OneOfEach` migration (`api/app/unique_names.py`), which a restore of an older backup repeats |
 | Reading a typed date or time, and an end that is before its start | `api/app/dates.py`; `require_day_on_show` in `api/app/civic_time.py` for what is shown until a day |
-| What a search finds: each typed word, in any order, with % and _ as typed | `each_word` in `api/app/search_words.py`; `find_entries` in `api/app/audit.py` for the audit log |
+| What a search finds: each typed word, in any order, with % and _ as typed | `each_word` and `has_every_word` in `api/app/search_words.py`; `find_entries` in `api/app/audit.py` for the audit log; for lists already in the browser `web/src/core/searchWords.ts` |
+| How long a search may be | `Search` in `api/app/paging.py`; in the browser `SEARCH_LENGTH` in `web/src/core/searchWords.ts` |
 | The shape of a username | `api/app/auth/usernames.py` |
 | A web address that staff type in for a link | `web_address` in `api/app/web_addresses.py` |
 | What staff write for each other never reaches the public; a message to somebody has a field of its own | `tell_new_status` in `reservations/reservation_mail.py`; checked everywhere by `tests/rules/test_private_notes.py` |
@@ -83,6 +84,10 @@ A rule is written once, on the server where that is possible, and everything els
 | Logging that such a file was accepted | `record_override` in `api/app/pdf_accessibility/companions.py`, called where the file is saved |
 | What the server and the web app must write alike | the samples in `tests/fixtures/written_alike.json` |
 | Who may see a control | `hasPermission` and `isAdministrator` in `core/roles.ts`, and the facts that `/api/me` sends, from `api/app/auth/roles.py`. A page does not look at the name of a role |
+| Who may see, publish and delete a confidential file of a complaint: whoever may see all of them, and the person who added it | `may_handle_file` in `api/app/modules/complaints/case_view.py` |
+| A save that lacks something says so beside the field; it never does nothing | the server's refusal, or `missingError` in `web/src/core/http.ts` for what is not sent yet |
+| What counts as the language of a document | `api/app/pdf/languages.py`; `LanguageTag` in `api/app/pdf_accessibility/language_tag.py` for what is typed |
+| Who is warned that an account's email address or password was changed | `tell_email_changed` and `tell_password_changed` in `api/app/sign_in/account_writes.py` |
 | A choice in a row that is not saved yet | `core/useRowDraft.ts`; a box that saves when it is left is `core/RowTextBox.tsx` |
 | Asking before a dialog loses what was typed in it, however it is closed | `web/src/core/ModalDialog.tsx`, with `CloseDialogButton` and `ModalHeader` for its buttons; the page itself is watched by `core/unsavedChanges.ts` |
 | What a person sees once a public form has arrived, with the number they need later | `web/src/core/SentConfirmation.tsx`; `tests/rules/test_public_forms.py` finds a form without it |
