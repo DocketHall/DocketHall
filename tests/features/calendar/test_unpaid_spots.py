@@ -376,12 +376,16 @@ def test_staff_release_everyone_who_has_not_paid(admin_client, anon_client, rack
     checking_out = ok(hold(anon_client, period, [spots[5]]), 201)
     elsewhere = staff("permits.manage")
     sent = len(mail())
+    # An order for another season is not touched.
+    later = sql("INSERT INTO spot_periods (name, sales_open_at, starts_at, ends_at) VALUES ('Next', now(), now(), now() + interval '1 year') RETURNING id")[0]
+    sql("INSERT INTO spot_orders (order_number, period_id, buyer_name, status) VALUES ('SPT-NEXT', %s, 'Pat', 'awaiting_payment')", later)
 
     url = f"{SPOTS}/periods/{period}/release-unpaid"
     assert agree(anon_client, "POST", url).status_code == 401
     assert agree(elsewhere, "POST", url).status_code == 403
     assert ok(agree(admin_client, "POST", url)) == {"released": 2}
     assert [order_row(o)[0] for o in (*waiting, paid, checking_out)] == ["cancelled", "cancelled", "confirmed", "held"]
+    assert sql("SELECT status FROM spot_orders WHERE order_number = 'SPT-NEXT'") == ("awaiting_payment",)
     assert [entry[3] for entry in audits("spot_order.released")] == [str(o["id"]) for o in waiting]
     assert [subject for _, subject, _ in mail()[sent:]] == [f"[DocketHall] Reservation cancelled: {o['order_number']}" for o in waiting]
     assert stored() == {order_row(paid)[2]}
@@ -578,4 +582,8 @@ def test_staff_see_that_a_season_without_a_shown_map_is_hidden(admin_client, rac
     shown = lambda: next(p for p in ok(admin_client.get(f"{SPOTS}/periods")) if p["id"] == period)["has_shown_map"]  # noqa: E731
     assert shown() is True
     sql("UPDATE spot_maps SET is_active = FALSE")
-    assert shown() is False
+    other = ok(admin_client.post(f"{SPOTS}/maps", json={"name": f"Marina {uid()}"}), 201)["id"]
+    ok(admin_client.post(f"{SPOTS}/periods", json={
+        "name": "Next season", "sales_open_at": "2020-03-01T08:00", "starts_at": "2031-04-01T00:00", "ends_at": "2031-10-31T23:59",
+        "price_cents": 4000, "map_ids": [other]}), 201)
+    assert shown() is False  # the map of another season does not count

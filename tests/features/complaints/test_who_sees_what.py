@@ -135,6 +135,9 @@ def test_whoever_added_a_file_may_see_release_and_delete_it(admin_client, api_ap
     photo = shown["documents"][0]["id"]
     seen = ok(colleague.get(url))
     assert (seen["documents"], seen["restricted_document_count"]) == ([], 2)
+    assert (len(ok(admin_client.get(url))["documents"]), ok(admin_client.get(url))["restricted_document_count"]) == (2, 0)
+    ok(admin_client.post(f"{url}/messages", json={"body": "Drive by first", "is_internal": True}), 201)
+    assert "Drive by first" not in str(ok(attach(resident, made, b"more", "more.txt")))
     listed = next(c for c in ok(clerk.get(f"{URL}?limit=50"))["items"] if c["id"] == made["id"])
     assert [d["filename"] for d in listed["documents"]] == ["photo.txt"]
 
@@ -153,6 +156,7 @@ def test_whoever_added_a_file_may_see_release_and_delete_it(admin_client, api_ap
 def test_staff_may_delete_a_complaint_whose_only_confidential_files_are_their_own(api_app, anon_client):
     clerk, colleague = (complaints.staff(api_app, "complaints.manage", "complaints.delete") for _ in range(2))
     made = file_complaint(anon_client)
+    ok(attach(colleague, file_complaint(anon_client)))  # nothing to do with this one
     ok(attach(clerk, made))
     assert colleague.delete(f"{URL}/{made['id']}").status_code == 403
     ok(agree(clerk, "DELETE", f"{URL}/{made['id']}"))

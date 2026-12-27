@@ -165,3 +165,12 @@ def test_nobody_is_emailed_about_a_notice_that_residents_cannot_read(admin_clien
             publishing.announce(conn, row, "A new", actor="")
         noted = [r["item_id"] for r in conn.execute("SELECT item_id FROM first_publications WHERE topic = 'notices'").fetchall()]
     assert noted == ids[2:]
+
+
+def test_each_kind_of_text_is_announced_by_itself(admin_client, sent):
+    """A notice and an article may have the same number, and only one of them was public."""
+    subscribe("notices")
+    url, publish, _ = _notice(admin_client)
+    number = int(url.rsplit("/", 1)[1])
+    sql("INSERT INTO first_publications (topic, item_id) VALUES ('blog', %s)", number)
+    assert question(admin_client.patch(url, json=publish))["button"] == "Publish and Email"

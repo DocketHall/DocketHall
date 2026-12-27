@@ -21,8 +21,10 @@ import pytest
 from app.modules.codification import services
 from tests.support.agendas import make_agenda
 from tests.support.backup import attach_pdf, make_chapter, make_section
+from tests.support.outbox import mail_settings
 from tests.support.payments import ok, sql, uid
 from tests.support.questions import agree, question
+from tests.support.website import subscribe
 
 URL = "/api/codification/sections"
 ADD_TEXT = "Add the section's text or its PDF before you publish it."
@@ -183,3 +185,23 @@ def test_a_change_can_be_saved_without_emailing_subscribers(admin_client, told):
     # Nothing that residents see has changed, so there is nothing to tell.
     assert ok(admin_client.patch(f"{URL}/{section}", json={"sort_order": 4}))["subscribers_emailed"] is False
     assert len(told) == 1
+
+
+def test_the_question_promises_an_email_only_when_one_is_sent(admin_client, told):
+    section = make_section(admin_client, body="Five feet.", is_published=False)
+    url = f"{URL}/{section}"
+
+    def asked(**change):
+        found = question(admin_client.patch(url, json={"is_published": True, **change}))
+        return found["button"], found["because"][-1].startswith("This emails 1 person")
+
+    assert asked() == ("Publish", False)  # nobody is signed up
+    mail_settings()
+    subscribe("codification")
+    assert asked() == ("Publish and Email", True)
+    assert asked(notify_subscribers=False) == ("Publish", False)
+    ok(agree(admin_client, "PATCH", url, json={"is_published": True}))
+    assert asked(body="Six feet.") == ("Save and Email", True)
+    ok(admin_client.patch(url, json={"body": "Six feet.", "notify_subscribers": False}))
+    ok(agree(admin_client, "PATCH", url, json={"is_published": False}))
+    assert asked() == ("Publish", False)  # it went out before

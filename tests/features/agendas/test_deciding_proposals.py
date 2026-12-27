@@ -131,5 +131,6 @@ def test_a_clerks_own_proposals_are_only_their_own(admin_client, member, proposa
     listed = lambda client, query="": sorted(p["id"] for p in ok(client.get(f"/api/agendas/council/submissions{query}")))  # noqa: E731
     everybodys = listed(admin_client)
     assert own in everybodys and len(everybodys) == 2
-    assert listed(admin_client, "?mine=true") == [own]
+    assert listed(admin_client, "?mine=true") == listed(admin_client, "?mine=true&limit=1") == [own]
+    assert len(listed(admin_client, "?limit=1")) == 1
     assert listed(member) == listed(member, "?mine=true") == [n for n in everybodys if n != own]

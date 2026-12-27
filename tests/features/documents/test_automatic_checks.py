@@ -21,6 +21,7 @@ from PIL import Image
 import pymupdf
 import pytest
 
+from app.pdf.check_office import _office_language_check
 from app.pdf.check_worker import inspect_pdf, titles_disagree
 from app.pdf.ua import render_pdf_ua
 from app.pdf_accessibility import repair_worker
@@ -190,3 +191,19 @@ def test_a_web_version_leaves_out_page_footers_and_says_what_else_is_missing():
     dropped = rewritten(pdf, b"/MCID 1>>", b"/MCID 77>>")
     assert SENTENCE not in repair_worker._tagged_body_html(dropped)
     assert [gap["id"] for gap in repair_worker.source_gaps(dropped)] == ["untagged-1"]
+
+
+@pytest.mark.parametrize(("language", "status"), [("es", "pass"), ("en-US", "pass"), ("hmn", "pass"), ("not a language!!", "fail"), ("xx", "fail"), ("", "fail")])
+def test_only_a_real_language_passes(language, status):
+    with pymupdf.open(stream=tagged(), filetype="pdf") as doc:
+        doc.xref_set_key(doc.pdf_catalog(), "Lang", f"({language})")
+        found = inspect_pdf(doc.tobytes(), "a.pdf")["checks"]
+    assert {c["id"]: c["status"] for c in found}["language"] == status
+
+
+@pytest.mark.parametrize(("name", "language", "status"), [
+    ("a.docx", "es", "pass"), ("a.docx", "Spanish", "fail"), ("a.docx", "", "fail"), ("a.xlsx", "es", "pass"), ("a.xlsx", "Spanish", "warn"), ("a.xlsx", "", "warn"),
+])
+def test_an_office_file_needs_a_real_language_too(name, language, status):
+    check = _office_language_check(name[1:], language)
+    assert (check["status"], "Spanish" in check["detail"]) == (status, language == "Spanish")

@@ -110,16 +110,18 @@ def _also_shown(count: int) -> str:
 def ask_to_show_section(conn: Conn, section: dict, *, emails: bool) -> None:
     """Ask before an edit that makes a section public, or that emails subscribers about a public one. Call it after the change."""
     added = section["announce"] == "added"
-    if not added and not (section["announce"] and emails and count_recipients(conn, TOPIC)):
+    emails_now = emails and count_recipients(conn, TOPIC) > 0
+    if added:
+        emails_now = emails_now and bool(new_to_public(conn, TOPIC, [section["id"]]))
+    elif not (section["announce"] and emails_now):
         return
-    emails_now = emails and not (added and not new_to_public(conn, TOPIC, [section["id"]]))
     name = f"section {section['section_number']} ({section['title']})"
     family = with_all_below(conn, [section["id"]]) if added else []
     ask_first(
         "code_publish", f"Publish {name}?" if added else f"Email subscribers about {name}?",
         because=[
             "Anyone can then read it on the city's website." if added else "", _also_shown(len(publicly_visible_ids(conn, family) - {section["id"]})),
-            "" if not emails else who_hears(conn, TOPIC, [section["id"]]) if added else who_is_emailed(conn, TOPIC),
+            "Subscribers are not emailed." if not emails else who_hears(conn, TOPIC, [section["id"]]) if added else who_is_emailed(conn, TOPIC),
         ],
         button=("Publish and Email" if emails_now else "Publish") if added else "Save and Email",
     )

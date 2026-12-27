@@ -48,7 +48,7 @@ def who_is_emailed(conn: Conn, topic: str) -> str:
 def new_to_public(conn: Conn, topic: str, item_ids: Collection[int]) -> set[int]:
     """Which of these the public could never read before."""
     known = conn.execute(
-        "SELECT item_id FROM first_publications WHERE topic = %s AND item_id = ANY(%s)", (topic, list(item_ids))
+        "SELECT item_id FROM first_publications WHERE topic = %s AND item_id = ANY(%s)", (topic, list(item_ids))  # harmless: reading the others too changes nothing
     ).fetchall()
     return set(item_ids) - {row["item_id"] for row in known}
 

@@ -389,6 +389,7 @@ def test_wrong_forms_are_not_saved(admin_client):
     ({"closes_at": "2020-01-02"}, 200), ({"closes_at": "2020-01-02", "is_public": False}, 404), ({}, 404), ("today", 404),
 ])
 def test_the_link_of_a_closed_form_says_that_it_has_closed(admin_client, anon_client, over, status):
+    make_form(admin_client, closes_at="2019-01-02")  # another one, closed on another day
     form = make_form(admin_client, **({"closes_at": day(0)} if over == "today" else over))
     res = anon_client.get(f"/api/forms/public/{form}/closed")
     assert res.status_code == status
