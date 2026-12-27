@@ -71,7 +71,7 @@ def test_a_dead_link_is_named_before_anything_about_the_password(api_client, spo
 
 def test_a_username_is_not_accepted_as_a_password(api_client):
     token = link_for(make_user(username="oakridge-clerk"))
-    refused(use(token, "Oakridge-Clerk"), 400, "New password cannot be the same as your username")
+    refused(use(token, "Oakridge-Clerk"), 400, "Password must not match username")
 
 
 def test_a_link_is_asked_for_before_it_is_looked_up(api_client):
@@ -80,3 +80,26 @@ def test_a_link_is_asked_for_before_it_is_looked_up(api_client):
 
 def test_eight_characters_are_enough_for_a_resident(api_client):
     ok(use(link_for(make_user()), "Zq7!mfRt"))
+
+
+def test_a_reset_refuses_a_short_password_in_the_words_of_the_one_rule(api_client):
+    refused(use(link_for(make_user()), "Zq7!mfR"), 400, "Password must be at least 8 characters")
+
+
+BLANK_OR_REPEATED = "Password cannot be only spaces or one character repeated"
+
+
+@pytest.mark.parametrize("password", [" " * 12, "\t " * 6, "z" * 12, "  zzzzzzzzzz  "])
+def test_spaces_or_one_repeated_character_are_no_password_wherever_one_is_chosen(api_client, password):
+    refused(use(link_for(make_user()), password), 400, BLANK_OR_REPEATED)
+    client = sign_in(make_user()["username"])
+    refused(client.post("/api/change-password", json={"current_password": PASSWORD, "new_password": password}), 400, BLANK_OR_REPEATED)
+    account = {"username": "new-person", "email": "new-person@example.com", "first_name": "New", "last_name": "Person", "password": password}
+    refused(browser().post("/api/register", json=account), 400, BLANK_OR_REPEATED)
+
+
+def test_two_different_characters_pass_and_spaces_around_a_password_are_kept(api_client):
+    user = make_user()
+    ok(use(link_for(user), " zzzzzzy "))
+    ok(browser().post("/api/login", json={"username": user["username"], "password": " zzzzzzy "}))
+    assert browser().post("/api/login", json={"username": user["username"], "password": "zzzzzzy"}).status_code == 401

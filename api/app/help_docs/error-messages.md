@@ -22,6 +22,7 @@ Find the message you saw and follow the advice. If it is not listed, note what y
 | Not authenticated, or Your session has ended | [Sign in](sign-in.md) again |
 | Password must be at least N characters | Use a longer password: 12 for staff and council, 8 for residents |
 | Password is too common; choose a stronger password | Choose a less common password |
+| Password cannot be only spaces or one character repeated | Choose a password with different characters |
 | Password must not match username | Choose a different password |
 | New password must differ from current password | Choose a new one |
 | Choose your own password before you continue | Sign in to your workspace and replace the first or temporary password |

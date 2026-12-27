@@ -171,8 +171,6 @@ def _lock_reset_link(conn: Conn, token_hash: str, new_password: str) -> Row:
             status_code=400,
             detail="The email address on this account has changed since this link was sent. Request a new one.",
         )
-    if new_password.strip().lower() == trow["username"].lower():
-        raise HTTPException(status_code=400, detail="New password cannot be the same as your username")
     validate_password_strength(new_password, trow["username"], role=trow["role"] or "applicant")
     return trow
 
@@ -202,8 +200,6 @@ def confirm_password_reset(body: PasswordResetConfirmIn):
     raw_token = (body.token or "").strip()
     if not raw_token:
         raise HTTPException(status_code=400, detail="Reset token is required")
-    if len(body.new_password) < 8:
-        raise HTTPException(status_code=400, detail="New password must be at least 8 characters")
 
     thash = session_token_hash(raw_token)
     with pool.connection() as conn, conn.transaction():

@@ -23,6 +23,7 @@ A rule is written once, on the server where that is possible, and everything els
 | The history of a section of the City Code | `insert_revision` in `api/app/modules/codification/queries.py` |
 | Reading an uploaded spreadsheet: encoding, headings, extra columns, limits | `read_csv_upload` in `api/app/csv_utils.py` |
 | Whether a stored file is still used, before it is deleted | `api/app/file_use.py`, from the columns modules list in `Files.stored` |
+| Which passwords people may choose | `api/app/auth/passwords.py`, `validate_password_strength` |
 
 When you change a rule:
 
