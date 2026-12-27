@@ -18,9 +18,12 @@
 import { averageDays } from '../../../core/averageDays.js';
 import type { QueueStatsData } from '../types.js';
 import WordOptions from '../../../core/WordOptions.jsx';
+import NotFoundNote from '../../../core/NotFoundNote.jsx';
 
-export function QueueStats({ stats }: { stats: QueueStatsData }) {
+export function QueueStats({ stats, missing }: { stats: QueueStatsData; missing: boolean }) {
   return (
+    <>
+    {missing && <NotFoundNote what="complaint" />}
     <div className="cluster">
       <div className="panel box-pad field-sm">
         <div className="muted small-text">Total Complaints</div>
@@ -43,6 +46,7 @@ export function QueueStats({ stats }: { stats: QueueStatsData }) {
         </div>
       </div>
     </div>
+    </>
   );
 }
 
@@ -54,9 +58,9 @@ export function QueueFilters({ q, setQ, statusFilter, setStatusFilter }: {
 }) {
   return (
     <div className="card cluster-tight">
-      <input aria-label="Search #, property, complainant (staff only), ordinance"
+      <input aria-label="Search #, property, complainant or their email or phone, ordinance"
         className="input field-lg"
-        placeholder="Search #, property, complainant (staff only), ordinance..."
+        placeholder="Search #, property, complainant, ordinance..."
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />

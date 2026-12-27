@@ -59,7 +59,7 @@ export function useCaseNavigation({ selection, resetCaseDrafts, tab, setTab, que
 
   const fetchCase = (id: number) => api<Complaint>(`/api/complaints/${id}`);
 
-  useDetailFromUrl({
+  const missing = useDetailFromUrl({
     initialId,
     selectedId: selected?.id,
     items,
@@ -78,5 +78,5 @@ export function useCaseNavigation({ selection, resetCaseDrafts, tab, setTab, que
     }
   }
 
-  return { openCase, closeCase, openById };
+  return { openCase, closeCase, openById, missing };
 }

@@ -15,13 +15,16 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useState, type RefObject } from 'react';
 import type { BlogCategory, BlogPost, SetTab } from './types.js';
 import { ITEM_PATH_RE } from './blogFields.js';
 
 interface OpenBlogItemOptions {
   categories: BlogCategory[];
   posts: BlogPost[];
+  /** Which of the lists have been read. */
+  loaded: { posts: boolean; categories: boolean };
+
   editCatId: number | null;
   editPostId: number | null;
   initialItemId: number | null;
@@ -32,14 +35,16 @@ interface OpenBlogItemOptions {
   openedItemRef: RefObject<string>;
 }
 
-/** Open the post or category named in the address, once per address. */
+/** Open the post or category named in the address, once per address. Returns what was not found, or "". */
 export function useOpenBlogItem({
-  categories, posts, editCatId, editPostId, initialItemId, initialTab, setTab,
+  categories, posts, loaded, editCatId, editPostId, initialItemId, initialTab, setTab,
   startEditCategory, startEditPost, openedItemRef,
 }: OpenBlogItemOptions) {
+  const [missing, setMissing] = useState('');
   useEffect(() => {
     if (typeof location === 'undefined') return;
     const m = location.pathname.match(ITEM_PATH_RE);
+    setMissing('');
     if (!m) {
       openedItemRef.current = '';
       return;
@@ -49,11 +54,15 @@ export function useOpenBlogItem({
     const isPost = m[1] === 'posts';
     const id = Number(m[2]);
     const found = (isPost ? posts : categories).find((row) => row.id === id);
-    if (!found) return;
+    if (!found) {
+      if (isPost ? loaded.posts : loaded.categories) setMissing(isPost ? 'post' : 'category');
+      return;
+    }
     openedItemRef.current = key;
     // Coming back to the item that is still open must not discard unsaved typing.
     if (id === (isPost ? editPostId : editCatId)) setTab(m[1], { skipUrl: true });
     else if (isPost) startEditPost(found as BlogPost /* looked for among the posts */, false);
     else startEditCategory(found as BlogCategory, false);
-  }, [categories, editCatId, editPostId, initialItemId, initialTab, posts, setTab, startEditCategory, startEditPost, openedItemRef]);
+  }, [categories, editCatId, editPostId, initialItemId, initialTab, loaded, posts, setTab, startEditCategory, startEditPost, openedItemRef]);
+  return missing;
 }

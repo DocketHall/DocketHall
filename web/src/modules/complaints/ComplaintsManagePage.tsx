@@ -93,7 +93,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
   useCaseRefresh({ items, applyCase, loadAll, selectedIdRef });
   const { codeSections, codeSectionsFailed } = useCodeSections();
 
-  const { openCase, closeCase, openById } = useCaseNavigation({
+  const { openCase, closeCase, openById, missing } = useCaseNavigation({
     selection, resetCaseDrafts, tab, setTab, queue, initialId, showToast, pushAppUrl,
   });
   const oral = useOralIntake({ openCase, loadAll, setError, showToast });
@@ -126,7 +126,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
 
       {tab === 'queue' && (
         <>
-          <QueueStats stats={stats} />
+          <QueueStats stats={stats} missing={missing} />
 
           <QueueFilters q={q} setQ={setQ} statusFilter={statusFilter} setStatusFilter={setStatusFilter} />
 

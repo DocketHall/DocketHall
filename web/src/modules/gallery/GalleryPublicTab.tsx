@@ -31,6 +31,7 @@ import GallerySlideshow from './GallerySlideshow.jsx';
 import type { UserPayload } from '../../core/types.js';
 import type { Album, AlbumDetail, Photo, PhotoLikes } from './types.js';
 import { hasPermission } from '../../core/roles.js';
+import NotFoundNote from '../../core/NotFoundNote.jsx';
 
 interface GalleryPublicTabProps {
   me?: UserPayload | null;
@@ -44,7 +45,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
   const [slideIdx, setSlideIdx] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState('');
-  const [albumError, setAlbumError] = useState<{ ref: string; updateUrl: boolean; message: string } | null>(null);
+  const [albumError, setAlbumError] = useState<{ ref: string; updateUrl: boolean; message: string; missing?: boolean } | null>(null);
   const [moreBusy, setMoreBusy] = useState(false);
   const [likedIds, setLikedIds] = useState(() => new Set<number>());
   const [shareMsg, setShareMsg] = useState('');
@@ -89,7 +90,8 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
       setAlbumError({
         ref: slugOrId,
         updateUrl,
-        message: failure.status === 404 ? 'This album is no longer available.' : `This album could not be loaded: ${failure.message}`,
+        missing: failure.status === 404,
+        message: `This album could not be loaded: ${failure.message}`,
       });
     }
   }, [onSlugChange]);
@@ -202,7 +204,8 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
         )}
       </div>
 
-      {albumError && (
+      {albumError?.missing && <NotFoundNote what="album" />}
+      {albumError && !albumError.missing && (
         <LoadError message={albumError.message} onRetry={() => openAlbum(albumError.ref, albumError.updateUrl)} />
       )}
 

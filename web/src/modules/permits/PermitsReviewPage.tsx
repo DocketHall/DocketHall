@@ -33,6 +33,7 @@ import PermitQueueTable from './PermitQueueTable.jsx';
 import { filterPermits, permitFeeTotals, searchPermits } from './permitQueueFilter.js';
 import type { Me, PermitDetail } from './detailTypes.js';
 import type { Parcel, ScheduledInspection } from './types.js';
+import NotFoundNote from '../../core/NotFoundNote.jsx';
 
 interface PermitsReviewPageProps {
   me?: Me | null;
@@ -152,6 +153,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
         </div>
       </div>
 
+      {loaded && !loadError && Boolean(selectedId) && <NotFoundNote what="permit" />}
       {showInspQueue && <DailyInspectionQueue inspQueue={inspQueue} onOpen={setSelectedId} />}
 
       {showParcels && (

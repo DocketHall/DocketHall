@@ -55,6 +55,8 @@ export interface PublicTab {
   wording?: (features: JsonAnswer) => object | null;
   /** Where an old address leads. */
   movedTo?: (search: URLSearchParams) => { tab: string; slug: string } | null;
+  /** It opens one thing by its address, `/<id>/<thing>`. Without this, such an address is not found. */
+  opensItems?: boolean;
   /** It draws the heading of the things on it. */
   headsOwnItems?: boolean;
   /** It takes payments, so "Pay a Bill" is offered. */

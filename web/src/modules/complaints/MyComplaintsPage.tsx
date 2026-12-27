@@ -26,6 +26,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
 import type { Complaint, WorkOrder } from './types.js';
+import NotFoundNote from '../../core/NotFoundNote.jsx';
 
 type ServiceRequest = Pick<WorkOrder, 'work_order_number' | 'category' | 'location' | 'status'>;
 
@@ -67,6 +68,7 @@ export default function MyComplaintsPage({ onNavigate, initialId }: { onNavigate
       </div>
 
       <div className="card">
+        {!loading && !mine.error && Boolean(initialId) && !items.some((c) => c.id === initialId) && <NotFoundNote what="report" />}
         {mine.error && <LoadError message={mine.error} onRetry={mine.reload} />}
         {loading ? (
           <LoadingSkeleton variant="table" label="Loading your reports…" />

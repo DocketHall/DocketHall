@@ -39,6 +39,7 @@ import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionB
 import { hasPermission } from '../../core/roles.js';
 import type { Me, PermitDetail, PortalSettings, ShowToast } from './detailTypes.js';
 import { todayIso } from '../../core/cityTime.js';
+import NotFoundNote from '../../core/NotFoundNote.jsx';
 
 interface MyPermitsPageProps {
   modulesMeta?: { id: string; features?: { inspections?: boolean } | null }[];
@@ -296,6 +297,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
         </button>
       </div>
 
+      {loaded && !loadError && Boolean(selectedId) && <NotFoundNote what="permit" />}
       {paymentInfo.instructions && <PaymentNotice paymentInfo={paymentInfo} />}
 
       {loadError && (

@@ -38,6 +38,7 @@ export default {
   tabs: [
     {
       id: 'gallery',
+      opensItems: true,
       order: 100,
       label: 'Photo Gallery',
       description: 'Browse municipal event albums, parks, facilities, and community photo slideshows.',

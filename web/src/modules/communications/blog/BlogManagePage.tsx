@@ -33,6 +33,7 @@ import { usePostActions } from './usePostActions.js';
 import {
   BLOG_NOTIFICATION_EVENTS, BLOG_TABS, COMMENT_POLICY_OPTIONS, ITEM_PATH_RE, POLICY_LABELS, RSS_POLICY_OPTIONS,
 } from './blogFields.js';
+import NotFoundNote from '../../../core/NotFoundNote.jsx';
 
 export default function BlogManagePage({ initialTab = '', initialItemId = null }: { initialTab?: string; initialItemId?: number | null }) {
   const keepRef = useKeepFocus();
@@ -64,8 +65,8 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
   const { categories, posts, commentData, loadCategories, loadPosts, loadComments } = data;
   const { editPostId, postForm } = post;
 
-  useOpenBlogItem({
-    categories, posts, editCatId: category.editCatId, editPostId, initialItemId, initialTab, setTab,
+  const missing = useOpenBlogItem({
+    categories, posts, loaded: data.loaded, editCatId: category.editCatId, editPostId, initialItemId, initialTab, setTab,
     startEditCategory, startEditPost, openedItemRef,
   });
 
@@ -78,6 +79,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
     <section ref={keepRef} id="section-blog-manage">
       <BlogManageHeader tab={tab} setTab={setTab} postCount={posts.length} categoryCount={categories.length} pendingCount={pendingCount} />
 
+      {missing && <NotFoundNote what={missing} />}
       {tab === 'posts' && (
         <BlogPostsTab post={post} data={data} saving={saving} showToast={showToast} actions={postActions} />
       )}

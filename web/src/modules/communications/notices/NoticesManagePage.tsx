@@ -31,6 +31,7 @@ import PostsCard from './manage/PostsCard.jsx';
 import NoticeResponses from './manage/NoticeResponses.jsx';
 import { guardNavigation } from '../../../core/unsavedChanges.js';
 import type { Notice, NoticeResponse } from '../types.js';
+import NotFoundNote from '../../../core/NotFoundNote.jsx';
 
 interface NoticesManagePageProps {
   initialTab?: string;
@@ -61,7 +62,7 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
     window.scrollTo({ top: 0, behavior: scrollBehavior() });
   }
 
-  useDetailFromUrl({
+  const missing = useDetailFromUrl({
     initialId: initialNoticeId,
     selectedId: editingId,
     items,
@@ -104,9 +105,10 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
           ['notifications', 'Email Notifications'],
         ]}
       />
-      {tab === 'create' && <NoticeForm vm={vm} />}
+      {missing && <NotFoundNote what="post" />}
+      {tab === 'create' && !missing && <NoticeForm vm={vm} />}
 
-      {tab === 'list' && (
+      {(tab === 'list' || missing) && (
       <>
       <PostsCard vm={{ ...vm, startEdit, openResponses }} />
 

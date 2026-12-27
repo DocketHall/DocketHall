@@ -27,6 +27,7 @@ import { useAlbumActions } from './useAlbumActions.js';
 import { useGalleryData } from './useGalleryData.js';
 import { useAlbumEditor, useAlbumSelection, usePhotoEditor, usePhotoList } from './useGalleryState.js';
 import { usePhotoActions } from './usePhotoActions.js';
+import NotFoundNote from '../../core/NotFoundNote.jsx';
 
 export default function GalleryManagePage({ initialAlbumId = null }: { initialAlbumId?: number | null }) {
   const keepRef = useKeepFocus();
@@ -67,6 +68,7 @@ export default function GalleryManagePage({ initialAlbumId = null }: { initialAl
         <span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
+      {!loading && !albumsError && Boolean(selectedAlbumId) && !selectedAlbum && <NotFoundNote what="album" />}
       <AlbumForm editor={albumEditor} savedCount={albums.length} busy={busy} saveAlbum={saveAlbum} />
 
       <AlbumList

@@ -54,7 +54,7 @@ function openStartingPage(list: string[], feats: PublicFeatures, { setActiveTab,
   let parsed: { tab: string; slug: string; fromHash: boolean } = parsePublicLocation(location.pathname, location.hash);
   const moved = findTab(parsed.tab)?.movedTo?.(new URLSearchParams(location.search));
   if (moved) parsed = { ...moved, fromHash: true };
-  if (isPageName(parsed.tab) && isPublicTabAllowed(parsed.tab, list, feats)) {
+  if (isPageName(parsed.tab) && isPublicTabAllowed(parsed.tab, list, feats, parsed.slug)) {
     setActiveTab(parsed.tab);
     setActiveItemSlug(parsed.slug || '');
     if (parsed.fromHash) {
@@ -128,9 +128,11 @@ export default function useHomeData(params: URLSearchParams) {
       if (!parsed.tab || parsed.tab === 'overview') {
         setActiveTab('overview');
         setActiveItemSlug('');
-      } else if (isPublicTabAllowed(parsed.tab, enabledModules, publicFeatures)) {
+      } else if (isPublicTabAllowed(parsed.tab, enabledModules, publicFeatures, parsed.slug)) {
         setActiveTab(parsed.tab);
         setActiveItemSlug(parsed.slug || '');
+      } else if (!parsed.fromHash) {
+        setNotFound(true);
       }
     };
     return onLocationChange(onRoute, { hash: true });

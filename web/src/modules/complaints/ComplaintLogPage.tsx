@@ -22,7 +22,6 @@ import { api, formatDate, formatSize, formatDateOnly, formatTime } from '../../c
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
-import { useToast } from '../../core/toast.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import { pushAppUrl } from '../../core/useUrlTab.js';
 import LoadError from '../../core/LoadError.jsx';
@@ -37,6 +36,7 @@ import type { Ref } from 'react';
 import type { Complaint, ComplaintDocument } from './types.js';
 import StatusBadge from '../../core/StatusBadge.jsx';
 import { inWords, wordChoices } from '../../core/words.js';
+import NotFoundNote from '../../core/NotFoundNote.jsx';
 
 const LOG_PAGE_SIZE = 100;
 
@@ -236,7 +236,6 @@ function CaseDetail({ selected, headingRef, novOn, onClose }: CaseDetailProps) {
 
 export default function ComplaintLogPage({ initialId = null }: { initialId?: number | string | null }) {
   const novOn = useFeature('complaints', 'nov_enforcement');
-  const showToast = useToast();
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [selected, setSelected] = useState<Complaint | null>(null);
@@ -267,15 +266,15 @@ export default function ComplaintLogPage({ initialId = null }: { initialId?: num
     setSelected((prev) => (prev ? items.find((r) => r.id === prev.id) || prev : null));
   }, [items]);
 
-  useDetailFromUrl({
+  const missing = useDetailFromUrl({
     initialId,
     selectedId: selected?.id,
     items,
     ready: log.loaded,
     onOpen: (c) => selectCase(c, false),
     onClose: () => setSelected(null),
-    fetchOne: () => Promise.reject(new Error('That complaint is not among the most recent entries. Search for its number.')),
-    onError: (err) => showToast(err.message, 'error'),
+    fetchOne: () => Promise.reject(Object.assign(new Error(), { status: 404 })), // the log has no request for one entry
+    onError: () => {},
   });
 
   return (
@@ -288,6 +287,7 @@ export default function ComplaintLogPage({ initialId = null }: { initialId?: num
         </p>
       </div>
 
+      {missing && <NotFoundNote what="complaint" hint="It may be older than the entries listed here. Search for its number." />}
       <LogFilters q={q} setQ={setQ} statusFilter={statusFilter} setStatusFilter={setStatusFilter} />
 
       <div className={`split-detail-layout${selected ? '' : ' single'}`}>

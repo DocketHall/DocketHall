@@ -43,6 +43,7 @@ import {
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../core/types.js';
 import type { EditingFoia, FoiaRequest, RepositoryRecord, Thrown } from './types.js';
+import NotFoundNote from '../../core/NotFoundNote.jsx';
 
 export default function RecordsPage({ me, initialTab = '', initialId = null }: { me?: UserPayload | null; initialTab?: string; initialId?: number | null }) {
   const keepRef = useKeepFocus();
@@ -108,7 +109,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
     if (pushUrl && location.pathname !== '/app/records-repo') pushAppUrl('/app/records-repo');
   }
 
-  useDetailFromUrl({
+  const missing = useDetailFromUrl({
     initialId,
     selectedId: selected?.id,
     items,
@@ -155,6 +156,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
     <div ref={keepRef} className="stack-lg">
       <RecordsHeader tab={tab} setTab={setTab} foiaOn={foiaShown} canManage={canManage} items={items} hasMore={list.hasMore} />
 
+      {missing && <NotFoundNote what="record" />}
       {tab === 'foia' && (
         <FoiaRequestsTab list={foiaList} canManage={canManage} setEditingFoia={setEditingFoia} showToast={showToast} />
       )}

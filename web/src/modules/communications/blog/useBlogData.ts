@@ -27,6 +27,7 @@ import { usePagination } from '../../../core/Pagination.jsx';
 export function useBlogData(setPostForm: Dispatch<SetStateAction<PostForm>>, showToast: ShowToast) {
   const [categories, setCategories] = useState<BlogCategory[]>([]);
   const [posts, setPosts] = useState<BlogPost[]>([]);
+  const [loaded, setLoaded] = useState({ posts: false, categories: false });
   const postsPg = usePagination(posts, 25);
   const [postsError, setPostsError] = useState('');
   const [commentsError, setCommentsError] = useState('');
@@ -40,6 +41,7 @@ export function useBlogData(setPostForm: Dispatch<SetStateAction<PostForm>>, sho
     const rows = await api('/api/blog/categories');
     const list = Array.isArray(rows) ? rows : [];
     setCategories(list);
+    setLoaded((prev) => ({ ...prev, categories: true }));
     setPostForm((f) => {
       if (f.category_id || !list.length) return f;
       return { ...f, category_id: String(list[0].id) };
@@ -58,6 +60,7 @@ export function useBlogData(setPostForm: Dispatch<SetStateAction<PostForm>>, sho
       const rows = await fetchAllPages(`/api/blog/posts${qs}`);
       if (seq !== postsSeqRef.current) return;
       setPosts(rows);
+      setLoaded((prev) => ({ ...prev, posts: true }));
       setPostsError('');
     } catch (err) {
       if (seq !== postsSeqRef.current) return;
@@ -105,7 +108,7 @@ export function useBlogData(setPostForm: Dispatch<SetStateAction<PostForm>>, sho
   useAssistantChanges(() => Promise.all([loadPosts(), loadCategories(), loadComments()]));
 
   return {
-    categories, posts, postsPg, postsError, commentsError, commentData,
+    categories, posts, loaded, postsPg, postsError, commentsError, commentData,
     catFilter, setCatFilter, statusFilter, setStatusFilter, q, setQ,
     commentFilter, setCommentFilter, loadCategories, loadPosts, loadComments,
   };

@@ -46,14 +46,17 @@ export function isTabOn(tabId: string, enabledModules: string[] | null, features
 /** Whether there is a page at this name. A module can be on and have none: its pages may go by other names. */
 export const isPageName = (tabId: string) => Boolean(findTab(tabId)) || Object.hasOwn(SHARED_PAGES, tabId) || hasModulePage(tabId);
 
-/** Whether the address of a page works. */
-export function isPublicTabAllowed(tabId: string, enabledList: string[] | null, publicFeatures: PublicFeatures = {}) {
-  if (!tabId) return false;
+/** Whether the address of a page, or of the thing `slug` on it, works. Whether there is such a thing is for the page to say. */
+export function isPublicTabAllowed(tabId: string, enabledList: string[] | null, publicFeatures: PublicFeatures = {}, slug = '') {
+  if (!tabId || (slug && !takesSlug(tabId))) return false;
   if (Object.hasOwn(SHARED_PAGES, tabId)) return true;
   const list = Array.isArray(enabledList) ? enabledList : [];
   const tab = findTab(tabId);
   return tab ? Boolean(tab.opensAlways) || isOn(tab, list, publicFeatures) : list.includes(tabId);
 }
+
+/** Whether a page can have more in its address than its name. A page that a module supplies reads the rest itself. */
+const takesSlug = (tabId: string) => (findTab(tabId) ? Boolean(findTab(tabId)?.opensItems) : hasModulePage(tabId));
 
 /** The name a tab goes by in the home page's hidden-cards setting. */
 export const cardOf = (tabId: string) => findTab(tabId)?.card || tabId;

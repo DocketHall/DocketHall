@@ -127,6 +127,7 @@ export default {
   tabs: [
     {
       id: 'notices',
+      opensItems: true,
       order: 80,
       label: 'News, Notices, Bids & Jobs',
       description: 'Read city news flashes, public hearing notices, open RFPs/bids, and job postings.',
@@ -138,6 +139,7 @@ export default {
     },
     {
       id: 'blog',
+      opensItems: true,
       order: 90,
       label: 'Blog & Community Updates',
       description: 'Read city articles, community stories, RSS feeds, and share moderated comments.',
@@ -150,6 +152,7 @@ export default {
     },
     {
       id: 'directory',
+      opensItems: true,
       order: 110,
       label: 'Directory & Resources',
       description: 'Find City Council & staff contacts, local businesses, and community resources.',
@@ -162,6 +165,7 @@ export default {
     },
     {
       id: 'forms',
+      opensItems: true,
       order: 120,
       label: 'Forms & Opinion Polls',
       description: 'Submit city applications, data requests, house-watch forms, and vote in community polls.',
@@ -172,6 +176,7 @@ export default {
     },
     {
       id: 'pages',
+      opensItems: true,
       order: 130,
       label: 'City Info Pages & Quick Links',
       description: 'Browse guides on utilities, trash/recycling, snow rules, and helpful city links.',

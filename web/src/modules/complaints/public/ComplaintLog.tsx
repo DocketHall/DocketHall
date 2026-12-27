@@ -27,6 +27,7 @@ import ComplaintDetail from './ComplaintDetail.jsx';
 import type { Complaint } from '../types.js';
 import type { useComplaintLog } from './useComplaintLog.js';
 import { wordChoices } from '../../../core/words.js';
+import NotFoundNote from '../../../core/NotFoundNote.jsx';
 
 type LogState = ReturnType<typeof useComplaintLog>;
 type ItemChange = (slug: string) => void;
@@ -76,6 +77,7 @@ export default function ComplaintLog({ state, onItemChange }: { state: LogState;
   return (
     <div className="card">
       <ComplaintLookup log={state} onItemChange={onItemChange} />
+      {state.missing && <NotFoundNote what="complaint" hint="Check its number, or search the log." />}
       <LogFilters log={state} />
       <div className={`split-detail-layout${selected ? '' : ' single'}`}>
         <div role="region" aria-label="Public complaint log" className="shrinkable">
