@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
+from ....ask_first import ask_to_delete, goes_too
 from . import queries
 from .helpers import CategoryIn, CategoryPatch, row_to_category
 from ....file_use import remove_unused_files
@@ -57,6 +58,8 @@ def remove_category(category_id: int) -> str:
         category = queries.lock_category(conn, category_id)
         if not category:
             raise HTTPException(status_code=404, detail="Blog category not found")
+        posts, comments = queries.contents(conn, category_id)
+        ask_to_delete(f"the category “{category['name']}”", because=[goes_too((posts, "post"), (comments, "comment"))])
         pictures = [category["image_key"], *queries.post_image_keys(conn, category_id)]
         queries.delete_category(conn, category_id)
     remove_unused_files([key for key in pictures if key])

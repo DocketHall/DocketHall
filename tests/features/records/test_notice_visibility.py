@@ -19,6 +19,7 @@
 import pytest
 
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 from tests.support.website import at_the_same_moment, audits
 
 
@@ -73,7 +74,7 @@ def test_notice_changes_are_recorded(admin_client):
     ok(admin_client.patch(url, json={"summary": "New"}))
     ok(admin_client.post(f"{url}/attachment", files={"file": ("specs.txt", b"specs", "text/plain")}))
     assert notices.run_scheduled_publishing() == 1
-    ok(admin_client.delete(url))
+    ok(agree(admin_client, "DELETE", url))
     assert audits("notice.") == [
         (who, f"notice.{what}", "city_notices", number)
         for who, what in [("admin", "create"), ("admin", "update"), ("admin", "attachment"),

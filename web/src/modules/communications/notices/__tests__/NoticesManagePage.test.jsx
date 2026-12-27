@@ -68,16 +68,10 @@ describe('posts and files', () => {
     expect(await screen.findByText('No posts match your search or category.')).toBeInTheDocument();
   });
 
-  it('asks before a post is taken off the public site', async () => {
-    render(<><NoticesManagePage me={{ role: 'admin' }} /><ConfirmDialogHost /></>);
+  it('takes a post off the public site at once, because Publish puts it back', async () => {
+    render(<NoticesManagePage me={{ role: 'admin' }} />);
     await screen.findByText('Notice 1');
     fireEvent.click(rowAction('Unpublish notice Notice 1'));
-    expect(await screen.findByRole('dialog', { name: 'Unpublish "Notice 1"?' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(writes()).toEqual([]);
-    fireEvent.click(rowAction('Unpublish notice Notice 1'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Unpublish' }));
     await waitFor(() => expect(writes()).toEqual([['PATCH /api/notices/1', { is_published: false }]]));
   });
 

@@ -20,6 +20,7 @@ import pytest
 
 from tests.support.agendas import finalize, get_agenda, make_agenda, patch_agenda
 from tests.support.assistant import done, refused
+from tests.support.questions import agree
 
 
 def test_every_refused_change_says_the_agenda_is_finalized(admin_client):
@@ -27,7 +28,7 @@ def test_every_refused_change_says_the_agenda_is_finalized(admin_client):
     url = f"/api/agendas/{agenda['id']}/items"
     item = admin_client.post(url, json={"title": "Paving"}).json()["items"][0]["id"]
     finalize(admin_client, agenda["id"])
-    for res in (admin_client.post(url, json={"title": "Late"}), admin_client.delete(f"{url}/{item}")):
+    for res in (agree(admin_client, "POST", url, json={"title": "Late"}), admin_client.delete(f"{url}/{item}")):
         assert res.status_code == 400
         assert res.json()["detail"] == "This agenda is finalized and cannot be changed. An administrator can reopen it."
     assert [i["id"] for i in get_agenda(admin_client, agenda["id"])["items"]] == [item]
@@ -43,7 +44,7 @@ def test_removing_captions_asks_for_a_new_check_until_the_agenda_is_final(admin_
     patch_agenda(admin_client, agenda, media_captions_confirmed=True)
     if final:
         finalize(admin_client, agenda)
-    after = admin_client.delete(url).json()
+    after = agree(admin_client, "DELETE", url).json()
     assert (after["media_captions_name"], after["media_captions_confirmed"]) == ("", final)
 
 

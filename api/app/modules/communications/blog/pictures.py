@@ -27,6 +27,7 @@ import uuid
 from fastapi import HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
+from ....ask_first import ask_to_delete, ask_to_replace
 from . import queries
 from .helpers import row_to_category, row_to_post
 from ....file_use import remove_unused_files
@@ -82,6 +83,7 @@ def set_category_picture(category_id: int, picture: Picture) -> dict:
         locked = queries.lock_category(conn, category_id)
         if not locked:
             raise HTTPException(status_code=404, detail="Blog category not found")
+        ask_to_replace(locked["image_filename"] if locked["image_key"] else "", picture.filename)
         changes = {"image_key": picture.key, "image_filename": picture.filename}
         row = require_row(queries.update_category(conn, category_id, changes))
     if locked["image_key"]:
@@ -94,6 +96,8 @@ def remove_category_picture(category_id: int) -> dict:
         locked = queries.lock_category(conn, category_id)
         if not locked:
             raise HTTPException(status_code=404, detail="Blog category not found")
+        if locked["image_key"]:
+            ask_to_delete(f"the picture {locked['image_filename']}")
         row = require_row(queries.update_category(conn, category_id, {"image_key": "", "image_filename": ""}))
     if locked["image_key"]:
         remove_unused_files([locked["image_key"]])
@@ -113,6 +117,7 @@ def set_post_picture(post_id: int, picture: Picture, alt: str | None, decorative
         if not locked:
             raise HTTPException(status_code=404, detail="Blog post not found")
         old_key = locked["image_key"]
+        ask_to_replace(locked["image_filename"] if old_key else "", picture.filename)
         if alt is not None or decorative is not None:
             changes |= {"image_alt": (alt or "").strip(), "image_decorative": bool(decorative)}
         elif old_key:
@@ -130,6 +135,8 @@ def remove_post_picture(post_id: int) -> dict:
         locked = queries.lock_post(conn, post_id)
         if not locked:
             raise HTTPException(status_code=404, detail="Blog post not found")
+        if locked["image_key"]:
+            ask_to_delete(f"the picture {locked['image_filename']}")
         queries.update_post(conn, post_id, {"image_key": "", "image_filename": "", "image_alt": "", "image_decorative": False})
         row = queries.post(conn, post_id)
     if locked["image_key"]:

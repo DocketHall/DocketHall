@@ -26,6 +26,7 @@ from typing import NamedTuple
 
 from fastapi import HTTPException
 
+from ...ask_first import ask_first
 from ...audit import record_audit
 from ...civic_time import city_today
 from ...dates import in_words, parse_optional_timestamp
@@ -129,6 +130,14 @@ def _require_meeting_held(conn: Conn, day: date | None) -> None:
         raise field_error(
             f"This meeting is on {in_words(day)}. Its minutes can be approved once it has taken place.", "minutes_status"
         )
+
+
+def _agree_to_approve(title: str) -> None:
+    """Approving cannot be taken back by the staff who do it, so it asks."""
+    ask_first(
+        "approve_minutes", f"Approve the minutes of “{title}”?", button="Approve Minutes",
+        because="They become the final minutes that residents read. After that only an administrator can change them.",
+    )
 
 
 def _recording_changes(body: AgendaPatch, before: _Recording, url: str | None, kind: str | None) -> dict:
@@ -262,6 +271,8 @@ def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict) -> EditedAgenda:
         if category.stays_final or saved["scheduled_publish_at"] is not None:
             _require_public_recording_ready(conn, agenda_id, recording, scheduling=bool(schedule))
         _agree_to_schedule(conn, prev, saved, user["username"])
+        if changes.get("minutes_status") == "approved" and prev["minutes_status"] != "approved":
+            _agree_to_approve(saved["title"])
         if amended:
             _record_amendment(conn, agenda_id, amended, user["username"])
         agenda = _move(conn, agenda_id, prev["status"], category, user)

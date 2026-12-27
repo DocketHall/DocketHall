@@ -24,6 +24,7 @@ from tests.support.agendas import finalize, make_agenda
 from tests.support.complaints import audits
 from tests.support.modules import leave_out, switch_off
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 URL = "/api/calendar"
 
@@ -205,7 +206,7 @@ def test_staff_add_change_and_delete_an_event(admin_client):
         **made, "title": "Big fair", "event_date": "2030-01-16", "start_time": "9 am", "end_time": "5 pm", "location": "Square",
         "category": "Public Works", "description": "Rides", "is_public": False}
     assert ok(admin_client.patch(url, json={"category": "Party"}))["category"] == "Community Event"
-    assert ok(admin_client.delete(url)) == {"deleted": True, "id": made["id"]}
+    assert ok(agree(admin_client, "DELETE", url)) == {"deleted": True, "id": made["id"]}
     assert ok(admin_client.get(f"{URL}/events")) == []
     assert audits("calendar.event") == [
         ("admin", f"calendar.event_{what}", "calendar_events", str(made["id"])) for what in ("created", "updated", "updated", "deleted")]

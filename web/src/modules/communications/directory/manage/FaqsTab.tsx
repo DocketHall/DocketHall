@@ -15,7 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction } from '../../../../core/ConfirmDialog.jsx';
 import DataTable from '../../../../core/DataTable.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
 import { api } from '../../../../core/api.js';
@@ -98,7 +97,6 @@ export default function FaqsTab({ vm }: { vm: DirectoryVm }) {
                         className="btn sm danger"
                         aria-label={`Delete FAQ ${fq.question}`}
                         onClick={async () => {
-                          if (!(await confirmAction(`Delete FAQ "${fq.question}"?`))) return;
                           await api(`/api/directory/faqs/${fq.id}`, { method: 'DELETE' });
                           await loadAll();
                         }}

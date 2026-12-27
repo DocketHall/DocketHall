@@ -22,10 +22,11 @@ from app.registry import permission_label
 from tests.support.agendas import HELD, finalize, get_agenda, make_agenda, patch_agenda
 from tests.support.payments import ok
 from tests.support.platform import sign_up
+from tests.support.questions import agree
 
 CHANGES = {
     "reorder": lambda c, a, items, other: c.post(f"/api/agendas/{a}/items/reorder", json={"item_ids": items[::-1]}),
-    "delete": lambda c, a, items, other: c.delete(f"/api/agendas/{a}/items/{items[0]}"),
+    "delete": lambda c, a, items, other: agree(c, "DELETE", f"/api/agendas/{a}/items/{items[0]}"),
     "move": lambda c, a, items, other: c.post(f"/api/agendas/{a}/items/{items[0]}/move", json={"target_agenda_id": other}),
     "move to backlog": lambda c, a, items, other: c.post(f"/api/agendas/{a}/items/{items[0]}/move-to-backlog", json={}),
     "move section": lambda c, a, items, other: c.post(f"/api/agendas/{a}/sections/move", json={"section": "New Business", "target_agenda_id": other}),

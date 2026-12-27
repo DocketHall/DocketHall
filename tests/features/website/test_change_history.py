@@ -16,6 +16,7 @@
 """Every change staff make to the website is in the audit log: who, what kind of thing, and which one."""
 
 from tests.support.payments import ok, sql, uid
+from tests.support.questions import agree
 from tests.support.website import audits, picture
 
 IMAGE = {"file": ("p.png", picture(), "image/png")}
@@ -24,10 +25,10 @@ IMAGE = {"file": ("p.png", picture(), "image/png")}
 def test_page_and_quick_link_changes_are_recorded(admin_client):
     page = str(ok(admin_client.post("/api/pages", json={"title": "Parks", "body": "Text"}), 201)["id"])
     ok(admin_client.patch(f"/api/pages/{page}", json={"summary": "New"}))
-    ok(admin_client.delete(f"/api/pages/{page}"))
+    ok(agree(admin_client, "DELETE", f"/api/pages/{page}"))
     link = str(ok(admin_client.post("/api/pages/quick-links", json={"label": "Pay", "url": "/pay"}), 201)["id"])
     ok(admin_client.patch(f"/api/pages/quick-links/{link}", json={"label": "Pay a bill"}))
-    ok(admin_client.delete(f"/api/pages/quick-links/{link}"))
+    ok(agree(admin_client, "DELETE", f"/api/pages/quick-links/{link}"))
     ok(admin_client.post("/api/pages/seed-legal-templates"))
     statement = ok(admin_client.post("/api/pages/accessibility-statement/use-current-template"))["id"]
     assert audits("pages.") == [

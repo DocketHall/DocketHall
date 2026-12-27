@@ -23,6 +23,7 @@ from pydantic import BaseModel
 
 from ....web_addresses import web_address
 from ....dates import require_order
+from ....ask_first import ask_to_delete
 from . import shown
 from .models import (
     BoardMemberIn, BoardMemberPatch, ContactIn, ContactPatch, FaqIn, FaqPatch, LocationIn, LocationPatch,
@@ -90,7 +91,9 @@ def change_contact(contact_id: int, body: ContactPatch) -> dict:
 def remove_contact(contact_id: int) -> str:
     """Returns the name."""
     with pool.connection() as conn:
-        return _found(queries.delete_contact(conn, contact_id), "Directory contact not found")["name"]
+        name = _found(queries.delete_contact(conn, contact_id), "Directory contact not found")["name"]
+        ask_to_delete(f"the contact “{name}”")
+    return name
 
 
 # ------------------------------------------------------------------ FAQs
@@ -126,7 +129,8 @@ def change_faq(faq_id: int, body: FaqPatch) -> dict:
 
 def remove_faq(faq_id: int) -> None:
     with pool.connection() as conn:
-        _found(queries.delete_faq(conn, faq_id), "FAQ not found")
+        faq = _found(queries.delete_faq(conn, faq_id), "FAQ not found")
+        ask_to_delete(f"the question “{faq['question']}”")
 
 
 # ------------------------------------------------------------------ community resources
@@ -155,7 +159,9 @@ def change_resource(resource_id: int, body: ResourcePatch) -> dict:
 def remove_resource(resource_id: int) -> str:
     """Returns the name."""
     with pool.connection() as conn:
-        return _found(queries.delete_resource(conn, resource_id), "Community resource not found")["name"]
+        name = _found(queries.delete_resource(conn, resource_id), "Community resource not found")["name"]
+        ask_to_delete(f"the resource “{name}”")
+    return name
 
 
 # ------------------------------------------------------------------ board and commission seats
@@ -200,7 +206,8 @@ def change_seat(seat_id: int, body: BoardMemberPatch) -> dict:
 
 def remove_seat(seat_id: int) -> None:
     with pool.connection() as conn:
-        _found(queries.delete_seat(conn, seat_id), "Board member not found")
+        seat = _found(queries.delete_seat(conn, seat_id), "Board member not found")
+        ask_to_delete(f"{seat['member_name'] or seat['seat_name'] or 'a seat'} from {seat['board_name']}")
 
 
 # ------------------------------------------------------------------ parks, buildings and other places
@@ -231,4 +238,6 @@ def change_location(location_id: int, body: LocationPatch) -> dict:
 def remove_location(location_id: int) -> str:
     """Returns the name."""
     with pool.connection() as conn:
-        return _found(queries.delete_location(conn, location_id), "Location not found")["name"]
+        name = _found(queries.delete_location(conn, location_id), "Location not found")["name"]
+        ask_to_delete(f"the location “{name}”")
+    return name

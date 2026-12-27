@@ -297,30 +297,25 @@ describe('working on the items of an agenda', () => {
 
   describe('taking an item off the agenda', () => {
     it.each([
-      ['Remove Item: Minutes', 'Remove', 'DELETE', `${ITEMS}/1`],
-      ['To Backlog: Minutes', 'Confirm', 'POST', `${ITEMS}/1/move-to-backlog`],
-    ])('asks before "%s"', async (name, confirm, method, path) => {
+      ['Remove Item: Minutes', 'DELETE', `${ITEMS}/1`],
+      ['To Backlog: Minutes', 'POST', `${ITEMS}/1/move-to-backlog`],
+    ])('does "%s" and shows the items that are left', async (name, method, path) => {
       routes[`${method} ${path}`] = after((items) => items.slice(1));
       render(<Page />);
       fireEvent.click(button(name));
-      await answer('Cancel');
-      expect(apiCalls(mockApi, method, path)).toHaveLength(0);
-      fireEvent.click(button(name));
-      await answer(confirm);
       await waitFor(() => expect(itemTitles()).toEqual(['Payroll', 'Elm St paving']));
       expect(apiCalls(mockApi, method, path)).toHaveLength(1);
     });
 
     it.each([
-      ['Remove Item: Minutes', 'Remove', 'DELETE', `${ITEMS}/1`],
-      ['To Backlog: Minutes', 'Confirm', 'POST', `${ITEMS}/1/move-to-backlog`],
-      ['Remove document Memo', 'Remove', 'DELETE', `${ITEMS}/1/documents/40`],
-      ['Move section "New Business" up', null, 'POST', `${ITEMS}/reorder`],
-    ])('shows the refusal of a finalized agenda and changes nothing: %s', async (name, confirm, method, path) => {
+      ['Remove Item: Minutes', 'DELETE', `${ITEMS}/1`],
+      ['To Backlog: Minutes', 'POST', `${ITEMS}/1/move-to-backlog`],
+      ['Remove document Memo', 'DELETE', `${ITEMS}/1/documents/40`],
+      ['Move section "New Business" up', 'POST', `${ITEMS}/reorder`],
+    ])('shows the refusal of a finalized agenda and changes nothing: %s', async (name, method, path) => {
       routes[`${method} ${path}`] = new ApiError(FINAL, 400);
       render(<Page />);
       fireEvent.click(button(name));
-      if (confirm) await answer(confirm);
       expect(await screen.findByRole('alert')).toHaveTextContent(FINAL);
       expect(itemTitles()).toEqual(['Minutes', 'Payroll', 'Elm St paving']);
       expect(button('Remove document Memo')).toBeInTheDocument();
@@ -330,6 +325,11 @@ describe('working on the items of an agenda', () => {
   describe('moving to another agenda', () => {
     const itemSelect = 'Move or copy item to another agenda: Minutes';
     const sectionSelect = 'Move or copy section to another agenda: Consent';
+
+    const choose = (label, choice) => {
+      fill(label, choice);
+      fireEvent.click(button(`Move or Copy: ${label}`));
+    };
 
     it('offers other agendas that are not finalized', () => {
       render(<Page />);
@@ -342,15 +342,10 @@ describe('working on the items of an agenda', () => {
       [itemSelect, 'copy:8', `${ITEMS}/1/move`, { target_agenda_id: 8, copy: true }, 'Copied "Minutes" to "July Meeting"'],
       [sectionSelect, 'move:8', '/api/agendas/7/sections/move', { section: 'Consent', target_agenda_id: 8, copy: false }, 'Moved section "Consent" (2 item(s)) to "July Meeting"'],
       [sectionSelect, 'copy:8', '/api/agendas/7/sections/move', { section: 'Consent', target_agenda_id: 8, copy: true }, 'Copied section "Consent" (2 item(s)) to "July Meeting"'],
-    ])('asks first, then sends: %s, %s', async (label, choice, path, body, done) => {
+    ])('sends the choice once its button is pressed: %s, %s', async (label, choice, path, body, done) => {
       routes[`POST ${path}`] = start;
       render(<Page />);
-      fill(label, choice);
-      await answer('Cancel');
-      expect(apiCalls(mockApi, 'POST', path)).toHaveLength(0);
-      expect(screen.getByLabelText(label)).toHaveValue('');
-      fill(label, choice);
-      await answer('Confirm');
+      choose(label, choice);
       expect(await screen.findByText(done)).toBeInTheDocument();
       expect(sentBodies(mockApi, 'POST', path)).toEqual([body]);
       fireEvent.click(button('Open'));
@@ -362,8 +357,8 @@ describe('working on the items of an agenda', () => {
       try {
         render(<Page />);
         fireEvent.change(screen.getAllByLabelText(sectionSelect)[1], { target: { value: 'move:8' } });
-        expect(await screen.findByRole('dialog')).toHaveTextContent('Move section "Consent" (3 item(s)) to "July Meeting"?');
-        await answer('Cancel');
+        fireEvent.click(button(`Move or Copy: ${sectionSelect}`));
+        expect(await screen.findByText('Moved section "Consent" (3 item(s)) to "July Meeting"')).toBeInTheDocument();
       } finally {
         start.items.pop();
       }
@@ -372,8 +367,7 @@ describe('working on the items of an agenda', () => {
     it('shows why the other agenda refused the item', async () => {
       routes[`POST ${ITEMS}/1/move`] = new ApiError(FINAL, 400);
       render(<Page />);
-      fill(itemSelect, 'move:8');
-      await answer('Confirm');
+      choose(itemSelect, 'move:8');
       expect(await screen.findByRole('alert')).toHaveTextContent(FINAL);
       expect(itemTitles()).toContain('Minutes');
     });
@@ -474,28 +468,21 @@ describe('working on the items of an agenda', () => {
       expect(sentBodies(mockApi, 'PATCH', `${DOCS}/${id}`)).toEqual([{ position }]);
     });
 
-    it('moves a document to another item only after confirmation', async () => {
+    it('moves a document to another item', async () => {
       const label = 'Move document "Memo" to another agenda item';
       routes[`PATCH ${DOCS}/40`] = after(([a, b, c]) => [{ ...a, documents: [map] }, { ...b, documents: [memo] }, c]);
       render(<Page />);
       fill(label, '2');
-      await answer('Cancel');
       expect(apiCalls(mockApi, 'PATCH', `${DOCS}/40`)).toHaveLength(0);
-      expect(screen.getByLabelText(label)).toHaveValue('');
-      fill(label, '2');
-      await answer('Move Document');
+      fireEvent.click(button(`Move: ${label}`));
       await waitFor(() => expect(within(cardOf('Payroll')).getByRole('button', { name: 'Remove document Memo' })).toBeInTheDocument());
       expect(sentBodies(mockApi, 'PATCH', `${DOCS}/40`)).toEqual([{ target_item_id: 2, position: 1 }]);
     });
 
-    it('removes a document only after confirmation', async () => {
+    it('removes a document', async () => {
       routes[`DELETE ${DOCS}/40`] = after((items) => items.map((i) => ({ ...i, documents: [] })));
       render(<Page />);
       fireEvent.click(button('Remove document Memo'));
-      await answer('Cancel');
-      expect(apiCalls(mockApi, 'DELETE', `${DOCS}/40`)).toHaveLength(0);
-      fireEvent.click(button('Remove document Memo'));
-      await answer('Remove');
       await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove document Memo' })).not.toBeInTheDocument());
       expect(apiCalls(mockApi, 'DELETE', `${DOCS}/40`)).toHaveLength(1);
     });

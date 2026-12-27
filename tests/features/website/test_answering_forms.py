@@ -22,6 +22,7 @@ import pytest
 
 from tests.support.outbox import mail_settings
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 FIELDS = [
     {"key": "name", "label": "Name", "type": "text"},
@@ -391,7 +392,7 @@ def test_an_answer_is_marked_and_a_deleted_form_takes_its_answers_along(admin_cl
     assert ok(admin_client.patch(url, json={"status": "reviewed"})) == {"id": number, "status": "reviewed", "staff_notes": "Called"}
     [listed] = ok(admin_client.get(f"/api/forms/{form}/submissions"))
     assert (listed["responses"], listed["status"], listed["staff_notes"]) == ({"name": "Pat"}, "reviewed", "Called")
-    assert ok(admin_client.delete(f"/api/forms/{form}")) == {"deleted": True, "id": form}
+    assert ok(agree(admin_client, "DELETE", f"/api/forms/{form}")) == {"deleted": True, "id": form}
     assert saved() == []
 
 

@@ -18,6 +18,7 @@
 
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.permits import PDF, make_contractor
+from tests.support.questions import agree
 
 
 def assert_logged(target_type, target_id, *actions):
@@ -33,8 +34,8 @@ def test_records(admin_client):
     ok(admin_client.patch(f"{url}/{record}", json={"title": "New lease"}))
     ok(admin_client.post(f"{url}/{record}/files", files={"file": ("a.csv", "a,b", "text/csv")}), 201)
     file_id = sql("SELECT id FROM repository_files WHERE document_id = %s", record)[0]
-    ok(admin_client.delete(f"{url}/{record}/files/{file_id}"))
-    ok(admin_client.delete(f"{url}/{record}"))
+    ok(agree(admin_client, "DELETE", f"{url}/{record}/files/{file_id}"))
+    ok(agree(admin_client, "DELETE", f"{url}/{record}"))
     assert_logged("repository_documents", record, *(f"records.{a}" for a in ("created", "updated", "file_uploaded", "file_deleted", "deleted")))
 
 
@@ -42,7 +43,7 @@ def test_calendar_events(admin_client):
     url = "/api/calendar/events"
     event = ok(admin_client.post(url, json={"title": "Fair", "event_date": "2030-06-01"}), 201)["id"]
     ok(admin_client.patch(f"{url}/{event}", json={"title": "Street fair"}))
-    ok(admin_client.delete(f"{url}/{event}"))
+    ok(agree(admin_client, "DELETE", f"{url}/{event}"))
     assert_logged("calendar_events", event, *(f"calendar.event_{a}" for a in ("created", "updated", "deleted")))
 
 

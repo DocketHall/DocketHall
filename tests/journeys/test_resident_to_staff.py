@@ -849,7 +849,7 @@ def test_agenda_live_meeting_minutes_and_premade_override_lifecycle(admin_client
     assert draft.json()["minutes_status"] == "draft"
 
     # Approve minutes
-    appr = admin_client.patch(f"/api/agendas/{aid}", json={"minutes_status": "approved"})
+    appr = agree(admin_client, "PATCH", f"/api/agendas/{aid}", json={"minutes_status": "approved"})
     assert appr.status_code == 200
     assert appr.json()["minutes_status"] == "approved"
 
@@ -879,6 +879,6 @@ def test_agenda_live_meeting_minutes_and_premade_override_lifecycle(admin_client
     assert pub_pre.status_code == 200
     assert pub_pre.content == premade
 
-    rev = admin_client.delete(f"/api/agendas/{aid}/minutes-pdf")
+    rev = agree(admin_client, "DELETE", f"/api/agendas/{aid}/minutes-pdf")
     assert rev.status_code == 200
     assert rev.json()["has_uploaded_minutes"] is False

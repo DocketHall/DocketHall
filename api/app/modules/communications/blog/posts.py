@@ -22,6 +22,8 @@ from fastapi import HTTPException, Response
 from psycopg.types.json import Jsonb
 
 from ....dates import parse_optional_date, parse_optional_timestamp
+from ....announcements import STILL_PUBLIC
+from ....ask_first import ask_to_delete, goes_too
 from . import queries
 from .helpers import PostIn, PostPatch, row_to_post
 from .publishing import announce, ask_to_publish
@@ -163,9 +165,13 @@ def edit_post(post_id: int, body: PostPatch, user: dict) -> dict:
 def remove_post(post_id: int) -> str:
     """Remove a post and its picture. Returns its title."""
     with pool.connection() as conn:
+        comments = queries.count_comments(conn, post_id)
         row = queries.delete_post(conn, post_id)
         if not row:
             raise HTTPException(status_code=404, detail="Blog post not found")
+        ask_to_delete(f"the post “{row['title']}”", because=[
+            STILL_PUBLIC if row["is_public_now"] else "", goes_too((comments, "comment")),
+        ])
     if row["image_key"]:
         remove_unused_files([row["image_key"]])
     return row["title"]

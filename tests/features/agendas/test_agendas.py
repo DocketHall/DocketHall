@@ -80,8 +80,8 @@ def test_agenda_and_backlog_crud_lifecycle(anon_client, applicant_client, admin_
     assert patched_item.status_code == 200
 
     # Clean up agenda and backlog item
-    assert admin_client.delete(f"/api/agendas/{ag_id}").status_code in (200, 204)
-    assert admin_client.delete(f"/api/agendas/backlog/{bl_id}").status_code in (200, 204)
+    assert agree(admin_client, "DELETE", f"/api/agendas/{ag_id}").status_code in (200, 204)
+    assert agree(admin_client, "DELETE", f"/api/agendas/backlog/{bl_id}").status_code in (200, 204)
 
 
 def test_legislative_doc_template_and_adopt_to_code(admin_client):
@@ -181,8 +181,8 @@ def test_legislative_doc_template_and_adopt_to_code(admin_client):
     assert tagged_sec["effective_date"] == "2027-01-01"
 
     # Clean up custom template & agenda
-    assert admin_client.delete(f"/api/agendas/doc-templates/{custom_tpl_id}").status_code == 200
-    assert admin_client.delete(f"/api/agendas/{ag_id}").status_code in (200, 204)
+    assert agree(admin_client, "DELETE", f"/api/agendas/doc-templates/{custom_tpl_id}").status_code == 200
+    assert agree(admin_client, "DELETE", f"/api/agendas/{ag_id}").status_code in (200, 204)
 
 
 def test_a_meeting_keeps_its_title_when_it_is_blanked(admin_client):
@@ -197,4 +197,4 @@ def test_a_meeting_keeps_its_title_when_it_is_blanked(admin_client):
         assert patch.status_code == 422
         assert admin_client.get(f"/api/agendas/{ag_id}").json()["title"] == "Budget Workshop"
     finally:
-        admin_client.delete(f"/api/agendas/{ag_id}")
+        agree(admin_client, "DELETE", f"/api/agendas/{ag_id}")

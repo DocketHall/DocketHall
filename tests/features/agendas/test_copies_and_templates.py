@@ -18,6 +18,7 @@
 
 from tests.support.agendas import finalize, make_agenda, patch_agenda
 from tests.support.payments import ok
+from tests.support.questions import agree
 
 DETAILS = {"title": "Budget", "description": "Second reading", "section": "Old Business", "presenter": "Pat",
            "recommended_motion": "Move to adopt", "fiscal_impact": "$5"}
@@ -67,7 +68,7 @@ def test_a_meeting_can_be_kept_as_a_template_and_the_template_deleted(admin_clie
         return [t["id"] for t in ok(admin_client.get("/api/agendas/templates"))]
 
     assert saved["id"] in templates()
-    assert ok(admin_client.delete(f"/api/agendas/templates/{saved['id']}")) == {"deleted": True, "id": saved["id"]}
+    assert ok(agree(admin_client, "DELETE", f"/api/agendas/templates/{saved['id']}")) == {"deleted": True, "id": saved["id"]}
     assert saved["id"] not in templates()
     assert _items(ok(admin_client.get(f"/api/agendas/{new['id']}"))) == _items(new)
 

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
+from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...civic_time import parse_clock
 from ...dates import parse_date
@@ -115,9 +116,11 @@ def update_event(event_id: int, body: CalendarEventPatch, username: str) -> dict
     return {**_event_dict(row), "rental_warning": warning}
 
 
-def delete_event(event_id: int, username: str) -> None:
-    with pool.connection() as conn:
-        title = queries.delete_event(conn, event_id)
-        if title is None:
-            raise HTTPException(status_code=404, detail="Event not found")
-        record_audit(username, "calendar.event_deleted", "calendar_events", event_id, f"Deleted event '{title}'", conn=conn)
+def delete_event(conn: Conn, event_id: int, username: str) -> str:
+    """Returns the title of the event that is gone."""
+    title = queries.delete_event(conn, event_id)
+    if title is None:
+        raise HTTPException(status_code=404, detail="Event not found")
+    ask_to_delete(f"“{title}” from the calendar")
+    record_audit(username, "calendar.event_deleted", "calendar_events", event_id, f"Deleted event '{title}'", conn=conn)
+    return title

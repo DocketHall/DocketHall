@@ -15,7 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { usePostFormState } from './useBlogFormState.js';
@@ -55,7 +54,6 @@ export default function BlogPostImageField({
             type="button"
             className="btn sm danger"
             onClick={async () => {
-              if (!(await confirmAction('Remove the cover image from this post?'))) return;
               const updated = await api(`/api/blog/posts/${editingPostObj.id}/image`, { method: 'DELETE' });
               setEditingPostObj(updated);
               setPostForm((f) => ({ ...f, image_mode: '', image_alt: '' }));

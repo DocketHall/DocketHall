@@ -11,6 +11,7 @@ from app.civic_time import is_business_day, is_federal_holiday
 from app.pdf.ua import render_pdf_ua
 from app.pdf_accessibility import remediate, web_version_routes
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 CHECKLIST = {"numbers_dates_checked": True, "headings_tables_order_checked": True, "alt_text_checked": True}
 REQUESTS = "/api/pdf/public/remediation-requests"
@@ -45,7 +46,7 @@ def notice(admin_client):
     yield number
     sql("DELETE FROM pdf_triage_status WHERE source_type = 'notice' AND source_id = %s", number)
     sql("DELETE FROM accessible_html_companions WHERE source_type = 'notice' AND source_id = %s", number)
-    admin_client.delete(f"/api/notices/{number}")
+    agree(admin_client, "DELETE", f"/api/notices/{number}")
 
 
 def web_version(notice):
@@ -153,7 +154,7 @@ def test_a_review_needs_a_note_and_a_file_that_passes_and_can_be_undone(admin_cl
     attach(admin_client, notice, render_pdf_ua("Water rates", "<h2>Rates</h2><p>Enough words to count as text on this page.</p>"))
     ok(admin_client.post(url, json={"note": "Read it with a screen reader"}))
     assert audited(admin_client, notice)["human_review"]["note"] == "Read it with a screen reader"
-    ok(admin_client.delete(url))
+    ok(agree(admin_client, "DELETE", url))
     assert audited(admin_client, notice)["human_review"] is None
 
 

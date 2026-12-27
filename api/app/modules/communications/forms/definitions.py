@@ -20,6 +20,7 @@ from datetime import date
 from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
+from ....ask_first import ask_to_delete, goes_too
 from . import queries
 from ....civic_time import city_today
 from ....dates import parse_optional_date
@@ -172,7 +173,9 @@ def update(form_id: int, body: FormPatch) -> dict:
 def delete(form_id: int) -> str:
     """Delete the form with its answers. Returns its title."""
     with pool.connection() as conn:
+        sent = queries.count_submissions(conn, form_id)
         title = queries.delete_form(conn, form_id)
         if title is None:
             raise HTTPException(status_code=404, detail="Form not found")
+        ask_to_delete(f"the form “{title}”", because=[goes_too((sent, "submission"))])
     return title

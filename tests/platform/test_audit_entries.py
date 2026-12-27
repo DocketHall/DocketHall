@@ -69,7 +69,7 @@ def test_records_requests(admin_client, anon_client):
 def test_forms(admin_client):
     number = ok(admin_client.post("/api/forms", json={"title": "Survey", "fields": [{"label": "Note"}]}), 201)["id"]
     ok(admin_client.patch(f"/api/forms/{number}", json={"title": "New survey"}))
-    ok(admin_client.delete(f"/api/forms/{number}"))
+    ok(agree(admin_client, "DELETE", f"/api/forms/{number}"))
     assert entries("form.") == [("admin", f"form.{what}", "city_forms", str(number)) for what in ("create", "update", "delete")]
 
 

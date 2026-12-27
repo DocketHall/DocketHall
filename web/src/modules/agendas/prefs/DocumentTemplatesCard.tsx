@@ -16,7 +16,6 @@
  */
 
 import React, { useCallback, useState } from 'react';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
 import LoadError from '../../../core/LoadError.jsx';
 import { announce } from '../../../core/announce.js';
@@ -127,7 +126,6 @@ export default function DocumentTemplatesCard() {
                         data-focus-group="doc-template"
                         onClick={async (e) => {
                           const restore = holdFocus(e.currentTarget);
-                          if (!(await confirmAction(`Delete document template "${t.name}"?`))) return;
                           await api(`/api/agendas/doc-templates/${t.id}`, { method: 'DELETE' });
                           await load();
                           announce(`Deleted template ${t.name}`);

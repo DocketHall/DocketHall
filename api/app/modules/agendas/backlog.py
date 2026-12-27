@@ -27,6 +27,7 @@ from fastapi.responses import StreamingResponse
 from psycopg import sql
 
 from ...file_use import remove_unused_files
+from ...ask_first import ask_to_delete, goes_too
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 from ...auth.config import require_not_demo_mode
 from ...audit import record_audit
@@ -290,6 +291,7 @@ def delete_backlog_item(item_id: int, user: dict = Depends(get_staff_user)):
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Backlog item not found")
+        ask_to_delete(f"“{row['title']}” from the backlog", because=[goes_too((len(documents), "document"))])
         record_audit(
             user["username"],
             "agenda.backlog_item_deleted",
@@ -380,6 +382,7 @@ def delete_backlog_document(item_id: int, doc_id: int, user: dict = Depends(get_
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
+        ask_to_delete(f"the document “{row['title'] or row['filename']}”")
         renumber_docs(conn, item_id)
         record_audit(
             user["username"],

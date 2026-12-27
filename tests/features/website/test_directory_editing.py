@@ -19,6 +19,7 @@
 import pytest
 
 from tests.support.payments import ok
+from tests.support.questions import agree
 from tests.support.website import audits
 
 CONTACT = {"name": "Pat Clerk", "title_role": "Clerk", "department": "Office", "email": "pat@example.com", "phone": "555-0100",
@@ -74,7 +75,7 @@ def test_a_hidden_or_deleted_entry_is_not_shown_to_the_public(admin_client, anon
     assert not public()
     ok(admin_client.patch(url, json={"is_public": True}))
     assert public()
-    assert ok(admin_client.delete(url)) == {"deleted": True, "id": made["id"]}
+    assert ok(agree(admin_client, "DELETE", url)) == {"deleted": True, "id": made["id"]}
     assert not public()
     assert made["id"] not in [e["id"] for e in ok(admin_client.get(collection))]
     assert admin_client.delete(url).status_code == admin_client.patch(url, json={"sort_order": 1}).status_code == 404

@@ -206,7 +206,7 @@ def test_updating_metadata_keeps_the_original_and_reports_what_is_left(admin_cli
         item = next(i for i in audit["items"] if i["source_id"] == notice)
         assert item["has_original"] and item["human_review"] is None
     finally:
-        admin_client.delete(f"/api/notices/{notice}")
+        agree(admin_client, "DELETE", f"/api/notices/{notice}")
 
 
 # ------------------------------------------------------------------ DOC-11
@@ -265,7 +265,7 @@ def test_unconverted_content_blocks_approval_until_handled(admin_client):
     finally:
         with pool.connection() as conn:
             conn.execute("DELETE FROM accessible_html_companions WHERE source_type = 'notice' AND source_id = %s", (notice,))
-        admin_client.delete(f"/api/notices/{notice}")
+        agree(admin_client, "DELETE", f"/api/notices/{notice}")
 
 
 # ------------------------------------------------------------------ DOC-12 / DOC-13 / DOC-17

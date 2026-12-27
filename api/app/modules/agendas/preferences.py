@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 
+from ...ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
 from ...site_settings.queries import save_preference_columns
 from ...auth.config import require_not_demo_mode
@@ -152,6 +153,7 @@ def delete_template(template_id: int, user: dict = Depends(get_staff_user)):
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Template not found")
+        ask_to_delete(f"the meeting template “{row['name']}”", because=["Meetings made from it stay as they are."])
         record_audit(
             user["username"],
             "agenda.template_deleted",
@@ -229,6 +231,11 @@ def update_doc_template(tpl_id: int, body: DocTemplatePatch, _: dict = Depends(g
         new_kind = body.doc_kind if body.doc_kind is not None else cur["doc_kind"]
         new_desc = body.description.strip() if body.description is not None else cur["description"]
         new_body = body.body_template if body.body_template is not None else cur["body_template"]
+        if new_body != cur["body_template"]:
+            ask_first(
+                "template_text", f"Replace the text of the template “{cur['name']}”?", button="Replace Text", danger=True,
+                because="Everyone who starts a document from it gets the new text. The old text is not kept.",
+            )
         with _refuse_taken_name(new_name):
             row = conn.execute(
                 "UPDATE document_templates SET name = %s, doc_kind = %s, description = %s, body_template = %s, updated_at = now() "
@@ -260,6 +267,7 @@ def delete_doc_template(tpl_id: int, user: dict = Depends(get_staff_user)):
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Custom document template not found")
+        ask_to_delete(f"the document template “{row['name']}”", because=["Documents made from it stay as they are."])
         record_audit(
             user["username"],
             "agenda.doc_template_deleted",

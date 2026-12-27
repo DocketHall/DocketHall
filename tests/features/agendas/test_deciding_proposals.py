@@ -21,6 +21,7 @@ import pytest
 from tests.support.agendas import finalize, get_agenda, make_agenda
 from tests.support.complaints import during, staff
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 from tests.support.website import stored
 
 URL = "/api/agendas/council/submissions"
@@ -85,7 +86,7 @@ ACTIONS = {
     "accept": lambda admin, member, url, agenda: admin.post(f"{url}/accept", json={"agenda_id": agenda["id"]}),
     "decline": lambda admin, member, url, agenda: admin.post(f"{url}/decline", json={}),
     "edit": lambda admin, member, url, agenda: member.patch(url, json={"title": "Other"}),
-    "delete": lambda admin, member, url, agenda: member.delete(url),
+    "delete": lambda admin, member, url, agenda: agree(member, "DELETE", url),
 }
 
 

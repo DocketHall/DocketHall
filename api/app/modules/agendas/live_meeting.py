@@ -25,6 +25,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from ...bounded_types import Email, Phone, RequiredText
+from ...ask_first import ask_to_delete
 from ...civic_time import clock_in_words
 from ...dates import in_words
 from ...audit import record_audit
@@ -502,11 +503,12 @@ def delete_staff_speaker(agenda_id: int, speaker_id: int, user: dict = Depends(g
     require_not_demo_mode("Deleting agenda speakers")
     with pool.connection() as conn:
         row = conn.execute(
-            "DELETE FROM agenda_speakers WHERE id = %s AND agenda_id = %s RETURNING id",
+            "DELETE FROM agenda_speakers WHERE id = %s AND agenda_id = %s RETURNING speaker_name",
             (speaker_id, agenda_id),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Speaker not found")
+        ask_to_delete(f"the speaker {row['speaker_name']}")
     record_audit(user["username"], "agenda.speaker_delete", "agendas", str(agenda_id), f"Removed speaker #{speaker_id}")
     return {"deleted": True, "id": speaker_id}
 

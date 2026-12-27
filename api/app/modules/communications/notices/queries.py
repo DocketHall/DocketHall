@@ -151,7 +151,7 @@ def publish_due_notices(conn: Conn) -> list[Row]:
 
 def delete_notice(conn: Conn, notice_id: int) -> Row | None:
     return conn.execute(
-        "DELETE FROM city_notices WHERE id = %s RETURNING id, title, attachment_key", (notice_id,)
+        f"DELETE FROM city_notices WHERE id = %s RETURNING id, title, {PUBLIC_NOTICES} AS is_public_now, attachment_key", (notice_id,)
     ).fetchone()
 
 

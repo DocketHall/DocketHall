@@ -23,6 +23,7 @@ from pypdf import PdfWriter
 from tests.support.agendas import HELD, finalize, make_agenda, patch_agenda
 from tests.support.integrations import during, staff, stored
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 FINALIZE = "UPDATE agendas SET status = 'Finalized Agendas', finalized_at = now() WHERE id = %s"
 APPROVE = "UPDATE agendas SET minutes_status = 'approved' WHERE id = %s"
@@ -36,11 +37,14 @@ def _pdf():
 
 
 def send(client, agenda, kind):
-    return client.post(f"/api/agendas/{agenda}/{kind}-pdf", files={"file": ("a.pdf", _pdf(), "application/pdf")}, data={"override_reason": "A test"})
+    return agree(
+        client, "POST", f"/api/agendas/{agenda}/{kind}-pdf",
+        files={"file": ("a.pdf", _pdf(), "application/pdf")}, data={"override_reason": "A test"},
+    )
 
 
 def remove(client, agenda, kind):
-    return client.delete(f"/api/agendas/{agenda}/{kind}-pdf")
+    return agree(client, "DELETE", f"/api/agendas/{agenda}/{kind}-pdf")
 
 
 def name_categories(admin, *names, final):

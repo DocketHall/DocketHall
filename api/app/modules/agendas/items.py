@@ -22,6 +22,7 @@ import uuid
 from fastapi import APIRouter, Depends, HTTPException
 
 from ...file_use import remove_unused_files
+from ...ask_first import ask_to_delete
 from ...auth.config import require_not_demo_mode
 from ...audit import record_audit
 from ...db import pool
@@ -186,6 +187,7 @@ def delete_item(agenda_id: int, item_id: int, user: dict = Depends(get_staff_use
         if not removed:
             raise HTTPException(status_code=404, detail="Agenda item not found")
         title, keys = removed
+        ask_to_delete(f"the item “{title}”", because=["Its documents go too."] if keys else [])
         record_audit(
             user["username"],
             "agenda.item_deleted",

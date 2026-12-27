@@ -18,7 +18,6 @@
 import React, { type Dispatch, type FormEventHandler, type Ref, type SetStateAction } from 'react';
 import type { CityPage } from '../types.js';
 import type { PageDraft } from './PagesManagePage.jsx';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import { api } from '../../../core/api.js';
 import CreatePanel from '../../../core/CreatePanel.jsx';
@@ -133,7 +132,6 @@ export default function InfoPagesTab({
                       className="btn sm danger"
                       aria-label={`Delete page ${p.title}`}
                       onClick={async () => {
-                        if (!(await confirmAction(`Delete page "${p.title}"?`))) return;
                         await api(`/api/pages/${p.id}`, { method: 'DELETE' });
                         await loadAll();
                       }}

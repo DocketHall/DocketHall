@@ -36,7 +36,6 @@ let routes;
 
 beforeEach(() => {
   mockApi.mockReset();
-  window.confirm = vi.fn(() => true);
   routes = {
     'GET /api/agendas': () => agendas,
     'GET /api/agendas/preferences': () => ({
@@ -124,7 +123,6 @@ describe('council submissions', () => {
     render(<ToastProvider><CouncilPage /></ToastProvider>);
     expect(await screen.findByRole('link', { name: /map\.pdf/ })).toHaveAttribute('href', '/api/agendas/council/submissions/7/documents/3/download');
     fireEvent.click(screen.getByRole('button', { name: 'Remove map.pdf from Trail grant' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(sent('DELETE')).toEqual([['/api/agendas/council/submissions/7/documents/3', undefined]]));
   });
 

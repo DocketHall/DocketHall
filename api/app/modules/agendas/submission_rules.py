@@ -19,6 +19,7 @@ import uuid
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
+from ...announcements import was_told
 from ...mail import send_direct_email
 from ...rows import Conn, Row, returned_row
 from ...storage import document_bucket, document_storage
@@ -73,11 +74,12 @@ def require_open_for_files(sub: Row) -> None:
 
 def email_submitter(
     conn: Conn, submitted_by: int | None, subject: str, body: str, *, link_path: str
-) -> None:
-    """Tell the person who made a proposal, if their account still exists and has an address."""
+) -> str:
+    """Tell the person who made a proposal. Answers whether they were emailed, for the staff member."""
     row = conn.execute("SELECT email FROM users WHERE id = %s", (submitted_by,)).fetchone()
-    if row and (row["email"] or "").strip():
-        send_direct_email([row["email"]], subject, body, link_path=link_path, conn=conn)
+    email = ((row and row["email"]) or "").strip()
+    sent = send_direct_email([email], subject, body, link_path=link_path, conn=conn) if email else 0
+    return was_told(email, sent, who="The person who proposed it")
 
 
 def copy_submission_doc_object(src_key: str, prefix: str, filename: str) -> str:

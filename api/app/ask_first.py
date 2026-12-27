@@ -87,6 +87,21 @@ def ask_to_delete(what: str, *, because: Sequence[str] = ()) -> None:
     ask_first("delete", f"Delete {what}?", because=[*because, "This cannot be undone."], button="Delete", danger=True)
 
 
+def ask_to_replace(old: str, new: str, *, because: str = "") -> None:
+    """Ask before a new file takes the place of `old`, which is then gone. Asks nothing when there is no old one."""
+    if old:
+        ask_first(
+            "replace", f"Replace {old} with {new}?", button="Replace", danger=True,
+            because=["The earlier file is deleted. This cannot be undone.", because],
+        )
+
+
+def goes_too(*counts: tuple[int, str]) -> str:
+    """What a delete takes along: "Deleted with it: 1 post and 3 comments.", or "" when that is nothing."""
+    parts = [f"{count} {thing}{'' if count == 1 else 's'}" for count, thing in counts if count]
+    return f"Deleted with it: {' and '.join(parts)}." if parts else ""
+
+
 def read_answers(header: str) -> _Answers:
     """The answers a request carries. Anything malformed counts as no answer, so the question is asked again."""
     try:

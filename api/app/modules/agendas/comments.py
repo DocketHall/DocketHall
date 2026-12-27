@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from ...bounded_types import RequiredText
+from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.sessions import current_user, db_user_id
 from ...auth.config import require_not_demo_mode
@@ -210,10 +211,11 @@ def delete_agenda_comment(
     require_not_demo_mode("Deleting agenda public comments")
     with pool.connection() as conn:
         row = conn.execute(
-            "DELETE FROM agenda_public_comments WHERE id = %s AND agenda_id = %s RETURNING id",
+            "DELETE FROM agenda_public_comments WHERE id = %s AND agenda_id = %s RETURNING author_name",
             (comment_id, agenda_id),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Comment not found")
+        ask_to_delete(f"the comment by {row['author_name']}")
     record_audit(user["username"], "agenda.comment_deleted", "agendas", agenda_id, f"Deleted comment #{comment_id}")
     return {"deleted": True}

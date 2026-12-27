@@ -20,7 +20,6 @@ import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import LoadError from '../../../core/LoadError.jsx';
 import { api } from '../../../core/api.js';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
 import type { StaffComment } from '../types.js';
@@ -70,11 +69,6 @@ export default function AgendaCommentsPanel({ agendaId }: AgendaCommentsPanelPro
 
   async function removeComment(c: StaffComment) {
     const restore = holdFocus();
-    if (!(await confirmAction({
-      message: `Delete the public comment by ${c.author_name || c.author_email || 'this resident'}? This cannot be undone. Use Hide to remove it from the public page but keep the record.`,
-      confirmLabel: 'Delete Comment',
-      danger: true,
-    }))) return;
     try {
       await api(`/api/agendas/${agendaId}/comments/${c.id}`, { method: 'DELETE' });
       toast('Comment deleted');

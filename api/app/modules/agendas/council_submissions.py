@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 
 from ...file_use import remove_unused_files
 from ...bounded_types import RequiredText
+from ...ask_first import ask_to_delete, goes_too
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
@@ -273,7 +274,7 @@ def delete_council_submission(sub_id: int, user: dict = Depends(get_council_or_s
     require_not_demo_mode("Deleting council submissions")
     with pool.connection() as conn, conn.transaction():
         sub = conn.execute(
-            "SELECT submitted_by, status FROM council_submissions WHERE id = %s FOR UPDATE",
+            "SELECT submitted_by, status, title FROM council_submissions WHERE id = %s FOR UPDATE",
             (sub_id,),
         ).fetchone()
         if not sub:
@@ -289,6 +290,7 @@ def delete_council_submission(sub_id: int, user: dict = Depends(get_council_or_s
                 (sub_id,),
             ).fetchall()
         ]
+        ask_to_delete(f"the proposal “{sub['title']}”", because=[goes_too((len(keys), "file"))])
         conn.execute("DELETE FROM council_submissions WHERE id = %s", (sub_id,))
         record_audit(
             user["username"],

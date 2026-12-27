@@ -25,6 +25,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 
 from ...file_use import remove_unused_files
+from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
@@ -260,6 +261,7 @@ def remove_council_submission_document(sub_id: int, doc_id: int, user: dict = De
         removed = delete_submission_document(conn, sub_id, doc_id)
         if not removed:
             raise HTTPException(status_code=404, detail="Document not found")
+        ask_to_delete(f"the file {removed['filename']}")
         record_audit(
             user["username"],
             "council_submission.document_removed",
@@ -331,7 +333,7 @@ def approve_council_submission_document(
                 f"Approved submission document #{doc_id} onto {destination}",
                 conn=conn,
             )
-            email_submitter(
+            told = email_submitter(
                 conn, locked["submitted_by"],
                 f"[DocketHall] File Approved: {locked['proposal']}",
                 f"The file '{locked['filename']}' was approved and added to your agenda item '{locked['proposal']}'.",
@@ -340,7 +342,7 @@ def approve_council_submission_document(
     except Exception:
         remove_storage_objects([dst_key])
         raise
-    return {"status": "approved", "agenda_doc_id": agenda_doc_id}
+    return {"status": "approved", "agenda_doc_id": agenda_doc_id, "told": told}
 
 
 @router.post("/council/submissions/{sub_id}/documents/{doc_id}/decline")
@@ -374,11 +376,11 @@ def decline_council_submission_document(
             f"Declined submission document #{doc_id} (submission #{sub_id})",
             conn=conn,
         )
-        email_submitter(
+        told = email_submitter(
             conn, row["submitted_by"],
             f"[DocketHall] File Declined: {row['proposal']}",
             f"The file '{row['filename']}' was not added to your agenda item '{row['proposal']}'."
             + (f"\n\nReason: {note}" if note else " Ask the clerk if you need to know why."),
             link_path="/app#council",
         )
-    return {"status": "declined"}
+    return {"status": "declined", "told": told}

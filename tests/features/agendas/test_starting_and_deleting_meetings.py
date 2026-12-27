@@ -21,6 +21,7 @@ import pytest
 from tests.support.agendas import finalize, get_agenda, make_agenda, patch_agenda
 from tests.support.complaints import audits, staff, stored
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 
 def backlog(client):
@@ -40,7 +41,7 @@ def test_deleting_a_meeting_keeps_the_items_that_are_nowhere_else(admin_client):
     attach(admin_client, agenda, 1, b"of the only one")
     ok(admin_client.post("/api/agendas/backlog", json={"title": "Earlier"}), 201)
 
-    assert ok(admin_client.delete(f"/api/agendas/{agenda['id']}")) == {
+    assert ok(agree(admin_client, "DELETE", f"/api/agendas/{agenda['id']}")) == {
         "deleted": True, "id": agenda["id"], "moved_to_backlog": 4, "folder": "From: June (2027-03-01)"}
     kept = {i["title"]: i for i in backlog(admin_client)}
     assert set(kept) == {"Call them", "Earlier", "Paving", "Followed up", "Parks", "Follow-up"}
@@ -60,7 +61,7 @@ def test_an_item_with_something_of_its_own_is_kept(admin_client, own):
         ok(admin_client.patch(f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}", json=own))
     else:
         attach(admin_client, agenda, 0, b"the only copy")
-    assert ok(admin_client.delete(f"/api/agendas/{agenda['id']}"))["moved_to_backlog"] == 1
+    assert ok(agree(admin_client, "DELETE", f"/api/agendas/{agenda['id']}"))["moved_to_backlog"] == 1
     assert [i["title"] for i in backlog(admin_client)] == ["Paving"]
     assert own or b"the only copy" in stored().values()
 
@@ -68,7 +69,7 @@ def test_an_item_with_something_of_its_own_is_kept(admin_client, own):
 def test_deleting_a_meeting_whose_items_are_all_elsewhere_moves_nothing(admin_client):
     agenda = make_agenda(admin_client, "Paving")
     ok(admin_client.post(f"/api/agendas/{agenda['id']}/clone"), 201)
-    result = ok(admin_client.delete(f"/api/agendas/{agenda['id']}"))
+    result = ok(agree(admin_client, "DELETE", f"/api/agendas/{agenda['id']}"))
     assert (result["moved_to_backlog"], result["folder"]) == (0, "")
     assert backlog(admin_client) == []
 

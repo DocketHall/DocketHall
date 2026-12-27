@@ -15,7 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction } from '../../../../core/ConfirmDialog.jsx';
 import DataTable from '../../../../core/DataTable.jsx';
 import { api } from '../../../../core/api.js';
 import { scrollBehavior } from '../../../../core/a11y.js';
@@ -85,7 +84,6 @@ export default function FormsList({ vm, openedRef, loadSubmissions }: FormsListP
                     className="btn sm danger"
                     aria-label={`Delete form ${frm.title}`}
                     onClick={async () => {
-                      if (!(await confirmAction(`Delete "${frm.title}" and all its submissions?`))) return;
                       await api(`/api/forms/${frm.id}`, { method: 'DELETE' });
                       if (selectedForm?.id === frm.id) setSelectedForm(null);
                       await loadForms();

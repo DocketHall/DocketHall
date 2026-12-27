@@ -18,7 +18,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../../../core/api.js';
 import PdfComplianceButton from '../../../core/PdfComplianceButton.jsx';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { useRentalWarning } from '../rentalWarning.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { UserPayload } from '../../../core/types.js';
@@ -130,7 +129,6 @@ export default function AgendaMoreActions({
               className="btn sm danger align-start"
               onClick={async () => {
                 closeMore();
-                if (!(await confirmAction('Remove the uploaded agenda PDF and revert to assembled packet generation?'))) return;
                 await api(`/api/agendas/${agenda.id}/packet-pdf`, { method: 'DELETE' });
                 setSaveMsg({ text: 'Reverted to assembled agenda packet.', isError: false });
                 await loadAll();
@@ -159,7 +157,6 @@ export default function AgendaMoreActions({
               className="btn sm danger align-start"
               onClick={async () => {
                 closeMore();
-                if (!(await confirmAction('Remove the uploaded minutes PDF and revert to generated minutes?'))) return;
                 await api(`/api/agendas/${agenda.id}/minutes-pdf`, { method: 'DELETE' });
                 setSaveMsg({ text: 'Reverted to generated minutes PDF.', isError: false });
                 await loadAll();

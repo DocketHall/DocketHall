@@ -21,7 +21,6 @@ import type { ShowToast } from '../../../core/toast.jsx';
 import type { BlogCategory, CategoryForm, CommentQueue, QueuedComment } from './types.js';
 import type { useCategoryFormState } from './useBlogFormState.js';
 import type { useHomeBlogSettings } from './useHomeBlogSettings.js';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import { api, formatDate } from '../../../core/api.js';
@@ -164,7 +163,6 @@ export function BlogCategoriesTab({
                         type="button"
                         className="btn sm danger"
                         onClick={async () => {
-                          if (!(await confirmAction('Remove the banner image from this category?'))) return;
                           const updated = await api(`/api/blog/categories/${editingCatObj.id}/image`, { method: 'DELETE' });
                           setEditingCatObj(updated);
                           await loadCategories();
@@ -349,7 +347,6 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
                             className="btn sm danger"
                             aria-label={`Delete comment by ${cm.author_name || cm.id}`}
                             onClick={async () => {
-                              if (!(await confirmAction(`Permanently delete the comment by ${cm.author_name || 'this resident'}?`))) return;
                               await api(`/api/blog/comments/${cm.id}`, { method: 'DELETE' });
                               await Promise.all([loadComments(), loadPosts()]);
                             }}

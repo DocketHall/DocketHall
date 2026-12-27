@@ -31,6 +31,7 @@ from pydantic import ValidationError
 from starlette.responses import Response
 
 from tests.support.paths import REPO
+from tests.support.questions import agree
 
 REPO_ROOT = REPO
 
@@ -116,7 +117,7 @@ def test_double_delete_is_safe_404(admin_client):
     assert ag.status_code == 201
     aid = ag.json()["id"]
 
-    assert admin_client.delete(f"/api/agendas/{aid}").status_code == 200
+    assert agree(admin_client, "DELETE", f"/api/agendas/{aid}").status_code == 200
     assert admin_client.delete(f"/api/agendas/{aid}").status_code == 404
 
 

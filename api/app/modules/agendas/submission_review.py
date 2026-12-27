@@ -149,7 +149,7 @@ def _attach_files(conn: Conn, sub_id: int, item_id: int, copied_keys: dict[int, 
 
 def _mark_accepted(
     conn: Conn, sub_id: int, sub: Row, agenda_id: int, item_id: int, user: dict
-) -> None:
+) -> str:
     conn.execute(
         "UPDATE council_submissions "
         "SET status = 'accepted', accepted_agenda_id = %s, accepted_item_id = %s, "
@@ -165,7 +165,7 @@ def _mark_accepted(
         f"Accepted submission '{sub['title']}' onto agenda #{agenda_id} (item #{item_id})",
         conn=conn,
     )
-    email_submitter(
+    return email_submitter(
         conn, sub["submitted_by"],
         f"[DocketHall] Agenda Item Proposal Accepted: {sub['title']}",
         f"Your proposed agenda item '{sub['title']}' has been accepted by {user['username']} "
@@ -203,14 +203,14 @@ def accept_submission(
             item_id = _add_item_from_submission(conn, agenda_id, sub)
             _attach_files(conn, sub_id, item_id, copied_keys, user)
             touch_agenda(conn, agenda_id)
-            _mark_accepted(conn, sub_id, sub, agenda_id, item_id, user)
+            told = _mark_accepted(conn, sub_id, sub, agenda_id, item_id, user)
     except Exception:
         if copied_keys:
             remove_storage_objects(list(copied_keys.values()))
         raise
     # The owner may have removed a file while the copies were made, and then nothing names its copy.
     remove_unused_files(list(copied_keys.values()))
-    return {"status": "accepted", "agenda_id": agenda_id, "item_id": item_id}
+    return {"status": "accepted", "agenda_id": agenda_id, "item_id": item_id, "told": told}
 
 
 @router.post("/council/submissions/{sub_id}/accept")
@@ -251,11 +251,11 @@ def decline_submission(sub_id: int, body: DeclineSubmissionIn, user: dict) -> di
         if note:
             msg += f"\n\nReview note: {note}"
         msg += "\n\nYou can send in a new proposal, or ask the clerk if you have questions."
-        email_submitter(
+        told = email_submitter(
             conn, sub["submitted_by"], f"[DocketHall] Agenda Item Proposal Declined: {sub['title']}", msg,
             link_path="/app#council",
         )
-    return {"status": "declined"}
+    return {"status": "declined", "told": told}
 
 
 @router.post("/council/submissions/{sub_id}/decline")

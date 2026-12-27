@@ -295,7 +295,7 @@ def remove_record(doc_id: int, user: dict) -> None:
         files = stored_files_of(conn, doc_id)
         ask_to_delete(f"the record “{parent['title']}”", because=[
             "" if not files else "Its file is deleted too." if len(files) == 1 else f"Its {len(files)} files are deleted too.",
-            "It is public now, and links to it stop working." if parent["is_public_now"] else "",
+            announcements.STILL_PUBLIC if parent["is_public_now"] else "",
         ])
         keys = [f["object_key"] for f in files]
         keys += pdf_companions.forget_originals(conn, "record", [f["id"] for f in files])

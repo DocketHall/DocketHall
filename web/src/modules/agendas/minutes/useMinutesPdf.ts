@@ -16,7 +16,6 @@
  */
 
 import { useState } from 'react';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
 import { usePdfUpload } from '../../../core/usePdfUpload.js';
 import { warnUploadCheck } from '../../../core/warnPdf.js';
@@ -60,7 +59,6 @@ export default function useMinutesPdf({ me, agenda, onAgendaUpdated, onReload, s
   }
 
   async function handleRevertMinutesPdf() {
-    if (!(await confirmAction('Remove the uploaded minutes PDF and revert to generated minutes?'))) return;
     setUploadingMinutes(true);
     setMsg({ text: '', isError: false });
     try {

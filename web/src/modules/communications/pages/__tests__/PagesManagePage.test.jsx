@@ -53,23 +53,15 @@ describe('PagesManagePage', () => {
     expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ summary: 'New' });
   });
 
-  it('asks before a quick link is removed', async () => {
+  it('removes a quick link, which the server asks about', async () => {
     show('links');
     fireEvent.click(await findRowAction('Delete quick link Pay a bill'));
-    const dialog = await screen.findByRole('dialog');
-    expect(calls('DELETE')).toHaveLength(0);
-    fireEvent.click(within(dialog).getByRole('button', { name: /remove|delete/i }));
     await waitFor(() => expect(calls('DELETE')).toHaveLength(1));
   });
 
-  it('asks before pages are seeded, and says that they still have to be reviewed', async () => {
+  it('adds hidden drafts of the legal pages, and says that they still have to be reviewed', async () => {
     show('pages');
     fireEvent.click(await screen.findByRole('button', { name: /Seed Legal/ }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(calls('POST')).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: /Seed Legal/ }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Add Drafts' }));
     expect(await screen.findByText(/hidden draft pages?\. Review each one/)).toBeInTheDocument();
   });
 

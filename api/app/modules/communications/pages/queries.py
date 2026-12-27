@@ -89,7 +89,7 @@ def update_page(conn: Conn, page_id: int, changes: dict, username: str, returnin
 
 
 def delete_page(conn: Conn, page_id: int) -> Row | None:
-    return conn.execute("DELETE FROM city_pages WHERE id = %s RETURNING id, title", (page_id,)).fetchone()
+    return conn.execute("DELETE FROM city_pages WHERE id = %s RETURNING id, title, is_public", (page_id,)).fetchone()
 
 
 # ------------------------------------------------------------------ quick links

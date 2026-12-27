@@ -88,12 +88,9 @@ describe('events and lists', () => {
     expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ location: 'Library' });
   });
 
-  it('asks before an event is removed', async () => {
+  it('deletes an event, which the server asks about', async () => {
     show('events');
     fireEvent.click(await findRowAction('Delete event Event 1'));
-    const dialog = await screen.findByRole('dialog');
-    expect(calls('DELETE')).toHaveLength(0);
-    fireEvent.click(within(dialog).getByRole('button', { name: /remove|delete/i }));
     await waitFor(() => expect(calls('DELETE')).toHaveLength(1));
   });
 

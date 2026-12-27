@@ -30,6 +30,8 @@ from .mail import is_set_up
 from .rows import Conn
 from .subscriptions import count_recipients, notify_topic_subscribers, topic_label
 
+# For a question about deleting something that residents can read.
+STILL_PUBLIC = "It is public now, and links to it stop working."
 _PUBLIC = "Anyone can then read it on the city's website."
 
 

@@ -40,6 +40,7 @@ from reportlab.pdfgen import canvas
 
 from tests.support.rows import row
 from tests.support.paths import REPO
+from tests.support.questions import agree
 
 
 def _make_bare_pdf(pages: list[str]) -> bytes:
@@ -104,7 +105,7 @@ def notice(admin_client):
     yield nid
     with pool.connection() as conn:
         conn.execute("DELETE FROM accessible_html_companions WHERE source_type = 'notice' AND source_id = %s", (nid,))
-    admin_client.delete(f"/api/notices/{nid}")
+    agree(admin_client, "DELETE", f"/api/notices/{nid}")
 
 def companion(nid):
     with pool.connection() as conn:
@@ -326,7 +327,7 @@ def test_audit_pages_reach_every_document(admin_client, notice):
             assert {notice, *extra} <= seen
     finally:
         for nid in extra:
-            admin_client.delete(f"/api/notices/{nid}")
+            agree(admin_client, "DELETE", f"/api/notices/{nid}")
 
 
 def test_changing_a_request_status_keeps_its_note(admin_client, anon_client):

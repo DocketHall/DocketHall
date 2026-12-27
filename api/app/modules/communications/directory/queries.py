@@ -119,7 +119,7 @@ def update_faq(conn: Conn, faq_id: int, changes: dict, returning: str = FAQ_COLS
 
 
 def delete_faq(conn: Conn, faq_id: int) -> Row | None:
-    return conn.execute("DELETE FROM city_faqs WHERE id = %s RETURNING id", (faq_id,)).fetchone()
+    return conn.execute("DELETE FROM city_faqs WHERE id = %s RETURNING id, question", (faq_id,)).fetchone()
 
 
 # ------------------------------------------------------------------ community resources
@@ -182,7 +182,9 @@ def update_seat(conn: Conn, seat_id: int, changes: dict) -> Row | None:
 
 
 def delete_seat(conn: Conn, seat_id: int) -> Row | None:
-    return conn.execute("DELETE FROM city_board_members WHERE id = %s RETURNING id", (seat_id,)).fetchone()
+    return conn.execute(
+        "DELETE FROM city_board_members WHERE id = %s RETURNING id, board_name, seat_name, member_name", (seat_id,)
+    ).fetchone()
 
 
 # ------------------------------------------------------------------ parks, buildings and other places

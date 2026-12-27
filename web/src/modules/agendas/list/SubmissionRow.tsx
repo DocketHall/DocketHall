@@ -21,6 +21,7 @@ import { api, formatDateOnly, todayIso } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
+import { withTold } from '../../../core/mailStatus.js';
 import { holdFocus } from '../../../core/holdFocus.js';
 import RowActions from '../../../core/RowActions.jsx';
 import { isAgendaFinalized } from '../backlog/agendaRules.js';
@@ -162,8 +163,8 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
                     busy={busy}
                     data-focus-group="submission-action"
                     onClick={() => runSubmission(async () => {
-                      await api(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/approve`, { method: 'POST' });
-                      showToast(`Approved "${d.filename}"`, 'ok');
+                      const answer = await api(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/approve`, { method: 'POST' });
+                      showToast(withTold(`Approved "${d.filename}"`, answer), 'ok');
                       await onReloadAll();
                     })}
                   >
@@ -178,16 +179,17 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
                   onClick={() => runSubmission(async () => {
                     const reason = await askConfirm({
                       title: `Decline the attachment "${d.filename}"?`,
-                      promptLabel: 'Reason (optional, sent to the person who proposed it)',
+                      message: 'The person who proposed it is emailed. This cannot be undone. It is not added to the agenda item.',
+                      promptLabel: 'Reason (optional, sent with the email)',
                       confirmLabel: 'Decline',
                       danger: true,
                     });
                     if (reason === null) return;
-                    await api(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/decline`, {
+                    const answer = await api(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/decline`, {
                       method: 'POST',
                       body: JSON.stringify({ review_note: reason.trim() }),
                     });
-                    showToast(`Declined "${d.filename}"`, 'ok');
+                    showToast(withTold(`Declined "${d.filename}"`, answer), 'ok');
                     await onReloadSubs();
                   })}
                 >
@@ -207,11 +209,11 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
                   const payload = selAgenda === '__new__'
                     ? { new_agenda_title: newTitle.trim(), new_agenda_date: newDate || null }
                     : { agenda_id: Number(selAgenda) };
-                  await api(`/api/agendas/council/submissions/${sub.id}/accept`, {
+                  const answer = await api(`/api/agendas/council/submissions/${sub.id}/accept`, {
                     method: 'POST',
                     body: JSON.stringify(payload),
                   });
-                  showToast(`Added "${sub.title}" to agenda`, 'ok');
+                  showToast(withTold(`Added "${sub.title}" to agenda`, answer), 'ok');
                   await onReloadAll();
                 })}
               >
@@ -226,16 +228,17 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
                 onClick={() => runSubmission(async () => {
                   const reason = await askConfirm({
                     title: `Decline the proposal "${sub.title}"?`,
-                    promptLabel: 'Reason (optional, sent to the person who proposed it)',
+                    message: 'The person who proposed it is emailed. This cannot be undone. They would have to send in a new proposal.',
+                    promptLabel: 'Reason (optional, sent with the email)',
                     confirmLabel: 'Decline',
                     danger: true,
                   });
                   if (reason === null) return;
-                  await api(`/api/agendas/council/submissions/${sub.id}/decline`, {
+                  const answer = await api(`/api/agendas/council/submissions/${sub.id}/decline`, {
                     method: 'POST',
                     body: JSON.stringify({ review_note: reason.trim() }),
                   });
-                  showToast(`Declined "${sub.title}"`, 'ok');
+                  showToast(withTold(`Declined "${sub.title}"`, answer), 'ok');
                   await onReloadSubs();
                 })}
               >

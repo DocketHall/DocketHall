@@ -544,11 +544,11 @@ def decide_council_submission_tool(args: dict, user: dict) -> tuple[dict, dict |
         return {"ok": False, "error": "Invalid decision. Must be 'accept' or 'decline'."}, None
     sub_id = int(args["submission_id"])
     if decision == "decline":
-        decline_submission(
+        res = decline_submission(
             sub_id, DeclineSubmissionIn(review_note=str(args.get("review_note") or "")), user
         )
         return (
-            {"ok": True, "submission_id": sub_id, "status": "declined"},
+            {"ok": True, "submission_id": sub_id, **res},
             {"summary": f"Declined submission #{sub_id}", "route": "/app/council"},
         )
     if args.get("agenda_id") is None:

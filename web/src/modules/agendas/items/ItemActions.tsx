@@ -16,7 +16,6 @@
  */
 
 import React from 'react';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import { useFeature } from '../../../core/features.js';
@@ -91,7 +90,6 @@ export default function ItemActions({ agenda, item, otherAgendas, onAgendaUpdate
         data-focus-group="item-backlog"
         onClick={async (e) => {
           const restore = holdFocus(e.currentTarget);
-          if (!(await confirmAction(`Move "${item.title}" out of this agenda and into Todos & Backlog?`))) return;
           onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/move-to-backlog`, { method: 'POST' }));
           showToast(`Moved "${item.title}" to Todos & Backlog`, 'ok');
           restore();
@@ -112,7 +110,6 @@ export default function ItemActions({ agenda, item, otherAgendas, onAgendaUpdate
         data-focus-group="item-remove"
         onClick={async (e) => {
           const restore = holdFocus(e.currentTarget);
-          if (!(await confirmAction(`Remove item "${item.title}" and its documents?`))) return;
           onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, { method: 'DELETE' }));
           announce(`Removed item ${item.title}`);
           restore();

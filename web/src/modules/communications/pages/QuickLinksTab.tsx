@@ -18,7 +18,6 @@
 import React, { type Dispatch, type FormEventHandler, type Ref, type SetStateAction } from 'react';
 import type { QuickLink } from '../types.js';
 import type { LinkDraft } from './PagesManagePage.jsx';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import { api } from '../../../core/api.js';
 import CreatePanel from '../../../core/CreatePanel.jsx';
@@ -126,7 +125,6 @@ export default function QuickLinksTab({
                       className="btn sm danger"
                       aria-label={`Delete quick link ${l.label}`}
                       onClick={async () => {
-                        if (!(await confirmAction(`Delete quick link "${l.label}"?`))) return;
                         await api(`/api/pages/quick-links/${l.id}`, { method: 'DELETE' });
                         await loadAll();
                       }}

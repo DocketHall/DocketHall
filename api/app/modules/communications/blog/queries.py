@@ -103,7 +103,7 @@ def category_exists(conn: Conn, category_id: int) -> bool:
 
 def lock_category(conn: Conn, category_id: int) -> Row | None:
     return conn.execute(
-        "SELECT id, name, image_key FROM blog_categories WHERE id = %s FOR UPDATE", (category_id,)
+        "SELECT id, name, image_key, image_filename FROM blog_categories WHERE id = %s FOR UPDATE", (category_id,)
     ).fetchone()
 
 
@@ -113,6 +113,19 @@ def insert_category(conn: Conn, values: dict) -> Row:
 
 def update_category(conn: Conn, category_id: int, changes: dict) -> Row | None:
     return update_row(conn, "blog_categories", {**changes, "updated_at": NOW}, {"id": category_id}, CATEGORY_COLS)
+
+
+def contents(conn: Conn, category_id: int) -> tuple[int, int]:
+    """How many posts a category has, and how many comments they have."""
+    row = returned_row(conn.execute(
+        "SELECT count(DISTINCT p.id) AS posts, count(c.id) AS comments FROM blog_posts p "
+        "LEFT JOIN blog_comments c ON c.post_id = p.id WHERE p.category_id = %s", (category_id,)
+    ))
+    return row["posts"], row["comments"]
+
+
+def count_comments(conn: Conn, post_id: int) -> int:
+    return returned_row(conn.execute("SELECT count(*) AS n FROM blog_comments WHERE post_id = %s", (post_id,)))["n"]
 
 
 def delete_category(conn: Conn, category_id: int) -> None:
@@ -195,7 +208,7 @@ def post_exists(conn: Conn, post_id: int) -> bool:
 
 def lock_post(conn: Conn, post_id: int) -> Row | None:
     return conn.execute(
-        "SELECT is_published, category_id, pending_announcement, image_key FROM blog_posts WHERE id = %s FOR UPDATE",
+        "SELECT is_published, category_id, pending_announcement, image_key, image_filename FROM blog_posts WHERE id = %s FOR UPDATE",
         (post_id,),
     ).fetchone()
 
@@ -230,7 +243,9 @@ def claim_due_announcements(conn: Conn, now: datetime) -> list[Row]:
 
 def delete_post(conn: Conn, post_id: int) -> Row | None:
     return conn.execute(
-        "DELETE FROM blog_posts WHERE id = %s RETURNING id, title, image_key", (post_id,)
+        "DELETE FROM blog_posts p USING blog_categories c WHERE c.id = p.category_id AND p.id = %s "
+        f"RETURNING p.id, p.title, {PUBLIC_POSTS} AS is_public_now, p.image_key",
+        (post_id,),
     ).fetchone()
 
 

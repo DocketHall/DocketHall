@@ -16,7 +16,6 @@
  */
 
 import React from 'react';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api, formatSize } from '../../../core/api.js';
 import { announce } from '../../../core/announce.js';
 import { holdFocus } from '../../../core/holdFocus.js';
@@ -47,7 +46,6 @@ export default function BacklogItemDocs({ it, docs, loadAll, onAgendasChanged }:
               data-focus-group={`backlog-doc-${it.id}`}
               onClick={async (e) => {
                 const restore = holdFocus(e.currentTarget);
-                if (!(await confirmAction({ message: `Remove document "${d.title}"? The file cannot be recovered.`, confirmLabel: 'Remove', danger: true }))) return;
                 await api(`/api/agendas/backlog/${it.id}/documents/${d.id}`, { method: 'DELETE' });
                 await loadAll();
                 onAgendasChanged?.();

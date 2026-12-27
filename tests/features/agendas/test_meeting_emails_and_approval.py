@@ -24,6 +24,7 @@ from tests.support.agendas import COMING, HELD, finalize, make_agenda, patch_age
 from tests.support.complaints import staff
 from tests.support.mail import collect, to
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 from tests.support.website import subscribe
 
 DRAFTS = "In-Progress Agendas"
@@ -102,7 +103,7 @@ def test_minutes_are_approved_only_once_the_day_of_the_meeting_has_come(admin_cl
     monkeypatch.setattr("app.modules.agendas.editing.city_today", lambda conn: dt.date.fromisoformat(HELD))
     day = dt.date.fromisoformat(HELD) + dt.timedelta(days=days)
     agenda = make_agenda(admin_client, meeting_date=day.isoformat())["id"]
-    res = admin_client.patch(f"/api/agendas/{agenda}", json={"minutes_status": "approved"})
+    res = agree(admin_client, "PATCH", f"/api/agendas/{agenda}", json={"minutes_status": "approved"})
     if approved:
         assert ok(res)["minutes_status"] == "approved"
         return

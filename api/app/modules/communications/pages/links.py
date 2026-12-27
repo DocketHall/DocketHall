@@ -17,6 +17,7 @@
 from fastapi import HTTPException
 
 from ....web_addresses import web_address
+from ....ask_first import ask_to_delete
 from .models import QuickLinkIn, QuickLinkPatch
 from . import queries
 from ....db import pool
@@ -75,4 +76,5 @@ def remove_link(link_id: int) -> str:
         row = queries.delete_link(conn, link_id)
         if not row:
             raise HTTPException(status_code=404, detail="Quick link not found")
+        ask_to_delete(f"the quick link “{row['label']}”")
     return row["label"]

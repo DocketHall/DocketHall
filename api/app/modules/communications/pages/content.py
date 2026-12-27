@@ -17,6 +17,8 @@
 from fastapi import HTTPException, Response
 from psycopg.errors import UniqueViolation
 
+from ....announcements import STILL_PUBLIC
+from ....ask_first import ask_to_delete
 from .links import shown_link
 from .models import PageIn, PagePatch
 from .statement import fill_statement_tokens
@@ -123,4 +125,5 @@ def remove_page(page_id: int) -> str:
         row = queries.delete_page(conn, page_id)
         if not row:
             raise HTTPException(status_code=404, detail="Page not found")
+        ask_to_delete(f"the page “{row['title']}”", because=[STILL_PUBLIC if row["is_public"] else ""])
     return row["title"]

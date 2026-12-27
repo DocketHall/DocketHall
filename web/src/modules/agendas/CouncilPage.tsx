@@ -16,7 +16,6 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
 import { scrollBehavior } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
@@ -118,7 +117,6 @@ export default function CouncilPage({ me = null, onNavigate, staffView = false }
   };
 
   const removeFile = async (submission: Submission, doc: SubmissionDoc, restore: () => void) => {
-    if (!(await confirmAction(`Remove "${doc.filename}" from "${submission.title}"?`))) return;
     try {
       await api(`/api/agendas/council/submissions/${submission.id}/documents/${doc.id}`, { method: 'DELETE' });
       showToast(`Removed "${doc.filename}"`, 'ok');
@@ -137,7 +135,6 @@ export default function CouncilPage({ me = null, onNavigate, staffView = false }
   };
 
   const deleteSubmission = async (s: Submission, restore: () => void) => {
-    if (!(await confirmAction(`Delete pending submission "${s.title}"?`))) return;
     try {
       await api(`/api/agendas/council/submissions/${s.id}`, { method: 'DELETE' });
       if (editingId === s.id) resetForm();

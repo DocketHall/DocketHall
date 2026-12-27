@@ -129,7 +129,6 @@ describe('editing and comments', () => {
     mockApi.mockReset();
     mockApi.mockImplementation(async (path, opts) => handle(path, opts));
     routes = {};
-    window.confirm = vi.fn(() => true);
     agenda = {
       id: 10, title: 'Regular Meeting', body: 'City Council', meeting_date: '2099-01-05', meeting_time: '18:00',
       status: 'In-Progress Agendas', minutes_attendance: '', minutes_notes: '', minutes_status: 'draft',
@@ -156,15 +155,10 @@ describe('editing and comments', () => {
     expect(await screen.findByText(badge)).toBeInTheDocument();
   });
 
-  it('lists public comments and asks before deleting one', async () => {
+  it('lists public comments and deletes one', async () => {
     routes['GET /api/agendas/10/comments'] = () => [{ id: 5, author_name: 'Resident A', body: 'Please fix it', status: 'approved' }];
     await open();
     expect(await screen.findByText('Please fix it')).toBeInTheDocument();
-    window.confirm.mockReturnValue(false);
-    fireEvent.click(screen.getByRole('button', { name: /Delete comment by/ }));
-    await waitFor(() => expect(window.confirm).toHaveBeenCalled());
-    expect(sent('DELETE')).toEqual([]);
-    window.confirm.mockReturnValue(true);
     fireEvent.click(screen.getByRole('button', { name: /Delete comment by/ }));
     await waitFor(() => expect(sent('DELETE')[0][0]).toBe('/api/agendas/10/comments/5'));
   });
@@ -500,20 +494,15 @@ describe('running an agenda from its page', () => {
     it.each([
       ['Revert to Assembled Agenda (june.pdf)', 'packet-pdf', { has_uploaded_packet: true, uploaded_packet_name: 'june.pdf' }, 'Reverted to assembled agenda packet.'],
       ['Revert to Generated Minutes (june.pdf)', 'minutes-pdf', { has_uploaded_minutes: true, uploaded_minutes_name: 'june.pdf' }, 'Reverted to generated minutes PDF.'],
-    ])('removes the uploaded file only after confirmation: %s', async (name, path, fields, done) => {
+    ])('removes the uploaded file: %s', async (name, path, fields, done) => {
       Object.assign(agenda, fields);
       routes[`DELETE ${PAGE}/${path}`] = new ApiError('Only an administrator can do this', 409);
       await open();
       fireEvent.click(more(name));
-      await answer('Cancel');
-      expect(apiCalls(mockApi, 'DELETE', `${PAGE}/${path}`)).toHaveLength(0);
-      fireEvent.click(more(name));
-      await answer('Remove');
       expect(await screen.findByRole('alert')).toHaveTextContent('Only an administrator can do this');
       expect(screen.queryByText(done)).not.toBeInTheDocument();
       routes[`DELETE ${PAGE}/${path}`] = {};
       fireEvent.click(more(name));
-      await answer('Remove');
       expect(await screen.findByText(done)).toBeInTheDocument();
     });
 
@@ -613,10 +602,6 @@ describe('running an agenda from its page', () => {
       expect(await screen.findByText('Caption file uploaded.')).toBeInTheDocument();
       expect(screen.getByText(/Current file: june\.vtt/)).toBeInTheDocument();
       fireEvent.click(button('Remove caption file'));
-      await answer('Cancel');
-      expect(apiCalls(mockApi, 'DELETE', `${PAGE}/captions`)).toHaveLength(0);
-      fireEvent.click(button('Remove caption file'));
-      await answer('Remove Caption File');
       expect(await screen.findByText('Caption file removed.')).toBeInTheDocument();
       expect(screen.queryByText(/Current file/)).not.toBeInTheDocument();
     });
@@ -654,7 +639,6 @@ describe('running an agenda from its page', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Hide comment by Sam' }));
       expect(await screen.findByText('Comment not found')).toBeInTheDocument();
       fireEvent.click(button('Delete comment by Sam'));
-      await answer('Delete Comment');
       expect(await screen.findByText('Not available in the demo')).toBeInTheDocument();
       expect(screen.getByText('Please pave it')).toBeInTheDocument();
     });

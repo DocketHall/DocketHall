@@ -21,6 +21,8 @@ from datetime import datetime
 from fastapi import HTTPException
 
 from ....web_addresses import web_address
+from ....announcements import STILL_PUBLIC
+from ....ask_first import ask_to_delete, goes_too
 from . import queries
 from .attachments import ALT_REQUIRED, is_picture, uploaded_url
 from .listings import shown_notice
@@ -159,6 +161,7 @@ def edit_notice(notice_id: int, body: NoticePatch, user: dict) -> dict:
         if _goes_public(prev, row):
             ask_to_publish(conn, row)
         if drop_file:
+            ask_to_delete(f"the file {prev['attachment_filename']}")
             mark_companion_stale_if_changed(conn, "notice", notice_id, "removed")
             originals = forget_originals(conn, "notice", [notice_id])
         if row["is_published"] and not prev["is_published"]:
@@ -172,9 +175,11 @@ def edit_notice(notice_id: int, body: NoticePatch, user: dict) -> dict:
 def remove_notice(notice_id: int) -> str:
     """Remove a notice with its attachment. Returns its title."""
     with pool.connection() as conn:
+        answers = queries.count_responses(conn, notice_id)
         row = queries.delete_notice(conn, notice_id)
         if not row:
             raise HTTPException(status_code=404, detail="Notice not found")
+        ask_to_delete(f"“{row['title']}”", because=[STILL_PUBLIC if row["is_public_now"] else "", goes_too((answers, "response"))])
         originals = forget_originals(conn, "notice", [notice_id])
     remove_unused_files([row["attachment_key"], *originals])
     return row["title"]

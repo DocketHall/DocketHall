@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from psycopg import sql
 
 from ...file_use import remove_unused_files
+from ...ask_first import ask_to_delete, ask_to_replace
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...db import pool
@@ -136,13 +137,16 @@ def _upload_standalone_agenda_pdf(
         old_key = ""
         with pool.connection() as conn, conn.transaction():
             row = conn.execute(
-                sql.SQL("SELECT {} AS object_key, minutes_status FROM agendas WHERE id = %s FOR UPDATE").format(sql.Identifier(key_col)),
+                sql.SQL("SELECT {} AS object_key, {} AS name, minutes_status FROM agendas WHERE id = %s FOR UPDATE").format(
+                    sql.Identifier(key_col), sql.Identifier(name_col)
+                ),
                 (agenda_id,),
             ).fetchone()
             if not row:
                 raise HTTPException(status_code=404, detail="Agenda not found")
             _require_replaceable(conn, row, user, kind, "replaced")
             old_key = row["object_key"] or ""
+            ask_to_replace(row["name"] if old_key else "", orig_name)
             conn.execute(
                 sql.SQL(
                     "UPDATE agendas SET {} = %s, {} = %s, {} = %s, updated_at = now() WHERE id = %s"
@@ -173,13 +177,17 @@ def _clear_standalone_agenda_pdf(
     text_col = cfg["text_col"]
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
-            sql.SQL("SELECT {} AS object_key, status, finalized_at, minutes_status FROM agendas WHERE id = %s FOR UPDATE").format(sql.Identifier(key_col)),
+            sql.SQL("SELECT {} AS object_key, {} AS name, status, finalized_at, minutes_status FROM agendas WHERE id = %s FOR UPDATE").format(
+                sql.Identifier(key_col), sql.Identifier(name_col)
+            ),
             (agenda_id,),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Agenda not found")
         _require_replaceable(conn, row, user, kind, "reverted")
         old_key = row["object_key"] or ""
+        if old_key:
+            ask_to_delete(f"the uploaded PDF {row['name']}", because=["The one DocketHall makes is used instead."])
         conn.execute(
             sql.SQL(
                 "UPDATE agendas SET {} = '', {} = '', {} = '', updated_at = now() WHERE id = %s"

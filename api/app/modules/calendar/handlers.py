@@ -19,14 +19,13 @@ from __future__ import annotations
 
 
 from ...dates import long_date, parse_date, parse_optional_date
-from ... import audit
 from ...auth import config as auth_config
 from ...auth.roles import has_permission
 from ...civic_time import city_today
 from ...tool_call import ToolCall, ToolResult
 from .coming_up import meetings_and_events, next_meeting
-from .editing import rental_warning
-from .queries import delete_event, insert_event, update_event
+from .editing import delete_event, rental_warning
+from .queries import insert_event, update_event
 
 
 def create_calendar_event_tool(call: ToolCall) -> ToolResult:
@@ -81,10 +80,7 @@ def delete_calendar_event_tool(call: ToolCall) -> ToolResult:
     if auth_config.is_demo_mode():
         return {"ok": False, "error": "Deleting calendar events is disabled in demo mode"}, None
     eid = int(args["event_id"])
-    title = delete_event(conn, eid)
-    if title is None:
-        return {"ok": False, "error": f"Calendar event #{eid} not found"}, None
-    audit.record_audit(username, "calendar.event_deleted", "calendar_events", eid, f"Deleted calendar event '{title}' via AI assistant", conn=conn)
+    title = delete_event(conn, eid, username)
     return (
         {"ok": True, "deleted_event_id": eid},
         {"tool": name, "summary": f"Deleted calendar event '{title}'", "route": "/app/calendar-manage"},

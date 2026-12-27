@@ -20,7 +20,7 @@ import json
 
 import pytest
 
-from tests.support.assistant import done, refused, sql
+from tests.support.assistant import agreed, done, refused, sql
 
 pytestmark = pytest.mark.usefixtures("admin_client")
 
@@ -45,7 +45,7 @@ def test_calendar_events_can_be_changed_and_deleted():
     assert "No fields" in refused("update_calendar_event", event_id=event)
     assert [e["title"] for e in done("list_calendar_events", query="parade", from_date="2027-07-05")["events"]] == ["Big parade"]
     assert done("list_calendar_events", from_date="2027-07-06")["events"] == []
-    done("delete_calendar_event", event_id=event)
+    agreed("delete_calendar_event", event_id=event)
     assert audited("calendar.event_deleted") == [(str(event),)]
     assert "not found" in refused("delete_calendar_event", event_id=event)
     assert "not found" in refused("update_calendar_event", event_id=event, title="x")

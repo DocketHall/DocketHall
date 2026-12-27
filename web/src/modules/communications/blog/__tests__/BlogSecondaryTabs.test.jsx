@@ -57,15 +57,10 @@ describe('BlogCategoriesTab', () => {
     expect(props.startEditCategory).toHaveBeenCalledWith(NEWS);
   });
 
-  it('deletes a category only after the question is answered yes', async () => {
+  it('deletes a category, which the server asks about', async () => {
     vi.mocked(api).mockResolvedValue({});
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     const props = categoryProps();
     render(<BlogCategoriesTab {...props} />);
-    fireEvent.click(rowAction('Delete category City News'));
-    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
-    expect(api).not.toHaveBeenCalled();
-    confirm.mockReturnValue(true);
     fireEvent.click(rowAction('Delete category City News'));
     await waitFor(() => expect(props.loadCategories).toHaveBeenCalled());
     expect(api).toHaveBeenCalledWith('/api/blog/categories/2', { method: 'DELETE' });

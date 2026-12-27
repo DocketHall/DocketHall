@@ -207,7 +207,7 @@ def test_a_visit_needs_a_known_outcome_and_can_be_deleted(admin_client, case):
     visit = ok(admin_client.post(f"{case}/reinspections", json={"outcome": "scheduled"}), 201)["reinspections"][0]
     assert visit["inspect_date"] == day(0)
     assert ok(agree(admin_client, "DELETE", f"{case}/reinspections/{visit['id']}"))["reinspections"] == []
-    ok(admin_client.delete(f"{case}/reinspections/{visit['id']}"))
+    ok(agree(admin_client, "DELETE", f"{case}/reinspections/{visit['id']}"))
     assert audits("complaints.reinspection_deleted") == [
         ("admin", "complaints.reinspection_deleted", "complaint_reinspections", str(visit["id"]))]
 

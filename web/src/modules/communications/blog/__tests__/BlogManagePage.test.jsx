@@ -66,15 +66,9 @@ describe('BlogManagePage', () => {
     });
   });
 
-  it('asks before a post is taken off the public site', async () => {
+  it('takes a post off the public site at once, because Publish puts it back', async () => {
     show();
     fireEvent.click(await findRowAction('Unpublish post Trail update'));
-    const dialog = within(await screen.findByRole('dialog', { name: 'Unpublish "Trail update"?' }));
-    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(writes()).toHaveLength(0);
-    fireEvent.click(await findRowAction('Unpublish post Trail update'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Unpublish' }));
     await waitFor(() => expect(writes().map(([, o]) => JSON.parse(o.body))).toEqual([{ is_published: false }]));
   });
 
@@ -153,9 +147,9 @@ describe('BlogManagePage', () => {
   it('closes the editor of a post that is deleted', async () => {
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit post Trail update' }));
-    fireEvent.click(await findRowAction('Delete post Trail update'));
+    const remove = await findRowAction('Delete post Trail update');
     listed = [];
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' }));
+    fireEvent.click(remove);
     expect(await screen.findByRole('button', { name: '+ New Post' })).toBeInTheDocument();
     expect(location.pathname).toBe('/app/blog-manage');
   });
@@ -194,11 +188,9 @@ describe('BlogManagePage', () => {
     expect(await screen.findByRole('button', { name: 'Edit post Trail update' })).toBeInTheDocument();
   });
 
-  it('asks before deleting a comment', async () => {
+  it('deletes a comment, which the server asks about', async () => {
     show({ initialTab: 'comments' });
     fireEvent.click(await findRowAction('Delete comment by Pat'));
-    const dialog = await screen.findByRole('dialog');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(writes()).toHaveLength(0);
+    await waitFor(() => expect(writes().map(([path, o]) => `${o.method} ${path}`)).toEqual([`DELETE /api/blog/comments/${comment.id}`]));
   });
 });

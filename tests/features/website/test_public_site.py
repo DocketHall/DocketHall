@@ -26,6 +26,7 @@ from datetime import datetime, UTC
 from unittest.mock import patch
 
 from app.modules.communications.pages import content, routes
+from tests.support.questions import agree
 from tests.support.rows import row
 
 
@@ -140,7 +141,7 @@ def test_directory_locations_crud_and_public(admin_client, anon_client):
     assert patched.status_code == 200
     assert patched.json()["hours"] == "Daily 6am-9pm"
 
-    assert admin_client.delete(f"/api/directory/locations/{loc_id}").status_code == 200
+    assert agree(admin_client, "DELETE", f"/api/directory/locations/{loc_id}").status_code == 200
 
 
 class PublicSiteTests(unittest.TestCase):

@@ -19,7 +19,7 @@
 import pytest
 
 from tests.support.agendas import finalize, get_agenda, make_agenda
-from tests.support.assistant import ADMIN, done, plain, refused, sql, staff, while_uncommitted
+from tests.support.assistant import ADMIN, agreed, done, plain, refused, sql, staff, while_uncommitted
 from tests.support.payments import make_permit
 
 
@@ -61,7 +61,7 @@ def test_a_draft_agenda_can_be_changed(admin_client, permit, proposal):
     aid, (first, second, third) = agenda["id"], (i["id"] for i in agenda["items"])
     assert "must be different" in refused("merge_agenda_items", agenda_id=aid, keep_item_id=first, remove_item_id=first, title="x")
     done("merge_agenda_items", agenda_id=aid, keep_item_id=first, remove_item_id=second, title="Both", fiscal_impact="$5")
-    done("delete_agenda_item", agenda_id=aid, item_id=third)
+    agreed("delete_agenda_item", agenda_id=aid, item_id=third)
     assert "not found" in refused("delete_agenda_item", agenda_id=aid, item_id=third)
     done("push_permit_to_agenda", agenda_id=aid, permit_number=permit["permit_number"])
     done("decide_council_submission", submission_id=proposal, decision="accept", agenda_id=aid)

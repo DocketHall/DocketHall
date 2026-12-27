@@ -4,6 +4,7 @@ import pytest
 
 from tests.support.agendas import finalize, get_agenda, make_agenda
 from tests.support.payments import ok
+from tests.support.questions import agree
 
 
 def titles(client, agenda):
@@ -47,7 +48,7 @@ def test_an_item_goes_to_the_end_of_the_other_meeting_with_its_files(admin_clien
     assert titles(admin_client, meeting) == (["A", "B", "C"] if copy else ["A", "C"])
     arrived = get_agenda(admin_client, target["id"])["items"][-1]
     if copy:  # deleting the original leaves the copy whole
-        assert admin_client.delete(f"/api/agendas/{meeting['id']}/items/{item['id']}").status_code == 200
+        assert agree(admin_client, "DELETE", f"/api/agendas/{meeting['id']}/items/{item['id']}").status_code == 200
     file = admin_client.get(f"/api/agendas/{target['id']}/documents/{arrived['documents'][0]['id']}/download")
     assert file.status_code == 200 and file.content == b"The plan"
 

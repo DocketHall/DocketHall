@@ -27,6 +27,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response, StreamingResponse
 
 from ...file_use import remove_unused_files
+from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...dates import in_words, passed_date
@@ -334,6 +335,7 @@ def delete_document(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
+        ask_to_delete(f"the document “{row['title'] or row['filename']}”")
         renumber_docs(conn, item_id)
         touch_agenda(conn, agenda_id)
         record_audit(

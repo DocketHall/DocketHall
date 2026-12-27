@@ -18,6 +18,7 @@
 import pytest
 
 from tests.support.payments import ok, uid
+from tests.support.questions import agree
 from tests.support.website import picture
 
 CATEGORY = {"name": "Parks", "description": "Trails", "header_text": "Hello", "comment_policy": "open", "allow_subscriptions": True,
@@ -58,7 +59,7 @@ def test_each_field_can_be_changed_without_touching_the_others(admin_client, pat
         changed = ok(admin_client.patch(url, json={field: now[field]}))
         assert {name: changed[name] for name in body} == now, field
     assert admin_client.patch(f"/api/{path}/999999", json={}).status_code == 404
-    assert ok(admin_client.delete(url)) == {"deleted": True, "id": made["id"]}
+    assert ok(agree(admin_client, "DELETE", url)) == {"deleted": True, "id": made["id"]}
     assert admin_client.delete(url).status_code == 404
 
 
@@ -112,12 +113,12 @@ def test_a_picture_description_goes_with_its_picture(admin_client):
     url = f"/api/blog/posts/{ok(admin_client.post('/api/blog/posts', json=post), 201)['id']}/image"
 
     def upload(**data):
-        saved = ok(admin_client.post(url, files={"file": ("p.png", picture(), "image/png")}, data=data))
+        saved = ok(agree(admin_client, "POST", url, files={"file": ("p.png", picture(), "image/png")}, data=data))
         return saved["image_alt"], saved["image_decorative"]
 
     assert upload() == ("A tree", False)  # what was typed before the first picture is about that picture
     assert upload() == ("", False)
     assert upload(image_alt=" A hill ") == ("A hill", False)
     assert upload(image_decorative="true") == ("", True)
-    removed = ok(admin_client.delete(url))
+    removed = ok(agree(admin_client, "DELETE", url))
     assert (removed["has_image"], removed["image_decorative"]) == (False, False)

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from fastapi import HTTPException, Response
 
+from ....ask_first import ask_to_delete
 from . import queries
 from .rules import COMMENT_STATUSES
 from ....db import pool
@@ -73,4 +74,5 @@ def remove(comment_id: int) -> str:
         row = queries.delete_comment(conn, comment_id)
         if not row:
             raise HTTPException(status_code=404, detail="Comment not found")
+        ask_to_delete(f"the comment by {row['author_name'] or 'this resident'}")
     return row["author_name"]

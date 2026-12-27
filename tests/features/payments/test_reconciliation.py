@@ -22,6 +22,8 @@ import uuid
 import pytest
 from app.db import pool
 
+from tests.support.questions import agree
+
 
 def _uid() -> str:
     return uuid.uuid4().hex[:8].upper()
@@ -51,7 +53,7 @@ def test_public_share_card_and_gl_reconciliation(admin_client):
         assert r_share.status_code == 200
         assert "Share Card Notice" in r_share.text
     finally:
-        admin_client.delete(f"/api/notices/{nid}")
+        agree(admin_client, "DELETE", f"/api/notices/{nid}")
 
     r_rec = admin_client.get("/api/payments/reconciliation", params={"bill_type": "permit"})
     assert r_rec.status_code == 200

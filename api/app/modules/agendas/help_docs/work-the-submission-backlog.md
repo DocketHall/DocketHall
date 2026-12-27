@@ -26,7 +26,7 @@ Have the agenda you want to fill. You can also create one while accepting a prop
 3. Select **Accept & Add**, or select **Decline**. You can write a reason, which is sent to the person who proposed it.
 4. For your own follow-up, select **+ Add Todo Item**. Fill in **Title**, and set **Due / Pop-Up Date**, **Recurrence**, **Target Body** or **Folder** as needed.
 5. Select **Add to Backlog**.
-6. To place a backlog item, choose an agenda in its **Add to Agenda…** list and confirm.
+6. To place a backlog item, choose an agenda in its **Add to Agenda…** list and select **Add**.
 7. Select **Mark Done** when nothing more is needed.
 
 You can also make a follow-up from an agenda item with **Create Todo**. To enter a proposal yourself, select **+ Submit Proposal**; **Back to Proposals** returns you to the list.

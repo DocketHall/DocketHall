@@ -16,7 +16,6 @@
  */
 
 import React from 'react';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import { api } from '../../../core/api.js';
 import RowActions from '../../../core/RowActions.jsx';
@@ -88,7 +87,6 @@ export default function BlogCategoryList({
                     className="btn sm danger"
                     aria-label={`Delete category ${c.name}`}
                     onClick={async () => {
-                      if (!(await confirmAction(`Delete category "${c.name}" and all of its posts and comments?`))) return;
                       await api(`/api/blog/categories/${c.id}`, { method: 'DELETE' });
                       closeDeletedCategory(c.id);
                       await Promise.all([loadCategories(), loadPosts(), loadComments()]);

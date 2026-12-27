@@ -206,7 +206,7 @@ def test_agenda_minutes_and_pdf_export(admin_client):
     compliance = admin_client.get(f"/api/agendas/{ag_id}/minutes.pdf/compliance")
     assert compliance.status_code == 200, compliance.text
 
-    admin_client.delete(f"/api/agendas/{ag_id}")
+    agree(admin_client, "DELETE", f"/api/agendas/{ag_id}")
 
 
 def test_permit_certificate_of_occupancy_and_foia_fulfillment_upload(anon_client, applicant_client, admin_client):
@@ -316,7 +316,7 @@ def test_uploaded_standalone_agenda_packet_pdf(admin_client, anon_client):
     assert pub_pdf.content == sample_pdf
 
     # Reverting restores assembled PDF generation
-    rev = admin_client.delete(f"/api/agendas/{aid}/packet-pdf")
+    rev = agree(admin_client, "DELETE", f"/api/agendas/{aid}/packet-pdf")
     assert rev.status_code == 200
     assert rev.json()["has_uploaded_packet"] is False
     assembled = admin_client.get(f"/api/agendas/{aid}/packet.pdf")
@@ -369,14 +369,14 @@ def test_uploaded_standalone_minutes_pdf(admin_client, anon_client):
     assert staff_pdf.content == sample_pdf
 
     # Approve minutes before verifying public access to uploaded minutes.pdf
-    appr = admin_client.patch(f"/api/agendas/{aid}", json={"minutes_status": "approved"})
+    appr = agree(admin_client, "PATCH", f"/api/agendas/{aid}", json={"minutes_status": "approved"})
     assert appr.status_code == 200
     pub_pdf = anon_client.get(f"/api/agendas/public/{aid}/minutes.pdf")
     assert pub_pdf.status_code == 200
     assert pub_pdf.content == sample_pdf
 
     # Reverting restores generated minutes PDF
-    rev = admin_client.delete(f"/api/agendas/{aid}/minutes-pdf")
+    rev = agree(admin_client, "DELETE", f"/api/agendas/{aid}/minutes-pdf")
     assert rev.status_code == 200
     assert rev.json()["has_uploaded_minutes"] is False
     generated = admin_client.get(f"/api/agendas/{aid}/minutes.pdf")
@@ -481,7 +481,7 @@ def test_search_uploaded_agenda_pdf_public_and_ai(anon_client, admin_client):
     assert not any(a["id"] == aid for a in pub_ai_draft["agendas"])
 
     # Finalize agenda -> both public search and public AI CAN see it
-    fin = admin_client.patch(f"/api/agendas/{aid}", json={"status": "Finalized Agendas", "minutes_status": "approved"})
+    fin = agree(admin_client, "PATCH", f"/api/agendas/{aid}", json={"status": "Finalized Agendas", "minutes_status": "approved"})
     assert fin.status_code == 200, fin.text
 
     pub_search = anon_client.get(f"/api/public/search?q={token}")
@@ -495,7 +495,7 @@ def test_search_uploaded_agenda_pdf_public_and_ai(anon_client, admin_client):
     assert any(a["id"] == aid and token.lower() in a["packet_excerpt"].lower() for a in pub_ai["agendas"])
 
     # Revert packet PDF -> cleared text should no longer match
-    rev = admin_client.delete(f"/api/agendas/{aid}/packet-pdf")
+    rev = agree(admin_client, "DELETE", f"/api/agendas/{aid}/packet-pdf")
     assert rev.status_code == 200
     pub_after = anon_client.get(f"/api/public/search?q={token}")
     assert not any(r.get("id") == aid and r.get("module_id") == "agendas" for r in pub_after.json()["results"])
@@ -551,7 +551,7 @@ def test_finalized_agenda_pdf_caching_and_invalidation(admin_client, anon_client
     assert it.status_code == 201, it.text
     item_id = it.json()["items"][-1]["id"]
 
-    fin = admin_client.patch(f"/api/agendas/{aid}", json={"status": "Finalized Agendas", "minutes_status": "approved"})
+    fin = agree(admin_client, "PATCH", f"/api/agendas/{aid}", json={"status": "Finalized Agendas", "minutes_status": "approved"})
     assert fin.status_code == 200, fin.text
 
     # Pre-generate & cache summary, full packet, and minutes PDFs

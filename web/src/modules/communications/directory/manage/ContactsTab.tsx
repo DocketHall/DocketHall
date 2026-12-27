@@ -15,7 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction } from '../../../../core/ConfirmDialog.jsx';
 import DataTable from '../../../../core/DataTable.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
 import { api } from '../../../../core/api.js';
@@ -127,7 +126,6 @@ export default function ContactsTab({ vm }: { vm: DirectoryVm }) {
                         className="btn sm danger"
                         aria-label={`Delete contact ${c.name}`}
                         onClick={async () => {
-                          if (!(await confirmAction(`Delete "${c.name}"?`))) return;
                           await api(`/api/directory/contacts/${c.id}`, { method: 'DELETE' });
                           await loadAll();
                         }}

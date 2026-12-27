@@ -15,7 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api, formatTime, formatDateOnly } from '../../core/api.js';
 import { announce } from '../../core/announce.js';
 import { holdFocus } from '../../core/holdFocus.js';
@@ -54,7 +53,6 @@ export default function EventRow({ ev, editingEvId, openEvent, closeEvent, loadA
             data-focus-group="event-remove"
             onClick={async (e) => {
               const restore = holdFocus(e.currentTarget);
-              if (!(await confirmAction(`Delete "${ev.title}" from the calendar?`))) return;
               await api(`/api/calendar/events/${ev.id}`, { method: 'DELETE' });
               if (editingEvId === ev.id) closeEvent();
               await loadAll();

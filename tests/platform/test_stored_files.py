@@ -292,7 +292,7 @@ def test_deleting_a_record_removes_a_file_added_at_the_same_moment(admin_client)
     record = KINDS["record"].parent(admin_client)
     store("records/late.pdf", PDF)
     res, = while_changing("INSERT INTO repository_files (document_id, filename, object_key) VALUES (%s, 'late.pdf', 'records/late.pdf')",
-                          (record,), lambda: admin_client.delete(f"/api/records/{record}"))
+                          (record,), lambda: agree(admin_client, "DELETE", f"/api/records/{record}"))
     assert res.status_code == 200
     assert "records/late.pdf" not in stored()
 
@@ -301,7 +301,7 @@ def test_deleting_a_blog_category_removes_a_picture_added_at_the_same_moment(adm
     category = ok(admin_client.post("/api/blog/categories", json=_category(admin_client)), 201)["id"]
     store("blog/late.png", picture())
     res, = while_changing("UPDATE blog_categories SET image_key = 'blog/late.png' WHERE id = %s",
-                          (category,), lambda: admin_client.delete(f"/api/blog/categories/{category}"))
+                          (category,), lambda: agree(admin_client, "DELETE", f"/api/blog/categories/{category}"))
     assert res.status_code == 200
     assert "blog/late.png" not in stored()
 

@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, Query, Response
 
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
+from ...db import pool
 from ...paging import cut_page
 from ...registry import require_public_card_enabled
 from . import editing
@@ -89,5 +90,6 @@ def update_calendar_event(ev_id: int, body: CalendarEventPatch, user: dict = Dep
 def delete_calendar_event(ev_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Deleting calendar events")
     # audit-exempt: editing.delete_event calls record_audit()
-    editing.delete_event(ev_id, user["username"])
+    with pool.connection() as conn:
+        editing.delete_event(conn, ev_id, user["username"])
     return {"deleted": True, "id": ev_id}

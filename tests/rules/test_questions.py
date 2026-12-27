@@ -62,3 +62,15 @@ def test_screens_do_not_read_the_words_of_a_refusal_to_decide_what_to_ask():
         if "__tests__" not in p.parts and pattern.search(p.read_text(encoding="utf-8"))
     }
     assert found - {"core/toast.tsx", "core/ReauthDialog.tsx"} == _READS_WORDING, "Have the server ask with ask_first() instead."
+
+
+# The other screens ask before a delete themselves. In these modules the server does, so the assistant asks the same.
+_SERVER_ASKS_BEFORE_DELETES = ("agendas", "calendar", "communications", "complaints", "records")
+
+
+def test_a_screen_does_not_repeat_the_question_the_server_asks_before_a_delete():
+    found = {
+        str(p.relative_to(WEB)) for module in _SERVER_ASKS_BEFORE_DELETES for p in (WEB / "modules" / module).rglob("*.ts*")
+        if "__tests__" not in p.parts and "method: 'DELETE'" in (text := p.read_text(encoding="utf-8")) and "confirmAction(" in text
+    }
+    assert not found, "ask_to_delete() on the server asks. Remove confirmAction() here."

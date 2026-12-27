@@ -15,7 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction } from '../../../../core/ConfirmDialog.jsx';
 import DataTable from '../../../../core/DataTable.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
 import { api } from '../../../../core/api.js';
@@ -172,7 +171,6 @@ export default function LocationsTab({ vm }: { vm: DirectoryVm }) {
                         className="btn sm danger"
                         aria-label={`Delete location ${loc.name}`}
                         onClick={async () => {
-                          if (!(await confirmAction(`Delete location "${loc.name}"?`))) return;
                           await api(`/api/directory/locations/${loc.id}`, { method: 'DELETE' });
                           await loadAll();
                         }}

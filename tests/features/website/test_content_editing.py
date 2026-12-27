@@ -23,6 +23,8 @@ from unittest.mock import patch
 
 import pytest
 
+from tests.support.questions import agree
+
 _PNG_1X1 = (
     b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
     b"\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\x9cc\xf8\xcf\xc0\xf0\x1f\x00\x05\x00\x01\xff\x89\x99=\x1d"
@@ -87,9 +89,9 @@ def test_forms_and_pages_third_same_day_slug_collision(admin_client):
         assert "Email" in header
     finally:
         for fid in form_ids:
-            admin_client.delete(f"/api/forms/{fid}")
+            agree(admin_client, "DELETE", f"/api/forms/{fid}")
         for pid in page_ids:
-            admin_client.delete(f"/api/pages/{pid}")
+            agree(admin_client, "DELETE", f"/api/pages/{pid}")
 
 
 def test_legal_and_accessibility_templates_seed_idempotently(admin_client, anon_client):

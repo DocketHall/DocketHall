@@ -24,7 +24,7 @@ from fastapi.responses import RedirectResponse, Response
 
 from ... import tenancy
 from ...file_use import remove_unused_files
-from ...ask_first import ask_first, ask_to_delete
+from ...ask_first import ask_to_delete, ask_to_replace
 from ...audit import record_audit
 from ...db import pool
 from ...env import settings as env_settings
@@ -201,11 +201,10 @@ def _replace_request_file(req_id: int, object_key: str, filename: str) -> tuple[
         locked = lock_request(conn, req_id)
         if not locked:
             raise HTTPException(status_code=404, detail="Records request not found")
-        if locked["fulfillment_object_key"]:
-            ask_first(
-                "replace_answer", f"Replace {locked['fulfillment_filename']} with {filename}?", button="Replace", danger=True,
-                because="The earlier file is deleted. This cannot be undone. The requester is not emailed about the new one.",
-            )
+        ask_to_replace(
+            locked["fulfillment_filename"] if locked["fulfillment_object_key"] else "", filename,
+            because="The requester is not emailed about the new one.",
+        )
         row = save_request_file(conn, req_id, object_key, filename)
         # A first file for a request already answered is news too. A replacement is not.
         first_file = row["status"] in ("ready", "fulfilled") and not locked["fulfillment_object_key"]

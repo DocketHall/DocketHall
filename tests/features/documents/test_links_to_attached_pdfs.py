@@ -8,6 +8,7 @@ import pytest
 from app.storage import document_bucket, document_storage
 from tests.support.agendas import finalize, make_agenda, patch_agenda
 from tests.support.payments import ok, sql, uid
+from tests.support.questions import agree
 
 SITE = "https://city.example.com"
 CHECKLIST = {"numbers_dates_checked": True, "headings_tables_order_checked": True, "alt_text_checked": True}
@@ -128,7 +129,7 @@ def test_links_in_a_saved_packet_stop_working_when_the_public_may_not_see_them(m
 def test_a_replaced_attachment_gets_a_new_link_and_the_old_one_stops(meeting, admin_client, anon_client):
     agenda, _files, ids = meeting
     patch_agenda(admin_client, agenda["id"], status="In-Progress Agendas")
-    ok(admin_client.delete(f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}/documents/{ids['Budget']}"))
+    ok(agree(admin_client, "DELETE", f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}/documents/{ids['Budget']}"))
     newer = pdf("Revised budget", 2)
     new_id = attach(admin_client, agenda, "Revised budget", newer)
     finalize(admin_client, agenda["id"])

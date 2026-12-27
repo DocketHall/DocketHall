@@ -15,7 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction } from '../../../../core/ConfirmDialog.jsx';
 import { api, formatDate, formatDateOnly } from '../../../../core/api.js';
 import { announce } from '../../../../core/announce.js';
 import { holdFocus } from '../../../../core/holdFocus.js';
@@ -76,11 +75,6 @@ export default function PostRow({ n, startEdit, openResponses, loadItems }: Post
             data-focus-key={`notice-publish-${n.id}`}
             onClick={async (e) => {
               const restore = holdFocus(e.currentTarget);
-              if (n.is_published && !(await confirmAction({
-                title: `Unpublish "${n.title}"?`,
-                message: 'Residents can no longer see it until you publish it again.',
-                confirmLabel: 'Unpublish',
-              }))) return;
               await api(`/api/notices/${n.id}`, {
                 method: 'PATCH',
                 body: JSON.stringify({ is_published: !n.is_published }),
@@ -99,7 +93,6 @@ export default function PostRow({ n, startEdit, openResponses, loadItems }: Post
             data-focus-group="notice-delete"
             onClick={async (e) => {
               const restore = holdFocus(e.currentTarget);
-              if (!(await confirmAction(`Delete "${n.title}"?`))) return;
               await api(`/api/notices/${n.id}`, { method: 'DELETE' });
               await loadItems();
               announce(`Deleted ${n.title}`);

@@ -86,8 +86,10 @@ export default function useClerkActions({
   const compileDraft = async () => {
     const unsaved = items.filter((it) => dirtyIds.includes(String(it.id))).map((it) => it.position);
     if (unsaved.length && !(await confirmAction({
-      message: `Item(s) ${unsaved.join(', ')} have unsaved votes or notes that will not be in the draft and will be lost when you leave this page. Continue?`,
-      confirmLabel: 'Continue Without Saving',
+      title: 'Make the draft without the unsaved votes and notes?',
+      message: `Not saved yet: ${unsaved.length === 1 ? 'item' : 'items'} ${unsaved.join(', ')}. They will not be in the draft, and they are lost when you leave this page.`,
+      confirmLabel: 'Make Draft Without Them',
+      danger: true,
     }))) return;
     const restore = holdFocus();
     setWorking(true);

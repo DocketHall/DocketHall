@@ -17,7 +17,6 @@
 
 import React from 'react';
 import { api } from '../../../core/api.js';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { announce } from '../../../core/announce.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -151,7 +150,6 @@ export default function MeetingDetailsForm({
                 <div className="gap-above-sm">
                   Current file: {agenda.media_captions_name}{' '}
                   <button type="button" className="btn sm" onClick={async () => {
-                    if (!(await confirmAction({ message: `Remove the caption file "${agenda.media_captions_name}"? Viewers will no longer have these captions.`, confirmLabel: 'Remove Caption File', danger: true }))) return;
                     await changeCaptions({ method: 'DELETE' }, 'Caption file removed');
                   }}>Remove caption file</button>
                 </div>

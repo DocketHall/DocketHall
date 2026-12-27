@@ -15,7 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api, formatDate } from '../../../core/api.js';
 import RowActions from '../../../core/RowActions.jsx';
 import { POLICY_LABELS, STATUS_BADGE } from './blogFields.js';
@@ -86,11 +85,6 @@ export default function BlogPostRow({ p, startEditPost, closeDeletedPost, loadPo
             className="btn sm"
             aria-label={`${p.is_published ? 'Unpublish' : 'Publish'} post ${p.title}`}
             onClick={async () => {
-              if (p.is_published && !(await confirmAction({
-                title: `Unpublish "${p.title}"?`,
-                message: 'Residents can no longer see it until you publish it again.',
-                confirmLabel: 'Unpublish',
-              }))) return;
               await api(`/api/blog/posts/${p.id}`, {
                 method: 'PATCH',
                 body: JSON.stringify({ is_published: !p.is_published }),
@@ -105,7 +99,6 @@ export default function BlogPostRow({ p, startEditPost, closeDeletedPost, loadPo
             className="btn sm danger"
             aria-label={`Delete post ${p.title}`}
             onClick={async () => {
-              if (!(await confirmAction(`Delete post "${p.title}"?`))) return;
               await api(`/api/blog/posts/${p.id}`, { method: 'DELETE' });
               closeDeletedPost(p.id);
               await Promise.all([loadPosts(), loadCategories()]);

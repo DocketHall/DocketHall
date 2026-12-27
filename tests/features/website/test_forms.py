@@ -25,6 +25,7 @@ from unittest.mock import MagicMock, patch
 from app.modules.communications.forms import FormSubmitIn, answering, definitions, questions, routes, submissions
 from fastapi import HTTPException
 from pydantic import ValidationError
+from tests.support.questions import agree
 from tests.support.rows import row
 
 
@@ -109,7 +110,7 @@ def test_form_forward_emails_on_submit(admin_client, monkeypatch):
             assert updated["ok"] and updated["form_id"] == fid
             assert act["route"] == "/app/forms-manage"
     finally:
-        admin_client.delete(f"/api/forms/{fid}")
+        agree(admin_client, "DELETE", f"/api/forms/{fid}")
 
 
 def test_form_fields_and_options_round_trip(admin_client, anon_client):
@@ -170,7 +171,7 @@ def test_form_fields_and_options_round_trip(admin_client, anon_client):
         assert match[0]["fields"][0]["options"] == ["red", "gray", "black"]
         assert match[0]["fields"][1]["options"] == ["fox", "flying"]
     finally:
-        admin_client.delete(f"/api/forms/{fid}")
+        agree(admin_client, "DELETE", f"/api/forms/{fid}")
 
 
 class FormsTests(unittest.TestCase):
