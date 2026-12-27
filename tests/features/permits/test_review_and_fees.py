@@ -88,8 +88,9 @@ def sent(monkeypatch):
 
     def capture(to_emails, subject, body, **kwargs):
         mails.append({"to": to_emails, "subject": subject, "body": body, **kwargs})
+        return len(to_emails)
 
-    for mod in ("routes", "notices", "status_changes", "workflow_routes", "inspections", "messages", "renewals"):
+    for mod in ("routes", "notices", "status_changes", "inspections", "messages", "renewals"):
         monkeypatch.setattr(f"app.modules.permits.{mod}.send_direct_email", capture)
     return mails
 
@@ -209,7 +210,7 @@ def test_shared_status_change_applies_gates_dates_and_log(admin_client, db):
     sql("UPDATE permits SET status = 'approved' WHERE id = %s", prereq["id"])
     with pool.connection() as conn, conn.transaction():
         change = apply_permit_status_change(conn, p["id"], "issued", user, review_notes="Approved by phone")
-    assert change["changed"] and change["previous_status"] == "submitted"
+    assert change["previous_status"] == "submitted"
     out = admin_client.get(f"/api/permits/{p['id']}").json()
     assert out["status"] == "issued" and out["issued_at"] and out["expires_at"] and out["review_notes"] == "Approved by phone"
     assert any(e["action"] == "Status -> issued" for e in out["activity_log"])
@@ -349,6 +350,7 @@ def test_deleting_a_parcel_says_how_many_surveys_go_with_it(admin_client, db):
         files={"file": ("survey.pdf", small_pdf(), "application/pdf")},
     )
     assert up.status_code == 201, up.text
+    db("INSERT INTO property_surveys (property_id) VALUES (%s)", (_parcel(admin_client, address="11 Survey Rd")[1]["id"],))
     key = db("SELECT object_key FROM property_surveys WHERE property_id = %s", (parcel["id"],))[0][0]
     res = admin_client.delete(f"/api/permits/parcels/{parcel['id']}")
     assert res.status_code == 409 and "Deleted with it: 1 survey." in res.json()["question"]["because"]

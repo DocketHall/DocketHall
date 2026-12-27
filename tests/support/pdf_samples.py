@@ -13,6 +13,7 @@ from PIL import Image
 from tests.support.agendas import make_agenda
 from tests.support.payments import import_batch, make_bill, make_permit, ok, sql, uid
 from tests.support.permits import permit_with_status
+from tests.support.questions import agree
 
 SITE = "https://oakridge.example.gov"
 
@@ -54,7 +55,7 @@ def permit_papers(admin, applicant) -> dict[str, bytes]:
     _inspect(admin, failed, "passed", "Framing")
     _inspect(admin, failed, "failed")
     url = f"/api/permits/{failed['id']}/certificate-of-occupancy"
-    ok(admin.post(url, json={"reason": "Temporary use agreed"}))
+    ok(agree(admin, "POST", url, reason="Temporary use agreed"))
     found["certificate_of_occupancy_without_passing.pdf"] = _pdf(applicant, url)
 
     heard = make_permit(admin, applicant)
@@ -78,7 +79,7 @@ def permit_reports(admin, applicant) -> dict[str, bytes]:
 def compliance_certificate_without_passing(admin) -> dict[str, bytes]:
     program = ok(admin.post("/api/permits/compliance-programs", json={"property_address": "1 Main St", "owner_name": "Kim Owner"}), 201)
     url = f"/api/permits/compliance-programs/{program['id']}/certificate"
-    ok(admin.post(url, json={"reason": "Sale closes before the inspection"}))
+    ok(agree(admin, "POST", url, reason="Sale closes before the inspection"))
     return {"compliance_certificate_without_passing.pdf": _pdf(admin, url)}
 
 

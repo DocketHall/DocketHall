@@ -20,8 +20,9 @@
  */
 
 import type {
-  Catalog, ComplianceProgram, Contractor, Parcel, PermitDetail, PermitType, PermitUse, QueueInspection, WorkflowStep,
+  Catalog, Contractor, Parcel, PermitDetail, PermitType, PermitUse, QueueInspection, WorkflowStep,
 } from './detailTypes.js';
+import type { ComplianceProgram } from './complianceTypes.js';
 
 export type { WorkflowStep };
 

@@ -70,6 +70,7 @@ def test_permit_payment_request_sent_only_when_fee_known(admin_client, monkeypat
 
     def _capture_email(to_emails, subject, body, **kwargs):
         sent.append({"to": to_emails, "subject": subject, "body": body})
+        return len(to_emails)
 
     monkeypatch.setattr("app.modules.permits.applications.send_direct_email", _capture_email)
     monkeypatch.setattr("app.modules.permits.routes.send_direct_email", _capture_email)
@@ -188,7 +189,7 @@ def test_staff_are_told_of_a_listed_fee_that_was_not_charged(admin_client, appli
     sql("UPDATE permits SET status = 'submitted' WHERE id = %s", permit["id"])
     assert ok(applicant_client.get(url))["unassessed_listed_fee"] == ""
     for change in ({"status": "denied", "review_notes": "No."}, {"status": "under_review", "payment_status": "waived"}):
-        ok(admin_client.patch(url, json=change))
+        ok(agree(admin_client, "PATCH", url, json=change))
         assert ok(admin_client.get(url))["unassessed_listed_fee"] == ""
 
 

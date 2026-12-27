@@ -185,6 +185,7 @@ class LinksAndRenewalsTests(unittest.TestCase):
             patch.object(wf, "build_payment_context", return_value={"payable": False}),
             patch.object(wf, "send_notification_email"),
             patch.object(wf, "send_direct_email"),
+            patch.object(wf, "ask_first"),
         ):
             out = wf.renew_permit(10, user)
         self.assertEqual(out["id"], 42)

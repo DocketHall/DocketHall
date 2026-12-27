@@ -152,6 +152,6 @@ def reinstate_permit(
             "UPDATE permits SET revocation_reason = '', revoked_from_status = '', reviewed_by = %s WHERE id = %s",
             (user["username"], permit_id),
         )
-        reopen_license_bills(conn, permit_id, actor=user["username"])
         told = _move(conn, permit, previous, "Reinstated", reason, user["username"], request)
+        reopen_license_bills(conn, permit_id, actor=user["username"])
         return {**get_permit_or_404(conn, permit_id), "told": told}

@@ -59,6 +59,7 @@ def visit(admin, permit, kind="Framing", **over):
 ])
 def test_ending_an_application_asks_and_names_what_is_lost(admin_client, permit, sent, status, verb, news):
     visit(admin_client, permit)
+    visit(admin_client, permit, "Site", scheduled_date="2020-03-04", result="passed")
     sent.clear()
     body = {"status": status, "review_notes": "Too close to the lake."}
     title, because = asked(admin_client.patch(permit["url"], json=body))
@@ -158,6 +159,8 @@ def test_deleting_a_category_says_how_many_items_go_with_it(admin_client):
     url = f"/api/permits/admin/types/{kind}"
     assert not any("Deleted with it" in line for line in asked(admin_client.delete(url))[1])
     item = ok(admin_client.post("/api/permits/admin/uses", json={"permit_type_id": kind, "name": "Pier"}), 201)["id"]
+    other = ok(admin_client.post("/api/permits/admin/types", json={"name": "Signs"}), 201)["id"]
+    ok(admin_client.post("/api/permits/admin/uses", json={"permit_type_id": other, "name": "Banner"}), 201)
     assert "Deleted with it: 1 item." in asked(admin_client.delete(url))[1]
     assert asked(admin_client.delete(f"/api/permits/admin/uses/{item}"))[0] == "Delete the item Pier?"
     ok(agree(admin_client, "DELETE", url))
@@ -166,11 +169,13 @@ def test_deleting_a_category_says_how_many_items_go_with_it(admin_client):
 # ------------------------------------------------------------------ properties
 
 
-def test_confirming_a_property_says_what_the_applicant_will_see(admin_client, permit):
-    parcel = ok(admin_client.post(PARCELS, json={"parcel_id": "P-1", "address": "1 Elm St"}), 201)
-    ok(admin_client.post(f"{PARCELS}/{parcel['id']}/surveys", data={"survey_type": "boundary"},
-                         files={"file": ("survey.pdf", small_pdf(), "application/pdf")}), 201)
-    ok(admin_client.patch(permit["url"], json={"parcel_id": "P-1"}))
+@pytest.mark.parametrize("typed", ["P-1", "p-1"])
+def test_confirming_a_property_says_what_the_applicant_will_see(admin_client, permit, typed):
+    for number in ("P-1", "P-2"):
+        parcel = ok(admin_client.post(PARCELS, json={"parcel_id": number, "address": "1 Elm St"}), 201)
+        ok(admin_client.post(f"{PARCELS}/{parcel['id']}/surveys", data={"survey_type": "boundary"},
+                             files={"file": ("survey.pdf", small_pdf(), "application/pdf")}), 201)
+    ok(admin_client.patch(permit["url"], json={"parcel_id": typed}))
     title, because = asked(admin_client.patch(permit["url"], json={"parcel_verified": True}))
     assert title == f"Confirm the property of permit {permit['permit_number']}?" and "On file now: 1." in because[0]
     assert ok(admin_client.get(permit["url"]))["parcel_verified"] is False
@@ -191,13 +196,13 @@ def test_an_import_says_what_it_adds_changes_and_leaves_out(admin_client, path, 
         return client("POST", f"/api/permits/{path}/import-csv", files={"file": ("a.csv", "\n".join([header, *rows]), "text/csv")})
 
     ok(send(lambda *a, **k: agree(admin_client, *a, **k), "N-1,Ash"))
-    title, because = asked(send(admin_client.request, "N-1,Ash and Sons", "N-2,Birch", "N-3,Cedar", ",No number"))
+    title, because = asked(send(admin_client.request, "n-1,Ash and Sons", "N-2,Birch", "N-3,Cedar", ",No number"))
     assert title.startswith("Import 3 ") and because[:3] == [
         "New: 2.", "Already on file: 1. What the file says replaces their details.",
         "Rows left out because something in them is wrong: 1.",
     ]
     assert sql(f"SELECT count(*) FROM {table}") == (1,)
-    done = ok(send(lambda *a, **k: agree(admin_client, *a, **k), "N-1,Ash and Sons", "N-2,Birch", "N-3,Cedar", ",No number"))
+    done = ok(send(lambda *a, **k: agree(admin_client, *a, **k), "n-1,Ash and Sons", "N-2,Birch", "N-3,Cedar", ",No number"))
     assert (done["imported"], done["skipped"]) == (3, 1)
     assert ok(send(admin_client.request, ",No number"))["imported"] == 0
 
@@ -218,9 +223,13 @@ def contractor(admin, **over):
     return made, f"/api/permits/contractors/{made['id']}"
 
 
-def test_stopping_a_contractor_asks_and_allowing_one_does_not(admin_client, permit):
+def test_stopping_a_contractor_asks_and_allowing_one_does_not(admin_client, applicant_client, permit):
     made, url = contractor(admin_client)
-    sql("UPDATE permits SET contractor_id = %s WHERE id = %s", made["id"], permit["id"])
+    decided, elsewhere = (make_permit(admin_client, applicant_client) for _ in range(2))
+    set_status(decided, "issued")
+    for each in (permit, decided):
+        sql("UPDATE permits SET contractor_id = %s WHERE id = %s", made["id"], each["id"])
+    sql("UPDATE permits SET contractor_id = %s WHERE id = %s", contractor(admin_client, license_number="L-9")[0]["id"], elsewhere["id"])
     title, because = asked(admin_client.patch(url, json={"status": "suspended"}))
     assert title == "Suspend the registration of Oakridge Builders (L-1)?"
     assert because == ["Permits still waiting for a decision that name this contractor: 1. They are held back.", "The contractor is not emailed."]

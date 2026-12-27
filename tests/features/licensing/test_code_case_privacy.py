@@ -52,5 +52,5 @@ def test_code_cases_in_permit_screens(admin_client, api_app, monkeypatch, take_a
         "map": parcel["open_code_cases"],
         "summary": ok(get("reports/summary"))["code_enforcement"]["open"],
         "csv": sum(int(r[2]) for r in rows if r and r[0] == "Code Enforcement" and "Open" in r[1]),
-        "digest": sum("Code Enforcement" in body for _, _, body in mail),
+        "digest": len({body for _, _, body in mail if "Code Enforcement" in body}),
     } == dict.fromkeys(("profile", "map", "summary", "csv", "digest"), int(sees_it))

@@ -32,7 +32,7 @@ IMPORTS = {
 def _import(admin, path, *emails):
     _, header, row = IMPORTS[path]
     lines = [header, *(row.format(n=n, email=f'"{email}"') for n, email in enumerate(emails, 1))]
-    return admin.post(f"/api/permits/{path}", files={"file": ("a.csv", "\n".join(lines), "text/csv")})
+    return agree(admin, "POST", f"/api/permits/{path}", files={"file": ("a.csv", "\n".join(lines), "text/csv")})
 
 
 @pytest.mark.parametrize("path", IMPORTS)

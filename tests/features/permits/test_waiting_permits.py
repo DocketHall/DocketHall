@@ -31,13 +31,16 @@ FILTERS = ("needs_action", "waiting_on_me", "outstanding_review", "statutory_clo
 
 def a_permit_like(case, me):
     """A permit with only what the case names."""
+    from app.civic_time import city_today
+
+    expires = city_today() + timedelta(days=case["expires_in"]) if "expires_in" in case else None
     who = {"me": me, "other": "somebody_else", "": ""}
     number = f"Q-{uid()}"
     permit = sql(
         "INSERT INTO permits (permit_number, status, assigned_to, permit_kind, planning_data, expires_at) "
-        "VALUES (%s, %s, %s, %s, %s::jsonb, CURRENT_DATE + %s::int) RETURNING id",
+        "VALUES (%s, %s, %s, %s, %s::jsonb, %s) RETURNING id",
         number, case["status"], who[case.get("assigned_to", "")], case.get("kind", "construction"),
-        json.dumps({"complete_date": case["complete_date"]} if "complete_date" in case else {}), case.get("expires_in"),
+        json.dumps({"complete_date": case["complete_date"]} if "complete_date" in case else {}), expires,
     )[0]
     for step in case.get("steps", []):
         sql("INSERT INTO permit_workflow_steps (permit_id, step_name, department, assigned_to, status) VALUES (%s, 'Look', %s, %s, %s)",
@@ -46,7 +49,7 @@ def a_permit_like(case, me):
 
 
 def test_each_filter_exports_what_the_queue_shows(admin_client):
-    me = admin_client.user["username"]
+    me = ok(admin_client.get("/api/me"))["username"]
     numbers = {case["case"]: a_permit_like(case["permit"], me) for case in CASES}
     for name in FILTERS:
         text = admin_client.get(f"/api/permits/export.csv?status={name}").content.decode("utf-8-sig")

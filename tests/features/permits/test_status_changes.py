@@ -43,7 +43,7 @@ def hooks():
 
 
 def audited(permit):
-    return sql("SELECT summary FROM core_audit_log WHERE action = 'permit.status_changed' AND entity_id = %s ORDER BY id DESC", permit["permit_number"])[0]
+    return sql("SELECT summary FROM core_audit_log WHERE action = 'permit.status_changed' AND target_id = %s ORDER BY id DESC", permit["permit_number"])[0]
 
 
 def step_of(permit):
@@ -65,7 +65,7 @@ def by_request(app, admin, applicant, permit):
 
 def by_resubmitting(app, admin, applicant, permit):
     set_status(permit, "needs_info")
-    ok(applicant.patch(f"/api/permits/{permit['id']}/application", json={"project_description": "Smaller shed"}))
+    ok(applicant.patch(f"/api/permits/{permit['id']}/draft", json={"project_description": "Smaller shed"}))
     ok(applicant.post(f"/api/permits/{permit['id']}/resubmit"))
 
 

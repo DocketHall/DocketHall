@@ -20,6 +20,7 @@ import pytest
 
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import sign_up
+from tests.support.questions import agree
 
 
 @pytest.fixture()
@@ -54,7 +55,7 @@ def test_an_applicant_deletes_a_draft_of_their_own_but_not_a_sent_application(ap
     res = applicant_client.delete(f"/api/permits/{number}")
     assert (res.status_code, res.json()["detail"]) == (403, "You can only delete your own draft permits")
     sql("UPDATE permits SET status = 'draft' WHERE id = %s", number)
-    ok(applicant_client.delete(f"/api/permits/{number}"))
+    ok(agree(applicant_client, "DELETE", f"/api/permits/{number}"))
 
 
 def test_an_applicant_cannot_link_to_another_persons_permit(api_app, admin_client, applicant_client, permit):

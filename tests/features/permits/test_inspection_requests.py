@@ -30,7 +30,7 @@ WEDNESDAY = "2026-03-11T18:00:00+00:00"
 def sent(monkeypatch):
     """The emails to applicants about their inspections."""
     mails = []
-    monkeypatch.setattr("app.modules.permits.inspections.send_direct_email", lambda to, subject, body, **_: mails.append(body))
+    monkeypatch.setattr("app.modules.permits.inspections.send_direct_email", lambda to, subject, body, **_: mails.append(body) or 1)
     return mails
 
 

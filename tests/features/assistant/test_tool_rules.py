@@ -380,6 +380,7 @@ class ToolRulesTests(unittest.TestCase):
             patch.object(ic, "require_not_demo_mode"),
             patch.object(ic, "pool", fake_pool),
             patch.object(ic, "record_audit"),
+            patch.object(ic, "ask_first"),
         ):
             c_res = ic.import_contractors_csv(c_file, user)
             p_res = ic.import_historical_permits_csv(p_file, user)

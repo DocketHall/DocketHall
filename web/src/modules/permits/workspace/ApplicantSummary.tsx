@@ -19,6 +19,7 @@
 import { moneyText } from '../../../core/money.js';
 import React from 'react';
 import { formatDate } from '../../../core/api.js';
+import { REVOCABLE_STATUSES, UNDECIDED_STATUSES } from '../statuses.js';
 import type { ContractorCheck, PermitDetail } from '../detailTypes.js';
 
 interface Filed {
@@ -33,7 +34,7 @@ function ParcelLine({ permit, isManager, confirmingParcel, confirmParcel }: Omit
   return (
     <div>
       <strong>Parcel / Owner:</strong> {permit.parcel_id || '—'} / {permit.owner_name || '—'}
-      {isManager && ['submitted', 'under_review', 'needs_info', 'approved', 'issued', 'closed'].includes(permit.status) && !permit.parcel_verified && (
+      {isManager && [...UNDECIDED_STATUSES, ...REVOCABLE_STATUSES, 'closed'].includes(permit.status) && !permit.parcel_verified && (
         <div>
           <span className="muted">Property not confirmed: the applicant cannot see its survey records.</span>{' '}
           <button

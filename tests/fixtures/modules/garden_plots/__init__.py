@@ -65,7 +65,7 @@ MODULE = CivicModule(
         webhooks={"garden_plot.requested": "Garden Plot Requested"},
         own_events=("garden_plots_", "garden_plot."),
         bell=BellItems(parts.action_items),
-        deadlines=(DeadlineRule("plot_weeding", "Plots to Weed", 7, 2, "garden_plots.manage", "#garden-plots", parts.plots_to_weed),),
+        deadlines=(DeadlineRule("plot_weeding", "Plots to Weed", 7, 2, "garden_plots.manage", lambda _plot: "#garden-plots", parts.plots_to_weed),),
     ),
     jobs=Jobs(
         daily={"count_plots": parts.count_plots},

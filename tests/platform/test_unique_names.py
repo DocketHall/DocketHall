@@ -23,6 +23,7 @@ from app.modules.codification.migrations import MIGRATIONS as CODE
 from app.modules.permits.migrations import MIGRATIONS as PERMITS
 from app.unique_names import one_of_each
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 PARCELS = "/api/permits/parcels"
 
@@ -61,7 +62,7 @@ def test_adding_a_parcel_that_exists_changes_nothing(admin_client):
 def test_an_import_changes_the_parcel_that_is_there(admin_client):
     _add(admin_client, PARCELS, {"parcel_id": "R-12", "owner_name": "Pat", "notes": "Corner"})
     rows = b"parcel_id,address,owner_name\nr-12,1 Elm St,\nR-13,2 Elm St,Sam\n"
-    assert ok(admin_client.post(f"{PARCELS}/import-csv", files={"file": ("p.csv", rows, "text/csv")}))["imported"] == 2
+    assert ok(agree(admin_client, "POST", f"{PARCELS}/import-csv", files={"file": ("p.csv", rows, "text/csv")}))["imported"] == 2
     found = [(p["parcel_id"], p["address"], p["owner_name"], p["notes"]) for p in ok(admin_client.get(PARCELS))]
     assert found == [("R-12", "1 Elm St", "Pat", "Corner"), ("R-13", "2 Elm St", "Sam", "")]
 

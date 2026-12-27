@@ -53,7 +53,7 @@ def test_open_steps_do_not_hold_other_decisions(admin_client, applicant_client, 
     permit = make_permit(admin_client, applicant_client)
     set_steps(permit, "pending", assigned_to="pat")
     body = {"status": to, "review_notes": "Send new plans."}
-    ok(admin_client.patch(f"/api/permits/{permit['id']}", json=body))
+    ok(agree(admin_client, "PATCH", f"/api/permits/{permit['id']}", json=body))
 
 
 def test_the_default_step_holds_nothing_until_it_is_assigned(admin_client, applicant_client):

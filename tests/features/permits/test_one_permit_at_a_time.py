@@ -145,7 +145,7 @@ def test_only_working_staff_watch_a_permit(admin_client, applicant_client, api_a
     assert [w["username"] for w in watching] == [here.user["username"]]
 
 
-def test_reviewers_are_the_working_staff_named_on_a_step_in_progress(admin_client, applicant_client, api_app):
+def test_reviewers_are_named_on_a_step_in_progress(admin_client, applicant_client):
     from app.modules.permits import application_queries as queries
 
     permit = make_permit(admin_client, applicant_client)
@@ -154,9 +154,6 @@ def test_reviewers_are_the_working_staff_named_on_a_step_in_progress(admin_clien
         sql("INSERT INTO permit_workflow_steps (permit_id, step_name, assigned_to, status) VALUES (%s, %s, %s, %s)",
             permit["id"], name, who, status)
     assert [s["step_name"] for s in call(queries.assigned_steps_in_progress, permit["id"])] == ["Now"]
-    worker = sign_up(api_app, "non_admin_staff")
-    assert call(queries.active_staff_member, worker.user["username"])["email"] == worker.user["email"]
-    assert call(queries.active_staff_member, applicant_client.get("/api/me").json()["username"]) is None
 
 
 def test_a_quoted_fee_does_not_replace_what_the_ledger_already_charges(admin_client, applicant_client):

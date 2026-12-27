@@ -30,7 +30,7 @@ def state(bill):
 
 
 def set_status(admin, contractor, status):
-    ok(admin.patch(f"/api/permits/contractors/{contractor['id']}", json={"status": status}))
+    ok(agree(admin, "PATCH", f"/api/permits/contractors/{contractor['id']}", json={"status": status}))
 
 
 def audited(action, bill):

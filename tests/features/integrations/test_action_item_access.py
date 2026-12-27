@@ -74,7 +74,9 @@ def test_a_module_that_is_off_shows_no_waiting_work(admin_client, monkeypatch, m
 def test_review_steps_show_only_to_permit_staff(admin_client, applicant_client, api_app, role, permissions, sees_it):
     permit = make_permit(admin_client, applicant_client)
     person = sign_up(api_app, role, *permissions)
-    ok(admin_client.post(f"/api/permits/{permit['id']}/workflow", json={"step_name": "Check", "assigned_to": person.user["username"]}), 201)
+    ok(admin_client.post(f"/api/permits/{permit['id']}/workflow", json={"step_name": "Check"}), 201)
+    # Nobody else can be chosen now, but a person may have lost the permission since.
+    sql("UPDATE permit_workflow_steps SET assigned_to = %s WHERE permit_id = %s", person.user["username"], permit["id"])
     assert any(key.startswith("permit-step-") for key in waiting(person)) == sees_it
 
 

@@ -34,11 +34,11 @@ def contractor(admin_client, applicant_client):
 
 
 def rename(client):
-    return client.patch(MINE, json={"business_name": f"Builders {uid()}"})
+    return agree(client, "PATCH", MINE, json={"business_name": f"Builders {uid()}"})
 
 
 def send_coi(client):
-    return client.post(f"{MINE}/coi", files={"file": ("coi.pdf", PDF, "application/pdf")})
+    return agree(client, "POST", f"{MINE}/coi", files={"file": ("coi.pdf", PDF, "application/pdf")})
 
 
 changes = pytest.mark.parametrize("change", [rename, send_coi])
@@ -151,7 +151,7 @@ def test_reminders_wait_until_staff_have_reviewed_the_registration(admin_client,
         ok(agree(admin_client, "POST", "/api/permits/contractors/send-reminders"))
         return [to for to, _, _ in mail].count([email])
 
-    ok(applicant_client.patch(MINE, json={"email": email, "insurance_expires_at": "2020-01-01"}))
+    ok(agree(applicant_client, "PATCH", MINE, json={"email": email, "insurance_expires_at": "2020-01-01"}))
     assert reminded() == 0
     ok(admin_client.patch(f"/api/permits/contractors/{contractor['id']}", json={"status": "active"}))
     assert reminded() == 1
@@ -163,7 +163,7 @@ REVIEWED = {"license_type": "Plumber", "license_expires_at": "2099-01-01", "insu
 
 @pytest.mark.parametrize(("field", "value"), [*REVIEWED.items(), ("phone", "555-010-0100"), ("contact_name", "Lee"), ("address", "1 Elm St")])
 def test_only_what_staff_approved_waits_for_them_again(applicant_client, contractor, field, value):
-    changed = ok(applicant_client.patch(MINE, json={field: value}))["contractor"]
+    changed = ok(agree(applicant_client, "PATCH", MINE, json={field: value}))["contractor"]
     assert (changed[field], changed["status"]) == (value, "pending" if field in REVIEWED else "active")
     ok(applicant_client.patch(MINE, json={field: value}))  # the same again is no change
     assert changed["business_name"] == "Oakridge Builders"
@@ -173,9 +173,9 @@ def test_staff_and_the_contractor_change_a_registration_by_the_same_rules(admin_
     taken = ok(admin_client.post("/api/permits/contractors", json={"license_number": f"LIC-{uid()}", "business_name": "First"}), 201)
     for client, url in ((admin_client, f"/api/permits/contractors/{contractor['id']}"), (applicant_client, MINE)):
         def change(client=client, url=url, **body):
-            return client.patch(url, json=body)
+            return agree(client, "PATCH", url, json=body)
 
-        res = change(license_number=taken["license_number"])
+        res = client.patch(url, json={"license_number": taken["license_number"]})  # refused before anything is asked
         assert (res.status_code, res.json()["detail"]) == (409, "Another contractor has this license number")
         ok(change(insurance_expires_at="2099-01-01", bond_expires_at="2098-01-01"))
         ok(change(insurance_expires_at="", phone=" 555-010-0100 "))
@@ -193,7 +193,7 @@ def test_a_contractor_cannot_set_the_status_or_the_staff_notes(admin_client, app
 @pytest.mark.parametrize(("becomes", "checked"), [("active", True), ("suspended", True), ("pending", False)])
 def test_the_license_counts_as_checked_once_staff_decide(admin_client, applicant_client, contractor, becomes, checked):
     number = f"LIC-{uid()}"
-    ok(applicant_client.patch(MINE, json={"license_number": number}))
+    ok(agree(applicant_client, "PATCH", MINE, json={"license_number": number}))
     assert sql("SELECT license_checked FROM contractor_licenses WHERE id = %s", contractor["id"])[0] is False
-    ok(admin_client.patch(f"/api/permits/contractors/{contractor['id']}", json={"status": becomes}))
+    ok(agree(admin_client, "PATCH", f"/api/permits/contractors/{contractor['id']}", json={"status": becomes}))
     assert sql("SELECT license_checked FROM contractor_licenses WHERE id = %s", contractor["id"])[0] is checked

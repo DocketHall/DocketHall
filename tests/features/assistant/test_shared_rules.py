@@ -21,6 +21,7 @@ import uuid
 
 import pytest
 
+from app.ask_first import AskFirst
 from tests.support.assistant import agreed
 
 
@@ -57,8 +58,8 @@ def _agenda(admin):
 
 def test_permit_with_a_balance_cannot_be_closed_by_the_assistant(admin_client, run):
     p = _permit(admin_client, fee="$50.00")
-    res, card = run("update_permit_status", permit_number=p["permit_number"], status="closed")
-    assert res["ok"] is False and "$50.00" in res["error"] and card is None
+    with pytest.raises(AskFirst, match=r"\$50\.00"):
+        run("update_permit_status", permit_number=p["permit_number"], status="closed")
     assert _ok(admin_client.get(f"/api/permits/{p['id']}"))["status"] == p["status"]
 
 
@@ -76,7 +77,7 @@ def test_assistant_status_change_sends_what_the_screen_sends(admin_client, run, 
 
     sent = []
     monkeypatch.setattr(edits, "notify_permit_staff", lambda event, _permit, what, *a, **k: sent.append((event, what)))
-    monkeypatch.setattr(status_changes, "send_direct_email", lambda to, _subject, text, **k: sent.append((to[0], text)))
+    monkeypatch.setattr(status_changes, "send_direct_email", lambda to, _subject, text, **k: sent.append((to[0], text)) or 1)
     screen, assistant = _permit(admin_client, fee="$50.00"), _permit(admin_client, fee="$50.00")
     _ok(admin_client.patch(f"/api/permits/{screen['id']}", json={"status": "approved"}))
     by_screen = [(to, text.replace(screen["permit_number"], "#")) for to, text in sent]

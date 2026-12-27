@@ -104,12 +104,12 @@ def test_a_reviewed_contractor_cannot_leave_the_check_by_changing_something(admi
     ok(admin_client.patch(f"{REGISTRY}/{taken['id']}", json={"status": "active"}))
     number = taken["license_number"]
     # Lapsed insurance still shows on permits while the change waits for review.
-    ok(applicant_client.patch(MINE, json={"insurance_expires_at": "2020-01-01", "license_number": number.lower()}))
+    ok(agree(applicant_client, "PATCH", MINE, json={"insurance_expires_at": "2020-01-01", "license_number": number.lower()}))
     assert found(number)
     # Another number is one nobody has reviewed.
-    ok(applicant_client.patch(MINE, json={"license_number": f"{number}-2"}))
+    ok(agree(applicant_client, "PATCH", MINE, json={"license_number": f"{number}-2"}))
     assert not found(f"{number}-2")
-    ok(applicant_client.patch(MINE, json={"phone": "555-010-0100"}))
+    ok(agree(applicant_client, "PATCH", MINE, json={"phone": "555-010-0100"}))
     assert not found(f"{number}-2")
     # The city's own list vouches for the numbers in it.
     file = {"file": ("c.csv", f"license_number,business_name\n{number}-2,Oakridge Builders\n".encode(), "text/csv")}

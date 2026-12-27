@@ -141,7 +141,8 @@ def test_contractor_self_service_registration_and_coi_update(admin_client, appli
     assert c_upd.json()["contractor"]["status"] == "active"
 
     # 5. Compliance-field update moves status back to 'pending' for review
-    comp_upd = applicant_client.patch(
+    comp_upd = agree(
+        applicant_client, "PATCH",
         "/api/permits/contractors/mine",
         json={"insurance_expires_at": "2029-01-01"},
     )

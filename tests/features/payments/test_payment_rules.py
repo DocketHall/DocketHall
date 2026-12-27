@@ -272,7 +272,7 @@ def test_as_built_decision_needs_the_configured_role(admin_client, applicant_cli
     refused = applicant_client.post(url, json={"action": "approve"})
     assert refused.status_code == 403 and "City Engineer" in refused.json()["detail"]
     _staff(admin_client, applicant_client, title="Assistant City Engineer")
-    assert _ok(applicant_client.post(url, json={"action": "approve"}))["as_built_status"] == "approved"
+    assert _ok(agree(applicant_client, "POST", url, json={"action": "approve"}))["as_built_status"] == "approved"
 
 
 def test_account_lookup_needs_a_reference_street_number_or_name(admin_client, anon_client):

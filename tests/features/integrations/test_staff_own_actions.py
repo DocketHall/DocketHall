@@ -17,9 +17,11 @@
 """Staff who are chosen for a notice do not get it about something they did themselves. The others still do."""
 
 import json
+from datetime import timedelta
 
 import pytest
 
+from tests.support.assistant import done
 from tests.support.agendas import COMING, finalize, make_agenda
 from tests.support.mail import collect, to
 from tests.support.pdf_files import small_pdf
@@ -150,10 +152,23 @@ def ask_for_records(client, admin, resident):
 
 
 def ask_for_a_hall(client, admin, resident):
+    from app.civic_time import city_today
+
     hall = sql("INSERT INTO reservable_facilities (name) VALUES (%s) RETURNING id", f"Hall {uid()}")[0]
     ok(client.post("/api/calendar/reservations/public", json={
-        "facility_id": hall, "event_date": COMING, "requester_name": "Sam", "requester_phone": "555-0100", "event_title": "Party",
+        "facility_id": hall, "event_date": (city_today() + timedelta(days=30)).isoformat(), "requester_name": "Sam", "requester_phone": "555-0100", "event_title": "Party",
         "accepted_terms": True}), 201)
+    return "New Facility Reservation Request"
+
+
+def enter_a_reservation_through_the_assistant(client, admin, resident):
+    from app.civic_time import city_today
+
+    hall = f"Hall {uid()}"
+    sql("INSERT INTO reservable_facilities (name) VALUES (%s)", hall)
+    done("create_facility_reservation", {**client.user, "role": "admin", "permissions": ["*"]}, facility_name=hall, requester_name="Sam",
+        requester_phone="555-0100", event_date=(city_today() + timedelta(days=30)).isoformat())
+    ok(client.get("/api/me"))  # queued mail goes out after a request
     return "New Facility Reservation Request"
 
 
@@ -167,7 +182,7 @@ def register_a_child(client, admin, resident):
     comment_on_an_agenda, propose_an_item, finalize_an_agenda, publish_a_notice, publish_a_draft_notice, publish_a_post,
     publish_a_draft_post, comment_on_a_post, file_a_complaint, issue_a_notice_of_violation, register_as_a_contractor,
     change_a_registration, renew_a_permit, upload_an_insurance_certificate, report_a_pothole, ask_for_records, ask_for_a_hall,
-    register_a_child])
+    enter_a_reservation_through_the_assistant, register_a_child])
 def test_only_the_others_are_told(pair, admin_client, applicant_client, act):
     acting, other, sent = pair
     subject = act(acting, admin_client, applicant_client)
