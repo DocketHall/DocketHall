@@ -490,3 +490,18 @@ def test_confirming_in_another_tab_ends_on_a_page_that_says_to_go_back(anon_clie
     assert _sanitize_next_url(url) == url
     page = anon_client.get(url)
     assert page.status_code == 200 and "select Continue" in page.text
+
+
+def test_multi_tenant_auto_provision_refuses_unverified_email():
+    from types import SimpleNamespace
+    from fastapi import HTTPException
+    from app.sso import _provision_o365_user
+
+    who = SimpleNamespace(
+        allowed_domains=["example.com"],
+        is_multi_tenant_cfg=True,
+        has_verified_email=False,
+    )
+    with pytest.raises(HTTPException) as exc:
+        _provision_o365_user(None, {"auto_provision": True}, who)
+    assert exc.value.status_code == 403

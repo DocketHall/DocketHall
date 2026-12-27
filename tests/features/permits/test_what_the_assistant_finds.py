@@ -218,3 +218,13 @@ def test_the_date_each_application_was_sent_in_is_given_and_can_order_them():
     assert numbers(oldest_first=True) == ["PRM-2", "PRM-1"]
     assert [p["submitted_on"] for p in done("list_permits")["permits"]] == ["2026-01-05", "2026-03-09"]
     assert done("get_permit_details", permit_number="PRM-1")["permit"]["submitted_on"] == "2026-03-09"
+
+
+def test_read_permit_document_tool_refuses_when_document_reading_is_disabled(monkeypatch):
+    from app.modules.permits import handlers
+
+    add_permit("PRM-1")
+    monkeypatch.setattr(handlers, "document_reading_off", lambda: "Permit attachment reading is disabled")
+    result, error = handlers.read_permit_document_tool({"permit_number": "PRM-1"})
+    assert error is None
+    assert result == {"ok": False, "error": "Permit attachment reading is disabled"}

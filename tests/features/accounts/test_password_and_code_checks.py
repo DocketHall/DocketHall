@@ -82,3 +82,30 @@ def test_two_factor_is_turned_on_only_after_setup_and_with_a_right_code(api_clie
     wrong = next(code for code in (f"{n:06d}" for n in range(10)) if code not in near)
     assert enable(wrong).status_code == 400
     assert user_field(user["id"], "totp_enabled") is False
+
+
+def test_reauth_and_totp_disable_only_lock_the_signed_in_account(api_client):
+    from app.crypto import encrypt_secret
+    from tests.support.payments import sql
+
+    other = make_user("admin")
+    target = make_user("admin")
+    # Put matching password_hash on an earlier-id active user with different TOTP state.
+    sql("UPDATE users SET password_hash = %s, totp_enabled = TRUE, totp_secret = %s WHERE id = %s",
+        target["password_hash"], encrypt_secret(SECRET), other["id"])
+    assert other["id"] < target["id"]
+
+    client = sign_in(target["username"])
+    res = client.post("/api/reauth", json={"password": PASSWORD})
+    assert res.status_code == 200, res.text
+    assert res.json()["reauthenticated"] is True
+
+    # For disable_totp, give target its own secret and verify it uses target's secret, not other's.
+    other_secret = base64.b32encode(b"another-authenticator-key").decode()
+    sql("UPDATE users SET totp_secret = %s WHERE id = %s", encrypt_secret(other_secret), other["id"])
+    sql("UPDATE users SET totp_enabled = TRUE, totp_secret = %s WHERE id = %s", encrypt_secret(SECRET), target["id"])
+    code = two_factor._totp_code(SECRET, int(time.time()) // 30)
+    disabled = client.post("/api/auth/totp/disable", json={"password": PASSWORD, "code": code})
+    assert disabled.status_code == 200, disabled.text
+    assert user_field(target["id"], "totp_enabled") is False
+    assert user_field(other["id"], "totp_enabled") is True

@@ -751,3 +751,23 @@ def test_buying_spots_does_not_use_up_the_other_emails(monkeypatch):
         assert not rate_limit.check_public_confirm_email_rate_limit("pat@example.com", "subscription")
     finally:
         rate_limit.rate_limiter.reset()
+
+
+def test_trusted_proxies_ignores_blank_and_wildcard_entries(monkeypatch):
+    monkeypatch.setattr(rate_limit.env_settings, "trusted_proxies", "*, , 10.0.0.1")
+    assert rate_limit._is_trusted_proxy("") is False
+    assert rate_limit._is_trusted_proxy("*") is False
+    assert rate_limit._is_trusted_proxy("10.0.0.1") is True
+
+
+def test_add_rules_prepends_new_rules_without_duplicates():
+    rule = ("POST", "/api/_test_module_rule", 3, 60)
+    before = list(rate_limit._RULES)
+    try:
+        rate_limit.add_rules([rule])
+        assert rate_limit._RULES[0] == rule
+        count = rate_limit._RULES.count(rule)
+        rate_limit.add_rules([rule])
+        assert rate_limit._RULES.count(rule) == count == 1
+    finally:
+        rate_limit._RULES[:] = before

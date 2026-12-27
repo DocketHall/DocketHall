@@ -366,3 +366,15 @@ def test_settling_one_held_payment_leaves_the_others_waiting(admin_client, anon_
     assert [p["id"] for p in admin_client.get("/api/payments/unapplied").json()] == [second["id"]]
     bell = admin_client.get("/api/notifications/pending").json()["items"]
     assert [i["key"] for i in bell if i["key"].startswith("payment-unapplied")] == [f"payment-unapplied-{second['id']}"]
+
+
+def test_reopening_a_bill_locks_and_checks_only_that_bill(admin_client):
+    unpaid = _create_bill(admin_client)
+    paid = _create_bill(admin_client)
+    assert unpaid["id"] < paid["id"]
+    _pay(admin_client, paid, "100")
+
+    reopened = _reopen(admin_client, paid)
+    assert reopened.status_code == 200, reopened.text
+    assert reopened.json()["id"] == paid["id"]
+    assert reopened.json()["payment_status"] == "unpaid"

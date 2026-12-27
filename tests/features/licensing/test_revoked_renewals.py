@@ -79,3 +79,13 @@ def test_revoking_a_license_waives_the_bill_to_renew_it(admin_client, applicant_
     permit_id, reference, _ = billed_license(admin_client, applicant_client)
     revoke({"id": permit_id})
     assert bill_status(reference) == "waived"
+
+
+def test_a_revoked_renewal_does_not_block_renewing_another_license(admin_client, applicant_client):
+    revoked_id, _, renewal = billed_license(admin_client, applicant_client)
+    revoke(renewal)
+    other_id, _, other_renewal = billed_license(admin_client, applicant_client)
+    sql("UPDATE permits SET status = 'cancelled' WHERE id = %s", other_renewal["id"])
+    assert listed(applicant_client, revoked_id) is True
+    assert listed(applicant_client, other_id) is False
+    ok(agree(applicant_client, "POST", f"/api/permits/{other_id}/renew"), 201)
