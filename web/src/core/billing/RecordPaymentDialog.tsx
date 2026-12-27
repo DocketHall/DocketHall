@@ -23,6 +23,7 @@ import ModalDialog from '../ModalDialog.jsx';
 import ModalHeader from '../ModalHeader.jsx';
 import RefundFields from './RefundFields.jsx';
 import WordOptions from '../WordOptions.jsx';
+import { PAID_BY } from '../words.js';
 
 export default function RecordPaymentDialog({ payment }: { payment: PaymentState }) {
   const {
@@ -50,7 +51,7 @@ export default function RecordPaymentDialog({ payment }: { payment: PaymentState
           <div className="field">
             <label htmlFor="pay-modal-method">Method</label>
             <select id="pay-modal-method" value={payMethod} onChange={(e) => setPayMethod(e.target.value)}>
-              <WordOptions kind="payment_method" only={['check', 'cash', 'ach', 'card']} />
+              <WordOptions kind="payment_method" only={PAID_BY} />
             </select>
           </div>
           <div className="field">

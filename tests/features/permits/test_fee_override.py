@@ -165,7 +165,11 @@ def test_deleting_one_ledger_entry_leaves_the_others(admin_client):
 
 def test_a_fee_entered_as_paid_by_card_online_cannot_be_changed(admin_client):
     pid = _priced_permit(admin_client)
-    _add_entry(admin_client, pid, "fee", 10, payment_method=" Stripe ")
+    refused = admin_client.post(f"/api/permits/{pid}/fees", json={
+        "entry_type": "fee", "description": "Typed", "amount_dollars": 10, "payment_method": "Stripe"})
+    assert refused.status_code == 422 and "Choose how it was paid" in refused.text, "Only an online payment writes it"
+    _add_entry(admin_client, pid, "fee", 10)
+    sql("UPDATE permit_fee_entries SET payment_method = 'stripe' WHERE permit_id = %s AND amount_cents = 1000", pid)
     fee = next(e for e in _entries(admin_client, pid, "fee") if e["amount_cents"] == 1000)
     url = f"/api/permits/{pid}/fees/{fee['id']}"
     for res in (admin_client.patch(url, json={"notes": "x"}), agree(admin_client, "DELETE", url)):

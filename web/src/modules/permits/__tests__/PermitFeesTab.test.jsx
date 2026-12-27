@@ -120,16 +120,17 @@ describe('recording an entry', () => {
 
   it('sends a payment with its method and check number', async () => {
     await show({ [`POST ${FEES}`]: permit });
+    expect(screen.queryByLabelText('Payment Method')).toBeNull();
     type('Entry Type', 'payment');
     expect(screen.queryByLabelText('Category')).toBeNull();
     type('Description (required)', 'Permit fee');
     type('Amount ($) (required)', '200');
-    type('Payment Method', 'Check');
+    type('Payment Method', 'cash');
     type('Ref / Check #', '77');
     click('+ Add Fee / Entry');
     await message('Payment recorded');
     expect(sentBodies(mockApi, 'POST', FEES)).toEqual([{
-      entry_type: 'payment', category: 'other', description: 'Permit fee', amount_dollars: '200', payment_method: 'Check', reference_number: '77',
+      entry_type: 'payment', category: 'other', description: 'Permit fee', amount_dollars: '200', payment_method: 'cash', reference_number: '77',
     }]);
   });
 
@@ -222,11 +223,11 @@ describe('changing a fee', () => {
     click('Mark fee Plan review paid');
     expect(screen.getByLabelText('Amount Paid ($)')).toHaveValue('70.50');
     type('Amount Paid ($)', '50');
-    type('How It Was Paid', ' Check ');
+    type('How It Was Paid', 'money_order');
     type('Reference Number', ' 1042 ');
     click('Record Payment');
     await message('Payment recorded');
-    expect(sentBodies(mockApi, 'PATCH', `${FEES}/1`)).toEqual([{ status: 'paid', amount_paid_dollars: '50', payment_method: 'Check', reference_number: '1042' }]);
+    expect(sentBodies(mockApi, 'PATCH', `${FEES}/1`)).toEqual([{ status: 'paid', amount_paid_dollars: '50', payment_method: 'money_order', reference_number: '1042' }]);
     expect(screen.queryByLabelText('Amount Paid ($)')).toBeNull();
   });
 

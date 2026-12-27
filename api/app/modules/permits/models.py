@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ...bounded_types import Email, Phone, RequiredText, TypedCents, validate_jsonb_payload
 from ...money import read_cents, require_one_amount
+from ...payments.bill_fields import PaymentMethodIfAny
 
 class ValuationBracketIn(BaseModel):
     max_valuation: float | None = Field(default=None, gt=0.0, le=1_000_000_000.0, allow_inf_nan=False)
@@ -461,7 +462,7 @@ class FeeEntryIn(BaseModel):
     amount_cents: TypedCents = Field(..., alias="amount_dollars")
     status: str = Field(default="", max_length=120)
     invoice_ref: str = Field(default="", max_length=1000)
-    payment_method: str = Field(default="", max_length=1000)
+    payment_method: PaymentMethodIfAny = Field(default="", max_length=64)
     reference_number: str = Field(default="", max_length=500)
     notes: str = Field(default="", max_length=20000)
     # Required with status "paid" on a fee: what was paid toward it.
@@ -477,7 +478,7 @@ class FeeEntryPatch(BaseModel):
     notes: str | None = Field(default=None, max_length=20000)
     # Required with status "paid" on a fee; the method and reference go on the payment it records.
     amount_paid_cents: TypedCents | None = Field(default=None, alias="amount_paid_dollars")
-    payment_method: str = Field(default="", max_length=1000)
+    payment_method: PaymentMethodIfAny = Field(default="", max_length=64)
     reference_number: str = Field(default="", max_length=500)
 
 

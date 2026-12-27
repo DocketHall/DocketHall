@@ -25,6 +25,9 @@ import FormError from '../../../core/FormError.jsx';
 import { paymentMessage } from './feeLedgerFormat.js';
 import type { PermitDetail } from '../detailTypes.js';
 import WordOptions from '../../../core/WordOptions.jsx';
+import { PAID_BY } from '../../../core/words.js';
+
+const MOVES_MONEY = ['payment', 'refund', 'escrow_deposit', 'escrow_refund'];
 
 /** Adds one fee, payment, refund, escrow movement or waiver to the ledger. */
 export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, onUpdated }: {
@@ -35,7 +38,7 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, 
   const [feeCategory, setFeeCategory] = useState('consultant');
   const [feeDesc, setFeeDesc] = useState('');
   const [feeAmt, setFeeAmt] = useState('');
-  const [feeMethod, setFeeMethod] = useState('');
+  const [feeMethod, setFeeMethod] = useState('check');
   const [feeRef, setFeeRef] = useState('');
   const showToast = useToast();
   const amountRef = useRef<HTMLInputElement>(null);
@@ -69,13 +72,12 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, 
               category: feeType === 'fee' ? feeCategory : 'other',
               description: feeDesc.trim(),
               amount_dollars: feeAmt,
-              payment_method: feeMethod.trim(),
+              payment_method: MOVES_MONEY.includes(feeType) ? feeMethod : '',
               reference_number: feeRef.trim(),
             },
           });
           setFeeDesc('');
           setFeeAmt('');
-          setFeeMethod('');
           setFeeRef('');
           onUpdated(updated);
           showToast(feeType === 'payment' || feeType === 'escrow_deposit' ? withTold(paymentMessage(permit, updated), updated) : 'Ledger entry recorded', 'ok');
@@ -114,10 +116,14 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, 
         <label htmlFor={`fee-amt-${permit.id}`}>Amount ($) (required)</label>
         <input id={`fee-amt-${permit.id}`} ref={amountRef} required inputMode="decimal" placeholder="0.00" name="amount_dollars" value={feeAmt} onChange={(e) => setFeeAmt(e.target.value)} />
       </div>
-      <div className="field field-grow">
-        <label htmlFor={`fee-method-${permit.id}`}>Payment Method</label>
-        <input id={`fee-method-${permit.id}`} placeholder="Check / Card" name="payment_method" value={feeMethod} onChange={(e) => setFeeMethod(e.target.value)} />
-      </div>
+      {MOVES_MONEY.includes(feeType) && (
+        <div className="field field-grow">
+          <label htmlFor={`fee-method-${permit.id}`}>Payment Method</label>
+          <select id={`fee-method-${permit.id}`} name="payment_method" value={feeMethod} onChange={(e) => setFeeMethod(e.target.value)}>
+            <WordOptions kind="payment_method" only={PAID_BY} />
+          </select>
+        </div>
+      )}
       <div className="field field-grow">
         <label htmlFor={`fee-ref-${permit.id}`}>Ref / Check #</label>
         <input id={`fee-ref-${permit.id}`} placeholder="Ref #" name="reference_number" value={feeRef} onChange={(e) => setFeeRef(e.target.value)} />

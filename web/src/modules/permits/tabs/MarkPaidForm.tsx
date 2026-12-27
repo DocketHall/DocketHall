@@ -22,6 +22,8 @@ import { centsToAmount } from '../../../core/money.js';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
+import WordOptions from '../../../core/WordOptions.jsx';
+import { PAID_BY } from '../../../core/words.js';
 import { paymentMessage } from './feeLedgerFormat.js';
 import type { FeeEntry, PermitDetail } from '../detailTypes.js';
 
@@ -31,7 +33,7 @@ export default function MarkPaidForm({ permit, fee, busy, setBusy, onUpdated, on
 }) {
   const [error, setError] = useState<unknown>(null);
   const [amount, setAmount] = useState(centsToAmount(Number(fee.owed_cents)));
-  const [method, setMethod] = useState('');
+  const [method, setMethod] = useState('check');
   const [reference, setReference] = useState('');
   const showToast = useToast();
 
@@ -46,7 +48,7 @@ export default function MarkPaidForm({ permit, fee, busy, setBusy, onUpdated, on
         try {
           const updated = await api<PermitDetail>(`/api/permits/${permit.id}/fees/${fee.id}`, {
             method: 'PATCH',
-            body: JSON.stringify({ status: 'paid', amount_paid_dollars: amount, payment_method: method.trim(), reference_number: reference.trim() }),
+            body: JSON.stringify({ status: 'paid', amount_paid_dollars: amount, payment_method: method, reference_number: reference.trim() }),
           });
           onClose();
           onUpdated(updated);
@@ -65,7 +67,9 @@ export default function MarkPaidForm({ permit, fee, busy, setBusy, onUpdated, on
       </label>
       <label className="field field-grow">
         <span>How It Was Paid</span>
-        <input name="payment_method" placeholder="Check / Cash / Card" value={method} onChange={(e) => setMethod(e.target.value)} />
+        <select name="payment_method" value={method} onChange={(e) => setMethod(e.target.value)}>
+          <WordOptions kind="payment_method" only={PAID_BY} />
+        </select>
       </label>
       <label className="field field-grow">
         <span>Reference Number</span>

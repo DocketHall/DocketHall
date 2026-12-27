@@ -32,13 +32,14 @@ BillType = Literal["utility", "citation", "license", "misc"]
 
 
 def _known_method(code: str) -> str:
-    method = code.strip().lower().replace(" ", "_") or "check"
-    if method not in PAID_BY:
+    method = code.strip().lower().replace(" ", "_")
+    if method and method not in PAID_BY:
         raise ValueError(f"Choose how it was paid: {', '.join(words_for('payment_method', known) for known in PAID_BY)}")
     return method
 
 
-PaymentMethod = Annotated[str, AfterValidator(_known_method)]
+PaymentMethodIfAny = Annotated[str, AfterValidator(_known_method)]
+PaymentMethod = Annotated[PaymentMethodIfAny, AfterValidator(lambda method: method or "check")]
 BillStatus = Literal["unpaid", "paid", "waived"]
 
 

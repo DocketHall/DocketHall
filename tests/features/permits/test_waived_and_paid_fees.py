@@ -141,7 +141,7 @@ def test_the_payment_carries_how_the_fee_was_paid(admin_client):
     [fee] = _fees(_get(admin_client, pid))
     permit = _mark(admin_client, pid, fee, 100, payment_method=" Check ", reference_number=" 1042 ")
     [payment] = [e for e in permit["fee_entries"] if e["entry_type"] == "payment"]
-    assert (payment["payment_method"], payment["reference_number"], payment["paid_fee_id"]) == ("Check", "1042", fee["id"])
+    assert (payment["payment_method"], payment["reference_number"], payment["paid_fee_id"]) == ("check", "1042", fee["id"])
     assert payment["description"] == f"Payment for {fee['description']}"
     assert (_fees(permit)[0]["status"], permit["payment_status"]) == ("paid", "paid")
     assert _fees(permit)[0]["paid_at"] and _fees(permit)[0]["owed_cents"] == 0
@@ -214,7 +214,7 @@ def test_a_new_fee_entered_as_paid_records_the_amount_given(admin_client):
     [payment] = [e for e in permit["fee_entries"] if e["entry_type"] == "payment"]
     assert (fee["status"], fee["owed_cents"]) == ("unpaid", 3000)
     assert (payment["amount_cents"], payment["payment_method"], payment["category"], payment["paid_fee_id"]) == (
-        2000, "Cash", "engineer", fee["id"])
+        2000, "cash", "engineer", fee["id"])
     permit = ok(_new_paid_fee(admin_client, pid, amount_paid_dollars=50), 201)
     assert _fees(permit)[2]["status"] == "paid"
     assert permit["fee_summary"]["payments_cents"] == 7000

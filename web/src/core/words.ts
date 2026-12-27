@@ -35,5 +35,8 @@ export function inSentence(kind: WordKind, code: unknown): string {
     .map((word) => (word.length > 1 && word === word.toUpperCase() ? word : word.toLowerCase())).join(' ');
 }
 
+/** How the staff may say that something was paid. The server knows more: "stripe" is only written by an online payment. */
+export const PAID_BY = ['check', 'cash', 'ach', 'card', 'money_order', 'other'];
+
 /** Every code of a kind with its words, in the order of the list. */
 export const wordChoices = (kind: WordKind) => Object.entries(WORDS[kind]).map(([value, label]) => ({ value, label }));

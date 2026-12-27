@@ -143,7 +143,7 @@ def _insert_entry(conn: Conn, permit_id: int, entry: _NewEntry, body: FeeEntryIn
             entry.cents,
             status,
             body.invoice_ref.strip(),
-            body.payment_method.strip(),
+            body.payment_method,
             body.reference_number.strip(),
             username,
             body.notes.strip(),
@@ -473,7 +473,7 @@ def get_permit_receipt_pdf(
                 day_in_words(e.get("created_at"), tz) or "Not recorded",
                 words_for("fee_entry", e["entry_type"]),
                 e["description"],
-                " / ".join(x for x in (e.get("payment_method"), e.get("reference_number")) if x) or "None",
+                " / ".join(x for x in (words_for("payment_method", e.get("payment_method")), e.get("reference_number")) if x) or "None",
                 format_cents(e['amount_cents']),
             ]
             for e in entries
