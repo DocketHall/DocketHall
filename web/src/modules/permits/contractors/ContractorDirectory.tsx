@@ -23,7 +23,7 @@ import type { Contractors } from './useContractors.js';
 import WordOptions from '../../../core/WordOptions.jsx';
 
 export default function ContractorDirectory({ vm }: { vm: Contractors }) {
-  const { items, q, setQ, statusFilter, setStatusFilter, loadError, load, setLoadError, loaded } = vm;
+  const { items, filter, setFilter, loadError, reload, loading } = vm;
   return (
     <div className="card">
       <div className="between wraps-head">
@@ -31,11 +31,11 @@ export default function ContractorDirectory({ vm }: { vm: Contractors }) {
         <div className="cluster">
           <label className="labelled-field">
             <span>Search license #, business, contact</span>
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)}  />
+            <input type="search" value={filter('q')} onChange={(e) => setFilter('q', e.target.value)} />
           </label>
           <label className="labelled-field">
             <span>Status Filter</span>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <select value={filter('status')} onChange={(e) => setFilter('status', e.target.value)}>
             <option value="">All Statuses</option>
             <WordOptions kind="contractor_status" />
           </select>
@@ -44,8 +44,8 @@ export default function ContractorDirectory({ vm }: { vm: Contractors }) {
       </div>
 
       {loadError ? (
-        <LoadError message={loadError} onRetry={() => load().then(() => setLoadError('')).catch((e) => setLoadError(e.message))} />
-      ) : !loaded ? (
+        <LoadError message={loadError} onRetry={reload} />
+      ) : loading ? (
         <p role="status" className="muted">Loading…</p>
       ) : items.length === 0 ? (
         <EmptyState>No contractor or business licenses match your filter.</EmptyState>

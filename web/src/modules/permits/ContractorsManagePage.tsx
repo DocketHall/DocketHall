@@ -17,19 +17,17 @@
 
 import Tag from '../../core/Tag.jsx';
 import TabList from '../../core/TabList.jsx';
-import { api } from '../../core/api.js';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useContractors } from './contractors/useContractors.js';
 import ContractorForm from './contractors/ContractorForm.jsx';
 import ContractorDirectory from './contractors/ContractorDirectory.jsx';
-import { reminderSummary, type ReminderResult } from '../../core/sentCount.js';
 import MailOffNote from '../../core/MailOffNote.jsx';
 
 export default function ContractorsManagePage({ initialTab = '' }: { initialTab?: string }) {
   const keepRef = useKeepFocus();
   const vm = useContractors(initialTab);
-  const { items, tab, setTab, editId, form, showToast, compliantCount, nonCompliantCount, expiringCount } = vm;
+  const { items, tab, setTab, editId, form, sendReminders, compliantCount, nonCompliantCount, expiringCount } = vm;
 
   const tabTitles: Record<string, string> = { directory: 'Registered Contractors', add: 'Register Contractor' };
   usePageTitle(editId ? `Editing: ${form.business_name}` : tabTitles[tab]);
@@ -50,15 +48,7 @@ export default function ContractorsManagePage({ initialTab = '' }: { initialTab?
           <button
             type="button"
             className="btn sm"
-            onClick={async () => {
-              try {
-                const res = await api<ReminderResult>('/api/permits/contractors/send-reminders', { method: 'POST' });
-                const done = reminderSummary(res);
-                showToast(done.message, done.type);
-              } catch (err) {
-                showToast((err as Error).message, 'error'); // api() rejects with an Error
-              }
-            }}
+            onClick={sendReminders}
           >
             Send 30-Day Renewal Reminders
           </button>

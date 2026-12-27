@@ -93,6 +93,7 @@ A rule is written once, on the server where that is possible, and everything els
 | A list or page that could not be loaded, and trying again | `web/src/core/LoadError.tsx` |
 | Loading a screen again after the assistant changed something | `web/src/core/assistantChanges.ts` |
 | Asking the server from a page that anyone may open | `web/src/core/publicFetch.ts` |
+| A register that staff keep (contractors, rental and fire programs) | `web/src/modules/permits/useRegister.ts` |
 
 When you change a rule:
 

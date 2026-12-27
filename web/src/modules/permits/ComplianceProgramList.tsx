@@ -121,18 +121,14 @@ function ComplianceProgramRow({ p, me, load, onRecord, onEdit, onIssueAnyway }: 
 /** The directory of registered properties, with its search and filters. */
 interface ComplianceProgramListProps extends RowHandlers {
   items: ComplianceProgram[];
-  q: string;
-  setQ: (q: string) => void;
-  typeFilter: string;
-  setTypeFilter: (type: string) => void;
-  statusFilter: string;
-  setStatusFilter: (status: string) => void;
+  filter: (name: string) => string;
+  setFilter: (name: string, value: string) => void;
+  loading: boolean;
   loadError?: string;
-  setLoadError: (error: string) => void;
 }
 
 export default function ComplianceProgramList({
-  items, me, q, setQ, typeFilter, setTypeFilter, statusFilter, setStatusFilter, loadError, setLoadError, load, onRecord, onEdit, onIssueAnyway,
+  items, me, filter, setFilter, loading, loadError, load, onRecord, onEdit, onIssueAnyway,
 }: ComplianceProgramListProps) {
   return (
     <div className="card">
@@ -141,18 +137,18 @@ export default function ComplianceProgramList({
         <div className="cluster">
           <label className="labelled-field">
             <span>Search address, owner, agent, cert #</span>
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input type="search" value={filter('q')} onChange={(e) => setFilter('q', e.target.value)} />
           </label>
           <label className="labelled-field">
             <span>Type Filter</span>
-            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+            <select value={filter('program_type')} onChange={(e) => setFilter('program_type', e.target.value)}>
               <option value="">All Program Types</option>
               {PROGRAM_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
           </label>
           <label className="labelled-field">
             <span>Status Filter</span>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <select value={filter('status')} onChange={(e) => setFilter('status', e.target.value)}>
               <option value="">All Statuses</option>
               <WordOptions kind="compliance_status" />
             </select>
@@ -161,7 +157,9 @@ export default function ComplianceProgramList({
       </div>
 
       {loadError ? (
-        <LoadError message={loadError} onRetry={() => load().then(() => setLoadError('')).catch((e) => setLoadError(e.message))} />
+        <LoadError message={loadError} onRetry={load} />
+      ) : loading ? (
+        <p role="status" className="muted">Loading…</p>
       ) : items.length === 0 ? (
         <EmptyState>No compliance programs match your filter.</EmptyState>
       ) : (

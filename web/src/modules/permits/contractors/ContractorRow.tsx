@@ -27,7 +27,7 @@ import type { Contractor } from '../detailTypes.js';
 import type { ContractorPermit, Contractors } from './useContractors.js';
 
 export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractors }) {
-  const { openPermitsId, setOpenPermitsId, permitsByCid, setPermitsByCid, showToast, openContractor, load } = vm;
+  const { openPermitsId, setOpenPermitsId, permitsByCid, setPermitsByCid, showToast, open, reload } = vm;
   const [approving, setApproving] = useState(false);
   const name = c.business_name || c.license_number;
   const approve = async () => {
@@ -35,7 +35,7 @@ export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractor
     try {
       const approved = await api<Contractor>(`/api/permits/contractors/${c.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'active' }) });
       showToast(withTold(`${name} approved`, approved), 'ok');
-      await load();
+      await reload();
     } catch (err) {
       showToast((err as Error).message, 'error');
     } finally {
@@ -113,7 +113,7 @@ export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractor
             type="button"
             className="btn sm"
             aria-label={`Edit contractor ${c.business_name || c.license_number}`}
-            onClick={() => openContractor(c)}
+            onClick={() => open(c)}
           >
             Edit
           </button>
@@ -123,7 +123,7 @@ export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractor
             aria-label={`Delete contractor ${c.business_name || c.license_number}`}
             onClick={async () => {
               await api(`/api/permits/contractors/${c.id}`, { method: 'DELETE' });
-              await load();
+              await reload();
             }}
           >
             Delete

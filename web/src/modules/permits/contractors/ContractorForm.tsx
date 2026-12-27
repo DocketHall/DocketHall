@@ -18,18 +18,18 @@
 import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
 import FormError from '../../../core/FormError.jsx';
-import { LICENSE_TYPES, EMPTY_FORM } from './constants.js';
+import { LICENSE_TYPES } from './constants.js';
 import ContractorDocs from './ContractorDocs.jsx';
 import type { Contractors } from './useContractors.js';
 import WordOptions from '../../../core/WordOptions.jsx';
 import { EMAIL_LENGTH, PHONE_LENGTH } from '../../../core/contactLimits.js';
 
 export default function ContractorForm({ vm }: { vm: Contractors }) {
-  const { editHeadingRef, editId, handleSave, saveError, form, setForm, busy, setEditId, setTab, editingContractor } = vm;
+  const { editHeadingRef, editId, save, saveError, form, setForm, busy, backToList, editingContractor } = vm;
   return (
     <div className="card">
       <h2 ref={editHeadingRef} tabIndex={-1}>{editId ? 'Edit Contractor / Business License' : 'Register Contractor or Business License'}</h2>
-      <form onSubmit={handleSave}>
+      <form onSubmit={save}>
         <FormError error={saveError} fields={{ license_number: 'ctr-lic', business_name: 'ctr-biz', license_type: 'ctr-type', status: 'ctr-status', contact_name: 'ctr-contact', email: 'ctr-email', phone: 'ctr-phone', address: 'ctr-addr', license_expires_at: 'ctr-lic-exp', insurance_carrier: 'ctr-ins-co', insurance_policy_no: 'ctr-ins-pol', insurance_expires_at: 'ctr-ins-exp', bond_amount: 'ctr-bond-amt', bond_expires_at: 'ctr-bond-exp', notes: 'ctr-notes' }} />
         <div className="row gap-below">
           <Field label="License Number" className="field-sm" required>
@@ -110,7 +110,7 @@ export default function ContractorForm({ vm }: { vm: Contractors }) {
             {busy ? 'Saving…' : (editId ? 'Save License' : 'Add Contractor License')}
           </BusyButton>
           {editId && (
-            <button type="button" className="btn" onClick={() => { setEditId(null); setForm({ ...EMPTY_FORM }); setTab('directory'); }}>
+            <button type="button" className="btn" onClick={backToList}>
               Cancel
             </button>
           )}

@@ -87,4 +87,49 @@ describe('ComplianceProgramsPage', () => {
     expect(address).toHaveAttribute('aria-invalid', 'true');
     expect(callsTo('/api/permits/compliance-programs', 'POST')).toHaveLength(0);
   });
+
+  const PATH = '/api/permits/compliance-programs';
+  const elm = {
+    ...failed, parcel_id: '', owner_name: 'Ann Roe', local_agent_name: '', local_agent_phone: '', local_agent_email: '', cycle_months: 12,
+    last_inspected_date: '', next_inspection_date: '', inspector: '', notes: '',
+  };
+  const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+  it('adds a property, with at least one unit and a year between inspections', async () => {
+    serve({ [LIST]: [], [`POST ${PATH}`]: elm });
+    render(<ToastProvider><ComplianceProgramsPage /></ToastProvider>);
+    fireEvent.click(screen.getByRole('tab', { name: '+ Register Property' }));
+    type('Property Address (required)', ' 9 Elm ');
+    type('Units', '');
+    type(/^Cycle/, '');
+    fireEvent.submit(screen.getByLabelText('Units').closest('form'));
+    await waitFor(() => expect(callsTo(PATH, 'POST')).toHaveLength(1));
+    expect(bodyOf(callsTo(PATH, 'POST')[0])).toMatchObject({ property_address: '9 Elm', unit_count: 1, cycle_months: 12 });
+    expect(await screen.findByText('Compliance program added')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Registered Directory/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('sends only what was changed, and starts the next one empty', async () => {
+    serve({ [LIST]: [elm], [`PATCH ${PATH}/3`]: elm });
+    render(<ToastProvider><ComplianceProgramsPage /></ToastProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions for compliance program for 9 Elm' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Edit/ }));
+    type('Units', '4');
+    fireEvent.submit(screen.getByLabelText('Units').closest('form'));
+    await waitFor(() => expect(callsTo(`${PATH}/3`, 'PATCH')).toHaveLength(1));
+    expect(bodyOf(callsTo(`${PATH}/3`, 'PATCH')[0])).toEqual({ unit_count: 4 });
+    expect(await screen.findByText('Compliance program updated')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: '+ Register Property' }));
+    expect(screen.getByLabelText('Property Address (required)')).toHaveValue('');
+  });
+
+  it('says that it is loading, then what went wrong, and loads again', async () => {
+    serve({ [LIST]: () => { throw new Error('No answer.'); } });
+    render(<ComplianceProgramsPage />);
+    expect(screen.getByText('Loading…')).toBeInTheDocument();
+    expect(await screen.findByText('No answer.')).toBeInTheDocument();
+    serve({ [LIST]: [elm] });
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    expect(await screen.findByText('9 Elm')).toBeInTheDocument();
+  });
 });

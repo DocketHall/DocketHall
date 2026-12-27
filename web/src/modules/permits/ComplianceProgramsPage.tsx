@@ -16,28 +16,20 @@
  */
 
 import { withTold } from '../../core/mailStatus.js';
-import { useAssistantChanges } from '../../core/assistantChanges.js';
 import TabList from '../../core/TabList.jsx';
 import Tag from '../../core/Tag.jsx';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useState } from 'react';
 import { api } from '../../core/api.js';
 import { validationError } from '../../core/http.js';
-import { useToast } from '../../core/toast.jsx';
-import { useUrlTab } from '../../core/useUrlTab.js';
-import { useEditAddress } from '../../core/useEditAddress.js';
-import { changedRecordFields } from '../../core/recordForm.js';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
-import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
+import { useRegister } from './useRegister.js';
 import RecordInspectionDialog from './RecordInspectionDialog.jsx';
 import ComplianceProgramForm from './ComplianceProgramForm.jsx';
 import ComplianceProgramList from './ComplianceProgramList.jsx';
 import type { UserPayload } from '../../core/types.js';
 import type { ComplianceForm, ComplianceProgram } from './types.js';
-import { reminderSummary, type ReminderResult } from '../../core/sentCount.js';
 import MailOffNote from '../../core/MailOffNote.jsx';
-
-const COMPLIANCE_TABS = ['directory', 'add'];
 
 const EMPTY_FORM: ComplianceForm = {
   program_type: 'Rental Housing',
@@ -58,6 +50,16 @@ const EMPTY_FORM: ComplianceForm = {
   notes: '',
 };
 
+/** "required" lets spaces through, so say what is wrong here. */
+const check = (form: ComplianceForm) => (
+  form.property_address.trim() ? null : validationError([{ loc: ['body', 'property_address'], msg: 'Enter the property address' }])
+);
+
+const toSend = (form: ComplianceForm) => ({
+  unit_count: Math.max(1, Number(form.unit_count) || 1),
+  cycle_months: Math.max(1, Number(form.cycle_months) || 12),
+});
+
 interface ComplianceProgramsPageProps {
   initialTab?: string;
   me?: UserPayload | null;
@@ -65,104 +67,20 @@ interface ComplianceProgramsPageProps {
 
 export default function ComplianceProgramsPage({ initialTab = '', me = null }: ComplianceProgramsPageProps) {
   const keepRef = useKeepFocus();
-  const [items, setItems] = useState<ComplianceProgram[]>([]);
-  const [tab, setTab] = useUrlTab('compliance-programs', COMPLIANCE_TABS, 'directory', initialTab);
-  const [q, setQ] = useState('');
-  const [typeFilter, setTypeFilter] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
-  const [form, setForm] = useState({ ...EMPTY_FORM });
-  const [editId, setEditId] = useState<number | null>(null);
-  const editHeadingRef = useViewFocus(editId);
-  const [saveError, setSaveError] = useState<unknown>(null);
-  useEffect(() => { setSaveError(null); }, [editId]);
-  const [original, setOriginal] = useState<ComplianceProgram | null>(null);
-  const [loadError, setLoadError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [recording, setRecording] = useState<ComplianceProgram | null>(null);
-  const showToast = useToast();
-
-  const loadSeqRef = useRef(0);
-  const load = useCallback(async () => {
-    const seq = ++loadSeqRef.current;
-    const params = new URLSearchParams();
-    if (q.trim()) params.set('q', q.trim());
-    if (typeFilter) params.set('program_type', typeFilter);
-    if (statusFilter) params.set('status', statusFilter);
-    const qs = params.toString() ? `?${params.toString()}` : '';
-    const rows = await api<ComplianceProgram[]>(`/api/permits/compliance-programs${qs}`);
-    if (seq === loadSeqRef.current) setItems(Array.isArray(rows) ? rows : []);
-  }, [q, typeFilter, statusFilter]);
-
-  useEffect(() => {
-    let active = true;
-    load()
-      .then(() => { if (active) setLoadError(''); })
-      .catch((e) => { if (active) setLoadError(e.message || 'The list could not be loaded.'); });
-    return () => { active = false; };
-  }, [load]);
-
-  useAssistantChanges(load);
-
-  const openProgram = (p: ComplianceProgram) => {
-    setEditId(p.id);
-    setOriginal(p);
-    setTab('add');
-    // The keys are the form's own, which is what makes the result a ComplianceForm.
-    const keys = Object.keys(EMPTY_FORM) as (keyof ComplianceForm)[];
-    setForm(Object.fromEntries(keys.map((k) => [k, p[k] ?? EMPTY_FORM[k]])) as unknown as ComplianceForm);
-  };
-  useEditAddress('program', {
-    rows: items, editingId: editId, open: openProgram, replace: true,
-    close: () => { setEditId(null); setForm({ ...EMPTY_FORM }); },
+  const {
+    items, loading, loadError, reload, tab, setTab, showToast, filter, setFilter, form, setForm, editId, editHeadingRef, open, backToList, save,
+    saveError, busy, sendReminders,
+  } = useRegister<ComplianceProgram, ComplianceForm>({
+    url: '/api/permits/compliance-programs', page: 'compliance-programs', entry: 'program', emptyForm: EMPTY_FORM, initialTab, check, toSend,
+    added: 'Compliance program added', updated: 'Compliance program updated',
   });
-
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    setSaveError(null);
-    // "required" lets spaces through, so say what is wrong here.
-    if (!form.property_address.trim()) {
-      setSaveError(validationError([{ loc: ['body', 'property_address'], msg: 'Enter the property address' }]));
-      return;
-    }
-    setBusy(true);
-    try {
-      const payload = {
-        ...form,
-        property_address: form.property_address.trim(),
-        parcel_id: form.parcel_id.trim(),
-        unit_count: Math.max(1, Number(form.unit_count) || 1),
-        owner_name: form.owner_name.trim(),
-        local_agent_name: form.local_agent_name.trim(),
-        local_agent_phone: form.local_agent_phone.trim(),
-        local_agent_email: form.local_agent_email.trim(),
-        cycle_months: Math.max(1, Number(form.cycle_months) || 12),
-        inspector: form.inspector.trim(),
-        certificate_number: form.certificate_number.trim(),
-        notes: form.notes.trim(),
-      };
-      if (editId) {
-        await api(`/api/permits/compliance-programs/${editId}`, { method: 'PATCH', body: JSON.stringify(changedRecordFields(payload, original)), opened: original });
-        showToast('Compliance program updated', 'ok');
-      } else {
-        await api('/api/permits/compliance-programs', { method: 'POST', body: JSON.stringify(payload) });
-        showToast('Compliance program added', 'ok');
-      }
-      setForm({ ...EMPTY_FORM });
-      setEditId(null);
-      setTab('directory');
-      await load();
-    } catch (err) {
-      setSaveError(err);
-    } finally {
-      setBusy(false);
-    }
-  };
+  const [recording, setRecording] = useState<ComplianceProgram | null>(null);
 
   const issueAnyway = async (p: ComplianceProgram) => {
     try {
       await api(`/api/permits/compliance-programs/${p.id}/certificate`, { method: 'POST' });
       showToast('Certificate issued. Open it from the list.', 'ok');
-      await load();
+      await reload();
     } catch (err) {
       showToast((err as Error).message, 'error'); // api() rejects with an Error
     }
@@ -190,15 +108,7 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }: C
           <button
             type="button"
             className="btn sm"
-            onClick={async () => {
-              try {
-                const res = await api<ReminderResult>('/api/permits/compliance-programs/send-reminders', { method: 'POST' });
-                const done = reminderSummary(res);
-                showToast(done.message, done.type);
-              } catch (err) {
-                showToast((err as Error).message, 'error'); // api() rejects with an Error
-              }
-            }}
+            onClick={sendReminders}
           >
             Send 30-Day Reminders
           </button>
@@ -220,15 +130,14 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }: C
       {tab === 'add' && (
         <ComplianceProgramForm
           form={form} setForm={setForm} editId={editId} headingRef={editHeadingRef} saveError={saveError} busy={busy} onSubmit={save}
-          onCancel={() => { setEditId(null); setForm({ ...EMPTY_FORM }); setTab('directory'); }}
+          onCancel={backToList}
         />
       )}
 
       {tab === 'directory' && (
         <ComplianceProgramList
-          items={items} me={me} q={q} setQ={setQ} typeFilter={typeFilter} setTypeFilter={setTypeFilter}
-          statusFilter={statusFilter} setStatusFilter={setStatusFilter} loadError={loadError} setLoadError={setLoadError} load={load}
-          onRecord={setRecording} onEdit={openProgram} onIssueAnyway={issueAnyway}
+          items={items} me={me} filter={filter} setFilter={setFilter} loading={loading} loadError={loadError} load={reload}
+          onRecord={setRecording} onEdit={open} onIssueAnyway={issueAnyway}
         />
       )}
 
@@ -239,7 +148,7 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }: C
           onSaved={async (result, answer) => {
             setRecording(null);
             showToast(result === 'passed' ? 'Inspection passed & next due date advanced' : withTold(`Inspection recorded as ${result}`, answer), 'ok');
-            await load();
+            await reload();
           }}
         />
       )}

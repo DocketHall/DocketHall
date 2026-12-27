@@ -319,6 +319,14 @@ describe('registering a contractor', () => {
     click('Add Contractor License');
     await act(async () => {});
     expect(apiCalls(mockApi, 'POST', LIST)).toHaveLength(0);
+    expect(screen.getByText('Enter the business name')).toBeInTheDocument();
+    expect(screen.queryByText('Enter the license number')).not.toBeInTheDocument();
+    type('License Number (required)', ' ');
+    type('Business / Contractor Name (required)', 'Sam Electric');
+    click('Add Contractor License');
+    expect(await screen.findByText('Enter the license number')).toBeInTheDocument();
+    expect(screen.queryByText('Enter the business name')).not.toBeInTheDocument();
+    expect(apiCalls(mockApi, 'POST', LIST)).toHaveLength(0);
   });
 
   it('keeps what was typed when the license number is taken', async () => {
