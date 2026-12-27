@@ -43,7 +43,8 @@ from .inspection_checklists import clean_checklist, default_checklist_for
 from .models import InspectionIn, InspectionPatch
 from .schema import INSPECTION_RESULTS
 from .visit_rules import (
-    APPLICANT_NOTE, ask_about_open_items, inspector_words, open_items, require_issued_for_pass, require_reason,
+    APPLICANT_NOTE, STATES_TO_COME, ask_about_open_items, inspector_words, open_items, require_issued_for_pass,
+    require_reason, state_words, visit_state,
 )
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 
@@ -83,7 +84,8 @@ def list_inspection_queue(
             "requested_window": r["requested_window"] or "",
             "inspector": r["inspector"],
             "result": r["result"],
-            "awaiting_confirmation": r["awaiting_confirmation"],
+            "state": visit_state(r),
+            "state_words": state_words(r),
             "notes": r["notes"],
             "checklist": r["checklist"] if isinstance(r["checklist"], list) else [],
             "signature_data": r["signature_data"] or "",
@@ -196,20 +198,19 @@ def _result_text(name: str, result: str, when: str, checklist: list[dict], notes
     return f"{name} {happened}{when}." + _corrections(result, checklist, notes) + (f"\n\n{next_step}" if next_step else "")
 
 
-def _subject_word(result: str, day: str) -> str:
-    """A visit with no day is not called scheduled."""
-    return "Planned" if result == "scheduled" and not day else result.title()
+def _named(permit: dict, visit: Row) -> str:
+    return f"Inspection '{visit['inspection_type']}' for permit {permit['permit_number']} ({permit['property_address']})"
 
 
 def _change_notice(permit: dict, before: Row, row: Row, *, confirmed: bool) -> str:
     """What the applicant is told of a change, or "". Checklist ticks, notes and the inspector's name are not news."""
     if not confirmed and all(before[k] == row[k] for k in ("result", "scheduled_date", "requested_window")):
         return ""
-    name = f"Inspection '{row['inspection_type']}' for permit {permit['permit_number']} ({permit['property_address']})"
+    name = _named(permit, row)
     when = ""
     if row["result"] == "scheduled" and row["scheduled_date"]:
         when = f" for {in_words(row['scheduled_date'])}" + (f" ({row['requested_window']})" if row["requested_window"] else "")
-    if row["awaiting_confirmation"]:
+    if visit_state(row) == "requested":
         return f"{name} is now asked{when}. City staff have not confirmed it yet. We will email you when they do."
     if confirmed:
         return f"{name} is confirmed{when}.\n\n{_RESULT_NEWS['scheduled'][1]}"
@@ -242,13 +243,6 @@ def _refuse_visit_to_revoked(permit: dict, result: str | None) -> None:
     """A past visit may still be recorded. No new one is scheduled, nor a cancelled one brought back."""
     if permit["status"] == "revoked" and result == "scheduled":
         raise HTTPException(status_code=409, detail="This permit is revoked, so no inspection can be scheduled on it.")
-
-
-def _added(result: str, by_staff: bool) -> str:
-    """What the history says of a new inspection. An applicant only asks for one."""
-    if not by_staff:
-        return "Inspection Requested"
-    return "Inspection Scheduled" if result == "scheduled" else f"Inspection {result.title()}"
 
 
 def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, request: Request | None = None) -> dict:
@@ -313,7 +307,8 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
         )
         if result in ("failed", "partial"):
             _withdraw_certificate_override(conn, permit_id)
-        happened = _added(result, is_mgr)
+        state = visit_state({"result": result, "awaiting_confirmation": not is_mgr, "scheduled_date": body.scheduled_date.strip()})
+        happened = f"Inspection {state.title()}"
         log_activity(conn, permit_id, happened, user["username"], body.inspection_type + _open_items(result, checklist))
         record_audit(user["username"], "permits.inspection_added", "permits", str(permit_id), f"{body.inspection_type} ({result})", conn=conn)
         updated = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
@@ -329,7 +324,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
         if is_mgr and applicant_email:
             send_direct_email(
                 [applicant_email],
-                f"[DocketHall] Inspection {_subject_word(result, body.scheduled_date.strip())} — Permit {permit['permit_number']}",
+                f"[DocketHall] {happened} — Permit {permit['permit_number']}",
                 _result_text(
                     f"An inspection ({body.inspection_type}) for permit {permit['permit_number']} ({permit['property_address']})",
                     result,
@@ -422,8 +417,8 @@ def edit_inspection(
         notify_permit_staff(
             "permits_activity",
             updated,
-            f"Inspection Updated ({row['result'].title()})",
-            f"{row['inspection_type']}: {row['result']}",
+            f"Inspection Updated ({visit_state(row).title()})",
+            f"{row['inspection_type']}: {state_words(row)}",
             user["username"],
             request=request,
             conn=conn,
@@ -434,7 +429,7 @@ def edit_inspection(
         if applicant_email and notice:
             send_direct_email(
                 [applicant_email],
-                f"[DocketHall] Inspection {'Confirmed' if confirmed else 'Updated (' + _subject_word(row['result'], row['scheduled_date']) + ')'} — Permit {permit['permit_number']}",
+                f"[DocketHall] Inspection {'Confirmed' if confirmed else 'Updated (' + visit_state(row).title() + ')'} — Permit {permit['permit_number']}",
                 notice,
                 link_path=f"/app#my-permits/{permit_id}",
                 conn=conn,
@@ -453,6 +448,19 @@ def update_inspection(
     return edit_inspection(permit_id, insp_id, body, user, request=request)
 
 
+def _tell_applicant_of_removal(conn: Conn, permit: dict, visit: Row) -> None:
+    """Somebody may be waiting for the inspector. To them, a visit taken off the permit is a cancelled one."""
+    address = resolve_applicant_email(conn, permit)
+    if address:
+        send_direct_email(
+            [address],
+            f"[DocketHall] Inspection Cancelled — Permit {permit['permit_number']}",
+            _result_text(_named(permit, visit), "cancelled", "", [], ""),
+            link_path=f"/app#my-permits/{permit['id']}",
+            conn=conn,
+        )
+
+
 @router.delete("/{permit_id}/inspections/{insp_id}")
 def delete_inspection(
     permit_id: int,
@@ -464,7 +472,7 @@ def delete_inspection(
     require_inspections_enabled()
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
-            "DELETE FROM permit_inspections WHERE id = %s AND permit_id = %s RETURNING inspection_type",
+            "DELETE FROM permit_inspections WHERE id = %s AND permit_id = %s RETURNING inspection_type, result, scheduled_date, awaiting_confirmation",
             (insp_id, permit_id),
         ).fetchone()
         if row:
@@ -482,9 +490,11 @@ def delete_inspection(
                 "permits_activity",
                 updated,
                 "Inspection Removed",
-                f"Type: {row['inspection_type']}",
+                f"Type: {row['inspection_type']} ({state_words(row)})",
                 user["username"],
                 request=request,
                 conn=conn,
             )
+            if visit_state(row) in STATES_TO_COME:
+                _tell_applicant_of_removal(conn, updated, row)
     return updated

@@ -26,11 +26,11 @@ export default function VisitResult({ ins, checklist, isManager, patchInspection
   patchInspection: (ins: Inspection, body: InspectionChanges) => Promise<void>;
 }) {
   const { askConfirm, confirmDialog } = useConfirmDialog();
-  const requested = ins.result === 'scheduled' && Boolean(ins.awaiting_confirmation);
+  const requested = ins.state === 'requested';
   if (!isManager) {
     return (
       <span className={`badge ${ins.result === 'passed' ? 'active' : (ins.result === 'failed' ? 'disabled' : 'draft')}`}>
-        {requested ? 'Requested — awaiting staff' : ins.result}
+        {ins.state_words}
       </span>
     );
   }
@@ -58,7 +58,7 @@ export default function VisitResult({ ins, checklist, isManager, patchInspection
           if (reason !== null) await patchInspection(ins, { result, notes: ins.notes ? `${reason}\n${ins.notes}` : reason });
         }}
       >
-        <option value="scheduled">{requested ? 'Requested' : 'Scheduled'}</option>
+        <option value="scheduled">{{ requested: 'Requested', planned: 'Planned' }[ins.state as string] || 'Scheduled'}</option>
         <option value="passed" disabled={toCome}>Passed</option>
         <option value="failed" disabled={toCome}>Failed</option>
         <option value="partial" disabled={toCome}>Partial</option>

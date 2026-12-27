@@ -19,7 +19,7 @@ import pytest
 
 from tests.support.clock import set_clock
 from tests.support.payments import make_permit, ok, sql
-from tests.support.permits import pdf_text, permit_with_status
+from tests.support.permits import catch_mail, pdf_text, permit_with_status
 from tests.support.questions import agree
 
 # Wednesday the 11th of March 2026 in the city.
@@ -150,9 +150,9 @@ def test_the_printed_permit_calls_a_request_a_request(admin_client, applicant_cl
     def printed():
         return pdf_text(admin_client.get(f"/api/permits/{permit['id']}/pdf").content)
 
-    assert "requested,awaitingstaff" in printed()
+    assert "requested,notconfirmed" in printed()
     sql("UPDATE permit_inspections SET awaiting_confirmation = FALSE")
-    assert "requested,awaitingstaff" not in printed() and "scheduled" in printed()
+    assert "requested,notconfirmed" not in printed() and "scheduled" in printed()
 
 
 def test_a_request_waits_in_action_items_until_it_has_an_inspector(admin_client, applicant_client, permit, sent):
@@ -256,7 +256,7 @@ def test_my_account_calls_an_unconfirmed_visit_requested(api_app, admin_client, 
     owner = sql("SELECT applicant_user_id FROM permits WHERE id = %s", permit["id"])[0]
     with pool.connection() as conn:
         found = account_inspections(AccountPage(conn=conn, user={"id": owner}, email="", limit=10, offset=0))
-    assert {i["inspection_type"]: i["status"] for i in found} == {"Asked": "requested", "Seen": "failed", "Set": "scheduled"}
+    assert {i["inspection_type"]: i["status"] for i in found} == {"Asked": "requested", "Seen": "failed", "Set": "planned"}
 
 
 def test_my_account_lists_only_the_persons_own_permits_and_visits(admin_client, applicant_client, permit):
@@ -345,3 +345,42 @@ def test_a_reason_added_to_the_applicants_note_is_sent_without_the_note(admin_cl
     ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{asked['id']}",
                           json={"result": "failed", "checklist": [], "notes": "Too shallow.\nFrom the applicant: Gate is locked"}))
     assert "Corrections needed:\nToo shallow.\n\n" in sent[-1] and "Gate is locked" not in sent[-1]
+
+
+@pytest.mark.parametrize(("result", "awaiting", "day", "state", "words"), [
+    ("scheduled", True, "2026-03-16", "requested", "requested, not confirmed"),
+    ("scheduled", True, "", "requested", "requested, not confirmed"),
+    ("scheduled", False, "", "planned", "planned, no date yet"),
+    ("scheduled", False, "2026-03-16", "scheduled", "scheduled"),
+    ("passed", True, "", "passed", "passed"),
+    ("partial", False, "", "partial", "passed in part"),
+])
+def test_the_state_of_a_visit_in_words(result, awaiting, day, state, words):
+    from app.modules.permits.visit_rules import state_words, visit_state
+
+    visit = {"result": result, "awaiting_confirmation": awaiting, "scheduled_date": day}
+    assert (visit_state(visit), state_words(visit)) == (state, words)
+
+
+def test_moving_an_unconfirmed_request_says_the_same_in_the_subject_the_body_and_to_staff(
+    admin_client, applicant_client, permit, monkeypatch
+):
+    number = ok(ask(applicant_client, permit, "2026-03-16"), 201)["inspections"][-1]["id"]
+    sent = catch_mail(monkeypatch)
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{number}", json={"scheduled_date": "2026-03-17"}))
+    (staff,) = [m for m in sent if m[0] == "permits_activity"]
+    (holder,) = [m for m in sent if m[0] != "permits_activity"]
+    assert "Inspection Updated (Requested)" in holder[1] and "City staff have not confirmed it yet" in holder[2]
+    assert "Inspection Updated (Requested)" in staff[1] and "Framing: requested, not confirmed" in staff[2]
+
+
+@pytest.mark.parametrize(("result", "told"), [("scheduled", True), ("cancelled", False), ("passed", False)])
+def test_taking_a_visit_that_is_still_to_come_off_the_permit_tells_the_applicant(admin_client, permit, monkeypatch, result, told):
+    number = ok(ask(admin_client, permit, "2026-03-11"), 201)["inspections"][-1]["id"]
+    sql("UPDATE permit_inspections SET result = %s WHERE id = %s", result, number)
+    sent = catch_mail(monkeypatch)
+    ok(admin_client.delete(f"/api/permits/{permit['id']}/inspections/{number}"))
+    holder = [m for m in sent if m[0] != "permits_activity"]
+    assert len(holder) == int(told)
+    if told:
+        assert "Inspection Cancelled" in holder[0][1] and "Inspection 'Framing'" in holder[0][2] and "ask for a new inspection" in holder[0][2]

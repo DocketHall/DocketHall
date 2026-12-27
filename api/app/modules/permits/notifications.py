@@ -21,6 +21,7 @@ from ...money import money_text
 from ...dates import in_words
 from ...notification_items import permit_label, snippet
 from ...rows import Cursor
+from .visit_rules import visit_state
 from .schema import FINISHED_PERMIT_STATUSES
 
 
@@ -219,7 +220,7 @@ def unassigned_inspection_items(cur: Cursor) -> list[dict]:
     """Inspections that wait for staff to confirm them, or that nobody has been given."""
     cur.execute(
         """
-        SELECT i.id, i.permit_id, i.inspection_type, i.scheduled_date, i.created_at, i.awaiting_confirmation,
+        SELECT i.id, i.permit_id, i.inspection_type, i.scheduled_date, i.created_at, i.awaiting_confirmation, i.result,
                p.permit_number, p.property_address, p.permit_type_name
         FROM permit_inspections i
         JOIN permits p ON p.id = i.permit_id
@@ -231,11 +232,12 @@ def unassigned_inspection_items(cur: Cursor) -> list[dict]:
     items: list[dict] = []
     for row in cur.fetchall():
         when = f" for {in_words(row['scheduled_date'])}" if row["scheduled_date"] else ""
-        waiting = "not confirmed yet" if row["awaiting_confirmation"] else "no inspector yet"
+        requested = visit_state(row) == "requested"
+        waiting = "not confirmed yet" if requested else "no inspector yet"
         items.append({
             "key": f"permit-inspection-{row['id']}",
             "category": "permits",
-            "badge": "Inspection Request" if row["awaiting_confirmation"] else "Inspection",
+            "badge": "Inspection Request" if requested else "Inspection",
             "severity": "action",
             "title": permit_label(row["permit_number"], row["property_address"], row["permit_type_name"]),
             "detail": f"{row['inspection_type']}{when} — {waiting}.",

@@ -126,7 +126,7 @@ describe('inspection results', () => {
   });
 
   it('confirms a request only when staff say so', async () => {
-    await show({ [`PATCH ${INSPECTIONS}/1`]: patched }, { ...permit, inspections: [{ ...framing, awaiting_confirmation: true }] });
+    await show({ [`PATCH ${INSPECTIONS}/1`]: patched }, { ...permit, inspections: [{ ...framing, state: 'requested', state_words: 'requested, not confirmed' }] });
     expect(screen.getByRole('option', { name: 'Requested' })).toBeInTheDocument();
     click('Confirm Framing visit');
     await waitFor(() => expect(sentBodies(mockApi, 'PATCH', `${INSPECTIONS}/1`)).toEqual([{ accept_request: true }]));
@@ -138,8 +138,8 @@ describe('inspection results', () => {
   });
 
   it('tells an applicant that a request still waits for staff', async () => {
-    await show({}, { ...permit, inspections: [{ ...framing, awaiting_confirmation: true }] }, false);
-    expect(screen.getByText('Requested — awaiting staff')).toBeInTheDocument();
+    await show({}, { ...permit, inspections: [{ ...framing, state: 'requested', state_words: 'requested, not confirmed' }] }, false);
+    expect(screen.getByText('requested, not confirmed')).toBeInTheDocument();
   });
 
   it('removes an inspection only after confirmation', async () => {

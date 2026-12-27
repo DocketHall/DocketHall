@@ -39,7 +39,7 @@ The permit exists. Applicants can also ask for an inspection once their permit i
 
 ## How to undo it
 
-Submit a different result, or on the permit's **Inspections** tab change the **Result** menu, which saves at once. **Remove** deletes an inspection and its checklist. Emails already sent stay sent. A photo that has not uploaded can be removed from the waiting list.
+Submit a different result, or on the permit's **Inspections** tab change the **Result** menu, which saves at once. **Remove** deletes an inspection and its checklist. If the visit was still to come, the applicant is emailed that it is cancelled. Emails already sent stay sent. A photo that has not uploaded can be removed from the waiting list.
 
 ## If something goes wrong
 

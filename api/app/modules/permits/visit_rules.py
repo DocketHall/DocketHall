@@ -19,6 +19,7 @@ from fastapi import HTTPException
 
 from ...ask_first import ask_first
 from ...field_errors import field_error
+from ...rows import Row
 from .certificate_rule import latest_inspections
 from .inspection_checklists import inspects_permitted_work
 
@@ -27,6 +28,25 @@ APPLICANT_NOTE = "From the applicant: "
 
 # A permit revoked, closed or expired since may still get the result of a visit made while it was in force.
 _ONCE_ISSUED = ("issued", "closed", "expired", "revoked")
+
+
+def visit_state(visit: Row | dict) -> str:
+    """What an inspection is now, in one word. Scheduled means that the city has agreed to a day."""
+    if visit["result"] != "scheduled":
+        return visit["result"]
+    if visit["awaiting_confirmation"]:
+        return "requested"
+    return "scheduled" if visit["scheduled_date"] else "planned"
+
+
+def state_words(visit: Row | dict) -> str:
+    """The same, as lists and papers say it."""
+    state = visit_state(visit)
+    return {"requested": "requested, not confirmed", "planned": "planned, no date yet", "partial": "passed in part"}.get(state, state)
+
+
+# Visits still to be made, by `visit_state`.
+STATES_TO_COME = ("requested", "planned", "scheduled")
 
 
 def inspector_words(notes: str) -> str:

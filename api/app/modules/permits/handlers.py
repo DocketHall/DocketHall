@@ -41,6 +41,7 @@ from ...tool_helpers import (
 )
 from ...untrusted_text import wrap_untrusted
 from . import queries
+from .visit_rules import state_words
 from .applications import apply_for_permit
 from .fee_routes import record_fee_entry
 from .inspections import edit_inspection, schedule_inspection
@@ -192,7 +193,7 @@ def list_inspections_tool(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "inspections": [
-                {"id": r["id"], "permit_number": r["permit_number"], "property_address": wrap_untrusted(r["property_address"]), "inspection_type": wrap_untrusted(r["inspection_type"]), "scheduled_date": wrap_untrusted(r["scheduled_date"]), "inspector": r["inspector"], "result": r["result"], "awaiting_confirmation": bool(r["awaiting_confirmation"]), "notes": wrap_untrusted((r["notes"] or "")[:200])}
+                {"id": r["id"], "permit_number": r["permit_number"], "property_address": wrap_untrusted(r["property_address"]), "inspection_type": wrap_untrusted(r["inspection_type"]), "scheduled_date": wrap_untrusted(r["scheduled_date"]), "inspector": r["inspector"], "result": r["result"], "state": state_words(r), "notes": wrap_untrusted((r["notes"] or "")[:200])}
                 for r in rows
             ],
         },

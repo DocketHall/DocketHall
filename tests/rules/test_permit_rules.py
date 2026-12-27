@@ -68,3 +68,11 @@ def test_who_may_be_given_work_is_asked_in_one_place():
     """An "active staff" query without the permission sends people links that they cannot open."""
     active_staff = r"(?s)is_active = TRUE[^;]{0,120}role NOT IN \('applicant'"
     assert files_with(APP, active_staff) == {"auth/staff.py"}
+
+
+def test_what_a_visit_is_called_is_decided_in_one_place():
+    """An unconfirmed request is not "scheduled". Reading `awaiting_confirmation` elsewhere is how some lists forgot."""
+    reads = r"""\[["']awaiting_confirmation["']\]"""
+    # inspections.py asks whether staff have just answered the request.
+    assert files_with(PERMITS, reads) == {"visit_rules.py", "inspections.py"}
+    assert files_with(WEB, r"awaiting_confirmation", "*.ts*") == set()

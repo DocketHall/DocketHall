@@ -16,6 +16,7 @@
 """What hangs off a set of permits, each read in one query and grouped by permit."""
 
 from ...rows import Conn
+from .visit_rules import state_words, visit_state
 
 
 _ANOTHER_APPLICANTS_PERMIT = {
@@ -199,7 +200,8 @@ def inspections_by_permit(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
             "requested_window": ins["requested_window"] or "",
             "inspector": ins["inspector"],
             "result": ins["result"],
-            "awaiting_confirmation": ins["awaiting_confirmation"],
+            "state": visit_state(ins),
+            "state_words": state_words(ins),
             "notes": ins["notes"],
             "checklist": ins["checklist"] if isinstance(ins["checklist"], list) else [],
             "signature_data": ins["signature_data"] or "",

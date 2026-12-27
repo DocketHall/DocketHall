@@ -181,8 +181,9 @@ export interface Inspection {
   requested_window: string;
   inspector: string;
   result: InspectionResult;
-  /** An applicant asked for the visit and staff have not confirmed it. */
-  awaiting_confirmation?: boolean;
+  /** What the visit is now: the result, or how far a visit still to come has got. */
+  state: 'requested' | 'planned' | InspectionResult;
+  state_words: string;
   notes: string;
   checklist: ChecklistEntry[];
   signature_data: string;

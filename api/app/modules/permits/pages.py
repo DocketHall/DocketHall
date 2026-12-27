@@ -25,6 +25,7 @@ from ...money import money_text, parse_fee_cents
 from ...notification_items import Bell, table_exists
 from ...registry import is_feature_enabled
 from ...rows import Conn, returned_row
+from .visit_rules import STATES_TO_COME, visit_state
 from ...search_words import each_word
 from .fees import asked_for, compute_permit_ledger_cents
 from .notifications import (
@@ -248,7 +249,7 @@ def account_inspections(page: AccountPage) -> list[dict]:
             "inspection_type": r["inspection_type"],
             "scheduled_date": r["scheduled_date"] or "",
             "scheduled_time": r["requested_window"] or "",
-            "status": "requested" if r["awaiting_confirmation"] and r["result"] == "scheduled" else r["result"] or "scheduled",
+            "status": visit_state(r),
             "inspector_name": r["inspector"] or "",
         }
         for r in i_rows
@@ -273,6 +274,6 @@ def inspection_totals(inspections: list[dict]) -> dict[str, int]:
     return {
         "upcoming_inspections": sum(
             1 for i in inspections
-            if i["status"] in ("scheduled", "requested", "pending") and (not i["scheduled_date"] or i["scheduled_date"] >= today)
+            if i["status"] in STATES_TO_COME and (not i["scheduled_date"] or i["scheduled_date"] >= today)
         ),
     }

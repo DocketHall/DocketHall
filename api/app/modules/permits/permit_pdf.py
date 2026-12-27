@@ -104,13 +104,6 @@ def _custom_data_parts(permit: dict) -> list[str]:
     return parts
 
 
-def _result_words(inspection: dict) -> str:
-    """A visit staff have not confirmed is still a request, not a scheduled one."""
-    if inspection["result"] == "scheduled" and inspection["awaiting_confirmation"]:
-        return "requested, awaiting staff"
-    return code_words(inspection["result"])
-
-
 def _history_parts(permit: dict) -> list[str]:
     """Linked permits, staff notes, workflow reviews and inspections."""
     parts: list[str] = []
@@ -130,7 +123,7 @@ def _history_parts(permit: dict) -> list[str]:
         ]))
     if permit.get("inspections"):
         parts.append("<h2>Inspections</h2>" + noted_list_html([
-            (f"{esc(ins['inspection_type'] or '')} ({esc(day_text(ins['scheduled_date']) or 'unscheduled')}): {esc(_result_words(ins))}",
+            (f"{esc(ins['inspection_type'] or '')} ({esc(day_text(ins['scheduled_date']) or 'unscheduled')}): {esc(ins["state_words"])}",
              ins["notes"] or "")
             for ins in permit["inspections"]
         ]))
