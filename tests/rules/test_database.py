@@ -87,22 +87,34 @@ def _extract_backup_var(path: str, var_name: str) -> list[tuple[str, list[str], 
             return ast.literal_eval(value)
     raise AssertionError(f"{var_name} not found in {path}")
 
+def _create_table_columns(body: str) -> set[str]:
+    cols: set[str] = set()
+    generated_depth = 0
+    for raw_line in body.splitlines():
+        line = raw_line.strip()
+        if generated_depth > 0:
+            generated_depth += line.count("(") - line.count(")")
+            continue
+        if not line[:1].isalpha():  # a comment, or the rest of a list of allowed values
+            continue
+        first = line.split()[0].upper().rstrip(",")
+        if first in _SQL_KEYWORDS:
+            continue
+        if re.search(r"\bGENERATED\s+ALWAYS\s+AS\s*\(", line, re.IGNORECASE):
+            after = re.split(r"\bGENERATED\s+ALWAYS\s+AS\s*\(", line, maxsplit=1, flags=re.IGNORECASE)[1]
+            generated_depth = 1 + after.count("(") - after.count(")")
+            continue
+        cols.add(line.split()[0].lower())
+    return cols
+
+
 def _extract_schema_columns() -> dict[str, set[str]]:
     tables: dict[str, set[str]] = {}
     for py_path in sorted(glob.glob(os.path.join(API_APP, "**", "*.py"), recursive=True)):
         with open(py_path, encoding="utf-8") as f:
             txt = f.read()
         for m in _CREATE_TABLE_RE.finditer(txt):
-            tname = m.group(1).lower()
-            cols = tables.setdefault(tname, set())
-            for raw_line in m.group(2).splitlines():
-                line = raw_line.strip()
-                if not line[:1].isalpha():  # a comment, or the rest of a list of allowed values
-                    continue
-                first = line.split()[0].upper().rstrip(",")
-                if first in _SQL_KEYWORDS:
-                    continue
-                cols.add(line.split()[0].lower())
+            tables.setdefault(m.group(1).lower(), set()).update(_create_table_columns(m.group(2)))
         for m in _ALTER_ADD_COL_RE.finditer(txt):
             if _GENERATED_RE.match(txt, m.end()):
                 continue  # The database works it out from the row, and refuses a value for it.

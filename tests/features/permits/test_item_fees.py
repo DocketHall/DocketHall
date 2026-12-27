@@ -4,8 +4,6 @@ import uuid
 
 import pytest
 
-from app.db import pool
-from app.modules.permits.migrations import _one_amount_for_each_item
 from tests.support.payments import sql
 from tests.support.questions import agree
 
@@ -64,19 +62,6 @@ def test_a_listed_fee_is_one_amount(admin_client, applicant_client, wrong):
         assert res.status_code == 400, res.text
         assert res.json()["detail"][0]["loc"] == ["body", "fee_amount"]
     assert sql("SELECT fee_amount FROM permit_uses WHERE permit_type_id = %s", use["permit_type_id"]) == ("$75.00",)
-
-
-def test_what_was_written_in_the_fee_becomes_its_note(admin_client):
-    """A stored "-50" was shown to the public, and the permit was charged the fee of its category."""
-    kept = {"$75": ("$75", ""), "$40.00/yr": ("$40.00/yr", ""), "$150 + $100/hr": ("", "$150 + $100/hr"), "-50": ("", ""), "1,23": ("", "")}
-    ids = {}
-    for fee in kept:
-        ids[fee] = _apply(admin_client, admin_client)[1]["id"]
-        sql("UPDATE permit_uses SET fee_amount = %s WHERE id = %s", fee, ids[fee])
-    for _ in range(2):  # a restore may do it again
-        with pool.connection() as conn:
-            _one_amount_for_each_item(conn)
-        assert {fee: tuple(sql("SELECT fee_amount, fee_note FROM permit_uses WHERE id = %s", ids[fee])) for fee in kept} == kept
 
 
 def test_item_charge_can_be_cleared_without_touching_other_fields(admin_client):

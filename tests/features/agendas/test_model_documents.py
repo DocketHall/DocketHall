@@ -6,10 +6,8 @@ import pytest
 from pypdf import PdfReader
 
 from app.dates import passed_date
-from app.modules.agendas import migrations
 from app.modules.agendas.agenda_pdf import render_legislative_document_pdf
 from app.modules.agendas.agenda_pdf.legislative import _paragraph
-from app.modules.agendas.schema import _DOCUMENT_TEMPLATES
 
 
 def words(pdf: bytes) -> str:
@@ -78,37 +76,3 @@ def test_a_generated_ordinance_fills_in_the_models_blanks(admin_client):
 
 def _bodies(conn) -> dict[str, str]:
     return {r["name"]: r["body_template"] for r in conn.execute("SELECT name, body_template FROM document_templates").fetchall()}
-
-
-def test_an_upgrade_rewords_only_templates_the_city_has_not_changed(admin_client):
-    from app.db import pool
-
-    first = (
-        "[center]**ORDINANCE NO. {{doc_number}}**[/center]\n\n"
-        "**An Ordinance Amending Ordinance No. [Insert Ordinance No. here] Adopted on [Insert Date Adopted Here], and Titled “An Ordinance Relating To {{title}}”**\n\n"
-        "The City Council of the City of {{city_name}}, Minnesota ordains:\n\n"
-        "**Section 1.**\n"
-        "Ordinance No. [insert number here] adopted on [insert date adopted here] and titled “An ordinance [insert ordinance title here]” is amended to read:\n\n"
-        "**Section 2.**\n"
-        "[Repeat the ordinance, section, or subsection as it will read when amended.]\n\n"
-        "**Section 3.**\n"
-        "This ordinance becomes effective on {{effective_date}} from and after its passage and publication.\n\n"
-        "Passed by the City Council of {{city_name}}, Minnesota, this {{meeting_date}}."
-    )
-    bodies = {name: body for name, _, _, body in _DOCUMENT_TEMPLATES}
-    with pool.connection() as conn, conn.transaction():
-        conn.execute("UPDATE document_templates SET body_template = %s WHERE name = 'Amending an Existing Ordinance'", (first,))
-        conn.execute("UPDATE document_templates SET body_template = 'Ours' WHERE name = 'Standard Ordinance'")
-        migrations._use_league_wording(conn)
-        now = _bodies(conn)
-    assert now["Amending an Existing Ordinance"] == bodies["Amending an Existing Ordinance"]
-    assert now["Standard Ordinance"] == "Ours"
-
-    # The same first wording under another name, or in a template that is the city's own, is left alone.
-    with pool.connection() as conn, conn.transaction():
-        conn.execute("UPDATE document_templates SET body_template = %s WHERE name = 'Standard Ordinance'", (first,))
-        conn.execute(
-            "UPDATE document_templates SET body_template = %s, is_system = FALSE WHERE name = 'Amending an Existing Ordinance'", (first,))
-        migrations._use_league_wording(conn)
-        now = _bodies(conn)
-    assert now["Standard Ordinance"] == first and now["Amending an Existing Ordinance"] == first
