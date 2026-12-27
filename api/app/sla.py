@@ -36,7 +36,7 @@ from .mail import is_set_up, resolve_event_recipients, send_direct_email, send_n
 from .module_parts import DeadlineRule
 from .registry import get_all_registered_modules, is_feature_enabled, is_module_enabled, modules_shown
 from . import rate_limit, tenancy
-from .rows import Conn
+from .rows import Conn, returned_row
 from .ask_first import ask_first, counted
 from .field_errors import field_error
 from .two_editors import ask_before_overwriting
@@ -237,9 +237,7 @@ def _require_warning_inside_target(conn: Conn, rule_key: str, body: SlaRulePatch
     """A warning that starts before the case does says nothing: every case would have one."""
     if body.target_days is None and body.warning_days is None:
         return
-    row = conn.execute("SELECT target_days, warning_days FROM core_sla_rules WHERE rule_key = %s FOR UPDATE", (rule_key,)).fetchone()
-    if not row:
-        return
+    row = returned_row(conn.execute("SELECT target_days, warning_days FROM core_sla_rules WHERE rule_key = %s FOR UPDATE", (rule_key,)))
     target = row["target_days"] if body.target_days is None else body.target_days
     warning = row["warning_days"] if body.warning_days is None else body.warning_days
     if warning >= target:
