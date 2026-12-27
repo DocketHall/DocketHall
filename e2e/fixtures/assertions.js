@@ -23,6 +23,9 @@ export async function assertA11yClean(page, contextLabel = 'page') {
   expect(violations, `WCAG 2.1/2.2 AA violation(s) on ${contextLabel}:\n${summary}`).toEqual([]);
 }
 
+// The browser logs each question the server asks (`api/app/ask_first.py`) as an error. The page shows it.
+const ASKS_FIRST = /status of 409 \(Conflict\)/;
+
 /**
  * Attach runtime error listeners to a Playwright page so every spec fails on
  * uncaught JS errors, console errors, or HTTP 5xx API/page responses.
@@ -35,7 +38,7 @@ export function attachErrorListeners(page, { allowedConsolePatterns = [], allowe
   page.on('console', (msg) => {
     if (msg.type() === 'error') {
       const text = msg.text();
-      if (!allowedConsolePatterns.some((re) => re.test(text))) {
+      if (![ASKS_FIRST, ...allowedConsolePatterns].some((re) => re.test(text))) {
         consoleErrors.push(text);
       }
     }

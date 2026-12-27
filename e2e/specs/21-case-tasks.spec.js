@@ -26,7 +26,8 @@ test('staff work a complaint case, issue a violation notice and print it', async
   await staff.getByLabel(/^Compliance Deadline/).fill(daysFromNow(14));
   await staff.getByLabel(/^Observed Violation/).fill('Grass over 12 inches');
   await staff.getByLabel(/^Required Compliance Action/).fill('Mow the lawn');
-  await staff.getByRole('button', { name: 'Confirm & Issue Notice of Violation' }).click();
+  await staff.getByRole('button', { name: 'Issue This Notice' }).click();
+  await staff.getByRole('dialog').getByRole('button', { name: 'Issue Notice' }).click();
   await expect(toast(staff, 'Notice of Violation issued')).toBeVisible();
   expect((await download(staff, pdfLink)).subarray(0, 5).toString()).toBe('%PDF-');
 
@@ -73,7 +74,7 @@ test('a council member removes a wrong file, and staff open the other one and de
   await member.getByRole('button', { name: 'Submit Item' }).click();
   await expect(toast(member, 'Submitted to staff')).toBeVisible();
   await member.getByRole('button', { name: `Remove wrong.txt from ${title}` }).click();
-  await member.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+  await member.getByRole('dialog', { name: 'Delete the file wrong.txt?' }).getByRole('button', { name: 'Delete' }).click();
   await expect(toast(member, 'Removed "wrong.txt"')).toBeVisible();
 
   await staff.goto('/app/agendas/queue');

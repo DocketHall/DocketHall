@@ -2,15 +2,24 @@
 
 const READS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const DESTROYS = /delete|remove|revoke|purge|void|refund|cancel|restore|release/i;
+const destroys = (sent) => sent.startsWith('DELETE') || DESTROYS.test(sent);
 
-/** Answer every request that would change something with a refusal, and keep a list of them. */
+const QUESTION = {
+  key: 'test', seen: 'test', title: 'Go on?', because: ['This cannot be undone.'], button: 'Go On', danger: true, reason: '', min_reason: 0, max_reason: 0,
+};
+
+/**
+ * Answer every request that would change something with a refusal, and keep a list of them. What would destroy something
+ * is answered as the server does, with a question (`api/app/ask_first.py`): a screen that does not show it asks nobody.
+ */
 export async function holdBack(page) {
   const held = [];
   await page.route((url) => url.pathname.startsWith('/api/'), (route) => {
     const request = route.request();
     if (READS.has(request.method())) return route.fallback();
     held.push(`${request.method()} ${new URL(request.url()).pathname}`);
-    return route.fulfill({ status: 422, json: { detail: 'This test does not change anything' } });
+    const asks = destroys(held.at(-1)) && !request.headers()['x-confirmed'];
+    return route.fulfill(asks ? { status: 409, json: { detail: QUESTION.title, question: QUESTION } } : { status: 422, json: { detail: 'This test does not change anything' } });
   });
   // Printing and the browser's own questions would stop the test.
   await page.addInitScript(() => { window.print = () => {}; });
@@ -272,7 +281,7 @@ export async function pressEverything(page, held, { limit = 100, look } = {}) {
     await settle(page, 200);
     const dialogs = await page.locator('[role=dialog], [role=alertdialog]').filter({ visible: true }).count();
     const requests = held.slice(sent);
-    if (requests.some((r) => r.startsWith('DELETE') || DESTROYS.test(r)) && !dialogs && page.wcagAsked.length === asked) add('3.3.4', `does it at once, without asking: ${what} (${requests[0]})`);
+    if (requests.some(destroys) && !dialogs && page.wcagAsked.length === asked) add('3.3.4', `does it at once, without asking: ${what} (${requests[0]})`);
 
     if (!dialogs && (before.selected === 'false' || before.expanded === 'false')) await look?.(what);
 

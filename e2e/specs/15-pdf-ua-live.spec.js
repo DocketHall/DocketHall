@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
 import { loginAsAdmin, API_CSRF_HEADERS } from '../fixtures/auth.js';
+import { send } from '../fixtures/staffTasks.js';
 
 const EVIDENCE_DIR = process.env.A11Y_EVIDENCE_DIR || path.resolve(process.cwd(), 'a11y-results');
 
@@ -69,7 +70,7 @@ test.describe('Phase 5: Live PDF Accessibility & Strict Publish Gate', () => {
         publicCompanionsCount: (companionsJson.items || []).length,
       });
     } finally {
-      await page.request.delete(`/api/notices/${nid}`, { headers: API_CSRF_HEADERS }).catch(() => {});
+      await send(page, 'delete', `/api/notices/${nid}`).catch(() => {});
     }
   });
 });

@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { API_CSRF_HEADERS } from '../fixtures/auth.js';
 import { ensurePermitUse } from '../fixtures/cityRecords.js';
+import { send } from '../fixtures/staffTasks.js';
 
 const FILE = path.join(import.meta.dirname, '..', 'wcag-samples.json');  // not in test-results, which each run empties
 
@@ -16,11 +17,7 @@ export const samples = () => JSON.parse(fs.readFileSync(FILE, 'utf8'));
 export const address = (url) => url.replace(/\{(\w+)\}/g, (_, kind) => samples().ids[kind]);
 
 export async function makeSamples(page, browser, baseURL) {
-  const api = async (method, url, data) => {
-    const res = await page.request[method](url, { headers: API_CSRF_HEADERS, ...(data && { data }) });
-    if (!res.ok()) throw new Error(`${method} ${url}: ${res.status()} ${(await res.text()).slice(0, 300)}`);
-    return res.json();
-  };
+  const api = (method, url, data) => send(page, method, url, data);
   const post = (url, data) => api('post', url, data);
 
   const accounts = {};
