@@ -124,3 +124,12 @@ def test_nothing_is_added_to_a_finalized_agenda(admin_client, member, proposal):
     assert accept(admin_client, another, agenda).status_code == 400
     (item,) = get_agenda(admin_client, agenda["id"])["items"]
     assert (item["title"], item["documents"]) == ("Crosswalk", [])
+
+
+def test_a_clerks_own_proposals_are_only_their_own(admin_client, member, proposal):
+    own = ok(admin_client.post("/api/agendas/council/submissions", json={"title": "Clerk's own"}), 201)["id"]
+    listed = lambda client, query="": sorted(p["id"] for p in ok(client.get(f"/api/agendas/council/submissions{query}")))  # noqa: E731
+    everybodys = listed(admin_client)
+    assert own in everybodys and len(everybodys) == 2
+    assert listed(admin_client, "?mine=true") == [own]
+    assert listed(member) == listed(member, "?mine=true") == [n for n in everybodys if n != own]

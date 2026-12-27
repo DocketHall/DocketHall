@@ -21,7 +21,7 @@ import { api, formatDate, formatTime, formatDateOnly } from '../../../core/api.j
 import Pagination, { usePagination } from '../../../core/Pagination.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
 import ActionMenu from '../../../core/ActionMenu.jsx';
-import { useRentalWarning } from '../rentalWarning.js';
+import { useCloneAgenda } from '../rentalWarning.js';
 import type { AgendaCategory, AgendaSummary } from '../types.js';
 import type { ShowToast } from '../../../core/toast.jsx';
 import { counted } from '../../../core/words.js';
@@ -37,7 +37,7 @@ interface PaginatedAgendaSectionProps {
 
 export default function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, onReloadAll, showToast }: PaginatedAgendaSectionProps) {
   const pg = usePagination(sec.rows, 25);
-  const warnOfRental = useRentalWarning();
+  const clone = useCloneAgenda(onNavigate);
   const [busy, setBusy] = useState(false);
   const runOnce = async (action: () => Promise<void>) => {
     if (busy) return;
@@ -101,11 +101,7 @@ export default function PaginatedAgendaSection({ sec, categories, onNavigate, on
                               label: 'Clone',
                               ariaLabel: `Clone agenda ${a.title}`,
                               disabled: busy,
-                              onClick: () => runOnce(async () => {
-                                const cloned = await api(`/api/agendas/${a.id}/clone`, { method: 'POST' });
-                                warnOfRental(cloned);
-                                onNavigate(`#agendas/${cloned.id}`);
-                              }),
+                              onClick: () => runOnce(() => clone(a.id)),
                             },
                             {
                               label: 'Delete',

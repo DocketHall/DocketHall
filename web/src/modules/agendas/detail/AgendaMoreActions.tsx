@@ -18,7 +18,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../../../core/api.js';
 import PdfComplianceButton from '../../../core/PdfComplianceButton.jsx';
-import { useRentalWarning } from '../rentalWarning.js';
+import { useCloneAgenda } from '../rentalWarning.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import type { Agenda, FormMessage } from '../types.js';
@@ -43,7 +43,7 @@ export default function AgendaMoreActions({
   me = null, agenda, activeTab, loadAll, setSaveMsg, runOnce, askConfirm, onNavigate, handleStandalonePdfUpload,
 }: AgendaMoreActionsProps) {
   const moreBtnRef = useRef<HTMLButtonElement>(null);
-  const warnOfRental = useRentalWarning();
+  const clone = useCloneAgenda(onNavigate);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreMenuRef = useRef<HTMLDivElement>(null);
 
@@ -170,9 +170,7 @@ export default function AgendaMoreActions({
             className="btn sm align-start"
             onClick={() => runOnce(async () => {
               closeMore();
-              const cloned = await api(`/api/agendas/${agenda.id}/clone`, { method: 'POST' });
-              warnOfRental(cloned);
-              onNavigate(`#agendas/${cloned.id}`);
+              await clone(agenda.id);
             })}
           >
             Clone Agenda
@@ -190,7 +188,7 @@ export default function AgendaMoreActions({
                 promptDefault: `${agenda.body || 'Meeting'} Template`,
                 confirmLabel: 'Save Template',
               })) as string | null;
-              if (!name || !name.trim()) return;
+              if (!name) return;
               try {
                 await api(`/api/agendas/${agenda.id}/save-template`, {
                   method: 'POST', body: JSON.stringify({ name: name.trim() }),

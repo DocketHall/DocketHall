@@ -18,6 +18,7 @@
 import { useMemo, useState } from 'react';
 import { todayIso } from '../../../core/api.js';
 import type { BacklogItem } from '../types.js';
+import { hasEveryWord } from '../../../core/searchWords.js';
 
 const isDueBy = (it: BacklogItem, today: string) => {
   if (it.todo_status === 'done') return false;
@@ -38,9 +39,6 @@ function inFolder(it: BacklogItem, folderFilter: string) {
   return folderFilter === '__unfiled__' ? !folder : folder === folderFilter;
 }
 
-const hasText = (it: BacklogItem, q: string) => !q
-  || [it.title, it.description, it.assigned_to, it.folder].some((v) => (v || '').toLowerCase().includes(q));
-
 export default function useBacklogFilters(items: BacklogItem[]) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('open');
@@ -56,14 +54,13 @@ export default function useBacklogFilters(items: BacklogItem[]) {
   }, [items]);
 
   const filteredItems = useMemo(() => {
-    const q = search.trim().toLowerCase();
     const today = todayIso();
     const statusTest = STATUS_TESTS[statusFilter];
     return items.filter(it => (
       (!statusTest || statusTest(it, today))
       && (!bodyFilter || it.target_body === bodyFilter)
       && inFolder(it, folderFilter)
-      && hasText(it, q)
+      && hasEveryWord(search, it.title, it.description, it.assigned_to, it.folder)
     ));
   }, [items, search, statusFilter, bodyFilter, folderFilter]);
 

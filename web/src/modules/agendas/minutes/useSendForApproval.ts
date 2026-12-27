@@ -51,14 +51,10 @@ export default function useSendForApproval({ agenda, setMsg }: SendSource) {
         fetchAllPages('/api/agendas', { firstPageBare: true }),
         api('/api/agendas/preferences').catch(() => ({})),
       ]);
-      const others = (Array.isArray(ags) ? ags : []).filter((a: AgendaSummary) => a.id !== agenda.id);
+      // Nothing can be added to a finalized agenda.
+      const others = (Array.isArray(ags) ? ags : []).filter((a: AgendaSummary) => a.id !== agenda.id && !a.finalized_at);
       setTargetAgendas(others);
-      if (others.length > 0) {
-        const unfinalized = others.find((a: AgendaSummary) => !a.finalized_at) || others[0];
-        setTargetAgendaId(String(unfinalized.id));
-      } else {
-        setTargetAgendaId('');
-      }
+      setTargetAgendaId(String(others[0]?.id ?? ''));
       const secs = Array.isArray(prefs?.sections) ? prefs.sections : [];
       setSendSectionsList(secs);
       if (secs.length > 0 && !secs.includes(sendSection)) {

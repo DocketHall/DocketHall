@@ -158,7 +158,9 @@ describe('working on the items of an agenda', () => {
     expect(itemTitles()).toEqual(['Minutes', 'Payroll', 'Elm St paving']);
     expect(screen.getByText('(2 items)')).toBeInTheDocument();
     expect(screen.getByText('(1 item)')).toBeInTheDocument();
-    expect(screen.getByText('Presenter: Pat · Motion: Move to approve · Fiscal: $100')).toBeInTheDocument();
+    for (const [detail, text] of [['presenter', 'Pat'], ['recommended motion', 'Move to approve'], ['fiscal impact', '$100']]) {
+      expect(screen.getAllByTitle(new RegExp(`^Click to edit ${detail} for`)).map((el) => el.textContent)).toContain(text);
+    }
     expect(screen.getByRole('link', { name: 'View PDF: Memo (opens in new tab)' })).toHaveAttribute('href', '/api/agendas/7/documents/40/pdf');
     expect(screen.getByRole('link', { name: 'Original: Memo (opens in new tab)' })).toHaveAttribute('href', '/api/agendas/7/documents/40/download');
   });

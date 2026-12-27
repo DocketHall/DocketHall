@@ -141,6 +141,14 @@ WORDS: dict[str, dict[str, str]] = {
     },
     "council_submission_status": {"pending": "Pending", "accepted": "Accepted", "declined": "Declined"},
     "todo_status": {"open": "Open", "in_progress": "In Progress", "done": "Done"},
+    # Other lines of an agenda's log are sentences already.
+    "agenda_log": {
+        "created": "Created", "cloned": "Cloned", "details_amended": "Details changed after publishing",
+        "item_amended": "Item changed after publishing", "minutes_updated": "Minutes changed", "scheduled_publish": "Published on schedule",
+        "item_adopted_to_code": "Item added to the City Code", "item_archived_to_records": "Item filed in the public records",
+        "packet_uploaded": "Packet uploaded", "packet_reverted": "Uploaded packet removed",
+        "minutes_uploaded": "Minutes uploaded", "minutes_reverted": "Uploaded minutes removed",
+    },
     "agenda_comment_status": {"approved": "Approved", "hidden": "Hidden"},
     "blog_comment_status": {"pending": "Pending", "approved": "Approved", "rejected": "Rejected"},
     "document_request_status": {"open": "Open", "in_progress": "In Progress", "fulfilled": "Fulfilled", "declined": "Declined"},

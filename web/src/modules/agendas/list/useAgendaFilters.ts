@@ -20,6 +20,7 @@ import { rowsFor } from '../../../core/filterChoices.js';
 import type { FilterChoice } from '../../../core/filterChoices.js';
 import { isAgendaFinalized } from '../backlog/agendaRules.js';
 import type { AgendaCategory, AgendaSummary } from '../types.js';
+import { hasEveryWord } from '../../../core/searchWords.js';
 
 interface Wanted {
   q: string;
@@ -40,10 +41,8 @@ const inDates = (a: AgendaSummary, dateFrom: string, dateTo: string) => (
   && (!dateTo || (a.meeting_date && a.meeting_date <= dateTo))
 );
 
-const hasText = (a: AgendaSummary, q: string) => !q || (a.title || '').toLowerCase().includes(q) || (a.body || '').toLowerCase().includes(q);
-
 function matches(a: AgendaSummary, { q, selectedBodies, selectedCats, dateFrom, dateTo }: Wanted) {
-  if (!hasText(a, q)) return false;
+  if (!hasEveryWord(q, a.title, a.body)) return false;
   if (selectedBodies.length && !selectedBodies.includes(a.body || '')) return false;
   if (selectedCats.length && !selectedCats.includes(a.status || '')) return false;
   return Boolean(inDates(a, dateFrom, dateTo));
@@ -79,7 +78,7 @@ export default function useAgendaFilters({ agendas, bodies, categories }: Filter
   const stages = useMemo(() => stageChoices(categories), [categories]);
   // What the other filters leave for the stages to count.
   const forStage = useMemo(() => {
-    const wanted = { q: search.trim().toLowerCase(), selectedBodies, selectedCats, dateFrom, dateTo };
+    const wanted = { q: search, selectedBodies, selectedCats, dateFrom, dateTo };
     return agendas.filter(a => matches(a, wanted));
   }, [agendas, search, selectedBodies, selectedCats, dateFrom, dateTo]);
   const filteredAgendas = useMemo(() => rowsFor(forStage, stages, stageFilter), [forStage, stages, stageFilter]);

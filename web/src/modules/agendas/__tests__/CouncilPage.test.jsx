@@ -94,7 +94,7 @@ describe('council submissions', () => {
   });
 
   it('sends only the edited fields and keeps a target that is no longer open', async () => {
-    routes['GET /api/agendas/council/submissions'] = () => [{
+    routes['GET /api/agendas/council/submissions?mine=true'] = () => [{
       id: 7, title: 'Trail grant', status: 'pending', target_agenda_id: 99, target_agenda_title: 'Old meeting', documents: [],
     }];
     render(<ToastProvider><CouncilPage /></ToastProvider>);
@@ -106,7 +106,7 @@ describe('council submissions', () => {
   });
 
   const withFile = (fields) => {
-    routes['GET /api/agendas/council/submissions'] = () => [{
+    routes['GET /api/agendas/council/submissions?mine=true'] = () => [{
       id: 7, title: 'Trail grant', documents: [{ id: 3, title: 'Map', filename: 'map.pdf', approval_status: 'approved' }], ...fields,
     }];
   };
@@ -127,7 +127,7 @@ describe('council submissions', () => {
   });
 
   it('does not say that a proposal declined without a reason still waits', async () => {
-    routes['GET /api/agendas/council/submissions'] = () => [{ id: 8, title: 'Trail grant', status: 'declined', review_note: '', documents: [] }];
+    routes['GET /api/agendas/council/submissions?mine=true'] = () => [{ id: 8, title: 'Trail grant', status: 'declined', review_note: '', documents: [] }];
     render(<ToastProvider><CouncilPage /></ToastProvider>);
     expect(await screen.findByText('Staff gave no reason')).toBeInTheDocument();
     expect(screen.queryByText('Awaiting staff review')).not.toBeInTheDocument();

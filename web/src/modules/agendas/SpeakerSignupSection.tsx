@@ -83,7 +83,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (submitting || !speakerName.trim()) return;
+    if (submitting) return;
     setSubmitting(true);
     setErr('');
     setDone(null);

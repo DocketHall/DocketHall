@@ -283,6 +283,13 @@ def find_backlog_items(conn: Conn, text: str, status: str, limit: int) -> list[R
     ).fetchall()
 
 
+def count_files(conn: Conn, agenda_id: int) -> int:
+    """How many files the items of an agenda have."""
+    return returned_row(conn.execute(
+        "SELECT COUNT(*) FROM agenda_documents d JOIN agenda_items i ON i.id = d.agenda_item_id WHERE i.agenda_id = %s", (agenda_id,)
+    ))[0]
+
+
 def lock_item_documents(conn: Conn, item_id: int) -> list[Row]:
     return conn.execute(
         "SELECT id, object_key FROM agenda_documents WHERE agenda_item_id = %s FOR UPDATE", (item_id,)
@@ -329,7 +336,7 @@ def submissions_to_review(conn: Conn, limit: int, offset: int) -> list[Row]:
     ).fetchall()
 
 
-def own_submissions(conn: Conn, user_id: int, limit: int, offset: int) -> list[Row]:
+def own_submissions(conn: Conn, user_id: int | None, limit: int, offset: int) -> list[Row]:
     return conn.execute(
         f"{_SUBMISSION_LIST}WHERE s.submitted_by = %s ORDER BY s.created_at DESC, s.id DESC LIMIT %s OFFSET %s",
         (user_id, limit, offset),

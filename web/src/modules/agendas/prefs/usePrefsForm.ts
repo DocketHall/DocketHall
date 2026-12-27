@@ -36,7 +36,7 @@ function toForm(prefs: PrefsInput) {
     bodies: Array.isArray(prefs.bodies) ? prefs.bodies : [],
     sections: Array.isArray(prefs.sections) ? prefs.sections : [],
     categories: (prefs.categories || []).map((c) => ({ name: c.name, warn_on_leave: !!c.warn_on_leave })),
-    posting_notice_hours: Math.max(0, Number.parseInt((prefs.posting_notice_hours ?? 72) as string, 10) /* parseInt takes a number too */ || 0),
+    posting_notice_hours: Number(prefs.posting_notice_hours ?? 72),
   };
 }
 

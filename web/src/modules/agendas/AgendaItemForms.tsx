@@ -146,7 +146,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
       promptDefault: title || 'Custom Template',
       confirmLabel: 'Save Template',
     });
-    if (!name || !name.trim()) return;
+    if (!name) return;
     setErr('');
     setTplMsg('');
     try {

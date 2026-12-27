@@ -164,6 +164,7 @@ describe('drafting, uploading and approving', () => {
       if (path === '/api/agendas') {
         return [
           { id: 10, title: 'City Council Regular Meeting', meeting_date: '2026-08-12' },
+          { id: 12, title: 'Published Meeting', meeting_date: '2026-08-19', finalized_at: '2026-08-15T12:00:00Z' },
           { id: 11, title: 'Next Council Meeting', meeting_date: '2026-09-09', status: 'In-Progress Agendas' },
         ];
       }
@@ -188,6 +189,7 @@ describe('drafting, uploading and approving', () => {
 
     await waitFor(() => {
       expect(screen.getByRole('dialog', { name: 'Send Minutes to Agenda for Approval' })).toBeInTheDocument();
+      expect([...screen.getByLabelText('Target Agenda (required)').options].map((o) => o.value)).toEqual(['11']); // a finalized one takes no item
       expect(screen.getByRole('button', { name: 'Add to Agenda' })).not.toBeDisabled();
     });
 

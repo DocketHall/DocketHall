@@ -351,11 +351,11 @@ describe('running an agenda from its page', () => {
     it('shows that it was amended and who did what', async () => {
       finalize();
       agenda.amended_at = '2090-06-11T12:00:00Z';
-      agenda.activity_log = [{ id: 1, action: 'finalized', actor: 'pat', note: 'Posted at the hall', created_at: null }];
+      agenda.activity_log = [{ id: 1, action: 'item_amended', actor: 'pat', note: 'Posted at the hall', created_at: null }];
       await open();
       expect(screen.getByText('Amended')).toBeInTheDocument();
       fireEvent.click(screen.getByText('Status Log (1)'));
-      expect(screen.getByText(/finalized by pat \(Posted at the hall\)/)).toBeInTheDocument();
+      expect(screen.getByText(/Item changed after publishing by pat \(Posted at the hall\)/)).toBeInTheDocument();
     });
   });
 
@@ -438,6 +438,13 @@ describe('running an agenda from its page', () => {
       expect(await screen.findByText('Saved, but Hall is rented then (RES-7). Contact the renter or move the meeting.')).toBeInTheDocument();
       expect(apiCalls(mockApi, 'POST', `${PAGE}/clone`)).toHaveLength(1);
       expect(screen.queryByRole('region', { name: 'More agenda actions' })).not.toBeInTheDocument();
+    });
+
+    it('says that files stay with the original', async () => {
+      routes[`POST ${PAGE}/clone`] = { id: 11, files_left: 1 };
+      await open();
+      fireEvent.click(more('Clone Agenda'));
+      expect(await screen.findByText('The items were copied without their files. 1 file stayed with the original agenda.')).toBeInTheDocument();
     });
 
     it('stays on the agenda when cloning is refused', async () => {

@@ -16,6 +16,8 @@
 """Requests that need a utility account and its bills take the account first, so they cannot block each other forever."""
 """Starting a meeting from an earlier one."""
 
+import pytest
+
 from tests.support.agendas import finalize, make_agenda, patch_agenda
 from tests.support.payments import ok
 from tests.support.questions import agree
@@ -43,7 +45,7 @@ def test_a_copy_has_the_same_items_but_starts_as_a_draft(admin_client):
         "Copy of March", original["body"], original["meeting_date"], "18:30")
     assert _items(copy) == _items(original) and DETAILS in _items(copy)
     assert copy["id"] != source and not copy["status"].startswith("Finalized")
-    assert not copy["finalized_at"] and not copy["minutes_notes"]
+    assert not copy["finalized_at"] and not copy["minutes_notes"] and copy["files_left"] == 0
 
 
 def test_changing_a_copy_leaves_the_original_alone(admin_client):
@@ -88,3 +90,25 @@ def test_two_templates_cannot_have_the_same_name(admin_client):
     assert admin_client.patch(f"{documents}/{other}", json={"name": "street closing"}).status_code == 409
     ok(agree(admin_client, "PATCH", f"{documents}/{first}", json={"name": "Street Closing", "body_template": "D"}))
     ok(admin_client.patch(f"{documents}/{other}", json={"name": "Proclamation"}))
+
+
+def test_a_copy_says_how_many_files_stayed_behind(admin_client):
+    source, other = _meeting(admin_client), _meeting(admin_client)
+    item = ok(admin_client.get(f"/api/agendas/{source}"))["items"][0]["id"]
+    for name in ("a.txt", "b.txt"):
+        ok(admin_client.post(f"/api/agendas/{source}/items/{item}/documents", files={"file": (name, b"Memo", "text/plain")}), 201)
+    assert [ok(admin_client.post(f"/api/agendas/{agenda}/clone"), 201)["files_left"] for agenda in (source, other)] == [2, 0]
+
+
+@pytest.mark.parametrize(("typed", "status"), [("12:30", 200), ("1:02:30", 200), ("750", 200), ("", 200), ("abc", 422), ("12:75", 422), ("12:", 422)])
+def test_a_video_time_is_one_that_the_page_can_jump_to(admin_client, typed, status):
+    agenda = ok(admin_client.get(f"/api/agendas/{_meeting(admin_client)}"))
+    url = f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}"
+    assert admin_client.patch(url, json={"video_timestamp": typed}).status_code == status
+
+
+@pytest.mark.parametrize(("hours", "status"), [(0, 200), (720, 200), (None, 422), (-1, 422), (721, 422)])
+def test_a_blank_notice_window_does_not_turn_the_warning_off(admin_client, hours, status):
+    before = ok(admin_client.get("/api/agendas/preferences"))["posting_notice_hours"]
+    assert admin_client.put("/api/agendas/preferences", json={"posting_notice_hours": hours}).status_code == status
+    assert ok(admin_client.get("/api/agendas/preferences"))["posting_notice_hours"] == (hours if status == 200 else before)

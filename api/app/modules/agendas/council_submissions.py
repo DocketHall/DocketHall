@@ -91,15 +91,15 @@ def list_council_target_agendas(_: dict = Depends(get_council_or_staff_user)):
 
 @router.get("/council/submissions")
 def list_council_submissions(
-    response: Response, limit: Limit = 200, offset: Offset = 0,
+    response: Response, limit: Limit = 200, offset: Offset = 0, mine: bool = False,
     user: dict = Depends(get_council_or_staff_user),
 ):
-    """List council item submissions (own submissions for council, pending/recent for staff)."""
+    """List council item submissions (pending/recent for staff; with `mine`, and for council, only their own)."""
     with pool.connection() as conn:
-        if has_permission(user, "agendas.manage"):
+        if has_permission(user, "agendas.manage") and not mine:
             found = submissions_to_review(conn, limit + 1, offset)
         else:
-            found = own_submissions(conn, user["id"], limit + 1, offset)
+            found = own_submissions(conn, db_user_id(user), limit + 1, offset)
         rows = cut_page(response, found, limit, offset)
         sub_ids = [r["id"] for r in rows]
         docs_by_sub: dict[int, list[dict]] = {sid: [] for sid in sub_ids}

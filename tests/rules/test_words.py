@@ -137,6 +137,13 @@ def test_no_server_text_shows_a_stored_code():
     assert not found, "Use words_for or in_sentence from app/words.py"
 
 
+def test_every_code_in_an_agendas_log_has_words():
+    source = "".join(p.read_text(encoding="utf-8") for p in (REPO / "api/app/modules/agendas").glob("*.py"))
+    codes = set(re.findall(r'''log_agenda_event\([^"']*"(\w+)",''', source)) | set(re.findall(r'"(?:upload|revert)_event": "(\w+)"', source))
+    codes |= {code for line in re.findall(r"action_label = (.*)", source) for code in re.findall(r'"(\w+)"', line)}
+    assert len(codes) > 9 and codes == set(WORDS["agenda_log"])
+
+
 def test_no_menu_types_the_words_again():
     option = re.compile(r"""<option value="(\w+)"[^>]*>([^<{]+)</option>""")
     web = REPO / "web/src"

@@ -289,6 +289,15 @@ describe('agenda actions', () => {
       expect(screen.getByLabelText('Governing Body (required)')).toHaveValue('Planning Board');
     });
 
+    it('keeps the governing body chosen before the template was', async () => {
+      await start();
+      const body = screen.getByLabelText('Governing Body (required)');
+      const chosen = [...body.options].map((o) => o.value).find((value) => value && value !== 'Planning Board');
+      fill('Governing Body (required)', chosen);
+      fill('Start From Template', '5');
+      expect(body).toHaveValue(chosen);
+    });
+
     it('lets the template set the time again once a typed one is cleared', async () => {
       await start();
       fill('Meeting Time', '17:15');

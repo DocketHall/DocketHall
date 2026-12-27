@@ -30,6 +30,7 @@ import type { AgendaSummary } from '../types.js';
 import type { usePagination } from '../../../core/Pagination.jsx';
 import type { useAgendaList } from './useAgendaList.js';
 import type { AgendaView } from './AgendaRow.jsx';
+import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
 interface AgendaFiltersProps {
   list: ReturnType<typeof useAgendaList>;
@@ -54,6 +55,7 @@ function AgendaFilters({ list, headingRef: listHeadingRef }: AgendaFiltersProps)
           {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
         </select>
         <input
+          maxLength={SEARCH_LENGTH}
           aria-label="Search meetings"
           className="excerpt"
           placeholder="Search meetings…"

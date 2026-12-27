@@ -18,10 +18,10 @@
 A long import is sent in several requests. Its question gives no number, so that the wording stays the same and one
 answer covers every request.
 """
-from ...ask_first import ask_first
 from collections.abc import Collection
 
 from ...announcements import ask_to_show, new_to_public, who_hears, who_is_emailed
+from ...ask_first import ask_first
 from ...rows import Conn, Row
 from ...subscriptions import count_recipients
 from . import queries

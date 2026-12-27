@@ -143,7 +143,9 @@ describe('changing agenda settings', () => {
     fill('Meeting Time', '19:30');
     fill('Other Notes / Standing Information', 'Three minutes each');
     fill('Page Footer / Accessibility & Legal Disclosures', 'Ask for aids');
-    fill('Open-Meeting Posting Notice Window (hours, 0 disables)', '0');
+    const notice = screen.getByRole('spinbutton', { name: /^Open-Meeting Posting Notice Window \(hours, 0 disables\)/ });
+    expect(notice).toBeRequired(); // blank would have turned the warning off
+    fireEvent.change(notice, { target: { value: '0' } });
     save();
     expect(await screen.findByText('Preferences saved.', onPage)).toBeInTheDocument();
     await waitFor(() => expect(spoken()).toHaveTextContent('Preferences saved.'));

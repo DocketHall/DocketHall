@@ -101,8 +101,6 @@ def update_preferences(body: AgendaPreferencesIn, user: dict = Depends(get_staff
             categories = _clean_categories(value)
             category_names = {c["name"] for c in categories}
             updates[field] = Jsonb(categories)
-        elif field == "posting_notice_hours":
-            updates[field] = max(0, int(value))
         else:
             updates[field] = value.strip() if isinstance(value, str) else value
 

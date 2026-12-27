@@ -61,7 +61,6 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
 
   async function addWalkin(e: FormEvent) {
     e.preventDefault();
-    if (!walkinName.trim()) return;
     setAdding(true);
     setAddErr(null);
     try {

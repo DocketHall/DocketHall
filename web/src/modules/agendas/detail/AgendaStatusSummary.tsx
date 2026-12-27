@@ -20,6 +20,7 @@ import Tag from '../../../core/Tag.jsx';
 import { toTimeInputValue, formatDate } from '../../../core/api.js';
 import type { Agenda, AgendaLogEntry } from '../types.js';
 import { cityMoment } from '../../../core/cityTime.js';
+import { inWords } from '../../../core/words.js';
 
 interface AgendaStatusSummaryProps {
   agenda: Agenda;
@@ -59,7 +60,7 @@ export default function AgendaStatusSummary({ agenda, showFinalized, logs, defau
           <ul className="indented-list small-text">
             {logs.map((ev, i) => (
               <li key={i}>
-                {ev.created_at ? formatDate(ev.created_at) : ''} — {ev.action}
+                {ev.created_at ? formatDate(ev.created_at) : ''} — {inWords('agenda_log', ev.action)}
                 {ev.actor ? ` by ${ev.actor}` : ''}
                 {ev.note ? ` (${ev.note})` : ''}
               </li>

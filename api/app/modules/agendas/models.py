@@ -15,6 +15,7 @@
 
 """Staff agenda management and supporting document object storage."""
 """Pydantic request and response models for the agendas module."""
+import re
 from datetime import date
 from typing import Annotated, Any, Literal
 
@@ -133,11 +134,19 @@ class ItemPatch(BaseModel):
     minutes_second_by: str | None = Field(default=None, max_length=1000)
     minutes_vote: str | None = Field(default=None, max_length=1000)
     minutes_notes: str | None = Field(default=None, max_length=200000)
+    # What the public page can jump to: "12:30", "1:02:30", or seconds.
     video_timestamp: str | None = Field(default=None, max_length=64)
     minutes_roll_call: list[dict[str, str]] | None = Field(default=None, max_length=100)
     ordinance_number: str | None = Field(default=None, max_length=500)
     direction: str | None = Field(default=None, max_length=64)
     position: int | None = None
+
+    @field_validator("video_timestamp")
+    @classmethod
+    def _is_a_time_in_the_video(cls, value: str | None) -> str | None:
+        if value is None or re.fullmatch(r"([0-9]+(:[0-5]?[0-9]){0,2})?", value.strip()):
+            return value
+        raise ValueError("Enter a time in the video, such as 12:30 or 1:02:30")
 
     @field_validator("minutes_roll_call")
     @classmethod
@@ -217,5 +226,5 @@ class AgendaPreferencesIn(BaseModel):
     bodies: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=lambda: list(list(DEFAULT_BODIES)), max_length=200)
     sections: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=lambda: list(list(DEFAULT_SECTIONS)), max_length=200)
     categories: list[AgendaCategoryIn] = Field(default_factory=lambda: [AgendaCategoryIn.model_validate(c) for c in DEFAULT_CATEGORIES], max_length=100)
-    posting_notice_hours: int = 72
+    posting_notice_hours: int = Field(default=72, ge=0, le=720)
 

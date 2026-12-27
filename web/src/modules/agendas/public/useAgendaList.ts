@@ -19,6 +19,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { publicFetch } from '../../../core/publicFetch.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import type { AgendaSummary } from '../types.js';
+import { hasEveryWord } from '../../../core/searchWords.js';
 
 /** The published meetings, which have accessible versions, and the board, year and word filters over them. */
 export function useAgendaList() {
@@ -81,12 +82,10 @@ export function useAgendaList() {
   }, [agendas]);
 
   const filtered = useMemo(() => {
-    const ql = q.trim().toLowerCase();
     return agendas.filter((a) => {
       if (bodyFilter && a.body !== bodyFilter) return false;
       if (yearFilter && !(a.meeting_date || '').startsWith(yearFilter)) return false;
-      if (ql && !`${a.title} ${a.body || ''} ${a.meeting_date || ''}`.toLowerCase().includes(ql)) return false;
-      return true;
+      return hasEveryWord(q, a.title, a.body, a.meeting_date);
     });
   }, [agendas, q, bodyFilter, yearFilter]);
 

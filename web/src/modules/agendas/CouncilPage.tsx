@@ -72,7 +72,7 @@ export default function CouncilPage({ onNavigate, staffView = false }: CouncilPa
   const loadData = useCallback(async () => {
     const [tgts, subs] = await Promise.all([
       api('/api/agendas/council/targets'),
-      api('/api/agendas/council/submissions'),
+      api('/api/agendas/council/submissions?mine=true'),
     ]);
     setTargets(Array.isArray(tgts) ? tgts : []);
     setSubmissions(Array.isArray(subs) ? subs : []);

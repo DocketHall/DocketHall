@@ -38,16 +38,20 @@ interface ItemHeadingProps {
   dragItemRef: RefObject<number | null>;
 }
 
+const DETAILS = [
+  { field: 'presenter', label: 'Presenter' },
+  { field: 'recommended_motion', label: 'Recommended motion' },
+  { field: 'fiscal_impact', label: 'Fiscal impact' },
+] as const;
+
 /** Reorder controls and the inline-editable text of an agenda item. */
 export default function ItemHeading({
   agenda, item, docs, collapsed, onToggleCollapse, onAgendaUpdated, cardRef, dragItemRef,
 }: ItemHeadingProps) {
   const final = isAgendaFinalized(agenda);
-  const itemMeta = [
-    item.presenter && `Presenter: ${item.presenter}`,
-    item.recommended_motion && `Motion: ${item.recommended_motion}`,
-    item.fiscal_impact && `Fiscal: ${item.fiscal_impact}`,
-  ].filter(Boolean);
+  const save = (field: string) => async (next: string, was: string) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
+    method: 'PATCH', body: JSON.stringify({ [field]: next }), opened: { [field]: was },
+  }));
 
   return (
     <div className="align-top inline-group shrinkable">
@@ -123,9 +127,7 @@ export default function ItemHeading({
                   value={item.section}
                   listId="agenda-sections-datalist"
                   title={`Click to edit section of ${item.title}`}
-                  onSave={async (next, was) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
-                    method: 'PATCH', body: JSON.stringify({ section: next }), opened: { section: was },
-                  }))}
+                  onSave={save('section')}
                 />
               </Tag>
               )}{' '}
@@ -137,9 +139,7 @@ export default function ItemHeading({
             required
             title={`Click to edit item title ${item.position}`}
             className="strong"
-            onSave={async (next, was) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
-              method: 'PATCH', body: JSON.stringify({ title: next }), opened: { title: was },
-            }))}
+            onSave={save('title')}
           />
           {item.revision_status && (
             <>{' '}<Tag tone="warn">{item.revision_status}</Tag></>
@@ -160,24 +160,26 @@ export default function ItemHeading({
               placeholder="Add summary or notes…"
               className="muted subtitle"
               title={`Click to edit summary or notes for ${item.title}`}
-              onSave={async (next, was) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
-                method: 'PATCH', body: JSON.stringify({ description: next }), opened: { description: was },
-              }))}
+              onSave={save('description')}
             />
-            {itemMeta.length > 0 && (
-              <div className="muted help-text">
-                {itemMeta.join(' · ')}
+            {DETAILS.map(({ field, label }) => (
+              <div key={field} className="muted help-text icon-row">
+                <span>{label}:</span>
+                <InlineEditable
+                  value={item[field]}
+                  title={`Click to edit ${label.toLowerCase()} for ${item.title}`}
+                  placeholder="Not given"
+                  onSave={save(field)}
+                />
               </div>
-            )}
+            ))}
             <div className="muted small-text gap-above-sm icon-row">
               <span>Video timestamp:</span>
               <InlineEditable
                 value={item.video_timestamp || ''}
                 title={`Click to edit video timestamp for ${item.title}`}
                 placeholder="e.g. 12:30"
-                onSave={async (next, was) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
-                  method: 'PATCH', body: JSON.stringify({ video_timestamp: next }), opened: { video_timestamp: was },
-                }))}
+                onSave={save('video_timestamp')}
               />
             </div>
             {!item.section && !final && (
@@ -188,9 +190,7 @@ export default function ItemHeading({
                 placeholder="+ Add section"
                 title={`Add section for ${item.title}`}
                 className="muted help-text"
-                onSave={async (next, was) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
-                  method: 'PATCH', body: JSON.stringify({ section: next }), opened: { section: was },
-                }))}
+                onSave={save('section')}
               />
             )}
           </>

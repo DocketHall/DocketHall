@@ -296,6 +296,20 @@
     "in_progress": "In Progress",
     "done": "Done"
   },
+  "agenda_log": {
+    "created": "Created",
+    "cloned": "Cloned",
+    "details_amended": "Details changed after publishing",
+    "item_amended": "Item changed after publishing",
+    "minutes_updated": "Minutes changed",
+    "scheduled_publish": "Published on schedule",
+    "item_adopted_to_code": "Item added to the City Code",
+    "item_archived_to_records": "Item filed in the public records",
+    "packet_uploaded": "Packet uploaded",
+    "packet_reverted": "Uploaded packet removed",
+    "minutes_uploaded": "Minutes uploaded",
+    "minutes_reverted": "Uploaded minutes removed"
+  },
   "agenda_comment_status": {
     "approved": "Approved",
     "hidden": "Hidden"

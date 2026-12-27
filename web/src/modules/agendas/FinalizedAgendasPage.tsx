@@ -30,6 +30,7 @@ import { hasPermission } from '../../core/roles.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import type { UserPayload } from '../../core/types.js';
 import type { AgendaSummary } from './types.js';
+import { SEARCH_LENGTH, hasEveryWord } from '../../core/searchWords.js';
 
 interface FinalizedAgendasPageProps {
   me?: UserPayload | null;
@@ -59,11 +60,9 @@ export default function FinalizedAgendasPage({ me, onNavigate }: FinalizedAgenda
   }, [agendas]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
     return agendas.filter(a => {
       if (bodyFilter && (a.body || '') !== bodyFilter) return false;
-      if (q && !(a.title || '').toLowerCase().includes(q) && !(a.body || '').toLowerCase().includes(q)) return false;
-      return true;
+      return hasEveryWord(search, a.title, a.body);
     });
   }, [agendas, search, bodyFilter]);
 
@@ -85,6 +84,7 @@ export default function FinalizedAgendasPage({ me, onNavigate }: FinalizedAgenda
             <SearchForm label="Finalized agendas" resultsId="finalized-results">
               <input
                 id="finalized-search"
+                maxLength={SEARCH_LENGTH}
                 type="search"
                 placeholder="Filter by meeting or body…"
                 value={search}

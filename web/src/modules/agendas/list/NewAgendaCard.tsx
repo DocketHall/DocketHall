@@ -32,7 +32,7 @@ interface NewAgendaCardProps {
 
 export default function NewAgendaCard({ form, bodies, templates, onNavigate }: NewAgendaCardProps) {
   const {
-    title, setTitle, body, setBody, meetingDate, setMeetingDate, meetingTime, setMeetingTime, timeTyped, setTimeTyped,
+    title, setTitle, body, setBody, meetingDate, setMeetingDate, meetingTime, setMeetingTime, timeTyped, setTimeTyped, bodyChosen, setBodyChosen,
     templateId, setTemplateId, formErr, creating, handleCreate,
   } = form;
   return (
@@ -49,7 +49,7 @@ export default function NewAgendaCard({ form, bodies, templates, onNavigate }: N
             <input id="agenda-title" placeholder="e.g. Regular Meeting" value={title} onChange={(e) => setTitle(e.target.value)} />
           </Field>
           <Field label="Governing Body" className="field-md" required>
-            <select id="agenda-body" value={body} onChange={(e) => setBody(e.target.value)}>
+            <select id="agenda-body" value={body} onChange={(e) => { setBody(e.target.value); setBodyChosen(true); }}>
               {bodies.map(b => <option key={b} value={b}>{b}</option>)}
             </select>
           </Field>
@@ -70,7 +70,7 @@ export default function NewAgendaCard({ form, bodies, templates, onNavigate }: N
                 setTemplateId(id);
                 const tpl = templates.find(t => String(t.id) === id);
                 if (tpl) {
-                  if (tpl.body && bodies.includes(tpl.body)) setBody(tpl.body);
+                  if (tpl.body && !bodyChosen && bodies.includes(tpl.body)) setBody(tpl.body);
                   if (tpl.meeting_time && !timeTyped) setMeetingTime(prev => toTimeInputValue(tpl.meeting_time) || prev);
                 }
               }}

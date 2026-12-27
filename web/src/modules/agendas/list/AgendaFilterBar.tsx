@@ -18,6 +18,7 @@
 import React from 'react';
 import FilterChips from '../../../core/FilterChips.jsx';
 import type useAgendaFilters from './useAgendaFilters.js';
+import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
 interface AgendaFilterBarProps {
   filters: ReturnType<typeof useAgendaFilters>;
@@ -34,7 +35,7 @@ export default function AgendaFilterBar({ filters }: AgendaFilterBarProps) {
       <div className="row gap-below">
         <div className="field field-md">
           <label htmlFor="filter-agenda-search">Search</label>
-          <input id="filter-agenda-search" type="search" placeholder="Filter by title…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input id="filter-agenda-search" maxLength={SEARCH_LENGTH} type="search" placeholder="Filter by title…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <div className="field field-md">
           <label>Body</label>

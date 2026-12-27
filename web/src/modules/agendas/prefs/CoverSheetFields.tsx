@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import RequiredMark from '../../../core/RequiredMark.jsx';
 import { toTimeInputValue } from '../../../core/api.js';
 import type usePrefsForm from './usePrefsForm.js';
 
@@ -70,10 +71,11 @@ export default function CoverSheetFields({ prefs }: CoverSheetFieldsProps) {
     </div>
 
     <div className="field excerpt gap-below">
-      <label htmlFor="pref-notice-hours">Open-Meeting Posting Notice Window (hours, 0 disables)</label>
+      <label htmlFor="pref-notice-hours">Open-Meeting Posting Notice Window (hours, 0 disables)<RequiredMark /></label>
       <input
         id="pref-notice-hours"
         type="number"
+        required
         min={0}
         max={720}
         value={postingNoticeHours}

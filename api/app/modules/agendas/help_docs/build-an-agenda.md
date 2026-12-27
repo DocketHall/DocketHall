@@ -33,7 +33,7 @@ Staff with permission to manage agendas. Agendas must be turned on.
 10. Drag items, or use the arrow buttons, to put them in order.
 11. Select **Packet & Publish**, then **Full Packet PDF**, and read it through.
 
-To start from a past meeting, open the ⋯ menu next to it in the list and select **Clone**. The copy has the items but not their attached files.
+To start from a past meeting, open the ⋯ menu next to it in the list and select **Clone**. The copy has the items but not their attached files, and a message says how many files stayed behind.
 
 ## What happens next
 

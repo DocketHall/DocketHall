@@ -69,7 +69,10 @@ def start_agenda(body: AgendaIn, user: dict) -> dict:
 
 
 def clone_agenda(agenda_id: int, user: dict) -> tuple[dict, str]:
-    """Copy an agenda and its items as a draft. Returns the copy and the title of the original."""
+    """Copy an agenda and its items as a draft. Its files stay with the original.
+
+    Returns the copy and the title of the original.
+    """
     with pool.connection() as conn, conn.transaction():
         source = queries.agenda_details(conn, agenda_id)
         if not source:
@@ -83,7 +86,8 @@ def clone_agenda(agenda_id: int, user: dict) -> tuple[dict, str]:
             texts = {name: item[name] for name in _ITEM_TEXTS}
             queries.insert_item(conn, {"agenda_id": copy_id, "position": item["position"], **texts})
         log_agenda_event(conn, copy_id, "cloned", user["username"], f"Cloned from agenda #{agenda_id}")
-        return _with_rental_warning(conn, copy_id, source["meeting_date"], source["meeting_time"]), source["title"]
+        copy = _with_rental_warning(conn, copy_id, source["meeting_date"], source["meeting_time"])
+        return {**copy, "files_left": queries.count_files(conn, agenda_id)}, source["title"]
 
 
 def save_as_template(agenda_id: int, name: str) -> dict:
