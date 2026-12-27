@@ -17,7 +17,8 @@
 
 import pytest
 
-from tests.support.payments import account, days_ago, make_account, make_bill, ok, sql, upload, upload_confirmed
+from tests.support.days import day
+from tests.support.payments import account, make_account, make_bill, ok, sql, upload, upload_confirmed
 from tests.support.questions import agree, question as asked
 
 BILLS = "/api/payments/bills"
@@ -25,7 +26,7 @@ BILLS = "/api/payments/bills"
 
 def statement(admin, made, amount, due=-30):
     return ok(agree(admin, "POST", "/api/utilities/generate-bill", json={
-        "account_id": made["id"], "due_date": days_ago(due), "line_items_override": [{"label": "Water", "amount": amount}]}), 201)
+        "account_id": made["id"], "due_date": day(-due), "line_items_override": [{"label": "Water", "amount": amount}]}), 201)
 
 
 def stored(bill) -> tuple[str, int]:
@@ -171,7 +172,7 @@ COLUMNS = "account_number,customer_name,previous_balance,due_date\n"
 
 def test_a_zero_in_the_file_keeps_the_credit_and_says_so(admin_client):
     made = make_account(admin_client, previous_balance=-25)
-    done = ok(upload_confirmed(admin_client, IMPORT, f"{COLUMNS}{made['account_number']},Pat,0.00,{days_ago(-30)}\n"), 201)
+    done = ok(upload_confirmed(admin_client, IMPORT, f"{COLUMNS}{made['account_number']},Pat,0.00,{day(30)}\n"), 201)
     assert (done["created_count"], done["errors"]) == (1, [])
     assert done["notes"] == [{
         "row": 2, "account_number": made["account_number"],
@@ -181,7 +182,7 @@ def test_a_zero_in_the_file_keeps_the_credit_and_says_so(admin_client):
 
 def test_another_balance_than_the_credit_is_refused(admin_client):
     made = make_account(admin_client, previous_balance=-25)
-    done = ok(upload(admin_client, IMPORT, f"{COLUMNS}{made['account_number']},Pat,5.00,{days_ago(-30)}\n"), 201)
+    done = ok(upload(admin_client, IMPORT, f"{COLUMNS}{made['account_number']},Pat,5.00,{day(30)}\n"), 201)
     assert done["created_count"] == 0 and "a credit of $25.00" in done["errors"][0]["error"]
     assert balance(made) == -25
 
@@ -201,7 +202,7 @@ def test_deleting_an_account_names_its_balance(admin_client, opening, says):
 def test_certifying_leaves_the_rest_of_the_balance_on_the_open_statement(admin_client, due):
     """An opening $50 is past due. $100 rolled over and $80 of the new statement are not."""
     made = make_account(admin_client, previous_balance=50, parcel_id="PAR-1")
-    make_bill(admin_client, bill_type="misc", account_number=made["account_number"], due_date=days_ago(-30))  # on no utility account
+    make_bill(admin_client, bill_type="misc", account_number=made["account_number"], due_date=day(30))  # on no utility account
     old = statement(admin_client, made, "100", due=due)
     new = statement(admin_client, made, "80", due=-30)
     assert balance(made) == 230
@@ -315,19 +316,19 @@ def test_what_drops_a_balance(typed, owed, drops):
 def test_a_typed_balance_below_the_debt_is_refused(admin_client):
     made = make_account(admin_client, previous_balance=80)
     refused = admin_client.post("/api/utilities/generate-bill", json={
-        "account_id": made["id"], "due_date": days_ago(-30), "previous_balance": 5, "line_items_override": [{"label": "Water", "amount": "10"}]})
+        "account_id": made["id"], "due_date": day(30), "previous_balance": 5, "line_items_override": [{"label": "Water", "amount": "10"}]})
     assert refused.status_code == 400 and "This account owes $80.00" in refused.json()["detail"]
 
 
 def test_a_zero_on_an_account_with_nothing_needs_no_note(admin_client):
     made = make_account(admin_client)
-    text = f"{COLUMNS}{made['account_number']},Pat,0.00,{days_ago(-30)}\n"
+    text = f"{COLUMNS}{made['account_number']},Pat,0.00,{day(30)}\n"
     assert ok(upload_confirmed(admin_client, IMPORT, text), 201)["notes"] == []
 
 
 def test_a_file_that_leaves_an_account_inside_the_city_logs_no_move(admin_client):
     made = make_account(admin_client)
-    ok(upload_confirmed(admin_client, IMPORT, f"{COLUMNS}{made['account_number']},Pat,,{days_ago(-30)}\n"), 201)
+    ok(upload_confirmed(admin_client, IMPORT, f"{COLUMNS}{made['account_number']},Pat,,{day(30)}\n"), 201)
     assert sql("SELECT count(*) FROM core_audit_log WHERE summary LIKE 'Import %% is now %%'")[0] == 0
 
 
@@ -477,7 +478,7 @@ def test_what_a_moved_statement_carried_goes_back_where_it_was(admin_client, mad
 
 
 def test_a_statement_for_an_account_number_is_one_for_the_account(admin_client, made):
-    body = {"account_number": made["account_number"].lower(), "customer_name": "Pat", "due_date": days_ago(-30),
+    body = {"account_number": made["account_number"].lower(), "customer_name": "Pat", "due_date": day(30),
             "line_items_override": [{"label": "Water", "amount": "80"}]}
     bill = ok(admin_client.post("/api/utilities/generate-bill", json=body), 201)
     assert balance(made) == 80
@@ -509,7 +510,7 @@ def test_what_was_certified_is_named_on_the_statement_it_came_from(admin_client)
 def test_a_payment_typed_on_a_statement_counts_for_the_oldest_debt(admin_client, made):
     old = statement(admin_client, made, "100")
     new = ok(agree(admin_client, "POST", "/api/utilities/generate-bill", json={
-        "account_id": made["id"], "due_date": days_ago(-30), "payments": 30, "adjustments": -10,
+        "account_id": made["id"], "due_date": day(30), "payments": 30, "adjustments": -10,
         "line_items_override": [{"label": "Water", "amount": "80"}]}), 201)
     assert new["amount_due"] == "$140.00"
     waived(admin_client, new)
@@ -531,7 +532,7 @@ def test_a_statement_from_before_gives_back_what_it_shows(admin_client):
     made = make_account(admin_client, previous_balance=40)
     old = statement(admin_client, made, "100")
     new = ok(agree(admin_client, "POST", "/api/utilities/generate-bill", json={
-        "account_id": made["id"], "due_date": days_ago(-30), "payments": 30, "adjustments": -10,
+        "account_id": made["id"], "due_date": day(30), "payments": 30, "adjustments": -10,
         "line_items_override": [{"label": "Water", "amount": "80"}]}), 201)
     sql("UPDATE municipal_bills SET statement_meta = statement_meta - 'brought_forward'")
     waived(admin_client, new)
@@ -590,7 +591,7 @@ def test_certifying_debt_that_is_on_no_statement_leaves_the_older_statement_whol
 def test_a_typed_payment_counts_first_for_debt_that_is_on_no_statement(admin_client, beside):
     made, old = beside
     new = ok(agree(admin_client, "POST", "/api/utilities/generate-bill", json={
-        "account_id": made["id"], "due_date": days_ago(-30), "payments": 70,
+        "account_id": made["id"], "due_date": day(30), "payments": 70,
         "line_items_override": [{"label": "Water", "amount": "80"}]}), 201)
     assert new["amount_due"] == "$160.00"
     waived(admin_client, new)
@@ -600,7 +601,7 @@ def test_a_typed_payment_counts_first_for_debt_that_is_on_no_statement(admin_cli
 def test_a_typed_payment_lowers_what_is_past_due_and_not_the_new_charges(admin_client):
     made = make_account(admin_client, previous_balance=100, parcel_id="PAR-1")
     new = ok(agree(admin_client, "POST", "/api/utilities/generate-bill", json={
-        "account_id": made["id"], "due_date": days_ago(-30), "payments": 30,
+        "account_id": made["id"], "due_date": day(30), "payments": 30,
         "line_items_override": [{"label": "Water", "amount": "80"}]}), 201)
     ok(agree(admin_client, "POST", "/api/utilities/tax-certification/certify?year=2030"))
     assert (new["amount_due"], stored(new), balance(made)) == ("$150.00", ("unpaid", 8000), 80)

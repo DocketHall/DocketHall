@@ -16,10 +16,12 @@ export const test = base.extend({
     await use(page);
     errors.assertClean('the staff pages');
   },
-  visitor: async ({ browser, baseURL }, use) => {
+  // The address of a form that the visitor sends with a mistake, for `test.use`.
+  refusedOnce: [null, { option: true }],
+  visitor: async ({ browser, baseURL, refusedOnce }, use) => {
     const context = await browser.newContext({ baseURL });
     const page = await context.newPage();
-    const errors = attachErrorListeners(page, { allowedConsolePatterns: [/status of 401 \(Unauthorized\)/] });
+    const errors = attachErrorListeners(page, { allowedConsolePatterns: [/status of 401 \(Unauthorized\)/], refusedOnce });
     await use(page);
     errors.assertClean('the public pages');
     await context.close();
