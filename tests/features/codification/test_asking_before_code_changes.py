@@ -112,12 +112,15 @@ def test_splitting_says_into_how_many(admin_client, chapter):
 
 def test_a_hidden_chapter_asks_before_it_is_public_and_not_before_it_is_hidden(admin_client, chapter):
     _section(admin_client, chapter, body="Text.", is_published=True)
+    public = ok(admin_client.post(f"{URL}/chapters", json={"code_prefix": "9YY", "title": "Birds"}), 201)["id"]
+    _section(admin_client, public, "902", body="Text.", is_published=True)  # not counted
     url = f"{URL}/chapters/{chapter}"
     ok(admin_client.patch(url, json={"is_published": True}))  # it is public already
     ok(admin_client.patch(url, json={"is_published": False}))
     ok(admin_client.patch(url, json={"title": "Pets"}))
     asked = admin_client.patch(url, json={"is_published": True})
     assert asked.status_code == 409 and asked.json()["question"]["title"] == "Publish chapter 9XX (Pets)?"
+    assert asked.json()["question"]["because"] == ["1 section in it becomes public.", "Subscribers are not emailed."]
     assert ok(agree(admin_client, "PATCH", url, json={"is_published": True}))["is_published"]
 
 
