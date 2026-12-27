@@ -61,7 +61,7 @@ def records_request(admin, anon, email):
 
 
 def form_answer(admin, anon, email):
-    form = ok(admin.post("/api/forms", json={"title": "Survey", "fields": [{"label": "Note"}]}), 201)["id"]
+    form = ok(agree(admin, "POST", "/api/forms", json={"title": "Survey", "fields": [{"label": "Note"}]}), 201)["id"]
     return ok(anon.post(f"/api/forms/public/{form}/submit", json={"responses": {}, "submitter_email": email}), 201)
 
 

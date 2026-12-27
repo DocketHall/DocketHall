@@ -24,7 +24,7 @@ from tests.support.questions import agree
 def test_the_staff_list_says_which_forms_have_closed(admin_client):
     for title, closes in (("Yesterday", day(-1)), ("Today", day(0)), ("Never", None)):
         body = {"title": title, "closes_at": closes, "fields": [{"label": "Note"}]}
-        ok(admin_client.post("/api/forms", json=body), 201)
+        ok(agree(admin_client, "POST", "/api/forms", json=body), 201)
     listed = {f["title"]: f["is_closed"] for f in ok(admin_client.get("/api/forms"))}
     assert [listed[t] for t in ("Yesterday", "Today", "Never")] == [True, False, False]
 

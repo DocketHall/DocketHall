@@ -69,7 +69,8 @@ def test_a_form_without_questions_is_not_published():
     assert refused("update_form", form_id=form, is_public=True)
     assert sql("SELECT is_public FROM city_forms") == [(False,)]
     question = {"key": "age", "label": "Age", "type": "text"}
-    done("update_form", slug="pool", fields=[question], is_public=True, closes_at="2027-05-01")
+    assert "Publish the form" in refused("update_form", slug="pool", fields=[question], is_public=True)
+    agreed("update_form", slug="pool", fields=[question], is_public=True, closes_at="2027-05-01")
     assert sql("SELECT is_public, closes_at::text FROM city_forms") == [(True, "2027-05-01")]
     done("update_form", form_id=form, closes_at="")
     assert sql("SELECT closes_at FROM city_forms") == [(None,)]

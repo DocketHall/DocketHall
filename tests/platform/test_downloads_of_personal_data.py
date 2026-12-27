@@ -49,7 +49,7 @@ def test_a_programs_roster_and_the_answers_to_a_posting_are_logged_too(admin_cli
 
 
 def test_an_export_of_answers_holds_those_of_one_form(admin_client, anon_client):
-    forms = [ok(admin_client.post("/api/forms", json={"title": title, "fields": [{"key": "note", "label": "Note"}]}), 201)["id"]
+    forms = [ok(agree(admin_client, "POST", "/api/forms", json={"title": title, "fields": [{"key": "note", "label": "Note"}]}), 201)["id"]
              for title in ("Dogs", "Trees")]
     for form, note in zip(forms, ("Barking", "Fallen"), strict=True):
         ok(anon_client.post(f"/api/forms/public/{form}/submit", json={"responses": {"note": note}}), 201)

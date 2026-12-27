@@ -76,7 +76,7 @@ def test_faqs_can_be_changed_and_searched():
 
 
 def test_forms_can_be_changed(form):
-    done("update_form", slug="pool", title="Pool passes", closes_at="2027-09-01", is_public=True,
+    agreed("update_form", slug="pool", title="Pool passes", closes_at="2027-09-01", is_public=True,
          forward_emails="clerk@example.com", fields=[{"key": "name", "label": "Name", "type": "text"}])
     title, closes, public, forward, fields = sql(
         "SELECT title, closes_at::text, is_public, forward_emails, fields FROM city_forms WHERE id = %s", form)[0]

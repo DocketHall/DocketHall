@@ -85,6 +85,10 @@ def slug_is_taken(conn: Conn, slug: str) -> bool:
     return conn.execute("SELECT 1 FROM city_forms WHERE slug = %s", (slug,)).fetchone() is not None
 
 
+def lock_form(conn: Conn, form_id: int) -> Row | None:
+    return conn.execute("SELECT is_public FROM city_forms WHERE id = %s FOR UPDATE", (form_id,)).fetchone()
+
+
 def insert_form(conn: Conn, values: dict, returning: str = "id") -> Row:
     return insert_row(conn, "city_forms", values, returning)
 

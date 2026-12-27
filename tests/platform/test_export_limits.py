@@ -25,7 +25,7 @@ from tests.support.questions import agree
 
 
 def _form_answers(admin):
-    form = ok(admin.post("/api/forms", json={"title": "Survey", "fields": [{"label": "Note"}]}), 201)["id"]
+    form = ok(agree(admin, "POST", "/api/forms", json={"title": "Survey", "fields": [{"label": "Note"}]}), 201)["id"]
     sql("INSERT INTO city_form_submissions (form_id, submitter_name) SELECT %s, 'Pat' FROM generate_series(1, 10100)", form)
     return f"/api/forms/{form}/submissions.csv"
 

@@ -43,7 +43,7 @@ class Answers:
 
     @staticmethod
     def make(admin):
-        return ok(admin.post("/api/forms", json={"title": "Survey", "fields": [{"key": "note", "label": "Note"}]}), 201)["id"]
+        return ok(agree(admin, "POST", "/api/forms", json={"title": "Survey", "fields": [{"key": "note", "label": "Note"}]}), 201)["id"]
 
     @staticmethod
     def send(client, item):

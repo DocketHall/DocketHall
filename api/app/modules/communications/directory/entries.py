@@ -115,10 +115,11 @@ def add_faq(body: FaqIn) -> dict:
     values = _typed(body)
     values["category"] = values["category"] or "General"
     _require_answer(values["is_public"], values["answer"])
-    if values["is_public"]:
-        ask_to_make_public(f"the question “{values['question']}”")
     with pool.connection() as conn:
-        return shown.faq(queries.insert_faq(conn, values))
+        added = queries.insert_faq(conn, values)
+        if added["is_public"]:  # asked last, about what can be saved
+            ask_to_make_public(f"the question “{added['question']}”")
+        return shown.faq(added)
 
 
 def change_faq(faq_id: int, body: FaqPatch) -> dict:

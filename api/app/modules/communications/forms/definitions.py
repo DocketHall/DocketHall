@@ -20,6 +20,7 @@ from datetime import date
 from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
+from ....announcements import ask_to_make_public
 from ....ask_first import ask_to_delete, goes_too
 from . import queries
 from ....civic_time import city_today
@@ -140,6 +141,8 @@ def create(body: FormIn, username: str) -> dict:
             try:
                 with conn.transaction():
                     row = queries.insert_form(conn, {"slug": _free_slug(conn, base_slug), **values}, queries.FORM_COLS)
+                    if body.is_public:  # asked last, about what can be saved
+                        ask_to_make_public(f"the form “{title}”")
                 return _form_dict(row, include_staff=True)
             except UniqueViolation:  # someone took it meanwhile
                 continue
@@ -170,12 +173,15 @@ def _changes(body: FormPatch) -> dict[str, object]:
 def update(form_id: int, body: FormPatch) -> dict:
     changes = _changes(body)
     with pool.connection() as conn:
+        stored = queries.lock_form(conn, form_id)
         row = queries.update_form(conn, {"id": form_id}, changes, queries.FORM_COLS)
         if not row:
             raise HTTPException(status_code=404, detail="Form not found")
         # Checked as it would be saved; refusing here undoes the change.
         if row["is_public"]:
             require_usable(questions_on(row))
+            if stored and not stored["is_public"]:
+                ask_to_make_public(f"the form “{row['title']}”")
     return _form_dict(row, include_staff=True)
 
 

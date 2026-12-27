@@ -56,7 +56,7 @@ def _form(client, **over):
         "fields": [{"key": "q1", "label": "Which park?", "type": "radio", "options": ["North", "South"]}],
     }
     body.update(over)
-    res = client.post("/api/forms", json=body)
+    res = agree(client, "POST", "/api/forms", json=body)
     assert res.status_code == 201, res.text
     return res.json()
 
@@ -70,7 +70,7 @@ def test_forms_and_pages_third_same_day_slug_collision(admin_client):
     page_ids = []
     try:
         for _ in range(3):
-            f_res = admin_client.post(
+            f_res = agree(admin_client, "POST",
                 "/api/forms",
                 json={
                     "title": title,

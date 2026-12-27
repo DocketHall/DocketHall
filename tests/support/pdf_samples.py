@@ -114,7 +114,7 @@ def bills(admin) -> dict[str, bytes]:
 
 
 def form_submission(admin, anon) -> dict[str, bytes]:
-    form = ok(admin.post("/api/forms", json={"title": "Park survey", "fields": [
+    form = ok(agree(admin, "POST", "/api/forms", json={"title": "Park survey", "fields": [
         {"key": "name", "label": "Name", "type": "text"}, {"key": "story", "label": "Story", "type": "textarea"}]}), 201)["id"]
     made = ok(anon.post(f"/api/forms/public/{form}/submit", json={
         "responses": {"name": "Pat", "story": "We walk there.\nEvery day."}, "submitter_name": "Pat"}), 201)

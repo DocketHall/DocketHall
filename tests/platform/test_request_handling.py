@@ -86,7 +86,7 @@ def test_malformed_dates_and_empty_uploads_rejected_cleanly(admin_client, anon_c
 
 def test_csv_exports_neutralize_formula_injection(admin_client, anon_client):
     """Formula-like user inputs in permits and forms are neutralized in CSV exports."""
-    fid = admin_client.post(
+    fid = agree(admin_client, "POST",
         "/api/forms",
         json={
             "title": "CSV Safety Form",

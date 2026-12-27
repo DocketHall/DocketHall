@@ -87,8 +87,6 @@ def add_page(body: PageIn, username: str) -> dict:
     title = body.title
     if body.is_public and not body.body.strip():
         raise _empty_page()
-    if body.is_public:
-        ask_to_make_public(f"the page “{title}”")
     base_slug = slugify(body.slug or title, "page", 60)
     values = {
         "title": title,
@@ -104,6 +102,8 @@ def add_page(body: PageIn, username: str) -> dict:
             try:
                 with conn.transaction():
                     row = queries.insert_page(conn, {"slug": _free_slug(conn, base_slug), **values}, queries.PAGE_COLS)
+                    if body.is_public:  # asked last, about what can be saved
+                        ask_to_make_public(f"the page “{title}”")
                 return shown_page(row)
             except UniqueViolation:  # someone took it meanwhile
                 continue

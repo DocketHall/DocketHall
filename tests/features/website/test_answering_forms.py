@@ -43,7 +43,7 @@ ANSWERS = {
 
 
 def make_form(admin, *fields, **over):
-    return ok(admin.post("/api/forms", json={"title": "Survey", "fields": list(fields) or [{"label": "Note"}], **over}), 201)["id"]
+    return ok(agree(admin, "POST", "/api/forms", json={"title": "Survey", "fields": list(fields) or [{"label": "Note"}], **over}), 201)["id"]
 
 
 def answer(client, form, answers=None, **sender):
@@ -346,7 +346,7 @@ def test_no_answer_is_kept_if_its_mail_cannot_be_saved(admin_client, anon_client
 
 
 def test_questions_are_tidied_when_a_form_is_saved(admin_client):
-    made = ok(admin_client.post("/api/forms", json={"title": " Survey ", "is_public": False, "fields": [
+    made = ok(agree(admin_client, "POST", "/api/forms", json={"title": " Survey ", "is_public": False, "fields": [
         {"label": " First Name "}, {"key": "First-Name", "label": "Again", "type": "magic"}, {"label": ""},
         {"key": "first_name", "label": "Third", "type": "select", "options": " A \n\nB", "required": 1, "section": " S ", "help_text": " H "},
         {"key": "--", "label": "??", "type": "impervious_table", "rows": [" Roof ", ""]},
@@ -364,7 +364,7 @@ def test_questions_are_tidied_when_a_form_is_saved(admin_client):
 
 
 def test_a_date_rule_must_name_another_date_on_the_form(admin_client):
-    made = ok(admin_client.post("/api/forms", json={"title": "Stay", "fields": [
+    made = ok(agree(admin_client, "POST", "/api/forms", json={"title": "Stay", "fields": [
         *STAY, {"key": "self", "label": "Self", "type": "date", "not_before": "self"},
         {"key": "gone", "label": "Gone", "type": "date", "not_before": "removed"},
         {"key": "text", "label": "Text", "not_before": "from"}, {"key": "after_text", "label": "After", "type": "date", "not_before": "text"},
@@ -375,7 +375,7 @@ def test_a_date_rule_must_name_another_date_on_the_form(admin_client):
 def test_wrong_forms_are_not_saved(admin_client):
     long = [{"label": f"Q{n}", "help_text": "x" * 1000} for n in range(80)]
     for call, status, detail in (
-        (admin_client.post("/api/forms", json={"title": "A", "fields": long}), 413, "Form fields definition exceeds 64 KB limit"),
+        (agree(admin_client, "POST", "/api/forms", json={"title": "A", "fields": long}), 413, "Form fields definition exceeds 64 KB limit"),
         (admin_client.patch("/api/forms/999999", json={"title": "A"}), 404, "Form not found"),
         (admin_client.delete("/api/forms/999999"), 404, "Form not found"),
         (admin_client.get("/api/forms/999999/submissions.csv"), 404, "Form not found"),
@@ -437,9 +437,9 @@ def test_a_sender_who_has_had_enough_confirmations_gets_no_more(admin_client, an
 ])
 @pytest.mark.parametrize("kind", ["form", "poll"])
 def test_a_form_nobody_could_fill_in_is_not_published(admin_client, fields, message, kind):
-    res = admin_client.post("/api/forms", json={"title": "Empty", "form_kind": kind, "fields": fields})
+    res = agree(admin_client, "POST", "/api/forms", json={"title": "Empty", "form_kind": kind, "fields": fields})
     assert (res.status_code, res.json()["detail"]) == (400, message)
-    draft = ok(admin_client.post("/api/forms", json={"title": "Empty", "fields": fields, "is_public": False}), 201)["id"]
+    draft = ok(agree(admin_client, "POST", "/api/forms", json={"title": "Empty", "fields": fields, "is_public": False}), 201)["id"]
     res = admin_client.patch(f"/api/forms/{draft}", json={"is_public": True, "title": "Changed"})
     assert (res.status_code, res.json()["detail"]) == (400, message)
     kept = next(f for f in ok(admin_client.get("/api/forms")) if f["id"] == draft)

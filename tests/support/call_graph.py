@@ -96,6 +96,38 @@ def reaches(function: str, target: str, *, leaving_out: frozenset[str] = frozens
     return target in reached_from(function, leaving_out)
 
 
+@cache
+def _fields_by_class() -> dict[str, tuple[frozenset[str], tuple[str, ...]]]:
+    """The fields that each class in the app adds, and the names in its bases, by the name of the class."""
+    found = {}
+    for path in sorted(APP.rglob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.ClassDef):
+                fields, bases = found.get(node.name, (frozenset(), ()))
+                own = {part.target.id for part in node.body if isinstance(part, ast.AnnAssign) and isinstance(part.target, ast.Name)}
+                found[node.name] = (fields | own, (*bases, *_words(*node.bases)))
+    return found
+
+
+def _words(*nodes: ast.expr | None) -> list[str]:
+    return [name for node in nodes if node for name in re.findall(r"\w+", ast.unparse(node))]
+
+
+def takes(function: str) -> set[str]:
+    """What a route can be sent: its own parameters, and the fields of the classes they are read into."""
+    arguments = _functions()[function][0].args
+    given = [*arguments.posonlyargs, *arguments.args, *arguments.kwonlyargs]
+    names, seen, waiting = {argument.arg for argument in given}, set(), _words(*(argument.annotation for argument in given))
+    while waiting:
+        now = waiting.pop()
+        if now not in seen and now in _fields_by_class():
+            seen.add(now)
+            fields, bases = _fields_by_class()[now]
+            names |= fields
+            waiting += bases
+    return names
+
+
 def functions() -> dict[str, _Function]:
     """Every function at the top of a file, by "file.py:name"."""
     return {name: node for name, (node, _) in _functions().items()}

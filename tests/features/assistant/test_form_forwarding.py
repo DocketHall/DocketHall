@@ -17,13 +17,14 @@
 """The assistant can only have form answers forwarded to real email addresses."""
 
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 
 def test_forwarding_addresses_are_checked(admin_client):
     from app import ai_assistant
 
     admin = {"id": 1, "username": "admin", "role": "admin", "permissions": ["*"]}
-    form = ok(admin_client.post("/api/forms", json={"title": "Survey", "fields": [{"label": "Note"}]}), 201)["id"]
+    form = ok(agree(admin_client, "POST", "/api/forms", json={"title": "Survey", "fields": [{"label": "Note"}]}), 201)["id"]
 
     def forward_to(addresses):
         res = ai_assistant.execute_tool("update_form", {"form_id": form, "forward_emails": addresses}, admin)[0]

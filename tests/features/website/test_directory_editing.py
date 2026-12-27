@@ -106,8 +106,9 @@ def test_a_question_without_an_answer_is_not_shown_to_residents(admin_client):
 @pytest.mark.parametrize(("url", "body", "title"), [
     ("/api/pages", {"title": "Parks", "body": "Open at dawn"}, "Publish the page “Parks”?"),
     ("/api/directory/faqs", {"question": "Dogs", "answer": "On a leash"}, "Publish the question “Dogs”?"),
+    ("/api/forms", {"title": "Survey", "fields": [{"label": "Note"}]}, "Publish the form “Survey”?"),
 ])
-def test_a_page_or_question_becomes_public_only_after_a_question(admin_client, url, body, title):
+def test_a_page_question_or_form_becomes_public_only_after_a_question(admin_client, url, body, title):
     def asked(res):
         said = question(res)
         return said["title"], said["because"], said["button"]

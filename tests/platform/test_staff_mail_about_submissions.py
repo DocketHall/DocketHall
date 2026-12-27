@@ -43,7 +43,7 @@ SENT_IN = {
     "agendas_speaker_signup": (_agenda, "/api/agendas/public/{}/speakers", {"speaker_name": "Pat", "phone": "555-010-0100"}, "agenda-speaker-"),
     "blog_comment_pending": (_post, "/api/blog/public/posts/{}/comments", {"author_name": "Pat", "body": "Good news"}, "blog-comment-"),
     "forms_submitted": (
-        lambda admin: ok(admin.post("/api/forms", json={"title": "Survey", "fields": [{"key": "note", "label": "Note"}]}), 201)["id"],
+        lambda admin: ok(agree(admin, "POST", "/api/forms", json={"title": "Survey", "fields": [{"key": "note", "label": "Note"}]}), 201)["id"],
         "/api/forms/public/{}/submit", {"responses": {"note": "Hi"}}, "form-sub-",
     ),
     "notices_responses": (

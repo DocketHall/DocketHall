@@ -20,7 +20,7 @@ Each risky route calls `ask_first`, or stands in one of the two lists below. A n
 
 import re
 
-from tests.support.call_graph import reaches, routes
+from tests.support.call_graph import reached_from, reaches, routes, takes
 from tests.support.paths import REPO
 
 # Nothing to ask: the same person can put it back. Name the control that does it, and mean both the record and its effects.
@@ -52,7 +52,35 @@ _SCREEN_ASKS = {
 # Asks in a function that another module offers, which reaches() cannot follow.
 _ASKS_THROUGH_AN_OFFER = {
     "modules/agendas/item_filing.py:adopt_ordinance_to_code": "modules/codification/adoption.py:adopt_into_code",
+    "modules/agendas/item_filing.py:archive_agenda_item_to_records": "modules/records/archive.py:archive_record",
 }
+
+# Shows something to the public without a question. One entry of a list, about which nobody is told, and the same box
+# hides it again at once. Say what it is.
+_SHOWN_WITHOUT_ASKING = {
+    "docs.py:create_doc": "a help guide",
+    "docs.py:update_doc": "a help guide",
+    "modules/calendar/routes.py:create_calendar_event": "an event in the calendar",
+    "modules/calendar/routes.py:update_calendar_event": "an event in the calendar",
+    "modules/codification/routes.py:create_chapter": "a new chapter, which has no sections yet",
+    "modules/communications/blog/routes.py:create_category": "a new category, which has no posts yet",
+    "modules/communications/directory/routes.py:create_board_member": "a seat on a board",
+    "modules/communications/directory/routes.py:create_contact": "an entry of the directory",
+    "modules/communications/directory/routes.py:create_location": "a place on the map",
+    "modules/communications/directory/routes.py:create_resource": "a community resource",
+    "modules/communications/directory/routes.py:update_board_member": "a seat on a board",
+    "modules/communications/directory/routes.py:update_contact": "an entry of the directory",
+    "modules/communications/directory/routes.py:update_location": "a place on the map",
+    "modules/communications/directory/routes.py:update_resource": "a community resource",
+    "modules/communications/pages/routes.py:create_quick_link": "a quick link",
+    "modules/communications/pages/routes.py:update_quick_link": "a quick link",
+    "modules/gallery/routes.py:create_album": "a new album, which has no photos yet",
+    "modules/gallery/routes.py:update_photo": "a photo in an album",
+    "modules/gallery/routes.py:upload_photo": "a photo in an album",
+    "modules/reservations/program_routes.py:create_program": "a program to register for",
+    "modules/reservations/program_routes.py:update_program": "a program to register for",
+}
+_PUBLIC_FLAGS = {"is_public", "is_published", "is_confidential"}
 
 # Forgives or moves money by a change of status, which neither its name nor its address says.
 _MONEY = {
@@ -89,6 +117,23 @@ def test_a_risky_route_asks_first_or_says_why_not():
     assert not missing, f"Call ask_first(), or name the control that undoes it in _UNDONE_BY: {missing}"
     assert not (gone := sorted(set(listed) - risky)), f"Not a risky route any more, take it off its list: {gone}"
     assert not (now := sorted(asks & set(_SCREEN_ASKS))), f"The server asks now, take it off its list: {now}"
+
+
+def _asks_to_show(function: str) -> bool:
+    """Not just ask_first(), which every save can reach: it asks before somebody else's text is replaced."""
+    if function in _ASKS_THROUGH_AN_OFFER:
+        return reaches(_ASKS_THROUGH_AN_OFFER[function], "ask_first.py:ask_first")
+    return any(re.match(r"_?ask_to_(make_public|publish|show)", name.split(":")[1]) for name in reached_from(function))
+
+
+def test_what_becomes_public_asks_first_or_is_named():
+    can_show = {name for name, route in routes().items() if not route.startswith("GET") and takes(name) & _PUBLIC_FLAGS}
+    silent = {name for name in can_show if not _asks_to_show(name)}
+    assert not (missing := sorted(silent - set(_SHOWN_WITHOUT_ASKING))), f"Call ask_to_make_public(), or name what it shows: {missing}"
+    assert not (gone := sorted(set(_SHOWN_WITHOUT_ASKING) - silent)), f"It asks now, or shows nothing. Take it off the list: {gone}"
+    # The check sees a flag in the body, in a class the body builds on, and in an upload's form.
+    assert {"modules/communications/forms/routes.py:update_form", "modules/records/document_routes.py:create_record",
+            "modules/complaints/enforcement.py:upload_complaint_document"} <= can_show - silent
 
 
 def test_the_screen_does_ask_before_a_plain_delete():

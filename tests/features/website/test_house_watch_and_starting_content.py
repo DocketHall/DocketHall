@@ -4,6 +4,7 @@ import json
 import pytest
 
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 
 @pytest.fixture()
@@ -88,7 +89,7 @@ def test_the_confirmation_email_says_what_was_done(admin_client, anon_client, ki
 
     mail_settings()
     question = {"key": "q", "label": "Which park?", "type": "text"}
-    form = ok(admin_client.post("/api/forms", json={"title": "Parks", "fields": [question], "form_kind": kind}), 201)["id"]
+    form = ok(agree(admin_client, "POST", "/api/forms", json={"title": "Parks", "fields": [question], "form_kind": kind}), 201)["id"]
     ok(anon_client.post(f"/api/forms/public/{form}/submit", json={
         "responses": {"q": "North"}, "submitter_email": f"{kind}@example.com"}), 201)
     with pool.connection() as conn:

@@ -85,7 +85,7 @@ def test_blog_changes_are_recorded(admin_client, anon_client):
 
 
 def test_taking_answers_out_of_the_system_is_recorded(admin_client, anon_client):
-    form = str(ok(admin_client.post("/api/forms", json={"title": "Survey", "fields": [{"key": "note", "label": "Note"}]}), 201)["id"])
+    form = str(ok(agree(admin_client, "POST", "/api/forms", json={"title": "Survey", "fields": [{"key": "note", "label": "Note"}]}), 201)["id"])
     answer = str(ok(anon_client.post(f"/api/forms/public/{form}/submit", json={"responses": {"note": "Hi"}}), 201)["id"])
     assert admin_client.get(f"/api/forms/{form}/submissions.csv").status_code == 200
     assert admin_client.get(f"/api/forms/submissions/{answer}/pdf").status_code == 200

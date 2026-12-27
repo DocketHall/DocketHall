@@ -197,7 +197,7 @@ def test_utility_print_mail_api_batch_and_webhook(admin_client, anon_client, mon
 def test_custom_form_submission_export_and_close_lifecycle(admin_client, anon_client):
     """Staff creates form -> resident submits -> staff exports CSV -> closing form blocks new submissions."""
     slug = f"park-feedback-{uuid.uuid4().hex[:6]}"
-    form = admin_client.post(
+    form = agree(admin_client, "POST",
         "/api/forms",
         json={
             "title": "Park Improvement Survey",

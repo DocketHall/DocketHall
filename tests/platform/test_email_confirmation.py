@@ -97,7 +97,7 @@ def _book(client, facility_id, days=30, **extra):
 
 def _poll(admin_client, **extra):
     fields = [{"key": "pick", "label": "Pick", "type": "radio", "required": True, "options": ["A", "B"]}]
-    res = admin_client.post(
+    res = agree(admin_client, "POST",
         "/api/forms", json={"title": f"Poll {uuid.uuid4().hex[:6]}", "form_kind": "poll", "fields": fields, **extra}
     )
     assert res.status_code == 201, res.text

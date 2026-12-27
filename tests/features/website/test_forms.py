@@ -64,7 +64,7 @@ def test_form_forward_emails_on_submit(admin_client, monkeypatch):
 
     monkeypatch.setattr(mail, "send_direct_email", fake_send_direct_email)
 
-    f_res = admin_client.post(
+    f_res = agree(admin_client, "POST",
         "/api/forms",
         json={
             "title": "Planner Consultation Test",
@@ -107,7 +107,7 @@ def test_form_forward_emails_on_submit(admin_client, monkeypatch):
 
 
 def test_form_fields_and_options_round_trip(admin_client, anon_client):
-    created = admin_client.post(
+    created = agree(admin_client, "POST",
         "/api/forms",
         json={
             "title": "Mascot Poll Round-Trip Test",
