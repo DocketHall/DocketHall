@@ -24,8 +24,8 @@ The bugs are worked out from the code, so new code gets them too. Each belongs t
 
 Each area of a weekly run saves what got past (``--save``), and ``--issue`` puts them together for one GitHub issue.
 
-A pull request is checked in the same way, but only in the lines it changes (``--changed-since``), and it fails when a
-bug gets past. ``--plan`` says whether there is anything to try, ``--measure`` runs one share of the tests to learn which
+A pull request is checked in the same way, but only in the lines it changes (``--changed-since``). It fails when a bug
+gets past in the code of ``BLOCKING_AREAS``; elsewhere the bug is only reported. ``--plan`` says whether there is anything to try, ``--measure`` runs one share of the tests to learn which
 of them run those lines, and ``--measured`` plants the bugs once every share is done.
 """
 
@@ -199,6 +199,8 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
          "platform/test_city_separation.py", "platform/test_demo_restrictions.py"],
     ),
 }
+# Where a bug that gets past stops a pull request. Elsewhere it is only reported.
+BLOCKING_AREAS = ("money", "sign-in", "who sees what")
 
 
 # ------------------------------------------------------------------ working out the bugs
@@ -862,12 +864,16 @@ def changes_report(changes: Changes, tests: Tests | None, results: list[Result])
     of = {v: [r for r in results if r.verdict == v] for v in (MISSED, NOT_RUN, NOTICED, BROKE, UNSETTLED)}
     tried = {r.bug.key for r in results}
     untried = [(bug, "") for bug in changes.bugs if bug.key not in tried] if tests else []
-    past = len(of[MISSED]) + len(of[NOT_RUN])
+    got_past = of[MISSED] + of[NOT_RUN]
+    past, stopping = len(got_past), sum(blocks(r.bug.path) for r in got_past)
     lines = ["## Planted bugs in the lines this change touches", ""]
     if not changes.bugs:
         lines += ["**Passed.** The changed lines under api/app give nothing to try.", ""]
     else:
-        verdict = f"**Failed. {past} of {len(changes.bugs)} bugs got past the tests.**" if past else "**Passed. No bug got past the tests.**"
+        verdict = "**Passed. No bug got past the tests.**"
+        if past:
+            verdict = f"**{'Failed' if stopping else 'Passed'}. {past} of {len(changes.bugs)} bugs got past the tests.** "
+            verdict += f"In code for money, sign-in or who sees what, which fails the check: {stopping}."
         lines += [verdict, "", f"Noticed: {len(of[NOTICED])}. Not settled: {len(of[UNSETTLED])}. Not tried: {len(untried)}. "
                   f"Broke the app: {len(of[BROKE])}.", ""]
     if past:
@@ -918,7 +924,7 @@ def _plan(changes: Changes) -> None:
     print(f"{len(changes.bugs)} bugs to try, {len(changes.harmless)} marked harmless")
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-            output.write(f"bugs={len(changes.bugs)}\n")
+            output.write(f"bugs={len(changes.bugs)}\nblocking={sum(blocks(bug.path) for bug in changes.bugs)}\n")
     if not changes.bugs:
         _write_summary(changes_report(changes, None, []))
 
@@ -932,7 +938,7 @@ def _measure(changes: Changes, to: Path, processes: int) -> None:
 
 
 def _try_changes(changes: Changes, base: str, folder: Path | None, processes: int, minutes: float) -> int:
-    """Plant the bugs of a change. Gives the exit code: 1 when one got past."""
+    """Plant the bugs of a change. Gives the exit code: 1 when one got past where that stops a merge."""
     if not changes.bugs:
         _write_summary(changes_report(changes, None, []))
         return 0
@@ -947,8 +953,9 @@ def _try_changes(changes: Changes, base: str, folder: Path | None, processes: in
     past = [r for r in results if r.verdict in (MISSED, NOT_RUN)]
     for result in past:
         said = "No test noticed this" if result.verdict == MISSED else "No test runs this line"
-        print(f"::error file={result.bug.path},line={result.bug.line},title=Planted bug got past::{said}: {_command_text(result.bug.what)}")
-    return 1 if past else 0
+        level = "error" if blocks(result.bug.path) else "warning"
+        print(f"::{level} file={result.bug.path},line={result.bug.line},title=Planted bug got past::{said}: {_command_text(result.bug.what)}")
+    return 1 if any(blocks(r.bug.path) for r in past) else 0
 
 
 def check_changes(given: argparse.Namespace) -> int:
@@ -963,6 +970,12 @@ def check_changes(given: argparse.Namespace) -> int:
     else:
         return _try_changes(changes, given.changed_since, given.measured, given.processes, given.minutes)
     return 0
+
+
+def blocks(path: str) -> bool:
+    """Whether a bug that gets past in this file of a pull request stops the merge."""
+    targets = [f"api/app/{target}" for area in BLOCKING_AREAS for target in AREAS[area][0]]
+    return any(path == target or path.startswith(f"{target}/") for target in targets)
 
 
 def area_files(area: str) -> list[str]:
@@ -1004,7 +1017,7 @@ def _options() -> argparse.ArgumentParser:
     parser.add_argument("--save", type=Path, help="also write what got past to this file, for --issue")
     parser.add_argument("--issue", type=Path, help="plant nothing: write the issue for the areas saved in this folder")
     parser.add_argument("--body", type=Path, help="where --issue writes the issue's text")
-    parser.add_argument("--changed-since", metavar="REF", help="plant bugs only in the lines of api/app changed since REF; fail if one gets past")
+    parser.add_argument("--changed-since", metavar="REF", help="plant bugs only in the lines of api/app changed since REF; fail if one gets past in BLOCKING_AREAS")
     parser.add_argument("--plan", action="store_true", help="with --changed-since: only say how many bugs there are")
     parser.add_argument("--measure", type=Path, help="with --changed-since: only run the tests (the share TEST_SHARD names) and save them here")
     parser.add_argument("--measured", type=Path, help="with --changed-since: use the tests saved in this folder")

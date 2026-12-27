@@ -73,8 +73,13 @@ finished and nothing got past.
 
 [`planted-bugs-on-changes.yml`](../.github/workflows/planted-bugs-on-changes.yml) plants the same mistakes, but only in the lines
 under `api/app` that the pull request changes, compared with its base branch. The check, `planted-bugs-in-changes`, **fails when
-one gets past**: no test noticed it, or no test runs the line. Add a test that fails with that change. It starts once the other
-required checks of `ci.yml` have passed. While one of them fails, it fails too, without planting anything.
+one gets past in the code for money, sign-in or who sees what**: no test noticed it, or no test runs the line. Add a test that
+fails with that change. That code is what `BLOCKING_AREAS` in `scripts/plant_bugs.py` names. Elsewhere a mistake that gets past is
+a warning on the pull request and does not stop the merge. The check starts once the other required checks of `ci.yml` have
+passed. While one of them fails, it fails too, without planting anything.
+
+A pull request that touches none of that code passes the check within a minute, and `planted-bugs-report` then plants its
+mistakes. You need not wait for it.
 
 Some changes make no difference that anyone could see. Say why in a comment on the line, or in the comment lines just above the
 line or its statement (inside a query string no comment fits, so put it above the statement):

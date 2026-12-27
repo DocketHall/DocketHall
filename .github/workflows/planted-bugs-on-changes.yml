@@ -1,11 +1,22 @@
 name: Planted bugs in changes
 
-# Plants small bugs only in the lines of api/app that a pull request changes, and fails if one gets past the tests.
+# Plants small bugs only in the lines of api/app that a pull request changes. Fails if one gets past the tests in the
+# code for money, sign-in or who sees what (BLOCKING_AREAS in scripts/plant_bugs.py), and only reports the others.
 # See "Planted bugs" in tests/README.md. A pull request that changes no app code is done after the first job.
 # Otherwise three jobs run the whole backend suite to learn which tests run which lines, and one plants the bugs.
-# ci.yml calls this once its own tests have passed: a bug says nothing about tests that fail already.
+# ci.yml calls this once its own tests have passed: a bug says nothing about tests that fail already. It calls it a
+# second time, with only-report, for a change that touches none of that code, so that the merge need not wait for it.
 on:
   workflow_call:
+    inputs:
+      only-report:
+        description: Also plant bugs when none of them could stop the merge
+        type: boolean
+        default: false
+    outputs:
+      left-to-report:
+        description: How many bugs were not planted because none of them could stop the merge
+        value: ${{ jobs.find.outputs.left-to-report }}
 
 permissions:
   contents: read
@@ -17,7 +28,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      bugs: ${{ steps.plan.outputs.bugs }}
+      bugs: ${{ steps.now.outputs.bugs }}
+      left-to-report: ${{ steps.now.outputs.left-to-report }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,6 +41,17 @@ jobs:
       - name: Count the bugs that the changed lines give
         id: plan
         run: python scripts/plant_bugs.py --changed-since HEAD^1 --plan
+      - name: Leave them for the report if none could stop the merge
+        id: now
+        env:
+          BUGS: ${{ steps.plan.outputs.bugs }}
+          BLOCKING: ${{ steps.plan.outputs.blocking }}
+          ONLY_REPORT: ${{ inputs.only-report }}
+        run: |
+          left=0
+          if [ "$BLOCKING" = "0" ] && [ "$ONLY_REPORT" != "true" ]; then left=$BUGS; BUGS=0; fi
+          echo "bugs=$BUGS" >> "$GITHUB_OUTPUT"
+          echo "left-to-report=$left" >> "$GITHUB_OUTPUT"
 
   measure:
     name: run the tests
@@ -135,7 +158,7 @@ jobs:
           pattern: measured-*
           path: measured
           merge-multiple: true
-      - name: Plant the bugs, and fail if one gets past
+      - name: Plant the bugs, and fail if one gets past where that stops a merge
         env:
           CIVICDESK_TEST_PG: "1"
           POSTGRES_HOST: localhost
@@ -153,7 +176,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Require that no planted bug got past
+      - name: Require that no planted bug got past where that stops a merge
         env:
           BUGS: ${{ needs.find.outputs.bugs }}
           RESULTS: ${{ needs.find.result }} ${{ needs.measure.result }} ${{ needs.plant.result }}
