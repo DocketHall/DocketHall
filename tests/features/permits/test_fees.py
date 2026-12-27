@@ -372,3 +372,68 @@ def test_reopening_paid_fees_only_affects_unpaid_fee_lines_on_that_permit(admin_
         "SELECT paid_at IS NULL FROM permit_fee_entries WHERE permit_id = %s AND entry_type = 'fee'",
         mine["id"],
     ) == (True,)
+
+
+def test_fee_entry_guards_cover_overpay_escrow_reopen_and_finished_permits(admin_client, applicant_client):
+    from fastapi import HTTPException
+    from app.modules.permits.fee_routes import _pay_fee_line, _status_after_edit
+    from tests.support.questions import agree
+
+    def _entry_ids(permit):
+        return sql("SELECT COALESCE(array_agg(id ORDER BY id), '{}') FROM permit_fee_entries WHERE permit_id = %s", permit["id"])[0]
+
+    # 1. _status_after_edit: raising a paid fee reopens it unless explicitly waived
+    paid_fee = {"entry_type": "fee", "status": "paid", "amount_cents": 5000}
+    assert _status_after_edit(paid_fee, 6000, None, False) == "unpaid"
+    assert _status_after_edit(paid_fee, 6000, "paid", False) == "unpaid"
+    assert _status_after_edit(paid_fee, 4000, None, False) is None
+
+    # 2. _pay_fee_line: refuses paying more than owed on the line
+    permit = _ledger_permit(admin_client, applicant_client, ("fee", 5000, "unpaid"))
+    fee_id = _entry_ids(permit)[0]
+    with pytest.raises(HTTPException) as exc:
+        _on_ledger(_pay_fee_line, permit["id"], fee_id, 6000, method="check", reference="", username="admin")
+    assert exc.value.status_code == 400
+
+    # 3. Escrow refund exceeding deposit and deleting needed deposit are refused
+    escrow_permit = _ledger_permit(admin_client, applicant_client, ("escrow_deposit", 10000, "paid"))
+    dep_id = _entry_ids(escrow_permit)[0]
+    url = f"/api/permits/{escrow_permit['id']}/fees"
+    over_ref = agree(admin_client, "POST", url, json={"entry_type": "escrow_refund", "description": "Too much", "amount_dollars": 150})
+    assert over_ref.status_code == 400
+    ok_ref = agree(admin_client, "POST", url, json={"entry_type": "escrow_refund", "description": "Partial", "amount_dollars": 50})
+    assert ok_ref.status_code == 201, ok_ref.text
+    del_dep = agree(admin_client, "DELETE", f"{url}/{dep_id}")
+    assert del_dep.status_code == 400
+
+    # 4. Finished permit: amount change and reopening to unpaid are refused; waiving settles it
+    closed = _ledger_permit(admin_client, applicant_client, ("fee", 4000, "unpaid"))
+    closed_fee_id = _entry_ids(closed)[0]
+    sql("UPDATE permits SET status = 'closed' WHERE id = %s", closed["id"])
+    closed_url = f"/api/permits/{closed['id']}/fees/{closed_fee_id}"
+    assert agree(admin_client, "PATCH", closed_url, json={"amount_dollars": 50}).status_code == 409
+    assert agree(admin_client, "PATCH", closed_url, json={"status": "unpaid"}).status_code == 409
+    assert agree(admin_client, "PATCH", closed_url, json={"status": "waived"}).status_code == 200
+
+    # 5. Lowering a waiver reopens the paid fee it helped cover
+    waived = _ledger_permit(admin_client, applicant_client, ("fee", 10000, "paid"), ("waiver", 10000, "waived"))
+    fee_entry_id, waiver_id = _entry_ids(waived)
+    lowered = agree(admin_client, "PATCH", f"/api/permits/{waived['id']}/fees/{waiver_id}", json={"amount_dollars": 50})
+    assert lowered.status_code == 200, lowered.text
+    assert sql("SELECT status FROM permit_fee_entries WHERE id = %s", fee_entry_id) == ("unpaid",)
+
+    # 6. Marking a specific fee paid records that entry's own description in the audit log
+    multi = _ledger_permit(
+        admin_client, applicant_client,
+        ("fee", 1000, "unpaid", "Earlier Fee"),
+        ("fee", 2000, "unpaid", "Target Fee"),
+    )
+    target_fee_id = _entry_ids(multi)[1]
+    marked = agree(
+        admin_client, "PATCH", f"/api/permits/{multi['id']}/fees/{target_fee_id}",
+        json={"status": "paid", "amount_paid_dollars": 20, "payment_method": "check"},
+    )
+    assert marked.status_code == 200, marked.text
+    assert "Target Fee" in sql(
+        "SELECT summary FROM core_audit_log WHERE action = 'permits.fee_updated' ORDER BY id DESC LIMIT 1"
+    )[0]

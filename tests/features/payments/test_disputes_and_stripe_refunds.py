@@ -291,3 +291,16 @@ def test_settling_one_reversal_leaves_the_others_waiting(admin_client, anon_clie
     bell = [i["key"] for i in ok(admin_client.get("/api/notifications/pending"))["items"]]
     assert [key for key in bell if key.startswith("payment-reversal")] == [f"payment-reversal-{second['id']}"]
     ok(agree(admin_client, "POST", f"{REVERSALS}/{second['id']}/resolve", json={"note": "Done"}))
+
+
+def test_a_non_refund_failed_event_does_not_overwrite_an_existing_reversal(admin_client, anon_client, pay):
+    from app.db import pool
+    from app.payments.reversals import _flag
+
+    bill = make_bill(admin_client)
+    pay("bill", bill["id"])
+    session = {"id": "cs_test_keep", "metadata": {"item_type": "bill", "item_id": str(bill["id"])}}
+    with pool.connection() as conn:
+        _flag(conn, "refund", session, "re_keep", 4000, "usd", "original reason")
+        _flag(conn, "dispute", session, "re_keep", 4000, "usd", "should not overwrite")
+    assert sql("SELECT kind, reason FROM payment_reversals WHERE stripe_id = 're_keep'") == ("refund", "original reason")

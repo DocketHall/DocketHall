@@ -311,3 +311,24 @@ def test_staff_can_revoke_a_contractor_and_restore_it(admin_client, monkeypatch)
     assert restored.json()["status"] == "active", restored.text
     assert reminded() == ["elm@example.com"]  # still without insurance
     assert agree(admin_client, "PATCH", url, json={"status": "Revoked"}).json()["status"] == "revoked"
+
+
+def test_refuse_expired_insurance_rejects_expired_contractor(admin_client):
+    from fastapi import HTTPException
+    from app.db import pool
+    from app.modules.permits.contractors import refuse_expired_insurance
+
+    expired = admin_client.post(
+        "/api/permits/contractors",
+        json={
+            "license_number": "L-EXP",
+            "business_name": "Expired Builders",
+            "insurance_expires_at": "2020-01-01",
+            "status": "active",
+        },
+    )
+    assert expired.status_code == 201, expired.text
+    with pool.connection() as conn:
+        with pytest.raises(HTTPException) as exc:
+            refuse_expired_insurance(conn, expired.json()["id"])
+        assert exc.value.status_code == 400
