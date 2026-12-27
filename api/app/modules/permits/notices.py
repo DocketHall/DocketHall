@@ -120,7 +120,13 @@ def build_payment_context(conn: Conn, permit: dict) -> dict:
     if cents <= 0:
         return {"payable": False, "pay_url": "", "stripe_enabled": False, "instructions": ""}
     settings = load_settings(conn)
-    pay_url = build_external_payment_url(settings.get("payment_url", ""), permit["permit_number"], cents)
+    payer = {
+        "name": permit.get("applicant_name"),
+        "email": permit.get("applicant_email"),
+        "phone": permit.get("applicant_phone"),
+        "address1": permit.get("property_address"),
+    }
+    pay_url = build_external_payment_url(settings.get("payment_url", ""), permit["permit_number"], cents, payer=payer)
     stripe_enabled = card_payments_on(conn)
     return {
         "payable": True,
