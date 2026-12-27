@@ -25,7 +25,6 @@ WEB = REPO / "web" / "src"
 # A flag a screen sends to get past a refusal means that the screen has to know the rule. Shorten this list, never add to it.
 _OLD_FLAGS = {
     ("backup/storage_admin.py", "force"),
-    ("payments/bill_import_routes.py", "confirm"),
     ("pdf_accessibility/remediate.py", "confirm_withdrawal"),
 }
 _FLAG = re.compile(
@@ -68,3 +67,20 @@ def test_a_screen_does_not_repeat_the_question_the_server_asks_before_a_delete()
         if "__tests__" not in p.parts and "method: 'DELETE'" in (text := p.read_text(encoding="utf-8")) and "confirmAction(" in text
     }
     assert not found, "ask_to_delete() on the server asks. Remove confirmAction() here."
+
+
+# Questions about something other than money: typed text that would be lost.
+_ASKS_IN_THE_BROWSER = {"core/billing/useCreateBill.ts"}
+
+
+def test_the_server_asks_every_question_about_money():
+    """A question worded by a screen repeats the server's amounts, and nobody who uses the server otherwise sees it."""
+    places = (
+        "core/bill", "core/Bill", "core/Payment", "core/Unapplied", "admin/lateFees/", "modules/citations/", "modules/utilities/",
+    )
+    found = {
+        name for p in WEB.rglob("*.ts*")
+        if (name := str(p.relative_to(WEB))).startswith(places) and "__tests__" not in p.parts
+        and re.search(r"\b(?:confirmAction|askConfirm)\(", p.read_text(encoding="utf-8"))
+    }
+    assert found == _ASKS_IN_THE_BROWSER, "Have the server ask with ask_first() instead."

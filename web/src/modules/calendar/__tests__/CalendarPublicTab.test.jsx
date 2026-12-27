@@ -53,8 +53,6 @@ describe('reservations and programs', () => {
     await reservationLookup({});
     routes['/api/payments/checkout'] = reply({ detail: 'Payments are paused' }, 503);
     fireEvent.click(await screen.findByRole('button', { name: 'Pay Rental Fee Online ($50.00)' }));
-    expect(await screen.findByRole('dialog')).toHaveTextContent('pay $50.00 for reservation RES-9');
-    fireEvent.click(await screen.findByRole('button', { name: 'Continue to payment' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Payments are paused');
     expect(JSON.parse(requests('/api/payments/checkout')[0][1].body)).toEqual({ item_type: 'reservation', item_id: 9, reference_number: 'RES-9' });
   });

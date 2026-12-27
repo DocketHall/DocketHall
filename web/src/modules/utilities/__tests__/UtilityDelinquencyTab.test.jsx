@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { serveApi } from '../../../test/api.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
@@ -36,16 +36,13 @@ describe('late fee preview and certified roll', () => {
     mockApi.mockReset();
   });
 
-  it('previews late fees and does nothing when staff cancel', async () => {
-    serve({ 'POST /api/utilities/apply-late-fees': { applied: 4, fee_total_cents: 8050, emails: 2 } });
-    show(<UtilityDelinquencyTab settings={{ late_fee_mode: 'both', late_fee_flat: 15, late_penalty_pct: 5 }} />);
+  it.each([[4, 'Applied late fees to 4 overdue utility bill(s) (2 emailed)'], [0, 'No overdue utility bills need a late fee']])('says what applying late fees did to %s bills', async (applied, said) => {
+    serve({ 'POST /api/utilities/apply-late-fees': { applied, emailed: 2 } });
+    render(<ToastProvider><UtilityDelinquencyTab settings={{ late_fee_mode: 'both', late_fee_flat: 15, late_penalty_pct: 5 }} /></ToastProvider>);
     expect(await screen.findByText(/\$15\.00 \+ 5\.00% of unpaid balance/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Apply Late Fees/ }));
-    const confirm = await screen.findByRole('dialog', { name: 'Apply late fees?' });
-    expect(confirm).toHaveTextContent('totaling $80.50 to 4 overdue utility bill(s) and email 2 customer(s)');
-    fireEvent.click(within(confirm).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: /Apply Late Fees/ })).toBeEnabled());
-    expect(posts()).toEqual(['/api/utilities/apply-late-fees?dry_run=true']);
+    expect(await screen.findByText(said)).toBeInTheDocument();
+    expect(posts()).toEqual(['/api/utilities/apply-late-fees']);
   });
 
   it('links to the certified roll after certification', async () => {
@@ -66,9 +63,6 @@ describe('late fee preview and certified roll', () => {
     expect(left).toHaveTextContent('U-2');
     expect(left).not.toHaveTextContent('U-1');
     fireEvent.click(screen.getByRole('button', { name: 'Certify 1 Account(s)' }));
-    const confirm = await screen.findByRole('dialog', { name: 'Certify to property taxes?' });
-    expect(confirm).toHaveTextContent('1 more account(s) have no parcel ID. They are left out and keep their balances.');
-    fireEvent.click(within(confirm).getByRole('button', { name: 'Certify accounts' }));
     expect(await screen.findByText(/Left out, with no parcel ID: U-2/)).toBeInTheDocument();
   });
 

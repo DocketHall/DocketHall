@@ -15,7 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction } from './ConfirmDialog.jsx';
 import { readCents } from './money.js';
 
 export const OPEN_BILL_STATUSES = ['unpaid', 'partial'];
@@ -25,6 +24,9 @@ const hasReceipt = (status: string) => status === 'paid' || status === 'refunded
 
 export const billPdfLabel = (status: string, reference: string) =>
   `PDF ${hasReceipt(status) ? 'receipt for' : 'of'} bill ${reference} (opens in new tab)`;
+
+/** The page of this site that finds a bill, and takes payment for it. */
+export const billPagePath = (reference: string) => (reference ? `/pay?ref=${encodeURIComponent(reference)}` : '/pay');
 
 export const billDocumentTitle = (status: string, reference: string) =>
   `${hasReceipt(status) ? 'Receipt for bill' : 'Bill'} ${reference}`;
@@ -62,18 +64,4 @@ export function amountToCents(value: unknown) {
 /** What is still owed on a bill, in cents. The server works it out: nothing on a bill that was paid, waived or replaced. */
 export function remainingCents(bill: { balance_due: string }) {
   return amountToCents(bill.balance_due);
-}
-
-/**
- * Ask before leaving for the online payment page. Resolves false if the payer decides not to go.
- * @param item What is being paid for, such as "Citation CIT-1"
- * @param amount Such as "$60.00"
- */
-export function confirmPayment(item: string, amount: string) {
-  return confirmAction({
-    title: 'Go to the payment page?',
-    message: `You are about to pay ${amount} for ${item}. You enter your card on the next page.`,
-    confirmLabel: 'Continue to payment',
-    danger: false,
-  });
 }

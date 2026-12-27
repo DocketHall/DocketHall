@@ -20,6 +20,7 @@ import io
 import pytest
 
 from tests.support.payments import make_bill, make_permit, ok, sql
+from tests.support.questions import agree
 
 URL = "/api/payments/reconciliation"
 
@@ -100,7 +101,7 @@ def test_a_draft_and_what_an_ended_permit_left_unpaid_are_not_outstanding(admin_
     draft, denied, waived = (make_permit(admin_client, applicant_client, "$100.00") for _ in range(3))
     sql("UPDATE permits SET status = 'draft' WHERE id = %s", draft["id"])
     sql("UPDATE permits SET status = 'denied' WHERE id = %s", denied["id"])
-    ok(admin_client.post(f"/api/permits/{waived['id']}/fees", json={
+    ok(agree(admin_client, "POST", f"/api/permits/{waived['id']}/fees", json={
         "entry_type": "waiver", "description": "Hardship", "amount_dollars": 100}), 201)
     [total] = ok(admin_client.get(URL, params={"bill_type": "permit"}))["summary"]
     assert (total["count"], total["billed"], total["collected"], total["outstanding"]) == (2, "$200.00", "$0.00", "$0.00")

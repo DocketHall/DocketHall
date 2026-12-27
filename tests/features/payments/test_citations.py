@@ -130,7 +130,7 @@ def test_citation_contest_uphold_and_dismiss_workflow(admin_client, anon_client)
     assert c2_res.status_code == 201, c2_res.text
     c2_id = c2_res.json()["id"]
 
-    dismiss = admin_client.patch(
+    dismiss = agree(admin_client, "PATCH",
         f"/api/payments/bills/{c2_id}",
         json={
             "dispute_status": "dismissed",
@@ -151,7 +151,7 @@ def test_resaving_a_complaint_keeps_late_fees_and_hearing_adjustments(admin_clie
     assert amount == 5000
     admin_client.patch(f"/api/payments/bills/{bill_id}", json={"service_address": "2 Elm St"})
     sql("UPDATE municipal_bills SET due_date = %s WHERE id = %s", _days_ago(5), bill_id)
-    admin_client.post("/api/payments/bills/apply-late-fees", json={"bill_type": "citation", "flat_fee": "10.00"})
+    agree(admin_client, "POST", "/api/payments/bills/apply-late-fees", json={"bill_type": "citation", "flat_fee": "10.00"})
     assert _citation(complaint)[1] == 6000
 
     _save_fine(complaint, 5000)
@@ -175,7 +175,7 @@ def _case_with_fine(admin_client, fine="50") -> tuple[str, str]:
         "complainant_name": "Pat Neighbor",
     }))
     url = f"/api/complaints/{case['id']}"
-    ok(admin_client.patch(url, json={"citation_amount": fine}))
+    ok(agree(admin_client, "PATCH", url, json={"citation_amount": fine}))
     return url, case["complaint_number"]
 
 
@@ -234,7 +234,7 @@ def test_a_fine_with_money_on_its_bill_cannot_be_changed_from_the_case(admin_cli
 
 def test_a_fine_whose_bill_staff_waived_can_be_cleared_but_not_changed(admin_client):
     url, complaint = _case_with_fine(admin_client)
-    ok(admin_client.patch(f"/api/payments/bills/{_citation(complaint)[0]}", json={"payment_status": "waived"}))
+    ok(agree(admin_client, "PATCH", f"/api/payments/bills/{_citation(complaint)[0]}", json={"payment_status": "waived"}))
     assert admin_client.patch(url, json={"citation_amount": "75"}).status_code == 409
     ok(agree(admin_client, "PATCH", url, json={"citation_amount": ""}))
     assert _billed(complaint) == [("waived", 5000)]

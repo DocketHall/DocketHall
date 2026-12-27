@@ -142,22 +142,24 @@ def _check_explained(row: Row, prev: Row) -> None:
         )
 
 
-def _ask_to_waive(number: str, fine_cents: int) -> None:
+def _ask_to_remove_fine(number: str, fine_cents: int, said_of_bill: list[str]) -> None:
     ask_first(
         "waive_fine", f"Remove the fine of {format_cents(fine_cents)} from complaint {number}?", button="Remove Fine", danger=True,
-        because="Its citation bill, if there is one, is waived, so nobody has to pay it.",
+        because=said_of_bill or "Nobody has to pay a bill for it.",
     )
 
 
-def _bill_fine(conn: Conn, row: Row, fine_cents: int, actor: str) -> None:
+def _bill_fine(conn: Conn, row: Row, fine_cents: int, actor: str) -> list[str]:
     """Bill the fine, even while citations are off. In an app without them, the case still keeps the fine.
+
+    Answers what becomes of a bill whose fine is removed.
 
     A failure here fails the whole save: a fine that was saved without its bill would never be billed.
     """
     fines = find_offer(FineBilling, even_if_off=True)
     if not fines:
-        return
-    fines.bill(
+        return []
+    return fines.bill(
         conn,
         complaint_number=row["complaint_number"],
         property_address=row["subject_property_address"] or "",
@@ -233,9 +235,9 @@ def edit_complaint(
             _check_stage(row)
         # Re-saving the same fine must not reset a bill that has since gained a late fee.
         if fine_changes and (fine or 0) != (prev["citation_amount_cents"] or 0):
-            _bill_fine(conn, row, fine or 0, user["username"])
+            said_of_bill = _bill_fine(conn, row, fine or 0, user["username"])
             if not fine:
-                _ask_to_waive(row["complaint_number"], prev["citation_amount_cents"])
+                _ask_to_remove_fine(row["complaint_number"], prev["citation_amount_cents"], said_of_bill)
         status_changed = row["status"] != prev["status"]  # asking for a hearing changes it too
         note = _what_changed(prev, row, status_changed=status_changed, hearing_requested=bool(body.hearing_requested))
         if reopened:

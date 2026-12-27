@@ -91,7 +91,7 @@ def _sql(query, *params):
 def _paid_draft(admin, client, catalog):
     draft = _draft(client, catalog)
     payment = {"entry_type": "payment", "description": "Counter", "amount_dollars": 20}
-    assert admin.post(f"/api/permits/{draft['id']}/fees", json=payment).status_code == 201
+    assert agree(admin, "POST", f"/api/permits/{draft['id']}/fees", json=payment).status_code == 201
     return draft
 
 PDF = small_pdf()
@@ -369,7 +369,7 @@ def test_bill_with_payment_history_cannot_be_deleted(admin_client):
     _ok(admin_client.post(f"{url}/record-payment", json={"payment_amount": "10.00", "payment_method": "cash"}))
     assert admin_client.delete(url).status_code == 409
     assert _sql("SELECT COUNT(*) FROM bill_transactions WHERE bill_id = %s", bill["id"])[0] == 1
-    assert admin_client.delete(f"/api/payments/bills/{_bill(admin_client, bill_type='citation')['id']}").status_code == 200
+    assert agree(admin_client, "DELETE", f"/api/payments/bills/{_bill(admin_client, bill_type='citation')['id']}").status_code == 200
 
 
 def test_payment_on_a_refunded_bill_is_held(admin_client, pay):

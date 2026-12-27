@@ -27,11 +27,11 @@ Staff with the **Manage Utility Accounts & Billing Statements** permission. The 
 3. Each row needs `account_number` and `customer_name`. Usage is `cur_read` minus `prev_read`, unless you fill in `total_consumption`. A current reading lower than the previous one is not billed. Check it, or for a replaced or rolled-over meter enter the usage in `total_consumption`. Dates can be written 2026-12-31 or 12/31/2026. For the mailing address, put an apartment or unit in `mailing_address_line2`, and fill in `mailing_city`, `mailing_state` and `mailing_zip` together. A file without those three columns still works if the second line reads like "Oakdale, MN 55000".
 4. Decide about `previous_balance`. Leave it blank to carry over what the account still owes. If you leave it blank, leave `payments` blank too, or recorded payments are taken off twice. If you type a balance, it replaces what DocketHall has. A balance lower than what the account owes, including 0.00, is refused.
 5. Leave `outside_city` blank to keep what each account says. Enter `yes` or `no` only to change it. A new account is inside the city unless you enter `yes`.
-6. Choose the file and select **Upload CSV & Generate Bills PDF**.
+6. Choose the file and select **Upload CSV & Generate Bills PDF**. Read how many statements it makes, their total and how many earlier ones they replace, then select **Create statements**.
 7. Read the result and fix any rows that were not billed. Upload only the fixed rows. A row for service dates that the account was already billed for is left out, so uploading a file twice does not bill anyone twice.
 8. Select **Download Combined Statements PDF** and check several statements. One file holds at most 200 statements. A larger batch has a button for each 200, and you need them all.
-9. When the statements are right, select **Email Residents**, read the count and confirm. Nobody is emailed before that.
-10. To mail them, select **Send via Mail Service**, read the count and confirm.
+9. When the statements are right, select **Email Residents**. For more than one customer, read the count and select **Email customers**. Nobody is emailed before that.
+10. To mail them, select **Send via Mail Service**, read the count and select **Mail statements**.
 
 ## What happens next
 
@@ -43,7 +43,7 @@ Staff with the **Manage Utility Accounts & Billing Statements** permission. The 
 - Mailing skips accounts marked paperless, accounts without a complete mailing address and statements already mailed.
 - The mail service reports where each letter is. A letter it cancels shows **canceled**. It was not sent, and DocketHall does not send it again, so print that statement and mail it yourself.
 
-To record a payment from this screen, select **Record Payment** beside the bill, fill in **Method** and **Check / Reference #**, then select **Confirm Payment**.
+To record a payment from this screen, select **Record Payment** beside the bill, fill in **Method** and **Check / Reference #**, then select **Confirm Payment**. The message says whether the customer was emailed a receipt.
 
 ## How to undo it
 

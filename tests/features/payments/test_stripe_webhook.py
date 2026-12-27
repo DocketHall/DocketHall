@@ -25,6 +25,7 @@ from tests.support.payments import (
     deliver, event, held, make_bill, make_permit, make_registration, make_reservation, ok, sql,
 )
 from tests.support.waiting import blocked_sessions, wait_until
+from tests.support.questions import agree
 
 
 @pytest.fixture(autouse=True)
@@ -134,7 +135,7 @@ def test_a_replayed_session_cannot_pay_a_reopened_bill(admin_client, anon_client
 def test_a_utility_payment_lowers_the_account_balance(admin_client, anon_client):
     account = ok(admin_client.post("/api/utilities/accounts", json={
         "account_number": "WEB-1", "customer_name": "Water Customer", "service_address": "1 Main St"}), 201)
-    bill = ok(admin_client.post("/api/utilities/generate-bill", json={
+    bill = ok(agree(admin_client, "POST", "/api/utilities/generate-bill", json={
         "account_id": account["id"], "line_items_override": [{"label": "Water", "amount": "50.00"}]}), 201)
     pay(anon_client, "bill", bill["id"], 2000)
     assert float(sql("SELECT previous_balance FROM utility_accounts WHERE id = %s", account["id"])[0]) == 30.0

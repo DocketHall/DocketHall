@@ -12,7 +12,6 @@ import { api } from '../../core/api.js';
 import PageHeader from '../../core/PageHeader.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { useLoad } from '../../core/useLoad.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
@@ -62,17 +61,14 @@ export default function UtilityAccountsTab({ outsideRatesMissing = false }: { ou
 
   const handleSide = async (acct: UtilityAccount) => {
     const outside = !acct.outside_city;
-    const ok = await confirmAction({
-      title: `Mark ${acct.account_number} ${sideOf(outside)}?`,
-      message: `Its next statement will use the ${outside ? 'rates for outside the city' : 'regular rates'}. Statements already made do not change.${
-        outside && outsideRatesMissing ? ' No outside rates are entered yet, so it cannot be billed from meter readings until they are.' : ''}`,
-      confirmLabel: `Mark ${sideOf(outside)}`,
-    });
-    if (!ok) return;
     try {
       const saved = await api<UtilityAccount>(`/api/utilities/accounts/${acct.id}`, { method: 'PATCH', body: JSON.stringify({ outside_city: outside }) });
       setAccounts((list) => list.map((a) => (a.id === acct.id ? saved : a)));
-      showToast(`${acct.account_number} is now ${sideOf(outside)}`, 'ok');
+      showToast(
+        `${acct.account_number} is now ${sideOf(outside)}. This counts from its next statement.${
+          outside && outsideRatesMissing ? ' No outside rates are entered yet, so it cannot be billed from meter readings until they are.' : ''}`,
+        'ok',
+      );
     } catch (err) {
       showToast((err as Thrown).message || 'Failed to change the account', 'error');
     }

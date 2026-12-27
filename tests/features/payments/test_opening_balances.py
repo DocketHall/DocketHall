@@ -42,7 +42,7 @@ def test_payments_and_refunds(admin_client, bill, owed):
     assert owed() == 70
     pay(admin_client, url, "70")
     assert owed() == 0
-    ok(admin_client.post(f"{url}/refund", json={"refund_amount": "40", "reason": "Returned check"}))
+    ok(agree(admin_client, "POST", f"{url}/refund", json={"refund_amount": "40", "reason": "Returned check"}))
     assert owed() == 40
 
 
@@ -58,9 +58,9 @@ def test_an_online_payment(admin_client, anon_client, monkeypatch, bill, owed):
 
 
 def test_waiving_and_reopening(admin_client, bill, owed):
-    ok(admin_client.patch(bill[0], json={"payment_status": "waived"}))
+    ok(agree(admin_client, "PATCH", bill[0], json={"payment_status": "waived"}))
     assert owed() == 0
-    ok(admin_client.post(f"{bill[0]}/reopen", json={"reason": "Waived in error"}))
+    ok(agree(admin_client, "POST", f"{bill[0]}/reopen", reason="Waived in error"))
     assert owed() == 100
 
 
@@ -79,5 +79,5 @@ def test_a_bill_moved_to_another_account(admin_client, bill, owed):
 
 def test_a_late_fee(admin_client, bill, owed):
     ok(admin_client.put("/api/utilities/settings", json={"late_fee_mode": "flat", "late_fee_flat": 15}))
-    ok(admin_client.post("/api/utilities/apply-late-fees?send_emails=false"))
+    ok(agree(admin_client, "POST", "/api/utilities/apply-late-fees?send_emails=false"))
     assert owed() == 115

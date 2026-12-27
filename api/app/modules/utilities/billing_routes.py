@@ -90,11 +90,10 @@ def download_utility_batch_pdf(
 @late_fees_router.post("/apply-late-fees")
 def apply_utility_late_fees(
     send_emails: bool = True,
-    dry_run: bool = False,
     user: dict = Depends(require_utilities_staff),
 ):
     """Apply city-configured flat or percentage late fees to overdue utility bills and sync account balances."""
-    # audit-exempt: apply_late_fees_impl calls record_audit()
-    if send_emails and not dry_run:
+    # audit-exempt: late_fees.charge_now calls record_audit()
+    if send_emails:
         require_not_demo_mode("Sending utility late fee emails")
-    return billing.apply_utility_late_fees(send_emails=send_emails, dry_run=dry_run, user=user)
+    return billing.apply_utility_late_fees(send_emails=send_emails, user=user)

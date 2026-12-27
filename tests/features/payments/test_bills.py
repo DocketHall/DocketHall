@@ -29,6 +29,7 @@ from app.payments.bill_fields import BillLineItemIn
 from pydantic import ValidationError
 
 from tests.support.payments import account, days_ago, make_account, make_bill, ok, post_bill, sql
+from tests.support.questions import agree
 from tests.support.rows import row
 
 
@@ -78,7 +79,7 @@ def test_my_account_shows_what_is_still_owed(anon_client, admin_client):
     partial = _create_bill(admin_client, bill_type="misc", payer_email=email)
     waived = _create_bill(admin_client, bill_type="misc", payer_email=email)
     admin_client.post(f"/api/payments/bills/{partial['id']}/record-payment", json={"payment_amount": "40"})
-    admin_client.patch(f"/api/payments/bills/{waived['id']}", json={"payment_status": "waived"})
+    agree(admin_client, "PATCH", f"/api/payments/bills/{waived['id']}", json={"payment_status": "waived"})
     summary = anon_client.get("/api/my-account/summary").json()
     assert {b["id"]: b["balance_due"] for b in summary["bills"]} == {partial["id"]: "$60.00", waived["id"]: "$0.00"}
 
@@ -144,7 +145,7 @@ def test_the_money_on_a_settled_bill_cannot_be_changed(admin_client, status):
 def test_money_on_a_bill_moved_elsewhere_cannot_be_refunded(admin_client, status, words):
     bill = make_bill(admin_client)
     sql("UPDATE municipal_bills SET payment_status = %s, amount_paid_cents = 5000 WHERE id = %s", status, bill["id"])
-    res = admin_client.post(f"/api/payments/bills/{bill['id']}/refund", json={"refund_amount": "10"})
+    res = agree(admin_client, "POST", f"/api/payments/bills/{bill['id']}/refund", json={"refund_amount": "10"})
     assert res.status_code == 409 and words in res.json()["detail"]
 
 
@@ -160,7 +161,7 @@ def test_a_bill_cannot_be_changed_to_nonsense(admin_client, change):
 
 def test_deleting_a_bill_leaves_the_others(admin_client):
     wrong, right = make_bill(admin_client), make_bill(admin_client)
-    ok(admin_client.delete(f"/api/payments/bills/{wrong['id']}"))
+    ok(agree(admin_client, "DELETE", f"/api/payments/bills/{wrong['id']}"))
     assert sql("SELECT array_agg(id) FROM municipal_bills") == ([right["id"]],)
 
 
@@ -168,7 +169,7 @@ def test_the_account_balance_follows_a_deleted_bill(admin_client):
     made = make_account(admin_client)
     bill = make_bill(admin_client, bill_type="utility", account_number=made["account_number"])
     assert account(made["id"])["previous_balance"] == 100
-    ok(admin_client.delete(f"/api/payments/bills/{bill['id']}"))
+    ok(agree(admin_client, "DELETE", f"/api/payments/bills/{bill['id']}"))
     assert account(made["id"])["previous_balance"] == 0
 
 

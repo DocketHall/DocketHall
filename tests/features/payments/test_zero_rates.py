@@ -17,7 +17,8 @@
 
 import pytest
 
-from tests.support.payments import make_account, ok, sql, upload
+from tests.support.payments import make_account, ok, sql, upload_confirmed
+from tests.support.questions import agree
 
 SETTINGS = "/api/utilities/settings"
 GENERATE = "/api/utilities/generate-bill"
@@ -39,7 +40,7 @@ def test_a_file_with_usage_and_no_rate_bills_nobody(admin_client):
     rates(admin_client)
     before = count("utility_accounts")
     # The first row uses nothing and could be billed, but it is not billed on its own.
-    res = upload(admin_client, IMPORT, HEADER + "Z-1,Ann,0\nZ-2,Bo,5400\n")
+    res = upload_confirmed(admin_client, IMPORT, HEADER + "Z-1,Ann,0\nZ-2,Bo,5400\n")
     assert res.status_code == 400
     assert res.json()["detail"] == (
         "Nothing was billed. The water rate is $0, so 5,400 units used would not be charged. Enter the rate on the "
@@ -50,7 +51,7 @@ def test_a_file_with_usage_and_no_rate_bills_nobody(admin_client):
 
 def test_the_same_file_is_billed_once_the_rates_are_there(admin_client):
     rates(admin_client, water_rate_per_unit=10, sewer_rate_per_unit=5)
-    bill, = ok(upload(admin_client, IMPORT, HEADER + "Z-2,Bo,5400\n"), 201)["bills"]
+    bill, = ok(upload_confirmed(admin_client, IMPORT, HEADER + "Z-2,Bo,5400\n"), 201)["bills"]
     assert bill["amount_due"] == "$106.00"
 
 
@@ -70,7 +71,7 @@ def test_one_statement_and_its_preview_need_a_rate_for_what_was_used(admin_clien
     rates(admin_client, **settings)
     made = make_account(admin_client)
     water = {"water_consumption": usage["total_consumption"], **{k: v for k, v in usage.items() if k == "sewer_consumption"}}
-    bill = admin_client.post(GENERATE, json={"account_id": made["id"], **usage})
+    bill = agree(admin_client, "POST", GENERATE, json={"account_id": made["id"], **usage})
     preview = admin_client.post(CALCULATE, json=water)
     assert (bill.status_code, preview.status_code) == ((400, 400) if missing else (201, 200)), bill.text
     assert count("municipal_bills") == (0 if missing else 1)
@@ -83,15 +84,15 @@ def test_typed_charges_need_no_rate(admin_client):
     rates(admin_client)
     made = make_account(admin_client)
     typed = {"account_id": made["id"], "total_consumption": 5400, "line_items_override": [{"label": "Water", "amount": 20}]}
-    assert ok(admin_client.post(GENERATE, json=typed), 201)["amount_due"] == "$20.00"
+    assert ok(agree(admin_client, "POST", GENERATE, json=typed), 201)["amount_due"] == "$20.00"
 
 
 def test_the_outside_rates_are_checked_and_marked_free_on_their_own(admin_client):
     outside = {**SURCHARGE, "water_rate_per_unit": 3}
     rates(admin_client, water_rate_per_unit=1, sewer_zero_ok=True, outside_rates=outside)
-    res = upload(admin_client, IMPORT, HEADER.replace("\n", ",outside_city\n") + "Z-1,Ann,1000,yes\n")
+    res = upload_confirmed(admin_client, IMPORT, HEADER.replace("\n", ",outside_city\n") + "Z-1,Ann,1000,yes\n")
     assert res.status_code == 400 and "The sewer rate for accounts outside the city is $0" in res.json()["detail"]
     saved = ok(admin_client.put(SETTINGS, json={"outside_rates": {**outside, "sewer_zero_ok": True}}))
     assert (saved["sewer_zero_ok"], saved["water_zero_ok"], saved["outside_rates"]["sewer_zero_ok"]) == (True, False, True)
-    bill, = ok(upload(admin_client, IMPORT, HEADER.replace("\n", ",outside_city\n") + "Z-1,Ann,1000,yes\n"), 201)["bills"]
+    bill, = ok(upload_confirmed(admin_client, IMPORT, HEADER.replace("\n", ",outside_city\n") + "Z-1,Ann,1000,yes\n"), 201)["bills"]
     assert bill["amount_due"] == "$28.00"

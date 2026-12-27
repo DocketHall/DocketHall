@@ -18,6 +18,7 @@
 import pytest
 
 from tests.support.payments import make_bill, ok, sql
+from tests.support.questions import agree
 
 BILLS = "/api/payments/bills"
 
@@ -49,7 +50,7 @@ def test_a_corrected_amount_decides_the_status(admin_client, paid, change, statu
 
 def test_a_waived_bill_stays_waived_when_its_amount_is_corrected(admin_client):
     bill = a_bill(admin_client)
-    ok(admin_client.patch(f"{BILLS}/{bill['id']}", json={"payment_status": "waived"}))
+    ok(agree(admin_client, "PATCH", f"{BILLS}/{bill['id']}", json={"payment_status": "waived"}))
     saved = ok(admin_client.patch(f"{BILLS}/{bill['id']}", json={"amount_due": "80"}))
     assert (saved["payment_status"], saved["balance_due"]) == ("waived", "$0.00")
 

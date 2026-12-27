@@ -15,8 +15,6 @@
 
 """Bulk import of bills from CSV."""
 
-import hashlib
-import json
 import secrets
 import uuid
 from decimal import Decimal
@@ -24,6 +22,8 @@ from typing import NamedTuple, get_args
 
 from fastapi import HTTPException
 
+from .. import mail
+from ..ask_first import ask_first, counted
 from ..dates import iso_date
 from ..audit import record_audit
 from ..csv_utils import read_csv_upload
@@ -145,16 +145,25 @@ def _changes(before: Row, after: Row) -> list[dict]:
     ]
 
 
-def _refuse_unconfirmed(changed: list[dict], confirm: str) -> None:
-    """Stop before existing bills are changed, unless `confirm` is the code given with exactly these changes."""
-    code = hashlib.sha256(json.dumps(changed).encode()).hexdigest()
-    if changed and confirm != code:
-        raise HTTPException(status_code=409, detail={
-            "message": f"This file changes {len(changed)} bill(s) that you already have. Nothing was imported. "
-                       "Check the changes, then confirm them.",
-            "confirm": code,
-            "changes": changed,
-        })
+def _ask_before_import(conn: Conn, bills: int, changed: list[dict], to_email: int) -> None:
+    """Ask before bills that were there before are changed, or a group is emailed. A few new bills need no question."""
+    emails = to_email if mail.is_set_up(conn) else 0
+    if not changed and emails < 2:
+        return
+    ask_first(
+        "import_bills",
+        f"Import {counted(bills, 'bill')}{f' and change {len(changed):,} that you already have' if changed else ''}?",
+        because=[
+            f"{counted(emails, 'email')} will be sent to payers." if emails else "",
+            *(
+                f"Row {bill['row']}, {bill['reference_number']}: "
+                + "; ".join(f"{c['field']}: {c['before'] or 'blank'} → {c['after'] or 'blank'}" for c in bill["changes"])
+                for bill in changed
+            ),
+        ],
+        button="Import and change these bills" if changed else "Import and email",
+        danger=bool(changed),
+    )
 
 
 def _audit_changes(conn: Conn, changed: list[dict], username: str) -> None:
@@ -199,10 +208,10 @@ def _update_balances(conn: Conn, accounts: set[str], owed_before: dict[str, int]
             carry_charge_forward(conn, number, Decimal(change) / 100)
 
 
-def import_bills(raw: bytes, user: dict, *, send_emails: bool, confirm: str = "") -> dict:
+def import_bills(raw: bytes, user: dict, *, send_emails: bool) -> dict:
     """Save every acceptable row, with its email, in one transaction. The others are reported back.
 
-    Changes to bills that were there before are refused as a whole until staff confirm them.
+    Changes to bills that were there before wait, with the whole file, until staff agree to them.
     """
     listed = read_csv_upload(raw)
     saved: list[tuple[_ImportRow, _Saved]] = []
@@ -227,10 +236,10 @@ def import_bills(raw: bytes, user: dict, *, send_emails: bool, confirm: str = ""
                 changed.append({
                     "row": row_number, "bill_id": done.bill_id, "reference_number": done.reference_number, "changes": done.changes,
                 })
-        _refuse_unconfirmed(changed, confirm)
+        to_email = [(bill, done) for bill, done in saved if send_emails and bill.payer_email][:MAX_BILLS_CSV_EMAILS]
+        _ask_before_import(conn, len(saved), changed, len(to_email))
         _audit_changes(conn, changed, user["username"])
         _update_balances(conn, accounts, owed_before)
-        to_email = [(bill, done) for bill, done in saved if send_emails and bill.payer_email][:MAX_BILLS_CSV_EMAILS]
         emailed = 0
         for bill, done in to_email:
             emailed += email_new_bill(

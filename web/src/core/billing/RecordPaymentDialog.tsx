@@ -65,6 +65,9 @@ export default function RecordPaymentDialog({ payment }: { payment: PaymentState
             </p>
           )}
           {paymentMode === 'refund' && <RefundFields payment={payment} />}
+          {paymentMode !== 'refund' && paymentBill?.payer_email && (
+            <p className="field-hint">Saving emails a receipt to {paymentBill.payer_email}, if outgoing email is set up.</p>
+          )}
           <div className="actions actions-end gap-above-sm">
             <BusyButton type="button" className="btn" busy={recordingPayment} onClick={() => setPaymentBill(null)}>Cancel</BusyButton>
             <BusyButton type="submit" className="btn primary" busy={recordingPayment}>

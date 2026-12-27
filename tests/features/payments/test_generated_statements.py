@@ -20,13 +20,14 @@ import pytest
 from psycopg.errors import NumericValueOutOfRange
 
 from tests.support.payments import account, clerk, make_account, ok, sql
+from tests.support.questions import agree
 
 GENERATE = "/api/utilities/generate-bill"
 WATER = [{"label": "Water", "amount": "20.00"}]
 
 
 def generate(admin, made=None, status=201, **over):
-    return ok(admin.post(GENERATE, json={**({"account_id": made["id"]} if made else {}), **over}), status)
+    return ok(agree(admin, "POST", GENERATE, json={**({"account_id": made["id"]} if made else {}), **over}), status)
 
 
 def rates(admin, **settings):

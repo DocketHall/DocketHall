@@ -19,6 +19,7 @@ import csv
 import io
 
 from tests.support.payments import make_reservation, ok, sql
+from tests.support.questions import agree
 
 REPORT = "/api/payments/reconciliation"
 
@@ -30,10 +31,10 @@ def lines(admin, **query):
 
 def test_rental_and_program_fees_are_counted(admin_client):
     paid = make_reservation(status="approved")
-    ok(admin_client.patch(f"/api/calendar/reservations/{paid['id']}", json={"payment_status": "paid"}))
+    ok(agree(admin_client, "PATCH", f"/api/calendar/reservations/{paid['id']}", json={"payment_status": "paid"}))
     owed = make_reservation(status="approved")
     waived = make_reservation(status="approved")
-    ok(admin_client.patch(f"/api/calendar/reservations/{waived['id']}", json={"payment_status": "waived"}))
+    ok(agree(admin_client, "PATCH", f"/api/calendar/reservations/{waived['id']}", json={"payment_status": "waived"}))
     asked, dropped = make_reservation(status="pending"), make_reservation(status="cancelled")
     program = ok(admin_client.post("/api/calendar/programs", json={
         "title": "Swim", "start_date": "2099-06-01", "fee_amount": "$25.00"}), 201)["id"]

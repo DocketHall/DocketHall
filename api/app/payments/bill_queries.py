@@ -246,14 +246,15 @@ def open_utility_cents(conn: Conn, account_numbers: Iterable[str]) -> dict[str, 
     return {r["number"]: r["cents"] for r in rows}
 
 
-def roll_over_earlier_statements(conn: Conn, account_number: str, new_bill_id: int) -> None:
-    """Close the account's other open utility bills, whose balance the new statement carries."""
-    conn.execute(
+def roll_over_earlier_statements(conn: Conn, account_number: str, new_bill_id: int) -> list[str]:
+    """Close the account's other open utility bills, whose balance the new statement carries. Gives their numbers."""
+    closed = conn.execute(
         "UPDATE municipal_bills SET payment_status = 'rolled_over', updated_at = now() "
         "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
-        "AND id <> %s AND payment_status IN ('unpaid', 'partial')",
+        "AND id <> %s AND payment_status IN ('unpaid', 'partial') RETURNING reference_number",
         (account_number, new_bill_id),
-    )
+    ).fetchall()
+    return [row["reference_number"] for row in closed]
 
 
 CERTIFIED_LINE = "Past-due balance certified to property taxes"

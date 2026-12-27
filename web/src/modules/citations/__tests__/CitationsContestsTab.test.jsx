@@ -85,17 +85,6 @@ describe('contested citations', () => {
     render(<><ConfirmDialogHost /><CitationsContestsTab /></>);
     fireEvent.click(await screen.findByRole('button', { name: /Review/ }));
     expect(screen.getByLabelText(/Hearing Decision/)).toHaveAccessibleDescription(/emailed the decision, a changed amount and these notes/);
-    fireEvent.click(screen.getByRole('button', { name: /Dismiss & Waive Citation/ }));
-    expect(await screen.findByRole('dialog')).toHaveTextContent('emailed to the resident');
-  });
-
-  it('leaves the citation alone when the dismissal is not confirmed', async () => {
-    render(<><ConfirmDialogHost /><CitationsContestsTab /></>);
-    fireEvent.click(await screen.findByRole('button', { name: /Review/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Dismiss & Waive Citation/ }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(mockApi).not.toHaveBeenCalledWith('/api/payments/bills/1', expect.anything());
   });
 
   it('asks the server for the chosen dispute status', async () => {
@@ -169,10 +158,6 @@ describe('hearing outcomes', () => {
     // Also test Dismiss & Waive outcome
     fireEvent.click(screen.getByRole('button', { name: /Review \/ Resolve/i }));
     fireEvent.click(screen.getByRole('button', { name: /Dismiss & Waive Citation/i }));
-    const ask = await screen.findByRole('dialog', { name: 'Dismiss citation CIT-2026-0011?' });
-    expect(ask).toHaveTextContent('The $50.00 still owed will be waived.');
-    expect(mockApi).not.toHaveBeenCalledWith('/api/payments/bills/11', expect.objectContaining({ body: expect.stringContaining('dismissed') }));
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss and waive' }));
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith(
         '/api/payments/bills/11',

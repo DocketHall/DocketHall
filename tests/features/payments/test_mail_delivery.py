@@ -22,7 +22,8 @@ import time
 
 import pytest
 
-from tests.support.payments import import_batch, make_account, ok, sql, uid, upload
+from tests.support.payments import import_batch, make_account, ok, sql, uid, upload_confirmed
+from tests.support.questions import agree
 
 SETTINGS = "/api/integrations/print-mail"
 WEBHOOK = "/api/utilities/mail-webhook"
@@ -55,7 +56,7 @@ def configure(**values):
 
 
 def mail(admin, batch, **params):
-    return admin.post(f"/api/utilities/batches/{batch['batch_id']}/mail", params=params)
+    return agree(admin, "POST", f"/api/utilities/batches/{batch['batch_id']}/mail", params=params)
 
 
 def stored(bill):
@@ -267,7 +268,7 @@ def test_an_imported_statement_is_mailed_to_the_address_in_the_file(admin_client
     text = f"account_number,{','.join(columns)}\n{number}," + ",".join(f'"{v}"' for v in {**columns}.values())
     # The mailed batch needs something owed.
     text = text.replace("customer_name,", "customer_name,previous_balance,", 1).replace('"Pat Payer",', '"Pat Payer","10",', 1)
-    batch = ok(upload(admin_client, "/api/utilities/import-csv", text), 201)
+    batch = ok(upload_confirmed(admin_client, "/api/utilities/import-csv", text), 201)
     assert batch["errors"] == []
     assert ok(mail(admin_client, batch))["sent_count"] == 1
     to = found[0][0]

@@ -72,7 +72,7 @@ def test_a_comment_that_waits_for_approval(admin_client, anon_client, body):
 
 def test_a_past_due_bill(admin_client, body):
     ref = make_bill(admin_client, due_date=days_ago(60), payer_email="pat@example.com")["reference_number"]
-    ok(admin_client.post("/api/payments/bills/apply-late-fees", json={"bill_type": "citation", "send_emails": True, "flat_fee": "$5.00"}))
+    ok(agree(admin_client, "POST", "/api/payments/bills/apply-late-fees", json={"bill_type": "citation", "send_emails": True, "flat_fee": "$5.00"}))
     assert "is past due" in body("pat@example.com") and leads_to(body("pat@example.com"), f"/pay?ref={ref}")
 
 

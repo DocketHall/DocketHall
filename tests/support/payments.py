@@ -25,6 +25,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
+from tests.support.questions import agree
 from tests.support.waiting import blocked_sessions, wait_until
 
 WEBHOOK_SECRET = "whsec_test"
@@ -164,10 +165,8 @@ def upload(client, url, text, **form):
 
 
 def upload_confirmed(client, url, text, **form):
-    """Import bills and agree to the changes to existing ones, which the first try must ask about."""
-    asked = upload(client, url, text, **form)
-    assert asked.status_code == 409, asked.text
-    return upload(client, url, text, confirm=asked.json()["detail"]["confirm"], **form)
+    """Import a file and agree to what it asks about."""
+    return agree(client, "POST", url, files={"file": ("rows.csv", text, "text/csv")}, data=form)
 
 
 def import_batch(admin, rows=1, **fields) -> dict:
@@ -176,7 +175,7 @@ def import_batch(admin, rows=1, **fields) -> dict:
                "previous_balance": "10", **fields}
     lines = [",".join(["account_number", *(k for k in columns)])]
     lines += [",".join([f"B-{uid()}", *(f'"{v}"' for v in columns.values())]) for _ in range(rows)]
-    return ok(upload(admin, "/api/utilities/import-csv", "\n".join(lines)), 201)
+    return ok(upload_confirmed(admin, "/api/utilities/import-csv", "\n".join(lines)), 201)
 
 
 def meanwhile(change, params, request):

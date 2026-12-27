@@ -1,13 +1,14 @@
 """An upload does not drop what an account owes, and says which accounts it created."""
 
-from tests.support.payments import account, make_account, ok, sql, upload
+from tests.support.payments import account, make_account, ok, sql, upload_confirmed
+from tests.support.questions import agree
 
 IMPORT = "/api/utilities/import-csv"
 
 
 def _upload(admin, *rows):
     text = "account_number,customer_name,previous_balance\n" + "\n".join(f"{n},Pat Payer,{balance}" for n, balance in rows)
-    return ok(upload(admin, IMPORT, text), 201)
+    return ok(upload_confirmed(admin, IMPORT, text), 201)
 
 
 def test_a_balance_below_what_is_owed_is_refused(admin_client):
@@ -36,9 +37,9 @@ def test_an_account_owing_nothing_takes_a_typed_credit(admin_client):
 def test_a_typed_bill_cannot_drop_part_of_the_balance(admin_client):
     made = make_account(admin_client, previous_balance=80)
     url = "/api/utilities/generate-bill"
-    refused = admin_client.post(url, json={"account_id": made["id"], "previous_balance": 20})
+    refused = agree(admin_client, "POST", url, json={"account_id": made["id"], "previous_balance": 20})
     assert refused.status_code == 400 and "owes $80.00" in refused.json()["detail"]
-    ok(admin_client.post(url, json={"account_id": made["id"], "previous_balance": 80}), 201)
+    ok(agree(admin_client, "POST", url, json={"account_id": made["id"], "previous_balance": 80}), 201)
 
 
 def test_the_result_names_the_accounts_the_file_created(admin_client):

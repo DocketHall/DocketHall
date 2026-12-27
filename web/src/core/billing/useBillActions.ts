@@ -15,82 +15,41 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction, useConfirmDialog } from '../ConfirmDialog.jsx';
 import { api } from '../api.js';
-import { remainingCents } from '../billPayments.js';
-import { formatCents } from '../money.js';
+import { withTold } from '../mailStatus.js';
 import { useToast } from '../toast.jsx';
 import type { BillRecord } from '../componentTypes.js';
 
-/** Reopen, mark paid, waive and delete. */
+/** Reopen, mark paid, waive and delete. The server asks before each of them. */
 export function useBillActions(loadBills: () => unknown) {
   const showToast = useToast();
-  const { askConfirm, confirmDialog } = useConfirmDialog();
 
-  const handleReopen = async (bill: BillRecord) => {
-    const reason = await askConfirm({
-      title: `Reopen ${bill.reference_number}?`,
-      message: bill.payment_status === 'paid'
-        ? 'The last payment recorded by staff will be voided and the bill will be owed again.'
-        : 'The bill will be owed again.',
-      promptLabel: 'Reason (required)',
-      confirmLabel: 'Reopen bill',
-    });
-    if (reason === null) return;
-    if (!reason.trim()) {
-      showToast('Enter a reason to reopen a bill', 'error');
-      return;
-    }
+  const act = async (path: string, options: object, done: (saved: BillRecord) => string, failed: string) => {
     try {
-      await api(`/api/payments/bills/${bill.id}/reopen`, { method: 'POST', body: JSON.stringify({ reason: reason.trim() }) });
-      showToast(`${bill.reference_number} reopened`, 'ok');
+      showToast(done(await api<BillRecord>(`/api/payments/bills/${path}`, options)), 'ok');
       await loadBills();
     } catch (err) {
-      showToast((err as Error).message || 'Failed to reopen bill', 'error');
+      showToast((err as Error).message || failed, 'error');
     }
   };
 
-  const handleSetStatus = async (bill: BillRecord, payment_status: string) => {
-    const owed = `${formatCents(remainingCents(bill))}`;
-    const ok = await confirmAction(payment_status === 'paid'
-      ? {
-        title: 'Mark as paid?',
-        message: `Record a cash or check payment of ${owed} and mark ${bill.reference_number} paid?`,
-        confirmLabel: 'Mark paid',
-        danger: false,
-      }
-      : {
-        title: 'Waive this bill?',
-        message: `Waive ${bill.reference_number}? The ${owed} balance will no longer be owed.${bill.payer_email && !bill.notice_held ? ` ${bill.payer_email} will be emailed about it.` : ''}`,
-        confirmLabel: 'Waive bill',
-        danger: true,
-      });
-    if (!ok) return;
-    try {
-      await api(`/api/payments/bills/${bill.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          payment_status,
-          ...(payment_status === 'paid' ? { payment_method: 'cash_or_check' } : {}),
-        }),
-      });
-      showToast(`${bill.reference_number} marked ${payment_status}`, 'ok');
-      await loadBills();
-    } catch (err) {
-      showToast((err as Error).message || 'Failed to update status', 'error');
-    }
-  };
+  const handleReopen = (bill: BillRecord) => act(
+    `${bill.id}/reopen`, { method: 'POST' }, () => `${bill.reference_number} reopened`, 'Failed to reopen bill',
+  );
 
-  const handleDelete = async (bill: BillRecord) => {
-    if (!(await confirmAction({ title: `Delete ${bill.reference_number}?`, message: 'The bill and its payment history will be deleted. This cannot be undone.', confirmLabel: 'Delete bill', danger: true }))) return;
-    try {
-      await api(`/api/payments/bills/${bill.id}`, { method: 'DELETE' });
-      showToast(`Deleted ${bill.reference_number}`, 'ok');
-      await loadBills();
-    } catch (err) {
-      showToast((err as Error).message || 'Failed to delete bill', 'error');
-    }
-  };
+  const handleSetStatus = (bill: BillRecord, payment_status: string) => act(
+    `${bill.id}`,
+    {
+      method: 'PATCH',
+      body: { payment_status, ...(payment_status === 'paid' ? { payment_method: 'cash_or_check' } : {}) },
+    },
+    (saved) => withTold(`${bill.reference_number} marked ${payment_status}`, saved),
+    'Failed to update status',
+  );
 
-  return { confirmDialog, handleReopen, handleSetStatus, handleDelete };
+  const handleDelete = (bill: BillRecord) => act(
+    `${bill.id}`, { method: 'DELETE' }, () => `Deleted ${bill.reference_number}`, 'Failed to delete bill',
+  );
+
+  return { handleReopen, handleSetStatus, handleDelete };
 }

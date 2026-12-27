@@ -197,6 +197,8 @@ export interface BillPayload {
 
 /** A bill as staff see it (BillOut in api/app/payments/models.py, filled by row_to_bill in bill_fields.py). */
 export interface StaffBill extends BillPayload {
+  /** Only in the answer to a change: whether the payer was emailed about it, in the server's words. */
+  told?: string;
   description: string;
   paid_at: string | null;
   line_items: { label?: string | null; amount?: string | number | null }[];

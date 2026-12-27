@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { remainingCents } from '../billPayments.js';
+import { billPagePath, remainingCents } from '../billPayments.js';
 
 import type { AccountPart } from '../componentTypes.js';
 import type { AccountData, UnpaidItem } from './types.js';
@@ -32,7 +32,7 @@ const billItems = (data: AccountData): UnpaidItem[] => (data.bills || [])
     detail: b.description || b.service_address || (b.account_number ? `Account ${b.account_number}` : ''),
     amount_cents: remainingCents(b),
     service_address: b.service_address || '',
-    view: { label: 'View / Pay', href: b.reference_number ? `/pay?ref=${encodeURIComponent(b.reference_number)}` : '/pay' },
+    view: { label: 'View / Pay', href: billPagePath(b.reference_number) },
   }));
 
 /** Everything on the account that checkout would take payment for. */

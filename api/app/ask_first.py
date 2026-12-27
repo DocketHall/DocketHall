@@ -82,6 +82,11 @@ def ask_first(
     raise AskFirst(question, " ".join([title, *lines]))
 
 
+def counted(count: int, noun: str) -> str:
+    """How many there are, for a question: "1 bill", "1,200 bills"."""
+    return f"{count:,} {noun}{'' if count == 1 else 's'}"
+
+
 def ask_to_delete(what: str, *, because: Sequence[str] = ()) -> None:
     """Ask before `what`, such as "reservation RES-1", is deleted for good. `because` says what else goes or who is told."""
     ask_first("delete", f"Delete {what}?", because=[*because, "This cannot be undone."], button="Delete", danger=True)
@@ -98,7 +103,7 @@ def ask_to_replace(old: str, new: str, *, because: str = "") -> None:
 
 def goes_too(*counts: tuple[int, str]) -> str:
     """What a delete takes along: "Deleted with it: 1 post and 3 comments.", or "" when that is nothing."""
-    parts = [f"{count} {thing}{'' if count == 1 else 's'}" for count, thing in counts if count]
+    parts = [counted(count, thing) for count, thing in counts if count]
     return f"Deleted with it: {' and '.join(parts)}." if parts else ""
 
 

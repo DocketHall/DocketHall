@@ -20,6 +20,7 @@ import type { ReactNode } from 'react';
 import { announce } from './announce.js';
 import { ConfirmDialogHost } from './ConfirmDialog.jsx';
 import ReauthDialogHost from './ReauthDialog.jsx';
+import { NOT_CONFIRMED } from './http.js';
 import { URL_PUSHED_EVENT } from './router.js';
 
 interface ToastAction {
@@ -166,6 +167,7 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
   }, []);
 
   const showToast = useCallback<ShowToast>((message, type = 'info', action = null) => {
+    if (message === NOT_CONFIRMED) return;
     // Errors use role="alert" on the toast; other messages go through the live region
     // that already exists, because a new region with content in it is often skipped.
     if (type !== 'error') announce(message);
@@ -183,10 +185,8 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
     const onUnhandled = (e: PromiseRejectionEvent) => {
       const err = e.reason;
       const isNetwork = err instanceof TypeError && /fetch|network|load failed/i.test(err.message || '');
-      const said = err?.name === 'NotConfirmed';  // the person's own answer, so there is nothing to tell them
-      if (err?.name !== 'ApiError' && !isNetwork && !said) return;
+      if (err?.name !== 'ApiError' && err?.name !== 'NotConfirmed' && !isNetwork) return;
       e.preventDefault();
-      if (said) return;
       showToast(isNetwork ? 'Unable to reach the server. Your change was not saved.' : err.message, 'error');
     };
     window.addEventListener('unhandledrejection', onUnhandled);

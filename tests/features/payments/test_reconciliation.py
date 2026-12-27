@@ -23,7 +23,6 @@ import uuid
 
 import pytest
 from app.db import pool
-
 from tests.support.questions import agree
 
 
@@ -84,9 +83,9 @@ def test_reconciliation_does_not_count_rolled_over_balances_twice(admin_client):
     gl = f"GL-{_uid()}"
     acct = _create_account(admin_client, f"REC-{_uid()}")
     body = {"account_id": acct["id"], "gl_account_code": gl, "line_items_override": [{"label": "Water", "amount": "50.00"}]}
-    first = admin_client.post("/api/utilities/generate-bill", json=body).json()
-    admin_client.post(f"/api/payments/bills/{first['id']}/record-payment", json={"payment_amount": "20"})
-    second = admin_client.post("/api/utilities/generate-bill", json=body).json()
+    first = agree(admin_client, "POST", "/api/utilities/generate-bill", json=body).json()
+    agree(admin_client, "POST", f"/api/payments/bills/{first['id']}/record-payment", json={"payment_amount": "20"})
+    second = agree(admin_client, "POST", "/api/utilities/generate-bill", json=body).json()
     assert second["amount_due"] == "$80.00"
     row = _reconciliation_row(admin_client, gl)
     assert (row["billed"], row["collected"], row["outstanding"]) == ("$100.00", "$20.00", "$80.00")

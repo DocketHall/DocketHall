@@ -16,14 +16,12 @@
  */
 import React, { useCallback, useState } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import { api } from '../../core/api.js';
 import { amountToCents } from '../../core/billPayments.js';
 import { centsToAmount } from '../../core/money.js';
-import { formatCents } from '../../core/money.js';
 import { useToast } from '../../core/toast.jsx';
 import { useLoad } from '../../core/useLoad.js';
 import MailOffNote from '../../core/MailOffNote.jsx';
@@ -62,19 +60,6 @@ function toBody({ kind, own_rules: _ownRules, ...form }: LateFeeForm) {
   });
 }
 
-/** Asks first when the next daily run would charge somebody. */
-async function agreed(body: string, sendsEmails: boolean) {
-  const next = await api<{ applied: number; fee_total_cents: number; emails: number }>(`${URL}/preview`, { method: 'POST', body });
-  if (!next.applied) return true;
-  return confirmAction({
-    title: 'Charge late fees automatically?',
-    message: `The next daily run will add late fees totaling ${formatCents(next.fee_total_cents)} to ${next.applied} bill(s) that are already overdue`
-      + `${sendsEmails && next.emails ? ` and email ${next.emails} payer(s)` : ''}. A late fee cannot be removed on its own.`,
-    confirmLabel: 'Save and charge late fees',
-    danger: true,
-  });
-}
-
 /** What the daily job charges on overdue bills, and when it reminds people who have not paid. */
 export default function LateFeesPage() {
   const showToast = useToast();
@@ -95,7 +80,6 @@ export default function LateFeesPage() {
       // The form that submits is rendered once loaded.
       const loaded = form as LateFeeForm;
       const body = toBody(loaded);
-      if (loaded.auto_late_fees_enabled && !(await agreed(body, loaded.send_emails))) return;
       setForm(toForm(await api<LateFeeSettings>(URL, { method: 'PUT', body })));
       showToast(loaded.auto_late_fees_enabled ? 'Saved. Late fees are charged automatically.' : 'Saved. Automatic late fees are off.', 'success');
     } catch (err) {

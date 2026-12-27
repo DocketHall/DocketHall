@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 
 from ...bounded_types import Email, RequiredText
 from ...money import format_dollars
-from ...ask_first import ask_first
+from ...ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
@@ -134,8 +134,6 @@ def create_utility_account(body: UtilityAccountIn, user: dict = Depends(require_
     with pool.connection() as conn:
         try:
             with conn.transaction():
-                if conn.execute("SELECT 1 FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)", (acct,)).fetchone():
-                    raise HTTPException(status_code=409, detail=f"Account {acct} already exists")
                 r = conn.execute(
                     sql.SQL(
                         "INSERT INTO utility_accounts "
@@ -222,6 +220,7 @@ def delete_utility_account(account_id: int, user: dict = Depends(require_utiliti
         ).fetchone()
         if open_bill:
             raise HTTPException(status_code=409, detail="Cannot delete a utility account with unpaid or partial bills")
+        ask_to_delete(f"utility account {existing['account_number']}", because=["Its meter readings and details are deleted."])
         conn.execute("DELETE FROM utility_accounts WHERE id = %s", (account_id,))
     record_audit(user["username"], "utilities.delete_account", "utility_accounts", str(account_id), f"Deleted utility account {existing['account_number']}")
     return {"deleted": True}
@@ -265,6 +264,18 @@ def transfer_utility_account(
             new_acct_num = f"{old_acct['account_number']}-{uuid.uuid4().hex[:4].upper()}"
         if conn.execute("SELECT 1 FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)", (new_acct_num,)).fetchone():
             raise HTTPException(status_code=409, detail=f"Account {new_acct_num} already exists")
+        balance = old_acct["previous_balance"]
+        ask_first(
+            "transfer_account",
+            f"Close account {old_acct['account_number']} and open a new one for {body.new_customer_name.strip()}?",
+            because=[
+                f"{old_acct['customer_name'] or 'The old account'} still owes {format_dollars(balance)}, which stays on the closed account."
+                if balance > 0 else "",
+                "This cannot be undone.",
+            ],
+            button="Transfer account",
+            danger=True,
+        )
 
         try:
             new_r = conn.execute(
@@ -433,6 +444,13 @@ def approve_utility_account(
                     "UPDATE utility_accounts SET status = 'closed', closed_at = now(), updated_at = now() WHERE id = %s",
                     (prev_id,),
                 )
+        if prev_id is None:
+            ask_first(
+                "approve_account",
+                f"Approve account {acct['account_number']} for {acct['customer_name']}?",
+                because="It can be billed from then on. The applicant is not emailed. This cannot be undone.",
+                button="Approve account",
+            )
         updated = conn.execute(
             sql.SQL(
                 "UPDATE utility_accounts SET status = 'active', opened_at = COALESCE(opened_at, now()), "

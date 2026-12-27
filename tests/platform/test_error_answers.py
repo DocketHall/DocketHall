@@ -22,6 +22,7 @@ from app.ai_assistant import conversation
 from app.crypto import encrypt_secret
 from tests.support.payments import sql
 from tests.support.platform import nothing_leaves_this_computer, outside_calls_blocked  # noqa: F401
+from tests.support.questions import agree
 
 SECRET = "refused by 10.0.0.7 with key sk-12345"
 
@@ -57,5 +58,5 @@ def test_the_print_service(admin_client, monkeypatch):
         "('utility', 'UTIL-1', 'Pat', 1000, "
         "'{\"batch_id\": \"B1\", \"mailing_address_line1\": \"1 Elm St\", \"mailing_city\": \"Oakridge\", \"mailing_state\": \"MN\", \"mailing_zip\": \"55000\"}')")
     monkeypatch.setattr(utility_mailing, "_send_letter_to_print_mail_api", fail)
-    res = admin_client.post("/api/utilities/batches/B1/mail")
+    res = agree(admin_client, "POST", "/api/utilities/batches/B1/mail")
     assert res.json()["errors"] == [{"reference_number": "UTIL-1", "error": "Print & Mail dispatch failed; check server logs"}]

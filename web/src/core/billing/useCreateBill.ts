@@ -22,6 +22,7 @@ import { api } from '../api.js';
 import { useToast } from '../toast.jsx';
 import { EMPTY_FORM } from './constants.js';
 import type { Ledger } from './constants.js';
+import { withTold } from '../mailStatus.js';
 import type { BillForm, BillRecord } from '../componentTypes.js';
 
 /** The new-bill form. Held by the page so that a half-filled bill survives a change of tab. */
@@ -90,7 +91,7 @@ export function useCreateBill({ ledger, setTab, loadBills }: {
         method: 'POST',
         body: JSON.stringify({ ...form, line_items }),
       });
-      showToast(`Created ${created.reference_number}`, 'ok');
+      showToast(withTold(`Created ${created.reference_number}`, created), 'ok');
       setForm({ ...EMPTY_FORM, bill_type: ledger.types[0] });
       setLineItemsText('');
       setPayerFrom('');

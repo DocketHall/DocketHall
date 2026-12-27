@@ -51,8 +51,7 @@ def test_utility_account_bill_generation_and_pdf(admin_client):
     assert acct.status_code == 201, acct.text
     aid = acct.json()["id"]
 
-    bill = admin_client.post(
-        "/api/utilities/generate-bill",
+    bill = agree(admin_client, "POST", "/api/utilities/generate-bill",
         json={
             "account_id": aid,
             "billing_date": date.today().isoformat(),
@@ -133,18 +132,12 @@ def test_utility_print_mail_api_batch_and_webhook(admin_client, anon_client, mon
         f"{a1},Mailable Resident,1000,5000,4000\n"
         f"{a2},Paperless Resident,2000,5000,3000\n"
     )
-    imp = admin_client.post(
-        "/api/utilities/import-csv",
+    imp = agree(admin_client, "POST", "/api/utilities/import-csv",
         files={"file": ("reads.csv", csv_body.encode("utf-8"), "text/csv")},
     )
     assert imp.status_code == 201, imp.text
     assert imp.json()["created_count"] == 2, imp.json()
     batch_id = imp.json()["batch_id"]
-
-    # 4. Mail preview: 1 mailable, 1 paperless
-    prev = admin_client.get(f"/api/utilities/batches/{batch_id}/mail-preview")
-    assert prev.status_code == 200, prev.text
-    assert (prev.json()["mailable_count"], prev.json()["skipped_paperless"]) == (1, 1)
 
     # 5. Dispatch mail batch (mock external HTTP call)
     sent_calls = []
@@ -154,7 +147,7 @@ def test_utility_print_mail_api_batch_and_webhook(admin_client, anon_client, mon
         return "ltr_test_999"
 
     monkeypatch.setattr(utility_mailing, "_send_letter_to_print_mail_api", _fake_send)
-    mail_res = admin_client.post(f"/api/utilities/batches/{batch_id}/mail")
+    mail_res = agree(admin_client, "POST", f"/api/utilities/batches/{batch_id}/mail")
     assert mail_res.status_code == 200, mail_res.text
     assert mail_res.json()["sent_count"] == 1
     assert mail_res.json()["skipped_count"] == 1
@@ -162,10 +155,9 @@ def test_utility_print_mail_api_batch_and_webhook(admin_client, anon_client, mon
     assert sent_calls[0][0] == "lob"
     assert sent_calls[0][3] == b"%PDF-"
 
-    # Second preview skips the already-mailed bill
-    prev2 = admin_client.get(f"/api/utilities/batches/{batch_id}/mail-preview")
-    assert prev2.json()["mailable_count"] == 0
-    assert prev2.json()["skipped_already_mailed"] == 1
+    # A second request has nothing left to mail
+    again = admin_client.post(f"/api/utilities/batches/{batch_id}/mail")
+    assert again.status_code == 409 and "1 already mailed" in again.json()["detail"], again.text
 
     # 6. Webhook delivery update -> delivered (requires timestamped Lob HMAC-SHA256 signature)
     import hashlib
@@ -762,8 +754,7 @@ def test_facility_reservation_conflict_and_approval_lifecycle(admin_client, anon
     r2_id = res2.json()["id"]
 
     # 4. Staff approves reservation 1 and marks paid
-    app1 = admin_client.patch(
-        f"/api/calendar/reservations/{r1_id}",
+    app1 = agree(admin_client, "PATCH", f"/api/calendar/reservations/{r1_id}",
         json={"status": "approved", "payment_status": "paid", "staff_notes": "Confirmed"},
     )
     assert app1.status_code == 200

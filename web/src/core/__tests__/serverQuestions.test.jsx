@@ -15,11 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import React, { useState } from 'react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../api.js';
-import { ToastProvider } from '../toast.jsx';
+import FormError from '../FormError.jsx';
+import { ToastProvider, useToast } from '../toast.jsx';
 
 const question = (over = {}) => ({
   key: 'overpayment', seen: 'a1', title: 'Record an overpayment on bill U-1?', because: ['$20.00 is more than the $10.00 still owed.'],
@@ -57,6 +58,27 @@ describe('a question from the server', () => {
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     expect(await paid).toMatchObject({ name: 'NotConfirmed', message: 'Cancelled. Nothing was changed.' });
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves no error behind when the person decides against it', async () => {
+    fetch.mockImplementation(async () => asks(question()));
+    function Form() {
+      const showToast = useToast();
+      const [error, setError] = useState(null);
+      const send = () => pay().catch((err) => { setError(err); showToast(err.message, 'error'); });
+      return <form><FormError error={error} /><button type="button" onClick={send}>Pay</button></form>;
+    }
+    cleanup();
+    render(<ToastProvider><Form /></ToastProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Pay' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(/Nothing was changed/)).toBeNull();
+    // What really went wrong is still shown.
+    fetch.mockImplementation(async () => answer(500, { detail: 'The printer is on fire' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pay' }));
+    expect((await screen.findAllByText(/printer is on fire/)).length).toBe(2);
   });
 
   it('wants a written reason, and lists everything in the way', async () => {

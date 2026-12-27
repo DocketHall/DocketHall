@@ -242,8 +242,6 @@ describe('paying the balance due', () => {
 
     const payBtn = await screen.findByRole('button', { name: /Balance Due:.*Pay Now/i });
     fireEvent.click(payBtn);
-    expect(await screen.findByRole('dialog')).toHaveTextContent('pay $120.00 for permit PRM-2026-0042');
-    fireEvent.click(await screen.findByRole('button', { name: 'Continue to payment' }));
 
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith(

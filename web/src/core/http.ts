@@ -208,10 +208,13 @@ export function setQuestionHandler(handler: QuestionHandler) {
   };
 }
 
+/** What a request that nobody agreed to says. Error boxes and toasts leave it out: the person has just chosen it. */
+export const NOT_CONFIRMED = 'Cancelled. Nothing was changed.';
+
 /** The person was asked and chose not to go on. Nothing was saved, and there is nothing to report. */
 export class NotConfirmed extends ApiError {
   constructor() {
-    super('Cancelled. Nothing was changed.', 409);
+    super(NOT_CONFIRMED, 409);
     this.name = 'NotConfirmed';
   }
 }

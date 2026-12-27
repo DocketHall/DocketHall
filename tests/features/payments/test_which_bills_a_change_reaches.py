@@ -18,6 +18,7 @@
 import pytest
 
 from tests.support.payments import account, clerk, make_account, make_bill, meanwhile, ok, sql, uid, upload_confirmed
+from tests.support.questions import agree
 
 BILLS = "/api/payments/bills"
 
@@ -126,7 +127,7 @@ def test_a_bill_of_another_type_leaves_the_utility_balance_alone(admin_client):
 def test_a_waived_bill_moved_by_an_import_moves_no_balance(admin_client):
     old, new = make_account(admin_client), make_account(admin_client)
     bill = make_bill(admin_client, bill_type="utility", account_number=old["account_number"])
-    ok(admin_client.patch(f"{BILLS}/{bill['id']}", json={"payment_status": "waived"}))
+    ok(agree(admin_client, "PATCH", f"{BILLS}/{bill['id']}", json={"payment_status": "waived"}))
     text = f"reference_number,bill_type,account_number,amount_due\n{bill['reference_number']},utility,{new['account_number']},100.00\n"
     assert ok(upload_confirmed(admin_client, f"{BILLS}/import-csv", text))["updated"] == 1
     assert (account(old["id"])["previous_balance"], account(new["id"])["previous_balance"]) == (0, 0)
@@ -134,10 +135,10 @@ def test_a_waived_bill_moved_by_an_import_moves_no_balance(admin_client):
 
 def test_when_a_bill_was_paid_follows_its_status(admin_client):
     bill, waived = make_bill(admin_client), make_bill(admin_client)
-    ok(admin_client.patch(f"{BILLS}/{bill['id']}", json={"payment_status": "paid"}))
+    ok(agree(admin_client, "PATCH", f"{BILLS}/{bill['id']}", json={"payment_status": "paid"}))
     assert column(bill, "paid_at") is not None
     assert [t["reason"] for t in ok(transactions(admin_client, bill))] == ["Marked paid"]
-    ok(admin_client.patch(f"{BILLS}/{waived['id']}", json={"payment_status": "waived"}))
+    ok(agree(admin_client, "PATCH", f"{BILLS}/{waived['id']}", json={"payment_status": "waived"}))
     assert column(waived, "paid_at") is None
 
     reopened = make_bill(admin_client)
@@ -183,7 +184,7 @@ def test_a_payment_on_a_bill_deleted_meanwhile_finds_no_bill(admin_client):
 def test_a_closed_bill_says_why_it_cannot_be_deleted(admin_client):
     bill = make_bill(admin_client)
     ok(pay(admin_client, bill))
-    res = admin_client.delete(f"{BILLS}/{bill['id']}")
+    res = agree(admin_client, "DELETE", f"{BILLS}/{bill['id']}")
     assert (res.status_code, res.json()["detail"]) == (409, "Cannot delete a paid, rolled-over, or tax-certified bill")
 
 

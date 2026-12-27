@@ -18,6 +18,7 @@
 import pytest
 
 from tests.support.payments import clerk, make_account, make_bill, ok, sql
+from tests.support.questions import agree
 
 
 def stripe_paid(admin, **over):
@@ -30,7 +31,7 @@ def stripe_paid(admin, **over):
 
 
 def refund(admin, bill, method="card"):
-    ok(admin.post(f"/api/payments/bills/{bill['id']}/refund", json={"refund_amount": "40.00", "refund_method": method}))
+    ok(agree(admin, "POST", f"/api/payments/bills/{bill['id']}/refund", json={"refund_amount": "40.00", "refund_method": method}))
 
 
 def not_refunded(client):
@@ -97,7 +98,7 @@ def status(bill_id):
 def test_a_statement_for_nothing_is_not_unpaid(admin_client):
     def statement(amount):
         account = make_account(admin_client)
-        return ok(admin_client.post("/api/utilities/generate-bill", json={
+        return ok(agree(admin_client, "POST", "/api/utilities/generate-bill", json={
             "account_id": account["id"], "line_items_override": [{"label": "Water", "amount": amount}]}), 201)
 
     assert status(statement("0.00")["id"]) == "paid"

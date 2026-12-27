@@ -34,7 +34,10 @@ from ..civic_time import city_today
 from ..db import pool
 from ..field_errors import field_error
 from ..money import format_cents, optional_amount, require_amount
-from ..payment_receipts import ask_about_overpayment, bill_name, email_payment_receipt
+from ..ask_first import ask_first, ask_to_delete
+from ..payment_receipts import (
+    ask_about_overpayment, ask_to_mark_paid, ask_to_waive, bill_name, email_payment_receipt,
+)
 from .bill_access import (
     ALL_BILL_TYPES as ALL_BILL_TYPES,
     bill_types_allowed_for,
@@ -47,7 +50,7 @@ from .bill_access import (
     require_bill_type_permission,
     require_billing_staff,
 )
-from .bill_emails import email_new_bill, email_waived, waits_for_release
+from .bill_emails import email_new_bill, email_waived, told_when_waived, waits_for_release
 from .bill_fields import (
     BillIn,
     BillPatchIn,
@@ -60,11 +63,12 @@ from .bill_fields import (
     due_date_text,
 )
 from .bill_kinds import find_bill_kind, public_bill_types
-from .bill_status import OPEN_BILL_STATUSES, SETTLED_BILL_STATUSES, open_status, owed_cents
+from .bill_status import OPEN_BILL_STATUSES, SETTLED_BILL_STATUSES, open_status, owed_cents, unpaid_cents
 from .bill_queries import BILL_COLS, find_bills, insert_bill, insert_numbered_bill
 from .account_balances import carry_charge_forward, follow_bill, lock_utility_accounts
 from ..paging import cut_page
 from .models import BillOut, DeletedOut, PublicBillOut
+from ..told import was_told, who_is_told
 from ..rows import Conn, Row, returned_row
 
 
@@ -269,6 +273,7 @@ def create_bill(body: BillIn, user: dict = Depends(require_billing_staff)):
     else:
         check_due_date(clean_due, city_today())
     check_line_items(body.line_items, due_cents)
+    told = ""
     try:
         with pool.connection() as conn, conn.transaction():
             if not ref:
@@ -283,15 +288,15 @@ def create_bill(body: BillIn, user: dict = Depends(require_billing_staff)):
             if body.bill_type == "utility" and body.account_number.strip():
                 carry_charge_forward(conn, body.account_number.strip(), Decimal(due_cents) / 100)
             if email_now:
-                email_new_bill(
+                told = was_told(values["payer_email"], email_new_bill(
                     conn, email=values["payer_email"], name=values["payer_name"], bill_type=body.bill_type,
                     reference_number=ref, amount_cents=due_cents,
                     description=values["description"], due_date=clean_due,
-                )
+                ))
     except UniqueViolation:
         raise HTTPException(status_code=409, detail=f"Reference number '{ref}' already exists") from None
     record_audit(user["username"], "bill.created", "municipal_bills", row["id"], f"Created {body.bill_type} bill {ref}")
-    return row_to_bill(row, include_private=True)
+    return {**row_to_bill(row, include_private=True), "told": told}
 
 
 # How each decision on a contest is put to the person who made it.
@@ -311,7 +316,33 @@ def _staff_notes(typed: str | None, before: str) -> str:
     return notes.rpartition("\nDecision: ")[2].strip()
 
 
-def _email_decision(row: Row, before: Row, notes: str, *, conn: Conn) -> None:
+def _who_contested(row: Row) -> str:
+    return row["dispute_contact_email"] or row["payer_email"] or ""
+
+
+def _ask_before_closing(conn: Conn, before: Row, row: Row, paid_cents: int, *, decided: bool) -> None:
+    """Ask before a bill is paid, waived or dropped. `row` is the bill as it will be, which is not saved without a yes."""
+    record = bill_name(row["bill_type"], row["reference_number"])
+    owed = unpaid_cents(row)
+    if decided and row["dispute_status"] in ("dismissed", "waived"):
+        forgiven = row["payment_status"] == "waived" and owed > 0
+        ask_first(
+            "drop_contested_bill",
+            f"{'Dismiss' if row['dispute_status'] == 'dismissed' else 'Waive'} {record}?",
+            because=[
+                f"{format_cents(owed)} will no longer be owed." if forgiven else "",
+                who_is_told(conn, [_who_contested(row)], "the decision and your notes"),
+            ],
+            button="Dismiss and waive" if forgiven else "Save the decision",
+            danger=True,
+        )
+    elif before["payment_status"] in OPEN_BILL_STATUSES and row["payment_status"] == "waived":
+        ask_to_waive(conn, record, owed, told_when_waived(row))
+    elif before["payment_status"] in OPEN_BILL_STATUSES and row["payment_status"] == "paid":
+        ask_to_mark_paid(conn, record, paid_cents, row["payer_email"])
+
+
+def _email_decision(row: Row, before: Row, notes: str, *, conn: Conn) -> str:
     """Tell whoever contested a bill what the city decided, any new amount and what staff wrote."""
     ref = row["reference_number"]
     what = "Citation" if row["bill_type"] == "citation" else "Bill"
@@ -322,13 +353,14 @@ def _email_decision(row: Row, before: Row, notes: str, *, conn: Conn) -> None:
     if notes:
         said.append(f"Notes from the city:\n{notes}")
     said.append("Look it up online to see what is owed, or contact City Hall with questions.")
-    mail.send_direct_email(
-        [row["dispute_contact_email"] or row["payer_email"] or ""],
+    email = _who_contested(row)
+    return was_told(email, mail.send_direct_email(
+        [email],
         f"[DocketHall] Decision on your contest: {ref}",
         "\n\n".join(["Hello,", *said]),
         link_path=pay_link(ref),
         conn=conn,
-    )
+    ))
 
 
 def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
@@ -364,20 +396,20 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Bill not found")
+        decided = existing["dispute_status"] == "contested" and normalized_dispute in _DECISIONS
+        _ask_before_closing(conn, existing, row, new_paid - prev_paid, decided=decided)
+        told = ""
         if new_paid != prev_paid:
             _record_paid_change(conn, bill_id, new_paid - prev_paid, row, body, user["username"])
-            # Less than before is a correction, which the helper sends nothing for.
-            email_payment_receipt(
-                conn, row["payer_email"] or "", bill_name(row["bill_type"], row["reference_number"]),
-                new_paid - prev_paid, row["payment_method"] or "",
-            )
+            if new_paid > prev_paid:  # less than before is a correction, which has no receipt
+                told = _send_receipt(conn, row, new_paid - prev_paid, row["payment_method"] or "")
         follow_bill(conn, existing, row)
-        if existing["dispute_status"] == "contested" and normalized_dispute in _DECISIONS:
-            _email_decision(row, existing, _staff_notes(body.dispute_notes, existing["dispute_notes"]), conn=conn)
+        if decided:
+            told = _email_decision(row, existing, _staff_notes(body.dispute_notes, existing["dispute_notes"]), conn=conn)
         elif row["payment_status"] == "waived" and existing["payment_status"] in OPEN_BILL_STATUSES:
-            email_waived(conn, row)
+            told = email_waived(conn, row)
     record_audit(user["username"], "bill.updated", "municipal_bills", bill_id, f"Updated bill {row['reference_number']}")
-    return row_to_bill(row, include_private=True)
+    return {**row_to_bill(row, include_private=True), "told": told}
 
 
 @router.patch("/bills/{bill_id}", response_model=BillOut, response_model_exclude_unset=True)
@@ -410,6 +442,10 @@ def delete_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
                 status_code=409,
                 detail="This bill has payment history that must be kept. Waive it, or refund it and cancel the debt, instead of deleting it.",
             )
+        ask_to_delete(
+            bill_name(existing["bill_type"], existing["reference_number"]),
+            because=[f"It is for {format_cents(existing['amount_due_cents'] or 0)}."],
+        )
         conn.execute("DELETE FROM municipal_bills WHERE id = %s", (bill_id,))
         follow_bill(conn, existing, None)
     record_audit(user["username"], "bill.deleted", "municipal_bills", bill_id, f"Deleted bill {existing['reference_number']}")
@@ -450,6 +486,12 @@ def list_bill_transactions(bill_id: int, user: dict = Depends(require_billing_st
     ]
 
 
+def _send_receipt(conn: Conn, row: Row, cents: int, method: str) -> str:
+    """Email the payer a receipt, and answer whether they were told."""
+    return was_told(row["payer_email"], email_payment_receipt(
+        conn, row["payer_email"] or "", bill_name(row["bill_type"], row["reference_number"]), cents, method))
+
+
 def apply_bill_payment(
     conn: Conn,
     bill_id: int,
@@ -459,10 +501,10 @@ def apply_bill_payment(
     actor_username: str,
     *,
     notes: str = "",
-) -> Row | None:
+) -> tuple[Row, bool] | None:
     """Record a bill payment with partial-payment status, ledger transaction, utility sync, and audit.
 
-    Asks first when it is more than the bill needs.
+    Asks first when it is more than the bill needs. Gives the bill, and whether the payer was emailed a receipt.
     """
     lock_utility_accounts(conn, bill_id=bill_id)
     r = conn.execute(
@@ -505,9 +547,9 @@ def apply_bill_payment(
         (bill_id, pay_cents, method, payment_ref, actor_username),
     )
     follow_bill(conn, r, row)
-    email_payment_receipt(conn, row["payer_email"] or "", bill_name(row["bill_type"], row["reference_number"]), pay_cents, method)
+    told = _send_receipt(conn, row, pay_cents, method)
     record_audit(actor_username, "bill.payment_recorded", "municipal_bills", str(bill_id), f"{row['reference_number']}: +{format_cents(pay_cents)} via {method}", conn=conn)
-    return row
+    return row, told
 
 
 @payment_router.post("/bills/{bill_id}/record-payment")
@@ -525,9 +567,10 @@ def record_partial_or_full_payment(
         if not brow:
             raise HTTPException(status_code=404, detail="Bill not found")
         require_bill_type_permission(user, brow[0])
-        row = apply_bill_payment(
+        done = apply_bill_payment(
             conn, bill_id, pay_cents, method, ref, user["username"]
         )
-        if not row:
+        if not done:
             raise HTTPException(status_code=404, detail="Bill not found")
-    return row_to_bill(row, include_private=True)
+    row, told = done
+    return {**row_to_bill(row, include_private=True), "told": told}

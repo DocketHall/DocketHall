@@ -9,6 +9,7 @@ from tests.support.pdf_samples import (
     violation_notices,
 )
 from tests.support.permits import pdf_text
+from tests.support.questions import agree
 
 # pdf_text leaves out spaces.
 LINE = ("Togetthisinanotherformat,suchaslargeprint,contact"
@@ -58,5 +59,5 @@ def test_statements_sent_to_the_mail_service_say_it_too(admin_client, monkeypatc
     monkeypatch.setattr(
         "app.modules.utilities.mailing._send_letter_to_print_mail_api",
         lambda vendor, key, cfg, to, pdf, *_: sent.append(pdf) or "job-1")
-    ok(admin_client.post(f"/api/utilities/batches/{batch}/mail"))
+    ok(agree(admin_client, "POST", f"/api/utilities/batches/{batch}/mail"))
     assert len(sent) == 1 and LINE in pdf_text(sent[0])

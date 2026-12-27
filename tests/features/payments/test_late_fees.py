@@ -36,6 +36,7 @@ import pytest
 from tests.support.paths import REPO
 from app.payments.bills import _BILL_COLS
 from app.modules.utilities.common import _SETTINGS_COLS
+from tests.support.questions import agree, question as asked
 from tests.support.rows import row
 from tests.support.payments import post_bill
 
@@ -90,25 +91,25 @@ def test_us_style_due_dates_are_normalised_and_get_late_fees(admin_client):
         f"{number}-B,Bob Baker,{overdue.month}/{overdue.day}/{overdue:%y},100.00\n"
         f"{number}-C,Cy Cole,13/45/2026,100.00\n"
     )
-    res = admin_client.post("/api/utilities/import-csv", files={"file": ("u.csv", csv_text, "text/csv")})
+    res = agree(admin_client, "POST", "/api/utilities/import-csv", files={"file": ("u.csv", csv_text, "text/csv")})
     assert res.status_code == 201, res.text
     data = res.json()
     assert [b["due_date"] for b in data["bills"]] == [overdue.isoformat()] * 2
     assert [(e["row"], e["account_number"]) for e in data["errors"]] == [(4, f"{number}-C")]
 
-    assert admin_client.post("/api/utilities/apply-late-fees?send_emails=false").status_code == 200
+    assert agree(admin_client, "POST", "/api/utilities/apply-late-fees?send_emails=false").status_code == 200
     assert all(_get_bill(admin_client, b["id"])["late_fee_applied"] for b in data["bills"])
 
 
 def test_generate_bill_rejects_an_unreadable_due_date(admin_client):
     acct = _create_account(admin_client, f"GEN-{_uid()}")
     body = {"account_id": acct["id"], "line_items_override": [{"label": "Water", "amount": "20.00"}]}
-    assert admin_client.post("/api/utilities/generate-bill", json={**body, "due_date": "soon"}).status_code == 400
-    res = admin_client.post("/api/utilities/generate-bill", json={**body, "due_date": "1/5/2027"})
+    assert agree(admin_client, "POST", "/api/utilities/generate-bill", json={**body, "due_date": "soon"}).status_code == 400
+    res = agree(admin_client, "POST", "/api/utilities/generate-bill", json={**body, "due_date": "1/5/2027"})
     assert res.json()["due_date"] == "2027-01-05"
 
 
-def test_late_fees_charge_only_the_requested_bill_type_and_can_be_previewed(admin_client):
+def test_late_fees_charge_only_the_requested_bill_type_and_only_when_staff_agree(admin_client):
     due = _days_ago(5)
     citation = _create_bill(admin_client, due_date=due)
     others = [_create_bill(admin_client, bill_type=t, due_date=due) for t in ("utility", "license", "misc")]
@@ -116,13 +117,12 @@ def test_late_fees_charge_only_the_requested_bill_type_and_can_be_previewed(admi
 
     assert admin_client.post(url, json={"flat_fee": "10.00"}).status_code == 422
 
-    preview = admin_client.post(url, json={"bill_type": "citation", "flat_fee": "10.00", "dry_run": True}).json()
-    assert preview["applied"] >= 1
-    assert preview["fee_total_cents"] == preview["applied"] * 1000
+    body = {"bill_type": "citation", "flat_fee": "10.00"}
+    charge = asked(admin_client.post(url, json=body))["because"][0]
     assert _get_bill(admin_client, citation["id"])["amount_due"] == "$100.00"
 
-    applied = admin_client.post(url, json={"bill_type": "citation", "flat_fee": "10.00"}).json()
-    assert applied["applied"] == preview["applied"]
+    count = agree(admin_client, "POST", url, json=body).json()["applied"]
+    assert count >= 1 and charge.startswith(f"This adds late fees of ${count * 10}.00 in total to {count} overdue bill")
     assert _get_bill(admin_client, citation["id"])["amount_due"] == "$110.00"
     assert {_get_bill(admin_client, b["id"])["amount_due"] for b in others} == {"$100.00"}
 
@@ -137,7 +137,7 @@ def test_contested_citations_get_no_late_fee_or_overdue_notice(admin_client, mon
     admin_client.patch(f"/api/payments/bills/{contested['id']}", json={"dispute_status": "contested"})
     sent.clear()  # entering the bills emailed them
     cfg = {"auto_late_fees_enabled": True, "grace_days": 0, "flat_fee": "$15.00", "delinquency_notice_days": 7, "send_emails": True}
-    assert admin_client.put("/api/payments/automation-settings", json=cfg).status_code == 200
+    assert agree(admin_client, "PUT", "/api/payments/automation-settings", json=cfg).status_code == 200
     try:
         payments.run_daily_late_fees_and_delinquency()
         assert not any(contested["reference_number"] in s for s in sent)
@@ -158,7 +158,7 @@ def test_contested_citations_get_no_late_fee_or_overdue_notice(admin_client, mon
                 payments.run_daily_late_fees_and_delinquency()
                 assert reminders() == expected
     finally:
-        admin_client.put("/api/payments/automation-settings", json={**cfg, "auto_late_fees_enabled": False})
+        agree(admin_client, "PUT", "/api/payments/automation-settings", json={**cfg, "auto_late_fees_enabled": False})
 
 
 def test_flat_plus_percentage_late_fee_is_kept_and_charged(admin_client):
@@ -174,15 +174,13 @@ def test_flat_plus_percentage_late_fee_is_kept_and_charged(admin_client):
         assert admin_client.put("/api/utilities/settings", json={"late_fee_mode": "weekly"}).status_code == 422
 
         acct = _create_account(admin_client, f"BOTH-{_uid()}")
-        bill = admin_client.post(
-            "/api/utilities/generate-bill",
+        bill = agree(admin_client, "POST", "/api/utilities/generate-bill",
             json={"account_id": acct["id"], "due_date": _days_ago(3), "line_items_override": [{"label": "Water", "amount": "100.00"}]},
         ).json()
         assert bill["statement_meta"]["after_due_date_amount"] == "$120.00"
-        preview = admin_client.post("/api/utilities/apply-late-fees?dry_run=true").json()
-        assert preview["applied"] >= 1
+        asked(admin_client.post("/api/utilities/apply-late-fees"))
         assert _get_bill(admin_client, bill["id"])["amount_due"] == "$100.00"
-        admin_client.post("/api/utilities/apply-late-fees?send_emails=false")
+        agree(admin_client, "POST", "/api/utilities/apply-late-fees?send_emails=false")
         assert _get_bill(admin_client, bill["id"])["amount_due"] == "$120.00"
     finally:
         admin_client.put("/api/utilities/settings", json=before)

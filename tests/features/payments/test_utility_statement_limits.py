@@ -17,13 +17,14 @@
 import pytest
 
 from tests.support.payments import account, make_account, meanwhile, ok, sql
+from tests.support.questions import agree
 
 GENERATE = "/api/utilities/generate-bill"
 WATER = [{"label": "Water", "amount": "20.00"}]
 
 
 def generate(admin, made, **over):
-    return admin.post(GENERATE, json={"account_id": made["id"], **over})
+    return agree(admin, "POST", GENERATE, json={"account_id": made["id"], **over})
 
 
 @pytest.mark.parametrize("over", [{}, {"line_items_override": WATER}])

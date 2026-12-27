@@ -168,7 +168,6 @@ describe('looking up and paying', () => {
     fireEvent.change(screen.getByLabelText('Second detail from your bill'), { target: { value: 'Payer' } });
     fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Pay Online for bill UTIL-1' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Continue to payment' }));
     await waitFor(() => expect(sessionStorage.length).toBe(1));
     first.unmount();
     fetchMock.mockClear();

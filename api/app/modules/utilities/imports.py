@@ -26,6 +26,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from ...dates import iso_date
+from ...ask_first import ask_first, counted
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...email_addresses import checked_email
@@ -40,7 +41,7 @@ from .billed_periods import BilledUsage, Usage, usage_of_row
 from .common import INSIDE, OUTSIDE, _SETTINGS_COLS, require_utilities_staff, row_to_settings
 from .queries import is_outside_city
 from .rates import OutsideRatesMissing, ZeroRate, late_fee_label, calculate_utility_charges, rates_note
-from ...money import read_cents, read_signed_cents
+from ...money import format_cents, read_cents, read_signed_cents
 from ...rows import Conn, returned_row
 
 
@@ -303,7 +304,7 @@ def _imported_statement_meta(row: dict, checked: _ImportRow, settings: dict, bat
     }
 
 
-def _save_imported_bill(conn: Conn, row: dict, checked: _ImportRow, settings: dict, batch_id: str, username: str) -> dict:
+def _save_imported_bill(conn: Conn, row: dict, checked: _ImportRow, settings: dict, batch_id: str, username: str) -> tuple[dict, int]:
     """Add the statement and roll the account's earlier unpaid ones into it. Staff release its email later."""
     calc, account_number, due_date = checked.calc, checked.account_number, checked.due_date
     customer_name, customer_email = checked.customer_name, checked.customer_email
@@ -335,9 +336,8 @@ def _save_imported_bill(conn: Conn, row: dict, checked: _ImportRow, settings: di
         },
         _BILL_COLS,
     )
-    bill = row_to_bill(br, include_private=True)
-    roll_over_earlier_statements(conn, account_number, br["id"])
-    return bill
+    replaced = roll_over_earlier_statements(conn, account_number, br["id"])
+    return row_to_bill(br, include_private=True), len(replaced)
 
 
 def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings: dict) -> bool:
@@ -385,6 +385,24 @@ def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings:
     return bool(saved["created"])
 
 
+def _ask_before_billing(bills: list[dict], new_accounts: int, rolled_over: int) -> None:
+    """Statements made from a file can only be deleted one by one, and those that they replace stay closed."""
+    if not bills:
+        return
+    total = sum(read_cents(bill["amount_due"]) or 0 for bill in bills)
+    ask_first(
+        "import_statements",
+        f"Create {counted(len(bills), 'statement')} from this file?",
+        because=[
+            f"They add up to {format_cents(total)}.",
+            f"{counted(new_accounts, 'new account')} will be added." if new_accounts else "",
+            f"{counted(rolled_over, 'earlier statement')} not paid in full will be closed, and what is owed carried over." if rolled_over else "",
+            "This cannot be undone as a whole. Nobody is emailed yet.",
+        ],
+        button="Create statements",
+    )
+
+
 def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
     """Import every acceptable row in one transaction. The others are reported back.
 
@@ -396,6 +414,7 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
     created_bills: list[dict] = []
     new_accounts: list[str] = []
     errors: list[dict] = []
+    rolled_over = 0
 
     with pool.connection() as conn:
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
@@ -415,7 +434,8 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
                     continue
                 except ZeroRate as exc:
                     raise HTTPException(status_code=400, detail=f"Nothing was billed. {exc} Then upload the file again.") from None
-                bill = _save_imported_bill(conn, row, checked, settings, batch_id, username)
+                bill, replaced = _save_imported_bill(conn, row, checked, settings, batch_id, username)
+                rolled_over += replaced
                 created_bills.append(bill)
                 billed.add(checked.account_number, bill["reference_number"], checked.usage)
                 if _save_imported_account(conn, row, checked, settings):
@@ -426,6 +446,7 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
                         username, "utilities.update_account", "utility_accounts", checked.account_number,
                         f"Import {batch_id}: utility account {checked.account_number} is now {side}", conn=conn,
                     )
+            _ask_before_billing(created_bills, len(new_accounts), rolled_over)
 
     return {
         "batch_id": batch_id,

@@ -50,9 +50,7 @@ _SCREEN_ASKS = {
     "modules/spots/routes.py:delete_map": "modules/spots/SpotMapsPanel.tsx",
     "modules/spots/routes.py:delete_group": "modules/spots/SpotMapsPanel.tsx",
     "modules/spots/routes.py:delete_period": "modules/spots/SpotPeriodsPanel.tsx",
-    "modules/utilities/accounts.py:delete_utility_account": "modules/utilities/UtilityAccountsTab.tsx",
     "my_account.py:delete_my_address": "core/myAccount/AddressesCard.tsx",
-    "payments/bills.py:delete_bill": "core/billing/useBillActions.ts",
     "pdf_accessibility/review_routes.py:remove_human_review": "admin/pdfAccessibility/useAuditActions.ts",
     "residency_routes.py:withdraw_request": "core/myAccount/AddressesCard.tsx",
     "sso.py:delete_o365_config": "admin/integrations/useO365Settings.ts",
@@ -65,20 +63,8 @@ _SCREEN_ASKS = {
 # STILL TO DO: these must call ask_first and do not yet. Shorten this list, never add to it.
 # ===================================================================================================================
 _DO_NOT_ASK_YET = {
-    # bills, fees and utilities
+    # fees
     "modules/permits/fee_routes.py:update_fee_entry",
-    "modules/utilities/accounts.py:transfer_utility_account",
-    "modules/utilities/billing_routes.py:apply_utility_late_fees",
-    "modules/utilities/billing_routes.py:email_utility_batch",
-    "modules/utilities/imports.py:import_utility_csv",
-    "modules/utilities/mailing.py:mail_utility_batch",
-    "modules/utilities/tax_certification.py:mark_tax_certification_applied",
-    "payments/bill_import_routes.py:import_bills_csv",
-    "payments/bills.py:update_bill",
-    "payments/late_fees.py:apply_late_fees",
-    "payments/late_fees.py:update_billing_automation_settings",
-    "payments/refunds.py:record_bill_refund",
-    "payments/refunds.py:reopen_bill",
     # reservations of spots
     "modules/spots/routes.py:cancel_booking",
     "modules/spots/routes.py:release_unpaid_order",

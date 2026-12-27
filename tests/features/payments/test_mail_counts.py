@@ -5,7 +5,7 @@ import pytest
 from tests.support.outbox import mail_settings
 from tests.support.payments import make_bill, ok, sql, upload
 from tests.support.permits import catch_mail
-from tests.support.questions import agree
+from tests.support.questions import agree, question as asked
 
 BILLS = "/api/payments/bills"
 AUTOMATIC = "/api/payments/automation-settings"
@@ -37,8 +37,8 @@ def test_imported_bills_count_no_email_while_mail_is_off(admin_client):
 def test_late_fees_count_no_email_while_mail_is_off(admin_client):
     overdue(admin_client)
     body = {"bill_type": "citation", "flat_fee": "5", "send_emails": True}
-    assert ok(admin_client.post(f"{BILLS}/apply-late-fees", json={**body, "dry_run": True}))["emails"] == 0
-    assert ok(admin_client.post(f"{BILLS}/apply-late-fees", json=body)) == {"applied": 1, "emailed": 0}
+    assert "Nobody will be emailed." in asked(admin_client.post(f"{BILLS}/apply-late-fees", json=body))["because"]
+    assert ok(agree(admin_client, "POST", f"{BILLS}/apply-late-fees", json=body)) == {"applied": 1, "emailed": 0}
 
 
 def test_a_reminder_that_was_not_queued_is_not_recorded(admin_client):

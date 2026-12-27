@@ -34,6 +34,7 @@ from app.payments import stripe_routes
 from pydantic import ValidationError
 
 from tests.support.paths import REPO
+from tests.support.questions import agree
 from tests.support.rows import row
 from tests.support.payments import post_bill
 
@@ -191,7 +192,7 @@ def test_payment_on_a_settled_bill_is_held_for_staff_exactly_once(admin_client, 
 
 def test_payment_for_a_deleted_bill_or_in_another_currency_is_held(admin_client, anon_client, stripe_on):
     gone = _create_bill(admin_client)
-    assert admin_client.delete(f"/api/payments/bills/{gone['id']}").status_code == 200
+    assert agree(admin_client, "DELETE", f"/api/payments/bills/{gone['id']}").status_code == 200
     session_id, res = _send_webhook(anon_client, "bill", gone["id"], 10000)
     assert res.status_code == 200, res.text
     assert len(_held(admin_client, session_id)) == 1
@@ -210,7 +211,7 @@ def test_payment_for_a_deleted_bill_or_in_another_currency_is_held(admin_client,
 
 def test_payer_confirmation_records_a_payment_that_cannot_be_credited(admin_client, anon_client, stripe_on, monkeypatch):
     bill = _create_bill(admin_client)
-    admin_client.patch(f"/api/payments/bills/{bill['id']}", json={"payment_status": "waived"})
+    agree(admin_client, "PATCH", f"/api/payments/bills/{bill['id']}", json={"payment_status": "waived"})
     session_id = f"cs_test_{uuid.uuid4().hex}"
     monkeypatch.setattr(stripe_api, "stripe_request", lambda *_a, **_k: {
         "payment_status": "paid", "currency": "usd", "amount_total": 10000,
@@ -226,7 +227,7 @@ def test_payer_confirmation_records_a_payment_that_cannot_be_credited(admin_clie
 
 def test_the_payer_is_told_when_the_webhook_could_not_credit_their_payment(admin_client, anon_client, stripe_on, monkeypatch):
     bill, owed = _create_bill(admin_client), _create_bill(admin_client)
-    admin_client.patch(f"/api/payments/bills/{bill['id']}", json={"payment_status": "waived"})
+    agree(admin_client, "PATCH", f"/api/payments/bills/{bill['id']}", json={"payment_status": "waived"})
     session_id, _ = _send_webhook(anon_client, "bill", bill["id"], 10000)
     monkeypatch.setattr(stripe_api, "stripe_request", lambda *_a, **_k: {
         "payment_status": "paid", "currency": "usd", "amount_total": 10000,
@@ -240,8 +241,8 @@ def test_the_payer_is_told_when_the_webhook_could_not_credit_their_payment(admin
 
     assert confirmed() == (True, False)
     [held] = _held(admin_client, session_id)
-    res = admin_client.post(f"/api/payments/unapplied/{held['id']}/resolve",
-                            json={"action": "apply_to_bill", "reference_number": owed["reference_number"]})
+    res = agree(admin_client, "POST", f"/api/payments/unapplied/{held['id']}/resolve",
+                json={"action": "apply_to_bill", "reference_number": owed["reference_number"]})
     assert res.status_code == 200, res.text
     assert confirmed() == (True, True)
 
@@ -284,8 +285,8 @@ def test_payment_on_a_rolled_over_statement_credits_the_current_one(admin_client
     number = f"ROLL-{_uid()}"
     acct = _create_account(admin_client, number)
     line = {"account_id": acct["id"], "line_items_override": [{"label": "Water", "amount": "50.00"}]}
-    old = admin_client.post("/api/utilities/generate-bill", json=line).json()
-    new = admin_client.post("/api/utilities/generate-bill", json=line).json()
+    old = agree(admin_client, "POST", "/api/utilities/generate-bill", json=line).json()
+    new = agree(admin_client, "POST", "/api/utilities/generate-bill", json=line).json()
     assert new["amount_due"] == "$100.00"
 
     session_id, res = _send_webhook(anon_client, "bill", old["id"], 5000)
@@ -314,7 +315,7 @@ def test_underpaid_reservation_payment_is_held(admin_client, anon_client, stripe
 
 def test_staff_can_apply_a_held_payment_once(admin_client, anon_client, applicant_client, stripe_on):
     waived = _create_bill(admin_client)
-    admin_client.patch(f"/api/payments/bills/{waived['id']}", json={"payment_status": "waived"})
+    agree(admin_client, "PATCH", f"/api/payments/bills/{waived['id']}", json={"payment_status": "waived"})
     session_id, _ = _send_webhook(anon_client, "bill", waived["id"], 10000)
     held = _held(admin_client, session_id)[0]
     url = f"/api/payments/unapplied/{held['id']}/resolve"
@@ -324,7 +325,7 @@ def test_staff_can_apply_a_held_payment_once(admin_client, anon_client, applican
     assert applicant_client.get("/api/payments/unapplied").status_code == 403
     assert applicant_client.post(url, json=body).status_code == 403
     assert admin_client.post(url, json={"action": "other"}).status_code == 400
-    assert admin_client.post(url, json=body).status_code == 200
+    assert agree(admin_client, "POST", url, json=body).status_code == 200
     assert admin_client.post(url, json=body).status_code == 409
     assert _get_bill(admin_client, target["id"])["payment_status"] == "paid"
     assert _held(admin_client, session_id) == []

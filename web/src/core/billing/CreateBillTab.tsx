@@ -84,6 +84,11 @@ export default function CreateBillTab({ fixedBillType, ledger, draft }: { fixedB
               onChange={e => setLineItemsText(e.target.value)}
             />
           </div>
+          {form.payer_email.trim() && (
+            <p className="field-hint">
+              {form.bill_type === 'utility' ? 'Saving emails nobody: you release a utility bill later.' : `Saving emails the bill to ${form.payer_email.trim()}, if outgoing email is set up.`}
+            </p>
+          )}
           <BusyButton type="submit" className="btn primary" busy={saving}>
             {saving ? 'Saving…' : ledger.create}
           </BusyButton>

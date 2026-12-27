@@ -17,12 +17,11 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../core/api.js';
-import { amountToCents, remainingCents } from '../../core/billPayments.js';
+import { amountToCents } from '../../core/billPayments.js';
+import { withTold } from '../../core/mailStatus.js';
 import { centsToAmount } from '../../core/money.js';
-import { formatCents } from '../../core/money.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import CitationHearingQueue from './CitationHearingQueue.jsx';
@@ -111,12 +110,6 @@ export default function CitationsContestsTab() {
 
   async function resolveContest(outcome: CitationBill['dispute_status']) {
     if (!reviewing) return;
-    if (outcome === 'dismissed' && !(await confirmAction({
-      title: `Dismiss citation ${reviewing.reference_number}?`,
-      message: `The ${formatCents(remainingCents(reviewing))} still owed will be waived. The decision and your notes are emailed to the resident, if there is an address.`,
-      confirmLabel: 'Dismiss and waive',
-      danger: true,
-    }))) return;
     setSaving(true);
     setResolveError(null);
     try {
@@ -134,14 +127,12 @@ export default function CitationsContestsTab() {
       } else if (adjustedAmount !== '' && amountToCents(adjustedAmount) !== amountToCents(reviewing.amount_due)) {
         payload.amount_due = String(adjustedAmount);
       }
-      await api(`/api/payments/bills/${reviewing.id}`, {
+      const saved = await api<CitationBill>(`/api/payments/bills/${reviewing.id}`, {
         method: 'PATCH',
         body: JSON.stringify(payload),
       });
       showToast(
-        outcome === 'dismissed'
-          ? `Citation ${reviewing.reference_number} dismissed & waived`
-          : `Citation ${reviewing.reference_number} upheld`,
+        withTold(`Citation ${reviewing.reference_number} ${outcome === 'dismissed' ? 'dismissed & waived' : 'upheld'}`, saved),
         'ok',
       );
       setReviewing(null);

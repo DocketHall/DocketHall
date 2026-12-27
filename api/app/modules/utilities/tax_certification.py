@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from psycopg import sql
 
+from ...ask_first import ask_first, counted
 from ...audit import record_audit
 from ...payments.bill_queries import certify_open_statements, not_yet_due_cents
 from ...auth.config import require_not_demo_mode
@@ -259,6 +260,20 @@ def mark_tax_certification_applied(
     with pool.connection() as conn, conn.transaction():
         yr = year or city_today(conn).year
         settings, items, no_parcel = _load_tax_certification_rows(conn, yr, for_update=True)
+
+        if items:
+            ask_first(
+                "certify_tax_roll",
+                f"Certify {counted(len(items), 'account')} to {yr} property taxes?",
+                because=[
+                    f"{format_dollars(sum(it['total_certified'] for it in items))} goes to the county to collect, with the fees, "
+                    "and the accounts no longer owe it here.",
+                    f"{counted(len(no_parcel), 'more account')} with no parcel ID will be left out." if no_parcel else "",
+                    "This cannot be undone here.",
+                ],
+                button="Certify accounts",
+                danger=True,
+            )
 
         def after_due(cents: int) -> str:
             total = Decimal(cents) / 100

@@ -73,11 +73,12 @@ def _record_bill_payment(call: ToolCall) -> ToolResult:
     pref = str(args.get("payment_ref") or "").strip()
     notes = str(args.get("notes") or "").strip()
     try:
-        row = apply_bill_payment(conn, existing["id"], pay_cents, method, pref, username, notes=notes)
+        done = apply_bill_payment(conn, existing["id"], pay_cents, method, pref, username, notes=notes)
     except HTTPException as exc:
         return {"ok": False, "error": str(exc.detail)}, None
-    if not row:
+    if not done:  # harmless: the bill was found above
         return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
+    row = done[0]
     route = f"/app/{bill_ledger_route(row["bill_type"])}"
     return (
         {"ok": True, "bill_id": row["id"], "reference_number": row["reference_number"], "payment_status": row["payment_status"], "amount_paid": format_cents(row["amount_paid_cents"])},

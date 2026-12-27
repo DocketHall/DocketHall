@@ -24,9 +24,10 @@ from psycopg.types.json import Jsonb
 
 from ...dates import iso_date, date_text, require_order
 from ... import mail
+from ...ask_first import ask_first, counted
 from ...audit import record_audit
 from ...db import pool
-from ...money import format_dollars, read_cents
+from ...money import format_cents, format_dollars, read_cents
 from ...payable import LateFeeRule
 from ...payments import _BILL_COLS, online_pay_base, render_utility_batch_pdf, row_to_bill, late_fees
 from ...pdf_accessibility.status import other_format_html
@@ -249,7 +250,18 @@ def _insert_statement(conn: Conn, customer: _Customer, charges: _Charges, statem
 
 def _carry_forward_on_account(conn: Conn, account: dict, bill: Row, meter_rows: list[dict]) -> None:
     """Close the account's earlier statements, and keep the new balance and reading for the next one."""
-    roll_over_earlier_statements(conn, bill["account_number"], bill["id"])
+    replaced = roll_over_earlier_statements(conn, bill["account_number"], bill["id"])
+    if replaced:
+        ask_first(
+            "replace_statement",
+            f"Replace {' and '.join(sorted(replaced))} with a new statement?",
+            because=[
+                f"Account {bill['account_number']} has not paid all of it. The new statement of "
+                f"{format_cents(bill['amount_due_cents'])} carries that balance.",
+                "The old statement cannot be opened again.",
+            ],
+            button="Create statement",
+        )
     last = meter_rows[-1] if meter_rows else {}
     queries.update_account(conn, account["id"], {
         "last_read_date": last.get("cur_date") or account["last_read_date"],
@@ -323,6 +335,13 @@ def release_statements(batch_id: str, bill_id: int | None, username: str) -> dic
             raise HTTPException(
                 status_code=409, detail="Outgoing email is not set up, so nobody was emailed. An administrator can set it up under Email & Integrations."
             )
+        if len(rows) > 1:
+            ask_first(
+                "email_statements",
+                f"Email {counted(len(rows), 'customer')} that their statement is ready?",
+                because=f"These are the statements of batch {batch_id} that nobody was emailed about yet. An email cannot be taken back.",
+                button="Email customers",
+            )
         emailed = sum(
             email_new_bill(
                 conn, email=r["payer_email"], name=r["payer_name"], bill_type="utility", reference_number=r["reference_number"],
@@ -364,26 +383,9 @@ def late_fee_rule(conn: Conn) -> LateFeeRule:
     )
 
 
-def apply_utility_late_fees(*, send_emails: bool, dry_run: bool = False, user: dict) -> dict:
+def apply_utility_late_fees(*, send_emails: bool, user: dict) -> dict:
     """Charge the city's late fee on overdue utility bills. The emails are saved with the fees."""
-    deferred_emails: list[late_fees.LateFeeEmail] = []
-    preview: dict | None = {} if dry_run else None
     with pool.connection() as conn, conn.transaction():
-        mode = row_to_settings(queries.billing_settings(conn)).get("late_fee_mode", "percent")
-        rule = late_fee_rule(conn)
-        applied = late_fees.apply_late_fees_impl(
-            conn,
-            flat_cents=rule.flat_cents,
-            pct=rule.percent,
-            grace_days=rule.grace_days,
-            send_emails=send_emails,
-            actor=user["username"],
-            allowed_bill_types={"utility"},
-            deferred_emails=deferred_emails,
-            combine=rule.combine,
-            preview=preview,
+        return late_fees.charge_now(
+            conn, "utility", late_fee_rule(conn), label="utility", send_emails=send_emails, username=user["username"],
         )
-        emailed = late_fees.send_late_fee_emails(conn, deferred_emails)
-    if preview is not None:
-        return {"dry_run": True, "mode": mode, **preview}
-    return {"applied": applied, "emailed": emailed, "mode": mode, "late_penalty_pct": rule.percent, "late_fee_flat": rule.flat_cents / 100.0}

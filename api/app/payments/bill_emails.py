@@ -22,6 +22,7 @@ from ..money import format_cents
 from ..rows import Conn, Row
 from ..registry import is_feature_enabled, is_public_card_enabled
 from ..site_settings.contact import city_hall
+from ..told import was_told
 from .bill_access import lookup_hint, pay_link
 from .bill_status import unpaid_cents
 
@@ -85,19 +86,25 @@ def email_new_bill(
     ))
 
 
-def email_waived(conn: Conn, bill: Row) -> None:
-    """Tell the payer that they no longer owe a bill. Nothing is sent about one they were never told of."""
+def told_when_waived(bill: Row) -> list[str]:
+    """The payer's address, "" when it is missing. Nobody while the customer has not been told of the bill at all."""
+    return [] if bill["notice_held"] else [bill["payer_email"] or ""]
+
+
+def email_waived(conn: Conn, bill: Row) -> str:
+    """Tell the payer that they no longer owe a bill, and answer whether they were told. "" when nobody has to hear of it."""
     owed = unpaid_cents(bill)
-    if not bill["payer_email"] or bill["notice_held"] or owed <= 0:
-        return
+    if bill["notice_held"] or owed <= 0:
+        return ""
+    [email] = told_when_waived(bill)
     ref, about = bill["reference_number"], f" for {bill['description']}" if bill["description"] else ""
     citation = bill["bill_type"] == "citation"
-    mail.send_direct_email(
-        [bill["payer_email"]],
+    return was_told(email, mail.send_direct_email(
+        [email],
         f"[DocketHall] {_SUBJECTS[bill['bill_type']]} waived — {ref}",
         f"Hello {bill['payer_name'] or 'Resident'},\n\n"
         f"The city has waived {'citation' if citation else 'bill'} {ref}{about}. "
         f"You no longer owe the {format_cents(owed)} that was left to pay.\n\n"
         f"Questions? Contact {city_hall(conn)}.",
         conn=conn,
-    )
+    ))

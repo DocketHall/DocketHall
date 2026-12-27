@@ -54,6 +54,7 @@ A rule is written once, on the server where that is possible, and everything els
 | Who may decide on an as-built drawing, and what can be renewed | the server sends `as_built_deciders` (`permits/reviewers.py`) and `renewable` with the permit |
 | A contractor's license number is used once | `unused_license_number` in `api/app/modules/permits/contractor_changes.py` |
 | When a certificate needs a reason, and asking for it | `api/app/modules/permits/certificate_rule.py` |
+| The question before a bill or fee is marked paid or waived | `ask_to_mark_paid` and `ask_to_waive` in `api/app/payment_receipts.py`; for late fees `_ask_to_charge` in `api/app/payments/late_fees.py` |
 | What a permit charges, received and still asks for | `permit_fee_totals` in `api/app/modules/permits/fees.py` |
 | What a bill still asks for, and which statuses are open | `api/app/payments/bill_status.py` |
 | What a permit, a renewal or a renewal bill costs today | `catalog_price` in `api/app/modules/permits/value_fees.py`; one bill or one application asks for it, `renewal_bills.py` |

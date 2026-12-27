@@ -5,6 +5,7 @@ import pytest
 
 from tests.support.payments import make_bill, ok, sql
 from tests.support.permits import pdf_text
+from tests.support.questions import agree
 
 SITE = "https://city.example"
 TWO_CHARGES = [{"label": "Overnight parking", "amount": "$60.00"}, {"label": "Posting fee", "amount": "$5.00"}]
@@ -25,7 +26,7 @@ def bill(admin, **over) -> dict:
 
 
 def patch(admin, made, **changes) -> dict:
-    return ok(admin.patch(f"/api/payments/bills/{made['id']}", json=changes))
+    return ok(agree(admin, "PATCH", f"/api/payments/bills/{made['id']}", json=changes))
 
 
 def contest(anon, made, **contact):

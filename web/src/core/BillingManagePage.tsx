@@ -63,7 +63,7 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
   const draft = useCreateBill({ ledger, setTab, loadBills });
   const tools = useBillTools({ ledger, loadBills });
   const payment = useRecordPayment(loadBills);
-  const { confirmDialog, handleReopen, handleSetStatus, handleDelete } = useBillActions(loadBills);
+  const { handleReopen, handleSetStatus, handleDelete } = useBillActions(loadBills);
 
   useEffect(() => {
     const onAiAction = () => {
@@ -120,7 +120,6 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
       )}
 
       {payment.paymentBill && <RecordPaymentDialog payment={payment} />}
-      {confirmDialog}
       </div>
     </section>
   );

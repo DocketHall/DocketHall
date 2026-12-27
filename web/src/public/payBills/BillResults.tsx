@@ -19,7 +19,7 @@ import React from 'react';
 import DataTable from '../../core/DataTable.jsx';
 import { formatDateOnly } from '../../core/api.js';
 import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
-import { BILL_STATUS_LABELS, billDocumentTitle, remainingCents } from '../../core/billPayments.js';
+import { BILL_STATUS_LABELS, billDocumentTitle, billPagePath, remainingCents } from '../../core/billPayments.js';
 import { formatCents } from '../../core/money.js';
 import BillActions from './BillActions.jsx';
 import type { BillActionsShared } from './BillActions.jsx';
@@ -88,7 +88,7 @@ export default function BillResults({ results, citationsOnly = false, searched, 
   // One button for the whole list: on every row it outweighed Pay Online.
   const documents = results.map((b) => {
     const title = billDocumentTitle(b.payment_status, b.reference_number);
-    return { label: title, title, url: `/pay?ref=${encodeURIComponent(b.reference_number)}`, sourceType: '', sourceId: null };
+    return { label: title, title, url: billPagePath(b.reference_number), sourceType: '', sourceId: null };
   });
   return (
     <>

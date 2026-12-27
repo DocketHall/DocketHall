@@ -139,9 +139,9 @@ describe('BlogManagePage', () => {
     fireEvent.change(screen.getByLabelText('Post Title (required)'), { target: { value: 'Parade' } });
     mockApi.mockRejectedValueOnce(new NotConfirmed());
     fireEvent.click(screen.getByRole('button', { name: 'Save & Publish Post' }));
-    expect(await screen.findByText('Cancelled. Nothing was changed.')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save & Publish Post' })).toBeEnabled());
     expect(screen.getByLabelText('Post Title (required)')).toHaveValue('Parade');
+    expect(screen.queryByText(/Nothing was changed/)).toBeNull();
   });
 
   it('closes the editor of a post that is deleted', async () => {

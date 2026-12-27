@@ -39,7 +39,6 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 async function sent() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Continue to payment' }));
   const call = () => fetch.mock.calls.find(([url]) => url === '/api/payments/checkout');
   await waitFor(() => expect(call()).toBeTruthy());
   return JSON.parse(call()[1].body);
@@ -72,18 +71,6 @@ it('a bill found by its account is paid with that account', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Pay Online for bill UTIL-1' }));
   expect(await sent()).toMatchObject({ reference_number: 'UTIL-1', verify: 'A-1' });
-});
-
-it('nothing is paid until the amount is confirmed', async () => {
-  answers['/api/payments/bills/public-lookup'] = [BILL];
-  render(<><ConfirmDialogHost /><PayBillsPublicTab /></>);
-  fireEvent.change(screen.getByLabelText(/Account # or Reference/), { target: { value: 'UTIL-1' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Pay Online for bill UTIL-1' }));
-  expect(await screen.findByRole('dialog')).toHaveTextContent('pay $100.00 for bill UTIL-1');
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(fetch.mock.calls.some(([url]) => url === '/api/payments/checkout')).toBe(false);
 });
 
 it('a program is paid with its registration number', async () => {

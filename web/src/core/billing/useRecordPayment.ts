@@ -20,6 +20,7 @@ import type { FormEvent } from 'react';
 import type { BillRecord } from '../componentTypes.js';
 import { api } from '../api.js';
 import { amountToCents, remainingCents } from '../billPayments.js';
+import { withTold } from '../mailStatus.js';
 import { centsToAmount } from '../money.js';
 import { useToast } from '../toast.jsx';
 
@@ -69,9 +70,11 @@ export function useRecordPayment(loadBills: () => unknown) {
             payment_method: payMethod,
             payment_ref: payRef.trim(),
           };
-      await api(endpoint, { method: 'POST', body: payload });
+      const saved = await api<BillRecord>(endpoint, { method: 'POST', body: payload });
       showToast(
-        `${isRefund ? 'Recorded refund' : 'Recorded payment'} on ${paymentBill.reference_number}`,
+        isRefund
+          ? `Recorded refund on ${paymentBill.reference_number}`
+          : withTold(`Recorded payment on ${paymentBill.reference_number}`, saved),
         'ok',
       );
       setPaymentBill(null);

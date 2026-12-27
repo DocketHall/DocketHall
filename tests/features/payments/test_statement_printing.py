@@ -7,6 +7,7 @@ import pytest
 from pypdf import PdfReader
 
 from tests.support.payments import make_account, ok, sql
+from tests.support.questions import agree
 
 PAY_PAGE = "http://testserver"
 
@@ -21,7 +22,7 @@ def _packed(text: str) -> str:
 
 def _statement(admin, **over):
     made = make_account(admin)
-    return ok(admin.post("/api/utilities/generate-bill", json={
+    return ok(agree(admin, "POST", "/api/utilities/generate-bill", json={
         "account_id": made["id"], "billing_date": "2027-03-25", "due_date": "2027-04-25",
         "service_period_from": "2027-01-01", "service_period_to": "2027-03-20",
         "meter_readings": [{"meter_id": "M-1", "prev_date": "2027-01-02", "cur_date": "2027-03-19", "prev_read": 1, "cur_read": 9}],

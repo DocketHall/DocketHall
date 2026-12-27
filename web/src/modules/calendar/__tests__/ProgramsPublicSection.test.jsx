@@ -79,8 +79,6 @@ describe('ProgramsPublicSection', () => {
     render(<><ConfirmDialogHost /><ProgramsPublicSection stripeEnabled /></>);
     await register();
     fireEvent.click(await screen.findByRole('button', { name: 'Pay Registration Fee ($25.00)' }));
-    expect(await screen.findByRole('dialog')).toHaveTextContent('pay $25.00 for program registration REG-2030-0001');
-    fireEvent.click(await screen.findByRole('button', { name: 'Continue to payment' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not start checkout');
     expect(JSON.parse(calls.find((c) => c.key === CHECKOUT).body)).toEqual({
       item_type: 'program_registration', item_id: 31, reference_number: 'REG-2030-0001',
