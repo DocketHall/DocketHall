@@ -93,6 +93,7 @@ export default function DialogShell({
       style={style}
       onSubmit={(e) => e.stopPropagation()}
       onKeyDownCapture={skipSecondEnter}
+      onInputCapture={() => { openedAt.current = -Infinity; }}
       onMouseDownCapture={skipSecondClick}
       onClickCapture={skipSecondClick}
       onMouseDown={(e) => {
