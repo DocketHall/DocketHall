@@ -12,6 +12,7 @@ import { setReauthHandler } from './api.js';
 import type { ApiError } from './http.js';
 import DialogShell from './DialogShell.jsx';
 import BusyButton from './BusyButton.jsx';
+import MicrosoftLogo from './MicrosoftLogo.jsx';
 
 /**
  * Mounted once at app root. Sensitive endpoints refuse sessions whose password was not
@@ -45,22 +46,24 @@ function MicrosoftConfirm({ onConfirmed }: { onConfirmed: () => void }) {
   }
 
   return (
-    <div>
-      <p className="muted">
-        Sign in with Microsoft?{' '}
+    <div className="gap-above">
+      <p className="muted flush-bottom">Sign in with Microsoft?</p>
+      <div className="gap-above-sm">
         <a
           href={CONFIRM_IN_NEW_TAB}
           target="_blank"
           rel="noopener"
+          className="btn"
           onClick={() => {
             const asked = signedInAs();
             asked.catch(notNeeded('the password confirms too'));
             setAccount(asked);
           }}
         >
-          Confirm with Microsoft 365 (opens in new tab)
+          <MicrosoftLogo />
+          <span>Confirm with Microsoft 365 (opens in new tab)</span>
         </a>
-      </p>
+      </div>
       <div role="status">
         {account && <p>When Microsoft 365 has confirmed you in the other tab, come back here and select Continue.</p>}
       </div>
