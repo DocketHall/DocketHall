@@ -19,7 +19,7 @@ import React, { useCallback, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api, formatDate } from './api.js';
 import DataTable from './DataTable.jsx';
-import { paidItemLabel, postPayment } from './billPayments.js';
+import { paidItemLabel } from './billPayments.js';
 import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
 import RequiredMark from './RequiredMark.jsx';
@@ -61,12 +61,14 @@ export default function UnappliedPaymentsCard({ onResolved }: { onResolved?: () 
     setSaving(true);
     setError('');
     try {
-      const done = await postPayment(`/api/payments/unapplied/${resolving?.id}/resolve`, {
-        action: form.action,
-        note: form.note.trim(),
-        ...(form.action === 'apply_to_bill' ? { reference_number: form.reference_number.trim() } : {}),
+      await api(`/api/payments/unapplied/${resolving?.id}/resolve`, {
+        method: 'POST',
+        body: {
+          action: form.action,
+          note: form.note.trim(),
+          ...(form.action === 'apply_to_bill' ? { reference_number: form.reference_number.trim() } : {}),
+        },
       });
-      if (!done) return;
       showToast('Payment resolved', 'ok');
       setResolving(null);
       await load();

@@ -35,7 +35,7 @@ from ..civic_time import city_today
 from ..db import pool
 from ..field_errors import field_error
 from ..money import format_cents, parse_fee_cents, read_cents
-from ..payment_receipts import bill_name, email_payment_receipt
+from ..payment_receipts import ask_about_overpayment, bill_name, email_payment_receipt
 from .bill_access import (
     ALL_BILL_TYPES as ALL_BILL_TYPES,
     bill_types_allowed_for,
@@ -414,7 +414,6 @@ class RecordPaymentIn(BaseModel):
     payment_amount: str = Field(..., max_length=32)
     payment_method: str = Field(default="check", max_length=64)
     payment_ref: str = Field(default="", max_length=128)
-    allow_overpayment: bool = False
 
 
 @payment_router.get("/bills/{bill_id}/transactions")
@@ -461,9 +460,11 @@ def apply_bill_payment(
     actor_username: str,
     *,
     notes: str = "",
-    allow_overpayment: bool = False,
 ) -> Row | None:
-    """Record a bill payment with partial-payment status, ledger transaction, utility sync, and audit."""
+    """Record a bill payment with partial-payment status, ledger transaction, utility sync, and audit.
+
+    Asks first when it is more than the bill needs.
+    """
     lock_utility_accounts(conn, bill_id=bill_id)
     r = conn.execute(
         sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s FOR UPDATE").format(sql.SQL(_BILL_COLS)),
@@ -477,14 +478,8 @@ def apply_bill_payment(
     due_cents = r["amount_due_cents"] or 0
     prev_paid = r["amount_paid_cents"] or 0
     remaining = max(0, due_cents - prev_paid)
-    if due_cents > 0 and pay_cents > remaining and not allow_overpayment:
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                f"A payment of ${pay_cents / 100:,.2f} is more than the ${remaining / 100:,.2f} still owed on this bill. "
-                "Confirm the overpayment to record it."
-            ),
-        )
+    if due_cents > 0:
+        ask_about_overpayment(r["reference_number"], pay_cents, remaining)
     new_paid = prev_paid + pay_cents
     next_status = "paid" if (due_cents > 0 and new_paid >= due_cents) else "partial"
     row = returned_row(conn.execute(
@@ -534,7 +529,7 @@ def record_partial_or_full_payment(
             raise HTTPException(status_code=404, detail="Bill not found")
         require_bill_type_permission(user, brow[0])
         row = apply_bill_payment(
-            conn, bill_id, pay_cents, method, ref, user["username"], allow_overpayment=body.allow_overpayment
+            conn, bill_id, pay_cents, method, ref, user["username"]
         )
         if not row:
             raise HTTPException(status_code=404, detail="Bill not found")

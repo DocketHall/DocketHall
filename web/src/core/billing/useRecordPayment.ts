@@ -18,7 +18,8 @@
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import type { BillRecord } from '../componentTypes.js';
-import { amountToCents, centsToAmount, postPayment, remainingCents } from '../billPayments.js';
+import { api } from '../api.js';
+import { amountToCents, centsToAmount, remainingCents } from '../billPayments.js';
 import { useToast } from '../toast.jsx';
 
 /** The record-payment and refund dialog; `paymentBill` is the bill it is open for. */
@@ -67,7 +68,7 @@ export function useRecordPayment(loadBills: () => unknown) {
             payment_method: payMethod,
             payment_ref: payRef.trim(),
           };
-      if (!(await postPayment(endpoint, payload))) return;
+      await api(endpoint, { method: 'POST', body: payload });
       showToast(
         `${isRefund ? 'Recorded refund' : 'Recorded payment'} on ${paymentBill.reference_number}`,
         'ok',

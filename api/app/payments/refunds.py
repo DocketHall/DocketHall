@@ -210,7 +210,6 @@ class ResolveUnappliedIn(BaseModel):
     action: Literal["apply_to_bill", "refunded", "other"]
     reference_number: str = Field(default="", max_length=64)
     note: str = Field(default="", max_length=500)
-    allow_overpayment: bool = False
 
 
 @router.post("/unapplied/{payment_id}/resolve", response_model=OkOut, response_model_exclude_unset=True)
@@ -241,7 +240,7 @@ def resolve_unapplied_payment(
                 raise HTTPException(status_code=404, detail="No bill has that reference number")
             require_bill_type_permission(user, bill["bill_type"])
             credited = apply_bill_payment(
-                conn, bill["id"], held["amount_cents"], "stripe", held["session_id"], user["username"], allow_overpayment=body.allow_overpayment
+                conn, bill["id"], held["amount_cents"], "stripe", held["session_id"], user["username"]
             )
             if not credited:  # deleted at the same moment
                 raise HTTPException(status_code=404, detail="No bill has that reference number")

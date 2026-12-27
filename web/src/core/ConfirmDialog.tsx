@@ -18,6 +18,8 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import ModalDialog from './ModalDialog.jsx';
+import { setQuestionHandler } from './http.js';
+import type { ServerQuestion } from './http.js';
 
 interface ConfirmOptions {
   title?: string;
@@ -31,6 +33,8 @@ interface ConfirmOptions {
   promptPlaceholder?: string;
   /** A blank answer is not accepted: the browser says so and the dialog stays open. */
   promptRequired?: boolean;
+  promptMinLength?: number;
+  promptMaxLength?: number;
 }
 
 /** True or false, or 'extra' for the third button. */
@@ -68,6 +72,8 @@ function ConfirmDialog({
   promptDefault = '',
   promptPlaceholder = '',
   promptRequired = false,
+  promptMinLength,
+  promptMaxLength,
   onConfirm,
   onExtra,
   onCancel,
@@ -82,8 +88,15 @@ function ConfirmDialog({
   const isPrompt = Boolean(promptLabel);
   // VoiceOver never reads a dialog's own description, so the control that gets the focus carries the message.
   const describedBy = message ? descId : undefined;
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    // The browser counts spaces, and the server does not.
+    const box = e.currentTarget.querySelector('input');
+    if (box && promptMinLength && value.trim().length < promptMinLength) {
+      box.setCustomValidity(`Write at least ${promptMinLength} characters.`);
+      box.reportValidity();
+      return;
+    }
     onConfirm(isPrompt ? value : true);
   };
 
@@ -96,9 +109,9 @@ function ConfirmDialog({
       <div className="modal-card sm">
         <div className="modal-header"><h2 id={titleId}>{title}</h2></div>
         {message && (
-          <p id={descId} className="gap-below flush-top">
+          <div id={descId} className="gap-below flush-top">
             {message}
-          </p>
+          </div>
         )}
         <form onSubmit={handleSubmit}>
           {isPrompt && (
@@ -112,7 +125,8 @@ function ConfirmDialog({
                 placeholder={promptPlaceholder}
                 required={promptRequired}
                 pattern={promptRequired ? '.*\\S.*' : undefined}
-                onChange={(e) => setValue(e.target.value)}
+                maxLength={promptMaxLength}
+                onChange={(e) => { e.target.setCustomValidity(''); setValue(e.target.value); }}
               />
             </div>
           )}
@@ -153,6 +167,8 @@ export function useConfirmDialog() {
         promptDefault: options.promptDefault || '',
         promptPlaceholder: options.promptPlaceholder || '',
         promptRequired: Boolean(options.promptRequired),
+        promptMinLength: options.promptMinLength,
+        promptMaxLength: options.promptMaxLength,
       });
     });
   }, []);
@@ -181,15 +197,39 @@ export function useConfirmDialog() {
   return { askConfirm, confirmDialog: dialog };
 }
 
+/** The server's question as this dialog shows it. Every reason is asked for, and refused, in the same words. */
+function serverQuestionOptions(q: ServerQuestion): ConfirmOptions {
+  return {
+    title: q.title,
+    message: q.because.length > 1 ? <ul>{q.because.map((line) => <li key={line}>{line}</li>)}</ul> : q.because[0],
+    confirmLabel: q.button,
+    danger: q.danger,
+    ...(q.reason && {
+      promptLabel: `${q.reason} (at least ${q.min_reason} characters, kept in the log)`,
+      promptRequired: true,
+      promptMinLength: q.min_reason,
+      promptMaxLength: q.max_reason,
+    }),
+  };
+}
+
 /**
  * Mounted once at app root (inside ToastProvider) so confirmAction() always renders
  * an accessible modal dialog with focus trapping, Escape handling, and focus restoration.
+ * It also shows what the server asks before it goes on (see `ask_first.py`).
  */
 export function ConfirmDialogHost() {
   const { askConfirm, confirmDialog } = useConfirmDialog();
   useEffect(() => {
     _hostHandler = askConfirm;
+    const ask = askConfirm as (options: ConfirmOptions) => Promise<ConfirmResult>;
+    const unregister = setQuestionHandler(async (question) => {
+      const answer = await ask(serverQuestionOptions(question));
+      if (answer === null || answer === false) return null;
+      return typeof answer === 'string' ? answer.trim() : '';
+    });
     return () => {
+      unregister();
       if (_hostHandler === askConfirm) _hostHandler = null;
     };
   }, [askConfirm]);

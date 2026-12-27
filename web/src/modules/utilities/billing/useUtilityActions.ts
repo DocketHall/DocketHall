@@ -10,7 +10,7 @@
 import { useState } from 'react';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
-import { confirmPayment, postPayment, remainingCents } from '../../../core/billPayments.js';
+import { confirmPayment, remainingCents } from '../../../core/billPayments.js';
 import { formatCents } from '../../../core/money.js';
 import { validationError } from '../../../core/http.js';
 import { changedFields } from '../../../core/formFields.js';
@@ -169,12 +169,10 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
     if (!paymentBill) return;
     setRecordingPayment(true);
     try {
-      const recorded = await postPayment(`/api/payments/bills/${paymentBill.id}/record-payment`, {
-        payment_amount: payAmount.trim(),
-        payment_method: payMethod,
-        payment_ref: payRef,
+      await api(`/api/payments/bills/${paymentBill.id}/record-payment`, {
+        method: 'POST',
+        body: { payment_amount: payAmount.trim(), payment_method: payMethod, payment_ref: payRef },
       });
-      if (!recorded) return;
       showToast(`Recorded payment on ${paymentBill.reference_number}`, 'ok');
       setPaymentBill(null);
       setPayAmount('');

@@ -27,6 +27,7 @@ from datetime import date, timedelta
 import pytest
 from app import stripe_api
 from app.db import pool
+from tests.support.questions import agree
 from tests.support.payments import post_bill, sql
 
 
@@ -154,7 +155,7 @@ def test_overpayment_needs_confirmation(admin_client):
     refused = admin_client.post(url, json={"payment_amount": "100"})
     assert refused.status_code == 409
     assert "$60.00" in refused.json()["detail"]
-    ok = admin_client.post(url, json={"payment_amount": "100", "allow_overpayment": True})
+    ok = agree(admin_client, "POST", url, json={"payment_amount": "100"})
     assert (ok.json()["payment_status"], ok.json()["amount_paid"]) == ("paid", "$140.00")
 
 
@@ -222,7 +223,7 @@ def test_full_refund_reopens_the_debt_unless_staff_cancel_it(admin_client):
 
 def test_returning_an_overpayment_leaves_the_bill_paid(admin_client):
     url = f"/api/payments/bills/{_create_bill(admin_client)['id']}"
-    admin_client.post(f"{url}/record-payment", json={"payment_amount": "120", "allow_overpayment": True})
+    agree(admin_client, "POST", f"{url}/record-payment", json={"payment_amount": "120"})
     returned = admin_client.post(f"{url}/refund", json={"refund_amount": "20"}).json()
     assert (returned["payment_status"], returned["amount_paid"]) == ("paid", "$100.00")
 
@@ -264,7 +265,7 @@ def test_a_refund_of_a_bill_that_does_not_exist_is_refused(admin_client):
 def test_reopening_voids_the_last_payment_and_not_a_later_refund(admin_client):
     bill = _create_bill(admin_client)
     url = f"/api/payments/bills/{bill['id']}"
-    admin_client.post(f"{url}/record-payment", json={"payment_amount": "120", "allow_overpayment": True})
+    agree(admin_client, "POST", f"{url}/record-payment", json={"payment_amount": "120"})
     admin_client.post(f"{url}/refund", json={"refund_amount": "20"})
     reopened = admin_client.post(f"{url}/reopen", json={"reason": "Wrong bill"})
     assert reopened.status_code == 200, reopened.text
@@ -287,8 +288,8 @@ def test_a_change_that_moves_no_money_leaves_the_account_as_it_was(admin_client)
     assert touched() == before
 
 
-def _pay(client, bill, amount, **over):
-    res = client.post(f"/api/payments/bills/{bill['id']}/record-payment", json={"payment_amount": amount, **over})
+def _pay(client, bill, amount):
+    res = agree(client, "POST", f"/api/payments/bills/{bill['id']}/record-payment", json={"payment_amount": amount})
     assert res.status_code == 200, res.text
 
 
@@ -339,7 +340,7 @@ def test_a_bill_that_earlier_payments_still_cover_is_not_reopened(admin_client):
     _pay(admin_client, bill, "60")
     res = admin_client.patch(f"/api/payments/bills/{bill['id']}", json={"amount_due": "50"})
     assert res.status_code == 200, res.text
-    _pay(admin_client, bill, "10", allow_overpayment=True)
+    _pay(admin_client, bill, "10")
     refused = _reopen(admin_client, bill)
     assert refused.status_code == 409 and "Earlier payments" in refused.json()["detail"], refused.text
 

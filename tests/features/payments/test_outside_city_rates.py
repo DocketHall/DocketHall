@@ -16,6 +16,7 @@
 
 import pytest
 
+from tests.support.questions import agree
 from tests.support.backup import download_archive, restore
 from tests.support.payments import account, clerk, make_account, ok, sql, upload
 
@@ -144,7 +145,7 @@ def test_the_side_stays_with_the_property_when_the_customer_changes(admin_client
 
     make_account(admin_client, "W-2", service_address="2 Rural Rd", outside_city=outside)
     waiting = make_account(admin_client, "W-3", service_address="2 Rural Rd", status="pending")
-    approved = ok(admin_client.post(f"{ACCOUNTS}/{waiting['id']}/approve", params={"confirm_close_existing": True}))
+    approved = ok(agree(admin_client, "POST", f"{ACCOUNTS}/{waiting['id']}/approve"))
     assert approved["outside_city"] is outside
     assert audited("utilities.approve_account")[0].endswith("; now outside the city") is outside
 

@@ -1,0 +1,114 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""The one way the server asks "are you sure?" before it goes on.
+
+A rule that lets somebody go ahead only once they know what will happen calls `ask_first`. The request is refused
+with the question, nothing is saved, and the web app (`web/src/core/http.ts`) shows it and sends the same request
+again with the answer. So the server alone decides when to ask, and no screen has to know the rule.
+
+An answer counts only for the question as it was shown. When the facts change in between (5 subscribers are now
+50), the question reads differently and is asked again.
+"""
+
+import hashlib
+import json
+from collections.abc import Sequence
+from contextvars import ContextVar
+from typing import Any
+from urllib.parse import unquote
+
+from fastapi import HTTPException
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+HEADER = "x-confirmed"
+
+# A reason is kept in a log for others to read, so "ok" is not one.
+MIN_REASON = 8
+MAX_REASON = 500
+_MAX_ANSWERS = 10
+
+_Answers = dict[str, dict[str, str]]
+_answers: ContextVar[_Answers | None] = ContextVar("confirmed_answers", default=None)
+
+
+class AskFirst(HTTPException):
+    """Not refused for good: the person has to answer `question` first."""
+
+    def __init__(self, question: dict[str, Any], text: str):
+        # `detail` stays plain text for the assistant, the logs and other programs that call the API.
+        super().__init__(status_code=409, detail=text)
+        self.question = question
+
+
+def ask_first(
+    key: str,
+    title: str,
+    *,
+    because: str | Sequence[str] = "",
+    button: str,
+    danger: bool = False,
+    reason: str = "",
+) -> str:
+    """Go on only when the person who sent this request has agreed to exactly this. Answers their reason, or "".
+
+    `title` is the question and names the record. `because` is what will happen, or the list of what stands in the
+    way. `button` says what is done, never "OK". With `reason`, the label of the box, they must write why.
+    Check first that they may do this at all: this does not.
+    """
+    lines = [because] if isinstance(because, str) else list(because)
+    lines = [line for line in lines if line]
+    seen = hashlib.sha256(json.dumps([key, title, lines]).encode()).hexdigest()[:16]
+    given = (_answers.get() or {}).get(key) or {}
+    why = given.get("reason", "").strip()
+    if given.get("seen") == seen and (not reason or MIN_REASON <= len(why) <= MAX_REASON):
+        return why if reason else ""
+    question = {
+        "key": key, "seen": seen, "title": title, "because": lines, "button": button, "danger": danger,
+        "reason": reason, "min_reason": MIN_REASON, "max_reason": MAX_REASON,
+    }
+    raise AskFirst(question, " ".join([title, *lines]))
+
+
+def read_answers(header: str) -> _Answers:
+    """The answers a request carries. Anything malformed counts as no answer, so the question is asked again."""
+    try:
+        sent = json.loads(unquote(header)) if header else {}
+    except ValueError:
+        return {}
+    if not isinstance(sent, dict) or len(sent) > _MAX_ANSWERS:
+        return {}
+    return {
+        key: {name: text for name, text in answer.items() if isinstance(text, str)}
+        for key, answer in sent.items() if isinstance(answer, dict)
+    }
+
+
+class AnswersMiddleware:
+    """Keeps the answers a request carries where `ask_first` finds them, for that request only."""
+
+    def __init__(self, app: ASGIApp):
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        header = next((value.decode("latin-1") for name, value in scope["headers"] if name == HEADER.encode()), "")
+        token = _answers.set(read_answers(header))
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            _answers.reset(token)

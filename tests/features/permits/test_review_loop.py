@@ -4,6 +4,7 @@ import uuid
 
 import pytest
 
+from tests.support.questions import agree
 from tests.support.payments import sql
 from tests.support.pdf_files import small_pdf
 
@@ -266,7 +267,7 @@ def test_payment_alone_does_not_issue_a_permit_with_missing_documents(admin_clie
     assert (paid["status"], paid["payment_status"]) == ("submitted", "paid")
     [missing] = paid["missing_documents"]
     assert [missing in e["note"] for e in paid["activity_log"] if e["action"] == "Auto-Issue Held"] == [True]
-    _ok(admin_client.post(f"/api/permits/{permit['id']}/fees", json={**pay, "amount_dollars": 1, "allow_overpayment": True}))
+    _ok(agree(admin_client, "POST", f"/api/permits/{permit['id']}/fees", json={**pay, "amount_dollars": 1}))
     [mail] = [m for m in sent if "documents needed" in m["subject"]]
     assert mail["to"] == ["pat@example.com"] and missing in mail["body"]
 

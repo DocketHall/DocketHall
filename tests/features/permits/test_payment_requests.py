@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import pytest
 
+from tests.support.questions import agree
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import catch_mail
 
@@ -144,9 +145,9 @@ def test_permit_payment_request_sent_only_when_fee_known(admin_client, monkeypat
 
         # 4. Staff records the payment -> NO payment request sent
         sent.clear()
-        paid_upd = admin_client.post(
-            f"/api/permits/{pid}/fees",
-            json={"entry_type": "payment", "description": "Check", "amount_dollars": 200.0, "allow_overpayment": True},
+        paid_upd = agree(
+            admin_client, "POST", f"/api/permits/{pid}/fees",
+            json={"entry_type": "payment", "description": "Check", "amount_dollars": 200.0},
         )
         assert paid_upd.status_code == 201, paid_upd.text
         assert paid_upd.json()["payment_status"] == "paid"

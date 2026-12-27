@@ -3,6 +3,7 @@
 import pytest
 
 from app import stripe_api
+from tests.support.questions import agree
 from tests.support.payments import WEBHOOK_SECRET, account, days_ago, deliver, event, make_account, make_bill, ok
 
 BILLS = "/api/payments/bills"
@@ -46,7 +47,7 @@ def test_payments_and_refunds(admin_client, bill, owed):
 
 
 def test_a_payment_of_more_than_the_bill_takes_off_only_the_bill(admin_client, bill, owed):
-    ok(admin_client.post(f"{bill[0]}/record-payment", json={"payment_amount": "130", "allow_overpayment": True}))
+    ok(agree(admin_client, "POST", f"{bill[0]}/record-payment", json={"payment_amount": "130"}))
     assert owed() == 0
 
 

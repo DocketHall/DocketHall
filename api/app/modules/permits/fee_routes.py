@@ -27,7 +27,7 @@ from ...civic_time import city_timezone, city_today
 from ...db import pool
 from ...field_errors import field_error
 from ...money import exact, round_dollars
-from ...payment_receipts import email_payment_receipt
+from ...payment_receipts import ask_about_overpayment, email_payment_receipt
 from .models import FEE_CATEGORIES, FEE_ENTRY_TYPES, FEE_ITEM_STATUSES, FeeEntryIn, FeeEntryPatch
 from .fees import (
     PLAN_REVIEW_PCT,
@@ -122,17 +122,10 @@ def _paid_cents(amount_paid_dollars: float | None) -> int:
     return cents
 
 
-def _refuse_unconfirmed_overpayment(conn: Conn, permit_id: int, cents: int) -> None:
-    summary = get_permit_or_404(conn, permit_id)["fee_summary"]
-    balance = summary["balance_due_cents"] + summary["not_collected_cents"]
-    if cents > balance:
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                f"A payment of ${cents / 100:,.2f} is more than the ${balance / 100:,.2f} still owed on this permit. "
-                "Confirm the overpayment to record it."
-            ),
-        )
+def _ask_about_overpayment(conn: Conn, permit_id: int, cents: int) -> None:
+    permit = get_permit_or_404(conn, permit_id)
+    summary = permit["fee_summary"]
+    ask_about_overpayment(f"permit {permit['permit_number']}", cents, summary["balance_due_cents"] + summary["not_collected_cents"])
 
 
 def _insert_entry(conn: Conn, permit_id: int, entry: _NewEntry, body: FeeEntryIn, username: str) -> int:
@@ -257,8 +250,8 @@ def record_fee_entry(
         _lock_mutable_permit(conn, permit_id, settles=etype in _SETTLING_ENTRY_TYPES)
         if etype != "fee":
             ensure_quoted_fee_entry(conn, permit_id, user["username"])
-        if etype == "payment" and not body.allow_overpayment:
-            _refuse_unconfirmed_overpayment(conn, permit_id, cents)
+        if etype == "payment":
+            _ask_about_overpayment(conn, permit_id, cents)
         if etype == "refund":
             received = get_permit_or_404(conn, permit_id)["fee_summary"]["payments_cents"]
             if cents > received:

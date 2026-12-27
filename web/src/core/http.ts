@@ -172,18 +172,79 @@ function _leaveForSignIn() {
   throw new Error('Session expired');
 }
 
+/** What the server asks before it goes on. See `ask_first.py`. */
+export interface ServerQuestion {
+  key: string;
+  /** Which wording was shown: the server asks again when it has changed. */
+  seen: string;
+  title: string;
+  because: string[];
+  button: string;
+  danger: boolean;
+  /** The label of the box for a reason, or "" when none is needed. */
+  reason: string;
+  min_reason: number;
+  max_reason: number;
+}
+
+/** Shows a question. Gives the reason ("" when none was asked for), or null when the person decides not to go on. */
+type QuestionHandler = (question: ServerQuestion) => Promise<string | null>;
+
+let _questionHandler: QuestionHandler | null = null;
+
+/** Register the dialog that shows the server's questions. Returns an unregister function. */
+export function setQuestionHandler(handler: QuestionHandler) {
+  _questionHandler = handler;
+  return () => {
+    if (_questionHandler === handler) _questionHandler = null;
+  };
+}
+
+/** The person was asked and chose not to go on. Nothing was saved, and there is nothing to report. */
+export class NotConfirmed extends ApiError {
+  constructor() {
+    super('Cancelled. Nothing was changed.', 409);
+    this.name = 'NotConfirmed';
+  }
+}
+
+async function _questionIn(r: Response): Promise<ServerQuestion | null> {
+  if (r.status !== 409 || !_questionHandler || typeof r.clone !== 'function') return null;
+  const data = await r.clone().json().catch(() => null);
+  return data?.question ?? null;
+}
+
+// Enough for every question one action can raise. A server that keeps asking must not hold the person for ever.
+const MAX_QUESTIONS = 5;
+
+/** Send, and as long as the server has a question, ask it and send again with every answer so far. */
+async function _sendWithAnswers(send: (extra: HeadersInit) => Promise<Response>): Promise<Response> {
+  const answers: Record<string, { seen: string; reason: string }> = {};
+  let r = await send({});
+  for (let asked = 0; asked < MAX_QUESTIONS; asked += 1) {
+    const question = await _questionIn(r);
+    if (!question) return r;
+    const reason = await _questionHandler!(question);  // _questionIn found it
+    if (reason === null) throw new NotConfirmed();
+    answers[question.key] = { seen: question.seen, reason };
+    r = await send({ 'X-Confirmed': encodeURIComponent(JSON.stringify(answers)) });
+  }
+  return r;
+}
+
 /**
  * Perform an authenticated raw fetch request with CSRF header, 401 session handling,
- * and a password re-confirmation prompt (then one retry) for sensitive actions.
+ * a password re-confirmation prompt (then one retry) for sensitive actions, and the server's own questions.
+ * Throws `NotConfirmed` when the person decides not to go on.
  */
 export async function apiFetch(path: string, opts: ApiOptions = {}): Promise<Response> {
   const { headers: optHeaders, skipAuthRedirect, skipReauth, ...restOpts } = opts;
   const { headers, body } = _encodeRequest(restOpts.body, optHeaders);
-  const send = () => fetch(path, { credentials: 'same-origin', ...restOpts, headers, body });
-  let r = await send();
-  if (!skipReauth && await _needsReauth(r) && await _requestReauth()) {
-    r = await send();
-  }
+  const sendOnce = (extra: HeadersInit) => fetch(path, { credentials: 'same-origin', ...restOpts, headers: { ...headers, ...extra }, body });
+  const r = await _sendWithAnswers(async (extra) => {
+    const first = await sendOnce(extra);
+    return !skipReauth && await _needsReauth(first) && await _requestReauth() ? sendOnce(extra) : first;
+  });
   if (r.status === 401 && !skipAuthRedirect && !_signInHolds) {
     _leaveForSignIn();
   }

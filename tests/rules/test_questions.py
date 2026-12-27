@@ -1,0 +1,65 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""One way to ask the person something before going on: `app/ask_first.py`, shown by `web/src/core/http.ts`."""
+
+import re
+
+from tests.support.paths import REPO
+
+APP = REPO / "api" / "app"
+WEB = REPO / "web" / "src"
+
+# A flag a screen sends to get past a refusal means that the screen has to know the rule. Shorten this list, never add to it.
+_OLD_FLAGS = {
+    ("backup/storage_admin.py", "force"),
+    ("modules/communications/notices/models.py", "confirmed_recipients"),
+    ("modules/permits/models.py", "confirm"),
+    ("modules/permits/models.py", "override_compliance"),
+    ("modules/permits/models.py", "override_gates"),
+    ("modules/permits/models.py", "override_inspections"),
+    ("modules/permits/models.py", "override_reason"),
+    ("modules/permits/models.py", "override_unpaid_balance"),
+    ("payments/bill_import_routes.py", "confirm"),
+    ("pdf_accessibility/remediate.py", "confirm_withdrawal"),
+}
+_FLAG = re.compile(
+    r"^\s+(confirm(?:ed)?(?:_(?!token|days)\w+)?|override_\w+|force(?:_\w+)?|allow_overpayment|acknowledge\w*)"
+    r"\s*:[^=\n]*=\s*(?:Form\(|Query\(|Field\(|False|0)", re.M)
+
+
+def _python():
+    return ((str(p.relative_to(APP)), p.read_text(encoding="utf-8")) for p in APP.rglob("*.py"))
+
+
+def test_requests_have_no_flag_to_get_past_a_refusal():
+    found = {
+        (name, flag) for name, text in _python() if name.endswith(("models.py", "routes.py", "storage_admin.py", "remediate.py", "accounts.py"))
+        for flag in _FLAG.findall(text) if flag != "override_reason" or name.endswith("models.py")
+    }
+    assert found == _OLD_FLAGS, "Use ask_first() instead of a flag. If you removed one, take it off the list."
+
+
+# The PDF policy still answers with words only. Shorten this list, never add to it.
+_READS_WORDING = {"core/usePdfUpload.ts", "modules/communications/notices/manage/constants.ts"}
+
+
+def test_screens_do_not_read_the_words_of_a_refusal_to_decide_what_to_ask():
+    pattern = re.compile(r"/[^/\n]+/i?\.test\((?:err\w*\??\.)?message|[A-Z_]+\.test\(err\w*\??\.message")
+    found = {
+        str(p.relative_to(WEB)) for p in WEB.rglob("*.ts*")
+        if "__tests__" not in p.parts and pattern.search(p.read_text(encoding="utf-8"))
+    }
+    assert found - {"core/toast.tsx", "core/ReauthDialog.tsx"} == _READS_WORDING, "Have the server ask with ask_first() instead."

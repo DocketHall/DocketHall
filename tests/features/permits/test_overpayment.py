@@ -1,22 +1,24 @@
 """A payment larger than a permit's balance is confirmed first, and then shown."""
 
+from tests.support.questions import agree
 from tests.support.payments import make_permit, ok
 
 
-def _pay(admin, permit, amount, **over):
-    return admin.post(f"/api/permits/{permit['id']}/fees", json={
-        "entry_type": "payment", "description": "Check", "amount_dollars": amount, **over})
+def _pay(admin, permit, amount):
+    return agree(admin, "POST", f"/api/permits/{permit['id']}/fees", json={
+        "entry_type": "payment", "description": "Check", "amount_dollars": amount})
 
 
 def test_an_overpayment_is_refused_until_confirmed(admin_client, applicant_client):
     permit = make_permit(admin_client, applicant_client, fee="$151.00")
-    refused = _pay(admin_client, permit, 500)
+    refused = admin_client.post(f"/api/permits/{permit['id']}/fees", json={
+        "entry_type": "payment", "description": "Check", "amount_dollars": 500})
     assert refused.status_code == 409
     assert "A payment of $500.00 is more than the $151.00 still owed" in refused.json()["detail"]
     kept = ok(admin_client.get(f"/api/permits/{permit['id']}"))
     assert kept["fee_summary"]["payments_cents"] == 0
 
-    paid = ok(_pay(admin_client, permit, 500, allow_overpayment=True), 201)["fee_summary"]
+    paid = ok(_pay(admin_client, permit, 500), 201)["fee_summary"]
     assert (paid["balance_due_cents"], paid["overpaid_cents"]) == (0, 34900)
     assert "$349.00" in _receipt(admin_client, permit)
 

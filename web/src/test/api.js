@@ -23,7 +23,10 @@ export function apiCalls(mockApi, method, path) {
   return mockApi.mock.calls.filter(([p, opts]) => p === path && (opts?.method || 'GET') === method);
 }
 
+/** What was sent as JSON. A screen may give api() an object or the text of one. */
+export const sentBody = (opts) => (typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body);
+
 /** The JSON bodies sent with this method and path, oldest first. */
 export function sentBodies(mockApi, method, path) {
-  return apiCalls(mockApi, method, path).map(([, opts]) => JSON.parse(opts.body));
+  return apiCalls(mockApi, method, path).map(([, opts]) => sentBody(opts));
 }
