@@ -20,7 +20,7 @@ from datetime import datetime
 
 from psycopg import sql
 
-from ....civic_time import CITY_TODAY_SQL
+from ....civic_time import CITY_TODAY_SQL, on_show
 from ....rows import Conn, Row, returned_row
 from ....slugs import slugify
 from ....writes import NOW, insert_row, update_row
@@ -30,6 +30,8 @@ CATEGORY_COLS = (
     "comment_policy, allow_subscriptions, rss_policy, show_on_home, sort_order, "
     "is_public, created_at, updated_at"
 )
+# The posts anyone can read now.
+PUBLIC_POSTS = f"(c.is_public AND {on_show('p.')})"
 # A post with its category (c) and the number of its comments (cm).
 POST_COLS = (
     "p.id, p.category_id, p.slug, p.title, p.lead_in, p.body, p.tags, p.author_name, "
@@ -38,9 +40,7 @@ POST_COLS = (
     "c.slug AS category_slug, c.name AS category_name, c.comment_policy, c.rss_policy, c.allow_subscriptions, "
     "c.is_public, "
     "COALESCE(cm.approved_cnt, 0) AS approved_count, COALESCE(cm.pending_cnt, 0) AS pending_count, "
-    "p.pending_announcement, "
-    + CITY_TODAY_SQL
-    + " AS city_today, p.image_alt, p.image_decorative"
+    f"p.pending_announcement, {PUBLIC_POSTS} AS is_public_now, {CITY_TODAY_SQL} AS city_today, p.image_alt, p.image_decorative"
 )
 COMMENT_COUNTS_JOIN = (
     "LEFT JOIN ("
@@ -50,20 +50,12 @@ COMMENT_COUNTS_JOIN = (
     "  FROM blog_comments GROUP BY post_id"
     ") cm ON cm.post_id = p.id"
 )
-# The posts anyone can read now.
-PUBLIC_POSTS = (
-    "c.is_public = TRUE AND p.is_published = TRUE AND p.publish_at <= now() "
-    f"AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL})"
-)
 # Same rules as rules.compute_post_status, applied in SQL so paging counts stay right.
 _POST_STATUS_SQL = {
     "draft": "p.is_published = FALSE",
     "scheduled": "p.is_published = TRUE AND p.publish_at > now()",
     "expired": f"p.is_published = TRUE AND p.publish_at <= now() AND p.expires_at < {CITY_TODAY_SQL}",
-    "published": (
-        "p.is_published = TRUE AND p.publish_at <= now() "
-        f"AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL})"
-    ),
+    "published": on_show("p."),
 }
 
 

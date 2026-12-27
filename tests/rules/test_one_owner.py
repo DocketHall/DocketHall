@@ -82,3 +82,13 @@ def test_one_limit_decides_whether_staff_are_emailed_about_a_submission():
     assert limited == SENT_IN_BY_THE_PUBLIC
     assert not timers, f"Use public_limits.may_email_staff in place of a timer:{''.join(timers)}"
     assert not unlimited, f"Ask public_limits.may_email_staff before the email to staff:{''.join(unlimited)}"
+
+
+def test_what_the_public_may_see_now_is_decided_in_one_place_for_each_kind():
+    """``on_show`` is for photos, notices and posts. A contractor's insurance date is about work, not about what is on show."""
+    owners = {name for name, tree in _trees().items() for text in ast.walk(tree)
+              if isinstance(text, ast.Constant) and isinstance(text.value, str) and "expires_at IS NULL OR" in text.value}
+    assert owners == {"civic_time.py", "modules/permits/contractors.py"}, "Use civic_time.on_show"
+    records = {name for name, tree in _trees().items() for text in ast.walk(tree) if isinstance(text, ast.Constant)
+               and isinstance(text.value, str) and "NOT auto_unpublish_on_expire" in text.value}
+    assert records == {"modules/records/queries.py"}, "Use PUBLIC_RECORDS in modules/records/queries.py"

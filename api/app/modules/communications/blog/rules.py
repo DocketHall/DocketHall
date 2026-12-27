@@ -83,20 +83,6 @@ def compute_post_status(
     return "published"
 
 
-def is_post_publicly_visible(
-    is_published: bool,
-    category_is_public: bool,
-    publish_at: datetime | None,
-    expires_at: date | None,
-    now_utc: datetime | None = None,
-    today: date | None = None,
-) -> bool:
-    """Return True when both category and post are published within the active schedule."""
-    if not category_is_public:
-        return False
-    return compute_post_status(is_published, publish_at, expires_at, now_utc, today) == "published"
-
-
 def post_included_in_rss(category_rss_policy: str, post_include_in_rss: bool) -> bool:
     """Determine whether a post appears in RSS feeds based on category policy and post flag."""
     if category_rss_policy == "exclude":

@@ -15,56 +15,37 @@
 
 
 """What records add to the shared pages: search, transparency figures, the bell and My Account."""
-from datetime import date
-import logging
 
-from ...civic_time import CITY_TODAY_SQL, city_today
 from ...module_parts import AccountPage
 from ...notification_items import Bell, snippet, table_exists
 from ...registry import is_feature_enabled
 from ...rows import Conn, Cursor, returned_row
 from ...search_words import each_word
-
-logger = logging.getLogger(__name__)
+from .queries import PUBLIC_RECORDS
 
 
 def search(conn: Conn, like: str) -> list[dict]:
     """Public records that have not expired."""
-    results: list[dict] = []
-    today = city_today(conn)
-    added = 0
-    for r in conn.execute(
-        "SELECT title, category, doc_number, expiration_date, auto_unpublish_on_expire "
-        "FROM repository_documents WHERE is_public = TRUE "
-        "AND concat_ws(' ', title, tags, doc_number) ILIKE ALL(%s) "
-        "ORDER BY id DESC LIMIT 12",
-        (each_word(like),),
-    ).fetchall():
-        if r["auto_unpublish_on_expire"] and r["expiration_date"]:
-            try:
-                if date.fromisoformat(r["expiration_date"]) < today:
-                    continue
-            except ValueError:
-                logger.debug("Optional search/metrics query skipped", exc_info=True)
-                continue
-        results.append({
+    return [
+        {
             "module_id": "records",
             "module_label": "Public Record",
             "title": r["title"],
             "subtitle": " · ".join(x for x in (r["category"], r["doc_number"]) if x),
             "tab": "records",
-        })
-        added += 1
-        if added >= 6:
-            break
-    return results
+        }
+        for r in conn.execute(
+            f"SELECT title, category, doc_number FROM repository_documents WHERE {PUBLIC_RECORDS} "
+            "AND concat_ws(' ', title, tags, doc_number) ILIKE ALL(%s) ORDER BY id DESC LIMIT 6",
+            (each_word(like),),
+        )
+    ]
 
 
 def public_figures(conn: Conn) -> list[dict]:
     """Counts for the public transparency page. They name nobody."""
     rc = returned_row(conn.execute(
-        "SELECT COUNT(*) FROM repository_documents "
-        f"WHERE is_public = TRUE AND NOT (auto_unpublish_on_expire = TRUE AND expiration_date <> '' AND expiration_date < {CITY_TODAY_SQL}::text)"
+        f"SELECT COUNT(*) FROM repository_documents WHERE {PUBLIC_RECORDS}"
     ))[0]
     return [{"label": "Published Public Records", "value": int(rc), "tab": "records"}]
 

@@ -26,8 +26,8 @@ from ....storage import StoredFileResponse, open_stored_file
 from ....auth.sessions import current_user
 from ....auth.roles import has_permission
 from ....images import detect_safe_image_type
-from .rules import build_rss_xml, effective_comment_policy, is_post_publicly_visible, validate_comment_input
-from ....civic_time import CITY_TODAY_SQL
+from .rules import build_rss_xml, effective_comment_policy, validate_comment_input
+from ....civic_time import on_show
 from ....db import pool
 from ....site_settings.queries import load_city_title
 from ....field_errors import field_error
@@ -78,8 +78,7 @@ def list_public_blog(
             sql.SQL(
                 "SELECT {}, "
                 "(SELECT COUNT(*) FROM blog_posts bp "
-                " WHERE bp.category_id = blog_categories.id AND bp.is_published = TRUE "
-                f" AND bp.publish_at <= now() AND (bp.expires_at IS NULL OR bp.expires_at >= {CITY_TODAY_SQL})) AS post_count "
+                f" WHERE bp.category_id = blog_categories.id AND {on_show('bp.')}) AS post_count "
                 "FROM blog_categories WHERE is_public = TRUE "
                 "ORDER BY sort_order ASC, name ASC"
             ).format(sql.SQL(CATEGORY_COLS))
@@ -175,9 +174,7 @@ def get_public_blog_post(slug_or_id: str, request: Request, preview: int = 0):
         ).fetchone()
         if not post_row:
             raise HTTPException(status_code=404, detail="Blog post not found")
-        if not can_preview and not is_post_publicly_visible(
-            bool(post_row["is_published"]), bool(post_row["is_public"]), post_row["publish_at"], post_row["expires_at"], today=post_row["city_today"]
-        ):
+        if not can_preview and not post_row["is_public_now"]:
             raise HTTPException(status_code=404, detail="Blog post not found")
 
         cat_row = conn.execute(
@@ -224,15 +221,13 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
     user = current_user(request) or {}
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
-            "SELECT p.id, p.title, p.slug, p.is_published, p.publish_at, p.expires_at, "
-            "       p.comment_policy_override, c.comment_policy, c.is_public, "
-            + CITY_TODAY_SQL +
-            " AS city_today FROM blog_posts p "
+            f"SELECT p.id, p.title, p.slug, {PUBLIC_POSTS} AS is_public_now, p.comment_policy_override, c.comment_policy "
+            "FROM blog_posts p "
             "JOIN blog_categories c ON c.id = p.category_id "
             "WHERE p.id = %s FOR UPDATE OF p",
             (post_id,),
         ).fetchone()
-        if not row or not is_post_publicly_visible(bool(row["is_published"]), bool(row["is_public"]), row["publish_at"], row["expires_at"], today=row["city_today"]):
+        if not row or not row["is_public_now"]:
             raise HTTPException(status_code=404, detail="Blog post not found")
 
         policy = effective_comment_policy(row["comment_policy"], row["comment_policy_override"])
@@ -328,15 +323,13 @@ def get_post_image(post_id: int, request: Request):
     """Serve the featured cover image for a blog post."""
     with pool.connection() as conn:
         row = conn.execute(
-            "SELECT p.image_key, p.image_filename, p.is_published, c.is_public, p.publish_at, p.expires_at, "
-            + CITY_TODAY_SQL +
-            " AS city_today FROM blog_posts p JOIN blog_categories c ON c.id = p.category_id WHERE p.id = %s",
+            f"SELECT p.image_key, p.image_filename, {PUBLIC_POSTS} AS is_public_now "
+            "FROM blog_posts p JOIN blog_categories c ON c.id = p.category_id WHERE p.id = %s",
             (post_id,),
         ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Post not found")
-    visible = is_post_publicly_visible(bool(row["is_published"]), bool(row["is_public"]), row["publish_at"], row["expires_at"], today=row["city_today"])
-    return _serve_blog_image(row["image_key"], row["image_filename"], visible, request)
+    return _serve_blog_image(row["image_key"], row["image_filename"], row["is_public_now"], request)
 
 
 @router.get("/rss.xml", dependencies=[Depends(require_public_card_enabled("blog"))])

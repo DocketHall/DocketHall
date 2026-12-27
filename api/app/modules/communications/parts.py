@@ -21,7 +21,9 @@ from ...civic_time import CITY_TODAY_SQL
 from .notices.categories import off_notice_categories
 from .forms import form_submission_items
 from ...module_parts import AccountPage, LinkPreview
+from .blog.queries import PUBLIC_POSTS
 from .notices import notice_response_items
+from .notices.queries import PUBLIC_NOTICES
 from ...notification_items import Bell, table_exists
 from ...registry import is_feature_enabled, is_public_card_enabled
 from ...rows import Conn, returned_row
@@ -69,7 +71,7 @@ def _search_notices(conn: Conn, like: str) -> list[dict]:
     results: list[dict] = []
     for r in conn.execute(
         "SELECT id, title, summary, category FROM city_notices "
-        f"WHERE is_published = TRUE AND publish_at <= now() AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL}) "
+        f"WHERE {PUBLIC_NOTICES} "
         "AND concat_ws(' ', title, summary, body) ILIKE ALL(%s) AND NOT (category = ANY(%s)) "
         "ORDER BY is_pinned DESC, publish_at DESC LIMIT 6",
         (each_word(like), off_notice_categories()),
@@ -92,8 +94,7 @@ def _search_blog(conn: Conn, like: str) -> list[dict]:
     for r in conn.execute(
         "SELECT p.title, p.lead_in, c.name, p.slug FROM blog_posts p "
         "JOIN blog_categories c ON c.id = p.category_id "
-        "WHERE c.is_public = TRUE AND p.is_published = TRUE "
-        f"AND p.publish_at <= now() AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL}) "
+        f"WHERE {PUBLIC_POSTS} "
         "AND concat_ws(' ', p.title, p.lead_in, p.body, p.tags::text) ILIKE ALL(%s) "
         "ORDER BY p.is_featured DESC, p.publish_at DESC LIMIT 6",
         (each_word(like),),
@@ -222,8 +223,8 @@ def search(conn: Conn, like: str) -> list[dict]:
 def public_figures(conn: Conn) -> list[dict]:
     """Counts for the public transparency page. They name nobody."""
     nt = returned_row(conn.execute(
-        "SELECT COUNT(*) FROM city_notices WHERE is_published = TRUE AND publish_at <= now() AND category IN ('bid','bid_rfp','job') "
-        f"AND NOT category = ANY(%s) AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL}) "
+        f"SELECT COUNT(*) FROM city_notices WHERE {PUBLIC_NOTICES} AND category IN ('bid','bid_rfp','job') "
+        "AND NOT category = ANY(%s) "
         f"AND (deadline_at IS NULL OR deadline_at >= {CITY_TODAY_SQL})",
         (off_notice_categories(),),
     ))[0]
@@ -278,8 +279,7 @@ def preview_post(conn: Conn, key: str) -> LinkPreview | None:
     r = conn.execute(
         "SELECT p.id, p.title, p.lead_in, (p.image_key != '') AS has_image FROM blog_posts p "
         "JOIN blog_categories c ON c.id = p.category_id "
-        "WHERE p.slug = %s AND c.is_public = TRUE AND p.is_published = TRUE "
-        f"AND p.publish_at <= now() AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL}) LIMIT 1",
+        f"WHERE p.slug = %s AND {PUBLIC_POSTS} LIMIT 1",
         (key,),
     ).fetchone()
     return LinkPreview(
@@ -303,8 +303,7 @@ def preview_notice(conn: Conn, key: str) -> LinkPreview | None:
         return None
     r = conn.execute(
         "SELECT title, summary FROM city_notices "
-        "WHERE id = %s AND is_published = TRUE AND publish_at <= now() AND NOT category = ANY(%s) "
-        f"AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL}) LIMIT 1",
+        f"WHERE id = %s AND {PUBLIC_NOTICES} AND NOT category = ANY(%s) LIMIT 1",
         (int(key), off_notice_categories()),
     ).fetchone()
     return LinkPreview(r["title"], (r["summary"] or "").strip()) if r else None

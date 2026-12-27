@@ -37,7 +37,7 @@ _MAX_RESPONSES_PER_CLIENT_WHEN_FULL = 5
 
 
 def _require_open(posting: Row | None) -> Row:
-    if not posting or not posting["is_published"] or not posting["is_due"] or not posting["unexpired"]:
+    if not posting or not posting["is_public_now"]:
         raise HTTPException(status_code=404, detail="Posting not found")
     require_notice_category(posting["category"])
     if posting["deadline_passed"]:

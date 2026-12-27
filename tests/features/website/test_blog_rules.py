@@ -26,7 +26,6 @@ from app.modules.communications.blog.rules import (
     build_rss_xml,
     compute_post_status,
     effective_comment_policy,
-    is_post_publicly_visible,
     normalize_tags,
     post_included_in_rss,
     validate_comment_input,
@@ -58,9 +57,6 @@ class BlogRulesTests(unittest.TestCase):
         self.assertEqual(compute_post_status(True, past, date(2026, 6, 14), now), "expired")
         self.assertEqual(compute_post_status(True, past, date(2026, 6, 15), now), "published")
 
-        self.assertTrue(is_post_publicly_visible(True, True, past, date(2026, 6, 15), now))
-        self.assertFalse(is_post_publicly_visible(True, False, past, None, now))
-        self.assertFalse(is_post_publicly_visible(True, True, future, None, now))
 
     def test_rss_inclusion_policy(self):
         self.assertFalse(post_included_in_rss("exclude", True))

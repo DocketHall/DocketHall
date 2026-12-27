@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from psycopg import sql
 
-from ....civic_time import city_today
+from ....civic_time import CITY_TODAY_SQL, on_show
 from .categories import off_notice_categories
 from ....rows import Conn, Cursor, Row, returned_row
 from ....writes import NOW, insert_row, update_row
@@ -31,13 +31,14 @@ NOTICE_COLS = (
 RESPONSE_COLS = (
     "id, notice_id, response_type, applicant_name, applicant_email, applicant_phone, organization, cover_note, created_at"
 )
-_PUBLIC = "is_published = TRUE AND publish_at <= now() AND (expires_at IS NULL OR expires_at >= %s)"
+# The notices anyone can read now, in a category the city uses.
+PUBLIC_NOTICES = on_show()
 
 
 # ------------------------------------------------------------------ notices
 
 
-def _visible(conn: Conn, *, public_only: bool) -> tuple[list[sql.Composable], list]:
+def _visible(*, public_only: bool) -> tuple[list[sql.Composable], list]:
     """Conditions, with their parameters, for the notices the public can see now, or that staff can.
 
     Nobody sees the categories the city does not use.
@@ -45,14 +46,13 @@ def _visible(conn: Conn, *, public_only: bool) -> tuple[list[sql.Composable], li
     clauses: list[sql.Composable] = [sql.SQL("NOT (category = ANY(%s))")]
     params: list = [off_notice_categories()]
     if public_only:
-        clauses.append(sql.SQL(_PUBLIC))
-        params.append(city_today(conn))
+        clauses.append(sql.SQL(PUBLIC_NOTICES))
     return clauses, params
 
 
 def notices_page(conn: Conn, *, public_only: bool, category: str | None, search: str, limit: int, offset: int) -> list[Row]:
     """Pinned notices first, then the newest."""
-    clauses, params = _visible(conn, public_only=public_only)
+    clauses, params = _visible(public_only=public_only)
     if category:
         clauses.append(sql.SQL("category = %s"))
         params.append(category)
@@ -70,7 +70,7 @@ def notices_page(conn: Conn, *, public_only: bool, category: str | None, search:
 
 def latest_notices(conn: Conn, *, public_only: bool, published: bool | None = None, search: str = "", limit: int) -> list[Row]:
     """The last ones added, for the assistant. `published` picks drafts or published notices; None is both."""
-    clauses, params = _visible(conn, public_only=public_only)
+    clauses, params = _visible(public_only=public_only)
     if published is not None:
         clauses.append(sql.SQL("is_published = %s"))
         params.append(published)
@@ -87,7 +87,7 @@ def latest_notices(conn: Conn, *, public_only: bool, published: bool | None = No
 
 def notices_mentioning(conn: Conn, words: list[str], *, public_only: bool, limit: int) -> list[Row]:
     """The last notices added with any of these words in them, for the assistant."""
-    clauses, params = _visible(conn, public_only=public_only)
+    clauses, params = _visible(public_only=public_only)
     return conn.execute(
         sql.SQL(
             "SELECT id, title, summary, body FROM city_notices "
@@ -103,7 +103,7 @@ def notice(conn: Conn, notice_id: int) -> Row | None:
 
 def public_attachment(conn: Conn, notice_id: int) -> Row | None:
     """The attachment, if any, of a notice the public can see now; None for any other notice."""
-    clauses, params = _visible(conn, public_only=True)
+    clauses, params = _visible(public_only=True)
     return conn.execute(
         sql.SQL("SELECT attachment_key, attachment_filename FROM city_notices WHERE id = %s AND {}").format(
             sql.SQL(" AND ").join(clauses)
@@ -163,13 +163,11 @@ def published_state(conn: Conn, notice_id: int) -> Row | None:
 
 def lock_posting(conn: Conn, notice_id: int) -> Row | None:
     """What decides whether a response is taken. Locked until the response is saved."""
-    today = city_today(conn)
     return conn.execute(
-        "SELECT id, category, is_published, title, "
-        "(publish_at <= now()) AS is_due, (expires_at IS NULL OR expires_at >= %s) AS unexpired, "
-        "(deadline_at IS NOT NULL AND deadline_at < %s) AS deadline_passed "
+        f"SELECT id, category, title, {PUBLIC_NOTICES} AS is_public_now, "
+        f"COALESCE(deadline_at < {CITY_TODAY_SQL}, FALSE) AS deadline_passed "
         "FROM city_notices WHERE id = %s FOR UPDATE",
-        (today, today, notice_id),
+        (notice_id,),
     ).fetchone()
 
 

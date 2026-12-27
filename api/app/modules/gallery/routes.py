@@ -35,14 +35,13 @@ from ...auth.sessions import require_permission
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
 from ...images import detect_safe_image_type, strip_image_metadata
-from ...civic_time import CITY_TODAY_SQL
 from ...db import pool
 from ...slugs import slugify
 from ...storage import document_bucket, document_storage, staged_object
 from ...tenancy import tenant_object_key
 from ...paging import cut_page
 from ...rows import Conn, returned_row
-from .records import ALBUM_COLS, ALBUM_COLS_A, MAX_IMAGE_BYTES, PHOTO_COLS, SAFE_FILE_RE, album_dict, photo_dict
+from .records import ALBUM_COLS, ALBUM_COLS_A, MAX_IMAGE_BYTES, PHOTO_COLS, PHOTO_ON_SHOW, SAFE_FILE_RE, album_dict, photo_dict
 
 router = APIRouter(prefix="/api/gallery", tags=["gallery"])
 
@@ -209,8 +208,7 @@ def list_photos(
     clauses = ["1=1"]
     if not has_permission(user, "gallery.manage"):  # a picture residents cannot see would not show in a post
         clauses.append(
-            "a.is_public AND p.is_published AND (p.publish_at IS NULL OR p.publish_at <= now()) "
-            f"AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL})"
+            f"a.is_public AND {PHOTO_ON_SHOW}"
         )
     params: list = []
     if album_id is not None:

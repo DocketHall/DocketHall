@@ -22,8 +22,9 @@ import io
 import unittest
 import uuid
 from contextlib import contextmanager
-from datetime import date, datetime, timedelta, UTC
+from datetime import datetime, timedelta, UTC
 from unittest.mock import MagicMock, patch
+from zoneinfo import ZoneInfo
 
 import pytest
 from app.modules.records import document_routes, files, request_routes
@@ -31,6 +32,7 @@ from app.modules.records import documents, models, requests
 from fastapi import HTTPException
 from pydantic import ValidationError
 
+from tests.support.payments import sql
 from tests.support.pdf_files import small_pdf
 from tests.support.rows import row
 
@@ -257,23 +259,35 @@ def test_removing_an_attachment_stops_serving_the_file(admin_client, anon_client
         assert conn.execute("SELECT attachment_key FROM city_notices WHERE id = %s", (n["id"],)).fetchone()[0] == ""
 
 
-def test_deadline_day_follows_the_city_clock(admin_client, anon_client, monkeypatch):
+# At any moment it is a later day in the second than in the first.
+WEST, EAST = "Etc/GMT+12", "Pacific/Kiritimati"
+
+
+def _city_in(zone):
+    sql("UPDATE site_settings SET city_timezone = %s WHERE id = 1", zone)
+
+
+@pytest.fixture()
+def today_in_the_west():
+    before = sql("SELECT city_timezone FROM site_settings WHERE id = 1")[0]
+    _city_in(WEST)
+    yield datetime.now(ZoneInfo(WEST)).date()
+    _city_in(before)
+
+
+def test_deadline_day_follows_the_city_clock(admin_client, anon_client, today_in_the_west):
     """At 7 PM Central the UTC date is already tomorrow; a bid due today is still open."""
-    due = date.today()
-    n = _notice(admin_client, deadline_at=due.isoformat(), expires_at=due.isoformat())
+    due = today_in_the_west.isoformat()
+    n = _notice(admin_client, deadline_at=due, expires_at=due)
     respond = f"/api/notices/public/{n['id']}/respond"
     vendor = {"applicant_name": "Vendor", "applicant_phone": "555-010-0100"}
-
-    def set_city_day(day):
-        monkeypatch.setattr("app.modules.communications.notices.queries.city_today", lambda conn=None: day)
 
     def listed():
         return n["id"] in [x["id"] for x in anon_client.get("/api/notices/public").json()]
 
-    set_city_day(due - timedelta(days=1))
     assert anon_client.post(respond, json=vendor).status_code == 201
     assert listed()
-    set_city_day(due + timedelta(days=1))
+    _city_in(EAST)
     assert anon_client.post(respond, json=vendor).status_code == 404
     assert not listed()
     admin_client.patch(f"/api/notices/{n['id']}", json={"expires_at": ""})
@@ -323,8 +337,8 @@ def test_replacing_a_notice_pdf_retires_its_accessible_copy(admin_client, anon_c
     assert anon_client.get(public).status_code == 404
 
 
-def test_record_expiry_follows_the_city_clock(admin_client, anon_client, monkeypatch):
-    day = date.today()
+def test_record_expiry_follows_the_city_clock(admin_client, anon_client, today_in_the_west):
+    day = today_in_the_west
     title = f"Permit {uuid.uuid4().hex[:8]}"
     rec = admin_client.post(
         "/api/records",
@@ -336,8 +350,7 @@ def test_record_expiry_follows_the_city_clock(admin_client, anon_client, monkeyp
     up = admin_client.post(f"/api/records/{rec['id']}/files", files={"file": ("p.txt", b"text", "text/plain")})
     download = f"/api/records/public/files/{up.json()['files'][0]['id']}/download"
 
-    def view(city_day):
-        monkeypatch.setattr("app.modules.records.documents.city_today", lambda conn=None: city_day)
+    def view():
         expiring = admin_client.get("/api/records", params={"q": title, "expiring_only": True}).json()["items"]
         return (
             title in anon_client.get("/api/records/public", params={"q": title}).text,
@@ -346,9 +359,12 @@ def test_record_expiry_follows_the_city_clock(admin_client, anon_client, monkeyp
             len(expiring),
         )
 
-    assert view(day - timedelta(days=1)) == (True, 200, "", 0)
-    assert view(day) == (True, 200, "expiring_soon", 1)
-    assert view(day + timedelta(days=1)) == (False, 404, "expired", 1)
+    assert view() == (True, 200, "expiring_soon", 1)
+    _city_in(EAST)
+    assert view() == (False, 404, "expired", 1)
+    _city_in(WEST)
+    sql("UPDATE repository_documents SET expiration_date = %s WHERE id = %s", (day + timedelta(days=1)).isoformat(), rec["id"])
+    assert view() == (True, 200, "", 0)
 
 
 def test_notice_pdf_upload_rejects_invalid_magic_bytes(admin_client):
@@ -425,14 +441,9 @@ class RecordsAndNoticesTests(unittest.TestCase):
                 )
             self.assertEqual(ctx.exception.status_code, 400, f"Expected 400 for {bad_name}")
 
-    def test_is_publicly_visible_fails_closed_on_malformed_expiration(self):
+    def test_an_expiration_date_in_another_form_is_refused(self):
         from fastapi import HTTPException
 
-        self.assertFalse(
-            documents.is_publicly_visible(
-                {"is_public": True, "auto_unpublish_on_expire": True, "expiration_date": "12/01/2025"}
-            )
-        )
         with self.assertRaises(HTTPException) as ctx:
             documents.optional_iso_date("12/01/2025", "expiration_date")
         self.assertEqual(ctx.exception.status_code, 400)

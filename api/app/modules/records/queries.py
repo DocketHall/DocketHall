@@ -20,21 +20,26 @@ from datetime import date
 
 from psycopg import sql
 
+from ...civic_time import CITY_TODAY_SQL
 from ...rows import Conn, Row, require_row, returned_row
 from ...writes import NOW, insert_row, update_row
 
-_RECORD_COLS = (
-    "id, doc_number, category, title, counterparty, effective_date, expiration_date, "
-    "renewal_notice_days, status, tags, notes, is_public, created_by, created_at, updated_at, "
-    "auto_unpublish_on_expire"
-)
 _REQUEST_COLS = (
     "id, request_number, requester_name, requester_email, requester_phone, "
     "subject, description, department, status, due_date, assigned_to, "
     "fee_estimate, response_notes, fulfillment_filename, fulfilled_at, created_at, updated_at"
 )
 _HAS_WORDS = "(doc_number ILIKE %s OR title ILIKE %s OR counterparty ILIKE %s OR tags ILIKE %s)"
-_NOT_EXPIRED = "(NOT auto_unpublish_on_expire OR expiration_date = '' OR expiration_date >= %s)"
+# The records anyone can read now. A record set to come off the site on a day that cannot be read stays off it.
+PUBLIC_RECORDS = (
+    "(is_public AND (NOT auto_unpublish_on_expire OR expiration_date = '' OR ("
+    f"expiration_date ~ '^[0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}}$' AND expiration_date >= {CITY_TODAY_SQL}::text)))"
+)
+_RECORD_COLS = (
+    "id, doc_number, category, title, counterparty, effective_date, expiration_date, "
+    "renewal_notice_days, status, tags, notes, is_public, created_by, created_at, updated_at, "
+    f"auto_unpublish_on_expire, {PUBLIC_RECORDS} AS is_public_now"
+)
 _EXPIRING = (
     "status IN ('active', 'pending') "
     "AND expiration_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' "
@@ -52,12 +57,11 @@ def _records_where(conn: Conn, clauses: list[tuple[str, list]], order: str, limi
 
 
 def public_records(
-    conn: Conn, *, category: str, year: str, words: str, today: date, limit: int, offset: int
+    conn: Conn, *, category: str, year: str, words: str, limit: int, offset: int
 ) -> list[Row]:
     """Records residents may see. A year holds those dated in it; ``undated`` holds those without a date."""
     clauses: list[tuple[str, list]] = [
-        ("is_public = TRUE", []),
-        (_NOT_EXPIRED, [today.isoformat()]),
+        (PUBLIC_RECORDS, []),
     ]
     if category:
         clauses.append(("category = %s", [category]))
@@ -70,14 +74,13 @@ def public_records(
     return _records_where(conn, clauses, "effective_date DESC, id DESC", limit, offset)
 
 
-def public_record_facets(conn: Conn, *, today: date) -> list[Row]:
+def public_record_facets(conn: Conn) -> list[Row]:
     """Each category and year among the records residents may see. A record with no date is ``Undated``."""
     return conn.execute(
         sql.SQL(
             "SELECT DISTINCT category, CASE WHEN effective_date = '' THEN 'Undated' ELSE LEFT(effective_date, 4) END AS year "
-            "FROM repository_documents WHERE is_public = TRUE AND {}"
-        ).format(sql.SQL(_NOT_EXPIRED)),
-        (today.isoformat(),),
+            "FROM repository_documents WHERE {}"
+        ).format(sql.SQL(PUBLIC_RECORDS)),
     ).fetchall()
 
 
@@ -102,11 +105,11 @@ def staff_records(
     return _records_where(conn, clauses, "updated_at DESC, id DESC", limit, offset)
 
 
-def newest_records_with(conn: Conn, terms: list[str], *, public_on: date | None, search_notes: bool, limit: int) -> list[Row]:
-    """The newest records with any of these words in them or in a file's name. With ``public_on``, those public that day."""
+def newest_records_with(conn: Conn, terms: list[str], *, public_only: bool, search_notes: bool, limit: int) -> list[Row]:
+    """The newest records with any of these words in them or in a file's name. With ``public_only``, those residents may see."""
     clauses: list[tuple[str, list]] = [("TRUE", [])]
-    if public_on:
-        clauses = [("is_public = TRUE", []), (_NOT_EXPIRED, [public_on.isoformat()])]
+    if public_only:
+        clauses = [(PUBLIC_RECORDS, [])]
     if terms:
         columns = ["title", "tags", "doc_number", *(["notes"] if search_notes else [])]
         has_term = " OR ".join([
@@ -194,20 +197,11 @@ def find_file(conn: Conn, file_id: int) -> Row | None:
 
 
 def find_public_file(conn: Conn, file_id: int) -> Row | None:
+    """A file that residents may open now, or None."""
     return conn.execute(
-        "SELECT f.filename, f.content_type, f.object_key, d.is_public, d.auto_unpublish_on_expire, d.expiration_date "
+        "SELECT f.filename, f.content_type, f.object_key "
         "FROM repository_files f JOIN repository_documents d ON d.id = f.document_id "
-        "WHERE f.id = %s AND d.is_public = TRUE",
-        (file_id,),
-    ).fetchone()
-
-
-def file_visibility(conn: Conn, file_id: int) -> Row | None:
-    """What decides whether residents may open a file."""
-    return conn.execute(
-        "SELECT d.is_public, d.auto_unpublish_on_expire, d.expiration_date "
-        "FROM repository_files f JOIN repository_documents d ON d.id = f.document_id "
-        "WHERE f.id = %s",
+        f"WHERE f.id = %s AND {PUBLIC_RECORDS}",
         (file_id,),
     ).fetchone()
 

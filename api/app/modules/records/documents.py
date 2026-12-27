@@ -33,7 +33,6 @@ from .queries import (
     change_record,
     count_expiring,
     delete_record_row,
-    file_visibility,
     files_of_records,
     find_file,
     find_public_file,
@@ -53,7 +52,6 @@ from .models import RecordCreateIn, RecordPatchIn
 
 logger = logging.getLogger(__name__)
 
-_DECIDES_VISIBILITY = ("is_public", "auto_unpublish_on_expire", "expiration_date")
 RECORD_STATUSES = ("active", "pending", "expired", "archived", "superseded")
 
 
@@ -103,9 +101,7 @@ def record_answers(conn: Conn, rows: list[Row], *, include_internal: bool = True
             "notes": r["notes"] if include_internal else "",
             "is_public": bool(r["is_public"]),
             # Marked public, but taken off the public list because it has expired.
-            "hidden_as_expired": bool(r["is_public"]) and not is_publicly_visible(
-                {name: r[name] for name in _DECIDES_VISIBILITY}, today
-            ),
+            "hidden_as_expired": r["is_public"] and not r["is_public_now"],
             "auto_unpublish_on_expire": bool(r["auto_unpublish_on_expire"]),
             "created_by": r["created_by"] if include_internal else "",
             "created_at": r["created_at"].isoformat() if r["created_at"] else None,
@@ -146,63 +142,31 @@ def require_dates_in_order(effective: str, expiration: str) -> None:
         raise field_error("The expiration date cannot be before the effective date.", "expiration_date")
 
 
-def is_publicly_visible(rec: dict, today: date | None = None) -> bool:
-    if not rec.get("is_public"):
-        return False
-    if rec.get("auto_unpublish_on_expire") and rec.get("expiration_date"):
-        try:
-            exp_d = date.fromisoformat(rec["expiration_date"])
-            if exp_d < (today or city_today()):
-                return False
-        except ValueError:
-            logger.warning("Malformed expiration_date on auto-unpublishing record; failing closed")
-            return False
-    return True
-
-
 def is_file_public(conn: Conn, file_id: int) -> bool:
     """Whether residents can open this file of a public document now."""
-    row = file_visibility(conn, file_id)
-    if not row or not row["is_public"]:
-        return False
-    if row["auto_unpublish_on_expire"] and row["expiration_date"]:
-        try:
-            if date.fromisoformat(str(row["expiration_date"]).strip()) < city_today(conn):
-                return False
-        except ValueError:
-            return False
-    return True
+    return find_public_file(conn, file_id) is not None
 
 
 def readable_file(conn: Conn, file_id: int, *, include_internal: bool) -> Row | None:
     """Where a file is stored, if the reader may open it. Without ``include_internal``, only while its record is public."""
-    if include_internal:
-        return find_file(conn, file_id)
-    row = find_public_file(conn, file_id)
-    if not row or not is_publicly_visible({name: row[name] for name in _DECIDES_VISIBILITY}, city_today(conn)):
-        return None
-    return row
+    return find_file(conn, file_id) if include_internal else find_public_file(conn, file_id)
 
 
 def search_records(conn: Conn, terms: list[str], *, include_internal: bool, limit: int = 10) -> list[dict]:
     """The newest records with any of these words, for the assistant. Without ``include_internal``, only public ones."""
-    today = city_today(conn)
-    rows = newest_records_with(
-        conn, terms, public_on=None if include_internal else today, search_notes=include_internal, limit=limit
-    )
-    items = record_answers(conn, rows, include_internal=include_internal)
-    return items if include_internal else [item for item in items if is_publicly_visible(item, today)]
+    rows = newest_records_with(conn, terms, public_only=not include_internal, search_notes=include_internal, limit=limit)
+    return record_answers(conn, rows, include_internal=include_internal)
 
 
 def list_public(conn: Conn, *, category: str, year: str, words: str, limit: int, offset: int) -> list[Row]:
     return public_records(
-        conn, category=category.strip(), year=year.strip(), words=words.strip(), today=city_today(conn), limit=limit, offset=offset
+        conn, category=category.strip(), year=year.strip(), words=words.strip(), limit=limit, offset=offset
     )
 
 
 def public_filters(conn: Conn) -> dict:
     """What residents can narrow the public list by: only what would find something."""
-    rows = public_record_facets(conn, today=city_today(conn))
+    rows = public_record_facets(conn)
     return {
         "categories": sorted({r["category"] for r in rows if r["category"]}, key=str.lower),
         "years": sorted({r["year"] for r in rows if len(r["year"]) == 4 and r["year"].isdigit()}, reverse=True)
@@ -217,8 +181,7 @@ def public_answers(conn: Conn, rows: list[Row]) -> list[dict]:
     for item in items:
         for f in item["files"]:
             f.update(states.get(f["id"], {}))
-    today = city_today(conn)
-    return [item for item in items if is_publicly_visible(item, today)]
+    return items
 
 
 def categories_in_use(conn: Conn) -> list[str]:

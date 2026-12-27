@@ -105,6 +105,18 @@ CITY_TIMEZONE_SQL = (
 CITY_TODAY_SQL = f"(now() AT TIME ZONE {CITY_TIMEZONE_SQL})::date"
 
 
+def on_show(alias: str = "") -> str:
+    """SQL for whether a photo, notice or blog post is published today. Give the table's alias with its dot, such as ``p.``.
+
+    It shows from the minute it is published, through its last day in the city. Whether its album or category is open to
+    the public is another question.
+    """
+    return (
+        f"({alias}is_published AND {alias}publish_at <= now() "
+        f"AND ({alias}expires_at IS NULL OR {alias}expires_at >= {CITY_TODAY_SQL}))"
+    )
+
+
 # A time of day as staff type it.
 _CLOCK_RE = re.compile(r"(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*(?:([ap])\.?\s*m\b\.?)?", re.IGNORECASE)
 
