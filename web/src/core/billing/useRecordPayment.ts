@@ -50,7 +50,7 @@ export function useRecordPayment(loadBills: () => unknown) {
   const submitRecordPayment = async (e: FormEvent) => {
     e.preventDefault();
     setPaymentError(null);
-    if (!paymentBill || !payAmount.trim()) return;
+    if (!paymentBill) return;
     setRecordingPayment(true);
     try {
       const isRefund = paymentMode === 'refund';

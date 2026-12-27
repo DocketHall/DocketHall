@@ -22,6 +22,7 @@ import { formValues, openedVisit } from './storage.js';
 import type { SyncedQueue } from './useInspectionSync.js';
 import type { OpenedVisit, QueuedInspection } from './storage.js';
 import type { ChecklistEntry } from '../detailTypes.js';
+import { hasEveryWord } from '../../../core/searchWords.js';
 
 export type ActiveInspection = ReturnType<typeof useActiveInspection>;
 
@@ -30,7 +31,6 @@ export function useActiveInspection(state: SyncedQueue) {
   const { checklist, result, notes, signedBy, signatureData } = state;
   const today = todayIso();
   const filteredQueue = useMemo(() => {
-    const ql = search.trim().toLowerCase();
     const myName = (me?.username || '').toLowerCase();
     return queue.filter((ins) => {
       if (tab === 'today') {
@@ -46,10 +46,7 @@ export function useActiveInspection(state: SyncedQueue) {
       } else if (tab === 'cancelled') {
         if (ins.result !== 'cancelled') return false;
       }
-      if (ql && !`${ins.permit_number} ${ins.property_address} ${ins.inspection_type} ${ins.inspector}`.toLowerCase().includes(ql)) {
-        return false;
-      }
-      return true;
+      return hasEveryWord(search, ins.permit_number, ins.property_address, ins.inspection_type, ins.inspector);
     });
   }, [queue, tab, search, today, me]);
 

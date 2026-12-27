@@ -20,6 +20,7 @@ import TabList from '../../../core/TabList.jsx';
 import RouteMap from './RouteMap.jsx';
 import QueueCard from './QueueCard.jsx';
 import type { InspectorView } from './useInspectionActions.js';
+import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
 export default function QueueView({ vm }: { vm: InspectorView }) {
   const { tab, setTab, search, setSearch, parcels, queue, openInspection, loading, filteredQueue, pendingIds, draftIds } = vm;
@@ -42,7 +43,7 @@ export default function QueueView({ vm }: { vm: InspectorView }) {
         />
         <label className="labelled-field narrow">
           <span>Search permit or address</span>
-          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input maxLength={SEARCH_LENGTH} type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
         </label>
       </div>
 

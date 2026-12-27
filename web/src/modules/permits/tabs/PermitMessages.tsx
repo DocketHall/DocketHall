@@ -122,7 +122,6 @@ export default function PermitMessages({ permit, isManager, busy, setBusy, onUpd
         onSubmit={async (e) => {
           e.preventDefault();
           setMessageError(null);
-          if (!msgText.trim()) return;
           setBusy(true);
           try {
             const updated = await api<PermitDetail>(`/api/permits/${permit.id}/messages`, {

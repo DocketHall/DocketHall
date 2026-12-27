@@ -75,7 +75,6 @@ export function useCaseEntryActions({ me, selection, drafts, loadAll, showToast 
 
   async function handleSendMessage(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!msgText.trim()) return;
     setSendingMsg(true);
     setError('msg', null);
     try {

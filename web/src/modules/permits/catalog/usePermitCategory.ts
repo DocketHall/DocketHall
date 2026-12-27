@@ -128,7 +128,6 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
 
   const [savingCat, saveCat] = useSubmit(async () => {
     setCategoryError(null);
-    if (!catName.trim()) return;
     const fees = { base_fee_cents: readCents(catBaseFee), state_surcharge_cents: readCents(catSurcharge) || 0 };
     const wrong = amountError({ base_fee_cents: catBaseFee, state_surcharge_cents: catSurcharge });
     if (wrong) {

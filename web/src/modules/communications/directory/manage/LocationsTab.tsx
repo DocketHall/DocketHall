@@ -40,7 +40,6 @@ export default function LocationsTab({ vm }: { vm: DirectoryVm }) {
             onSubmit={async (e) => {
               e.preventDefault();
               setLocationError(null);
-              if (!locForm.name.trim()) return;
               setBusy(true);
               try {
                 const payload = locationPayload(locForm);

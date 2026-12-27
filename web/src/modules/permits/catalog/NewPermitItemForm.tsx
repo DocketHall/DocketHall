@@ -24,7 +24,6 @@ import type { PermitCategory } from './usePermitCategory.js';
 export default function NewPermitItemForm({ vm }: { vm: PermitCategory }) {
   const { newItemName, setItemError, permitType, newItemFee, newItemNote, setNewItemNote, newItemGl, newItemCoi, newItemPlans, newItemSurvey, uses, setNewItemName, setNewItemFee, setNewItemGl, onReload, itemError, setNewItemCoi, setNewItemPlans, setNewItemSurvey } = vm;
   const [adding, addItem] = useSubmit(async () => {
-    if (!newItemName.trim()) return;
     setItemError(null);
     try {
       await api('/api/permits/admin/uses', {

@@ -114,7 +114,6 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
   const savePage = async (e: FormEvent) => {
     e.preventDefault();
     setPageError(null);
-    if (!pageForm.title.trim()) return;
     setBusy(true);
     try {
       const payload = formPayload(EMPTY_PAGE, pageForm);
@@ -140,7 +139,6 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
   const saveLink = async (e: FormEvent) => {
     e.preventDefault();
     setLinkError(null);
-    if (!linkForm.label.trim() || !linkForm.url.trim()) return;
     setBusy(true);
     try {
       const payload = formPayload(EMPTY_LINK, linkForm);

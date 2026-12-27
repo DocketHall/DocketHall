@@ -40,7 +40,6 @@ export default function BoardsTab({ vm }: { vm: DirectoryVm }) {
             onSubmit={async (e) => {
               e.preventDefault();
               setBoardError(null);
-              if (!boardForm.board_name.trim()) return;
               setBusy(true);
               try {
                 const payload = formPayload(EMPTY_BOARD, boardForm);

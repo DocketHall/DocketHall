@@ -107,8 +107,8 @@ export default function ComplaintPrefsPage() {
     setSaveErr(null);
     try {
       const changes = editedFields(edit!.base, edit!.form); // the form only shows once loaded
-      if ('max_compliance_days' in changes) changes.max_compliance_days = Number(changes.max_compliance_days) || 0;
-      if ('hearing_request_days' in changes) changes.hearing_request_days = Number(changes.hearing_request_days) || 0;
+      if ('max_compliance_days' in changes) changes.max_compliance_days = Number(changes.max_compliance_days);
+      if ('hearing_request_days' in changes) changes.hearing_request_days = Number(changes.hearing_request_days);
       if ('ordinance_presets' in changes) {
         changes.ordinance_presets = presetList(changes.ordinance_presets);
       }
@@ -158,12 +158,13 @@ export default function ComplaintPrefsPage() {
               />
             </div>
             <div className="field input-sm">
-              <label htmlFor="cp-max-days">Max NOV Compliance Days (0 = none)</label>
+              <label htmlFor="cp-max-days">Max NOV Compliance Days (0 = none)<RequiredMark /></label>
               <input
                 id="cp-max-days"
                 type="number"
                 min={0}
                 max={3650}
+                required
                 value={edit.form.max_compliance_days}
                 onChange={setField('max_compliance_days')}
               />

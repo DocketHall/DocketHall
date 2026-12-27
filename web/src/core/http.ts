@@ -126,6 +126,9 @@ export function validationError(detail: { loc: string[]; msg: string }[]) {
   return new ApiError(formatApiError({ detail }), 0, detail);
 }
 
+/** What the server says when a field is empty, for what is only added to a form and not sent yet. */
+export const missingError = (field: string) => validationError([{ loc: ['body', field], msg: 'This is required' }]);
+
 const REAUTH_DETAIL = /^Recent password confirmation required/i;
 let _afterWrite: (() => unknown) | null = null;
 

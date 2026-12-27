@@ -41,7 +41,6 @@ export function BulletinComposer({ topics, showToast }: BulletinComposerProps) {
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!subject.trim() || !body.trim()) return;
     setSending(true);
     setMsg('');
     setError(null);

@@ -97,7 +97,6 @@ export function useDirectoryEditors(data: ReturnType<typeof useDirectoryData>) {
   const saveContact = async (e: FormEvent) => {
     e.preventDefault();
     setContactError(null);
-    if (!contactForm.name.trim()) return;
     setBusy(true);
     try {
       const payload = formPayload(EMPTY_CONTACT, contactForm);
@@ -122,7 +121,6 @@ export function useDirectoryEditors(data: ReturnType<typeof useDirectoryData>) {
   const saveFaq = async (e: FormEvent) => {
     e.preventDefault();
     setFaqError(null);
-    if (!faqForm.question.trim()) return;
     setBusy(true);
     try {
       const payload = formPayload(EMPTY_FAQ, faqForm);
@@ -148,7 +146,6 @@ export function useDirectoryEditors(data: ReturnType<typeof useDirectoryData>) {
   const saveResource = async (e: FormEvent) => {
     e.preventDefault();
     setResourceError(null);
-    if (!resourceForm.name.trim()) return;
     setBusy(true);
     try {
       const payload = formPayload(EMPTY_RESOURCE, resourceForm);

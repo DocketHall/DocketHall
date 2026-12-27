@@ -21,6 +21,7 @@ import EmptyState from '../../../core/EmptyState.jsx';
 import ContractorRow from './ContractorRow.jsx';
 import type { Contractors } from './useContractors.js';
 import WordOptions from '../../../core/WordOptions.jsx';
+import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
 export default function ContractorDirectory({ vm }: { vm: Contractors }) {
   const { items, filter, setFilter, loadError, reload, loading } = vm;
@@ -31,7 +32,7 @@ export default function ContractorDirectory({ vm }: { vm: Contractors }) {
         <div className="cluster">
           <label className="labelled-field">
             <span>Search license #, business, contact</span>
-            <input type="search" value={filter('q')} onChange={(e) => setFilter('q', e.target.value)} />
+            <input maxLength={SEARCH_LENGTH} type="search" value={filter('q')} onChange={(e) => setFilter('q', e.target.value)} />
           </label>
           <label className="labelled-field">
             <span>Status Filter</span>

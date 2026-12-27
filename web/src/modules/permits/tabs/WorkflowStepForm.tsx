@@ -36,7 +36,6 @@ export default function WorkflowStepForm({ permit, staffUsers, busy, setBusy, on
       onSubmit={async (e) => {
         e.preventDefault();
         setStepError(null);
-        if (!wfName.trim()) return;
         setBusy(true);
         try {
           const match = staffUsers.find((u) => u.username === wfAssign.trim());

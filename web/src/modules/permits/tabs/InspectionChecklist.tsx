@@ -36,7 +36,6 @@ export default function InspectionChecklist({
 }) {
   const showToast = useToast();
   const [adding, addItem] = useSubmit(async () => {
-    if (!newCheckItem.trim()) return;
     await patchInspection(ins, {
       checklist: [...cl, { item: newCheckItem.trim(), status: 'pending', note: '' }],
     }, { checklist: cl });
@@ -95,6 +94,8 @@ export default function InspectionChecklist({
               <span>Add custom checklist item</span>
               <input aria-label="Add custom checklist item"
                 placeholder="Add custom checklist item…"
+                required
+                pattern=".*\S.*"
                 value={newCheckItem}
                 onChange={(e) => setNewCheckItem(e.target.value)}
               />

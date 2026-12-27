@@ -676,10 +676,9 @@ describe('staff work on complaints', () => {
 
     it('keeps an internal note apart from a message to the resident', async () => {
       const note = { id: 1, sender_username: 'sam', sender_role: 'non_admin_staff', is_internal: true, body: 'Call the owner', created_at: '2026-03-03T15:00:00+00:00' };
-      const { change } = await openCase();
+      const { change } = await openCase({}, { [`POST ${CASE}/messages`]: new ApiError('This is required', 422, [{ loc: ['body', 'body'], msg: 'This is required' }]) });
       press('Send Message');
-      await settle();
-      expect(writes()).toEqual([]);
+      await waitFor(() => expect(screen.getByLabelText(box)).toHaveAttribute('aria-invalid', 'true'));
       change(`POST ${CASE}/messages`, { messages: [note] });
       type(box, ' Call the owner ');
       fireEvent.click(screen.getByLabelText(internal));

@@ -19,6 +19,7 @@ import { averageDays } from '../../../core/averageDays.js';
 import type { QueueStatsData } from '../types.js';
 import WordOptions from '../../../core/WordOptions.jsx';
 import NotFoundNote from '../../../core/NotFoundNote.jsx';
+import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
 export function QueueStats({ stats, missing }: { stats: QueueStatsData; missing: boolean }) {
   return (
@@ -58,7 +59,7 @@ export function QueueFilters({ q, setQ, statusFilter, setStatusFilter }: {
 }) {
   return (
     <div className="card cluster-tight">
-      <input aria-label="Search #, property, complainant or their email or phone, ordinance"
+      <input maxLength={SEARCH_LENGTH} aria-label="Search #, property, complainant or their email or phone, ordinance"
         className="input field-lg"
         placeholder="Search #, property, complainant, ordinance..."
         value={q}

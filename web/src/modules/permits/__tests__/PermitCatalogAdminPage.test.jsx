@@ -392,9 +392,6 @@ describe('permit items', () => {
   it('adds an item to its category', async () => {
     const catalog = serveCatalog({}, { [`POST ${USES}`]: () => { catalog.uses = [...catalog.uses, { ...garage, id: 9, name: 'Shed' }]; return catalog.uses[2]; } });
     await open();
-    click('Add Item');
-    await act(async () => {});
-    expect(callsTo(USES, 'POST')).toHaveLength(0);
     type('New Item Name', ' Shed ');
     type('Fee', ' $40 ');
     type('Fee note (optional)', ' Varies by size ');
