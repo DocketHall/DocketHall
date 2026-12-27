@@ -41,6 +41,7 @@ def test_the_tools_name_the_statuses_that_are_stored():
 def test_the_assistant_searches_for_the_stored_status(monkeypatch, asked, searched):
     asked_for = []
     monkeypatch.setattr(queries, "search_reservations", lambda _conn, _text, status, **_: asked_for.append(status) or [])
+    monkeypatch.setattr(handlers, "city_today", lambda _conn: None)  # nothing here has opened the database
     call = ToolCall(conn=None, name="list_facility_reservations", args={"status": asked}, user={}, username="clerk")
     assert handlers.list_facility_reservations_tool(call)[0]["ok"]
     assert asked_for == [searched]

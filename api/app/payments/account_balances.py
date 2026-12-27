@@ -43,6 +43,11 @@ def _carried_cents(bill: Row) -> int:
     return owed_cents(bill) - overpaid_cents(bill) if bill["bill_type"] == "utility" else 0
 
 
+def where_the_rest_goes(bill: Row) -> str:
+    """What the question about paying more than a bill says becomes of the rest, as `follow_bill` does it."""
+    return "The rest becomes credit on the utility account." if bill["bill_type"] == "utility" and bill["account_number"] else ""
+
+
 def follow_bill(conn: Conn, before: Row, after: Row | None) -> str:
     """Change the balance by what a change to one bill added or took off. No ``after`` means the bill was deleted.
 

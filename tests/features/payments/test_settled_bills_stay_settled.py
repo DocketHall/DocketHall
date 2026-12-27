@@ -61,8 +61,8 @@ def test_an_import_emails_what_is_owed_now_and_only_about_news(admin_client):
     done = ok(upload_confirmed(admin_client, URL, text, send_emails="true"))
     assert done["emailed"] == 2
     told = {subject: body for _, subject, body in waiting_mail()}
-    assert set(told) == {"[DocketHall] Changed Bill \u2014 IMP-0", "[DocketHall] New Bill \u2014 IMP-3"}
-    changed = told["[DocketHall] Changed Bill \u2014 IMP-0"]
+    assert set(told) == {"[DocketHall] Changed Misc. Fee \u2014 IMP-0", "[DocketHall] New Misc. Fee \u2014 IMP-3"}
+    changed = told["[DocketHall] Changed Misc. Fee \u2014 IMP-0"]
     assert "The city has changed bill IMP-0. Amount due: $40.00. Due date: 31 Dec 2099." in changed
 
 
@@ -72,4 +72,4 @@ def test_a_bill_listed_twice_is_emailed_once(admin_client):
     done = ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,{row},5,\nIMP-1,{row},6,\n", send_emails="true"))
     assert done["emailed"] == 1
     [(_, subject, body)] = waiting_mail()
-    assert subject.endswith("New Bill \u2014 IMP-1") and "Amount due: $6.00." in body
+    assert subject.endswith("New Misc. Fee \u2014 IMP-1") and "Amount due: $6.00." in body

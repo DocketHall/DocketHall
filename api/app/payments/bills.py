@@ -68,7 +68,7 @@ from .bill_status import GIVEN_UP_BILL_STATUSES, OPEN_BILL_STATUSES, SETTLED_BIL
 from .bill_queries import BILL_COLS, find_bills, insert_bill, insert_numbered_bill, is_partly_certified
 from .carried_debt import give_back_all, give_back_unpaid
 from .paid_bills import go_on_if_paid
-from .account_balances import carry_charge_forward, follow_bill, lock_utility_accounts
+from .account_balances import carry_charge_forward, follow_bill, lock_utility_accounts, where_the_rest_goes
 from ..paging import cut_page
 from .models import BillOut, DeletedOut, PublicBillOut
 from ..told import was_told, who_is_told
@@ -540,10 +540,7 @@ def apply_bill_payment(
     due_cents = r["amount_due_cents"] or 0
     prev_paid = r["amount_paid_cents"] or 0
     if due_cents > 0:
-        on_account = r["bill_type"] == "utility" and bool(r["account_number"])
-        ask_about_overpayment(
-            r["reference_number"], pay_cents, owed_cents(r), "The rest becomes credit on the utility account." if on_account else "",
-        )
+        ask_about_overpayment(r["reference_number"], pay_cents, owed_cents(r), where_the_rest_goes(r))
     new_paid = prev_paid + pay_cents
     next_status = open_status(due_cents, new_paid)
     row = returned_row(conn.execute(
