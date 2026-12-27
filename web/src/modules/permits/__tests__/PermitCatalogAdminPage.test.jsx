@@ -538,11 +538,11 @@ describe('portal settings', () => {
   });
 
   it('shows why saving was refused and keeps what was typed', async () => {
-    serveCatalog({}, { [`PUT ${SETTINGS}`]: new Error('Payment URL must start with http:// or https://') });
+    serveCatalog({}, { [`PUT ${SETTINGS}`]: new Error('Enter a web address that starts with https:// or http://') });
     await show({ initialTab: 'portal' });
     type('External Payment URL (optional)', 'pay.example.com');
     click('Save Portal Settings');
-    expect((await screen.findAllByRole('alert'))[0]).toHaveTextContent('Payment URL must start with http:// or https://');
+    expect((await screen.findAllByRole('alert'))[0]).toHaveTextContent('Enter a web address that starts with https:// or http://');
     expect(screen.getByLabelText('External Payment URL (optional)')).toHaveValue('pay.example.com');
   });
 });

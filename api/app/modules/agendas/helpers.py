@@ -18,11 +18,11 @@
 import os
 import re
 from datetime import date
-from urllib.parse import urlsplit
 
 from fastapi import HTTPException, Request
 from psycopg import sql
 
+from ...web_addresses import web_address
 from ...dates import add_months
 from ...civic_time import city_timezone
 from ...auth.sessions import current_user
@@ -481,31 +481,16 @@ def load_agenda(conn: Conn, agenda_id: int) -> dict | None:
 
 
 def validate_media(media_url: str | None, media_type: str | None) -> tuple[str | None, str | None]:
-    if media_url is not None and (
-        any(ord(c) < 32 or c == "\x7f" for c in media_url)
-        or "\\" in media_url
-        or "%5c" in media_url.lower()
-    ):
-        raise HTTPException(status_code=400, detail="Media URL contains invalid characters")
-    url = media_url.strip() if media_url is not None else None
-    mtype = media_type.strip().lower() if media_type is not None else None
-    if mtype is not None and mtype not in ("", "video", "audio"):
+    """The address and the type to save. None stays as it is, and an address without a type is a video."""
+    url = None if media_url is None else web_address(media_url, "media_url")
+    mtype = None if media_type is None else media_type.strip().lower()
+    if mtype not in (None, "", "video", "audio"):
         raise HTTPException(status_code=400, detail="Media type must be video, audio, or blank")
-    if url is not None:
-        if len(url) > 500:
-            raise HTTPException(status_code=400, detail="Media URL cannot exceed 500 characters")
-        if url:
-            if any(c.isspace() for c in url):
-                raise HTTPException(status_code=400, detail="Media URL cannot contain whitespace")
-            parsed = urlsplit(url)
-            if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
-                raise HTTPException(status_code=400, detail="Media URL must be a valid http:// or https:// URL")
-        if not url and mtype is None:
-            mtype = ""
-        elif url and (mtype is None or mtype == ""):
-            mtype = "video"
+    if url and not mtype:
+        mtype = "video"
+    elif url == "" and mtype is None:
+        mtype = ""
     return url, mtype
-
 
 
 def load_preferences(conn: Conn) -> dict:

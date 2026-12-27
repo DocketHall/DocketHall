@@ -19,10 +19,10 @@
 
 from contextlib import contextmanager
 import json
-from urllib.parse import urlsplit
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
 
+from ...web_addresses import web_address
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
@@ -68,24 +68,8 @@ def update_portal_settings(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     require_not_demo_mode("Updating permit portal settings")
-    raw_fee = body.fee_schedule_url or ""
-    if any(ord(c) < 32 or c == "\x7f" for c in raw_fee) or "\\" in raw_fee or "%5c" in raw_fee.lower():
-        raise HTTPException(status_code=400, detail="Fee schedule URL contains invalid characters")
-    fee_url = raw_fee.strip()
-    if fee_url:
-        parsed_fee = urlsplit(fee_url)
-        is_safe_rel = fee_url.startswith("/") and not fee_url.startswith("//") and not parsed_fee.scheme and not parsed_fee.netloc
-        is_safe_http = parsed_fee.scheme.lower() in ("http", "https") and bool(parsed_fee.netloc)
-        if not (is_safe_rel or is_safe_http):
-            raise HTTPException(status_code=400, detail="Fee schedule URL must be an http(s) URL or relative path")
-    raw_pay = body.payment_url or ""
-    if any(ord(c) < 32 or c == "\x7f" for c in raw_pay) or "\\" in raw_pay or "%5c" in raw_pay.lower():
-        raise HTTPException(status_code=400, detail="Payment URL contains invalid characters")
-    pay_url = raw_pay.strip()
-    if pay_url:
-        parsed_pay = urlsplit(pay_url)
-        if parsed_pay.scheme.lower() not in ("http", "https") or not parsed_pay.netloc:
-            raise HTTPException(status_code=400, detail="Payment URL must start with http:// or https://")
+    fee_url = web_address(body.fee_schedule_url, "fee_schedule_url", or_page=True)
+    pay_url = web_address(body.payment_url, "payment_url")
     brackets_json: str | None = None
     if body.valuation_brackets is not None:
         if sum(1 for b in body.valuation_brackets if b.max_valuation is None) > 1:

@@ -53,7 +53,8 @@ def refused(client, agenda_id, **fields):
     res = client.patch(f"/api/agendas/{agenda_id}", json=fields)
     assert res.status_code >= 400, res.text
     assert stored(agenda_id) == before
-    return res.status_code, res.json()["detail"]
+    detail = res.json()["detail"]
+    return res.status_code, detail if isinstance(detail, str) else detail[0]["msg"]
 
 
 def stored(agenda_id):
@@ -281,7 +282,7 @@ def test_the_first_reason_for_refusing_is_the_one_given(clerk, admin_client):
         "Only an administrator can un-finalize a finalized agenda",
         "Only an administrator can revert approved minutes",
         "Only an administrator can modify approved minutes",
-        "Media URL must be a valid http:// or https:// URL",
+        "Enter a web address that starts with https:// or http://",
         "scheduled_publish_at must be an ISO-8601 date/time",
         "Only an administrator can modify approved minutes",
     ]

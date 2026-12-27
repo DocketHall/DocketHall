@@ -15,11 +15,11 @@
 
 """The city's name, time zone, alert banner, footer, colors and home page text."""
 import re
-import urllib.parse
 
 from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
+from ..web_addresses import web_address
 from ..audit import record_audit
 from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..civic_time import city_timezone, is_valid_timezone
@@ -85,20 +85,6 @@ def get_preferences_branding():
     }
 
 
-def _validate_optional_http_url(url: str, field_label: str) -> str:
-    if any(ord(c) < 32 or c == "\x7f" for c in url) or "\\" in url or "%5c" in url.lower():
-        raise HTTPException(status_code=400, detail=f"{field_label} contains invalid characters")
-    clean = url.strip()
-    if not clean:
-        return ""
-    if len(clean) > 500 or any(c.isspace() for c in clean):
-        raise HTTPException(status_code=400, detail=f"{field_label} must be a valid http:// or https:// URL")
-    parsed = urllib.parse.urlsplit(clean)
-    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
-        raise HTTPException(status_code=400, detail=f"{field_label} must start with http:// or https://")
-    return clean
-
-
 def _general_preferences(conn: Conn) -> dict:
     row = conn.execute("SELECT city_timezone FROM site_settings WHERE id = 1").fetchone()
     return {
@@ -121,11 +107,7 @@ _GENERAL_TEXT_FIELDS = (
     "city_website_label", "directory_label", "home_heading", "home_intro_body", "home_blog_heading",
     "office_address", "office_phone", "records_law_name",
 )
-_GENERAL_URL_FIELDS = {
-    "alert_link_url": "Alert link URL",
-    "city_website_url": "Main city website URL",
-    "directory_url": "Contact / Directory URL",
-}
+_GENERAL_URL_FIELDS = ("alert_link_url", "city_website_url", "directory_url")
 _GENERAL_COLOR_FIELDS = {
     "theme_primary": "Primary color",
     "theme_secondary": "Secondary color",
@@ -145,7 +127,7 @@ def _general_preference_updates(body: GeneralPreferencesIn) -> dict:
         if field in _GENERAL_TEXT_FIELDS:
             out[field] = value.strip()
         elif field in _GENERAL_URL_FIELDS:
-            out[field] = _validate_optional_http_url(value, _GENERAL_URL_FIELDS[field])
+            out[field] = web_address(value, field)
         elif field in _GENERAL_COLOR_FIELDS:
             out[field] = validate_hex_color(value, DEFAULT_THEME_COLORS[field], _GENERAL_COLOR_FIELDS[field])
         elif field == "city_timezone":

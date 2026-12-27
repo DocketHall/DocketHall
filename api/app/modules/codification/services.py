@@ -21,12 +21,13 @@ and record the change themselves. For the others the routes do both.
 from __future__ import annotations
 
 from datetime import datetime
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 
 from fastapi import HTTPException
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
 
 from ...file_use import remove_unused_files
+from ...web_addresses import web_address
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...db import pool
@@ -50,23 +51,6 @@ _SECTION_TEXT_FIELDS = (
 
 
 # ------------------------------------------------------------------ checks
-
-
-def validate_optional_source_pdf_url(raw: str) -> str:
-    """Validate optional source_pdf_url (must be empty or a clean http/https URL)."""
-    val = (raw or "").strip()
-    if not val:
-        return ""
-    if len(val) > 2000:
-        raise HTTPException(status_code=400, detail="Source PDF URL is too long")
-    if any(ord(c) < 32 or c == "\x7f" for c in val) or "\\" in val or "%5c" in val.lower():
-        raise HTTPException(status_code=400, detail="Invalid source PDF URL")
-    if any(ch.isspace() for ch in val):
-        raise HTTPException(status_code=400, detail="Invalid source PDF URL")
-    parsed = urlsplit(val)
-    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
-        raise HTTPException(status_code=400, detail="Source PDF URL must use http:// or https://")
-    return val
 
 
 def require_printable(body: str) -> str:
@@ -206,7 +190,7 @@ def add_section(body: SectionIn, user: dict) -> dict:
         "section_number": sec_num, "article": body.article.strip(), "title": title, "summary": body.summary.strip(),
         "body": body.body.strip(), "ordinance_ref": body.ordinance_ref.strip(),
         "effective_date": body.effective_date.strip(),
-        "source_pdf_url": validate_optional_source_pdf_url(body.source_pdf_url),
+        "source_pdf_url": web_address(body.source_pdf_url, "source_pdf_url"),
         "sort_order": body.sort_order, "is_published": body.is_published,
     }
     require_printable(body.body)
@@ -244,7 +228,7 @@ def _changed_values(current: dict, changes: dict) -> dict:
         if key == "node_type":
             val = norm_node_type(val)
         elif key == "source_pdf_url":
-            val = validate_optional_source_pdf_url(val)
+            val = web_address(val, "source_pdf_url")
         elif isinstance(val, str):
             val = val.strip()
         if val != current[key]:

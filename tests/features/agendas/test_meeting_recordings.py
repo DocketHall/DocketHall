@@ -27,7 +27,7 @@ TRANSCRIPT = "Add a transcript of the audio recording"
 def refused(client, agenda_id, reason, **fields):
     before = get_agenda(client, agenda_id)
     res = client.patch(f"/api/agendas/{agenda_id}", json=fields)
-    assert res.status_code == 400 and reason in res.json()["detail"], res.text
+    assert res.status_code == 400 and reason in res.text
     assert get_agenda(client, agenda_id) == before
 
 
@@ -94,5 +94,5 @@ def test_a_new_recording_does_not_keep_the_captions_of_the_old_one(admin_client)
 
 def test_recordings_need_a_web_address(admin_client):
     agenda = make_agenda(admin_client)["id"]
-    refused(admin_client, agenda, "Media URL must be a valid http:// or https:// URL", media_url="javascript:alert(1)")
-    refused(admin_client, agenda, "Media URL contains invalid characters", media_url="https://example.org/\\x")
+    refused(admin_client, agenda, "Enter a web address", media_url="javascript:alert(1)")
+    refused(admin_client, agenda, "Enter a web address", media_url="https://example.org/\\x")

@@ -20,6 +20,7 @@ from datetime import datetime
 
 from fastapi import HTTPException
 
+from ....web_addresses import web_address
 from . import queries
 from .attachments import ALT_REQUIRED, is_picture, uploaded_url
 from .listings import shown_notice
@@ -38,20 +39,6 @@ from ....rows import Conn, Row, require_row
 from ....writes import NOW
 
 _TEXTS = ("title", "summary", "body", "department", "contact_info")
-
-
-def _checked_attachment_url(url: str) -> str:
-    raw_str = url or ""
-    if any(ord(c) < 32 or c == "\x7f" for c in raw_str) or "\\" in raw_str or "%5c" in raw_str.lower():
-        raise HTTPException(status_code=400, detail="Attachment URL contains invalid characters")
-    clean = raw_str.strip()
-    if not clean:
-        return ""
-    if clean.startswith("/") and not clean.startswith("//"):
-        return clean
-    if clean.lower().startswith(("http://", "https://")):
-        return clean
-    raise HTTPException(status_code=400, detail="Attachment URL must start with https://, http://, or /")
 
 
 def _publish_time(text: str | None) -> datetime | None:
@@ -77,7 +64,7 @@ def add_notice(body: NoticeIn, user: dict) -> dict:
     values = {
         **{field: getattr(body, field).strip() for field in _TEXTS},
         "category": body.category,
-        "attachment_url": _checked_attachment_url(body.attachment_url),
+        "attachment_url": web_address(body.attachment_url, "attachment_url", or_page=True),
         "attachment_alt": body.attachment_alt.strip(),
         "publish_at": publish_at or NOW,
         "scheduled_publish_at": None if body.is_published else publish_at,
@@ -162,7 +149,7 @@ def edit_notice(notice_id: int, body: NoticePatch, user: dict) -> dict:
         prev = queries.lock_notice(conn, notice_id)
         if not prev:
             raise HTTPException(status_code=404, detail="Notice not found")
-        new_url = _checked_attachment_url(body.attachment_url) if body.attachment_url is not None else None
+        new_url = web_address(body.attachment_url, "attachment_url", or_page=True) if body.attachment_url is not None else None
         drop_file = bool(prev["attachment_key"]) and new_url is not None and new_url != uploaded_url(notice_id)
         schedule = _next_schedule(prev, body, changes.get("publish_at"))
         if not drop_file:

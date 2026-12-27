@@ -16,6 +16,7 @@
 """Quick links: the short list of addresses beside the city's pages."""
 from fastapi import HTTPException
 
+from ....web_addresses import web_address
 from .models import QuickLinkIn, QuickLinkPatch
 from . import queries
 from ....db import pool
@@ -34,22 +35,6 @@ def shown_link(r: Row) -> dict:
     }
 
 
-def _checked_url(raw: str) -> str:
-    raw_str = raw or ""
-    if any(ord(c) < 32 or c == "\x7f" for c in raw_str) or "\\" in raw_str or "%5c" in raw_str.lower():
-        raise HTTPException(status_code=400, detail="Quick link URL contains invalid characters")
-    val = raw_str.strip()
-    low = val.lower()
-    is_http = low.startswith("http://") or low.startswith("https://")
-    is_safe_rel = val.startswith("/") and not val.startswith("//")
-    if not (is_http or is_safe_rel):
-        raise HTTPException(
-            status_code=400,
-            detail="Quick link URL must start with http://, https://, or a relative / path",
-        )
-    return val
-
-
 def all_links() -> list[dict]:
     with pool.connection() as conn:
         return [shown_link(r) for r in queries.all_links(conn)]
@@ -60,7 +45,7 @@ def add_link(body: QuickLinkIn) -> dict:
     values = {
         "label": label,
         "description": body.description.strip(),
-        "url": _checked_url(body.url),
+        "url": web_address(body.url, "url", or_page=True),
         "sort_order": body.sort_order,
         "is_public": body.is_public,
     }
@@ -73,7 +58,7 @@ def change_link(link_id: int, body: QuickLinkPatch) -> dict:
     sent = {
         "label": label,
         "description": body.description.strip() if body.description is not None else None,
-        "url": _checked_url(body.url) if body.url is not None else None,
+        "url": web_address(body.url, "url", or_page=True) if body.url is not None else None,
         "sort_order": body.sort_order,
         "is_public": body.is_public,
     }

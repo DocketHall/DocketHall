@@ -49,7 +49,7 @@ Edit the category or item again. **Remove Category** and **Delete** take entries
 
 - "A permit type with this name already exists" or "A permit use with this name already exists": choose another name.
 - "Only one valuation bracket may have an open-ended upper limit": fill in **Max Valuation ($)** on all brackets but the top one.
-- "Payment URL must start with http:// or https://": paste the full address.
+- "Enter a web address that starts with https:// or http://": paste the full address.
 - "Bracket 2 must have a higher Max Valuation than bracket 1": put the brackets in order. Nothing was saved.
 
 ## Related

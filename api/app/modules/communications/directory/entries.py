@@ -17,11 +17,11 @@
 
 An entry's request has the same field names as its table has columns.
 """
-from urllib.parse import urlparse
 
 from fastapi import HTTPException, Response
 from pydantic import BaseModel
 
+from ....web_addresses import web_address
 from ....dates import require_order
 from . import shown
 from .models import (
@@ -34,21 +34,6 @@ from ....field_errors import field_error
 from ....paging import cut_pages
 from ....registry import is_feature_enabled
 from ....rows import Row
-
-
-def clean_optional_url(raw: str) -> str:
-    raw_str = raw or ""
-    if any(ord(c) < 32 or c == "\x7f" for c in raw_str) or "\\" in raw_str or "%5c" in raw_str.lower():
-        raise HTTPException(status_code=400, detail="Website URL contains invalid characters")
-    val = raw_str.strip()
-    if not val:
-        return ""
-    if len(val) > 2048 or any(c.isspace() for c in val):
-        raise HTTPException(status_code=400, detail="Website URL is invalid or exceeds 2048 characters")
-    parsed = urlparse(val)
-    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc or not parsed.hostname:
-        raise HTTPException(status_code=400, detail="Website URL must be a valid http:// or https:// URL")
-    return val
 
 
 def _typed(body: BaseModel) -> dict:
@@ -155,13 +140,13 @@ def resources() -> list[dict]:
 def add_resource(body: ResourceIn) -> dict:
     values = _typed(body)
     values["category"] = values["category"] or "Local Business"
-    values["website_url"] = clean_optional_url(body.website_url)
+    values["website_url"] = web_address(body.website_url, "website_url")
     with pool.connection() as conn:
         return shown.resource(queries.insert_resource(conn, values))
 
 
 def change_resource(resource_id: int, body: ResourcePatch) -> dict:
-    website = {} if body.website_url is None else {"website_url": clean_optional_url(body.website_url)}
+    website = {} if body.website_url is None else {"website_url": web_address(body.website_url, "website_url")}
     changes = {**_typed(body), **website}
     with pool.connection() as conn:
         return shown.resource(_found(queries.update_resource(conn, resource_id, changes), "Community resource not found"))
@@ -229,14 +214,14 @@ def locations() -> list[dict]:
 def add_location(body: LocationIn) -> dict:
     values = _typed(body)
     values["category"] = values["category"] or "Park & Trail"
-    values["website_url"] = clean_optional_url(body.website_url)
+    values["website_url"] = web_address(body.website_url, "website_url")
     with pool.connection() as conn:
         return shown.location(queries.insert_location(conn, values))
 
 
 def change_location(location_id: int, body: LocationPatch) -> dict:
     """Coordinates sent as null are cleared; other nulls leave a field as it is."""
-    website = {} if body.website_url is None else {"website_url": clean_optional_url(body.website_url)}
+    website = {} if body.website_url is None else {"website_url": web_address(body.website_url, "website_url")}
     coordinates = {field: getattr(body, field) for field in ("latitude", "longitude") if field in body.model_fields_set}
     changes = {**_typed(body), **website, **coordinates}
     with pool.connection() as conn:

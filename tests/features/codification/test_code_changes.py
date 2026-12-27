@@ -55,7 +55,7 @@ def test_a_link_to_the_original_must_be_a_web_address(admin_client, link):
         admin_client.post(f"{URL}/import-tree", json={"target_chapter_id": chapter, "chapters": [{"sections": [new]}]}),
     ):
         assert res.status_code == 400, res.text
-        assert "source PDF URL" in res.json()["detail"] or "Source PDF URL" in res.json()["detail"]
+        assert [problem["loc"][-1] for problem in res.json()["detail"]] == ["source_pdf_url"]
     assert sql("SELECT array_agg(source_pdf_url) FROM code_sections WHERE chapter_id = %s", chapter) == (["https://example.com/a.pdf"],)
 
 

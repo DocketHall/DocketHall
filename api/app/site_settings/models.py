@@ -50,16 +50,16 @@ class GeneralPreferencesIn(BaseModel):
     alert_level: Literal["danger", "warning", "info"] = "danger"
     alert_title: str = Field(default="", max_length=500)
     alert_message: str = Field(default="", max_length=20000)
-    alert_link_url: str = Field(default="", max_length=2000)
+    alert_link_url: str = Field(default="", max_length=500)
     alert_link_label: str = Field(default="", max_length=2000)
     office_address: str = Field(default="", max_length=500)
     office_phone: Phone = ""
     records_law_name: str = Field(default="", max_length=100)
     footer_text: str = Field(default="", max_length=20000)
     footer_important_numbers: _ImportantNumbers = ""
-    city_website_url: str = Field(default="", max_length=2000)
+    city_website_url: str = Field(default="", max_length=500)
     city_website_label: str = Field(default="", max_length=500)
-    directory_url: str = Field(default="", max_length=2000)
+    directory_url: str = Field(default="", max_length=500)
     directory_label: str = Field(default="", max_length=500)
     theme_primary: str = Field(default="#2563eb", max_length=32)
     theme_secondary: str = Field(default="#1d4ed8", max_length=32)

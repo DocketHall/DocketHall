@@ -23,11 +23,12 @@ from typing import Literal
 from fastapi import HTTPException
 from pydantic import ValidationError
 
+from ...web_addresses import web_address
 from ...db import pool
 from ...rows import Conn, Row
 from .models import ChapterIn, SectionIn
 from .published import section_publicly_visible
-from .services import norm_node_type, require_printable, validate_optional_source_pdf_url
+from .services import norm_node_type, require_printable
 
 
 def resolve_target_chapter(target_chapter_id: int | None) -> dict | None:
@@ -136,7 +137,7 @@ def incoming_section(sec: dict, number: str, warnings: list[str]) -> IncomingSec
         ordinance_ref=text("ordinance_ref"),
         effective_date=text("effective_date"),
         summary=text("summary"),
-        source_pdf_url=validate_optional_source_pdf_url(str(sec.get("source_pdf_url") or "")),
+        source_pdf_url=web_address(str(sec.get("source_pdf_url") or ""), "source_pdf_url"),
         children=children if isinstance(children, list) else [],
         source_filename=_shortened(str(sec.get("source_filename", "upload.pdf")), 255),
         source_ref=str(sec.get("source_ref") or ""),

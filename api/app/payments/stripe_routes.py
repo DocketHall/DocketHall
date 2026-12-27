@@ -31,6 +31,7 @@ from fastapi.concurrency import run_in_threadpool
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
+from ..web_addresses import web_address
 from ..env import constant_time_equal
 from ..rows import Conn
 from ..audit import record_audit
@@ -127,17 +128,6 @@ def _require_secrets_to_enable(body: StripeConfigIn, cur: _StripeSettings, secre
         )
 
 
-def _clean_external_url(raw: str) -> str:
-    if any(ord(c) < 32 or c == "\x7f" for c in raw) or "\\" in raw or "%5c" in raw.lower():
-        raise HTTPException(status_code=400, detail="External payment URL contains invalid characters")
-    url = raw.strip()
-    if url:
-        parsed = urllib.parse.urlsplit(url)
-        if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
-            raise HTTPException(status_code=400, detail="External payment URL must start with http:// or https://")
-    return url
-
-
 @router.put("/admin/stripe", response_model=StripeSettingsOut, response_model_exclude_unset=True)
 def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_admin_recent_reauth)):
     require_not_demo_mode("Modifying Stripe configuration")
@@ -178,7 +168,7 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
     if body.external_payment_url is None:
         new_ext_url = cur.config.get("external_payment_url") or ""
     else:
-        new_ext_url = _clean_external_url(body.external_payment_url)
+        new_ext_url = web_address(body.external_payment_url, "external_payment_url")
     new_cfg = {"webhook_secret": encrypt_secret(new_wh), "currency": new_cur, "external_payment_url": new_ext_url}
     enc_sk = encrypt_secret(new_sk)
     with pool.connection() as conn:

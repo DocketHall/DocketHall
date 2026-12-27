@@ -26,6 +26,7 @@ from typing import Annotated
 from urllib.parse import urlencode
 from pydantic import BaseModel, Field
 
+from .web_addresses import web_address
 from .bounded_types import Email, Phone, RequiredText
 from .env import settings as env_settings
 from .audit import record_audit
@@ -471,21 +472,6 @@ class BulletinIn(BaseModel):
     link_path: str = Field("", max_length=500)
 
 
-def _validate_bulletin_link(raw: str) -> str:
-    raw_str = raw or ""
-    if any(ord(c) < 32 or c == "\x7f" for c in raw_str) or "\\" in raw_str or "%5c" in raw_str.lower():
-        raise HTTPException(status_code=400, detail="Invalid bulletin link URL")
-    lp = raw_str.strip()
-    if not lp:
-        return ""
-    low = lp.lower()
-    if low.startswith(("http://", "https://")):
-        return lp
-    if lp.startswith("/") and not lp.startswith("//"):
-        return lp
-    raise HTTPException(status_code=400, detail="Bulletin link must start with https://, http://, or /")
-
-
 def _bulletin_module(topic: str, user: dict) -> str:
     """The module of a bulletin's topic, after checking that this person may write to its subscribers."""
     mod_id = ""
@@ -545,7 +531,7 @@ def send_email_bulletin(
     msg_body = body.body
     topic = (body.topic or "all").strip()
     mod_id = _bulletin_module(topic, user)
-    clean_link = _validate_bulletin_link(body.link_path)
+    clean_link = web_address(body.link_path, "link_path", or_page=True)
     rows = _bulletin_recipients(topic)
 
     base = email_base_url()

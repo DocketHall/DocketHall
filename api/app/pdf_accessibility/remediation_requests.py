@@ -23,6 +23,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
+from ..web_addresses import is_web_address
 from ..bounded_types import Email, Phone, RequiredText
 from ..dates import long_date
 from ..paging import PAGE_SIZE, Limit, Offset, cut_page
@@ -127,7 +128,7 @@ def create_public_remediation_request(body: RemediationRequestCreateIn, request:
     if st and not find_stored_pdf_kind(st):
         st = ""
     doc_url = (body.document_url or "").strip()
-    if doc_url and not (doc_url.startswith("/") or doc_url.startswith("http://") or doc_url.startswith("https://")):
+    if not is_web_address(doc_url, or_page=True):
         doc_url = ""
     email, phone = body.requester_email, body.requester_phone
     if not email and not phone:

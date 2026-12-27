@@ -197,3 +197,14 @@ def test_a_search_pattern_is_made_in_one_place():
 def test_a_username_is_checked_in_one_place():
     own = re.compile(r"\{2,64\}")
     assert {name for name, text in _python().items() if own.search(text) and "username" in text.lower()} == {"auth/usernames.py"}
+
+
+def test_a_web_address_is_checked_in_one_place():
+    address = re.compile(r"""%5c|scheme(?:\.lower\(\))? not in \(["']http""", re.I)
+    assert {name for name, text in _python().items() if address.search(text)} == {
+        "web_addresses.py",
+        # Where to send someone after signing in: a page of this site only.
+        "sso.py",
+        # Addresses that the server itself reads, which must not be inside the city's own network.
+        "external_search.py", "modules/codification/url_discovery.py",
+    }, "Use web_address."

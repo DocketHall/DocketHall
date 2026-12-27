@@ -30,7 +30,7 @@ class AgendaIn(BaseModel):
     meeting_date: date
     meeting_time: str | None = Field(default=None, max_length=64)
     template_id: int | None = None
-    media_url: str | None = Field(default=None, max_length=2000)
+    media_url: str | None = Field(default=None, max_length=500)
     media_type: Literal["", "video", "audio"] | None = None
 
 
@@ -42,7 +42,7 @@ class AgendaPatch(BaseModel):
     status: str | None = Field(default=None, max_length=120)
     minutes_attendance: str | None = Field(default=None, max_length=20000)
     minutes_notes: str | None = Field(default=None, max_length=200000)
-    media_url: str | None = Field(default=None, max_length=2000)
+    media_url: str | None = Field(default=None, max_length=500)
     media_type: Literal["", "video", "audio"] | None = None
     minutes_status: Literal["draft", "approved"] | None = None
     media_transcript: str | None = Field(default=None, max_length=500000)
