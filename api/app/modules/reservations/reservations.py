@@ -21,7 +21,7 @@ from datetime import date
 
 from fastapi import HTTPException, Request
 
-from ...announcements import was_told, who_is_told
+from ...told import was_told, who_is_told
 from ...ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode

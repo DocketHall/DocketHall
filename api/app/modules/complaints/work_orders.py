@@ -27,7 +27,7 @@ from psycopg.errors import ForeignKeyViolation
 from ... import mail, webhooks
 from ...file_use import remove_unused_files
 from ...ask_first import ask_first, ask_to_delete
-from ...announcements import was_told, who_is_told
+from ...told import was_told, who_is_told
 from ...audit import record_audit
 from ...civic_time import city_today
 from ...db import pool

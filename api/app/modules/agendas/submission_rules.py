@@ -19,7 +19,7 @@ import uuid
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
-from ...announcements import was_told
+from ...told import was_told
 from ...mail import send_direct_email
 from ...rows import Conn, Row, returned_row
 from ...storage import document_bucket, document_storage

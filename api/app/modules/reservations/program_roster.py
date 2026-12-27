@@ -21,7 +21,7 @@ import re
 
 from fastapi import HTTPException, Response
 from ...csv_utils import Downloaded, csv_download
-from ...announcements import was_told, who_is_told
+from ...told import was_told, who_is_told
 from ...ask_first import ask_first
 from ...db import pool
 from ...money import parse_fee_cents

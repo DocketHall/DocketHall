@@ -22,7 +22,7 @@ from datetime import date, datetime, timedelta
 from fastapi import HTTPException
 
 from ...dates import date_and_time, in_words, long_date, parse_date
-from ...announcements import who_is_told
+from ...told import who_is_told
 from ...ask_first import ask_first
 from ...audit import record_audit
 from ...auth.roles import has_permission

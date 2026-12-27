@@ -16,6 +16,7 @@
 """Subscribers hear of something new through `app/announcements.py`, which emails once and only after staff agreed."""
 
 import ast
+import re
 
 from tests.support.paths import REPO
 
@@ -44,3 +45,12 @@ def test_only_the_owner_emails_the_subscribers_of_a_topic():
 
 def test_only_the_owner_words_how_many_people_are_emailed():
     assert {file for file, _ in _callers("count_recipients")} == {"announcements.py"}
+
+
+def test_whether_one_person_is_emailed_is_worded_in_one_place():
+    """`told.py`, for the question before and the answer after. The others say something else about an email."""
+    own = {
+        path.relative_to(APP).as_posix() for path in APP.rglob("*.py")
+        if re.search(r"tell them yourself|\} (?:will be|was|is) emailed", path.read_text(encoding="utf-8"), re.IGNORECASE)
+    }
+    assert own == {"told.py"}, "Use who_is_told or was_told."

@@ -21,7 +21,7 @@ import re
 from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
-from ...announcements import who_is_told
+from ...told import who_is_told
 from ...ask_first import ask_to_delete
 from ...civic_time import city_today
 from ...db import pool

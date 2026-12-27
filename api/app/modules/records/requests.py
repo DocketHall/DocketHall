@@ -22,7 +22,7 @@ from fastapi import HTTPException, Request, Response
 
 from ... import mail
 from ...file_use import remove_unused_files
-from ...announcements import was_told, who_is_told
+from ...told import was_told, who_is_told
 from ...ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
