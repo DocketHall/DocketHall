@@ -82,6 +82,7 @@ def period_dict(conn: Conn, row: Row, tz) -> dict:
         "on_sale": is_on_sale(row, now),
         "sales_closed": now >= _sales_end(row),
         "map_ids": queries.maps_of_period(conn, row["id"]),
+        "has_shown_map": queries.shows_a_map(conn, row["id"]),
     }
 
 

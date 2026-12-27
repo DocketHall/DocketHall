@@ -116,4 +116,4 @@ def _promote(conn: Conn, registration: Row) -> Promotion:
     )
     # What was typed is only repeated to an address whose owner has confirmed it.
     participant = registration["participant_name"] if registration["contact_verified"] else ""
-    return Promotion(registration["registration_number"], participant, email, registration["fee_amount"], hold_days, token)
+    return Promotion(registration["registration_number"], participant, email, registration["fee_amount"], registration["payment_status"], hold_days, token)

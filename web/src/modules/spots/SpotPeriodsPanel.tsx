@@ -35,6 +35,15 @@ import { span, wallTime } from './saleDates.js';
 type InputOptions = InputHTMLAttributes<HTMLInputElement> & { hint?: string };
 
 const BASE = '/api/calendar/spots';
+
+/** Whether residents can buy now, and if not, why. */
+function saleStatus(p: StaffSpotPeriod) {
+  if (!p.is_active) return 'Off';
+  if (p.sales_closed) return 'Sales closed';
+  if (!p.on_sale) return 'Not open yet';
+  return p.has_shown_map ? 'On sale' : 'Hidden: none of its maps is shown to the public';
+}
+
 interface QuestionForm {
   key: string;
   label: string;
@@ -195,7 +204,7 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }: { maps: St
                     <td>{p.sales_close_at ? wallTime(p.sales_close_at) : 'When it ends'}</td>
                     <td>{span(p)}</td>
                     <td>{formatCents(p.price_cents)}</td>
-                    <td>{!p.is_active ? 'Off' : p.on_sale ? 'On sale' : p.sales_closed ? 'Sales closed' : 'Not open yet'}</td>
+                    <td>{saleStatus(p)}</td>
                     <td>
                       <RowActions label={`More actions for ${p.name}`}>
                       <PageLinks path={reservePath(p.link_name)} name={p.name} />

@@ -23,7 +23,7 @@ from ...dates import long_date
 from ...civic_time import city_timezone
 from ...module_parts import AccountItem, AccountPage
 from . import queries
-from .links import period_link_name
+from .links import period_link_name, unpaid_order_path
 
 
 def _day(value: datetime) -> str:
@@ -49,5 +49,7 @@ def account_items(page: AccountPage) -> list[AccountItem]:
             detail += f" To keep it, open the link we emailed you by {_time(r['hold_expires_at'].astimezone(tz))}."
         # The page closes with the season.
         href = f"/reserve/{period_link_name(r['link_name'], r['name'])}" if r["has_page"] else ""
+        if href and r["status"] == "awaiting_payment":
+            href = unpaid_order_path(r["order_number"], r["link_name"], r["name"])
         items.append(AccountItem(r["name"], detail, r["status"], href, "spot_status"))
     return items

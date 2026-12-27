@@ -24,7 +24,7 @@ from ...mail import send_direct_email, send_notification_email
 from ...money import parse_fee_cents
 from ...rate_limit import check_public_confirm_email_rate_limit
 from ...rows import Conn, Row
-from .links import program_path
+from .links import program_path, roster_link
 from .reservation_mail import fee_as_sent
 from ...dates import in_words
 from ...words import words_for
@@ -38,6 +38,7 @@ class Promotion:
     participant: str  # "" when nobody has confirmed the address
     email: str
     fee_amount: str
+    payment_status: str
     hold_days: int | None  # None when the place does not expire
     token: str  # confirms the place from the emailed link; "" when there is none
 
@@ -74,6 +75,7 @@ def email_promotions(conn: Conn, promoted: list[Promotion], program: Row) -> Non
                 f"Good news! A spot has opened up in {program['title']}.\n\n"
                 + (f"Participant: {p.participant}\n" if p.participant else "") +
                 f"Registration #: {p.number}\n"
+                f"Fee: {fee_as_sent(p.fee_amount, p.payment_status)}\n\n"
                 f"{_place_note(p.fee_amount, p.hold_days, p.token)}\n"
             ),
             link_path=_program_link(program["id"], p.token),
@@ -166,7 +168,7 @@ def tell_staff(conn: Conn, registration: Row, program: Row, *, duplicate: bool, 
         f"Participant: {registration['participant_name']}\nStatus: {words_for('registration_status', registration['status'])}\n"
         f"Contact: {registration['contact_email'] or registration['contact_phone']}"
         + ("\nPossible duplicate: this name and contact are already registered." if duplicate else ""),
-        link_path="/app#calendar-manage/programs",
+        link_path=f"/app{roster_link(program['id'])}",
         conn=conn,
         actor=actor,
     )

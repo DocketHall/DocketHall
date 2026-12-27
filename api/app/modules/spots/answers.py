@@ -64,6 +64,7 @@ class SpotPeriodOut(PublicAnswer):
     # A phone number alone is not enough, because paying later depends on an emailed link.
     email_required: bool | None = None
     map_ids: list[int] | None = None
+    has_shown_map: bool | None = None
 
 
 class SpotPeriodsOut(PublicAnswer):

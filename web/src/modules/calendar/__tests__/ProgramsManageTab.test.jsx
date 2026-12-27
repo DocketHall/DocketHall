@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '../../../test/fetch.js';
 import { ToastProvider } from '../../../core/toast.jsx';
@@ -51,6 +51,14 @@ describe('rosters and registration', () => {
   it('shows participant notes on the roster', async () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Roster .*Program 1$/ }));
     expect(await screen.findByText('Carries an inhaler')).toBeInTheDocument();
+  });
+
+  it('opens the roster that the address names', async () => {
+    cleanup();
+    window.history.replaceState(null, '', '/app/calendar-manage/programs?edit=roster-1');
+    render(<ToastProvider><ProgramsManageTab /></ToastProvider>);
+    expect(await screen.findByText('Carries an inhaler')).toBeInTheDocument();
+    window.history.replaceState(null, '', '/');
   });
 
   it('says what the server answered about a new status and who was emailed', async () => {

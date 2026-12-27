@@ -30,7 +30,7 @@ def event(admin, start, end):
 
 @pytest.mark.parametrize(("start", "end", "status"), [
     ("5:00 PM", "9:00 AM", 400), ("6:00 PM", "5:00 PM", 400), ("10:00 PM", "1:00 AM", 201),
-    ("6:00 PM", "6:00 AM", 201), ("9:00 AM", "9:00 AM", 201), ("noon", "9:00 AM", 201), ("", "", 201),
+    ("6:00 PM", "6:00 AM", 201), ("9:00 AM", "9:00 AM", 201), ("noon", "9:00 AM", 201), ("", "", 201), ("9:00 AM", "", 201), ("", "9:00 AM", 400), (" ", "9:00 AM", 400),
 ])
 def test_an_event_may_end_early_only_after_an_evening(admin_client, start, end, status):
     assert event(admin_client, start, end).status_code == status
@@ -43,6 +43,13 @@ def test_a_change_that_ends_an_event_before_it_starts_is_not_kept(admin_client):
     assert sql("SELECT end_time FROM calendar_events WHERE id = %s", made["id"]) == ("11:00 AM",)
     sql("UPDATE calendar_events SET end_time = '8:00 AM' WHERE id = %s", made["id"])
     ok(admin_client.patch(f"{EVENTS}/{made['id']}", json={"title": "Old Fair"}))
+
+
+def test_an_event_that_ends_also_starts(admin_client):
+    made = ok(event(admin_client, "9:00 AM", "11:00 AM"), 201)
+    res = admin_client.patch(f"{EVENTS}/{made['id']}", json={"start_time": ""})
+    assert res.status_code == 400 and res.json()["detail"][0]["loc"][-1] == "start_time"
+    ok(admin_client.patch(f"{EVENTS}/{made['id']}", json={"start_time": "", "end_time": ""}))
 
 
 def test_a_board_term_cannot_end_before_it_starts(admin_client):

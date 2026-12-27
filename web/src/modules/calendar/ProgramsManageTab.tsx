@@ -57,6 +57,8 @@ export default function ProgramsManageTab({ onCountChange }: { onCountChange?: (
   );
 
   useEditAddress('program', { rows: programs, editingId, open: startEdit, close: closeEditor });
+  // Action Items and emails to staff open the roster of a program.
+  useEditAddress('roster', { rows: programs, editingId: rosterProg?.id, open: openRoster, close: () => setRosterProg(null) });
 
   return (
     <div className="stack-lg">

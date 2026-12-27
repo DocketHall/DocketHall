@@ -91,6 +91,19 @@ describe('seeing who has a spot', () => {
     expect(screen.queryByRole('button', { name: /^Cancel/ })).not.toBeInTheDocument();
   });
 
+  it('tells a spot that waits for payment from one that is being checked out', async () => {
+    await openPanel([unpaid, order({ status: 'held', payment_status: 'unpaid', bookings: [booking({ status: 'held' })] })]);
+    const rows = screen.getAllByRole('row').slice(1).map((r) => r.cells[0].textContent);
+    expect(rows).toEqual(['Marina A2Awaiting Payment', 'Marina A1Held']);
+  });
+
+  it('says for each spot whether its price went back', async () => {
+    await openPanel([order({ payment_status: 'partial_refund', bookings: [booking({ status: 'cancelled', refunded_cents: 4050 }), booking({ id: 1003, spot_id: 103, spot_label: 'A3' })] })]);
+    const payments = screen.getAllByRole('row').slice(1).map((r) => r.cells[3].textContent);
+    expect(payments[0]).toContain('$40.50 refunded');
+    expect(payments[1]).toContain('Paid');
+  });
+
   it('lists the holder, answers, attachment and payment', async () => {
     await openPanel([order({ has_attachment: true, attachment_name: 'license.pdf' })]);
     const row = within(screen.getByRole('table', { name: 'Spot reservations' })).getByText('Marina A1').closest('tr');

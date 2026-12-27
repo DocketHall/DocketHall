@@ -22,6 +22,9 @@ import { hasPayableFee, shownFee } from '../../core/money.js';
 import { statusBadge } from '../../core/myAccount/statusBadge.jsx';
 import type { AccountReservation } from './types.js';
 
+/** Nothing is owed for these. */
+const ENDED = ['declined', 'cancelled'];
+
 export default function AccountCard({ user, items: reservations }: { user: { email?: string }; items: AccountReservation[] }) {
   return (
     <div className="card">
@@ -64,7 +67,7 @@ export default function AccountCard({ user, items: reservations }: { user: { ema
                   </td>
                   <td>
                     {shownFee(r.fee_amount) || 'Free'}{' '}
-                    {hasPayableFee(r.fee_amount) && statusBadge('payment_status', r.payment_status)}
+                    {hasPayableFee(r.fee_amount) && !(r.payment_status === 'unpaid' && ENDED.includes(r.status)) && statusBadge('payment_status', r.payment_status)}
                   </td>
                 </tr>
               ))}

@@ -339,7 +339,7 @@ def update_registration(conn: Conn, registration_id: int, changes: dict, *, keep
 def recent_registrations(bell: Bell) -> list[Row]:
     return bell.rows_waiting(
         """
-        SELECT r.id, r.registration_number, p.title, r.participant_name, r.status, r.created_at
+        SELECT r.id, r.program_id, r.registration_number, p.title, r.participant_name, r.status, r.created_at
         FROM program_registrations r
         JOIN recreation_programs p ON p.id = r.program_id
         WHERE r.created_at > now() - interval '14 days'

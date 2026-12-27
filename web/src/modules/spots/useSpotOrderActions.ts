@@ -19,6 +19,7 @@ import { useCallback, useEffect, useRef } from 'react';
 import { publicFetch } from '../../core/publicFetch.js';
 import { clockTime } from './saleDates.js';
 import { ApiError,  } from '../../core/api.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { announce } from '../../core/announce.js';
 import { saveKnownContact } from '../../core/contactPrefill.js';
 import { startCheckout } from '../../public/startCheckout.js';
@@ -161,15 +162,23 @@ export function useSpotOrderActions({
     });
   }
 
-  const release = () => run(async () => {
-    try {
-      await publicFetch(orderUrl(order!.order_number), { method: 'DELETE' });
-    } catch (err) {
-      if (!hasEnded(err as ApiError)) throw err; // an expired hold is already released
-    }
-    setDraft((d) => ({ ...d, answers: {} }));
-    leaveOrder();
-  });
+  const release = async () => {
+    // A hold runs out by itself within the hour. A reservation to be paid later is the buyer's until they give it up.
+    if (order!.status === 'awaiting_payment' && !(await confirmAction({
+      title: `Cancel reservation ${order!.order_number}?`,
+      message: 'Anyone can then reserve the spots. This cannot be undone.',
+      confirmLabel: 'Cancel Reservation', cancelLabel: 'Keep It', danger: true,
+    }))) return;
+    await run(async () => {
+      try {
+        await publicFetch(orderUrl(order!.order_number), { method: 'DELETE' });
+      } catch (err) {
+        if (!hasEnded(err as ApiError)) throw err; // an expired hold is already released
+      }
+      setDraft((d) => ({ ...d, answers: {} }));
+      leaveOrder();
+    });
+  };
 
   const extend = () => run(async () => {
     const o = await publicFetch(orderUrl(order!.order_number, '/extend'), { method: 'POST' });

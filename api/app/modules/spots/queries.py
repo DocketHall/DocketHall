@@ -22,6 +22,7 @@ from datetime import datetime, timedelta
 from psycopg.types.json import Jsonb
 
 from ...rows import Conn, Row, returned_row
+from ...search_words import each_word
 from ...writes import NOW, insert_row, update_row
 
 _PERIOD_COLS = (
@@ -178,6 +179,13 @@ def maps_of_period(conn: Conn, period_id: int) -> list[int]:
         (period_id,),
     ).fetchall()
     return [r["map_id"] for r in rows]
+
+
+def shows_a_map(conn: Conn, period_id: int) -> bool:
+    """Whether residents see any map of the period."""
+    return conn.execute(
+        "SELECT 1 FROM spot_period_maps pm JOIN spot_maps m ON m.id = pm.map_id WHERE pm.period_id = %s AND m.is_active LIMIT 1", (period_id,)
+    ).fetchone() is not None
 
 
 def period_covers_map(conn: Conn, period_id: int, map_id: int) -> bool:
@@ -344,15 +352,15 @@ def order_row(conn: Conn, order_id: int, *, lock: bool = False) -> Row | None:
 
 
 def search_orders(conn: Conn, period_id: int, term: str, limit: int, offset: int) -> list[Row]:
-    """Paid and held orders of a period, newest first. ``term`` is lower case; '' finds all."""
+    """Paid and held orders of a period, newest first. ``term`` is lower case, and may be a whole spot label or tag number; '' finds all."""
     return conn.execute(
         f"SELECT {_ORDER_COLS} FROM spot_orders o WHERE period_id = %s "
         "AND (status IN ('held', 'awaiting_payment', 'confirmed') OR payment_status <> 'unpaid') "
-        "AND (%s = '' OR position(%s in lower(buyer_name || ' ' || buyer_email || ' ' || order_number)) > 0 "
+        "AND (concat_ws(' ', buyer_name, buyer_email, order_number) ILIKE ALL(%s) "
         "     OR EXISTS (SELECT 1 FROM spot_bookings b JOIN spots s ON s.id = b.spot_id "
         "                WHERE b.order_id = o.id AND (lower(s.label) = %s OR lower(b.tag_number) = %s))) "
         "ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s",
-        (period_id, term, term, term, term, limit, offset),
+        (period_id, each_word(term), term, term, limit, offset),
     ).fetchall()
 
 
@@ -419,7 +427,7 @@ def await_payment(conn: Conn, order_id: int, due: datetime, *, client_key: str) 
 
 def lock_orders_awaiting_payment(conn: Conn, period_id: int) -> list[Row]:
     return conn.execute(
-        "SELECT id, order_number FROM spot_orders WHERE period_id = %s AND status = 'awaiting_payment' ORDER BY id FOR UPDATE",
+        "SELECT id, order_number, buyer_email FROM spot_orders WHERE period_id = %s AND status = 'awaiting_payment' ORDER BY id FOR UPDATE",
         (period_id,),
     ).fetchall()
 

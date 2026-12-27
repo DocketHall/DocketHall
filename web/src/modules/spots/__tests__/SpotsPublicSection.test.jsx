@@ -103,6 +103,15 @@ describe('paying later', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reserve another spot' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Spot 1 open, North' })).toBeEnabled());
   });
+
+  it('opens the reservation that a link names, and keeps it for when the buyer comes back from paying', async () => {
+    history.replaceState(null, '', '/reserve/docks?order=SPT-9');
+    const fetched = mockFetch();
+    render(<SpotsPublicSection stripeEnabled={false} />);
+    await waitFor(() => expect(fetched.map(([url]) => url)).toContain('/api/calendar/spots/public/orders/SPT-9'));
+    expect(location.search).toBe('');
+    history.replaceState(null, '', '/');
+  });
 });
 
 describe('confirming an email address before paying later', () => {
@@ -389,6 +398,22 @@ describe('reserving spots, step by step', () => {
   it('goes straight to payment when the application was already sent', async () => {
     await resume({}, heldOrder({ details_complete: true }));
     expect(screen.getByRole('button', { name: 'Pay $80.00 now' })).toBeInTheDocument();
+  });
+
+  it('asks before a reservation that is paid later is cancelled', async () => {
+    sessionStorage.setItem('dockethall_spot_order', 'SPT-9');
+    const { sent } = serve({ 'GET /orders/SPT-9': heldOrder({ status: 'awaiting_payment', pay_by: '2031-05-01' }) });
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<SpotsPublicSection stripeEnabled />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel this reservation' }));
+    await waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
+    expect(ask.mock.calls[0][0]).toContain('Cancel reservation SPT-9?');
+    const cancelled = () => sent.filter(([method]) => method === 'DELETE').length;
+    expect(cancelled()).toBe(0);
+    ask.mockReturnValue(true);
+    press('Cancel this reservation');
+    await waitFor(() => expect(cancelled()).toBe(1));
+    ask.mockRestore();
   });
 
   it('keeps a reservation that could not be released', async () => {

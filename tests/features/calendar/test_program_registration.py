@@ -240,6 +240,7 @@ def test_a_cancelled_place_goes_to_the_one_who_waited_longest(admin_client, anon
     assert (to, subject) == ("bo@example.com", f"Waitlist Spot Open: {second['registration_number']} — Swim")
     assert lost[:2] == ("ann@example.com", f"Program Registration {first['registration_number']} Cancelled — Swim")
     assert "Participant: Bo\n" in body
+    assert "\nFee: $" in body and "(unpaid)" in body.lower()
     assert "Your spot is held for 7 days. Pay the fee online or at City Hall to keep it." in body
     assert body.endswith(f"https://city.example/reserve/program-{pid}")
 
@@ -348,7 +349,7 @@ def test_a_paid_place_entered_by_staff_is_held_for_a_week(admin_client, mail):
     assert office == (
         "office@example.com", f"[DocketHall] New Program Registration: {made['registration_number']} — Swim",
         "Participant: Sam\nStatus: Confirmed\nContact: kim@example.com"
-        "\n\nOpen it online (sign-in required): https://city.example/app#calendar-manage/programs")
+        f"\n\nOpen it online (sign-in required): https://city.example/app#calendar-manage/programs?edit=roster-{pid}")
 
 
 def test_a_free_place_is_held_one_day_for_the_emailed_link(admin_client, anon_client, mail):
@@ -887,3 +888,8 @@ def test_deleting_a_program_links_to_a_page_that_is_still_there(admin_client, ma
     ((to, _subject, body),) = mail()[before:]
     assert (to, "Do not pay the fee." in body) == ("sam@example.com", bool(says))
     assert made["registration_number"] in body and "/reserve" in body and f"program-{number}" not in body
+
+
+@pytest.mark.parametrize(("typed", "status"), [("0", 201), ("18 months", 201), ("", 201), ("1000", 422), ("-1", 422), ("nine", 422)])
+def test_an_age_starts_with_a_number(admin_client, anon_client, typed, status):
+    assert join(anon_client, program(admin_client), participant_age=typed).status_code == status

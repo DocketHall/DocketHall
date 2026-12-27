@@ -57,8 +57,10 @@ def _known_category(typed: str) -> str:
 
 
 def _check_times(start: str, end: str) -> None:
-    """Refuse an end before the start, except for an evening that runs past midnight."""
+    """Refuse an end without a start, and one before it, except for an evening that runs past midnight."""
     first, last = parse_clock(start), parse_clock(end)
+    if end and not start:
+        raise field_error("Enter when the event starts, or leave out when it ends.", "start_time")
     if first and last and last < first and not (first >= (18, 0) and last <= (6, 0)):
         raise field_error("The event ends before it starts.", "end_time")
 

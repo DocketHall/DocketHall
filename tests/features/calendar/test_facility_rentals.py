@@ -719,3 +719,12 @@ def test_a_holiday_is_still_pointed_out_on_the_day_itself():
 
     july_fourth = date(2031, 7, 4)
     assert _holiday_note({"event_date": july_fourth, "status": "pending"}, july_fourth)
+
+
+@pytest.mark.parametrize("field", ["daily_fee", "hourly_fee", "deposit_amount"])
+@pytest.mark.parametrize(("typed", "status"), [("$75.50", 201), ("free", 422), ("1,23", 422)])
+def test_a_facility_fee_is_an_amount(admin_client, field, typed, status):
+    res = admin_client.post(f"{URL}/facilities", json={"name": "Barn", field: typed})
+    assert res.status_code == status, res.text
+    if status == 422:
+        assert res.json()["detail"][0]["loc"] == ["body", field]

@@ -198,6 +198,10 @@ def test_hold_pay_and_permit_that_expires_with_the_season(admin_client, anon_cli
     assert _pay(anon_client, order, session_id=session_id).status_code == 200
     [saved] = _staff_orders(admin_client, period_id)
     assert (saved["status"], saved["payment_status"], saved["has_attachment"]) == ("confirmed", "paid", True)
+    name, email, label = saved["buyer_name"], saved["buyer_email"], saved["bookings"][0]["spot_label"]
+    for words, found in ((f"{email} {' '.join(reversed(name.split()))}", 1), (label, 1), (f"{name} nobody", 0), ("", 1)):
+        listed = admin_client.get("/api/calendar/spots/orders", params={"period_id": period_id, "q": words}).json()
+        assert len(listed) == found, words
     permit_ids = [b["permit_id"] for b in saved["bookings"]]
     assert all(permit_ids) and len(set(permit_ids)) == 2
     permit = admin_client.get(f"/api/permits/{permit_ids[0]}").json()

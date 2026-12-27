@@ -70,7 +70,7 @@ export default function CalendarPrefsPage() {
 
   const addFacility = async (e: FormEvent) => {
     e.preventDefault();
-    if (!form.name.trim() || adding) return;
+    if (adding) return;
     setAdding(true);
     setAddErr(null);
     try {

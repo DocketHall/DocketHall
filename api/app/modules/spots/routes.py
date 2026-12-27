@@ -38,7 +38,7 @@ from ...dates import shown_date
 from ...db import pool
 from ...field_errors import field_error
 from ...offers import PermitSales
-from ...paging import Limit, Offset, cut_page
+from ...paging import Limit, Offset, Search, cut_page
 from ...registry import find_offer, get_hidden_home_cards
 from ...storage import SPOT_APPLICATION, read_upload_now, validate_document_upload
 from . import buying, layout, periods, staff_orders
@@ -335,7 +335,7 @@ def release_unpaid_orders(period_id: int, user: dict = Depends(require_permissio
 def list_orders(
     response: Response,
     period_id: int,
-    q: str = Query("", max_length=100),
+    q: Search = "",
     limit: int = Query(500, ge=1, le=2000),
     offset: int = Query(0, ge=0),
     _: dict = Depends(require_permission("calendar.manage")),

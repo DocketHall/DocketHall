@@ -45,6 +45,14 @@ describe('editing a season', () => {
     expect(screen.getByRole('cell', { name: '1 Apr 2031 to 31 Oct 2031' })).toBeInTheDocument();
   });
 
+  it('says that a season on sale is hidden while none of its maps is shown', () => {
+    const panel = (shown) => <SpotPeriodsPanel maps={[]} periods={[{ ...season, has_shown_map: shown }]} onChange={() => Promise.resolve()} />;
+    const { rerender } = render(panel(false));
+    expect(screen.getByText('Hidden: none of its maps is shown to the public')).toBeInTheDocument();
+    rerender(panel(true));
+    expect(screen.getByText('On sale')).toBeInTheDocument();
+  });
+
   it('moves to the form, and back to the row after saving', async () => {
     serveApi(mockApi, { [`PUT ${URL}`]: season });
     show();

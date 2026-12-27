@@ -30,6 +30,7 @@ from ...notification_items import ActionItem, Bell
 from ...payment_receipts import ask_to_settle, email_payment_receipt
 from ...rows import Conn, Row
 from . import program_queries as queries
+from .links import roster_link
 from .program_mail import Promotion, email_new_status, email_promotions
 from .program_models import RegistrationPatch
 from .program_places import is_current, promote_waitlist, sweep_expired_holds
@@ -160,7 +161,7 @@ def program_registration_items(bell: Bell) -> list[ActionItem]:
             "severity": "standard",
             "title": f"{r['registration_number']} · {r['title']}",
             "detail": f"{r['participant_name']} ({in_sentence('registration_status', r['status'])})",
-            "route": "#calendar-manage/programs",
+            "route": roster_link(r["program_id"]),
             "created_at": r["created_at"].isoformat(),
         }
         for r in queries.recent_registrations(bell)

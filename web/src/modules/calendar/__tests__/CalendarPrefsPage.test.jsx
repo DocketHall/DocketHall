@@ -19,6 +19,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
+import { ApiError } from '../../../core/http.js';
 import CalendarPrefsPage from '../CalendarPrefsPage.jsx';
 import { rowAction } from '../../../test/rowMenu.js';
 
@@ -206,12 +207,11 @@ describe('adding a facility', () => {
     for (const [label, value] of values) expect(screen.getByLabelText(label)).toHaveValue(value);
   });
 
-  it('sends nothing without a name', async () => {
-    await openPage([pavilion]);
+  it('marks a name of only spaces, which the server refuses', async () => {
+    await openPage([pavilion], { [`POST ${FACILITIES}`]: new ApiError('This is required', 422, [{ loc: ['body', 'name'], msg: 'This is required' }]) });
     fireEvent.change(screen.getByLabelText('Facility Name (required)'), { target: { value: '   ' } });
     press('Add Reservable Facility');
-    await settle();
-    expect(writes()).toEqual([]);
+    await waitFor(() => expect(screen.getByLabelText('Facility Name (required)')).toHaveAttribute('aria-invalid', 'true'));
   });
 });
 

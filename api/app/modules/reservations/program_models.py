@@ -16,9 +16,10 @@
 """What the program screens send."""
 from __future__ import annotations
 
-from typing import Literal
+import re
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 
 from ...bounded_types import Email, Phone, RequiredText
 
@@ -57,9 +58,16 @@ class ProgramPatch(BaseModel):
     status: Literal["open", "closed", "cancelled"] | None = None
 
 
+def _age(typed: str) -> str:
+    age = typed.strip()
+    if age and not re.match(r"[0-9]{1,3}\b", age):
+        raise ValueError("Enter an age, such as 9 or 18 months")
+    return age
+
+
 class PublicProgramRegisterIn(BaseModel):
     participant_name: str = Field("", max_length=160)
-    participant_age: str = Field("", max_length=40)
+    participant_age: Annotated[str, Field(max_length=40), AfterValidator(_age)] = ""
     guardian_name: str = Field("", max_length=160)
     contact_email: Email = ""
     contact_phone: Phone = ""

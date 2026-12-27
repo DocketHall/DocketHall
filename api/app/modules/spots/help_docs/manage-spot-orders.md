@@ -28,13 +28,13 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The *
 
 ## What happens next
 
-- A recorded sale takes the spot at once and issues the permit, if the map has one.
+- A recorded sale takes the spot at once and issues the permit, if the map has one. The applicant is emailed the confirmation, if you typed an email address.
 - A buyer who paid later is emailed when you record their payment, if they gave an email address. Online buyers may give only a phone number.
-- Buyers are not emailed when you release their spots, and any file they sent is deleted. Files sent with orders that ran out are deleted a few days later.
+- A buyer is emailed when you release their unpaid spots, if they gave an email address, and any file they sent is deleted. Files sent with orders that ran out are deleted a few days later.
 - Someone who is still checking out is not listed under **Awaiting payment**. Their hold ends by itself, usually within an hour. They can ask for more time, up to two hours after they chose the spots.
 - An online buyer who pays later first opens an emailed link, unless they are signed in with a confirmed address. If the city sends no email, their spots are kept without that check.
 - A card payment is refunded to the card. For check or cash, give the money back yourself.
-- A cancelled spot's buyer is emailed if they gave an address: what was cancelled, any refund, and that the spot's permit is revoked. Otherwise tell them yourself. Releasing an unpaid reservation emails nobody.
+- A cancelled spot's buyer is emailed if they gave an address: what was cancelled, any refund, and that the spot's permit is revoked. Otherwise tell them yourself.
 
 ## How to undo it
 

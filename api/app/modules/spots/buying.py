@@ -48,7 +48,7 @@ from ...storage import get_storage_client, staged_object
 from ...tenancy import tenant_object_key
 from . import queries
 from .layout import load_map
-from .links import period_link_name
+from .links import unpaid_order_path
 from .models import HoldIn
 from .orders import UNPAID_STATES, expire_holds
 from .periods import get_period, is_on_sale, period_dict
@@ -531,6 +531,6 @@ def _send_payment_reminder(
                 if order["payment_url"] else ""
             )
             + f"{period['pay_later_instructions']}\n\nReference number: {order['order_number']}",
-            link_path=f"/reserve/{period_link_name(period['link_name'], period['name'])}",
+            link_path=unpaid_order_path(order["order_number"], period["link_name"], period["name"]),
             conn=conn,
         )

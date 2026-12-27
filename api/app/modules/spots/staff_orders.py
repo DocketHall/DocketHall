@@ -73,6 +73,22 @@ def _check_payment(body: PaymentIn | StaffOrderIn) -> str:
     return reference
 
 
+def _load_and_confirm(conn: Conn, order_id: int) -> dict:
+    """An order that staff took payment for, once its buyer is emailed the proof."""
+    order = _load(conn, order_id)
+    if order["buyer_email"]:
+        send_direct_email(
+            [order["buyer_email"]],
+            f"[DocketHall] Payment received: {order['order_number']}",
+            "Your reservation is confirmed: "
+            + ", ".join(f"{b['map_name']} #{b['spot_label']}" for b in order["bookings"])
+            + f"\n{paid_text(conn, order_id)}\n\n{KEEP_CONFIRMATION}",
+            link_path=spot_order_page(conn, order_id),
+            conn=conn,
+        )
+    return order
+
+
 def create_order(body: StaffOrderIn, username: str) -> dict:
     """Record a paper application. The spots are taken only with both application and payment."""
     if not body.application_received:
@@ -89,7 +105,7 @@ def create_order(body: StaffOrderIn, username: str) -> dict:
         queries.save_details(conn, order_id, address=body.address.strip(), waiver_text=period["waiver_text"], accepted=True)
         if not confirm_order(conn, order_id, method=body.payment_method, reference=reference, actor=username):
             raise HTTPException(status_code=409, detail="Those spots are no longer available")
-        return _load(conn, order_id)
+        return _load_and_confirm(conn, order_id)
 
 
 def record_payment(order_id: int, body: PaymentIn, username: str) -> dict:
@@ -104,25 +120,26 @@ def record_payment(order_id: int, body: PaymentIn, username: str) -> dict:
             conn, order_id, method=body.payment_method, reference=reference, actor=username
         ):
             raise HTTPException(status_code=409, detail="This reservation can no longer be paid")
-        result = _load(conn, order_id)
-        if result["buyer_email"]:
-            send_direct_email(
-                [result["buyer_email"]],
-                f"[DocketHall] Payment received: {result['order_number']}",
-                "Your reservation is confirmed: "
-                + ", ".join(f"{b['map_name']} #{b['spot_label']}" for b in result["bookings"])
-                + f"\n{paid_text(conn, order_id)}\n\n{KEEP_CONFIRMATION}",
-                link_path=spot_order_page(conn, order_id),
-                conn=conn,
-            )
-    return result
+        return _load_and_confirm(conn, order_id)
 
 
-def _ask_before_release(title: str, who_is_told: str) -> None:
+def _ask_before_release(title: str, told: str) -> None:
     """A released reservation is over: somebody else may take the spots at once."""
     ask_first(
-        "release_spots", title, because=[who_is_told, "This cannot be undone."], button="Put back on sale", danger=True,
+        "release_spots", title, because=[told, "This cannot be undone."], button="Put back on sale", danger=True,
     )
+
+
+def _tell_released(conn: Conn, order: Row) -> None:
+    """The buyer was asked to pay by a day, and could still bring the money."""
+    if order["buyer_email"]:
+        send_direct_email(
+            [order["buyer_email"]],
+            f"[DocketHall] Reservation cancelled: {order['order_number']}",
+            f"City staff cancelled your reservation {order['order_number']}, which was not paid, and put its spots back on sale. "
+            "You owe nothing for it. Contact City Hall with any questions.",
+            conn=conn,
+        )
 
 
 def release(order_id: int) -> str:
@@ -131,7 +148,8 @@ def release(order_id: int) -> str:
         row = queries.order_row(conn, order_id, lock=True)
         if not row or row["status"] != "awaiting_payment":
             raise HTTPException(status_code=409, detail="Only a reservation awaiting payment can be released")
-        _ask_before_release(f"Put the spots of {row['buyer_name']} back on sale?", "The buyer is not emailed.")
+        _ask_before_release(f"Put the spots of {row['buyer_name']} back on sale?", who_is_told(conn, [row["buyer_email"]]))
+        _tell_released(conn, row)
         queries.cancel_orders(conn, [order_id])
         files = queries.forget_attachments(conn, order_ids=[order_id])
     remove_unused_files(files)
@@ -149,8 +167,10 @@ def release_all_unpaid(period_id: int) -> list[tuple[int, str]]:
         if orders:
             _ask_before_release(
                 f"Release {counted(len(orders), 'reservation')} awaiting payment for {name}?",
-                "Every spot goes back on sale, and the buyers are not emailed.",
+                "Every spot goes back on sale. " + who_is_told(conn, [r["buyer_email"] for r in orders]),
             )
+        for order in orders:
+            _tell_released(conn, order)
         order_ids = [r["id"] for r in orders]
         queries.cancel_orders(conn, order_ids)
         files = queries.forget_attachments(conn, order_ids=order_ids)
