@@ -64,9 +64,10 @@ export default function DialogShell({
     e.preventDefault();
     e.stopPropagation();
   };
+  // Whoever filled in a field or pressed another key has seen the dialog. A password manager fills in without keys.
+  const isSeen = () => { openedAt.current = -Infinity; };
   const skipSecondEnter = (e: KeyboardEvent) => {
-    // Another key in between, such as Tab: whoever pressed it has seen the dialog.
-    if (e.key !== 'Enter') openedAt.current = -Infinity;
+    if (e.key !== 'Enter') isSeen();
     // A held key repeats. In a box of several lines Enter only makes a new line.
     if (e.key === 'Enter' && (e.repeat || justOpened()) && !(e.target as Element).matches('textarea')) e.preventDefault();
   };
@@ -93,6 +94,7 @@ export default function DialogShell({
       style={style}
       onSubmit={(e) => e.stopPropagation()}
       onKeyDownCapture={skipSecondEnter}
+      onInputCapture={isSeen}
       onMouseDownCapture={skipSecondClick}
       onClickCapture={skipSecondClick}
       onMouseDown={(e) => {
