@@ -15,12 +15,12 @@
 
 """Staff revoke a permit that is in force, and reinstate one that was revoked in error."""
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field
 
+from ...ask_first import ask_first
 from ...auth.sessions import require_permission
 from ...db import pool
-from ...field_errors import field_error
-from ...rows import Conn
+from ...rows import Conn, Row
+from ...told import who_is_told
 from .loading import get_permit_or_404
 from .notices import notify_permit_staff
 from .revocation import reopen_license_bills
@@ -28,22 +28,12 @@ from .schema import (
     DECIDED_PERMIT_STATUSES,
     FAILED_RENEWAL_STATUSES,
     REVOCABLE_PERMIT_STATUSES,
-    REVOCATION_REASON_LIMIT,
 )
 from .status_changes import move_permit, notify_permit_status_change
+from .visit_rules import visits_cancelled
+from .whose_permit import resolve_applicant_email
 
 router = APIRouter()
-
-
-class RevocationIn(BaseModel):
-    reason: str = Field(default="", max_length=REVOCATION_REASON_LIMIT)
-
-
-def _required_reason(body: RevocationIn, what: str) -> str:
-    reason = body.reason.strip()
-    if not reason:
-        raise field_error(f"Enter a reason for {what} the permit.", "reason")
-    return reason
 
 
 def _locked_permit(conn: Conn, permit_id: int) -> dict:
@@ -69,16 +59,20 @@ def _move(conn: Conn, permit: dict, status: str, action: str, reason: str, usern
     return told
 
 
-def _deny_waiting_renewals(conn: Conn, permit: dict, user: dict) -> None:
-    """Deny each renewal of a revoked license that still waits for a decision, and tell its holder.
+def _waiting_renewals(conn: Conn, permit_id: int) -> list[Row]:
+    """The renewals of this license that nobody has decided on yet."""
+    return conn.execute(
+        "SELECT id, permit_number FROM permits WHERE renewed_from_id = %s AND status <> ALL(%s) ORDER BY id FOR UPDATE",
+        (permit_id, list(DECIDED_PERMIT_STATUSES)),
+    ).fetchall()
+
+
+def _deny_renewals(conn: Conn, waiting: list[Row], permit: dict, user: dict) -> None:
+    """Deny the renewals of a revoked license that still wait for a decision, and tell their holders.
 
     One already approved or issued is a permit of its own, which staff revoke separately. A denied one stays
     denied if the license is reinstated: the license is then due again, and can be renewed afresh.
     """
-    waiting = conn.execute(
-        "SELECT id FROM permits WHERE renewed_from_id = %s AND status <> ALL(%s) ORDER BY id FOR UPDATE",
-        (permit["id"], list(DECIDED_PERMIT_STATUSES)),
-    ).fetchall()
     note = f"The license that this application renews, {permit['permit_number']}, was revoked."
     for row in waiting:
         # Staff were told of this before they revoked the license, so they are not asked again.
@@ -87,15 +81,40 @@ def _deny_waiting_renewals(conn: Conn, permit: dict, user: dict) -> None:
         notify_permit_status_change(move_permit(conn, renewal, "denied", user["username"], notes=note), conn=conn)
 
 
+def _ask_before_revoking(conn: Conn, permit: dict, waiting: list[Row]) -> str:
+    """Answers the reason, which the applicant reads."""
+    return ask_first(
+        "permits.revoke", f"Revoke permit {permit['permit_number']}?",
+        because=[
+            "The permit stops being valid.",
+            who_is_told(conn, [resolve_applicant_email(conn, permit)], "your reason"),
+            visits_cancelled(permit),
+            f"{', '.join(renewal['permit_number'] for renewal in waiting)} would renew it and will be denied." if waiting else "",
+            "An open bill to renew it is waived. Money already received stays recorded and can be refunded.",
+        ],
+        button="Revoke Permit", danger=True, reason="Reason (the applicant can read it, the public cannot)",
+    )
+
+
+def _ask_before_reinstating(conn: Conn, permit: dict) -> str:
+    return ask_first(
+        "permits.reinstate", f"Reinstate permit {permit['permit_number']}?",
+        because=[
+            f"The permit goes back to {permit['revoked_from_status'].title()}. Bills that the revocation waived are opened again.",
+            who_is_told(conn, [resolve_applicant_email(conn, permit)], "that the revocation is withdrawn"),
+            "Cancelled inspections stay cancelled, so schedule them again.",
+        ],
+        button="Reinstate Permit", reason="Reason (staff can read it, the applicant cannot)",
+    )
+
+
 @router.post("/{permit_id}/revoke")
 def revoke_permit(
     permit_id: int,
-    body: RevocationIn,
     request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
     # audit-exempt: move_permit() calls record_audit()
-    reason = _required_reason(body, "revoking")
     with pool.connection() as conn, conn.transaction():
         permit = _locked_permit(conn, permit_id)
         if permit["status"] not in REVOCABLE_PERMIT_STATUSES:
@@ -104,12 +123,14 @@ def revoke_permit(
             raise HTTPException(
                 status_code=409, detail="This permit came with a purchase. Cancel the purchase to revoke the permit."
             )
+        waiting = _waiting_renewals(conn, permit_id)
+        reason = _ask_before_revoking(conn, permit, waiting)
         conn.execute(
             "UPDATE permits SET revocation_reason = %s, revoked_from_status = %s, reviewed_by = %s WHERE id = %s",
             (reason, permit["status"], user["username"], permit_id),
         )
         told = _move(conn, permit, "revoked", "Revoked", reason, user["username"], request)
-        _deny_waiting_renewals(conn, permit, user)
+        _deny_renewals(conn, waiting, permit, user)
         return {**get_permit_or_404(conn, permit_id), "told": told}
 
 
@@ -130,12 +151,10 @@ def _refuse_second_renewal(conn: Conn, permit: dict) -> None:
 @router.post("/{permit_id}/reinstate")
 def reinstate_permit(
     permit_id: int,
-    body: RevocationIn,
     request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
     # audit-exempt: move_permit() calls record_audit()
-    reason = _required_reason(body, "reinstating")
     with pool.connection() as conn, conn.transaction():
         permit = _locked_permit(conn, permit_id)
         if permit["status"] != "revoked":
@@ -148,6 +167,7 @@ def reinstate_permit(
                 "purchase or came from past records.",
             )
         _refuse_second_renewal(conn, permit)
+        reason = _ask_before_reinstating(conn, permit)
         conn.execute(
             "UPDATE permits SET revocation_reason = '', revoked_from_status = '', reviewed_by = %s WHERE id = %s",
             (user["username"], permit_id),

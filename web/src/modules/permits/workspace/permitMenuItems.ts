@@ -16,22 +16,31 @@
  */
 
 
+import { withTold } from '../../../core/mailStatus.js';
 import { api, PERMIT_PREFILL_STORAGE_KEY } from '../../../core/api.js';
 import { pushAppUrl } from '../../../core/useUrlTab.js';
 import { REVOCABLE_STATUSES } from '../statuses.js';
-import type { RevocationAction } from './RevocationDialog.jsx';
 import type { PermitDetail, ShowToast } from '../detailTypes.js';
 
 /** The entries of "More permit actions". */
-export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, onUpdated, onDeleted, onRevocation, showToast }: {
+export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, onUpdated, onDeleted, showToast }: {
   permit: PermitDetail;
   inspectionsEnabled?: boolean;
   isManager?: boolean;
   onUpdated: (permit: PermitDetail) => void;
   onDeleted?: (permit: PermitDetail) => void;
-  onRevocation: (action: RevocationAction) => void;
   showToast: ShowToast;
 }) {
+  /** The server asks for the reason. */
+  const change = async (action: 'revoke' | 'reinstate', done: string) => {
+    try {
+      const updated = await api<PermitDetail>(`/api/permits/${permit.id}/${action}`, { method: 'POST' });
+      showToast(withTold(`${done} ${permit.permit_number}`, updated), 'ok');
+      onUpdated(updated);
+    } catch (err) {
+      showToast((err as Error).message, 'error');
+    }
+  };
   return [
     {
       key: 'followup',
@@ -78,13 +87,13 @@ export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, 
       key: 'revoke',
       label: 'Revoke Permit',
       hidden: !isManager || permit.purchased || !REVOCABLE_STATUSES.includes(permit.status),
-      onClick: () => onRevocation('revoke'),
+      onClick: () => change('revoke', 'Revoked'),
     },
     {
       key: 'reinstate',
       label: 'Reinstate Permit',
       hidden: !isManager || permit.status !== 'revoked' || !permit.revoked_from_status,
-      onClick: () => onRevocation('reinstate'),
+      onClick: () => change('reinstate', 'Reinstated'),
     },
     {
       key: 'delete',

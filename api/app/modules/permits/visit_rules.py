@@ -30,6 +30,12 @@ APPLICANT_NOTE = "From the applicant: "
 _ONCE_ISSUED = ("issued", "closed", "expired", "revoked")
 
 
+def visits_cancelled(permit: dict) -> str:
+    """The line of a question before a change that cancels every visit still to come, or ""."""
+    visits = sum(1 for visit in permit["inspections"] if visit["result"] == "scheduled")
+    return f"{visits} inspection{'s' if visits > 1 else ''} still to come will be cancelled." if visits else ""
+
+
 def visit_state(visit: Row | dict) -> str:
     """What an inspection is now, in one word. Scheduled means that the city has agreed to a day."""
     if visit["result"] != "scheduled":

@@ -149,8 +149,8 @@ def test_a_reinstated_permit_needs_its_cancelled_inspection_done(admin_client, a
     inspect(admin_client, permit, "passed", "Framing")
     inspect(admin_client, permit, "scheduled", "Final")
     url = f"/api/permits/{permit['id']}"
-    ok(admin_client.post(f"{url}/revoke", json={"reason": "Work differs from the plans"}))
-    ok(admin_client.post(f"{url}/reinstate", json={"reason": "Plans corrected"}))
+    ok(agree(admin_client, "POST", f"{url}/revoke", reason="Work differs from the plans"))
+    ok(agree(admin_client, "POST", f"{url}/reinstate", reason="Plans corrected"))
     assert ok(admin_client.get(url))["certificate_of_occupancy"] == "needs_reason"
     refused = admin_client.get(f"{url}/certificate-of-occupancy")
     assert refused.status_code == 400 and "cancelled and not done again" in refused.json()["detail"], refused.text

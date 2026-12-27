@@ -16,14 +16,12 @@
  */
 
 
-import React, { useState } from 'react';
+import React from 'react';
 import { FINISHED_STATUSES } from '../statuses.js';
 import ActionMenu from '../../../core/ActionMenu.jsx';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import { permitMenuItems } from './permitMenuItems.js';
-import RevocationDialog from './RevocationDialog.jsx';
-import type { RevocationAction } from './RevocationDialog.jsx';
 import type { Dispatch, Ref, SetStateAction } from 'react';
 import type { Me, PermitDetail, ShowToast } from '../detailTypes.js';
 import type { outstandingReviewTags } from '../tabs/PermitWorkflowTab.jsx';
@@ -59,7 +57,6 @@ function permitPapers(permit: PermitDetail, inspectionsEnabled: boolean | undefi
 export default function WorkspaceHeader({
   permit, me = null, inspectionsEnabled, isManager, outstandingTags, headingRef, sendReviewOpen, setSendReviewOpen, onBack, onUpdated, onDeleted, showToast,
 }: WorkspaceHeaderProps) {
-  const [revocation, setRevocation] = useState<RevocationAction | null>(null);
   return (
     <div className="between gap-below">
       <div className="cluster-center">
@@ -93,12 +90,9 @@ export default function WorkspaceHeader({
         )}
         <ActionMenu
           label="More permit actions"
-          items={permitMenuItems({ permit, inspectionsEnabled, isManager, onUpdated, onDeleted, onRevocation: setRevocation, showToast })}
+          items={permitMenuItems({ permit, inspectionsEnabled, isManager, onUpdated, onDeleted, showToast })}
         />
       </div>
-      {revocation && (
-        <RevocationDialog action={revocation} permit={permit} onClose={() => setRevocation(null)} onUpdated={onUpdated} showToast={showToast} />
-      )}
     </div>
   );
 }

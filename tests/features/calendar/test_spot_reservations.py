@@ -351,7 +351,7 @@ def test_counter_sale_then_cancel_with_refund(admin_client, anon_client):
 
     permit_url = f"/api/permits/{booking['permit_id']}"
     assert admin_client.get(permit_url).json()["purchased"] is True
-    by_hand = admin_client.post(f"{permit_url}/revoke", json={"reason": "No longer wanted."})
+    by_hand = admin_client.post(f"{permit_url}/revoke")
     assert by_hand.status_code == 409 and "Cancel the purchase" in by_hand.text
 
     url = f"/api/calendar/spots/bookings/{booking['id']}/cancel"
@@ -363,7 +363,7 @@ def test_counter_sale_then_cancel_with_refund(admin_client, anon_client):
     revoked = admin_client.get(permit_url).json()
     assert (revoked["status"], revoked["payment_status"]) == ("revoked", "refunded")
     assert (revoked["revocation_reason"], revoked["revoked_from_status"]) == ("The spot reservation was cancelled.", "")
-    back = admin_client.post(f"{permit_url}/reinstate", json={"reason": "Cancelled by mistake."})
+    back = admin_client.post(f"{permit_url}/reinstate")
     assert back.status_code == 409
     assert admin_client.post(url, json={}).status_code == 409
 

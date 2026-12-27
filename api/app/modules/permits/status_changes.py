@@ -31,6 +31,7 @@ from .activity import log_activity
 from .contractors import check_contractor_compliance
 from .loading import get_permit_or_404
 from .notices import applicant_notice_allowed, build_payment_context, payment_request_text
+from .visit_rules import visits_cancelled
 from .whose_permit import resolve_applicant_email
 from .revocation import follow_permit_status
 from .schema import CITY_ACTION_PERMIT_STATUSES, PERMIT_STATUSES
@@ -80,12 +81,11 @@ def _ask_before_ending(conn: Conn, permit: dict, new_status: str) -> None:
     if new_status not in ENDED_BY_STAFF:
         return
     verb, what = ENDED_BY_STAFF[new_status]
-    visits = sum(1 for visit in permit["inspections"] if visit["result"] == "scheduled")
     ask_first(
         "permits.end", f"{verb} permit {permit['permit_number']}?",
         because=[
             who_is_told(conn, [resolve_applicant_email(conn, permit)], what),
-            f"{visits} inspection{'s' if visits > 1 else ''} still to come will be cancelled." if visits else "",
+            visits_cancelled(permit),
             "Changing the status back later does not take back the email or restore an inspection.",
         ],
         button=f"{verb} Permit", danger=True,

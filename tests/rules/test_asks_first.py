@@ -79,8 +79,6 @@ _DO_NOT_ASK_YET = {
     "payments/late_fees.py:update_billing_automation_settings",
     "payments/refunds.py:record_bill_refund",
     "payments/refunds.py:reopen_bill",
-    # permits
-    "modules/permits/revocation_routes.py:revoke_permit",
     # reservations of spots
     "modules/spots/routes.py:cancel_booking",
     "modules/spots/routes.py:release_unpaid_order",
