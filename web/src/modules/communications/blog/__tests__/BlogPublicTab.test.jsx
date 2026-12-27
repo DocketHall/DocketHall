@@ -47,7 +47,7 @@ describe('BlogPublicTab', () => {
     };
     render(<BlogPublicTab initialPostSlug="post-1" />);
     // announce() copies the message into a screen reader region 50ms later; look only at the page.
-    const onPage = { ignore: 'script, style, [id^="cd-announcer-"]' };
+    const onPage = { ignore: 'script, style, [id^="cd-announcer-"], [id^="cd-announcer-"] *' };
     fireEvent.change(await screen.findByLabelText('Your Name *'), { target: { value: 'Pat' } });
     fireEvent.change(screen.getByLabelText('Comment *'), { target: { value: 'Hello' } });
     fireEvent.click(screen.getByRole('button', { name: 'Submit Comment' }));
