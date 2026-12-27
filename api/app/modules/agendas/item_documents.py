@@ -26,6 +26,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response, StreamingResponse
 
+from ...file_use import remove_unused_files
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...dates import in_words, passed_date
@@ -38,7 +39,6 @@ from ...storage import (
     document_storage,
     open_stored_file,
     read_upload_limited,
-    remove_storage_objects,
     safe_inline_media_type,
     staged_object,
 )
@@ -56,7 +56,7 @@ from .helpers import (
 )
 from .models import GenerateDocIn, TextDocIn
 from .schema import MAX_DOC_BYTES, _SAFE_NAME_RE
-from .services import unused_files
+from .services import files_of
 
 
 router = APIRouter()
@@ -358,8 +358,8 @@ def delete_document(
             conn=conn,
         )
         agenda = load_agenda(conn, agenda_id)
-        unused = unused_files(conn, [row])
-    remove_storage_objects(unused)
+        keys = files_of(conn, [row])
+    remove_unused_files(keys)
     return agenda
 
 

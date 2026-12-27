@@ -25,6 +25,7 @@ from datetime import date, timedelta
 
 import pytest
 from tests.support.pdf_files import small_pdf
+from tests.support.platform import stored
 
 from app.dates import in_words
 
@@ -335,7 +336,7 @@ def test_property_profile_excludes_similar_addresses(admin_client):
     assert admin_client.get("/api/permits/parcels/profile", params={"address": "5 (rear) Main+St."}).status_code == 200
 
 
-def test_parcel_with_surveys_needs_an_explicit_choice(admin_client, db, monkeypatch):
+def test_parcel_with_surveys_needs_an_explicit_choice(admin_client, db):
     _, parcel = _parcel(admin_client, address="9 Survey Rd")
     up = admin_client.post(
         f"/api/permits/parcels/{parcel['id']}/surveys",
@@ -348,10 +349,9 @@ def test_parcel_with_surveys_needs_an_explicit_choice(admin_client, db, monkeypa
     assert res.status_code == 409 and "1 survey" in res.json()["detail"]
     assert db("SELECT COUNT(*) FROM property_surveys WHERE property_id = %s", (parcel["id"],)) == [(1,)]
 
-    removed = []
-    monkeypatch.setattr("app.modules.permits.parcels.remove_storage_objects", removed.extend)
+    assert key in stored()
     _ok(admin_client.delete(f"/api/permits/parcels/{parcel['id']}?delete_surveys=true"))
-    assert removed == [key]
+    assert key not in stored()
 
 
 # ------------------------------------------------------------------ renewals and sample data

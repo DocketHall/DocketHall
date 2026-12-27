@@ -25,6 +25,7 @@ from fastapi import HTTPException
 
 from . import queries
 from .listings import shown_notice
+from ....file_use import remove_unused_files
 from ....db import pool
 from ....images import strip_image_metadata
 from ....pdf.ua import is_placeholder_alt
@@ -32,7 +33,7 @@ from ....pdf_accessibility import companions as pdf_companions, exemptions
 from ....pdf_accessibility.file_problems import stored_file_problems
 from ....rows import require_row
 from ....storage import (
-    StoredFile, document_bucket, document_storage, open_stored_file, remove_storage_objects, safe_inline_media_type,
+    StoredFile, document_bucket, document_storage, open_stored_file, safe_inline_media_type,
     staged_object, validate_document_upload,
 )
 from ....tenancy import tenant_object_key
@@ -113,9 +114,9 @@ def store_attachment(notice_id: int, filename: str | None, raw: bytes, *, alt_te
         row = require_row(queries.update_notice(conn, notice_id, changes))
         pdf_companions.mark_companion_stale_if_changed(conn, "notice", notice_id, hashlib.sha256(data).hexdigest())
         originals = pdf_companions.forget_originals(conn, "notice", [notice_id])
-    remove_storage_objects(originals)
+    remove_unused_files(originals)
     if old_key and old_key != key:
-        remove_storage_objects([old_key])
+        remove_unused_files([old_key])
     return shown_notice(row)
 
 

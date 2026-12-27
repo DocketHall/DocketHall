@@ -325,14 +325,6 @@ def lock_item_documents(conn: Conn, item_id: int) -> list[Row]:
     ).fetchall()
 
 
-def object_keys_in_use(conn: Conn, object_keys: list[str]) -> set[str]:
-    """Which of these stored files an agenda document still uses."""
-    rows = conn.execute(
-        "SELECT object_key FROM agenda_documents WHERE object_key = ANY(%s)", (object_keys,)
-    ).fetchall()
-    return {r["object_key"] for r in rows}
-
-
 def move_item_documents(conn: Conn, from_item_id: int, to_item_id: int) -> None:
     """Attach one item's documents after the other's."""
     last = returned_row(conn.execute(

@@ -17,13 +17,13 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from psycopg import sql
 
+from ...file_use import remove_unused_files
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...civic_time import city_today
 from ...db import pool
-from ...storage import remove_storage_objects
 from .contractor_uploads import store_contractor_document
 from .file_downloads import send_private_file
 from .contractors import _CONTRACTOR_COLS, attach_contractor_documents, row_to_contractor, sync_contractor_active_coi
@@ -126,8 +126,7 @@ def delete_contractor_document(
         ).fetchone()
         c = row_to_contractor(crow, city_today(conn))
         attach_contractor_documents(conn, [c])
-    if row["object_key"]:
-        remove_storage_objects([row["object_key"]])
+    remove_unused_files([row["object_key"]])
     record_audit(user["username"], "permits.contractor_coi_delete", "contractor_licenses", str(contractor_id), f"Deleted {row['filename']} from contractor #{contractor_id}")
     return c
 
@@ -186,6 +185,5 @@ def delete_contractor_coi(
         c = row_to_contractor(row, city_today(conn))
         attach_contractor_documents(conn, [c])
         record_audit(user["username"], "permits.contractor_coi_delete", "contractor_licenses", str(contractor_id), f"Removed COI for contractor #{contractor_id}", conn=conn)
-    if old_key:
-        remove_storage_objects([old_key])
+    remove_unused_files([old_key])
     return c

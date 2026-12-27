@@ -23,12 +23,13 @@ from typing import Literal
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from psycopg import sql
 
+from ...file_use import remove_unused_files
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
 from ...rows import Conn
-from ...storage import document_bucket, document_storage, remove_storage_objects, staged_object
+from ...storage import document_bucket, document_storage, staged_object
 from ...tenancy import tenant_object_key
 from .helpers import final_category_names, get_staff_user, is_council_finalized, log_agenda_event
 from .schema import _SAFE_NAME_RE, extract_pdf_text
@@ -164,9 +165,9 @@ def _upload_standalone_agenda_pdf(
             originals = pdf_companions.forget_originals(conn, f"agenda_{kind}", [agenda_id])
             log_agenda_event(conn, agenda_id, cfg["upload_event"], user["username"], note)
 
-    remove_storage_objects(originals)
+    remove_unused_files(originals)
     if old_key and old_key != new_key:
-        remove_storage_objects([old_key])
+        remove_unused_files([old_key])
     record_audit(user["username"], f"agenda.{cfg['upload_event']}", "agendas", agenda_id, note)
     return {cfg["has_field"]: True, cfg["name_field"]: orig_name, "upload_check": check}
 
@@ -201,9 +202,9 @@ def _clear_standalone_agenda_pdf(
         if old_key:
             log_agenda_event(conn, agenda_id, cfg["revert_event"], user["username"], cfg["revert_note"])
 
-    remove_storage_objects(originals)
+    remove_unused_files(originals)
     if old_key:
-        remove_storage_objects([old_key])
+        remove_unused_files([old_key])
     record_audit(user["username"], f"agenda.{cfg['revert_event']}", "agendas", agenda_id, cfg["revert_note"])
     return {cfg["has_field"]: False, cfg["name_field"]: ""}
 

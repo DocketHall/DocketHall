@@ -25,6 +25,7 @@ from typing import NamedTuple
 
 from fastapi import HTTPException, Request
 
+from ...file_use import remove_unused_files
 from ...env import constant_time_equal
 from ...audit import record_audit
 from ...auth.roles import has_permission
@@ -37,7 +38,6 @@ from ...storage import (
     document_bucket,
     document_storage,
     open_stored_file,
-    remove_storage_objects,
     safe_inline_media_type,
     staged_object,
     validate_document_upload,
@@ -283,5 +283,5 @@ def delete_document(complaint_id: int, doc_id: int, user: dict) -> dict:
             conn=conn,
         )
         case = load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
-    remove_storage_objects([doc["object_key"]])
+    remove_unused_files([doc["object_key"]])
     return case

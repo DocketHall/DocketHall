@@ -27,6 +27,7 @@ from urllib.parse import urlparse
 
 from fastapi import HTTPException, Request
 
+from ...file_use import remove_unused_files
 from ...db import pool
 from ...env import settings as env_settings
 from ...mail import get_app_base_url
@@ -39,7 +40,7 @@ from ...render_limits import render_gate
 from ...rows import Row
 from ...site_settings.queries import load_city_title
 from ...storage import (
-    StoredFile, document_bucket, document_storage, open_stored_file, remove_storage_objects, staged_object,
+    StoredFile, document_bucket, document_storage, open_stored_file, staged_object,
 )
 from ...tenancy import get_current_tenant_slug, resolve_tenant_base_url, tenant_object_key
 from . import body_html, queries
@@ -246,7 +247,7 @@ def _store_full_code(key: str, made: bytes) -> None:
     except Exception:
         logger.warning("Could not store the City Code PDF", exc_info=True)
         return
-    remove_storage_objects([name for name in stored if name != key])
+    remove_unused_files([name for name in stored if name != key])
 
 
 def full_code_pdf() -> tuple[str, StoredFile | bytes]:

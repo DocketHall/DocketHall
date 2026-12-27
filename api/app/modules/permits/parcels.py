@@ -19,7 +19,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg import sql
 
-from ...storage import remove_storage_objects
+from ...file_use import remove_unused_files
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
@@ -96,7 +96,6 @@ def delete_parcel(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     require_not_demo_mode("Deleting parcels")
-    orphaned_keys: list[str] = []
     with pool.connection() as conn, conn.transaction():
         if not conn.execute("SELECT id FROM permit_parcels WHERE id = %s FOR UPDATE", (parcel_pk,)).fetchone():
             raise HTTPException(status_code=404, detail="Parcel not found")
@@ -121,16 +120,6 @@ def delete_parcel(
             + (f" and {len(survey_keys)} survey record(s)" if survey_keys else ""),
             conn=conn,
         )
-        # A survey uploaded on a permit shares its stored file with the permit document, which stays.
-        orphaned_keys = [
-            r["k"]
-            for r in conn.execute(
-                "SELECT k FROM unnest(%s::text[]) AS k WHERE k <> '' "
-                "AND NOT EXISTS (SELECT 1 FROM permit_documents d WHERE d.object_key = k) "
-                "AND NOT EXISTS (SELECT 1 FROM property_surveys s WHERE s.object_key = k)",
-                (survey_keys,),
-            ).fetchall()
-        ]
-    if orphaned_keys:
-        remove_storage_objects(orphaned_keys)
+    # A survey uploaded on a permit shares its file with the permit's document, which stays.
+    remove_unused_files(survey_keys)
     return {"deleted": True, "id": parcel_pk}

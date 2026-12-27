@@ -28,6 +28,7 @@ from psycopg import sql
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
+from ...file_use import remove_unused_files
 from ...dates import parse_optional_date, parse_optional_timestamp
 from ...audit import record_audit
 from ...auth.sessions import require_permission
@@ -37,7 +38,7 @@ from ...images import detect_safe_image_type, strip_image_metadata
 from ...civic_time import CITY_TODAY_SQL
 from ...db import pool
 from ...slugs import slugify
-from ...storage import document_bucket, document_storage, remove_storage_objects, staged_object
+from ...storage import document_bucket, document_storage, staged_object
 from ...tenancy import tenant_object_key
 from ...paging import cut_page
 from ...rows import Conn, returned_row
@@ -190,7 +191,7 @@ def delete_album(album_id: int, user: dict = Depends(require_permission("gallery
         row = conn.execute("DELETE FROM photo_albums WHERE id = %s RETURNING title", (album_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Album not found")
-    remove_storage_objects(keys)
+    remove_unused_files(keys)
     record_audit(user["username"], "gallery.album_deleted", "photo_albums", album_id, f"Deleted album '{row[0]}'")
     return {"deleted": True, "id": album_id}
 
@@ -380,6 +381,6 @@ def delete_photo(photo_id: int, user: dict = Depends(require_permission("gallery
             "UPDATE photo_albums SET cover_photo_id = NULL WHERE id = %s AND cover_photo_id = %s",
             (row["album_id"], photo_id),
         )
-    remove_storage_objects([row["object_key"]])
+    remove_unused_files([row["object_key"]])
     record_audit(user["username"], "gallery.photo_deleted", "photo_items", photo_id, f"Deleted photo '{row['title']}'")
     return {"deleted": True, "id": photo_id}

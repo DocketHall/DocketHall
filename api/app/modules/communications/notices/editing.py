@@ -25,6 +25,7 @@ from .attachments import ALT_REQUIRED, is_picture, uploaded_url
 from .listings import shown_notice
 from .models import NoticeIn, NoticePatch
 from .publishing import announce, require_confirmed
+from ....file_use import remove_unused_files
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
 from ....civic_time import city_timezone, city_today
@@ -35,7 +36,6 @@ from .categories import require_notice_category
 from ....pdf.ua import is_placeholder_alt
 from ....pdf_accessibility.companions import forget_originals, mark_companion_stale_if_changed
 from ....rows import Conn, Row, require_row
-from ....storage import remove_storage_objects
 from ....writes import NOW
 
 _TEXTS = ("title", "summary", "body", "department", "contact_info")
@@ -190,7 +190,7 @@ def edit_notice(notice_id: int, body: NoticePatch, user: dict) -> dict:
         if row["is_published"] and not prev["is_published"]:
             announce(conn, row, "A", not_to=user.get("email", ""))
     if drop_file:
-        remove_storage_objects([prev["attachment_key"], *originals])
+        remove_unused_files([prev["attachment_key"], *originals])
     record_audit(user["username"], "notice.update", "city_notices", str(notice_id), f"Updated notice #{notice_id}")
     return shown_notice(row)
 
@@ -202,5 +202,5 @@ def remove_notice(notice_id: int) -> str:
         if not row:
             raise HTTPException(status_code=404, detail="Notice not found")
         originals = forget_originals(conn, "notice", [notice_id])
-    remove_storage_objects([row["attachment_key"], *originals])
+    remove_unused_files([row["attachment_key"], *originals])
     return row["title"]

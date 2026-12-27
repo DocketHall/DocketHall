@@ -29,10 +29,11 @@ from fastapi.concurrency import run_in_threadpool
 
 from . import queries
 from .helpers import row_to_category, row_to_post
+from ....file_use import remove_unused_files
 from ....db import pool
 from ....images import detect_safe_image_type, strip_image_metadata
 from ....rows import Conn, require_row
-from ....storage import document_bucket, document_storage, remove_storage_objects, staged_object
+from ....storage import document_bucket, document_storage, staged_object
 from ....tenancy import tenant_object_key
 
 _MAX_BYTES = 10 * 1024 * 1024
@@ -91,7 +92,7 @@ def set_category_picture(category_id: int, picture: Picture) -> dict:
         changes = {"image_key": picture.key, "image_filename": picture.filename}
         row = require_row(queries.update_category(conn, category_id, changes))
     if locked["image_key"]:
-        remove_storage_objects([locked["image_key"]])
+        remove_unused_files([locked["image_key"]])
     return row_to_category(row)
 
 
@@ -102,7 +103,7 @@ def remove_category_picture(category_id: int) -> dict:
             raise HTTPException(status_code=404, detail="Blog category not found")
         row = require_row(queries.update_category(conn, category_id, {"image_key": "", "image_filename": ""}))
     if locked["image_key"]:
-        remove_storage_objects([locked["image_key"]])
+        remove_unused_files([locked["image_key"]])
     return row_to_category(row)
 
 
@@ -127,7 +128,7 @@ def set_post_picture(post_id: int, picture: Picture, alt: str | None, decorative
         queries.update_post(conn, post_id, changes)
         row = queries.post(conn, post_id)
     if old_key:
-        remove_storage_objects([old_key])
+        remove_unused_files([old_key])
     return row_to_post(row)
 
 
@@ -139,5 +140,5 @@ def remove_post_picture(post_id: int) -> dict:
         queries.update_post(conn, post_id, {"image_key": "", "image_filename": "", "image_alt": "", "image_decorative": False})
         row = queries.post(conn, post_id)
     if locked["image_key"]:
-        remove_storage_objects([locked["image_key"]])
+        remove_unused_files([locked["image_key"]])
     return row_to_post(row)

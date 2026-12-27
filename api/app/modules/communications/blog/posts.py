@@ -25,6 +25,7 @@ from . import queries
 from .helpers import PostIn, PostPatch, parse_expires_at, parse_publish_at, row_to_post
 from .publishing import announce
 from .rules import normalize_tags, post_included_in_rss
+from ....file_use import remove_unused_files
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
 from ....civic_time import city_timezone
@@ -32,7 +33,6 @@ from ....db import pool
 from ....field_errors import field_error
 from ....paging import cut_page
 from ....rows import Conn
-from ....storage import remove_storage_objects
 
 
 def page_of(response: Response, *, category_id: int | None, status: str, search: str, limit: int, offset: int) -> list[dict]:
@@ -163,5 +163,5 @@ def remove_post(post_id: int) -> str:
         if not row:
             raise HTTPException(status_code=404, detail="Blog post not found")
     if row["image_key"]:
-        remove_storage_objects([row["image_key"]])
+        remove_unused_files([row["image_key"]])
     return row["title"]

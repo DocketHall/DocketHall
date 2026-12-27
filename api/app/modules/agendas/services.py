@@ -41,25 +41,20 @@ def add_backlog_item(conn: Conn, values: dict) -> int:
 
 
 def remove_item(conn: Conn, agenda_id: int, item_id: int) -> tuple[str, list[str]] | None:
-    """Delete an item. Return its title and the stored files to remove after commit, or None."""
+    """Delete an item. Return its title and its stored files, for ``remove_unused_files`` after commit, or None."""
     documents = queries.lock_item_documents(conn, item_id)
     row = queries.delete_item(conn, item_id, agenda_id)
     if not row:
         return None
     helpers.renumber_items(conn, agenda_id)
     helpers.touch_agenda(conn, agenda_id)
-    return row["title"], unused_files(conn, documents)
+    return row["title"], files_of(conn, documents)
 
 
-def unused_files(conn: Conn, documents: list[Row]) -> list[str]:
-    """The stored files of deleted documents, and the originals kept for them, that nothing else uses.
-
-    Call it after the rows are deleted, and remove the files after commit.
-    """
+def files_of(conn: Conn, documents: list[Row]) -> list[str]:
+    """The stored files of deleted documents and the originals kept for them, for ``remove_unused_files`` after commit."""
     keys = [d["object_key"] for d in documents if d["object_key"]]
-    keys += pdf_companions.forget_originals(conn, "agenda_document", [d["id"] for d in documents])
-    in_use = queries.object_keys_in_use(conn, keys) | pdf_companions.kept_as_originals(conn, keys)
-    return [key for key in dict.fromkeys(keys) if key not in in_use]
+    return keys + pdf_companions.forget_originals(conn, "agenda_document", [d["id"] for d in documents])
 
 
 def loaded_agenda(conn: Conn, agenda_id: int) -> dict:

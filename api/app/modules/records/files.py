@@ -23,6 +23,7 @@ from fastapi import HTTPException
 from fastapi.responses import RedirectResponse, Response
 
 from ... import tenancy
+from ...file_use import remove_unused_files
 from ...audit import record_audit
 from ...db import pool
 from ...env import settings as env_settings
@@ -39,7 +40,6 @@ from ...storage import (
     get_object_or_404,
     open_stored_file,
     read_object_limited,
-    remove_storage_objects,
     safe_inline_media_type,
     staged_object,
     validate_document_upload,
@@ -188,8 +188,8 @@ def remove_file(doc_id: int, file_id: int, user: dict) -> dict:
         originals = pdf_companions.forget_originals(conn, "record", [file_id])
         record_audit(user["username"], "records.file_deleted", "repository_documents", doc_id, f"Deleted file '{row['filename']}' from record #{doc_id}", conn=conn)
         rec = get_record_or_404(conn, doc_id)
-    remove_storage_objects([row["object_key"]])
-    remove_storage_objects(originals)
+    remove_unused_files([row["object_key"]])
+    remove_unused_files(originals)
     return rec
 
 
@@ -231,7 +231,7 @@ def store_request_file(req_id: int, filename: str | None, raw: bytes, user: dict
     with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
         row, old_key = _replace_request_file(req_id, obj_key, orig_name)
     if old_key and old_key != obj_key:
-        remove_storage_objects([old_key])
+        remove_unused_files([old_key])
     record_audit(user["username"], "records.foia_upload", "public_records_requests", row["id"], f"{row['request_number']}: {orig_name}")
     return request_answer(row)
 

@@ -21,6 +21,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from ... import mail
+from ...file_use import remove_unused_files
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...db import pool
@@ -29,7 +30,6 @@ from ...money import read_cents
 from ...offers import FineBilling
 from ...registry import find_offer
 from ...rows import Conn, Row
-from ...storage import remove_storage_objects
 from . import queries
 from .case_view import load_staff_case
 from .city_code import section_exists
@@ -283,5 +283,5 @@ def delete_case(complaint_id: int, user: dict) -> str:
                 detail="This complaint has confidential attachments, or some nobody has reviewed. Ask someone who may view confidential complainant data to delete it.",
             )
         queries.delete_case(conn, complaint_id)
-    remove_storage_objects([f["object_key"] for f in files])
+    remove_unused_files([f["object_key"] for f in files])
     return number

@@ -316,7 +316,7 @@ def stale_companion_items(cur: Cursor, user: dict) -> list[dict]:
 def forget_originals(conn: Conn, source_type: str, source_ids: list[int]) -> list[str]:
     """Forget the kept earlier versions of deleted or replaced files, and what converting them produced.
 
-    Answers with their storage keys, for ``remove_storage_objects`` once the change is saved.
+    Answers with their storage keys, for ``remove_unused_files`` once the change is saved.
     """
     conn.execute("DELETE FROM pdf_conversions WHERE source_type = %s AND source_id = ANY(%s)", (source_type, source_ids))
     rows = conn.execute(
@@ -324,9 +324,3 @@ def forget_originals(conn: Conn, source_type: str, source_ids: list[int]) -> lis
         (source_type, source_ids),
     ).fetchall()
     return [r["object_key"] for r in rows]
-
-
-def kept_as_originals(conn: Conn, object_keys: list[str]) -> set[str]:
-    """Which of these stored files are kept as the earlier version of a repaired one."""
-    rows = conn.execute("SELECT object_key FROM pdf_original_versions WHERE object_key = ANY(%s)", (object_keys,)).fetchall()
-    return {r["object_key"] for r in rows}

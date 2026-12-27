@@ -22,12 +22,12 @@ from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
 from ... import residency
+from ...file_use import remove_unused_files
 from ...civic_time import city_timezone
 from ...db import pool
 from ...field_errors import field_error
 from ...reserve_links import is_link_name
 from ...rows import Conn, Row
-from ...storage import remove_storage_objects
 from . import queries
 from .links import new_link_name, period_link_name
 from .models import PeriodIn
@@ -202,5 +202,5 @@ def delete_period(period_id: int) -> str:
         if queries.period_has_orders(conn, period_id):
             raise HTTPException(status_code=409, detail="This period has reservations. Turn it off instead.")
         queries.delete_period(conn, period_id)
-    remove_storage_objects(files)
+    remove_unused_files(files)
     return name

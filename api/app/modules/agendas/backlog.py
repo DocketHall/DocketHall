@@ -26,6 +26,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from psycopg import sql
 
+from ...file_use import remove_unused_files
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 from ...auth.config import require_not_demo_mode
 from ...audit import record_audit
@@ -46,7 +47,7 @@ from ...writes import NOW
 from . import queries
 from .backlog_due import Meeting, is_due, is_first_in_month
 from .queries import update_item
-from .services import add_backlog_item, unused_files
+from .services import add_backlog_item, files_of
 from .items import copy_sources_in_storage, fetch_copy_sources, insert_copied_item
 from .helpers import (
     advance_due_date,
@@ -302,9 +303,9 @@ def delete_backlog_item(item_id: int, user: dict = Depends(get_staff_user)):
             f"Deleted backlog item '{row['title']}'",
             conn=conn,
         )
-        keys = unused_files(conn, documents)
+        keys = files_of(conn, documents)
         items = _load_backlog(conn)
-    remove_storage_objects(keys)
+    remove_unused_files(keys)
     return items
 
 
@@ -394,8 +395,8 @@ def delete_backlog_document(item_id: int, doc_id: int, user: dict = Depends(get_
             conn=conn,
         )
         items = _load_backlog(conn)
-        unused = unused_files(conn, [row])
-    remove_storage_objects(unused)
+        keys = files_of(conn, [row])
+    remove_unused_files(keys)
     return items
 
 

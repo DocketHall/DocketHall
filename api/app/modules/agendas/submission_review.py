@@ -19,6 +19,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from ...file_use import remove_unused_files
 from ...dates import long_date
 from ...audit import record_audit
 from ...db import pool
@@ -216,7 +217,7 @@ def accept_submission(
             remove_storage_objects(list(copied_keys.values()))
         raise
     # A file that its owner removed while the copies were made
-    remove_storage_objects([key for doc_id, key in copied_keys.items() if doc_id not in attached])
+    remove_unused_files([key for doc_id, key in copied_keys.items() if doc_id not in attached])
     return {"status": "accepted", "agenda_id": agenda_id, "item_id": item_id}
 
 

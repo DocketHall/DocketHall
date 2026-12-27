@@ -237,7 +237,7 @@ class BulkImport2Tests(unittest.TestCase):
         with (
             patch.object(bulk_actions, "pool", type("_P", (), {"connection": staticmethod(_ctx)})()),
             patch.object(bulk_actions, "record_audit"),
-            patch.object(bulk_actions, "remove_storage_objects", side_effect=removed.extend),
+            patch.object(bulk_actions, "remove_unused_files", side_effect=removed.extend),
             patch.object(bulk_actions, "collect_section_image_keys", return_value=["codification/images/11/abc.png"]) as col_mock,
         ):
             res = bulk_actions._bulk_section_action_worker(

@@ -23,13 +23,14 @@ import urllib.parse
 from fastapi import HTTPException
 
 from ... import registry, stripe_api, tenancy
+from ...file_use import remove_unused_files
 from ...civic_time import city_timezone
 from ...db import pool
 from ...field_errors import field_error
 from ...mail import send_direct_email
 from ...offers import PermitSales
 from ...rows import Conn, Row, require_row
-from ...storage import get_object_or_404, read_object_limited, remove_storage_objects
+from ...storage import get_object_or_404, read_object_limited
 from . import queries
 from .buying import attachment_bucket, bookings_for_order, clean_answers, create_held_order
 from .links import spot_order_page
@@ -122,7 +123,7 @@ def release(order_id: int) -> str:
             raise HTTPException(status_code=409, detail="Only a reservation awaiting payment can be released")
         queries.cancel_orders(conn, [order_id])
         files = queries.forget_attachments(conn, order_ids=[order_id])
-    remove_storage_objects(files)
+    remove_unused_files(files)
     return row["order_number"]
 
 
@@ -137,7 +138,7 @@ def release_all_unpaid(period_id: int) -> list[tuple[int, str]]:
         order_ids = [r["id"] for r in orders]
         queries.cancel_orders(conn, order_ids)
         files = queries.forget_attachments(conn, order_ids=order_ids)
-    remove_storage_objects(files)
+    remove_unused_files(files)
     return [(r["id"], r["order_number"]) for r in orders]
 
 

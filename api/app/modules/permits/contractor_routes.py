@@ -21,6 +21,7 @@ from fastapi.responses import Response
 from psycopg import sql
 from psycopg.errors import UniqueViolation
 
+from ...file_use import remove_unused_files
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
@@ -31,7 +32,6 @@ from ...db import pool
 from ...mail import send_direct_email
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 from ...rows import returned_row
-from ...storage import remove_storage_objects
 from . import contractor_document_routes, contractor_self_routes, queries
 from .contractors import (
     _CONTRACTOR_COLS,
@@ -323,8 +323,7 @@ def delete_contractor(contractor_id: int, user: dict = Depends(require_licensing
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Contractor license not found")
-    if keys:
-        remove_storage_objects(keys)
+    remove_unused_files(keys)
     record_audit(user["username"], "permits.contractor_delete", "contractor_licenses", str(contractor_id), f"Deleted {row['license_number']} ({row['business_name']})")
     return {"deleted": True, "id": contractor_id}
 

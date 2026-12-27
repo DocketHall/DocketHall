@@ -20,8 +20,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from psycopg import sql
 
+from ...file_use import remove_unused_files
 from ...civic_time import CITY_TODAY_SQL
-from ...storage import remove_storage_objects
 from ...audit import record_audit
 from ...auth.roles import effective_permissions, has_permission
 from ...auth.config import require_not_demo_mode
@@ -332,7 +332,7 @@ def delete_permit(permit_id: int, user: dict = Depends(require_permission("permi
             ).fetchone()
         if not row:
             raise HTTPException(status_code=409, detail="Permit could not be deleted in its current state")
-    remove_storage_objects(keys)
+    remove_unused_files(keys)
     record_audit(user["username"], "permit.deleted", "permits", row["permit_number"], f"Deleted permit {row['permit_number']}")
     return {"deleted": True, "id": permit_id}
 

@@ -20,8 +20,8 @@ from fastapi import HTTPException
 
 from . import queries
 from .helpers import CategoryIn, CategoryPatch, row_to_category
+from ....file_use import remove_unused_files
 from ....db import pool
-from ....storage import remove_storage_objects
 
 
 def _typed(body: CategoryIn | CategoryPatch) -> dict:
@@ -63,5 +63,5 @@ def remove_category(category_id: int) -> str:
             raise HTTPException(status_code=404, detail="Blog category not found")
         pictures = [category["image_key"], *queries.post_image_keys(conn, category_id)]
         queries.delete_category(conn, category_id)
-    remove_storage_objects([key for key in pictures if key])
+    remove_unused_files([key for key in pictures if key])
     return category["name"]

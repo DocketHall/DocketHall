@@ -21,9 +21,10 @@ from datetime import date
 
 from fastapi import HTTPException
 
+from ...file_use import remove_unused_files
 from ...civic_time import clock_in_words
 from ...dates import long_date
-from ... import audit, db, registry, storage
+from ... import audit, db, registry
 from ...auth import config as auth_config, roles as auth_roles
 from ...auth.roles import has_permission
 from ...auth.sessions import db_user_id
@@ -355,7 +356,7 @@ def delete_agenda_item_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
             conn=conn,
         )
     if keys:
-        storage.remove_storage_objects(keys)
+        remove_unused_files(keys)
     return (
         {"ok": True, "agenda_id": ag_id, "deleted_item_id": item_id},
         {"tool": "delete_agenda_item", "summary": f"Deleted item '{deleted_title}' from agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},

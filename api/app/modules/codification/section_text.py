@@ -25,6 +25,7 @@ from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadF
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
+from ...file_use import remove_unused_files
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
@@ -34,7 +35,7 @@ from ...pdf_accessibility import companions as pdf_companions
 from ...pdf_accessibility.companions import mark_companion_stale_if_changed
 from ...rate_limit import is_rate_limiting_enabled, rate_limiter
 from ...rows import Conn, Row, returned_row
-from ...storage import document_bucket, document_storage, remove_storage_objects, staged_object
+from ...storage import document_bucket, document_storage, staged_object
 from ...tenancy import get_current_tenant_slug, tenant_object_key
 from .import_saving import upsert_section_tree
 from .parser import (
@@ -253,9 +254,9 @@ def _store_section_pdf(
         changed, old_key, originals = _save_section_pdf(
             section_id, raw, orig_name, obj_key, found, replace_text, expected_updated_at, user
         )
-    remove_storage_objects(originals)
+    remove_unused_files(originals)
     if old_key and old_key != obj_key:
-        remove_storage_objects([old_key])
+        remove_unused_files([old_key])
     return {
         "ok": True,
         "has_uploaded_pdf": True,

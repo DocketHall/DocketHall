@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from psycopg.errors import ExclusionViolation
 
+from ...file_use import remove_unused_files
 from ...civic_time import city_timezone
 from ...dates import long_date
 from ...money import format_cents
@@ -29,7 +30,6 @@ from ... import mail, registry
 from ...offers import PermitSales, SoldPermit
 from ...db import pool
 from ...rows import Conn
-from ...storage import remove_storage_objects
 from . import queries
 from .links import spot_order_page
 
@@ -77,7 +77,7 @@ def delete_abandoned_attachments() -> None:
     while True:
         with pool.connection() as conn:
             keys = queries.forget_attachments(conn, limit=batch)
-        remove_storage_objects(keys)
+        remove_unused_files(keys)
         if len(keys) < batch:
             return
 

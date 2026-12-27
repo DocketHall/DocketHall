@@ -20,12 +20,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
+from ...file_use import remove_unused_files
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
 from ...rows import Conn, Row
-from ...storage import remove_storage_objects
 from .bulk_workers import _reextract_single_section, _split_or_reformat_row
 from .pictures import collect_section_image_keys
 from .published import publicly_visible_ids
@@ -307,7 +307,7 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict:
 
     if action == "delete":
         if obj_keys_to_remove:
-            remove_storage_objects(obj_keys_to_remove)
+            remove_unused_files(obj_keys_to_remove)
         return _outcome(action, deleted_count)
     return _rewrite_sections(body, action, raw_ids, rows, user)
 

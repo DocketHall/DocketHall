@@ -29,7 +29,9 @@ from ..audit import record_audit
 from ..auth.sessions import require_infra_admin, require_recent_reauth
 from ..auth.config import require_not_demo_mode
 from ..db import pool
-from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
+from ..tenancy import get_current_tenant_slug, tenant_object_key
+from ..file_use import file_columns, unused_files
+from ..module_parts import StoredFiles
 from ..registry import get_all_registered_modules
 from ..rows import Conn
 
@@ -39,29 +41,10 @@ router = APIRouter()
 # A web version names the file it was made from, and goes on naming it after that file is taken off its record.
 _WEB_VERSION = "Web version: "
 
-# The city's own pictures, and what the accessibility tools keep. Each module lists its own files.
-_KEY_REF_SPECS: list[tuple[str, str]] = [
-    (
-        "SELECT city_logo_key AS key, 'city logo' AS label FROM site_settings WHERE city_logo_key <> ''",
-        "Site branding: {label}",
-    ),
-    (
-        "SELECT hero_image_key AS key, 'hero image' AS label FROM site_settings WHERE hero_image_key <> ''",
-        "Site branding: {label}",
-    ),
-    (
-        "SELECT proof_file_key AS key, id::text AS label FROM address_verifications WHERE proof_file_key <> ''",
-        "Proof of address, request {label}",
-    ),
-    (
-        "SELECT source_object_key AS key, source_type || ':' || source_id::text AS label FROM accessible_html_companions WHERE source_object_key <> ''",
-        f"{_WEB_VERSION}{{label}}",
-    ),
-    (
-        "SELECT object_key AS key, source_type || ':' || source_id::text AS label FROM pdf_original_versions WHERE object_key <> ''",
-        "Original file kept before an accessibility update: {label}",
-    ),
-]
+# Listed here so that staff see what the file was, but it does not keep the file: see ``file_use``.
+_WEB_VERSIONS = StoredFiles(
+    "accessible_html_companions", "source_object_key", f"{_WEB_VERSION}{{label}}", "source_type || ':' || source_id::text"
+)
 
 
 def _add_ref(refs: dict[str, list[str]], key: str, label: str) -> None:
@@ -75,19 +58,13 @@ def _add_ref(refs: dict[str, list[str]], key: str, label: str) -> None:
 
 def _add_column_refs(conn: Conn, refs: dict[str, list[str]]) -> None:
     """The files named in a column of a table."""
-    of_modules = [
-        (
-            f"SELECT {files.column} AS key, {files.label_sql} AS label FROM {files.table} WHERE {files.column} <> ''",
-            files.label,
-        )
-        for module in get_all_registered_modules() for files in module.files.stored
-    ]
-    for sql_query, fmt in (*_KEY_REF_SPECS, *of_modules):
+    for files in (*file_columns(), _WEB_VERSIONS):
+        sql_query = f"SELECT {files.column} AS key, {files.label_sql} AS label FROM {files.table} WHERE {files.column} <> ''"
         try:
             with conn.transaction():
                 rows = conn.execute(sql_query).fetchall()
             for r in rows:
-                label = fmt.format(label=r["label"])
+                label = files.label.format(label=r["label"])
                 _add_ref(refs, r["key"], label)
                 with suppress(ValueError):  # Some rows name the file without the city's folder.
                     _add_ref(refs, tenant_object_key(r["key"]), label)
@@ -277,19 +254,14 @@ def retry_failed_removals() -> None:
     if not keys:
         return
     with pool.connection() as conn:
-        refs, _ = _collect_referenced_keys(conn)
         # Such as after a restore, which may bring back a record and its file.
-        used = [
-            key for key in keys
-            if any(not label.startswith(_WEB_VERSION) for label in refs.get(key, []) + refs.get(strip_tenant_prefix(key), []))
-        ]
+        unused = unused_files(conn, keys)
+        used = [key for key in keys if key not in unused]
         removals.forget(conn, used)
     client, bucket = document_storage(), document_bucket()
     removed: list[str] = []
     failed: list[tuple[str, str]] = []
-    for key in keys:
-        if key in used:
-            continue
+    for key in unused:
         try:
             client.remove_object(bucket, key)
             removed.append(key)

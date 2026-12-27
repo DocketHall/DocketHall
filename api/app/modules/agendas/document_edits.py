@@ -22,10 +22,11 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from ...file_use import remove_unused_files
 from ...auth.config import require_not_demo_mode
 from ...db import pool
 from ...rows import Conn, Row, returned_row
-from ...storage import document_bucket, document_storage, remove_storage_objects, staged_object
+from ...storage import document_bucket, document_storage, staged_object
 from ...tenancy import tenant_object_key
 from .helpers import get_staff_user, load_agenda, renumber_docs, require_agenda_not_finalized, touch_agenda
 from .models import DocPatch
@@ -201,5 +202,5 @@ def update_document(
             agenda = load_agenda(conn, agenda_id)
 
     if new_text and old_key and old_key != new_text.key:
-        remove_storage_objects([old_key])
+        remove_unused_files([old_key])
     return agenda

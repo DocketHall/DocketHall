@@ -24,10 +24,11 @@ import uuid
 
 from fastapi import HTTPException
 
+from ...file_use import remove_unused_files
 from ...pdf_accessibility import companions as pdf_companions
 from ...pdf_accessibility.companions import mark_companion_stale_if_changed
 from ...rows import Conn, Row, returned_row
-from ...storage import document_bucket, document_storage, remove_storage_objects, staged_object
+from ...storage import document_bucket, document_storage, staged_object
 from ...tenancy import tenant_object_key
 from .import_matching import (
     IncomingSection,
@@ -86,7 +87,7 @@ def source_pdfs(stats: dict, pdf_by_ref: dict[str, tuple[str, bytes]], override_
         })
         yield
     if old_keys:
-        remove_storage_objects(old_keys)
+        remove_unused_files(old_keys)
 
 
 def _attach_source_pdf(

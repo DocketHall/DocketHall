@@ -26,12 +26,12 @@ from urllib.parse import quote, urlsplit
 from fastapi import HTTPException
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
 
+from ...file_use import remove_unused_files
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...db import pool
 from ...field_errors import field_error
 from ...rows import Conn, Row
-from ...storage import remove_storage_objects
 from ...subscriptions import notify_topic_subscribers
 from . import queries
 from .body_html import table_problem
@@ -181,7 +181,7 @@ def _remove_files(sections: list[Row]) -> None:
     keys = [r["object_key"] for r in sections if r["object_key"]]
     keys.extend(collect_section_image_keys([r["id"] for r in sections]))
     if keys:
-        remove_storage_objects(keys)
+        remove_unused_files(keys)
 
 
 def remove_chapter(chapter_id: int) -> Row:

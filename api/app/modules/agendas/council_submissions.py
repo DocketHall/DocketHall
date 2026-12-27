@@ -22,6 +22,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
+from ...file_use import remove_unused_files
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
@@ -31,7 +32,6 @@ from ...field_errors import field_error
 from ...mail import send_direct_email, send_notification_email
 from ...paging import Limit, Offset, cut_page
 from ...rows import Conn, returned_row
-from ...storage import remove_storage_objects
 from .helpers import final_category_names, get_council_or_staff_user
 from .queries import insert_submission, own_submissions, submissions_to_review, update_submission
 from .submission_rules import OPEN_COUNCIL_AGENDA_WHERE, require_target_agenda_available
@@ -300,5 +300,5 @@ def delete_council_submission(sub_id: int, user: dict = Depends(get_council_or_s
             f"Deleted pending council submission #{sub_id} ({len(keys)} attachment(s))",
             conn=conn,
         )
-    remove_storage_objects(keys)
+    remove_unused_files(keys)
     return {"status": "deleted"}

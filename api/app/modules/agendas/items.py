@@ -21,6 +21,7 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from ...file_use import remove_unused_files
 from ...auth.config import require_not_demo_mode
 from ...audit import record_audit
 from ...db import pool
@@ -197,7 +198,7 @@ def delete_item(agenda_id: int, item_id: int, user: dict = Depends(get_staff_use
             conn=conn,
         )
         agenda = load_agenda(conn, agenda_id)
-    remove_storage_objects(keys)
+    remove_unused_files(keys)
     return agenda
 
 

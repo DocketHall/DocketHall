@@ -24,6 +24,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
+from ...file_use import remove_unused_files
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
@@ -36,7 +37,6 @@ from ...storage import (
     ALLOWED_PERMIT_DOCUMENT_EXTS,
     document_bucket,
     document_storage,
-    remove_storage_objects,
     staged_object,
     validate_document_upload,
 )
@@ -429,8 +429,7 @@ def delete_permit_document(
                 request=request,
                 conn=conn,
             )
-    if object_key_to_remove:
-        remove_storage_objects([object_key_to_remove])
+    remove_unused_files([object_key_to_remove])
     return updated
 
 

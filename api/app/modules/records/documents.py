@@ -20,6 +20,7 @@ from urllib.parse import quote
 
 from fastapi import HTTPException
 
+from ...file_use import remove_unused_files
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
@@ -27,7 +28,6 @@ from ...db import pool
 from ...field_errors import field_error
 from ...pdf_accessibility import companions as pdf_companions
 from ...rows import Conn, Row
-from ...storage import remove_storage_objects
 from ...subscriptions import notify_topic_subscribers
 from .queries import (
     change_record,
@@ -339,4 +339,4 @@ def remove_record(doc_id: int, user: dict) -> None:
         keys += pdf_companions.forget_originals(conn, "record", [f["id"] for f in files])
         delete_record_row(conn, doc_id)
         record_audit(user["username"], "records.deleted", "repository_documents", doc_id, f"Deleted record {parent['doc_number']}: {parent['title']}", conn=conn)
-    remove_storage_objects(keys)
+    remove_unused_files(keys)

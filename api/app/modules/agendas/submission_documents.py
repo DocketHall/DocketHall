@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 
+from ...file_use import remove_unused_files
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
@@ -267,7 +268,7 @@ def remove_council_submission_document(sub_id: int, doc_id: int, user: dict = De
             f"Removed '{removed['filename']}' from council submission #{sub_id}",
             conn=conn,
         )
-    remove_storage_objects([removed["object_key"]])
+    remove_unused_files([removed["object_key"]])
     return {"status": "deleted"}
 
 

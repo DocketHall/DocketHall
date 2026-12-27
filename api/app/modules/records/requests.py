@@ -21,6 +21,7 @@ import uuid
 from fastapi import HTTPException, Request
 
 from ... import mail
+from ...file_use import remove_unused_files
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_timezone, city_today
@@ -32,7 +33,6 @@ from ...rate_limit import check_public_confirm_email_rate_limit
 from ...rows import Conn, Row
 from ...site_settings.contact import city_hall
 from ...sla import get_sla_target_days
-from ...storage import remove_storage_objects
 from .queries import change_request, delete_request_row, insert_request, lock_request, number_request
 from .documents import optional_iso_date
 from .models import FoiaRequestIn, FoiaRequestPatch
@@ -224,5 +224,5 @@ def remove_request(req_id: int, user: dict) -> None:
         row = delete_request_row(conn, req_id)
         if not row:
             raise HTTPException(status_code=404, detail="Records request not found")
-    remove_storage_objects([row["fulfillment_object_key"]])
+    remove_unused_files([row["fulfillment_object_key"]])
     record_audit(user["username"], "records.foia_delete", "public_records_requests", req_id, f"Deleted {row['request_number']}")

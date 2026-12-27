@@ -25,6 +25,7 @@ from fastapi import HTTPException, Request
 from psycopg.errors import ForeignKeyViolation
 
 from ... import mail, webhooks
+from ...file_use import remove_unused_files
 from ...audit import record_audit
 from ...civic_time import city_today
 from ...db import pool
@@ -34,7 +35,7 @@ from ...mail import send_notification_email
 from ...public_limits import may_email_staff
 from ...rows import Conn, Row
 from ...storage import (
-    StoredFile, document_bucket, document_storage, open_stored_file, remove_storage_objects, staged_object,
+    StoredFile, document_bucket, document_storage, open_stored_file, staged_object,
     validate_document_upload,
 )
 from ...tenancy import tenant_object_key
@@ -312,4 +313,4 @@ def delete_order(wo_id: int, user: dict) -> None:
             f"Deleted {deleted['work_order_number']}",
             conn=conn,
         )
-    remove_storage_objects([deleted["photo_object_key"]])
+    remove_unused_files([deleted["photo_object_key"]])
