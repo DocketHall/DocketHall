@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""What people read in place of a stored code, such as "Partially paid" for ``partial``: one list per kind of code.
+"""What people read in place of a stored code, such as "Partly paid" for ``partial``: one list per kind of code.
 
 Screens, papers, emails and the assistant all take their words from here. The web app has the same lists in
 ``web/src/core/words.json``; ``python -m app.words > web/src/core/words.json`` writes it, and a rule test compares them.
@@ -27,7 +27,7 @@ _COMPLIANCE = {"active": "Active", "non_compliant": "Non-Compliant", "suspended"
 WORDS: dict[str, dict[str, str]] = {
     "bill_type": {"utility": "Utility Bill", "citation": "Municipal Citation", "license": "License Renewal", "misc": "Misc. Fee"},
     "bill_status": {
-        "unpaid": "Unpaid", "partial": "Partially paid", "paid": "Paid", "waived": "Waived", "refunded": "Refunded & cancelled",
+        "unpaid": "Unpaid", "partial": "Partly paid", "paid": "Paid", "waived": "Waived", "refunded": "Refunded & cancelled",
         "rolled_over": "Rolled over to next statement", "certified_to_tax": "Certified to property tax",
     },
     "dispute_status": {"contested": "Contested", "upheld": "Upheld", "dismissed": "Dismissed", "waived": "Waived"},

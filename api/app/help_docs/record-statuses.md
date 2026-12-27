@@ -64,7 +64,7 @@ Screens: [**Citations Ledger**](/app/citations-manage), [**Statements & Ledger**
 | Status | Meaning | Allowed next |
 | --- | --- | --- |
 | Unpaid | Nothing paid | Record payment, waive, or delete if no payments |
-| Partially paid | Part paid | Record payment or refund |
+| Partly paid | Part paid | Record payment or refund |
 | Paid | Paid in full | Refund or reopen |
 | Waived | Forgiven | Reopen |
 | Refunded & cancelled | Returned and closed | Reopen |

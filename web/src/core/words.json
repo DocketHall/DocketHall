@@ -7,7 +7,7 @@
   },
   "bill_status": {
     "unpaid": "Unpaid",
-    "partial": "Partially paid",
+    "partial": "Partly paid",
     "paid": "Paid",
     "waived": "Waived",
     "refunded": "Refunded & cancelled",
