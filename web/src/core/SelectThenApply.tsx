@@ -15,8 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useRef, useState } from 'react';
+import React, { useRef } from 'react';
 import type { ComponentPropsWithoutRef, ReactNode } from 'react';
+import { useRowDraft } from './useRowDraft.js';
 
 type SelectThenApplyProps = {
   label: string;
@@ -35,13 +36,11 @@ type SelectThenApplyProps = {
  * beside the menu, for a place where nothing else says what it is.
  */
 export default function SelectThenApply({ label, action, value = '', showLabel = false, onApply, children, ...rest }: SelectThenApplyProps) {
-  const [picked, setPicked] = useState(value);
-  const [from, setFrom] = useState(value);
-  if (from !== value) { setFrom(value); setPicked(value); }  // it was changed somewhere else
+  const choice = useRowDraft(value, value);
   const selectRef = useRef<HTMLSelectElement>(null);
 
   const menu = (
-    <select {...rest} ref={selectRef} aria-label={showLabel ? undefined : label} value={picked} onChange={(e) => setPicked(e.target.value)}>
+    <select {...rest} ref={selectRef} aria-label={showLabel ? undefined : label} value={choice.value} onChange={(e) => choice.set(e.target.value)}>
       {children}
     </select>
   );
@@ -49,16 +48,16 @@ export default function SelectThenApply({ label, action, value = '', showLabel =
   return (
     <>
       {showLabel ? <label className="cluster-center">{label} {menu}</label> : menu}
-      {picked !== value && (
+      {choice.changed && (
         <button
           type="button"
           className="btn sm primary"
           aria-label={`${action}: ${label}`}
-          onClick={async () => {
-            await onApply(picked, selectRef.current);
+          onClick={() => choice.commit(async () => {
+            const done = await onApply(choice.value, selectRef.current);
             selectRef.current?.focus();  // the button is about to go
-            setPicked(value);
-          }}
+            return done;
+          })}
         >
           {action}
         </button>

@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import RowTextBox from '../../../core/RowTextBox.jsx';
 import React from 'react';
 import { api, formatSize } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
@@ -61,15 +62,10 @@ export default function InspectionChecklist({
                     </select>
                     <label className="labelled-field">
                       <span>Field note</span>
-                      <input aria-label={`Field note for ${ci.item} (optional)`}
+                      <RowTextBox aria-label={`Field note for ${ci.item} (optional)`}
                         placeholder="Field note (optional)"
-                        defaultValue={ci.note || ''}
-                        onBlur={async (e) => {
-                          if ((e.target.value || '') === (ci.note || '')) return;
-                          await patchInspection(ins, {
-                            checklist: cl.map((x, j) => (j === idx ? { ...x, note: e.target.value } : x)),
-                          });
-                        }}
+                        saved={ci.note}
+                        onSave={(note) => patchInspection(ins, { checklist: cl.map((x, k) => (k === idx ? { ...x, note } : x)) })}
                       />
                     </label>
                   </>

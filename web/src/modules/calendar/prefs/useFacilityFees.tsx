@@ -18,6 +18,7 @@
 import React, { useState } from 'react';
 import { api } from '../../../core/api.js';
 import { errorFields } from '../../../core/FormError.jsx';
+import { KEEP_DRAFT } from '../../../core/useRowDraft.js';
 import { useToast } from '../../../core/toast.jsx';
 import type { Facility } from '../types.js';
 
@@ -29,12 +30,9 @@ export default function useFacilityFees(load: () => Promise<void>) {
   // Refused fees in the table, by input id.
   const [feeErrors, setFeeErrors] = useState<Record<string, string>>({});
 
-  const saveFee = async (input: HTMLInputElement, fac: Facility, key: FeeKey, label: string) => {
-    const before = fac[key] || '';
-    const next = input.value.trim();
+  const saveFee = async (next: string, fac: Facility, key: FeeKey, label: string) => {
     const cell = `facility-${fac.id}-${key}`;
     setFeeErrors((errors) => ({ ...errors, [cell]: '' }));
-    if (next === before) return;
     try {
       await api(`/api/calendar/facilities/${fac.id}`, { method: 'PATCH', body: JSON.stringify({ [key]: next }) });
       showToast(`Updated ${fac.name} ${label}`, 'ok');
@@ -42,13 +40,13 @@ export default function useFacilityFees(load: () => Promise<void>) {
       // A fee the server cannot read stays in its box, with the reason under it, to be corrected.
       if (errorFields(err).some((f) => f!.name === key)) { // errorFields has dropped the nulls
         setFeeErrors((errors) => ({ ...errors, [cell]: (err as Error).message }));
-        return;
+        return KEEP_DRAFT;
       }
-      input.value = before;
       showToast(`${fac.name} ${label} was not changed: ${(err as Error).message}`, 'error');
-      return;
+      return null;
     }
     await load();
+    return null;
   };
 
   const feeErrorProps = (fac: Facility, key: FeeKey) => {

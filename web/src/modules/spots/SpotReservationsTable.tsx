@@ -19,6 +19,7 @@ import React from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import RowActions from '../../core/RowActions.jsx';
+import RowTextBox from '../../core/RowTextBox.jsx';
 import { api } from '../../core/api.js';
 import type { RunAction, StaffSpotBooking, StaffSpotOrder, StaffSpotPeriod } from './types.js';
 
@@ -51,7 +52,13 @@ export default function SpotReservationsTable({ rows, loaded, period, busy, run,
                   </td>
                   <td>{o.payment_status.replace('_', ' ')}<div className="muted">{o.payment_method} {o.payment_method === 'stripe' ? '' : o.payment_ref}</div></td>
                   <td>
-                    <input aria-label={`Sticker or ticket number for ${b.map_name} ${b.spot_label}`} defaultValue={b.tag_number} maxLength={128} className="input-xs" onBlur={(e) => { if (e.target.value.trim() !== b.tag_number) run(() => api(`${BASE}/bookings/${b.id}`, { method: 'PATCH', body: { tag_number: e.target.value } }), 'Number saved'); }} />
+                    <RowTextBox
+                      aria-label={`Sticker or ticket number for ${b.map_name} ${b.spot_label}`}
+                      saved={b.tag_number}
+                      maxLength={128}
+                      className="input-xs"
+                      onSave={(tag_number) => run(() => api(`${BASE}/bookings/${b.id}`, { method: 'PATCH', body: { tag_number } }), 'Number saved')}
+                    />
                   </td>
                   <td>
                     {b.status === 'confirmed' && (

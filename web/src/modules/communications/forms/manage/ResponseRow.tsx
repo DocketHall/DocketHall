@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import RowTextBox from '../../../../core/RowTextBox.jsx';
 import { formatDate } from '../../../../core/api.js';
 import type { CityForm, FormSubmission, SubmissionStatus } from '../../types.js';
 
@@ -72,15 +73,11 @@ export default function ResponseRow({ s, selectedForm, updateSubmission }: Respo
         <div className="gap-above-sm">
           <label className="labelled-field">
             <span>Staff notes</span>
-            <input aria-label={`Staff notes for response #${s.id}`}
+            <RowTextBox aria-label={`Staff notes for response #${s.id}`}
               className="input-sm"
               placeholder="Staff notes…"
-              defaultValue={s.staff_notes || ''}
-              onBlur={async (e) => {
-                const val = e.target.value;
-                if (val === (s.staff_notes || '')) return;
-                await updateSubmission(s.id, { staff_notes: val });
-              }}
+              saved={s.staff_notes}
+              onSave={(staff_notes) => updateSubmission(s.id, { staff_notes })}
             />
           </label>
         </div>

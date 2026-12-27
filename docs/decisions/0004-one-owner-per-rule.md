@@ -65,6 +65,9 @@ A rule is written once, on the server where that is possible, and everything els
 | Reading and writing a dollar amount | `api/app/money.py`; in the browser `web/src/core/money.ts` |
 | The city's own payment page, with what is owed filled in | `api/app/payment_links.py`; in the browser `web/src/core/paymentUrl.ts` |
 | Billed, collected and outstanding in the accounting report | Whoever keeps the record, as a `LedgerLine` (`api/app/payable.py`); the report only adds up |
+| What waits for a person, and how many | `notifications.pending_action_items`; the web app keeps one copy in `core/actionItems.ts` |
+| A filter that shows a number, and the rows it leaves | `core/filterChoices.ts` and `core/FilterChips.tsx` |
+| A choice in a row that is not saved yet | `core/useRowDraft.ts`; a box that saves when it is left is `core/RowTextBox.tsx` |
 
 When you change a rule:
 

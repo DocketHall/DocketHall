@@ -32,6 +32,15 @@ const COUNTED_FILTERS = [
     message: 'Use FilterSelect from core/, which counts and shows the rows with the same test.',
   },
 ];
+// A row that keeps its own copy of a saved value goes on showing it after a cancel, a failure or somebody else's change.
+const ROW_COPIES = {
+  selector: "JSXAttribute[name.name='defaultValue'] > JSXExpressionContainer",
+  message: 'The box would keep this value after the row is loaded again. Use RowTextBox or useRowDraft from core/.',
+};
+const ROW_STATE = {
+  selector: "CallExpression[callee.name='useState'] > :matches(MemberExpression, LogicalExpression[left.type='MemberExpression'])",
+  message: 'A row shows the saved value. Use useRowDraft from core/ for a choice that waits for Save.',
+};
 
 export default [
   { ignores: ['dist/**', 'node_modules/**', 'scripts/**'] },
@@ -88,7 +97,11 @@ export default [
   {
     files: ['src/**/*.{js,jsx,ts,tsx}'],
     ignores: ['src/core/safeUrl.{js,ts}', 'src/core/FilterChips.tsx', 'src/**/*.test.{js,jsx,ts,tsx}', 'src/**/__tests__/**'],
-    rules: { 'no-restricted-syntax': ['error', ...NEVER, HTTP_REGEX, ...COUNTED_FILTERS] },
+    rules: { 'no-restricted-syntax': ['error', ...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ROW_COPIES] },
+  },
+  {
+    files: ['src/**/*{Row,Rows,Table,List}.tsx'],
+    rules: { 'no-restricted-syntax': ['error', ...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ROW_COPIES, ROW_STATE] },
   },
   {
     // Nothing outside a module's folder imports from it. Each exception is two modules that share their pages.

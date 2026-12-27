@@ -15,8 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useState } from 'react';
+import React from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
+import { useRowDraft } from '../../core/useRowDraft.js';
 import { Finding, summaryBadge, triageBadge } from './badges.jsx';
 import { TRIAGE_LABELS, WEB_VERSION_LABELS } from './constants.js';
 import type { AuditItem } from './types.js';
@@ -54,12 +55,7 @@ function SelectCell({ it, rowKey, selected, toggleSelected }: RowProps) {
 
 function TriageCell({ it, rowKey, triageBusyKey, saveTriage }: RowProps) {
   const stored = it.triage_status || 'active';
-  const [choice, setChoice] = useState<string>(stored);
-  const [shownFor, setShownFor] = useState<string>(stored);
-  if (shownFor !== stored) { // saved, here or by a bulk change
-    setShownFor(stored);
-    setChoice(stored);
-  }
+  const choice = useRowDraft<string>(stored, it);
   if (it.check_only) {
     return <td data-label="Triage" className="small-text"><span className="muted">Not sorted</span></td>;
   }
@@ -69,18 +65,18 @@ function TriageCell({ it, rowKey, triageBusyKey, saveTriage }: RowProps) {
         {triageBadge(stored)}
         <select
           aria-label={`Triage status for ${it.title} `}
-          value={choice}
-          onChange={(e) => setChoice(e.target.value)}
+          value={choice.value}
+          onChange={(e) => choice.set(e.target.value)}
           className="fit-width text-xs"
         >
           {Object.entries(TRIAGE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
-        {choice !== stored && (
+        {choice.changed && (
           <BusyButton
             className="btn sm"
             aria-label={`Save triage status for ${it.title}`}
             busy={triageBusyKey === rowKey}
-            onClick={() => saveTriage(it, choice)}
+            onClick={() => choice.commit(() => saveTriage(it, choice.value))}
           >
             {triageBusyKey === rowKey ? 'Saving…' : 'Save'}
           </BusyButton>

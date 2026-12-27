@@ -431,14 +431,16 @@ describe('PDF accessibility staff actions', () => {
     const choose = (value) => type('Triage status for Doc 1', value);
     const save = () => press('Save triage status for Doc 1');
 
-    it('saves a choice only with its button, and keeps it when refused', async () => {
+    it('saves a choice only with its button, and shows what is saved when it was refused', async () => {
       await openPage({ [TRIAGE]: refuse("Permission 'records.manage' is required", 403) });
       choose('archive_candidate');
       await settle();
       expect(changes()).toEqual([]);
       save();
       await waitFor(() => expect(mockToast).toHaveBeenCalledWith("Permission 'records.manage' is required", 'error'));
-      expect(choice()).toHaveValue('archive_candidate');
+      await waitFor(() => expect(choice()).toHaveValue('active'));
+      expect(screen.queryByRole('button', { name: /^Save triage status/ })).not.toBeInTheDocument();
+      choose('archive_candidate');
       answers[TRIAGE] = () => {
         answers[`GET ${AUDIT}`] = audit([row({ triage_status: 'archive_candidate' })]);
         return jsonResponse({});
@@ -457,6 +459,8 @@ describe('PDF accessibility staff actions', () => {
       await settle();
       expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('and its reason will be removed'));
       expect(changes()).toEqual([]);
+      expect(choice()).toHaveValue('archived_exempt');
+      choose('active');
       save();
       await settle();
       expect(sent('PUT', '/api/pdf/triage/record/1').triage_status).toBe('active');
@@ -497,6 +501,17 @@ describe('PDF accessibility staff actions', () => {
       await settle();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(changes()).toEqual([]);
+      expect(choice()).toHaveValue('active');
+      expect(screen.queryByRole('button', { name: /^Save triage status/ })).not.toBeInTheDocument();
+    });
+
+    it('forgets a choice nobody saved when several files are set together', async () => {
+      await openPage({ [`GET ${AUDIT}`]: () => jsonResponse(audit([row()])), [TRIAGE]: {} });
+      choose('archive_candidate');
+      fireEvent.click(screen.getByLabelText('Select Doc 1'));
+      press('Set to Active');
+      expect(await screen.findByText('1 set to Active.')).toBeInTheDocument();
+      await waitFor(() => expect(choice()).toHaveValue('active'));
     });
 
     it('sorts several files at once, but never exempt ones, and names those not changed', async () => {

@@ -18,6 +18,7 @@
 import React, { useState } from 'react';
 import PageLinks from '../../../core/PageLinks.jsx';
 import RowActions from '../../../core/RowActions.jsx';
+import RowTextBox from '../../../core/RowTextBox.jsx';
 import { announce } from '../../../core/announce.js';
 import { api } from '../../../core/api.js';
 import { holdFocus } from '../../../core/holdFocus.js';
@@ -41,37 +42,34 @@ export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee, loa
         {fac.description && <div className="muted small-text">{fac.description}</div>}
       </td>
       <td>
-        <input
+        <RowTextBox
           aria-label={`Daily fee for ${fac.name}`}
           {...feeErrorProps(fac, 'daily_fee')}
           className="input-xs"
-          defaultValue={fac.daily_fee}
-          onBlur={(e) => {
-            if (!e.target.value.trim()) e.target.value = fac.daily_fee;
-            saveFee(e.target, fac, 'daily_fee', 'daily fee');
-          }}
+          saved={fac.daily_fee}
+          onSave={(fee) => fee && saveFee(fee, fac, 'daily_fee', 'daily fee')}
         />
         {feeError(fac, 'daily_fee')}
       </td>
       <td>
-        <input
+        <RowTextBox
           aria-label={`Hourly fee for ${fac.name}`}
           {...feeErrorProps(fac, 'hourly_fee')}
           className="input-xs"
           placeholder="None"
-          defaultValue={fac.hourly_fee || ''}
-          onBlur={(e) => saveFee(e.target, fac, 'hourly_fee', 'hourly fee')}
+          saved={fac.hourly_fee}
+          onSave={(fee) => saveFee(fee, fac, 'hourly_fee', 'hourly fee')}
         />
         {feeError(fac, 'hourly_fee')}
       </td>
       <td>
-        <input
+        <RowTextBox
           aria-label={`Deposit for ${fac.name}`}
           {...feeErrorProps(fac, 'deposit_amount')}
           className="input-xs"
           placeholder="None"
-          defaultValue={fac.deposit_amount || ''}
-          onBlur={(e) => saveFee(e.target, fac, 'deposit_amount', 'deposit')}
+          saved={fac.deposit_amount}
+          onSave={(fee) => saveFee(fee, fac, 'deposit_amount', 'deposit')}
         />
         {feeError(fac, 'deposit_amount')}
       </td>

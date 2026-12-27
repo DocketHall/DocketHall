@@ -23,6 +23,7 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { withTold } from '../../../core/mailStatus.js';
 import { holdFocus } from '../../../core/holdFocus.js';
+import { useRowDraft } from '../../../core/useRowDraft.js';
 import RowActions from '../../../core/RowActions.jsx';
 import { isAgendaFinalized } from '../backlog/agendaRules.js';
 import SubmissionFileLink from './SubmissionFileLink.jsx';
@@ -77,7 +78,7 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
   const [chosenAgenda, setSelAgenda] = useState(defaultSel);
   const selAgenda = chosenAgenda === '__new__' || targetOptions.some(a => String(a.id) === chosenAgenda) ? chosenAgenda : defaultSel;
   const [newTitle, setNewTitle] = useState('Regular Meeting');
-  const [newDate, setNewDate] = useState(sub.target_date || '');
+  const newDate = useRowDraft(sub.target_date || '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
@@ -144,7 +145,7 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
                   <span>New agenda title</span>
                   <input name="new_agenda_title" aria-label={`New agenda title for ${sub.title}`} placeholder="New agenda title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
                 </label>
-                <input name="new_agenda_date" aria-label={`New agenda date for ${sub.title}`} type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
+                <input name="new_agenda_date" aria-label={`New agenda date for ${sub.title}`} type="date" value={newDate.value} onChange={(e) => newDate.set(e.target.value)} />
               </div>
             )}
           </>
@@ -207,7 +208,7 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
                 data-focus-group="submission-action"
                 onClick={() => runSubmission(async () => {
                   const payload = selAgenda === '__new__'
-                    ? { new_agenda_title: newTitle.trim(), new_agenda_date: newDate || null }
+                    ? { new_agenda_title: newTitle.trim(), new_agenda_date: newDate.value || null }
                     : { agenda_id: Number(selAgenda) };
                   const answer = await api(`/api/agendas/council/submissions/${sub.id}/accept`, {
                     method: 'POST',
