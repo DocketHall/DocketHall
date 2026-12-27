@@ -84,10 +84,17 @@ export function openedParts(whole: string, changed: object, opened: object | nul
   return Object.fromEntries(Object.keys(changed).map((name) => [`${whole}.${name}`, before[name] ?? '']));
 }
 
-/** The header that says what the fields held. */
+// The web server refuses a request with a header line over 8 KB.
+const MOST_HEADER_CHARACTERS = 7000;
+
+const written = (marks: [string, string | null][]) => marks
+  .filter(([, made]) => made).map(([name, made]) => `${encodeURIComponent(name)}:${made}`).join(',');
+
+/** The header that says what the fields held. When all lines of the lists are too many for it, each list is compared as one. */
 export function openedHeader(opened: object): HeadersInit {
-  const marks = Object.entries(opened)
-    .flatMap(([name, value]) => [[name, mark(value)], ...(Array.isArray(value) ? lineMarks(name, value) : [])])
-    .filter(([, made]) => made);
-  return marks.length ? { 'X-Opened': marks.map(([name, made]) => `${encodeURIComponent(name ?? '')}:${made}`).join(',') } : {};
+  const fields = Object.entries(opened).map(([name, value]): [string, string | null] => [name, mark(value)]);
+  const lines = Object.entries(opened).flatMap(([name, value]) => (Array.isArray(value) ? lineMarks(name, value) : []));
+  const all = written([...fields, ...lines]);
+  const said = all.length > MOST_HEADER_CHARACTERS ? written(fields) : all;
+  return said ? { 'X-Opened': said } : {};
 }

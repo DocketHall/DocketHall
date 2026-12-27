@@ -43,6 +43,13 @@ describe('what a save says about the record it changes', () => {
     expect(marks([{ label: 'Roof', key: 'roof' }, { name: 'Lee', step_name: '' }])).toEqual(['list', `list#${mark('roof')}`, `list#${mark('Lee')}`]);
     for (const list of [[line, line], [line, { up_to: 3 }], [line, null], [line, 4], [line, ['Bolts']], []]) expect(marks(list)).toEqual(['list']);
   });
+
+  it('compares a very long list as one, because the web server refuses a header over 8 KB', () => {
+    const header = (count) => openedHeader({ title: 'Paving', list: Array.from({ length: count }, (_, at) => `Line ${at}`) })['X-Opened'];
+    expect(header(200).split(',')).toHaveLength(202);
+    expect(header(300).split(',').map((part) => part.split(':')[0])).toEqual(['title', 'list']);
+    for (const count of [200, 230, 240, 300, 5000]) expect(header(count).length).toBeLessThan(8000);
+  });
 });
 
 describe('a form that is open while the record is loaded again', () => {
