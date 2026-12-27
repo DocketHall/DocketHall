@@ -19,6 +19,7 @@ import smtplib
 import socket
 import ssl
 from email.message import EmailMessage
+from email.utils import formataddr
 
 from .env import settings as env_settings
 from . import external_search
@@ -150,6 +151,8 @@ def send_smtp_mail(
     subject: str,
     body: str,
     *,
+    html_body: str = "",
+    sender_name: str = "",
     smtp_username: str = "",
     extra_headers: dict[str, str] | None = None,
 ) -> None:
@@ -157,12 +160,15 @@ def send_smtp_mail(
         return
     smtp_host, pinned_ip = _resolve_smtp_target(smtp_host, resolve_dns=True)
     msg = EmailMessage()
-    msg["From"] = sender_email
+    clean_sender_name = " ".join(sender_name.split())
+    msg["From"] = formataddr((clean_sender_name, sender_email)) if clean_sender_name else sender_email
     msg["To"] = ", ".join(to_emails)
     msg["Subject"] = " ".join(subject.split())  # a header is one line; names in it may hold line breaks
     for name, value in (extra_headers or {}).items():
         msg[name] = value
     msg.set_content(body)
+    if html_body:
+        msg.add_alternative(html_body, subtype="html")
     login_user = (smtp_username or "").strip() or sender_email
     port_num = int(smtp_port)
     tls_ctx = ssl.create_default_context()

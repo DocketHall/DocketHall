@@ -92,12 +92,16 @@ def email_new_bill(
     ]
     if citation:
         paragraphs.append(_how_to_contest(conn, reference_number))
+    link = pay_link(reference_number)
+    base_url = mail.email_base_url()
     return bool(mail.send_direct_email(
         [email],
         f"{'Changed' if changed else 'New'} {words_for('bill_type', bill_type)} — {reference_number}",
         "\n\n".join(paragraphs),
-        link_path=pay_link(reference_number),
+        link_path=link,
         conn=conn,
+        action_label=f"Pay {format_cents(amount_cents)} Online" if base_url else "",
+        action_url=f"{base_url}/{link.lstrip('/')}" if base_url else "",
     ))
 
 

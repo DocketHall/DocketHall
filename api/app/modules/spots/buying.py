@@ -527,6 +527,7 @@ def _send_payment_reminder(
         actor="",
     )
     if email and (confirmed or check_public_confirm_email_rate_limit(email, "spot")):
+        payment_url = order["payment_url"] or ""
         send_direct_email(
             [email],
             f"Pay by {due_day} to keep your spot: {order['order_number']}",
@@ -534,10 +535,12 @@ def _send_payment_reminder(
             + (
                 f"PAY ONLINE NOW\nOpen this link. Check that the amount is {owed} and the reference number is "
                 f"{order['order_number']}, then enter your own name and address:\n"
-                f"{order['payment_url']}\n\nOr pay another way:\n"
-                if order["payment_url"] else ""
+                f"{payment_url}\n\nOr pay another way:\n"
+                if payment_url else ""
             )
             + f"{order['other_ways_to_pay']}\n\nReference number: {order['order_number']}",
             link_path=unpaid_order_path(order["order_number"], period["link_name"], period["name"]),
             conn=conn,
+            action_label=f"Pay {owed} Online Now" if payment_url else "",
+            action_url=payment_url,
         )
