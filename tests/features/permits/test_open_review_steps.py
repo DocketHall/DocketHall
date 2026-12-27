@@ -69,14 +69,42 @@ def test_the_default_step_holds_nothing_until_it_is_assigned(admin_client, appli
 
 
 def test_issuing_ends_the_steps_that_were_still_open(admin_client, applicant_client):
-    permit = make_permit(admin_client, applicant_client)
+    permit, other = (make_permit(admin_client, applicant_client) for _ in range(2))
     set_steps(permit, "approved", "pending", "in_progress", "revisions_required", assigned_to="pat")
+    set_steps(other, "pending")
     ok(agree(admin_client, "PATCH", f"/api/permits/{permit['id']}", json={"status": "approved"}, reason="Agreed by phone"))
     kept = ok(admin_client.get(f"/api/permits/{permit['id']}"))["workflow_steps"]
     assert [s["status"] for s in kept] == ["approved", "pending", "in_progress", "revisions_required"]
     issued = ok(agree(admin_client, "PATCH", f"/api/permits/{permit['id']}", json={"status": "issued"}, reason="Agreed by phone"))
     assert [s["status"] for s in issued["workflow_steps"]] == ["approved", "na", "na", "na"]
+    assert [s["status"] for s in ok(admin_client.get(f"/api/permits/{other['id']}"))["workflow_steps"]] == ["pending"]
     # A step added to an issued permit is new work. Saving the notes does not end it.
     ok(admin_client.post(f"/api/permits/{permit['id']}/workflow", json={"step_name": "Site visit", "status": "pending"}), 201)
     saved = ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"status": "issued", "review_notes": "Call first"}))
     assert saved["workflow_steps"][-1]["status"] == "pending"
+
+
+def test_finishing_a_step_starts_only_the_next_one_of_that_permit(admin_client, applicant_client):
+    other, permit, later = (make_permit(admin_client, applicant_client) for _ in range(3))
+    set_steps(other, "pending")
+    set_steps(permit, "pending", "in_progress", "na", "pending", "pending", assigned_to="pat")
+    set_steps(later, "pending")
+    second = sql("SELECT id FROM permit_workflow_steps WHERE permit_id = %s ORDER BY id OFFSET 1", permit["id"])[0]
+    done = ok(admin_client.patch(f"/api/permits/{permit['id']}/workflow/{second}", json={"status": "approved"}))
+    assert [s["status"] for s in done["workflow_steps"]] == ["pending", "approved", "na", "in_progress", "pending"]
+    for left in (other, later):
+        assert [s["status"] for s in ok(admin_client.get(f"/api/permits/{left['id']}"))["workflow_steps"]] == ["pending"]
+
+
+def test_a_permit_is_with_everyone_who_has_a_step_in_progress(admin_client, applicant_client):
+    from app.db import pool
+    from app.modules.permits.review_steps import sync_assigned_to_from_workflow
+
+    permit, other = (make_permit(admin_client, applicant_client) for _ in range(2))
+    sql("DELETE FROM permit_workflow_steps WHERE permit_id = %s", permit["id"])
+    set_steps(other, "in_progress", assigned_to="elsewhere")
+    for name, status in (("sam", "in_progress"), ("", "in_progress"), ("lee", "pending"), ("pat", "in_progress"), ("sam", "in_progress")):
+        sql("INSERT INTO permit_workflow_steps (permit_id, step_name, assigned_to, status) VALUES (%s, 'Look', %s, %s)", permit["id"], name, status)
+    with pool.connection() as conn, conn.transaction():
+        sync_assigned_to_from_workflow(conn, permit["id"])
+    assert sql("SELECT assigned_to FROM permits WHERE id = %s", permit["id"]) == ("sam, pat",)

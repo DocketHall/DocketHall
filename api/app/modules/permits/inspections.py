@@ -497,18 +497,13 @@ def delete_inspection(
     require_not_demo_mode("Deleting permit inspections")
     require_inspections_enabled()
     with pool.connection() as conn, conn.transaction():
-        visit = conn.execute(
-            "SELECT inspection_type, result, scheduled_date, awaiting_confirmation FROM permit_inspections "
-            "WHERE id = %s AND permit_id = %s FOR UPDATE",
-            (insp_id, permit_id),
-        ).fetchone()
-        if visit:
-            _ask_before_removing(conn, get_permit_or_404(conn, permit_id), visit)
         row = conn.execute(
             "DELETE FROM permit_inspections WHERE id = %s AND permit_id = %s RETURNING inspection_type, result, scheduled_date, awaiting_confirmation",
             (insp_id, permit_id),
         ).fetchone()
         if row:
+            # A no, or no answer yet, takes the delete back.
+            _ask_before_removing(conn, get_permit_or_404(conn, permit_id), row)
             record_audit(
                 user["username"],
                 "permits.inspection_deleted",

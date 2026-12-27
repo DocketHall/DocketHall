@@ -71,6 +71,12 @@ def test_ending_an_application_asks_and_names_what_is_lost(admin_client, permit,
     assert (done["status"], done["told"]) == (status, TOLD)
 
 
+def test_every_visit_still_to_come_is_counted(admin_client, permit):
+    visit(admin_client, permit)
+    visit(admin_client, permit, "Final")
+    assert "2 inspections still to come will be cancelled." in asked(admin_client.patch(permit["url"], json={"status": "withdrawn"}))[1]
+
+
 def test_the_question_says_who_must_be_told_by_hand_and_no_visits_when_there_are_none(admin_client, permit):
     sql("UPDATE permits SET applicant_email = '' WHERE id = %s", permit["id"])
     _, because = asked(admin_client.patch(permit["url"], json={"status": "withdrawn"}))
@@ -152,6 +158,18 @@ def test_what_hangs_on_a_permit_is_deleted_only_after_an_answer(admin_client, pe
         asked(admin_client.delete(f"{permit['url']}/{path}"))
         assert len(ok(admin_client.get(permit["url"]))[kept]) == before
         assert len(ok(agree(admin_client, "DELETE", f"{permit['url']}/{path}"))[kept]) == before - 1
+
+
+def test_what_hangs_on_another_permit_is_neither_asked_about_nor_deleted(admin_client, applicant_client, permit):
+    file = ok(attach(admin_client, permit), 201)["documents"][-1]["id"]
+    inspection = visit(admin_client, permit)["id"]
+    step = sql("SELECT id FROM permit_workflow_steps WHERE permit_id = %s", permit["id"])[0]
+    other = make_permit(admin_client, applicant_client)
+    for path in (f"documents/{file}", f"workflow/{step}", f"inspections/{inspection}"):
+        assert "question" not in admin_client.delete(f"/api/permits/{other['id']}/{path}").json()
+    left = ok(admin_client.get(permit["url"]))
+    assert file in [d["id"] for d in left["documents"]] and step in [s["id"] for s in left["workflow_steps"]]
+    assert [i["id"] for i in left["inspections"]] == [inspection]
 
 
 def test_deleting_a_category_says_how_many_items_go_with_it(admin_client):
@@ -240,6 +258,17 @@ def test_stopping_a_contractor_asks_and_allowing_one_does_not(admin_client, appl
     ok(agree(admin_client, "PATCH", url, json={"status": "revoked"}))
     ok(admin_client.patch(url, json={"status": "suspended"}))  # nothing more is stopped
     ok(admin_client.patch(url, json={"status": "active"}))
+
+
+def test_a_file_of_another_contractor_is_neither_asked_about_nor_deleted(admin_client):
+    made, url = contractor(admin_client)
+    _, other = contractor(admin_client, license_number="L-2")
+    file = sql("INSERT INTO contractor_documents (contractor_id, filename, object_key) VALUES (%s, 'coi.pdf', 'coi.pdf') RETURNING id", made["id"])[0]
+    assert admin_client.delete(f"{other}/documents/{file}").status_code == 404
+    assert asked(admin_client.delete(f"{url}/documents/{file}"))[0] == "Delete the file coi.pdf?"
+    assert sql("SELECT count(*) FROM contractor_documents WHERE id = %s", file) == (1,)
+    ok(agree(admin_client, "DELETE", f"{url}/documents/{file}"))
+    assert sql("SELECT count(*) FROM contractor_documents WHERE id = %s", file) == (0,)
 
 
 def test_approving_a_contractor_says_whether_they_were_emailed(admin_client, sent):

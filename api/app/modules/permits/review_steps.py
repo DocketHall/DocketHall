@@ -31,14 +31,9 @@ def sync_assigned_to_from_workflow(conn: Conn, permit_id: int) -> None:
         "WHERE permit_id = %s AND status = 'in_progress' AND assigned_to <> '' ORDER BY id ASC",
         (permit_id,),
     ).fetchall()
-    unique: list[str] = []
-    for row in rows:
-        u = (row["assigned_to"] or "").strip()
-        if u and u not in unique:
-            unique.append(u)
     conn.execute(
         "UPDATE permits SET assigned_to = %s, updated_at = now() WHERE id = %s",
-        (", ".join(unique), permit_id),
+        (", ".join(dict.fromkeys(row["assigned_to"].strip() for row in rows)), permit_id),
     )
 
 

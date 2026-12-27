@@ -18,8 +18,8 @@
 import pytest
 
 from tests.support.mail import collect, to
-from tests.support.payments import make_permit, ok
-from tests.support.permits import sign_up
+from tests.support.payments import make_permit, ok, sql
+from tests.support.permits import set_status, sign_up
 
 
 @pytest.fixture()
@@ -47,6 +47,7 @@ def test_with_no_address_for_the_applicant_nobody_is_told_instead(admin_client, 
 
 
 def test_the_address_staff_typed_is_told_and_may_make_an_account(admin_client, clerk, sent):
+    make_permit(admin_client, clerk, applicant_email="another@example.com")
     permit = make_permit(admin_client, clerk, applicant_email="walkin@example.com")
     (receipt,) = to(sent, "walkin@example.com")
     assert "create an account with this email address" in receipt["body"]
@@ -66,3 +67,37 @@ def test_an_applicants_typed_address_is_still_not_trusted(admin_client, applican
     permit = make_permit(admin_client, applicant_client, applicant_email="someone.else@example.com")
     do_everything(admin_client, permit)
     assert to(sent, "someone.else@example.com") == []
+
+
+def owner_after_linking(permit):
+    from app.db import pool
+    from app.modules.permits.whose_permit import link_counter_applications
+
+    with pool.connection() as conn, conn.transaction():
+        link_counter_applications(conn)
+    return sql("SELECT applicant_user_id FROM permits WHERE id = %s", permit["id"])[0]
+
+
+def test_only_the_verified_resident_of_the_address_gets_a_counter_permit(admin_client, api_app, clerk):
+    sign_up(api_app)  # somebody else, with another address
+    resident = sign_up(api_app).user
+    permit = make_permit(admin_client, clerk, applicant_email=resident["email"].upper())
+    for wrong, right in (("email_verified = FALSE", "email_verified = TRUE"), ("is_active = FALSE", "is_active = TRUE"),
+                         ("role = 'non_admin_staff'", "role = 'applicant'")):
+        sql(f"UPDATE users SET {wrong} WHERE id = %s", resident["id"])
+        assert owner_after_linking(permit) == clerk.user["id"], wrong
+        sql(f"UPDATE users SET {right} WHERE id = %s", resident["id"])
+    set_status(permit, "draft")
+    assert owner_after_linking(permit) == clerk.user["id"]
+    set_status(permit, "submitted")
+    assert owner_after_linking(permit) == resident["id"]
+
+
+def test_a_permit_of_a_resident_or_without_a_typed_address_is_not_given_away(admin_client, applicant_client, api_app, clerk):
+    resident = sign_up(api_app).user
+    theirs = make_permit(admin_client, applicant_client, applicant_email=resident["email"])
+    sql("UPDATE permits SET applicant_email_set_by = 'admin' WHERE id = %s", theirs["id"])
+    assert owner_after_linking(theirs) != resident["id"]
+    unproven = make_permit(admin_client, clerk, applicant_email=resident["email"])
+    sql("UPDATE permits SET applicant_email_set_by = '' WHERE id = %s", unproven["id"])
+    assert owner_after_linking(unproven) == clerk.user["id"]

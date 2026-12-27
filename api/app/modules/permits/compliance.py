@@ -262,16 +262,12 @@ router.include_router(compliance_certificate.router)
 def delete_compliance_program(prog_id: int, user: dict = Depends(require_licensing_staff)):
     require_not_demo_mode("Deleting compliance programs")
     with pool.connection() as conn, conn.transaction():
-        program = conn.execute(
-            "SELECT program_type, property_address FROM recurring_compliance_programs WHERE id = %s", (prog_id,)
-        ).fetchone()
-        if program:
-            ask_to_delete(f"the {program['program_type']} program for {program['property_address']}")
         row = conn.execute(
-            "DELETE FROM recurring_compliance_programs WHERE id = %s RETURNING id, property_address",
+            "DELETE FROM recurring_compliance_programs WHERE id = %s RETURNING program_type, property_address",
             (prog_id,),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Compliance program not found")
+        ask_to_delete(f"the {row['program_type']} program for {row['property_address']}")  # a no, or no answer yet, takes the delete back
     record_audit(user["username"], "permits.compliance_delete", "recurring_compliance_programs", str(prog_id), f"Deleted compliance program #{prog_id}: {row['property_address']}")
     return {"deleted": True, "id": prog_id}

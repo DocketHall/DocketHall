@@ -97,13 +97,16 @@ def test_a_step_that_asks_for_changes_sends_one_email_that_names_it(admin_client
     assert (seen["status"], seen["review_notes"]) == ("needs_info", message)
 
 
-def test_a_cancelled_purchase_tells_the_webhooks_once_and_leaves_the_email_to_the_seller(admin_client, permit, sent):
+def test_a_cancelled_purchase_tells_the_webhooks_once_and_leaves_the_email_to_the_seller(admin_client, applicant_client, permit, sent):
     from app.db import pool
     from app.modules.permits.sold_permits import revoke_sold_permit
 
-    set_status(permit, "issued")
+    other = make_permit(admin_client, applicant_client)
+    for each in (permit, other):
+        set_status(each, "issued")
     for _ in range(2):
         with pool.connection() as conn, conn.transaction():
             revoke_sold_permit(conn, permit["id"], actor="pat", refund_cents=0, method="", reference="", source="Spot")
     assert hooks() == 1 and to(sent, HOLDER) == []
     assert "issued -> revoked" in audited(permit)
+    assert sql("SELECT status, revocation_reason FROM permits WHERE id = %s", other["id"]) == ("issued", "")

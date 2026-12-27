@@ -386,9 +386,6 @@ def delete_permit_document(
                 raise HTTPException(status_code=404, detail="Document not found")
             if (doc_owner["uploaded_by"] or "") != user["username"]:
                 raise HTTPException(status_code=403, detail="You can only remove documents that you uploaded")
-        doc = conn.execute("SELECT title FROM permit_documents WHERE id = %s AND permit_id = %s", (doc_id, permit_id)).fetchone()
-        if doc:
-            ask_to_delete(f"the document {doc['title']} from permit {permit['permit_number']}")
         row = conn.execute(
             "DELETE FROM permit_documents WHERE id = %s AND permit_id = %s "
             "RETURNING object_key, doc_category, title, filename",
@@ -396,6 +393,7 @@ def delete_permit_document(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
+        ask_to_delete(f"the document {row['title']} from permit {permit['permit_number']}")  # a no, or no answer yet, takes the delete back
         object_key_to_remove = row["object_key"] or ""
         conn.execute(
             "DELETE FROM property_surveys WHERE permit_id = %s AND object_key = %s",

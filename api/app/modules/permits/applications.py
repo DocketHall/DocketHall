@@ -187,7 +187,7 @@ def send_submission_emails(
     pay_ctx: dict,
     initial_reviewer_emails: list[Reviewer],
     *,
-    conn: Conn | None = None,
+    conn: Conn,
 ) -> None:
     """One message to each member of staff: the first reviewers', or else the one for new applications."""
     documents = "".join(f"\n- {d['doc_category']}: {d['filename']}" for d in result["documents"])

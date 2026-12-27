@@ -88,6 +88,15 @@ def test_a_permit_in_force_is_revoked_and_can_be_reinstated(admin_client, applic
     assert f"{permit['permit_number']}: revoked -> {was}. Reason: {BACK}" in audited(permit)
 
 
+def test_a_reinstated_permit_is_not_issued_anew(admin_client, issued):
+    sql("UPDATE permit_types SET expiration_rule = 'one_year' WHERE id = %s", issued["permit_type_id"])
+    ok(revoke(admin_client, issued))
+    step = sql("SELECT status FROM permit_workflow_steps WHERE permit_id = %s", issued["id"])
+    back = ok(reinstate(admin_client, issued))
+    assert (back["status"], back["expires_at"]) == ("issued", None)
+    assert sql("SELECT status FROM permit_workflow_steps WHERE permit_id = %s", issued["id"]) == step
+
+
 def test_both_need_a_written_reason(admin_client, issued):
     set_applicant = "UPDATE permits SET applicant_email = 'holder@example.com', applicant_email_set_by = 'admin' WHERE id = %s"
     sql(set_applicant, issued["id"])

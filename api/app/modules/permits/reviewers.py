@@ -96,9 +96,9 @@ def send_review_request_email(
     actor_username: str,
     message: str = "",
     *,
-    conn: Conn | None = None,
+    conn: Conn,
 ) -> None:
-    if not target_email or (conn is not None and target_email.lower() == own_address(conn, actor_username).lower()):
+    if not target_email or target_email.lower() == own_address(conn, actor_username).lower():
         return
     pnum = permit.get("permit_number") or f"#{permit.get('id')}"
     addr = permit.get("property_address") or ""

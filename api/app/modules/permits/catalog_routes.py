@@ -396,13 +396,10 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
 def delete_permit_use(use_id: int, user: dict = Depends(require_permission("permits.manage"))):
     require_not_demo_mode("Deleting permit uses")
     with pool.connection() as conn:
-        found = conn.execute("SELECT name FROM permit_uses WHERE id = %s", (use_id,)).fetchone()
-        if found:
-            ask_to_delete(f"the item {found['name']}", because=[
-                "Permits already applied for stay, but cannot be renewed.",
-            ])
         row = conn.execute("DELETE FROM permit_uses WHERE id = %s RETURNING id, name", (use_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Permit use not found")
+        # A no, or no answer yet, takes the delete back.
+        ask_to_delete(f"the item {row['name']}", because=["Permits already applied for stay, but cannot be renewed."])
         record_audit(user["username"], "permits.use_deleted", "permit_uses", use_id, f"Deleted permit use '{row['name']}'", conn=conn)
     return {"deleted": True, "id": use_id}

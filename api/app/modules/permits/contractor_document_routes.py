@@ -115,17 +115,13 @@ def delete_contractor_document(
     with pool.connection() as conn, conn.transaction():
         if not conn.execute("SELECT id FROM contractor_licenses WHERE id = %s FOR UPDATE", (contractor_id,)).fetchone():
             raise HTTPException(status_code=404, detail="Contractor license not found")
-        doc = conn.execute(
-            "SELECT filename FROM contractor_documents WHERE id = %s AND contractor_id = %s", (doc_id, contractor_id),
-        ).fetchone()
-        if doc:
-            ask_to_delete(f"the file {doc['filename']}")
         row = conn.execute(
             "DELETE FROM contractor_documents WHERE id = %s AND contractor_id = %s RETURNING object_key, filename",
             (doc_id, contractor_id),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Contractor document not found")
+        ask_to_delete(f"the file {row['filename']}")  # a no, or no answer yet, takes the delete back
         sync_contractor_active_coi(conn, contractor_id)
         crow = conn.execute(
             sql.SQL("SELECT {} FROM contractor_licenses WHERE id = %s").format(sql.SQL(_CONTRACTOR_COLS)),

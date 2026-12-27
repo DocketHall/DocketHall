@@ -56,6 +56,8 @@ def test_watchers(admin_client, applicant_client, api_app, monkeypatch, role, pe
     # Someone who lost their access may still be on the list.
     sql("INSERT INTO permit_watchers (permit_id, user_id) VALUES (%s, %s) ON CONFLICT DO NOTHING", permit["id"], person.user["id"])
     mail = catch_mail(monkeypatch)
+    step(admin_client, make_permit(admin_client, applicant_client))
+    assert not was_mailed(mail, person)  # another permit, which they do not watch
     step(admin_client, permit)
     assert was_mailed(mail, person) == is_staff
     ok(admin_client.put(f"{url}/watchers", json={"user_ids": [person.user["id"]]}))  # already chosen: dropped, not refused
@@ -70,6 +72,15 @@ def test_sending_for_review(admin_client, applicant_client, api_app, monkeypatch
     res = admin_client.post(f"/api/permits/{permit['id']}/send-for-review", json={"user_ids": [person.user["id"]]})
     assert res.status_code == (200 if is_staff else 400)
     assert was_mailed(mail, person) == is_staff
+
+
+@pytest.mark.parametrize(("role", "title", "job"), [
+    ("admin_staff", " Plan Reviewer ", "Plan Reviewer"), ("admin_staff", "", "Admin Staff"), ("non_admin_staff", " ", "Staff")])
+def test_the_step_of_somebody_asked_by_name_is_named_for_their_job(admin_client, applicant_client, api_app, role, title, job):
+    permit = make_permit(admin_client, applicant_client)
+    person = sign_up(api_app, role, "permits.manage", title=title)
+    ok(admin_client.post(f"/api/permits/{permit['id']}/send-for-review", json={"user_ids": [person.user["id"]]}))
+    assert sql("SELECT department, step_name FROM permit_workflow_steps WHERE id = %s", last_step(permit)) == (job, f"{job} Review")
 
 
 @people

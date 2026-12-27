@@ -64,7 +64,8 @@ def keys(client):
 def test_a_permit_in_review_that_nobody_has_is_in_action_items(admin_client, applicant_client, api_app):
     """It was in the queue and the deadline alerts, and Action Items said nothing."""
     clerk = sign_up(api_app, "non_admin_staff", "permits.manage")
-    permit = make_permit(admin_client, applicant_client)
+    permit, other = (make_permit(admin_client, applicant_client) for _ in range(2))
+    sql("UPDATE permit_workflow_steps SET status = 'in_progress', assigned_to = 'somebody' WHERE permit_id = %s", other["id"])
     unassigned = f"permit-unassigned-{permit['id']}"
     sql("UPDATE permit_workflow_steps SET status = 'in_progress', assigned_to = '', department = 'Zoning' WHERE permit_id = %s", permit["id"])
     sql("UPDATE permits SET assigned_to = '' WHERE id = %s", permit["id"])
@@ -82,7 +83,7 @@ def test_a_permit_in_review_that_nobody_has_is_in_action_items(admin_client, app
     sql("UPDATE permit_workflow_steps SET assigned_to = 'somebody' WHERE permit_id = %s", permit["id"])
     assert unassigned not in keys(clerk)
     sql("UPDATE permit_workflow_steps SET status = 'approved' WHERE permit_id = %s", permit["id"])
-    assert unassigned in keys(clerk)
+    assert unassigned in keys(clerk)  # nor does the other permit's step count for this one
     set_status(permit, "approved")
     assert unassigned not in keys(clerk)
 

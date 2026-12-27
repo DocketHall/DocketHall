@@ -307,16 +307,13 @@ def delete_workflow_step(
 ):
     require_not_demo_mode("Deleting permit workflow steps")
     with pool.connection() as conn, conn.transaction():
-        step = conn.execute(
-            "SELECT step_name FROM permit_workflow_steps WHERE id = %s AND permit_id = %s", (step_id, permit_id),
-        ).fetchone()
-        if step:
-            ask_to_delete(f"the review step {step['step_name']}", because=["Its notes and its decision are deleted too."])
         row = conn.execute(
             "DELETE FROM permit_workflow_steps WHERE id = %s AND permit_id = %s RETURNING step_name",
             (step_id, permit_id),
         ).fetchone()
         if row:
+            # A no, or no answer yet, takes the delete back.
+            ask_to_delete(f"the review step {row['step_name']}", because=["Its notes and its decision are deleted too."])
             record_audit(
                 user["username"],
                 "permits.workflow_step_deleted",
