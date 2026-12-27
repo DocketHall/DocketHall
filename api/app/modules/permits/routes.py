@@ -34,7 +34,7 @@ from .activity import log_activity
 from . import queries
 from .documents import document_category
 from .loading import _PERMIT_COLS, check_permit_access, get_permit_or_404, hydrate_permits
-from .notices import resolve_applicant_email
+from .whose_permit import resolve_applicant_email
 from .fees import permit_payment_received
 from .workflow import clear_answered_request, maybe_trigger_as_built_pending, require_as_built_approver
 from .status_changes import apply_permit_status_change

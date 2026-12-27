@@ -26,7 +26,7 @@ from .activity import log_activity
 from . import status_changes
 from .fees import compute_permit_ledger_cents
 from .loading import check_permit_access
-from .notices import resolve_applicant_email
+from .whose_permit import resolve_applicant_email
 from .schema import UNCREDITED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
 
 

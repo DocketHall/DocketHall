@@ -26,8 +26,8 @@ from .activity import log_activity
 from .notices import (
     notify_permit_staff,
     own_address,
-    resolve_applicant_email,
 )
+from .whose_permit import resolve_applicant_email
 from .loading import check_permit_access, get_permit_or_404
 from .schema import FINISHED_PERMIT_STATUSES
 from .models import (

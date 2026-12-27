@@ -15,8 +15,7 @@
 
 """What hangs off a set of permits, each read in one query and grouped by permit."""
 
-from ...auth.roles import effective_permissions, has_permission
-from ...rows import Conn, Row
+from ...rows import Conn
 
 
 _ANOTHER_APPLICANTS_PERMIT = {
@@ -321,23 +320,3 @@ def type_settings_by_id(conn: Conn, type_ids: list[int]) -> dict[int, dict]:
             "as_built_approver_role": tm["as_built_approver_role"] or "city_engineer",
         }
     return type_meta
-
-
-def entered_for_others(conn: Conn, rows: list[Row]) -> set[int]:
-    """The permits that staff entered for somebody else, who has no account linked to the permit yet.
-
-    A permit with the staff member's own email address is their own.
-    """
-    owners = {
-        u["id"]: (u["email"] or "").strip().lower()
-        for u in conn.execute(
-            "SELECT id, email, role, permissions FROM users WHERE id = ANY(%s)",
-            ([r["applicant_user_id"] for r in rows if r["applicant_user_id"] is not None],),
-        ).fetchall()
-        if has_permission({"permissions": effective_permissions(u["role"], u["permissions"])}, "permits.manage")
-    }
-    return {
-        r["id"] for r in rows
-        if r["applicant_user_id"] in owners
-        and (r["applicant_email"].strip().lower() or None) != owners[r["applicant_user_id"]]
-    }

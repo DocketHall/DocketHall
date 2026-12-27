@@ -32,6 +32,7 @@ from .contractors import contractors_with_insurance
 from .fees import asked_for, normalize_valuation_brackets, with_quoted_fee, compute_permit_ledger_cents, owed_on_fee_line
 from .schema import _DEFAULT_PORTAL_SETTINGS, FINISHED_PERMIT_STATUSES, UNCOLLECTED_PERMIT_STATUSES
 from .visit_rules import closing_issues
+from .whose_permit import entered_for_others
 from .workflow import effective_workflow_template
 from ...registry import is_feature_enabled, permit_types_sold_by_modules, permits_sold_by_modules
 
@@ -250,7 +251,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
     listed_fees = related.listed_fees_by_use(conn, [r["permit_use_id"] for r in rows]) if include_internal else {}
     renewal_revoked = related.revoked_renewals(conn, ids)
     purchased = permits_sold_by_modules(conn) if include_internal else set()
-    entered = related.entered_for_others(conn, rows) if include_internal else set()
+    entered = entered_for_others(conn, ids) if include_internal else set()
     occupancy = related.occupancy_uses(conn, sorted({r["permit_use_id"] for r in rows if r["permit_use_id"]}))
     insured = contractors_with_insurance(conn, sorted({r["contractor_id"] for r in rows if r["contractor_id"]}))
 
@@ -424,24 +425,3 @@ def check_permit_access(permit: dict | Row, user: dict, refusal: str = "Access d
     """Refuse, in these words, everybody but the applicant and the staff who handle permits."""
     if permit["applicant_user_id"] != user["id"] and not has_permission(user, "permits.manage"):
         raise HTTPException(status_code=403, detail=refusal)
-
-
-def link_counter_applications(conn: Conn, *, permit_id: int | None = None, user_id: int | None = None) -> None:
-    """Give a resident the permits staff entered for them at the counter.
-
-    Only an address the resident has verified counts, and only when staff typed it on a permit that a staff
-    account owns, so nobody can reach a permit by claiming an address or by editing one.
-    Pass a permit after staff save it, or a user after they verify their address.
-    """
-    conn.execute(
-        "UPDATE permits p SET applicant_user_id = u.id, applicant_username = u.username "
-        "FROM users u, users owner "
-        "WHERE owner.id = p.applicant_user_id AND owner.role NOT IN ('applicant', 'read_only') "
-        "AND p.applicant_email_set_by <> '' AND TRIM(p.applicant_email) <> '' AND p.status <> 'draft' "
-        "AND LOWER(TRIM(u.email)) = LOWER(TRIM(p.applicant_email)) "
-        "AND u.role = 'applicant' AND u.is_active = TRUE AND u.email_verified = TRUE "
-        "AND (SELECT COUNT(*) FROM users o WHERE LOWER(TRIM(o.email)) = LOWER(TRIM(u.email)) "
-        "     AND o.is_active = TRUE AND o.email_verified = TRUE) = 1 "
-        "AND (%s::bigint IS NULL OR p.id = %s) AND (%s::bigint IS NULL OR u.id = %s)",
-        (permit_id, permit_id, user_id, user_id),
-    )

@@ -477,7 +477,7 @@ def test_only_unfinished_earlier_permits_hold_a_permit_back(admin_client, applic
 ])
 def test_a_counter_permit_goes_only_to_the_verified_resident_it_names(admin_client, permit_change, account, given):
     from app.db import pool
-    from app.modules.permits.loading import link_counter_applications
+    from app.modules.permits.whose_permit import link_counter_applications
 
     body = application(choice(admin_client), applicant_email="resident@example.com")
     permit = ok(admin_client.post(URL, json=body), 201)

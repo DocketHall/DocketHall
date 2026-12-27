@@ -19,7 +19,7 @@ from __future__ import annotations
 from ...mail import send_direct_email
 from ...money import format_cents
 from ...rows import Conn, Row
-from .notices import resolve_applicant_email
+from .whose_permit import resolve_applicant_email
 
 # entry type: (headline, what happened, what the entry is called when it is corrected or removed)
 _CREDITS = {

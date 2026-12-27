@@ -32,8 +32,9 @@ from ...mail import send_direct_email, send_notification_email
 from .activity import log_activity
 from . import application_queries as queries
 from .sold_permits import refuse_if_sold_by_module
-from .loading import check_permit_access, get_permit_or_404, link_counter_applications
-from .notices import applicant_notice_allowed, build_payment_context, received_text, resolve_applicant_email
+from .loading import check_permit_access, get_permit_or_404
+from .notices import applicant_notice_allowed, build_payment_context, received_text
+from .whose_permit import link_counter_applications, resolve_applicant_email
 from .fees import remove_quoted_fee_entry, sync_permit_fee_totals, quoted_fee_for_submission
 from .value_fees import SURCHARGE_DESCRIPTION, VALUATION_MODE, charge_by_value, surcharge_by_value
 from .contractors import check_contractor_compliance, refuse_expired_insurance, resolve_contractor_link
@@ -164,14 +165,14 @@ def finalize_permit_submission(
     return _first_reviewers(conn, permit_id)
 
 
-def _receipt_text(final_num: str, what: str, property_address: str, user: dict, result: dict, pay_ctx: dict) -> str:
+def _receipt_text(final_num: str, what: str, property_address: str, result: dict, pay_ctx: dict) -> str:
     """What the applicant is told about the application the city has received."""
     text = (
         f"Your permit application {final_num} ({what}) for {property_address} "
         f"has been received and is waiting for review."
     )
     text += received_text(result, pay_ctx)
-    if has_permission(user, "permits.manage") and result.get("applicant_user_id") == user["id"]:
+    if result["entered_by"]:
         text += "\n\nTo follow this permit online, create an account with this email address and verify it."
     return text
 
@@ -220,7 +221,7 @@ def send_submission_emails(
         send_direct_email(
             [applicant_email],
             f"[DocketHall] Permit Application Received: {final_num}",
-            _receipt_text(final_num, f"{type_name} — {use_name}", property_address, user, result, pay_ctx),
+            _receipt_text(final_num, f"{type_name} — {use_name}", property_address, result, pay_ctx),
             link_path=f"/app#my-permits/{permit_id}",
             conn=conn,
         )

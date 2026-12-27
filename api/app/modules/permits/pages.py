@@ -27,7 +27,6 @@ from ...registry import is_feature_enabled
 from ...rows import Conn, returned_row
 from ...search_words import each_word
 from .fees import asked_for, compute_permit_ledger_cents
-from .loading import link_counter_applications
 from .notifications import (
     as_built_items,
     permit_feedback_items,
@@ -37,6 +36,7 @@ from .notifications import (
     unassigned_inspection_items,
 )
 from .schema import FINISHED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
+from .whose_permit import OWN_ADDRESS_SQL, link_counter_applications
 
 
 def search(conn: Conn, words: str) -> list[dict]:
@@ -195,22 +195,21 @@ def _fee_balances(conn: Conn, statuses: dict[int, str]) -> dict[int, dict[str, i
     return balances
 
 
-# Permits that staff entered at the counter belong to somebody else, unless they carry the staff member's own address.
-_OWN_PERMIT_SQL = "(NOT %s OR LOWER(TRIM(applicant_email)) = NULLIF(LOWER(TRIM(%s)), ''))"
-
-
-def _own_permit_params(page: AccountPage) -> tuple[bool, str]:
-    return has_permission(page.user, "permits.manage"), page.user.get("email") or ""
+# Not the permits that staff entered for somebody else.
+_OWN_PERMITS = (
+    "FROM permits p JOIN users u ON u.id = p.applicant_user_id {} "
+    f"WHERE p.applicant_user_id = %s AND (NOT %s OR {OWN_ADDRESS_SQL}) "
+)
 
 
 def account_permits(page: AccountPage) -> list[dict]:
     """The person's own permit applications."""
     p_rows = page.conn.execute(
-        "SELECT id, permit_number, permit_type_name, permit_use_name, property_address, "
-        "status, fee_amount, payment_status, created_at, updated_at "
-        f"FROM permits WHERE applicant_user_id = %s AND {_OWN_PERMIT_SQL} "
-        "ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s",
-        (page.user["id"], *_own_permit_params(page), page.limit, page.offset),
+        "SELECT p.id, p.permit_number, p.permit_type_name, p.permit_use_name, p.property_address, "
+        "p.status, p.fee_amount, p.payment_status, p.created_at, p.updated_at "
+        + _OWN_PERMITS.format("") +
+        "ORDER BY p.created_at DESC, p.id DESC LIMIT %s OFFSET %s",
+        (page.user["id"], has_permission(page.user, "permits.manage"), page.limit, page.offset),
     ).fetchall()
     balances = _fee_balances(page.conn, {r["id"]: r["status"] for r in p_rows})
     return [
@@ -236,10 +235,9 @@ def account_inspections(page: AccountPage) -> list[dict]:
     i_rows = page.conn.execute(
         "SELECT i.id, i.permit_id, p.permit_number, p.property_address, i.inspection_type, "
         "i.scheduled_date, i.requested_window, i.result, i.inspector, i.awaiting_confirmation "
-        "FROM permit_inspections i JOIN permits p ON p.id = i.permit_id "
-        f"WHERE p.applicant_user_id = %s AND {_OWN_PERMIT_SQL} "
+        + _OWN_PERMITS.format("JOIN permit_inspections i ON i.permit_id = p.id") +
         "ORDER BY (i.scheduled_date = ''), i.scheduled_date DESC, i.id DESC LIMIT %s OFFSET %s",
-        (page.user["id"], *_own_permit_params(page), page.limit, page.offset),
+        (page.user["id"], has_permission(page.user, "permits.manage"), page.limit, page.offset),
     ).fetchall()
     return [
         {

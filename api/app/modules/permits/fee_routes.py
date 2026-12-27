@@ -45,9 +45,9 @@ from .fees import (
 from .notices import (
     build_payment_context,
     notify_permit_staff,
-    resolve_applicant_email,
     send_permit_payment_request,
 )
+from .whose_permit import resolve_applicant_email
 from .credit_notices import tell_applicant_of_credit, tell_applicant_of_edit
 from .loading import check_permit_access, get_permit_or_404, load_settings
 from .printed import day_text, local_day_text, money_was_received, payment_text

@@ -28,7 +28,7 @@ from ...field_errors import field_error
 from ...money import money_text, require_fee
 from ...phone_numbers import validate_optional_phone
 from .activity import log_activity
-from .loading import clean_planning_data, get_permit_or_404, link_counter_applications
+from .loading import clean_planning_data, get_permit_or_404
 from .notices import (
     build_payment_context,
     notify_permit_staff,
@@ -42,6 +42,7 @@ from .contractors import next_contractor_link
 from .status_changes import notify_permit_status_change
 from .custom_fields import clean_custom_data
 from .models import PermitDraftPatchIn, PermitPatchIn, validate_estimate
+from .whose_permit import link_counter_applications
 from .surveys import file_permit_surveys
 from ...rows import Conn
 

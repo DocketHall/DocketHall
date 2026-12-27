@@ -29,7 +29,8 @@ from ...registry import is_feature_enabled
 from .activity import log_activity
 from .contractors import check_contractor_compliance
 from .loading import get_permit_or_404
-from .notices import applicant_notice_allowed, build_payment_context, payment_request_text, resolve_applicant_email
+from .notices import applicant_notice_allowed, build_payment_context, payment_request_text
+from .whose_permit import resolve_applicant_email
 from .revocation import follow_permit_status
 from .schema import PERMIT_STATUSES
 from .status_emails import status_news

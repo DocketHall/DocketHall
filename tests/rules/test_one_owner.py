@@ -165,8 +165,7 @@ def test_one_function_decides_who_may_open_a_permit():
     found = [f"\n  {name}:{node.lineno}" for name, tree in _trees().items() for node in ast.walk(tree)
              if isinstance(node, ast.Compare) and name != "modules/permits/loading.py"
              and "applicant_user_id" in ast.unparse(node) and "user['id']" in ast.unparse(node)]
-    # The receipt says how to follow a permit online when staff entered it for somebody else.
-    assert len(found) == 1 and "applications.py" in found[0], f"Use loading.check_permit_access:{''.join(found)}"
+    assert not found, f"Use loading.check_permit_access:{''.join(found)}"
 
 
 def test_a_contractors_registration_is_changed_in_one_place():

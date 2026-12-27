@@ -20,7 +20,6 @@ from fastapi import Request
 from ...money import money_text
 from ... import tenancy
 from ...payment_links import build_external_payment_url
-from ...auth.roles import effective_permissions, has_permission
 from ...db import pool
 from ...mail import send_direct_email, send_notification_email
 from ...stripe_api import get_external_payment_url, key_rejected, load_stripe_row
@@ -32,38 +31,6 @@ from ...rows import Conn
 
 
 logger = logging.getLogger(__name__)
-
-
-def resolve_applicant_email(conn: Conn, permit: dict) -> str:
-    """Address for notices to the applicant, or "" when there is none that may be used.
-
-    An address typed by an applicant is unproven, so notices go to the verified address of the
-    applicant's account. An address entered by staff is used as entered.
-    """
-    typed = (permit.get("applicant_email") or "").strip()
-    row = conn.execute(
-        "SELECT p.applicant_email_set_by, p.applicant_user_id, p.applicant_username, "
-        "u.email, COALESCE(u.email_verified, FALSE) AS email_verified, u.role, u.permissions "
-        "FROM permits p LEFT JOIN users u ON u.id = p.applicant_user_id WHERE p.id = %s",
-        (permit["id"],),
-    ).fetchone()
-    if not row:
-        return ""
-    set_by = row["applicant_email_set_by"]
-    user_id = row["applicant_user_id"]
-    username = row["applicant_username"]
-    account_email = row["email"]
-    verified = row["email_verified"]
-    role = row["role"]
-    grants = row["permissions"]
-    is_staff = bool(role) and has_permission(
-        {"permissions": effective_permissions(role, grants if isinstance(grants, list) else None)}, "permits.manage"
-    )
-    # Imported records have no applicant account at all.
-    entered_by_staff = bool(set_by) or is_staff or (user_id is None and not username)
-    account = (account_email or "").strip() if verified or is_staff else ""
-    email = (typed if entered_by_staff else "") or account
-    return email if "@" in email else ""
 
 
 def applicant_notice_allowed(email: str) -> bool:

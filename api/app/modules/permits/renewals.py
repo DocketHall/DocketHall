@@ -39,8 +39,8 @@ from .notices import (
     card_payments_on,
     emailed_instructions,
     received_text,
-    resolve_applicant_email,
 )
+from .whose_permit import resolve_applicant_email
 from .licensing_staff import require_licensing_staff
 from .loading import check_permit_access, get_permit_or_404, load_settings
 from . import applications

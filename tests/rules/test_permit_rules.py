@@ -40,3 +40,8 @@ def test_open_checklist_items_are_counted_in_one_place():
 def test_only_the_field_inspectors_screen_sends_what_a_device_kept():
     """A draft kept on a device is not a result. `useInspectionSync` and Submit Result tell them apart."""
     assert files_with(WEB, r"\bsendDraft\(", "*.ts*") == {"inspector/useInspectionSync.ts", "inspector/useInspectionActions.ts"}
+
+
+def test_whose_permit_it_is_is_decided_in_one_place():
+    compares_address_with_account = r"(?i)lower\(trim\((\w+\.)?applicant_email\)\)|applicant_email_set_by[\"']\]"
+    assert files_with(APP, compares_address_with_account) == {"modules/permits/whose_permit.py"}

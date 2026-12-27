@@ -35,8 +35,8 @@ from .activity import log_activity
 from . import queries
 from .notices import (
     notify_permit_staff,
-    resolve_applicant_email,
 )
+from .whose_permit import resolve_applicant_email
 from .loading import check_permit_access, get_permit_or_404
 from .workflow import maybe_trigger_as_built_pending
 from .inspection_checklists import clean_checklist, default_checklist_for

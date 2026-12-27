@@ -27,7 +27,8 @@ from ...db import pool
 from ...rows import Conn, Row
 from .sold_permits import refuse_if_sold_by_module
 from .loading import check_permit_access, get_permit_or_404
-from .notices import build_payment_context, notify_permit_staff, resolve_applicant_email
+from .notices import build_payment_context, notify_permit_staff
+from .whose_permit import resolve_applicant_email
 from .fees import permit_payment_received
 from .value_fees import recharge_after_value_change
 from .contractors import next_contractor_link, refuse_expired_insurance

@@ -29,8 +29,8 @@ from .activity import log_activity
 from .notices import (
     notify_permit_staff,
     own_address,
-    resolve_applicant_email,
 )
+from .whose_permit import resolve_applicant_email
 from .loading import get_permit_or_404
 from .models import (
     WorkflowStepIn,
