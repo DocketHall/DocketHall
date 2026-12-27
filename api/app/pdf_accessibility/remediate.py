@@ -458,7 +458,6 @@ def remediate_stored_pdf(
             raise HTTPException(status_code=400, detail="Only PDF files can be updated here")
         kind = stored_pdf_kind(body.source_type)
         kind.require_unlocked(conn, body.source_id)
-        _ask_to_change(conn, body, target["default_title"])
 
     with _ocr_slot("remediation"):
         client = document_storage()

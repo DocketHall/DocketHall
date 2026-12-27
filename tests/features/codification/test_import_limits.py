@@ -109,13 +109,18 @@ def test_at_most_fifty_pdfs_are_read_again_at_once(admin_client, fetched):
         "SELECT %s, n::text, 'Fences', 'https://example.com/a.pdf' FROM generate_series(1, 51) n", chapter)
     ids = sql("SELECT array_agg(id) FROM code_sections WHERE chapter_id = %s", chapter)[0]
 
-    def read_again(section_ids):
-        return agree(admin_client, "POST", f"{URL}/sections/bulk-action", json={"section_ids": section_ids, "action": "reextract"})
-
-    res = read_again(ids)
-    assert res.status_code == 400 and "at most 50" in res.json()["detail"]
+    url = f"{URL}/sections/bulk-action"
+    res = admin_client.post(url, json={"section_ids": ids, "action": "reextract"})
+    assert res.status_code == 400 and "at most 50" in res.json()["detail"], "refused without a question"
     assert fetched == []
-    assert len(ok(read_again(ids[:50]))["failed"]) == len(fetched) == 50
+    done = ok(agree(admin_client, "POST", url, json={"section_ids": ids[:50], "action": "reextract"}))
+    assert len(done["failed"]) == len(fetched) == 50
+
+
+@pytest.mark.parametrize(("target", "message"), [({}, "target_chapter_id is required"), ({"target_chapter_id": 10**8}, "Target chapter not found")])
+def test_a_move_to_no_chapter_is_refused_without_a_question(admin_client, target, message):
+    res = admin_client.post(f"{URL}/sections/bulk-action", json={"section_ids": [make_section(admin_client)], "action": "move_chapter", **target})
+    assert res.status_code == 400 and message in res.json()["detail"]
 
 
 @pytest.mark.parametrize(("path", "message"), [

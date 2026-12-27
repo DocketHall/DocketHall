@@ -77,9 +77,17 @@ def test_a_period_that_was_off_asks_when_it_starts(admin_client):
     assert admin_client.put(POLICY, json={"retention_foia_years": 100}).status_code == 409
 
 
-def test_a_restore_asks_before_anything_is_read(admin_client):
-    asked = admin_client.post("/api/backup/import", files={"file": ("b.zip", b"not an archive", "application/zip")})
+def test_a_restore_asks_only_about_an_archive_it_can_read(admin_client):
+    def restore(data):
+        return admin_client.post("/api/backup/import", files={"file": ("b.zip", data, "application/zip")})
+
+    refused = restore(b"not an archive")
+    assert refused.status_code == 400 and "not a valid .zip" in refused.json()["detail"]
+    archive = admin_client.get("/api/backup/export").content
+    keep_for(**ALL)
+    asked = restore(archive)
     assert asked.status_code == 409 and asked.json()["question"]["title"] == "Replace everything with this archive?"
+    assert ok(admin_client.get(POLICY))["policy"]["retention_foia_years"] == YEARS
 
 
 def test_a_module_with_a_rule_of_its_own_asks_too():

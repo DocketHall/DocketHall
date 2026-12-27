@@ -15,6 +15,7 @@
 
 """One action on many selected City Code sections: publish, delete, move, or read their text again."""
 import logging
+from typing import cast
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
@@ -142,12 +143,7 @@ def _move_subtree(conn: Conn, root: Row, subtree_ids: list[int], target_chapter_
     return res.rowcount or 0
 
 
-def _move_to_chapter(conn: Conn, action: str, target_chapter_id: int | None, raw_ids: list[int], user: dict) -> dict:
-    if target_chapter_id is None:
-        raise ValueError("target_chapter_id is required for move_chapter")
-    crow = conn.execute("SELECT id FROM code_chapters WHERE id = %s", (target_chapter_id,)).fetchone()
-    if not crow:
-        raise ValueError("Target chapter not found")
+def _move_to_chapter(conn: Conn, action: str, target_chapter_id: int, raw_ids: list[int], user: dict) -> dict:
     sel_set = set(raw_ids)
     sel_rows = conn.execute(
         "SELECT id, chapter_id, parent_id, section_number FROM code_sections WHERE id = ANY(%s) ORDER BY sort_order ASC, id ASC",
@@ -235,11 +231,6 @@ def _rewrite_sections(
     body: BulkSectionActionIn, action: str, raw_ids: list[int], rows: list[Row], user: dict
 ) -> dict:
     """Reextract, split or reformat each section in turn, so one that fails does not stop the others."""
-    if action == "reextract" and sum(1 for r in rows if _has_pdf(r)) > MAX_BULK_REEXTRACT_SECTIONS:
-        raise ValueError(
-            f"Bulk reextract is limited to at most {MAX_BULK_REEXTRACT_SECTIONS} PDF sections per request"
-        )
-
     affected = 0
     skipped = 0
     ocr_used_count = 0
@@ -281,6 +272,17 @@ def _rewrite_sections(
     }
 
 
+def _refuse_impossible(conn: Conn, action: str, target_ids: list[int], target_chapter_id: int | None) -> None:
+    """Refuse the whole request before anybody is asked about it."""
+    if action == "reextract" and sum(1 for r in _section_rows(conn, target_ids) if _has_pdf(r)) > MAX_BULK_REEXTRACT_SECTIONS:
+        raise ValueError(f"Bulk reextract is limited to at most {MAX_BULK_REEXTRACT_SECTIONS} PDF sections per request")
+    if action == "move_chapter":
+        if target_chapter_id is None:
+            raise ValueError("target_chapter_id is required for move_chapter")
+        if not conn.execute("SELECT id FROM code_chapters WHERE id = %s", (target_chapter_id,)).fetchone():
+            raise ValueError("Target chapter not found")
+
+
 def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict:
     action = (body.action or "").strip().lower()
     raw_ids = sorted({int(x) for x in body.section_ids if int(x) > 0})
@@ -293,11 +295,12 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict:
         target_ids = _with_descendants(conn, raw_ids) if body.include_descendants else raw_ids
         if not target_ids:
             return _outcome(action)
+        _refuse_impossible(conn, action, target_ids, body.target_chapter_id)
         ask_to_change_many(conn, action, raw_ids, nested=body.include_descendants, target_chapter_id=body.target_chapter_id)
         if action in ("publish", "unpublish"):
             return _set_published(conn, action, raw_ids, target_ids, user)
         if action == "move_chapter":
-            return _move_to_chapter(conn, action, body.target_chapter_id, raw_ids, user)
+            return _move_to_chapter(conn, action, cast(int, body.target_chapter_id), raw_ids, user)
         if action == "delete":
             deleted_count, obj_keys_to_remove = _delete_sections(conn, raw_ids, user)
         else:

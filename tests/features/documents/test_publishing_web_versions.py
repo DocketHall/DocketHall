@@ -193,7 +193,7 @@ def test_a_repair_that_changes_nothing_leaves_the_file_alone(admin_client, notic
     assert first["changed"] and first["original_kept"] and first["actions_taken"]
     key = sql("SELECT attachment_key FROM city_notices WHERE id = %s", notice)[0]
     publish(admin_client, notice)
-    again = ok(repair(admin_client, notice))
+    again = ok(admin_client.post("/api/pdf/audit/remediate", json={"source_type": "notice", "source_id": notice, "title": "Water rates"}))
     assert not again["changed"] and not again["original_kept"] and again["object_key"] == key
     assert sql("SELECT attachment_key FROM city_notices WHERE id = %s", notice)[0] == key
     assert ok(admin_client.get(web_version(notice)))["status"] == "approved"

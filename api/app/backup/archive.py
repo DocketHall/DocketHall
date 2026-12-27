@@ -116,15 +116,7 @@ def export_archive(
     )
 
 
-@router.post("/import")
-async def import_archive(
-    file: UploadFile = File(...),
-    user: dict = Depends(require_infra_admin),
-    _reauth: dict = Depends(require_recent_reauth),
-    archive_password: Annotated[str, Form(max_length=256)] = "",
-):
-    """Reconstruct DocketHall database and stored files from a backup .zip archive, encrypted or not."""
-    require_not_demo_mode("Backup import")
+def _ask_to_replace_everything() -> None:
     ask_first(
         "restore_archive", "Replace everything with this archive?", button="Replace Everything", danger=True,
         because=[
@@ -136,12 +128,23 @@ async def import_archive(
             "This cannot be undone. Download a backup first if you may need the current data.",
         ],
     )
+
+
+@router.post("/import")
+async def import_archive(
+    file: UploadFile = File(...),
+    user: dict = Depends(require_infra_admin),
+    _reauth: dict = Depends(require_recent_reauth),
+    archive_password: Annotated[str, Form(max_length=256)] = "",
+):
+    """Reconstruct DocketHall database and stored files from a backup .zip archive, encrypted or not."""
+    require_not_demo_mode("Backup import")
     tmp_path = ""
 
     def _restore_and_audit() -> dict:
         nonlocal tmp_path
         tmp_path = open_encrypted(tmp_path, archive_password.strip())
-        result = restore_archive(tmp_path, user)
+        result = restore_archive(tmp_path, user, _ask_to_replace_everything)
         record_audit(
             user["username"],
             "backup.imported",

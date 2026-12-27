@@ -19,6 +19,7 @@ import mimetypes
 import os
 import secrets
 import zipfile
+from collections.abc import Callable
 from datetime import datetime
 
 from fastapi import HTTPException
@@ -292,8 +293,8 @@ def _restore_stored_files(zf: zipfile.ZipFile, file_keys_to_restore: list[tuple[
     return restored_files
 
 
-def restore_archive(tmp_path: str, user: dict) -> dict:
-    """Validate backup ZIP, restore database tables, and upload restored files to object storage."""
+def restore_archive(tmp_path: str, user: dict, ask: Callable[[], None]) -> dict:
+    """Validate backup ZIP, `ask`, then restore database tables and upload restored files to object storage."""
     if not zipfile.is_zipfile(tmp_path):
         raise HTTPException(status_code=400, detail="Uploaded file is not a valid .zip archive")
 
@@ -307,6 +308,7 @@ def restore_archive(tmp_path: str, user: dict) -> dict:
         restore_checks.refuse_too_old(tables)
         if has_users:
             restore_checks.require_active_admin(tables.rows("users"))
+        ask()
         # Commit Postgres restore before uploading files so table locks and pool connections
         # are not held across object-storage network I/O.
         tables.clear_broken_links()

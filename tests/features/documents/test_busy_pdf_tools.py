@@ -97,7 +97,7 @@ def test_a_job_is_refused_while_every_place_is_taken(admin_client, name, whose):
     method, url, sent = JOBS[name](admin_client)
     with all_taken(*places(name)[whose]) as count:
         assert 1 <= count <= 4
-        refused = agree(admin_client, method, url, **sent)
+        refused = admin_client.request(method, url, **sent)
         assert refused.status_code in (429, 503) and "retry shortly" in refused.json()["detail"]
     ok(agree(admin_client, method, url, **sent))
 
@@ -147,4 +147,4 @@ def test_repairs_do_not_hold_up_other_requests(admin_client, monkeypatch, name):
         monkeypatch.setattr(pdf_remediate, work, note(getattr(pdf_remediate, work)))
     method, url, sent = JOBS[name](admin_client)
     ok(agree(admin_client, method, url, **sent))
-    assert ran_beside_the_server == [True]
+    assert ran_beside_the_server and all(ran_beside_the_server)

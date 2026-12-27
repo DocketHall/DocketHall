@@ -145,10 +145,20 @@ def test_a_stored_signed_file_stays_as_it_is(admin_client):
     ok(agree(admin_client, "POST", f"/api/notices/{number}/attachment", files={"file": ("a.pdf", signature_pdf(True), "application/pdf")},
                          reason="A test run"))
     files = stored()
-    refused = agree(admin_client, "POST", "/api/pdf/audit/remediate", json={"source_type": "notice", "source_id": number})
+    refused = admin_client.post("/api/pdf/audit/remediate", json={"source_type": "notice", "source_id": number})
     assert refused.status_code == 400 and SIGNED in refused.json()["detail"]
     assert stored() == files
     assert sql("SELECT count(*) FROM pdf_original_versions")[0] == 0
+
+
+@pytest.mark.parametrize(("limit", "message"), [(100, "Stored PDF exceeds"), (len(titled("")), "repaired file would be over")])
+def test_a_stored_file_too_large_to_repair_is_refused_without_a_question(admin_client, monkeypatch, limit, message):
+    number = ok(agree(admin_client, "POST", "/api/notices", json={"title": "Agreement", "body": "Text"}), 201)["id"]
+    ok(agree(admin_client, "POST", f"/api/notices/{number}/attachment", files={"file": ("a.pdf", titled(""), "application/pdf")},
+             reason="A test run"))
+    monkeypatch.setattr(stored_files, "MAX_PDF_BYTES", limit)
+    refused = admin_client.post("/api/pdf/audit/remediate", json={"source_type": "notice", "source_id": number})
+    assert refused.status_code == 413 and message in refused.json()["detail"]
 
 
 def test_an_empty_signature_field_does_not_stop_a_repair():
