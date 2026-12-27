@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useState } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import CloseDialogButton from '../CloseDialogButton.jsx';
@@ -57,6 +57,18 @@ describe('ModalDialog', () => {
     });
     expect(document.activeElement).toBe(trigger);
   });
+});
+
+it('closes by the first press once the work has ended', () => {
+  const onClose = vi.fn();
+  // Presses Close as soon as the dialog is drawn, before anything React leaves for later.
+  function Page({ busy }) {
+    useLayoutEffect(() => { if (!busy) document.querySelector('[role="dialog"] button').click(); }, [busy]);
+    return <ModalDialog ariaLabel="Sent" onClose={onClose} busy={busy}><CloseDialogButton>Close</CloseDialogButton></ModalDialog>;
+  }
+  const { rerender } = render(<Page busy />);
+  rerender(<Page busy={false} />);
+  expect(onClose).toHaveBeenCalledTimes(1);
 });
 
 describe('forms and backdrop', () => {

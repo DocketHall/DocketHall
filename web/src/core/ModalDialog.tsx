@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import React, { createContext, useContext, useLayoutEffect, useMemo, useRef } from 'react';
 import DialogShell from './DialogShell.jsx';
 import type { DialogShellProps } from './DialogShell.jsx';
 import { guardDialog, hasEditedFields, useUnsavedChanges, watchFields } from './unsavedChanges.js';
@@ -47,7 +47,8 @@ export default function ModalDialog({ onClose, busy = false, unsaved = false, ch
   const card = useRef<HTMLDivElement>(null);
   const now = useRef({ onClose, busy, unsaved });
 
-  useEffect(() => {
+  // With the drawing itself, not after it: a Close button that is on screen must work.
+  useLayoutEffect(() => {
     now.current = { onClose, busy, unsaved };
   });
 
