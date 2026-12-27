@@ -11,6 +11,16 @@ describe('AssetsManageTab', () => {
 
   afterEach(() => vi.restoreAllMocks());
 
+  it('offers no work order for a retired asset', async () => {
+    const asset = (id, status) => ({ id, asset_tag: `AST-${id}`, name: `Hydrant ${id}`, category: 'Hydrant', status });
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => jsonResponse(String(url).startsWith('/api/complaints/assets?')
+      ? { summary: { total: 2, operational: 1, needs_attention: 0, pm_due: 0 }, items: [asset(1, 'operational'), asset(2, 'retired')] } : {}));
+    render(<AssetsManageTab canDelete />);
+    expect(await screen.findByRole('button', { name: '+ Work Order: AST-1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Edit asset AST-2' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '+ Work Order: AST-2' })).not.toBeInTheDocument();
+  });
+
   it('AssetsManageTab sends valid JSON when creating an asset', async () => {
     fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, opts) => {
       if (String(url).startsWith('/api/complaints/assets?') && (!opts || !opts.method || opts.method === 'GET')) {

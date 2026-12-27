@@ -63,6 +63,8 @@ describe('formatApiError', () => {
       { loc: ['body', 'reporter_name'], msg: 'String should have at most 200 characters' },
       { loc: ['body', 'reporter_email'], msg: 'Value error, Please enter a valid email address' },
     ] })).toBe('Longitude: must be 180 or less; Reporter name: use 200 characters or fewer; Please enter a valid email address');
+    expect(formatApiError({ detail: [{ loc: ['body', 'late_penalty_pct'], msg: 'Input should be less than or equal to 100' }] }))
+      .toBe('Late penalty percent: must be 100 or less');
     expect(formatApiError({ detail: 'Nope' })).toBe('Nope');
     expect(formatApiError({ detail: [{ odd: 1 }] }, 'Failed')).toBe('Failed');
     expect(formatApiError({}, 'Failed')).toBe('Failed');

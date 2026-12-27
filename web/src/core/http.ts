@@ -90,7 +90,7 @@ export function fieldFromLoc(loc: unknown): string {
 /** That field in words: `['body', 'date_observed']` gives "Date observed". */
 export function fieldNameFromLoc(loc: unknown) {
   const last = fieldFromLoc(loc);
-  const words = last.replace(/_/g, ' ').trim();
+  const words = last.replace(/_/g, ' ').replace(/\bpct\b/, 'percent').trim();
   return words ? words[0].toUpperCase() + words.slice(1) : '';
 }
 
@@ -113,15 +113,15 @@ export function formatApiError(data: unknown, fallback = 'Request failed'): stri
   return text || fallback;
 }
 
-/**
- * An error for checks a form makes itself, in the shape the server uses, so FormError shows
- * and marks them the same way: `validationError([{ loc: ['body', 'latitude'], msg: '…' }])`.
- */
 /** What to say when a refusal has no words of its own, as when the web server turns an upload away before the app sees it. */
 export function refusalFallback(status: number) {
   return status === 413 ? 'The file is too large.' : undefined;
 }
 
+/**
+ * An error for checks a form makes itself, in the shape the server uses, so FormError shows
+ * and marks them the same way: `validationError([{ loc: ['body', 'latitude'], msg: '…' }])`.
+ */
 export function validationError(detail: { loc: string[]; msg: string }[]) {
   return new ApiError(formatApiError({ detail }), 0, detail);
 }

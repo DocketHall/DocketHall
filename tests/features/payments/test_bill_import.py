@@ -71,10 +71,10 @@ def test_a_bill_paid_during_the_import_is_left_alone(admin_client):
     assert bill("IMP-1")["payer_name"] == "Pat Payer"
 
 
-def test_the_amount_of_a_partly_paid_bill_is_kept(admin_client):
+def test_the_other_details_of_a_partly_paid_bill_can_change(admin_client):
     made = make_bill(admin_client, reference_number="IMP-1")
     ok(admin_client.post(f"/api/payments/bills/{made['id']}/record-payment", json={"payment_amount": "40"}))
-    ok(upload_confirmed(admin_client, URL, f"{COLUMNS}IMP-1,citation,,New Name,,1.00,\n"))
+    ok(upload_confirmed(admin_client, URL, f"{COLUMNS}IMP-1,citation,,New Name,,100.00,\n"))
     assert (bill("IMP-1")["amount_due_cents"], bill("IMP-1")["payer_name"]) == (10000, "New Name")
 
 
@@ -137,7 +137,7 @@ def test_an_empty_file_is_refused_and_one_with_only_headings_adds_nothing(admin_
 
 def test_an_import_of_exactly_the_row_limit_is_saved(admin_client, monkeypatch):
     monkeypatch.setattr("app.csv_utils.MAX_UPLOAD_ROWS", 2)
-    assert ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,misc,,,,5,\nIMP-2,misc,,,,5,\n"))["created"] == 2
+    assert ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,misc,,Pat,,5,\nIMP-2,misc,,Pat,,5,\n"))["created"] == 2
 
 
 @pytest.mark.parametrize(("amount", "problem"), [
@@ -154,7 +154,7 @@ def test_an_amount_that_cannot_be_billed_is_reported(admin_client, amount, probl
 
 @pytest.mark.parametrize(("amount", "cents"), [("$1,234.50", 123450), ("0.07", 7), ("1.1", 110), (" 8 ", 800), ("1000000.29", 100000029)])
 def test_amounts_are_saved_as_exact_cents(admin_client, amount, cents):
-    ok(upload(admin_client, URL, f'{COLUMNS}IMP-1,misc,,,,"{amount}",\n'))
+    ok(upload(admin_client, URL, f'{COLUMNS}IMP-1,misc,,Pat,,"{amount}",\n'))
     assert bill("IMP-1")["amount_due_cents"] == cents
 
 
@@ -191,7 +191,7 @@ def test_a_file_in_another_encoding_is_still_read(admin_client):
 
 
 def test_a_row_with_a_missing_or_unknown_type_is_left_out(admin_client):
-    data = ok(upload(admin_client, URL, f"{COLUMNS}IMP-1, ,,,,5,\nIMP-2,Citatoin,,,,5,\nIMP-3,Citation,,,,5,\n"))
+    data = ok(upload(admin_client, URL, f"{COLUMNS}IMP-1, ,,Pat,,5,\nIMP-2,Citatoin,,Pat,,5,\nIMP-3,Citation,,Pat,,5,\n"))
     expected = "; expected one of: utility, citation, license, misc"
     assert [tuple(e.values()) for e in data["errors"]] == [
         (2, "IMP-1", f"Missing bill_type{expected}"), (3, "IMP-2", f'Unknown bill_type "Citatoin"{expected}')]
@@ -226,11 +226,11 @@ def test_a_bill_that_is_no_longer_a_utility_bill_leaves_its_accounts_balance(adm
 
 def test_utility_bills_cannot_be_imported_while_that_is_turned_off(admin_client):
     sql("""UPDATE core_modules SET features = '{"csv_import": false}' WHERE module_id = 'utilities'""")
-    res = upload(admin_client, URL, f"{COLUMNS}IMP-1,misc,,,,5,\nIMP-2,utility,,,,not checked,\n")
+    res = upload(admin_client, URL, f"{COLUMNS}IMP-1,misc,,Pat,,5,\nIMP-2,utility,,Pat,,not checked,\n")
     assert (res.status_code, res.json()["detail"]) == (404, "Utility CSV import is turned off")
     assert bills() == 0 and audits() is None
-    ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,misc,,,,5,\n"))
-    refused = upload(clerk("citations.manage"), URL, f"{COLUMNS}IMP-2,utility,,,,5,\n")
+    ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,misc,,Pat,,5,\n"))
+    refused = upload(clerk("citations.manage"), URL, f"{COLUMNS}IMP-2,utility,,Pat,,5,\n")
     assert refused.status_code == 403  # who may do it is checked first
 
 
@@ -242,7 +242,7 @@ def test_a_failure_late_in_the_file_saves_none_of_it(admin_client, monkeypatch):
 
     monkeypatch.setattr("app.payments.bill_imports.carry_charge_forward", fail)
     with pytest.raises(RuntimeError):
-        upload(admin_client, URL, f"{COLUMNS}IMP-1,misc,,,,5,\n,misc,,,,5,\nIMP-2,utility,A-1,,,5,\n")
+        upload(admin_client, URL, f"{COLUMNS}IMP-1,misc,,Pat,,5,\n,misc,,Pat,,5,\nIMP-2,utility,A-1,,,5,\n")
     assert bills() == 0 and audits() is None
 
 
@@ -303,7 +303,7 @@ def test_the_email_about_a_partly_paid_bill_has_what_is_owed_now(admin_client, m
     made = make_bill(admin_client, reference_number="IMP-1")
     ok(admin_client.post(f"/api/payments/bills/{made['id']}/record-payment", json={"payment_amount": "40"}))
     bodies.clear()
-    ok(upload_confirmed(admin_client, URL, f"{COLUMNS}IMP-1,citation,,Pat,pat@example.com,1.00,\n", send_emails="true"))
+    ok(upload_confirmed(admin_client, URL, f"{COLUMNS}IMP-1,citation,,Pat,pat@example.com,100.00,\n", send_emails="true"))
     assert len(bodies) == 1 and "Amount due: $60.00." in bodies[0]
 
 
@@ -311,7 +311,7 @@ def test_bills_can_be_imported_without_the_module_that_keeps_the_accounts(admin_
     made = make_account(admin_client, "A-1")
     ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,utility,A-1,,,75,\n"))
     monkeypatch.delitem(registry._REGISTERED, "utilities")
-    assert ok(upload_confirmed(admin_client, URL, f"{COLUMNS}IMP-1,misc,A-1,,,75,\nIMP-2,misc,,,,5,\n"))["skipped"] == 0
+    assert ok(upload_confirmed(admin_client, URL, f"{COLUMNS}IMP-1,misc,A-1,,,75,\nIMP-2,misc,,Pat,,5,\n"))["skipped"] == 0
     assert [bill(f"IMP-{n}")["bill_type"] for n in (1, 2)] == ["misc", "misc"]
     # The import leaves the module's table alone.
     assert sql("SELECT previous_balance FROM utility_accounts WHERE id = %s", made["id"])[0] == 75
@@ -322,3 +322,32 @@ def test_a_file_of_exactly_the_largest_size_is_read(admin_client, monkeypatch):
     limit_size(monkeypatch, "SPREADSHEET", len(text.encode()))
     assert ok(upload(admin_client, URL, text))["created"] == 1
     assert upload(admin_client, URL, text + "\n").status_code == 413
+
+
+def test_rows_for_nobody_are_named_before_they_are_saved(admin_client):
+    """A bill without a payer, an address or an account reaches nobody. It was once made without a word."""
+    columns = "reference_number,bill_type,account_number,payer_name,service_address,amount_due\n"
+    rows = f"{columns}IMP-1,citation,,Pat,,35\nIMP-2,citation,,,1 Elm St,35\nIMP-3,citation,A-1,,,35\nIMP-4,citation,,,,35\n"
+    asked = upload(admin_client, URL, rows)
+    assert asked.status_code == 409
+    question = asked.json()["question"]
+    assert question["because"] == ["Row 5, IMP-4: no payer and no address."]
+    assert (question["title"], question["button"], question["danger"]) == ("Import 4 bills?", "Import", False)
+    assert bill("IMP-1") is None
+    assert ok(upload_confirmed(admin_client, URL, rows))["created"] == 4
+    assert upload(admin_client, URL, "\n".join(rows.splitlines()[:4]).replace("IMP-", "NEW-")).status_code == 200
+    asked = upload(admin_client, URL, columns + "".join(f"MANY-{n},citation,,,,35\n" for n in range(22)))
+    twenty = upload(admin_client, URL, columns + "".join(f"FEW-{n},citation,,,,35\n" for n in range(20)))
+    assert len(twenty.json()["question"]["because"]) == 20
+    assert asked.json()["question"]["because"][-2:] == ["Row 21, MANY-19: no payer and no address.", "2 more rows without a payer or an address."]
+
+
+def test_the_amount_of_a_partly_paid_bill_is_not_dropped_in_silence(admin_client):
+    bill = make_bill(admin_client, amount_due="$30.00")
+    ok(admin_client.post(f"/api/payments/bills/{bill['id']}/record-payment", json={"payment_amount": "$10.00", "payment_method": "cash"}))
+    head = "reference_number,bill_type,payer_name,amount_due\n"
+    row = f"{bill['reference_number']},{bill['bill_type']},{bill['payer_name']},"
+    res = ok(upload_confirmed(admin_client, "/api/payments/bills/import-csv", head + row + "5.00\n"))
+    assert "Part of this bill is paid" in res["errors"][0]["error"]
+    res = ok(upload_confirmed(admin_client, "/api/payments/bills/import-csv", head + row + "30.00\n"))
+    assert res["errors"] == []

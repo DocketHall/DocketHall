@@ -19,11 +19,11 @@ import React, { useState } from 'react';
 import LiveStatus from '../../core/LiveStatus.jsx';
 import type { BrandingImages } from './useBrandingImages.js';
 import FileInput from '../../core/FileInput.jsx';
-import { useSizeCheck } from '../../core/uploadKinds.js';
+import { useFileCheck } from '../../core/uploadKinds.js';
 
 export default function LogoField({ images }: { images: BrandingImages }) {
   const { hasLogo, logoVer, logoLoadErr, setLogoLoadErr, uploadLogoFile, handleRemoveLogo } = images;
-  const withinSize = useSizeCheck('city_logo');
+  const fitFiles = useFileCheck('city_logo');
   const [dragOver, setDragOver] = useState(false);
   return (
   <div className="stack-md ruled gap-below">
@@ -69,7 +69,7 @@ export default function LogoField({ images }: { images: BrandingImages }) {
       onDrop={async (e) => {
         e.preventDefault();
         setDragOver(false);
-        const [f] = withinSize(e.dataTransfer?.files);
+        const [f] = fitFiles(e.dataTransfer?.files);
         if (f) await uploadLogoFile(f);
       }}
     >

@@ -89,3 +89,23 @@ def test_files_are_kept_when_it_is_not_known_whether_they_are_used(api_client, m
     assert "notices/a.pdf" in stored()
     file_use.remove_unused_files(["", "notices/a.pdf"])
     assert "notices/a.pdf" not in stored()
+
+
+@pytest.mark.parametrize(("sent", "kept"), [
+    ('survey "A" & é.pdf', 'survey "A" & é.pdf'),
+    ("100%25 done.pdf", "100%25 done.pdf"),  # only the marks that a browser sends as codes
+])
+def test_a_file_keeps_the_name_it_had(admin_client, applicant_client, sent, kept):
+    """A browser sends a quote in a name as %22, and that was stored and emailed."""
+    permit = make_permit(admin_client, applicant_client)
+    ok(applicant_client.post(
+        f"/api/permits/{permit['id']}/documents", files={"file": (sent, small_pdf(), "application/pdf")}, data={"doc_category": "Other"},
+    ), 201)
+    assert sql("SELECT filename FROM permit_documents WHERE permit_id = %s", permit["id"]) == (kept,)
+
+
+def test_every_reader_of_uploads_undoes_the_codes():
+    from tests.support.paths import REPO
+
+    reads_itself = REPO / "api/app/modules/codification/bulk_import.py"  # see tests/rules/test_upload_rules.py
+    assert "undo_codes_in_name(up)" in reads_itself.read_text(encoding="utf-8")

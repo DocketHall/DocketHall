@@ -134,19 +134,23 @@ def _line_cents(item) -> int | None:
         return None
 
 
-def _charge_lines(r) -> list:
+def _charge_lines(r, *, with_carried: bool) -> list:
     """The bill's charges, with a line for what changed its total afterwards, so that they add up to it.
 
     A hearing or a correction changes the amount and leaves the lines as first billed. A utility
-    statement's total also carries a balance that is not a line, so its lines are left alone.
+    statement's total also carries what was owed before, which the statement itself shows apart from its lines:
+    `with_carried` adds that too.
     """
     items = r["line_items"] if isinstance(r["line_items"], list) else []
     amounts = [_line_cents(item) for item in items]
-    if r["bill_type"] == "utility" or r["amount_due_cents"] is None or not items or any(a is None for a in amounts):
+    if (r["bill_type"] == "utility" and not with_carried) or r["amount_due_cents"] is None or not items or any(a is None for a in amounts):
         return items
     change = r["amount_due_cents"] - sum(a for a in amounts if a is not None)
     if not change:
         return items
+    if r["bill_type"] == "utility":
+        # harmless: a change of nothing has already returned, so ">" and ">=" agree
+        return [{"label": "Balance carried over" if change > 0 else "Credit carried over", "amount": format_cents(change)}, *items]
     # harmless: a change of nothing has already returned, so "<" and "<=" agree
     label = "Reduced at hearing" if change < 0 and r["dispute_status"] == "upheld" else "Adjustment"
     return [*items, {"label": label, "amount": format_cents(change)}]
@@ -171,7 +175,7 @@ def row_to_bill(r, include_private: bool = True) -> dict:
         "payment_status": r["payment_status"],
         "paid_at": r["paid_at"].isoformat() if r["paid_at"] else None,
         "created_at": r["created_at"].isoformat() if r["created_at"] else None,
-        "line_items": _charge_lines(r),
+        "line_items": _charge_lines(r, with_carried=not include_private),
         "amount_paid": format_cents(r["amount_paid_cents"]),
         "balance_due": format_cents(owed_cents(r)),
         "late_fee_applied": bool(r["late_fee_applied"]),

@@ -17,7 +17,7 @@
 
 import { useRef, useState } from 'react';
 import { publicFetch } from '../../../core/publicFetch.js';
-import { loadKnownContact, useLateContact, fillBlanks, saveKnownContact } from '../../../core/contactPrefill.js';
+import { accountContact, useLateContact, fillBlanks } from '../../../core/contactPrefill.js';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { validationError } from '../../../core/http.js';
 import { useStatusLookup } from '../../../core/useStatusLookup.js';
@@ -29,7 +29,7 @@ export const NO_REPLY = 'With no email or phone number, we cannot reply to you. 
 
 /** A public records request: the form, what came back, and the status lookup. Kept while the panel is closed. */
 export function useFoiaRequest(me?: UserPayload | null) {
-  const initialContact = loadKnownContact(me);
+  const initialContact = accountContact(me);
   const [foiaForm, setFoiaForm] = useState({
     requester_name: initialContact.name,
     requester_email: initialContact.email,
@@ -39,7 +39,7 @@ export function useFoiaRequest(me?: UserPayload | null) {
   });
   useLateContact(me, ({ name, email, phone }) => (
     setFoiaForm((typed) => fillBlanks(typed, { requester_name: name, requester_email: email, requester_phone: phone }))
-  ));
+  ), accountContact);
   const [foiaResult, setFoiaResult] = useState<(RecordsRequestReceipt & { noReply: boolean }) | null>(null);
   const [foiaErr, setFoiaErr] = useState<unknown>(null);
   const [foiaSubmitting, setFoiaSubmitting] = useState(false);
@@ -53,6 +53,7 @@ export function useFoiaRequest(me?: UserPayload | null) {
     e.preventDefault();
     if (sendingRef.current) return;
     setFoiaErr(null);
+    setFoiaResult(null);
     const subject = foiaForm.subject.trim();
     if (!subject) {
       setFoiaErr(validationError([{ loc: ['body', 'subject'], msg: 'Say which records you are asking for.' }]));
@@ -77,11 +78,6 @@ export function useFoiaRequest(me?: UserPayload | null) {
       setFoiaResult({ ...result, noReply: !replyTo });
       lookup.setNumber(result.request_number || '');
       lookup.setFound(null);
-      saveKnownContact({
-        name: foiaForm.requester_name,
-        email: foiaForm.requester_email,
-        phone: foiaForm.requester_phone,
-      });
       setFoiaForm((f) => ({ ...f, subject: '', description: '' }));
     } catch (err) {
       setFoiaErr(err);

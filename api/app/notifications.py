@@ -33,9 +33,9 @@ from .notification_items import MOST_OF_A_KIND, ActionItem, Bell, snippet, table
 from .payments.notifications import card_refund_items, payment_reversal_items, stripe_key_items, unapplied_payment_items
 from .pdf_accessibility.companions import stale_companion_items
 from .pdf_accessibility.remediation_requests import remediation_request_items
-from .registry import get_all_registered_modules, get_enabled_modules
+from .registry import get_enabled_modules
 from .rows import Conn, Cursor
-from .ask_first import ask_first
+from .ask_first import ask_first, counted
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
 
@@ -205,16 +205,9 @@ def list_pending_notifications(request: Request):
     return {"items": items, "count": len(items), "at_least": more}
 
 
-# Of the items above. Each module adds its own.
-_SHARED_KEYS = ("pdf-stale-", "pdf-req-", "residency-", "backup-", "payment-", "mail-")
-_NOTIFICATION_KEY_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,120}$")
-
-
-def _is_valid_notification_key(key: str) -> bool:
-    of_modules = [
-        k for m in get_all_registered_modules() if m.alerts.bell for k in (f"{m.id}-", *m.alerts.bell.keys)
-    ]
-    return bool(_NOTIFICATION_KEY_RE.fullmatch(key or "") and key.startswith((*_SHARED_KEYS, *of_modules)))
+# Any key of this form will do: it is only ever compared with the items of the person who resolved it. A list of the
+# known kinds once left one out, and its items could not be resolved.
+_KEY_RE = re.compile(r"[A-Za-z0-9_.:-]{1,120}")
 
 
 def _prune_user_resolutions(cur: Cursor, uid: int) -> None:
@@ -236,7 +229,7 @@ def resolve_notification(body: ResolveOneIn, request: Request):
     """Mark a single notification item key as resolved for the current user."""
     user = _require_user(request)
     key = (body.item_key or "").strip()
-    if not _is_valid_notification_key(key):
+    if not _KEY_RE.fullmatch(key):
         raise HTTPException(status_code=400, detail="Valid item_key is required")
     uid = int(user["id"])
     if uid <= 0 or user.get("is_platform_support"):
@@ -260,16 +253,15 @@ def resolve_notification(body: ResolveOneIn, request: Request):
 def resolve_all_notifications(body: ResolveManyIn, request: Request):
     """Mark multiple notification item keys as resolved for the current user."""
     user = _require_user(request)
-    keys = list(dict.fromkeys(str(k).strip() for k in (body.item_keys or []) if str(k).strip()))
+    # One that cannot be a key does not keep the others on the list.
+    keys = list(dict.fromkeys(k.strip() for k in body.item_keys if _KEY_RE.fullmatch(k.strip())))
     if not keys:
         return {"ok": True, "resolved": 0}
-    if any(not _is_valid_notification_key(k) for k in keys):
-        raise HTTPException(status_code=400, detail="Invalid item_key in item_keys")
     uid = int(user["id"])
     if uid <= 0 or user.get("is_platform_support"):
         return {"ok": True, "resolved": len(keys)}
     ask_first(
-        "resolve_all", f"Resolve {len(keys):,} action {'item' if len(keys) == 1 else 'items'}?", button="Resolve",
+        "resolve_all", f"Resolve {counted(len(keys), 'action item')}?", button="Resolve",
         because="They leave your list and cannot be put back there. The records themselves do not change.",
     )
     with pool.connection() as conn:

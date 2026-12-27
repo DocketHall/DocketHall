@@ -182,6 +182,16 @@ def waive_for_revocation(conn: Conn, reference_start: str) -> list[Row]:
     ).fetchall()
 
 
+def open_bill_numbers(conn: Conn, reference_start: str) -> list[str]:
+    """The numbers of the open bills whose reference starts this way."""
+    rows = conn.execute(
+        "SELECT reference_number FROM municipal_bills "
+        "WHERE starts_with(reference_number, %s) AND payment_status IN ('unpaid', 'partial') ORDER BY reference_number",
+        (reference_start,),
+    ).fetchall()
+    return [r["reference_number"] for r in rows]
+
+
 def standing_bills(conn: Conn, references: list[str]) -> list[Row]:
     """The bills with these references, leaving out any that was refunded or waived because of a revocation."""
     return conn.execute(

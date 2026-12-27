@@ -231,6 +231,14 @@ def test_resolve_all_handles_every_key_it_accepts(admin_client):
     assert _ok(res)["resolved"] == 150
 
 
+def test_a_key_that_cannot_be_one_does_not_keep_the_others(admin_client):
+    url = "/api/notifications/resolve"
+    keys = ["foia-1", "no such key", " ", "permit-unassigned-7"]
+    assert _ok(agree(admin_client, "POST", f"{url}-all", json={"item_keys": keys}))["resolved"] == 2
+    assert _ok(admin_client.post(f"{url}-all", json={"item_keys": ["no such key"]}))["resolved"] == 0
+    assert admin_client.post(url, json={"item_key": "no such key"}).status_code == 400
+
+
 def test_release_check_is_not_repeated_on_every_poll(monkeypatch):
     from app import updates
 

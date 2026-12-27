@@ -27,6 +27,7 @@ from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
 from ...storage import CODE_IMPORT
+from ...storage.reading import undo_codes_in_name
 from .import_matching import resolve_target_chapter
 from .import_reading import (
     MAX_IMPORT_FILES,
@@ -71,6 +72,7 @@ async def _read_uploads(files: list[UploadFile]) -> list[tuple[str, str, bytes]]
     uploaded_inputs: list[tuple[str, str, bytes]] = []
     cumulative_raw_bytes = 0
     for up in files:
+        undo_codes_in_name(up)
         orig_label = (up.filename or "upload.pdf").strip() or "upload.pdf"
         safe_fname = _SAFE_FILENAME_RE.sub("_", orig_label) or "upload.pdf"
         raw = await up.read(CODE_IMPORT.limit_for(orig_label) + 1)

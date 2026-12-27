@@ -125,7 +125,7 @@ export default function AssetInventory({
                   )}
                   <td className="nowrap">
                     <RowActions label={`More actions for asset ${a.asset_tag}`} focusGroup="asset-delete">
-                      {workOrdersOn && (
+                      {workOrdersOn && a.status !== 'retired' && (
                         <button type="button" className="btn sm primary" aria-label={`+ Work Order: ${a.asset_tag}`} data-focus-key={`asset-wo-${a.id}`} onClick={() => createWoForAsset(a)}>
                           + Work Order
                         </button>

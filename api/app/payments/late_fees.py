@@ -198,6 +198,8 @@ def _ask_to_charge(title: str, planned: _Planned, *, when: str, send_emails: boo
 
 def charge_now(conn: Conn, bill_type: str, rule: LateFeeRule, *, label: str, send_emails: bool, username: str) -> dict:
     """Charge what staff start by hand, once they have agreed to how many bills and how much. Emails are saved with the fees."""
+    if not rule.flat_cents and not rule.percent:
+        raise field_error("Enter a late fee above zero", "flat_fee")
     kinds = {bill_type}
     _ask_to_charge(
         f"Apply {label.lower()} late fees now?", _plan(conn, kinds, rule),

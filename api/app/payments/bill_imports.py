@@ -146,10 +146,18 @@ def _changes(before: Row, after: Row) -> list[dict]:
     ]
 
 
-def _ask_before_import(conn: Conn, bills: int, changed: list[dict], to_email: int) -> None:
-    """Ask before bills that were there before are changed, or a group is emailed. A few new bills need no question."""
+def _for_nobody(row_number: int, bill: _ImportRow, reference: str) -> str:
+    """What to say about a bill that names no payer, address or account, or ""."""
+    return "" if bill.payer_name or bill.service_address or bill.account_number else f"Row {row_number}, {reference}: no payer and no address."
+
+
+def _ask_before_import(conn: Conn, bills: int, changed: list[dict], to_email: int, for_nobody: list[str]) -> None:
+    """Ask before bills that were there before are changed, a group is emailed, or a bill is made out to nobody.
+
+    A few new bills need no question.
+    """
     emails = to_email if mail.is_set_up(conn) else 0
-    if not changed and emails < 2:
+    if not changed and emails < 2 and not for_nobody:
         return
     ask_first(
         "import_bills",
@@ -161,8 +169,9 @@ def _ask_before_import(conn: Conn, bills: int, changed: list[dict], to_email: in
                 + "; ".join(f"{c['field']}: {c['before'] or 'blank'} → {c['after'] or 'blank'}" for c in bill["changes"])
                 for bill in changed
             ),
+            *for_nobody,
         ],
-        button="Import and change these bills" if changed else "Import and email",
+        button="Import and change these bills" if changed else "Import and email" if emails else "Import",
         danger=bool(changed),
     )
 
@@ -191,6 +200,8 @@ def _save_row(conn: Conn, bill: _ImportRow, user: dict) -> _Saved:
         require_bill_type_permission(user, existing["bill_type"])
         if (existing["payment_status"] or "").strip().lower() in SETTLED_BILL_STATUSES:
             raise _RowProblem(f"Bill is already {in_sentence('bill_status', existing['payment_status'])} and was not changed")
+        if existing["payment_status"] == "partial" and bill.amount_due_cents != existing["amount_due_cents"]:
+            raise _RowProblem("Part of this bill is paid, so its amount cannot be changed here. Nothing in this row was changed")
     kept = upsert_open_bill(conn, _bill_values(bill, user["username"]))
     if not kept:
         raise _RowProblem("Bill is already settled and was not changed")
@@ -223,6 +234,7 @@ def import_bills(raw: bytes, user: dict, *, send_emails: bool) -> dict:
     saved: list[tuple[_ImportRow, _Saved]] = []
     errors: list[dict] = []
     changed: list[dict] = []
+    for_nobody: list[str] = []
     added: set[str] = set()  # by this file, which may list one again
     with pool.connection() as conn, conn.transaction():
         accounts = _lock_accounts(conn, listed)
@@ -236,6 +248,8 @@ def import_bills(raw: bytes, user: dict, *, send_emails: bool) -> dict:
                 errors.append({"row": row_number, "reference_number": label, "error": str(problem)})
                 continue
             saved.append((bill, done))
+            if nobody := _for_nobody(row_number, bill, done.reference_number):
+                for_nobody.append(nobody)
             if done.is_new:
                 added.add(done.reference_number)
             elif done.changes and done.reference_number not in added:
@@ -247,7 +261,7 @@ def import_bills(raw: bytes, user: dict, *, send_emails: bool) -> dict:
         to_email = [
             (bill, done) for bill, done in latest.values() if send_emails and bill.payer_email and done.owed_cents > 0
         ][:MAX_BILLS_CSV_EMAILS]
-        _ask_before_import(conn, len(saved), changed, len(to_email))
+        _ask_before_import(conn, len(saved), changed, len(to_email), for_nobody)
         _audit_changes(conn, changed, user["username"])
         _update_balances(conn, accounts, owed_before)
         emailed = 0

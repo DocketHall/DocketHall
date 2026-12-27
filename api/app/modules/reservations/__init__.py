@@ -102,7 +102,7 @@ MODULE = CivicModule(
     alerts=Alerts(
         webhooks={"program.registered": "Parks & Rec Program Registration"},
         own_events=("calendar_reservation_", "program."),
-        bell=BellItems(pages.action_items, keys=("reservation-", "program-reg-")),
+        bell=BellItems(pages.action_items),
     ),
     billing=Billing(payables=CALENDAR_PAYMENTS, fee_lines=RESERVATION_FEE_LINES),
     assistant_tools=tools.TOOLS,

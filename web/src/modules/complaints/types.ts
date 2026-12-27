@@ -24,7 +24,7 @@ import type { ComplaintPayload, UserPayload } from '../../core/types.js';
 export type Resident = UserPayload & { addresses?: SavedAddress[] };
 
 /** What a failed request throws: api and publicFetch throw an Error. The casts in catch blocks rely on it. */
-export type Thrown = Error;
+export type Thrown = Error & { status?: number };
 
 /** An open form and the values it was opened with, so a save sends only edits. */
 export interface Edit<F> {

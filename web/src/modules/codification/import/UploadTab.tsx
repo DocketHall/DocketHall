@@ -23,16 +23,16 @@ import { collectDroppedFiles } from './importHelpers.js';
 import type { ImportRun } from './useImportRun.js';
 import type { PdfImport } from './usePdfImport.js';
 import FileInput from '../../../core/FileInput.jsx';
-import { useSizeCheck } from '../../../core/uploadKinds.js';
+import { useFileCheck } from '../../../core/uploadKinds.js';
 
 // Lets the folder button pick a whole folder; React's types do not list `directory`
 const FOLDER_PICKER = { webkitdirectory: '', directory: '' };
 
 function DropZone({ upload, importBusy }: { upload: PdfImport; importBusy: boolean }) {
   const { isDragging, setIsDragging, queueFiles, queueFromInput } = upload;
-  const withinSize = useSizeCheck('code_import');
+  const fitFiles = useFileCheck('code_import');
   const queueDropped = (files: Iterable<File> | null | undefined) => {
-    const kept = withinSize(files);
+    const kept = fitFiles(files);
     if (kept.length || !Array.from(files || []).length) queueFiles(kept);
   };
   return (

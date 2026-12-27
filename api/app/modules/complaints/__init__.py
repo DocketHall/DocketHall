@@ -197,7 +197,7 @@ MODULE = CivicModule(
             "work_order.completed": "Public Works Order Completed",
         },
         own_events=("complaints_", "complaint.", "work_order."),
-        bell=BellItems(parts.action_items, keys=("complaint-", "work-order-")),
+        bell=BellItems(parts.action_items),
         deadlines=(parts.DEADLINE,),
     ),
     files=Files(

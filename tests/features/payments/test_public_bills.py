@@ -157,3 +157,12 @@ def test_an_owner_does_not_see_bills_of_a_module_that_is_off(admin_client, owner
 def test_the_amount_that_finds_a_bill_is_read_like_any_typed_amount(admin_client, anon_client, typed, found):
     bill = make_bill(admin_client, bill_type="utility", amount_due="1,234.50")
     assert len(lookup(anon_client, bill, verify=typed)) == found
+
+
+@pytest.mark.parametrize(("total", "first"), [(5000, {"label": "Balance carried over", "amount": "$20.00"}),
+                                              (2500, {"label": "Credit carried over", "amount": "-$5.00"}), (3000, None)])
+def test_the_lines_of_a_utility_bill_add_up_for_whoever_pays_it(admin_client, anon_client, total, first):
+    bill = make_bill(admin_client, bill_type="utility")
+    sql("""UPDATE municipal_bills SET amount_due_cents = %s, line_items = '[{"label": "Water", "amount": "$30.00"}]' WHERE id = %s""", total, bill["id"])
+    [shown] = lookup(anon_client, bill)
+    assert shown["line_items"] == [*([first] if first else []), {"label": "Water", "amount": "$30.00"}]

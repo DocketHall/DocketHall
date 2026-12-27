@@ -25,7 +25,7 @@ import BacklogItemHeading from './BacklogItemHeading.jsx';
 import type { Dispatch, SetStateAction } from 'react';
 import type { AgendaSummary, BacklogItem } from '../types.js';
 import { FileButton } from '../../../core/FileInput.jsx';
-import { useSizeCheck } from '../../../core/uploadKinds.js';
+import { useFileCheck } from '../../../core/uploadKinds.js';
 
 interface BacklogItemCardProps {
   it: BacklogItem;
@@ -42,7 +42,7 @@ interface BacklogItemCardProps {
 export default function BacklogItemCard({
   it, today, agendas, dragOverId, setDragOverId, uploadDoc, loadAll, onAgendasChanged, onNavigate,
 }: BacklogItemCardProps) {
-  const withinSize = useSizeCheck('agenda_file');
+  const fitFiles = useFileCheck('agenda_file');
   const showToast = useToast();
   const isDone = it.todo_status === 'done';
   const isDue = !isDone && ((it.target_date && it.target_date <= today) || it.recurrence === 'every_agenda');
@@ -62,7 +62,7 @@ export default function BacklogItemCard({
         if (e.dataTransfer?.files?.length) {
           e.preventDefault();
           setDragOverId(null);
-          for (const f of withinSize(e.dataTransfer.files)) {
+          for (const f of fitFiles(e.dataTransfer.files)) {
             // What a failed request or upload throws is an Error.
             try { await uploadDoc(it.id, f); } catch (err) { showToast(`"${f.name}" was not uploaded: ${(err as Error).message}`, 'error'); }
           }

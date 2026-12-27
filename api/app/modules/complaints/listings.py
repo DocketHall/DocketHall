@@ -39,6 +39,8 @@ from .numbers import CASE_NUMBERS
 
 _PUBLIC_SEARCH = ("complaint_number", "subject_property_address", "ordinance_section", "conduct_description", "final_resolution")
 _ASSISTANT_SEARCH = ("complaint_number", "subject_property_address", "ordinance_section", "conduct_description")
+# Searched as well for those who may see who complained.
+_COMPLAINANT = ("complainant_name", "complainant_email", "complainant_phone")
 _STAFF_SEARCH = ("complaint_number", "subject_property_address", "subject_person_name", "ordinance_section", "conduct_description")
 
 
@@ -115,7 +117,7 @@ def staff_queue(user: dict, text: str, status: str, limit: int, offset: int) -> 
     with pool.connection() as conn:
         rows = queries.find_cases(
             conn, limit, offset, text=text.strip(),
-            text_columns=(*_STAFF_SEARCH, "complainant_name") if private else _STAFF_SEARCH, status=status.strip(),
+            text_columns=(*_STAFF_SEARCH, *_COMPLAINANT) if private else _STAFF_SEARCH, status=status.strip(),
         )
         ids = [r["id"] for r in rows]
         names = {r["id"]: (r["complainant_username"] or "") for r in rows}

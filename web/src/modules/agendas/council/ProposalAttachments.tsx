@@ -21,7 +21,7 @@ import { formatSize } from '../../../core/api.js';
 import { holdFocus } from '../../../core/holdFocus.js';
 import FileInput from '../../../core/FileInput.jsx';
 import type { Dispatch, SetStateAction } from 'react';
-import { useSizeCheck } from '../../../core/uploadKinds.js';
+import { useFileCheck } from '../../../core/uploadKinds.js';
 
 interface ProposalAttachmentsProps {
   queuedFiles: File[];
@@ -32,7 +32,7 @@ interface ProposalAttachmentsProps {
 export default function ProposalAttachments({ queuedFiles, setQueuedFiles }: ProposalAttachmentsProps) {
   const [dropActive, setDropActive] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const withinSize = useSizeCheck('agenda_file');
+  const fitFiles = useFileCheck('agenda_file');
   return (
     <div className="field gap-below">
       <label id="cs-files-label" htmlFor="cs-files">Attachments (optional)</label>
@@ -49,7 +49,7 @@ export default function ProposalAttachments({ queuedFiles, setQueuedFiles }: Pro
         onDrop={(e) => {
           e.preventDefault();
           setDropActive(false);
-          const files = withinSize(e.dataTransfer?.files);
+          const files = fitFiles(e.dataTransfer?.files);
           if (files.length) setQueuedFiles(prev => [...prev, ...files]);
         }}
       >

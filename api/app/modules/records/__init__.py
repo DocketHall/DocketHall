@@ -107,7 +107,7 @@ MODULE = CivicModule(
         topics=(AlertTopic("records", "Public Contracts & Records", "Get notified when new public contracts, resolutions, or records are published.", "records.manage"),),
         groups=("records",),
         own_events=("records_",),
-        bell=BellItems(pages.action_items, keys=("foia-",)),
+        bell=BellItems(pages.action_items),
         deadlines=(deadlines.DEADLINE,),
     ),
     files=Files(

@@ -23,7 +23,7 @@ const MB = 1024 * 1024;
 /** What the server says of one kind of file, as after `/api/branding`. */
 export function serveUploadKind(name, { accept = '.pdf,.png', types = 'PDF or PNG', megabytes = 8, smaller = null } = {}) {
   const size = `${megabytes} MB or smaller`;
-  setUploadKinds({ [name]: { accept, types, size, max_bytes: megabytes * MB, too_large: `The file must be ${size}`, smaller } });
+  setUploadKinds({ [name]: { accept, types, size, max_bytes: megabytes * MB, too_large: `The file must be ${size}`, wrong_type: `Send a ${types} file`, smaller } });
 }
 
 /** A file that says it has this many megabytes, and `extra` bytes. */

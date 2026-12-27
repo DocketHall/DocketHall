@@ -21,7 +21,7 @@ import { expect, it, vi } from 'vitest';
 import Field from '../Field.jsx';
 import FileInput, { FileButton } from '../FileInput.jsx';
 import { ToastProvider } from '../toast.jsx';
-import { setUploadKinds, useSizeCheck } from '../uploadKinds.js';
+import { setUploadKinds, useFileCheck } from '../uploadKinds.js';
 import { fileOf, pick, serveUploadKind } from '../../test/uploadKinds.js';
 
 const names = (e) => Array.from(e.target.files).map((file) => file.name);
@@ -60,12 +60,26 @@ it('takes a file at the limit, and goes on without a larger one', () => {
 });
 
 it('holds some endings to a lower limit', () => {
-  serveUploadKind('import', { megabytes: 100, smaller: { accept: '.pdf', max_bytes: 50 * 1024 * 1024, too_large: 'The file must be 50 MB or smaller' } });
+  serveUploadKind('import', { accept: '.pdf,.zip', megabytes: 100, smaller: { accept: '.pdf', max_bytes: 50 * 1024 * 1024, too_large: 'The file must be 50 MB or smaller' } });
   const heard = vi.fn((e) => names(e));
   render(<FileInput kind="import" aria-label="Code" multiple onChange={heard} />);
   pick(screen.getByLabelText('Code'), fileOf('a.pdf', 50), fileOf('B.PDF', 50, 1), fileOf('c.zip', 100), fileOf('d.zip', 100, 1));
   expect(heard).toHaveLastReturnedWith(['a.pdf', 'c.zip']);
   expect(screen.getByRole('alert')).toHaveTextContent('B.PDF: The file must be 50 MB or smaller. d.zip: The file must be 100 MB or smaller');
+});
+
+it('refuses an empty file and one of another type, unless the server says what to send instead', () => {
+  serveUploadKind('plan');
+  const heard = vi.fn((e) => names(e));
+  render(<><FileInput kind="plan" aria-label="Plan" multiple onChange={heard} /><FileInput kind="plan" aria-label="Photo" camera onChange={heard} /></>);
+  pick(screen.getByLabelText('Plan'), fileOf('a.PDF', 1), fileOf('setup.exe', 1), new File([], 'nothing.pdf'));
+  expect(heard).toHaveLastReturnedWith(['a.PDF']);
+  expect(screen.getByRole('alert')).toHaveTextContent('setup.exe: Send a PDF or PNG file. nothing.pdf: The file is empty');
+  pick(screen.getByLabelText('Photo'), fileOf('IMG_1.heic', 1));
+  expect(heard).toHaveLastReturnedWith(['IMG_1.heic']);
+  setUploadKinds({ plan: { accept: '.pdf', types: 'PDF', size: '8 MB or smaller', max_bytes: 9e6, too_large: 'x', wrong_type: 'Send a PDF file', not_offered: '.doc' } });
+  pick(screen.getByLabelText('Plan'), fileOf('old.doc', 1), fileOf('b.png', 1));
+  expect(heard).toHaveLastReturnedWith(['old.doc']);
 });
 
 it('sends nothing from a button when the file is too large or the page is busy', () => {
@@ -107,8 +121,8 @@ it('holds dropped files to the same size', async () => {
   serveUploadKind('plan');
   const took = vi.fn();
   function Page() {
-    const withinSize = useSizeCheck('plan');
-    return <button type="button" onDrop={(e) => took(withinSize(e.dataTransfer.files))}>Drop here</button>;
+    const fitFiles = useFileCheck('plan');
+    return <button type="button" onDrop={(e) => took(fitFiles(e.dataTransfer.files))}>Drop here</button>;
   }
   render(<ToastProvider><Page /></ToastProvider>);
   const drop = (...files) => fireEvent.drop(screen.getByText('Drop here'), { dataTransfer: { files } });

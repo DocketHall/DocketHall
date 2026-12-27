@@ -20,7 +20,7 @@ import { publicFetch } from '../../../core/publicFetch.js';
 import { announce } from '../../../core/announce.js';
 import { todayIso } from '../../../core/api.js';
 import { validationError } from '../../../core/http.js';
-import { loadKnownContact, useLateContact, saveKnownContact } from '../../../core/contactPrefill.js';
+import { accountContact, useLateContact } from '../../../core/contactPrefill.js';
 import { coordinateErrors } from './coordinates.js';
 import { uploadEvidence } from '../EvidenceUpload.jsx';
 import type { FormEvent } from 'react';
@@ -36,7 +36,7 @@ const sendPublic = (body: object): Promise<Complaint> => publicFetch('/api/compl
  * `onFiled` is told of the complaint once it and its attachments are in; `send` files it.
  */
 export function useComplaintFiling(me: UserPayload | null | undefined, onFiled: (created: Complaint) => void, send = sendPublic) {
-  const initialContact = loadKnownContact(me);
+  const initialContact = accountContact(me);
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [isRealProperty, setIsRealProperty] = useState(true);
   const [complainantName, setComplainantName] = useState(() => initialContact.name);
@@ -49,7 +49,7 @@ export function useComplaintFiling(me: UserPayload | null | undefined, onFiled: 
     setComplainantEmail((typed) => typed || known.email);
     setComplainantPhone((typed) => typed || known.phone);
     setComplainantAddress((typed) => typed || known.address);
-  });
+  }, accountContact);
   const [subjectProperty, setSubjectProperty] = useState('');
   const [subjectPerson, setSubjectPerson] = useState('');
   const [ordinance, setOrdinance] = useState('');
@@ -119,14 +119,6 @@ export function useComplaintFiling(me: UserPayload | null | undefined, onFiled: 
       const error = validationError(wrong);
       setFormMsg({ text: error.message, isError: true, error });
       return;
-    }
-    if (!isAnonymous) {
-      saveKnownContact({
-        name: complainantName,
-        email: complainantEmail,
-        phone: complainantPhone,
-        address: complainantAddress,
-      });
     }
     setSubmitting(true);
     try {

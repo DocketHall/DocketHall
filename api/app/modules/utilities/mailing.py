@@ -244,7 +244,7 @@ def mail_utility_batch(
         if not enabled or not api_key:
             raise HTTPException(
                 status_code=400,
-                detail="Print & Mail integration is not enabled. Configure it under Admin -> Integrations.",
+                detail="Print & Mail integration is not enabled. An administrator can set it up under Email & Integrations.",
             )
         rows = conn.execute(
             sql.SQL(

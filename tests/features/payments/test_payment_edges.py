@@ -149,3 +149,11 @@ def test_an_oversized_mail_notice_is_refused(anon_client, monkeypatch):
 def test_a_payment_for_something_the_city_does_not_sell_is_not_listed_for_staff(admin_client, anon_client, monkeypatch, item_type, item_id):
     assert ok(_confirm(anon_client, monkeypatch, item_type, item_id, 10000))["paid"] is False
     assert ok(admin_client.get("/api/payments/unapplied")) == []
+
+
+def test_a_late_fee_of_nothing_is_refused(admin_client):
+    make_bill(admin_client, bill_type="citation", due_date="2020-01-01")
+    res = admin_client.post("/api/payments/bills/apply-late-fees", json={"bill_type": "citation", "flat_fee": "0"})
+    assert res.status_code == 400, res.text
+    assert res.json()["detail"][0]["msg"] == "Enter a late fee above zero"
+    ok(agree(admin_client, "POST", "/api/payments/bills/apply-late-fees", json={"bill_type": "citation", "flat_fee": "0", "percent_fee": 5}))

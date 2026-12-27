@@ -176,3 +176,18 @@ def test_every_list_of_permit_statuses_names_real_ones():
 
 def test_a_renewal_bill_is_found_by_its_number_in_one_place():
     assert files_with(APP, r"REN-LIC-") == {"modules/permits/renewal_bills.py"}
+
+
+def test_how_renewal_bill_numbers_begin_is_known_in_one_place():
+    assert files_with(APP, r"REN-(CTR|COMP)-") <= {"modules/permits/renewal_bills.py"}
+
+
+def test_starting_a_review_has_one_owner():
+    """In Progress on a step left the permit Submitted, while Request Review moved it."""
+    assert files_with(PERMITS, r"""== ["']submitted["']""") <= {"status_changes.py"}, "Use status_changes.review_started"
+
+
+def test_when_an_application_was_sent_in_has_one_owner():
+    """The page and the PDF showed when the draft was begun."""
+    assert files_with(APP, r"action = 'Submitted'") == {"modules/permits/loading.py"}, "Use loading.SUBMITTED_AT"
+    assert files_with(PERMITS, r"""["']Submitted( At)?["'],.*created_at""") == set()

@@ -119,7 +119,7 @@ def update_module_notifications(
             continue
         if not _EV_KEY_RE.match(ev_key):
             raise HTTPException(status_code=400, detail="Invalid notification event key")
-        clean_extra = parse_and_validate_email_list(rule.extra_emails, field_label="Extra notification emails")
+        clean_extra = parse_and_validate_email_list(rule.extra_emails, field_label="Additional Email Addresses")
         validated_rules[ev_key] = {
             "user_ids": sorted({int(uid) for uid in rule.user_ids})[:_MAX_NOTIFICATION_USER_IDS],
             "extra_emails": ", ".join(clean_extra),

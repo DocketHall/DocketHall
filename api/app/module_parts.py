@@ -512,8 +512,6 @@ class BellItems:
     """What waits for a person, under the bell, as notifications.py builds it."""
 
     waiting: Callable[[Bell], list[ActionItem]]
-    # How the keys of its items start, when that is not the module's id and "-".
-    keys: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, kw_only=True)

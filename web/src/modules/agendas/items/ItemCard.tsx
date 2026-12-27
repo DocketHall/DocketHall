@@ -25,7 +25,7 @@ import useItemUpload from './useItemUpload.js';
 import type { RefObject } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import type { Agenda, AgendaItem, AgendaSummary, TodoContext, UpdateAgenda } from '../types.js';
-import { useSizeCheck } from '../../../core/uploadKinds.js';
+import { useFileCheck } from '../../../core/uploadKinds.js';
 
 interface ItemCardProps {
   me?: UserPayload | null;
@@ -60,7 +60,7 @@ export default function ItemCard({
   const [fileDragOver, setFileDragOver] = useState(false);
   const [docOverId, setDocOverId] = useState<{ id: number; pos: string } | null>(null); // { id, pos }
   const cardRef = useRef<HTMLDivElement>(null);
-  const withinSize = useSizeCheck('agenda_file');
+  const fitFiles = useFileCheck('agenda_file');
   const upload = useItemUpload({ agenda, item, onAgendaUpdated });
   const { handleUploadFiles } = upload;
 
@@ -114,7 +114,7 @@ export default function ItemCard({
           e.preventDefault();
           e.stopPropagation();
           setFileDragOver(false);
-          await handleUploadFiles(withinSize(e.dataTransfer.files));
+          await handleUploadFiles(fitFiles(e.dataTransfer.files));
           return;
         }
         if (dragSectionRef.current !== null) return;

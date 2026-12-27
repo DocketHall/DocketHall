@@ -111,6 +111,8 @@ class UploadKind:
         return {
             "accept": ",".join(offered), "types": self._names(offered), "size": size,
             "max_bytes": self.max_bytes, "too_large": self.too_large,
+            # The server says of the last what to send instead.
+            "wrong_type": self.refusal, "not_offered": ",".join(self.not_offered),
             "smaller": smaller and {"accept": ",".join(smaller.exts), "max_bytes": smaller.max_bytes, "too_large": smaller.too_large},
         }
 

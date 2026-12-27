@@ -100,13 +100,13 @@ def test_every_file_box_has_a_kind_of_the_server():
             found = re.findall(r"""<File(?:Input|Button)\b(?:(?!/>|<File).)*?\bkind="(\w+)\"""", text, re.S)
             assert len(found) == len(re.findall(r"<File(?:Input|Button)\b", text)), f"{name}: name the kind of file"
             used.update(found)
-        used.update(re.findall(r"use(?:SizeCheck|UploadKind)\('(\w+)'\)", text))
+        used.update(re.findall(r"use(?:FileCheck|UploadKind)\('(\w+)'\)", text))
     assert used <= {name.lower() for name in KINDS}
 
 
-def test_dropped_files_are_held_to_the_same_size():
+def test_dropped_files_are_checked_like_the_others():
     drops = {name for name, text in _pages().items() if re.search(r"dataTransfer\??\.files", text)}
-    assert drops and all("useSizeCheck(" in _pages()[name] for name in drops), "Pass dropped files through useSizeCheck."
+    assert drops and all("useFileCheck(" in _pages()[name] for name in drops), "Pass dropped files through useFileCheck."
 
 
 def test_no_page_writes_a_size_limit():
@@ -137,6 +137,7 @@ def test_a_box_for_residents_leaves_out_what_the_server_cannot_clean():
     assert photo == {
         "accept": ".jpg,.jpeg,.png,.webp", "types": "JPG, PNG or WEBP", "size": "8 MB or smaller", "max_bytes": 8 * 1024 * 1024,
         "too_large": "The file must be 8 MB or smaller", "smaller": None,
+        "wrong_type": "Send a JPG, PNG, WEBP or HEIC file", "not_offered": ".heic",
     }
 
 
@@ -146,3 +147,8 @@ def test_the_code_import_box_says_both_limits(monkeypatch):
     assert box["size"] == "PDF 50 MB or smaller, ZIP 100 MB or smaller"
     assert (box["max_bytes"], box["too_large"]) == (100 * 1024 * 1024, "The file must be 100 MB or smaller")
     assert box["smaller"] == {"accept": ".pdf", "max_bytes": 50 * 1024 * 1024, "too_large": "The file must be 50 MB or smaller"}
+
+
+def test_a_box_lets_through_the_files_the_server_explains():
+    """The server says of these what to send instead, which is more use than "send a PDF"."""
+    assert file_types.kinds_for_the_browser()["complaint_evidence"]["not_offered"] == ".heic,.doc,.xls"

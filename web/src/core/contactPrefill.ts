@@ -74,7 +74,21 @@ export function isKnownContactOf(email: string | null | undefined) {
   return Boolean(str(email)) && sameEmail(readStored().email, email);
 }
 
-type ContactOwner = Parameters<typeof loadKnownContact>[0];
+interface Account {
+  email?: string; first_name?: string; last_name?: string; phone?: string; addresses?: SavedAddress[];
+}
+
+/**
+ * The details in the account of the person signed in. A form that may be sent without a name starts with these alone, and
+ * keeps nothing for the next form: a name typed for something else must not go along with a complaint unseen.
+ */
+export const accountContact = (me: Account | null | undefined) => ({
+  name: [str(me?.first_name), str(me?.last_name)].filter(Boolean).join(' '),
+  email: str(me?.email),
+  phone: str(me?.phone),
+  address: mailingAddressText(me),
+  organization: '',
+});
 
 /**
  * Load the contact details typed into earlier forms in this tab and merge with authenticated
@@ -82,29 +96,31 @@ type ContactOwner = Parameters<typeof loadKnownContact>[0];
  * only to a caller that passes `me`: until the server has said who is signed in, they may
  * belong to somebody who has left.
  */
-export function loadKnownContact(me: {
-  email?: string; first_name?: string; last_name?: string; phone?: string; addresses?: SavedAddress[];
-} | null = null) {
+export function loadKnownContact(me: Account | null = null) {
   const kept = readStored();
   store(kept);
   const stored: KnownContact = (!me && tabHasSignedInUser()) || otherPerson(me?.email, kept.email) ? {} : kept;
 
-  const fullName = [str(me?.first_name), str(me?.last_name)].filter(Boolean).join(' ');
+  const account = accountContact(me);
   return {
-    name: fullName || str(stored.name),
-    email: str(me?.email) || str(stored.email),
-    phone: str(me?.phone) || str(stored.phone),
-    address: mailingAddressText(me) || str(stored.address),
+    name: account.name || str(stored.name),
+    email: account.email || str(stored.email),
+    phone: account.phone || str(stored.phone),
+    address: account.address || str(stored.address),
     organization: str(stored.organization),
   };
 }
 
 /**
  * A form can be on screen before the server has said who is signed in. `fill` is given what is known about the person
- * as soon as that is told. It must leave what was typed as it is, as `fillBlanks` does.
+ * as soon as that is told. It must leave what was typed as it is, as `fillBlanks` does. `read`: `accountContact` for a form
+ * that started with it.
  */
-export function useLateContact(me: ContactOwner | undefined, fill: (known: ReturnType<typeof loadKnownContact>) => void) {
-  const fillNow = useEffectEvent(() => fill(loadKnownContact(me)));
+export function useLateContact(
+  me: Account | null | undefined, fill: (known: ReturnType<typeof loadKnownContact>) => void,
+  read: typeof loadKnownContact = loadKnownContact,
+) {
+  const fillNow = useEffectEvent(() => fill(read(me)));
   const email = me?.email;
   useEffect(() => { if (email) fillNow(); }, [email]);
 }

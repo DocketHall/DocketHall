@@ -73,7 +73,7 @@ def test_a_stored_credit_line_counts_as_money_off():
 
     # Staff cannot type one, but a bill may already hold one.
     lines = [{"label": "Fine", "amount": "$50.00"}, {"label": "Early payment", "amount": "-$10.00"}]
-    assert _charge_lines({"bill_type": "citation", "amount_due_cents": 4000, "line_items": lines, "dispute_status": ""}) == lines
+    assert _charge_lines({"bill_type": "citation", "amount_due_cents": 4000, "line_items": lines, "dispute_status": ""}, with_carried=False) == lines
 
 
 def test_lines_that_are_not_meant_to_add_up_are_left_alone(admin_client):

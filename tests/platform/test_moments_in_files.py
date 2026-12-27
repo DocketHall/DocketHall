@@ -41,6 +41,7 @@ def test_a_moment_that_nobody_put_in_city_time_is_refused():
 def test_the_permits_file_uses_the_clocks_in_the_city(admin_client, applicant_client):
     ok(admin_client.put("/api/branding", json={"city_timezone": "America/Chicago"}))
     permit = make_permit(admin_client, applicant_client)
-    sql("UPDATE permits SET created_at = %s, issued_at = NULL WHERE id = %s", _LATE, permit["id"])
+    sql("UPDATE permits SET issued_at = NULL WHERE id = %s", permit["id"])
+    sql("UPDATE permit_activity_log SET created_at = %s WHERE permit_id = %s", _LATE, permit["id"])
     [line] = csv.DictReader(io.StringIO(admin_client.get("/api/permits/export.csv").text))
-    assert (line["Created At"], line["Issued At"], line["Payment Status"]) == ("2026-12-24 19:30", "", "Unpaid")
+    assert (line["Submitted At"], line["Issued At"], line["Payment Status"]) == ("2026-12-24 19:30", "", "Unpaid")

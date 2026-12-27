@@ -98,3 +98,9 @@ def test_a_utility_charge_typed_by_staff(amount, answer):
     else:
         with pytest.raises(ValueError, match="amount"):
             LineItemOverrideIn(label="Hydrant", amount=amount)
+
+
+def test_an_amount_of_a_field_has_the_limit_of_every_entered_amount():
+    assert money.require_one_amount("$20,000,000") == "$20,000,000" and money.require_one_amount("") == ""
+    with pytest.raises(ValueError, match=r"Enter at most \$20,000,000.00"):
+        money.require_one_amount("$20,000,000.01")

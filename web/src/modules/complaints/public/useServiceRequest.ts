@@ -19,7 +19,7 @@ import { useEffect, useEffectEvent, useState } from 'react';
 import { publicFetch } from '../../../core/publicFetch.js';
 import { announce } from '../../../core/announce.js';
 import { validationError } from '../../../core/http.js';
-import { loadKnownContact, useLateContact, fillBlanks, saveKnownContact } from '../../../core/contactPrefill.js';
+import { accountContact, useLateContact, fillBlanks } from '../../../core/contactPrefill.js';
 import { useStatusLookup } from '../../../core/useStatusLookup.js';
 import { coordinateErrors } from './coordinates.js';
 import type { FormEvent } from 'react';
@@ -31,7 +31,7 @@ import type { ServiceRequestStatus, Thrown } from '../types.js';
  * @param linkedNumber The request that an emailed link names, whose status is looked up at once
  */
 export function useServiceRequest(me?: UserPayload | null, linkedNumber = '') {
-  const initialContact = loadKnownContact(me);
+  const initialContact = accountContact(me);
   const [woForm, setWoForm] = useState({
     category: 'Pothole / Street',
     location: '',
@@ -49,12 +49,13 @@ export function useServiceRequest(me?: UserPayload | null, linkedNumber = '') {
   const [woSubmitting, setWoSubmitting] = useState(false);
   const [woErr, setWoErr] = useState<unknown>(null);
 
-  useLateContact(me, ({ name, email }) => setWoForm((typed) => fillBlanks(typed, { reporter_name: name, reporter_email: email })));
+  useLateContact(me, ({ name, email }) => setWoForm((typed) => fillBlanks(typed, { reporter_name: name, reporter_email: email })), accountContact);
 
   async function submitRequest(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (woSubmitting) return;
     setWoErr(null);
+    setWoDone(null);
     const wrong = coordinateErrors(woForm.latitude, woForm.longitude);
     if (wrong.length) {
       setWoErr(validationError(wrong));
@@ -86,8 +87,7 @@ export function useServiceRequest(me?: UserPayload | null, linkedNumber = '') {
         setPhotoBox((n) => n + 1);
       }
       setWoDone({ ...done, photoError });
-      // Kept for the next request and the next form, and the number is ready to check.
-      saveKnownContact({ name: woForm.reporter_name, email: woForm.reporter_email });
+      // The number is ready to check.
       lookup.setNumber(done.work_order_number || '');
       lookup.setFound(null);
       setWoForm((f) => ({ ...f, category: 'Pothole / Street', location: '', description: '', latitude: '', longitude: '' }));
