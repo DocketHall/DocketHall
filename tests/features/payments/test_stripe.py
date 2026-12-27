@@ -585,7 +585,7 @@ class StripeTests(unittest.TestCase):
             changed = sr._mark_item_paid(conn, "permit", 1, "cs_test_123")
         self.assertTrue(changed)
         self.assertEqual(len(conn.inserted_payments), 1)
-        self.assertEqual(conn.inserted_payments[0], (1, 12500, "cs_test_123"))
+        self.assertEqual(conn.inserted_payments[0], (1, 12500, "cs_test_123", "stripe"))
 
     def test_mark_item_paid_rejects_underpayment_for_reservation_and_program_registration(self):
         from app.modules import register_builtin_modules

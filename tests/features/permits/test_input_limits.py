@@ -21,14 +21,14 @@ from tests.support.questions import agree
 
 
 @pytest.mark.parametrize(("path", "field", "limit"), [
-    ("/api/permits/public/lookup", "q", 120),
-    ("/api/records/public", "q", 120),
-    ("/api/records/requests", "q", 120),
+    ("/api/permits/public/lookup", "q", 200),
+    ("/api/records/public", "q", 200),
+    ("/api/records/requests", "q", 200),
     ("/api/records/requests/public-lookup", "request_number", 64),
-    ("/api/blog/public", "q", 120),
+    ("/api/blog/public", "q", 200),
     ("/api/blog/public", "category", 64),
-    ("/api/codification/public", "q", 120),
-    ("/api/complaints/public-log", "q", 120),
+    ("/api/codification/public", "q", 200),
+    ("/api/complaints/public-log", "q", 200),
     ("/api/complaints/public-lookup", "number", 64),
     ("/api/complaints/work-orders/public-lookup", "work_order_number", 64),
 ])

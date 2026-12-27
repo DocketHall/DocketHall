@@ -78,7 +78,7 @@ def test_a_rejected_key_is_said_plainly_and_card_payment_is_withdrawn(admin_clie
     assert saved() == ("Stripe rejected the secret key", False)
     assert offered(anon_client) is False
     [item] = key_items(admin_client)
-    assert (item["title"], item["route"]) == ("Stripe rejected the secret key", "#integrations")
+    assert (item["title"], item["route"]) == ("Stripe rejected the secret key", "#integrations/payments")
 
 
 def test_another_refusal_leaves_card_payment_offered(admin_client, anon_client, answers):
