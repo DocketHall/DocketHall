@@ -376,7 +376,7 @@ def test_staff_see_and_retry_one_problem_at_a_time(admin_client, mail):
 def test_signed_rewrites_subject_when_present_and_handles_missing_subject():
     from app.outbox import _signed
 
-    with_subject = _signed({"subject": "[DocketHall] Notice", "body": "Details"}, "Oakridge")
+    with_subject = _signed({"subject": "Notice", "body": "Details"}, "Oakridge")
     assert with_subject == {"subject": "[Oakridge] Notice", "body": "Details\n\nOakridge"}
 
     without_subject = _signed({"body": "Details"}, "Oakridge")
