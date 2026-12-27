@@ -147,7 +147,8 @@ test.describe('Money and records', () => {
 
     await page.getByLabel(/^Restore from Archive/).setInputFiles(archive);
     await page.getByRole('button', { name: 'Restore Archive' }).click();
-    const restored = page.waitForResponse((res) => res.url().endsWith('/api/backup/import'), { timeout: 90_000 });
+    // The first answer is the question.
+    const restored = page.waitForResponse((res) => res.url().endsWith('/api/backup/import') && res.status() !== 409, { timeout: 90_000 });
     await page.getByRole('dialog', { name: 'Replace everything with this archive?' })
       .getByRole('button', { name: 'Replace Everything' }).click();
     expect((await restored).status()).toBe(200);

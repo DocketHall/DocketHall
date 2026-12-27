@@ -7,6 +7,17 @@ const pages = (as, addresses) => addresses.map((url) => ({ id: url, url, as }));
 const records = (as, addresses) => addresses.map((url) => ({ id: as === 'staff' || as === 'public' ? url : `${as}: ${url}`, url, as, extra: true }));
 const dialog = (page) => page.getByRole('dialog').waitFor();
 
+/** Has the server ask before it saves automatic late fees. The question is made up, because no sample bill is overdue. */
+export const askAboutLateFees = (page) => page.route('**/api/payments/automation-settings', (route) => {
+  if (route.request().method() !== 'PUT') return route.fallback();
+  const question = {
+    key: 'charge_late_fees', seen: 'made up', title: 'Charge late fees automatically?', button: 'Save and charge late fees', danger: true,
+    because: ['The next daily run adds late fees of $45.00 in total to 3 overdue bills.', '2 emails will be sent.', 'A late fee cannot be taken off a bill on its own.'],
+    reason: '', min_reason: 8, max_reason: 1000,
+  };
+  return route.fulfill({ status: 409, json: { detail: question.title, question } });
+});
+
 export const STATES = [
   ...pages('public', [
     '/', '/code', '/blog', '/calendar', '/directory', '/agendas', '/permits', '/records', '/complaints', '/notices',
@@ -47,10 +58,9 @@ export const STATES = [
     },
   },
   {
-    // The answer is made up, because no sample bill is overdue.
     id: 'late-fee-warning', url: '/app/automatic-late-fees', as: 'staff',
     open: async (page) => {
-      await page.route('**/api/payments/automation-settings/preview', (route) => route.fulfill({ json: { dry_run: true, applied: 3, fee_total_cents: 4500, emails: 2 } }));
+      await askAboutLateFees(page);
       await page.getByLabel('Charge late fees automatically every day').check();
       await page.getByRole('button', { name: 'Save Late Fees' }).click();
       await dialog(page);

@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { attachErrorListeners } from '../fixtures/assertions.js';
-import { API_CSRF_HEADERS } from '../fixtures/auth.js';
+import { send } from '../fixtures/staffTasks.js';
 
 /**
  * Paying a citation online, from the lookup to the receipt. Stripe is the stand-in in fake-stripe/;
@@ -10,12 +10,6 @@ import { API_CSRF_HEADERS } from '../fixtures/auth.js';
 
 const STRIPE_URL = process.env.FAKE_STRIPE_URL;
 const WEBHOOK_SECRET = 'whsec_browser_tests';
-
-async function send(page, method, path, data) {
-  const res = await page.request[method](path, { data, headers: API_CSRF_HEADERS });
-  expect(res.ok(), `${method} ${path}: ${res.status()} ${await res.text()}`).toBe(true);
-  return res.json();
-}
 
 test.describe('Online checkout', () => {
   test.skip(!STRIPE_URL, 'Needs the stand-in for Stripe: see e2e/fake-stripe/start.sh');

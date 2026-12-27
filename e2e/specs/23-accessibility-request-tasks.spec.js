@@ -54,7 +54,7 @@ test('a resident asks for an accessible version and staff answer, by keyboard al
   await tabTo(staff, staff.getByRole('button', { name: `Start request ${number}`, exact: true }));
   await staff.keyboard.press('Enter');
   const result = staff.getByRole('status').filter({ hasText: `Request #${number} is now` });
-  await expect(result).toHaveText(`Request #${number} is now: In progress.`);
+  await expect(result).toHaveText(`Request #${number} is now: In Progress.`);
 
   // There is no web version of this document, so the note has to say where to get the copy.
   await tabTo(staff, staff.getByRole('textbox', { name: `Resolution note for request ${number}` }));
