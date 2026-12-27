@@ -17,7 +17,7 @@
 
 import pytest
 
-from tests.support.payments import account, days_ago, make_account, ok, sql, upload, upload_confirmed
+from tests.support.payments import account, days_ago, make_account, make_bill, ok, sql, upload, upload_confirmed
 from tests.support.questions import agree, question as asked
 
 BILLS = "/api/payments/bills"
@@ -127,7 +127,10 @@ def test_a_payment_above_the_statement_is_credit_on_the_next(admin_client, made)
     first = statement(admin_client, made, "100")
     url = f"{BILLS}/{first['id']}/record-payment"
     question = asked(admin_client.post(url, json={"payment_amount": "150"}))
-    assert "The rest becomes credit on the utility account." in question["because"]
+    says = f", and $50.00 of it becomes credit on utility account {made['account_number']}."
+    assert question["because"] == [f"A payment of $150.00 is more than the $100.00 still owed{says}"]
+    marked = asked(admin_client.patch(f"{BILLS}/{first['id']}", json={"payment_status": "paid", "amount_paid": "150"}))
+    assert marked["because"][0] == f"A payment of $150.00 is recorded{says}"
     paid = ok(agree(admin_client, "POST", url, json={"payment_amount": "150"}))
     assert f"$50.00 is now credit on account {made['account_number']}." in paid["told"]
     assert balance(made) == -50
@@ -142,8 +145,6 @@ def test_a_refund_takes_the_credit_back_first(admin_client, made):
 
 
 def test_a_bill_of_another_type_gives_no_credit(admin_client, made):
-    from tests.support.payments import make_bill
-
     bill = make_bill(admin_client, bill_type="misc", account_number=made["account_number"])
     url = f"{BILLS}/{bill['id']}/record-payment"
     assert not any("credit" in line for line in asked(admin_client.post(url, json={"payment_amount": "150"}))["because"])
@@ -196,10 +197,12 @@ def test_deleting_an_account_names_its_balance(admin_client, opening, says):
     assert because[1:-1] == ([says] if says else [])
 
 
-def test_certifying_leaves_the_rest_of_the_balance_on_the_open_statement(admin_client):
+@pytest.mark.parametrize("due", [-10, 0])
+def test_certifying_leaves_the_rest_of_the_balance_on_the_open_statement(admin_client, due):
     """An opening $50 is past due. $100 rolled over and $80 of the new statement are not."""
     made = make_account(admin_client, previous_balance=50, parcel_id="PAR-1")
-    old = statement(admin_client, made, "100", due=-10)
+    make_bill(admin_client, bill_type="misc", account_number=made["account_number"], due_date=days_ago(-30))  # on no utility account
+    old = statement(admin_client, made, "100", due=due)
     new = statement(admin_client, made, "80", due=-30)
     assert balance(made) == 230
     ok(agree(admin_client, "POST", "/api/utilities/tax-certification/certify?year=2030"))
@@ -296,6 +299,8 @@ def test_a_first_statement_is_waived_as_it_is(admin_client, made):
 
 def test_paying_exactly_what_is_owed_gives_no_credit(admin_client, made):
     first = statement(admin_client, made, "100")
+    because = asked(admin_client.patch(f"{BILLS}/{first['id']}", json={"payment_status": "paid"}))["because"]
+    assert because[0] == "A payment of $100.00 is recorded."
     assert "credit" not in ok(admin_client.post(f"{BILLS}/{first['id']}/record-payment", json={"payment_amount": "100"}))["told"]
 
 
@@ -347,7 +352,9 @@ def test_what_was_paid_on_a_later_statement_is_not_asked_for_again(admin_client,
     old, new = two
     third = statement(admin_client, made, "50")
     ok(agree(admin_client, "POST", f"{BILLS}/{third['id']}/record-payment", json={
-        "payment_amount": "150", "payment_method": "cash", "payment_ref": "R-7"}))
+        "payment_amount": "160", "payment_method": "cash", "payment_ref": "R-7"}))
+    ok(agree(admin_client, "POST", f"{BILLS}/{third['id']}/refund", json={"refund_amount": "10"}))  # by check
+    paid_on(admin_client, make_bill(admin_client), 20)  # by check, on a bill of somebody else
     sql("UPDATE bill_transactions SET created_at = '2026-03-01 18:00+00'")
     question = asked(admin_client.patch(f"{BILLS}/{third['id']}", json={"payment_status": "waived"}))
     assert question["because"][:2] == ["$50.00 will no longer be owed.", (
@@ -407,9 +414,12 @@ def test_a_credit_that_a_statement_used_comes_back(admin_client, undo):
 def test_an_overpayment_that_gave_no_credit_takes_none_back(admin_client, made, undo):
     """Before overpayments became credit, $150 on a bill of $100 left the balance at nothing."""
     first = statement(admin_client, made, "100")
-    paid_on(admin_client, first, 150)
+    paid_on(admin_client, first, 170)
     sql("UPDATE municipal_bills SET statement_meta = statement_meta - 'credit_given_cents'")
     sql("UPDATE utility_accounts SET previous_balance = 0 WHERE id = %s", made["id"])
+    if undo == "refund":
+        ok(agree(admin_client, "POST", f"{BILLS}/{first['id']}/refund", json={"refund_amount": "20"}))
+        assert balance(made) == 0  # nor does what is still paid beyond it become credit now
     url, body = f"{BILLS}/{first['id']}/{undo}", {"refund_amount": "50"} if undo == "refund" else None
     question = asked(admin_client.post(url, json=body))
     assert not any("credit" in line for line in question["because"])
@@ -417,9 +427,12 @@ def test_an_overpayment_that_gave_no_credit_takes_none_back(admin_client, made, 
     assert balance(made) == (0 if undo == "refund" else 100)
 
 
-def test_refunding_a_credit_that_was_used_says_what_the_account_owes(admin_client, made):
-    first = statement(admin_client, made, "100")
+def test_refunding_a_credit_that_was_used_says_what_the_account_owes(admin_client):
+    make_account(admin_client, previous_balance=7)  # another customer, whose balance is not read
+    made = make_account(admin_client)
+    other, first = make_bill(admin_client), statement(admin_client, made, "100")
     paid_on(admin_client, first, 150)
+    assert "credit_given_cents" not in meta(other) and meta(first)["credit_given_cents"] == 5000
     url, body, number = f"{BILLS}/{first['id']}/refund", {"refund_amount": "20"}, made["account_number"]
     gone = f"The $20.00 that was paid beyond it is no longer credit on account {number}."
     assert asked(admin_client.post(url, json=body))["because"][1] == gone
@@ -440,15 +453,16 @@ def test_a_payment_on_a_statement_for_nothing_is_all_credit(admin_client):
     bill = statement(admin_client, made, "80")
     ok(agree(admin_client, "POST", f"{BILLS}/{bill['id']}/reopen", reason="Wrong reading"))
     url = f"{BILLS}/{bill['id']}/record-payment"
-    assert "The rest becomes credit on the utility account." in asked(admin_client.post(url, json={"payment_amount": "15"}))["because"]
+    assert asked(admin_client.post(url, json={"payment_amount": "15"}))["because"] == [
+        f"A payment of $15.00 is more than the $0.00 still owed, and $15.00 of it becomes credit on utility account {made['account_number']}."]
     assert paid_on(admin_client, bill, 15)["payment_status"] == "paid"
     assert balance(made) == -35
 
 
-def test_an_overpayment_without_an_account_gives_no_credit(admin_client):
-    from tests.support.payments import make_bill
-
+def test_an_overpayment_without_an_account_gives_no_credit(admin_client, made):
     bill = make_bill(admin_client, bill_type="utility", account_number="NO-SUCH")
+    asking = asked(admin_client.post(f"{BILLS}/{bill['id']}/record-payment", json={"payment_amount": "150"}))
+    assert asking["because"] == ["A payment of $150.00 is more than the $100.00 still owed."]
     assert "credit" not in paid_on(admin_client, bill, 150)["told"]
     assert meta(bill).get("credit_given_cents", 0) == 0
 
@@ -487,6 +501,9 @@ def test_what_was_certified_is_named_on_the_statement_it_came_from(admin_client)
     assert (stored(second), stored(third), balance(made)) == (("paid", 0), ("waived", 8000), 0)
     assert lines(second) == ["Water", "Past-due balance certified to property taxes"]
     assert sql("SELECT SUM(amount_paid_cents) FROM municipal_bills")[0] == 7000
+    # What it carried itself went to the county, so nothing more comes back when it is cancelled too.
+    ok(agree(admin_client, "POST", f"{BILLS}/{second['id']}/refund", json={"refund_amount": "70", "cancel_debt": True}))
+    assert (stored(first)[0], stored(second), balance(made)) == ("certified_to_tax", ("refunded", 7000), 0)
 
 
 def test_a_payment_typed_on_a_statement_counts_for_the_oldest_debt(admin_client, made):
@@ -530,3 +547,70 @@ def test_a_statement_from_before_shows_older_debt_less_a_credit(admin_client, ma
     sql("UPDATE municipal_bills SET statement_meta = statement_meta - 'brought_forward' WHERE id = %s", third["id"])
     waived(admin_client, third)
     assert (stored(_new), stored(third), balance(made)) == (("unpaid", 18000), ("waived", 5000), 150)
+
+
+def test_a_statement_from_before_gives_back_all_the_credit_it_shows(admin_client):
+    made = make_account(admin_client, previous_balance=-100)
+    bill = statement(admin_client, made, "80")
+    sql("UPDATE municipal_bills SET statement_meta = statement_meta - 'brought_forward'")
+    ok(agree(admin_client, "POST", f"{BILLS}/{bill['id']}/reopen", reason="Wrong reading"))
+    ok(agree(admin_client, "DELETE", f"{BILLS}/{bill['id']}"))
+    assert balance(made) == -100
+
+
+def test_refunding_a_credit_beside_an_open_statement_says_only_that_it_is_gone(admin_client, made, two):
+    """$100 is open on the older one, and $50 too much is paid on the other. Nothing has used that credit."""
+    old, new = two
+    waived(admin_client, new)
+    ok(agree(admin_client, "POST", f"{BILLS}/{new['id']}/reopen", reason="Waived in error"))
+    paid_on(admin_client, new, 130)
+    assert (stored(old), balance(made)) == (("unpaid", 10000), 50)
+    because = asked(admin_client.post(f"{BILLS}/{new['id']}/refund", json={"refund_amount": "20"}))["because"]
+    assert because[1] == f"The $20.00 that was paid beyond it is no longer credit on account {made['account_number']}."
+
+
+@pytest.fixture()
+def beside(admin_client):
+    """$100 on a statement that is not due, and $50 that came onto the account after it and is on none."""
+    made = make_account(admin_client, parcel_id="PAR-1")
+    old = statement(admin_client, made, "100")
+    sql("UPDATE utility_accounts SET previous_balance = previous_balance + 50 WHERE id = %s", made["id"])
+    return made, old
+
+
+def test_certifying_debt_that_is_on_no_statement_leaves_the_older_statement_whole(admin_client, beside):
+    made, old = beside
+    new = statement(admin_client, made, "80")
+    ok(agree(admin_client, "POST", "/api/utilities/tax-certification/certify?year=2030"))
+    assert (stored(new), balance(made)) == (("unpaid", 18000), 180)
+    waived(admin_client, new)
+    assert (stored(old), lines(old), balance(made)) == (("unpaid", 10000), ["Water"], 100)
+
+
+def test_a_typed_payment_counts_first_for_debt_that_is_on_no_statement(admin_client, beside):
+    made, old = beside
+    new = ok(agree(admin_client, "POST", "/api/utilities/generate-bill", json={
+        "account_id": made["id"], "due_date": days_ago(-30), "payments": 70,
+        "line_items_override": [{"label": "Water", "amount": "80"}]}), 201)
+    assert new["amount_due"] == "$160.00"
+    waived(admin_client, new)
+    assert (stored(old), stored(new), balance(made)) == (("unpaid", 8000), ("waived", 8000), 80)
+
+
+def test_a_typed_payment_lowers_what_is_past_due_and_not_the_new_charges(admin_client):
+    made = make_account(admin_client, previous_balance=100, parcel_id="PAR-1")
+    new = ok(agree(admin_client, "POST", "/api/utilities/generate-bill", json={
+        "account_id": made["id"], "due_date": days_ago(-30), "payments": 30,
+        "line_items_override": [{"label": "Water", "amount": "80"}]}), 201)
+    ok(agree(admin_client, "POST", "/api/utilities/tax-certification/certify?year=2030"))
+    assert (new["amount_due"], stored(new), balance(made)) == ("$150.00", ("unpaid", 8000), 80)
+
+
+def test_the_report_dates_a_bill_paid_in_part_by_its_payment_and_not_by_a_refund(admin_client, made):
+    bill = statement(admin_client, made, "100")
+    paid_on(admin_client, bill, 50)
+    ok(agree(admin_client, "POST", f"{BILLS}/{bill['id']}/refund", json={"refund_amount": "10"}))
+    sql("UPDATE bill_transactions SET created_at = CASE kind WHEN 'payment' THEN '2026-03-01 18:00+00'::timestamptz ELSE '2026-04-01 18:00+00' END")
+    collected = [ok(admin_client.get("/api/payments/reconciliation", params={
+        "bill_type": "utility", "date_from": day, "date_to": day}))["summary"] for day in ("2026-03-01", "2026-04-01")]
+    assert ["$40.00" in str(found) for found in collected] == [True, False]

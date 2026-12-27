@@ -165,6 +165,8 @@ def test_a_payment_waits_for_the_permit_before_it_takes_the_bill(admin_client, r
 
     monkeypatch.setattr(stripe_api, "get_active_stripe_secrets", lambda: ("sk_test_1", WEBHOOK_SECRET, "usd"))
     pid, _reference, bill_id = renewal
+    make_bill(admin_client)
+    sql("UPDATE municipal_bills SET notes = 'now stored after the other one' WHERE id = %s", bill_id)
     url = f"/api/payments/bills/{bill_id}"
     pays = {
         "recorded": lambda: admin_client.post(f"{url}/record-payment", json={"payment_amount": "80"}),
@@ -180,3 +182,16 @@ def test_a_payment_waits_for_the_permit_before_it_takes_the_bill(admin_client, r
             conn.execute("SELECT 1 FROM municipal_bills WHERE id = %s FOR UPDATE NOWAIT", (bill_id,))
         ok(job.result(timeout=15))
     assert seen(admin_client, pid)["status"] == "issued"
+
+
+def test_a_payment_locks_only_the_renewal_that_waits_for_it(admin_client, applicant_client, renewal):
+    from app.db import pool
+    from app.payments.paid_bills import lock_before_payment
+
+    pid, _reference, bill_id = renewal
+    other = make_permit(admin_client, applicant_client)["id"]
+    with pool.connection() as conn, conn.transaction():
+        lock_before_payment(conn, bill_id)
+        with pool.connection() as second:
+            free = second.execute("SELECT id FROM permits WHERE id = ANY(%s) FOR UPDATE SKIP LOCKED", ([pid, other],)).fetchall()
+    assert [row["id"] for row in free] == [other]

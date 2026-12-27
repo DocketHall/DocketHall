@@ -169,7 +169,8 @@ def not_yet_due_cents(conn: Conn, account_numbers: Iterable[str], today: date) -
     """
     rows = conn.execute(
         f"SELECT {BILL_COLS} FROM municipal_bills "
-        "WHERE bill_type = 'utility' AND UPPER(account_number) = ANY(%s) "
+        "WHERE bill_type = 'utility' "
+        "AND UPPER(account_number) = ANY(%s) "  # harmless: the totals are kept by account, and the caller asks for its own
         "AND ((payment_status IN ('unpaid', 'partial') AND (COALESCE(due_date, '') = '' OR due_date >= %s)) "
         "OR (payment_status = 'rolled_over' AND due_date >= %s))",
         (sorted(n.upper() for n in account_numbers), today.isoformat(), today.isoformat()),
@@ -220,23 +221,22 @@ def certify_open_statements(conn: Conn, account_number: str, today: date, after_
 def _move_payment(conn: Conn, statement: Row, old: Row, cents: int) -> Row:
     """What was paid of an older statement on a later one counts on the older one, on the day and by the way it was paid."""
     for bill, kind, other in ((statement, "moved_out", old), (old, "moved_in", statement)):
-        conn.execute(
+        moved = returned_row(conn.execute(
             "INSERT INTO bill_transactions (bill_id, kind, amount_cents, payment_method, payment_ref, reason, recorded_by, created_at) "
             "SELECT %(bill)s, %(kind)s, %(cents)s, COALESCE(p.payment_method, ''), COALESCE(p.payment_ref, ''), %(reason)s, "
             "COALESCE(p.recorded_by, ''), COALESCE(p.created_at, now()) FROM (SELECT 1) one LEFT JOIN LATERAL ("
-            "SELECT * FROM bill_transactions WHERE bill_id = %(paid_on)s AND kind IN ('payment', 'moved_in') ORDER BY id DESC LIMIT 1) p ON TRUE",
+            "SELECT * FROM bill_transactions WHERE bill_id = %(paid_on)s AND kind IN ('payment', 'moved_in') ORDER BY id DESC LIMIT 1) p ON TRUE "
+            "RETURNING payment_method, payment_ref, created_at",
             {"bill": bill["id"], "kind": kind, "cents": cents, "paid_on": statement["id"],
              "reason": f"{'To' if kind == 'moved_out' else 'Paid on'} {other['reference_number']}"},
-        )
+        ))
     conn.execute(
         "UPDATE municipal_bills SET amount_paid_cents = amount_paid_cents - %s, updated_at = now() WHERE id = %s", (cents, statement["id"]),
     )
     return returned_row(conn.execute(
-        "UPDATE municipal_bills SET amount_paid_cents = COALESCE(amount_paid_cents, 0) + %s, payment_method = t.payment_method, "
-        "payment_ref = t.payment_ref, paid_at = t.created_at, updated_at = now() "
-        "FROM (SELECT payment_method, payment_ref, created_at FROM bill_transactions WHERE bill_id = %s ORDER BY id DESC LIMIT 1) t "
-        "WHERE id = %s RETURNING " + ", ".join(f"municipal_bills.{col}" for col in BILL_COLS.split(", ")),
-        (cents, old["id"], old["id"]),
+        "UPDATE municipal_bills SET amount_paid_cents = COALESCE(amount_paid_cents, 0) + %s, payment_method = %s, "
+        f"payment_ref = %s, paid_at = %s, updated_at = now() WHERE id = %s RETURNING {BILL_COLS}",
+        (cents, moved["payment_method"], moved["payment_ref"], moved["created_at"], old["id"]),
     ))
 
 
@@ -276,7 +276,8 @@ def give_back(conn: Conn, statement: Row, *, deleted: bool = False) -> tuple[Row
     if not (carried.debt or carried.credit or olds):
         return statement, ""
     on_none = carried.debt - sum(map(unpaid_cents, olds))
-    if on_none < 0:  # an older statement shows the debt less the credit that was beside it
+    # A statement from before shows the debt less the credit that was beside it.
+    if on_none < 0:  # harmless: at exactly nothing, nothing is added to either
         carried, on_none = carried._replace(debt=carried.debt - on_none, credit=carried.credit - on_none), 0
     off = 0 if deleted else carried.off + max(0, -_signed_own_cents(statement))
     typed_off = min(off, on_none)

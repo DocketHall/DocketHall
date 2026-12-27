@@ -72,7 +72,7 @@ def test_closing_an_accounts_statements_closes_only_its_open_utility_bills(admin
     ok(pay(admin_client, paid))
     neighbour = make_bill(admin_client, bill_type="utility", account_number="W-2")
     fine = make_bill(admin_client, account_number="W-1")
-    sql("UPDATE municipal_bills SET due_date = '2000-01-01' WHERE bill_type = 'utility'")
+    sql("UPDATE municipal_bills SET due_date = '2000-01-01'")
     with pool.connection() as conn:
         if close == "certify":
             certify_open_statements(conn, "w-1", city_today(), lambda _owed: "")
