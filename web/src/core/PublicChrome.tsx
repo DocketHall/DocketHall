@@ -85,7 +85,7 @@ export function PoweredByDocketHall() {
       href="https://www.dockethall.com"
       target="_blank"
       rel="noreferrer"
-      className="icon-label text-link"
+      className="icon-label text-link powered-by-pill"
     >
       <DocketHallLogo size={20} />
       <span>

@@ -151,13 +151,15 @@ describe('public entry page', () => {
     expect(calls.some(([p]) => p === '/api/email-verification/confirm')).toBe(false);
   });
 
-  it('opens on every service, so that none starts hidden', async () => {
+  it('opens on City Info by default with All Services last', async () => {
     modules = () => jsonResponse({ enabled: ['communications', 'permits'], features: {} });
     await openHome('/');
     const group = await screen.findByRole('group', { name: 'Filter city services by category' });
     const chips = [...group.querySelectorAll('button')].map((b) => b.textContent);
-    expect(chips[0]).toBe('All Services');
-    expect(screen.getByRole('button', { name: 'All Services' })).toHaveAttribute('aria-pressed', 'true');
+    expect(chips[0]).toBe('City Info');
+    expect(chips[chips.length - 1]).toBe('All Services');
+    expect(screen.getByRole('button', { name: 'City Info' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'All Services' }));
     expect(screen.getByRole('button', { name: 'Permits & Fees' })).toBeInTheDocument();
   });
 

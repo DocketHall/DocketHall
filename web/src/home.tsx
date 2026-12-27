@@ -265,7 +265,7 @@ function PublicHomePage() {
     [enabledModules, hiddenCards, switches, modulePages],
   );
 
-  const serviceCategory = pickedCategory ?? 'all';
+  const serviceCategory = pickedCategory ?? 'city_info';
 
   const canEditHomeText = hasPermission(me, ['settings.manage', 'pages.manage', 'blog.manage']);
 
