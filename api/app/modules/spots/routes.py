@@ -33,6 +33,7 @@ from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...confirm_pages import email_link_page
+from ...dates import shown_date
 from ...db import pool
 from ...field_errors import field_error
 from ...offers import PermitSales
@@ -181,20 +182,20 @@ def _confirm_link_invalid() -> HTMLResponse:
 
 
 @router.get("/public/confirm", response_class=HTMLResponse, dependencies=_PUBLIC)
-def confirm_order_page(token: str = Query(..., min_length=8, max_length=128)):
+def confirm_order_page(token: str = Query("", max_length=128)):
     order = buying.find_unconfirmed(token)
     if not order:
         return _confirm_link_invalid()
     return email_link_page(
         "Keep Your Spots",
-        f"Reserve {_spots_in(order)}, and pay ${order['total_cents'] / 100:.2f} {'online, ' if order['online_payment'] else ''}by check or in person?",
+        f"Reserve {_spots_in(order)}, and pay ${order['total_cents'] / 100:,.2f} {'online, ' if order['online_payment'] else ''}by check or in person?",
         action=buying.confirm_link(token.strip()),
         button="Keep My Spots",
     )
 
 
 @router.post("/public/confirm", response_class=HTMLResponse, dependencies=_PUBLIC)
-def confirm_order(token: str = Query(..., min_length=8, max_length=128)):
+def confirm_order(token: str = Query("", max_length=128)):
     require_not_demo_mode("Online reservations")
     try:
         order = buying.confirm(token)
@@ -204,11 +205,11 @@ def confirm_order(token: str = Query(..., min_length=8, max_length=128)):
         return _confirm_link_invalid()
     return email_link_page(
         "Spots Reserved",
-        f"{_spots_in(order)}. Pay ${order['total_cents'] / 100:.2f} by {order['pay_by']}, or the spots go back on sale. "
+        f"{_spots_in(order)}. Pay ${order['total_cents'] / 100:,.2f} by {shown_date(order['pay_by'])}, or the spots go back on sale. "
         f"Your reference number is {order['order_number']}."
         + (" We have also emailed you the payment link." if order["emails_payment_link"] else ""),
         link=order["payment_url"],
-        link_text=f"Pay ${order['total_cents'] / 100:.2f} Online",
+        link_text=f"Pay ${order['total_cents'] / 100:,.2f} Online",
     )
 
 
@@ -398,6 +399,6 @@ def cancel_booking(booking_id: int, body: CancelIn, user: dict = Depends(require
     result, refunded = staff_orders.cancel_booking(booking_id, body, user["username"])
     record_audit(
         user["username"], "spot_booking.cancelled", "spot_bookings", booking_id,
-        f"{result['order_number']}: refunded ${refunded / 100:.2f}" if refunded else result["order_number"],
+        f"{result['order_number']}: refunded ${refunded / 100:,.2f}" if refunded else result["order_number"],
     )
     return result

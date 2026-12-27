@@ -68,7 +68,7 @@ export default function SubscribersTab({ subscribers, loadError, showToast }: Su
                 <td>{s.topic_label}</td>
                 <td>
                   <span className={`badge ${s.is_active ? 'active' : 'disabled'}`}>
-                    {s.is_active ? 'Active' : 'Unsubscribed'}
+                    {s.is_active ? 'Active' : s.unsubscribed ? 'Unsubscribed' : 'Not confirmed'}
                   </span>
                 </td>
                 <td className="muted">{s.created_at ? formatDate(s.created_at) : '—'}</td>

@@ -227,13 +227,17 @@ def test_staff_open_the_packet_whatever_its_status(admin_client, anon_client, ap
     assert viewer.get("/api/records/requests").status_code == 403
 
 
-def test_new_foia_request_email_links_to_the_requests_tab(anon_client, monkeypatch):
+def test_new_foia_request_email_opens_that_request(anon_client, monkeypatch):
+    from app.db import pool
+
     links = []
     monkeypatch.setattr(
         "app.mail.send_notification_email", lambda *a, link_path="", **kw: links.append(link_path)
     )
     _foia(anon_client)
-    assert links == ["/app#records-repo/foia"]
+    with pool.connection() as conn:
+        newest = conn.execute("SELECT max(id) FROM public_records_requests").fetchone()[0]
+    assert links == [f"/app#records-repo/foia?edit=request-{newest}"]
 
 
 @pytest.mark.parametrize("new_url", ["", "https://example.com/other.pdf"])

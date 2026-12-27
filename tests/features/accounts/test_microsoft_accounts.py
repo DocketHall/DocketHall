@@ -481,3 +481,12 @@ def test_the_built_in_accounts_first_password_survives_a_microsoft_sign_in(linki
     linking.sign_in(anon_client, email="boss@example.com")
     assert signed_in_as(anon_client) == "admin"
     assert sql("SELECT password_hash FROM users WHERE username = 'admin'")[0] == before
+
+
+def test_confirming_in_another_tab_ends_on_a_page_that_says_to_go_back(anon_client):
+    from app.sso import _sanitize_next_url
+
+    url = "/api/auth/o365/confirmed"
+    assert _sanitize_next_url(url) == url
+    page = anon_client.get(url)
+    assert page.status_code == 200 and "select Continue" in page.text

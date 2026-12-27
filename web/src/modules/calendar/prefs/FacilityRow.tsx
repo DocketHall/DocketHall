@@ -106,6 +106,11 @@ export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee, loa
             className="btn sm"
             aria-label={fac.is_active ? `Hide facility ${fac.name}` : `Enable facility ${fac.name}`}
             onClick={async () => {
+              if (fac.is_active && !(await confirmAction({
+                title: `Hide "${fac.name}"?`,
+                message: 'Residents can no longer request it until you enable it again. Reservations already made stay.',
+                confirmLabel: 'Hide',
+              }))) return;
               await api(`/api/calendar/facilities/${fac.id}`, {
                 method: 'PATCH',
                 body: JSON.stringify({ is_active: !fac.is_active }),

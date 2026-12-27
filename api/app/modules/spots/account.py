@@ -43,7 +43,7 @@ def account_items(page: AccountPage) -> list[AccountItem]:
         starts, ends = r["starts_at"].astimezone(tz), r["ends_at"].astimezone(tz)
         detail = f"{r['spots']}. {_day(starts)} to {_day(ends)}. Reference {r['order_number']}."
         if r["status"] == "awaiting_payment":
-            detail += f" Pay ${r['total_cents'] / 100:.2f} by {_day(r['hold_expires_at'].astimezone(tz))}."
+            detail += f" Pay ${r['total_cents'] / 100:,.2f} by {_day(r['hold_expires_at'].astimezone(tz))}."
         elif r["status"] == "held":
             detail += f" To keep it, open the link we emailed you by {_time(r['hold_expires_at'].astimezone(tz))}."
         # The page closes with the season.

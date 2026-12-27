@@ -157,6 +157,25 @@ describe('City Code admin page', () => {
     expect(await screen.findByRole('heading', { level: 1, name: /City Code Editor/ })).toBeInTheDocument();
   });
 
+  it('asks before a chapter is hidden, but not before it is published', async () => {
+    routes.unshift(['GET', '/admin?q=', () => jsonResponse({ chapters: [chapters[0], { ...chapters[1], is_published: false }] })]);
+    render(<><ConfirmDialogHost /><CodificationAdminPage me={{ role: 'admin' }} /></>);
+    const hide = await screen.findByRole('button', { name: 'Hide chapter 1XX' });
+    const answer = async (button) => {
+      const dialog = within(await screen.findByRole('dialog', { name: 'Hide chapter "1XX — General"?' }));
+      fireEvent.click(dialog.getByRole('button', { name: button }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    };
+    fireEvent.click(hide);
+    await answer('Cancel');
+    expect(callsTo('PATCH', '/chapters/')).toHaveLength(0);
+    fireEvent.click(hide);
+    await answer('Hide');
+    await waitFor(() => expect(callsTo('PATCH', '/chapters/1').map((c) => JSON.parse(c.body))).toEqual([{ is_published: false }]));
+    fireEvent.click(screen.getByRole('button', { name: 'Publish chapter 2XX' }));
+    await waitFor(() => expect(callsTo('PATCH', '/chapters/2').map((c) => JSON.parse(c.body))).toEqual([{ is_published: true }]));
+  });
+
   it('splits a large bulk action into requests the server accepts', async () => {
     const many = Array.from({ length: 620 }, (_, i) => ({ ...SECTION, id: 1000 + i, section_number: `9.${i}` }));
     routes.unshift(['GET', '/admin?q=', () => jsonResponse({ chapters: [{ id: 9, code_prefix: '9XX', title: 'Big', sections: many }] })]);

@@ -22,7 +22,7 @@ import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import { validationError } from '../../core/http.js';
 import SpotAnswerFields from './SpotAnswerFields.jsx';
-import { formatCents } from './SpotDiagram.jsx';
+import { formatCents } from '../../core/money.js';
 import type { Dispatch, FormEvent, ReactNode, Ref, SetStateAction } from 'react';
 import type { SavedAddress } from '../../core/savedAddresses.js';
 import type { PublicSpotBooking, ShownSpotOrder, SpotDraft } from './types.js';

@@ -71,8 +71,17 @@ def test_a_link_sets_the_password_once_and_ends_every_session(link):
 
 def problem(token):
     answer = ok(browser().post("/api/password-reset/check", json={"token": token}))
-    assert list(answer) == ["problem"]  # nothing about whose link it is
+    # Nothing about whose link it is. Only a link that works says how long the password must be.
+    assert list(answer) == (["problem"] if answer["problem"] else ["problem", "min_length"])
     return answer["problem"]
+
+
+@pytest.mark.parametrize(("role", "length"), [("applicant", 8), ("admin_staff", 12), ("council_member", 12)])
+def test_a_link_says_how_long_the_password_must_be(link, role, length):
+    _, token = link(role)
+    assert ok(browser().post("/api/password-reset/check", json={"token": token})) == {"problem": "", "min_length": length}
+    assert use(token, "Zq7-" + "x" * (length - 5)).status_code == 400
+    ok(use(token, "Zq7-" + "x" * (length - 4)))
 
 
 GONE = "This password reset link has expired or no longer works."

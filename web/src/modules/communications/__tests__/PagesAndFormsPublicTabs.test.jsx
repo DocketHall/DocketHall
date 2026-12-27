@@ -43,6 +43,14 @@ describe('FormsPublicTab', () => {
   const poll = { id: 1, title: 'Park poll', form_kind: 'poll', allow_anonymous: true, show_poll_results: true, fields: [], poll_results: { total_votes: 1, tallies: { q1: { Yes: 1 } }, labels: { q1: 'Build a new park?' } } };
   const form = { id: 2, title: 'Records', form_kind: 'form', allow_anonymous: true, fields: [], description: '' };
 
+  it.each(['999', 'none'])('says that the form in the address was not found (%s)', async (id) => {
+    routes['/api/forms/public'] = reply([poll]);
+    const { rerender } = render(<FormsPublicTab initialItemId={id} />);
+    expect(await screen.findByText('That form was not found.')).toBeInTheDocument();
+    rerender(<FormsPublicTab initialItemId="1" />);
+    expect(screen.queryByText('That form was not found.')).toBeNull();
+  });
+
   it('names the question above each poll result', async () => {
     routes['/api/forms/public'] = reply([poll]);
     render(<FormsPublicTab initialItemId="1" />);

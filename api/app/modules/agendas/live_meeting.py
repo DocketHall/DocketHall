@@ -325,7 +325,7 @@ def _nothing_to_cancel():
 
 
 @router.get("/public/speaker-signups/cancel", response_class=HTMLResponse)
-def cancel_signup_page(token: str = Query(..., min_length=8, max_length=128)):
+def cancel_signup_page(token: str = Query("", max_length=128)):
     with pool.connection() as conn:
         found = _signup(conn, token)
     if not found:
@@ -339,7 +339,7 @@ def cancel_signup_page(token: str = Query(..., min_length=8, max_length=128)):
 
 
 @router.post("/public/speaker-signups/cancel", response_class=HTMLResponse)
-def cancel_signup(token: str = Query(..., min_length=8, max_length=128)):
+def cancel_signup(token: str = Query("", max_length=128)):
     require_not_demo_mode("Cancelling a speaker sign-up")
     with pool.connection() as conn, conn.transaction():
         found = _signup(conn, token, lock=True)

@@ -17,6 +17,7 @@
 
 import React, { useEffect, useState } from 'react';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
+import NotFoundNote from '../../../core/NotFoundNote.jsx';
 import LoadError from '../../../core/LoadError.jsx';
 import { useResultAnnouncement, countFound } from '../../../public/useResultAnnouncement.js';
 import { usePublicResource } from '../../../core/usePublicResource.js';
@@ -34,10 +35,20 @@ function searchLabel(resources: boolean, faqs: boolean) {
   return `Search ${kinds.length > 2 ? `${kinds.slice(0, -1).join(', ')}, or ${kinds.at(-1)}` : kinds.join(' or ')}`;
 }
 
+const PARTS = ['', 'all', 'contacts', 'boards', 'locations', 'faqs'];
+
+/** Which part is shown. The address may name one, or something the directory does not have. */
+function useLinkedPart(named: string, resources: boolean) {
+  const known = PARTS.includes(named) || (named === 'resources' && resources);
+  const linked = (known && named) || 'all';
+  const [subTab, setSubTab] = useState(linked);
+  useEffect(() => { setSubTab(linked); }, [linked]);
+  return { known, subTab, setSubTab };
+}
+
 export default function DirectoryPublicTab({ features = {}, initialItemId = '', onItemChange }: DirectoryPublicTabProps) {
   const [q, setQ] = useState('');
-  const [subTab, setSubTab] = useState(initialItemId || 'all');
-  useEffect(() => { setSubTab(initialItemId || 'all'); }, [initialItemId]);
+  const { known, subTab, setSubTab } = useLinkedPart(initialItemId, features.resources !== false);
   const [resourceCat, setResourceCat] = useState('');
 
   const params = new URLSearchParams();
@@ -60,6 +71,7 @@ export default function DirectoryPublicTab({ features = {}, initialItemId = '', 
   useResultAnnouncement(`${q}|${resourceCat}`, directory.loading ? null : countFound(entryCount, 'directory entry', 'directory entries'));
   return (
     <div className="stack-lg">
+      {!known && <NotFoundNote what="part of the directory" />}
       <div className="card">
         <div className="between wraps-head">
           <p className="muted flush">

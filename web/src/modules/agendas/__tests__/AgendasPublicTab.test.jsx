@@ -44,6 +44,13 @@ describe('public agendas', () => {
     expect(await screen.findByText('March Meeting')).toBeInTheDocument();
   });
 
+  it('tells an empty search from a city without agendas', async () => {
+    render(<AgendasPublicTab />);
+    await screen.findByText('March Meeting');
+    fireEvent.change(screen.getByLabelText('Search meetings'), { target: { value: 'zebra' } });
+    expect(await screen.findByText('No published agendas match your search.')).toBeInTheDocument();
+  });
+
   it('puts the next meeting first and keeps past ones closed', async () => {
     routes['/api/agendas/public'] = () => jsonResponse({ items: [
       row(3, 'Later Meeting', { meeting_date: '2099-05-01', upcoming: true }),

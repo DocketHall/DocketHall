@@ -28,6 +28,7 @@ import SentConfirmation from '../../../core/SentConfirmation.jsx';
 import type { ChangeEvent } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import { receiptNote } from '../../../core/receiptNote.js';
+import { useLinkedHeading } from '../../../core/useLinkedHeading.js';
 
 type Foia = ReturnType<typeof useFoiaRequest>;
 
@@ -92,12 +93,13 @@ function FoiaRequestForm({ foia, lawName }: { foia: Foia; lawName: string }) {
 
 /** Its own form, so that Enter in the number box checks the status. */
 function FoiaStatusLookup({ foia, me }: { foia: Foia; me?: UserPayload | null }) {
-  const { foiaLookupNum, setFoiaLookupNum, foiaLookupRes, foiaLookupErr, foiaLookupBusy, lookUpFoia } = foia;
+  const { foiaLookupNum, setFoiaLookupNum, foiaLookupRes, foiaLookupErr, foiaLookupBusy, lookUpFoia, linkedNumber } = foia;
+  const heading = useLinkedHeading(linkedNumber);
   const ready = foiaLookupRes?.fulfillment_filename && (foiaLookupRes.status === 'ready' || foiaLookupRes.status === 'fulfilled');
 
   return (
     <form className="form-stack divided" onSubmit={lookUpFoia} noValidate>
-      <h2 className="panel-title">Check on a request</h2>
+      <h2 className="panel-title" ref={heading} tabIndex={-1}>Check on a request</h2>
       <Field label="Track public records request number" hint="The number you were given, such as PRR-2026-0001-1A2B3C4D5E6F.">
         <input id="foia-track" name="request_number" autoComplete="off" spellCheck={false} maxLength={64} value={foiaLookupNum} onChange={(e) => setFoiaLookupNum(e.target.value)} />
       </Field>

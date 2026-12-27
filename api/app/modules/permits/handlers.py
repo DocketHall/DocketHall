@@ -305,7 +305,7 @@ def add_permit_fee_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     )
     return (
         {"ok": True, "permit_id": permit["id"], "permit_number": permit["permit_number"], "amount_cents": int(round(amount * 100))},
-        {"summary": f"Added ${amount:.2f} {etype} to {permit['permit_number']}", "route": "/app/permits-review"},
+        {"summary": f"Added ${amount:,.2f} {etype} to {permit['permit_number']}", "route": "/app/permits-review"},
     )
 
 

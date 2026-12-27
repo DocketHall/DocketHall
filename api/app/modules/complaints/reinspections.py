@@ -105,6 +105,9 @@ def add_visit(complaint_id: int, body: ReinspectionIn, user: dict) -> dict:
         dates = queries.lock_dates(conn, complaint_id)
         if not dates:
             raise HTTPException(status_code=404, detail="Complaint not found")
+        closed = dates["status"] in ("resolved", "dismissed")
+        if closed and outcome in ("scheduled", "extended"):
+            raise HTTPException(status_code=409, detail="This case is closed. Reopen it to plan a visit or move its deadline.")
         if outcome == "extended":
             visit_date = _check_extension(visit_date, today, dates["nov_compliance_deadline"], dates["reinspection_date"])
         elif outcome != "scheduled":
@@ -114,7 +117,9 @@ def add_visit(complaint_id: int, body: ReinspectionIn, user: dict) -> dict:
             conn, complaint_id, inspect_date=visit_date, inspector=body.inspector.strip() or user["username"],
             outcome=outcome, notes=body.notes.strip(),
         )
-        _move_case_on(conn, complaint_id, outcome, visit_date, resolve=body.resolve_if_compliant)
+        # The result of a visit is kept with a closed case, which stays as it ended.
+        if not closed:
+            _move_case_on(conn, complaint_id, outcome, visit_date, resolve=body.resolve_if_compliant)
         queries.add_activity(
             conn, complaint_id, "reinspection", user["username"], f"Reinspection ({in_words(visit_date)}): {outcome.replace('_', ' ')}"
         )

@@ -17,7 +17,7 @@
 
 import React from 'react';
 import SpotPicker from './SpotPicker.jsx';
-import { formatCents } from './SpotDiagram.jsx';
+import { formatCents } from '../../core/money.js';
 import ResidentsOnlyNote from './ResidentsOnlyNote.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';

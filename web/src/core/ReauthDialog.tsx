@@ -14,6 +14,60 @@ import BusyButton from './BusyButton.jsx';
  * Mounted once at app root. Sensitive endpoints refuse sessions whose password was not
  * confirmed recently; `api()` opens this dialog on that refusal and retries on success.
  */
+const CONFIRM_IN_NEW_TAB = `/api/auth/o365/reauth?next=${encodeURIComponent('/api/auth/o365/confirmed')}`;
+
+async function signedInAs(): Promise<string> {
+  const r = await fetch('/api/me', { credentials: 'same-origin' });
+  const user = r.ok ? await r.json() as { username?: string } : null;
+  return user?.username || '';
+}
+
+/** Confirming in another tab leaves the page as it is, with everything typed on it. */
+function MicrosoftConfirm({ onConfirmed }: { onConfirmed: () => void }) {
+  const [account, setAccount] = useState<Promise<string> | null>(null);
+  const [problem, setProblem] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function goOn() {
+    setBusy(true);
+    setProblem('');
+    try {
+      const [before, now] = await Promise.all([account, signedInAs()]);
+      if (now && now === before) onConfirmed();
+      else setProblem(now ? `You are now signed in as ${now}, not ${before}. Sign in to your own account first.` : 'You are no longer signed in.');
+    } catch {
+      setProblem('Unable to reach the server.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div>
+      <p className="muted">
+        Sign in with Microsoft?{' '}
+        <a
+          href={CONFIRM_IN_NEW_TAB}
+          target="_blank"
+          rel="noopener"
+          onClick={() => {
+            const asked = signedInAs();
+            asked.catch(() => {}); // told when they continue
+            setAccount(asked);
+          }}
+        >
+          Confirm with Microsoft 365 (opens in new tab)
+        </a>
+      </p>
+      <div role="status">
+        {account && <p>When Microsoft 365 has confirmed you in the other tab, come back here and select Continue.</p>}
+      </div>
+      {problem && <div className="error-msg" role="alert">{problem}</div>}
+      {account && <BusyButton className="btn" busy={busy} onClick={goOn}>Continue</BusyButton>}
+    </div>
+  );
+}
+
 export default function ReauthDialogHost() {
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState('');
@@ -83,8 +137,6 @@ export default function ReauthDialogHost() {
     }
   };
 
-  const next = `${location.pathname}${location.search}`;
-
   return (
     <ModalDialog
       className="modal-backdrop cor-reauth-backdrop"
@@ -128,11 +180,7 @@ export default function ReauthDialogHost() {
           </div>
         </form>
         {ssoEnabled && (
-          <p className="muted flush-bottom">
-            Sign in with Microsoft?{' '}
-            <a href={`/api/auth/o365/reauth?next=${encodeURIComponent(next)}`}>Confirm with Microsoft 365</a>
-            {' '}(this reloads the page, so save other work first).
-          </p>
+          <MicrosoftConfirm onConfirmed={() => finish(true)} />
         )}
       </div>
     </ModalDialog>

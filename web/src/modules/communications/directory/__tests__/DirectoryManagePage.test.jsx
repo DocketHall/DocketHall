@@ -76,6 +76,16 @@ describe('editing', () => {
     await waitFor(() => expect(calls('DELETE')).toHaveLength(1));
   });
 
+  it('asks for the member of a new seat, or for the seat when it is vacant', async () => {
+    show('boards');
+    fireEvent.click(await screen.findByRole('button', { name: '+ Add Board Member' }));
+    expect(screen.getByLabelText('Member Name (required)')).toBeRequired();
+    expect(screen.getByLabelText('Seat / Role')).not.toBeRequired();
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Vacant Seat/ }));
+    expect(screen.getByLabelText('Member Name')).not.toBeRequired();
+    expect(screen.getByLabelText('Seat / Role (required)')).toBeRequired();
+  });
+
   it('still shows the other lists when one cannot be loaded', async () => {
     failing = 'contacts';
     show('contacts');

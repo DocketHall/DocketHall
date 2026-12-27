@@ -111,3 +111,29 @@ def test_asking_again_starts_the_time_to_confirm_again(anon_client):
     sql("UPDATE public_subscriptions SET created_at = now() - interval '47 hours', is_active = TRUE")
     sign_up(anon_client)
     assert sql(age) == (False,)
+
+
+def standing(client):
+    [row] = ok(client.get("/api/subscriptions"))["subscribers"]
+    return row["is_active"], row["unsubscribed"]
+
+
+def test_staff_can_tell_who_unsubscribed_from_who_never_confirmed(admin_client, anon_client):
+    sign_up(anon_client)
+    assert standing(admin_client) == (False, False)
+    sql("UPDATE public_subscriptions SET is_active = TRUE")
+    token = sql("SELECT token FROM public_subscriptions")[0]
+    assert anon_client.post("/api/subscriptions/unsubscribe", params={"token": token}).status_code == 200
+    assert standing(admin_client) == (False, True)
+    sign_up(anon_client)
+    assert standing(admin_client) == (False, False)
+
+
+def test_an_unsubscribe_link_stops_only_its_own_subscription(anon_client):
+    for topic, email in (("notices", "pat@example.com"), ("agendas", "pat@example.com"), ("notices", "lee@example.com")):
+        subscribe(topic, email)
+    sql("UPDATE public_subscriptions SET is_active = TRUE")
+    token = sql("SELECT token FROM public_subscriptions WHERE email = 'pat@example.com' AND topic = 'notices'")[0]
+    assert anon_client.post("/api/subscriptions/unsubscribe", params={"token": token}).status_code == 200
+    left = "SELECT array_agg(topic || ' ' || email ORDER BY topic, email) FROM public_subscriptions WHERE is_active AND unsubscribed_at IS NULL"
+    assert sql(left)[0] == ["agendas pat@example.com", "notices lee@example.com"]

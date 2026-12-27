@@ -37,6 +37,9 @@ def test_the_template_uses_dates_that_the_import_accepts(admin_client):
     ("cur_read", "Infinity", "Invalid numeric value"),
     ("payments", "1e12", "Invalid numeric value"),
     ("payments", "20", "cannot be negative"),
+    ("payments", "12.O0", 'Invalid payments "12.O0"; expected a number'),
+    ("cur_read", "1O5400", 'Invalid cur_read "1O5400"; expected a number'),
+    ("total_consumption", "x" * 41, f'Invalid total_consumption "{"x" * 40}"; expected a number'),
 ])
 def test_a_bad_row_is_reported_and_the_others_are_saved(admin_client, column, value, reason):
     data = ok(upload(admin_client, URL, f'account_number,customer_name,{column}\nBAD-1,Pat,"{value}"\nGOOD-1,Pat,\n'), 201)

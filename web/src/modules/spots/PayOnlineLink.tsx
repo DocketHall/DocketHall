@@ -17,7 +17,7 @@
 
 
 import React from 'react';
-import { formatCents } from './SpotDiagram.jsx';
+import { formatCents } from '../../core/money.js';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import type { PublicSpotOrder } from './types.js';
 

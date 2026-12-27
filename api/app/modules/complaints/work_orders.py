@@ -147,7 +147,7 @@ def add_public_request(body: PublicWorkOrderIn, request: Request) -> dict:
                 "complaints_work_order",
                 f"[DocketHall] New 311 Request: {wo['work_order_number']}",
                 f"Category: {wo['category']}\nLocation: {wo['location']}{pin}\nDescription: {wo['description']}",
-                link_path="/app#complaints-manage/work_orders",
+                link_path=f"/app#complaints-manage/work_orders?edit=order-{wo['id']}",
                 conn=conn,
             )
         number = wo["work_order_number"]
@@ -158,7 +158,7 @@ def add_public_request(body: PublicWorkOrderIn, request: Request) -> dict:
             f"Hello,\n\nThe city received your service request. Its number is {number}.\n\n"
             "To check on it, enter that number under Track 311 Work Order # on the city's website. "
             "We email you when work starts, when it is done, or if it is cancelled.",
-            "/#complaints",
+            f"/#complaints/{number}",
             purpose="service_request",
         )
     if held:
@@ -230,7 +230,7 @@ def _tell_reporter(conn: Conn, row: Row) -> None:
         [row["reporter_email"]],
         f"[DocketHall] 311 Request {row['work_order_number']} — {headline}",
         f"Hello,\n\n{text}\n\nTo see its details, enter that number under Track 311 Work Order # on the city's website.",
-        link_path="/#complaints",
+        link_path=f"/#complaints/{row['work_order_number']}",
         conn=conn,
     )
 

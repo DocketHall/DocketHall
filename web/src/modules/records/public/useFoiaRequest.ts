@@ -48,6 +48,8 @@ export function useFoiaRequest(me?: UserPayload | null) {
   // Set before the confirmation opens, when a second press must do nothing yet.
   const sendingRef = useRef(false);
   const [foiaLookupNum, setFoiaLookupNum] = useState('');
+  // The request that an emailed link names.
+  const [linkedNumber, setLinkedNumber] = useState('');
   const [foiaLookupRes, setFoiaLookupRes] = useState<RecordsRequestStatus | null>(null);
   const [foiaLookupErr, setFoiaLookupErr] = useState<unknown>(null);
   const [foiaLookupBusy, setFoiaLookupBusy] = useState(false);
@@ -95,6 +97,7 @@ export function useFoiaRequest(me?: UserPayload | null) {
   }
 
   function openRequest(number: string) {
+    setLinkedNumber(number);
     setFoiaLookupNum(number);
     lookUpFoia(undefined, number);
   }
@@ -128,6 +131,6 @@ export function useFoiaRequest(me?: UserPayload | null) {
 
   return {
     foiaForm, setFoiaForm, foiaResult, foiaErr, foiaSubmitting, submitFoia,
-    foiaLookupNum, setFoiaLookupNum, foiaLookupRes, foiaLookupErr, foiaLookupBusy, lookUpFoia, openRequest,
+    foiaLookupNum, setFoiaLookupNum, foiaLookupRes, foiaLookupErr, foiaLookupBusy, lookUpFoia, openRequest, linkedNumber,
   };
 }

@@ -167,6 +167,7 @@ test.describe('Whole tasks by clicking', () => {
 
     await button(staff, `More actions for post ${title}`).click();
     await staff.getByRole('menuitem', { name: `Unpublish post ${title}`, exact: true }).click();
+    await staff.getByRole('dialog', { name: `Unpublish "${title}"?` }).getByRole('button', { name: 'Unpublish', exact: true }).click();
     // The row is drawn again once the post is saved; its menu then offers the opposite action.
     await expect(staff.getByRole('row').filter({ hasText: title }).getByText('Published', { exact: true })).toHaveCount(0);
     await button(staff, `More actions for post ${title}`).click();

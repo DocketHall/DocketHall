@@ -19,6 +19,7 @@ import { useRef, useState } from 'react';
 import { useToast } from '../../core/toast.jsx';
 import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
 import { useFeature } from '../../core/features.js';
+import { useEditAddress } from '../../core/useEditAddress.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { editedFields } from '../../core/recordForm.js';
 import { guardNavigation, useUnsavedChanges } from '../../core/unsavedChanges.js';
@@ -27,6 +28,7 @@ import AssetsManageTab from './AssetsManageTab.jsx';
 import { OralIntakeTab, ReinspectionQueueTab, WorkOrdersTab } from './ComplaintsSecondaryTabs.jsx';
 import CaseDetail from './manage/CaseDetail.jsx';
 import { ManageHeading, ManageTabs } from './manage/ManageHeader.jsx';
+import { orderToEdit } from './manage/caseForms.js';
 import QueueList from './manage/QueueList.jsx';
 import { QueueFilters, QueueStats } from './manage/QueueSummary.jsx';
 import WorkOrderDialog from './manage/WorkOrderDialog.jsx';
@@ -44,6 +46,15 @@ import { useOralIntake } from './manage/useOralIntake.js';
 import type { UserPayload } from '../../core/types.js';
 import type { EditingWorkOrder } from './manage/WorkOrderDialog.jsx';
 import type { Complaint, WorkOrder } from './types.js';
+
+/** The work order in the dialog. The email about a new request leads to ?edit=order-<id>. */
+function useEditedOrder(rows: WorkOrder[]) {
+  const [editing, setEditing] = useState<EditingWorkOrder | null>(null);
+  useEditAddress('order', {
+    rows, editingId: editing?.id, open: (wo) => setEditing(orderToEdit(wo)), close: () => setEditing(null),
+  });
+  return [editing, setEditing] as const;
+}
 
 export default function ComplaintsManagePage({ me, initialId = null, initialTab = '' }: { me?: UserPayload | null; initialId?: number | null; initialTab?: string }) {
   const showToast = useToast();
@@ -66,7 +77,6 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
       resetCaseDrafts();
     },
   });
-  const [editingWo, setEditingWo] = useState<EditingWorkOrder | null>(null);
   const [savingWo, setSavingWo] = useState(false);
   const detailHeadingRef = useViewFocus(selected?.id);
   const pageHeadingRef = useRef<HTMLHeadingElement | null>(null);
@@ -78,6 +88,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
   const items: Complaint[] = queue.items;
   const woList: WorkOrder[] = workOrders.items;
   const setWoList = workOrders.setItems;
+  const [editingWo, setEditingWo] = useEditedOrder(woList);
 
   useCaseRefresh({ items, applyCase, loadAll, selectedIdRef });
   const { codeSections, codeSectionsFailed } = useCodeSections();

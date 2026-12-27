@@ -18,12 +18,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../core/api.js';
 import { amountToCents, centsToAmount, remainingCents } from '../../core/billPayments.js';
+import { formatCents } from '../../core/money.js';
 import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import CitationHearingQueue from './CitationHearingQueue.jsx';
+import { useEditAddress } from '../../core/useEditAddress.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import CitationHearingReview from './CitationHearingReview.jsx';
 import type { CitationBill, Thrown } from './types.js';
@@ -103,11 +105,14 @@ export default function CitationsContestsTab() {
     setAdjustedAmount(centsToAmount(amountToCents(c.amount_due)));
   }
 
+  // The email about a contest leads to ?edit=contest-<id>.
+  useEditAddress('contest', { rows: citations, editingId: reviewing?.id, open: openReview, close: () => setReviewing(null) });
+
   async function resolveContest(outcome: CitationBill['dispute_status']) {
     if (!reviewing) return;
     if (outcome === 'dismissed' && !(await confirmAction({
       title: `Dismiss citation ${reviewing.reference_number}?`,
-      message: `The $${centsToAmount(remainingCents(reviewing))} still owed will be waived. The decision and your notes are emailed to the resident, if there is an address.`,
+      message: `The ${formatCents(remainingCents(reviewing))} still owed will be waived. The decision and your notes are emailed to the resident, if there is an address.`,
       confirmLabel: 'Dismiss and waive',
       danger: true,
     }))) return;

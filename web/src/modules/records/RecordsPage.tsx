@@ -22,6 +22,7 @@ import { api, hasPermission } from '../../core/api.js';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
+import { useEditAddress } from '../../core/useEditAddress.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { editedFields } from '../../core/recordForm.js';
 import { guardNavigation, useUnsavedChanges } from '../../core/unsavedChanges.js';
@@ -37,7 +38,7 @@ import { useRecordActions } from './useRecordActions.js';
 import { useRecordLists } from './useRecordLists.js';
 import { useSelectedRecord } from './useSelectedRecord.js';
 import {
-  EMPTY_FORM, PUBLISH_WITHOUT_FILE, RECORDS_NOTIFICATION_EVENTS, RECORDS_TABS, recordToForm, renewalDays, CategoriesContext,
+  EMPTY_FORM, PUBLISH_WITHOUT_FILE, RECORDS_NOTIFICATION_EVENTS, RECORDS_TABS, recordToForm, renewalDays, requestToEdit, CategoriesContext,
 } from './recordFields.js';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../core/types.js';
@@ -73,6 +74,11 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
   const items: RepositoryRecord[] = list.items;
   const foiaItems: FoiaRequest[] = lists.foiaItems;
   const setFoiaItems = lists.setFoiaItems;
+  // The email about a new request leads to ?edit=request-<id>.
+  useEditAddress('request', {
+    rows: foiaItems, editingId: editingFoia?.id,
+    open: (fr) => setEditingFoia(requestToEdit(fr)), close: () => setEditingFoia(null),
+  });
 
   useEffect(() => {
     const fresh = items.find((x) => x.id === selectedIdRef.current);

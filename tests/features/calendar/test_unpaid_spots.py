@@ -293,7 +293,10 @@ def test_a_buyer_opens_the_emailed_link_before_spots_are_kept_for_days(anon_clie
     assert done.status_code == 200 and order["order_number"] in done.text
     kept = ok(anon_client.get(f"{ORDERS}/{order['order_number']}"))
     assert (kept["status"], kept["needs_email_confirmation"], bool(kept["pay_by"])) == ("awaiting_payment", False, True)
-    assert mail()[-1][1].startswith("[DocketHall] Pay by ")
+    subject = mail()[-1][1]
+    assert subject.startswith("[DocketHall] Pay by ")
+    pay_by = subject.removeprefix("[DocketHall] Pay by ").split(" to keep")[0]
+    assert f"by {pay_by}, or the spots" in done.text, "the page and the email give the date in the same words"
     assert anon_client.post(link_in(message)).status_code == 404
 
 

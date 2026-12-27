@@ -124,7 +124,7 @@ def _flag(conn: Conn, kind: str, session: dict, stripe_id: str, amount_cents: in
         what = {"dispute": "disputed with the card company", "refund": "refunded in Stripe", "refund_failed": "refund failed"}[kind]
         record_audit(
             "stripe", f"payment.{kind}_reported", item_type, str(item_id),
-            f"${amount_cents / 100:.2f} {what} ({stripe_id})", conn=conn,
+            f"${amount_cents / 100:,.2f} {what} ({stripe_id})", conn=conn,
         )
 
 

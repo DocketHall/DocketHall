@@ -35,13 +35,20 @@ describe('contested citations', () => {
 
   it('shows the fine and sends an adjusted amount only when it changed', async () => {
     render(<CitationsContestsTab />);
-    expect(await screen.findByText('$1050.00')).toBeInTheDocument();
+    expect(await screen.findByText('$1,050.00')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Review/ }));
     expect(screen.getByLabelText(/Adjusted Fine Amount/)).toHaveValue(1050);
     fireEvent.click(screen.getByRole('button', { name: 'Uphold Citation' }));
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/api/payments/bills/1', {
       method: 'PATCH', body: JSON.stringify({ dispute_status: 'upheld', dispute_notes: '' }),
     }));
+  });
+
+  it('opens the contest that an email links to', async () => {
+    window.history.replaceState(null, '', '/app/citations-manage/contests?edit=contest-1');
+    render(<CitationsContestsTab />);
+    expect(await screen.findByRole('button', { name: 'Uphold Citation' })).toBeInTheDocument();
+    window.history.replaceState(null, '', '/');
   });
 
   it('does not record the resident\u2019s reason as the city\u2019s decision', async () => {

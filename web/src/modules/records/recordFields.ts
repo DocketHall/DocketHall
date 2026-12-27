@@ -16,7 +16,7 @@
  */
 
 import { createContext } from 'react';
-import type { RepositoryRecord } from './types.js';
+import type { EditingFoia, FoiaRequest, RepositoryRecord } from './types.js';
 
 export interface RecordForm {
   doc_number: string;
@@ -60,6 +60,16 @@ export const CATEGORIES = [
 export const withCategories = (used: string[]) => [...CATEGORIES, ...used.filter((c) => c && !CATEGORIES.includes(c))];
 
 export const CategoriesContext = createContext<string[]>(CATEGORIES);
+
+/** What the dialog for a records request opens with. */
+export const requestToEdit = (fr: FoiaRequest): EditingFoia => ({
+  id: fr.id,
+  request_number: fr.request_number,
+  assigned_to: fr.assigned_to || '',
+  due_date: fr.due_date || '',
+  fee_estimate: fr.fee_estimate || '',
+  response_notes: fr.response_notes || '',
+});
 
 export const STATUSES = ['active', 'pending', 'expired', 'archived', 'superseded'];
 

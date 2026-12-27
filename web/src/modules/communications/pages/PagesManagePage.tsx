@@ -19,6 +19,7 @@ import React, { useCallback, useEffect, useRef, useState, type FormEvent } from 
 import { api } from '../../../core/api.js';
 import { changedFields, formPayload } from '../../../core/formFields.js';
 import { scrollBehavior, handleTabListKeyDown } from '../../../core/a11y.js';
+import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import { useUrlTab } from '../../../core/useUrlTab.js';
 import { useEditAddress } from '../../../core/useEditAddress.js';
@@ -173,6 +174,11 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
             className="btn sm"
             busy={busy}
             onClick={async () => {
+              if (!(await confirmAction({
+                title: 'Add the legal and accessibility pages?',
+                message: 'This adds a hidden draft of each one that you do not have yet. Pages you already have stay as they are.',
+                confirmLabel: 'Add Drafts',
+              }))) return;
               setBusy(true);
               try {
                 const res = await api('/api/pages/seed-legal-templates', { method: 'POST' });

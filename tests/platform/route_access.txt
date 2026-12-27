@@ -23,6 +23,7 @@ POST /api/agendas/public/speaker-signups/cancel
 POST /api/ai/public/command/stream
 GET /api/ai/public/status
 GET /api/auth/o365/callback
+GET /api/auth/o365/confirmed
 GET /api/auth/o365/login
 GET /api/auth/sso-providers
 GET /api/blog/public
@@ -559,7 +560,6 @@ POST /api/payments/automation-settings/preview
 [any of: billing.manage, utilities.manage]
 POST /api/payments/bills
 POST /api/payments/bills/apply-late-fees
-POST /api/payments/bills/import-csv
 GET /api/utilities/accounts
 POST /api/utilities/accounts
 DELETE /api/utilities/accounts/{account_id}
@@ -610,6 +610,7 @@ GET /api/gallery/photos
 [any of: billing.manage, citations.manage, licensing.manage, utilities.manage]
 GET /api/payments/automation-settings
 GET /api/payments/bills
+POST /api/payments/bills/import-csv
 GET /api/payments/bills/import-template.csv
 DELETE /api/payments/bills/{bill_id}
 PATCH /api/payments/bills/{bill_id}

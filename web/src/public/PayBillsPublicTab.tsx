@@ -24,7 +24,8 @@ import Field from '../core/Field.jsx';
 import FormError from '../core/FormError.jsx';
 import { countFound } from './useResultAnnouncement.js';
 import { ApiError, formatApiError } from '../core/api.js';
-import { centsToAmount, confirmPayment, remainingCents } from '../core/billPayments.js';
+import { confirmPayment, remainingCents } from '../core/billPayments.js';
+import { formatCents } from '../core/money.js';
 import { safeHttpUrl } from '../core/safeUrl.js';
 import { validationError } from '../core/http.js';
 import { publicRequest } from '../core/publicRequest.js';
@@ -139,7 +140,7 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
   );
 
   const startPay = async (bill: PublicBill) => {
-    const amount = `$${centsToAmount(remainingCents(bill))}`;
+    const amount = `${formatCents(remainingCents(bill))}`;
     if (!(await confirmPayment(`${bill.bill_type === 'citation' ? 'citation' : 'bill'} ${bill.reference_number}`, amount))) return;
     setPayingId(bill.id);
     setErr(null);

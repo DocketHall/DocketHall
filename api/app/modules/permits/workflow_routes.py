@@ -511,7 +511,7 @@ def update_workflow_step(
                 "permits_activity",
                 updated,
                 "Workflow Step Updated",
-                f"Step: {row['step_name']}. It is now {_step_words(row['status'])}.",
+                f"Step: {row['step_name']}. New status: {_step_words(row['status'])}.",
                 user["username"],
                 request=request,
                 conn=conn,

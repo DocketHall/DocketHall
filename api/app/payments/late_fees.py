@@ -79,8 +79,8 @@ def _charge_late_fee(conn: Conn, row, fee_cents: int) -> str | None:
     """Add the fee to a bill. Gives what is now owed, or None when the bill no longer takes a fee."""
     cur_cents = row["amount_due_cents"] or 0
     new_total_cents = cur_cents + fee_cents
-    items = list(row["line_items"] or []) or [{"label": row["description"] or "Principal Balance", "amount": f"${cur_cents / 100:.2f}"}]
-    items.append({"label": "Past-Due Late Fee", "amount": f"${fee_cents / 100:.2f}"})
+    items = list(row["line_items"] or []) or [{"label": row["description"] or "Principal Balance", "amount": f"${cur_cents / 100:,.2f}"}]
+    items.append({"label": "Past-Due Late Fee", "amount": f"${fee_cents / 100:,.2f}"})
     updated = conn.execute(
         "UPDATE municipal_bills SET amount_due_cents = %s, line_items = %s::jsonb, late_fee_applied = TRUE, updated_at = now() "
         "WHERE id = %s AND late_fee_applied = FALSE AND payment_status IN ('unpaid', 'partial') RETURNING id",
@@ -93,8 +93,8 @@ def _charge_late_fee(conn: Conn, row, fee_cents: int) -> str | None:
     return format_cents(new_total_cents - (row["amount_paid_cents"] or 0))
 
 
-# Recipient, subject, body and the bill's id.
-LateFeeEmail = tuple[str, str, str, int]
+# Recipient, subject, body, and the bill's id and reference number.
+LateFeeEmail = tuple[str, str, str, int, str]
 
 
 def _bill_noun(row) -> str:
@@ -111,7 +111,7 @@ def _late_fee_email(row, fee_cents: int, now_owed: str) -> LateFeeEmail:
     paid = f", after the {format_cents(row['amount_paid_cents'])} already paid" if row["amount_paid_cents"] else ""
     subj = f"[DocketHall] Past-Due Notice & Late Fee — {ref_num}"
     body_txt = f"Hello {row['payer_name'] or 'Resident'},\n\n{_bill_noun(row)} {ref_num} (originally due {in_words(row['due_date'])}) is past due. A late fee of {format_cents(fee_cents)} has been applied. New total due: {now_owed}{paid}.\n\n{_how_to_pay(row)}"
-    return row["payer_email"], subj, body_txt, row["id"]
+    return row["payer_email"], subj, body_txt, row["id"], ref_num
 
 
 def _charge_overdue(
@@ -217,8 +217,8 @@ def send_late_fee_emails(conn: Conn, emails: list[LateFeeEmail]) -> int:
     A late fee notice is also the bill's reminder, so one run does not email a payer twice about it.
     """
     queued = 0
-    for recipient, subj, body_txt, bill_id in emails:
-        if mail.send_direct_email([recipient], subj, body_txt, link_path="/#pay", conn=conn):
+    for recipient, subj, body_txt, bill_id, ref_num in emails:
+        if mail.send_direct_email([recipient], subj, body_txt, link_path=pay_link(ref_num), conn=conn):
             _mark_reminded(conn, bill_id)
             queued += 1
     return queued

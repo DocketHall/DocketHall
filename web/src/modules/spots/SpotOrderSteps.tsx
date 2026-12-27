@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { formatCents } from './SpotDiagram.jsx';
+import { formatCents } from '../../core/money.js';
 import { span, wallDay } from './saleDates.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';

@@ -102,7 +102,7 @@ def record_bill_refund(
             (bill_id, refund_cents, method, ref, reason, user["username"]),
         )
         follow_bill(conn, r, row)
-    record_audit(user["username"], "bill.refund_recorded", "municipal_bills", str(bill_id), f"{row['reference_number']}: -${refund_cents / 100:.2f} via {method} ({reason or 'refund'}); bill is now {next_status}")
+    record_audit(user["username"], "bill.refund_recorded", "municipal_bills", str(bill_id), f"{row['reference_number']}: -${refund_cents / 100:,.2f} via {method} ({reason or 'refund'}); bill is now {next_status}")
     return row_to_bill(row, include_private=True)
 
 
@@ -167,7 +167,7 @@ def reopen_bill(bill_id: int, body: ReopenIn, user: dict = Depends(require_billi
         follow_bill(conn, r, row)
         record_audit(
             user["username"], "bill.reopened", "municipal_bills", str(bill_id),
-            f"{row['reference_number']}: {cur_status} -> {next_status}, voided ${void_cents / 100:.2f} ({body.reason})", conn=conn,
+            f"{row['reference_number']}: {cur_status} -> {next_status}, voided ${void_cents / 100:,.2f} ({body.reason})", conn=conn,
         )
     return row_to_bill(row, include_private=True)
 
@@ -195,7 +195,7 @@ def list_unapplied_payments(user: dict = Depends(require_billing_staff)):
             "item_id": r["item_id"],
             "bill_type": r["bill_type"],
             "reference_number": r["reference_number"],
-            "amount": f"${r['amount_cents'] / 100:.2f}",
+            "amount": f"${r['amount_cents'] / 100:,.2f}",
             "amount_cents": r["amount_cents"],
             "currency": r["currency"],
             "reason": r["reason"],
@@ -253,6 +253,6 @@ def resolve_unapplied_payment(
         )
         record_audit(
             user["username"], "payment.unapplied_resolved", "unapplied_payments", str(payment_id),
-            f"${held['amount_cents'] / 100:.2f}: {body.action} {note}".strip(), conn=conn,
+            f"${held['amount_cents'] / 100:,.2f}: {body.action} {note}".strip(), conn=conn,
         )
     return {"ok": True}

@@ -105,6 +105,20 @@ describe('where the page starts', () => {
   });
 });
 
+describe('a link to a service request', () => {
+  it('shows where that request stands', async () => {
+    routes['GET /api/complaints/work-orders/public-lookup?work_order_number=WO-2026-0001-AB'] = () => reply({
+      work_order_number: 'WO-2026-0001-AB', status: 'in_progress', category: 'Streetlight',
+    });
+    render(<ComplaintsPublicTab onRequireAuth={() => {}} initialItemId="WO-2026-0001-AB" onItemChange={() => {}} />);
+    expect(await screen.findByText(/In Progress/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Track 311 Work Order #/)).toHaveValue('WO-2026-0001-AB');
+    // The status is below an empty form, so the page goes there.
+    expect(screen.getByRole('heading', { name: 'Check on a 311 request' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Request a City Service (311)' })).toHaveAttribute('aria-pressed', 'true');
+  });
+});
+
 describe('complaint log', () => {
   it('opens a linked complaint that is older than the loaded log', async () => {
     routes['GET /api/complaints/public-lookup?number=COM-2020-0001'] = () => reply({

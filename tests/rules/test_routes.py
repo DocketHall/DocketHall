@@ -84,6 +84,7 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/auth/sso-providers"),
     ("GET", "/api/auth/o365/login"),
     ("GET", "/api/auth/o365/callback"),
+    ("GET", "/api/auth/o365/confirmed"),
     # Public branding, modules & help docs
     ("GET", "/api/branding"),
     ("GET", "/api/branding/hero"),

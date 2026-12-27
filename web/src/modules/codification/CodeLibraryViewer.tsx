@@ -184,6 +184,7 @@ export default function CodeLibraryViewer({ branding = {}, standalone = false, i
             <OverviewView
               {...heading}
               cityTitle={cityTitle}
+              notFound={nav.notFound}
               loading={loading}
               loadFailed={loadFailed}
               loadCode={loadCode}

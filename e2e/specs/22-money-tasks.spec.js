@@ -1,3 +1,4 @@
+import { API_CSRF_HEADERS } from '../fixtures/auth.js';
 import { daysFromNow, expect, send, test, toast } from '../fixtures/staffTasks.js';
 
 /** Staff bill, charge and pay back money through the screens. */
@@ -14,8 +15,17 @@ test('staff create a bill, charge a late fee, take the payment and refund part o
   await staff.getByLabel('Due Date').fill(daysFromNow(10));
   await staff.locator('form').getByRole('button', { name: /Create/ }).click();
   await expect.poll(async () => (await billNow(staff, ref))?.amount_due).toBe('$80.00');
-  // A new bill cannot be overdue already, so its due date is moved back afterwards.
-  await send(staff, 'patch', `/api/payments/bills/${(await billNow(staff, ref)).id}`, { due_date: daysFromNow(-10) });
+  // On the screens no bill can be made overdue. An import, for the city's older bills, may do it.
+  const importOverdue = async (confirm) => {
+    const buffer = Buffer.from(`reference_number,bill_type,payer_name,amount_due,due_date\n${ref},license,Payer ${tag},80.00,${daysFromNow(-10)}\n`);
+    const res = await staff.request.post('/api/payments/bills/import-csv', {
+      headers: API_CSRF_HEADERS, multipart: { file: { name: 'bills.csv', mimeType: 'text/csv', buffer }, confirm },
+    });
+    return [res.status(), await res.json()];
+  };
+  const [asked, { detail }] = await importOverdue('');
+  expect(asked).toBe(409);
+  expect((await importOverdue(detail.confirm))[0]).toBe(200);
 
   await staff.getByRole('tab', { name: /Tools|Late/ }).click();
   await staff.getByLabel('Bill Type *').selectOption({ label: 'License Renewal' });

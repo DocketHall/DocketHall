@@ -125,7 +125,7 @@ describe('fees, profile and forms', () => {
     mockApi.mockResolvedValue(account);
     render(<MyAccountPage onNavigate={vi.fn()} />);
     expect(await screen.findByText('Action Required: Unpaid Fees (1)')).toBeInTheDocument();
-    expect(screen.getByText('$1060.00')).toBeInTheDocument();
+    expect(screen.getByText('$1,060.00')).toBeInTheDocument();
     expect(screen.getByText('Block Party Form')).toBeInTheDocument();
   });
 

@@ -22,7 +22,7 @@ import { announce } from '../../core/announce.js';
 import { saveKnownContact } from '../../core/contactPrefill.js';
 import { publicJson, startCheckout } from '../../public/publicJson.js';
 import { publicRequest } from '../../core/publicRequest.js';
-import { ORDERS_URL, carryAnswers, hasEnded, isUnpaid, orderUrl, post, store } from './spotReservationApi.js';
+import { HOLD_TOPIC, ORDERS_URL, carryAnswers, hasEnded, isUnpaid, orderUrl, post, store } from './spotReservationApi.js';
 import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import type { PickedSpot, PublicSpotOrder, PublicSpotPeriod, ShownSpotOrder, SpotBuyer, SpotDraft } from './types.js';
 
@@ -175,7 +175,7 @@ export function useSpotOrderActions({
   const extend = () => run(async () => {
     const o = await publicJson(orderUrl(order!.order_number, '/extend'), post);
     showOrder(o);
-    announce(`Your spots are now held until ${clockTime(Date.now() + o.hold_seconds_left * 1000)}.`);
+    announce(`Your spots are now held until ${clockTime(Date.now() + o.hold_seconds_left * 1000)}.`, { topic: HOLD_TOPIC });
   });
 
   const sendDetails = () => run(async () => {

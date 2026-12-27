@@ -61,7 +61,7 @@ def _send(conn: Conn, form: Row, recipients: list[str], about: str, text: str) -
         recipients,
         f"[DocketHall] Form Submission: {form['title']} ({about})",
         f"Form: {form['title']}\n{text}",
-        link_path="/app#forms-manage",
+        link_path=f"/app#forms-manage/{form['id']}/submissions",
         conn=conn,
     )
     return "sent" if queued else "not_sent"

@@ -20,7 +20,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
-import { formatCents } from './SpotDiagram.jsx';
+import { formatCents } from '../../core/money.js';
 import type { FormEvent } from 'react';
 import type { StaffSpotBooking, StaffSpotOrder } from './types.js';
 

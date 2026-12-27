@@ -283,7 +283,7 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
                     "blog_comment_pending",
                     f"[DocketHall] Blog Comment Awaiting Moderation: {row['title']}",
                     f"A new resident comment was submitted by {author_name} on \"{row['title']}\":\n\n{text}",
-                    link_path="/app#blog-manage",
+                    link_path="/app#blog-manage/comments",
                     conn=conn,
                     not_to=(user or {}).get("email", ""),
                 )

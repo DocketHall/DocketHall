@@ -207,6 +207,13 @@ function UnfinishedInspectionsWarning({ issues, override, setOverride }: {
   );
 }
 
+/** Shown when a permit for work would close without a single visit. Some need none, so staff are told but not stopped. */
+function NeverInspectedNote({ permit, status, inspectionsEnabled = true }: { permit: PermitDetail; status: string; inspectionsEnabled?: boolean }) {
+  if (status !== 'closed' || permit.status === 'closed' || !inspectionsEnabled) return null;
+  if (permit.permit_kind !== 'construction' || permit.inspections?.length) return null;
+  return <div role="alert" className="notice warning">No inspection was ever recorded for this permit. You can still close it.</div>;
+}
+
 interface Review {
   permit: PermitDetail;
   review: RecordForm<ReviewValues>;
@@ -218,6 +225,7 @@ interface Review {
   showToast: ShowToast;
   amountDue?: string | null;
   contractorCheck?: ContractorCheck | null;
+  inspectionsEnabled?: boolean;
   outstandingTags: Tags;
   setSendReviewOpen: (open: boolean) => void;
   overrideChecks: boolean;
@@ -274,7 +282,7 @@ async function saveReview(props: Review, overrideInspections: boolean) {
 
 export default function ReviewForm(props: Review) {
   const {
-    permit, review, reviewError, busy, amountDue, contractorCheck, outstandingTags, setSendReviewOpen,
+    permit, review, reviewError, busy, amountDue, contractorCheck, inspectionsEnabled, outstandingTags, setSendReviewOpen,
     overrideChecks, setOverrideChecks, overrideUnpaidBalance, setOverrideUnpaidBalance, overrideReason, setOverrideReason,
   } = props;
   const { status, fee_amount: fee, payment_status: payStatus } = review.form;
@@ -308,6 +316,7 @@ export default function ReviewForm(props: Review) {
         <UnpaidBalanceWarning balanceCents={balanceCents} overrideUnpaidBalance={overrideUnpaidBalance} setOverrideUnpaidBalance={setOverrideUnpaidBalance} />
       )}
       <UnfinishedInspectionsWarning {...inspections} />
+      <NeverInspectedNote permit={permit} status={status} inspectionsEnabled={inspectionsEnabled} />
       <BusyButton
         type="submit"
         className="btn primary"

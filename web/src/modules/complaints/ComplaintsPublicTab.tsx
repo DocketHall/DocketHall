@@ -28,9 +28,10 @@ import type { Resident } from './types.js';
 import type { RequireAuth } from './public/ComplaintForm.jsx';
 
 // /complaints/request and /complaints/report are the two forms and /complaints/log is the log book. Anything else names
-// a complaint in the log book. Nothing at all opens the first button.
+// a complaint in the log book, or a service request by its WO- number. Nothing at all opens the first button.
 const VIEW_OF_SLUG: Record<string, string> = { report: 'file', request: '311', log: 'log' };
-const viewOfSlug = (slug: string) => VIEW_OF_SLUG[slug] || (slug ? 'log' : '');
+const isRequestNumber = (slug: string) => /^WO-/i.test(slug);
+const viewOfSlug = (slug: string) => VIEW_OF_SLUG[slug] || (isRequestNumber(slug) ? '311' : slug && 'log');
 
 function ComplaintViews({ features, subView, showView }: {
   features: Record<string, boolean>;
@@ -74,14 +75,14 @@ export default function ComplaintsPublicTab({ me, onRequireAuth, features = {}, 
   const takesRequests = features.work_orders !== false;
   const first = takesRequests ? '311' : 'file';
   const subView = !picked || (picked === '311' && !takesRequests) ? first : picked;
-  const recordSlug = VIEW_OF_SLUG[initialItemId] ? '' : initialItemId;
+  const recordSlug = VIEW_OF_SLUG[initialItemId] || isRequestNumber(initialItemId) ? '' : initialItemId;
   // Closing a complaint leaves the reader in the log book.
   const showRecord = (slug: string) => onItemChange?.(slug || 'log');
   const showView = (view: string, slug: string) => {
     setPicked(view);
     onItemChange?.(slug);
   };
-  const service = useServiceRequest(me);
+  const service = useServiceRequest(me, isRequestNumber(initialItemId) ? initialItemId : '');
   const state = useComplaintLog(recordSlug);
   const filing = useComplaintFiling(me, () => state.log.reload());
   const { pending, setPending, submitting, retryAttachments, finishFiling } = filing;

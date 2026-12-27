@@ -20,11 +20,6 @@ import BusyButton from '../../core/BusyButton.jsx';
 import type { CSSProperties, ReactNode } from 'react';
 import type { DiagramGroup, DiagramSpot, MapLook } from './types.js';
 
-/** "$40.00" from 4000. */
-export function formatCents(cents: number | string) {
-  return `$${((Number(cents) || 0) / 100).toFixed(2)}`;
-}
-
 /** A lake, a beach and an umbrella. */
 function Shore({ where }: { where: string }) {
   return (

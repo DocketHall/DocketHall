@@ -294,4 +294,4 @@ def test_a_used_verification_link_is_called_invalid_even_after_the_address_chang
     ok(verify(client, token))
     change_address(user_id)
     refused = verify(client, token)
-    assert refused.status_code == 400 and "Invalid or expired" in refused.json()["detail"]
+    assert refused.status_code == 400 and "has expired" in refused.json()["detail"]

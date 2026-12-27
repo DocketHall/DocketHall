@@ -32,6 +32,7 @@ import { WorkOrderPlace, WorkOrderReporter } from './manage/WorkOrderSource.jsx'
 import RowActions from '../../core/RowActions.jsx';
 import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import type { useToast } from '../../core/toast.jsx';
+import { orderToEdit } from './manage/caseForms.js';
 import type { IntakeForm } from './manage/caseForms.js';
 import type { EditingWorkOrder } from './manage/WorkOrderDialog.jsx';
 import type { WorkOrder, ReinspectionDue } from './types.js';
@@ -144,15 +145,7 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, canDelete
                           type="button"
                           className="btn sm"
                           aria-label={`Edit work order ${wo.work_order_number}`}
-                          onClick={() => setEditingWo({
-                            id: wo.id,
-                            work_order_number: wo.work_order_number,
-                            assigned_crew: wo.assigned_crew || '',
-                            priority: wo.priority || 'normal',
-                            asset_id: wo.asset_id || '',
-                            estimated_cost: wo.estimated_cost || '',
-                            completion_notes: wo.completion_notes || '',
-                          })}
+                          onClick={() => setEditingWo(orderToEdit(wo))}
                         >
                           Edit
                         </button>

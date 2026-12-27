@@ -27,7 +27,7 @@ To import:
 
 1. Select **Download Template CSV**.
 2. Delete the sample rows. The template includes a utility row.
-3. Put `citation` in `bill_type` on every row. A blank value is read as a utility bill.
+3. Put `citation` in `bill_type` on every row. A row with a blank or misspelled type is not imported.
 4. Choose your file. Check **Email notices** only if people should be emailed now.
 5. Select **Import CSV**.
 6. If the file changes citations you already have, nothing is imported yet. Read each change, old value first, then select **Import and Change These Bills** or **Do Not Import**.

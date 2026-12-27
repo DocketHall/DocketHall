@@ -19,7 +19,7 @@ import React from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
-import { formatCents } from './SpotDiagram.jsx';
+import { formatCents } from '../../core/money.js';
 import { wallDay } from './saleDates.js';
 import type { ReceivedPayment, RunAction, StaffSpotOrder, StaffSpotPeriod } from './types.js';
 

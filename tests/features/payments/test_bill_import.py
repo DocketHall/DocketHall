@@ -192,9 +192,22 @@ def test_a_file_in_another_encoding_is_still_read(admin_client):
     assert bill("IMP-1")["payer_name"] == "Zo\ufffd"
 
 
-def test_a_missing_or_unknown_type_is_a_utility_bill(admin_client):
-    ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,,,,,5,\nIMP-2,parking,,,,5,\n"))
-    assert [bill(f"IMP-{n}")["bill_type"] for n in (1, 2)] == ["utility", "utility"]
+def test_a_row_with_a_missing_or_unknown_type_is_left_out(admin_client):
+    data = ok(upload(admin_client, URL, f"{COLUMNS}IMP-1, ,,,,5,\nIMP-2,Citatoin,,,,5,\nIMP-3,Citation,,,,5,\n"))
+    expected = "; expected one of: utility, citation, license, misc"
+    assert [tuple(e.values()) for e in data["errors"]] == [
+        (2, "IMP-1", f"Missing bill_type{expected}"), (3, "IMP-2", f'Unknown bill_type "Citatoin"{expected}')]
+    assert (data["created"], bills(), bill("IMP-3")["bill_type"]) == (1, 1, "citation")
+
+
+def test_a_file_without_the_type_column_imports_nothing(admin_client):
+    data = ok(upload(admin_client, URL, "reference_number,amount_due\nIMP-1,5\n"))
+    assert (data["created"], data["skipped"], bills()) == (0, 1, 0)
+
+
+def test_a_long_unknown_type_is_cut_short_in_the_message(admin_client):
+    data = ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,{'x' * 41},,,,5,\n"))
+    assert data["errors"][0]["error"].startswith(f'Unknown bill_type "{"x" * 40}";')
 
 
 def test_a_reference_listed_twice_keeps_the_later_row(admin_client):

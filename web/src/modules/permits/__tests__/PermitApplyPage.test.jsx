@@ -90,10 +90,11 @@ describe('choosing and submitting', () => {
     expect(value).toHaveAttribute('aria-invalid', 'true');
     fireEvent.submit(document.querySelector('form'));
     expect(screen.queryByRole('heading', { name: 'Check Your Answers' })).toBeNull();
-    fireEvent.change(value, { target: { value: '$8,000' } });
+    fireEvent.change(value, { target: { value: '8000.5' } });
     expect(value).not.toHaveAttribute('aria-invalid');
     fireEvent.submit(document.querySelector('form'));
     expect(screen.getByRole('heading', { name: 'Check Your Answers' })).toBeInTheDocument();
+    expect(screen.getByText('$8,000.50')).toBeInTheDocument();
   });
 
   it('does not call the documents step done while a required document is missing', async () => {

@@ -87,3 +87,6 @@ export const workOrderToForm = (wo: Partial<WorkOrder>) => {
     completion_notes: wo.completion_notes || '',
   };
 };
+
+/** What the edit dialog opens with. */
+export const orderToEdit = (wo: WorkOrder) => ({ id: wo.id, work_order_number: wo.work_order_number, ...workOrderToForm(wo) });

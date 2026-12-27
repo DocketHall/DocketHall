@@ -805,6 +805,14 @@ describe('staff work on complaints', () => {
       await settle();
     });
 
+    it('opens the work order that an email links to', async () => {
+      await openPage([], { [WO]: [order] }, { initialTab: 'work_orders' });
+      await screen.findByText('WO-2026-0008');
+      window.history.replaceState(null, '', '/app/complaints-manage/work_orders?edit=order-8');
+      fireEvent.popState(window);
+      expect(await screen.findByRole('dialog', { name: /WO-2026-0008/ })).toBeInTheDocument();
+    });
+
     it('edits only the details that changed, and keeps them when refused', async () => {
       const table = await openPage([], { [WO]: [order], [`PATCH ${WO}/8`]: new Error('Invalid work order priority') }, { initialTab: 'work_orders' });
       fireEvent.click(await screen.findByRole('button', { name: 'Edit work order WO-2026-0008' }));

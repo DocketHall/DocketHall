@@ -257,7 +257,8 @@ def _save_unconfirmed(email: str, topics: list[str], phone: str) -> tuple[list[t
                 "INSERT INTO public_subscriptions (email, topic, token, is_active, phone, sms_enabled) "
                 "VALUES (%s, %s, %s, FALSE, %s, %s) "
                 "ON CONFLICT (email, topic) DO UPDATE SET created_at = "  # asking again starts the time to confirm again
-                "CASE WHEN public_subscriptions.is_active THEN public_subscriptions.created_at ELSE now() END "
+                "CASE WHEN public_subscriptions.is_active THEN public_subscriptions.created_at ELSE now() END, "
+                "unsubscribed_at = NULL "
                 "RETURNING id, token, is_active",
                 (email, t, secrets.token_urlsafe(24), phone, sms_enabled),
             ))
@@ -358,7 +359,7 @@ def _confirm_link_invalid():
 
 
 @router.get("/confirm", response_class=HTMLResponse)
-def confirm_subscription_page(token: str = Query(..., min_length=8, max_length=128)):
+def confirm_subscription_page(token: str = Query("", max_length=128)):
     with pool.connection() as conn:
         rows = conn.execute(
             "SELECT s.email, s.topic FROM subscription_confirm_tokens c "
@@ -377,7 +378,7 @@ def confirm_subscription_page(token: str = Query(..., min_length=8, max_length=1
 
 
 @router.post("/confirm", response_class=HTMLResponse)
-def confirm_subscription(request: Request, token: str = Query(..., min_length=8, max_length=128)):
+def confirm_subscription(request: Request, token: str = Query("", max_length=128)):
     enforce_visitor_limit(request, "subscriptions_confirm", 30, 60)
     with pool.connection() as conn, conn.transaction():
         rows = conn.execute(
@@ -400,7 +401,7 @@ def _unsubscribe_link_invalid():
 
 
 @router.get("/unsubscribe", response_class=HTMLResponse)
-def unsubscribe_page(token: str = Query(..., min_length=8, max_length=128)):
+def unsubscribe_page(token: str = Query("", max_length=128)):
     with pool.connection() as conn:
         row = conn.execute(
             "SELECT email, topic, is_active FROM public_subscriptions WHERE token = %s", (token.strip(),)
@@ -419,11 +420,11 @@ def unsubscribe_page(token: str = Query(..., min_length=8, max_length=128)):
 
 # Also the RFC 8058 one-click target: mail programs POST here with the body "List-Unsubscribe=One-Click".
 @router.post("/unsubscribe", response_class=HTMLResponse)
-def unsubscribe(request: Request, token: str = Query(..., min_length=8, max_length=128)):
+def unsubscribe(request: Request, token: str = Query("", max_length=128)):
     enforce_visitor_limit(request, "subscriptions_unsubscribe", 30, 60)
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
-            "UPDATE public_subscriptions SET is_active = FALSE WHERE token = %s RETURNING email, topic, id",
+            "UPDATE public_subscriptions SET is_active = FALSE, unsubscribed_at = now() WHERE token = %s RETURNING email, topic, id",
             (token.strip(),),
         ).fetchone()
         if row:
@@ -446,7 +447,7 @@ def list_subscribers(
         ).fetchall()
         total = returned_row(conn.execute("SELECT COUNT(*) FROM public_subscriptions"))[0]
         rows = conn.execute(
-            "SELECT id, email, topic, is_active, created_at "
+            "SELECT id, email, topic, is_active, unsubscribed_at IS NOT NULL AS unsubscribed, created_at "
             "FROM public_subscriptions ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s",
             (limit + 1, offset),
         ).fetchall()
@@ -464,6 +465,7 @@ def list_subscribers(
             "topic": r["topic"],
             "topic_label": _topic_label(r["topic"]),
             "is_active": bool(r["is_active"]),
+            "unsubscribed": r["unsubscribed"],
             "created_at": r["created_at"].isoformat() if r["created_at"] else None,
         }
         for r in rows

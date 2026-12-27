@@ -18,7 +18,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import RefundDialog from './RefundDialog.jsx';
-import SpotDiagram, { formatCents } from './SpotDiagram.jsx';
+import { formatCents } from '../../core/money.js';
+import SpotDiagram from './SpotDiagram.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';

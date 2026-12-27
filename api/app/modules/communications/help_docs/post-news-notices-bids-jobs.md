@@ -41,7 +41,7 @@ To see who answered a bid or job, open the ⋯ menu on its row and select **Resp
 
 ## How to undo it
 
-In the post's ⋯ menu, **Unpublish** hides it and **Delete** removes it for good. Sent notices cannot be recalled.
+In the post's ⋯ menu, **Unpublish** hides it once you confirm, and **Delete** removes it for good. Sent notices cannot be recalled.
 
 ## If something goes wrong
 

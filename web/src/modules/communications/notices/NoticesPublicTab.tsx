@@ -18,6 +18,7 @@
 import React, { useEffect, useState } from 'react';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
+import NotFoundNote from '../../../core/NotFoundNote.jsx';
 import LoadError from '../../../core/LoadError.jsx';
 import { usePageTitle } from '../../../core/pageTitle.js';
 import { LoadMore } from '../../../core/LoadMore.jsx';
@@ -34,6 +35,14 @@ interface NoticesPublicTabProps {
   onItemChange?: (id: string) => void;
 }
 
+/** Whether the city has no notice with this id. Loads the rest of the list to find out. */
+function useMissingNotice(list: ReturnType<typeof useNoticeList>['list'], id: string, filter: string) {
+  const { items, loading, error, hasMore, loadMore } = list;
+  const unseen = id !== '' && !filter && !loading && !error && !items.some((n: Notice) => String(n.id) === id);
+  useEffect(() => { if (unseen && hasMore) loadMore(); }, [unseen, hasMore, loadMore]);
+  return unseen && !hasMore;
+}
+
 export default function NoticesPublicTab({ me = null, features = {}, initialItemId = '', onItemChange }: NoticesPublicTabProps) {
   const [cat, setCat] = useState('');
   const [q, setQ] = useState('');
@@ -45,6 +54,9 @@ export default function NoticesPublicTab({ me = null, features = {}, initialItem
   useEffect(() => {
     setExpandedId(initialItemId ? (Number(initialItemId) || null) : null);
   }, [initialItemId]);
+
+  const filter = q.trim() + cat;
+  const missing = useMissingNotice(list, initialItemId, filter);
 
   function toggle(nextId: number | null) {
     setExpandedId(nextId);
@@ -76,11 +88,12 @@ export default function NoticesPublicTab({ me = null, features = {}, initialItem
           </div>
         </div>
 
+        {missing && <NotFoundNote what="notice" />}
         {list.error && <LoadError message={list.error} onRetry={list.reload} />}
         {list.loading && !items.length ? (
           <LoadingSkeleton variant="table" label="Loading notices…" />
         ) : items.length === 0 ? !list.error && (
-          <EmptyState>No active notices, news, bids, or job postings right now.</EmptyState>
+          <EmptyState>{filter ? 'Nothing matches your search or category.' : 'No active notices, news, bids, or job postings right now.'}</EmptyState>
         ) : (
           <div className="stack">
             {items.map((n: Notice) => (
