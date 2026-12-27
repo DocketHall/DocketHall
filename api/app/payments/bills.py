@@ -64,7 +64,7 @@ from .bill_fields import (
     due_date_text,
 )
 from .bill_kinds import find_bill_kind, public_bill_types
-from .bill_status import GIVEN_UP_BILL_STATUSES, OPEN_BILL_STATUSES, SETTLED_BILL_STATUSES, open_status, owed_cents, unpaid_cents
+from .bill_status import GIVEN_UP_BILL_STATUSES, OPEN_BILL_STATUSES, SETTLED_BILL_STATUSES, open_status, overpaid_cents, owed_cents, unpaid_cents
 from .bill_queries import BILL_COLS, find_bills, insert_bill, insert_numbered_bill
 from .carried_debt import give_back, has_later_payment, is_partly_certified
 from .paid_bills import go_on_if_paid, lock_before_payment
@@ -352,7 +352,7 @@ def _ask_before_closing(conn: Conn, before: Row, row: Row, paid_cents: int, *, d
     elif before["payment_status"] in OPEN_BILL_STATUSES and row["payment_status"] == "waived":
         ask_to_waive(conn, record, owed, told_when_waived(row), but=but)
     elif before["payment_status"] in OPEN_BILL_STATUSES and row["payment_status"] == "paid":
-        ask_to_mark_paid(conn, record, paid_cents, row["payer_email"])
+        ask_to_mark_paid(conn, record, paid_cents, row["payer_email"], where_the_rest_goes(conn, row, overpaid_cents(row)))
 
 
 def _email_decision(row: Row, before: Row, notes: str, *, conn: Conn) -> str:
@@ -538,7 +538,7 @@ def apply_bill_payment(
     due_cents = r["amount_due_cents"] or 0
     prev_paid = r["amount_paid_cents"] or 0
     if due_cents > 0 or r["bill_type"] == "utility":
-        ask_about_overpayment(r["reference_number"], pay_cents, owed_cents(r), where_the_rest_goes(r))
+        ask_about_overpayment(r["reference_number"], pay_cents, owed_cents(r), where_the_rest_goes(conn, r, pay_cents - owed_cents(r)))
     new_paid = prev_paid + pay_cents
     next_status = open_status(due_cents, new_paid)
     row = returned_row(conn.execute(

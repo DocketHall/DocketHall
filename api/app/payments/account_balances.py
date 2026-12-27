@@ -47,9 +47,13 @@ def _credit_given(bill: Row) -> int:
     return min(overpaid_cents(bill), (bill["statement_meta"] or {}).get(_CREDIT_GIVEN, 0))
 
 
-def where_the_rest_goes(bill: Row) -> str:
-    """What the question about paying more than a bill says becomes of the rest, as `follow_bill` does it."""
-    return "The rest becomes credit on the utility account." if bill["bill_type"] == "utility" and bill["account_number"] else ""
+def where_the_rest_goes(conn: Conn, bill: Row, cents: int) -> str:
+    """What a question about paying `cents` beyond a bill adds to its sentence, as `follow_bill` does it. Without an account there is no credit."""
+    accounts = find_billed_accounts("utility")
+    number = (bill["account_number"] or "").strip().upper()
+    if cents <= 0 or bill["bill_type"] != "utility" or not accounts or accounts.balance_cents(conn, number) is None:
+        return ""
+    return f", and {format_cents(cents)} of it becomes credit on utility account {number}"
 
 
 def follow_bill(conn: Conn, before: Row, after: Row | None) -> str:
@@ -89,7 +93,7 @@ def follow_bill(conn: Conn, before: Row, after: Row | None) -> str:
 def _credit_taken_back(conn: Conn, number: str, cents: int) -> str:
     """What to say when an overpayment that was credit on the account is refunded. A later statement may have used it."""
     accounts = find_billed_accounts("utility")
-    owed = accounts.balance_cents(conn, number) if accounts else 0
+    owed = (accounts.balance_cents(conn, number) if accounts else None) or 0
     on_no_bill = owed - open_utility_cents(conn, [number]).get(number, 0)
     used = max(0, min(cents, on_no_bill))
     return " ".join(line for line in (

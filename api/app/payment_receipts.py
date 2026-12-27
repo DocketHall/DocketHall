@@ -55,23 +55,23 @@ def ask_to_settle(conn: Conn, record: str, before: str, after: str | None, fee: 
 
 
 def ask_about_overpayment(record: str, paid_cents: int, owed_cents: int, rest: str = "") -> None:
-    """Ask before recording more than is owed, for every kind of record that takes payments. `rest` says what becomes of it."""
+    """Ask before recording more than is owed, for every kind of record that takes payments. `rest` ends the sentence with what becomes of it."""
     if paid_cents > owed_cents:
         ask_first(
             "overpayment",
             f"Record an overpayment on {record}?",
-            because=[f"A payment of {format_cents(paid_cents)} is more than the {format_cents(owed_cents)} still owed.", rest],
+            because=[f"A payment of {format_cents(paid_cents)} is more than the {format_cents(owed_cents)} still owed{rest}."],
             button="Record overpayment",
         )
 
 
-def ask_to_mark_paid(conn: Conn, record: str, cents: int, email: str | None) -> None:
-    """Ask before a whole fee is recorded as received in one click, for every kind of record."""
+def ask_to_mark_paid(conn: Conn, record: str, cents: int, email: str | None, rest: str = "") -> None:
+    """Ask before a whole fee is recorded as received in one click, for every kind of record. `rest` is as above."""
     if cents > 0:
         ask_first(
             "mark_paid",
             f"Mark {record} as paid?",
-            because=[f"A payment of {format_cents(cents)} is recorded.", who_is_told(conn, [email], "a receipt")],
+            because=[f"A payment of {format_cents(cents)} is recorded{rest}.", who_is_told(conn, [email], "a receipt")],
             button="Mark paid",
         )
 
