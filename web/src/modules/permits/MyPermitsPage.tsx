@@ -25,7 +25,7 @@ import { safeHttpUrl } from '../../core/safeUrl.js';
 import { useToast } from '../../core/toast.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import PermitDetailWorkspace from './PermitDetailWorkspace.jsx';
-import { buildPaymentUrl } from '../../core/paymentUrl.js';
+import { buildPaymentUrl, payerFromPermit } from '../../core/paymentUrl.js';
 import { owedCents } from './permitFees.js';
 import { NOT_ISSUED_STATUSES } from './statuses.js';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -140,7 +140,7 @@ function submittedActions(p: PermitDetail, { paymentUrl, renewingId, setRenewing
         <a
           className="btn sm"
           aria-label={`Pay for permit ${p.permit_number} (opens in new tab)`}
-          href={buildPaymentUrl(paymentUrl, p.permit_number, owedCents(p))}
+          href={buildPaymentUrl(paymentUrl, p.permit_number, owedCents(p), payerFromPermit(p, me))}
           target="_blank"
           rel="noreferrer"
         >
