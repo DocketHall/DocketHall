@@ -193,11 +193,12 @@ def test_signed_in_resident_filing_anonymously_is_not_named_on_uploads(admin_cli
     assert _upload(applicant_client, c, token=c["upload_token"]).status_code == 200
     assert username not in admin_client.get(f"/api/complaints/{c['id']}").text
     with pool.connection() as conn:
-        audited = conn.execute(
-            "SELECT COUNT(*) FROM core_audit_log WHERE actor_username = %s AND target_id = %s AND target_type <> 'user'",
-            (username, str(c["id"])),
-        ).fetchone()[0]
-    assert audited == 0
+        # Their own account is all that the log may name them for.
+        named = conn.execute(
+            "SELECT action FROM core_audit_log WHERE (actor_username = %s OR position(%s IN summary) > 0) AND target_type <> 'users'",
+            (username, username),
+        ).fetchall()
+    assert named == []
 
 
 def test_resident_upload_awaits_review_and_is_hidden_from_the_public(admin_client, anon_client, staff_client):
