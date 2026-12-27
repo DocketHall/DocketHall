@@ -79,7 +79,7 @@ def test_what_first_went_out_quietly_is_not_emailed_later(admin_client, sent):
     url, publish, hide = _notice(admin_client)
     ok(admin_client.patch(url, json={"notify_subscribers": False}))
     quiet = question(admin_client.patch(url, json=publish))
-    assert quiet["because"] == ["Anyone can then read it on the city's website."] and quiet["button"] == "Publish"
+    assert quiet["because"] == ["Anyone can then read it on the city's website.", "Subscribers are not emailed."] and quiet["button"] == "Publish"
     ok(agree(admin_client, "PATCH", url, json=publish))
     ok(admin_client.patch(url, json={**hide, "notify_subscribers": True}))
     ok(agree(admin_client, "PATCH", url, json=publish))

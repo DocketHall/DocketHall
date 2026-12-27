@@ -47,7 +47,7 @@ Open **View Snapshot** in the revision history, copy the earlier text back and s
 - "Someone else changed this section after you opened it.": copy your text, select **Reload Section**, then make your change again.
 - "A table can have at most 100 columns", or "One section can have at most 100,000" table cells: split the table into smaller ones.
 - A PDF of the code says a table is not printed: one PDF has room for about 30,000 table cells. Residents can still read the table on the website. To print it, split a large section so that each part has its own PDF.
-- The section is not public: publish its parent and chapter.
+- The section is not public: publish its parent and chapter. Publishing a hidden chapter, or a hidden section with published ones under it, first tells you how many sections become public.
 - "Use an image stored on this site": only pictures from the Photo Gallery, the blog, the city's branding or the city code itself are shown. Upload the picture in the same window instead.
 - "Saved, but check these:": read the warnings, such as an image without alternative text, and fix them.
 

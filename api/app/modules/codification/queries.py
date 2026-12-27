@@ -72,6 +72,16 @@ def lock_chapter(conn: Conn, chapter_id: int) -> bool:
     return conn.execute("SELECT id FROM code_chapters WHERE id = %s FOR UPDATE", (chapter_id,)).fetchone() is not None
 
 
+def lock_hidden_chapter(conn: Conn, chapter_id: int) -> bool:
+    """Lock a chapter, and say whether residents cannot read it."""
+    row = conn.execute("SELECT is_published FROM code_chapters WHERE id = %s FOR UPDATE", (chapter_id,)).fetchone()
+    return row is not None and not row["is_published"]
+
+
+def section_ids(conn: Conn, chapter_id: int) -> list[int]:
+    return [r["id"] for r in conn.execute("SELECT id FROM code_sections WHERE chapter_id = %s", (chapter_id,)).fetchall()]
+
+
 def lock_chapter_of(conn: Conn, section_id: int) -> None:
     conn.execute(
         "SELECT id FROM code_chapters WHERE id = (SELECT chapter_id FROM code_sections WHERE id = %s) FOR UPDATE",

@@ -23,7 +23,7 @@ when they set the time.
 from collections.abc import Sequence
 from datetime import datetime
 
-from .ask_first import ask_first
+from .ask_first import ask_first, counted
 from .civic_time import city_timezone
 from .dates import date_and_time
 from .rows import Conn
@@ -65,9 +65,24 @@ def ask_to_publish(
         verb = "Schedule"
         when = f"It is published on {date_and_time(goes_out.astimezone(city_timezone(conn)))}. {_PUBLIC}"
     return ask_first(
-        "publish", f"{verb} {name}?", because=[*because, when, told if emails else ""],
+        "publish", f"{verb} {name}?", because=[*because, when, told if emails else "Subscribers are not emailed."],
         # Somebody may sign up before a scheduled one goes out.
         button=f"{verb} and Email" if emails and first and (goes_out or count_recipients(conn, topic)) else verb, reason=reason,
+    )
+
+
+def ask_to_show(name: str, count: int, thing: str, *, verb: str = "Show", because: Sequence[str] = ()) -> None:
+    """Ask before `name`, such as 'the album “Parade”', is no longer hidden, if that makes anything in it public."""
+    if count or any(because):
+        become = f"{counted(count, thing)} in it {'becomes' if count == 1 else 'become'} public." if count else ""
+        ask_first("show", f"{verb} {name}?", because=[become, *because], button=verb)
+
+
+def note_public(conn: Conn, topic: str, item_ids: Sequence[int]) -> None:
+    """Note that these are public without telling subscribers, who are then not emailed later either."""
+    conn.execute(
+        "INSERT INTO first_publications (topic, item_id) SELECT %s, unnest(%s::int[]) ON CONFLICT DO NOTHING",
+        (topic, list(item_ids)),
     )
 
 

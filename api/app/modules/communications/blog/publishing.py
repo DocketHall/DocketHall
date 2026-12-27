@@ -31,7 +31,7 @@ from ....mail import send_notification_email
 from ....registry import is_public_card_enabled
 from ....rows import Conn
 
-_TOPIC = "blog"
+TOPIC = "blog"
 
 
 def ask_to_publish(conn: Conn, post: dict, *, emails: bool) -> None:
@@ -39,7 +39,7 @@ def ask_to_publish(conn: Conn, post: dict, *, emails: bool) -> None:
     if post["computed_status"] not in ("published", "scheduled") or not post["category_is_public"]:
         return
     announcements.ask_to_publish(
-        conn, _TOPIC, post["id"], f'"{post["title"]}"', emails=emails and post["category_allow_subscriptions"],
+        conn, TOPIC, post["id"], f'"{post["title"]}"', emails=emails and post["category_allow_subscriptions"],
         goes_out=parse_optional_timestamp(post["publish_at"]) if post["computed_status"] == "scheduled" else None,
     )
 
@@ -59,7 +59,7 @@ def announce(conn: Conn, post: dict, *, send_subscribers: bool, actor: str) -> N
         actor=actor,
     )
     announcements.announce(
-        conn, _TOPIC, post["id"], f"[DocketHall] {post['category_name']}: {post['title']}",
+        conn, TOPIC, post["id"], f"[DocketHall] {post['category_name']}: {post['title']}",
         "\n\n".join(part for part in (post["title"], post["lead_in"], plain_text(post["body"])) if part),
         link_path=link_path, emails=send_subscribers and post["category_allow_subscriptions"],
     )

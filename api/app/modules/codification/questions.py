@@ -18,10 +18,12 @@
 A long import is sent in several requests. Its question gives no number, so that the wording stays the same and one
 answer covers every request.
 """
-from ...announcements import who_is_emailed
-from ...ask_first import ask_first
-from ...rows import Conn
+from ...announcements import ask_to_show, who_is_emailed
+from ...ask_first import ask_first, counted
+from ...rows import Conn, Row
 from ...subscriptions import count_recipients
+from . import queries
+from .published import publicly_visible_ids, with_all_below
 
 _KEPT = "The text before the change stays in each section's revision history, but putting it back is done by hand, one section at a time."
 _NESTED = "This includes every sub-section nested underneath."
@@ -41,7 +43,7 @@ _BULK: dict[str, tuple[str, str, str, bool]] = {
 }
 
 
-def ask_to_change_many(conn: Conn, action: str, section_ids: list[int], *, nested: bool, target_chapter_id: int | None) -> None:
+def ask_to_change_many(conn: Conn, action: str, section_ids: list[int], *, nested: bool, target_chapter_id: int | None = None, also_shown: int = 0) -> None:
     """Ask before one change to all the chosen sections."""
     title, because, button, danger = _BULK[action]
     what = f"{len(section_ids)} selected sections"
@@ -52,7 +54,7 @@ def ask_to_change_many(conn: Conn, action: str, section_ids: list[int], *, neste
     ask_first(
         f"code_{action}",
         title.format(what=what, chapter=f"{chapter['code_prefix']} — {chapter['title']}" if chapter else "another chapter"),
-        because=[because, _NESTED if nested else "", who_is_emailed(conn, "codification") if action == "publish" else ""],
+        because=[because, _NESTED if nested else "", _also_shown(also_shown), who_is_emailed(conn, "codification") if action == "publish" else ""],
         button=button, danger=danger,
     )
 
@@ -97,25 +99,32 @@ def ask_to_sync(sections: int, *, only_empty: bool, rewrites: bool) -> None:
     )
 
 
-def ask_to_show(conn: Conn, section: dict, *, emails: bool) -> None:
-    """Ask before an edit that makes a section public, or that emails subscribers about a public one."""
+def _also_shown(count: int) -> str:
+    """Sections that were published already, but hidden with the section above them."""
+    return f"{counted(count, 'published section')} under it {'becomes' if count == 1 else 'become'} public too." if count else ""
+
+
+def ask_to_show_section(conn: Conn, section: dict, *, emails: bool) -> None:
+    """Ask before an edit that makes a section public, or that emails subscribers about a public one. Call it after the change."""
     added = section["announce"] == "added"
     if not added and not (section["announce"] and emails and count_recipients(conn, "codification")):
         return
     name = f"section {section['section_number']} ({section['title']})"
+    family = with_all_below(conn, [section["id"]]) if added else []
     ask_first(
         "code_publish", f"Publish {name}?" if added else f"Email subscribers about {name}?",
-        because=["Anyone can then read it on the city's website." if added else "", who_is_emailed(conn, "codification") if emails else ""],
+        because=[
+            "Anyone can then read it on the city's website." if added else "", _also_shown(len(publicly_visible_ids(conn, family) - {section["id"]})),
+            who_is_emailed(conn, "codification") if emails else "",
+        ],
         button=("Publish and Email" if emails else "Publish") if added else "Save and Email",
     )
 
 
-def ask_to_show_chapter(conn: Conn, chapter_id: int, changes: dict) -> None:
-    """Ask before a hidden chapter becomes public with its sections."""
-    chapter = conn.execute("SELECT code_prefix, title, is_published FROM code_chapters WHERE id = %s", (chapter_id,)).fetchone()
-    if not chapter or chapter["is_published"] or not changes.get("is_published"):
-        return
-    ask_first(
-        "code_publish_chapter", f"Publish chapter {chapter['code_prefix']} ({chapter['title']})?", button="Publish",
-        because="Residents can then read each of its sections that is published too. Subscribers are not emailed.",
+def ask_to_show_chapter(conn: Conn, chapter: dict | Row) -> None:
+    """Ask before a hidden chapter becomes public with its sections. Call it after the change."""
+    shown = len(publicly_visible_ids(conn, queries.section_ids(conn, chapter["id"])))
+    ask_to_show(
+        f"chapter {chapter['code_prefix']} ({chapter['title']})", shown, "section", verb="Publish",
+        because=["Subscribers are not emailed."] if shown else [],
     )

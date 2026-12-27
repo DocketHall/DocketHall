@@ -21,7 +21,6 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field
 
 from ....bounded_types import Email, RequiredText
-from .queries import first_category_id as first_category_id  # The assistant imports it from here.
 from .rules import compute_post_status, effective_comment_policy, post_included_in_rss
 from ....public_names import public_author_name, public_byline
 

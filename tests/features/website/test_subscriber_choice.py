@@ -194,7 +194,7 @@ def test_publishing_in_a_category_without_subscribers_promises_no_email(admin_cl
     sql("UPDATE blog_categories SET allow_subscriptions = FALSE WHERE id = %s", made["category_id"])
     url, publish = f"/api/blog/posts/{made['id']}", {"is_published": True, "notify_subscribers": True}
     asked = question(admin_client.patch(url, json=publish))
-    assert (asked["because"], asked["button"]) == (["Anyone can then read it on the city's website."], "Publish")
+    assert (asked["because"], asked["button"]) == (["Anyone can then read it on the city's website.", "Subscribers are not emailed."], "Publish")
     ok(agree(admin_client, "PATCH", url, json=publish))
     assert to(sent, reader) == []
 

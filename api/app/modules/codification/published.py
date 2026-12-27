@@ -35,6 +35,19 @@ VISIBLE_SECTIONS_CTE = (
 )
 
 
+def with_all_below(conn: Conn, section_ids: list[int]) -> list[int]:
+    """These sections and every section under them."""
+    rows = conn.execute(
+        "WITH RECURSIVE sub AS ("
+        "  SELECT id FROM code_sections WHERE id = ANY(%s) "
+        "  UNION "
+        "  SELECT cs.id FROM code_sections cs JOIN sub ON cs.parent_id = sub.id"
+        ") SELECT id FROM sub",
+        (section_ids,),
+    ).fetchall()
+    return [r["id"] for r in rows]
+
+
 def ancestors_published(conn: Conn, section_id: int) -> bool:
     """True when the section and every section above it are published."""
     row = conn.execute(

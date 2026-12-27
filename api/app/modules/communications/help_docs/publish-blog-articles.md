@@ -33,7 +33,7 @@ Staff with the **Manage Blog Categories, Posts & Comments** permission. The webs
 ## What happens next
 
 - The home page lists the newest articles first, so a featured older one does not come before them there. An article with no summary shows the start of its text, or its picture.
-- A published article appears on the [public blog](/blog), at once or at its start date. A category that is not **Visible on Public Portal** stays hidden.
+- A published article appears on the [public blog](/blog), at once or at its start date. A category that is not **Visible on Public Portal** stays hidden, with its articles. When you make it visible, you are first told how many articles become public. Subscribers are not emailed about those.
 - Staff chosen for **Blog Post Published** are told when it goes live. Subscribers are emailed only if the box is checked and the category allows subscriptions, and only the first time an article is published. Publishing it again after **Unpublish** emails nobody.
 - Email must be set up for any email to be sent.
 

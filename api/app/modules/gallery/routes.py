@@ -28,6 +28,7 @@ from psycopg import sql
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
+from ...announcements import ask_to_show
 from ...file_use import remove_unused_files
 from ...search_words import each_word
 from ...bounded_types import RequiredText
@@ -142,7 +143,7 @@ def create_album(body: AlbumIn, user: dict = Depends(require_permission("gallery
 def update_album(album_id: int, body: AlbumPatch, user: dict = Depends(require_permission("gallery.manage"))):
     require_not_demo_mode("Updating photo albums")
     with pool.connection() as conn:
-        existing = conn.execute("SELECT id FROM photo_albums WHERE id = %s", (album_id,)).fetchone()
+        existing = conn.execute("SELECT is_public FROM photo_albums WHERE id = %s FOR UPDATE", (album_id,)).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Album not found")
         if body.cover_photo_id is not None:
@@ -176,6 +177,11 @@ def update_album(album_id: int, body: AlbumPatch, user: dict = Depends(require_p
             ),
         ).fetchone()
         album = album_dict(conn, row)
+        if album["is_public"] and not existing["is_public"]:
+            photos = returned_row(conn.execute(
+                f"SELECT COUNT(*) AS n FROM photo_items p WHERE p.album_id = %s AND {PHOTO_ON_SHOW}", (album_id,)
+            ))["n"]
+            ask_to_show(f"the album “{album['title']}”", photos, "photo")
     record_audit(user["username"], "gallery.album_updated", "photo_albums", album_id, f"Updated album '{album['title']}'")
     return album
 

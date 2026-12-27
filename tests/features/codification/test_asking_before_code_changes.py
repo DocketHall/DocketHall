@@ -111,6 +111,7 @@ def test_splitting_says_into_how_many(admin_client, chapter):
 
 
 def test_a_hidden_chapter_asks_before_it_is_public_and_not_before_it_is_hidden(admin_client, chapter):
+    _section(admin_client, chapter, body="Text.", is_published=True)
     url = f"{URL}/chapters/{chapter}"
     ok(admin_client.patch(url, json={"is_published": True}))  # it is public already
     ok(admin_client.patch(url, json={"is_published": False}))
@@ -134,7 +135,62 @@ def test_a_bulk_change_names_the_chosen_ones_and_speaks_of_email_only_when_it_pu
 
 def test_publishing_names_the_chapter_that_was_chosen(admin_client, chapter):
     other = ok(admin_client.post(f"{URL}/chapters", json={"code_prefix": "9YY", "title": "Birds"}), 201)["id"]
-    for number, title in ((chapter, "9XX (Animals)"), (other, "9YY (Birds)")):
+    for number, title, section in ((chapter, "9XX (Animals)", "901"), (other, "9YY (Birds)", "902")):
+        _section(admin_client, number, section, body="Text.", is_published=True)
         ok(admin_client.patch(f"{URL}/chapters/{number}", json={"is_published": False}))
         asked = admin_client.patch(f"{URL}/chapters/{number}", json={"is_published": True})
         assert asked.json()["question"]["title"] == f"Publish chapter {title}?"
+
+
+@pytest.fixture
+def family(admin_client, chapter):
+    """A hidden section over two published ones, a draft, and a published one under that draft. Another section is by itself."""
+    top = _section(admin_client, chapter, "901", body="Text.")
+    child = _section(admin_client, chapter, "901.1", body="Text.", is_published=True, parent_id=top)
+    _section(admin_client, chapter, "901.11", body="Text.", is_published=True, parent_id=child)
+    draft = _section(admin_client, chapter, "901.2", body="Text.", parent_id=top)
+    _section(admin_client, chapter, "901.21", body="Text.", is_published=True, parent_id=draft)
+    return {"top": top, "child": child, "draft": draft, "other": _section(admin_client, chapter, "902", body="Text.")}
+
+
+BOTH = "2 published sections under it become public too."
+
+
+@pytest.mark.parametrize(("name", "said"), [("top", BOTH), ("draft", ""), ("other", "")])
+def test_publishing_a_section_counts_what_was_hidden_under_it(admin_client, family, name, said):
+    asked = admin_client.patch(f"{URL}/sections/{family[name]}", json={"is_published": True})
+    if name == "draft":  # The section above it is hidden still, so nothing becomes public.
+        ok(asked)
+        return
+    assert [line for line in asked.json()["question"]["because"] if "under it" in line] == ([said] if said else [])
+    assert sql("SELECT is_published FROM code_sections WHERE id = %s", family[name])[0] is False
+
+
+def test_an_edit_of_a_public_section_counts_nothing_under_it(admin_client, family, subscriber):
+    url = f"{URL}/sections/{family['top']}"
+    ok(agree(admin_client, "PATCH", url, json={"is_published": True}))
+    assert "under it" not in admin_client.patch(url, json={"body": "New text."}).json()["detail"]
+
+
+def test_publishing_chosen_sections_counts_only_what_was_not_chosen(admin_client, family):
+    def said(*names, nested=False):
+        asked = admin_client.post(
+            f"{URL}/sections/bulk-action", json={"section_ids": [family[n] for n in names], "action": "publish", "include_descendants": nested}
+        ).json()["question"]
+        return [line for line in asked["because"] if "under it" in line]
+
+    assert said("top") == [BOTH]
+    assert said("top", "child") == ["1 published section under it becomes public too."]
+    assert said("top", "draft") == ["3 published sections under it become public too."]
+    assert said("other") == said("top", nested=True) == []
+    assert sql("SELECT count(*) FROM code_sections WHERE is_published")[0] == 3
+
+
+def test_a_chapter_counts_only_its_own_readable_sections_and_asks_nothing_when_there_are_none(admin_client, chapter, family):
+    url = f"{URL}/chapters/{chapter}"
+    ok(admin_client.patch(url, json={"is_published": False}))
+    ok(admin_client.patch(url, json={"is_published": True}))  # 901 is hidden, and all that is published is under it
+    ok(agree(admin_client, "PATCH", f"{URL}/sections/{family['top']}", json={"is_published": True}))
+    ok(admin_client.patch(url, json={"is_published": False}))
+    asked = admin_client.patch(url, json={"is_published": True}).json()["question"]
+    assert asked["because"] == ["3 sections in it become public.", "Subscribers are not emailed."]

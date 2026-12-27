@@ -103,8 +103,16 @@ def category_exists(conn: Conn, category_id: int) -> bool:
 
 def lock_category(conn: Conn, category_id: int) -> Row | None:
     return conn.execute(
-        "SELECT id, name, image_key, image_filename FROM blog_categories WHERE id = %s FOR UPDATE", (category_id,)
+        "SELECT id, name, is_public, image_key, image_filename FROM blog_categories WHERE id = %s FOR UPDATE", (category_id,)
     ).fetchone()
+
+
+def posts_by_status(conn: Conn, category_id: int, status: str) -> list[int]:
+    """The IDs of its posts that are "draft", "scheduled", "expired" or "published", whether or not it is hidden."""
+    rows = conn.execute(
+        f"SELECT p.id FROM blog_posts p WHERE p.category_id = %s AND ({_POST_STATUS_SQL[status]})", (category_id,)
+    ).fetchall()
+    return [r["id"] for r in rows]
 
 
 def insert_category(conn: Conn, values: dict) -> Row:
@@ -208,7 +216,9 @@ def post_exists(conn: Conn, post_id: int) -> bool:
 
 def lock_post(conn: Conn, post_id: int) -> Row | None:
     return conn.execute(
-        "SELECT is_published, category_id, pending_announcement, image_key, image_filename FROM blog_posts WHERE id = %s FOR UPDATE",
+        "SELECT p.is_published, p.category_id, c.is_public AS category_is_public, p.pending_announcement, p.image_key, "
+        "       p.image_filename FROM blog_posts p JOIN blog_categories c ON c.id = p.category_id "
+        "WHERE p.id = %s FOR UPDATE OF p",
         (post_id,),
     ).fetchone()
 

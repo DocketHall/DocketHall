@@ -18,11 +18,14 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
-from ....ask_first import ask_to_delete, goes_too
+from ....announcements import ask_to_show, note_public
+from ....ask_first import ask_to_delete, counted, goes_too
 from . import queries
 from .helpers import CategoryIn, CategoryPatch, row_to_category
 from ....file_use import remove_unused_files
 from ....db import pool
+from ....rows import Conn, Row
+from .publishing import TOPIC
 
 
 def _typed(body: CategoryIn | CategoryPatch) -> dict:
@@ -45,11 +48,25 @@ def add_category(body: CategoryIn) -> dict:
 
 def change_category(category_id: int, body: CategoryPatch) -> dict:
     changes = _typed(body)
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
+        before = queries.lock_category(conn, category_id)
         row = queries.update_category(conn, category_id, changes)
-        if not row:
+        if not before or not row:
             raise HTTPException(status_code=404, detail="Blog category not found")
+        if row["is_public"] and not before["is_public"]:
+            _show_posts(conn, row)
     return row_to_category(row)
+
+
+def _show_posts(conn: Conn, category: Row) -> None:
+    """Ask before the posts of a hidden category become public. Nobody is emailed about them, now or later."""
+    published = queries.posts_by_status(conn, category["id"], "published")
+    scheduled = len(queries.posts_by_status(conn, category["id"], "scheduled"))
+    ask_to_show(f"the category “{category['name']}”", len(published), "post", because=[
+        "Subscribers are not emailed about what becomes public." if published else "",
+        f"{counted(scheduled, 'scheduled post')} will come out as planned, with any email that was chosen." if scheduled else "",
+    ])
+    note_public(conn, TOPIC, published)
 
 
 def remove_category(category_id: int) -> str:

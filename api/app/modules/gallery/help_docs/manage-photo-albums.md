@@ -33,7 +33,7 @@ Staff with the **Manage Photo Albums & Gallery Pictures** permission. The photo 
 
 ## What happens next
 
-Published photos in a public album appear in the public gallery, within their display dates. Nobody is emailed.
+Published photos in a public album appear in the public gallery, within their display dates. Nobody is emailed. When you make a hidden album public, you are first told how many photos become public.
 
 ## How to undo it
 

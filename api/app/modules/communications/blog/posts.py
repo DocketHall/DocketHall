@@ -153,8 +153,10 @@ def edit_post(post_id: int, body: PostPatch, user: dict) -> dict:
             queries.set_pending_announcement(conn, post_id, pending)
             post["notify_on_publish"] = pending == "subscribers"
         # Staff agreed to what is scheduled, but not to publishing it now or to an email they have since added.
-        goes_out_now = post["computed_status"] == "published" and bool(was_pending or not prev["is_published"])
-        if goes_out_now or (pending and not was_pending) or (pending == "subscribers" and was_pending == "staff"):
+        # Moved out of a hidden category, a post is on show for the first time.
+        shown = post["category_is_public"] and not prev["category_is_public"]
+        goes_out_now = post["computed_status"] == "published" and bool(shown or was_pending or not prev["is_published"])
+        if goes_out_now or (pending and (shown or not was_pending)) or (pending == "subscribers" and was_pending == "staff"):
             ask_to_publish(conn, post, emails=bool(send_subscribers))
         if goes_out_now:
             announce(conn, post, send_subscribers=send_subscribers, actor=user["username"])
