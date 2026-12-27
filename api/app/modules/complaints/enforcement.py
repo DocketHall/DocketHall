@@ -54,7 +54,7 @@ async def upload_complaint_document(
     file: UploadFile = File(...),
     doc_category: str = Form("evidence", max_length=64),
     title: str = Form("", max_length=240),
-    is_confidential: bool = Form(False),
+    is_confidential: bool | None = Form(None),
     upload_token: str = Form("", max_length=256),
 ):
     require_not_demo_mode("Uploading complaint documents")

@@ -42,7 +42,7 @@ ACTIONS = {
     "list": lambda c, case, url: c.get("/api/complaints"),
     "change": lambda c, case, url: c.patch(url, json={"internal_notes": "Called"}),
     "message": lambda c, case, url: say(c, case),
-    "add a file": lambda c, case, url: attach(c, case),
+    "add a file": lambda c, case, url: attach(c, case, is_confidential="false"),
     "notice of violation": lambda c, case, url: c.post(
         f"{url}/nov", json={"issuing_official": "Clerk", "required_action": "Mow", "observed_violation": "Grass over 12 inches", "compliance_deadline": SOON, "violation_datetime": "2026-01-05"}),
     "reinspection": lambda c, case, url: c.post(f"{url}/reinspections", json={"outcome": "scheduled", "inspect_date": SOON}),

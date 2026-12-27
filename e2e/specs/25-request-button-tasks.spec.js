@@ -1,4 +1,3 @@
-import { API_CSRF_HEADERS } from '../fixtures/auth.js';
 import { ensurePermitUse } from '../fixtures/cityRecords.js';
 import { accessiblePdf, expect, send, test } from '../fixtures/staffTasks.js';
 
@@ -48,12 +47,9 @@ test('beside each public PDF of a complaint, in the log book and on the public p
     complainant_name: 'Kim Doe', complainant_email: 'kim@example.com', subject_property_address: '14 Test Street', conduct_description: `Brush ${tag}`,
   });
   await send(staff, 'patch', `/api/complaints/${complaint.id}`, { status: 'investigating' });  // a new one is not public yet
-  const attach = async (name, mimeType, buffer, confidential) => {
-    const res = await staff.request.post(`/api/complaints/${complaint.id}/documents`, {
-      multipart: { file: { name, mimeType, buffer }, doc_category: 'report', is_confidential: String(confidential) }, headers: API_CSRF_HEADERS,
-    });
-    expect(res.ok(), await res.text()).toBe(true);
-  };
+  const attach = (name, mimeType, buffer, confidential) => send(staff, 'post', `/api/complaints/${complaint.id}/documents`, undefined, {
+    file: { name, mimeType, buffer }, doc_category: 'report', is_confidential: String(confidential),
+  });
   const pdf = await accessiblePdf(browser, `Report ${tag}`, '<h1>Report</h1><p>The brush was removed.</p>');
   await attach(`report-${tag}.pdf`, 'application/pdf', pdf, false);
   await attach(`secret-${tag}.pdf`, 'application/pdf', pdf, true);

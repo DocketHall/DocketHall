@@ -22,6 +22,7 @@ import pytest
 
 from app import lookup_guard
 from tests.support.payments import make_registration, ok, uid
+from tests.support.questions import agree
 
 
 @pytest.fixture()
@@ -45,7 +46,7 @@ def lookup(request, admin_client, anon_client):
         if request.param == "complaint":
             return get("/api/complaints/public-lookup", number=1), number, 404, 200
         files = {"file": ("a.txt", b"evidence", "text/plain")}
-        doc = ok(admin_client.post(f"/api/complaints/{case['id']}/documents", data={"is_confidential": "false"}, files=files))["documents"][0]
+        doc = ok(agree(admin_client, "POST", f"/api/complaints/{case['id']}/documents", data={"is_confidential": "false"}, files=files))["documents"][0]
         return get(f"/api/complaints/documents/{doc['id']}/download", complaint_number=1), number, 403, 200
     if request.param == "work order":
         order = ok(admin_client.post("/api/complaints/work-orders", json={"description": "Hole"}), 201)

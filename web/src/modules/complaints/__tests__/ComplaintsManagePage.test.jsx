@@ -122,7 +122,6 @@ describe('editing cases', () => {
     fireEvent.change(screen.getByLabelText(/Internal Staff Notes/i), { target: { value: 'Half-typed' } });
     fireEvent.click(screen.getByRole('button', { name: 'Make public: photo.jpg' }));
     await screen.findByRole('button', { name: 'Make confidential: photo.jpg' });
-    expect(window.confirm).toHaveBeenCalled();
     expect(bodies('PATCH', '/api/complaints/11/documents/5')).toEqual([{ is_confidential: false }]);
     expect(screen.getByLabelText(/Internal Staff Notes/i)).toHaveValue('Half-typed');
   });
@@ -648,10 +647,10 @@ describe('staff work on complaints', () => {
   describe('attachments', () => {
     const doc = { id: 5, doc_category: 'evidence', is_confidential: true, pending_review: false, title: 'photo.jpg', filename: 'photo.jpg', size_bytes: 2048 };
 
-    it('uploads a file with its category and as confidential when marked so', async () => {
+    it('uploads a file with its category, as confidential unless the box is cleared', async () => {
       const { change } = await openCase({}, { [`POST ${CASE}/documents`]: new Error('File exceeds 25 MB limit') });
       type('Document category', 'evidence');
-      fireEvent.click(screen.getByLabelText('Confidential (exclude from public log)'));
+      expect(screen.getByLabelText('Confidential (exclude from public log)')).toBeChecked();
       const files = [new File(['x'], 'photo.jpg', { type: 'image/jpeg' })];
       fireEvent.change(screen.getByLabelText('Upload complaint supporting documents'), { target: { files } });
       await waitFor(() => expect(mockToast).toHaveBeenCalledWith('File exceeds 25 MB limit', 'error'));
@@ -660,27 +659,16 @@ describe('staff work on complaints', () => {
       expect(await screen.findByRole('link', { name: /^photo.jpg/ })).toHaveAttribute('href', '/api/complaints/documents/5/download');
       const form = apiCalls(mockApi, 'POST', `${CASE}/documents`).at(-1)[1].body;
       expect([form.get('doc_category'), form.get('is_confidential'), form.get('title'), form.get('file').name]).toEqual(['evidence', 'true', 'photo.jpg', 'photo.jpg']);
+      fireEvent.click(screen.getByLabelText('Confidential (exclude from public log)'));
+      fireEvent.change(screen.getByLabelText('Upload complaint supporting documents'), { target: { files } });
+      await waitFor(() => expect(apiCalls(mockApi, 'POST', `${CASE}/documents`).at(-1)[1].body.get('is_confidential')).toBe('false'));
       await settle();
     });
 
-    it('keeps a file private when making it public is not confirmed', async () => {
-      await openCase({ documents: [doc] });
-      window.confirm.mockReturnValueOnce(false);
-      press('Make public: photo.jpg');
-      await settle();
-      expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('Anyone will be able to download it'));
-      expect(writes()).toEqual([]);
-    });
-
-    it('warns about a file that is hard to read, on the case and before it is made public', async () => {
+    it('shows the accessibility problems of a file on the case', async () => {
       const pdf = { ...doc, id: 6, title: 'survey.pdf', filename: 'survey.pdf' };
       await openCase({ documents: [pdf] }, { 'GET /api/complaints/documents/6/accessibility': { problems: ['It has no tags.'] } });
       expect(await screen.findByText('It has no tags.')).toBeInTheDocument();
-      window.confirm.mockReturnValueOnce(false);
-      press('Make public: survey.pdf');
-      await settle();
-      expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('Accessibility warning: It has no tags.'));
-      expect(writes()).toEqual([]);
     });
 
     it('deletes a file only after confirming', async () => {
@@ -740,13 +728,13 @@ describe('staff work on complaints', () => {
       expect(screen.getByLabelText(internal)).toBeChecked();
     });
 
-    it('does not make the next case start with an internal note or a confidential file', async () => {
+    it('does not make the next case start with an internal note or a public file', async () => {
       await openCase();
       fireEvent.click(screen.getByLabelText(internal));
       fireEvent.click(screen.getByLabelText('Confidential (exclude from public log)'));
       press('COM-2026-0042');
       expect(screen.getByLabelText(internal)).not.toBeChecked();
-      expect(screen.getByLabelText('Confidential (exclude from public log)')).not.toBeChecked();
+      expect(screen.getByLabelText('Confidential (exclude from public log)')).toBeChecked();
     });
   });
 

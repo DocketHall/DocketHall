@@ -31,6 +31,7 @@ from pydantic import ValidationError
 from tests.support.complaints import start_work
 from tests.support.modules import leave_out, switch_off
 from tests.support.payments import sql
+from tests.support.questions import agree
 from tests.support.rows import row
 
 SECRET = "Private sentence from the complainant"
@@ -67,8 +68,8 @@ def _upload(client, c, *, token="", confidential=None, name="photo.txt"):
     data = {"upload_token": token}
     if confidential is not None:
         data["is_confidential"] = str(confidential).lower()
-    return client.post(
-        f"/api/complaints/{c['id']}/documents", data=data, files={"file": (name, b"evidence", "text/plain")}
+    return agree(
+        client, "POST", f"/api/complaints/{c['id']}/documents", data=data, files={"file": (name, b"evidence", "text/plain")}
     )
 
 @pytest.fixture()
@@ -224,7 +225,7 @@ def test_resident_upload_awaits_review_and_is_hidden_from_the_public(admin_clien
     assert staff_client.delete(url).status_code == 403
     assert staff_client.delete(f"/api/complaints/{c['id']}").status_code == 403
 
-    released = admin_client.patch(url, json={"is_confidential": False})
+    released = agree(admin_client, "PATCH", url, json={"is_confidential": False})
     assert released.status_code == 200, released.text
     assert staff_client.get(download).content == b"evidence"
     assert _case(staff_client, c["id"])["restricted_document_count"] == 0
@@ -300,7 +301,7 @@ def test_staff_without_private_access_are_told_but_cannot_release(staff_client, 
     assert staff_client.patch(url, json={"is_confidential": False}).status_code == 403
     assert staff_client.delete(url).status_code == 403
     assert anon_client.get(download, params={"complaint_number": c["complaint_number"]}).status_code in (403, 404)
-    assert admin_client.patch(url, json={"is_confidential": False}).status_code == 200
+    assert agree(admin_client, "PATCH", url, json={"is_confidential": False}).status_code == 200
     assert "photo.txt" in _public_json(anon_client, c["complaint_number"])
 
 

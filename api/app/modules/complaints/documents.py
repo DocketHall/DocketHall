@@ -21,16 +21,19 @@ import hmac
 import io
 import os
 import secrets
+from collections.abc import Callable
 from typing import NamedTuple
 
 from fastapi import HTTPException, Request
 
 from ...file_use import remove_unused_files
 from ...env import constant_time_equal
+from ...ask_first import ask_first
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...db import pool
 from ...document_privacy import PICTURES, without_private_details
+from ...pdf_accessibility.file_problems import file_problems, stored_file_problems
 from ...registry import is_public_card_enabled
 from ...rows import Conn, Row, require_row
 from ...storage import (
@@ -137,6 +140,21 @@ def _case_for(conn: Conn, complaint_id: int, sender: Sender) -> dict:
     return _as_others_see_it(row, docs, activity, is_owner)
 
 
+def _ask_to_publish(filename: str, problems: Callable[[], list[str]]) -> None:
+    """The one question before a file on a case becomes public, on upload or later. `problems` says who could not read it."""
+    try:
+        found = problems()
+    except HTTPException:
+        found = ["It could not be checked."]
+    ask_first(
+        "publish-file", f"Show {filename} in the public Complaint Log Book?", button="Make Public", danger=True,
+        because=[
+            "Anyone will be able to download it. Check first that it does not identify the complainant.",
+            f"Accessibility warning: {' '.join(found)}" if found else "",
+        ],
+    )
+
+
 def _record(complaint_id: int, sender: Sender, document: dict) -> dict:
     """Save the document's row and history, unless the case is gone or has filled up meanwhile."""
     name, category, is_confidential = document["filename"], document["doc_category"], document["is_confidential"]
@@ -166,9 +184,14 @@ def _record(complaint_id: int, sender: Sender, document: dict) -> dict:
 
 
 def add_document(
-    complaint_id: int, sender: Sender, raw: bytes, *, filename: str | None, category: str, title: str, is_confidential: bool
+    complaint_id: int, sender: Sender, raw: bytes, *, filename: str | None, category: str, title: str, is_confidential: bool | None
 ) -> dict:
-    """Store the file and record it. Returns the case as the sender may see it."""
+    """Store the file and record it. Returns the case as the sender may see it.
+
+    A file staff add is confidential unless they say otherwise. What a resident adds waits for review.
+    """
+    if is_confidential is None:
+        is_confidential = not sender.needs_review
     category = category.strip().lower()
     name = safe_filename(os.path.basename(filename or "attachment"))
     content_type = validate_document_upload(name, raw, kind=COMPLAINT_FILE)
@@ -178,6 +201,8 @@ def add_document(
         raw = without_private_details(name, raw)
         if len(raw) > MAX_COMPLAINT_DOC_BYTES:
             raise HTTPException(status_code=413, detail="File exceeds 25 MB limit")
+    if not is_confidential and not sender.needs_review:
+        _ask_to_publish(name, lambda: file_problems(name, lambda: raw))
     object_key = tenant_object_key(f"complaints/{complaint_id}/{secrets.token_hex(8)}_{name}")
     document = {
         "doc_category": category if category in VALID_DOC_CATEGORIES else "other",
@@ -256,6 +281,10 @@ def _lock_document(conn: Conn, complaint_id: int, doc_id: int, user: dict) -> Ro
 
 def set_visibility(complaint_id: int, doc_id: int, is_confidential: bool, user: dict) -> dict:
     """Make a document public or confidential; either decision completes its review."""
+    if not is_confidential:
+        doc = stored_document(doc_id, user)
+        if doc["is_confidential"] or doc["pending_review"]:
+            _ask_to_publish(doc["filename"], lambda: stored_file_problems(doc["object_key"], doc["filename"])["problems"])
     with pool.connection() as conn, conn.transaction():
         doc = _lock_document(conn, complaint_id, doc_id, user)
         if doc["pending_review"] or doc["is_confidential"] != is_confidential:

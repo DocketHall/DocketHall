@@ -28,7 +28,7 @@ def busy_case(admin, resident):
     """A complaint with a message, a file and an inspection of its own."""
     made = file_complaint(resident)
     ok(say(admin, made, f"About {made['complaint_number']}"), 201)
-    ok(attach(admin, made, name=f"{made['id']}.txt"))
+    ok(attach(admin, made, name=f"{made['id']}.txt", is_confidential="false"))
     start_work()
     ok(admin.post(f"{URL}/{made['id']}/reinspections", json={"outcome": "scheduled", "notes": f"Visit {made['id']}"}), 201)
     return made
@@ -89,7 +89,7 @@ def test_the_public_log_comes_in_pages(anon_client):
 
 def test_the_public_log_leaves_out_confidential_files_and_staff_notes(admin_client, anon_client):
     made = file_complaint(anon_client)
-    ok(attach(admin_client, made, name="open.txt"))
+    ok(attach(admin_client, made, name="open.txt", is_confidential="false"))
     ok(attach(admin_client, made, name="closed.txt", is_confidential="true"))
     ok(say(admin_client, made, "Between us", is_internal=True), 201)
     start_work()

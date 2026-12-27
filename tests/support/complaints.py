@@ -20,6 +20,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 
 from tests.support.payments import ok, sql, uid
+from tests.support.questions import agree
 from tests.support.waiting import wait_until
 
 
@@ -33,8 +34,9 @@ def start_work():
 
 
 def attach(client, complaint, raw=b"evidence", name="note.txt", **data):
-    return client.post(f"/api/complaints/{complaint['id']}/documents", data=data,
-                       files={"file": (name, raw, "application/octet-stream")})
+    """Add a file, and say yes when asked whether it may be public."""
+    return agree(client, "POST", f"/api/complaints/{complaint['id']}/documents", data=data,
+                 files={"file": (name, raw, "application/octet-stream")})
 
 
 def say(client, complaint, text="Any news?", **fields):

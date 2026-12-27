@@ -49,5 +49,5 @@ def test_a_complaint_with_confidential_files_is_deleted_only_by_someone_who_may_
 
     ok(staff(api_app, "complaints.manage", "complaints.delete", "complaints.view_private").delete(url))
     ordinary = file_complaint(admin_client, "")
-    ok(attach(admin_client, ordinary))
+    ok(attach(admin_client, ordinary, is_confidential="false"))
     ok(clerk.delete(f"/api/complaints/{ordinary['id']}"))
