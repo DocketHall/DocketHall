@@ -90,7 +90,7 @@ class AccessibilityTests(unittest.TestCase):
                 if window_before.rfind("<label") > window_before.rfind("</label>"):
                     continue
                 # core/Field.jsx gives its one child a <label> and an id.
-                if window_before.rfind("<Field label=") > window_before.rfind("</Field>"):
+                if re.search(r"<Field\s+label=(?!.*</Field>)", window_before, re.DOTALL):
                     continue
                 line = lines[line_no - 1]
                 col = m.start() - src.rfind("\n", 0, m.start()) - 1
