@@ -462,8 +462,7 @@ def test_my_account_says_what_each_unpaid_reservation_waits_for(api_app, anon_cl
     buyer = sign_up(api_app)
 
     def listed():
-        lists = ok(buyer.get("/api/my-account/summary"))["module_lists"]
-        return [item for found in lists if found["id"] == "spots" for item in found["items"]]
+        return ok(buyer.get("/api/my-account/summary"))["spot_orders"]
 
     order = ready(anon_client, period, [spots[0]], buyer.user["email"])
     assert listed() == [], "a checkout in progress is not a reservation yet"
@@ -574,7 +573,7 @@ def test_an_unpaid_reservation_opens_from_the_account_and_the_email(api_app, ano
     order = ready(buyer, period, spots[:1], "buyer@example.com")
     ok(pay_later(buyer, order))
     link = f"?order={order['order_number']}"
-    items = [i for part in ok(buyer.get("/api/my-account/summary"))["module_lists"] for i in part["items"]]
+    items = ok(buyer.get("/api/my-account/summary"))["spot_orders"]
     assert [i["href"].endswith(link) for i in items] == [True]
     assert any(link in body for to, _, body in mail() if to == "buyer@example.com")
 

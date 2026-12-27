@@ -19,5 +19,6 @@
 export default {
   order: 50,
   links: () => [{ label: 'Pay Utility Bill →', href: '/utilities' }],
+  billLink: { label: 'Pay Utility Bill →', href: '/utilities' },
   manages: 'utility bills',
 };

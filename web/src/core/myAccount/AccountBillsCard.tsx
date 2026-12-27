@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import type { AccountUser, AccountBill } from '../componentTypes.js';
+import type { AccountPart, AccountUser, AccountBill } from '../componentTypes.js';
 import DataTable from '../DataTable.jsx';
 import { formatDateOnly } from '../api.js';
 import { remainingCents } from '../billPayments.js';
@@ -24,14 +24,15 @@ import { formatCents } from '../money.js';
 import { statusBadge } from './statusBadge.jsx';
 import { inWords } from '../words.js';
 
-export default function AccountBillsCard({ user, bills, enabledModules = [] }: { user: AccountUser; bills: AccountBill[]; enabledModules?: string[] }) {
+export default function AccountBillsCard({ user, bills, parts = [] }: { user: AccountUser; bills: AccountBill[]; parts?: AccountPart[] }) {
   return (
     <div className="card">
       <div className="cluster-between">
         <h2 className="flush-top">My Utility Bills, Citations &amp; Fees ({bills.length})</h2>
         <div className="cluster">
-          {enabledModules.includes('utilities') && <a className="btn sm" href="/utilities">Pay Utility Bill →</a>}
-          {enabledModules.includes('citations') && <a className="btn sm" href="/citations">Pay / Contest Citation →</a>}
+          {parts.flatMap((p) => p.billLink ? [p.billLink] : []).map((link) => (
+            <a key={link.href} className="btn sm" href={link.href}>{link.label}</a>
+          ))}
           <a className="btn sm" href="/pay">Look Up by Account / Citation # →</a>
         </div>
       </div>
