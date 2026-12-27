@@ -122,6 +122,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
       <section ref={keepRef} id="section-permits-review">
         <PermitDetailWorkspace
           permit={selectedPermit}
+          me={me}
           isManager
           inspectionsEnabled={inspectionsEnabled}
           onUpdated={(updated) => setPermits(prev => prev.map(x => (x.id === updated.id ? updated : x)))}

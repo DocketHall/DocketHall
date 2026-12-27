@@ -46,7 +46,7 @@ import type { Me, PermitDetail } from './detailTypes.js';
 
 interface PermitDetailWorkspaceProps {
   permit: PermitDetail;
-  me?: Me | null;
+  me: Me | null | undefined;
   isManager?: boolean;
   inspectionsEnabled?: boolean;
   onUpdated: (permit: PermitDetail) => void;
@@ -56,7 +56,7 @@ interface PermitDetailWorkspaceProps {
 
 const PERMIT_TABS = ['overview', 'planning', 'fees', 'workflow', 'inspections', 'documents'];
 
-export default function PermitDetailWorkspace({ permit, me = null, isManager = false, inspectionsEnabled = true, onUpdated, onDeleted, onBack }: PermitDetailWorkspaceProps) {
+export default function PermitDetailWorkspace({ permit, me, isManager = false, inspectionsEnabled = true, onUpdated, onDeleted, onBack }: PermitDetailWorkspaceProps) {
   // Each tab has its own address under the permit's. `forms` and `drafts` are kept between tabs.
   const section = `${isManager ? 'permits-review' : 'my-permits'}/${permit.id}`;
   const within = `/app/${section}`;

@@ -25,12 +25,10 @@ import { PROGRAM_TYPES } from './ComplianceProgramForm.jsx';
 import type { UserPayload } from '../../core/types.js';
 import type { ComplianceProgram } from './types.js';
 
-/** A property that has not passed gets a certificate only from an administrator. */
-const hasPassed = (p: ComplianceProgram) => p.last_result === 'passed' && p.status !== 'non_compliant';
-
 type Viewer = Pick<UserPayload, 'role'> | null | undefined;
 
-const canIssueAnyway = (p: ComplianceProgram, me: Viewer) => me?.role === 'admin' && !hasPassed(p) && !p.certificate_override_at;
+/** A property that has not passed gets a certificate only from an administrator. */
+const canIssueAnyway = (p: ComplianceProgram, me: Viewer) => me?.role === 'admin' && p.certificate_state === 'needs_reason';
 
 interface RowHandlers {
   me?: Viewer;
@@ -66,7 +64,7 @@ function ComplianceProgramRow({ p, me, load, onRecord, onEdit, onIssueAnyway }: 
       </td>
       <td className="small-text">
         <div>{p.last_result} {p.last_inspected_date ? `(${formatDateOnly(p.last_inspected_date)})` : ''}</div>
-        {(hasPassed(p) || p.certificate_override_at) && (
+        {p.certificate_state !== 'needs_reason' && (
           <a href={`/api/permits/compliance-programs/${p.id}/certificate`} target="_blank" rel="noreferrer">
             Cert {p.certificate_number || `PROG-${p.id}`} PDF
           <span className="sr-only"> (opens in new tab)</span></a>

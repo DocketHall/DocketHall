@@ -36,7 +36,7 @@ describe('ComplianceProgramsPage', () => {
     expect(bodyOf(callsTo(path, 'POST')[0])).toEqual({ result: 'failed', inspected_date: '2026-12-01', inspector: '', notes: 'No smoke alarm' });
   });
 
-  const failed = { id: 3, property_address: '9 Elm', program_type: 'Rental Housing', unit_count: 1, due_status: 'non_compliant', status: 'non_compliant', last_result: 'failed', certificate_number: 'CMP-1' };
+  const failed = { id: 3, property_address: '9 Elm', program_type: 'Rental Housing', unit_count: 1, due_status: 'non_compliant', status: 'non_compliant', last_result: 'failed', certificate_state: 'needs_reason', certificate_number: 'CMP-1' };
   const LIST = 'GET /api/permits/compliance-programs';
   const CERT = '/api/permits/compliance-programs/3/certificate';
 
@@ -71,7 +71,7 @@ describe('ComplianceProgramsPage', () => {
   });
 
   it('shows other staff no certificate until the property passes', async () => {
-    serve({ [LIST]: [failed, { ...failed, id: 4, property_address: '10 Elm', status: 'active', last_result: 'passed', certificate_number: 'CMP-2' }] });
+    serve({ [LIST]: [failed, { ...failed, id: 4, property_address: '10 Elm', status: 'active', last_result: 'passed', certificate_state: 'passed', certificate_number: 'CMP-2' }] });
     render(<ComplianceProgramsPage me={{ role: 'staff' }} />);
     expect(await screen.findByRole('link', { name: /CMP-2/ })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /CMP-1/ })).not.toBeInTheDocument();

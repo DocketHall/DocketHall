@@ -14,6 +14,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Saving a change to a contractor's registration, whoever makes it."""
+from collections.abc import Iterator
+from contextlib import contextmanager
+
 from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
@@ -42,14 +45,21 @@ def typed_changes(body: ContractorPatch | ContractorSelfPatchIn) -> dict:
     return changes
 
 
+@contextmanager
+def unused_license_number() -> Iterator[None]:
+    """Around a statement that saves a registration: says so when another one has the number, in any letter case."""
+    try:
+        yield
+    except UniqueViolation:
+        raise HTTPException(status_code=409, detail="Another contractor has this license number") from None
+
+
 def save_contractor(conn: Conn, contractor_id: int, changes: dict, returning: str = _CONTRACTOR_COLS) -> Row:
     """Every change to a registration that exists goes through here."""
-    try:
+    with unused_license_number():
         return require_row(update_row(
             conn, "contractor_licenses", {**changes, "updated_at": NOW}, {"id": contractor_id}, returning,
         ))
-    except UniqueViolation:
-        raise HTTPException(status_code=409, detail="Another contractor has this license number") from None
 
 
 def refuse_barred_contractor(status: str) -> None:

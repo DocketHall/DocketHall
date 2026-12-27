@@ -95,3 +95,23 @@ def test_which_permits_wait_is_written_once():
 def test_only_the_mailer_looks_up_the_acting_persons_address():
     """Each sender left the acting person out for itself, and five forgot. `actor` is required, so mypy finds a sixth."""
     assert files_with(APP, r"not_to=[^,]*(user|own)\b") == set()
+
+
+def test_the_browsers_status_lists_are_the_servers():
+    from app.modules.permits import schema
+
+    text = (WEB / "statuses.ts").read_text(encoding="utf-8")
+    lists = dict(re.findall(r"export const (\w+)_STATUSES: string\[\] = \[([^\]]*)\]", text))
+    assert len(lists) == text.count("satisfies PermitStatus[]") == 7
+    for name, statuses in lists.items():
+        assert set(re.findall(r"'(\w+)'", statuses)) == set(getattr(schema, f"{name}_PERMIT_STATUSES")), name
+    # Elsewhere in the browser they are used by name.
+    copies = files_with(WEB, r"\[\s*'(submitted|approved|issued|denied)',\s*'[^\]]*\]\.includes", "*.ts*")
+    assert copies == set()
+
+
+def test_a_used_license_number_is_refused_in_one_place():
+    """Four statements saved one, with four messages. The index in the database decides; `unused_license_number` says so."""
+    for name in ("contractor_routes.py", "contractor_self_routes.py"):
+        text = (PERMITS / name).read_text(encoding="utf-8")
+        assert "UniqueViolation" not in text and text.count("with unused_license_number(") == 1, name

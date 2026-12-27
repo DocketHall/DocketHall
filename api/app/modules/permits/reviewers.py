@@ -56,6 +56,31 @@ class Reviewer(NamedTuple):
     department: str
 
 
+_AS_BUILT_JOBS = {
+    "building_inspector": "Building Inspector", "city_engineer": "City Engineer", "zoning_admin": "Zoning Admin", "clerk": "clerk",
+}
+
+
+def as_built_job(role: str) -> str:
+    """What the permit type calls the person who approves its as-built drawings."""
+    return _AS_BUILT_JOBS[role or "city_engineer"]
+
+
+def as_built_approvers(staff: list[Row], role: str) -> list[Row]:
+    """Those of `reviewers` whose job is to decide on as-built drawings of this kind. They are told of a new one."""
+    key = role or "city_engineer"
+    return [
+        u for u in staff
+        if key.replace("_", " ") in (u["title"] or "").lower() or (key == "clerk" and u["role"] in ("admin", "admin_staff"))
+    ]
+
+
+def as_built_deciders(staff: list[Row], role: str) -> list[Row]:
+    """Those who may decide on one: also every administrator."""
+    named = {u["id"] for u in as_built_approvers(staff, role)}
+    return [u for u in staff if u["id"] in named or u["role"] == "admin"]
+
+
 def reviewer_of_step(conn: Conn, step: Row | None) -> Reviewer | None:
     """The person the step is assigned to, if they can open the permit and have an address."""
     member = next((u for u in reviewers(conn) if step and u["username"] == step["assigned_to"]), None)

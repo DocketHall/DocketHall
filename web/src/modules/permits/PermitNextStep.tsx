@@ -20,6 +20,7 @@ import { api, formatMoney } from '../../core/api.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { useToast } from '../../core/toast.jsx';
+import { REVIEW_STATUSES } from './statuses.js';
 import RequestChangesForm from './RequestChangesForm.jsx';
 import type { PermitRecord } from './types.js';
 
@@ -32,7 +33,7 @@ export function nextStep(permit: NextStepPermit) {
   const open = (permit.workflow_steps || []).filter((s) => OPEN.includes(s.status));
   const step = open.find((s) => s.status === 'in_progress') || open[0] || null;
   const dueCents = Number(permit.fee_summary?.balance_due_cents || 0) + Number(permit.fee_summary?.escrow_due_cents || 0);
-  if (['submitted', 'under_review'].includes(permit.status)) {
+  if (REVIEW_STATUSES.includes(permit.status)) {
     return open.length > 1 ? { kind: 'review', step, open: open.length } : { kind: 'approve', step, dueCents };
   }
   if (permit.status === 'needs_info') return { kind: 'waiting' };

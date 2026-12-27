@@ -30,9 +30,10 @@ from . import related_records as related
 from .certificate_rule import certificate_state
 from .contractors import contractors_with_insurance
 from .fees import asked_for, normalize_valuation_brackets, with_quoted_fee, compute_permit_ledger_cents, owed_on_fee_line
-from .schema import _DEFAULT_PORTAL_SETTINGS, FINISHED_PERMIT_STATUSES, UNCOLLECTED_PERMIT_STATUSES
+from .schema import _DEFAULT_PORTAL_SETTINGS, FINISHED_PERMIT_STATUSES, RENEWABLE_PERMIT_STATUSES, UNCOLLECTED_PERMIT_STATUSES
 from .visit_rules import closing_issues
 from .whose_permit import entered_for_others
+from .reviewers import as_built_deciders, as_built_job, reviewers
 from .workflow import effective_workflow_template
 from ...registry import is_feature_enabled, permit_types_sold_by_modules, permits_sold_by_modules
 
@@ -213,6 +214,8 @@ def _permit_fields(r: Row, include_internal: bool, type_info: dict, today: date)
         "expires_at": r["expires_at"].isoformat() if r["expires_at"] else None,
         "permit_kind": r["permit_kind"] or "construction",
         "renewed_from_id": r["renewed_from_id"],
+        # A construction permit is offered a renewal only when it runs out.
+        "renewable": r["status"] in RENEWABLE_PERMIT_STATUSES and (r["permit_kind"] == "annual_license" or bool(r["expires_at"])),
         "revocation_reason": r["revocation_reason"],
         "revoked_from_status": r["revoked_from_status"] if include_internal else "",
         "project_name": r["project_name"] or "",
@@ -227,6 +230,7 @@ def _permit_fields(r: Row, include_internal: bool, type_info: dict, today: date)
         "requires_as_built": bool(type_info.get("requires_as_built", False)),
         "as_built_requirements_text": type_info.get("as_built_requirements_text", ""),
         "as_built_approver_role": type_info.get("as_built_approver_role", "city_engineer"),
+        "as_built_approver_job": as_built_job(type_info.get("as_built_approver_role", "")),
         "certificate_override_at": r["certificate_override_at"].isoformat() if r["certificate_override_at"] else None,
         "statutory_clock": compute_statutory_clock(r["planning_data"], r["status"], today),
     }
@@ -251,6 +255,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
     listed_fees = related.listed_fees_by_use(conn, [r["permit_use_id"] for r in rows]) if include_internal else {}
     renewal_revoked = related.revoked_renewals(conn, ids)
     purchased = permits_sold_by_modules(conn) if include_internal else set()
+    staff = reviewers(conn) if include_internal else []
     entered = entered_for_others(conn, ids) if include_internal else set()
     occupancy = related.occupancy_uses(conn, sorted({r["permit_use_id"] for r in rows if r["permit_use_id"]}))
     insured = contractors_with_insurance(conn, sorted({r["contractor_id"] for r in rows if r["contractor_id"]}))
@@ -292,6 +297,9 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
             "certificate_name": f"Certificate of {'Occupancy' if r['permit_use_id'] in occupancy else 'Completion'}",
             "messages": msgs_by_permit.get(r["id"], []),
             "activity_log": logs_by_permit.get(r["id"], []) if include_internal else [],
+            "as_built_deciders": [
+                u["username"] for u in as_built_deciders(staff, type_meta.get(r["permit_type_id"], {}).get("as_built_approver_role", ""))
+            ],
             "as_built_note": _revision_note(r["as_built_status"], logs_by_permit.get(r["id"], [])),
             "fee_entries": f_entries,
             "fee_summary": fee_summary,

@@ -195,7 +195,7 @@ describe('paying the balance due', () => {
     applicant_email: 'jane@example.com',
     property_address: '10 Oak St',
     requires_as_built: true,
-    as_built_status: 'under_review',
+    as_built_status: 'under_review', as_built_deciders: [],
     fee_summary: {
       fees_assessed_cents: 12000,
       payments_cents: 0,
@@ -271,7 +271,7 @@ describe('staff actions', () => {
   /** Shows the page as the permit list does: the saved permit replaces the one on screen. */
   function Page({ initial, isManager }) {
     const [current, setCurrent] = useState(initial);
-    return <PermitDetailWorkspace permit={current} isManager={isManager} onUpdated={setCurrent} onBack={() => {}} />;
+    return <PermitDetailWorkspace permit={current} me={{ username: 'engineer' }} isManager={isManager} onUpdated={setCurrent} onBack={() => {}} />;
   }
   const show = async (initial, routes = {}, isManager = true) => {
     serve({ '/api/permits/staff-users': staff, ...routes });
@@ -290,7 +290,7 @@ describe('staff actions', () => {
   const ready = (button) => expect(button).not.toHaveAttribute('aria-disabled');
 
   it('are not offered to applicants', async () => {
-    await show({ ...issued, parcel_verified: false, as_built_status: 'under_review', inspections: [{ id: 1, inspection_type: 'Final', result: 'passed' }] }, {}, false);
+    await show({ ...issued, parcel_verified: false, as_built_status: 'under_review', as_built_deciders: [], inspections: [{ id: 1, inspection_type: 'Final', result: 'passed' }] }, {}, false);
     for (const name of ['Request Review', 'Edit Details', 'Save Review', 'Save Watchers', 'Confirm Property', 'Approve As-Built', 'Request Revisions', 'Mark Permit Closed']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
@@ -364,7 +364,7 @@ describe('staff actions', () => {
     });
 
     it('says that it waits for the as-built drawing', async () => {
-      await show({ ...issued, requires_as_built: true, as_built_status: 'under_review' }, { [`PATCH ${PERMIT}`]: fail(400, 'Waiting on approved As-Built drawing.') });
+      await show({ ...issued, requires_as_built: true, as_built_status: 'under_review', as_built_deciders: [] }, { [`PATCH ${PERMIT}`]: fail(400, 'Waiting on approved As-Built drawing.') });
       type('Status', 'closed');
       fireEvent.click(saveReview());
       expect(await screen.findByText('Waiting on approved As-Built drawing.')).toBeInTheDocument();
@@ -526,7 +526,7 @@ describe('staff actions', () => {
 
   describe('as-built drawings', () => {
     const drawing = { id: 9, doc_category: 'As-Built', title: 'Drawing', filename: 'drawing.pdf', is_superseded: false };
-    const waiting = { ...issued, requires_as_built: true, as_built_status: 'under_review', documents: [drawing] };
+    const waiting = { ...issued, requires_as_built: true, as_built_status: 'under_review', as_built_deciders: ['engineer'], documents: [drawing] };
     const REVIEW = `${PERMIT}/as-built/review`;
 
     it.each([

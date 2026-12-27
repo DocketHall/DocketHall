@@ -25,6 +25,7 @@ import Pagination from '../../core/Pagination.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import RowActions from '../../core/RowActions.jsx';
 import { permitExpiryInfo } from './MyPermitsPage.jsx';
+import { UNDECIDED_STATUSES } from './statuses.js';
 import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
 import type { PermitRecord, ReviewTag } from './types.js';
 
@@ -60,7 +61,7 @@ function PermitQueueRow({ p, busy, setBusy, loadAll, setSelectedId, showToast }:
       </td>
       <td>
         <StatusBadge status={p.status} />
-        {p.missing_documents && p.missing_documents.length > 0 && ['submitted', 'under_review', 'needs_info'].includes(p.status) && (
+        {p.missing_documents && p.missing_documents.length > 0 && UNDECIDED_STATUSES.includes(p.status) && (
           <div className="gap-above-sm"><span className="badge draft">Missing: {p.missing_documents.join(', ')}</span></div>
         )}
         {outstandingReviewTags(p).map((t: ReviewTag) => (
@@ -81,7 +82,7 @@ function PermitQueueRow({ p, busy, setBusy, loadAll, setSelectedId, showToast }:
       <td>
         <RowActions label={`More actions for permit ${p.permit_number}`}>
           <button type="button" className="btn sm primary" aria-label={`Manage permit ${p.permit_number}`} onClick={() => setSelectedId(p.id)}>Manage</button>
-          {(p.permit_kind === 'annual_license' || p.expires_at) && (p.status === 'issued' || p.status === 'closed') && (
+          {p.renewable && (
             <BusyButton
               type="button"
               className="btn sm"

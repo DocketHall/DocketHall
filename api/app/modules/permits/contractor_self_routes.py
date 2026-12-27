@@ -17,7 +17,6 @@
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
-from psycopg.errors import UniqueViolation
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
@@ -28,7 +27,7 @@ from ...dates import parse_optional_date
 from ...db import pool
 from ...mail import send_direct_email, send_notification_email
 from ...rows import Conn, Row, returned_row
-from .contractor_changes import may_email_staff_about, refuse_barred_contractor, save_contractor, typed_changes
+from .contractor_changes import may_email_staff_about, refuse_barred_contractor, save_contractor, typed_changes, unused_license_number
 from .contractor_uploads import store_contractor_document
 from .contractors import (
     _CONTRACTOR_COLS,
@@ -119,13 +118,7 @@ def self_register_contractor(
         existing = _find_user_contractor_row(conn, user)
         if existing:
             raise HTTPException(status_code=409, detail="Your account already has a contractor registration")
-        dup = conn.execute(
-            "SELECT id FROM contractor_licenses WHERE LOWER(license_number) = LOWER(%s)",
-            (lic,),
-        ).fetchone()
-        if dup:
-            raise HTTPException(status_code=409, detail=f"Contractor license '{lic}' is already registered")
-        try:
+        with unused_license_number():
             row = conn.execute(
                 sql.SQL(
                     "INSERT INTO contractor_licenses "
@@ -143,8 +136,6 @@ def self_register_contractor(
                     body.bond_amount.strip(), bond_exp, user["id"],
                 ),
             ).fetchone()
-        except UniqueViolation as exc:
-            raise HTTPException(status_code=409, detail=f"Contractor license '{lic}' is already registered") from exc
         c = row_to_contractor(row, city_today(conn))
         attach_contractor_documents(conn, [c])
         record_audit(user["username"], "permits.contractor_self_register", "contractor_licenses", str(c["id"]), f"{lic} ({biz})", conn=conn)

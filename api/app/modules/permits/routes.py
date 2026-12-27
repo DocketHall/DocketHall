@@ -323,7 +323,7 @@ def review_as_built(
         if not locked:
             raise HTTPException(status_code=404, detail="Permit not found")
         cur = get_permit_or_404(conn, permit_id, include_internal=True)
-        require_as_built_approver(conn, cur, user)
+        require_as_built_approver(cur, user)
         notes_txt = body.notes.strip()
         if body.action == "approve":
             drawings = (d for d in cur["documents"] if not d["is_superseded"])

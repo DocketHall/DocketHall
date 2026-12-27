@@ -365,6 +365,7 @@ export interface PermitDetail {
   renewed_from_id: number | null;
   /** A renewal of this permit was revoked, so only staff can renew it. */
   renewal_revoked: boolean;
+  renewable: boolean;
   /** Why the permit was revoked, or blank. */
   revocation_reason: string;
   /** The status reinstating gives back. Blank when staff cannot reinstate it, and for applicants. */
@@ -378,6 +379,9 @@ export interface PermitDetail {
   as_built_approved_at: string | null;
   as_built_requirements_text: string;
   as_built_approver_role: AsBuiltRole;
+  as_built_approver_job: string;
+  /** The usernames of those who may decide on the drawing. Empty for the applicant. */
+  as_built_deciders: string[];
   requires_as_built: boolean;
   parcel_verified: boolean;
   certificate_override_at: string | null;
@@ -530,6 +534,8 @@ export interface Survey extends Omit<SurveyLookup, 'year'> {
 }
 
 export interface ComplianceProgram {
+  /** Whether its certificate can be opened, or first needs an administrator's reason. */
+  certificate_state: 'passed' | 'override' | 'needs_reason';
   id: number;
   program_type: string;
   property_address: string;

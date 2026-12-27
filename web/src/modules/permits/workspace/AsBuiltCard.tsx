@@ -28,17 +28,6 @@ interface Card {
 }
 interface Note { asBuiltNote: string; setAsBuiltNote: (note: string) => void }
 
-/** The server's `require_as_built_approver`, in modules/permits/workflow.py. */
-function canDecide(me: Me | null | undefined, approverRole: string) {
-  if (!me || me.role === 'admin') return true;
-  const role = approverRole || 'city_engineer';
-  return (me.title || '').toLowerCase().includes(role.replace(/_/g, ' ')) || (role === 'clerk' && me.role === 'admin_staff');
-}
-
-const APPROVERS: Record<string, string> = {
-  building_inspector: 'Building Inspector', city_engineer: 'City Engineer', zoning_admin: 'Zoning Admin', clerk: 'clerk',
-};
-
 const hasDrawing = (permit: PermitDetail) => (permit.documents || []).some((d) => d.doc_category === 'As-Built' && !d.is_superseded);
 
 function ApplicantUpload({ permit, busy, setBusy, onUpdated, showToast }: Card) {
@@ -152,10 +141,10 @@ export default function AsBuiltCard({ permit, me = null, isManager, busy, setBus
         {!isManager && ['pending_submission', 'revision_requested'].includes(permit.as_built_status) && (
           <ApplicantUpload permit={permit} busy={busy} setBusy={setBusy} onUpdated={onUpdated} showToast={showToast} />
         )}
-        {isManager && permit.as_built_status !== 'approved' && (canDecide(me, permit.as_built_approver_role) ? (
+        {isManager && permit.as_built_status !== 'approved' && (permit.as_built_deciders.includes(me?.username || '') ? (
           <StaffReview permit={permit} busy={busy} setBusy={setBusy} onUpdated={onUpdated} showToast={showToast} asBuiltNote={asBuiltNote} setAsBuiltNote={setAsBuiltNote} />
         ) : (
-          <span className="muted">The {APPROVERS[permit.as_built_approver_role] || permit.as_built_approver_role} or an administrator reviews this drawing.</span>
+          <span className="muted">The {permit.as_built_approver_job} or an administrator reviews this drawing.</span>
         ))}
       </div>
     </div>

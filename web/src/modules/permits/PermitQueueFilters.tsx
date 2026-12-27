@@ -17,7 +17,7 @@
 
 import React from 'react';
 import CsvLink from '../../core/CsvLink.jsx';
-import { NEEDS_ACTION } from './permitQueueFilter.js';
+import { CITY_ACTION_STATUSES } from './statuses.js';
 import type { UserPayload } from '../../core/types.js';
 import type { PermitRecord } from './types.js';
 
@@ -46,7 +46,7 @@ export default function PermitQueueFilters({ search, setSearch, statusFilter, se
         <div className="field">
           <label htmlFor="perm-rev-status">Status</label>
           <select id="perm-rev-status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-            <option value="needs_action">Needs City Action{loaded && ` (${permits.filter((p) => NEEDS_ACTION.includes(p.status)).length})`}</option>
+            <option value="needs_action">Needs City Action{loaded && ` (${permits.filter((p) => CITY_ACTION_STATUSES.includes(p.status)).length})`}</option>
             <option value="all">All{loaded && ` (${permits.length})`}</option>
             {me?.username && <option value="waiting_on_me">Waiting on Me</option>}
             <option value="outstanding_review">Has Outstanding Review</option>

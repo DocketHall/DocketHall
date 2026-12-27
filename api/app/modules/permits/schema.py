@@ -47,6 +47,8 @@ PERMIT_KINDS = ("construction", "annual_license")
 # Staff may revoke a permit that is in force. A closed one is finished work, and an expired one authorizes nothing.
 REVOCABLE_PERMIT_STATUSES = ("approved", "issued")
 REVOCATION_REASON_LIMIT = 2000
+# A license or permit can be renewed from the day it is approved, and after it has run out.
+RENEWABLE_PERMIT_STATUSES = ("approved", "issued", "closed", "expired")
 # A renewal with one of these never took effect.
 FAILED_RENEWAL_STATUSES = ("denied", "withdrawn", "cancelled")
 WORKFLOW_STATUSES = ("pending", "in_progress", "approved", "revisions_required", "na")

@@ -45,7 +45,7 @@ from .licensing_staff import require_licensing_staff
 from .loading import check_permit_access, get_permit_or_404, load_settings
 from . import applications
 from .applications import validate_submission_fields
-from .schema import FAILED_RENEWAL_STATUSES, FINISHED_PERMIT_STATUSES
+from .schema import FAILED_RENEWAL_STATUSES, FINISHED_PERMIT_STATUSES, RENEWABLE_PERMIT_STATUSES
 from .reviewers import send_review_request_email
 from ...money import format_cents, parse_fee_cents
 from ...rows import Conn, returned_row
@@ -56,7 +56,6 @@ permit_router = APIRouter()
 router = APIRouter()
 
 
-_RENEWABLE_PERMIT_STATUSES = frozenset({"approved", "issued", "closed", "expired"})
 # A renewal that never took effect leaves the permit due. A closed or expired renewal did take effect.
 # A revoked one is left out on purpose: a revocation is final, so the holder gets no reminder and no new bill
 # for the permit it renewed, and only staff can start another renewal of it.
@@ -72,7 +71,7 @@ def renew_permit(
     with pool.connection() as conn, conn.transaction():
         src = get_permit_or_404(conn, permit_id)
         check_permit_access(src, user)
-        if (src.get("status") or "").strip().lower() not in _RENEWABLE_PERMIT_STATUSES:
+        if (src.get("status") or "").strip().lower() not in RENEWABLE_PERMIT_STATUSES:
             raise HTTPException(
                 status_code=400,
                 detail="Only approved, issued, closed, or expired permits can be renewed",

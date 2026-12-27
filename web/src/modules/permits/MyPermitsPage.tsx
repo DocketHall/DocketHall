@@ -25,7 +25,7 @@ import { useToast } from '../../core/toast.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import PermitDetailWorkspace from './PermitDetailWorkspace.jsx';
 import { buildPermitPaymentUrl, payableAmount } from '../../core/paymentUrl.js';
-import { UNPAYABLE_STATUSES } from './statuses.js';
+import { NOT_ISSUED_STATUSES, UNPAYABLE_STATUSES } from './statuses.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
@@ -88,8 +88,6 @@ interface RowContext {
   me?: Me | null;
 }
 
-const isRenewable = (p: PermitDetail) => Boolean(p.permit_kind === 'annual_license' || p.expires_at) && (p.status === 'issued' || p.status === 'closed');
-
 /** After a revoked renewal the server refuses the applicant, so only staff are offered another one. */
 const renewalBlocked = (p: PermitDetail, me?: Me | null) => Boolean(p.renewal_revoked) && !hasPermission(me, 'permits.manage');
 
@@ -149,7 +147,7 @@ function submittedActions(p: PermitDetail, { paymentUrl, renewingId, setRenewing
           Pay
         <span className="sr-only"> (opens in new tab)</span></a>
       )}
-      {isRenewable(p) && !renewalBlocked(p, me) && (
+      {p.renewable && !renewalBlocked(p, me) && (
         <BusyButton
           type="button"
           className="btn sm"
@@ -174,12 +172,9 @@ function submittedActions(p: PermitDetail, { paymentUrl, renewingId, setRenewing
   );
 }
 
-/** Statuses in which a missing document still holds the application. */
-const AWAITING_DOCUMENTS = ['draft', 'submitted', 'under_review', 'needs_info', 'approved'];
-
 /** What the applicant still owes the city, in documents and money. */
 function Outstanding({ p }: { p: PermitDetail }) {
-  const missing = AWAITING_DOCUMENTS.includes(p.status) ? p.missing_documents || [] : [];
+  const missing = NOT_ISSUED_STATUSES.includes(p.status) ? p.missing_documents || [] : [];
   const cents = UNPAYABLE_STATUSES.includes(p.status)
     ? 0
     : Number(p.fee_summary?.balance_due_cents || 0) + Number(p.fee_summary?.escrow_due_cents || 0);
@@ -214,7 +209,7 @@ function PermitRow({ p, me, context }: { p: PermitDetail; me: Me | null; context
             : null;
         })()}
         <Outstanding p={p} />
-        {isRenewable(p) && renewalBlocked(p, me) && <div className="gap-above-sm muted small-text">To renew, contact City Hall.</div>}
+        {p.renewable && renewalBlocked(p, me) && <div className="gap-above-sm muted small-text">To renew, contact City Hall.</div>}
       </td>
       <td>
         <RowActions label={`More actions for permit ${p.permit_number}`}>

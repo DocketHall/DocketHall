@@ -20,7 +20,7 @@ from typing import Any
 from .activity import log_activity
 from .schema import DEFAULT_LICENSE_WORKFLOW_TEMPLATE, DEFAULT_WORKFLOW_TEMPLATE
 from ...auth.staff import staff_who_may
-from ...rows import Conn, Row, returned_row
+from ...rows import Conn, returned_row
 
 def effective_workflow_template(raw_template: Any, kind: str) -> list[dict]:
     """The steps a new permit starts with: the ones the city set up for its type, or else the default step."""
@@ -104,32 +104,12 @@ def clear_answered_request(conn: Conn, permit_id: int, actor_username: str) -> N
     log_activity(conn, permit_id, "Change Request Closed", actor_username, asked)
 
 
-_AS_BUILT_ROLE_LABELS = {
-    "building_inspector": "Building Inspector",
-    "city_engineer": "City Engineer",
-    "zoning_admin": "Zoning Admin",
-    "clerk": "clerk",
-}
-
-
-def as_built_approvers(conn: Conn, approver_role: str) -> list[Row]:
-    """The staff whose job is to decide on as-built drawings of this kind."""
-    key = approver_role.strip().lower() or "city_engineer"
-    return [
-        u for u in staff_who_may(conn, "permits.manage")
-        if key.replace("_", " ") in (u["title"] or "").lower() or (key == "clerk" and u["role"] in ("admin", "admin_staff"))
-    ]
-
-
-def require_as_built_approver(conn: Conn, permit: dict, user: dict) -> None:
+def require_as_built_approver(permit: dict, user: dict) -> None:
     """Only the permit type's as-built approver, or an administrator, may decide on the drawing."""
-    if user.get("role") == "admin":
-        return
-    role = permit.get("as_built_approver_role") or "city_engineer"
-    if user["id"] not in {u["id"] for u in as_built_approvers(conn, role)}:
+    if user["username"] not in permit["as_built_deciders"]:
         raise HTTPException(
             status_code=403,
-            detail=f"As-built drawings for this permit type are reviewed by the {_AS_BUILT_ROLE_LABELS.get(role, role)} or an administrator",
+            detail=f"As-built drawings for this permit type are reviewed by the {permit['as_built_approver_job']} or an administrator",
         )
 
 

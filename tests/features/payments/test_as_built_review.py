@@ -17,6 +17,7 @@
 import pytest
 
 from tests.support.payments import clerk, make_permit, meanwhile, ok, sql
+from tests.support.permits import sign_up
 
 
 def review(client, permit, action="approve"):
@@ -75,3 +76,22 @@ def test_a_decision_that_is_undone_leaves_no_audit_entry(admin_client, applicant
     assert sql(logged, str(permit["id"]))[0] == 0
     ok(review(admin_client, permit, action))
     assert sql(logged, str(permit["id"]))[0] == 1
+
+
+@pytest.mark.parametrize(("role", "title", "job", "may"), [
+    ("admin", "", "city_engineer", True),
+    ("admin_staff", "Assistant City Engineer", "city_engineer", True),
+    ("admin_staff", "Planner", "city_engineer", False),
+    ("admin_staff", "", "clerk", True),
+    ("non_admin_staff", "", "clerk", False),
+])
+def test_the_screen_names_exactly_those_who_may_decide(admin_client, applicant_client, api_app, role, title, job, may):
+    """The review queue offered the decision to everyone, and the server then refused them."""
+    permit = make_permit(admin_client, applicant_client)
+    sql("UPDATE permit_types SET as_built_approver_role = %s WHERE id = %s", job, permit["permit_type_id"])
+    drawing(permit)
+    person = sign_up(api_app, role, "permits.manage", title=title)
+    url = f"/api/permits/{permit['id']}"
+    assert (person.user["username"] in ok(person.get(url))["as_built_deciders"]) is may
+    assert review(person, permit).status_code == (200 if may else 403)
+    assert ok(applicant_client.get(url))["as_built_deciders"] == []

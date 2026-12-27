@@ -19,11 +19,9 @@
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api, PERMIT_PREFILL_STORAGE_KEY } from '../../../core/api.js';
 import { pushAppUrl } from '../../../core/useUrlTab.js';
+import { REVOCABLE_STATUSES } from '../statuses.js';
 import type { RevocationAction } from './RevocationDialog.jsx';
 import type { PermitDetail, ShowToast } from '../detailTypes.js';
-
-/** The server's REVOCABLE_PERMIT_STATUSES. */
-const REVOCABLE_STATUSES: string[] = ['approved', 'issued'];
 
 /** The entries of "More permit actions". */
 export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, onUpdated, onDeleted, onRevocation, showToast }: {

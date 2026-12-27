@@ -19,7 +19,6 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from psycopg import sql
-from psycopg.errors import UniqueViolation
 
 from ...file_use import remove_unused_files
 from ...search_words import each_word
@@ -34,7 +33,7 @@ from ...mail import send_direct_email
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 from ...rows import returned_row
 from . import contractor_document_routes, contractor_self_routes, queries
-from .contractor_changes import save_contractor, typed_changes
+from .contractor_changes import save_contractor, typed_changes, unused_license_number
 from .contractors import (
     _CONTRACTOR_COLS,
     approval_email,
@@ -175,13 +174,7 @@ def add_contractor(body: ContractorIn, user: dict) -> dict:
 
     with pool.connection() as conn:
         refuse_approving_expired_license(conn, lic_exp, becomes=status)
-        exists = conn.execute(
-            "SELECT id FROM contractor_licenses WHERE LOWER(license_number) = LOWER(%s)",
-            (lic,),
-        ).fetchone()
-        if exists:
-            raise HTTPException(status_code=409, detail=f"License number {lic} already exists")
-        try:
+        with unused_license_number():
             row = returned_row(conn.execute(
                 "INSERT INTO contractor_licenses "
                 "(license_number, business_name, license_type, contact_name, email, phone, address, "
@@ -207,8 +200,6 @@ def add_contractor(body: ContractorIn, user: dict) -> dict:
                     body.notes.strip(),
                 ),
             ))
-        except UniqueViolation as exc:
-            raise HTTPException(status_code=409, detail=f"License number {lic} already exists") from exc
     record_audit(user["username"], "permits.contractor_create", "contractor_licenses", str(row["id"]), f"{lic} ({biz})")
     return row_to_contractor(row, city_today())
 

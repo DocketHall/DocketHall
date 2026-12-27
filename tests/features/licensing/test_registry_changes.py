@@ -33,7 +33,25 @@ def test_an_unknown_registration_status_is_refused(admin_client):
 def test_a_license_number_in_other_letter_case_is_already_taken(admin_client):
     make_contractor(admin_client, license_number="lic-abc")
     res = admin_client.post(URL, json={"license_number": "LIC-ABC", "business_name": "Elm Homes"})
-    assert (res.status_code, res.json()["detail"]) == (409, "License number LIC-ABC already exists")
+    assert (res.status_code, res.json()["detail"]) == (409, "Another contractor has this license number")
+
+
+@pytest.mark.parametrize("save", [
+    lambda admin, builder, mine: admin.post(URL, json={"license_number": "LIC-ABC", "business_name": "Elm Homes"}),
+    lambda admin, builder, mine: admin.patch(f"{URL}/{mine}", json={"license_number": "LIC-ABC"}),
+    lambda admin, builder, mine: builder.patch(f"{URL}/mine", json={"license_number": "LIC-ABC"}),
+], ids=["staff add", "staff edit", "own edit"])
+def test_a_taken_license_number_is_refused_in_the_same_words_everywhere(admin_client, applicant_client, save):
+    make_contractor(admin_client, license_number="lic-abc")
+    mine = ok(applicant_client.post(f"{URL}/mine", json={"license_number": "L-2", "business_name": "Elm Homes"}), 201)["contractor"]["id"]
+    res = save(admin_client, applicant_client, mine)
+    assert (res.status_code, res.json()["detail"]) == (409, "Another contractor has this license number")
+
+
+def test_a_taken_license_number_is_refused_when_a_builder_registers(admin_client, applicant_client):
+    make_contractor(admin_client, license_number="lic-abc")
+    res = applicant_client.post(f"{URL}/mine", json={"license_number": "LIC-ABC", "business_name": "Elm Homes"})
+    assert (res.status_code, res.json()["detail"]) == (409, "Another contractor has this license number")
 
 
 @pytest.mark.parametrize("path", ["", "/registered"])

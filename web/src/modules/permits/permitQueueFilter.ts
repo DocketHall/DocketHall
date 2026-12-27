@@ -17,12 +17,9 @@
 
 import { permitExpiryInfo } from './MyPermitsPage.jsx';
 import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
-import { DECIDED_STATUSES, FINISHED_STATUSES } from './statuses.js';
+import { CITY_ACTION_STATUSES, DECIDED_STATUSES, FINISHED_STATUSES } from './statuses.js';
 import type { UserPayload } from '../../core/types.js';
 import type { PermitRecord, ReviewTag } from './types.js';
-
-/** Statuses where the city has something to do; the server's CITY_ACTION_PERMIT_STATUSES, in modules/permits/schema.py. */
-export const NEEDS_ACTION = ['submitted', 'under_review', 'approved'];
 
 type Viewer = Pick<UserPayload, 'username'> | null | undefined;
 
@@ -50,7 +47,7 @@ const QUEUE_FILTERS: Record<string, (p: PermitRecord, me?: Viewer) => boolean> =
   statutory_clock: (p) => Boolean(p.statutory_clock?.started),
   annual_license: (p) => p.permit_kind === 'annual_license',
   waiting_on_me: isWaitingOn,
-  needs_action: (p) => NEEDS_ACTION.includes(p.status),
+  needs_action: (p) => CITY_ACTION_STATUSES.includes(p.status),
   outstanding_review: (p) => openReviews(p).length > 0,
 };
 
