@@ -14,8 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """CSV imports of parcels, contractors and past permits."""
-import csv
-import io
 import re
 import uuid
 from datetime import date
@@ -25,7 +23,7 @@ from psycopg import sql
 from ...civic_time import city_today
 from ...dates import parse_optional_date
 from ...audit import record_audit
-from ...csv_utils import csv_download
+from ...csv_utils import MAX_UPLOAD_BYTES, csv_download, read_csv_upload
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...email_addresses import validate_optional_email
@@ -48,40 +46,9 @@ _PERMIT_NUMBER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 router = APIRouter()
 
 
-MAX_PERMIT_CSV_ROWS = 5000
 # A draft is an applicant's unfinished application. An imported permit has no applicant, so nobody could finish it,
 # and the review queue does not list drafts.
 _PAST_PERMIT_STATUSES = tuple(s for s in STORED_PERMIT_STATUSES if s != "draft")
-
-
-def _read_csv_dict_rows(file: UploadFile) -> list[dict[str, str]]:
-    raw = file.file.read(10 * 1024 * 1024 + 1)
-    if not raw:
-        raise HTTPException(status_code=400, detail="Uploaded CSV file is empty")
-    if len(raw) > 10 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="CSV file exceeds 10 MB limit")
-    try:
-        text = raw.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        text = raw.decode("latin-1")
-    reader = csv.DictReader(io.StringIO(text))
-    if not reader.fieldnames:
-        raise HTTPException(status_code=400, detail="CSV header row is missing")
-    rows: list[dict[str, str]] = []
-    for row in reader:
-        if len(rows) >= MAX_PERMIT_CSV_ROWS:
-            raise HTTPException(
-                status_code=400,
-                detail=f"CSV import exceeds maximum of {MAX_PERMIT_CSV_ROWS} rows",
-            )
-        # DictReader puts the cells beyond the header in a list under None. Values may have shifted, so do not guess.
-        if any(cell.strip() for cell in row.pop(None, [])):
-            raise HTTPException(
-                status_code=400,
-                detail=f"Row {len(rows) + 2} has more columns than the header. Put quotes around values that contain a comma.",
-            )
-        rows.append({(k or "").strip().lower(): (v or "").strip() for k, v in row.items()})
-    return rows
 
 
 @router.get("/parcels/import-template.csv")
@@ -103,7 +70,7 @@ def import_parcels_csv(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     require_not_demo_mode("Importing parcels CSV")
-    rows = _read_csv_dict_rows(file)
+    rows = read_csv_upload(file.file.read(MAX_UPLOAD_BYTES + 1))
     imported = 0
     skipped = 0
     errors: list[str] = []
@@ -245,7 +212,7 @@ def import_contractors_csv(
     user: dict = Depends(require_licensing_staff),
 ):
     require_not_demo_mode("Importing contractors CSV")
-    rows = _read_csv_dict_rows(file)
+    rows = read_csv_upload(file.file.read(MAX_UPLOAD_BYTES + 1))
     imported = 0
     skipped = 0
     errors: list[str] = []
@@ -388,7 +355,7 @@ def import_historical_permits_csv(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     require_not_demo_mode("Importing historical permits CSV")
-    rows = _read_csv_dict_rows(file)
+    rows = read_csv_upload(file.file.read(MAX_UPLOAD_BYTES + 1))
     imported = 0
     skipped = 0
     errors: list[str] = []

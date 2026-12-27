@@ -15,12 +15,9 @@
 
 """Bulk import of meter readings and balances from CSV."""
 
-import csv
-import io
 import math
 import re
 import uuid
-from itertools import islice
 from typing import NamedTuple
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
@@ -31,7 +28,7 @@ from psycopg.types.json import Jsonb
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...email_addresses import checked_email
-from ...csv_utils import csv_download
+from ...csv_utils import MAX_UPLOAD_BYTES, csv_download, read_csv_upload
 from ...db import pool
 from ...payments import _BILL_COLS, row_to_bill
 from ...payments.bill_emails import waits_for_release
@@ -104,26 +101,6 @@ def _num_field(row: dict, key: str, default: float = 0.0) -> float:
     if not math.isfinite(val) or abs(val) > 1_000_000_000:
         raise ValueError(f"Invalid numeric value for {key}")
     return val
-
-
-MAX_UTILITY_CSV_ROWS = 5000
-
-
-def _read_utility_csv(raw_bytes: bytes) -> tuple[csv.DictReader, list]:
-    """The rows of an uploaded file, and the account numbers it names (to lock them first)."""
-    try:
-        text = raw_bytes.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        text = raw_bytes.decode("latin-1")
-
-    reader = csv.DictReader(io.StringIO(text))
-    if not reader.fieldnames:
-        raise HTTPException(status_code=400, detail="CSV file is empty or missing headers")
-    account_column = next((h for h in reader.fieldnames if (h or "").strip().lower() == "account_number"), None)
-    account_numbers = [
-        r.get(account_column) for r in islice(csv.DictReader(io.StringIO(text)), MAX_UTILITY_CSV_ROWS)
-    ] if account_column else []
-    return reader, account_numbers
 
 
 _YES = {"yes", "y", "true", "1", OUTSIDE.lower(), "outside"}
@@ -401,7 +378,8 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
 
     A rate of $0 for something used is wrong for the whole file, so then nothing is imported.
     """
-    reader, account_numbers = _read_utility_csv(raw_bytes)
+    rows = read_csv_upload(raw_bytes)
+    account_numbers = [row.get("account_number") for row in rows]
     batch_id = f"BATCH-{uuid.uuid4().hex[:8].upper()}"
     created_bills: list[dict] = []
     new_accounts: list[str] = []
@@ -416,13 +394,7 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
             conn.execute("SELECT pg_advisory_xact_lock(hashtext(current_schema() || ':utility_import'))")
             lock_utility_accounts(conn, account_numbers)
             billed = BilledUsage(conn, account_numbers)
-            for row_num, raw_row in enumerate(reader, start=2):
-                if row_num - 1 > MAX_UTILITY_CSV_ROWS:
-                    raise HTTPException(
-                        status_code=400,
-                        detail=f"CSV import exceeds maximum of {MAX_UTILITY_CSV_ROWS} rows",
-                    )
-                row = {(k or "").strip().lower(): (v or "").strip() for k, v in raw_row.items() if k}
+            for row_num, row in enumerate(rows, start=2):
                 try:
                     checked = _check_utility_row(conn, row, settings, billed)
                 except _RowProblem as problem:
@@ -459,9 +431,7 @@ async def import_utility_csv(
     user: dict = Depends(require_utilities_staff),
 ):
     require_not_demo_mode("Importing utility billing CSV")
-    raw_bytes = await file.read(5 * 1024 * 1024 + 1)
-    if len(raw_bytes) > 5 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="CSV file exceeds 5 MB limit")
+    raw_bytes = await file.read(MAX_UPLOAD_BYTES + 1)
 
     def _import_and_audit() -> dict:
         result = _save_utility_import(raw_bytes, user["username"])

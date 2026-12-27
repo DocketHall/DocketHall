@@ -15,19 +15,17 @@
 
 """Bulk import of bills from CSV."""
 
-import csv
 import hashlib
-import io
 import json
 import secrets
 import uuid
 from decimal import Decimal
-from itertools import chain, islice
 from typing import NamedTuple, get_args
 
 from fastapi import HTTPException
 
 from ..audit import record_audit
+from ..csv_utils import read_csv_upload
 from ..email_addresses import validate_optional_email
 from ..db import pool
 from ..money import format_cents, read_cents
@@ -42,10 +40,6 @@ from .bill_access import BillType, refuse_new_bills_while_off
 from .bill_emails import email_new_bill
 from .bills import ALL_BILL_TYPES, _TERMINAL_BILL_STATUSES, read_bill_amount, require_bill_type_permission
 from .schema import normalize_date
-
-
-MAX_BILLS_CSV_ROWS = 5000
-
 
 MAX_BILLS_CSV_EMAILS = 200
 
@@ -211,18 +205,15 @@ def import_bills(raw: bytes, user: dict, *, send_emails: bool, confirm: str = ""
 
     Changes to bills that were there before are refused as a whole until staff confirm them.
     """
-    reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig", errors="replace")))
+    listed = read_csv_upload(raw)
     saved: list[tuple[_ImportRow, _Saved]] = []
     errors: list[dict] = []
     changed: list[dict] = []
     added: set[str] = set()  # by this file, which may list one again
     with pool.connection() as conn, conn.transaction():
-        listed = list(islice(reader, MAX_BILLS_CSV_ROWS))
         accounts = _lock_accounts(conn, listed)
         owed_before = open_utility_cents(conn, accounts)
-        for row_number, row in enumerate(chain(listed, reader), start=2):
-            if row_number - 1 > MAX_BILLS_CSV_ROWS:
-                raise HTTPException(status_code=400, detail=f"CSV import exceeds maximum of {MAX_BILLS_CSV_ROWS} rows")
+        for row_number, row in enumerate(listed, start=2):
             try:
                 bill = _check_row(row, _permitted_bill_type(row, user))
                 done = _save_row(conn, bill, user)

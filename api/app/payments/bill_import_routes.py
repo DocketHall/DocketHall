@@ -16,20 +16,18 @@
 """Endpoints for importing bills from CSV. The rules are in ``bill_imports``."""
 
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
-from ..csv_utils import csv_download
+from ..csv_utils import MAX_UPLOAD_BYTES, csv_download
 from . import bill_imports
 from .bills import require_billing_staff
 from .models import BillImportOut
 
 
 router = APIRouter()
-
-MAX_BILLS_CSV_BYTES = 5 * 1024 * 1024
 
 
 @router.get("/bills/import-template.csv")
@@ -51,11 +49,7 @@ async def import_bills_csv(
     code, and nothing is saved until the file is sent again with that code."""
     require_not_demo_mode("Importing bills CSV")
 
-    raw = await file.read(MAX_BILLS_CSV_BYTES + 1)
-    if not raw:
-        raise HTTPException(status_code=400, detail="Uploaded CSV file is empty")
-    if len(raw) > MAX_BILLS_CSV_BYTES:
-        raise HTTPException(status_code=413, detail="CSV file exceeds 5 MB limit")
+    raw = await file.read(MAX_UPLOAD_BYTES + 1)
 
     def _import_and_audit() -> dict:
         done = bill_imports.import_bills(raw, user, send_emails=send_emails, confirm=confirm)

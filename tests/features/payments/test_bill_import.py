@@ -46,10 +46,11 @@ def test_rejected_rows_are_listed_and_the_rest_are_saved(admin_client):
         'IMP-5,citation,,Pat,"pat@example.com\nBcc: all@example.com",35.00,2026-12-01\n'
         'IMP-6,citation,,Pat,"pat@example.com\n",35.00,2026-12-01\n'
     )))
-    assert (data["created"], data["skipped"]) == (1, 5)
-    assert [(e["row"], e["reference_number"]) for e in data["errors"]] == [(n, f"IMP-{n - 1}") for n in range(3, 8)]
+    assert (data["created"], data["skipped"]) == (2, 4)
+    assert [(e["row"], e["reference_number"]) for e in data["errors"]] == [(n, f"IMP-{n - 1}") for n in range(3, 7)]
     assert bill("IMP-1")["due_date"] == "2026-12-01"
-    assert not any(bill(f"IMP-{n}") for n in range(2, 7))
+    assert not any(bill(f"IMP-{n}") for n in range(2, 6))
+    assert bill("IMP-6")["payer_email"] == "pat@example.com"  # only the space around a cell is dropped
 
 
 @pytest.mark.parametrize("status", ["paid", "certified_to_tax", "rolled_over"])
@@ -85,9 +86,7 @@ def test_account_balances_follow_the_imported_bills(admin_client):
 
 
 def test_an_import_over_the_row_limit_saves_nothing(admin_client, monkeypatch):
-    from app.payments import bill_imports
-
-    monkeypatch.setattr(bill_imports, "MAX_BILLS_CSV_ROWS", 2)
+    monkeypatch.setattr("app.csv_utils.MAX_UPLOAD_ROWS", 2)
     res = upload(admin_client, URL, COLUMNS + "".join(f"IMP-{n},citation,,Pat,,5.00,\n" for n in range(3)))
     assert res.status_code == 400 and "maximum of 2 rows" in res.json()["detail"]
     assert bill("IMP-0") is None
@@ -136,9 +135,7 @@ def test_an_empty_file_is_refused_and_one_with_only_headings_adds_nothing(admin_
 
 
 def test_an_import_of_exactly_the_row_limit_is_saved(admin_client, monkeypatch):
-    from app.payments import bill_imports
-
-    monkeypatch.setattr(bill_imports, "MAX_BILLS_CSV_ROWS", 2)
+    monkeypatch.setattr("app.csv_utils.MAX_UPLOAD_ROWS", 2)
     assert ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,misc,,,,5,\nIMP-2,misc,,,,5,\n"))["created"] == 2
 
 
@@ -172,7 +169,7 @@ def test_a_rejected_row_without_a_reference_is_named_by_its_account_or_payer(adm
 def test_every_column_is_saved(admin_client):
     ok(upload(admin_client, URL, (
         "\ufeffreference_number,bill_type,account_number,payer_name,payer_email,service_address,description,amount_due,due_date,extra\n"
-        " imp-1 , CITATION , a-1 , Pat , pat@example.com , 1 Main St , Parking , 35 , 12/1/26 , ignored , ignored too\n"
+        " imp-1 , CITATION , a-1 , Pat , pat@example.com , 1 Main St , Parking , 35 , 12/1/26 , ignored , \n"
         "\n"
         "IMP-2\n"
     )))
@@ -189,7 +186,7 @@ def test_every_column_is_saved(admin_client):
 def test_a_file_in_another_encoding_is_still_read(admin_client):
     raw = f"{COLUMNS}IMP-1,misc,,Zo\u00eb,,5,\n".encode("latin-1")
     ok(admin_client.post(URL, files={"file": ("b.csv", raw, "text/csv")}))
-    assert bill("IMP-1")["payer_name"] == "Zo\ufffd"
+    assert bill("IMP-1")["payer_name"] == "Zo\u00eb"
 
 
 def test_a_row_with_a_missing_or_unknown_type_is_left_out(admin_client):
@@ -321,9 +318,7 @@ def test_bills_can_be_imported_without_the_module_that_keeps_the_accounts(admin_
 
 
 def test_a_file_of_exactly_the_largest_size_is_read(admin_client, monkeypatch):
-    from app.payments import bill_import_routes
-
     text = f"{COLUMNS}IMP-1,citation,,Pat,,35.00,2026-12-01\n"
-    monkeypatch.setattr(bill_import_routes, "MAX_BILLS_CSV_BYTES", len(text.encode()))
+    monkeypatch.setattr("app.csv_utils.MAX_UPLOAD_BYTES", len(text.encode()))
     assert ok(upload(admin_client, URL, text))["created"] == 1
     assert upload(admin_client, URL, text + "\n").status_code == 413

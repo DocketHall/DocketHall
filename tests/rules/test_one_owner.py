@@ -48,3 +48,10 @@ def test_spreadsheets_are_offered_and_logged_in_one_place():
                 unlogged |= {node.name for log in logs if isinstance(log, ast.Constant)}
     assert not by_hand, f"Use csv_utils.csv_download:{''.join(by_hand)}"
     assert unlogged == ABOUT_NOBODY, "Give csv_download a line for the audit log, or say here that the file is about nobody"
+
+
+def test_uploaded_spreadsheets_are_read_in_one_place():
+    """The other reader draws a table from an attachment of an agenda, which saves nothing."""
+    readers = {name for name, tree in _trees().items() if _calls(tree, "DictReader")
+               or "csv.reader(" in ast.unparse(tree)}
+    assert readers == {"csv_utils.py", "modules/agendas/agenda_pdf/doc_renderers.py"}, "Use csv_utils.read_csv_upload"

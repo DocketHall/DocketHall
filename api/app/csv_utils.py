@@ -13,7 +13,8 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""CSV files: how one is offered for download, and cells that a spreadsheet would run as a formula made harmless."""
+"""CSV files: how one is offered for download, with cells that a spreadsheet would run as a formula made harmless, and
+how one that somebody uploads is read."""
 import csv
 import io
 import re
@@ -21,7 +22,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
-from fastapi import Response
+from fastapi import HTTPException, Response
 
 from .audit import record_audit
 
@@ -105,3 +106,44 @@ def csv_download(filename: str, lines: Iterable[Iterable[Any]], *, log: Download
         log_download(log)
     # Excel reads accents only after this mark.
     return Response(("\ufeff" + buf.getvalue()).encode("utf-8"), media_type="text/csv; charset=utf-8", headers=headers)
+
+
+MAX_UPLOAD_BYTES = 5 * 1024 * 1024
+MAX_UPLOAD_ROWS = 5000
+
+
+def _decoded(raw: bytes) -> str:
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return raw.decode("cp1252", errors="replace")  # what older versions of Excel save
+
+
+def read_csv_upload(raw: bytes) -> list[dict[str, str]]:
+    """The rows of an uploaded file, trimmed, by their headings in small letters. The first is row 2 of the file.
+
+    Read ``MAX_UPLOAD_BYTES + 1`` bytes of the upload, so that a longer one is noticed without all of it in memory.
+    What a cell means, such as an amount or a date, is for the caller to decide.
+    """
+    if not raw:
+        raise HTTPException(status_code=400, detail="Uploaded CSV file is empty")
+    if len(raw) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail=f"CSV file exceeds {MAX_UPLOAD_BYTES // (1024 * 1024)} MB limit")
+    reader = csv.DictReader(io.StringIO(_decoded(raw), newline=""))
+    rows: list[dict[str, str]] = []
+    try:
+        if not reader.fieldnames:
+            raise HTTPException(status_code=400, detail="CSV header row is missing")
+        for row in reader:
+            if len(rows) >= MAX_UPLOAD_ROWS:
+                raise HTTPException(status_code=400, detail=f"CSV import exceeds maximum of {MAX_UPLOAD_ROWS} rows")
+            # DictReader puts the cells beyond the headings in a list under None. Values may have shifted, so do not guess.
+            if any(cell.strip() for cell in row.pop(None, [])):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"Row {len(rows) + 2} has more columns than the header. Put quotes around values that contain a comma.",
+                )
+            rows.append({(k or "").strip().lower(): (v or "").strip() for k, v in row.items()})
+    except csv.Error as exc:
+        raise HTTPException(status_code=400, detail=f"Row {len(rows) + 2} cannot be read as CSV: {exc}") from None
+    return rows
