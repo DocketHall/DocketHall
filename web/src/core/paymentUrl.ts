@@ -1,4 +1,4 @@
-import { hasPayableFee, moneyText } from './money.js';
+import { hasPayableFee, moneyText, readCents } from './money.js';
 import { safeHttpUrl } from './safeUrl';
 
 type Amount = string | null | undefined;
@@ -61,10 +61,6 @@ export function buildPermitPaymentUrl(baseUrl: string | null | undefined, permit
   return url.toString();
 }
 
-const toCents = (value: unknown) => {
-  const m = String(value ?? '').trim().match(/^\$?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)$/);
-  return m ? Math.round(Number(m[1].replace(/,/g, '')) * 100) : null;
-};
 const fromCents = (cents: number) => `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /**
@@ -83,9 +79,9 @@ export function payableAmount(permit: PayableItem | null | undefined) {
 
 function remainingAmount(item: PayableItem) {
   const full = item.fee_amount ?? item.amount_due ?? '';
-  const total = toCents(full);
-  const paid = toCents(item.amount_paid);
-  return total !== null && paid ? fromCents(Math.max(0, total - paid)) : full;
+  const total = readCents(full);
+  const paid = readCents(item.amount_paid);
+  return total && paid ? fromCents(Math.max(0, total - paid)) : full;
 }
 
 /**

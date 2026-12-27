@@ -21,7 +21,8 @@ import DataTable from '../../core/DataTable.jsx';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
-import { formatCents } from '../../core/money.js';
+import { amountError } from '../../core/amountFields.js';
+import { formatCents, readCents } from '../../core/money.js';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import PageLinks from '../../core/PageLinks.jsx';
@@ -105,7 +106,7 @@ export function periodPayload(form: PeriodForm) {
   return {
     name: form.name, sales_open_at: form.sales_open_at, sales_close_at: form.sales_close_at || '',
     starts_at: form.starts_at, ends_at: form.ends_at,
-    price_cents: Math.round(Number(form.price) * 100), hold_minutes: Number(form.hold_minutes), fields,
+    price_cents: readCents(form.price), hold_minutes: Number(form.hold_minutes), fields,
     waiver_text: form.waiver_text, address_required: form.address_required,
     attachment_required: form.attachment_required, attachment_label: form.attachment_label,
     is_active: form.is_active, map_ids: form.map_ids,
@@ -153,6 +154,11 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }: { maps: St
     setError(null);
     if (!form.map_ids.length) {
       setError(new Error(maps.length ? 'Choose at least one map under Maps on sale.' : 'Add a map under Maps & Layout first.'));
+      return;
+    }
+    const wrong = amountError({ price_cents: form.price }, ['price_cents']);
+    if (wrong) {
+      setError(wrong);
       return;
     }
     const ok = await run(
@@ -218,7 +224,7 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }: { maps: St
             {input('sales_close_at', 'Sales close', { type: 'datetime-local', required: false, hint: 'Blank = when it ends.' })}
             {input('starts_at', 'Starts', { type: 'datetime-local' })}
             {input('ends_at', 'Ends', { type: 'datetime-local' })}
-            {input('price', 'Price per spot ($)', { type: 'number', min: '0.50', step: '0.01', name: 'price_cents' })}
+            {input('price', 'Price per spot ($)', { inputMode: 'decimal', name: 'price_cents' })}
             {input('hold_minutes', 'Hold while filling in (minutes)', { type: 'number', min: 2, max: 120, hint: 'Buyers can ask for the same time again, up to two hours in all.' })}
             {input('pay_later_days', 'Days to pay by check or in person', { type: 'number', min: 0, max: 60, hint: '0 = not offered.' })}
           </div>

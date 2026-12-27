@@ -21,6 +21,7 @@ import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import { api } from '../../core/api.js';
+import { amountToCents, centsToAmount } from '../../core/billPayments.js';
 import { formatCents } from '../../core/money.js';
 import { useToast } from '../../core/toast.jsx';
 import { useLoad } from '../../core/useLoad.js';
@@ -45,7 +46,7 @@ type LateFeeForm = Omit<LateFeeSettings, NumberName> & Record<NumberName, number
 
 /** The form's own values. A flat fee is used before a percentage, so one that is set is the fee charged. */
 function toForm(saved: LateFeeSettings): LateFeeForm {
-  const flat = String(saved.flat_fee || '').replace(/[$,]/g, '') || '0.00';
+  const flat = centsToAmount(amountToCents(saved.flat_fee));
   return { ...saved, flat_fee: flat, kind: Number(flat) === 0 && Number(saved.percent_fee) > 0 ? 'percent' : 'flat' };
 }
 

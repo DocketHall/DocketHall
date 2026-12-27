@@ -33,7 +33,7 @@ from ..auth.config import require_not_demo_mode
 from ..civic_time import city_today
 from ..db import pool
 from ..field_errors import field_error
-from ..money import format_cents, parse_fee_cents, read_cents
+from ..money import format_cents, optional_amount, require_amount
 from ..payment_receipts import ask_about_overpayment, bill_name, email_payment_receipt
 from .bill_access import (
     ALL_BILL_TYPES as ALL_BILL_TYPES,
@@ -52,12 +52,10 @@ from .bill_fields import (
     BillIn,
     BillPatchIn,
     BillType as BillType,
-    read_bill_amount as read_bill_amount,
     check_citation_amount,
     check_due_date,
     check_new_citation,
     row_to_bill,
-    validate_bill_amount,
     due_date_text,
 )
 from .bill_kinds import find_bill_kind, public_bill_types
@@ -147,7 +145,7 @@ def _lock_bill_for_edit(conn: Conn, bill_id: int, body: BillPatchIn, user: dict)
 
 
 def _bill_changes(
-    body: BillPatchIn, due_amount: str | None, paid_amount: str | None, dispute_status: str | None
+    body: BillPatchIn, due_cents: int | None, paid_cents: int | None, dispute_status: str | None
 ) -> tuple[list[sql.Composable], list]:
     """The assignments of the UPDATE and their values."""
     sets: list[sql.Composable] = [sql.SQL("updated_at = now()")]
@@ -157,12 +155,12 @@ def _bill_changes(
         if val is not None:
             sets.append(sql.SQL("{} = %s").format(sql.Identifier(field)))
             params.append(val.strip())
-    if due_amount is not None:
+    if due_cents is not None:
         sets.append(sql.SQL("amount_due_cents = %s"))
-        params.append(read_cents(due_amount))
-    if paid_amount is not None:
+        params.append(due_cents)
+    if paid_cents is not None:
         sets.append(sql.SQL("amount_paid_cents = %s"))
-        params.append(read_cents(paid_amount))
+        params.append(paid_cents)
     if dispute_status is not None:
         sets.append(sql.SQL("dispute_status = %s"))
         params.append(dispute_status)
@@ -237,7 +235,7 @@ def list_bills(
 def create_bill(body: BillIn, user: dict = Depends(require_billing_staff)):
     require_bill_type_permission(user, body.bill_type)
     refuse_new_bills_while_off(body.bill_type)
-    clean_amount_due = validate_bill_amount(body.amount_due, field_name="amount_due", allow_zero=False)
+    due_cents = require_amount(body.amount_due, "amount_due")
     clean_due = due_date_text(body.due_date)
     line_items_json = json.dumps([li.model_dump() for li in (body.line_items or [])])
     kind = find_bill_kind(body.bill_type)
@@ -251,7 +249,7 @@ def create_bill(body: BillIn, user: dict = Depends(require_billing_staff)):
         "payer_email": body.payer_email.strip(),
         "service_address": body.service_address.strip(),
         "description": body.description.strip(),
-        "amount_due_cents": read_cents(clean_amount_due),
+        "amount_due_cents": due_cents,
         "due_date": clean_due,
         "notes": body.notes.strip(),
         "created_by": user["username"],
@@ -277,11 +275,11 @@ def create_bill(body: BillIn, user: dict = Depends(require_billing_staff)):
             else:
                 row = insert_bill(conn, values, _BILL_COLS)
             if body.bill_type == "utility" and body.account_number.strip():
-                carry_charge_forward(conn, body.account_number.strip(), Decimal(read_cents(clean_amount_due) or 0) / 100)
+                carry_charge_forward(conn, body.account_number.strip(), Decimal(due_cents) / 100)
             if email_now:
                 email_new_bill(
                     conn, email=values["payer_email"], name=values["payer_name"], bill_type=body.bill_type,
-                    reference_number=ref, amount_cents=read_cents(clean_amount_due) or 0,
+                    reference_number=ref, amount_cents=due_cents,
                     description=values["description"], due_date=clean_due,
                 )
     except UniqueViolation:
@@ -329,8 +327,8 @@ def _email_decision(row: Row, before: Row, notes: str, *, conn: Conn) -> None:
 
 def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
     """Change a bill. A changed payment is also kept in its transactions, and utility balances follow."""
-    clean_due_amt = validate_bill_amount(body.amount_due, field_name="amount_due", allow_zero=False) if body.amount_due is not None else None
-    clean_paid_amt = validate_bill_amount(body.amount_paid, field_name="amount_paid", allow_zero=True) if body.amount_paid is not None else None
+    due_cents = require_amount(body.amount_due, "amount_due") if body.amount_due is not None else None
+    typed_paid = optional_amount(body.amount_paid, "amount_paid") if body.amount_paid is not None else None
     clean_due_date = due_date_text(body.due_date)
     normalized_dispute = _read_dispute_status(body.dispute_status)
     with pool.connection() as conn, conn.transaction():
@@ -338,16 +336,14 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
         # An overdue bill keeps its date while something else about it is changed.
         if clean_due_date != existing["due_date"]:
             check_due_date(clean_due_date, city_today(conn))
-        if clean_due_amt and (body.bill_type or existing["bill_type"]) == "citation":
-            check_citation_amount(parse_fee_cents(clean_due_amt))
+        if due_cents and (body.bill_type or existing["bill_type"]) == "citation":
+            check_citation_amount(due_cents)
         # Money only changes together with a ledger entry, so it can be refunded or voided later.
         prev_paid = existing["amount_paid_cents"] or 0
-        new_paid = prev_paid if clean_paid_amt is None else parse_fee_cents(clean_paid_amt)
+        new_paid = prev_paid if typed_paid is None else typed_paid
         if body.payment_status == "paid":
-            new_paid = max(new_paid, (existing["amount_due_cents"] or 0) if clean_due_amt is None else parse_fee_cents(clean_due_amt))
-        if new_paid != prev_paid:
-            clean_paid_amt = f"${new_paid / 100:.2f}"
-        sets, params = _bill_changes(body, clean_due_amt, clean_paid_amt, normalized_dispute)
+            new_paid = max(new_paid, (existing["amount_due_cents"] or 0) if due_cents is None else due_cents)
+        sets, params = _bill_changes(body, due_cents, new_paid if new_paid != prev_paid else None, normalized_dispute)
         params.append(bill_id)
         row = conn.execute(
             sql.SQL("UPDATE municipal_bills SET {} WHERE id = %s RETURNING {}").format(
@@ -518,8 +514,7 @@ def record_partial_or_full_payment(
     user: dict = Depends(require_billing_staff),
 ):
     # audit-exempt: _apply_bill_payment calls record_audit()
-    clean_pay = validate_bill_amount(body.payment_amount, field_name="payment_amount", allow_zero=False)
-    pay_cents = parse_fee_cents(clean_pay)
+    pay_cents = require_amount(body.payment_amount, "payment_amount")
     method = body.payment_method.strip() or "check"
     ref = body.payment_ref.strip()
     with pool.connection() as conn, conn.transaction():

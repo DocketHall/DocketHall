@@ -1,4 +1,4 @@
-import { moneyText } from '../../core/money.js';
+import { isOneAmount, moneyText } from '../../core/money.js';
 import { formatMoney } from '../../core/api.js';
 import type { CatalogType, CatalogUse } from './types.js';
 
@@ -26,20 +26,7 @@ export function applicationFeeText(type?: FeeType, use?: FeeUse) {
   return `${usd(cents)}${surcharge}${escrow}${later}`;
 }
 
-// The server's `read_cents` in api/app/money.py. Both are tested against tests/fixtures/project_values.json.
-const ONE_AMOUNT = /^\$?\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2}0*)?|\.\d{1,2}0*)$/;
-
 /** What is wrong with a typed project value, or "" when it is one amount or blank. */
 export function projectValueProblem(text: string) {
-  const clean = text.trim();
-  if (!clean) return '';
-  const match = ONE_AMOUNT.exec(clean);
-  return match && Number(match[1]!.replace(/,/g, '')) < 1e13 ? '' : 'Enter one amount, such as $15,000, or leave it empty';
-}
-
-/** Cents for a dollar amount typed by staff: null when blank, NaN when it is not an amount. */
-export function centsFromInput(text: unknown) {
-  const clean = String(text ?? '').replace(/[$,\s]/g, '');
-  if (!clean) return null;
-  return /^\d+(\.\d{1,2})?$/.test(clean) ? Math.round(Number(clean) * 100) : NaN;
+  return isOneAmount(text) ? '' : 'Enter one amount, such as $15,000, or leave it empty';
 }

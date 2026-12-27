@@ -18,14 +18,13 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from datetime import date
-from decimal import Decimal
 import json
 
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from ..search_words import each_word
-from ..money import format_dollars
+from ..money import format_cents, read_signed_cents
 from ..writes import insert_row, insert_row_if_new, update_row
 from ..rows import Conn, Row, require_row, returned_row
 
@@ -253,12 +252,8 @@ def _own_charge_cents(bill: Row) -> int:
     amount = bill["amount_due_cents"] or 0
     if "previous_balance_display" not in (bill["statement_meta"] or {}):  # not a statement: nothing brought forward
         return amount
-    charges = sum(
-        (Decimal(str(item.get("amount") or "0").replace("$", "").replace(",", "")) for item in bill["line_items"]
-         if item.get("label") != CERTIFIED_LINE),
-        Decimal("0"),
-    )
-    return max(0, min(amount, int((charges * 100).to_integral_value())))
+    charges = sum(read_signed_cents(item.get("amount")) or 0 for item in bill["line_items"] if item.get("label") != CERTIFIED_LINE)
+    return max(0, min(amount, charges))
 
 
 def not_yet_due_cents(conn: Conn, account_numbers: Iterable[str], today: date) -> dict[str, int]:
@@ -302,7 +297,7 @@ def certify_open_statements(conn: Conn, account_number: str, today: date, after_
             )
         elif brought_forward:
             amount = bill["amount_due_cents"] - brought_forward
-            items = [*bill["line_items"], {"label": CERTIFIED_LINE, "amount": format_dollars(Decimal(-brought_forward) / 100)}]
+            items = [*bill["line_items"], {"label": CERTIFIED_LINE, "amount": format_cents(-brought_forward)}]
             meta = {**(bill["statement_meta"] or {}), "after_due_date_amount": after_due(owed - brought_forward)}
             conn.execute(
                 "UPDATE municipal_bills SET amount_due_cents = %s, line_items = %s, statement_meta = %s, "

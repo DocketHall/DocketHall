@@ -33,11 +33,13 @@ def test_the_template_uses_dates_that_the_import_accepts(admin_client):
 @pytest.mark.parametrize(("column", "value", "reason"), [
     ("customer_email", "not-an-address", "Invalid customer_email"),
     ("customer_email", "pat@example.com\nBcc: all@example.com", "Invalid customer_email"),
-    ("previous_balance", "NaN", "Invalid numeric value"),
+    ("previous_balance", "NaN", "expected an amount"),
     ("cur_read", "Infinity", "Invalid numeric value"),
-    ("payments", "1e12", "Invalid numeric value"),
+    ("payments", "1e12", "expected an amount"),
+    ("previous_balance", "1,23", "expected an amount"),
+    ("adjustments", "1000000000.01", "too large"),
     ("payments", "20", "cannot be negative"),
-    ("payments", "12.O0", 'Invalid payments "12.O0"; expected a number'),
+    ("payments", "12.O0", 'Invalid payments "12.O0"; expected an amount'),
     ("cur_read", "1O5400", 'Invalid cur_read "1O5400"; expected a number'),
     ("total_consumption", "x" * 41, f'Invalid total_consumption "{"x" * 40}"; expected a number'),
 ])
@@ -78,7 +80,7 @@ def test_demo_sites_import_nothing(admin_client, monkeypatch):
 def test_amounts_may_be_written_with_a_currency_sign_or_left_out(text):
     from app.modules.utilities import imports as utility_imports
 
-    assert utility_imports._num_field({"amt": text}, "amt") == (1234.5 if text else 0.0)
+    assert utility_imports._amount_field({"amt": text}, "amt") == (1234.5 if text else 0.0)
 
 
 READINGS = "account_number,customer_name,meter_id,service_period_from,service_period_to,billing_date,due_date,prev_read,cur_read\n"

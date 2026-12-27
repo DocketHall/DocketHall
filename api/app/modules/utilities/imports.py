@@ -40,7 +40,7 @@ from .billed_periods import BilledUsage, Usage, usage_of_row
 from .common import INSIDE, OUTSIDE, _SETTINGS_COLS, require_utilities_staff, row_to_settings
 from .queries import is_outside_city
 from .rates import OutsideRatesMissing, ZeroRate, late_fee_label, calculate_utility_charges, rates_note
-from ...money import read_cents
+from ...money import read_cents, read_signed_cents
 from ...rows import Conn, returned_row
 
 
@@ -90,8 +90,20 @@ def download_utility_csv_template(_: dict = Depends(require_utilities_staff)):
     return csv_download("utility_billing_template.csv", lines, log=None)
 
 
+def _amount_field(row: dict, key: str) -> float:
+    """A dollar amount, or a credit such as -5.00. Blank is nothing."""
+    raw = str(row.get(key) or "").strip()
+    try:
+        cents = read_signed_cents(raw) or 0
+    except ValueError:
+        raise ValueError(f'Invalid {key} "{raw[:40]}"; expected an amount, such as 1,234.50') from None
+    if abs(cents) > 100_000_000_000:
+        raise ValueError(f"{key} is too large")
+    return cents / 100
+
+
 def _num_field(row: dict, key: str, default: float = 0.0) -> float:
-    raw = str(row.get(key) or "").strip().replace(",", "").replace("$", "")
+    raw = str(row.get(key) or "").strip().replace(",", "")
     if not raw:
         return default
     try:
@@ -126,7 +138,7 @@ def _imported_previous_balance(conn: Conn, row: dict, account_number: str) -> fl
     owed = float(ex_acct[0] or 0) if ex_acct else 0.0
     if not str(row.get("previous_balance", "") or "").strip():
         return owed
-    typed = _num_field(row, "previous_balance", 0.0)
+    typed = _amount_field(row, "previous_balance")
     if drops_debt(typed, owed):
         raise _RowProblem(dropped_debt_message(typed, owed))
     return typed
@@ -201,8 +213,8 @@ def _check_utility_row(conn: Conn, row: dict, settings: dict, billed: BilledUsag
         usage = usage_of_row(row, (prev_read, cur_read), total_cons)
         billed.refuse_second_bill(account_number, usage)
         prev_bal = _imported_previous_balance(conn, row, account_number)
-        pmt = _num_field(row, "payments", 0.0)
-        adj = _num_field(row, "adjustments", 0.0)
+        pmt = _amount_field(row, "payments")
+        adj = _amount_field(row, "adjustments")
     except ValueError as exc:
         raise _RowProblem(str(exc)) from None
 

@@ -162,13 +162,13 @@ class ToolRulesTests(unittest.TestCase):
         # record_bill_payment: invalid amount (NaN, negative, non-numeric, zero)
         for bad_amt in ("NaN", "-50", "0", "abc", "10000000"):
             conn = _DummyConn(select_row=row(id=10, bill_type="utility"))
-            res, action = run_table_tool(
-                conn, "record_bill_payment",
-                {"reference_number": "UTIL-0001", "amount_paid": bad_amt, "payment_method": "check"},
-                admin_user, "admin",
-            )
-            self.assertFalse(res["ok"], f"Expected rejection for amount_paid={bad_amt!r}")
-            self.assertIsNone(action)
+            with self.subTest(amount=bad_amt), self.assertRaises(HTTPException) as refused:
+                run_table_tool(
+                    conn, "record_bill_payment",
+                    {"reference_number": "UTIL-0001", "amount_paid": bad_amt, "payment_method": "check"},
+                    admin_user, "admin",
+                )
+            self.assertIn("amount_paid", refused.exception.detail)
 
         # record_bill_payment: invalid payment_method
         conn = _DummyConn(select_row=row(id=10, bill_type="utility"))
@@ -236,16 +236,15 @@ class ToolRulesTests(unittest.TestCase):
         bad_amounts = ["", "abc", "-10", "0", "0.00", "nan", "inf", "-inf", "1000001", "$0"]
         for tool_name in ("create_utility_bill", "create_citation"):
             for bad in bad_amounts:
-                with self.subTest(tool=tool_name, amount=bad):
-                    res, action = run_table_tool(
+                with self.subTest(tool=tool_name, amount=bad), self.assertRaises(HTTPException) as refused:
+                    run_table_tool(
                         _NeverExecConn(),
                         tool_name,
                         {"payer_name": "Test", "amount_due": bad},
                         {"id": 1, "role": "admin"},
                         "admin",
                     )
-                    self.assertFalse(res["ok"])
-                    self.assertIsNone(action)
+                self.assertIn("amount_due", refused.exception.detail)
 
     def test_delete_agenda_item_blocked_in_demo_mode(self):
         if str(API_ROOT) not in sys.path:

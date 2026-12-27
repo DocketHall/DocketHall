@@ -53,8 +53,7 @@ router = APIRouter()
 def _pay_online_html(bill: dict, pay_page: str) -> str:
     """Where to pay this statement online. Nothing when the city takes no online payment or nothing is owed."""
     reference = bill.get("reference_number")
-    amount = str(bill.get("amount_due") or "").replace("$", "").replace(",", "")
-    if not pay_page or not reference or bill.get("payment_status") not in ("unpaid", "partial") or float(amount or 0) <= 0:
+    if not pay_page or not reference or bill.get("payment_status") not in ("unpaid", "partial") or not read_cents(bill.get("amount_due")):
         return ""
     return f"<p><strong>Pay online:</strong> {esc(pay_page + pay_link(reference))}</p>"
 

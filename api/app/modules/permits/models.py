@@ -20,7 +20,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from ...bounded_types import Email, Phone, RequiredText, validate_jsonb_payload
+from ...bounded_types import Email, Phone, RequiredText, TypedCents, validate_jsonb_payload
 from ...money import read_cents, require_one_amount
 
 class ValuationBracketIn(BaseModel):
@@ -458,25 +458,25 @@ class FeeEntryIn(BaseModel):
     entry_type: str = Field(default="fee", max_length=1000)
     category: str = Field(default="other", max_length=120)
     description: RequiredText = Field(..., max_length=20000)
-    amount_dollars: float = Field(..., ge=-100_000_000.0, le=100_000_000.0, allow_inf_nan=False)
+    amount_cents: TypedCents = Field(..., alias="amount_dollars")
     status: str = Field(default="", max_length=120)
     invoice_ref: str = Field(default="", max_length=1000)
     payment_method: str = Field(default="", max_length=1000)
     reference_number: str = Field(default="", max_length=500)
     notes: str = Field(default="", max_length=20000)
     # Required with status "paid" on a fee: what was paid toward it.
-    amount_paid_dollars: float | None = Field(default=None, ge=-100_000_000.0, le=100_000_000.0, allow_inf_nan=False)
+    amount_paid_cents: TypedCents | None = Field(default=None, alias="amount_paid_dollars")
 
 
 class FeeEntryPatch(BaseModel):
     description: RequiredText | None = Field(default=None, max_length=20000)
-    amount_dollars: float | None = Field(default=None, ge=-100_000_000.0, le=100_000_000.0, allow_inf_nan=False)
+    amount_cents: TypedCents | None = Field(default=None, alias="amount_dollars")
     category: str | None = Field(default=None, max_length=120)
     status: str | None = Field(default=None, max_length=120)
     invoice_ref: str | None = Field(default=None, max_length=1000)
     notes: str | None = Field(default=None, max_length=20000)
     # Required with status "paid" on a fee; the method and reference go on the payment it records.
-    amount_paid_dollars: float | None = Field(default=None, ge=-100_000_000.0, le=100_000_000.0, allow_inf_nan=False)
+    amount_paid_cents: TypedCents | None = Field(default=None, alias="amount_paid_dollars")
     payment_method: str = Field(default="", max_length=1000)
     reference_number: str = Field(default="", max_length=500)
 

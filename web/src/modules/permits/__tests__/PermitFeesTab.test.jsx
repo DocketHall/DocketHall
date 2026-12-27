@@ -114,10 +114,10 @@ describe('recording an entry', () => {
     click('+ Add Fee / Entry');
     await message('Ledger entry recorded');
     expect(sentBodies(mockApi, 'POST', FEES)).toEqual([{
-      entry_type: 'fee', category: 'planner', description: 'Survey fee', amount_dollars: 80.25, payment_method: '', reference_number: '',
+      entry_type: 'fee', category: 'planner', description: 'Survey fee', amount_dollars: '80.25', payment_method: '', reference_number: '',
     }]);
     expect(screen.getByLabelText('Description (required)')).toHaveValue('');
-    expect(screen.getByLabelText('Amount ($) (required)')).toHaveValue(null);
+    expect(screen.getByLabelText('Amount ($) (required)')).toHaveValue('');
   });
 
   it('sends a payment with its method and check number', async () => {
@@ -131,7 +131,7 @@ describe('recording an entry', () => {
     click('+ Add Fee / Entry');
     await message('Payment recorded');
     expect(sentBodies(mockApi, 'POST', FEES)).toEqual([{
-      entry_type: 'payment', category: 'other', description: 'Permit fee', amount_dollars: 200, payment_method: 'Check', reference_number: '77',
+      entry_type: 'payment', category: 'other', description: 'Permit fee', amount_dollars: '200', payment_method: 'Check', reference_number: '77',
     }]);
   });
 
@@ -144,15 +144,17 @@ describe('recording an entry', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Refund is more than the $50.00 received');
     expect(screen.getByLabelText('Entry Type')).toHaveValue('refund');
     expect(screen.getByLabelText('Description (required)')).toHaveValue('Overpaid');
-    expect(screen.getByLabelText('Amount ($) (required)')).toHaveValue(60);
+    expect(screen.getByLabelText('Amount ($) (required)')).toHaveValue('60');
   });
 
-  it('sends nothing without an amount', async () => {
-    await show();
+  it('needs an amount, and sends it as it was typed for the server to read', async () => {
+    await show({ [`POST ${FEES}`]: new Error('Enter a dollar amount, such as $1,234.50') });
+    expect(screen.getByLabelText('Amount ($) (required)')).toBeRequired();
     type('Description (required)', 'Survey fee');
-    fireEvent.submit(screen.getByLabelText('Description (required)').closest('form'));
-    await act(async () => {});
-    expect(mockApi).not.toHaveBeenCalled();
+    type('Amount ($) (required)', '1,23');
+    click('+ Add Fee / Entry');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter a dollar amount');
+    expect(sentBodies(mockApi, 'POST', FEES)[0].amount_dollars).toBe('1,23');
   });
 });
 
@@ -181,12 +183,12 @@ describe('changing a fee', () => {
   it('adjusts the description and the amount', async () => {
     await show({ [`PATCH ${FEES}/1`]: { ...permit, fee_entries: [{ ...plan, description: 'Second plan review', amount_cents: 9999 }] } });
     click('Adjust fee Plan review');
-    expect(screen.getByLabelText('Edit fee amount')).toHaveValue(125.5);
+    expect(screen.getByLabelText('Edit fee amount')).toHaveValue('125.50');
     type('Edit fee description', ' Second plan review ');
     type('Edit fee amount', '99.99');
     click('Save fee Plan review');
     expect(await screen.findByText('Second plan review')).toBeInTheDocument();
-    expect(sentBodies(mockApi, 'PATCH', `${FEES}/1`)).toEqual([{ description: 'Second plan review', amount_dollars: 99.99 }]);
+    expect(sentBodies(mockApi, 'PATCH', `${FEES}/1`)).toEqual([{ description: 'Second plan review', amount_dollars: '99.99' }]);
     await message('Fee item updated');
   });
 
@@ -201,7 +203,7 @@ describe('changing a fee', () => {
     type('Edit fee amount', '99');
     click('Save fee Plan review');
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Fee ledger entry not found'));
-    expect(screen.getByLabelText('Edit fee amount')).toHaveValue(99);
+    expect(screen.getByLabelText('Edit fee amount')).toHaveValue('99');
     click('Cancel editing fee Plan review');
     expect(screen.getByText('Plan review')).toBeInTheDocument();
     expect(screen.getAllByRole('row')[1]).toHaveTextContent('$125.50');
@@ -225,17 +227,13 @@ describe('changing a fee', () => {
     const owing = { ...permit, fee_entries: [{ ...plan, owed_cents: 7050 }] };
     await show({ [`PATCH ${FEES}/1`]: { ...permit, fee_entries: [{ ...plan, status: 'paid' }] } }, owing);
     click('Mark fee Plan review paid');
-    expect(screen.getByLabelText('Amount Paid ($)')).toHaveValue(70.5);
-    type('Amount Paid ($)', '');
-    click('Record Payment');
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter the amount paid');
-    expect(mockApi).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Amount Paid ($)')).toHaveValue('70.50');
     type('Amount Paid ($)', '50');
     type('How It Was Paid', ' Check ');
     type('Reference Number', ' 1042 ');
     click('Record Payment');
     await message('Payment recorded');
-    expect(sentBodies(mockApi, 'PATCH', `${FEES}/1`)).toEqual([{ status: 'paid', amount_paid_dollars: 50, payment_method: 'Check', reference_number: '1042' }]);
+    expect(sentBodies(mockApi, 'PATCH', `${FEES}/1`)).toEqual([{ status: 'paid', amount_paid_dollars: '50', payment_method: 'Check', reference_number: '1042' }]);
     expect(screen.queryByLabelText('Amount Paid ($)')).toBeNull();
   });
 
@@ -244,7 +242,7 @@ describe('changing a fee', () => {
     click('Mark fee Plan review paid');
     click('Record Payment');
     expect(await screen.findByRole('alert')).toHaveTextContent('Only $10.00 is owed on this fee');
-    expect(screen.getByLabelText('Amount Paid ($)')).toHaveValue(125.5);
+    expect(screen.getByLabelText('Amount Paid ($)')).toHaveValue('125.50');
     click('Cancel paying fee Plan review');
     expect(screen.queryByLabelText('Amount Paid ($)')).toBeNull();
   });

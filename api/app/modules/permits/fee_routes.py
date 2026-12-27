@@ -107,18 +107,14 @@ def _read_new_entry(body: FeeEntryIn) -> _NewEntry:
     if item_status not in FEE_ITEM_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid fee item status")
     desc = body.description.strip()
-    cents = int(round(body.amount_dollars * 100))
-    if cents <= 0:
-        raise HTTPException(status_code=400, detail="Amount must be greater than zero")
-    return _NewEntry(etype, cat, item_status, desc, cents)
+    return _NewEntry(etype, cat, item_status, desc, body.amount_cents)
 
 
-def _paid_cents(amount_paid_dollars: float | None) -> int:
+def _paid_cents(amount_paid_cents: int | None) -> int:
     """The amount staff say was paid. Nothing is marked paid without it."""
-    cents = int(round((amount_paid_dollars or 0) * 100))
-    if cents <= 0:
+    if amount_paid_cents is None:
         raise field_error("Enter the amount paid", "amount_paid_dollars")
-    return cents
+    return amount_paid_cents
 
 
 def _ask_about_overpayment(conn: Conn, permit_id: int, cents: int) -> None:
@@ -242,9 +238,9 @@ def record_fee_entry(
     entry = _read_new_entry(body)
     etype, desc, cents = entry.entry_type, entry.description, entry.cents
     paid_fee = etype == "fee" and entry.status == "paid"
-    if body.amount_paid_dollars is not None and not paid_fee:
+    if body.amount_paid_cents is not None and not paid_fee:
         raise field_error("An amount paid is only for a fee marked paid", "amount_paid_dollars")
-    paid_cents = _paid_cents(body.amount_paid_dollars) if paid_fee else 0
+    paid_cents = _paid_cents(body.amount_paid_cents) if paid_fee else 0
     with pool.connection() as conn, conn.transaction():
         _lock_mutable_permit(conn, permit_id, settles=etype in _SETTLING_ENTRY_TYPES)
         if etype != "fee":
@@ -287,8 +283,8 @@ def add_fee_entry(
 def _amount_marking_paid(body: FeeEntryPatch, marks_paid: bool) -> int:
     """The cents paid, which marking a fee paid needs and no other change takes."""
     if marks_paid:
-        return _paid_cents(body.amount_paid_dollars)
-    if body.amount_paid_dollars is not None:
+        return _paid_cents(body.amount_paid_cents)
+    if body.amount_paid_cents is not None:
         raise field_error("An amount paid is only for a fee being marked paid", "amount_paid_dollars")
     return 0
 
@@ -317,11 +313,9 @@ def update_fee_entry(
     new_status = body.status.strip().lower() if body.status is not None else None
     if new_status is not None and new_status not in FEE_ITEM_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid fee item status")
-    new_cents = int(round(body.amount_dollars * 100)) if body.amount_dollars is not None else None
-    if new_cents is not None and new_cents <= 0:
-        raise HTTPException(status_code=400, detail="Amount must be greater than zero")
+    new_cents = body.amount_cents
     # Marking a fee paid or waived settles it. A new amount, description or category, or "unpaid", charges anew.
-    settles = body.amount_dollars is None and body.description is None and new_cat is None and new_status != "unpaid"
+    settles = body.amount_cents is None and body.description is None and new_cat is None and new_status != "unpaid"
     with pool.connection() as conn, conn.transaction():
         _lock_mutable_permit(conn, permit_id, settles=settles)
         existing = conn.execute(

@@ -26,7 +26,6 @@ from app.db import pool
 from app.payments import bill_access
 from app.payments import bills as bills_mod
 from app.payments.bill_fields import BillLineItemIn
-from fastapi import HTTPException
 from pydantic import ValidationError
 
 from tests.support.payments import account, days_ago, make_account, make_bill, ok, post_bill, sql
@@ -223,18 +222,6 @@ class BillsTests(unittest.TestCase):
         self.assertEqual(parse_fee_cents("$1,250.50 + $250.00 deposit"), 150050)
         self.assertEqual(parse_fee_cents("Free"), 0)
 
-    def test_validate_bill_amount_rejects_negative_and_composite_and_canonicalizes(self):
-        from app.payments.bills import validate_bill_amount
-
-        self.assertEqual(validate_bill_amount("$45.5", field_name="amount_due"), "$45.50")
-        self.assertEqual(validate_bill_amount("1,234.50", field_name="amount_due"), "$1234.50")
-        self.assertEqual(validate_bill_amount("0.00", field_name="flat_fee", allow_zero=True), "$0.00")
-
-        for bad in ("-50.00", "$50.00 (2 units)", "abc", "$10 + $20"):
-            with self.assertRaises(HTTPException) as ctx:
-                validate_bill_amount(bad, field_name="amount_due", allow_zero=True)
-            self.assertEqual(ctx.exception.status_code, 400)
-
     def test_bill_line_items_typed_and_rejects_extra_or_bad_amounts(self):
         from app.payments.bills import BillIn, BillPatchIn
 
@@ -277,7 +264,7 @@ class BillsTests(unittest.TestCase):
 @pytest.mark.parametrize(("change", "field", "words"), [
     ({"amount_due": ""}, "amount_due", "Enter an amount above zero, such as $65.00"),
     ({"amount_due": "0"}, "amount_due", "Enter an amount above zero, such as $65.00"),
-    ({"amount_due": "abc"}, "amount_due", "Enter a dollar amount, such as $65.00"),
+    ({"amount_due": "abc"}, "amount_due", "Enter a dollar amount, such as $1,234.50"),
     ({"due_date": "soon"}, "due_date", "Enter a valid date, such as 2026-12-31"),
     ({"due_date": "2026-02-30"}, "due_date", "Enter a valid date, such as 2026-12-31"),
 ])

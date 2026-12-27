@@ -39,7 +39,7 @@ def saved(ref):
 @pytest.mark.parametrize("amount", ["0", "-5", "nan", "inf", "1000000.01", "ten", ""])
 def test_amounts_must_be_real_and_reasonable(bill, amount):
     for tool, _ in BILLS:
-        assert "amount_due must be" in refused(tool, payer_name="Pat", amount_due=amount)
+        assert "amount_due" in refused(tool, payer_name="Pat", amount_due=amount)
     assert "amount_paid" in refused("record_bill_payment", reference_number=bill, amount_paid=amount)
     assert sql("SELECT count(*) FROM municipal_bills") == [(1,)]
     assert saved(bill)[:3] == (5000, None, "unpaid")

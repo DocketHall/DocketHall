@@ -17,8 +17,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../../core/api.js';
-import { validationError } from '../../../core/http.js';
-import { ONE_AMOUNT_MESSAGE, isOneAmount } from '../../../core/money.js';
+import { amountError } from '../../../core/amountFields.js';
 import { useToast } from '../../../core/toast.jsx';
 import { useUrlTab } from '../../../core/useUrlTab.js';
 import { useEditAddress } from '../../../core/useEditAddress.js';
@@ -110,8 +109,9 @@ export function useContractors(initialTab?: string) {
     e.preventDefault();
     setSaveError(null);
     if (!form.license_number.trim() || !form.business_name.trim()) return;
-    if (!isOneAmount(form.bond_amount)) {
-      setSaveError(validationError([{ loc: ['body', 'bond_amount'], msg: ONE_AMOUNT_MESSAGE }]));
+    const wrong = amountError({ bond_amount: form.bond_amount });
+    if (wrong) {
+      setSaveError(wrong);
       return;
     }
     setBusy(true);

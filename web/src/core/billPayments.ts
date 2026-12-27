@@ -16,6 +16,7 @@
  */
 
 import { confirmAction } from './ConfirmDialog.jsx';
+import { readCents } from './money.js';
 
 export const OPEN_BILL_STATUSES = ['unpaid', 'partial'];
 
@@ -55,8 +56,7 @@ export function paidItemLabel({ item_type: type, item_id: id, reference_number: 
 
 /** Read a stored amount such as "$1,234.50" as whole cents. */
 export function amountToCents(value: unknown) {
-  const m = String(value ?? '').replace(/,/g, '').match(/(\d+)(?:\.(\d{1,2}))?/);
-  return m ? Number(m[1]) * 100 + Number((m[2] || '').padEnd(2, '0')) : 0;
+  return readCents(value) || 0;
 }
 
 /** Format cents as "1234.50", the form used in amount fields. */

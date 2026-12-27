@@ -19,7 +19,7 @@ import { api } from '../../../core/api.js';
 import { useState } from 'react';
 import FormError from '../../../core/FormError.jsx';
 import { validationError } from '../../../core/http.js';
-import { centsFromInput } from '../permitFees.js';
+import { readCents } from '../../../core/money.js';
 import ExtraDocumentsEditor from './ExtraDocumentsEditor.jsx';
 import type { PermitUse } from '../detailTypes.js';
 import type { ItemDraft, PermitCategory } from './usePermitCategory.js';
@@ -120,8 +120,8 @@ export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategor
             aria-label={`Save permit item ${u.name}`}
             onClick={async () => {
               setSaveError(null);
-              const upfront = centsFromInput(useDraft.upfront_fee);
-              const escrow = centsFromInput(useDraft.escrow);
+              const upfront = readCents(useDraft.upfront_fee);
+              const escrow = readCents(useDraft.escrow);
               const wrong = [
                 ...(useDraft.name.trim() ? [] : [{ loc: ['body', 'name'], msg: 'Enter a name for the item' }]),
                 ...([['upfront_fee_cents', upfront], ['escrow_cents', escrow]] as const)

@@ -166,8 +166,8 @@ describe('category settings', () => {
   it('starts from the saved settings and sends fees in cents', async () => {
     serveCatalog();
     await openEditor();
-    expect(screen.getByLabelText('Base Fee ($)')).toHaveValue(150);
-    expect(screen.getByLabelText('State Surcharge ($)')).toHaveValue(1.5);
+    expect(screen.getByLabelText('Base Fee ($)')).toHaveValue('150.00');
+    expect(screen.getByLabelText('State Surcharge ($)')).toHaveValue('1.50');
     expect(screen.getByRole('checkbox', { name: 'Owner' })).toBeChecked();
     type('Category Name (required)', ' Building Permit ');
     const form = within(screen.getByLabelText('Category Name (required)').closest('form'));
@@ -203,6 +203,16 @@ describe('category settings', () => {
     await message('Saved "Building"');
   });
 
+  it('does not guess at a fee, and marks the field', async () => {
+    serveCatalog();
+    await openEditor();
+    type('Base Fee ($)', '1,23');
+    click('Save Category Settings');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter one amount');
+    expect(screen.getByLabelText('Base Fee ($)')).toHaveAttribute('aria-invalid', 'true');
+    expect(callsTo(TYPE, 'PATCH')).toHaveLength(0);
+  });
+
   it('shows why saving was refused and keeps the changes', async () => {
     serveCatalog({}, { [`PATCH ${TYPE}`]: new Error('Permit type not found') });
     await openEditor();
@@ -218,7 +228,7 @@ describe('category settings', () => {
     type('Base Fee ($)', '1');
     click('Cancel');
     click('Edit Category & Form for Building');
-    expect(screen.getByLabelText('Base Fee ($)')).toHaveValue(150);
+    expect(screen.getByLabelText('Base Fee ($)')).toHaveValue('150.00');
     expect(callsTo(TYPE, 'PATCH')).toHaveLength(0);
   });
 });

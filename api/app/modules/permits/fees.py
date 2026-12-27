@@ -20,7 +20,7 @@ import re
 from fastapi import HTTPException
 from typing import Any
 
-from ...money import exact, parse_fee_cents, round_dollars
+from ...money import exact, parse_fee_cents, round_dollars, read_cents
 from .activity import log_activity
 from .schema import DEFAULT_VALUATION_BRACKETS, FINISHED_PERMIT_STATUSES, UNCOLLECTED_PERMIT_STATUSES
 from ...rows import Conn, Row
@@ -225,7 +225,7 @@ def fee_totals_by_permit(conn: Conn, permits: list[Row]) -> dict[int, dict[str, 
     return {p["id"]: permit_fee_totals(p, entries[p["id"]]) for p in permits}
 
 
-_PLAIN_FEE_RE = re.compile(r"\s*\$?\s*\d[\d,]*(\.\d{1,2})?\s*(/\s*(yr|year)|per year|annually)?\s*", re.IGNORECASE)
+_PER_YEAR_RE = re.compile(r"\s*(/\s*(yr|year)|per year|annually)$", re.IGNORECASE)
 
 
 def quoted_fee_for_submission(listed_fee: str) -> str:
@@ -235,7 +235,11 @@ def quoted_fee_for_submission(listed_fee: str) -> str:
     not an amount an applicant can be asked to pay.
     """
     text = (listed_fee or "").strip()
-    return text if _PLAIN_FEE_RE.fullmatch(text) else ""
+    try:
+        read_cents(_PER_YEAR_RE.sub("", text.strip()))
+    except ValueError:
+        return ""
+    return text
 
 
 QUOTED_FEE_DESCRIPTION = "Assessed permit fee"

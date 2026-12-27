@@ -25,9 +25,9 @@ from ..bounded_types import RequiredText
 from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..db import pool
-from ..money import parse_fee_cents
+from ..money import require_amount
 from .account_balances import follow_bill, lock_utility_accounts
-from .bills import _BILL_COLS, bill_types_allowed_for, open_status, require_bill_type_permission, require_billing_staff, row_to_bill, validate_bill_amount, apply_bill_payment
+from .bills import _BILL_COLS, bill_types_allowed_for, open_status, require_bill_type_permission, require_billing_staff, row_to_bill, apply_bill_payment
 from ..stripe_api import load_stripe_row
 from .models import BillOut, OkOut, UnappliedPaymentOut
 from ..rows import returned_row
@@ -49,8 +49,7 @@ def record_bill_refund(
     body: RefundIn,
     user: dict = Depends(require_billing_staff),
 ):
-    clean_refund = validate_bill_amount(body.refund_amount, field_name="refund_amount", allow_zero=False)
-    refund_cents = parse_fee_cents(clean_refund)
+    refund_cents = require_amount(body.refund_amount, "refund_amount")
     method = body.refund_method.strip() or "check"
     ref = body.refund_ref.strip()
     reason = body.reason.strip()

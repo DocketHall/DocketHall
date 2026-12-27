@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import json
 import logging
-import math
 from datetime import datetime
 
 from fastapi import HTTPException
@@ -27,11 +26,13 @@ from fastapi import HTTPException
 from ... import db, registry, storage
 from ...civic_time import city_timezone
 from ...db import pool
+from ...money import format_cents
 from ...offers import MeetingItem, MeetingItems
 from ...registry import is_feature_enabled
 from ...rows import Conn, Row
 from ...tool_call import ToolCall, ToolResult
 from ...tool_helpers import (
+    cents_arg,
     INSPECTION_RESULT_ALIASES,
     date_arg,
     extract_document_text,
@@ -281,12 +282,7 @@ def update_permit_status_tool(args: dict, user: dict) -> tuple[dict, dict | None
 
 
 def add_permit_fee_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
-    try:
-        amount = float(args["amount_dollars"])
-    except (TypeError, ValueError):
-        return {"ok": False, "error": "Invalid amount_dollars"}, None
-    if not math.isfinite(amount) or amount <= 0 or amount > 1_000_000.0:
-        return {"ok": False, "error": "amount_dollars must be a finite value between $0.01 and $1,000,000"}, None
+    cents = cents_arg(args, "amount_dollars")
     etype = str(args.get("entry_type") or "fee").strip().lower()
     if etype not in {"fee", "payment", "refund", "waiver", "adjustment"}:
         return {"ok": False, "error": f"Invalid entry_type '{etype}'"}, None
@@ -299,14 +295,14 @@ def add_permit_fee_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
         FeeEntryIn(
             entry_type=etype,
             description=str(args["description"]),
-            amount_dollars=amount,
+            amount_dollars=args["amount_dollars"],
             notes=str(args.get("notes") or ""),
         ),
         user,
     )
     return (
-        {"ok": True, "permit_id": permit["id"], "permit_number": permit["permit_number"], "amount_cents": int(round(amount * 100))},
-        {"summary": f"Added ${amount:,.2f} {etype} to {permit['permit_number']}", "route": "/app/permits-review"},
+        {"ok": True, "permit_id": permit["id"], "permit_number": permit["permit_number"], "amount_cents": cents},
+        {"summary": f"Added {format_cents(cents)} {etype} to {permit['permit_number']}", "route": "/app/permits-review"},
     )
 
 

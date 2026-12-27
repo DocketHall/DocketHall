@@ -20,7 +20,6 @@ import { api } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
-import { validationError } from '../../../core/http.js';
 import { paymentMessage } from './feeLedgerFormat.js';
 import type { FeeEntry, PermitDetail } from '../detailTypes.js';
 
@@ -40,14 +39,12 @@ export default function MarkPaidForm({ permit, fee, busy, setBusy, onUpdated, on
       noValidate
       onSubmit={async (e) => {
         e.preventDefault();
-        const paid = parseFloat(amount);
-        setError(paid > 0 ? null : validationError([{ loc: ['body', 'amount_paid_dollars'], msg: 'Enter the amount paid' }]));
-        if (!(paid > 0)) return;
+        setError(null);
         setBusy(true);
         try {
           const updated = await api<PermitDetail>(`/api/permits/${permit.id}/fees/${fee.id}`, {
             method: 'PATCH',
-            body: JSON.stringify({ status: 'paid', amount_paid_dollars: paid, payment_method: method.trim(), reference_number: reference.trim() }),
+            body: JSON.stringify({ status: 'paid', amount_paid_dollars: amount, payment_method: method.trim(), reference_number: reference.trim() }),
           });
           onClose();
           onUpdated(updated);
@@ -62,7 +59,7 @@ export default function MarkPaidForm({ permit, fee, busy, setBusy, onUpdated, on
       <FormError error={error} />
       <label className="field field-short">
         <span>Amount Paid ($)</span>
-        <input name="amount_paid_dollars" type="number" step="0.01" min="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        <input name="amount_paid_dollars" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />
       </label>
       <label className="field field-grow">
         <span>How It Was Paid</span>

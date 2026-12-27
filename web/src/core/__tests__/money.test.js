@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vitest';
 import cases from '../../../../tests/fixtures/fee_texts.json';
 import amounts from '../../../../tests/fixtures/amount_texts.json';
 import shownFees from '../../../../tests/fixtures/shown_fees.json';
-import { dayPrice, feeCents, feeWithTotal, isOneAmount, moneyText, shownFee } from '../money.js';
+import { dayPrice, feeCents, feeWithTotal, isOneAmount, moneyText, readCents, shownFee } from '../money.js';
 
 describe('feeCents', () => {
   it.each(cases)('reads "$text" as the server does', ({ text, cents }) => {
@@ -41,6 +41,16 @@ describe('shownFee', () => {
 describe('isOneAmount', () => {
   it.each(amounts)('reads "$text" as the server does', ({ text, one }) => {
     expect(isOneAmount(text)).toBe(one);
+  });
+});
+
+describe('readCents', () => {
+  it.each([['$1,960.00', 196000], ['.5', 50], ['1.10', 110], ['19.80', 1980], ['0', 0], [' ', null], [undefined, null], ['9999999999999.99', 999999999999999]])(
+    'reads %j as %j cents', (text, cents) => { expect(readCents(text)).toBe(cents); },
+  );
+
+  it.each(['150 + 100/hr', '1,23', '-5', '10000000000000'])('does not guess at %j', (text) => {
+    expect(readCents(text)).toBeNaN();
   });
 });
 

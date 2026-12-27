@@ -16,7 +16,6 @@
 """What a bill is made of: the requests that add and change one, its amounts and dates, and how it is shown."""
 
 from datetime import date
-import re
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -24,7 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from ..dates import date_text
 from ..bounded_types import Email, RequiredText
 from ..field_errors import field_error
-from ..money import format_cents, parse_fee_cents, read_cents
+from ..money import format_cents, read_cents, read_signed_cents
 
 
 BillType = Literal["utility", "citation", "license", "misc"]
@@ -33,16 +32,11 @@ BillType = Literal["utility", "citation", "license", "misc"]
 BillStatus = Literal["unpaid", "paid", "waived"]
 
 
-# Longer numbers are no amount of money, and too long for exact arithmetic.
-BILL_AMOUNT_RE = re.compile(r"^\$?\s*\d[\d,]{0,14}(?:\.\d{1,2})?$")
-
-
 MAX_CITATION_CENTS = 100_000_000  # $1,000,000, the most a fine set on a code case may be too
 _TOO_MUCH = "A citation can be at most $1,000,000"
 
 
 _BAD_DATE = "Enter a valid date, such as 2026-12-31"
-_NO_AMOUNT = "Enter an amount above zero, such as $65.00"
 
 
 class BillLineItemIn(BaseModel):
@@ -57,12 +51,10 @@ class BillLineItemIn(BaseModel):
         cleaned = v.strip()
         if not cleaned:
             return ""
-        if not BILL_AMOUNT_RE.match(cleaned):
-            raise ValueError("Invalid line item amount format")
-        cents = parse_fee_cents(cleaned)
-        if cents < 0:
-            raise ValueError("Line item amount cannot be negative")
-        return f"${cents / 100:.2f}"
+        try:
+            return format_cents(read_cents(cleaned))
+        except ValueError:
+            raise ValueError("Enter a dollar amount for each line item, such as $1,234.50") from None
 
 
 class BillIn(BaseModel):
@@ -123,14 +115,12 @@ _PUBLIC_SAFE_META_KEYS = {
 }
 
 
-def _signed_cents(item) -> int | None:
+def _line_cents(item) -> int | None:
     """The cents a stored charge line states, or None when it is not one plain amount."""
-    text = str(item.get("amount") if isinstance(item, dict) else "").strip()
     try:
-        cents = read_cents(text.removeprefix("-"))
+        return read_signed_cents(item.get("amount") if isinstance(item, dict) else "")
     except ValueError:
         return None
-    return -cents if cents is not None and text.startswith("-") else cents
 
 
 def _charge_lines(r) -> list:
@@ -140,7 +130,7 @@ def _charge_lines(r) -> list:
     statement's total also carries a balance that is not a line, so its lines are left alone.
     """
     items = r["line_items"] if isinstance(r["line_items"], list) else []
-    amounts = [_signed_cents(item) for item in items]
+    amounts = [_line_cents(item) for item in items]
     if r["bill_type"] == "utility" or r["amount_due_cents"] is None or not items or any(a is None for a in amounts):
         return items
     change = r["amount_due_cents"] - sum(a for a in amounts if a is not None)
@@ -148,7 +138,7 @@ def _charge_lines(r) -> list:
         return items
     # harmless: a change of nothing has already returned, so "<" and "<=" agree
     label = "Reduced at hearing" if change < 0 and r["dispute_status"] == "upheld" else "Adjustment"
-    return [*items, {"label": label, "amount": f"{'-' if change < 0 else ''}{format_cents(abs(change))}"}]
+    return [*items, {"label": label, "amount": format_cents(change)}]
 
 
 def row_to_bill(r, include_private: bool = True) -> dict:
@@ -202,29 +192,6 @@ def due_date_text(raw: str | None) -> str:
     return date_text(raw, _BAD_DATE, field="due_date")
 
 
-def read_bill_amount(raw: str, *, allow_zero: bool = False) -> str:
-    """The amount as "$65.00", or "" for an allowed blank. Raises ValueError saying what to enter instead."""
-    cleaned = raw.strip()
-    if not cleaned:
-        if allow_zero:
-            return ""
-        raise ValueError(_NO_AMOUNT)
-    if not BILL_AMOUNT_RE.match(cleaned):
-        raise ValueError("Enter a dollar amount, such as $65.00")
-    cents = parse_fee_cents(cleaned)
-    if cents < 0 or (not allow_zero and cents <= 0):
-        raise ValueError(_NO_AMOUNT)
-    return f"${cents / 100:.2f}"
-
-
-def validate_bill_amount(raw: str, *, field_name: str, allow_zero: bool = False) -> str:
-    """`read_bill_amount` for a route: refuses with an error that names the field for the form, not in its words."""
-    try:
-        return read_bill_amount(raw, allow_zero=allow_zero)
-    except ValueError as exc:
-        raise field_error(str(exc), field_name) from exc
-
-
 def check_citation_amount(cents: int) -> None:
     if cents > MAX_CITATION_CENTS:
         raise field_error(_TOO_MUCH, "amount_due")
@@ -244,7 +211,7 @@ def check_new_citation(values: dict, line_items: list[BillLineItemIn], today: da
     if not values["payer_name"] and not values["service_address"]:
         raise field_error("Enter the payer's name or the property address", "payer_name", "service_address")
     check_due_date(values["due_date"], today)
-    amounts = [parse_fee_cents(item.amount) for item in line_items if item.amount]
+    amounts = [read_cents(item.amount) or 0 for item in line_items if item.amount]
     if amounts and sum(amounts) != values["amount_due_cents"]:
         raise field_error(
             f"The line items add up to {format_cents(sum(amounts))}, not the total of "

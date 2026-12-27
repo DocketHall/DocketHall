@@ -16,13 +16,11 @@
 """Assistant tools for bills of every kind."""
 from __future__ import annotations
 
-import math
-
 from fastapi import HTTPException
 
 from .. import registry
 from ..db import pool
-from ..money import format_cents, parse_fee_cents
+from ..money import format_cents
 from ..payments.bill_kinds import find_bill_kind
 from ..payments.bills import (
     BillPatchIn,
@@ -32,7 +30,7 @@ from ..payments.bills import (
     edit_bill,
 )
 from ..tool_call import ToolCall, ToolHandler, ToolResult
-from ..tool_helpers import date_arg, sent_args, text_arg
+from ..tool_helpers import cents_arg, date_arg, sent_args, text_arg
 
 
 def _module_refusal(bill_type: str) -> str | None:
@@ -55,21 +53,6 @@ def _bill_payment_refusal(user: dict, bill_type: str, ref: str) -> str | None:
     return None
 
 
-def _payment_cents(value) -> int | str:
-    """A typed payment amount in cents, or why it was refused."""
-    raw_amt = str(value).strip().lstrip("$").replace(",", "")
-    try:
-        amt_val = float(raw_amt)
-    except (TypeError, ValueError):
-        return "Invalid amount_paid: must be a numeric amount"
-    if not math.isfinite(amt_val) or amt_val <= 0 or amt_val > 1_000_000.0:
-        return "amount_paid must be a finite value between $0.01 and $1,000,000"
-    pay_cents = int(round(amt_val * 100))
-    if pay_cents <= 0:
-        return "amount_paid must be a finite value between $0.01 and $1,000,000"
-    return pay_cents
-
-
 def _record_bill_payment(call: ToolCall) -> ToolResult:
     conn, name, args, user, username = call.conn, call.name, call.args, call.user, call.username
     ref = str(args["reference_number"]).strip()
@@ -82,10 +65,7 @@ def _record_bill_payment(call: ToolCall) -> ToolResult:
     refusal = _bill_payment_refusal(user, existing["bill_type"], ref)
     if refusal:
         return {"ok": False, "error": refusal}, None
-    pay_cents = _payment_cents(args["amount_paid"])
-    if isinstance(pay_cents, str):
-        return {"ok": False, "error": pay_cents}, None
-    amt = f"{pay_cents / 100:.2f}"
+    pay_cents = cents_arg(args, "amount_paid")
     method = str(args.get("payment_method") or "check").strip().lower()
     valid_methods = ("cash", "check", "card", "ach", "stripe", "online", "money_order", "other")
     if method not in valid_methods:
@@ -101,7 +81,7 @@ def _record_bill_payment(call: ToolCall) -> ToolResult:
     route = f"/app/{bill_ledger_route(row["bill_type"])}"
     return (
         {"ok": True, "bill_id": row["id"], "reference_number": row["reference_number"], "payment_status": row["payment_status"], "amount_paid": format_cents(row["amount_paid_cents"])},
-        {"tool": name, "summary": f"Recorded ${amt} payment on {row['reference_number']} ({row['payer_name']})", "route": route},
+        {"tool": name, "summary": f"Recorded {format_cents(pay_cents)} payment on {row['reference_number']} ({row['payer_name']})", "route": route},
     )
 
 
@@ -115,8 +95,8 @@ def update_bill(args: dict, user: dict) -> tuple[dict, dict | None]:
     if refusal:
         return {"ok": False, "error": refusal}, None
     fields = sent_args(args, "amount_due", "dispute_status", "notes")
-    if "amount_due" in fields and parse_fee_cents(str(fields["amount_due"])) > 100_000_000:
-        return {"ok": False, "error": "amount_due must be at most $1,000,000"}, None
+    if "amount_due" in fields:
+        cents_arg(fields, "amount_due")
     if text_arg(args, "due_date"):
         fields["due_date"] = date_arg(args, "due_date")
     if not fields:

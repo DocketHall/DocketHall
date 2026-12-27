@@ -151,7 +151,9 @@ def test_an_owner_does_not_see_bills_of_a_module_that_is_off(admin_client, owner
     assert receipt(client, bill, verify="").status_code == 404
 
 
-def test_an_amount_with_too_many_digits_is_only_a_wrong_detail(admin_client, anon_client):
-    from app.payments.bill_fields import BILL_AMOUNT_RE
-
-    assert BILL_AMOUNT_RE.match("$1,234,567.89") and not BILL_AMOUNT_RE.match("9" * 40)
+@pytest.mark.parametrize(("typed", "found"), [
+    ("$1,234.50", 1), ("1234.5", 1), ("9" * 40, 0), ("1,2,34.50", 0), ("about 1234.50", 0), ("$", 0),
+])
+def test_the_amount_that_finds_a_bill_is_read_like_any_typed_amount(admin_client, anon_client, typed, found):
+    bill = make_bill(admin_client, bill_type="utility", amount_due="1,234.50")
+    assert len(lookup(anon_client, bill, verify=typed)) == found

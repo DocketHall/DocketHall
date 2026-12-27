@@ -123,7 +123,8 @@ def test_a_fee_is_not_marked_paid_without_the_amount_paid(admin_client, amount):
     [fee] = _fees(_get(admin_client, pid))
     body = {"status": "paid"} if amount is None else {"status": "paid", "amount_paid_dollars": amount}
     res = admin_client.patch(f"/api/permits/{pid}/fees/{fee['id']}", json=body)
-    assert res.status_code == 400 and "Enter the amount paid" in res.text, res.text
+    assert res.status_code == (400 if amount is None else 422), res.text
+    assert ("Enter the amount paid" if amount is None else "amount") in res.text
     permit = _get(admin_client, pid)
     assert (_fees(permit)[0]["status"], permit["payment_status"], _payments(permit)) == ("unpaid", "unpaid", [])
 

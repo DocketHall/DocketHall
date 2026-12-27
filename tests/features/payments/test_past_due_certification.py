@@ -54,7 +54,7 @@ def test_only_the_past_due_part_of_a_statement_is_certified(admin_client):
     assert _bill(old["id"])[0] == "rolled_over"
     status, amount, lines, meta = _bill(new["id"])
     assert (status, amount) == ("partial", 6000)  # 50 of its own charges, after the 10 already paid
-    assert lines[-1] == {"label": CERTIFIED_LINE, "amount": "$-90.00"}
+    assert lines[-1] == {"label": CERTIFIED_LINE, "amount": "-$90.00"}
     assert meta["after_due_date_amount"] == "$52.50"  # 50 still owed, plus the 5% late fee
     # A year later what is left has not become two debts: the roll lists what is still owed, once.
     # Two days, not one: the city's date can still be a day behind the server's.

@@ -37,7 +37,7 @@ from . import queries
 from .balances import BACKWARDS_READING, dropped_debt_message, drops_debt
 from .common import to_decimal, row_to_account, row_to_settings
 from .models import GenerateBillIn, MeterReadingIn
-from .rates import LineItemOverrideIn, late_fee_label, late_fee_on, RatesMissing, calculate_utility_charges, rates_note
+from .rates import LineItemOverrideIn, late_fee_label, late_fee_on, RatesMissing, calculate_utility_charges, line_items_total, rates_note
 
 
 # ------------------------------------------------------------------ one statement
@@ -177,7 +177,7 @@ def _charges(body: GenerateBillIn, account: dict | None, settings: dict, consump
 
 def _typed_charges(typed: list[LineItemOverrideIn], carried: Decimal, settings: dict, calculated: dict) -> _Charges:
     line_items = [item.model_dump() for item in typed]
-    current = sum((to_decimal(str(item["amount"] or "0").replace("$", "").replace(",", "")) for item in line_items), Decimal("0"))
+    current = line_items_total(line_items)
     total_due = (carried + current).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     _refuse_less_than_nothing(total_due)
     after_due_date = total_due + late_fee_on(settings, total_due)

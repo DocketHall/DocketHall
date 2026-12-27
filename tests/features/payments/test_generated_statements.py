@@ -68,14 +68,14 @@ def test_sewer_can_be_charged_for_less_than_the_water_used(admin_client):
 
 def test_typed_charges_replace_the_rate_schedule(admin_client):
     rates(admin_client, water_rate_per_unit=1, late_penalty_pct=10)
-    items = [{"label": "Water", "amount": "$1,234.50"}, {"label": "Credit", "amount": -4.495}]
+    items = [{"label": "Water", "amount": "$1,234.50"}, {"label": "Credit", "amount": "-$4.49"}]
     bill = generate(admin_client, make_account(admin_client), total_consumption=9000, line_items_override=items,
                     previous_balance=10, payments=5.25, adjustments=-1)
     assert bill["line_items"] == items
-    assert bill["amount_due"] == "$1,233.76"  # 1,233.755, rounded once
+    assert bill["amount_due"] == "$1,233.76"
     meta = bill["statement_meta"]
     assert [meta[f"{k}_display"] for k in ("previous_balance", "payments", "adjustments", "total_consumption")] == [
-        "$10.00", "$5.25CR", "$-1.00", "9,000"]
+        "$10.00", "$5.25CR", "-$1.00", "9,000"]
     assert meta["after_due_date_amount"] == "$1,357.14"
 
 
@@ -231,7 +231,7 @@ def test_a_statement_cannot_name_another_account(admin_client):
 def test_a_credit_on_the_account_is_taken_off_the_statement(admin_client):
     made = make_account(admin_client, previous_balance=-5)
     bill = generate(admin_client, made, line_items_override=WATER)
-    assert (bill["amount_due"], bill["statement_meta"]["previous_balance_display"]) == ("$15.00", "$-5.00")
+    assert (bill["amount_due"], bill["statement_meta"]["previous_balance_display"]) == ("$15.00", "-$5.00")
     assert account(made["id"])["previous_balance"] == 15
 
 

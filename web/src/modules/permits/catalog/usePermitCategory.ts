@@ -16,7 +16,9 @@
  */
 
 import { useEffect, useState } from 'react';
+import { amountError } from '../../../core/amountFields.js';
 import { api } from '../../../core/api.js';
+import { readCents } from '../../../core/money.js';
 import type { FormEvent } from 'react';
 import type { ChecklistDocument, PermitType, PermitUse, ShowToast } from '../detailTypes.js';
 
@@ -107,9 +109,13 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
     e.preventDefault();
     setCategoryError(null);
     if (!catName.trim()) return;
+    const fees = { base_fee_cents: readCents(catBaseFee), state_surcharge_cents: readCents(catSurcharge) || 0 };
+    const wrong = amountError({ base_fee_cents: catBaseFee, state_surcharge_cents: catSurcharge });
+    if (wrong) {
+      setCategoryError(wrong);
+      return;
+    }
     try {
-      const parsedBase = catBaseFee.trim() === '' ? null : Math.max(0, Math.round(parseFloat(catBaseFee) * 100));
-      const parsedSurcharge = catSurcharge.trim() === '' ? 0 : Math.max(0, Math.round(parseFloat(catSurcharge) * 100));
       await api(`/api/permits/admin/types/${permitType.id}`, {
         method: 'PATCH',
         body: JSON.stringify({
@@ -119,8 +125,7 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
           expiration_rule: catExp,
           required_fields: catReqFields,
           pricing_mode: catPricingMode,
-          base_fee_cents: Number.isNaN(parsedBase) ? null : parsedBase,
-          state_surcharge_cents: Number.isNaN(parsedSurcharge) ? 0 : parsedSurcharge,
+          ...fees,
           auto_issue_on_payment: catAutoIssue,
           requires_as_built: catRequiresAsBuilt,
           as_built_requirements_text: catAsBuiltReqText.trim(),

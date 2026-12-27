@@ -31,12 +31,15 @@ from .auth.roles import has_permission
 from .db import pool
 from .field_errors import REQUIRED_IN_WORDS, error_text, first_problem
 from .module_parts import PublicSection
+from .money import cents_above_zero, format_cents
 from .separate_process import WORKER, run_job
 from .registry import is_public_card_enabled
 from .rows import Conn, Row
 from .slugs import slugify
 from .tool_call import ToolAction, ToolResult
 from .untrusted_text import storable_text
+
+MAX_ASSISTANT_CENTS = 100_000_000  # $1,000,000: more is a slip, not an amount to charge from a chat
 
 # What the assistant may call the result of an inspection.
 INSPECTION_RESULT_ALIASES = {"pass": "passed", "fail": "failed"}
@@ -161,6 +164,17 @@ def sent_args(args: dict, *keys: str) -> dict[str, str]:
 
 def date_arg(args: dict, key: str) -> str:
     return date_text(text_arg(args, key), f"{key} must be a valid YYYY-MM-DD date")
+
+
+def cents_arg(args: dict, key: str) -> int:
+    """The cents of an amount the assistant must give, as its user would type it."""
+    try:
+        cents = cents_above_zero(args.get(key))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"{key}: {exc}") from None
+    if cents > MAX_ASSISTANT_CENTS:
+        raise HTTPException(status_code=400, detail=f"{key} must be at most {format_cents(MAX_ASSISTANT_CENTS)}")
+    return cents
 
 
 def id_by_number(table: str, column: str, number: str, label: str) -> int:

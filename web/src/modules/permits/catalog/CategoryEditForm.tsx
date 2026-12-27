@@ -61,11 +61,11 @@ export default function CategoryEditForm({ vm }: { vm: PermitCategory }) {
         </div>
         <div className="field field-short">
           <label htmlFor="permitcatalogadminpage-base-fee">Base Fee ($)</label>
-          <input id="permitcatalogadminpage-base-fee" type="number" step="0.01" min="0" placeholder="150.00" name="base_fee_cents" value={catBaseFee} onChange={(e) => setCatBaseFee(e.target.value)} />
+          <input id="permitcatalogadminpage-base-fee" inputMode="decimal" placeholder="150.00" name="base_fee_cents" value={catBaseFee} onChange={(e) => setCatBaseFee(e.target.value)} />
         </div>
         <div className="field field-short">
           <label htmlFor="permitcatalogadminpage-state-surcharge">State Surcharge ($)</label>
-          <input id="permitcatalogadminpage-state-surcharge" type="number" step="0.01" min="0" placeholder="1.00" name="state_surcharge_cents" value={catSurcharge} onChange={(e) => setCatSurcharge(e.target.value)} />
+          <input id="permitcatalogadminpage-state-surcharge" inputMode="decimal" placeholder="1.00" name="state_surcharge_cents" value={catSurcharge} onChange={(e) => setCatSurcharge(e.target.value)} />
         </div>
         <label className="check-label">
           <input type="checkbox" checked={catAutoIssue} onChange={(e) => setCatAutoIssue(e.target.checked)} />

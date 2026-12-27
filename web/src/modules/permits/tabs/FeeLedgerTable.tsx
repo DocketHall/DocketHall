@@ -25,6 +25,7 @@ import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { validationError } from '../../../core/http.js';
+import { readCents } from '../../../core/money.js';
 import RowActions from '../../../core/RowActions.jsx';
 import { FEE_CATEGORY_LABELS, formatLedgerCents as fmt } from './feeLedgerFormat.js';
 import MarkPaidForm from './MarkPaidForm.jsx';
@@ -76,17 +77,16 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
                     <div className="row inline-row">
                       <FormError error={editError} />
                       <input aria-label="Edit fee description" name="description" value={editDesc} onChange={(e) => setEditDesc(e.target.value)} />
-                      <input aria-label="Edit fee amount" name="amount_dollars" type="number" step="0.01" min="0.01" value={editAmt} onChange={(e) => setEditAmt(e.target.value)} />
+                      <input aria-label="Edit fee amount" name="amount_dollars" inputMode="decimal" value={editAmt} onChange={(e) => setEditAmt(e.target.value)} />
                       <BusyButton
                         type="button"
                         className="btn sm primary"
                         aria-label={`Save fee ${fe.description || fe.id}`}
                         busy={busy}
                         onClick={async () => {
-                          const parsed = parseFloat(editAmt);
                           const wrong = [
                             ...(editDesc.trim() ? [] : [{ loc: ['body', 'description'], msg: 'Enter a description' }]),
-                            ...(parsed > 0 ? [] : [{ loc: ['body', 'amount_dollars'], msg: 'Enter an amount above zero. To charge nothing, waive the fee.' }]),
+                            ...(readCents(editAmt) ? [] : [{ loc: ['body', 'amount_dollars'], msg: 'Enter an amount above zero. To charge nothing, waive the fee.' }]),
                           ];
                           setEditError(wrong.length ? validationError(wrong) : null);
                           if (wrong.length) return;
@@ -94,7 +94,7 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
                           try {
                             const updated = await api<PermitDetail>(`/api/permits/${permit.id}/fees/${fe.id}`, {
                               method: 'PATCH',
-                              body: JSON.stringify({ description: editDesc.trim(), amount_dollars: parsed }),
+                              body: JSON.stringify({ description: editDesc.trim(), amount_dollars: editAmt }),
                             });
                             setEditingEntryId(null);
                             onUpdated(updated);

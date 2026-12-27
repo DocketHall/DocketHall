@@ -29,7 +29,7 @@ from ..audit import record_audit
 from ..csv_utils import read_csv_upload
 from ..email_addresses import validate_optional_email
 from ..db import pool
-from ..money import format_cents, read_cents
+from ..money import cents_above_zero, format_cents
 from ..registry import is_feature_enabled
 from ..rows import Conn, Row
 from .account_balances import carry_charge_forward, lock_utility_accounts
@@ -39,7 +39,7 @@ from .bill_queries import (
 )
 from .bill_access import BillType, refuse_new_bills_while_off
 from .bill_emails import email_new_bill
-from .bills import ALL_BILL_TYPES, _TERMINAL_BILL_STATUSES, read_bill_amount, require_bill_type_permission
+from .bills import ALL_BILL_TYPES, _TERMINAL_BILL_STATUSES, require_bill_type_permission
 
 MAX_BILLS_CSV_EMAILS = 200
 
@@ -58,7 +58,7 @@ class _ImportRow(NamedTuple):
     payer_email: str
     service_address: str
     description: str
-    amount_due: str
+    amount_due_cents: int
     due_date: str
 
 
@@ -91,7 +91,7 @@ def _permitted_bill_type(row: dict, user: dict) -> str:
 
 def _check_row(row: dict, bill_type: str) -> _ImportRow:
     try:
-        amount_due = read_bill_amount(row.get("amount_due") or "")
+        amount_due_cents = cents_above_zero(row.get("amount_due"))
     except ValueError as exc:
         raise _RowProblem(f"Invalid amount_due: {exc}") from None
     try:
@@ -110,15 +110,13 @@ def _check_row(row: dict, bill_type: str) -> _ImportRow:
         payer_email=payer_email,
         service_address=_text(row, "service_address"),
         description=_text(row, "description"),
-        amount_due=amount_due,
+        amount_due_cents=amount_due_cents,
         due_date=due_date,
     )
 
 
 def _bill_values(bill: _ImportRow, username: str) -> dict:
-    values = {**bill._asdict(), "amount_due_cents": read_cents(bill.amount_due), "created_by": username}
-    del values["amount_due"]
-    return values
+    return {**bill._asdict(), "created_by": username}
 
 
 def _add_numbered(conn: Conn, bill: _ImportRow, username: str) -> _Saved:

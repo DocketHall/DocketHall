@@ -1,4 +1,7 @@
 [
+  {"text": "1,23", "one": false},
+  {"text": "1,234.50", "one": true},
+  {"text": "12,34,567", "one": false},
   {"text": "", "one": true},
   {"text": "   ", "one": true},
   {"text": "1500", "one": true},

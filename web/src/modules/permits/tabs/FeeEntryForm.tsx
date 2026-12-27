@@ -57,8 +57,6 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, 
       onSubmit={async (e) => {
         e.preventDefault();
         setEntryError(null);
-        const amt = parseFloat(feeAmt);
-        if (!feeDesc.trim() || Number.isNaN(amt) || amt <= 0) return;
         setBusy(true);
         try {
           const updated = await api<PermitDetail>(`/api/permits/${permit.id}/fees`, {
@@ -67,7 +65,7 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, 
               entry_type: feeType,
               category: feeType === 'fee' ? feeCategory : 'other',
               description: feeDesc.trim(),
-              amount_dollars: amt,
+              amount_dollars: feeAmt,
               payment_method: feeMethod.trim(),
               reference_number: feeRef.trim(),
             },
@@ -118,7 +116,7 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, 
       </div>
       <div className="field field-short">
         <label htmlFor={`fee-amt-${permit.id}`}>Amount ($) (required)</label>
-        <input id={`fee-amt-${permit.id}`} ref={amountRef} required type="number" step="0.01" min="0.01" placeholder="0.00" name="amount_dollars" value={feeAmt} onChange={(e) => setFeeAmt(e.target.value)} />
+        <input id={`fee-amt-${permit.id}`} ref={amountRef} required inputMode="decimal" placeholder="0.00" name="amount_dollars" value={feeAmt} onChange={(e) => setFeeAmt(e.target.value)} />
       </div>
       <div className="field field-grow">
         <label htmlFor={`fee-method-${permit.id}`}>Payment Method</label>

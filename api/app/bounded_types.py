@@ -20,9 +20,10 @@ from __future__ import annotations
 import json
 from typing import Annotated, Any
 
-from pydantic import AfterValidator, Field, StringConstraints
+from pydantic import AfterValidator, BeforeValidator, Field, StringConstraints
 
 from .email_addresses import validate_optional_email
+from .money import cents_above_zero
 from .phone_numbers import validate_listed_phone, validate_optional_phone
 
 ShortStr = Annotated[str, Field(max_length=128)]
@@ -41,6 +42,9 @@ Email = Annotated[str, Field(max_length=254), AfterValidator(validate_optional_e
 Phone = Annotated[str, Field(max_length=60), AfterValidator(validate_optional_phone)]
 # A number the city publishes, which may be 911. A resident's may not.
 ListedPhone = Annotated[str, Field(max_length=64), AfterValidator(validate_listed_phone)]
+
+# A dollar amount above zero, sent as typed ("$1,234.50") or as a number, and kept as whole cents.
+TypedCents = Annotated[int, BeforeValidator(cents_above_zero)]
 
 BoundedStrList = Annotated[list[ShortStr], Field(max_length=100)]
 BoundedUrlList = Annotated[list[UrlStr], Field(max_length=100)]

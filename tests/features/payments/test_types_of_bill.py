@@ -144,8 +144,9 @@ def test_the_assistant_records_payments_for_the_same_people_as_the_screen(monkey
         user = _clerk(permission)
         if check_tool_access("record_bill_payment", user) or check_tool_access("update_bill", user):
             return False
-        answer = run_table_tool(conn, "record_bill_payment", {"reference_number": "R-1", "amount_paid": "none"}, user, "clerk")[0]
-        return "amount_paid" in answer["error"]
+        with pytest.raises(HTTPException, match="amount_paid"):
+            run_table_tool(conn, "record_bill_payment", {"reference_number": "R-1", "amount_paid": "none"}, user, "clerk")
+        return True
 
     asked = ("utilities.manage", "citations.manage", "licensing.manage", "billing.manage", "settings.manage")
     assert {p for p in asked if reaches_the_amount(p)} == permissions

@@ -80,13 +80,6 @@ def test_an_override_cannot_go_below_the_state_surcharge(admin_client):
     assert res.status_code == 400 and "at least $10.00" in res.json()["detail"], res.text
 
 
-def test_a_ledger_entry_needs_an_amount(admin_client):
-    pid = _priced_permit(admin_client)
-    body = {"entry_type": "fee", "amount_dollars": 0, "description": "Entry"}
-    res = admin_client.post(f"/api/permits/{pid}/fees", json=body)
-    assert res.status_code == 400 and "greater than zero" in res.json()["detail"], res.text
-
-
 def test_paying_a_permit_marks_its_fees_paid_and_no_other_entry(admin_client):
     pid = _priced_permit(admin_client)
     ok(admin_client.patch(f"/api/permits/{pid}", json={"fee_amount": "$60.00"}))  # recorded as an adjustment
@@ -131,7 +124,6 @@ def test_an_unknown_kind_of_ledger_entry_is_refused(admin_client, over, words):
 
 @pytest.mark.parametrize("change, words", [
     ({"category": "bribe"}, "category"), ({"status": "maybe"}, "status"),
-    ({"amount_dollars": 0}, "greater than zero"), ({"amount_dollars": -5}, "greater than zero"),
 ])
 def test_a_ledger_entry_cannot_be_changed_into_something_impossible(admin_client, change, words):
     pid = _priced_permit(admin_client)

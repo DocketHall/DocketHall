@@ -60,4 +60,4 @@ def test_the_rate_schedule_has_a_limited_number_of_lines(admin_client, field, it
 def test_a_line_may_be_for_exactly_the_most_allowed():
     from app.modules.utilities.rates import LineItemOverrideIn
 
-    assert LineItemOverrideIn(label="Water main", amount="1000000").amount == "1000000"
+    assert LineItemOverrideIn(label="Water main", amount="1000000").amount == "$1,000,000.00"

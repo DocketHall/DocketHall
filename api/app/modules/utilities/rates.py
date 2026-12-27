@@ -15,7 +15,6 @@
 
 """The rate schedule, late fee rules and charge calculation."""
 
-import math
 from decimal import Decimal, ROUND_HALF_UP
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -26,7 +25,7 @@ from pydantic import BaseModel, Field, field_validator
 from ...bounded_types import ListedPhone, RequiredText
 from ...audit import record_audit
 from ...db import pool
-from ...money import format_dollars
+from ...money import format_cents, format_dollars, read_signed_cents
 from .common import OUTSIDE, _SETTINGS_COLS, to_decimal, require_utilities_staff, row_to_settings
 
 
@@ -168,6 +167,11 @@ def _charge_lines(settings: dict, water_consumption: Decimal, sewer_consumption:
     return line_items
 
 
+def line_items_total(line_items: list[dict]) -> Decimal:
+    """What charge lines add up to, in dollars. A credit takes off."""
+    return Decimal(sum(read_signed_cents(item["amount"]) or 0 for item in line_items)) / 100
+
+
 def calculate_utility_charges(
     settings: dict,
     *,
@@ -191,7 +195,7 @@ def calculate_utility_charges(
         _refuse_zero_rates(settings, {"water": w_cons, "sewer": s_cons}, outside_city=outside_city)
     line_items = _charge_lines(settings, w_cons, s_cons)
 
-    current_charges = sum((to_decimal(str(it["amount"]).replace("$", "").replace(",", "")) for it in line_items), Decimal("0"))
+    current_charges = line_items_total(line_items)
     prev_bal = _to_cents(to_decimal(previous_balance))
     pmt = _to_cents(to_decimal(payments))
     adj = _to_cents(to_decimal(adjustments))
@@ -230,25 +234,24 @@ def rates_note(calculated: dict) -> dict:
     return {"rates_applied": OUTSIDE} if calculated["outside_city"] else {}
 
 
+MAX_LINE_CENTS = 100_000_000
+
+
 class LineItemOverrideIn(BaseModel):
     label: RequiredText = Field(..., max_length=120)
+    # One charge, or a credit such as "-$5.00". Kept as it is printed.
     amount: float | str = Field(...)
 
     @field_validator("amount")
     @classmethod
-    def _validate_amount(cls, v):
-        if isinstance(v, (int, float)):
-            if not math.isfinite(float(v)) or abs(float(v)) > 1_000_000:
-                raise ValueError("Line item amount must be finite and within bounds")
-            return v
-        raw = str(v or "").strip().lstrip("$").replace(",", "").strip()
+    def _one_amount(cls, value: float | str) -> str:
         try:
-            d = Decimal(raw)
-        except Exception as exc:
-            raise ValueError("Invalid line item amount") from exc
-        if not d.is_finite() or abs(d) > Decimal("1000000"):
-            raise ValueError("Line item amount must be finite and within bounds")
-        return str(v).strip()[:32]
+            cents = read_signed_cents(value)
+        except ValueError:
+            raise ValueError("Enter one amount for each line item, such as $1,234.50 or -$5.00") from None
+        if cents is None or abs(cents) > MAX_LINE_CENTS:
+            raise ValueError("Enter an amount of at most $1,000,000 for each line item")
+        return format_cents(cents)
 
 
 class RateSetIn(BaseModel):

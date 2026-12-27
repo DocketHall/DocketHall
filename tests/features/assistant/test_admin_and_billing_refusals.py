@@ -23,8 +23,6 @@ from tests.support.assistant import ADMIN, done, refused, sql
 
 pytestmark = pytest.mark.usefixtures("admin_client")
 
-OUT_OF_RANGE = "amount_paid must be a finite value between $0.01 and $1,000,000"
-
 
 def a_citation():
     return done("create_citation", payer_name="Pat", description="Parking", amount_due="50")["reference_number"]
@@ -63,7 +61,7 @@ def test_the_audit_log_names_what_a_tool_made():
 
 def test_a_payment_that_rounds_to_nothing_is_not_recorded():
     bill = a_citation()
-    assert refused("record_bill_payment", reference_number=bill, amount_paid="0.004") == OUT_OF_RANGE
+    assert refused("record_bill_payment", reference_number=bill, amount_paid="0.004") == "amount_paid: Enter a dollar amount, such as $1,234.50"
     assert saved(bill) == (5000, None, "unpaid")
 
 

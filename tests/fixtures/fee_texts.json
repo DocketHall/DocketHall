@@ -1,4 +1,6 @@
 [
+  {"text": "1,23", "cents": 12300, "saves": false},
+  {"text": "$50 + $1,23 deposit", "cents": 17300, "saves": false},
   {"text": "", "cents": 0, "saves": true},
   {"text": "Free", "cents": 0, "saves": true},
   {"text": "No charge", "cents": 0, "saves": true},

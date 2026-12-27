@@ -21,8 +21,7 @@ import ModalDialog from '../../../core/ModalDialog.jsx';
 import ModalHeader from '../../../core/ModalHeader.jsx';
 import { api } from '../../../core/api.js';
 import { withTold } from '../../../core/mailStatus.js';
-import { validationError } from '../../../core/http.js';
-import { ONE_AMOUNT_MESSAGE, isOneAmount } from '../../../core/money.js';
+import { amountError } from '../../../core/amountFields.js';
 import { editedFields } from '../../../core/recordForm.js';
 import { workOrderToForm } from './caseForms.js';
 import { WorkOrderPlace, WorkOrderReporter } from './WorkOrderSource.jsx';
@@ -53,8 +52,9 @@ export default function WorkOrderDialog({
 
   async function handleSave(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!isOneAmount(editingWo.estimated_cost)) {
-      setError('wo', validationError([{ loc: ['body', 'estimated_cost'], msg: ONE_AMOUNT_MESSAGE }]));
+    const wrong = amountError({ estimated_cost: editingWo.estimated_cost });
+    if (wrong) {
+      setError('wo', wrong);
       return;
     }
     setSavingWo(true);

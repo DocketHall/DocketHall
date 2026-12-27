@@ -30,13 +30,13 @@ from ..auth.sessions import require_permission
 from ..civic_time import city_today
 from ..db import pool
 from ..field_errors import field_error
-from ..money import format_cents, parse_fee_cents, read_cents
+from ..money import format_cents, optional_amount
 from ..payable import BillKind, LateFeeRule
 from ..registry import is_feature_enabled, is_module_enabled, module_bill_kinds
 from .account_balances import carry_charge_forward, lock_utility_accounts
 from .bill_kinds import GENERAL_KINDS, find_bill_kind
 from .bill_access import lookup_hint
-from .bills import BillType, _BILL_COLS, bill_types_allowed_for, pay_link, require_bill_type_permission, require_billing_staff, validate_bill_amount
+from .bills import BillType, _BILL_COLS, bill_types_allowed_for, pay_link, require_bill_type_permission, require_billing_staff
 from .models import BillingAutomationOut, LateFeesOut
 from ..rows import Conn
 from ..dates import in_words
@@ -47,12 +47,11 @@ router = APIRouter()
 _MAX_FLAT_FEE_CENTS = 100_000_000  # $1,000,000, as for utility late fees
 
 
-def _flat_fee(raw: str) -> str:
-    """The flat late fee as "$10.00", or "" when left blank."""
-    clean = validate_bill_amount(raw, field_name="flat_fee", allow_zero=True)
-    if parse_fee_cents(clean) > _MAX_FLAT_FEE_CENTS:
+def _flat_fee_cents(raw: str) -> int:
+    cents = optional_amount(raw, "flat_fee")
+    if cents > _MAX_FLAT_FEE_CENTS:
         raise field_error("A late fee cannot be more than $1,000,000", "flat_fee")
-    return clean
+    return cents
 
 class LateFeeIn(BaseModel):
     bill_type: BillType
@@ -237,8 +236,7 @@ def apply_late_fees(
         raise HTTPException(status_code=404, detail=f"{kind.label} late fees are turned off")
     if body.send_emails and not body.dry_run:
         require_not_demo_mode("Sending late fee emails")
-    clean_flat = _flat_fee(body.flat_fee)
-    flat_cents = parse_fee_cents(clean_flat)
+    flat_cents = _flat_fee_cents(body.flat_fee)
     pct = max(0.0, float(body.percent_fee or 0.0))
     deferred_emails: list[LateFeeEmail] = []
     preview: dict | None = {} if body.dry_run else None
@@ -292,7 +290,7 @@ def get_billing_automation_settings(_: dict = Depends(require_billing_staff)):
 @router.put("/automation-settings", response_model=BillingAutomationOut, response_model_exclude_unset=True)
 def update_billing_automation_settings(body: BillingAutomationIn, user: dict = Depends(require_permission("billing.manage"))):
     require_not_demo_mode("Updating billing automation settings")
-    clean_flat = _flat_fee(body.flat_fee) or "$0.00"
+    flat_cents = _flat_fee_cents(body.flat_fee)
     with pool.connection() as conn:
         conn.execute(
             "INSERT INTO billing_automation_settings "
@@ -309,13 +307,13 @@ def update_billing_automation_settings(body: BillingAutomationIn, user: dict = D
             (
                 body.auto_late_fees_enabled,
                 body.grace_days,
-                read_cents(clean_flat),
+                flat_cents,
                 body.percent_fee,
                 body.delinquency_notice_days,
                 body.send_emails,
             ),
         )
-    flat_fee = format_cents(read_cents(clean_flat))
+    flat_fee = format_cents(flat_cents)
     record_audit(
         user["username"], "billing.automation_updated", "billing_automation", "1",
         f"Automatic late fees {'on' if body.auto_late_fees_enabled else 'off'}: {flat_fee} or {body.percent_fee:g}% after {body.grace_days} day(s), "
@@ -329,8 +327,7 @@ def preview_billing_automation(body: BillingAutomationIn, _: dict = Depends(requ
     """What the next daily run would charge with these settings. Changes nothing."""
     # audit-exempt: nothing is changed
     require_not_demo_mode("Updating billing automation settings")  # as saving does, so nobody confirms a change that is then refused
-    clean_flat = validate_bill_amount(body.flat_fee, field_name="flat_fee", allow_zero=True)
-    rule = LateFeeRule(parse_fee_cents(clean_flat), body.percent_fee, body.grace_days)
+    rule = LateFeeRule(_flat_fee_cents(body.flat_fee), body.percent_fee, body.grace_days)
     totals = {"applied": 0, "fee_total_cents": 0, "emails": 0}
     with pool.connection() as conn, conn.transaction():
         for kinds, fee in _rules_by_kind(conn, _kinds_charged_daily(), rule):

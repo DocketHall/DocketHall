@@ -16,7 +16,6 @@
 """Renewing one permit, and generating recurring renewals."""
 from collections.abc import Callable
 import json
-import re
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 from datetime import timedelta
@@ -49,7 +48,7 @@ from . import applications
 from .applications import validate_submission_fields
 from .schema import FAILED_RENEWAL_STATUSES, FINISHED_PERMIT_STATUSES, RENEWABLE_PERMIT_STATUSES
 from .reviewers import send_review_request_email
-from ...money import format_cents, parse_fee_cents
+from ...money import cents_above_zero, format_cents, parse_fee_cents
 from ...rows import Conn, returned_row
 from ...dates import in_words
 from .links import own_permit_link, staff_permit_link
@@ -213,17 +212,8 @@ def renew_permit(
     return result
 
 
-_POSITIVE_FEE_RE = re.compile(r"^\$?\s*\d[\d,]*(?:\.\d{1,2})?$")
-
-
 def _validate_positive_fee(raw: str) -> str:
-    cleaned = (raw or "").strip()
-    if not cleaned or not _POSITIVE_FEE_RE.match(cleaned):
-        raise ValueError("Fee must be a positive dollar amount (e.g. 100.00)")
-    cents = int(round(float(cleaned.lstrip("$").replace(",", "").strip()) * 100))
-    if cents <= 0:
-        raise ValueError("Fee must be greater than $0.00")
-    return f"${cents / 100:,.2f}"
+    return format_cents(cents_above_zero(raw))
 
 
 class RenewalsGenerateIn(BaseModel):
