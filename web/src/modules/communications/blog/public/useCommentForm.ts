@@ -18,7 +18,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import type { UserPayload } from '../../../../core/types.js';
 import type { PostDetail } from '../types.js';
-import { announce } from '../../../../core/announce.js';
 import { loadKnownContact, saveKnownContact } from '../../../../core/contactPrefill.js';
 import { jsonReq } from './jsonReq.js';
 
@@ -70,7 +69,6 @@ export function useCommentForm({ me, detail, loadPostDetail, cMsg, setCMsg }: Co
       setCBody('');
       setCWebsite('');
       setCMsg({ text: res.message || 'Comment submitted.', isError: false });
-      announce(res.message || 'Comment submitted.');
       await loadPostDetail({ quiet: true });
     } catch (err) {
       setCMsg({ text: (err as Error /* jsonReq throws nothing else */).message, isError: true, error: err });

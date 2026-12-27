@@ -15,9 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import type { FormEvent } from 'react';
-import { announce } from './announce.js';
 import { api } from './api.js';
 import BusyButton from './BusyButton.jsx';
 import { loadKnownContact, saveKnownContact } from './contactPrefill.js';
@@ -26,8 +25,8 @@ import FormError from './FormError.jsx';
 import ContactHint from './ContactHint.jsx';
 import ModalDialog from './ModalDialog.jsx';
 import CloseDialogButton from './CloseDialogButton.jsx';
+import SentConfirmation from './SentConfirmation.jsx';
 import ModalHeader from './ModalHeader.jsx';
-import { useToast } from './toast.jsx';
 import { publicData } from './publicRequest.js';
 import { EMAIL_LENGTH, PHONE_LENGTH } from './contactLimits.js';
 
@@ -176,7 +175,6 @@ export default function RequestAccessibleVersionButton({
   className = 'btn sm',
   me = null,
 }: RequestAccessibleVersionButtonProps) {
-  const showToast = useToast();
   // Read on every render: reading also keeps the stored details from going stale.
   const initialContact = loadKnownContact(me);
   const [open, setOpen] = useState(false);
@@ -187,16 +185,10 @@ export default function RequestAccessibleVersionButton({
   const [doneMsg, setDoneMsg] = useState('');
   // Stays beside the button after the dialog closes: the request number is needed to ask about it.
   const [receipt, setReceipt] = useState('');
-  const doneRef = useRef<HTMLParagraphElement>(null);
   const titleId = useId();
   const contact = useCityContact(open);
   const requester = useRequesterDetails(initialContact, me, open);
   const { name, email, phone } = requester;
-
-  // The form and its button are gone once the request is sent.
-  useEffect(() => {
-    if (doneMsg) doneRef.current?.focus();
-  }, [doneMsg]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -223,8 +215,6 @@ export default function RequestAccessibleVersionButton({
       const message = res?.message || 'Your accessibility request has been submitted.';
       setDoneMsg(message);
       setReceipt(message);
-      announce(message);
-      showToast('Accessibility request submitted', 'ok');
     } catch (err) {
       setError((err as Error | undefined)?.message ? err : 'Failed to submit accessibility request');
     } finally {
@@ -253,8 +243,7 @@ export default function RequestAccessibleVersionButton({
             <ModalHeader id={titleId}>Request an Accessible Version</ModalHeader>
             {doneMsg ? (
               <div>
-                <p ref={doneRef} tabIndex={-1}>{doneMsg}</p>
-                <AskDirectly contact={contact} />
+                <SentConfirmation heading={doneMsg}><AskDirectly contact={contact} /></SentConfirmation>
                 <div className="modal-footer">
                   <CloseDialogButton className="btn primary">Close</CloseDialogButton>
                 </div>

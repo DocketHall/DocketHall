@@ -52,3 +52,4 @@ class NoticeResponseReceiptOut(PublicAnswer):
     response_type: str
     applicant_name: str
     created_at: str | None
+    receipt_held_back: bool = False

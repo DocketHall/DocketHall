@@ -75,7 +75,7 @@ describe('reservations and programs', () => {
     const button = await screen.findByRole('button', { name: 'Confirm My Spot' });
     expect(requests('/api/calendar/programs/4/register')).toEqual([]);
     fireEvent.click(button);
-    expect(await screen.findByText('REG-1: your spot in Camp is confirmed.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'REG-1: your spot in Camp is confirmed.' })).toBeInTheDocument();
     expect(JSON.parse(requests('/api/calendar/programs/4/register')[0][1].body)).toEqual({ confirm_token: 'tok' });
     expect(location.search).toBe('');
   });

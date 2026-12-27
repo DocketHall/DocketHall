@@ -46,5 +46,6 @@ it('marks both fields when the city has no way to reply', async () => {
 
   fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '555-010-0100' } });
   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
-  expect(await screen.findByText('Application submitted!')).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Your application was received. Its number is #1' })).toHaveFocus();
+  expect(screen.queryByRole('button', { name: 'Submit' })).toBeNull();
 });

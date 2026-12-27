@@ -18,7 +18,7 @@
 import string
 
 from tests.support.agendas import COMING, finalize, make_agenda
-from tests.support.payments import ok, sql
+from tests.support.payments import ok, sql, uid
 
 
 def test_comments_from_one_connection_leave_room_for_others(admin_client, applicant_client, monkeypatch):
@@ -51,7 +51,8 @@ def test_responses_from_one_connection_leave_room_for_others(anon_client, admin_
     first, second = (sql("INSERT INTO city_notices (title, category) VALUES ('Clerk', 'job') RETURNING id")[0] for _ in range(2))
 
     def respond(notice):
-        return anon_client.post(f"/api/notices/public/{notice}/respond", json={"applicant_name": "Sam Roe", "applicant_phone": "555-010-0100"})
+        return anon_client.post(f"/api/notices/public/{notice}/respond", json={
+            "applicant_name": "Sam Roe", "applicant_phone": "555-010-0100", "cover_note": uid()})
 
     assert [respond(first).status_code for _ in range(3)] == [201, 201, 429]
     ok(respond(second), 201)
@@ -70,7 +71,8 @@ def test_a_full_posting_still_takes_a_few_responses_from_each_connection(anon_cl
 
     def respond(address):
         monkeypatch.setattr(responses, "get_client_ip", lambda request: address)
-        return anon_client.post(f"/api/notices/public/{notice}/respond", json={"applicant_name": "Sam Roe", "applicant_phone": "555-010-0100"}).status_code
+        return anon_client.post(f"/api/notices/public/{notice}/respond", json={
+            "applicant_name": "Sam Roe", "applicant_phone": "555-010-0100", "cover_note": uid()}).status_code
 
     assert [respond("198.51.100.7") for _ in range(4)] == [201, 201, 201, 409]
     assert [respond("198.51.100.8") for _ in range(3)] == [201, 201, 409]

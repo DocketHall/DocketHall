@@ -18,6 +18,7 @@
 import React from 'react';
 import BusyButton from '../../../../core/BusyButton.jsx';
 import FormError from '../../../../core/FormError.jsx';
+import SentConfirmation from '../../../../core/SentConfirmation.jsx';
 import type { useCommentForm } from './useCommentForm.js';
 import { EMAIL_LENGTH } from '../../../../core/contactLimits.js';
 
@@ -99,7 +100,7 @@ export default function CommentForm({
       <BusyButton type="submit" className="btn primary" busy={cBusy}>
         {cBusy ? 'Submitting…' : 'Submit Comment'}
       </BusyButton>
-      {cMsg.text && !cMsg.isError && <div className="ok-msg">{cMsg.text}</div>}
+      {cMsg.text && !cMsg.isError && <SentConfirmation heading={cMsg.text} />}
     </form>
   );
 }

@@ -17,7 +17,6 @@
 
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
@@ -38,6 +37,7 @@ import AccessibilityResults from './pages/AccessibilityResults.jsx';
 import type { Dispatch, FormEvent, RefObject, SetStateAction } from 'react';
 import type { UserPayload } from '../../core/types.js';
 import type { PollResults, PublicForm, PublicPage, QuickLink } from './types.js';
+import SentConfirmation from '../../core/SentConfirmation.jsx';
 import { receiptNote } from '../../core/receiptNote.js';
 import ContactHint from '../../core/ContactHint.jsx';
 import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
@@ -238,13 +238,6 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }: 
   );
 }
 
-const focusOnce = (el: HTMLElement | null) => {
-  if (el && !el.dataset.focused) {
-    el.dataset.focused = '1';
-    el.focus();
-  }
-};
-
 interface FormCardProps {
   form: PublicForm;
   isActive: boolean;
@@ -336,12 +329,6 @@ function PollResultsPanel({ form, results }: { form: PublicForm; results: PollRe
   );
 }
 
-interface Message {
-  text: string;
-  isError: boolean;
-  error?: unknown;
-}
-
 /** What the person has typed into the open form. */
 interface Draft {
   subName: string;
@@ -359,12 +346,12 @@ interface ResponseFormProps {
   signedIn: boolean;
   needsSignIn: boolean;
   draft: Draft;
-  msg: Message;
+  error: unknown;
   busy: boolean;
   onSubmit: (e: FormEvent<HTMLFormElement>) => void;
 }
 
-function ResponseForm({ form, signedIn, needsSignIn, draft, msg, busy, onSubmit }: ResponseFormProps) {
+function ResponseForm({ form, signedIn, needsSignIn, draft, error, busy, onSubmit }: ResponseFormProps) {
   const { subName, setSubName, subEmail, setSubEmail, subPhone, setSubPhone, responses, setResponses } = draft;
   const noReply = !form.allow_anonymous && !subEmail.trim() && !subPhone.trim();
   return (
@@ -395,7 +382,7 @@ function ResponseForm({ form, signedIn, needsSignIn, draft, msg, busy, onSubmit 
 
       <CustomFieldsRenderer fields={form.fields || []} value={responses} onChange={setResponses} />
 
-      <FormError error={msg.isError ? msg.error : null} />
+      <FormError error={error} />
 
       <div className="form-actions">
         <BusyButton type="submit" className="btn primary" busy={busy} disabled={needsSignIn}>
@@ -408,13 +395,14 @@ function ResponseForm({ form, signedIn, needsSignIn, draft, msg, busy, onSubmit 
 
 interface ActiveFormPanelProps extends ResponseFormProps {
   headingRef: RefObject<HTMLHeadingElement | null>;
-  submitted: boolean;
+  /** The answer just sent: its number, and whether the email about it was held back. */
+  submitted: { id: number; note: string } | null;
   onAnother: () => void;
   onClose: () => void;
 }
 
 function ActiveFormPanel({ headingRef, submitted, onAnother, onClose, ...formProps }: ActiveFormPanelProps) {
-  const { form, msg } = formProps;
+  const { form } = formProps;
   return (
     <div className="card">
       <div className="between gap-below">
@@ -424,15 +412,22 @@ function ActiveFormPanel({ headingRef, submitted, onAnother, onClose, ...formPro
       {form.description && <p className="muted flush-top">{form.description}</p>}
 
       {submitted ? (
-        <div>
-          {/* The submit button is gone, so take focus. */}
-          <div className="ok-msg" tabIndex={-1} ref={focusOnce}>{msg.text}</div>
+        <SentConfirmation
+          key={submitted.id}
+          heading={(
+            <>
+              Thank you! {form.form_kind === 'poll' ? 'Your vote has been recorded.' : 'Your form has been submitted.'}
+              {' '}Your confirmation number is <span className="reference">#{submitted.id}</span>
+            </>
+          )}
+        >
+          {submitted.note && <p>{submitted.note}</p>}
           {form.form_kind !== 'poll' && (
             <button type="button" className="btn sm" onClick={onAnother}>
               Submit Another Response
             </button>
           )}
-        </div>
+        </SentConfirmation>
       ) : (
         <ResponseForm {...formProps} />
       )}
@@ -458,9 +453,9 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
   }, [me?.email]);
   const [responses, setResponses] = useState<Record<string, unknown>>({});
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<Message>({ text: '', isError: false });
+  const [error, setError] = useState<unknown>(null);
   const [loadError, setLoadError] = useState('');
-  const [submitted, setSubmitted] = useState(false);
+  const [submitted, setSubmitted] = useState<ActiveFormPanelProps['submitted']>(null);
   // State updates too late to stop a second click in the same moment.
   const submittingRef = useRef(false);
 
@@ -481,9 +476,9 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
 
   // A result or thank-you message belongs to one form only.
   useEffect(() => {
-    setSubmitted(false);
+    setSubmitted(null);
     setResponses({});
-    setMsg({ text: '', isError: false });
+    setError(null);
   }, [activeFormId]);
 
   const activeForm = forms.find((f) => f.id === activeFormId) || null;
@@ -504,7 +499,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
     if (!activeForm || needsSignIn || submittingRef.current) return;
     submittingRef.current = true;
     setBusy(true);
-    setMsg({ text: '', isError: false });
+    setError(null);
     try {
       const data = await publicJson(`/api/forms/public/${activeForm.id}/submit`, {
         method: 'POST',
@@ -515,20 +510,15 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
           responses,
         }),
       }, 'Submission failed');
-      const done = activeForm.form_kind === 'poll' ? 'Your vote has been recorded.' : 'Your form has been submitted.';
-      const thanks = `Thank you! ${done} Your confirmation number is #${data.id}. ${receiptNote(data.receipt_held_back, subEmail)}`.trim();
-      setMsg({ text: thanks, isError: false });
-      announce(thanks);
       saveKnownContact(contactFromAnswers(formFields, responses));
       saveKnownContact({ name: subName, email: subEmail, phone: subPhone });
       setResponses(fillKnown({}));
-      setSubmitted(true);
+      setSubmitted({ id: data.id, note: receiptNote(data.receipt_held_back, subEmail) });
       if (data.poll_results) {
         setForms((prev) => prev.map((f) => (f.id === activeForm.id ? { ...f, poll_results: data.poll_results } : f)));
       }
     } catch (err) {
-      // publicJson throws an Error.
-      setMsg({ text: (err as Error).message, isError: true, error: err });
+      setError(err);
     } finally {
       submittingRef.current = false;
       setBusy(false);
@@ -563,12 +553,12 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
           signedIn={Boolean(me)}
           needsSignIn={needsSignIn}
           draft={{ subName, setSubName, subEmail, setSubEmail, subPhone, setSubPhone, responses, setResponses }}
-          msg={msg}
+          error={error}
           busy={busy}
           onSubmit={handleSubmit}
           headingRef={formHeadingRef}
           submitted={submitted}
-          onAnother={() => { setSubmitted(false); setMsg({ text: '', isError: false }); }}
+          onAnother={() => { setSubmitted(null); setError(null); }}
           onClose={() => { setActiveFormId(null); onItemChange?.(''); }}
         />
       )}

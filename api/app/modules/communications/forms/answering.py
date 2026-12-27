@@ -21,12 +21,11 @@ from typing import Any
 from fastapi import HTTPException, Request
 
 from . import forwarding, queries
-from .... import mail
 from ....db import pool
 from ....field_errors import REQUIRED, field_error, require_contact
 from ....mail import send_notification_email
 from ....public_limits import enforce_visitor_limit, may_add_when_full, may_email_staff
-from ....rate_limit import check_public_confirm_email_rate_limit
+from ....receipts import send_receipt
 from ....rows import Conn, Row
 from .definitions import lock_open_form, shown_results
 from .models import FormSubmitIn
@@ -77,24 +76,16 @@ def _forward(conn: Conn, form: Row, answer: _Answer) -> None:
 
 
 def _confirm(conn: Conn, form: Row, answer: _Answer) -> bool:
-    """Thank the sender. Anyone can type someone else's address, so this repeats nothing that was typed.
-
-    True when the limit for one address held the message back.
-    """
-    if "@" not in answer.email:
-        return False
-    if not check_public_confirm_email_rate_limit(answer.email, "form"):
-        return True
     did = "voting in" if form["form_kind"] == "poll" else "submitting"
-    mail.send_direct_email(
-        [answer.email],
-        f"[DocketHall] Confirmation: {form['title']}",
+    return send_receipt(
+        conn,
+        answer.email,
+        f"Confirmation: {form['title']}",
         f"Hello,\n\nThank you for {did} '{form['title']}'. Your confirmation ID is #{answer.number}. "
         "You do not need to do anything more. If you have questions, contact City Hall and give that ID.",
-        link_path=f"/#forms/{form['id']}",
-        conn=conn,
+        f"/#forms/{form['id']}",
+        purpose="form",
     )
-    return False
 
 
 def submit(form_id: int, body: FormSubmitIn, user: dict | None, *, request: Request) -> dict:

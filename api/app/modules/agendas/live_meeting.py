@@ -34,10 +34,11 @@ from ...auth.config import require_not_demo_mode
 from ...auth.sessions import current_user
 from ...field_errors import require_contact
 from ...db import pool
-from ...mail import email_base_url, send_direct_email, send_notification_email
+from ...mail import email_base_url, send_notification_email
 from ...public_limits import client_key, may_email_staff
 from ...public_names import comment_display_name, public_author_name
-from ...rate_limit import check_public_confirm_email_rate_limit, get_client_ip
+from ...rate_limit import get_client_ip
+from ...receipts import send_receipt
 from ...registry import require_public_card_enabled
 from ...rows import Conn, Row, returned_row
 from .finality import is_council_finalized
@@ -261,27 +262,19 @@ def _cancel_path(token: str) -> str:
 
 
 def _confirm_to_speaker(conn: Conn, agenda_id: int, email: str, token: str) -> bool:
-    """Confirm the sign-up, with the way to take it back.
-
-    Anyone can type someone else's address, so this repeats nothing that was typed and is limited for each address.
-    True when that limit held the message back.
-    """
+    """Confirm the sign-up, with the way to take it back. True when the limit for one address held the message back."""
     base = email_base_url()
-    if not email:
-        return False
-    if not check_public_confirm_email_rate_limit(email, "speaker"):
-        return True
     meeting = returned_row(conn.execute("SELECT title, meeting_date, meeting_time FROM agendas WHERE id = %s", (agenda_id,)))
     when = ", ".join(part for part in (in_words(meeting["meeting_date"]), clock_in_words(meeting["meeting_time"])) if part)
     cancel = f"\n\nIf you will not speak, open this link and press Cancel My Sign-Up: {base}{_cancel_path(token)}" if base else ""
-    send_direct_email(
-        [email],
-        "[DocketHall] You are signed up to speak",
+    return send_receipt(
+        conn,
+        email,
+        "You are signed up to speak",
         f"You are signed up to speak at {meeting['title']}{f' on {when}' if when else ''}. "
         f"Come to the meeting and wait to be called.{cancel}",
-        conn=conn,
+        purpose="speaker",
     )
-    return False
 
 
 def _signup(conn: Conn, token: str, *, lock: bool = False) -> Row | None:

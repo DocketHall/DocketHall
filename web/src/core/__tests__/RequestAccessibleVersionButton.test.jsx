@@ -25,7 +25,7 @@ describe('RequestAccessibleVersionButton', () => {
     expect(await screen.findByRole('link', { name: '555-0100' })).toHaveAttribute('href', 'tel:5550100');
     fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '555-0123' } });
     fireEvent.click(screen.getByRole('button', { name: 'Submit Request' }));
-    const done = await screen.findByText('Accessibility request #4 received.', { selector: 'p' });
+    const done = await screen.findByText('Accessibility request #4 received.', { selector: 'h3' });
     await waitFor(() => expect(done).toHaveFocus());
     const sent = JSON.parse(fetchMock.mock.calls.find(([u]) => String(u).includes('remediation'))[1].body);
     expect(sent).toMatchObject({ source_type: 'record', source_id: 7, requester_phone: '555-0123' });
@@ -72,7 +72,7 @@ describe('what a request must say', () => {
     expect(screen.getByLabelText('Phone')).toHaveAttribute('aria-invalid', 'true');
     fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '555-0100' } });
     submit();
-    await screen.findByText(DONE, { selector: 'p' });
+    await screen.findByText(DONE, { selector: 'h3' });
     expect(sent()[0]).toMatchObject({ requester_name: '', requester_phone: '555-0100' });
   });
 
@@ -95,7 +95,7 @@ describe('what a request must say', () => {
     expect(which).toBeRequired();
     fireEvent.change(which, { target: { value: '1' } });
     submit();
-    await screen.findByText(DONE, { selector: 'p' });
+    await screen.findByText(DONE, { selector: 'h3' });
     expect(sent()[0]).toMatchObject({ source_type: 'agenda_minutes', source_id: 3, document_title: 'May meeting: Minutes', document_url: '/minutes.pdf' });
   });
 

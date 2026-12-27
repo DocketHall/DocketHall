@@ -186,3 +186,12 @@ def test_a_permits_number_is_made_in_one_place():
     found = {name for name, tree in _trees().items() for node in ast.walk(tree)
              if isinstance(node, ast.JoinedStr) and ast.unparse(node)[2:].startswith("PRM-{")}
     assert found == {"modules/permits/application_queries.py"}, "Use application_queries.give_number"
+
+
+def test_a_public_form_answers_by_email_in_one_place():
+    """The others do more than say that something arrived: they hold a place, or ask that a link be opened."""
+    limited = {name for name, tree in _trees().items() if _calls(tree, "check_public_confirm_email_rate_limit")}
+    assert limited == {
+        "receipts.py", "subscriptions.py", "modules/reservations/program_mail.py", "modules/reservations/reservation_requests.py",
+        "modules/spots/buying.py",
+    }, "Use receipts.send_receipt"

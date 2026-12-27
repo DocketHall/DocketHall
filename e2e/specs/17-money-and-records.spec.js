@@ -108,7 +108,9 @@ test.describe('Money and records', () => {
     await resident.getByLabel(/^Participant Name/).fill(`Kid ${id}`);
     await resident.getByLabel('Contact Email').fill(`parent-${id}@example.com`);
     await resident.getByRole('button', { name: 'Complete Registration' }).click();
-    await expect(resident.getByRole('status').filter({ hasText: `Kid ${id}` })).toContainText(/REG-\d{4}-/);
+    const sent = resident.locator('.form-success').filter({ hasText: `Kid ${id}` });
+    await expect(sent).toContainText(/REG-\d{4}-/);
+    await expect(sent.getByRole('heading')).toBeFocused();
     errors.assertClean('the program page');
     await context.close();
 

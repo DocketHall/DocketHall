@@ -76,6 +76,7 @@ Each new request for an accessible version of a document is emailed to the **Con
 | Reservation request, confirmation or status change | The person booking |
 | Program registration, or a waitlist opening | The person registered |
 | Spot reservation payment due, received or confirmed | The buyer |
+| Job application or plan-holder registration received, with its number | The person who sent it, if they gave an email address |
 | Form sent | The submitter, and anyone the form forwards to |
 | New bill entered or utility statement made, late fee or overdue notice. A late fee notice counts as the overdue notice, so one bill does not get both on the same day | The payer, when the bill has an email address |
 | Accessibility request received and answered | The requester |

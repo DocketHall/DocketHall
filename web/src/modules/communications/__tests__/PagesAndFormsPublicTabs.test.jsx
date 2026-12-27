@@ -91,7 +91,7 @@ describe('FormsPublicTab', () => {
     routes['/api/forms/public/1/submit'] = reply({ id: 8 });
     render(<FormsPublicTab initialItemId="1" />);
     fireEvent.submit((await screen.findByRole('button', { name: 'Submit Vote' })).closest('form'));
-    expect(await screen.findByText('Thank you! Your vote has been recorded. Your confirmation number is #8.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Thank you! Your vote has been recorded. Your confirmation number is #8' })).toBeInTheDocument();
   });
 
   it('submits once and then puts the form away', async () => {
@@ -101,7 +101,7 @@ describe('FormsPublicTab', () => {
     const el = (await screen.findByRole('button', { name: 'Submit Form' })).closest('form');
     fireEvent.submit(el);
     fireEvent.submit(el);
-    expect(await screen.findByText('Thank you! Your form has been submitted. Your confirmation number is #57.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Thank you! Your form has been submitted. Your confirmation number is #57' })).toBeInTheDocument();
     expect(requests('/api/forms/public/2/submit')).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'Submit Form' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Submit Another Response' }));
@@ -128,7 +128,7 @@ describe('FormsPublicTab', () => {
     await waitFor(() => expect(screen.getByLabelText('Full name')).toHaveValue('Pat Doe'));
     fireEvent.change(screen.getByLabelText('Best email'), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Submit Form' }));
-    await screen.findByText('Thank you! Your form has been submitted. Your confirmation number is #57.');
+    await screen.findByRole('heading', { name: 'Thank you! Your form has been submitted. Your confirmation number is #57' });
     expect(JSON.parse(requests('/api/forms/public/2/submit')[0][1].body).responses).toEqual({ who: 'Pat Doe', mail: '' });
   });
 
@@ -190,7 +190,7 @@ describe('asking for an accessible version from the accessibility statement', ()
     const { container } = render(<PagesPublicTab me={{ email: 'pat@example.org' }} initialItemId="accessibility-statement" />);
     fireEvent.click(await screen.findByRole('button', { name: /Request an accessible version/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Submit Request' }));
-    await screen.findByText('Accessibility request #4 received.', { selector: 'p' });
+    await screen.findByText('Accessibility request #4 received.', { selector: 'h3' });
     expect(container.querySelector('b[data-planted]')).toBeNull();
     return JSON.parse(fetchMock.mock.calls.find(([u]) => String(u).includes('remediation'))[1].body);
   };

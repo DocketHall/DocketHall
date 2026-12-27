@@ -44,7 +44,7 @@ from ...storage import (
 from ...tenancy import tenant_object_key
 from ...writes import NOW
 from . import work_order_queries as queries
-from .messages import confirm_receipt
+from ...receipts import send_receipt
 from .case_view import iso_or_empty
 from .documents import safe_filename
 from .models import PublicWorkOrderIn, WorkOrderIn, WorkOrderPatch
@@ -154,10 +154,10 @@ def add_public_request(body: PublicWorkOrderIn, request: Request) -> dict:
                 actor=(current_user(request) or {}).get("username", ""),
             )
         number = wo["work_order_number"]
-        held = confirm_receipt(
+        held = send_receipt(
             conn,
             body.reporter_email,
-            f"[DocketHall] We received your 311 request {number}",
+            f"We received your 311 request {number}",
             f"Hello,\n\nThe city received your service request. Its number is {number}.\n\n"
             "To check on it, enter that number under Track 311 Work Order # on the city's website. "
             "We email you when work starts, when it is done, or if it is cancelled.",

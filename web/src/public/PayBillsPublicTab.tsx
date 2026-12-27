@@ -35,6 +35,7 @@ import { keepProofForReturn, takeProofForReturn } from './payBills/payReturn.js'
 import { useOpenedAddress } from './payBills/useOpenedAddress.js';
 import type { PublicBill } from './payBills/types.js';
 import type { PublicFeatures } from './types.js';
+import SentConfirmation from '../core/SentConfirmation.jsx';
 import { receiptNote } from '../core/receiptNote.js';
 
 const BILL_WORDS = {
@@ -67,7 +68,7 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
   const [payMsg, setPayMsg] = useState('');
   const [payErr, setPayErr] = useState('');
   const [contestBill, setContestBill] = useState<PublicBill | null>(null);
-  const payMsgRef = useRef<HTMLDivElement>(null);
+  const [contested, setContested] = useState<PublicBill | null>(null);
   const lookups = useRef(0);
   useViewFocus(contestBill?.id);
 
@@ -168,10 +169,8 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
           onClose={() => setContestBill(null)}
           onContested={(updated) => {
             setResults((prev) => (prev || []).map((x) => (x.id === contestBill.id ? updated : x)));
-            setPayMsg(`Hearing/contest request sent for ${contestBill.reference_number}. The city will reply to the contact details you gave. ${receiptNote(updated.receipt_held_back)}`.trim());
+            setContested(updated);
             setContestBill(null);
-            // The Contest button that opened the form no longer exists.
-            setTimeout(() => payMsgRef.current?.focus(), 0);
           }}
         />
       </div>
@@ -183,7 +182,12 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
       <p className="muted flush-top">
         {words.intro}
       </p>
-      {payMsg && <div ref={payMsgRef} tabIndex={-1} className="ok-msg gap-below" role="status">{payMsg}</div>}
+      {payMsg && <div className="ok-msg gap-below" role="status">{payMsg}</div>}
+      {contested && (
+        <SentConfirmation key={contested.id} heading={<>Hearing/contest request sent for <span className="reference">{contested.reference_number}</span></>}>
+          <p>The city will reply to the contact details you gave. {receiptNote(contested.receipt_held_back)}</p>
+        </SentConfirmation>
+      )}
       {payErr && <div className="error-msg gap-below" role="alert">{payErr}</div>}
       <form onSubmit={lookup} className="form-stack gap-below">
         <div className="field-row">

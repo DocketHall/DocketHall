@@ -18,13 +18,23 @@
 import React from 'react';
 import BusyButton from '../../../../core/BusyButton.jsx';
 import FormError from '../../../../core/FormError.jsx';
+import SentConfirmation from '../../../../core/SentConfirmation.jsx';
 import type { Notice } from '../../types.js';
 import type { NoticeResponseState } from './useNoticeResponse.js';
 import ContactHint from '../../../../core/ContactHint.jsx';
 import { EMAIL_LENGTH, PHONE_LENGTH } from '../../../../core/contactLimits.js';
 
 export default function NoticeResponseForm({ n, response }: { n: Notice; response: NoticeResponseState }) {
-  const { respForm, setRespForm, respMsg, respErr, responding, submitResponse } = response;
+  const { respForm, setRespForm, sent, respErr, responding, submitResponse } = response;
+  const what = n.category === 'job' ? 'application' : 'registration';
+
+  if (sent) {
+    return (
+      <SentConfirmation key={sent.id} heading={<>Your {what} was received. Its number is <span className="reference">#{sent.id}</span></>}>
+        <p>You do not need to send it again. Keep the number: City Hall can find your {what} by it. {sent.note}</p>
+      </SentConfirmation>
+    );
+  }
 
   return (
     <form
@@ -59,7 +69,6 @@ export default function NoticeResponseForm({ n, response }: { n: Notice; respons
       </label>
       <div className="actions">
         <BusyButton type="submit" className="btn sm primary" busy={responding}>{responding ? 'Submitting…' : 'Submit'}</BusyButton>
-        {respMsg && <span className="muted small-text">{respMsg}</span>}
       </div>
       <FormError error={respErr} />
     </form>

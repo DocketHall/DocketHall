@@ -19,6 +19,7 @@ import React from 'react';
 import { formatDate } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
+import SentConfirmation from '../../../core/SentConfirmation.jsx';
 import SpeakerSignupSection from '../SpeakerSignupSection.jsx';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../../core/types.js';
@@ -110,7 +111,7 @@ function CommentForm({ items, draft, onSubmit }: CommentFormProps) {
         />
       </label>
       <FormError error={commentErr} />
-      {commentMsg && <div className="text-success small-text">{commentMsg}</div>}
+      {commentMsg && <SentConfirmation heading={commentMsg} />}
       <div>
         <BusyButton type="submit" className="btn sm primary" busy={commentSubmitting} disabled={!commentName.trim()}>
           {commentSubmitting ? 'Submitting…' : 'Submit Public Comment'}

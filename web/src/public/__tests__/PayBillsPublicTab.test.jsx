@@ -256,7 +256,7 @@ describe('contesting a citation', () => {
         };
       }
       if (url === '/api/payments/public/bills/contest' && opts?.method === 'POST') {
-        return { ok: true, json: async () => ({ ok: true }) };
+        return { ok: true, json: async () => ({ id: 1, reference_number: 'CIT-2026-0055', dispute_status: 'contested' }) };
       }
       return { ok: true, json: async () => ({}) };
     });
@@ -300,7 +300,7 @@ describe('contesting a citation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Send Request' }));
 
-    const sent = await screen.findByText(/request sent for CIT-2026-0055/);
+    const sent = await screen.findByRole('heading', { name: /request sent for CIT-2026-0055/ });
     await waitFor(() => expect(sent).toHaveFocus());
     expect(contests()).toEqual([{
       reference_number: 'CIT-2026-0055', verify: '', reason: 'Permit was visible on dashboard.',

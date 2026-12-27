@@ -54,11 +54,12 @@ export default function NoticeResponses({ respPanel, setRespPanel, responsesHead
         <div role="region" tabIndex={0} aria-label={respPanel.notice.category === 'job' ? 'Job Applications' : 'Registered Bid Plan-Holders'} className="scroll-x">
         <DataTable aria-label={respPanel.notice.category === 'job' ? 'Job Applications' : 'Registered Bid Plan-Holders'}>
           <thead>
-            <tr><th scope="col">Name</th><th scope="col">Contact</th><th scope="col">Organization</th><th scope="col">Note</th><th scope="col">Submitted</th></tr>
+            <tr><th scope="col">Number</th><th scope="col">Name</th><th scope="col">Contact</th><th scope="col">Organization</th><th scope="col">Note</th><th scope="col">Submitted</th></tr>
           </thead>
           <tbody>
             {respPanel.items.map((r) => (
               <tr key={r.id}>
+                <td>#{r.id}</td>
                 <td><strong>{r.applicant_name}</strong></td>
                 <td>{[r.applicant_email, r.applicant_phone].filter(Boolean).join(' · ') || '—'}</td>
                 <td>{r.organization || '—'}</td>

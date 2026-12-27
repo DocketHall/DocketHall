@@ -26,7 +26,7 @@ from ...field_errors import require_contact
 from ...payments.bill_queries import contest_bill
 from ...payments.bills import load_verified_public_bill, row_to_bill
 from ...payments.models import PublicBillOut
-from ...rate_limit import check_public_confirm_email_rate_limit
+from ...receipts import send_receipt
 from ...registry import require_public_card_enabled
 from .queries import was_contested
 from .links import contest_link
@@ -66,14 +66,13 @@ def contest_public_citation(body: ContestCitationIn, request: Request):
             conn=conn,
             actor="",
         )
-        held = bool(body.contact_email) and not check_public_confirm_email_rate_limit(body.contact_email, "citation_contest")
-        if body.contact_email and not held:
-            mail.send_direct_email(
-                [body.contact_email],
-                f"[DocketHall] We received your contest of citation {ref}",
-                f"Hello,\n\nThe city received your contest of citation {ref}. "
-                "You do not need to send it again. We email you when the city has decided it.",
-                link_path=pay_link(ref),
-                conn=conn,
-            )
+        held = send_receipt(
+            conn,
+            body.contact_email,
+            f"We received your contest of citation {ref}",
+            f"Hello,\n\nThe city received your contest of citation {ref}. "
+            "You do not need to send it again. We email you when the city has decided it.",
+            pay_link(ref),
+            purpose="citation_contest",
+        )
     return row_to_bill(row, include_private=False) | ({"receipt_held_back": True} if held else {})

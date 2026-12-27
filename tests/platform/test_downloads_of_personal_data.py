@@ -46,7 +46,7 @@ def test_a_programs_roster_and_the_answers_to_a_posting_are_logged_too(admin_cli
     notice = ok(agree(admin_client, "POST", "/api/notices", json={"title": "Road work", "category": "bid", "body": "Plans"}), 201)["id"]
     sql("INSERT INTO city_notice_responses (notice_id, response_type, applicant_name) VALUES (%s, 'bid_planholder', '=1+1')", notice)
     res = admin_client.get(f"/api/notices/{notice}/responses.csv")
-    assert "'=1+1" in res.text
+    assert "'=1+1" in res.text and "Number,Name,Email" in res.text
     assert audits("notice.responses_export") == [("admin", "notice.responses_export", "city_notices", str(notice))]
 
 

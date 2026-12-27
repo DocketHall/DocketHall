@@ -33,7 +33,7 @@ from ...db import pool
 from ...field_errors import field_error
 from ...money import require_plain_amount
 from ...public_limits import may_email_staff
-from ...rate_limit import check_public_confirm_email_rate_limit
+from ...receipts import send_receipt
 from ...rows import Conn, Row
 from ...site_settings.contact import city_hall
 from ...sla import get_sla_target_days
@@ -102,31 +102,17 @@ def submit_request(body: FoiaRequestIn, request: Request) -> dict:
                 conn=conn,
                 actor=(current_user(request) or {}).get("username", ""),
             )
-        held = _acknowledge(full, conn=conn)
-    return {**full, "receipt_held_back": held}
-
-
-def _acknowledge(row: Row, *, conn: Conn) -> bool:
-    """Send the requester the number of their request.
-
-    Anyone can type someone else's address, so this repeats nothing that was typed and is limited for each address.
-    True when that limit held the message back.
-    """
-    email = row["requester_email"] or ""
-    if "@" not in email:
-        return False
-    held = not check_public_confirm_email_rate_limit(email, "records_request")
-    if not held:
-        mail.send_direct_email(
-            [email],
-            f"[DocketHall] We received your public records request {row['request_number']}",
-            f"Hello,\n\nThe city received your public records request. Its number is {row['request_number']}, "
-            f"and a response is due by {in_words(row['due_date'])}.\n\n"
+        held = send_receipt(
+            conn,
+            full["requester_email"] or "",
+            f"We received your public records request {full['request_number']}",
+            f"Hello,\n\nThe city received your public records request. Its number is {full['request_number']}, "
+            f"and a response is due by {in_words(full['due_date'])}.\n\n"
             "Keep this number: it is how you check on the request. We email you when it is answered.",
-            link_path=f"/#records/{row['request_number']}",
-            conn=conn,
+            f"/#records/{full['request_number']}",
+            purpose="records_request",
         )
-    return held
+    return {**full, "receipt_held_back": held}
 
 
 # status: (headline, what happened, what to contact City Hall for when no file is waiting)

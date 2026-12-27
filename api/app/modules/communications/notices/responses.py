@@ -27,6 +27,7 @@ from ....mail import send_notification_email
 from .categories import require_notice_category
 from ....public_limits import client_key, may_email_staff
 from ....rate_limit import get_client_ip
+from ....receipts import send_receipt
 from ....paging import cut_page
 from ....notification_items import ActionItem, Bell
 from ....rows import Row
@@ -54,6 +55,20 @@ def submit(notice_id: int, body: NoticeResponseIn, *, request: Request) -> dict:
     require_contact(email, phone, "applicant_email", "applicant_phone")
     with pool.connection() as conn, conn.transaction():
         posting = _require_open(queries.lock_posting(conn, notice_id))
+        is_job = posting["category"] == "job"
+        answer = {
+            "notice_id": notice_id,
+            "response_type": "job_application" if is_job else "bid_planholder",
+            "applicant_name": name,
+            "applicant_email": email,
+            "applicant_phone": phone,
+            "organization": body.organization.strip(),
+            "cover_note": body.cover_note.strip(),
+        }
+        # Sent twice by mistake. The number they already have is the answer, and nobody is emailed again. A response
+        # that differs in anything is kept, because saying that this person applied would tell it to whoever asks.
+        if earlier := queries.same_response(conn, answer):
+            return _receipt(earlier)
         client = client_key(get_client_ip(request), f"notice-response:{notice_id}")
         from_client = queries.count_responses(conn, notice_id, client)
         is_full = queries.count_responses(conn, notice_id) >= _MAX_RESPONSES_PER_NOTICE
@@ -64,17 +79,7 @@ def submit(notice_id: int, body: NoticeResponseIn, *, request: Request) -> dict:
                 status_code=429,
                 detail="Too many responses to this posting have come from this connection. Please contact the city to respond.",
             )
-        is_job = posting["category"] == "job"
-        row = queries.insert_response(conn, {
-            "notice_id": notice_id,
-            "response_type": "job_application" if is_job else "bid_planholder",
-            "applicant_name": name,
-            "applicant_email": email,
-            "applicant_phone": phone,
-            "organization": body.organization.strip(),
-            "cover_note": body.cover_note.strip(),
-            "client_key": client,
-        })
+        row = queries.insert_response(conn, {**answer, "client_key": client})
         if may_email_staff(request, "notices_responses"):
             send_notification_email(
                 "notices_responses",
@@ -84,6 +89,20 @@ def submit(notice_id: int, body: NoticeResponseIn, *, request: Request) -> dict:
                 conn=conn,
                 actor="",
             )
+        what = "job application" if is_job else "plan-holder registration"
+        held = send_receipt(
+            conn,
+            email,
+            f"We received your {what} #{row['id']}",
+            f"Hello,\n\nThe city received your {what} for: {posting['title']}. Its number is {row['id']}.\n\n"
+            "You do not need to send it again. If you have questions, contact City Hall and give that number.",
+            f"/#notices/{notice_id}",
+            purpose="notice_response",
+        )
+    return _receipt(row) | ({"receipt_held_back": True} if held else {})
+
+
+def _receipt(row: Row) -> dict:
     return {
         "id": row["id"],
         "notice_id": row["notice_id"],
@@ -119,10 +138,10 @@ def as_csv(notice_id: int, username: str) -> Response:
     with pool.connection() as conn:
         rows, cut = rows_that_fit(queries.responses_page(conn, notice_id, MOST_ROWS + 1, 0))
     zone = city_timezone()
-    lines: list[list] = [["Name", "Email", "Phone", "Organization", "Note", "Submitted"]]
+    lines: list[list] = [["Number", "Name", "Email", "Phone", "Organization", "Note", "Submitted"]]
     for r in rows:
         lines.append([
-            r["applicant_name"], r["applicant_email"], r["applicant_phone"], r["organization"], r["cover_note"],
+            r["id"], r["applicant_name"], r["applicant_email"], r["applicant_phone"], r["organization"], r["cover_note"],
             csv_moment(r["created_at"], zone),
         ])
     return csv_download(f"notice-{notice_id}-responses.csv", lines, cut_short=cut, log=Downloaded(

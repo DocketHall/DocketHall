@@ -186,6 +186,12 @@ def insert_response(conn: Conn, values: dict) -> Row:
     return insert_row(conn, "city_notice_responses", values, RESPONSE_COLS)
 
 
+def same_response(conn: Conn, answer: dict) -> Row | None:
+    """A response to this posting that says the same in every field."""
+    same = " AND ".join(f"{column} = %({column})s" for column in answer)
+    return conn.execute(f"SELECT {RESPONSE_COLS} FROM city_notice_responses WHERE {same} ORDER BY id LIMIT 1", answer).fetchone()
+
+
 def responses_page(conn: Conn, notice_id: int, limit: int, offset: int) -> list[Row]:
     return conn.execute(
         f"SELECT {RESPONSE_COLS} FROM city_notice_responses WHERE notice_id = %s ORDER BY id DESC LIMIT %s OFFSET %s",

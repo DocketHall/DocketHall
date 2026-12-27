@@ -77,8 +77,9 @@ def public(request, api_app, admin_client, monkeypatch):
     numbers = count(100)
 
     def send():
-        # Another number each time: the same person may sign up to speak only once.
-        named = {**body, "phone": f"555-010-{next(numbers):04d}"} if "speaker_name" in body else body
+        # Another number each time: the same person may sign up to speak only once, and the same application counts once.
+        phone = {"agendas_speaker_signup": "phone", "notices_responses": "applicant_phone"}.get(request.param)
+        named = {**body, phone: f"555-010-{next(numbers):04d}"} if phone else body
         assert resident.post(url, json=named).status_code in (200, 201)
 
     send.emails = lambda: len(to(sent, staff))

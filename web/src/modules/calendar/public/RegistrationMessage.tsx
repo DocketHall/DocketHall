@@ -16,55 +16,34 @@
  */
 
 import React from 'react';
+import BusyButton from '../../../core/BusyButton.jsx';
+import SentConfirmation from '../../../core/SentConfirmation.jsx';
 import { shownFee } from '../../../core/money.js';
-import type { Ref } from 'react';
 import type { PublicRegistration } from '../types.js';
 
-/** The result of registering or confirming, with the fee button when one can be paid. */
-/** What to say about registering or confirming. */
-export interface RegistrationNotice {
-  isError: boolean;
+/** What the person is told about a place they registered for or confirmed. */
+export interface PlaceNotice {
+  registration: PublicRegistration;
+  /** What follows the number. */
   text: string;
-  /** Shown by the form, not above the list. */
-  field?: boolean;
-  error?: unknown;
-  takeFocus?: boolean;
+  note: string;
 }
 
-export default function RegistrationMessage({ msgRef, regMsg, lastReg, showPay, paying, startPayment }: {
-  msgRef: Ref<HTMLDivElement>;
-  regMsg: RegistrationNotice;
-  lastReg: PublicRegistration | null;
+/** The result of registering or confirming, with the fee button when one can be paid. */
+export default function RegistrationMessage({ place: { registration, text, note }, showPay, paying, startPayment }: {
+  place: PlaceNotice;
   showPay: boolean | number | null | undefined;
   paying: boolean;
   startPayment: (registration: PublicRegistration) => void;
 }) {
   return (
-    <div
-      ref={msgRef}
-      tabIndex={-1}
-      role={regMsg.isError ? 'alert' : 'status'}
-      style={{
-        marginBottom: '.75rem',
-        padding: '.65rem .85rem',
-        borderRadius: '8px',
-        border: `1px solid ${regMsg.isError ? 'var(--cd-red-600)' : 'var(--cd-green-600)'}`,
-        background: regMsg.isError ? 'var(--cd-red-50)' : 'var(--cd-green-50)',
-        color: regMsg.isError ? 'var(--cd-red-800)' : 'var(--cd-green-800)',
-        fontSize: '.9rem',
-      }}
-    >
-      <div>{regMsg.text}</div>
+    <SentConfirmation heading={<><span className="reference">{registration.registration_number}</span>: {text}</>}>
+      {note && <p>{note}</p>}
       {showPay && (
-        <button
-          type="button"
-          className="btn sm primary gap-above-sm"
-          aria-disabled={paying || undefined}
-          onClick={() => { if (!paying) startPayment(lastReg!); }}
-        >
-          {paying ? 'Redirecting…' : `Pay Registration Fee (${shownFee(lastReg!.fee_amount)})`}
-        </button>
+        <BusyButton className="btn sm primary" busy={paying} onClick={() => startPayment(registration)}>
+          {paying ? 'Redirecting…' : `Pay Registration Fee (${shownFee(registration.fee_amount)})`}
+        </BusyButton>
       )}
-    </div>
+    </SentConfirmation>
   );
 }

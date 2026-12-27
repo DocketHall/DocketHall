@@ -17,13 +17,19 @@
 
 import { useEffect, useState } from 'react';
 import { loadKnownContact, saveKnownContact } from '../../../../core/contactPrefill.js';
-import { announce } from '../../../../core/announce.js';
 import { publicFetch } from '../../../../core/publicFetch.js';
+import { receiptNote } from '../../../../core/receiptNote.js';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../../../core/types.js';
 import type { Notice } from '../../types.js';
 
 export type NoticeResponseState = ReturnType<typeof useNoticeResponse>;
+
+/** What the person is told once the response has arrived: its number, and whether the email was held back. */
+interface SentResponse {
+  id: number;
+  note: string;
+}
 
 /** A job application or plan-holder registration. Kept by the tab, so it survives moving between notices. */
 export function useNoticeResponse(me?: UserPayload | null) {
@@ -41,18 +47,17 @@ export function useNoticeResponse(me?: UserPayload | null) {
       setRespForm((f) => (f.applicant_email ? f : { ...f, applicant_email: me.email! /* checked above */.trim() }));
     }
   }, [me?.email]);
-  const [respMsg, setRespMsg] = useState('');
+  const [sent, setSent] = useState<SentResponse | null>(null);
   const [respErr, setRespErr] = useState<unknown>(null);
   const [responding, setResponding] = useState(false);
 
   async function submitResponse(e: FormEvent, n: Notice) {
     e.preventDefault();
     if (responding) return;
-    setRespMsg('');
     setRespErr(null);
     setResponding(true);
     try {
-      await publicFetch(`/api/notices/public/${n.id}/respond`, { body: respForm, fallback: 'Submission failed' });
+      const saved = await publicFetch(`/api/notices/public/${n.id}/respond`, { body: respForm, fallback: 'Submission failed' });
       saveKnownContact({
         name: respForm.applicant_name,
         email: respForm.applicant_email,
@@ -60,9 +65,7 @@ export function useNoticeResponse(me?: UserPayload | null) {
         organization: respForm.organization,
       });
       setRespForm((f) => ({ ...f, cover_note: '' }));
-      const thanks = n.category === 'job' ? 'Application submitted!' : 'Plan-holder registration recorded!';
-      setRespMsg(thanks);
-      announce(thanks);
+      setSent({ id: saved.id, note: receiptNote(saved.receipt_held_back, respForm.applicant_email) });
     } catch (err2) {
       setRespErr((err2 as Error /* publicFetch throws nothing else */).message ? err2 : 'Submission failed');
     } finally {
@@ -72,10 +75,10 @@ export function useNoticeResponse(me?: UserPayload | null) {
 
   /** Opens the form under one notice, or closes it. */
   function toggleResponse(id: number) {
-    setRespMsg('');
+    setSent(null);
     setRespErr(null);
     setRespondId(respondId === id ? null : id);
   }
 
-  return { respondId, toggleResponse, respForm, setRespForm, respMsg, respErr, responding, submitResponse };
+  return { respondId, toggleResponse, respForm, setRespForm, sent, respErr, responding, submitResponse };
 }

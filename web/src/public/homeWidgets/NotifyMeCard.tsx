@@ -21,7 +21,7 @@ import { ApiError, formatApiError } from '../../core/api.js';
 import { validationError } from '../../core/http.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
-import LiveStatus from '../../core/LiveStatus.jsx';
+import SentConfirmation from '../../core/SentConfirmation.jsx';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
 import { publicRequest, publicOptionalData } from '../../core/publicRequest.js';
@@ -147,7 +147,7 @@ export default function NotifyMeCard({ t = (k) => k, me = null }: {
           </div>
           <FormError error={error} fields={{ topics: 'notify-me-topics', email: 'notify-me-email' }} />
           </form>
-        <LiveStatus className="ok-msg gap-above-sm">{done}</LiveStatus>
+        {done && <SentConfirmation heading={done} />}
       </div>
     </div>
   );

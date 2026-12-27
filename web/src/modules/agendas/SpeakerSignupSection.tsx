@@ -26,6 +26,7 @@ import { publicRequest } from '../../core/publicRequest.js';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../core/types.js';
 import type { AgendaItem, Speaker } from './types.js';
+import SentConfirmation from '../../core/SentConfirmation.jsx';
 import { receiptNote } from '../../core/receiptNote.js';
 import { inWords } from '../../core/words.js';
 import WordOptions from '../../core/WordOptions.jsx';
@@ -51,7 +52,8 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
   const [stance, setStance] = useState('neutral');
   const [topicNote, setTopicNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [msg, setMsg] = useState('');
+  /** What was just done here, and what else to say about it. */
+  const [done, setDone] = useState<{ heading: string; note: string } | null>(null);
   const [cancelToken, setCancelToken] = useState('');
   const [err, setErr] = useState<string | Error>('');
   const [loadErr, setLoadErr] = useState(false);
@@ -86,7 +88,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
     if (submitting || !speakerName.trim()) return;
     setSubmitting(true);
     setErr('');
-    setMsg('');
+    setDone(null);
     try {
       const r = await publicRequest(`/api/agendas/public/${agendaId}/speakers`, {
         method: 'POST',
@@ -104,7 +106,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
       if (!r.ok) throw new ApiError(formatApiError(d, 'Could not submit speaker sign-up'), r.status, d?.detail);
       saveKnownContact({ name: speakerName, email, phone, organization });
       setCancelToken(d.cancel_token || '');
-      setMsg(`Signed up! You are #${d.queue_place} in the speaker queue. ${receiptNote(d.receipt_held_back, email)}`.trim());
+      setDone({ heading: `Signed up! You are #${d.queue_place} in the speaker queue.`, note: receiptNote(d.receipt_held_back, email) });
       setTopicNote('');
       await loadSpeakers(true); // the browser may have kept the list from before the change
     } catch (ex) {
@@ -121,7 +123,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
       const r = await publicRequest(`/api/agendas/public/speaker-signups/cancel?token=${encodeURIComponent(cancelToken)}`, { method: 'POST' });
       if (!r.ok) throw new Error('Your sign-up could not be cancelled. Contact the clerk.');
       setCancelToken('');
-      setMsg('Your sign-up is cancelled.');
+      setDone({ heading: 'Your sign-up is cancelled.', note: '' });
       await loadSpeakers(true); // the browser may have kept the list from before the change
     } catch (ex) {
       setErr(ex as Error);
@@ -211,11 +213,11 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
             Only city staff see your email, phone and topic.
           </p>
           <FormError error={err} />
-          {msg && <div role="status" className="text-success small-text">{msg}</div>}
-          {cancelToken && (
-            <div className="form-actions">
-              <button type="button" className="btn sm" onClick={cancelSignup}>Cancel My Sign-Up</button>
-            </div>
+          {done && (
+            <SentConfirmation key={done.heading} heading={done.heading}>
+              {done.note && <p>{done.note}</p>}
+              {cancelToken && <button type="button" className="btn sm" onClick={cancelSignup}>Cancel My Sign-Up</button>}
+            </SentConfirmation>
           )}
           <div className="form-actions">
             <BusyButton type="submit" className="btn primary" busy={submitting}>

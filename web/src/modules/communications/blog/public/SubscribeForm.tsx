@@ -17,6 +17,8 @@
 
 import React from 'react';
 import BusyButton from '../../../../core/BusyButton.jsx';
+import FormError from '../../../../core/FormError.jsx';
+import SentConfirmation from '../../../../core/SentConfirmation.jsx';
 import type { useSubscribe } from './useSubscribe.js';
 import { EMAIL_LENGTH } from '../../../../core/contactLimits.js';
 
@@ -45,11 +47,8 @@ export default function SubscribeForm({ handleSubscribe, subEmail, setSubEmail, 
           {subBusy ? 'Subscribing…' : 'Subscribe'}
         </BusyButton>
       </div>
-      {subMsg.text && (
-        <div className={subMsg.isError ? 'error-msg' : 'ok-msg'} role={subMsg.isError ? 'alert' : 'status'}>
-          {subMsg.text}
-        </div>
-      )}
+      <FormError error={subMsg.isError ? subMsg.text : null} />
+      {subMsg.text && !subMsg.isError && <SentConfirmation heading={subMsg.text} />}
     </form>
   );
 }
