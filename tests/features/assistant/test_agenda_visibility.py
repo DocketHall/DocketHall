@@ -47,10 +47,10 @@ def test_an_agenda_in_a_final_category_named_by_the_city_cannot_be_changed(admin
     item = agenda["items"][0]["id"]
     sql("UPDATE agenda_preferences SET categories = %s::jsonb", f'[{{"name": "Adopted", "{mark}": true}}]')
     sql("UPDATE agendas SET status = 'Adopted', finalized_at = NULL WHERE id = %s", agenda["id"])
-    for tool, args in (("add_agenda_item", {"title": "Late item"}), ("update_agenda_item", {"item_id": item, "title": "New title"})):
+    for tool, args in (("add_agenda_item", {"title": "Late item"}), ("update_agenda_item", {"item_id": item, "section_name": "Consent Agenda"})):
         res = _tool(tool, agenda_id=agenda["id"], **args)
-        assert "is finalized and cannot be modified" in res["error"], (tool, res)
-    assert [i["title"] for i in get_agenda(admin_client, agenda["id"])["items"]] == ["Budget"]
+        assert res["error"].startswith("This agenda is finalized"), (tool, res)
+    assert get_agenda(admin_client, agenda["id"])["items"] == agenda["items"]
 
 
 READERS = [staff("agendas.view"), PUBLIC]

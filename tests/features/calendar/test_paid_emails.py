@@ -20,6 +20,7 @@ import pytest
 from tests.features.calendar.test_spot_reservations import _details, _hold, _setup
 from tests.support.mail import collect, to
 from tests.support.payments import make_reservation, ok, sql
+from tests.support.questions import agree
 
 
 @pytest.fixture()
@@ -31,7 +32,7 @@ def sent(api_client, monkeypatch):
 @pytest.mark.parametrize("status", ["cancelled", "declined", "approved"])
 def test_a_paid_reservation_that_is_called_off_speaks_of_the_refund(admin_client, sent, status, paid):
     made = make_reservation(status="pending", payment_status=paid)
-    ok(admin_client.patch(f"/api/calendar/reservations/{made['id']}", json={"status": status}))
+    ok(agree(admin_client, "PATCH", f"/api/calendar/reservations/{made['id']}", json={"status": status}))
     (mail,) = to(sent, "pat@example.com")
     assert ("refund" in mail["body"]) == (paid == "paid" and status != "approved")
 

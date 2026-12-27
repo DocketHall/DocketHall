@@ -19,6 +19,11 @@ import json
 from urllib.parse import quote
 
 
+def yes(asked: dict, reason: str = "") -> dict[str, str]:
+    """The headers that answer one question with yes, exactly as it was asked."""
+    return {"X-Confirmed": quote(json.dumps({asked["key"]: {"seen": asked["seen"], "reason": reason}}))}
+
+
 def agree(client, method: str, url: str, *, reason: str = "", **request):
     """Send, answer every question with yes (and `reason`), and return the last response."""
     answers: dict[str, dict[str, str]] = {}
