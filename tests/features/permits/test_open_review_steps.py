@@ -92,7 +92,9 @@ def test_finishing_a_step_starts_only_the_next_one_of_that_permit(admin_client, 
     second = sql("SELECT id FROM permit_workflow_steps WHERE permit_id = %s ORDER BY id OFFSET 1", permit["id"])[0]
     done = ok(admin_client.patch(f"/api/permits/{permit['id']}/workflow/{second}", json={"status": "approved"}))
     assert [s["status"] for s in done["workflow_steps"]] == ["pending", "approved", "na", "in_progress", "pending"]
-    for left in (other, later):
+    for step in sql("SELECT array_agg(id ORDER BY id) FROM permit_workflow_steps WHERE permit_id = %s", permit["id"])[0][3:]:
+        ok(admin_client.patch(f"/api/permits/{permit['id']}/workflow/{step}", json={"status": "approved"}))
+    for left in (other, later):  # the last step has no next one
         assert [s["status"] for s in ok(admin_client.get(f"/api/permits/{left['id']}"))["workflow_steps"]] == ["pending"]
 
 
@@ -108,3 +110,32 @@ def test_a_permit_is_with_everyone_who_has_a_step_in_progress(admin_client, appl
     with pool.connection() as conn, conn.transaction():
         sync_assigned_to_from_workflow(conn, permit["id"])
     assert sql("SELECT assigned_to FROM permits WHERE id = %s", permit["id"]) == ("sam, pat",)
+    assert sql("SELECT assigned_to FROM permits WHERE id = %s", other["id"]) == ("",)
+
+
+def test_a_step_keeps_the_day_it_was_finished_until_it_is_opened_again(admin_client, applicant_client):
+    permit = make_permit(admin_client, applicant_client)
+    set_steps(permit, "pending")
+    url = f"/api/permits/{permit['id']}/workflow/{sql('SELECT id FROM permit_workflow_steps WHERE permit_id = %s', permit['id'])[0]}"
+
+    def finished(**body):
+        return ok(admin_client.patch(url, json=body))["workflow_steps"][0]["completed_at"]
+
+    for done in ("approved", "na"):
+        first = finished(status=done)
+        assert first and finished(notes=f"Seen, {done}") == first and finished(status=done) == first
+        for again in ("pending", "in_progress", "revisions_required"):
+            assert finished(status=again) is None
+            assert finished(status=done)
+
+
+@pytest.mark.parametrize("kind", ["annual_license", "construction"])
+def test_a_type_without_usable_steps_gets_the_default_for_its_kind(api_app, kind):
+    from app.modules.permits.schema import DEFAULT_LICENSE_WORKFLOW_TEMPLATE, DEFAULT_WORKFLOW_TEMPLATE
+    from app.modules.permits.workflow import effective_workflow_template
+
+    default = DEFAULT_LICENSE_WORKFLOW_TEMPLATE if kind == "annual_license" else DEFAULT_WORKFLOW_TEMPLATE
+    assert DEFAULT_LICENSE_WORKFLOW_TEMPLATE != DEFAULT_WORKFLOW_TEMPLATE
+    unusable = ["Look", None, {"step_name": " "}, {"department": "Zoning"}]
+    assert effective_workflow_template(unusable, kind) == default
+    assert effective_workflow_template([*unusable, {"step_name": " Look "}], kind) == [{"step_name": "Look", "department": "", "assigned_to": ""}]

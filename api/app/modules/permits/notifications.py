@@ -22,7 +22,7 @@ from ...dates import in_words
 from ...notification_items import permit_label, snippet
 from ...rows import Cursor
 from .visit_rules import visit_state
-from .schema import FINISHED_PERMIT_STATUSES, REVIEW_PERMIT_STATUSES
+from .schema import FINISHED_PERMIT_STATUSES
 from .links import own_permit_link, staff_permit_link
 
 
@@ -254,15 +254,14 @@ def unassigned_review_items(cur: Cursor) -> list[dict]:
         """
         SELECT p.id, p.permit_number, p.property_address, p.permit_type_name, p.updated_at
         FROM permits p
-        WHERE p.status = ANY(%s) AND p.status <> 'submitted' AND p.assigned_to = ''
+        WHERE p.status = 'under_review' AND p.assigned_to = ''
           AND NOT EXISTS (
             SELECT 1 FROM permit_workflow_steps w
             WHERE w.permit_id = p.id AND w.status = 'in_progress' AND w.assigned_to <> ''
           )
         ORDER BY p.updated_at
         LIMIT 20
-        """,
-        (list(REVIEW_PERMIT_STATUSES),),
+        """
     )
     return [
         {

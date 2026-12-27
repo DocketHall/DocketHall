@@ -144,8 +144,8 @@ def apply_permit_status_change(
     review_notes: str | None = None,
     set_expiration: bool = True,
     in_history: bool = True,
-) -> dict | None:
-    """Change a permit's status as staff chose it. None when it already had that status.
+) -> dict:
+    """Change a permit's status to another one, as staff chose it.
 
     Staff are asked first when something holds the permit back (`holds.py`).
     Run inside a transaction. Raises HTTPException when the change is not allowed.
@@ -158,8 +158,6 @@ def apply_permit_status_change(
     permit = get_permit_or_404(conn, permit_id)
     _refuse_change_of_revoked(permit["status"])
     _refuse_withdrawing_denied(permit["status"], new_status)
-    if permit["status"] == new_status:
-        return None
     notes = (review_notes or "").strip()
     if new_status == "denied" and not (notes or permit["review_notes"]):
         raise field_error("Enter the reason for the denial in Review Notes, which the applicant reads.", "review_notes")

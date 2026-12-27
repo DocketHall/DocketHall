@@ -86,14 +86,13 @@ def revoke_sold_permit(
     """Revoke the permit of a cancelled purchase and record its refund. Does nothing when there is no permit."""
     if not permit_id:
         return
-    if not conn.execute("SELECT 1 FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone():
-        return
-    permit = get_permit_or_404(conn, permit_id)
     cancelled = f"The {source.lower()} was cancelled."
-    conn.execute(
+    if not conn.execute(
         "UPDATE permits SET revocation_reason = %s, revoked_from_status = '', updated_at = now() WHERE id = %s",
         (cancelled, permit_id),
-    )
+    ).rowcount:
+        return  # staff deleted it
+    permit = get_permit_or_404(conn, permit_id)
     if permit["status"] != "revoked":
         # The seller's message about the cancelled purchase tells the buyer about the permit too, so none goes from here.
         tell_webhooks_of_status(move_permit(conn, permit, "revoked", actor, log=("Revoked", cancelled)), conn=conn)

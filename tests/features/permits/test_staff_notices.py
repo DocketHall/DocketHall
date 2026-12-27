@@ -19,7 +19,7 @@
 import pytest
 
 from tests.support.payments import make_permit, ok, sql
-from tests.support.permits import catch_mail, sign_up
+from tests.support.permits import catch_mail, limit_rates, sign_up
 
 # An employee without the permission, or a resident with it, cannot open the permit and is not told about it.
 KINDS = [("admin_staff", (), True), ("non_admin_staff", ("permits.manage",), True), ("non_admin_staff", (), False),
@@ -131,6 +131,42 @@ def test_a_name_on_a_step_that_has_since_left_does_not_stop_other_changes(admin_
 def test_the_screens_offer_the_same_people(admin_client, api_app, role, permissions, is_staff):
     name = sign_up(api_app, role, *permissions).user["username"]
     assert (name in {u["username"] for u in ok(admin_client.get("/api/permits/staff-users"))}) == is_staff
+
+
+def test_somebody_whose_account_is_off_is_not_offered_work(admin_client, api_app):
+    here, away = (sign_up(api_app, "admin_staff").user for _ in range(2))
+    sql("UPDATE users SET is_active = FALSE WHERE id = %s", away["id"])
+    offered = {u["username"] for u in ok(admin_client.get("/api/permits/staff-users"))}
+    assert here["username"] in offered and away["username"] not in offered
+
+
+def test_a_reviewer_who_left_is_kept_only_on_the_type_that_names_them(admin_client):
+    for name, steps in (("Docks", '[{"step_name": "Look", "assigned_to": "gone"}]'), ("Signs", "[]")):
+        kind = ok(admin_client.post("/api/permits/admin/types", json={"name": name}), 201)["id"]
+        sql("UPDATE permit_types SET workflow_template = %s::jsonb WHERE id = %s", steps, kind)
+        saved = admin_client.patch(f"/api/permits/admin/types/{kind}", json={"workflow_template": [{"step_name": "Look", "assigned_to": "gone"}]})
+        assert saved.status_code == (200 if name == "Docks" else 400), saved.text
+
+
+def test_a_payment_request_counts_as_sent_only_when_somebody_was_emailed(api_app, monkeypatch):
+    from app.modules.permits import notices
+
+    for emailed in (0, 1):
+        monkeypatch.setattr(notices, "send_direct_email", lambda *_, n=emailed, **__: n)
+        assert notices.send_permit_payment_request("pat@example.com", {"id": 1}, {"payable": True}, balance_due_text="$5.00") is bool(emailed)
+
+
+def test_the_same_batch_is_refused_twice_only_where_limits_are_on(api_app, monkeypatch):
+    from fastapi import HTTPException
+
+    from app.modules.permits.notices import refuse_repeat
+
+    refuse_repeat("reminders", "These reminders were")
+    refuse_repeat("reminders", "These reminders were")
+    limit_rates(monkeypatch)
+    refuse_repeat("reminders", "These reminders were")
+    with pytest.raises(HTTPException, match="recently sent"):
+        refuse_repeat("reminders", "These reminders were")
 
 
 def test_a_permit_type_names_only_reviewers_but_keeps_one_who_left(admin_client, applicant_client, api_app):

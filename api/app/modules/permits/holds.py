@@ -51,8 +51,6 @@ def _escrow(permit: dict) -> list[str]:
 
 
 def _contractor(conn: Conn, permit: dict) -> list[str]:
-    if permit["contractor_id"] is None and not permit["contractor_license"]:
-        return []
     check = check_contractor_compliance(conn, permit["contractor_license"], contractor_id=permit["contractor_id"])
     failed = check["matched"] and not check["compliant"]
     return [f"The contractor fails the compliance check: {'; '.join(check['issues'])}."] if failed else []

@@ -17,7 +17,7 @@
 
 import pytest
 
-from tests.support.mail import collect
+from tests.support.mail import collect, to
 from tests.support.payments import make_permit, ok, sql
 from tests.support.pdf_files import small_pdf
 from tests.support.permits import attach, permit_with_status, set_status
@@ -136,6 +136,9 @@ def test_approving_an_as_built_drawing_asks_and_sending_it_back_does_not(admin_c
     assert ok(admin_client.get(permit["url"]))["as_built_status"] == "under_review"
     assert ok(admin_client.post(review, json={"action": "request_revisions", "notes": "Add levels."}))["told"] == TOLD
     assert ok(agree(admin_client, "POST", review, json={"action": "approve"}))["as_built_status"] == "approved"
+    news = [(m["subject"], m["body"]) for m in to(sent, HOLDER) if "As-Built" in m["subject"]]
+    assert ["Revisions Requested" in subject for subject, _ in news] == ["The city needs changes" in body for _, body in news] == [True, False]
+    assert "As-Built Approved" in news[1][0] and "The city approved" in news[1][1]
 
 
 # ------------------------------------------------------------------ deleting
@@ -223,6 +226,8 @@ def test_an_import_says_what_it_adds_changes_and_leaves_out(admin_client, path, 
     done = ok(send(lambda *a, **k: agree(admin_client, *a, **k), "n-1,Ash and Sons", "N-2,Birch", "N-3,Cedar", ",No number"))
     assert (done["imported"], done["skipped"]) == (3, 1)
     assert ok(send(admin_client.request, ",No number"))["imported"] == 0
+    # As many new ones as changed ones.
+    assert asked(send(admin_client.request, "N-1,Ash", "N-4,Date"))[0].startswith("Import 2 ")
 
 
 def test_an_import_of_past_permits_keeps_nothing_without_an_answer(admin_client):
@@ -269,6 +274,19 @@ def test_a_file_of_another_contractor_is_neither_asked_about_nor_deleted(admin_c
     assert sql("SELECT count(*) FROM contractor_documents WHERE id = %s", file) == (1,)
     ok(agree(admin_client, "DELETE", f"{url}/documents/{file}"))
     assert sql("SELECT count(*) FROM contractor_documents WHERE id = %s", file) == (0,)
+
+
+@pytest.mark.parametrize(("path", "table", "columns", "named"), [
+    ("contractors", "contractor_licenses", "license_number, business_name", "Delete the registration of Two (license B)?"),
+    ("parcels", "permit_parcels", "parcel_id, address", "Delete parcel B (Two)?"),
+    ("compliance-programs", "recurring_compliance_programs", "program_type, property_address", "Delete the B program for Two?"),
+])
+def test_only_the_record_that_the_question_names_is_deleted(admin_client, path, table, columns, named):
+    ids = [sql(f"INSERT INTO {table} ({columns}) VALUES (%s, %s) RETURNING id", *row)[0] for row in (("A", "One"), ("B", "Two"), ("C", "Three"))]
+    url = f"/api/permits/{path}/{ids[1]}"
+    assert asked(admin_client.delete(url))[0] == named
+    ok(agree(admin_client, "DELETE", url))
+    assert sql(f"SELECT array_agg(id ORDER BY id) FROM {table}") == ([ids[0], ids[2]],)
 
 
 def test_approving_a_contractor_says_whether_they_were_emailed(admin_client, sent):

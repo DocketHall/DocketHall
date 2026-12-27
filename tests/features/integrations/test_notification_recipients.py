@@ -120,8 +120,9 @@ def test_someone_who_lost_their_access_is_not_emailed_even_before_the_next_save(
     from app.db import pool
     from app.mail import resolve_event_recipients
 
-    stays, leaves = staff("permits.manage"), staff("permits.manage")
-    ok(route(admin_client, user_ids=[stays.user_id, leaves.user_id], extra_emails="desk@example.com"))
+    stays, leaves, no_address, _not_chosen = (staff("permits.manage") for _ in range(4))
+    ok(route(admin_client, user_ids=[stays.user_id, leaves.user_id, no_address.user_id], extra_emails="desk@example.com"))
+    sql("UPDATE users SET email = '' WHERE id = %s", no_address.user_id)
     sql("UPDATE users SET permissions = '[]' WHERE id = %s", leaves.user_id)
     with pool.connection() as conn:
         told = resolve_event_recipients(conn, "permits_new")

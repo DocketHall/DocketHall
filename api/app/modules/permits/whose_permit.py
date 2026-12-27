@@ -16,7 +16,7 @@
 """Whose permit it is when staff typed it in, and which address reaches the applicant."""
 
 from ...auth.roles import effective_permissions, has_permission
-from ...rows import Conn
+from ...rows import Conn, returned_row
 
 # Staff who type in an application become its account until the applicant has one. It is their own permit only when it
 # carries their own address. True or NULL, so write AND (...) around it; `p` is the permit and `u` its account.
@@ -42,17 +42,15 @@ def resolve_applicant_email(conn: Conn, permit: dict) -> str:
     applicant's account. An address entered by staff is used as entered. With none entered, nobody is
     told: the account is then the clerk's, not the applicant's.
     """
-    row = conn.execute(
-        "SELECT p.applicant_email_set_by, p.applicant_user_id, p.applicant_username, "
+    row = returned_row(conn.execute(
+        "SELECT p.applicant_email_set_by, p.applicant_username, "
         "u.email, COALESCE(u.email_verified, FALSE) AS email_verified "
         "FROM permits p LEFT JOIN users u ON u.id = p.applicant_user_id WHERE p.id = %s",
         (permit["id"],),
-    ).fetchone()
-    if not row:
-        return ""
+    ))
     others = bool(entered_for_others(conn, [permit["id"]]))
-    # Imported records have no applicant account at all.
-    no_account = row["applicant_user_id"] is None and not row["applicant_username"]
+    # Imported and sold permits never had an applicant account. One that was deleted leaves its username behind.
+    no_account = not row["applicant_username"]
     typed = (permit.get("applicant_email") or "").strip() if row["applicant_email_set_by"] or others or no_account else ""
     account = (row["email"] or "").strip() if row["email_verified"] and not others else ""
     email = typed or account
@@ -73,8 +71,6 @@ def link_counter_applications(conn: Conn, *, permit_id: int | None = None, user_
         "AND p.applicant_email_set_by <> '' AND TRIM(p.applicant_email) <> '' AND p.status <> 'draft' "
         "AND LOWER(TRIM(u.email)) = LOWER(TRIM(p.applicant_email)) "
         "AND u.role = 'applicant' AND u.is_active = TRUE AND u.email_verified = TRUE "
-        "AND (SELECT COUNT(*) FROM users o WHERE LOWER(TRIM(o.email)) = LOWER(TRIM(u.email)) "
-        "     AND o.is_active = TRUE AND o.email_verified = TRUE) = 1 "
         "AND (%s::bigint IS NULL OR p.id = %s) AND (%s::bigint IS NULL OR u.id = %s)",
         (permit_id, permit_id, user_id, user_id),
     )

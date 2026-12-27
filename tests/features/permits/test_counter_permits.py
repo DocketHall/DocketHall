@@ -69,6 +69,20 @@ def test_an_applicants_typed_address_is_still_not_trusted(admin_client, applican
     assert to(sent, "someone.else@example.com") == []
 
 
+def test_an_address_counts_as_typed_by_staff_only_where_no_account_was(admin_client, api_app, sent):
+    """An imported permit never had an account. An applicant who deleted theirs leaves an address that nobody proved."""
+    from app.db import pool
+    from app.modules.permits.whose_permit import resolve_applicant_email
+
+    gone = make_permit(admin_client, sign_up(api_app, "applicant"), applicant_email="unproven@example.com")
+    sql("DELETE FROM users WHERE id = %s", gone["applicant_user_id"])
+    imported = {"id": sql("INSERT INTO permits (permit_number, status, applicant_email) VALUES ('OLD-1', 'issued', 'old@example.com') RETURNING id")[0],
+                "applicant_email": "old@example.com"}
+    with pool.connection() as conn:
+        assert resolve_applicant_email(conn, gone) == ""
+        assert resolve_applicant_email(conn, imported) == "old@example.com"
+
+
 def not_yet_verified(app):
     """A resident who may be given a permit only later, so that entering the permit does not do it."""
     resident = sign_up(app).user

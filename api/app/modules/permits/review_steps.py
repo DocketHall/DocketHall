@@ -50,7 +50,7 @@ def _write_step(conn: Conn, permit_id: int, step_id: int, body: WorkflowStepPatc
     comp_clause = sql.SQL("")
     if body.status in ("approved", "na"):
         comp_clause = sql.SQL(", completed_at = COALESCE(completed_at, now())")
-    elif body.status in ("pending", "in_progress", "revisions_required"):
+    elif body.status:
         comp_clause = sql.SQL(", completed_at = NULL")
     # harmless: the step was just found on this permit by its id, so permit_id adds nothing to this update
     row = returned_row(conn.execute(

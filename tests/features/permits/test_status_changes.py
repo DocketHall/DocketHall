@@ -86,7 +86,8 @@ def test_a_later_step_changes_no_status_and_sends_nothing_to_the_applicant(admin
 
 
 @pytest.mark.parametrize("message", ["Show the setback.", ""])
-def test_a_step_that_asks_for_changes_sends_one_email_that_names_it(admin_client, permit, sent, message):
+def test_a_step_that_asks_for_changes_sends_one_email_that_names_it(admin_client, applicant_client, permit, sent, message):
+    other = make_permit(admin_client, applicant_client)
     url = f"/api/permits/{permit['id']}/workflow/{step_of(permit)}"
     ok(admin_client.patch(url, json={"status": "revisions_required", "applicant_message": message}))
     (mail,) = to(sent, HOLDER)
@@ -95,6 +96,7 @@ def test_a_step_that_asks_for_changes_sends_one_email_that_names_it(admin_client
     assert "send it back" in mail["body"] and hooks() == 1
     seen = ok(admin_client.get(f"/api/permits/{permit['id']}"))
     assert (seen["status"], seen["review_notes"]) == ("needs_info", message)
+    assert sql("SELECT review_notes FROM permits WHERE id = %s", other["id"]) == ("",)
 
 
 def test_a_cancelled_purchase_tells_the_webhooks_once_and_leaves_the_email_to_the_seller(admin_client, applicant_client, permit, sent):
@@ -110,3 +112,19 @@ def test_a_cancelled_purchase_tells_the_webhooks_once_and_leaves_the_email_to_th
     assert hooks() == 1 and to(sent, HOLDER) == []
     assert "issued -> revoked" in audited(permit)
     assert sql("SELECT status, revocation_reason FROM permits WHERE id = %s", other["id"]) == ("issued", "")
+
+
+def test_cancelling_a_purchase_goes_on_when_its_permit_was_deleted(admin_client, permit):
+    from app.db import pool
+    from app.modules.permits.sold_permits import revoke_sold_permit
+
+    with pool.connection() as conn, conn.transaction():
+        revoke_sold_permit(conn, permit["id"] + 1, actor="pat", refund_cents=500, method="", reference="", source="Spot")
+    assert sql("SELECT (SELECT status FROM permits), (SELECT count(*) FROM permit_fee_entries WHERE entry_type = 'refund')") == ("submitted", 0)
+
+
+def test_saving_the_status_a_permit_has_is_no_change_of_status(admin_client, permit, sent):
+    before = sql("SELECT count(*) FROM permit_activity_log WHERE permit_id = %s", permit["id"])
+    ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"status": "submitted"}))
+    assert hooks() == 0 and to(sent, HOLDER) == []
+    assert sql("SELECT count(*) FROM permit_activity_log WHERE permit_id = %s", permit["id"]) == before
