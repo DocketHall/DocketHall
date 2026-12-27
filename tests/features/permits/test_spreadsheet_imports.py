@@ -200,7 +200,7 @@ def test_a_past_permit_keeps_the_status_in_the_spreadsheet(admin_client, status)
 @pytest.mark.parametrize(("status", "steps"), [
     ("needs_info", ["revisions_required"]), ("submitted", ["in_progress"]), ("under_review", ["in_progress"]), ("closed", None)])
 def test_an_undecided_past_permit_starts_with_the_step_that_fits_its_status(admin_client, status, steps):
-    _import_permits(admin_client, f"OLD-1,Pat,{status},paid,construction,")
+    assert _import_permits(admin_client, f"OLD-1,Pat,{status},unpaid,construction,") == {"imported": 1, "skipped": 0, "errors": []}
     assert sql("SELECT array_agg(status) FROM permit_workflow_steps") == (steps,)
 
 
