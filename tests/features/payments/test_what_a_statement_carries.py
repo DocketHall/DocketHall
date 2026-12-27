@@ -240,6 +240,7 @@ def test_two_open_statements_are_opened_again_newest_first(admin_client, made, t
     url = f"{BILLS}/{new['id']}"
     ok(agree(admin_client, "PATCH", url, json={"payment_status": "waived"}))
     ok(agree(admin_client, "POST", f"{url}/reopen", reason="Waived in error"))
+    sql("UPDATE municipal_bills SET statement_meta = statement_meta || '{\"after_due_date_amount\": \"$88.00\"}' WHERE id = %s", new["id"])
     before = meta(new)
     third = statement(admin_client, made, "10")
     assert (third["amount_due"], stored(old)[0], stored(new)[0]) == ("$190.00", "rolled_over", "rolled_over")

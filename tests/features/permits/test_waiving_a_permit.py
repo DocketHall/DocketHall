@@ -168,13 +168,17 @@ def test_the_applicant_hears_of_this_waiver_only(admin_client, applicant_client)
 
 @pytest.mark.parametrize(("chosen", "after"), [({}, "issued"), ({"status": "under_review"}, "under_review"), ({"status": "submitted"}, "issued")])
 def test_waiving_the_rest_issues_the_permit_unless_staff_choose_its_status(admin_client, chosen, after):
+    _permit(admin_client)  # of a type that waits for a decision
     pid = _permit(admin_client)
-    sql("UPDATE permit_types SET auto_issue_on_payment = TRUE, workflow_template = '[]'::jsonb")
+    sql("UPDATE permit_types SET auto_issue_on_payment = TRUE, workflow_template = '[]'::jsonb "
+        "WHERE id = (SELECT permit_type_id FROM permits WHERE id = %s)", pid)
     sql("DELETE FROM permit_workflow_steps")
     sql("UPDATE permits SET status = 'submitted' WHERE id = %s", pid)
     _add(admin_client, pid, "payment", 40)
     waive(admin_client, pid, **chosen)
-    assert ok(admin_client.get(f"/api/permits/{pid}"))["status"] == after
+    permit = ok(admin_client.get(f"/api/permits/{pid}"))
+    assert permit["status"] == after
+    assert any("Issue" in entry["action"] for entry in permit["activity_log"]) == (after == "issued")  # not even for a moment
 
 
 def test_no_more_escrow_is_released_than_was_deposited(admin_client):
