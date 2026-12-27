@@ -37,13 +37,13 @@ def test_overlong_values_are_refused(anon_client, path, body):
 @pytest.mark.parametrize("email", ["not-an-email", "two@example.com,three@example.com", "line\nbreak@example.com"])
 def test_registering_needs_a_real_email_address(anon_client, email):
     res = anon_client.post("/api/register", json={"first_name": "Pat", "username": "someone", "email": email, "password": PASSWORD})
-    assert res.status_code == 400 and "email" in res.json()["detail"].lower()
+    assert res.status_code == 422 and [problem["loc"] for problem in res.json()["detail"]] == [["body", "email"]]
     assert sql("SELECT count(*) FROM users WHERE username = 'someone'")[0] == 0
 
 
-@pytest.mark.parametrize(("email", "status"), [("not-an-email", 400), ("a@example.com,b@example.com", 400), (LONG_EMAIL, 422)])
-def test_an_administrator_cannot_save_a_bad_email_address(admin_client, email, status):
+@pytest.mark.parametrize("email", ["not-an-email", "a@example.com,b@example.com", LONG_EMAIL])
+def test_an_administrator_cannot_save_a_bad_email_address(admin_client, email):
     user = make_user()
-    assert admin_client.post("/api/users", json={"username": "someone", "role": "applicant", "email": email}).status_code == status
-    assert admin_client.patch(f"/api/users/{user['id']}", json={"email": email}).status_code == status
+    assert admin_client.post("/api/users", json={"username": "someone", "role": "applicant", "email": email}).status_code == 422
+    assert admin_client.patch(f"/api/users/{user['id']}", json={"email": email}).status_code == 422
     assert user_field(user["id"], "email") == user["email"]

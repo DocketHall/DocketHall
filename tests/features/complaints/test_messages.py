@@ -87,7 +87,7 @@ def test_a_message_and_its_mail_are_saved_together(admin_client, applicant_clien
 
 
 def test_an_empty_message_is_refused(applicant_client, complaint):
-    assert say(applicant_client, complaint, "   ").status_code == 400
+    assert say(applicant_client, complaint, "   ").status_code == 422
     assert messages(complaint) == 0
 
 

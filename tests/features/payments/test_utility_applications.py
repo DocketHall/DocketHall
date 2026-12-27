@@ -111,7 +111,10 @@ def test_every_form_checks_the_email_address(admin_client, applicant_client):
         admin_client.post(ACCOUNTS, json={"account_number": "X-1", "customer_name": "Pat", "customer_email": "not-an-address"}),
         admin_client.post("/api/utilities/generate-bill", json={"account_id": made["id"], "customer_email": "not-an-address"}),
     ]
-    assert [(r.status_code, r.json().get("detail")) for r in answers] == [(400, "Please enter a valid email address")] * 5
+    assert [r.status_code for r in answers] == [422] * 5
+    said = [(problem["loc"][-1], problem["msg"]) for r in answers for problem in r.json()["detail"]]
+    words = "Value error, Please enter a valid email address"
+    assert said == [(name, words) for name in ("email", "new_customer_email", "customer_email", "customer_email", "customer_email")]
     assert account(made["id"])["status"] == "active"
 
 

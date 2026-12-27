@@ -210,7 +210,7 @@ def test_only_the_department_sees_and_settles_a_dispute(admin_client, anon_clien
     url = f"{REVERSALS}/{row['id']}/resolve"
     assert listed(citations) == []
     assert citations.post(url, json={"note": "Done"}).status_code == 404
-    assert utilities.post(url, json={"note": " "}).status_code == 400
+    assert utilities.post(url, json={"note": " "}).status_code == 422
     ok(utilities.post(url, json={"note": "Sent our evidence"}))
     assert utilities.post(url, json={"note": "Again"}).status_code == 409
     assert listed(utilities) == []

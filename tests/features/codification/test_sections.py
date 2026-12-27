@@ -41,6 +41,7 @@ from app.modules.codification import (
 from app.modules.codification import routes as codif_routes
 from app.db import pool
 from fastapi import HTTPException
+from tests.support.pdf_files import small_pdf
 from tests.support.rows import row
 
 
@@ -271,7 +272,7 @@ def test_uploading_a_pdf_to_a_stale_copy_is_refused(admin_client, chapter):
     admin_client.patch(f"/api/codification/sections/{sec['id']}", json={"body": "Newer text."})
     res = admin_client.post(
         f"/api/codification/sections/{sec['id']}/pdf",
-        files={"file": ("x.pdf", b"%PDF-1.4 minimal", "application/pdf")},
+        files={"file": ("x.pdf", small_pdf(), "application/pdf")},
         data={"replace_text": "true", "expected_updated_at": sec["updated_at"], "override_reason": "Test upload"},
     )
     assert res.status_code == 409, res.text

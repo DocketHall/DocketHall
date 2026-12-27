@@ -5,7 +5,6 @@ import pytest
 
 from app.civic_time import city_today
 from app.db import pool
-from app.modules.agendas.preferences import _require_new_document_name
 from tests.support.accounts import make_user, sign_in
 from tests.support.agendas import COMING, finalize, get_agenda, make_agenda
 from tests.support.mailbox import working_mail
@@ -76,5 +75,9 @@ def test_a_speaker_whose_turn_is_over_may_sign_up_again(admin_client, anon_clien
 
 def test_a_document_template_does_not_clash_with_its_own_name(admin_client):
     made = ok(admin_client.post(f"{URL}/doc-templates", json={"name": "Street closing", "body_template": "A"}), 201)["id"]
-    with pool.connection() as conn:
-        _require_new_document_name(conn, "STREET CLOSING", but_template=made)
+    renamed = ok(admin_client.patch(f"{URL}/doc-templates/{made}", json={"name": "STREET CLOSING"}))
+    assert (renamed["name"], renamed["body_template"]) == ("STREET CLOSING", "A")
+    other = ok(admin_client.post(f"{URL}/doc-templates", json={"name": "Parade", "body_template": "B"}), 201)["id"]
+    assert admin_client.patch(f"{URL}/doc-templates/{other}", json={"name": "Street Closing"}).status_code == 409
+    listed = {t["id"]: t["name"] for t in ok(admin_client.get(f"{URL}/doc-templates"))}
+    assert (listed[made], listed[other]) == ("STREET CLOSING", "Parade")

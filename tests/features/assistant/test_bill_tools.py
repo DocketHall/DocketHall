@@ -59,7 +59,7 @@ def test_a_new_bill_is_saved_with_a_clean_amount_and_a_number_nobody_can_guess(t
     assert saved(refs[0]) == (123450, None, "unpaid", "2027-05-01")
 
 
-@pytest.mark.parametrize("due", ["05/01/2027", "2027-02-30", "soon"])
+@pytest.mark.parametrize("due", ["02/30/2027", "2027-02-30", "soon"])
 def test_due_dates_must_be_real_dates(bill, due):
     for tool, _ in BILLS:
         assert "due_date: Enter a valid date, such as 2026-12-31" in refused(tool, payer_name="Pat", amount_due="5", due_date=due)
