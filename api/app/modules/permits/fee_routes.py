@@ -13,17 +13,14 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Permit fees and receipts."""
+"""Permit fees."""
 from typing import NamedTuple
-import re
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
-from ...civic_time import city_timezone, city_today
 from ...db import pool
 from ...field_errors import field_error
 from ...money import exact, format_cents, format_dollars, round_dollars
@@ -57,19 +54,13 @@ from .notices import (
 )
 from .whose_permit import resolve_applicant_email
 from .credit_notices import tell_applicant_of_credit, tell_applicant_of_edit
-from .loading import check_permit_access, get_permit_or_404, load_settings
-from .printed import money_was_received
+from .loading import get_permit_or_404, load_settings
 from .schema import FINISHED_PERMIT_STATUSES
 from .status_changes import maybe_auto_issue_permit
-from ...pdf.letterhead import letterhead_html
-from ...pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
 from ...rows import Conn, Row, require_row, returned_row
-from ...pdf.file_names import named_for_title
 from ...words import in_sentence, words_for
-from ...dates import day_in_words, in_words
 from ...two_editors import ask_before_overwriting
 
-_SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 router = APIRouter()
 
 
@@ -466,76 +457,6 @@ def delete_fee_entry(
         )
         tell_applicant_of_credit(conn, updated, existing["entry_type"], amount_cents, change="removed")
     return updated
-
-
-@router.get("/{permit_id}/receipt")
-def get_permit_receipt_pdf(
-    permit_id: int,
-    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
-):
-    with pool.connection() as conn:
-        permit = get_permit_or_404(conn, permit_id)
-        letterhead = letterhead_html(conn)
-    check_permit_access(permit, user)
-
-    meta_rows = [
-        ("Applicant", permit["applicant_name"] or "Not recorded"),
-        ("Property Address", permit["property_address"] or "Not recorded"),
-        ("Permit Type / Use", f"{permit['permit_type_name']} — {permit['permit_use_name']}"),
-        ("Overall Payment Status", permit["payment_text"]),
-    ]
-    entries = permit.get("fee_entries") or []
-    summary = permit["fee_summary"]
-    # Not a receipt until the city has received something.
-    title = "Payment Receipt" if money_was_received(summary) else "Fee Statement"
-    ledger_html = ""
-    if entries:
-        tz = city_timezone()
-        t_rows = [
-            [
-                day_in_words(e.get("created_at"), tz) or "Not recorded",
-                words_for("fee_entry", e["entry_type"]),
-                e["description"],
-                " / ".join(x for x in (words_for("payment_method", e.get("payment_method")), e.get("reference_number")) if x) or "None",
-                format_cents(e['amount_cents']),
-            ]
-            for e in entries
-        ]
-        ledger_html = (
-            "<h2>Itemized Fee &amp; Escrow Ledger</h2>"
-            + data_table_html(["Date", "Type", "Description", "Method / Ref", "Amount"], t_rows, row_header=2)
-        )
-    sum_rows = [
-        ("Total Fees Assessed", format_cents(summary.get('fees_assessed_cents', 0))),
-        ("Waivers / Credits", format_cents(summary.get('waivers_cents', 0))),
-        ("Payments Received", format_cents(summary.get('payments_cents', 0))),
-        ("Balance Due", format_cents(summary.get('balance_due_cents', 0))),
-        *([("Not Collected", format_cents(summary['not_collected_cents']))] if summary["not_collected_cents"] else []),
-        *([("Overpaid", format_cents(summary['overpaid_cents']))] if summary.get("overpaid_cents") else []),
-        ("Escrow Still Due", format_cents(summary.get('escrow_due_cents', 0))),
-        ("Escrow Deposited", format_cents(summary.get('escrow_deposited_cents', 0))),
-        ("Escrow Refunded / Released", format_cents(summary.get('escrow_refunded_cents', 0))),
-        ("Current Escrow Held", format_cents(summary.get('escrow_held_cents', 0))),
-    ]
-    body = (
-        f"{letterhead}<h1>{title}</h1>"
-        f'<p class="meta">Permit Number: <strong>{esc(permit['permit_number'] or "")}</strong> · Printed: {in_words(city_today())}</p>'
-        f"{kv_table_html(meta_rows, caption='Permit Details')}"
-        f"{ledger_html}"
-        "<h2>Summary</h2>"
-        f"{kv_table_html(sum_rows)}"
-    )
-    pdf_bytes = render_pdf_ua(f"{title} — {permit['permit_number'] or permit_id}", body)
-    safe_pnum = _SAFE_FILENAME_RE.sub("_", str(permit["permit_number"] or "")).strip("._") or f"permit-{permit_id}"
-    return Response(
-        content=pdf_bytes,
-        media_type="application/pdf",
-        headers={
-            "Content-Disposition": named_for_title(pdf_bytes, f"{safe_pnum}-{title.lower().replace(' ', '-')}"),
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
-    )
 
 
 class FeeCalculateIn(BaseModel):
