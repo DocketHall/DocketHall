@@ -89,7 +89,11 @@ def test_replacing_and_removing_captions(admin_client):
     new = {"files": {"file": ("new.vtt", CAPTIONS, "text/vtt")}}
     assert question(admin_client.post(url, **new))["title"] == "Replace old.vtt with new.vtt?"
     ok(agree(admin_client, "POST", url, **new))
-    assert question(admin_client.delete(url))["title"] == "Delete the caption file new.vtt?"
+    moved = {"media_url": "https://example.com/other.mp4", "media_type": "video"}
+    for res in (admin_client.delete(url), admin_client.patch(f"/api/agendas/{agenda}", json=moved)):
+        assert question(res)["title"] == "Delete the caption file new.vtt?"
+    patch_agenda(admin_client, agenda, **moved)
+    ok(admin_client.patch(f"/api/agendas/{agenda}", json={**moved, "media_url": "https://example.com/third.mp4"}))
 
 
 def test_taking_a_speaker_off_the_list(admin_client):

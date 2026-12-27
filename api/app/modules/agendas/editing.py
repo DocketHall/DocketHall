@@ -35,6 +35,7 @@ from ...field_errors import field_error
 from ...rows import Conn, Row, require_row
 from ...writes import NOW
 from . import queries
+from .captions import ask_to_drop_captions
 from .finality import final_category_names, is_final, means_final, require_minutes_unlocked
 from .helpers import (
     load_preferences, log_agenda_event, media_row, media_text_problem, require_image_descriptions, validate_media,
@@ -132,14 +133,6 @@ def _require_meeting_held(conn: Conn, day: date | None) -> None:
         )
 
 
-def _agree_to_approve(title: str) -> None:
-    """Approving cannot be taken back by the staff who do it, so it asks."""
-    ask_first(
-        "approve_minutes", f"Approve the minutes of “{title}”?", button="Approve Minutes",
-        because="They become the final minutes that residents read. After that only an administrator can change them.",
-    )
-
-
 def _recording_changes(body: AgendaPatch, before: _Recording, url: str | None, kind: str | None) -> dict:
     changes = _sent(
         media_url=url, media_type=kind, media_transcript=_stripped(body.media_transcript),
@@ -213,6 +206,17 @@ def _require_public_recording_ready(conn: Conn, agenda_id: int, before: _Recordi
         raise HTTPException(status_code=400, detail=now.problem)
 
 
+def _ask_what_cannot_be_undone(prev: Row, changes: dict) -> None:
+    """Approved minutes are locked for the staff who approve them, and a new recording drops the captions of the old one."""
+    if changes.get("minutes_status") == "approved" and prev["minutes_status"] != "approved":
+        ask_first(
+            "approve_minutes", f"Approve the minutes of “{prev['title']}”?", button="Approve Minutes",
+            because="They become the final minutes that residents read. After that only an administrator can change them.",
+        )
+    if "media_captions_vtt" in changes:
+        ask_to_drop_captions(prev["media_captions_name"])
+
+
 def _agree_to_schedule(conn: Conn, prev: Row, saved: Row, username: str) -> None:
     """Ask before a new time to publish is saved. The scheduler cannot ask."""
     goes_out = saved["scheduled_publish_at"]
@@ -271,8 +275,7 @@ def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict) -> EditedAgenda:
         if category.stays_final or saved["scheduled_publish_at"] is not None:
             _require_public_recording_ready(conn, agenda_id, recording, scheduling=bool(schedule))
         _agree_to_schedule(conn, prev, saved, user["username"])
-        if changes.get("minutes_status") == "approved" and prev["minutes_status"] != "approved":
-            _agree_to_approve(saved["title"])
+        _ask_what_cannot_be_undone(prev, changes)
         if amended:
             _record_amendment(conn, agenda_id, amended, user["username"])
         agenda = _move(conn, agenda_id, prev["status"], category, user)

@@ -40,6 +40,12 @@ def _captions_name(conn: Conn, agenda_id: int) -> str:
     return row["media_captions_name"] if row else ""
 
 
+def ask_to_drop_captions(name: str) -> None:
+    """Asks nothing when the recording has no caption file."""
+    if name:
+        ask_to_delete(f"the caption file {name}", because=["Its times fit only the recording it was made for."])
+
+
 @router.post("/{agenda_id}/captions")
 def upload_media_captions(agenda_id: int, file: UploadFile = File(...), user: dict = Depends(get_staff_user)):
     """Attach a WebVTT caption file to the meeting recording."""
@@ -74,8 +80,7 @@ def upload_media_captions(agenda_id: int, file: UploadFile = File(...), user: di
 def delete_media_captions(agenda_id: int, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Removing caption files")
     with pool.connection() as conn, conn.transaction():
-        if name := _captions_name(conn, agenda_id):
-            ask_to_delete(f"the caption file {name}", because=["Viewers no longer have these captions."])
+        ask_to_drop_captions(_captions_name(conn, agenda_id))
         row = conn.execute(
             "UPDATE agendas SET media_captions_vtt = '', media_captions_name = '', "
             "media_captions_confirmed = media_captions_confirmed AND finalized_at IS NOT NULL, updated_at = now() "

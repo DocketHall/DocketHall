@@ -53,7 +53,7 @@ def _agenda(client, **media):
     return agenda_id
 
 def _patch(client, agenda_id, **fields):
-    return client.patch(f"/api/agendas/{agenda_id}", json=fields)
+    return agree(client, "PATCH", f"/api/agendas/{agenda_id}", reason="Emergency meeting", json=fields)
 
 def _finalize(client, agenda_id):
     return _patch(client, agenda_id, status="Finalized Agendas")
