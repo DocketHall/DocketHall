@@ -23,7 +23,6 @@ from ...file_use import remove_unused_files
 from ...told import was_told
 from ...ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
-from ...auth.roles import has_permission
 from ...db import pool
 from ...field_errors import field_error
 from ...money import format_cents, read_cents
@@ -32,7 +31,7 @@ from ...registry import find_offer
 from ...rows import Conn, Row
 from . import queries
 from .case_status import CLOSED, Changes, reopening_note, reopens, status_changes
-from .case_view import load_staff_case
+from .case_view import load_staff_case, may_handle_file
 from .city_code import section_exists
 from .messages import complaint_link
 from .models import ComplaintPatchIn
@@ -253,7 +252,7 @@ def edit_complaint(
             f"Updated complaint {row['complaint_number']}" + (f": {note}" if note else ""),
             conn=conn,
         )
-        result = load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
+        result = load_staff_case(conn, complaint_id, user, row=row)
         told = tell_of_status(conn, row) if status_changed else ""
     return {**result, "told": told}
 
@@ -265,7 +264,7 @@ def delete_case(complaint_id: int, user: dict) -> str:
         if number is None:
             raise HTTPException(status_code=404, detail="Complaint not found")
         files = queries.lock_files(conn, complaint_id)
-        if any(f["is_confidential"] or f["pending_review"] for f in files) and not has_permission(user, "complaints.view_private"):
+        if not all(may_handle_file(f, user) for f in files):
             raise HTTPException(
                 status_code=403,
                 detail="This complaint has confidential attachments, or some nobody has reviewed. Ask someone who may view confidential complainant data to delete it.",

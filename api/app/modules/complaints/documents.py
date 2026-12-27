@@ -52,7 +52,7 @@ from ...storage import (
 from ...tenancy import tenant_object_key
 from . import queries
 from .answers import FiledComplaintOut, PublicComplaintOut
-from .case_view import fetch_activity, fetch_docs, load_staff_case, serialize_private, serialize_public
+from .case_view import fetch_activity, fetch_docs, load_staff_case, may_handle_file, serialize_private, serialize_public
 from .filing import hash_upload_token
 from .numbers import CASE_NUMBERS
 from .schema import _SAFE_FILENAME_RE, VALID_DOC_CATEGORIES
@@ -130,8 +130,8 @@ def _as_others_see_it(row: Row, docs: list[dict], activity: list[dict], is_owner
 def _case_for(conn: Conn, complaint_id: int, sender: Sender) -> dict:
     user, is_owner = sender.user, sender.is_owner
     private = bool(user and has_permission(user, "complaints.view_private"))
-    if sender.is_staff:
-        return load_staff_case(conn, complaint_id, private)
+    if user and sender.is_staff:
+        return load_staff_case(conn, complaint_id, user)
     row = require_row(queries.case_row(conn, complaint_id))
     docs = fetch_docs(
         conn, complaint_id, include_confidential=private, include_pending=private or is_owner,
@@ -238,15 +238,14 @@ def _check_reader(doc: Row, user: dict | None, complaint_number: str, request: R
             raise HTTPException(status_code=403, detail="Complaint number or authorization required")
         if doc["pending_review"]:
             raise HTTPException(status_code=404, detail="Document not found")
-    if doc["is_confidential"] and not (private or (is_owner and user and doc["uploaded_by"] == user["username"])):
-        raise HTTPException(status_code=403, detail=_NEEDS_PRIVATE)
-    if doc["pending_review"] and not (private or is_owner):
+    waits_for_review_of_own_case = is_owner and doc["pending_review"] and not doc["is_confidential"]
+    hidden = doc["is_confidential"] or doc["pending_review"]
+    if hidden and not (waits_for_review_of_own_case or (user and may_handle_file(doc, user))):
         raise HTTPException(status_code=403, detail=_NEEDS_PRIVATE)
 
 
 def _require_may_handle(doc: Row, user: dict) -> None:
-    """Refuse staff who may not see who complained. What a resident sent can tell them, until someone has reviewed it."""
-    if (doc["is_confidential"] or doc["pending_review"]) and not has_permission(user, "complaints.view_private"):
+    if not may_handle_file(doc, user):
         raise HTTPException(status_code=403, detail=_NEEDS_PRIVATE)
 
 
@@ -302,7 +301,7 @@ def set_visibility(complaint_id: int, doc_id: int, is_confidential: bool, user: 
                 f"Marked '{doc['filename']}' {'confidential' if is_confidential else 'public'}",
                 conn=conn,
             )
-        return load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
+        return load_staff_case(conn, complaint_id, user)
 
 
 def delete_document(complaint_id: int, doc_id: int, user: dict) -> dict:
@@ -318,6 +317,6 @@ def delete_document(complaint_id: int, doc_id: int, user: dict) -> dict:
             f"Deleted document '{doc['filename']}'",
             conn=conn,
         )
-        case = load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
+        case = load_staff_case(conn, complaint_id, user)
     remove_unused_files([doc["object_key"]])
     return case

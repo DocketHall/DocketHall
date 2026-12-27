@@ -246,15 +246,17 @@ def document_rows(
         query += "AND (is_confidential = FALSE OR (%s <> '' AND uploaded_by = %s)) "
         params += [own_uploader, own_uploader]
     if not include_pending:
-        query += "AND pending_review = FALSE "
+        query += "AND (pending_review = FALSE OR (%s <> '' AND uploaded_by = %s)) "
+        params += [own_uploader, own_uploader]
     return conn.execute(query + "ORDER BY id ASC", params).fetchall()
 
 
-def count_restricted_documents(conn: Conn, complaint_ids: list[int]) -> dict[int, int]:
+def count_restricted_documents(conn: Conn, complaint_ids: list[int], own_uploader: str) -> dict[int, int]:
+    """How many files on each case are hidden from staff who may not see who complained, and did not add them."""
     rows = conn.execute(
         "SELECT complaint_id, COUNT(*) AS n FROM complaint_documents "
-        "WHERE complaint_id = ANY(%s) AND (is_confidential OR pending_review) GROUP BY complaint_id",
-        (complaint_ids,),
+        "WHERE complaint_id = ANY(%s) AND (is_confidential OR pending_review) AND uploaded_by <> %s GROUP BY complaint_id",
+        (complaint_ids, own_uploader),
     ).fetchall()
     return {r["complaint_id"]: r["n"] for r in rows}
 
@@ -291,7 +293,7 @@ def document_to_download(conn: Conn, doc_id: int) -> Row | None:
 
 def lock_document(conn: Conn, complaint_id: int, doc_id: int) -> Row | None:
     return conn.execute(
-        "SELECT is_confidential, filename, object_key, pending_review FROM complaint_documents "
+        "SELECT is_confidential, filename, object_key, pending_review, uploaded_by FROM complaint_documents "
         "WHERE id = %s AND complaint_id = %s FOR UPDATE",
         (doc_id, complaint_id),
     ).fetchone()
@@ -309,7 +311,7 @@ def delete_document(conn: Conn, doc_id: int) -> None:
 
 def lock_files(conn: Conn, complaint_id: int) -> list[Row]:
     return conn.execute(
-        "SELECT object_key, is_confidential, pending_review FROM complaint_documents WHERE complaint_id = %s FOR UPDATE", (complaint_id,)
+        "SELECT object_key, is_confidential, pending_review, uploaded_by FROM complaint_documents WHERE complaint_id = %s FOR UPDATE", (complaint_id,)
     ).fetchall()
 
 

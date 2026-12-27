@@ -25,7 +25,6 @@ from ...dates import in_words, long_date, parse_date
 from ...told import who_is_told
 from ...ask_first import ask_first
 from ...audit import record_audit
-from ...auth.roles import has_permission
 from ...civic_time import city_now, city_timezone, city_today
 from ...db import pool
 from ...field_errors import REQUIRED, field_error
@@ -164,7 +163,7 @@ def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict) -> di
                 f"Issued Notice of Violation by {official} (deadline {deadline})",
                 conn=conn,
             )
-            case = load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
+            case = load_staff_case(conn, complaint_id, user, row=row)
             send_notification_email(
                 "complaints_escalated",
                 f"[DocketHall] Notice of Violation Issued: {case['complaint_number']}",

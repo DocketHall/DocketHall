@@ -251,7 +251,7 @@ def test_hidden_files_are_counted_for_the_asked_cases_only(anon_client):
     for c in (asked, asked, other):
         assert _upload(anon_client, c, token=c["upload_token"]).status_code == 200
     with pool.connection() as conn:
-        assert count_restricted_documents(conn, [asked["id"]]) == {asked["id"]: 2}
+        assert count_restricted_documents(conn, [asked["id"]], "clerk") == {asked["id"]: 2}
 
 
 def test_staff_can_mark_a_pending_file_confidential_or_delete_it(admin_client, anon_client, staff_client):

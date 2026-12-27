@@ -127,7 +127,7 @@ def post_message(complaint_id: int, body: ComplaintMessageIn, user: dict) -> dic
             case = _resident_case(conn, row, user)
             _tell_staff(conn, row, text, user["username"])
             return case
-        case = load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
+        case = load_staff_case(conn, complaint_id, user, row=row)
         if not internal and user["id"] != row["complainant_user_id"]:
             case["complainant_emailed"] = _tell_complainant(conn, row, text)
         return case
