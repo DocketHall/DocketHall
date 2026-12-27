@@ -44,6 +44,12 @@ def use_confirmations(confirmed: list[tuple[int, str]]) -> None:
                 )
 
 
+def release_confirmation(jti: str) -> None:
+    """Nothing was done with this confirmation, so it can be used again."""
+    with pool.connection() as conn:
+        conn.execute("DELETE FROM ai_consumed_confirm_tokens WHERE jti = %s", (jti,))
+
+
 def _lock_settings(conn: Conn) -> None:
     conn.execute("SELECT pg_advisory_xact_lock(%s)", (AdvisoryLock.AI_CONFIG_WRITE,))
     lock_providers(conn, "gemini_ai", "meta_ai")

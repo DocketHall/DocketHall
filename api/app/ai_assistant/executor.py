@@ -19,6 +19,7 @@ from __future__ import annotations
 from fastapi import HTTPException
 
 from .. import audit
+from ..ask_first import AskFirst
 from ..db import pool
 from ..field_errors import error_text
 from ..rows import Conn
@@ -92,6 +93,8 @@ def execute_tool(name: str, args: dict, user: dict) -> tuple[dict, dict | None]:
         return found[1].action(args, user)
     try:
         return _execute_in_transaction(name, args, user)
+    except AskFirst:
+        raise
     except HTTPException as exc:
         return {"ok": False, "error": error_text(exc)}, None
 

@@ -25,6 +25,7 @@ from psycopg import sql
 from pydantic import BaseModel, ValidationError
 
 from .dates import date_text
+from .ask_first import AskFirst
 from .audit import record_audit
 from .auth.roles import has_permission
 from .db import pool
@@ -206,6 +207,8 @@ def rest_action(name: str, work: ToolAction) -> ToolAction:
     def run(args: dict, user: dict) -> ToolResult:
         try:
             result, card = work(args, user)
+        except AskFirst:
+            raise  # not refused: the person who confirms the action answers the question
         except HTTPException as exc:
             return {"ok": False, "error": error_text(exc)}, None
         except ValidationError as exc:

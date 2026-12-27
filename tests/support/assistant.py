@@ -74,8 +74,12 @@ def act(tool, args, user):
 def run(tool, /, user=ADMIN, **args):
     """What the model is told after the tool ran."""
     from app import ai_assistant
+    from app.ask_first import AskFirst
 
-    return ai_assistant.execute_tool(tool, args, user)[0]
+    try:
+        return ai_assistant.execute_tool(tool, args, user)[0]
+    except AskFirst as question:
+        return {"ok": False, "error": question.detail, "question": question.question}
 
 
 def done(tool, /, user=ADMIN, **args):
