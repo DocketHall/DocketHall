@@ -85,7 +85,8 @@ def test_a_report_on_screen_says_when_permits_are_left_out(admin_client, kind):
     cut = ok(admin_client.get(url))
     assert (len(cut["rows"]), cut["cut_short"]) == (10_000, True)
     # Exactly as many as fit is a complete report.
-    sql("DELETE FROM permits WHERE id IN (SELECT id FROM permits ORDER BY id DESC OFFSET 10000)")
+    # Compared with one id: with IN, PostgreSQL may run the inner query again for each permit, which takes minutes.
+    sql("DELETE FROM permits WHERE id <= (SELECT id FROM permits ORDER BY id DESC OFFSET 10000 LIMIT 1)")
     whole = ok(admin_client.get(url))
     assert (len(whole["rows"]), whole["cut_short"]) == (10_000, False)
     res = admin_client.get(url.replace(f"{kind}?", f"{kind}.csv?"))
