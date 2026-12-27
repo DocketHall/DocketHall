@@ -34,10 +34,23 @@ const CONSEQUENCE: Record<string, string> = {
   declined: 'The request will not hold the date.',
 };
 
+type Patch = ReturnType<typeof useReservationActions>['patchReservation'];
+
+/** Back to the status it had before it was declined or cancelled. */
+function restoring(r: Reservation, patchReservation: Patch) {
+  const [as, now] = r.approved_before_end ? ['Approved', 'approved'] : ['Pending', 'waiting for review'];
+  return {
+    label: `Restore as ${as}`,
+    ariaLabel: `Restore reservation ${r.reservation_number}`,
+    hidden: r.status !== 'cancelled' && r.status !== 'declined',
+    onClick: () => patchReservation(r, { status: 'restored' }, `${r.reservation_number} is ${now} again`),
+  };
+}
+
 export default function ReservationRow({ r, busyResId, patchReservation, setEditingRes, loadAll }: {
   r: Reservation;
   busyResId: number | null;
-  patchReservation: ReturnType<typeof useReservationActions>['patchReservation'];
+  patchReservation: Patch;
   setEditingRes: (editing: EditingReservation) => void;
   loadAll: () => Promise<void>;
 }) {
@@ -142,16 +155,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
                 disabled: busyResId === r.id,
                 onClick: () => decide('declined', 'Decline'),
               },
-              {
-                label: r.approved_before_end ? 'Restore as Approved' : 'Restore as Pending',
-                ariaLabel: `Restore reservation ${r.reservation_number}`,
-                hidden: r.status !== 'cancelled' && r.status !== 'declined',
-                disabled: busyResId === r.id,
-                onClick: () => patchReservation(
-                  r, { status: 'restored' },
-                  `${r.reservation_number} is ${r.approved_before_end ? 'approved' : 'waiting for review'} again`,
-                ),
-              },
+              { ...restoring(r, patchReservation), disabled: busyResId === r.id },
               {
                 label: 'Edit Notes & Fee',
                 onClick: () => setEditingRes({

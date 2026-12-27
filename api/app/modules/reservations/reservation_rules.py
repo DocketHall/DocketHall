@@ -122,7 +122,7 @@ def _city_conflict(
 
 def require_slot_available(
     conn: Conn, facility_id: int, facility_name: str, ev_date: date, rental_mode: str, start_time: str, end_time: str, email: str, phone: str,
-    *, client_key: str = "", known: bool = False,
+    *, client_key: str = "", known: bool = False, staff: bool = False,
 ) -> None:
     """Raise unless a new request may wait for review. Lock the facility row first. Only verified requests use up capacity.
 
@@ -140,7 +140,7 @@ def require_slot_available(
                 detail="Many facility requests from your internet connection are already waiting. Please try again later or contact city hall.",
             )
     conflict = find_reservation_conflict(
-        conn, facility_id, ev_date, rental_mode, start_time, end_time, include_pending=True, include_number=False
+        conn, facility_id, ev_date, rental_mode, start_time, end_time, include_pending=True, include_number=staff
     )
     if conflict:
         raise HTTPException(status_code=409, detail=f"{facility_name} {conflict[1]}")

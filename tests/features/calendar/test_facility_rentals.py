@@ -22,6 +22,7 @@ from datetime import date, datetime, timedelta
 import pytest
 
 from app.dates import in_words
+from tests.support.assistant import done
 from tests.support.outbox import mail_settings
 from tests.support.payments import make_reservation, ok, sql
 from tests.support.permits import sign_up
@@ -220,6 +221,16 @@ def test_a_request_is_not_confirmed_once_the_facility_closes(admin_client, anon_
     res = anon_client.post(path)
     assert res.status_code == 409
     assert "Request Not Sent" in res.text and "Hall is no longer available on that date." in res.text
+
+
+def test_a_request_entered_through_the_assistant_is_announced_like_any_other(hall, mail):
+    """It used to be saved without telling the office or the person."""
+    made = done("create_facility_reservation", facility_name="Hall", event_date=day(), requester_name="Pat", requester_email="pat@example.com")
+    assert {(to, subject) for to, subject, _ in mail()} == {
+        ("office@example.com", f"[DocketHall] New Facility Reservation Request {made['reservation_number']}: Hall"),
+        ("pat@example.com", f"[DocketHall] Reservation Request Received: {made['reservation_number']}"),
+    }
+    assert sql("SELECT contact_verified FROM facility_reservations") == (True,)
 
 
 def test_the_office_is_told_when_nobody_checked_the_contact(anon_client, hall, mail):

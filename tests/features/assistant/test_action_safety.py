@@ -403,7 +403,7 @@ def test_paid_bill_cannot_be_changed(run):
 def test_reservation_decision_uses_the_calendar_rules(run):
     name = f"Shelter {uuid.uuid4().hex[:8]}"
     run("create_facility", name=name)
-    made = run("create_facility_reservation", facility_name=name, event_date="2027-07-04", requester_name="Pat")
+    made = run("create_facility_reservation", facility_name=name, event_date="2027-07-04", requester_name="Pat", requester_phone="555-0100")
     listed = run("list_facility_reservations", query=name)["reservations"]
     assert [r["id"] for r in listed] == [made["reservation_id"]]
     assert run("decide_facility_reservation", reservation_id=made["reservation_id"], status="denied")["status"] == "declined"
