@@ -422,12 +422,10 @@ def get_permit_or_404(conn: Conn, permit_id: int, include_internal: bool = True)
     return hydrate_permits(conn, [row], include_internal=include_internal)[0]
 
 
-def check_permit_access(permit: dict, user: dict) -> None:
-    if has_permission(user, "permits.manage"):
-        return
-    if permit["applicant_user_id"] == user["id"]:
-        return
-    raise HTTPException(status_code=403, detail="Access denied")
+def check_permit_access(permit: dict | Row, user: dict, refusal: str = "Access denied") -> None:
+    """Refuse, in these words, everybody but the applicant and the staff who handle permits."""
+    if permit["applicant_user_id"] != user["id"] and not has_permission(user, "permits.manage"):
+        raise HTTPException(status_code=403, detail=refusal)
 
 
 def link_counter_applications(conn: Conn, *, permit_id: int | None = None, user_id: int | None = None) -> None:

@@ -79,8 +79,7 @@ def add_permit_link(
         ).fetchone()
         if not other:
             raise HTTPException(status_code=404, detail="Related permit not found")
-        if not is_mgr and other["applicant_user_id"] != user["id"]:
-            raise HTTPException(status_code=403, detail="Cannot link to another applicant's permit")
+        check_permit_access(other, user, "Cannot link to another applicant's permit")
         if body.relationship == "enabled_by":
             src_id, tgt_id, ltype = body.related_permit_id, permit_id, "enables"
         elif body.relationship == "enables":
@@ -136,8 +135,8 @@ def delete_permit_link(
                 "SELECT applicant_user_id FROM permits WHERE id = %s",
                 (other_id,),
             ).fetchone()
-            if not other or other["applicant_user_id"] != user["id"]:
-                raise HTTPException(status_code=403, detail="Cannot remove a link to another applicant's permit")
+            if other:
+                check_permit_access(other, user, "Cannot remove a link to another applicant's permit")
         conn.execute("DELETE FROM permit_links WHERE id = %s", (link_id,))
         conn.execute(
             "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "

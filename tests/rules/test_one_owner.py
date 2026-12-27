@@ -158,3 +158,12 @@ def test_a_lookup_by_number_slows_down_guessing():
                     unguarded.append(f"\n  {name}:{node.name}")
     assert lookups == 6, "Try the new lookup in tests/platform/test_lookup_limits.py too"
     assert not unguarded, f"Find the record through a NumberGuard:{''.join(unguarded)}"
+
+
+def test_one_function_decides_who_may_open_a_permit():
+    """A comparison in SQL, such as the condition for My Permits, is not found by this."""
+    found = [f"\n  {name}:{node.lineno}" for name, tree in _trees().items() for node in ast.walk(tree)
+             if isinstance(node, ast.Compare) and name != "modules/permits/loading.py"
+             and "applicant_user_id" in ast.unparse(node) and "user['id']" in ast.unparse(node)]
+    # The receipt says how to follow a permit online when staff entered it for somebody else.
+    assert len(found) == 1 and "applications.py" in found[0], f"Use loading.check_permit_access:{''.join(found)}"

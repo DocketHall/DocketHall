@@ -18,13 +18,13 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
-from ...auth.roles import has_permission
 from ...money import parse_fee_cents
 from ...payable import UNDERPAID, Charge, PayableItem, PayableKind
 from ...registry import is_module_enabled
 from ...rows import Conn
 from . import status_changes
 from .fees import compute_permit_ledger_cents
+from .loading import check_permit_access
 from .notices import resolve_applicant_email
 from .schema import UNCREDITED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
 
@@ -168,8 +168,7 @@ def _permit_charge(conn: Conn, item_id: int, _reference_number: str, user: dict 
     ).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Permit not found")
-    if row["applicant_user_id"] != user["id"] and not has_permission(user, "permits.manage"):
-        raise HTTPException(status_code=403, detail="Access denied")
+    check_permit_access(row, user)
     _refuse_unpayable_permit(row["payment_status"], row["status"])
     cents = permit_balance_cents(conn, item_id, row["fee_amount"])
     if cents <= 0:

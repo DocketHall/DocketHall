@@ -17,6 +17,7 @@ A rule is written once, on the server where that is possible, and everything els
 | Whether residents may see a record now | `PUBLIC_RECORDS` in `api/app/modules/records/queries.py` |
 | What a thing and an action are called in the audit log | `tests/rules/audit_names.txt`; names of older entries in `api/app/audit_names.py` |
 | How many wrong numbers a visitor may try | `api/app/lookup_guard.py` |
+| Who may open a permit | `check_permit_access` in `api/app/modules/permits/loading.py` |
 | Reading an uploaded spreadsheet: encoding, headings, extra columns, limits | `read_csv_upload` in `api/app/csv_utils.py` |
 | Whether a stored file is still used, before it is deleted | `api/app/file_use.py`, from the columns modules list in `Files.stored` |
 

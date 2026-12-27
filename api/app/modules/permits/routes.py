@@ -31,7 +31,7 @@ from ...mail import send_direct_email
 from ...registry import require_public_card_enabled
 from . import queries
 from .documents import document_category
-from .loading import _PERMIT_COLS, get_permit_or_404, hydrate_permits
+from .loading import _PERMIT_COLS, check_permit_access, get_permit_or_404, hydrate_permits
 from .notices import resolve_applicant_email
 from .fees import permit_payment_received
 from .workflow import clear_answered_request, maybe_trigger_as_built_pending, require_as_built_approver
@@ -305,8 +305,10 @@ def delete_permit(permit_id: int, user: dict = Depends(require_permission("permi
                 "Set its status to Withdrawn or Closed instead of deleting it.",
             )
         if not is_mgr:
-            if cur_row["applicant_user_id"] != user["id"] or cur_row["status"] != "draft":
-                raise HTTPException(status_code=403, detail="You can only delete your own draft permits")
+            not_theirs = "You can only delete your own draft permits"
+            check_permit_access(cur_row, user, not_theirs)
+            if cur_row["status"] != "draft":
+                raise HTTPException(status_code=403, detail=not_theirs)
             if permit_payment_received(conn, permit_id):
                 raise HTTPException(status_code=409, detail="A payment is recorded on this application. Contact the city to cancel it.")
         keys = [

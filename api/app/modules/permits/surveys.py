@@ -46,6 +46,17 @@ MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 router = APIRouter()
 
+# Whether an applicant (the parameter) may see a survey (ps) of a parcel (pp): it came with their own permit, or the
+# city confirmed that a permit of theirs is for this parcel.
+_THEIR_SURVEY = (
+    "EXISTS (SELECT 1 FROM permits up WHERE up.applicant_user_id = %s "
+    "AND (up.id = ps.permit_id "
+    "OR (up.parcel_verified_by <> '' AND up.status IN ('approved', 'issued', 'closed') AND ("
+    "(pp.parcel_id <> '' AND LOWER(up.parcel_id) = LOWER(pp.parcel_id)) "
+    "OR (pp.address <> '' AND LOWER(up.property_address) = LOWER(pp.address))))))"
+)
+
+
 def find_or_create_parcel_for_permit(conn: Conn, permit: dict, *, allow_create: bool = False) -> int | None:
     pid_str = (permit.get("parcel_id") or "").strip()
     addr_str = (permit.get("property_address") or "").strip()
@@ -136,23 +147,14 @@ def lookup_property_surveys(
         if addr:
             clauses.append("LOWER(pp.address) = LOWER(%s)")
             params.append(addr)
-        owner_filter = ""
-        if not is_mgr:
-            owner_filter = (
-                " AND EXISTS (SELECT 1 FROM permits up WHERE up.applicant_user_id = %s "
-                "AND (up.id = ps.permit_id "
-                "OR (up.parcel_verified_by <> '' AND up.status IN ('approved', 'issued', 'closed') AND ("
-                "(pp.parcel_id <> '' AND LOWER(up.parcel_id) = LOWER(pp.parcel_id)) "
-                "OR (pp.address <> '' AND LOWER(up.property_address) = LOWER(pp.address))))))"
-            )
-            params.append(user["id"])
+        params += [is_mgr, user["id"]]
         rows = conn.execute(
             "SELECT ps.id, ps.survey_type, ps.survey_date, ps.surveyor_name, ps.filename, "
             "       ps.created_at, p.permit_number "
             "FROM property_surveys ps "
             "JOIN permit_parcels pp ON pp.id = ps.property_id "
             "LEFT JOIN permits p ON p.id = ps.permit_id "
-            f"WHERE ({' OR '.join(clauses)}){owner_filter} "
+            f"WHERE ({' OR '.join(clauses)}) AND (%s OR {_THEIR_SURVEY}) "
             f"ORDER BY COALESCE(ps.survey_date, (ps.created_at AT TIME ZONE {CITY_TIMEZONE_SQL})::date) DESC, ps.id DESC",
             params,
         ).fetchall()
@@ -253,25 +255,14 @@ def download_property_survey(
 ):
     with pool.connection() as conn:
         row = conn.execute(
-            "SELECT filename, content_type, object_key, property_id, permit_id FROM property_surveys WHERE id = %s",
-            (survey_id,),
+            f"SELECT ps.filename, ps.content_type, ps.object_key, {_THEIR_SURVEY} AS is_theirs "
+            "FROM property_surveys ps JOIN permit_parcels pp ON pp.id = ps.property_id WHERE ps.id = %s",
+            (user["id"], survey_id),
         ).fetchone()
         if not row or not row["object_key"]:
             raise HTTPException(status_code=404, detail="Survey file not found")
-        if not has_permission(user, "permits.manage"):
-            owns = conn.execute(
-                "SELECT 1 FROM permits p "
-                "JOIN permit_parcels pp ON pp.id = %s "
-                "WHERE p.applicant_user_id = %s "
-                "  AND (p.id = %s "
-                "    OR (p.parcel_verified_by <> '' AND p.status IN ('approved', 'issued', 'closed') AND ("
-                "      (pp.parcel_id <> '' AND LOWER(p.parcel_id) = LOWER(pp.parcel_id)) "
-                "      OR (pp.address <> '' AND LOWER(p.property_address) = LOWER(pp.address))))) "
-                "LIMIT 1",
-                (row["property_id"], user["id"], row["permit_id"]),
-            ).fetchone()
-            if not owns:
-                raise HTTPException(status_code=403, detail="Access denied")
+        if not row["is_theirs"] and not has_permission(user, "permits.manage"):
+            raise HTTPException(status_code=403, detail="Access denied")
     return send_private_file(
         row["object_key"], row["filename"], row["content_type"], unnamed="survey.pdf", missing="Survey file not found in storage",
     )

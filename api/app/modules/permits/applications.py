@@ -33,7 +33,7 @@ from ...field_errors import field_error
 from ...mail import send_direct_email, send_notification_email
 from . import application_queries as queries
 from .sold_permits import refuse_if_sold_by_module
-from .loading import get_permit_or_404, link_counter_applications
+from .loading import check_permit_access, get_permit_or_404, link_counter_applications
 from .notices import applicant_notice_allowed, build_payment_context, received_text, resolve_applicant_email
 from .fees import remove_quoted_fee_entry, sync_permit_fee_totals, quoted_fee_for_submission
 from .value_fees import SURCHARGE_DESCRIPTION, VALUATION_MODE, charge_by_value, surcharge_by_value
@@ -252,22 +252,21 @@ def _refuse_over_limit(conn: Conn, user_id: int, *, is_draft: bool) -> None:
         raise HTTPException(status_code=429, detail=f"Maximum number of active permits reached ({_MAX_ACTIVE_PERMITS_PER_USER})")
 
 
-def _linkable_permit(conn: Conn, permit_id: int, user: dict, is_mgr: bool) -> Row:
+def _linkable_permit(conn: Conn, permit_id: int, user: dict) -> Row:
     """The permit an application names. Applicants can only name their own."""
     row = queries.owner_and_project(conn, permit_id)
     if not row:
         raise HTTPException(status_code=400, detail="Linked permit not found")
-    if not is_mgr and row["applicant_user_id"] != user["id"]:
-        raise HTTPException(status_code=403, detail="Cannot link to another applicant's permit")
+    check_permit_access(row, user, "Cannot link to another applicant's permit")
     return row
 
 
-def _project_name(conn: Conn, body: PermitCreateIn, user: dict, is_mgr: bool) -> str:
+def _project_name(conn: Conn, body: PermitCreateIn, user: dict) -> str:
     """The name typed, or that of the first linked permit that has one. Checks both links."""
     name = body.project_name.strip()
     for linked_id in (body.prerequisite_permit_id, body.related_permit_id):
         if linked_id is not None:
-            linked = _linkable_permit(conn, linked_id, user, is_mgr)
+            linked = _linkable_permit(conn, linked_id, user)
             name = name or linked["project_name"] or ""
     return name
 
@@ -291,7 +290,7 @@ def _check_application(conn: Conn, body: PermitCreateIn, user: dict, is_mgr: boo
     # Staff may still record who is doing the work: issuing the permit has its own check.
     if not body.save_as_draft and not is_mgr:
         refuse_expired_insurance(conn, contractor[0])
-    return _Checked(ptype, use, contractor, _project_name(conn, body, user, is_mgr), custom_data)
+    return _Checked(ptype, use, contractor, _project_name(conn, body, user), custom_data)
 
 
 def _save_application(conn: Conn, body: PermitCreateIn, checked: _Checked, user: dict, is_mgr: bool) -> tuple[int, str]:
@@ -416,18 +415,17 @@ def record_application_corrections(conn: Conn, before: dict, after: dict, userna
         queries.forget_parcel_check(conn, after["id"])
 
 
-def change_draft_prerequisite(conn: Conn, permit_id: int, new_id: int | None, user: dict, is_mgr: bool) -> None:
+def change_draft_prerequisite(conn: Conn, permit_id: int, new_id: int | None, user: dict) -> None:
     """Replace the draft's first prerequisite, the one its form shows. Applicants cannot replace a link to someone else's permit."""
     if new_id == permit_id:
         raise HTTPException(status_code=400, detail="A permit cannot be its own prerequisite")
     if new_id is not None:
-        _linkable_permit(conn, new_id, user, is_mgr)
+        _linkable_permit(conn, new_id, user)
     first = queries.first_prerequisite(conn, permit_id)
     if first and first["source_permit_id"] == new_id:
         return
     if first:
-        if not is_mgr and first["applicant_user_id"] != user["id"]:
-            raise HTTPException(status_code=403, detail="The city chose this prerequisite permit. Contact the city to change it.")
+        check_permit_access(first, user, "The city chose this prerequisite permit. Contact the city to change it.")
         queries.delete_link(conn, first["id"])
     if new_id is not None:
         queries.link_permits(conn, new_id, permit_id, "enables")

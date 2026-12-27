@@ -26,7 +26,7 @@ from ...auth.sessions import require_permission
 from ...db import pool
 from ...rows import Conn, Row
 from .sold_permits import refuse_if_sold_by_module
-from .loading import get_permit_or_404
+from .loading import check_permit_access, get_permit_or_404
 from .notices import build_payment_context, notify_permit_staff, resolve_applicant_email
 from .fees import permit_payment_received
 from .value_fees import recharge_after_value_change
@@ -65,8 +65,7 @@ def _lock_editable_draft(conn: Conn, permit_id: int, user: dict) -> dict:
     if not locked:
         raise HTTPException(status_code=404, detail="Permit not found")
     cur = get_permit_or_404(conn, permit_id)
-    if not has_permission(user, "permits.manage") and cur.get("applicant_user_id") != user["id"]:
-        raise HTTPException(status_code=403, detail="You can only edit your own draft permits")
+    check_permit_access(cur, user, "You can only edit your own draft permits")
     if cur["status"] not in ("draft", "needs_info"):
         raise HTTPException(status_code=400, detail="Only drafts and applications the city has asked you to change can be edited")
     return cur
@@ -214,7 +213,7 @@ def update_draft_permit(
         if "prerequisite_permit_id" in body.model_fields_set:
             if correcting:
                 raise HTTPException(status_code=409, detail="The prerequisite permit cannot be changed after submission. Contact the city to correct it.")
-            change_draft_prerequisite(conn, permit_id, body.prerequisite_permit_id, user, is_mgr)
+            change_draft_prerequisite(conn, permit_id, body.prerequisite_permit_id, user)
         if correcting:
             changed_to = get_permit_or_404(conn, permit_id).get("contractor_id")
             # One already on the application stays: only naming another is checked here.
@@ -242,8 +241,7 @@ def resubmit_corrected_permit(
             raise HTTPException(status_code=404, detail="Permit not found")
         cur = get_permit_or_404(conn, permit_id)
         is_mgr = has_permission(user, "permits.manage")
-        if not is_mgr and cur.get("applicant_user_id") != user["id"]:
-            raise HTTPException(status_code=403, detail="You can only send back your own applications")
+        check_permit_access(cur, user, "You can only send back your own applications")
         if cur["status"] != "needs_info":
             raise HTTPException(status_code=400, detail="The city has not asked for changes to this application")
         t_row = conn.execute(
@@ -281,8 +279,7 @@ def submit_draft_permit(
             raise HTTPException(status_code=404, detail="Permit not found")
         cur = get_permit_or_404(conn, permit_id)
         is_mgr = has_permission(user, "permits.manage")
-        if not is_mgr and cur.get("applicant_user_id") != user["id"]:
-            raise HTTPException(status_code=403, detail="You can only submit your own draft permits")
+        check_permit_access(cur, user, "You can only submit your own draft permits")
         if cur["status"] != "draft":
             raise HTTPException(status_code=400, detail="Only draft permits can be submitted")
 
