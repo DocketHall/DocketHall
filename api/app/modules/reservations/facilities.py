@@ -26,7 +26,7 @@ from ...ask_first import ask_to_delete
 from ...civic_time import city_today
 from ...db import pool
 from ...field_errors import field_error
-from ...money import require_fee, require_plain_amount
+from ...money import require_plain_amount
 from ...rows import Row
 from . import queries
 from .models import FacilityIn, FacilityPatch
@@ -40,7 +40,7 @@ def require_capacity(typed: str, field: str) -> None:
 
 
 _CHECKS = {
-    "daily_fee": require_fee, "hourly_fee": require_plain_amount, "deposit_amount": require_plain_amount,
+    "daily_fee": require_plain_amount, "hourly_fee": require_plain_amount, "deposit_amount": require_plain_amount,
     "capacity": require_capacity,
 }
 

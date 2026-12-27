@@ -113,7 +113,8 @@ function scoreUse(use: PermitUse, typeName: string, typed: string[]) {
 /** The uses that fit a typed description, the best first; of two that fit as well, the more general one. */
 export function findUses(q: string, catalog: Catalog) {
   const text = q.toLowerCase();
-  const typed = wordsOf(text.replace(WHERE, ' '));
+  // How long or high it is chooses between two names. It says nothing about what the work is.
+  const typed = wordsOf(text.replace(WHERE, ' ').replace(new RegExp(FEET, 'g'), ' '));
   const height = heightOf(text);
   return (catalog.uses || [])
     .map((use) => {

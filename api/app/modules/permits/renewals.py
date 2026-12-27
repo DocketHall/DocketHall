@@ -47,7 +47,7 @@ from .loading import check_permit_access, get_permit_or_404, load_settings
 from . import applications
 from .application_queries import active_type, active_use
 from .applications import validate_submission_fields
-from .renewal_bills import bill_for_renewal, license_bill_reference
+from .renewal_bills import bill_for_renewal, contractor_bill_start, license_bill_reference, program_bill_start
 from .schema import FAILED_RENEWAL_STATUSES, FINISHED_PERMIT_STATUSES, RENEWABLE_PERMIT_STATUSES
 from .value_fees import catalog_price
 from .reviewers import send_review_request_email
@@ -289,7 +289,7 @@ def _collect_upcoming_renewals(conn: Conn, days_ahead: int = 60) -> list[dict]:
             "category_label": f"{r['program_type']} Inspection",
             "source_id": r["id"],
             "reference": f"COMP-{r['id']}",
-            "bill_reference": f"REN-COMP-{r['id']}-{yr}",
+            "bill_reference": f"{program_bill_start(r['id'])}{yr}",
             "bill_type": "misc",
             "entity_name": r["local_agent_name"] or r["owner_name"] or "Property Owner",
             "email": (r["local_agent_email"] or "").strip(),
@@ -316,7 +316,7 @@ def _collect_upcoming_renewals(conn: Conn, days_ahead: int = 60) -> list[dict]:
             "category_label": "Contractor Registration",
             "source_id": r["id"],
             "reference": r["license_number"],
-            "bill_reference": f"REN-CTR-{r['id']}-{yr}",
+            "bill_reference": f"{contractor_bill_start(r['id'])}{yr}",
             "bill_type": "license",
             "entity_name": r["business_name"] or r["contact_name"] or "Contractor",
             "email": (r["email"] or "").strip(),

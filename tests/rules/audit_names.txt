@@ -353,6 +353,7 @@ calendar.registration_expire
 calendar.registration_update
 
 [property_surveys]
+permits.survey_deleted
 permits.survey_uploaded
 
 [public_records_requests]

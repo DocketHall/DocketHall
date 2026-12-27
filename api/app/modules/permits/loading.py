@@ -24,11 +24,11 @@ from ...dates import date_text
 from ...auth.roles import has_permission
 from ...rows import Conn, Row
 from ...civic_time import city_today
-from ...money import money_text, parse_fee_cents
+from ...money import parse_fee_cents
 from . import related_records as related
 from .certificate_rule import certificate_state
 from .contractors import contractors_with_insurance
-from .fees import normalize_valuation_brackets, owed_on_fee_line, permit_fee_totals, quoted_fee_cents, payment_text
+from .fees import listed_fee_words, normalize_valuation_brackets, owed_on_fee_line, permit_fee_totals, quoted_fee_cents, payment_text
 from .renewal_bills import fees_on_bills
 from .schema import _DEFAULT_PORTAL_SETTINGS, FINISHED_PERMIT_STATUSES, GRANTED_PERMIT_STATUSES, RENEWABLE_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
 from .visit_rules import closing_issues
@@ -85,6 +85,24 @@ def permit_type_dict(r: Row) -> dict:
     }
 
 
+ITEM_COLUMNS = sql.SQL(
+    "id, permit_type_id, name, description, fee_amount, fee_note, requires_plans, requires_coi, requires_survey, "
+    "gives_occupancy, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents"
+)
+
+
+def catalog_item(row: Row) -> dict:
+    """A permit item as every screen gets it."""
+    return {
+        **{name: row[name] for name in (
+            "id", "permit_type_id", "name", "description", "fee_amount", "fee_note", "sort_order", "gl_account_code",
+            "upfront_fee_cents", "extra_documents", "requires_plans", "requires_coi", "requires_survey", "gives_occupancy", "is_active",
+        )},
+        "fee_text": listed_fee_words(row["fee_amount"], row["fee_note"]),
+        "escrow_cents": int(row["escrow_cents"] or 0),
+    }
+
+
 def load_catalog(conn: Conn, active_only: bool) -> dict:
     where = sql.SQL("WHERE is_active = TRUE ") if active_only else sql.SQL("")
     t_rows = conn.execute(
@@ -98,38 +116,15 @@ def load_catalog(conn: Conn, active_only: bool) -> dict:
     ).fetchall()
     u_rows = conn.execute(
         sql.SQL(
-            "SELECT id, permit_type_id, name, description, fee_amount, "
-            "       requires_plans, requires_coi, requires_survey, gives_occupancy, sort_order, is_active, gl_account_code, "
-            "       upfront_fee_cents, escrow_cents, extra_documents "
-            "FROM permit_uses {}ORDER BY sort_order ASC, name ASC"
-        ).format(where)
+            "SELECT {} FROM permit_uses {}ORDER BY sort_order ASC, name ASC"
+        ).format(ITEM_COLUMNS, where)
     ).fetchall()
     types = [permit_type_dict(r) for r in t_rows]
 
     comes_with_purchase = permit_types_sold_by_modules(conn)
     for t in types:
         t["comes_with_purchase"] = t["id"] in comes_with_purchase
-    uses = [
-        {
-            "id": r["id"],
-            "permit_type_id": r["permit_type_id"],
-            "name": r["name"],
-            "description": r["description"],
-            "fee_amount": r["fee_amount"],
-            "requires_plans": bool(r["requires_plans"]),
-            "requires_coi": bool(r["requires_coi"]),
-            "requires_survey": bool(r["requires_survey"]),
-            "gives_occupancy": bool(r["gives_occupancy"]),
-            "extra_documents": r["extra_documents"],
-            "sort_order": r["sort_order"],
-            "is_active": bool(r["is_active"]),
-            "gl_account_code": r["gl_account_code"] or "",
-            "upfront_fee_cents": r["upfront_fee_cents"],
-            "escrow_cents": int(r["escrow_cents"] or 0),
-        }
-        for r in u_rows
-    ]
-    return {"settings": load_settings(conn), "types": types, "uses": uses}
+    return {"settings": load_settings(conn), "types": types, "uses": [catalog_item(r) for r in u_rows]}
 
 
 def _document_checklist(r: Row, documents: list[dict], wanted: list[dict], insured: set) -> list[dict]:
@@ -170,8 +165,7 @@ def _unassessed_fee(r: Row, f_entries: list[dict], listed_fees: dict[int, str], 
     if any(e["entry_type"] == "fee" for e in f_entries) or quoted_fee_cents(r["fee_amount"]):
         return ""
     listed = listed_fees.get(r["permit_use_id"]) or ""
-    # A description such as "$150 + $100/hr" is shown as the city wrote it: it names no amount to charge.
-    return money_text(listed) if parse_fee_cents(listed) else ""
+    return listed if parse_fee_cents(listed) else ""
 
 
 def _permit_fields(r: Row, include_internal: bool, type_info: dict, today: date) -> dict:
@@ -205,6 +199,7 @@ def _permit_fields(r: Row, include_internal: bool, type_info: dict, today: date)
         "reviewed_by": r["reviewed_by"] if include_internal else "",
         "assigned_to": r["assigned_to"] if include_internal else "",
         "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "submitted_at": r["submitted_at"].isoformat() if r["submitted_at"] else None,
         "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
         "issued_at": r["issued_at"].isoformat() if r["issued_at"] else None,
         "closed_at": r["closed_at"].isoformat() if r["closed_at"] else None,
@@ -406,6 +401,12 @@ def clean_planning_data(raw: dict[str, Any] | None) -> dict[str, Any]:
     return out
 
 
+# When the application was sent in: nothing for a draft. One entered without that step counts from when it was made.
+SUBMITTED_AT = (
+    "CASE WHEN permits.status <> 'draft' THEN COALESCE((SELECT MIN(a.created_at) FROM permit_activity_log a "
+    "WHERE a.permit_id = permits.id AND a.action = 'Submitted'), permits.created_at) END AS submitted_at"
+)
+
 _PERMIT_COLS = (
     "id, permit_number, applicant_user_id, applicant_username, "
     "permit_type_id, permit_use_id, permit_type_name, permit_use_name, "
@@ -416,7 +417,7 @@ _PERMIT_COLS = (
     "assigned_to, created_at, updated_at, issued_at, closed_at, expires_at, "
     "permit_kind, renewed_from_id, project_name, custom_data, planning_data, contractor_id, "
     "as_built_status, as_built_approved_by, as_built_approved_at, parcel_verified_by, "
-    "assessment_final_date, escrow_required_cents, certificate_override_at, revocation_reason, revoked_from_status"
+    "assessment_final_date, escrow_required_cents, certificate_override_at, revocation_reason, revoked_from_status, " + SUBMITTED_AT
 )
 
 

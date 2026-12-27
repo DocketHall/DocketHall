@@ -23,6 +23,7 @@ from datetime import timedelta
 import pytest
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.permits import set_status, sign_up
+from tests.support.questions import agree
 from tests.support.paths import REPO
 
 CASES = json.loads((REPO / "tests/fixtures/permit_queue_filters.json").read_text(encoding="utf-8"))
@@ -116,3 +117,11 @@ def test_only_the_longest_waiting_unassigned_permits_are_listed_past_the_limit(a
     number = a_permit_like({"status": "under_review"}, "")
     permits += sql("UPDATE permits SET updated_at = now() - interval '4 days' WHERE permit_number = %s RETURNING id", number)
     assert listed() == ({f"permit-unassigned-{i}" for i in permits[1:]}, True)
+
+
+def test_a_permit_nobody_was_given_can_be_resolved(api_app):
+    clerk = sign_up(api_app, "non_admin_staff", "permits.manage")
+    a_permit_like({"status": "under_review"}, "")
+    (item,) = [i for i in ok(clerk.get("/api/notifications/pending"))["items"] if i["badge"] == "Nobody Assigned"]
+    ok(agree(clerk, "POST", "/api/notifications/resolve-all", json={"item_keys": [item["key"]]}))
+    assert item["key"] not in [i["key"] for i in ok(clerk.get("/api/notifications/pending"))["items"]]

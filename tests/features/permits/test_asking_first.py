@@ -18,9 +18,9 @@
 import pytest
 
 from tests.support.mail import collect, to
-from tests.support.payments import make_permit, ok, sql
+from tests.support.payments import make_bill, make_permit, ok, sql
 from tests.support.pdf_files import small_pdf
-from tests.support.permits import attach, permit_with_status, set_status
+from tests.support.permits import attach, make_contractor, permit_with_status, set_status
 from tests.support.questions import agree
 
 HOLDER = "holder@example.com"
@@ -321,3 +321,20 @@ def test_renewing_asks_with_the_price_of_today(admin_client, applicant_client):
     assert title == f"Renew permit {license_['permit_number']}?" and "Its listed fee is $75.00." in because
     assert sql("SELECT count(*) FROM permits") == (1,)
     ok(agree(applicant_client, "POST", f"/api/permits/{license_['id']}/renew"), 201)
+
+
+@pytest.mark.parametrize("kind", ["compliance-programs", "contractors"])
+def test_deleting_names_the_renewal_bills_left_to_pay(admin_client, kind):
+    from app.modules.permits.renewal_bills import contractor_bill_start, program_bill_start
+
+    if kind == "contractors":
+        made, start = make_contractor(admin_client), contractor_bill_start
+    else:
+        made, start = ok(admin_client.post(
+            "/api/permits/compliance-programs", json={"property_address": "8 Rental Rd"}), 201), program_bill_start
+    for number, status in ((f"{start(made['id'])}2026", "paid"), (f"{start(made['id'])}2027", "unpaid"), (f"{start(made['id'] + 1)}2027", "unpaid")):
+        bill = make_bill(admin_client, bill_type="license", reference_number=number)
+        sql("UPDATE municipal_bills SET payment_status = %s WHERE id = %s", status, bill["id"])
+    asked = admin_client.delete(f"/api/permits/{kind}/{made['id']}")
+    assert asked.status_code == 409, asked.text
+    assert f"Still to be paid afterwards: {start(made['id'])}2027. Waive" in asked.json()["detail"]

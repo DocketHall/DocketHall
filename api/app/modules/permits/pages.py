@@ -21,7 +21,7 @@ from datetime import date, datetime
 from ...auth.roles import has_permission
 from ...civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL, city_today
 from ...module_parts import AccountPage, DeadlineRule, OpenCase, PerformanceReport
-from ...money import money_text
+from ...money import format_cents
 from ...notification_items import ActionItem, Bell, table_exists
 from ...registry import is_feature_enabled
 from ...rows import Conn, returned_row
@@ -38,6 +38,8 @@ from .notifications import (
     unassigned_review_items,
 )
 from .schema import FINISHED_PERMIT_STATUSES, UNDECIDED_PERMIT_STATUSES
+from .fees import listed_fee_words
+from .value_fees import catalog_price
 from .whose_permit import OWN_ADDRESS_SQL, link_counter_applications
 from .links import staff_permit_link
 
@@ -46,17 +48,21 @@ def search(conn: Conn, words: str) -> list[dict]:
     """Permit types and uses open for application."""
     results: list[dict] = []
     for r in conn.execute(
-        "SELECT t.name AS type_name, u.name AS use_name, u.fee_amount FROM permit_uses u "
+        "SELECT t.name AS type_name, u.name AS use_name, u.fee_amount, u.fee_note, u.upfront_fee_cents, u.requires_plans, "
+        "t.pricing_mode, t.base_fee_cents, t.state_surcharge_cents FROM permit_uses u "
         "JOIN permit_types t ON t.id = u.permit_type_id "
         "WHERE t.is_active = TRUE AND u.is_active = TRUE AND concat_ws(' ', t.name, u.name) ILIKE ALL(%s) "
         "ORDER BY t.sort_order ASC, u.sort_order ASC LIMIT 6",
         (each_word(words),),
     ).fetchall():
+        price = catalog_price(conn, r, r, None)
+        # What applying costs, or else what the city says about the fee.
+        fee = format_cents(price.total_cents) if price.base_cents else listed_fee_words(r["fee_amount"], r["fee_note"])
         results.append({
             "module_id": "permits",
             "module_label": "Permit",
             "title": f"{r['type_name']} — {r['use_name']}",
-            "subtitle": f"Fee: {money_text(r['fee_amount'])}" if r["fee_amount"] else "Apply online",
+            "subtitle": f"Fee: {fee}" if fee else "Apply online",
             "tab": "permits",
         })
     return results

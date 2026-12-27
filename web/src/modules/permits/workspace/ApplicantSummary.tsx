@@ -142,7 +142,7 @@ export default function ApplicantSummary(props: Filed) {
           </div>
         )}
         {permit.permit_kind !== 'annual_license' && <PropertyLines {...props} />}
-        <div><strong>Submitted:</strong> {formatDate(permit.created_at)}</div>
+        <div><strong>Submitted:</strong> {permit.submitted_at ? formatDate(permit.submitted_at) : 'Not submitted yet'}</div>
         {permit.issued_at && <div><strong>Issued:</strong> {formatDate(permit.issued_at)}</div>}
         {permit.closed_at && <div><strong>Closed:</strong> {formatDate(permit.closed_at)}</div>}
       </div>

@@ -67,7 +67,7 @@ describe('filing', () => {
     unmount();
     expect(loadKnownContact().name).toBe('');
     saveKnownContact({ name: 'Pat Doe', email: 'pat@example.org' }); // by another form
-    expect(accountContact(null)).toEqual({ name: '', email: '', phone: '', address: '' });
+    expect(accountContact(null)).toEqual({ name: '', email: '', phone: '', address: '', organization: '' });
     render(<ComplaintsPublicTab onRequireAuth={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: 'File a Code Complaint' }));
     expect(screen.getByLabelText(/^Your Name/)).toHaveValue('');

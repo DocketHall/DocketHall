@@ -17,7 +17,9 @@
 
 import pytest
 
+from app.dates import in_words
 from tests.support.assistant import ADMIN, act
+from tests.support.days import day
 from tests.support.mail import collect, to
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import permit_with_status, set_status, sign_up
@@ -99,9 +101,9 @@ def test_a_visit_without_a_day_is_not_called_scheduled(admin_client, sent):
     assert "Inspection Planned" in mail["subject"] and "its day is not set yet" in mail["body"]
     assert "scheduled" not in (mail["subject"] + mail["body"]).lower()
     sent.clear()
-    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{planned['id']}", json={"scheduled_date": "2099-03-05"}))
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{planned['id']}", json={"scheduled_date": day()}))
     (mail,) = to(sent, "alex@example.com")
-    assert "Scheduled" in mail["subject"] and "5 Mar 2099" in mail["body"] and "not set yet" not in mail["body"]
+    assert "Scheduled" in mail["subject"] and in_words(day()) in mail["body"] and "not set yet" not in mail["body"]
 
 
 # ------------------------------------------------------------------ closing and withdrawing

@@ -28,8 +28,11 @@ from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
-from ...civic_time import CITY_TIMEZONE_SQL, city_timezone
+from ...civic_time import CITY_TIMEZONE_SQL, city_timezone, city_today
 from ...db import pool
+from ...ask_first import ask_to_delete
+from ...field_errors import field_error
+from ...file_use import remove_unused_files
 from ...rows import Conn, returned_row
 from ...storage import (
     PERMIT_DOCUMENT,
@@ -190,7 +193,9 @@ async def upload_historical_survey(
     stype = survey_type.strip().lower()
     if stype not in _VALID_SURVEY_TYPES:
         stype = "other"
-    parsed_date = parse_optional_date(survey_date, "Survey date must be YYYY-MM-DD")
+    parsed_date = parse_optional_date(survey_date, "Survey date must be YYYY-MM-DD", field="survey_date")
+    if parsed_date and parsed_date > city_today():
+        raise field_error("The survey date cannot be in the future.", "survey_date")
     raw = await read_upload(file, PERMIT_DOCUMENT)
 
     def _store_survey() -> dict:
@@ -238,6 +243,20 @@ async def upload_historical_survey(
         }
 
     return await run_in_threadpool(_store_survey)
+
+
+@router.delete("/surveys/{survey_id}")
+def delete_property_survey(survey_id: int, user: dict = Depends(require_permission("permits.manage"))):
+    """Take a survey off a property. A permit that has the same file as a document keeps it."""
+    require_not_demo_mode("Deleting parcel surveys")
+    with pool.connection() as conn, conn.transaction():
+        row = conn.execute("DELETE FROM property_surveys WHERE id = %s RETURNING filename, object_key", (survey_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Survey not found")
+        ask_to_delete(f"the survey {row['filename']}")  # a no, or no answer yet, takes the delete back
+        record_audit(user["username"], "permits.survey_deleted", "property_surveys", str(survey_id), f"Deleted survey {row['filename']}", conn=conn)
+    remove_unused_files([row["object_key"]])
+    return {"deleted": True, "id": survey_id}
 
 
 @router.get("/surveys/{survey_id}/download")

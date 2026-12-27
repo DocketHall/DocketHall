@@ -63,7 +63,8 @@ def test_the_default_step_holds_nothing_until_it_is_assigned(admin_client, appli
     sql("UPDATE permit_types SET workflow_template = %s::jsonb WHERE id = %s",
         '[{"step_name": "Staff Review & Approval", "department": "Permits"}]', left["permit_type_id"])
     set_steps(left, "in_progress", name=default)
-    ok(change(admin_client, left, "approved"))
+    done = ok(change(admin_client, left, "approved"))
+    assert [(s["status"], bool(s["completed_at"])) for s in done["workflow_steps"]] == [("approved", True)]  # nobody waits for it
     set_steps(assigned, "in_progress", name=default, assigned_to="pat")
     assert change(admin_client, assigned, "approved").status_code == 409
 
@@ -148,3 +149,15 @@ def test_a_type_without_usable_steps_gets_the_default_step(api_app):
     unusable = ["Look", None, {"step_name": " "}, {"department": "Zoning"}]
     assert effective_workflow_template(unusable) == DEFAULT_WORKFLOW_TEMPLATE
     assert effective_workflow_template([*unusable, {"step_name": " Look "}]) == [{"step_name": "Look", "department": "", "assigned_to": ""}]
+
+
+def test_approving_finishes_only_the_default_step(admin_client, applicant_client):
+    permit, other = (make_permit(admin_client, applicant_client) for _ in range(2))
+    for each in (permit, other):
+        set_steps(each, "in_progress", assigned_to="pat")
+        set_steps_more = "INSERT INTO permit_workflow_steps (permit_id, step_name, department, status) VALUES (%s, 'Staff Review & Approval', 'Permits', %s)"
+        sql(set_steps_more, each["id"], "na")
+        sql(set_steps_more, each["id"], "pending")
+    done = ok(agree(admin_client, "PATCH", f"/api/permits/{permit['id']}", json={"status": "approved"}, reason="Agreed by phone"))
+    assert [s["status"] for s in done["workflow_steps"]] == ["in_progress", "na", "approved"]
+    assert [s["status"] for s in ok(admin_client.get(f"/api/permits/{other['id']}"))["workflow_steps"]] == ["in_progress", "na", "pending"]

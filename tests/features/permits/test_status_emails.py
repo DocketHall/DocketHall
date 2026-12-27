@@ -18,9 +18,11 @@
 
 import pytest
 
+from app.dates import in_words
 from app.modules.permits.inspections import _result_text
 from app.modules.permits.schema import INSPECTION_RESULTS, STORED_PERMIT_STATUSES
 from app.modules.permits.status_emails import status_news
+from tests.support.days import day
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import attach, catch_mail, permit_with_status
 from tests.support.questions import agree
@@ -62,10 +64,12 @@ def test_approval_without_a_fee_says_the_permit_is_still_to_come(admin_client, a
 
 @pytest.mark.parametrize(("visit", "said"), [
     ({"result": "passed", "scheduled_date": "2026-01-05"}, " passed on 5 Jan 2026."),
-    ({"result": "scheduled", "scheduled_date": "2099-03-05"}, " is scheduled for 5 Mar 2099."),
+    ({"result": "scheduled"}, " is scheduled for {day}."),
     ({"result": "passed"}, " passed."),
 ])
 def test_an_inspection_staff_add_is_told_in_a_sentence(admin_client, applicant_client, monkeypatch, visit, said):
+    if "{day}" in said:
+        visit, said = {**visit, "scheduled_date": day()}, said.format(day=in_words(day()))
     permit = permit_with_status(admin_client, applicant_client, "issued")
     sql("UPDATE permits SET applicant_email = 'alex@example.com', applicant_email_set_by = 'admin' WHERE id = %s", permit["id"])
     mail = catch_mail(monkeypatch)

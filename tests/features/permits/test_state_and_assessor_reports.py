@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import pytest
 from app.civic_time import city_now
+from tests.support.days import day
 from tests.support.questions import agree
 
 
@@ -154,7 +155,7 @@ def test_assessor_and_inspector_summary_reports(admin_client, applicant_client):
     assert admin_client.patch(f"/api/permits/{pid}", json={"status": "issued"}).status_code == 200
     assert admin_client.post(
         f"/api/permits/{pid}/inspections",
-        json={"inspection_type": "Framing", "scheduled_date": "2099-12-20", "inspector": "Building Inspector"},
+        json={"inspection_type": "Framing", "scheduled_date": day(), "inspector": "Building Inspector"},
     ).status_code == 201
 
     # Assessor JSON, CSV (UTF-8 BOM), and PDF matching the Assessor Permit Log format

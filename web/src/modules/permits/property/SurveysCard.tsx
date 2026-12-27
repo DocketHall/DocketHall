@@ -50,7 +50,7 @@ export default function SurveysCard({ profile, survey }: { profile: PropertyProf
         <div role="region" tabIndex={0} aria-label="Surveys on file" className="scroll-x">
         <DataTable aria-label="Surveys on file">
           <thead>
-            <tr><th scope="col">Survey Date</th><th scope="col">Type</th><th scope="col">Surveyor</th><th scope="col">Source Permit #</th><th scope="col">Download</th></tr>
+            <tr><th scope="col">Survey Date</th><th scope="col">Type</th><th scope="col">Surveyor</th><th scope="col">Source Permit #</th><th scope="col">Actions</th></tr>
           </thead>
           <tbody>
             {profile.surveys!.map((s) => ( // not empty, so there
@@ -63,6 +63,8 @@ export default function SurveysCard({ profile, survey }: { profile: PropertyProf
                   <a className="btn sm" href={`/api/permits/surveys/${s.id}/download`} target="_blank" rel="noreferrer">
                     Download PDF
                   <span className="sr-only"> (opens in new tab)</span></a>
+                  {' '}
+                  <button type="button" className="btn sm danger" aria-label={`Delete survey ${s.filename}`} onClick={() => survey.removeSurvey(s.id, s.filename)}>Delete</button>
                   <FileCheckNote url={`/api/permits/surveys/${s.id}/accessibility`} name={s.filename} />
                 </td>
               </tr>

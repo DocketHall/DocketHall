@@ -17,6 +17,7 @@
 
 import pytest
 
+from tests.support.days import day
 from tests.support.mail import collect, to
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import set_status, sign_up
@@ -36,7 +37,7 @@ def do_everything(admin, permit):
     """What normally sends the applicant something."""
     url = f"/api/permits/{permit['id']}"
     ok(admin.patch(url, json={"status": "approved"}))
-    ok(admin.post(f"{url}/inspections", json={"inspection_type": "Final", "scheduled_date": "2099-03-05"}), 201)
+    ok(admin.post(f"{url}/inspections", json={"inspection_type": "Final", "scheduled_date": day()}), 201)
     return ok(admin.post(f"{url}/messages", json={"body": "Please call"}), 201)
 
 

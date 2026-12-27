@@ -17,6 +17,7 @@
 
 import pytest
 
+from tests.support.days import day
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import pdf_text, set_status, sign_up
 from tests.support.questions import agree, question as asked
@@ -178,7 +179,7 @@ def test_a_permit_entered_for_somebody_else_is_not_the_clerks_to_pay(admin_clien
     sql("UPDATE permits SET applicant_email = '' WHERE id = %s", unnamed["id"])
     own = make_permit(admin_client, clerk, applicant_email=f" {clerk.user['email'].upper()} ")
     for permit in (entered, own):
-        ok(admin_client.post(f"/api/permits/{permit['id']}/inspections", json={"inspection_type": "Final", "scheduled_date": "2099-03-05"}), 201)
+        ok(admin_client.post(f"/api/permits/{permit['id']}/inspections", json={"inspection_type": "Final", "scheduled_date": day()}), 201)
     account = ok(clerk.get("/api/my-account/summary"))
     assert [p["id"] for p in account["permits"]] == [own["id"]]
     assert entered["permit_number"] not in str(account)

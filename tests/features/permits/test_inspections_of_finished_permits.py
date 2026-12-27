@@ -16,6 +16,7 @@
 """A revoked or denied permit sends nobody to its site."""
 
 import pytest
+from tests.support.days import day
 from tests.support.payments import make_permit, ok, sql
 from tests.support.questions import agree
 
@@ -26,7 +27,7 @@ def with_visits(admin, applicant):
     sql("UPDATE permits SET status = 'issued' WHERE id = %s", permit["id"])
     url = f"/api/permits/{permit['id']}/inspections"
     ok(admin.post(url, json={"inspection_type": "Footing", "result": "passed"}), 201)
-    ok(admin.post(url, json={"inspection_type": "Final", "scheduled_date": "2099-01-02"}), 201)
+    ok(admin.post(url, json={"inspection_type": "Final", "scheduled_date": day()}), 201)
     return permit
 
 

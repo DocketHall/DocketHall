@@ -26,7 +26,7 @@ from psycopg import sql
 from ...search_words import containing, each_word
 from ...rows import Conn, Row
 from .contractors import _CONTRACTOR_COLS
-from .loading import _PERMIT_COLS
+from .loading import _PERMIT_COLS, SUBMITTED_AT
 
 # ------------------------------------------------------------------ permits
 
@@ -36,9 +36,7 @@ def permit_by_number(conn: Conn, number: str) -> Row | None:
     return conn.execute(
         "SELECT id, permit_number, permit_type_name, permit_use_name, applicant_name, applicant_email, "
         "applicant_phone, owner_name, property_address, parcel_id, project_description, estimated_value, "
-        "status, fee_amount, payment_status, review_notes, custom_data, planning_data, "
-        "CASE WHEN status <> 'draft' THEN COALESCE((SELECT MIN(a.created_at) FROM permit_activity_log a "
-        "WHERE a.permit_id = permits.id AND a.action = 'Submitted'), permits.created_at) END AS submitted_at "
+        f"status, fee_amount, payment_status, review_notes, custom_data, planning_data, {SUBMITTED_AT} "
         "FROM permits WHERE UPPER(permit_number) = UPPER(%s)",
         (number,),
     ).fetchone()
@@ -54,13 +52,6 @@ def received_permits(conn: Conn, *, limit: int, offset: int) -> list[Row]:
     ).fetchall()
 
 
-# When the application was sent in. One entered without that step counts from when it was made.
-_SUBMITTED_AT = (
-    "CASE WHEN status <> 'draft' THEN COALESCE((SELECT MIN(a.created_at) FROM permit_activity_log a "
-    "WHERE a.permit_id = permits.id AND a.action = 'Submitted'), permits.created_at) END AS submitted_at"
-)
-
-
 def search_permits(conn: Conn, text: str, status: str, *, limit: int, oldest_first: bool = False) -> list[Row]:
     """Permits by address, number or type, newest first, for staff. Drafts are left out unless that is the status."""
     return conn.execute(
@@ -68,7 +59,7 @@ def search_permits(conn: Conn, text: str, status: str, *, limit: int, oldest_fir
             "SELECT permit_number, permit_type_name, permit_use_name, property_address, status, fee_amount, {} "
             "FROM permits WHERE concat_ws(' ', property_address, permit_number, permit_type_name) ILIKE ALL(%s) "
             "AND ((%s = '' AND status <> 'draft') OR status = %s) ORDER BY {} LIMIT %s"
-        ).format(sql.SQL(_SUBMITTED_AT), sql.SQL("submitted_at, id" if oldest_first else "id DESC")),
+        ).format(sql.SQL(SUBMITTED_AT), sql.SQL("submitted_at, id" if oldest_first else "id DESC")),
         (each_word(text), status, status, limit),
     ).fetchall()
 

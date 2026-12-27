@@ -441,6 +441,7 @@ GET /api/permits/reports/inspector.pdf
 POST /api/permits/reports/send-daily-digest
 GET /api/permits/reports/summary
 GET /api/permits/reports/summary.csv
+DELETE /api/permits/surveys/{survey_id}
 GET /api/permits/staff-users
 PATCH /api/permits/{permit_id}
 POST /api/permits/{permit_id}/as-built/review
@@ -526,6 +527,7 @@ GET /api/permits/mine
 GET /api/permits/parcels
 GET /api/permits/surveys/lookup
 GET /api/permits/surveys/{survey_id}/download
+GET /api/permits/uses/{use_id}/price
 DELETE /api/permits/{permit_id}
 GET /api/permits/{permit_id}
 GET /api/permits/{permit_id}/certificate-of-occupancy

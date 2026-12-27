@@ -62,8 +62,14 @@ export function useSurveyUpload({ profile, loadProfile, showToast }: {
     }
   }
 
+  async function removeSurvey(id: number, filename: string) {
+    await api(`/api/permits/surveys/${id}`, { method: 'DELETE' });
+    showToast(`Deleted ${filename}`, 'ok');
+    loadProfile(profile!.parcel.parcel_id, profile!.parcel.address);
+  }
+
   return {
-    surveyError, showSurveyForm, setShowSurveyForm, surveyType, setSurveyType, surveyDate, setSurveyDate,
+    removeSurvey, surveyError, showSurveyForm, setShowSurveyForm, surveyType, setSurveyType, surveyDate, setSurveyDate,
     surveyorName, setSurveyorName, surveyNotes, setSurveyNotes, surveyFile, setSurveyFile, surveyBusy, uploadSurvey,
   };
 }

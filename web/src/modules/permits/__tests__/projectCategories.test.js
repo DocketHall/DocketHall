@@ -63,6 +63,11 @@ describe('a height or a place in the description', () => {
     expect(found(text)).toEqual(ids);
   });
 
+  it('does not take a length for a word of the project', () => {
+    const lots = { types: [], uses: [{ id: 9, permit_type_id: 4, name: 'Lot Split', description: 'Within 6 feet of a cedar hedge' }] };
+    expect(findUses('6 foot cedar', lots)).toEqual([]);
+  });
+
   it('reads a limit written after the number, which takes in the limit itself', () => {
     const worded = { types: [], uses: [{ id: 1, permit_type_id: 1, name: 'Fence (7 feet or under)' }, { id: 2, permit_type_id: 1, name: 'Fence (over 7 feet)' }] };
     expect(findUses('a 7 foot fence', worded).map((u) => u.id)).toEqual([1, 2]);

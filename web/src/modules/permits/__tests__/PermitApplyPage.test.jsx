@@ -110,6 +110,24 @@ describe('choosing and submitting', () => {
     expect(step()).not.toHaveTextContent('Documents missing');
   });
 
+  it('shows what the project value costs, as the server works it out', async () => {
+    serve({
+      'GET /api/permits/catalog': { ...catalog, types: [{ id: 1, name: 'Building', pricing_mode: 'valuation' }] },
+      'GET /api/permits/uses/11/price?estimated_value=%241%2C500': { fee_text: '$54.00' },
+    });
+    render(<PermitApplyPage initialTypeId={1} initialUseId={11} onNavigate={vi.fn()} />);
+    await screen.findByRole('option', { name: 'Building' });
+    const summary = within(screen.getByRole('complementary', { name: 'Application Summary' }));
+    expect(summary.getByText('Worked out from your project value')).toBeInTheDocument();
+    const value = screen.getByRole('textbox', { name: /Estimated/ });
+    fireEvent.change(value, { target: { value: '$1' } }); // replaced before anybody asks for its price
+    fireEvent.change(value, { target: { value: '$1,500' } });
+    expect(await summary.findByText('$54.00')).toBeInTheDocument();
+    expect(callsTo('/api/permits/uses/11/price?estimated_value=%241', 'GET')).toHaveLength(0);
+    fireEvent.change(value, { target: { value: 'a lot' } });
+    expect(summary.getByText('Worked out from your project value')).toBeInTheDocument();
+  });
+
   it('shows the fee that will be charged', async () => {
     serve({ 'GET /api/permits/catalog': catalog });
     render(<PermitApplyPage initialTypeId={1} onNavigate={vi.fn()} />);

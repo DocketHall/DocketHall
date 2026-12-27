@@ -120,7 +120,9 @@ class PermitUseIn(BaseModel):
     permit_type_id: int
     name: RequiredText = Field(..., max_length=500)
     description: str = Field(default="", max_length=20000)
-    fee_amount: str = Field(default="", max_length=500)
+    # One amount, which is charged. Anything else about the price, such as "Varies by size", is the note.
+    fee_amount: str = Field(default="", max_length=32)
+    fee_note: str = Field(default="", max_length=500)
     requires_plans: bool = False
     requires_coi: bool = False
     requires_survey: bool = False
@@ -143,7 +145,8 @@ class PermitUsePatch(BaseModel):
     permit_type_id: int | None = None
     name: RequiredText | None = Field(default=None, max_length=500)
     description: str | None = Field(default=None, max_length=20000)
-    fee_amount: str | None = Field(default=None, max_length=500)
+    fee_amount: str | None = Field(default=None, max_length=32)
+    fee_note: str | None = Field(default=None, max_length=500)
     requires_plans: bool | None = None
     requires_coi: bool | None = None
     requires_survey: bool | None = None

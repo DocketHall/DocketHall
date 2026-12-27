@@ -21,7 +21,7 @@ from ...money import format_cents
 from ...audit import record_audit
 from ...payments.bill_queries import restore_revocation_waivers, waive_for_revocation
 from ...rows import Conn, Row
-from .renewal_bills import license_bill_start
+from .renewal_bills import contractor_bill_start, license_bill_start
 from ...words import in_sentence
 
 
@@ -61,7 +61,7 @@ def follow_contractor_status(conn: Conn, contractor_id: int, status: str, *, act
 
     Call it after each save of the status, whether or not it changed: doing it twice changes nothing.
     """
-    renewal_bills = f"REN-CTR-{contractor_id}-"
+    renewal_bills = contractor_bill_start(contractor_id)
     if status == "revoked":
         waived = waive_for_revocation(conn, renewal_bills)
         _audit_waived(conn, waived, actor=actor, why="waived, the contractor's registration is revoked")

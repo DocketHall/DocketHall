@@ -81,7 +81,7 @@ function PermitQueueRow({ p, busy, setBusy, loadAll, setSelectedId, showToast }:
             : null;
         })()}
       </td>
-      <td className="muted">{formatDate(p.created_at)}</td>
+      <td className="muted">{formatDate(p.submitted_at)}</td>
       <td>
         <RowActions label={`More actions for permit ${p.permit_number}`}>
           <button type="button" className="btn sm primary" aria-label={`Manage permit ${p.permit_number}`} onClick={() => setSelectedId(p.id)}>Manage</button>

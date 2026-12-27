@@ -1,11 +1,11 @@
-import { formatCents, isOneAmount, moneyText } from '../../core/money.js';
+import { formatCents, isOneAmount } from '../../core/money.js';
 import { formatMoney } from '../../core/api.js';
 import type { CatalogType, CatalogUse } from './types.js';
 
 interface Owing { fee_summary?: { balance_due_cents?: number } | null }
 
 type FeeType = Partial<Pick<CatalogType, 'pricing_mode' | 'base_fee_cents' | 'state_surcharge_cents'>> | null | undefined;
-type FeeUse = Partial<Pick<CatalogUse, 'upfront_fee_cents' | 'escrow_cents' | 'fee_amount'>> | null | undefined;
+type FeeUse = Partial<Pick<CatalogUse, 'upfront_fee_cents' | 'escrow_cents' | 'fee_text'>> | null | undefined;
 
 const usd = (cents: unknown) => formatMoney(Number(cents) / 100);
 
@@ -22,7 +22,7 @@ export function applicationFeeText(type?: FeeType, use?: FeeUse) {
   const escrow = Number(use?.escrow_cents) > 0 ? ` + ${usd(use?.escrow_cents)} refundable escrow` : '';
   if (cents === 0) return `No fee to apply${escrow}`;
   const unpriced = type?.pricing_mode === 'valuation' ? 'Worked out from your project value' : 'Assessed upon review';
-  if (cents == null) return moneyText(use?.fee_amount) || `${unpriced}${escrow}`;
+  if (cents == null) return use?.fee_text || `${unpriced}${escrow}`;
   const surcharge = Number(type?.state_surcharge_cents) > 0 ? ` + ${usd(type?.state_surcharge_cents)} surcharge` : '';
   const later = type?.pricing_mode === 'base_plus_review' ? ' (review fees may be added)' : '';
   return `${usd(cents)}${surcharge}${escrow}${later}`;

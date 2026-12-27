@@ -112,6 +112,10 @@ export interface PermitUse {
   name: string;
   description: string;
   fee_amount: string;
+  /** What cannot be one amount, such as "Varies by size". */
+  fee_note: string;
+  /** The two together, as the server words them. */
+  fee_text: string;
   requires_plans: boolean;
   requires_coi: boolean;
   requires_survey: boolean;
@@ -354,6 +358,8 @@ export interface PermitDetail {
   /** Blank for someone who does not manage permits, as is who it is assigned to. */
   reviewed_by: string;
   assigned_to: string;
+  /** Null while it is a draft. */
+  submitted_at: string | null;
   created_at: string;
   updated_at: string;
   issued_at: string | null;
@@ -553,12 +559,14 @@ export interface CodeCase {
 
 /** Everything recorded at one property. `parcel.id` is null when the property is not registered. */
 export interface PropertyProfile {
+  /** Whether the city has anything at all about it. */
+  found: boolean;
   parcel: Omit<Parcel, 'id'> & { id: number | null };
   permits: Pick<
     PermitDetail,
     'id' | 'permit_number' | 'permit_type_name' | 'permit_use_name' | 'status' | 'applicant_name' | 'contractor_name'
     | 'contractor_license' | 'property_address' | 'parcel_id' | 'estimated_value' | 'fee_amount' | 'payment_status'
-    | 'created_at' | 'issued_at'
+    | 'submitted_at' | 'issued_at'
   >[];
   inspections: (Pick<
     Inspection,

@@ -34,9 +34,9 @@ from .models import (
     WorkflowStepIn,
     WorkflowStepPatch,
 )
-from .schema import WORKFLOW_STATUSES
-from .status_changes import move_permit, notify_permit_status_change
-from ...rows import Conn, returned_row
+from .schema import REVIEW_PERMIT_STATUSES, WORKFLOW_STATUSES
+from .status_changes import move_permit, notify_permit_status_change, review_started
+from ...rows import Conn, Row, returned_row
 
 router = APIRouter()
 
@@ -147,7 +147,7 @@ def send_permit_for_review(
                 _open_review_step(conn, permit_id, step_name, dept_label, target_username, msg)
 
         sync_assigned_to_from_workflow(conn, permit_id)
-        change = move_permit(conn, permit, "under_review", user["username"]) if permit["status"] == "submitted" else None
+        change = review_started(conn, permit, user["username"])
 
         act_note = _record_review_request(conn, permit_id, user, ", ".join(recipient_labels), msg)
         record_audit(user["username"], "permits.sent_for_review", "permits", str(permit_id), act_note, conn=conn)
@@ -209,13 +209,13 @@ def add_workflow_step(
     if body.status not in WORKFLOW_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid workflow status")
     with pool.connection() as conn, conn.transaction():
-        get_permit_or_404(conn, permit_id)
+        permit = get_permit_or_404(conn, permit_id)
         done_at = sql.SQL("now()") if body.status in ("approved", "na") else sql.SQL("NULL")
         require_reviewers(conn, body.assigned_to.strip())
         step = returned_row(conn.execute(
             sql.SQL(
                 "INSERT INTO permit_workflow_steps (permit_id, step_name, department, assigned_to, status, notes, completed_at) "
-                "VALUES (%s, %s, %s, %s, %s, %s, {}) RETURNING status, assigned_to, department, notes"
+                "VALUES (%s, %s, %s, %s, %s, %s, {}) RETURNING step_name, status, assigned_to, department, notes"
             ).format(done_at),
             (permit_id, body.step_name.strip(), body.department.strip(), body.assigned_to.strip(), body.status, body.notes.strip()),
         ))
@@ -225,7 +225,10 @@ def add_workflow_step(
         if step["status"] == "in_progress":
             sync_assigned_to_from_workflow(conn, permit_id)
             reviewer = reviewer_of_step(conn, step)
+        change = _follow_step(conn, permit, step, user["username"])
         updated = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+        if change:
+            updated["told"] = notify_permit_status_change(change, conn=conn)
         notify_permit_staff(
             "permits_activity",
             updated,
@@ -241,6 +244,15 @@ def add_workflow_step(
                 reviewer.email, reviewer.department, updated, user["username"], message=step["notes"], conn=conn,
             )
     return updated
+
+
+def _follow_step(conn: Conn, permit: dict, step: Row, username: str, message: str = "") -> dict | None:
+    """What a step's new status does to the permit. Returns what to tell the applicant, or None when nothing changed."""
+    if step["status"] == "pending":
+        return None
+    if step["status"] != "revisions_required":
+        return review_started(conn, permit, username)
+    return _ask_for_revisions(conn, permit, step["step_name"], username, message) if permit["status"] in REVIEW_PERMIT_STATUSES else None
 
 
 def _ask_for_revisions(conn: Conn, permit: dict, step_name: str, username: str, message: str) -> dict:
@@ -267,15 +279,11 @@ def update_workflow_step(
         row = change_step(conn, permit_id, step_id, body, user["username"])
         cur_permit = get_permit_or_404(conn, permit_id)
         mine = None  # the step that somebody now has to review
-        change = None
         if body.status in ("approved", "na"):
             mine = start_next_step(conn, permit_id, step_id)
-            if cur_permit["status"] == "submitted":
-                change = move_permit(conn, cur_permit, "under_review", user["username"])
         elif body.status == "in_progress":
             mine = row
-        elif body.status == "revisions_required" and cur_permit["status"] in ("submitted", "under_review"):
-            change = _ask_for_revisions(conn, cur_permit, row["step_name"], user["username"], (body.applicant_message or "").strip())
+        change = _follow_step(conn, cur_permit, row, user["username"], (body.applicant_message or "").strip()) if body.status else None
         sync_assigned_to_from_workflow(conn, permit_id)
         updated = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
         if change:

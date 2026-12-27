@@ -16,7 +16,9 @@
 """Fees of permit types priced by project value, worked out as the staff calculator does."""
 from dataclasses import dataclass
 
-from ...money import exact, read_cents, round_dollars
+from fastapi import HTTPException
+
+from ...money import format_cents, exact, read_cents, round_dollars
 from ...rows import Conn, Row
 from .fees import (
     PLAN_REVIEW_PCT,
@@ -113,6 +115,27 @@ def catalog_price(conn: Conn, t_row: Row, u_row: Row, estimated_value: str | Non
         if fee:
             return CatalogPrice(by_value=fee, surcharge_cents=_surcharge_by_value(conn, estimated_value, surcharge_cents))
     return CatalogPrice(quoted=quoted)
+
+
+def price_text(conn: Conn, use_id: int, estimated_value: str, *, for_staff: bool) -> str:
+    """What an application of this value is charged on applying, or "" when it is not priced by value.
+
+    An item that is not offered now has a price for staff only.
+    """
+    row = conn.execute(
+        "SELECT t.pricing_mode, t.base_fee_cents, t.state_surcharge_cents, "
+        "u.upfront_fee_cents, u.fee_amount, u.requires_plans, u.escrow_cents "
+        "FROM permit_uses u JOIN permit_types t ON t.id = u.permit_type_id "
+        "WHERE u.id = %s AND ((t.is_active AND u.is_active) OR %s)",
+        (use_id, for_staff),
+    ).fetchone()
+    if not row:
+        raise HTTPException(status_code=404, detail="Permit item not found")
+    price = catalog_price(conn, row, row, estimated_value)
+    if not price or not price.by_value:
+        return ""
+    escrow = f" + {format_cents(row['escrow_cents'])} refundable escrow" if row["escrow_cents"] else ""
+    return f"{format_cents(price.total_cents)}{escrow}"
 
 
 def add_value_fee(conn: Conn, permit_id: int, fee: ValueFee, username: str) -> None:

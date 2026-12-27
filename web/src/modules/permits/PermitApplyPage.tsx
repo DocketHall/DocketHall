@@ -193,7 +193,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
         </form>
       </div>
 
-      <ApplicationSummary selectedType={selectedType} selectedUse={selectedUse} fileCount={form.draftDocs.length + form.queuedDocs.length} />
+      <ApplicationSummary selectedType={selectedType} selectedUse={selectedUse} estimatedValue={form.estValue} fileCount={form.draftDocs.length + form.queuedDocs.length} />
       </div>
     </section>
   );

@@ -38,7 +38,7 @@ from .revocation import follow_permit_status
 from .schema import CITY_ACTION_PERMIT_STATUSES, PERMIT_STATUSES
 from .status_emails import status_news
 from .holds import ask_to_go_past, holding_back
-from .workflow import clear_answered_request, end_open_steps, maybe_trigger_as_built_pending, resume_steps_after_revisions
+from .workflow import approve_default_step, clear_answered_request, end_open_steps, maybe_trigger_as_built_pending, resume_steps_after_revisions
 from ... import webhooks
 from ...rows import Conn
 from .links import own_permit_link
@@ -129,6 +129,8 @@ def move_permit(
     if newly_issued:
         maybe_trigger_as_built_pending(conn, permit_id)
         end_open_steps(conn, permit_id)
+    if new_status == "approved":
+        approve_default_step(conn, permit)
     follow_permit_status(conn, permit_id, new_status, actor=actor)
     record_audit(
         actor, "permit.status_changed", "permits", permit["permit_number"],
@@ -173,6 +175,11 @@ def apply_permit_status_change(
         conn, permit, new_status, user["username"],
         log=None if in_history else ("", ""), notes=notes, set_expiration=set_expiration,
     )
+
+
+def review_started(conn: Conn, permit: dict, username: str) -> dict | None:
+    """Somebody began to review the permit, whichever button they used. One that still waited for that is now under review."""
+    return move_permit(conn, permit, "under_review", username) if permit["status"] == "submitted" else None
 
 
 def reopen_on_applicant_resubmission(conn: Conn, permit: dict, username: str) -> None:

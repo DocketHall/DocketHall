@@ -22,7 +22,7 @@ import FormError from '../../../core/FormError.jsx';
 import type { PermitCategory } from './usePermitCategory.js';
 
 export default function NewPermitItemForm({ vm }: { vm: PermitCategory }) {
-  const { newItemName, setItemError, permitType, newItemFee, newItemGl, newItemCoi, newItemPlans, newItemSurvey, uses, setNewItemName, setNewItemFee, setNewItemGl, onReload, itemError, setNewItemCoi, setNewItemPlans, setNewItemSurvey } = vm;
+  const { newItemName, setItemError, permitType, newItemFee, newItemNote, setNewItemNote, newItemGl, newItemCoi, newItemPlans, newItemSurvey, uses, setNewItemName, setNewItemFee, setNewItemGl, onReload, itemError, setNewItemCoi, setNewItemPlans, setNewItemSurvey } = vm;
   const [adding, addItem] = useSubmit(async () => {
     if (!newItemName.trim()) return;
     setItemError(null);
@@ -33,6 +33,7 @@ export default function NewPermitItemForm({ vm }: { vm: PermitCategory }) {
           permit_type_id: permitType.id,
           name: newItemName.trim(),
           fee_amount: newItemFee.trim(),
+          fee_note: newItemNote.trim(),
           gl_account_code: newItemGl.trim(),
           requires_coi: newItemCoi,
           requires_plans: newItemPlans,
@@ -42,6 +43,7 @@ export default function NewPermitItemForm({ vm }: { vm: PermitCategory }) {
       });
       setNewItemName('');
       setNewItemFee('');
+      setNewItemNote('');
       setNewItemGl('');
       await onReload();
     } catch (err) {
@@ -69,6 +71,15 @@ export default function NewPermitItemForm({ vm }: { vm: PermitCategory }) {
           placeholder="e.g. $75"
           value={newItemFee}
           onChange={(e) => setNewItemFee(e.target.value)}
+        />
+      </label>
+      <label className="labelled-field">
+        <span>Fee note (optional)</span>
+        <input
+          name="fee_note"
+          placeholder="e.g. Varies by size"
+          value={newItemNote}
+          onChange={(e) => setNewItemNote(e.target.value)}
         />
       </label>
       <label className="labelled-field">

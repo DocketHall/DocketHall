@@ -62,6 +62,7 @@ NAMED = [
     ("/api/permits/compliance-programs", {"prog_id": "recurring_compliance_programs"}),
     ("/api/permits/contractors", {"contractor_id": "contractor_licenses", "doc_id": "contractor_documents"}),
     ("/api/permits/parcels", {"parcel_db_id": "permit_parcels", "parcel_pk": "permit_parcels"}),
+    ("/api/permits/uses", {"use_id": "permit_uses"}),
     ("/api/permits/surveys", {"survey_id": "property_surveys"}),
     ("/api/permits", {"permit_id": "permits", "doc_id": "permit_documents", "entry_id": "permit_fee_entries", "insp_id": "permit_inspections",
                       "link_id": "permit_links", "step_id": "permit_workflow_steps"}),
@@ -332,6 +333,7 @@ def publish() -> None:
     for change in (
         "agendas SET status = 'Finalized Agendas', minutes_status = 'approved'", "blog_categories SET is_public = TRUE",
         "blog_posts SET is_published = TRUE", "city_forms SET is_public = TRUE", "city_notices SET is_published = TRUE",
+        "permit_uses SET is_active = TRUE",
         "photo_albums SET is_public = TRUE", "recreation_programs SET is_public = TRUE", "spot_maps SET is_active = TRUE",
         "spot_periods SET is_active = TRUE", "code_chapters SET is_published = TRUE", "code_sections SET is_published = TRUE",
         "repository_documents SET is_public = TRUE", "accessible_html_companions SET status = 'approved'",

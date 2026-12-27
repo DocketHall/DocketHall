@@ -62,6 +62,12 @@ _CATEGORY_WORDS = (
 
 router = APIRouter()
 
+
+def _name_of(title: str, filename: str) -> str:
+    """The title starts out as the file's name, which is then said once."""
+    return filename if title in ("", filename) else f"{title} ({filename})"
+
+
 @router.get("/{permit_id}")
 def get_permit(
     permit_id: int,
@@ -214,7 +220,7 @@ def _announce_upload(conn: Conn, updated: dict, doc: _Upload, approver_emails: l
         "permits_documents",
         updated,
         "Document Uploaded",
-        f"Category: {doc.category}\nFile: {doc.title} ({doc.filename}, Round {max(1, doc.revision_round)})",
+        f"Category: {doc.category}\nFile: {_name_of(doc.title, doc.filename)}, Round {max(1, doc.revision_round)}",
         user["username"],
         request=request,
         conn=conn,
@@ -337,7 +343,7 @@ def toggle_supersede_document(
             "permits.document_supersede_toggled",
             "permit_documents",
             str(doc_id),
-            f"{'Superseded' if row['is_superseded'] else 'Restored'} {row['title']} ({row['filename']}) on permit #{permit_id}",
+            f"{'Superseded' if row['is_superseded'] else 'Restored'} {_name_of(row['title'], row['filename'])} on permit #{permit_id}",
             conn=conn,
         )
         state_label = "Marked Superseded" if row["is_superseded"] else "Restored from Superseded"
@@ -345,7 +351,7 @@ def toggle_supersede_document(
             "permits_documents",
             updated,
             f"Document {state_label}",
-            f"File: {row['title']} ({row['filename']})",
+            f"File: {_name_of(row['title'], row['filename'])}",
             user["username"],
             request=request,
             conn=conn,
@@ -397,13 +403,13 @@ def delete_permit_document(
             (permit_id, object_key_to_remove),
         )
         conn.execute("UPDATE permits SET updated_at = now() WHERE id = %s", (permit_id,))
-        log_activity(conn, permit_id, "Document Removed", user["username"], f"{row['doc_category']}: {row['title']} ({row['filename']})")
+        log_activity(conn, permit_id, "Document Removed", user["username"], f"{row['doc_category']}: {_name_of(row['title'], row['filename'])}")
         record_audit(
             user["username"],
             "permits.document_deleted",
             "permits",
             permit_id,
-            f"Deleted {row['doc_category']}: {row['title']} ({row['filename']})",
+            f"Deleted {row['doc_category']}: {_name_of(row['title'], row['filename'])}",
             conn=conn,
         )
         updated = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
@@ -412,7 +418,7 @@ def delete_permit_document(
                 "permits_documents",
                 updated,
                 "Document Removed",
-                f"Category: {row['doc_category']}\nFile: {row['title']} ({row['filename']})",
+                f"Category: {row['doc_category']}\nFile: {_name_of(row['title'], row['filename'])}",
                 user["username"],
                 request=request,
                 conn=conn,

@@ -55,7 +55,15 @@ def test_emails_show_money(admin_client, api_app, monkeypatch):
     assert any("Fee -> $1,200.00" in f"{e['action']} {e['note']}" for e in edited["activity_log"])
 
 
-def test_the_catalog_search_shows_money(admin_client, applicant_client):
-    permit = make_permit(admin_client, applicant_client, fee="1200")
-    name = sql("SELECT permit_use_name FROM permits WHERE id = %s", permit["id"])[0]
-    assert "Fee: $1,200.00" in admin_client.get(f"/api/public/search?q={name}").text
+@pytest.mark.parametrize(("kind", "item", "said"), [
+    ({}, {"fee_amount": "1200"}, "Fee: $1,200.00"),
+    ({}, {"fee_note": "Varies by size"}, "Fee: Varies by size"),
+    ({}, {}, "Apply online"),
+    # What applying costs, not the listed fee, when the category charges its own.
+    ({"pricing_mode": "fixed_instant", "base_fee_cents": 12000, "state_surcharge_cents": 100}, {"fee_amount": "$75"}, "Fee: $121.00"),
+])
+def test_the_catalog_search_says_what_a_permit_costs(admin_client, kind, item, said):
+    made = ok(admin_client.post("/api/permits/admin/types", json={"name": "Shoreline", **kind}), 201)
+    ok(admin_client.post("/api/permits/admin/uses", json={"permit_type_id": made["id"], "name": "Boathouse", **item}), 201)
+    found = ok(admin_client.get("/api/public/search?q=boathouse"))["results"]
+    assert [r["subtitle"] for r in found] == [said]

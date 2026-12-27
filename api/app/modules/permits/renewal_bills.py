@@ -6,10 +6,26 @@ A renewal is charged once: on this bill, or on the renewal application when the 
 import re
 
 from ...money import format_cents
-from ...payments.bill_queries import standing_bills
+from ...payments.bill_queries import open_bill_numbers, standing_bills
 from ...payments.bill_status import owed_cents
 from ...rows import Conn, Row
 from ...words import in_sentence
+
+
+def contractor_bill_start(contractor_id: int) -> str:
+    """How the numbers of a contractor's renewal bills begin. A year follows."""
+    return f"REN-CTR-{contractor_id}-"
+
+
+def program_bill_start(program_id: int) -> str:
+    """The same for a rental or fire compliance program."""
+    return f"REN-COMP-{program_id}-"
+
+
+def bills_that_stay(conn: Conn, reference_start: str) -> str:
+    """Before a delete: the open renewal bills that it leaves behind, or ""."""
+    numbers = open_bill_numbers(conn, reference_start)
+    return f"Still to be paid afterwards: {', '.join(numbers)}. Waive or delete a bill that is no longer due." if numbers else ""
 
 
 def license_bill_start(permit_id: int | None) -> str:

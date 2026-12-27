@@ -58,6 +58,18 @@ def by_step(app, admin, applicant, permit):
     ok(admin.patch(f"/api/permits/{permit['id']}/workflow/{step_of(permit)}", json={"status": "approved"}))
 
 
+def by_starting_a_step(app, admin, applicant, permit):
+    ok(admin.patch(f"/api/permits/{permit['id']}/workflow/{step_of(permit)}", json={"status": "in_progress"}))
+
+
+def by_adding_a_step_in_progress(app, admin, applicant, permit):
+    ok(admin.post(f"/api/permits/{permit['id']}/workflow", json={"step_name": "Fire", "status": "in_progress"}), 201)
+
+
+def by_adding_a_finished_step(app, admin, applicant, permit):
+    ok(admin.post(f"/api/permits/{permit['id']}/workflow", json={"step_name": "Fire", "status": "approved"}), 201)
+
+
 def by_request(app, admin, applicant, permit):
     reviewer = sign_up(app, "non_admin_staff", "permits.manage").user["id"]
     ok(admin.post(f"/api/permits/{permit['id']}/send-for-review", json={"user_ids": [reviewer]}))
@@ -69,7 +81,9 @@ def by_resubmitting(app, admin, applicant, permit):
     ok(applicant.post(f"/api/permits/{permit['id']}/resubmit"))
 
 
-@pytest.mark.parametrize("way", [by_menu, by_step, by_request, by_resubmitting])
+@pytest.mark.parametrize("way", [
+    by_menu, by_step, by_starting_a_step, by_adding_a_step_in_progress, by_adding_a_finished_step, by_request, by_resubmitting,
+])
 def test_going_under_review_tells_the_applicant_and_the_webhooks(api_app, admin_client, applicant_client, permit, sent, way):
     way(api_app, admin_client, applicant_client, permit)
     (mail,) = [m for m in to(sent, HOLDER) if "Under Review" in m["subject"]]
@@ -78,11 +92,25 @@ def test_going_under_review_tells_the_applicant_and_the_webhooks(api_app, admin_
     assert "-> under review" in audited(permit)
 
 
-@pytest.mark.parametrize("status", ["approved", "na"])
+@pytest.mark.parametrize("status", ["approved", "na", "in_progress"])
 def test_a_later_step_changes_no_status_and_sends_nothing_to_the_applicant(admin_client, permit, sent, status):
     set_status(permit, "under_review")
     ok(admin_client.patch(f"/api/permits/{permit['id']}/workflow/{step_of(permit)}", json={"status": status}))
     assert to(sent, HOLDER) == [] and hooks() == 0
+
+
+@pytest.mark.parametrize("change", [{"status": "pending"}, {"notes": "Call the applicant"}])
+def test_a_step_that_nobody_started_leaves_the_permit_waiting(admin_client, permit, sent, change):
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/workflow/{step_of(permit)}", json=change))
+    ok(admin_client.post(f"/api/permits/{permit['id']}/workflow", json={"step_name": "Fire", "status": "pending"}), 201)
+    assert sql("SELECT status FROM permits WHERE id = %s", permit["id"]) == ("submitted",)
+    assert to(sent, HOLDER) == [] and hooks() == 0
+
+
+def test_a_step_added_with_changes_required_sends_the_permit_back(admin_client, permit, sent):
+    ok(admin_client.post(f"/api/permits/{permit['id']}/workflow", json={"step_name": "Fire", "status": "revisions_required"}), 201)
+    (mail,) = to(sent, HOLDER)
+    assert "requires revisions on step 'Fire'" in mail["body"] and "-> needs info" in audited(permit)
 
 
 @pytest.mark.parametrize("message", ["Show the setback.", ""])

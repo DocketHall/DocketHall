@@ -35,7 +35,7 @@ from .activity import log_activity
 from ...told import was_told, who_is_told
 from . import queries
 from .documents import document_category
-from .loading import _PERMIT_COLS, check_permit_access, get_permit_or_404, hydrate_permits
+from .loading import _PERMIT_COLS, SUBMITTED_AT, check_permit_access, get_permit_or_404, hydrate_permits
 from .whose_permit import resolve_applicant_email
 from .fees import permit_payment_received
 from .workflow import clear_answered_request, maybe_trigger_as_built_pending, require_as_built_approver
@@ -170,9 +170,9 @@ def export_permits_csv(
             sql.SQL(
                 "SELECT permit_number, status, permit_type_name, permit_use_name, "
                 "       applicant_name, applicant_email, property_address, parcel_id, "
-                "       fee_amount, payment_status, assigned_to, issued_at, expires_at, created_at "
+                "       fee_amount, payment_status, assigned_to, issued_at, expires_at, {} "
                 "FROM permits WHERE {} ORDER BY created_at DESC, id DESC LIMIT %s"
-            ).format(where_sql),
+            ).format(sql.SQL(SUBMITTED_AT), where_sql),
             [*params, MOST_ROWS + 1],
         ).fetchall()
     rows, cut = rows_that_fit(rows)
@@ -181,7 +181,7 @@ def export_permits_csv(
     lines: list[list] = [[
         "Permit Number", "Status", "Permit Type", "Permit Use",
         "Applicant Name", "Applicant Email", "Property Address", "Parcel ID",
-        "Fee Amount", "Payment Status", "Assigned To", "Issued At", "Expires At", "Created At",
+        "Fee Amount", "Payment Status", "Assigned To", "Issued At", "Expires At", "Submitted At",
     ]]
     for r in rows:
         lines.append([
@@ -190,7 +190,7 @@ def export_permits_csv(
             r["fee_amount"], words_for("payment_status", r["payment_status"]), r["assigned_to"],
             csv_moment(r["issued_at"], zone),
             r["expires_at"].isoformat() if r["expires_at"] else "",
-            csv_moment(r["created_at"], zone),
+            csv_moment(r["submitted_at"], zone),
         ])
     return csv_download("permits_export.csv", lines, cut_short=cut, log=Downloaded(
         user["username"], "permits.export", "permits", "", f"Exported {len(rows)} permit(s) as CSV",

@@ -20,7 +20,7 @@ import re
 from fastapi import HTTPException
 from typing import Any
 
-from ...money import exact, round_dollars, read_cents, format_cents
+from ...money import exact, format_cents, money_text, parse_plain_cents, require_plain_amount, round_dollars
 from .activity import log_activity
 from .schema import DEFAULT_VALUATION_BRACKETS, FINISHED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
 from ...rows import Conn, Row
@@ -250,19 +250,22 @@ _PER_YEAR_RE = re.compile(r"\s*(/\s*(yr|year)|per year|annually)$", re.IGNORECAS
 
 
 def quoted_fee_for_submission(listed_fee: str) -> str:
-    """The listed fee when it is one plain amount, or "" when staff must work the fee out.
-
-    Listings such as "$150 + $100/hr" or "Valuation-based: $29.50 to $5,608.75" describe a fee; they are
-    not an amount an applicant can be asked to pay.
-    """
+    """The listed fee, or "" when staff must work the fee out."""
     return "" if _listed_cents(listed_fee) is None else (listed_fee or "").strip()
 
 
+def require_listed_fee(text: str, field: str) -> None:
+    """Refuse a fee for a permit item that is not one amount, once or each year. The item's fee note takes words."""
+    require_plain_amount(_PER_YEAR_RE.sub("", text.strip()), field)
+
+
+def listed_fee_words(fee: str, note: str) -> str:
+    """What the public reads about the price of a permit item."""
+    return " · ".join(part for part in (money_text(fee), note.strip()) if part)
+
+
 def _listed_cents(text: str | None) -> int | None:
-    try:
-        return read_cents(_PER_YEAR_RE.sub("", (text or "").strip()))
-    except ValueError:
-        return None
+    return parse_plain_cents(_PER_YEAR_RE.sub("", (text or "").strip()))
 
 
 def quoted_fee_cents(text: str | None) -> int:

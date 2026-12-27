@@ -20,6 +20,7 @@ import pytest
 from app import ai_assistant
 from app.ai_assistant import confirmations
 from app.words import in_sentence
+from tests.support.days import day
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import catch_mail, make_expiring_license, permit_with_status, set_status, sign_up
 from tests.support.questions import agree, question
@@ -101,7 +102,7 @@ def test_a_reinstated_permit_is_not_issued_anew(admin_client, issued):
 def test_both_need_a_written_reason(admin_client, issued):
     set_applicant = "UPDATE permits SET applicant_email = 'holder@example.com', applicant_email_set_by = 'admin' WHERE id = %s"
     sql(set_applicant, issued["id"])
-    ok(admin_client.post(f"/api/permits/{issued['id']}/inspections", json={"inspection_type": "Framing", "scheduled_date": "2099-03-04"}), 201)
+    ok(admin_client.post(f"/api/permits/{issued['id']}/inspections", json={"inspection_type": "Framing", "scheduled_date": day()}), 201)
     asked = question(admin_client.post(f"/api/permits/{issued['id']}/revoke"))
     assert asked["title"] == f"Revoke permit {issued['permit_number']}?" and "the applicant can read it" in asked["reason"]
     assert "1 inspection still to come will be cancelled." in asked["because"]
@@ -154,7 +155,7 @@ def test_the_status_of_a_revoked_permit_changes_only_by_reinstating(admin_client
 
 def test_nobody_is_sent_to_a_revoked_permit(admin_client, applicant_client, issued):
     url = f"/api/permits/{issued['id']}/inspections"
-    ok(admin_client.post(url, json={"inspection_type": "Final", "scheduled_date": "2099-01-02"}), 201)
+    ok(admin_client.post(url, json={"inspection_type": "Final", "scheduled_date": day()}), 201)
     ok(revoke(admin_client, issued))
 
     [visit] = ok(admin_client.get(f"/api/permits/{issued['id']}"))["inspections"]
@@ -338,7 +339,7 @@ def test_a_renewal_waiting_for_a_decision_is_denied_with_the_license(admin_clien
     others = renewal_of(admin_client, other, "submitted")
     renewal = renewal_of(admin_client, license_, "submitted")
     url = f"/api/permits/{renewal['id']}"
-    ok(admin_client.post(f"{url}/inspections", json={"inspection_type": "Premises", "scheduled_date": "2099-01-02"}), 201)
+    ok(admin_client.post(f"{url}/inspections", json={"inspection_type": "Premises", "scheduled_date": day()}), 201)
     ok(agree(admin_client, "POST", f"{url}/fees", json={"entry_type": "payment", "description": "Check", "amount_dollars": 100}), 201)
     set_status(renewal, waiting)
     sent = catch_mail(monkeypatch)

@@ -16,8 +16,8 @@ describe('permit fees shown to applicants', () => {
     expect(applicationFeeText(type, { upfront_fee_cents: 20000, escrow_cents: 350000 }))
       .toBe('$200.00 + $1.00 surcharge + $3,500.00 refundable escrow (review fees may be added)');
     expect(applicationFeeText(type, { upfront_fee_cents: 0 })).toBe('No fee to apply');
-    expect(applicationFeeText({ pricing_mode: 'quote_required' }, { fee_amount: 'Based on value' })).toBe('Based on value');
-    expect(applicationFeeText({ pricing_mode: 'quote_required' }, { fee_amount: '75' })).toBe('$75.00');
+    expect(applicationFeeText({ pricing_mode: 'quote_required' }, { fee_text: 'Based on value' })).toBe('Based on value');
+    expect(applicationFeeText({ pricing_mode: 'quote_required' }, { fee_text: '$75.00' })).toBe('$75.00');
   });
 
   it('describes a fee worked out from the project value', () => {

@@ -47,6 +47,7 @@ from .contractors import (
     row_to_contractor,
 )
 from .licensing_staff import require_licensing_staff
+from .renewal_bills import bills_that_stay, contractor_bill_start
 from .revocation import follow_contractor_status
 from .models import CONTRACTOR_STATUSES, ContractorIn, ContractorPatch
 
@@ -267,7 +268,7 @@ def delete_contractor(contractor_id: int, user: dict = Depends(require_licensing
             raise HTTPException(status_code=404, detail="Contractor license not found")
         ask_to_delete(
             f"the registration of {lic_row['business_name']} (license {lic_row['license_number']})",
-            because=["Its documents are deleted too. Permits that name this contractor stay."],
+            because=["Its documents are deleted too. Permits that name this contractor stay.", bills_that_stay(conn, contractor_bill_start(contractor_id))],
         )
         doc_keys = [
             r["object_key"]

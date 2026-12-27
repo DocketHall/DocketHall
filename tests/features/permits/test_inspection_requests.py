@@ -61,7 +61,7 @@ def test_an_applicant_may_ask_for_a_working_day_or_leave_it_to_staff(applicant_c
     ("2026-03-14", "weekends or federal holidays"),
     ("2026-03-15", "weekends or federal holidays"),
     ("2026-05-25", "weekends or federal holidays"),
-    ("2026-03-10", "today or a later date"),
+    ("2026-03-10", "from today to 11 Mar 2027"),
     ("next week", "YYYY-MM-DD"),
 ])
 def test_a_day_nobody_inspects_is_refused(applicant_client, permit, day, why):
@@ -384,3 +384,19 @@ def test_taking_a_visit_that_is_still_to_come_off_the_permit_tells_the_applicant
     assert len(holder) == int(told)
     if told:
         assert "Inspection Cancelled" in holder[0][1] and "Inspection 'Framing'" in holder[0][2] and "ask for a new inspection" in holder[0][2]
+
+
+@pytest.mark.parametrize(("day", "status"), [("2027-03-11", 201), ("2027-03-12", 400), ("2030-03-11", 400)])
+def test_a_visit_is_asked_for_or_set_within_a_year(admin_client, applicant_client, permit, day, status):
+    for client in (admin_client, applicant_client):
+        res = ask(client, permit, day)
+        assert res.status_code == status, res.text
+        assert status == 201 or "from today to 11 Mar 2027" in res.json()["detail"]
+
+
+def test_a_visit_is_named_once(admin_client, permit):
+    for kind, name in (("Final Inspection", "the Final Inspection"), ("Framing", "the Framing inspection")):
+        ok(ask(admin_client, permit, inspection_type=kind), 201)
+        visit, = sql("SELECT max(id) FROM permit_inspections WHERE permit_id = %s", permit["id"])
+        asked = admin_client.patch(f"/api/permits/{permit['id']}/inspections/{visit}", json={"result": "cancelled"})
+        assert asked.json()["detail"].startswith(f"Cancel {name} for permit")

@@ -17,14 +17,17 @@
 
 import React from 'react';
 import { applicationFeeText } from '../permitFees.js';
+import { usePriceForValue } from './usePriceForValue.js';
 import { documentChecklist } from './missingDocuments.js';
 import type { PermitType, PermitUse } from '../detailTypes.js';
 
-export default function ApplicationSummary({ selectedType, selectedUse, fileCount }: {
+export default function ApplicationSummary({ selectedType, selectedUse, estimatedValue, fileCount }: {
   selectedType?: PermitType | null; selectedUse?: PermitUse | null;
+  estimatedValue: string;
   /** Files already on the saved application and those waiting to be sent. */
   fileCount: number;
 }) {
+  const priced = usePriceForValue(selectedType, selectedUse, estimatedValue);
   return (
     <aside className="card permit-summary-card" aria-label="Application Summary">
       <h2>Application Summary</h2>
@@ -40,7 +43,7 @@ export default function ApplicationSummary({ selectedType, selectedUse, fileCoun
         <div>
           <dt className="kicker">Fee Schedule</dt>
           <dd className="flush gap-above-sm strong text-accent">
-            {applicationFeeText(selectedType, selectedUse)}
+            {priced || applicationFeeText(selectedType, selectedUse)}
           </dd>
         </div>
         <div>

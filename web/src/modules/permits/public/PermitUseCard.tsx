@@ -15,9 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { moneyText } from '../../../core/money.js';
 import Tag from '../../../core/Tag.jsx';
 import React from 'react';
+import { applicationFeeText } from '../permitFees.js';
 import type { PermitType, PermitUse } from '../detailTypes.js';
 
 const REQUIRED_DOCS: ['requires_plans' | 'requires_survey' | 'requires_coi', string][] = [
@@ -54,7 +54,7 @@ export default function PermitUseCard({ u, type: t, onApply: handleApply }: {
       </div>
       <div className="cluster-between divided">
         <span className="item-title">
-          {moneyText(u.fee_amount) || 'Fee assessed on review'}
+          {applicationFeeText(t, u)}
         </span>
         {t?.comes_with_purchase ? (
           <a className="btn sm pill primary" href="/reserve" aria-label={`Reserve to get ${u.name}`}>Reserve a Spot</a>

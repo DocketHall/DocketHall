@@ -43,7 +43,7 @@ def choice(admin, *, use=None, **kind):
     kind = ok(admin.post(f"{URL}/admin/types", json={
         "name": f"Type {tag}", "pricing_mode": "valuation", "base_fee_cents": 2950, "state_surcharge_cents": 100, **kind}), 201)
     use = ok(admin.post(f"{URL}/admin/uses", json={
-        "permit_type_id": kind["id"], "name": f"Use {tag}", "fee_amount": BY_VALUE_TEXT, "requires_plans": True, **(use or {})}), 201)
+        "permit_type_id": kind["id"], "name": f"Use {tag}", "fee_note": BY_VALUE_TEXT, "requires_plans": True, **(use or {})}), 201)
     return {"permit_type_id": kind["id"], "permit_use_id": use["id"]}
 
 
@@ -268,3 +268,31 @@ def test_a_corrected_value_changes_only_the_surcharge_itself(admin_client, appli
     lines = sql("SELECT array_agg(entry_type || ' ' || category || ' ' || amount_cents ORDER BY id) FROM permit_fee_entries "
                 "WHERE permit_id = %s AND description = %s", permit["id"], name)[0]
     assert lines == ["fee state_surcharge 150", "fee other 100", "payment state_surcharge 100"]
+
+
+@pytest.mark.parametrize(("value", "more", "shown"), [
+    ("$8,000", {}, "{total}"), ("$8,000", {"escrow_cents": 50000}, "{total} + $500.00 refundable escrow"),
+    ("", {}, ""), ("a lot", {}, ""), ("$8,000", {"fee_amount": "$40"}, ""),
+])
+def test_the_form_shows_what_will_be_billed(admin_client, applicant_client, value, more, shown):
+    choice(admin_client)
+    chosen = choice(admin_client, use=more)
+    url = f"{URL}/uses/{chosen['permit_use_id']}/price"
+    text = ok(applicant_client.get(url, params={"estimated_value": value}))["fee_text"]
+    billed = apply(applicant_client, chosen, estimated_value="$8,000")["fee_amount"]
+    assert text == shown.format(total=billed)
+
+
+def test_an_item_that_is_gone_has_no_price(applicant_client, anon_client):
+    assert applicant_client.get(f"{URL}/uses/999999/price?estimated_value=5").status_code == 404
+    assert anon_client.get(f"{URL}/uses/999999/price?estimated_value=5").status_code == 401
+
+
+@pytest.mark.parametrize("off", ["permit_types", "permit_uses"])
+def test_an_item_that_is_not_offered_has_a_price_for_staff_only(admin_client, applicant_client, off):
+    chosen = choice(admin_client)
+    url = f"{URL}/uses/{chosen['permit_use_id']}/price?estimated_value=8000"
+    priced = ok(applicant_client.get(url))
+    sql(f"UPDATE {off} SET is_active = FALSE WHERE id = %s", chosen["permit_type_id" if off == "permit_types" else "permit_use_id"])
+    assert applicant_client.get(url).status_code == 404
+    assert ok(admin_client.get(url)) == priced and priced["fee_text"]

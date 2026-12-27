@@ -22,7 +22,7 @@ from ...audit import record_audit
 from ...migrations import Migration
 from ...rows import Conn, returned_row
 from ...unique_names import Name, OneOfEach
-from .fees import compute_permit_ledger_cents, with_quoted_fee
+from .fees import compute_permit_ledger_cents, quoted_fee_for_submission, with_quoted_fee
 
 
 def _paid_only_when_the_ledger_says_so(conn: Conn) -> None:
@@ -34,6 +34,17 @@ def _paid_only_when_the_ledger_says_so(conn: Conn) -> None:
         ledger = with_quoted_fee([dict(e) for e in entries], permit["fee_amount"], "paid")
         if compute_permit_ledger_cents(ledger)["balance_due_cents"] > 0:
             conn.execute("UPDATE permits SET payment_status = 'unpaid' WHERE id = %s", (permit["id"],))
+
+
+def _one_amount_for_each_item(conn: Conn) -> None:
+    """The fee of a permit item was any text. What is not one amount, such as "$150 + $100/hr", becomes its note."""
+    conn.execute("ALTER TABLE permit_uses ADD COLUMN IF NOT EXISTS fee_note TEXT NOT NULL DEFAULT ''")
+    for item in conn.execute("SELECT id, fee_amount FROM permit_uses WHERE fee_amount <> ''").fetchall():
+        if quoted_fee_for_submission(item["fee_amount"]):
+            continue
+        # "-50" and "1,23" say nothing that a note could keep.
+        words = item["fee_amount"].strip() if any(c.isalpha() for c in item["fee_amount"]) else ""
+        conn.execute("UPDATE permit_uses SET fee_amount = '', fee_note = %s WHERE id = %s", (words, item["id"]))
 
 
 _PARCEL_TEXTS = ("address", "building_name", "suite_name", "owner_name", "lot", "block", "section", "notes", "zoning_district")
@@ -171,4 +182,5 @@ MIGRATIONS = (
     ), first=_merge_parcels),
     # Licenses are looked up whatever the capitals. A city may have the index that 0005 used to make.
     OneOfEach("0012", "one_license_of_each_number", names=(Name("contractor_licenses", "license_number"),), first=_drop_first_license_index),
+    Migration("0013", "one_amount_for_each_permit_item", _one_amount_for_each_item, repeat_on_restore=True),
 )

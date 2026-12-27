@@ -248,7 +248,7 @@ def test_the_summary_keeps_typed_lines_and_prints_local_times(admin_client, appl
     permit = make_permit(admin_client, applicant_client)
     sql("UPDATE site_settings SET city_timezone = 'America/Denver'")
     sql("UPDATE permits SET project_description = E'First line\nSecond line', review_notes = E'Note one\nNote two', "
-        "created_at = '2027-01-13T01:05:00Z' WHERE id = %s", permit["id"])
+        "issued_at = '2027-01-13T01:05:00Z' WHERE id = %s", permit["id"])
     import fitz
 
     with fitz.open(stream=applicant_client.get(f"/api/permits/{permit['id']}/pdf").content, filetype="pdf") as doc:

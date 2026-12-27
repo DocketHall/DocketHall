@@ -97,7 +97,7 @@ describe('the contractor directory', () => {
     expect(screen.getByText('Compliant: 1')).toBeInTheDocument();
     expect(screen.getByText('Expiring ≤ 30d: 1')).toBeInTheDocument();
     expect(screen.getByText('Blocked / Non-Compliant: 2')).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Registered Directory (3)' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Registered Directory' })).toBeInTheDocument();
   });
 
   it('asks the server for the search and the status together', async () => {
@@ -253,7 +253,7 @@ describe('renewal reminders', () => {
 describe('registering a contractor', () => {
   const openForm = async () => {
     show();
-    await screen.findByRole('tab', { name: 'Registered Directory (2)' });
+    await screen.findByRole('tab', { name: 'Registered Directory' });
     fireEvent.click(screen.getByRole('tab', { name: '+ Register Contractor' }));
   };
 

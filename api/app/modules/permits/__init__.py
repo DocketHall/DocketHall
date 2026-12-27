@@ -57,7 +57,7 @@ BACKUP_TABLES: list[BackupTable] = [
     (
         "permit_uses",
         [
-            "id", "permit_type_id", "name", "description", "fee_amount",
+            "id", "permit_type_id", "name", "description", "fee_amount", "fee_note",
             "requires_plans", "requires_coi", "requires_survey", "gives_occupancy", "extra_documents", "sort_order", "is_active", "gl_account_code",
             "upfront_fee_cents", "escrow_cents",
         ],
@@ -278,13 +278,7 @@ MODULE = CivicModule(
     alerts=Alerts(
         groups=("permits",),
         webhooks={"permit.created": "Permit Application Submitted", "permit.status_changed": "Permit Status Updated / Issued"},
-        bell=BellItems(
-            pages.action_items,
-            keys=(
-                "permit-pay-", "permit-info-", "permit-status-", "permit-res-msg-", "permit-step-", "permit-submitted-",
-                "permit-as-built-", "permit-msg-", "permit-inspection-",
-            ),
-        ),
+        bell=BellItems(pages.action_items),
         deadlines=(pages.DEADLINE,),
     ),
     billing=Billing(payables=(PERMIT_PAYMENTS,), fee_lines=PERMIT_FEE_LINES, payment_page=pages.payment_page),

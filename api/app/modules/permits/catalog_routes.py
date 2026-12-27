@@ -19,7 +19,10 @@
 
 from contextlib import contextmanager
 import json
-from fastapi import APIRouter, Depends, HTTPException
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from psycopg import sql
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
 from psycopg.types.json import Jsonb
 
@@ -31,9 +34,10 @@ from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
 from ...registry import require_public_card_enabled
-from .loading import load_catalog, load_settings, permit_type_dict
-from .fees import check_bracket_order, normalize_valuation_brackets
+from .loading import ITEM_COLUMNS, catalog_item, load_catalog, load_settings, permit_type_dict
+from .fees import check_bracket_order, normalize_valuation_brackets, require_listed_fee
 from .reviewers import require_reviewers
+from .value_fees import price_text
 from .workflow import effective_workflow_template
 from .custom_fields import clean_custom_fields, clean_required_fields, clean_workflow_template
 from .models import PermitTypeIn, PermitTypePatch, PermitUseIn, PermitUsePatch, PortalSettingsIn
@@ -53,6 +57,16 @@ def get_authenticated_catalog(user: dict = Depends(require_permission("permits.s
         return catalog
     # Applicants see what the public catalog shows: no account codes or staff workflow steps.
     return CatalogOut.model_validate(catalog).model_dump(exclude_unset=True)
+
+
+@router.get("/uses/{use_id}/price")
+def get_price(
+    use_id: int, estimated_value: Annotated[str, Query(max_length=64)],
+    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
+):
+    """The fee for a typed project value, before the application is sent."""
+    with pool.connection() as conn:
+        return {"fee_text": price_text(conn, use_id, estimated_value, for_staff=has_permission(user, "permits.manage"))}
 
 
 @router.get("/public/catalog", dependencies=[Depends(require_public_card_enabled("permits"))], response_model=CatalogOut, response_model_exclude_unset=True)
@@ -232,17 +246,19 @@ def delete_permit_type(type_id: int, user: dict = Depends(require_permission("pe
 @router.post("/admin/uses", status_code=201)
 def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission("permits.manage"))):
     name = body.name
+    require_listed_fee(body.fee_amount, "fee_amount")
     with _saving_catalog_entry("use"), pool.connection() as conn:
         row = returned_row(conn.execute(
-            "INSERT INTO permit_uses "
-            "(permit_type_id, name, description, fee_amount, requires_plans, requires_coi, requires_survey, gives_occupancy, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb) "
-            "RETURNING id, permit_type_id, name, description, fee_amount, requires_plans, requires_coi, requires_survey, gives_occupancy, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents",
+            sql.SQL("INSERT INTO permit_uses "
+            "(permit_type_id, name, description, fee_amount, fee_note, requires_plans, requires_coi, requires_survey, gives_occupancy, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb) "
+            "RETURNING {}").format(ITEM_COLUMNS),
             (
                 body.permit_type_id,
                 name,
                 body.description.strip(),
                 body.fee_amount.strip(),
+                body.fee_note.strip(),
                 body.requires_plans,
                 body.requires_coi,
                 body.requires_survey,
@@ -256,27 +272,21 @@ def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission
             ),
         ))
         record_audit(user["username"], "permits.use_created", "permit_uses", row["id"], f"Created permit use '{row['name']}'", conn=conn)
-    return {
-        "id": row["id"], "permit_type_id": row["permit_type_id"], "name": row["name"], "description": row["description"],
-        "fee_amount": row["fee_amount"], "requires_plans": bool(row["requires_plans"]), "requires_coi": bool(row["requires_coi"]),
-        "requires_survey": bool(row["requires_survey"]), "gives_occupancy": bool(row["gives_occupancy"]), "sort_order": row["sort_order"], "is_active": bool(row["is_active"]),
-        "gl_account_code": row["gl_account_code"],
-        "upfront_fee_cents": row["upfront_fee_cents"],
-        "escrow_cents": int(row["escrow_cents"] or 0),
-        "extra_documents": row["extra_documents"],
-    }
+    return catalog_item(row)
 
 
 @router.patch("/admin/uses/{use_id}")
 def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(require_permission("permits.manage"))):
+    require_listed_fee(body.fee_amount or "", "fee_amount")
     with _saving_catalog_entry("use"), pool.connection() as conn:
         ask_before_overwriting(conn, "permit_uses", body.model_dump(exclude_none=True), {"id": use_id})
         row = conn.execute(
-            "UPDATE permit_uses SET "
+            sql.SQL("UPDATE permit_uses SET "
             "permit_type_id = COALESCE(%s, permit_type_id), "
             "name = COALESCE(%s, name), "
             "description = COALESCE(%s, description), "
             "fee_amount = COALESCE(%s, fee_amount), "
+            "fee_note = COALESCE(%s, fee_note), "
             "requires_plans = COALESCE(%s, requires_plans), "
             "requires_coi = COALESCE(%s, requires_coi), "
             "requires_survey = COALESCE(%s, requires_survey), "
@@ -288,12 +298,13 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
             "escrow_cents = COALESCE(%s, escrow_cents), "
             "extra_documents = COALESCE(%s::jsonb, extra_documents) "
             "WHERE id = %s "
-            "RETURNING id, permit_type_id, name, description, fee_amount, requires_plans, requires_coi, requires_survey, gives_occupancy, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents",
+            "RETURNING {}").format(ITEM_COLUMNS),
             (
                 body.permit_type_id,
                 body.name,
                 body.description.strip() if body.description is not None else None,
                 body.fee_amount.strip() if body.fee_amount is not None else None,
+                body.fee_note.strip() if body.fee_note is not None else None,
                 body.requires_plans,
                 body.requires_coi,
                 body.requires_survey,
@@ -311,15 +322,7 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
         if not row:
             raise HTTPException(status_code=404, detail="Permit use not found")
         record_audit(user["username"], "permits.use_updated", "permit_uses", row["id"], f"Updated permit use '{row['name']}'", conn=conn)
-    return {
-        "id": row["id"], "permit_type_id": row["permit_type_id"], "name": row["name"], "description": row["description"],
-        "fee_amount": row["fee_amount"], "requires_plans": bool(row["requires_plans"]), "requires_coi": bool(row["requires_coi"]),
-        "requires_survey": bool(row["requires_survey"]), "gives_occupancy": bool(row["gives_occupancy"]), "sort_order": row["sort_order"], "is_active": bool(row["is_active"]),
-        "gl_account_code": row["gl_account_code"],
-        "upfront_fee_cents": row["upfront_fee_cents"],
-        "escrow_cents": int(row["escrow_cents"] or 0),
-        "extra_documents": row["extra_documents"],
-    }
+    return catalog_item(row)
 
 
 @router.delete("/admin/uses/{use_id}")

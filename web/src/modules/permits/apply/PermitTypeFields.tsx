@@ -15,7 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { moneyText } from '../../../core/money.js';
 import React from 'react';
 import Field from '../../../core/Field.jsx';
 import { upfrontFeeCents } from '../permitFees.js';
@@ -52,7 +51,7 @@ export function TypeAndUseSelects({ catalog, form, labels, availableUses, select
         <select id="permit-use-sel" name="permit_use_id" value={useId} disabled={!typeId} onChange={(e) => setUseId(e.target.value)}>
           <option value="">{typeId ? 'Choose what the permit is for…' : 'Choose a permit type first'}</option>
           {availableUses.map(u => (
-            <option key={u.id} value={u.id}>{u.name}{upfrontFeeCents(selectedType, u) == null && u.fee_amount ? ` (${moneyText(u.fee_amount)})` : ''}</option>
+            <option key={u.id} value={u.id}>{u.name}{upfrontFeeCents(selectedType, u) == null && u.fee_text ? ` (${u.fee_text})` : ''}</option>
           ))}
         </select>
       </Field>

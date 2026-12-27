@@ -34,7 +34,7 @@ Saved changes show at once. An applicant can see a property's survey records onl
 
 ## How to undo it
 
-Edit the parcel again. You can delete a parcel from **Parcel Directory** on the [**Permit Review Queue**](/app/permits-review). You are told first how many surveys are deleted with it for good. A parcel ID that is already on file is refused. To change that parcel, open its own page.
+Edit the parcel again. To take out a survey that was filed by mistake, select **Delete** beside it. This cannot be undone. You can delete a parcel from **Parcel Directory** on the [**Permit Review Queue**](/app/permits-review). You are told first how many surveys are deleted with it for good. A parcel ID that is already on file is refused. To change that parcel, open its own page.
 
 ## If something goes wrong
 

@@ -23,7 +23,7 @@ Your permit must be **Approved** or **Issued** before you can ask for an inspect
 1. Open [**My Permits**](/app/my-permits) and select **Open** on the permit.
 2. Select **Inspections**.
 3. Enter the **Inspection Type**, such as Final Inspection.
-4. Choose a date under **Requested / Scheduled Date**, or leave it empty for staff to choose. It must be a weekday that is not a federal holiday.
+4. Choose a date under **Requested / Scheduled Date**, or leave it empty for staff to choose. It must be a weekday within the next year that is not a federal holiday.
 5. Choose a **Preferred Window**.
 6. Add access instructions under **Notes**.
 7. Select **Request Inspection**.

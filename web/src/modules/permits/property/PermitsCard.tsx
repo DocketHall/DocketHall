@@ -41,7 +41,7 @@ export default function PermitsCard({ profile, onNavigate }: { profile: Property
                 <td>{p.permit_type_name} — {p.permit_use_name}</td>
                 <td>{p.contractor_name || '—'} {p.contractor_license ? `(${p.contractor_license})` : ''}</td>
                 <td><StatusBadge kind="permit_status" status={p.status} /></td>
-                <td>{formatDate(p.created_at)}</td>
+                <td>{formatDate(p.submitted_at)}</td>
                 <td>
                   <button type="button" className="btn sm" aria-label={`Open permit ${p.permit_number || p.id}`} onClick={() => onNavigate(`#permits-review/${p.id}`)}>Open</button>
                 </td>

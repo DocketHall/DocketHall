@@ -40,11 +40,17 @@ def open_review_steps(permit: dict) -> list[dict]:
 
     The default step does not count until it is assigned: approving the permit is that review.
     """
-    default = [(s["step_name"], s["department"], s["assigned_to"]) for s in DEFAULT_WORKFLOW_TEMPLATE]
-    return [
-        s for s in permit["workflow_steps"]
-        if s["status"] in OPEN_STEP_STATUSES and (s["step_name"], s["department"], s["assigned_to"]) not in default
-    ]
+    return [s for s in permit["workflow_steps"] if s["status"] in OPEN_STEP_STATUSES and not _is_default_step(s)]
+
+
+def _is_default_step(step: dict) -> bool:
+    return any(all(step[key] == default[key] for key in default) for default in DEFAULT_WORKFLOW_TEMPLATE)
+
+
+def approve_default_step(conn: Conn, permit: dict) -> None:
+    """Approving the permit is its default review, which nobody waits for afterwards."""
+    done = [s["id"] for s in permit["workflow_steps"] if s["status"] in OPEN_STEP_STATUSES and _is_default_step(s)]
+    conn.execute("UPDATE permit_workflow_steps SET status = 'approved', completed_at = now() WHERE id = ANY(%s)", (done,))
 
 
 def end_open_steps(conn: Conn, permit_id: int) -> None:

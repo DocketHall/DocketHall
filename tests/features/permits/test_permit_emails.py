@@ -17,6 +17,8 @@
 
 import pytest
 
+from app.dates import in_words
+from tests.support.days import day
 from tests.support.mail import SITE, collect, to
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import set_status, sign_up
@@ -119,9 +121,9 @@ def test_the_receipt_of_an_application_is_in_plain_words(admin_client, api_app, 
 def test_an_inspection_date_is_written_out(people, sent):
     permit, acting, _, owner = people
     set_status(permit, "issued")
-    ok(acting.post(f"/api/permits/{permit['id']}/inspections", json={"inspection_type": "Framing", "scheduled_date": "2099-03-05"}), 201)
+    ok(acting.post(f"/api/permits/{permit['id']}/inspections", json={"inspection_type": "Framing", "scheduled_date": day()}), 201)
     (mail,) = to(sent, owner)
-    assert "5 Mar 2099" in mail["body"] and "2099-03-05" not in mail["body"]
+    assert in_words(day()) in mail["body"] and day() not in mail["body"]
 
 
 @pytest.mark.parametrize(("role", "starts"), [("applicant", "pending"), ("admin", "active")])

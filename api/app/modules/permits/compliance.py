@@ -42,6 +42,7 @@ from .models import (
     ComplianceRecordInspectionIn,
 )
 from .queries import _COMP_COLS
+from .renewal_bills import bills_that_stay, program_bill_start
 
 router = APIRouter()
 
@@ -270,6 +271,6 @@ def delete_compliance_program(prog_id: int, user: dict = Depends(require_licensi
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Compliance program not found")
-        ask_to_delete(f"the {row['program_type']} program for {row['property_address']}")  # a no, or no answer yet, takes the delete back
+        ask_to_delete(f"the {row['program_type']} program for {row['property_address']}", because=[bills_that_stay(conn, program_bill_start(prog_id))])  # a no, or no answer yet, takes the delete back
     record_audit(user["username"], "permits.compliance_delete", "recurring_compliance_programs", str(prog_id), f"Deleted compliance program #{prog_id}: {row['property_address']}")
     return {"deleted": True, "id": prog_id}

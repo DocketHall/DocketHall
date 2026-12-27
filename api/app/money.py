@@ -143,9 +143,11 @@ def optional_amount(text: str | None, field: str) -> int:
 def require_one_amount(text: str | None) -> str | None:
     """A field validator: one dollar amount or nothing, such as "$1,500". Kept as it was typed."""
     try:
-        read_cents(text)
+        cents = read_cents(text)
     except ValueError:
         raise ValueError("Enter one amount, such as $1,500, or leave it empty") from None
+    if cents and cents > MAX_ENTERED_CENTS:
+        raise ValueError(f"Enter at most {format_cents(MAX_ENTERED_CENTS)}")
     return text
 
 

@@ -27,6 +27,7 @@ import type { ChecklistDocument, PermitType, PermitUse, ShowToast } from '../det
 export interface ItemDraft {
   name: string;
   fee_amount: string;
+  fee_note: string;
   upfront_fee: string;
   escrow: string;
   gl_account_code: string;
@@ -91,6 +92,7 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
 
   const [newItemName, setNewItemName] = useState('');
   const [newItemFee, setNewItemFee] = useState('');
+  const [newItemNote, setNewItemNote] = useState('');
   const [newItemGl, setNewItemGl] = useState('');
   const [newItemCoi, setNewItemCoi] = useState(true);
   const [newItemPlans, setNewItemPlans] = useState(false);
@@ -160,5 +162,5 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
     }
   });
 
-  return { permitType, uses, onReload, showToast, startEditCat, savingCat, saveCat, itemError, setItemError, categoryError, setCategoryError, expanded, setExpanded, editingCat, setEditingCat, catName, setCatName, catDesc, setCatDesc, catKind, setCatKind, catExp, setCatExp, catReqFields, setCatReqFields, catPricingMode, setCatPricingMode, catBaseFee, setCatBaseFee, catSurcharge, setCatSurcharge, catAutoIssue, setCatAutoIssue, catRequiresAsBuilt, setCatRequiresAsBuilt, catAsBuiltReqText, setCatAsBuiltReqText, catAsBuiltRole, setCatAsBuiltRole, editingUseId, setEditingUseId, useDraft, setUseDraft, newItemName, setNewItemName, newItemFee, setNewItemFee, newItemGl, setNewItemGl, newItemCoi, setNewItemCoi, newItemPlans, setNewItemPlans, newItemSurvey, setNewItemSurvey };
+  return { permitType, uses, onReload, showToast, startEditCat, savingCat, saveCat, itemError, setItemError, categoryError, setCategoryError, expanded, setExpanded, editingCat, setEditingCat, catName, setCatName, catDesc, setCatDesc, catKind, setCatKind, catExp, setCatExp, catReqFields, setCatReqFields, catPricingMode, setCatPricingMode, catBaseFee, setCatBaseFee, catSurcharge, setCatSurcharge, catAutoIssue, setCatAutoIssue, catRequiresAsBuilt, setCatRequiresAsBuilt, catAsBuiltReqText, setCatAsBuiltReqText, catAsBuiltRole, setCatAsBuiltRole, editingUseId, setEditingUseId, useDraft, setUseDraft, newItemName, setNewItemName, newItemFee, setNewItemFee, newItemNote, setNewItemNote, newItemGl, setNewItemGl, newItemCoi, setNewItemCoi, newItemPlans, setNewItemPlans, newItemSurvey, setNewItemSurvey };
 }

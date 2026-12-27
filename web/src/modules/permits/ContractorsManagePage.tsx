@@ -27,7 +27,7 @@ import MailOffNote from '../../core/MailOffNote.jsx';
 export default function ContractorsManagePage({ initialTab = '' }: { initialTab?: string }) {
   const keepRef = useKeepFocus();
   const vm = useContractors(initialTab);
-  const { items, tab, setTab, editId, form, sendReminders, compliantCount, nonCompliantCount, expiringCount } = vm;
+  const { tab, setTab, editId, form, sendReminders, compliantCount, nonCompliantCount, expiringCount } = vm;
 
   const tabTitles: Record<string, string> = { directory: 'Registered Contractors', add: 'Register Contractor' };
   usePageTitle(editId ? `Editing: ${form.business_name}` : tabTitles[tab]);
@@ -62,7 +62,7 @@ export default function ContractorsManagePage({ initialTab = '' }: { initialTab?
         tab={tab}
         onTab={setTab}
         tabs={[
-          ['directory', `Registered Directory (${items.length})`],
+          ['directory', 'Registered Directory'],
           ['add', editId ? 'Edit Contractor / Business' : '+ Register Contractor'],
         ]}
       />

@@ -33,13 +33,13 @@ type Editing = Omit<PermitCategory, 'useDraft' | 'setUseDraft'> & {
 export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategory }) {
   // As it was when the row was opened for editing: the list may be loaded again while somebody types.
   const [opened] = useState(() => ({
-    name: u.name, fee_amount: u.fee_amount || '', gl_account_code: u.gl_account_code || '', extra_documents: u.extra_documents || [],
+    name: u.name, fee_amount: u.fee_amount || '', fee_note: u.fee_note || '', gl_account_code: u.gl_account_code || '', extra_documents: u.extra_documents || [],
   }));
   // PermitItemsTable shows this row only while there is a draft.
   const { useDraft, setUseDraft, showToast, setEditingUseId, onReload } = vm as Editing;
   const [saveError, setSaveError] = useState<unknown>(null);
   const fieldId = (field: string) => `permit-item-${u.id}-${field}`;
-  const fields = Object.fromEntries(['name', 'fee_amount', 'gl_account_code', 'upfront_fee_cents', 'escrow_cents'].map((f) => [f, fieldId(f)]));
+  const fields = Object.fromEntries(['name', 'fee_amount', 'fee_note', 'gl_account_code', 'upfront_fee_cents', 'escrow_cents'].map((f) => [f, fieldId(f)]));
   return (
     <tr key={`u-${u.id}`}>
       <td>
@@ -59,6 +59,16 @@ export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategor
           onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, fee_amount: value })); }}
           className="input-xs"
         />
+        <label className="stack-sm gap-above-sm">
+          Fee note
+          <input
+            id={fieldId('fee_note')}
+            placeholder="Varies by size"
+            value={useDraft.fee_note}
+            onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, fee_note: value })); }}
+            className="input-xs"
+          />
+        </label>
         <label className="stack-sm gap-above-sm">
           Charged on submission ($)
           <input
@@ -143,6 +153,7 @@ export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategor
                   body: JSON.stringify({
                     name: useDraft.name.trim(),
                     fee_amount: useDraft.fee_amount.trim(),
+                    fee_note: useDraft.fee_note.trim(),
                     upfront_fee_cents: upfront,
                     escrow_cents: escrow ?? 0,
                     gl_account_code: (useDraft.gl_account_code || '').trim(),

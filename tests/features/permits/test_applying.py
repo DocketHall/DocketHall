@@ -293,7 +293,7 @@ def test_linked_permits_are_joined_and_give_the_project_its_name(admin_client, a
     ({"pricing_mode": "quote_required", "base_fee_cents": 5000}, {"upfront_fee_cents": 700}, [["base_permit", 700]], "$7.00"),
     ({"pricing_mode": "fixed_instant", "base_fee_cents": 5000, "state_surcharge_cents": 125}, {"upfront_fee_cents": 0}, [], "$0.00"),
     ({"pricing_mode": "quote_required", "base_fee_cents": 5000}, {"fee_amount": "$80.00"}, [], "$80.00"),
-    ({"pricing_mode": "fixed_instant"}, {"fee_amount": "$150 + $100/hr"}, [], ""),
+    ({"pricing_mode": "fixed_instant"}, {"fee_note": "$150 + $100/hr"}, [], ""),
 ])
 def test_what_an_application_costs(admin_client, applicant_client, kind, use, entries, fee):
     made = ok(applicant_client.post(URL, json=application(choice(admin_client, use=use, **kind))), 201)
@@ -368,8 +368,9 @@ def test_an_application_with_documents_is_one_message_to_each_member_of_staff(ad
     # A file added afterwards is news.
     sql("DELETE FROM core_outbox")
     ok(attach(applicant, draft, "Plans", "revised.pdf"), 201)
-    ((told, (subject, _)),) = mail().items()
+    ((told, (subject, body)),) = mail().items()
     assert subject == f"[DocketHall] Permit {number} — Document Uploaded"
+    assert "File: revised.pdf, Round 1" in body  # the title is the file's name until somebody gives it another
     assert set(told.split(", ")) == {reviewer["email"], clerk["email"], filing["email"]}
 
 

@@ -47,8 +47,8 @@ const building = {
   requires_as_built: false, as_built_requirements_text: '', as_built_approver_role: 'city_engineer',
 };
 const golfCart = { ...building, id: 2, name: 'Golf Cart', description: '', kind: 'annual_license', expiration_rule: 'calendar_year', pricing_mode: 'fixed_instant', base_fee_cents: 2500, requires_as_built: true };
-const deck = { id: 7, permit_type_id: 1, name: 'Deck', fee_amount: '$75', gl_account_code: '100-32100', requires_coi: true, requires_plans: true, requires_survey: false, sort_order: 1 };
-const garage = { ...deck, id: 8, name: 'Garage', fee_amount: '', gl_account_code: '', requires_coi: false, requires_plans: false };
+const deck = { id: 7, permit_type_id: 1, name: 'Deck', fee_amount: '$75', fee_note: '', fee_text: '$75.00', gl_account_code: '100-32100', requires_coi: true, requires_plans: true, requires_survey: false, sort_order: 1 };
+const garage = { ...deck, id: 8, name: 'Garage', fee_amount: '', fee_text: '', gl_account_code: '', requires_coi: false, requires_plans: false };
 const tier = { max_valuation: 5000, base_fee: 50, excess_over: 0, rate_per_unit: 0, unit_size: 1000, round_up_fraction: false };
 const portal = {
   general_instructions: 'Apply before you build.', required_documents_note: 'Site plan', fee_schedule_url: '', fee_schedule_label: 'Fees',
@@ -300,7 +300,7 @@ describe('form questions', () => {
     serveCatalog({ types: [{ ...building, custom_fields: [lot] }] });
     await openEditor();
     click('Load Variance Template');
-    expect(await screen.findByRole('dialog', { name: /Replace the 1 question\(s\)/ })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: /Replace the 1 question/ })).toBeInTheDocument();
     await cancelled();
     expect(questions()).toEqual([]);
     click('Load Variance Template');
@@ -366,7 +366,7 @@ describe('review workflow template', () => {
   it('asks before the default steps replace the others', async () => {
     await open();
     click('Reset to Default');
-    expect(await screen.findByRole('dialog', { name: /Replace the 3 step\(s\)/ })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: /Replace the 3 steps/ })).toBeInTheDocument();
     await cancelled();
     expect(saved()).toEqual([]);
     click('Reset to Default');
@@ -397,13 +397,14 @@ describe('permit items', () => {
     expect(callsTo(USES, 'POST')).toHaveLength(0);
     type('New Item Name', ' Shed ');
     type('Fee', ' $40 ');
+    type('Fee note (optional)', ' Varies by size ');
     type('GL Code (optional)', ' 100-1 ');
     check('COI');
     check('Survey');
     click('Add Item');
     expect(await screen.findByRole('button', { name: 'Edit permit type Shed' })).toBeInTheDocument();
     expect(sentBodies(mockApi, 'POST', USES)).toEqual([{
-      permit_type_id: 1, name: 'Shed', fee_amount: '$40', gl_account_code: '100-1', requires_coi: false, requires_plans: false, requires_survey: true, sort_order: 3,
+      permit_type_id: 1, name: 'Shed', fee_amount: '$40', fee_note: 'Varies by size', gl_account_code: '100-1', requires_coi: false, requires_plans: false, requires_survey: true, sort_order: 3,
     }]);
     expect(screen.getByLabelText('New Item Name')).toHaveValue('');
   });
@@ -420,20 +421,21 @@ describe('permit items', () => {
   });
 
   it('changes an item in its row', async () => {
-    const catalog = serveCatalog({}, { [`PATCH ${USES}/7`]: (o) => { catalog.uses = [{ ...deck, ...JSON.parse(o.body) }, garage]; return catalog.uses[0]; } });
+    const catalog = serveCatalog({}, { [`PATCH ${USES}/7`]: (o) => { catalog.uses = [{ ...deck, ...JSON.parse(o.body), fee_text: '$80.00 · Varies by size' }, garage]; return catalog.uses[0]; } });
     await open();
     click('Edit permit type Deck');
     type('Item name', 'Deck or porch');
     fireEvent.change(within(rows()[0]).getByLabelText('Fee'), { target: { value: '$80' } });
+    type('Fee note', ' Varies by size ');
     type('GL Code', '');
     fireEvent.click(within(rows()[0]).getByRole('checkbox', { name: 'Plans' }));
     fireEvent.click(within(rows()[0]).getByRole('checkbox', { name: 'Survey' }));
     click('Save permit item Deck');
     expect(await screen.findByRole('button', { name: 'Edit permit type Deck or porch' })).toBeInTheDocument();
     expect(sentBodies(mockApi, 'PATCH', `${USES}/7`)).toEqual([{
-      name: 'Deck or porch', fee_amount: '$80', upfront_fee_cents: null, escrow_cents: 0, gl_account_code: '', requires_coi: true, requires_plans: false, requires_survey: true, gives_occupancy: false, extra_documents: [],
+      name: 'Deck or porch', fee_amount: '$80', fee_note: 'Varies by size', upfront_fee_cents: null, escrow_cents: 0, gl_account_code: '', requires_coi: true, requires_plans: false, requires_survey: true, gives_occupancy: false, extra_documents: [],
     }]);
-    expect(cells(rows()[0]).slice(0, 4)).toEqual(['Deck or porch', '$80.00Charged on submission: $150.00', '—', 'COI, Survey']);
+    expect(cells(rows()[0]).slice(0, 4)).toEqual(['Deck or porch', '$80.00 · Varies by sizeCharged on submission: $150.00', '—', 'COI, Survey']);
     await message('Permit item updated');
   });
 
@@ -575,7 +577,7 @@ describe('staff suggestions', () => {
   });
 });
 
-describe('an escrow written only in the fee text', () => {
+describe('an escrow written only in the fee note', () => {
   const warning = /No escrow is collected/;
 
   it.each([
@@ -583,8 +585,8 @@ describe('an escrow written only in the fee text', () => {
     ['$120 + $3,500 refundable escrow', 350000, false],
     ['$0.00 (Unused escrow refund)', 0, false],
     ['$75', 0, false],
-  ])('warns for "%s" with %s cents set: %s', async (fee_amount, escrow_cents, warned) => {
-    serveCatalog({ uses: [{ ...deck, fee_amount, escrow_cents }] });
+  ])('warns for "%s" with %s cents set: %s', async (fee_note, escrow_cents, warned) => {
+    serveCatalog({ uses: [{ ...deck, fee_note, escrow_cents }] });
     await show();
     click('Expand Building');
     expect(Boolean(screen.queryByText(warning))).toBe(warned);

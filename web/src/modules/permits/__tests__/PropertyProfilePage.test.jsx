@@ -29,7 +29,7 @@ describe('property page', () => {
 
   it('sends only the edited parcel field', async () => {
     serve({
-      'GET /api/permits/parcels/profile?parcel_id=P-1': { parcel, permits: [], inspections: [], code_enforcement: [], compliance_programs: [] },
+      'GET /api/permits/parcels/profile?parcel_id=P-1': { found: true, parcel, permits: [], inspections: [], code_enforcement: [], compliance_programs: [] },
       'PATCH /api/permits/parcels/1': parcel,
     });
     render(<PropertyProfilePage initialParcel="P-1" onNavigate={vi.fn()} />);
@@ -88,6 +88,7 @@ describe('address autocomplete', () => {
       }
       if (url.startsWith('/api/permits/parcels/profile')) {
         return {
+          found: true,
           parcel: sampleParcels[0],
           permits: [],
           inspections: [],
@@ -129,7 +130,7 @@ describe('property records', () => {
   const PARCELS = '/api/permits/parcels';
   const elm = { id: 1, parcel_id: 'P-1', address: '1 Elm St', owner_name: 'Pat', zoning_district: 'R-1', lot: '4', block: '2', latitude: 40, longitude: -90, active_permits: 1, open_code_cases: 0 };
   const oak = { id: 2, parcel_id: 'P-2', address: '2 Oak St', owner_name: 'Sam', latitude: 40.001, longitude: -90.001, active_permits: 0, open_code_cases: 2 };
-  const empty = { permits: [], inspections: [], surveys: [], compliance_programs: [], code_enforcement: [] };
+  const empty = { found: true, permits: [], inspections: [], surveys: [], compliance_programs: [], code_enforcement: [] };
   const onNavigate = vi.fn();
   const show = async (routes = {}, props = {}) => {
     const profiles = [elm, oak].flatMap((parcel) => [`parcel_id=${parcel.parcel_id}`, new URLSearchParams({ parcel_id: parcel.parcel_id, address: parcel.address })]
@@ -152,8 +153,9 @@ describe('property records', () => {
   it('shows the permits, inspections, surveys, programs and cases of a property', async () => {
     await show({
       [`GET ${PARCELS}/profile?parcel_id=P-1`]: {
+        found: true,
         parcel: elm,
-        permits: [{ id: 42, permit_number: 'PRM-42', permit_type_name: 'Building', permit_use_name: 'Deck', contractor_name: 'Elm Co', contractor_license: 'GC-1', status: 'issued', created_at: '2026-03-04T12:00:00Z' }],
+        permits: [{ id: 42, permit_number: 'PRM-42', permit_type_name: 'Building', permit_use_name: 'Deck', contractor_name: 'Elm Co', contractor_license: 'GC-1', status: 'issued', submitted_at: '2026-03-04T12:00:00Z' }],
         inspections: [{ id: 3, permit_number: 'PRM-42', inspection_type: 'Footing', scheduled_date: '2026-04-02', inspector: 'Sam', result: 'passed', notes: '' }],
         surveys: [{ id: 8, survey_type: 'as_built', survey_date: '2019-05-06', surveyor_name: 'Oakridge Surveying', permit_number: '' }],
         compliance_programs: [{ id: 5, program_type: 'Rental', unit_count: 2, owner_name: 'Pat', local_agent_name: 'Sam', next_inspection_date: '2027-01-02', last_result: 'passed', due_status: 'current' }],
@@ -312,6 +314,18 @@ describe('property records', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('File is empty or exceeds max size');
       expect(screen.getByLabelText('Surveyor / Firm')).toHaveValue(' Oakridge Surveying ');
       expect(screen.getByRole('button', { name: 'Save Survey' })).not.toHaveAttribute('aria-disabled');
+    });
+
+    it('is taken off again', async () => {
+      const surveys = [{ id: 8, survey_type: 'boundary', filename: 'lot.pdf' }];
+      await show({
+        [`GET ${PARCELS}/profile?parcel_id=P-1`]: { ...empty, parcel: elm, surveys },
+        [`GET ${PARCELS}/profile?parcel_id=P-1&address=1+Elm+St`]: { ...empty, parcel: elm },
+        'DELETE /api/permits/surveys/8': { deleted: true, id: 8 },
+      }, { initialParcel: 'P-1' });
+      fireEvent.click(await screen.findByRole('button', { name: 'Delete survey lot.pdf' }));
+      expect(await screen.findByText('No surveys on file for this property yet.')).toBeInTheDocument();
+      await message('Deleted lot.pdf');
     });
 
     it('is offered only for a saved parcel', async () => {

@@ -15,6 +15,7 @@
 
 """Permit inspections and the inspection queue."""
 import json
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -24,7 +25,7 @@ from ...env import settings as env_settings
 from ...ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
 from ...civic_time import city_today, is_business_day
-from ...dates import in_words, parse_optional_date
+from ...dates import add_months, in_words, long_date, parse_optional_date
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
@@ -110,12 +111,8 @@ def _withdraw_certificate_override(conn: Conn, permit_id: int) -> None:
 
 def _require_visit_day(conn: Conn, asked: str) -> None:
     """An applicant may leave the day to staff, or ask for a working day that has not passed."""
-    day = parse_optional_date(asked, "Choose the date as YYYY-MM-DD.")
-    if day is None:
-        return
-    if day < city_today(conn):
-        raise HTTPException(status_code=400, detail="Choose today or a later date for the inspection.")
-    if not is_business_day(day):
+    day = _require_day_to_come(conn, asked)
+    if day and not is_business_day(day):
         raise HTTPException(
             status_code=400, detail="Inspections are not made on weekends or federal holidays. Choose another date.",
         )
@@ -135,11 +132,13 @@ def _refuse_second_final(conn: Conn, permit_id: int, inspection_type: str, by_st
         raise HTTPException(status_code=409, detail=f"The {inspection_type} for this permit {state}.")
 
 
-def _require_day_to_come(conn: Conn, asked: str) -> None:
-    """A visit still to be made cannot be set for a day that has passed. One already made is recorded with its result."""
+def _require_day_to_come(conn: Conn, asked: str) -> date | None:
+    """A visit still to be made is on a day to come, within a year: a later one is a slip. One already made is recorded with its result."""
     day = parse_optional_date(asked, "Choose the date as YYYY-MM-DD.")
-    if day and day < city_today(conn):
-        raise HTTPException(status_code=400, detail="Choose today or a later date for the inspection.")
+    today = city_today(conn)
+    if day and not today <= day <= add_months(today, 12):
+        raise HTTPException(status_code=400, detail=f"Choose a date for the inspection from today to {long_date(add_months(today, 12))}.")
+    return day
 
 
 _VISIT_MADE = ("passed", "failed", "partial")
@@ -456,6 +455,12 @@ def update_inspection(
     return edit_inspection(permit_id, insp_id, body, user, request=request)
 
 
+def _visit_name(visit: Row) -> str:
+    """Many types say it already, such as "Final Inspection"."""
+    kind = visit["inspection_type"]
+    return kind if kind.lower().endswith("inspection") else f"{kind} inspection"
+
+
 def _when(visit: Row) -> str:
     return f" on {in_words(visit['scheduled_date'])}" if visit["scheduled_date"] else ""
 
@@ -463,7 +468,7 @@ def _when(visit: Row) -> str:
 def _ask_before_cancelling(conn: Conn, permit: dict, visit: Row) -> None:
     ask_first(
         "permits.cancel_inspection",
-        f"Cancel the {visit['inspection_type']} inspection{_when(visit)} for permit {permit['permit_number']}?",
+        f"Cancel the {_visit_name(visit)}{_when(visit)} for permit {permit['permit_number']}?",
         because=who_is_told(conn, [resolve_applicant_email(conn, permit)], "that it is cancelled"),
         button="Cancel Inspection", danger=True,
     )
@@ -472,7 +477,7 @@ def _ask_before_cancelling(conn: Conn, permit: dict, visit: Row) -> None:
 def _ask_before_removing(conn: Conn, permit: dict, visit: Row) -> None:
     waiting = [resolve_applicant_email(conn, permit)] if visit_state(visit) in STATES_TO_COME else []
     ask_to_delete(
-        f"the {visit['inspection_type']} inspection{_when(visit)} from permit {permit['permit_number']}",
+        f"the {_visit_name(visit)}{_when(visit)} from permit {permit['permit_number']}",
         because=["Its result, notes and checklist are deleted too.", who_is_told(conn, waiting, "that it is cancelled")],
     )
 
