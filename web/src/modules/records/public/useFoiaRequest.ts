@@ -16,11 +16,11 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
+import { publicFetch } from '../../../core/publicFetch.js';
 import { loadKnownContact, saveKnownContact } from '../../../core/contactPrefill.js';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { validationError } from '../../../core/http.js';
 import { useStatusLookup } from '../../../core/useStatusLookup.js';
-import { publicFetch } from '../../../core/publicFetch.js';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import type { RecordsRequestReceipt, RecordsRequestStatus } from '../types.js';

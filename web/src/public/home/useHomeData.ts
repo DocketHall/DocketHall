@@ -16,13 +16,13 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
+import { publicFetch } from '../../core/publicFetch.js';
 import { fetchBrandingWithRetry, loadCachedBranding } from '../../core/theme.js';
 import { expireFieldWork } from '../../core/fieldWork.js';
 import { saveKnownContact } from '../../core/contactPrefill.js';
-import { loadSignedInUser } from '../../core/session.js';
+import { loadSignedInUser } from '../../core/signedIn.js';
 import { safeAppRedirectPath } from '../../core/safeUrl.js';
 import { onLocationChange, replaceUrl } from '../../core/router.js';
-import { publicRequest } from '../../core/publicRequest.js';
 import { withModulesOff } from '../../core/siteParts.js';
 import { cardOf, findTab, isPageName, isPublicTabAllowed, parsePublicLocation, publicPath } from './tabs.js';
 import type { CatalogState, ModulePageInfo, PublicBranding, PublicFeatures, PublicUser } from '../types.js';
@@ -77,11 +77,7 @@ function loadCatalog(setters: PageSetters & {
   setCatalogState: (state: CatalogState) => void;
 }) {
   const { setEnabledModules, setPublicFeatures, setModulePages, setCatalogState } = setters;
-  publicRequest('/api/modules/public')
-    .then((r) => {
-      if (!r.ok) throw new Error('modules');
-      return r.json();
-    })
+  publicFetch('/api/modules/public')
     .then((d) => {
       const list = Array.isArray(d.enabled) ? d.enabled : [];
       const feats = d && typeof d.features === 'object' && d.features ? d.features : {};

@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { startCheckout } from '../../../public/publicJson.js';
+import { startCheckout } from '../../../public/startCheckout.js';
 import { useStatusLookup } from '../../../core/useStatusLookup.js';
 import type { ReservationLookup } from '../types.js';
 

@@ -16,12 +16,12 @@
  */
 
 import { useEffect, useState } from 'react';
+import { publicFetch } from '../../../core/publicFetch.js';
 import { announce } from '../../../core/announce.js';
 import { todayIso } from '../../../core/api.js';
 import { validationError } from '../../../core/http.js';
 import { loadKnownContact, saveKnownContact } from '../../../core/contactPrefill.js';
 import { coordinateErrors } from './coordinates.js';
-import { publicFetch } from '../../../core/publicFetch.js';
 import { uploadEvidence } from '../EvidenceUpload.jsx';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../../core/types.js';

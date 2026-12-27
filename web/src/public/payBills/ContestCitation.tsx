@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { publicFetch } from '../../core/publicFetch.js';
 import type { ChangeEvent, FormEvent } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
@@ -24,8 +25,7 @@ import { remainingCents } from '../../core/billPayments.js';
 import { formatCents } from '../../core/money.js';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
 import ContactHint from '../../core/ContactHint.jsx';
-import { ApiError, formatApiError, validationError } from '../../core/http.js';
-import { publicRequest } from '../../core/publicRequest.js';
+import { ApiError, validationError } from '../../core/http.js';
 import type { PublicBill } from './types.js';
 import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
 
@@ -106,12 +106,9 @@ export default function ContestCitation({ bill, verify, me = null, onClose, onCo
     setSending(true);
     setError(null);
     try {
-      const r = await publicRequest('/api/payments/public/bills/contest', {
-        method: 'POST',
-        json: { reference_number: bill.reference_number, verify, ...trimmed },
+      const data = await publicFetch('/api/payments/public/bills/contest', {
+        body: { reference_number: bill.reference_number, verify, ...trimmed }, fallback: 'Your request could not be sent.',
       });
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new ApiError(formatApiError(data, 'Your request could not be sent.'), r.status, data?.detail);
       saveKnownContact({ email: trimmed.contact_email, phone: trimmed.contact_phone });
       onContested(data);
     } catch (err) {

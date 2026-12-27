@@ -56,7 +56,7 @@ describe('SpeakerSignupSection', () => {
     type(/^Your Name/, 'Sam Roe');
     type('Phone', '555-0100');
     signUp();
-    await waitFor(() => expect(asked).toHaveBeenLastCalledWith(URL, { cache: 'reload' }));
+    await waitFor(() => expect(asked).toHaveBeenLastCalledWith(URL, expect.objectContaining({ cache: 'reload' })));
   });
 
   it('says what is shown to the public', () => {

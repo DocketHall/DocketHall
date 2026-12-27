@@ -4,9 +4,11 @@
  */
 
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { publicFetch } from './publicFetch.js';
 import Field from './Field.jsx';
 import type { FormEvent } from 'react';
-import { formatApiError, setReauthHandler } from './api.js';
+import { setReauthHandler } from './api.js';
+import type { ApiError } from './http.js';
 import DialogShell from './DialogShell.jsx';
 import BusyButton from './BusyButton.jsx';
 
@@ -17,8 +19,7 @@ import BusyButton from './BusyButton.jsx';
 const CONFIRM_IN_NEW_TAB = `/api/auth/o365/reauth?next=${encodeURIComponent('/api/auth/o365/confirmed')}`;
 
 async function signedInAs(): Promise<string> {
-  const r = await fetch('/api/me', { credentials: 'same-origin' });
-  const user = r.ok ? await r.json() as { username?: string } : null;
+  const user = await publicFetch<{ username?: string } | null>('/api/me', { ifRefused: null });
   return user?.username || '';
 }
 
@@ -95,8 +96,7 @@ export default function ReauthDialogHost() {
     const unregister = setReauthHandler(() => new Promise<boolean>((resolve) => {
       resolverRef.current = resolve;
       setOpen(true);
-      fetch('/api/auth/sso-providers', { credentials: 'same-origin' })
-        .then((r) => (r.ok ? r.json() : {}))
+      publicFetch('/api/auth/sso-providers')
         .then((d: { o365_enabled?: boolean }) => setSsoEnabled(Boolean(d?.o365_enabled)))
         .catch(() => {});
     }));
@@ -114,24 +114,14 @@ export default function ReauthDialogHost() {
     setBusy(true);
     setError('');
     try {
-      const r = await fetch('/api/reauth', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
-        body: JSON.stringify({ password, totp_code: code.trim() }),
-      });
-      if (r.ok) {
-        finish(true);
-        return;
-      }
-      const data = await r.json().catch(() => ({}));
-      const message = formatApiError(data, 'Could not confirm your password.');
-      if (r.headers?.get?.('X-TOTP-Required') || /TOTP/i.test(message)) setNeedsCode(true);
-      setError(/TOTP verification code required/i.test(message)
+      await publicFetch('/api/reauth', { body: { password, totp_code: code.trim() }, fallback: 'Could not confirm your password.' });
+      finish(true);
+    } catch (err) {
+      const { message, needsCode: asksForCode } = err as ApiError; // publicFetch throws nothing else
+      if (asksForCode) setNeedsCode(true);
+      setError(asksForCode
         ? 'Enter the 6-digit code from your authenticator app.'
         : message);
-    } catch {
-      setError('Unable to reach the server.');
     } finally {
       setBusy(false);
     }

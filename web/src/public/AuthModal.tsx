@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useState, useRef } from 'react';
+import { publicFetch } from '../core/publicFetch.js';
 import type { FormEvent } from 'react';
 import ModalDialog from '../core/ModalDialog.jsx';
 import CloseDialogButton from '../core/CloseDialogButton.jsx';
@@ -24,7 +25,6 @@ import { safeAppRedirectPath } from '../core/safeUrl.js';
 import BusyButton from '../core/BusyButton.jsx';
 import FormError from '../core/FormError.jsx';
 import LiveStatus from '../core/LiveStatus.jsx';
-import { publicData } from '../core/publicRequest.js';
 import AuthFields from './AuthFields.jsx';
 import AuthStepLinks from './AuthStepLinks.jsx';
 import { DemoSignIn, MicrosoftSignIn } from './AuthOtherSignIns.jsx';
@@ -85,7 +85,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
 
   useEffect(() => {
     if (!open) return;
-    publicData('/api/auth/sso-providers', {}, { credentials: 'same-origin' })
+    publicFetch('/api/auth/sso-providers')
       .then((d) => setO365Enabled(Boolean(d?.o365_enabled)))
       .catch(() => setO365Enabled(false));
   }, [open]);
@@ -128,7 +128,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
     setBusy(true);
     try {
       if (mode === 'forgot') {
-        await requestPasswordReset(identifier, { setError, setInfo });
+        await requestPasswordReset(identifier, { setInfo });
       } else if (mode === 'reset') {
         await confirmPasswordReset(
           { password, confirmPassword, resetToken },
@@ -140,8 +140,8 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           { setNeedsCode, setError, setInfo },
         );
       }
-    } catch {
-      setError('Unable to reach the server.');
+    } catch (err) {
+      setError(err as ApiError /* publicFetch throws nothing else */);
     } finally {
       setBusy(false);
     }

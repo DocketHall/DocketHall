@@ -16,6 +16,8 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import type { ApiError } from './http.js';
+import { publicFetch } from './publicFetch.js';
 import Tag from './Tag.jsx';
 import type { ComponentProps, FormEvent, MouseEvent, MouseEventHandler, ReactNode } from 'react';
 import type { App } from './CivicAppLauncher.jsx';
@@ -25,7 +27,6 @@ import BusyButton from './BusyButton.jsx';
 import AccountMenu from './AccountMenu.jsx';
 import CivicAppLauncher from './CivicAppLauncher.jsx';
 import { safeHttpUrl } from './safeUrl.js';
-import { publicRequest } from './publicRequest.js';
 import { FOOTER_LINKS } from './siteParts.js';
 import { todayIso } from './cityTime.js';
 
@@ -396,15 +397,13 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }: HeaderSea
     setHint('');
     setBusy(true);
     try {
-      const r = await publicRequest(`/api/public/search?q=${encodeURIComponent(term)}`);
-      if (!r.ok) throw new Error(String(r.status));
-      const d = await r.json();
+      const d = await publicFetch(`/api/public/search?q=${encodeURIComponent(term)}`);
       setSearchError('');
       setSearched(term);
       setResults(Array.isArray(d.results) ? d.results : []);
     } catch (err) {
       setResults(null);
-      setSearchError((err as Error).message === '429' // fetch and json() throw errors
+      setSearchError((err as ApiError).status === 429 // publicFetch throws nothing else
         ? 'Too many searches. Please wait a minute and try again.'
         : 'Search is unavailable right now. Please try again.');
     } finally {

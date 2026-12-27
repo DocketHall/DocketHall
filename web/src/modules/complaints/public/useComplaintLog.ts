@@ -16,11 +16,11 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { publicFetch } from '../../../core/publicFetch.js';
 import { usePagination } from '../../../core/Pagination.jsx';
 import { usePageTitle } from '../../../core/pageTitle.js';
 import { useViewFocus } from '../../../core/useViewFocus.js';
 import { useResultAnnouncement, countFound } from '../../../public/useResultAnnouncement.js';
-import { publicFetch } from '../../../core/publicFetch.js';
 import { usePagedList } from '../../../core/usePagedList.js';
 import type { Complaint, Thrown } from '../types.js';
 

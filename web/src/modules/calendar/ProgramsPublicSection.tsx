@@ -16,11 +16,12 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { publicFetch } from '../../core/publicFetch.js';
 import LoadError from '../../core/LoadError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
 import { hasPayableFee } from '../../core/money.js';
-import { publicJson, startCheckout } from '../../public/publicJson.js';
+import { startCheckout } from '../../public/startCheckout.js';
 import { replaceUrl } from '../../core/router.js';
 import ProgramSectionHeading from './public/ProgramSectionHeading.jsx';
 import ProgramCard from './public/ProgramCard.jsx';
@@ -82,7 +83,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
 
   const loadPrograms = useCallback(async () => {
     try {
-      const d = await publicJson('/api/calendar/programs/public');
+      const d = await publicFetch('/api/calendar/programs/public');
       setPrograms(Array.isArray(d) ? d : []);
       setLoadError('');
     } catch (err) {
@@ -120,10 +121,10 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
     setConfirming(true);
     setProblem('');
     try {
-      const d = await publicJson(`/api/calendar/programs/${toConfirm!.programId}/register`, {
-        method: 'POST',
-        body: JSON.stringify({ confirm_token: toConfirm!.token }),
-      }, 'Your spot could not be confirmed');
+      const d = await publicFetch(`/api/calendar/programs/${toConfirm!.programId}/register`, {
+        body: { confirm_token: toConfirm!.token },
+        fallback: 'Your spot could not be confirmed',
+      });
       setPlace(confirmedNotice(d));
       lookup.setNumber(d.registration_number);
       setToConfirm(null);
@@ -147,10 +148,10 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
     setProblem('');
     setPlace(null);
     try {
-      const d = await publicJson(`/api/calendar/programs/${selectedProg.id}/register`, {
-        method: 'POST',
-        body: JSON.stringify(regForm),
-      }, 'Registration failed');
+      const d = await publicFetch(`/api/calendar/programs/${selectedProg.id}/register`, {
+        body: regForm,
+        fallback: 'Registration failed',
+      });
       setPlace(registeredNotice(d, regForm.contact_email));
       lookup.setNumber(d.registration_number || '');
       saveKnownContact({

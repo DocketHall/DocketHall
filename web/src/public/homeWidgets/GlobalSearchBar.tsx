@@ -16,13 +16,12 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { publicFetch } from '../../core/publicFetch.js';
 import Tag from '../../core/Tag.jsx';
 import type { FormEvent } from 'react';
-import { formatApiError } from '../../core/api.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
 import { safeHttpUrl, isExternalHttpUrl } from '../../core/safeUrl.js';
-import { publicRequest } from '../../core/publicRequest.js';
 import { announce } from '../../core/announce.js';
 import { replaceUrl } from '../../core/router.js';
 import type { SelectTab } from '../types.js';
@@ -54,9 +53,7 @@ export default function GlobalSearchBar({ onSelectTab }: { onSelectTab: SelectTa
     setHint('');
     setBusy(true);
     try {
-      const r = await publicRequest(`/api/public/search?q=${encodeURIComponent(term)}`);
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(formatApiError(d, 'Please try again in a moment.'));
+      const d = await publicFetch(`/api/public/search?q=${encodeURIComponent(term)}`, { fallback: 'Please try again in a moment.' });
       const found = Array.isArray(d.results) ? d.results : [];
       setSearched(term);
       setResults(found);

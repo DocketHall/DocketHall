@@ -16,15 +16,14 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { publicFetch } from '../../core/publicFetch.js';
 import LoadError from '../../core/LoadError.jsx';
 import Tag from '../../core/Tag.jsx';
-import { formatApiError, ApiError } from '../../core/api.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
-import { publicRequest } from '../../core/publicRequest.js';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../core/types.js';
 import type { AgendaItem, Speaker } from './types.js';
@@ -63,9 +62,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
   const loadSpeakers = useCallback(async (fresh = false) => {
     if (!agendaId) return;
     try {
-      const r = await publicRequest(`/api/agendas/public/${agendaId}/speakers`, fresh ? { cache: 'reload' } : {});
-      if (!r.ok) throw new Error('Speaker list unavailable');
-      const d = await r.json();
+      const d = await publicFetch(`/api/agendas/public/${agendaId}/speakers`, fresh ? { cache: 'reload' } : {});
       setSpeakers(Array.isArray(d) ? d : []);
       setLoadErr(false);
     } catch {
@@ -92,9 +89,8 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
     setErr('');
     setDone(null);
     try {
-      const r = await publicRequest(`/api/agendas/public/${agendaId}/speakers`, {
-        method: 'POST',
-        json: {
+      const d = await publicFetch(`/api/agendas/public/${agendaId}/speakers`, {
+        body: {
           agenda_item_id: itemId ? Number(itemId) : null,
           speaker_name: speakerName.trim(),
           organization: organization.trim(),
@@ -103,9 +99,8 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
           stance,
           topic_note: topicNote.trim(),
         },
+        fallback: 'Could not submit speaker sign-up',
       });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new ApiError(formatApiError(d, 'Could not submit speaker sign-up'), r.status, d?.detail);
       saveKnownContact({ name: speakerName, email, phone, organization });
       setCancelToken(d.cancel_token || '');
       setDone({ heading: `Signed up! You are #${d.queue_place} in the speaker queue.`, note: receiptNote(d.receipt_held_back, email) });
@@ -122,8 +117,9 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
   async function cancelSignup() {
     setErr('');
     try {
-      const r = await publicRequest(`/api/agendas/public/speaker-signups/cancel?token=${encodeURIComponent(cancelToken)}`, { method: 'POST' });
-      if (!r.ok) throw new Error('Your sign-up could not be cancelled. Contact the clerk.');
+      await publicFetch(`/api/agendas/public/speaker-signups/cancel?token=${encodeURIComponent(cancelToken)}`, {
+        method: 'POST', fallback: 'Your sign-up could not be cancelled. Contact the clerk.',
+      });
       setCancelToken('');
       setDone({ heading: 'Your sign-up is cancelled.', note: '' });
       await loadSpeakers(true); // the browser may have kept the list from before the change

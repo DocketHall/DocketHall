@@ -16,8 +16,8 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
+import { publicFetch } from '../../../core/publicFetch.js';
 import { announce } from '../../../core/announce.js';
-import { publicRequest } from '../../../core/publicRequest.js';
 import { flattenTreeSections } from '../codeHelpers.jsx';
 import type { Dispatch, SetStateAction } from 'react';
 import type { CodeChapter, ViewMode } from '../types.js';
@@ -37,11 +37,7 @@ export function useCodeSearch(q: string, setViewMode: Dispatch<SetStateAction<Vi
     }
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      publicRequest(`/api/codification/public?q=${encodeURIComponent(term)}`, { signal: controller.signal })
-        .then((r) => {
-          if (!r.ok) throw new Error('City Code search failed');
-          return r.json();
-        })
+      publicFetch(`/api/codification/public?q=${encodeURIComponent(term)}`, { signal: controller.signal })
         .then((d) => {
           const list = Array.isArray(d?.chapters) ? d.chapters : [];
           setSearchResults(list);

@@ -16,9 +16,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { publicData } from '../../../core/publicRequest.js';
+import { publicFetch } from '../../../core/publicFetch.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
-import { publicJson } from '../../../public/publicJson.js';
 import type { AgendaSummary } from '../types.js';
 
 /** The published meetings, which have accessible versions, and the board, year and word filters over them. */
@@ -39,7 +38,7 @@ export function useAgendaList() {
     try {
       setAgendas(await fetchAllPages('/api/agendas/public', {
         rowsOf: (answer: { items?: AgendaSummary[] }) => answer.items || [],
-        load: (url: string) => publicJson(url, {}, 'Agendas could not be loaded.'),
+        load: (url: string) => publicFetch(url, { fallback: 'Agendas could not be loaded.' }),
         firstPageBare: true,
       }));
     } catch (e) {
@@ -52,7 +51,7 @@ export function useAgendaList() {
 
   useEffect(() => {
     loadAgendas();
-    publicData('/api/pdf/public/companions?source_type=agenda_packet,agenda_minutes', { items: [] })
+    publicFetch('/api/pdf/public/companions?source_type=agenda_packet,agenda_minutes')
       .then((d) => {
         const keys = (list: { source_type: string; source_id: number }[] | undefined) => new Set((list || []).map((c) => `${c.source_type}:${c.source_id}`));
         setCompanionKeys(keys(d.items));

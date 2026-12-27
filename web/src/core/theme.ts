@@ -15,8 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { publicRequest } from './publicRequest.js';
 import type { BrandingPayload, JsonAnswer } from './types.js';
+import { publicFetch } from './publicFetch.js';
 import { setCityZone } from './cityTime.js';
 import { setUploadKinds } from './uploadKinds.js';
 
@@ -237,11 +237,7 @@ export function fetchBrandingWithRetry(onSuccess: (branding: JsonAnswer) => unkn
   let timerId: ReturnType<typeof setTimeout> | null = null;
 
   const attempt = (idx: number) => {
-    publicRequest('/api/branding', { cache: 'no-store' })
-      .then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.json();
-      })
+    publicFetch('/api/branding', { cache: 'no-store' })
       .then((b) => {
         if (cancelled || !b || typeof b !== 'object') return;
         try {

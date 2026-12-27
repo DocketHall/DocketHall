@@ -16,9 +16,9 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { publicFetch } from '../../../../core/publicFetch.js';
 import { fetchAllPages } from '../../../../core/fetchAllPages.js';
 import { usePagination } from '../../../../core/Pagination.jsx';
-import { jsonReq } from './jsonReq.js';
 import type { BlogCategory, BlogPost } from '../types.js';
 
 interface FeedFilter {
@@ -58,7 +58,7 @@ export function useBlogFeed({ liveEdit, canManage, selectedCat, selectedTag, q }
     try {
       if (liveEdit && canManage) {
         const [cats, allPosts] = await Promise.all([
-          jsonReq('/api/blog/categories'),
+          publicFetch('/api/blog/categories'),
           fetchAllPages(`/api/blog/posts${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`),
         ]);
         if (seq !== feedSeqRef.current) return;
@@ -80,7 +80,7 @@ export function useBlogFeed({ liveEdit, canManage, selectedCat, selectedTag, q }
         setHasMore(false);
         setTags(Array.from(tagSet.values()).sort((a, b) => a.localeCompare(b)));
       } else {
-        const d = await jsonReq(publicFeedUrl());
+        const d = await publicFetch(publicFeedUrl());
         if (seq !== feedSeqRef.current) return;
         setCategories(Array.isArray(d.categories) ? d.categories : []);
         setPosts(Array.isArray(d.posts) ? d.posts : []);
@@ -101,7 +101,7 @@ export function useBlogFeed({ liveEdit, canManage, selectedCat, selectedTag, q }
     const seq = feedSeqRef.current;
     setMoreBusy(true);
     try {
-      const d = await jsonReq(publicFeedUrl(posts.length));
+      const d = await publicFetch(publicFeedUrl(posts.length));
       if (seq !== feedSeqRef.current) return;
       const next = Array.isArray(d.posts) ? d.posts : [];
       setPosts((prev) => [...prev, ...next.filter((p: BlogPost) => !prev.some((x) => x.id === p.id))]);

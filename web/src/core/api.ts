@@ -18,8 +18,9 @@
 // The common way in for screens and their test stand-ins. Each part lives in its own file.
 export { ROLE_LABELS, hasPermission, isAdministrator } from './roles.js';
 export {
-  INSPECTOR_DRAFTS_KEY_PREFIX, PERMIT_PREFILL_STORAGE_KEY, clearClientSessionCaches, signOut,
+  INSPECTOR_DRAFTS_KEY_PREFIX, PERMIT_PREFILL_STORAGE_KEY, clearClientSessionCaches,
 } from './session.js';
+export { signOut } from './signedIn.js';
 export {
   ApiError, NotConfirmed, api, apiFetch, formatApiError, holdSignInRedirect, setAfterWrite, setQuestionHandler, setReauthHandler,
 } from './http.js';

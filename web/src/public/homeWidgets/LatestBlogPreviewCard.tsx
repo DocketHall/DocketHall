@@ -16,11 +16,11 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { publicFetch } from '../../core/publicFetch.js';
 import Tag from '../../core/Tag.jsx';
 import { formatDate } from '../../core/api.js';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
 import RichTextContent from '../../core/RichTextContent.jsx';
-import { publicOptionalData } from '../../core/publicRequest.js';
 import MissingPart from './MissingPart.jsx';
 
 /** A post as `/api/blog/public` sends it, with what this card shows. */
@@ -71,7 +71,7 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
       setPosts([]);
       return;
     }
-    publicOptionalData(`/api/blog/public?home_only=true&limit=${safeLimit}`, { posts: [] })
+    publicFetch(`/api/blog/public?home_only=true&limit=${safeLimit}`, { ifRefused: { posts: [] } })
       .then((d) => {
         setPosts(Array.isArray(d?.posts) ? d.posts : []);
         setFailed(false);

@@ -16,13 +16,13 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { publicFetch } from '../../../core/publicFetch.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { validationError } from '../../../core/http.js';
-import { publicFetch } from '../../../core/publicFetch.js';
 import { onHashChange } from '../../../core/router.js';
 import type { FormEvent } from 'react';
 import type { PermitDetail } from '../detailTypes.js';

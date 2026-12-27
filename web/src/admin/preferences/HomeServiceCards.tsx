@@ -16,7 +16,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { publicData } from '../../core/publicRequest.js';
+import { publicFetch } from '../../core/publicFetch.js';
 import { PUBLIC_TABS } from '../../core/siteParts.js';
 import type { BrandingForm, SetField, SetForm } from './types.js';
 
@@ -36,8 +36,8 @@ export default function HomeServiceCards({ form, setForm, setField }: HomeServic
   const [pages, setPages] = useState<[string, string][]>([]);
   useEffect(() => {
     // Only what modules add; the cards above are always listed.
-    publicData('/api/modules/public', null)
-      .then((d: { pages?: { id: string; label: string }[] } | null) => setPages((d?.pages || []).map((page): [string, string] => [page.id, page.label])))
+    publicFetch('/api/modules/public')
+      .then((d: { pages?: { id: string; label: string }[] } ) => setPages((d.pages || []).map((page): [string, string] => [page.id, page.label])))
       .catch(() => {});
   }, []);
   const cards = [...SERVICE_CARDS, ...pages];

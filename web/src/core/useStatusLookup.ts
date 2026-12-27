@@ -16,8 +16,8 @@
  */
 
 import { useState } from 'react';
-import { validationError } from './http.js';
 import { publicFetch } from './publicFetch.js';
+import { validationError } from './http.js';
 import type { JsonAnswer } from './types.js';
 
 export type StatusLookupState<T> = ReturnType<typeof useStatusLookup<T>>;

@@ -16,8 +16,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { formatApiError } from '../../../core/api.js';
-import { publicRequest } from '../../../core/publicRequest.js';
+import { publicFetch } from '../../../core/publicFetch.js';
 import { describeChanges, snapshot } from './boardChanges.js';
 import type { LiveBoard } from '../types.js';
 
@@ -35,9 +34,7 @@ export default function useVotingBoard(agendaId: number | null, open: boolean) {
     if (!agendaId) return;
     const request = ++requestRef.current;
     try {
-      const r = await publicRequest(`/api/agendas/public/${agendaId}/live-board`);
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(formatApiError(d, 'Live board unavailable'));
+      const d = await publicFetch(`/api/agendas/public/${agendaId}/live-board`, { fallback: 'Live board unavailable' });
       if (request !== requestRef.current) return;
       setBoard(d);
       setError('');

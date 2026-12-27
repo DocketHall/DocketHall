@@ -16,10 +16,10 @@
  */
 
 import { useEffect, useState, type FormEvent } from 'react';
+import { publicFetch } from '../../../../core/publicFetch.js';
 import type { UserPayload } from '../../../../core/types.js';
 import type { PostDetail } from '../types.js';
 import { loadKnownContact, saveKnownContact } from '../../../../core/contactPrefill.js';
-import { jsonReq } from './jsonReq.js';
 
 export interface CommentMessage {
   text: string;
@@ -56,14 +56,13 @@ export function useCommentForm({ me, detail, loadPostDetail, cMsg, setCMsg }: Co
     setCBusy(true);
     setCMsg({ text: '', isError: false });
     try {
-      const res = await jsonReq(`/api/blog/public/posts/${detail.post.id}/comments`, {
-        method: 'POST',
-        body: JSON.stringify({
+      const res = await publicFetch(`/api/blog/public/posts/${detail.post.id}/comments`, {
+        body: {
           author_name: cName.trim(),
           author_email: cEmail.trim(),
           body: cBody.trim(),
           website: cWebsite,
-        }),
+        },
       });
       saveKnownContact({ name: cName, email: cEmail });
       setCBody('');
@@ -71,7 +70,7 @@ export function useCommentForm({ me, detail, loadPostDetail, cMsg, setCMsg }: Co
       setCMsg({ text: res.message || 'Comment submitted.', isError: false });
       await loadPostDetail({ quiet: true });
     } catch (err) {
-      setCMsg({ text: (err as Error /* jsonReq throws nothing else */).message, isError: true, error: err });
+      setCMsg({ text: (err as Error /* publicFetch throws nothing else */).message, isError: true, error: err });
     } finally {
       setCBusy(false);
     }

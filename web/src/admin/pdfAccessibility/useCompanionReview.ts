@@ -17,6 +17,7 @@
 
 
 import { useEffect, useMemo, useState } from 'react';
+import { publicStream } from '../../core/publicFetch.js';
 import type { ApiError } from '../../core/api.js';
 import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
@@ -77,8 +78,7 @@ export function useCompanionReview(preview: PreviewState, { loadAudit, showToast
 
   async function showSource(item: AuditItem) {
     try {
-      const res = await fetch(`/api/pdf/audit/${item.source_type}/${item.source_id}/file`, { credentials: 'same-origin' });
-      if (!res.ok) throw new Error('The source PDF could not be opened.');
+      const res = await publicStream(`/api/pdf/audit/${item.source_type}/${item.source_id}/file`, { fallback: 'The source PDF could not be opened.' });
       setSourceUrl(URL.createObjectURL(await res.blob()));
       setSplitView(true);
     } catch (err) {

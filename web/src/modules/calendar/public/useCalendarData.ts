@@ -16,8 +16,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { publicFetch } from '../../../core/publicFetch.js';
 import { useResultAnnouncement } from '../../../public/useResultAnnouncement.js';
-import { publicJson } from '../../../public/publicJson.js';
 import type { CalendarItem, Facility, PublicCalendar } from '../types.js';
 import { todayIso } from '../../../core/cityTime.js';
 
@@ -37,7 +37,7 @@ export function useCalendarData({ single, facilityId }: { single: boolean; facil
     const seq = ++loadSeqRef.current;
     setLoading(true);
     setLoadError('');
-    publicJson(url)
+    publicFetch(url)
       .then((d) => {
         if (seq !== loadSeqRef.current) return;
         const facs: Facility[] = (d.facilities || []).filter((f: Facility) => !single || f.id === facilityId);

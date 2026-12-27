@@ -16,7 +16,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { jsonReq } from './jsonReq.js';
+import { publicFetch } from '../../../../core/publicFetch.js';
 import type { ApiError } from '../../../../core/api.js';
 import type { PostDetail } from '../types.js';
 import type { CommentMessage } from './useCommentForm.js';
@@ -50,13 +50,13 @@ export function useBlogPost({ activePostSlug, canManage, setCMsg }: BlogPostRequ
     }
     try {
       const previewQs = canManage ? '?preview=1' : '';
-      const d = await jsonReq(`/api/blog/public/posts/${encodeURIComponent(activePostSlug)}${previewQs}`);
+      const d = await publicFetch(`/api/blog/public/posts/${encodeURIComponent(activePostSlug)}${previewQs}`);
       if (seq !== detailSeqRef.current) return;
       setDetail(d);
     } catch (err) {
       if (seq !== detailSeqRef.current || quiet) return;
       setDetail(null);
-      const failed = err as ApiError; // jsonReq throws nothing else that has a status
+      const failed = err as ApiError; // publicFetch throws nothing else that has a status
       setDetailError(failed.status === 404 ? '' : failed.message);
     } finally {
       if (seq === detailSeqRef.current) {

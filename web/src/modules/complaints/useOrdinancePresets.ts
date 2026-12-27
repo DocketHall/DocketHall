@@ -16,6 +16,7 @@
  */
 
 import { useEffect, useState } from 'react';
+import { publicFetch } from '../../core/publicFetch.js';
 import { ORDINANCE_PRESETS } from './constants.jsx';
 
 /** Ordinance categories from Complaint Preferences (built-in list until they load). */
@@ -23,8 +24,7 @@ export function useOrdinancePresets() {
   const [presets, setPresets] = useState<string[]>(ORDINANCE_PRESETS);
   useEffect(() => {
     let active = true;
-    fetch('/api/complaints/settings', { credentials: 'same-origin' })
-      .then((r) => (r.ok ? r.json() : null))
+    publicFetch('/api/complaints/settings')
       .then((s) => {
         if (active && Array.isArray(s?.ordinance_presets) && s.ordinance_presets.length) setPresets(s.ordinance_presets);
       })

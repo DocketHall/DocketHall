@@ -46,6 +46,28 @@ describe('password re-confirmation', () => {
     expect(calls.filter(([u]) => u === '/api/users/3').map(([, b]) => b)).toEqual(['{"is_active":false}', '{"is_active":false}']);
   });
 
+  it('asks for the code of an authenticator app when the server wants one', async () => {
+    const sent = [];
+    vi.stubGlobal('fetch', vi.fn(async (url, opts) => {
+      if (url === '/api/auth/sso-providers') return jsonResponse({});
+      if (url !== '/api/reauth') return jsonResponse(REAUTH, 403);
+      sent.push(JSON.parse(opts.body).totp_code);
+      return sent.at(-1) ? jsonResponse({ detail: 'Wrong code' }, 401)
+        : new Response('{"detail":"Code, please"}', { status: 401, headers: { 'X-TOTP-Required': 'true' } });
+    }));
+    render(<ToastProvider><p>page</p></ToastProvider>);
+    act(() => { api('/api/users/3', { method: 'PATCH', body: '{}' }).catch(() => {}); });
+    fireEvent.change(await screen.findByLabelText('Password (required)'), { target: { value: 'right' } });
+    expect(screen.queryByLabelText(/code/i)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(await screen.findByText('Enter the 6-digit code from your authenticator app.')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/code/i), { target: { value: '123456' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(await screen.findByText('Wrong code')).toBeInTheDocument();
+    expect(screen.getByLabelText(/code/i)).toBeInTheDocument();
+    expect(sent).toEqual(['', '123456']);
+  });
+
   describe('with Microsoft 365', () => {
     /** Opens the dialog over a half-filled form. `accounts` says who is signed in, each time somebody asks. */
     const start = async (accounts) => {

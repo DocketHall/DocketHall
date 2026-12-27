@@ -16,16 +16,15 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { publicFetch } from '../../core/publicFetch.js';
 import Field from '../../core/Field.jsx';
 import type { FormEvent } from 'react';
-import { ApiError, formatApiError } from '../../core/api.js';
 import { validationError } from '../../core/http.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import SentConfirmation from '../../core/SentConfirmation.jsx';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
-import { publicRequest, publicOptionalData } from '../../core/publicRequest.js';
 import RequiredMark from '../../core/RequiredMark.jsx';
 import MissingPart from './MissingPart.jsx';
 import { EMAIL_LENGTH } from '../../core/contactLimits.js';
@@ -52,7 +51,7 @@ export default function NotifyMeCard({ t = (k) => k, me = null }: {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    publicOptionalData('/api/subscriptions/topics', { topics: [] })
+    publicFetch('/api/subscriptions/topics', { ifRefused: { topics: [] } })
       .then((d) => {
         setTopics(Array.isArray(d.topics) ? d.topics : []);
       })
@@ -82,12 +81,9 @@ export default function NotifyMeCard({ t = (k) => k, me = null }: {
     }
     setBusy(true);
     try {
-      const r = await publicRequest('/api/subscriptions/subscribe', {
-        method: 'POST',
-        json: { email: email.trim(), topics: selected },
+      const data = await publicFetch('/api/subscriptions/subscribe', {
+        body: { email: email.trim(), topics: selected }, fallback: 'Subscription failed',
       });
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new ApiError(formatApiError(data, 'Subscription failed'), r.status, data?.detail);
       saveKnownContact({ email });
       if (data.email_sent === false) {
         setError(data.message || 'The confirmation email could not be sent.');

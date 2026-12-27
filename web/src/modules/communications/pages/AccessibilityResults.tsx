@@ -15,12 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 import React, { useEffect, useState } from 'react';
+import { publicFetch } from '../../../core/publicFetch.js';
 import Tag from '../../../core/Tag.jsx';
 import type { Tone } from '../../../core/Tag.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import LoadError from '../../../core/LoadError.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
-import { publicJson } from '../../../public/publicJson.js';
 import { formatDateOnly } from '../../../core/format.js';
 
 interface PdfCriterion {
@@ -96,7 +96,7 @@ export default function AccessibilityResults() {
   useEffect(() => {
     const ctrl = new AbortController();
     setError('');
-    publicJson('/api/pages/public/accessibility-results', { signal: ctrl.signal })
+    publicFetch('/api/pages/public/accessibility-results', { signal: ctrl.signal })
       .then((found) => { if (!ctrl.signal.aborted) setResults(found); })
       .catch((err) => { if (!ctrl.signal.aborted) setError(err.message); });
     return () => ctrl.abort();

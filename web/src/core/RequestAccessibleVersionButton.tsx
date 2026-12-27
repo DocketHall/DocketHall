@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useId, useState } from 'react';
+import { publicFetch } from './publicFetch.js';
 import type { FormEvent } from 'react';
 import { api } from './api.js';
 import BusyButton from './BusyButton.jsx';
@@ -27,7 +28,6 @@ import ModalDialog from './ModalDialog.jsx';
 import CloseDialogButton from './CloseDialogButton.jsx';
 import SentConfirmation from './SentConfirmation.jsx';
 import ModalHeader from './ModalHeader.jsx';
-import { publicData } from './publicRequest.js';
 import { EMAIL_LENGTH, PHONE_LENGTH } from './contactLimits.js';
 
 type Me = Parameters<typeof loadKnownContact>[0];
@@ -66,7 +66,7 @@ function useCityContact(open: boolean) {
   useEffect(() => {
     if (!open) return undefined;
     let active = true;
-    publicData('/api/pdf/public/accessibility-contact', null)
+    publicFetch('/api/pdf/public/accessibility-contact')
       .then((d) => { if (active) setContact(d); })
       .catch(() => {});
     return () => { active = false; };

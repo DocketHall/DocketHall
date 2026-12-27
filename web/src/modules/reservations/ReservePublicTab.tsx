@@ -4,8 +4,8 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { publicFetch } from '../../core/publicFetch.js';
 import { anyOf, useModuleRentals } from './moduleRentals.js';
-import { publicJson } from '../../public/publicJson.js';
 import { useCheckoutReturn } from '../../public/useCheckoutReturn.js';
 import ReserveIndex from './ReserveIndex.jsx';
 import ReserveItem from './ReserveItem.jsx';
@@ -20,7 +20,7 @@ function useOffered<T, A>(on: boolean, url: string, pick: (answer: A) => T[] | u
   const load = useCallback(() => {
     if (!on) return;
     setState({ list: null, error: '' });
-    publicJson(url)
+    publicFetch(url)
       .then((d) => setState({ list: pick(d) || [], error: '' }))
       .catch((err) => setState({ list: null, error: (err as Error).message }));
   }, [on, url, pick]);

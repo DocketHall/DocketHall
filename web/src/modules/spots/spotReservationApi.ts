@@ -26,7 +26,6 @@ export const ORDERS_URL = `${BASE}/orders`;
 export const PERIODS_URL = BASE;
 export const layoutUrl = (periodId: string, mapId: string) => `${BASE}/periods/${periodId}/maps/${mapId}`;
 export const orderUrl = (number: string, step = '') => `${BASE}/orders/${encodeURIComponent(number)}${step}`;
-export const post: RequestInit = { method: 'POST', headers: { 'X-Requested-With': 'fetch' } };
 export const isUnpaid = (order: { status: string }) => order.status === 'held' || order.status === 'awaiting_payment';
 export const hasEnded = (err: { status?: number }) => err.status === 404 || err.status === 409;
 

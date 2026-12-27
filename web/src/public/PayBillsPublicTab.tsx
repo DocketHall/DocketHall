@@ -17,16 +17,15 @@
 
 
 import React, { useRef, useState } from 'react';
+import { publicFetch } from '../core/publicFetch.js';
 import type { FormEvent } from 'react';
 import { announce } from '../core/announce.js';
 import BusyButton from '../core/BusyButton.jsx';
 import Field from '../core/Field.jsx';
 import FormError from '../core/FormError.jsx';
 import { countFound } from './useResultAnnouncement.js';
-import { ApiError, formatApiError } from '../core/api.js';
 import { safeHttpUrl } from '../core/safeUrl.js';
 import { validationError } from '../core/http.js';
-import { publicRequest } from '../core/publicRequest.js';
 import { useViewFocus } from '../core/useViewFocus.js';
 import type { UserPayload } from '../core/types.js';
 import BillResults from './payBills/BillResults.jsx';
@@ -77,10 +76,9 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
     const seq = ++lookups.current;
     const params = new URLSearchParams({ q: term });
     if (detail) params.set('verify', detail);
-    const r = await publicRequest(`/api/payments/bills/public-lookup?${params}`);
-    const data = await r.json().catch(() => (r.ok ? [] : {}));
+    const data = await publicFetch(`/api/payments/bills/public-lookup?${params}`, { fallback: 'Lookup failed' })
+      .catch((err) => { if (seq === lookups.current) throw err; });
     if (seq !== lookups.current) return null;
-    if (!r.ok) throw new ApiError(formatApiError(data, 'Lookup failed'), r.status, data?.detail);
     const list: PublicBill[] = Array.isArray(data) ? data : [];
     return billType ? list.filter((b) => b.bill_type === billType) : list;
   };
@@ -142,15 +140,12 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
     setPayingId(bill.id);
     setErr(null);
     try {
-      const r = await publicRequest('/api/payments/checkout', {
-        method: 'POST',
-        json: { item_type: 'bill', item_id: bill.id, reference_number: bill.reference_number || '', verify: proofFor(bill) },
+      const d = await publicFetch('/api/payments/checkout', {
+        body: { item_type: 'bill', item_id: bill.id, reference_number: bill.reference_number || '', verify: proofFor(bill) },
+        fallback: 'Unable to start online checkout',
       });
-      const d = await r.json().catch(() => ({}));
       const safeUrl = safeHttpUrl(d?.checkout_url);
-      if (!r.ok || !safeUrl) {
-        throw new ApiError(formatApiError(d, 'Unable to start online checkout'), r.status, d?.detail);
-      }
+      if (!safeUrl) throw new Error('Unable to start online checkout');
       keepProofForReturn(bill.reference_number, proofFor(bill));
       window.location.assign(safeUrl);
     } catch (ex) {

@@ -28,7 +28,7 @@ import { watchForUpdates } from '../../core/siteUpdated.js';
 import { fetchBrandingWithRetry, loadCachedBranding } from '../../core/theme.js';
 import CodeLibraryViewer from './CodeLibraryViewer.jsx';
 import AuthModal from '../../public/AuthModal.jsx';
-import { loadSignedInUser } from '../../core/session.js';
+import { loadSignedInUser } from '../../core/signedIn.js';
 import type { BrandingPayload, UserPayload } from '../../core/types.js';
 
 function PublicCityCode() {

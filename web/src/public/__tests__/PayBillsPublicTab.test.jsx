@@ -52,7 +52,7 @@ describe('looking up and paying', () => {
     fireEvent.change(screen.getByLabelText('Second detail from your bill'), { target: { value: 'Payer' } });
     fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
     expect(await screen.findByText('Still due: $60.00')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledWith('/api/payments/bills/public-lookup?q=A-1&verify=Payer');
+    expect(fetchMock).toHaveBeenCalledWith('/api/payments/bills/public-lookup?q=A-1&verify=Payer', { credentials: 'same-origin' });
     expect(screen.getByRole('link', { name: /PDF of bill UTIL-1/ })).toHaveAttribute('href', '/api/payments/public/bills/UTIL-1/receipt.pdf?verify=A-1');
     expect(await screen.findByRole('button', { name: 'Pay Online for bill UTIL-1' })).toBeInTheDocument();
   });

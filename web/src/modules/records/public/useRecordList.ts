@@ -16,7 +16,6 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { publicData } from '../../../core/publicRequest.js';
 import { publicFetch } from '../../../core/publicFetch.js';
 import { usePagedList } from '../../../core/usePagedList.js';
 import { CATEGORIES } from '../recordFields.js';
@@ -28,7 +27,7 @@ const RECORDS_PAGE_SIZE = 200;
 function useRecordFilterOptions() {
   const [options, setOptions] = useState<{ categories: string[]; years: string[] }>({ categories: CATEGORIES, years: [] });
   useEffect(() => {
-    publicData('/api/records/public/filters', null)
+    publicFetch('/api/records/public/filters')
       .then((d: { categories?: string[]; years?: string[] } | null) => {
         // Without an answer, the usual categories still narrow the list.
         if (d?.categories && d.years) setOptions({ categories: d.categories, years: d.years });
@@ -43,7 +42,7 @@ export function useRecordList({ q, category, year }: { q: string; category: stri
   const [updatingIds, setUpdatingIds] = useState(() => new Set<number>());
 
   useEffect(() => {
-    publicData('/api/pdf/public/companions?source_type=record', null)
+    publicFetch('/api/pdf/public/companions?source_type=record')
       .then((d: { updating?: { source_id: number }[] } | null) => setUpdatingIds(new Set((d?.updating || []).map((c) => Number(c.source_id)))))
       .catch(() => {});
   }, []);

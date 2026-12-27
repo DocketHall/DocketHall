@@ -16,7 +16,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { publicOptionalData } from '../../../core/publicRequest.js';
+import { publicFetch } from '../../../core/publicFetch.js';
 import type { CodeSection } from '../types.js';
 
 /** A section as the public City Code sends it, with the sections under it. */
@@ -42,7 +42,7 @@ export function useCodeSections() {
   const [codeSectionsFailed, setCodeSectionsFailed] = useState(false);
 
   useEffect(() => {
-    publicOptionalData('/api/codification/public', null)
+    publicFetch('/api/codification/public', { ifRefused: null })
       .then((d: { chapters?: { sections?: PublicSection[] }[] } | null) => {
         setCodeSections((d?.chapters || []).flatMap((ch) => inReadingOrder(ch.sections || [])));
       })

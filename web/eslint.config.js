@@ -122,9 +122,15 @@ const TRY_AGAIN = {
 
 const ASSISTANT = { selector: "Literal[value='dockethall:ai-action']", message: 'Use useAssistantChanges from core/assistantChanges.js.' };
 
+const FETCH = {
+  // Only another website's address may be asked directly.
+  selector: "CallExpression[callee.name='fetch']:not([arguments.0.quasis.0.value.raw=/^https:/])",
+  message: 'Use api() on staff pages, or publicFetch from core/publicFetch.js where anyone may look.',
+};
+
 /** The files that own what the others may not write for themselves. */
-const OWNERS = ['src/core/assistantChanges.ts', 'src/core/safeUrl.{js,ts}', 'src/core/{FilterChips,SearchForm,Tag,RequiredMark,TabList,LoadError}.tsx', 'src/core/shell/ViewTabs.tsx', 'src/core/{ModalHeader,ModalDialog,ConfirmDialog,ReauthDialog}.tsx'];
-const ONE_OWNER = [...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE, SPOKEN_CODE, ...SUBMIT_BUTTON, BADGE, ...REQUIRED_MARK, TABS, TRY_AGAIN, ASSISTANT];
+const OWNERS = ['src/core/{http,publicFetch}.ts', 'src/core/assistantChanges.ts', 'src/core/safeUrl.{js,ts}', 'src/core/{FilterChips,SearchForm,Tag,RequiredMark,TabList,LoadError}.tsx', 'src/core/shell/ViewTabs.tsx', 'src/core/{ModalHeader,ModalDialog,ConfirmDialog,ReauthDialog}.tsx'];
+const ONE_OWNER = [...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE, SPOKEN_CODE, ...SUBMIT_BUTTON, BADGE, ...REQUIRED_MARK, TABS, TRY_AGAIN, ASSISTANT, FETCH];
 
 export default [
   { ignores: ['dist/**', 'node_modules/**', 'scripts/**'] },

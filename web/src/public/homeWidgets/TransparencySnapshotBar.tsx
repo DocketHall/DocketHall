@@ -16,7 +16,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { publicOptionalData } from '../../core/publicRequest.js';
+import { publicFetch } from '../../core/publicFetch.js';
 import MissingPart from './MissingPart.jsx';
 import type { SelectTab } from '../types.js';
 
@@ -31,7 +31,7 @@ export default function TransparencySnapshotBar({ onSelectTab }: { onSelectTab: 
   const [metrics, setMetrics] = useState<Metric[]>([]);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    publicOptionalData('/api/public/transparency', { metrics: [] })
+    publicFetch('/api/public/transparency', { ifRefused: { metrics: [] } })
       .then((d) => setMetrics(Array.isArray(d.metrics) ? d.metrics : []))
       .catch(() => setFailed(true));
   }, []);

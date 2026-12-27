@@ -16,7 +16,7 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
-import { publicData, publicRequest } from '../../core/publicRequest.js';
+import { publicFetch } from '../../core/publicFetch.js';
 import { replaceUrl } from '../../core/router.js';
 import { PAYMENT_NOT_APPLIED } from '../../core/paymentMessages.js';
 
@@ -36,7 +36,7 @@ export function useOpenedAddress({ openNamedBill, setPayMsg, setPayErr }: {
   useEffect(() => {
     if (opened.current) return;
     opened.current = true;
-    publicData('/api/payments/config', {})
+    publicFetch('/api/payments/config')
       .then((d) => {
         setPaymentsEnabled(Boolean(d?.enabled));
         setExternalPaymentUrl(String(d?.external_payment_url || '').trim());
@@ -47,11 +47,7 @@ export function useOpenedAddress({ openNamedBill, setPayMsg, setPayErr }: {
     const ref = (params.get('ref') || '').trim();
     let paymentChecked = Promise.resolve();
     if (params.get('payment') === 'success' && sid) {
-      paymentChecked = publicRequest('/api/payments/verify-session', { method: 'POST', json: { session_id: sid } })
-        .then((r) => {
-          if (!r.ok) throw new Error('Not confirmed');
-          return r.json();
-        })
+      paymentChecked = publicFetch('/api/payments/verify-session', { body: { session_id: sid } })
         .then((res) => {
           if (res?.paid && res.credited === false) setPayErr(PAYMENT_NOT_APPLIED);
           else {

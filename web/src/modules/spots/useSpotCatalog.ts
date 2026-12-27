@@ -16,8 +16,8 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { publicFetch } from '../../core/publicFetch.js';
 import { periodToShow } from './periodToShow.js';
-import { publicJson } from '../../public/publicJson.js';
 import { PERIODS_URL, isUnpaid, layoutUrl, orderUrl, readStored, store } from './spotReservationApi.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { PickedSpot, PublicSpotMap, PublicSpotOrder, PublicSpotPeriod } from './types.js';
@@ -31,7 +31,7 @@ export function useSpotPeriods(linkName: string) {
 
   const loadPeriods = useCallback(() => {
     setPeriodsError('');
-    publicJson(PERIODS_URL)
+    publicFetch(PERIODS_URL)
       .then((d) => {
         const list: PublicSpotPeriod[] = (d?.periods || []).filter((p: PublicSpotPeriod) => !linkName || p.link_name === linkName);
         setPeriods(list);
@@ -63,7 +63,7 @@ export function useStoredOrder({ paymentChecks, loadPeriods, showOrder, dropOrde
     // An answer that was asked for before the payment was checked must not bring the Pay button back.
     let outdated = false;
     if (number) {
-      publicJson(orderUrl(number))
+      publicFetch(orderUrl(number))
         .then((o) => {
           if (outdated) return;
           if (isUnpaid(o)) showOrder(o);
@@ -93,7 +93,7 @@ export function useSpotLayout(periodId: string, mapId: string, setPicked: Dispat
     if (!periodId || !mapId) return;
     const mine = ++layoutSeq.current;
     setLayoutError('');
-    publicJson(layoutUrl(periodId, mapId))
+    publicFetch(layoutUrl(periodId, mapId))
       .then((found: PublicSpotMap) => {
         if (mine !== layoutSeq.current) return;
         setLayout(found);

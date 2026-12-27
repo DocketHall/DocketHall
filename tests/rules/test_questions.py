@@ -55,7 +55,7 @@ def test_screens_do_not_read_the_words_of_a_refusal_to_decide_what_to_ask():
         str(p.relative_to(WEB)) for p in WEB.rglob("*.ts*")
         if "__tests__" not in p.parts and pattern.search(p.read_text(encoding="utf-8"))
     }
-    assert found - {"core/toast.tsx", "core/ReauthDialog.tsx"} == _READS_WORDING, "Have the server ask with ask_first() instead."
+    assert found - {"core/toast.tsx"} == _READS_WORDING, "Have the server ask with ask_first() instead."
 
 
 # The other screens ask before a delete themselves. In these modules the server does, so the assistant asks the same.

@@ -17,6 +17,7 @@
 
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { publicFetch } from '../../core/publicFetch.js';
 import LoadError from '../../core/LoadError.jsx';
 import Tag from '../../core/Tag.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -33,7 +34,6 @@ import NotFoundNote from '../../core/NotFoundNote.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
 import RichTextContent from '../../core/RichTextContent.jsx';
-import { publicJson } from '../../public/publicJson.js';
 import QuickLinks from './pages/QuickLinks.jsx';
 import AccessibilityResults from './pages/AccessibilityResults.jsx';
 import type { Dispatch, FormEvent, RefObject, SetStateAction } from 'react';
@@ -163,7 +163,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }: 
     setLoading(true);
     setLoadError('');
     const qs = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : '';
-    publicJson(`/api/pages/public${qs}`, { signal: ctrl.signal })
+    publicFetch(`/api/pages/public${qs}`, { signal: ctrl.signal })
       .then((d) => {
         if (!ctrl.signal.aborted) {
           setData({ pages: d.pages || [], quick_links: d.quick_links || [] });
@@ -458,7 +458,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
   const loadForms = useCallback(() => {
     setLoading(true);
     setLoadError('');
-    publicJson('/api/forms/public')
+    publicFetch('/api/forms/public')
       .then((rows) => setForms(Array.isArray(rows) ? rows : []))
       .catch((err) => { setForms([]); setLoadError(err.message); })
       .finally(() => setLoading(false));
@@ -497,15 +497,15 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
     setBusy(true);
     setError(null);
     try {
-      const data = await publicJson(`/api/forms/public/${activeForm.id}/submit`, {
-        method: 'POST',
-        body: JSON.stringify({
+      const data = await publicFetch(`/api/forms/public/${activeForm.id}/submit`, {
+        body: {
           submitter_name: subName.trim(),
           submitter_email: subEmail.trim(),
           submitter_phone: activeForm.form_kind === 'poll' ? '' : subPhone.trim(),
           responses,
-        }),
-      }, 'Submission failed');
+        },
+        fallback: 'Submission failed',
+      });
       saveKnownContact(contactFromAnswers(formFields, responses));
       saveKnownContact({ name: subName, email: subEmail, phone: subPhone });
       setResponses(fillKnown({}));

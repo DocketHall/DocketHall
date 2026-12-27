@@ -713,7 +713,7 @@ describe('PDF accessibility staff actions', () => {
       await openPage({ [`GET ${SAVED}`]: saved(), 'GET /api/pdf/audit/record/1/file': refuse('Gone', 404) });
       await open();
       press('Show the PDF Beside It');
-      await waitFor(() => expect(mockToast).toHaveBeenCalledWith('The source PDF could not be opened.', 'error'));
+      await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Gone', 'error'));
       answers['GET /api/pdf/audit/record/1/file'] = () => new Response('pdf');
       press('Show the PDF Beside It');
       expect(await screen.findByTitle('Original source PDF')).toHaveAttribute('src', 'blob:made-here');

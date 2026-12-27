@@ -37,6 +37,8 @@ export type Answers = Record<string, { seen: string; reason: string }>;
 export class ApiError extends Error {
   status: number;
   detail: unknown;
+  /** The server wants the code from the person's authenticator app as well. */
+  needsCode = false;
 
   constructor(message: string, status = 0, detail: unknown = undefined) {
     super(message);

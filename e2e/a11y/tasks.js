@@ -58,7 +58,9 @@ async function signIn(page) {
   await check(dialog.getByLabel(/^Password/), 'Password', ['current-password']);
   if (await dialog.locator('canvas, img:not([alt=""]), iframe[title*=captcha i], [class*=captcha i]').count()) add('there is a puzzle to solve');
 
-  await page.route('**/api/login', (route) => json(route, { detail: 'TOTP verification code required' }, 401));
+  await page.route('**/api/login', (route) => route.fulfill({
+    status: 401, headers: { 'X-TOTP-Required': 'true' }, json: { detail: 'TOTP verification code required' },
+  }));
   await dialog.getByLabel(/Email or Username/).fill('someone');
   await dialog.getByLabel(/^Password/).fill('secret');
   await page.keyboard.press('Enter');
