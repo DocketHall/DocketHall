@@ -107,8 +107,6 @@ def _read_new_entry(body: FeeEntryIn) -> _NewEntry:
     if item_status not in FEE_ITEM_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid fee item status")
     desc = body.description.strip()
-    if not desc:
-        raise HTTPException(status_code=400, detail="Description is required")
     cents = int(round(body.amount_dollars * 100))
     if cents <= 0:
         raise HTTPException(status_code=400, detail="Amount must be greater than zero")

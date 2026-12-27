@@ -44,10 +44,11 @@ def issue(client, case, **over):
         "violation_datetime": "2026-01-05", "compliance_deadline": day(14), **over})
 
 
-@pytest.mark.parametrize("blank", ["issuing_official", "required_action", "compliance_deadline"])
+@pytest.mark.parametrize("blank", ["issuing_official", "required_action", "observed_violation", "compliance_deadline"])
 def test_a_notice_needs_its_official_action_and_deadline(admin_client, case, blank):
     res = issue(admin_client, case, **{blank: "  "})
-    assert (res.status_code, res.json()["detail"]) == (400, "Issuing official, required action, and deadline are required")
+    assert res.status_code in (400, 422)
+    assert [problem["loc"] for problem in res.json()["detail"]] == [["body", blank]]
 
 
 @pytest.mark.parametrize(("offset", "status", "refusal"), [

@@ -88,8 +88,6 @@ def _name_in_use(conn: Conn, name: str) -> bool:
 def create_facility(body: FacilityIn) -> dict:
     values = _cleaned(body)
     name = values["name"]
-    if not name:
-        raise HTTPException(status_code=400, detail="Facility name is required")
     for field, check in _CHECKS.items():
         check(getattr(body, field), field)
     values["daily_fee"] = values["daily_fee"] or "$0.00"
@@ -114,8 +112,6 @@ def _check_changed(body: FacilityPatch, stored: Row) -> None:
 
 def update_facility(facility_id: int, body: FacilityPatch) -> dict:
     changes = _cleaned(body)
-    if changes.get("name") == "":
-        raise HTTPException(status_code=400, detail="Facility name cannot be empty")
     with pool.connection() as conn:
         try:
             with conn.transaction():

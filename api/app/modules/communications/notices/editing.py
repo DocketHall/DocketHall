@@ -77,11 +77,9 @@ def _starts_sending(prev: Row | None, row: Row, *, scheduled: bool) -> bool:
 
 def add_notice(body: NoticeIn, user: dict) -> dict:
     """Add a notice, and tell subscribers if it is published."""
-    title = body.title.strip()
+    title = body.title
     require_not_demo_mode("Creating notices")
     require_notice_category(body.category)
-    if not title:
-        raise HTTPException(status_code=400, detail="Title is required")
     expires, deadline = parse_optional_date(body.expires_at), parse_optional_date(body.deadline_at)
     publish_at = _publish_time(body.publish_at)
     values = {
@@ -167,8 +165,6 @@ def edit_notice(notice_id: int, body: NoticePatch, user: dict) -> dict:
     require_not_demo_mode("Updating notices")
     if body.category is not None:
         require_notice_category(body.category)
-    if body.title is not None and not body.title.strip():
-        raise HTTPException(status_code=400, detail="Title is required")
     changes = _sent_changes(body)
     with pool.connection() as conn, conn.transaction():
         prev = queries.lock_notice(conn, notice_id)

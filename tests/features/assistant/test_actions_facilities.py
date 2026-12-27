@@ -50,7 +50,7 @@ def test_a_booking_must_end_later_than_it_starts():
 
 
 def test_a_new_facility_needs_a_name():
-    assert refused("create_facility", name=" ") == "Facility name is required"
+    assert refused("create_facility", name=" ") == "name: This is required"
 
 
 def test_a_facility_with_another_name_can_be_added():

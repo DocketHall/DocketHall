@@ -33,7 +33,6 @@ from .contractor_uploads import store_contractor_document
 from .contractors import (
     _CONTRACTOR_COLS,
     attach_contractor_documents,
-    refuse_blank_names,
     row_to_contractor,
 )
 from .models import ContractorSelfPatchIn, ContractorSelfRegisterIn
@@ -109,10 +108,8 @@ def self_register_contractor(
 ):
     """Allow a contractor account to submit a new contractor registration (pending staff approval)."""
     require_not_demo_mode("Registering contractor profiles")
-    lic = body.license_number.strip()
-    biz = body.business_name.strip()
-    if not lic or not biz:
-        raise HTTPException(status_code=400, detail="License number and business name are required")
+    lic = body.license_number
+    biz = body.business_name
     lic_exp = parse_optional_date(body.license_expires_at, "License expiration date must be YYYY-MM-DD")
     ins_exp = parse_optional_date(body.insurance_expires_at, "Insurance expiration date must be YYYY-MM-DD")
     bond_exp = parse_optional_date(body.bond_expires_at, "Bond expiration date must be YYYY-MM-DD")
@@ -140,7 +137,7 @@ def self_register_contractor(
                 (
                     lic, biz, body.license_type.strip() or "General Contractor",
                     body.contact_name.strip(), _own_contact_email(user, None, ""),
-                    body.phone.strip(), body.address.strip(),
+                    body.phone, body.address.strip(),
                     lic_exp, body.insurance_carrier.strip(), body.insurance_policy_no.strip(), ins_exp,
                     body.bond_amount.strip(), bond_exp, user["id"],
                 ),
@@ -178,7 +175,6 @@ def update_my_contractor_profile(
 ):
     """Allow a contractor to update their registration; compliance-sensitive changes move status to pending."""
     require_not_demo_mode("Updating contractor profiles")
-    refuse_blank_names(body.license_number, body.business_name)
     with pool.connection() as conn, conn.transaction():
         cur = _find_user_contractor_row(conn, user, for_update=True)
         if not cur:

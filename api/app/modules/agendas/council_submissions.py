@@ -23,6 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from ...file_use import remove_unused_files
+from ...bounded_types import RequiredText
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
@@ -41,7 +42,7 @@ router = APIRouter()
 
 
 class CouncilSubmissionIn(BaseModel):
-    title: str = Field(..., max_length=500)
+    title: RequiredText = Field(..., max_length=500)
     description: str = Field(default="", max_length=20000)
     section: str = Field(default="", max_length=120)
     recommended_motion: str = Field(default="", max_length=20000)
@@ -52,7 +53,7 @@ class CouncilSubmissionIn(BaseModel):
 
 
 class CouncilSubmissionPatch(BaseModel):
-    title: str | None = Field(default=None, max_length=500)
+    title: RequiredText | None = Field(default=None, max_length=500)
     description: str | None = Field(default=None, max_length=20000)
     section: str | None = Field(default=None, max_length=120)
     recommended_motion: str | None = Field(default=None, max_length=20000)
@@ -161,8 +162,6 @@ def create_council_submission(
 ):
     """Submit a pending agenda item from a council member."""
     title = body.title.strip()
-    if not title:
-        raise HTTPException(status_code=400, detail="Item title is required")
     with pool.connection() as conn, conn.transaction():
         pending_cnt = returned_row(conn.execute(
             "SELECT COUNT(*) FROM council_submissions WHERE submitted_by = %s AND status = 'pending'",
@@ -230,9 +229,7 @@ def update_council_submission(
     user: dict = Depends(get_council_or_staff_user),
 ):
     """Edit a pending council submission before it is accepted onto an agenda. Omitted fields are kept."""
-    sent = body.model_fields_set
-    if "title" in sent and not (body.title or "").strip():
-        raise HTTPException(status_code=400, detail="Item title is required")
+    sent = body.model_fields_set if body.title is not None else body.model_fields_set - {"title"}
     with pool.connection() as conn, conn.transaction():
         sub = conn.execute(
             "SELECT submitted_by, status, title, description, section, recommended_motion, fiscal_impact, "

@@ -47,9 +47,7 @@ def add_permit_message(permit_id: int, body: PermitMessageIn, user: dict, *, req
     Staff also learn whether a message for the applicant was emailed: "message_emailed" is false when there is
     no address that may be used, or when email is off.
     """
-    text = body.body.strip()
-    if not text:
-        raise HTTPException(status_code=400, detail="Message text is required")
+    text = body.body
     is_mgr = has_permission(user, "permits.manage")
     internal = bool(body.is_internal and is_mgr)
     with pool.connection() as conn, conn.transaction():

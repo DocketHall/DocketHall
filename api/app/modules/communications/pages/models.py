@@ -16,9 +16,11 @@
 """What the staff page and quick link endpoints accept."""
 from pydantic import BaseModel, Field
 
+from ....bounded_types import RequiredText
+
 
 class PageIn(BaseModel):
-    title: str = Field(..., max_length=200)
+    title: RequiredText = Field(..., max_length=200)
     slug: str = Field("", max_length=100)
     summary: str = Field("", max_length=1000)
     body: str = Field("", max_length=100000)
@@ -28,7 +30,7 @@ class PageIn(BaseModel):
 
 
 class PagePatch(BaseModel):
-    title: str | None = Field(None, max_length=200)
+    title: RequiredText | None = Field(None, max_length=200)
     summary: str | None = Field(None, max_length=1000)
     body: str | None = Field(None, max_length=100000)
     category: str | None = Field(None, max_length=100)
@@ -37,16 +39,16 @@ class PagePatch(BaseModel):
 
 
 class QuickLinkIn(BaseModel):
-    label: str = Field(..., max_length=200)
+    label: RequiredText = Field(..., max_length=200)
     description: str = Field("", max_length=1000)
-    url: str = Field(..., max_length=2048)
+    url: RequiredText = Field(..., max_length=2048)
     sort_order: int = 0
     is_public: bool = True
 
 
 class QuickLinkPatch(BaseModel):
-    label: str | None = Field(None, max_length=200)
+    label: RequiredText | None = Field(None, max_length=200)
     description: str | None = Field(None, max_length=1000)
-    url: str | None = Field(None, max_length=2048)
+    url: RequiredText | None = Field(None, max_length=2048)
     sort_order: int | None = None
     is_public: bool | None = None

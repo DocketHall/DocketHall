@@ -36,7 +36,7 @@ from ...auth.sessions import current_user
 from ...civic_time import city_timezone, city_today
 from ...db import pool
 from ...env import settings as env_settings
-from ...field_errors import field_error
+from ...field_errors import REQUIRED, field_error
 from ...mail import email_base_url, send_direct_email, send_notification_email
 from ...mail_server import get_smtp_config
 from ...payment_links import build_external_payment_url
@@ -115,8 +115,8 @@ def create_held_order(
     # The order number is the buyer's only credential, so it must not be guessable.
     number = f"SPT-{city_today(conn).year}-{secrets.token_hex(8).upper()}"
     order_id = queries.insert_order(conn, {
-        "order_number": number, "period_id": period["id"], "buyer_name": body.name.strip(),
-        "buyer_email": body.email.strip().lower(), "buyer_phone": body.phone.strip(),
+        "order_number": number, "period_id": period["id"], "buyer_name": body.name,
+        "buyer_email": body.email.lower(), "buyer_phone": body.phone,
         "total_cents": sum(s["price_cents"] for s in spots), "hold_expires_at": hold_until, "created_by": created_by,
         "client_key": client_key, "household_key": household_key,
     })
@@ -293,7 +293,7 @@ def _household_for(conn: Conn, period: Row, user: dict | None, wanted: int) -> s
 
 def hold_spots(body: HoldIn, request: Request) -> dict:
     card_payments = bool(stripe_api.get_active_stripe_secrets())
-    email = body.email.strip().lower()
+    email = body.email.lower()
     if not email and not body.phone:
         raise field_error("Enter an email address or a phone number, so that we can reach you", "email", "phone")
     wanted = len(set(body.spot_ids))
@@ -381,7 +381,7 @@ def _save_application(number: str, application: Application, key: str, filename:
         period = get_period(conn, order["period_id"])
         old_key = order["attachment_key"]
         if period["address_required"] and not application.address:
-            raise field_error("Address is required", "address")
+            raise field_error(REQUIRED, "address")
         if period["waiver_text"].strip() and not application.waiver_accepted:
             raise field_error("Please accept the agreement to continue", "waiver_accepted")
         if period["attachment_required"] and not key and not old_key:

@@ -213,7 +213,7 @@ def test_every_changed_detail_of_a_published_agenda_is_recorded(clerk, admin_cli
     assert log(agenda)[-1] == ("details_amended", "meeting time: 19:00 → (none)")
 
 
-@pytest.mark.parametrize("fields", [{"title": " "}, {"title": "June"}, {"minutes_notes": "Called to order"},
+@pytest.mark.parametrize("fields", [{"title": " June "}, {"title": "June"}, {"minutes_notes": "Called to order"},
                                     {"minutes_attendance": "All"}, {"minutes_status": "approved"}, {}])
 def test_other_changes_do_not_mark_a_published_agenda_as_amended(admin_client, fields):
     agenda = make_agenda(admin_client, title="June", meeting_date=HELD)["id"]

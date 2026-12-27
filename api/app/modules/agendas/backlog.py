@@ -179,8 +179,6 @@ def backlog_for_agenda(
 @router.post("/backlog", status_code=201)
 def create_backlog_item(body: BacklogItemIn, _: dict = Depends(get_staff_user)):
     title = body.title.strip()
-    if not title:
-        raise HTTPException(status_code=400, detail="Item title is required")
     rec_month = body.recurrence_month
     if body.recurrence == "first_agenda_month":
         if not rec_month or not (1 <= rec_month <= 12):
@@ -236,8 +234,6 @@ def _sent_backlog_text(body: BacklogItemPatch) -> dict:
 
 @router.patch("/backlog/{item_id}")
 def update_backlog_item(item_id: int, body: BacklogItemPatch, _: dict = Depends(get_staff_user)):
-    if body.title is not None and not body.title.strip():
-        raise HTTPException(status_code=400, detail="Item title cannot be empty")
     with pool.connection() as conn:
         cur = conn.execute(
             "SELECT target_date, recurrence, recurrence_month, todo_status "

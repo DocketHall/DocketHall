@@ -20,11 +20,11 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from ...bounded_types import Email, Phone
+from ...bounded_types import Email, Phone, RequiredText
 
 
 class ProgramIn(BaseModel):
-    title: str = Field(..., min_length=1, max_length=200)
+    title: RequiredText = Field(..., max_length=200)
     category: str = Field("Recreation", max_length=80)
     description: str = Field("", max_length=4000)
     instructor: str = Field("", max_length=160)
@@ -41,7 +41,7 @@ class ProgramIn(BaseModel):
 
 
 class ProgramPatch(BaseModel):
-    title: str | None = Field(default=None, max_length=500)
+    title: RequiredText | None = Field(default=None, max_length=500)
     category: str | None = Field(default=None, max_length=120)
     description: str | None = Field(default=None, max_length=20000)
     instructor: str | None = Field(default=None, max_length=500)

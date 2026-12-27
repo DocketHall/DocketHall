@@ -58,8 +58,6 @@ logger = logging.getLogger(__name__)
 @router.post("/{agenda_id}/items", status_code=201)
 def add_item(agenda_id: int, body: ItemIn, user: dict = Depends(get_staff_user)):
     title = body.title.strip()
-    if not title:
-        raise HTTPException(status_code=400, detail="Item title is required")
     with pool.connection() as conn:
         require_agenda_not_finalized(conn, agenda_id)
         require_minutes_editable(conn, agenda_id, user)
@@ -401,8 +399,6 @@ def move_section(
     user: dict = Depends(get_staff_user),
 ):
     section_name = body.section.strip()
-    if not section_name:
-        raise HTTPException(status_code=400, detail="Section name is required")
     if body.target_agenda_id == agenda_id:
         raise HTTPException(status_code=400, detail="Section is already on this agenda")
     if body.make_copy:

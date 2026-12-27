@@ -21,7 +21,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from ..bounded_types import Email
+from ..bounded_types import Email, RequiredText
 from ..field_errors import field_error
 from ..money import format_cents, parse_fee_cents, read_cents
 
@@ -48,16 +48,8 @@ _NO_AMOUNT = "Enter an amount above zero, such as $65.00"
 class BillLineItemIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    label: str = Field(..., min_length=1, max_length=200)
+    label: RequiredText = Field(..., max_length=200)
     amount: str = Field(default="", max_length=32)
-
-    @field_validator("label")
-    @classmethod
-    def _clean_label(cls, v: str) -> str:
-        clean = v.strip()
-        if not clean:
-            raise ValueError("Line item label cannot be empty")
-        return clean
 
     @field_validator("amount")
     @classmethod

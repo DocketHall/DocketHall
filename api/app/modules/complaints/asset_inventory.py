@@ -106,9 +106,7 @@ def list_assets(category: str, status: str, due_only: bool) -> dict:
 
 
 def add_asset(body: AssetIn) -> dict:
-    name = body.name.strip()
-    if not name:
-        raise HTTPException(status_code=400, detail="Asset name is required")
+    name = body.name
     dates = {field: _read_date(body, field) for field in _DATES}
     today = city_today()
     _refuse_future_dates(dates, today)

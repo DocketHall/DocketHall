@@ -28,7 +28,7 @@ from pydantic import BaseModel, ValidationError
 from .audit import record_audit
 from .auth.roles import has_permission
 from .db import pool
-from .field_errors import error_text
+from .field_errors import REQUIRED_IN_WORDS, error_text, first_problem
 from .module_parts import PublicSection
 from .separate_process import WORKER, run_job
 from .registry import is_public_card_enabled
@@ -51,15 +51,7 @@ def require_screen_limits(model: type[BaseModel], **values) -> None:
     try:
         model(**values)
     except ValidationError as exc:
-        error = exc.errors()[0]
-        field = ".".join(str(part) for part in error["loc"])
-        raise HTTPException(status_code=400, detail=f"{field}: {error['msg']}") from None
-
-
-def require_text(value: str, detail: str) -> None:
-    """The screens' refusal of a blank title, name or question."""
-    if not value:
-        raise HTTPException(status_code=400, detail=detail)
+        raise HTTPException(status_code=400, detail=first_problem(exc)) from None
 
 
 def find_cms_record(conn: Conn, table: str, rec_id, title_match: str, *, has_slug: bool = True) -> Row | None:
@@ -190,7 +182,7 @@ def id_by_number(table: str, column: str, number: str, label: str) -> int:
 def require_new_title(table: str, title: str, kind: str, update_tool: str, *, has_slug: bool) -> None:
     """Creating never edits or publishes something that is already there."""
     if not title:
-        raise HTTPException(status_code=400, detail=f"A title is required for the {kind}")
+        raise HTTPException(status_code=400, detail=f"title: {REQUIRED_IN_WORDS}")
     with pool.connection() as conn:
         found = find_cms_record(conn, table, None, title, has_slug=has_slug)
     if found:
@@ -223,9 +215,7 @@ def rest_action(name: str, work: ToolAction) -> ToolAction:
         except HTTPException as exc:
             return {"ok": False, "error": error_text(exc)}, None
         except ValidationError as exc:
-            first = exc.errors()[0]
-            field = ".".join(str(p) for p in first.get("loc", ()))
-            return {"ok": False, "error": f"{field}: {first.get('msg', 'invalid value')}"}, None
+            return {"ok": False, "error": first_problem(exc)}, None
         if card:
             card = {"tool": name, **card}
             record_audit(user["username"], f"ai.{name}", "ai_tool", "", card["summary"])

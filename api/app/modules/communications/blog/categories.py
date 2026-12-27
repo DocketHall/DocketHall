@@ -37,8 +37,6 @@ def all_categories() -> list[dict]:
 
 def add_category(body: CategoryIn) -> dict:
     values = _typed(body)
-    if not values["name"]:
-        raise HTTPException(status_code=400, detail="Category name is required")
     with pool.connection() as conn:
         values["slug"] = queries.unique_slug(conn, "blog_categories", body.slug or values["name"], "category")
         return row_to_category(queries.insert_category(conn, values))
@@ -46,8 +44,6 @@ def add_category(body: CategoryIn) -> dict:
 
 def change_category(category_id: int, body: CategoryPatch) -> dict:
     changes = _typed(body)
-    if changes.get("name") == "":
-        raise HTTPException(status_code=400, detail="Category name cannot be empty")
     with pool.connection() as conn:
         row = queries.update_category(conn, category_id, changes)
         if not row:

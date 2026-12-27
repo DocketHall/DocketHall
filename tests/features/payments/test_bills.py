@@ -300,7 +300,7 @@ def test_a_bill_that_does_not_exist_cannot_be_changed(admin_client):
 
 
 def test_a_line_of_a_bill_needs_more_than_spaces_for_its_name():
-    with pytest.raises(ValidationError, match="cannot be empty"):
+    with pytest.raises(ValidationError, match="at least 1 character"):
         BillLineItemIn(label="   ", amount="1.00")
 
 

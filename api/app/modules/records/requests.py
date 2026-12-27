@@ -70,7 +70,7 @@ def submit_request(body: FoiaRequestIn, request: Request) -> dict:
     ``receipt_held_back`` in the answer says the requester's address had its limit of receipts.
     """
     name = body.requester_name.strip()
-    subj = body.subject.strip()
+    subj = body.subject
     if not subj:
         raise field_error("Say which records you are asking for", "subject")
     today = city_today()
@@ -79,8 +79,8 @@ def submit_request(body: FoiaRequestIn, request: Request) -> dict:
         req_id = insert_request(conn, {
             "request_number": f"PRR-{today.year}-{uuid.uuid4().hex[:8].upper()}",
             "requester_name": name,
-            "requester_email": body.requester_email.strip(),
-            "requester_phone": body.requester_phone.strip(),
+            "requester_email": body.requester_email,
+            "requester_phone": body.requester_phone,
             "subject": subj,
             "description": body.description.strip(),
             "department": body.department.strip() or "City Clerk",
@@ -92,7 +92,7 @@ def submit_request(body: FoiaRequestIn, request: Request) -> dict:
             mail.send_notification_email(
                 "records_foia",
                 f"[DocketHall] New FOIA Request {full['request_number']}: {subj}",
-                f"Requester: {name or 'No name given'} ({body.requester_email.strip() or body.requester_phone.strip() or 'no contact details'})\nDue: {in_words(due)}\n\n{body.description.strip()}",
+                f"Requester: {name or 'No name given'} ({body.requester_email or body.requester_phone or 'no contact details'})\nDue: {in_words(due)}\n\n{body.description.strip()}",
                 link_path=f"/app#records-repo/foia?edit=request-{req_id}",
                 conn=conn,
             )

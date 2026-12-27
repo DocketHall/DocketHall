@@ -102,7 +102,7 @@ def test_a_name_and_a_way_to_reach_the_family_are_required(admin_client, anon_cl
     pid = program(admin_client)
     unnamed = join(anon_client, pid, "  ", phone="")
     assert unnamed.status_code == 400
-    assert [(d["loc"][-1], d["msg"]) for d in unnamed.json()["detail"]] == [("participant_name", "Participant name is required")]
+    assert [(d["loc"][-1], d["msg"]) for d in unnamed.json()["detail"]] == [("participant_name", "Field required")]
     unreachable = join(anon_client, pid, phone=" ")
     assert unreachable.status_code == 400
     assert [(d["loc"][-1], d["msg"]) for d in unreachable.json()["detail"]] == [

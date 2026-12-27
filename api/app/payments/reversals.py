@@ -26,6 +26,7 @@ import urllib.parse
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from ..bounded_types import RequiredText
 from .. import stripe_api
 from ..audit import record_audit
 from ..db import pool
@@ -200,15 +201,13 @@ def list_payment_reversals(user: dict = Depends(require_billing_staff)):
 
 
 class ResolveReversalIn(BaseModel):
-    note: str = Field(..., max_length=500)
+    note: RequiredText = Field(..., max_length=500)
 
 
 @router.post("/reversals/{reversal_id}/resolve", response_model=OkOut, response_model_exclude_unset=True)
 def resolve_payment_reversal(reversal_id: int, body: ResolveReversalIn, user: dict = Depends(require_billing_staff)):
     """Take a reversal off the list, with a note of what was done. The bill or permit itself is not changed."""
-    note = body.note.strip()
-    if not note:
-        raise HTTPException(status_code=400, detail="Enter a note explaining what was done")
+    note = body.note
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
             "SELECT status, item_type, bill_type, stripe_id FROM payment_reversals WHERE id = %s FOR UPDATE", (reversal_id,)

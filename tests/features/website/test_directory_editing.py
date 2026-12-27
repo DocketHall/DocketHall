@@ -59,7 +59,7 @@ def test_each_field_can_be_changed_without_touching_the_others(admin_client, ent
 
 def test_a_name_cannot_be_emptied(admin_client, entry):
     url, _, _, body = entry
-    assert admin_client.patch(url, json={next(iter(body)): "  "}).status_code == 400
+    assert admin_client.patch(url, json={next(iter(body)): "  "}).status_code == 422
 
 
 def test_a_hidden_or_deleted_entry_is_not_shown_to_the_public(admin_client, anon_client, entry):

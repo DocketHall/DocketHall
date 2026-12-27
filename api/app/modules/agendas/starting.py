@@ -46,10 +46,6 @@ def _with_rental_warning(conn: Conn, agenda_id: int, day: date | None, meeting_t
 
 def start_agenda(body: AgendaIn, user: dict) -> dict:
     title, governing_body = body.title.strip(), body.body.strip()
-    if not title:
-        raise HTTPException(status_code=400, detail="Agenda title is required")
-    if not governing_body:
-        raise HTTPException(status_code=400, detail="Governing body is required")
     with pool.connection() as conn:
         prefs = load_preferences(conn)
         require_configured_body(prefs, governing_body)
@@ -90,8 +86,6 @@ def clone_agenda(agenda_id: int, user: dict) -> tuple[dict, str]:
 
 
 def save_as_template(agenda_id: int, name: str) -> dict:
-    if not name:
-        raise HTTPException(status_code=400, detail="Template name is required")
     with pool.connection() as conn:
         source = queries.agenda_details(conn, agenda_id)
         if not source:

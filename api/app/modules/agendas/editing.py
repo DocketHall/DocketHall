@@ -180,10 +180,10 @@ def _schedule_changes(conn: Conn, agenda_id: int, body: AgendaPatch) -> dict:
 
 
 def _new_details(before: _Details, body: AgendaPatch) -> _Details:
-    """The details as they will be. A blank title keeps the old one."""
+    """The details as they will be."""
     governing_body, meeting_time = _stripped(body.body), _stripped(body.meeting_time)
     return _Details(
-        title=_stripped(body.title) or before.title,
+        title=body.title or before.title,
         body=before.body if governing_body is None else governing_body,
         meeting_date=body.meeting_date or before.meeting_date,
         meeting_time=before.meeting_time if meeting_time is None else meeting_time,

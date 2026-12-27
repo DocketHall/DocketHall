@@ -44,7 +44,7 @@ def test_gallery_album_photo_lifecycle_and_public_slideshow(admin_client, anon_c
         data={"title": "Missing Alt", "alt_text": ""},
         files={"file": ("park.png", _PNG_1X1, "image/png")},
     )
-    assert bad_alt.status_code == 400
+    assert bad_alt.status_code == 422
 
     # 3. Non-image (e.g. SVG/HTML) must be rejected
     bad_img = admin_client.post(

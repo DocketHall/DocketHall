@@ -187,10 +187,8 @@ def _require_new_document_name(conn: Conn, name: str, *, but_template: int = 0) 
 
 @router.post("/doc-templates", status_code=201)
 def create_doc_template(body: DocTemplateIn, _: dict = Depends(get_staff_user)):
-    name = body.name.strip()
-    tpl = body.body_template.strip()
-    if not name or not tpl:
-        raise HTTPException(status_code=400, detail="Template name and body are required")
+    name = body.name
+    tpl = body.body_template
     with pool.connection() as conn:
         _require_new_document_name(conn, name)
         row = returned_row(conn.execute(
@@ -220,12 +218,10 @@ def update_doc_template(tpl_id: int, body: DocTemplatePatch, _: dict = Depends(g
         ).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Document template not found")
-        new_name = body.name.strip() if body.name is not None else cur["name"]
+        new_name = body.name if body.name is not None else cur["name"]
         new_kind = body.doc_kind if body.doc_kind is not None else cur["doc_kind"]
         new_desc = body.description.strip() if body.description is not None else cur["description"]
-        new_body = body.body_template.strip() if body.body_template is not None else cur["body_template"]
-        if not new_name or not new_body:
-            raise HTTPException(status_code=400, detail="Template name and body cannot be empty")
+        new_body = body.body_template if body.body_template is not None else cur["body_template"]
         if new_name.lower() != cur["name"].lower():
             _require_new_document_name(conn, new_name, but_template=tpl_id)
         row = conn.execute(

@@ -270,7 +270,7 @@ def test_only_an_unpaid_citation_can_be_contested_and_only_with_a_reason(admin_c
         })
 
     citation = make_bill(admin_client)
-    assert contest(citation, "  ").status_code == 400
+    assert contest(citation, "  ").status_code == 422
     paid = make_bill(admin_client)
     ok(admin_client.post(f"/api/payments/bills/{paid['id']}/record-payment", json={"payment_amount": "100.00"}))
     for bill in (paid, make_bill(admin_client, bill_type="utility")):

@@ -29,6 +29,7 @@ from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
 from ...file_use import remove_unused_files
+from ...bounded_types import RequiredText
 from ...dates import parse_optional_date, parse_optional_timestamp
 from ...audit import record_audit
 from ...auth.sessions import require_permission
@@ -65,7 +66,7 @@ def _unique_album_slug(conn: Conn, title: str, exclude_id: int | None = None) ->
 
 
 class AlbumIn(BaseModel):
-    title: str = Field(..., max_length=200)
+    title: RequiredText = Field(..., max_length=200)
     description: str = Field("", max_length=5000)
     sort_order: int = 0
     is_public: bool = True
@@ -73,7 +74,7 @@ class AlbumIn(BaseModel):
 
 
 class AlbumPatch(BaseModel):
-    title: str | None = Field(None, max_length=200)
+    title: RequiredText | None = Field(None, max_length=200)
     description: str | None = Field(None, max_length=5000)
     cover_photo_id: int | None = None
     sort_order: int | None = None
@@ -83,7 +84,7 @@ class AlbumPatch(BaseModel):
 
 class PhotoPatch(BaseModel):
     title: str | None = Field(None, max_length=200)
-    alt_text: str | None = Field(None, max_length=500)
+    alt_text: RequiredText | None = Field(None, max_length=500)
     caption: str | None = Field(None, max_length=2000)
     credit: str | None = Field(None, max_length=200)
     is_published: bool | None = None
@@ -112,8 +113,6 @@ def list_albums(_: dict = Depends(require_permission("gallery.manage"))):
 def create_album(body: AlbumIn, user: dict = Depends(require_permission("gallery.manage"))):
     require_not_demo_mode("Creating photo albums")
     title = body.title.strip()
-    if not title:
-        raise HTTPException(status_code=400, detail="Album title is required")
     with pool.connection() as conn:
         row = None
         for attempt in range(5):
@@ -242,7 +241,7 @@ async def upload_photo(
     album_id: int,
     file: UploadFile = File(...),
     title: str = Form("", max_length=200),
-    alt_text: str = Form("", max_length=500),
+    alt_text: RequiredText = Form(..., max_length=500),
     caption: str = Form("", max_length=2000),
     credit: str = Form("", max_length=200),
     is_published: bool = Form(True),
@@ -252,9 +251,6 @@ async def upload_photo(
     user: dict = Depends(require_permission("gallery.manage")),
 ):
     require_not_demo_mode("Uploading gallery photos")
-    clean_alt = alt_text.strip()
-    if not clean_alt:
-        raise HTTPException(status_code=400, detail="Alternative (Alt) Text is required for accessibility compliance")
     raw = await file.read(MAX_IMAGE_BYTES + 1)
     if not raw or len(raw) > MAX_IMAGE_BYTES:
         raise HTTPException(status_code=400, detail="Image must be non-empty and under 10 MB")
@@ -299,7 +295,7 @@ async def upload_photo(
                 (
                     album_id,
                     clean_title,
-                    clean_alt,
+                    alt_text,
                     caption.strip(),
                     credit.strip(),
                     obj_key,
@@ -324,8 +320,6 @@ async def upload_photo(
 @router.patch("/photos/{photo_id}")
 def update_photo(photo_id: int, body: PhotoPatch, user: dict = Depends(require_permission("gallery.manage"))):
     require_not_demo_mode("Updating gallery photos")
-    if body.alt_text is not None and not body.alt_text.strip():
-        raise HTTPException(status_code=400, detail="Alternative (Alt) Text cannot be empty")
     pub_ts = parse_optional_timestamp(body.publish_at) if body.publish_at is not None else None
     exp_dt = parse_optional_date(body.expires_at) if body.expires_at is not None else None
     clear_exp = "expires_at" in body.model_fields_set and exp_dt is None
@@ -349,7 +343,7 @@ def update_photo(photo_id: int, body: PhotoPatch, user: dict = Depends(require_p
             ).format(sql.SQL(PHOTO_COLS)),
             (
                 body.title.strip() if body.title is not None else None,
-                body.alt_text.strip() if body.alt_text is not None else None,
+                body.alt_text,
                 body.caption.strip() if body.caption is not None else None,
                 body.credit.strip() if body.credit is not None else None,
                 body.is_published,

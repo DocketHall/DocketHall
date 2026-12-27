@@ -23,7 +23,7 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, field_validator
 
-from ...bounded_types import ListedPhone
+from ...bounded_types import ListedPhone, RequiredText
 from ...audit import record_audit
 from ...db import pool
 from ...money import format_dollars
@@ -221,7 +221,7 @@ class WaterTierIn(BaseModel):
 
 
 class FixedChargeIn(BaseModel):
-    label: str = Field(..., min_length=1, max_length=120)
+    label: RequiredText = Field(..., max_length=120)
     amount: float = Field(..., ge=-1_000_000, le=1_000_000, allow_inf_nan=False)
 
 
@@ -231,7 +231,7 @@ def rates_note(calculated: dict) -> dict:
 
 
 class LineItemOverrideIn(BaseModel):
-    label: str = Field(..., min_length=1, max_length=120)
+    label: RequiredText = Field(..., max_length=120)
     amount: float | str = Field(...)
 
     @field_validator("amount")

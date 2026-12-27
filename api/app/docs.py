@@ -30,6 +30,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
+from .bounded_types import RequiredText
 from .paging import Limit, Offset, cut_page
 from . import registry
 from .audit import record_audit
@@ -146,7 +147,7 @@ def builtin_guides() -> dict[str, BuiltinGuide]:
 
 class DocIn(BaseModel):
     slug: str = Field(default="", max_length=120)
-    title: str = Field(..., max_length=500)
+    title: RequiredText = Field(..., max_length=500)
     category: str = Field(default="General", max_length=120)
     audience: Literal["all", "public", "council", "staff", "admin"] = "all"
     sort_order: int = 100
@@ -294,7 +295,7 @@ def list_public_docs():
 class FeedbackIn(BaseModel):
     kind: Literal["helpful", "unhelpful", "no_results"]
     # The guide's slug, or the words that found nothing.
-    subject: str = Field(..., min_length=1, max_length=80)
+    subject: RequiredText = Field(..., max_length=80)
 
 
 @router.post("/feedback", status_code=204)
@@ -350,10 +351,7 @@ def list_docs(user: dict | None = Depends(current_user)):
 
 
 def _checked(body: DocIn) -> tuple[str, str]:
-    title = (body.title or "").strip()
-    if not title:
-        raise HTTPException(status_code=400, detail="Title is required")
-    return title, (body.category or "").strip() or "General"
+    return body.title, (body.category or "").strip() or "General"
 
 
 def _check_slug(slug: str) -> None:

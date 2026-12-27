@@ -160,8 +160,8 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
             body.review_notes.strip() if body.review_notes is not None else None,
             body.assigned_to.strip() if body.assigned_to is not None else None,
             body.applicant_name.strip() if body.applicant_name is not None else None,
-            body.applicant_email.strip() if body.applicant_email is not None else None,
-            body.applicant_email is not None and body.applicant_email.strip() != (cur.get("applicant_email") or ""),
+            body.applicant_email,
+            body.applicant_email is not None and body.applicant_email != (cur.get("applicant_email") or ""),
             user["username"],
             body.applicant_phone.strip() if body.applicant_phone is not None else None,
             body.property_address.strip() if body.property_address is not None else None,
@@ -182,7 +182,7 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
             permit_id,
         ),
     )
-    if body.applicant_email is not None and body.applicant_email.strip() != (cur.get("applicant_email") or ""):
+    if body.applicant_email is not None and body.applicant_email != (cur.get("applicant_email") or ""):
         link_counter_applications(conn, permit_id=permit_id)
     if body.estimated_value is not None and body.estimated_value.strip() != cur["estimated_value"]:
         recharge_after_value_change(conn, permit_id, user["username"])

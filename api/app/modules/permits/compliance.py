@@ -67,8 +67,6 @@ def _check_dates(last: date | None, due: date | None, today: date) -> None:
 def add_compliance_program(body: ComplianceProgramIn, user: dict) -> dict:
     """Add a property to a recurring inspection program."""
     addr = body.property_address.strip()
-    if not addr:
-        raise HTTPException(status_code=400, detail="Property address is required")
     st = body.status.strip().lower()
     if st not in COMPLIANCE_PROGRAM_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid status")
@@ -94,8 +92,8 @@ def add_compliance_program(body: ComplianceProgramIn, user: dict) -> dict:
                 max(1, body.unit_count),
                 body.owner_name.strip(),
                 body.local_agent_name.strip(),
-                body.local_agent_phone.strip(),
-                body.local_agent_email.strip(),
+                body.local_agent_phone,
+                body.local_agent_email,
                 max(1, body.cycle_months),
                 last_d,
                 next_d,
@@ -166,8 +164,8 @@ def update_compliance_program(
                 max(1, body.unit_count) if body.unit_count is not None else None,
                 body.owner_name.strip() if body.owner_name is not None else None,
                 body.local_agent_name.strip() if body.local_agent_name is not None else None,
-                body.local_agent_phone.strip() if body.local_agent_phone is not None else None,
-                body.local_agent_email.strip() if body.local_agent_email is not None else None,
+                body.local_agent_phone,
+                body.local_agent_email,
                 max(1, body.cycle_months) if body.cycle_months is not None else None,
                 last_d,
                 next_d,

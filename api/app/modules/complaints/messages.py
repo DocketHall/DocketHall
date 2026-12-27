@@ -105,9 +105,7 @@ def _tell_staff(conn: Conn, row: Row, text: str) -> None:
 
 
 def post_message(complaint_id: int, body: ComplaintMessageIn, user: dict) -> dict:
-    text = body.body.strip()
-    if not text:
-        raise HTTPException(status_code=400, detail="Message text is required")
+    text = body.body
     is_mgr = has_permission(user, "complaints.manage")
     internal = bool(body.is_internal and is_mgr)
 

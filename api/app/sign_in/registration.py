@@ -18,9 +18,9 @@ import re
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from psycopg.errors import UniqueViolation
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
-from ..bounded_types import Email
+from ..bounded_types import Email, RequiredText
 from .. import audit, mail, rate_limit, tenancy
 from ..auth import session_queries
 from ..auth.config import require_not_demo_mode, session_token_hash
@@ -43,16 +43,9 @@ class RegisterIn(BaseModel):
     email: Email = ""
     username: str = Field(default="", max_length=254)
     password: str = Field(..., max_length=1024)
-    first_name: str = Field(..., max_length=100)
+    first_name: RequiredText = Field(..., max_length=100)
     # Some people have one name.
     last_name: str = Field(default="", max_length=100)
-
-    @field_validator("first_name")
-    @classmethod
-    def _has_a_name(cls, value: str) -> str:
-        if not value.strip():
-            raise ValueError("Enter your name")
-        return value.strip()
 
 
 _BAD_LINK = "This link is incomplete, was used already or has expired. Ask for a new verification email."

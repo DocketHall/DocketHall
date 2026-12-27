@@ -26,7 +26,7 @@ from typing import Annotated
 from urllib.parse import urlencode
 from pydantic import BaseModel, Field
 
-from .bounded_types import Email, Phone
+from .bounded_types import Email, Phone, RequiredText
 from .env import settings as env_settings
 from .audit import record_audit
 from .auth.roles import has_permission
@@ -466,8 +466,8 @@ def list_subscribers(
 
 class BulletinIn(BaseModel):
     topic: str = Field("all", max_length=40)
-    subject: str = Field(..., max_length=200)
-    body: str = Field(..., max_length=10000)
+    subject: RequiredText = Field(..., max_length=200)
+    body: RequiredText = Field(..., max_length=10000)
     link_path: str = Field("", max_length=500)
 
 
@@ -541,10 +541,8 @@ def send_email_bulletin(
     user: dict = Depends(_require_bulletin_writer),
 ):
     require_not_demo_mode("Sending email bulletins")
-    subj = body.subject.strip()
-    msg_body = body.body.strip()
-    if not subj or not msg_body:
-        raise HTTPException(status_code=400, detail="Subject and message body are required")
+    subj = body.subject
+    msg_body = body.body
     topic = (body.topic or "all").strip()
     mod_id = _bulletin_module(topic, user)
     clean_link = _validate_bulletin_link(body.link_path)

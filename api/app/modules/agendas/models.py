@@ -20,13 +20,13 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from ...bounded_types import validate_jsonb_payload
+from ...bounded_types import RequiredText, validate_jsonb_payload
 from .schema import DEFAULT_BODIES, DEFAULT_CATEGORIES, DEFAULT_SECTIONS
 
 
 class AgendaIn(BaseModel):
-    title: str = Field(..., max_length=500)
-    body: str = Field(..., max_length=200000)
+    title: RequiredText = Field(..., max_length=500)
+    body: RequiredText = Field(..., max_length=200000)
     meeting_date: date
     meeting_time: str | None = Field(default=None, max_length=64)
     template_id: int | None = None
@@ -35,7 +35,7 @@ class AgendaIn(BaseModel):
 
 
 class AgendaPatch(BaseModel):
-    title: str | None = Field(default=None, max_length=500)
+    title: RequiredText | None = Field(default=None, max_length=500)
     body: str | None = Field(default=None, max_length=200000)
     meeting_date: date | None = None
     meeting_time: str | None = Field(default=None, max_length=64)
@@ -51,7 +51,7 @@ class AgendaPatch(BaseModel):
 
 
 class ItemIn(BaseModel):
-    title: str = Field(..., max_length=500)
+    title: RequiredText = Field(..., max_length=500)
     description: str = Field(default="", max_length=20000)
     section: str = Field(default="", max_length=120)
     presenter: str = Field(default="", max_length=500)
@@ -84,7 +84,7 @@ class BacklogItemIn(ItemIn):
 
 
 class BacklogItemPatch(BaseModel):
-    title: str | None = Field(default=None, max_length=500)
+    title: RequiredText | None = Field(default=None, max_length=500)
     description: str | None = Field(default=None, max_length=20000)
     section: str | None = Field(default=None, max_length=120)
     presenter: str | None = Field(default=None, max_length=500)
@@ -109,7 +109,7 @@ class MoveItemIn(BaseModel):
 
 
 class MoveSectionIn(BaseModel):
-    section: str = Field(..., max_length=120)
+    section: RequiredText = Field(..., max_length=120)
     target_agenda_id: int
     # Sent as "copy", which as a field name would hide BaseModel.copy.
     make_copy: bool = Field(default=False, alias="copy")
@@ -132,7 +132,7 @@ class ItemBasis(BaseModel):
 
 
 class ItemPatch(BaseModel):
-    title: str | None = Field(default=None, max_length=500)
+    title: RequiredText | None = Field(default=None, max_length=500)
     description: str | None = Field(default=None, max_length=20000)
     section: str | None = Field(default=None, max_length=120)
     presenter: str | None = Field(default=None, max_length=500)
@@ -159,7 +159,7 @@ class ItemPatch(BaseModel):
 
 
 class SaveTemplateIn(BaseModel):
-    name: str = Field(..., max_length=500)
+    name: RequiredText = Field(..., max_length=500)
 
 
 class ReorderItemsIn(BaseModel):
@@ -167,29 +167,29 @@ class ReorderItemsIn(BaseModel):
 
 
 class TextDocIn(BaseModel):
-    title: str = Field(..., max_length=500)
-    content: str = Field(..., max_length=200000)
+    title: RequiredText = Field(..., max_length=500)
+    content: RequiredText = Field(..., max_length=200000)
 
 
 class DocTemplateIn(BaseModel):
-    name: str = Field(..., max_length=500)
+    name: RequiredText = Field(..., max_length=500)
     doc_kind: Literal["resolution", "ordinance", "proclamation", "memo"] = "resolution"
     description: str = Field(default="", max_length=20000)
-    body_template: str = Field(..., max_length=200000)
+    body_template: RequiredText = Field(..., max_length=200000)
 
 
 class DocTemplatePatch(BaseModel):
-    name: str | None = Field(default=None, max_length=500)
+    name: RequiredText | None = Field(default=None, max_length=500)
     doc_kind: Literal["resolution", "ordinance", "proclamation", "memo"] | None = None
     description: str | None = Field(default=None, max_length=20000)
-    body_template: str | None = Field(default=None, max_length=200000)
+    body_template: RequiredText | None = Field(default=None, max_length=200000)
 
 
 class GenerateDocIn(BaseModel):
     doc_kind: Literal["resolution", "ordinance", "proclamation", "memo"] = "resolution"
     doc_number: str = Field(default="", max_length=500)
-    title: str = Field(..., max_length=500)
-    body: str = Field(..., max_length=200000)
+    title: RequiredText = Field(..., max_length=500)
+    body: RequiredText = Field(..., max_length=200000)
     effective_date: str = Field(default="", max_length=64)
     signatory_primary: str = Field(default="Mayor", max_length=500)
     signatory_secondary: str = Field(default="City Clerk", max_length=500)
@@ -197,7 +197,7 @@ class GenerateDocIn(BaseModel):
 
 class AdoptToCodeIn(BaseModel):
     chapter_id: int
-    section_number: str = Field(..., max_length=500)
+    section_number: RequiredText = Field(..., max_length=500)
     section_title: str = Field(default="", max_length=500)
     body: str = Field(default="", max_length=200000)
     ordinance_number: str = Field(default="", max_length=500)
@@ -207,8 +207,8 @@ class AdoptToCodeIn(BaseModel):
 
 
 class DocPatch(BaseModel):
-    title: str | None = Field(default=None, max_length=500)
-    content: str | None = Field(default=None, max_length=200000)
+    title: RequiredText | None = Field(default=None, max_length=500)
+    content: RequiredText | None = Field(default=None, max_length=200000)
     alt_text: str | None = Field(default=None, max_length=2000)
     position: int | None = None
     target_item_id: int | None = None

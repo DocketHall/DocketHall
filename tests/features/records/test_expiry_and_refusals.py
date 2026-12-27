@@ -73,7 +73,7 @@ def test_a_record_without_an_expiry_date_is_counted_as_public(admin_client):
 
 
 def test_a_record_needs_a_title_and_a_known_status(admin_client):
-    assert admin_client.post("/api/records", json={"title": "  "}).status_code == 400
+    assert admin_client.post("/api/records", json={"title": "  "}).status_code == 422
     record = make(admin_client, "Lease")
     assert admin_client.patch(f"/api/records/{record}", json={"status": "lost"}).status_code == 400
     assert ok(admin_client.patch(f"/api/records/{record}", json={"status": "archived"}))["status"] == "archived"

@@ -215,8 +215,6 @@ def _announce(conn: Conn, rec: dict) -> None:
 def add_record(body: RecordCreateIn, user: dict) -> dict:
     """Add a repository record, and tell subscribers if it is public."""
     require_not_demo_mode("Creating repository records")
-    if not body.title.strip():
-        raise HTTPException(status_code=400, detail="Title is required")
     if body.status not in RECORD_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid status")
     eff_date = optional_iso_date(body.effective_date, "effective_date")
@@ -228,7 +226,7 @@ def add_record(body: RecordCreateIn, user: dict) -> dict:
         doc_id = insert_record(conn, {
             "doc_number": body.doc_number.strip(),
             "category": body.category.strip() or "Resolution",
-            "title": body.title.strip(),
+            "title": body.title,
             "counterparty": body.counterparty.strip(),
             "effective_date": eff_date,
             "expiration_date": exp_date,
@@ -256,13 +254,11 @@ def edit_record(doc_id: int, body: RecordPatchIn, user: dict) -> dict:
         raise HTTPException(status_code=400, detail="Invalid status")
     eff_date = optional_iso_date(body.effective_date, "effective_date") if body.effective_date is not None else None
     exp_date = optional_iso_date(body.expiration_date, "expiration_date") if body.expiration_date is not None else None
-    if body.title is not None and not body.title.strip():
-        raise field_error("Title is required", "title")
     # A number or category cannot be emptied. None leaves a value as it is.
     changes = {
         "doc_number": (body.doc_number or "").strip() or None,
         "category": (body.category or "").strip() or None,
-        "title": (body.title or "").strip() or None,
+        "title": (body.title or "") or None,
         "counterparty": body.counterparty.strip() if body.counterparty is not None else None,
         "effective_date": eff_date,
         "expiration_date": exp_date,

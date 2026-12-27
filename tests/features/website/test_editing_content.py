@@ -73,7 +73,7 @@ def test_notice_dates_are_cleared_by_blank_text_only(admin_client):
 def test_a_notice_keeps_its_title_when_a_blank_one_is_sent(admin_client, blank):
     url = f"/api/notices/{ok(admin_client.post('/api/notices', json=NOTICE), 201)['id']}"
     refused = admin_client.patch(url, json={"title": blank, "summary": "Later"})
-    assert (refused.status_code, refused.json()["detail"]) == (400, "Title is required")
+    assert (refused.status_code, refused.json()["detail"][0]["loc"]) == (422, ["body", "title"])
     kept = ok(admin_client.get(url))
     assert (kept["title"], kept["summary"]) == (NOTICE["title"], NOTICE["summary"])
 

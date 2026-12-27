@@ -104,9 +104,7 @@ def _linked_asset(conn: Conn, record_id: int | None, typed_tag: str) -> dict:
 
 
 def create_work_order_row(conn: Conn, body: WorkOrderIn) -> dict:
-    desc = body.description.strip()
-    if not desc:
-        raise field_error("Description is required", "description")
+    desc = body.description
     prio = body.priority.strip().lower()
     year = city_today(conn).year
     if body.source_complaint_id is not None and not queries.complaint_exists(conn, body.source_complaint_id):
@@ -122,7 +120,7 @@ def create_work_order_row(conn: Conn, body: WorkOrderIn) -> dict:
         "assigned_crew": body.assigned_crew.strip(),
         "estimated_cost": body.estimated_cost.strip(),
         "reporter_name": body.reporter_name.strip(),
-        "reporter_email": body.reporter_email.strip(),
+        "reporter_email": body.reporter_email,
         "latitude": body.latitude,
         "longitude": body.longitude,
     }
@@ -154,7 +152,7 @@ def add_public_request(body: PublicWorkOrderIn, request: Request) -> dict:
         number = wo["work_order_number"]
         held = confirm_receipt(
             conn,
-            body.reporter_email.strip(),
+            body.reporter_email,
             f"[DocketHall] We received your 311 request {number}",
             f"Hello,\n\nThe city received your service request. Its number is {number}.\n\n"
             "To check on it, enter that number under Track 311 Work Order # on the city's website. "

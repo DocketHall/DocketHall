@@ -25,6 +25,7 @@ from psycopg.types.json import Jsonb
 from typing import Annotated
 from pydantic import BaseModel, Field
 
+from .bounded_types import RequiredText
 from .crypto import decrypt_secret, encrypt_secret
 
 from .audit import record_audit
@@ -165,7 +166,7 @@ def _queue_event(conn: Conn, event_type: str, data: dict) -> None:
 
 
 class WebhookIn(BaseModel):
-    name: str = Field(..., min_length=1, max_length=160)
+    name: RequiredText = Field(..., max_length=160)
     target_url: str = Field(..., min_length=8, max_length=500)
     secret: str = Field("", max_length=200)
     events: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=lambda: ["*"], max_length=20)
@@ -173,7 +174,7 @@ class WebhookIn(BaseModel):
 
 
 class WebhookPatch(BaseModel):
-    name: str | None = Field(None, min_length=1, max_length=160)
+    name: RequiredText | None = Field(None, max_length=160)
     target_url: str | None = Field(None, min_length=8, max_length=500)
     secret: str | None = Field(None, max_length=200)
     clear_secret: bool = False
@@ -233,9 +234,9 @@ def create_webhook(
             "INSERT INTO outbound_webhooks (name, target_url, secret, events, enabled, created_by) "
             "VALUES (%s, %s, %s, %s, %s, %s) "
             "RETURNING id, name, target_url, secret, events, enabled, created_by, created_at, updated_at",
-            (body.name.strip(), url, encrypt_secret(secret), Jsonb(events), body.enabled, admin["username"]),
+            (body.name, url, encrypt_secret(secret), Jsonb(events), body.enabled, admin["username"]),
         ))
-    record_audit(admin["username"], "integrations.webhook_create", "outbound_webhook", str(row["id"]), f"Created webhook {body.name.strip()}")
+    record_audit(admin["username"], "integrations.webhook_create", "outbound_webhook", str(row["id"]), f"Created webhook {body.name}")
     out = _row_to_webhook(row)
     out["signing_secret"] = secret
     return out
@@ -254,7 +255,7 @@ def update_webhook(
     with pool.connection() as conn:
         secret_sql = "secret = '', " if body.clear_secret else "secret = COALESCE(NULLIF(%s, ''), secret), "
         params: list = [
-            body.name.strip() if body.name is not None else None,
+            body.name,
             url,
         ]
         if not body.clear_secret:

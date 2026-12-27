@@ -26,7 +26,7 @@ from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...civic_time import city_now, city_timezone, city_today
 from ...db import pool
-from ...field_errors import field_error
+from ...field_errors import REQUIRED, field_error
 from ...mail import send_notification_email
 from ...pdf.letterhead import letterhead_html
 from ...pdf.lists import typed_html
@@ -100,14 +100,12 @@ def _check_case(row: Row) -> None:
 
 
 def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict) -> dict:
-    official = body.issuing_official.strip()
-    action = body.required_action.strip()
+    official = body.issuing_official
+    action = body.required_action
     deadline = body.compliance_deadline.strip()
-    if not official or not action or not deadline:
-        raise HTTPException(status_code=400, detail="Issuing official, required action, and deadline are required")
-    observed = body.observed_violation.strip()
-    if not observed:
-        raise field_error("Describe the violation the city observed", "observed_violation")
+    if not deadline:
+        raise field_error(REQUIRED, "compliance_deadline")
+    observed = body.observed_violation
     happened = body.violation_datetime.strip()
     due, happened_at = _read_dates(deadline, happened)
 

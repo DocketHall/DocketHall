@@ -19,8 +19,9 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg import sql
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
+from ..bounded_types import RequiredText
 from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..db import pool
@@ -107,14 +108,7 @@ def record_bill_refund(
 
 
 class ReopenIn(BaseModel):
-    reason: str = Field(..., min_length=1, max_length=500)
-
-    @field_validator("reason")
-    @classmethod
-    def _clean_reason(cls, v: str) -> str:
-        if not v.strip():
-            raise ValueError("Enter a reason for reopening this bill")
-        return v.strip()
+    reason: RequiredText = Field(..., max_length=500)
 
 
 @router.post("/bills/{bill_id}/reopen", response_model=BillOut, response_model_exclude_unset=True)

@@ -22,7 +22,7 @@ from psycopg import sql
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
-from ...bounded_types import Email
+from ...bounded_types import Email, RequiredText
 from ...ask_first import ask_first
 from ...audit import record_audit
 from ...auth.roles import has_permission
@@ -40,8 +40,8 @@ router = APIRouter()
 lifecycle_router = APIRouter()
 
 class UtilityAccountIn(BaseModel):
-    account_number: str = Field(..., min_length=1, max_length=64)
-    customer_name: str = Field(..., min_length=1, max_length=160)
+    account_number: RequiredText = Field(..., max_length=64)
+    customer_name: RequiredText = Field(..., max_length=160)
     customer_email: Email = ""
     mailing_address_line1: str = Field("", max_length=200)
     mailing_address_line2: str = Field("", max_length=200)
@@ -63,7 +63,7 @@ class UtilityAccountIn(BaseModel):
 
 
 class UtilityAccountPatchIn(BaseModel):
-    customer_name: str | None = Field(None, max_length=160)
+    customer_name: RequiredText | None = Field(None, max_length=160)
     customer_email: Email | None = None
     mailing_address_line1: str | None = Field(None, max_length=200)
     mailing_address_line2: str | None = Field(None, max_length=200)
@@ -85,7 +85,7 @@ class UtilityAccountPatchIn(BaseModel):
 
 
 class AccountTransferIn(BaseModel):
-    new_customer_name: str = Field(..., min_length=1, max_length=160)
+    new_customer_name: RequiredText = Field(..., max_length=160)
     new_customer_email: Email = ""
     new_mailing_address_line1: str = Field("", max_length=200)
     new_mailing_address_line2: str = Field("", max_length=200)
@@ -101,14 +101,14 @@ class AccountTransferIn(BaseModel):
 
 
 class AccountApplicationIn(BaseModel):
-    customer_name: str = Field(..., min_length=1, max_length=160)
+    customer_name: RequiredText = Field(..., max_length=160)
     customer_email: Email = ""
     mailing_address_line1: str = Field("", max_length=200)
     mailing_address_line2: str = Field("", max_length=200)
     mailing_city: str = Field("", max_length=100)
     mailing_state: str = Field("", max_length=40)
     mailing_zip: str = Field("", max_length=20)
-    service_address: str = Field(..., min_length=1, max_length=240)
+    service_address: RequiredText = Field(..., max_length=240)
     parcel_id: str = Field("", max_length=64)
     meter_id: str = Field("", max_length=64)
     paperless_only: bool = False
@@ -174,7 +174,7 @@ def create_utility_account(body: UtilityAccountIn, user: dict = Depends(require_
 
 @router.patch("/accounts/{account_id}")
 def update_utility_account(account_id: int, body: UtilityAccountPatchIn, user: dict = Depends(require_utilities_staff)):
-    updates = {k: v for k, v in body.model_dump(exclude_unset=True).items()}
+    updates = {k: v for k, v in body.model_dump(exclude_unset=True, exclude_none=True).items()}
     if not updates:
         raise HTTPException(status_code=400, detail="No fields to update")
     if "status" in updates:
@@ -278,7 +278,7 @@ def transfer_utility_account(
                 ).format(sql.SQL(_ACCOUNT_COLS)),
                 (
                     new_acct_num,
-                    body.new_customer_name.strip(),
+                    body.new_customer_name,
                     body.new_customer_email,
                     body.new_mailing_address_line1.strip() or old_acct["service_address"],
                     body.new_mailing_address_line2.strip(),

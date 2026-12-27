@@ -25,6 +25,7 @@ A rule is written once, on the server where that is possible, and everything els
 | Whether a stored file is still used, before it is deleted | `api/app/file_use.py`, from the columns modules list in `Files.stored` |
 | Which passwords people may choose | `api/app/auth/passwords.py`, `validate_password_strength` |
 | What a phone number and an email address look like | `Phone`, `ListedPhone` (one the city publishes) and `Email` in `api/app/bounded_types.py` |
+| Text that must be there is not only spaces | `RequiredText` in `api/app/bounded_types.py`; `REQUIRED` in `api/app/field_errors.py` where the need depends on something else |
 
 When you change a rule:
 

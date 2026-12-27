@@ -102,7 +102,7 @@ def test_council_members_see_and_edit_only_their_own_proposals(proposal):
     assert "only edit your own" in refused("update_council_submission", other, submission_id=proposal, title="Mine now")
     assert done("list_council_submissions", other)["submissions"] == []
     assert [s["id"] for s in done("list_council_submissions", staff("agendas.submit"), status="pending")["submissions"]] == [proposal]
-    assert "cannot be empty" in refused("update_council_submission", submission_id=proposal, title=" ")
+    assert refused("update_council_submission", submission_id=proposal, title=" ") == "title: This is required"
     assert "No fields" in refused("update_council_submission", submission_id=proposal)
     done("update_council_submission", submission_id=proposal, target_date="", section="Old Business")
     assert sql("SELECT title, section, target_date FROM council_submissions WHERE id = %s", proposal) == [("Dog park", "Old Business", None)]

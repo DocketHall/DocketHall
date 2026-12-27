@@ -144,10 +144,8 @@ def _chapter_answer(row: Row) -> dict:
 def add_chapter(body: ChapterIn, user: dict) -> dict:
     """Add a chapter to the City Code."""
     require_not_demo_mode("Creating code chapters")
-    prefix = body.code_prefix.strip()
+    prefix = body.code_prefix
     title = body.title.strip()
-    if not prefix or not title:
-        raise HTTPException(status_code=400, detail="Code prefix and title are required")
     with pool.connection() as conn:
         try:
             row = queries.insert_chapter(conn, {
@@ -201,10 +199,8 @@ def remove_chapter(chapter_id: int) -> Row:
 def add_section(body: SectionIn, user: dict) -> dict:
     """Add a section to the City Code, and tell subscribers if residents can see it."""
     require_not_demo_mode("Creating code sections")
-    sec_num = body.section_number.strip()
+    sec_num = body.section_number
     title = body.title.strip()
-    if not sec_num or not title:
-        raise HTTPException(status_code=400, detail="Section number and title are required")
     values = {
         "chapter_id": body.chapter_id, "parent_id": body.parent_id, "node_type": norm_node_type(body.node_type),
         "section_number": sec_num, "article": body.article.strip(), "title": title, "summary": body.summary.strip(),
@@ -251,8 +247,6 @@ def _changed_values(current: dict, changes: dict) -> dict:
             val = validate_optional_source_pdf_url(val)
         elif isinstance(val, str):
             val = val.strip()
-        if key in ("section_number", "title") and not val:
-            raise HTTPException(status_code=400, detail="Section number and title are required")
         if val != current[key]:
             updates[key] = val
     if "body" in updates:

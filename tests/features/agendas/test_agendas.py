@@ -183,7 +183,7 @@ def test_legislative_doc_template_and_adopt_to_code(admin_client):
     assert admin_client.delete(f"/api/agendas/{ag_id}").status_code in (200, 204)
 
 
-def test_agenda_whitespace_title_preserved(admin_client):
+def test_a_meeting_keeps_its_title_when_it_is_blanked(admin_client):
     res = admin_client.post(
         "/api/agendas",
         json={"title": "Budget Workshop", "body": "City Council", "meeting_date": "2026-12-15"},
@@ -192,7 +192,7 @@ def test_agenda_whitespace_title_preserved(admin_client):
     ag_id = res.json()["id"]
     try:
         patch = admin_client.patch(f"/api/agendas/{ag_id}", json={"title": "   "})
-        assert patch.status_code == 200
-        assert patch.json()["title"] == "Budget Workshop"
+        assert patch.status_code == 422
+        assert admin_client.get(f"/api/agendas/{ag_id}").json()["title"] == "Budget Workshop"
     finally:
         admin_client.delete(f"/api/agendas/{ag_id}")

@@ -20,7 +20,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from ...bounded_types import Email, NameStr, Phone, ShortStr, TextStr
+from ...bounded_types import Email, NameStr, Phone, RequiredText, ShortStr, TextStr
 from ...reserve_links import LINK_NAME_MAX
 
 MAX_SPOTS_PER_ORDER = 50
@@ -28,7 +28,7 @@ MAX_SPOTS_PER_ORDER = 50
 
 class FieldDef(BaseModel):
     key: str = Field(..., max_length=40, pattern=r"^[a-z][a-z0-9_]*$")
-    label: str = Field(..., min_length=1, max_length=120)
+    label: RequiredText = Field(..., max_length=120)
     type: Literal["text", "select"] = "text"
     options: list[ShortStr] = Field(default_factory=list, max_length=50)
     required: bool = False
@@ -39,7 +39,7 @@ GroupStyle = Literal["", "rack"]
 
 
 class MapIn(BaseModel):
-    name: str = Field(..., min_length=1, max_length=200)
+    name: RequiredText = Field(..., max_length=200)
     description: TextStr = ""
     permit_type_id: int | None = None
     is_active: bool = True
@@ -50,7 +50,7 @@ class MapIn(BaseModel):
 
 
 class MapPatch(BaseModel):
-    name: str | None = Field(default=None, min_length=1, max_length=200)
+    name: RequiredText | None = Field(default=None, max_length=200)
     description: TextStr | None = None
     permit_type_id: int | None = None
     is_active: bool | None = None
@@ -79,12 +79,12 @@ class GroupPatch(BaseModel):
 
 
 class SpotPatch(BaseModel):
-    label: str | None = Field(default=None, min_length=1, max_length=24)
+    label: RequiredText | None = Field(default=None, max_length=24)
     is_blocked: bool | None = None
 
 
 class PeriodIn(BaseModel):
-    name: str = Field(..., min_length=1, max_length=200)
+    name: RequiredText = Field(..., max_length=200)
     # City-local wall clock times, "YYYY-MM-DDTHH:MM".
     sales_open_at: str = Field(..., max_length=32)
     # Blank leaves sales open until the period ends.
@@ -112,7 +112,7 @@ class PeriodIn(BaseModel):
 
 
 class BuyerIn(BaseModel):
-    name: str = Field(..., min_length=1, max_length=200)
+    name: RequiredText = Field(..., max_length=200)
     email: Email = ""
     phone: Phone = ""
 

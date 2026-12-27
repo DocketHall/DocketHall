@@ -289,8 +289,6 @@ def add_workflow_step(
 ):
     if body.status not in WORKFLOW_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid workflow status")
-    if not body.step_name.strip():
-        raise HTTPException(status_code=400, detail="Step name is required")
     with pool.connection() as conn, conn.transaction():
         get_permit_or_404(conn, permit_id)
         done_at = sql.SQL("now()") if body.status in ("approved", "na") else sql.SQL("NULL")

@@ -35,7 +35,6 @@ from ...tool_call import ToolCall, ToolResult
 from ...tool_helpers import (
     extract_search_terms,
     require_screen_limits,
-    require_text,
 )
 from ...untrusted_text import wrap_untrusted
 from . import helpers, member_names, queries, text_search
@@ -124,7 +123,6 @@ def add_agenda_item_tool(call: ToolCall) -> ToolResult:
     title = str(args.get("title") or "").strip()
     section_name = str(args.get("section_name") or "New Business").strip()
     desc = str(args.get("description") or "").strip()
-    require_text(title, "Item title is required")
     require_screen_limits(ItemIn, title=title, section=section_name, description=desc)
     sec_match = queries.section_end(conn, ag_id, section_name)
     if sec_match:
@@ -185,7 +183,6 @@ def create_todo_tool(call: ToolCall) -> ToolResult:
     due_raw = str(args.get("due_date") or "").strip()
     due_val = date.fromisoformat(due_raw) if due_raw else None
     notes = str(args.get("notes") or "").strip()
-    require_text(title, "Item title is required")
     require_screen_limits(BacklogItemIn, title=title, description=notes, assigned_to=username)
     todo_id = add_backlog_item(conn, {
         "title": title, "description": notes, "target_date": due_val,
@@ -386,7 +383,6 @@ def merge_agenda_items_tool(call: ToolCall) -> ToolResult:
         for k in ("description", "recommended_motion", "fiscal_impact")
         if args.get(k) is not None
     )
-    require_text(new_title, "Item title is required")
     require_screen_limits(ItemPatch, **changes)
     queries.update_item(conn, keep_id, changes, agenda_id=ag_id)
     queries.move_item_documents(conn, rem_id, keep_id)
@@ -416,8 +412,6 @@ def update_todo_tool(call: ToolCall) -> ToolResult:
         changes["target_date"] = date.fromisoformat(str(args["due_date"]).strip())
     if not changes:
         return {"ok": False, "error": "No fields provided to update"}, None
-    if "title" in changes:
-        require_text(changes["title"], "Item title cannot be empty")
     require_screen_limits(BacklogItemPatch, **changes)
     row = queries.update_item(conn, tid, changes, agenda_id=None, returning="id, title, todo_status")
     if not row:
@@ -442,8 +436,6 @@ def list_council_submissions_tool(call: ToolCall) -> ToolResult:
 def propose_agenda_item_tool(call: ToolCall) -> ToolResult:
     conn, name, args, user, username = call.conn, call.name, call.args, call.user, call.username
     title = str(args.get("title") or "").strip()
-    if not title:
-        return {"ok": False, "error": "Proposal title is required"}, None
     desc = str(args.get("description") or "").strip()
     sec = str(args.get("section") or "New Business").strip() or "New Business"
     motion = str(args.get("recommended_motion") or "").strip()
@@ -484,8 +476,6 @@ def update_council_submission_tool(call: ToolCall) -> ToolResult:
     for col in ("title", "description", "section", "recommended_motion", "fiscal_impact", "target_note"):
         if args.get(col) is not None:
             val = str(args[col]).strip()
-            if col == "title" and not val:
-                return {"ok": False, "error": "Proposal title cannot be empty"}, None
             changes[col] = val
     if args.get("target_date") is not None:
         raw_td = str(args["target_date"]).strip()

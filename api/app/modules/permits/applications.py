@@ -27,7 +27,7 @@ from ...env import settings as env_settings
 from ...auth.roles import has_permission
 from ...db import pool
 from ...email_addresses import validate_optional_email
-from ...field_errors import field_error
+from ...field_errors import REQUIRED, field_error
 from ...mail import send_direct_email, send_notification_email
 from .activity import log_activity
 from . import application_queries as queries
@@ -55,7 +55,7 @@ def _require_terms_and_name(accepted_terms: bool, applicant_name: str) -> None:
     if not accepted_terms:
         raise field_error("You must accept the application terms", "accepted_terms")
     if not applicant_name.strip():
-        raise field_error("Applicant name is required", "applicant_name")
+        raise field_error(REQUIRED, "applicant_name")
 
 
 def _is_usable(value: str, check: Callable[[str], str]) -> bool:
@@ -304,7 +304,7 @@ def _save_application(conn: Conn, body: PermitCreateIn, checked: _Checked, user:
         "permit_type_name": checked.ptype["name"],
         "permit_use_name": checked.use["name"],
         "applicant_name": body.applicant_name.strip(),
-        "applicant_email": body.applicant_email.strip(),
+        "applicant_email": body.applicant_email,
         "applicant_phone": body.applicant_phone.strip(),
         "property_address": body.property_address.strip(),
         "building_name": body.building_name.strip(),
@@ -322,7 +322,7 @@ def _save_application(conn: Conn, body: PermitCreateIn, checked: _Checked, user:
         "permit_kind": checked.ptype["kind"] or "construction",
         "project_name": checked.project_name,
         "custom_data": json.dumps(checked.custom_data),
-        "applicant_email_set_by": user["username"] if is_mgr and body.applicant_email.strip() else "",
+        "applicant_email_set_by": user["username"] if is_mgr and body.applicant_email else "",
     })
     number = queries.give_number(conn, permit_id)
     if body.prerequisite_permit_id is not None:

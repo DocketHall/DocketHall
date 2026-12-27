@@ -124,8 +124,6 @@ def list_facilities_tool(call: ToolCall) -> ToolResult:
 def create_facility_tool(call: ToolCall) -> ToolResult:
     conn, name, args = call.conn, call.name, call.args
     fac_name = str(args.get("name") or "").strip()
-    if not fac_name:
-        return {"ok": False, "error": "Facility name is required"}, None
     desc = str(args.get("description") or "").strip()
     dfee = str(args.get("daily_fee") or "$0.00").strip() or "$0.00"
     hfee = str(args.get("hourly_fee") or "").strip()

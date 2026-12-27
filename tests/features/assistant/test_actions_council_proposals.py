@@ -29,7 +29,7 @@ def proposal():
 
 
 def test_a_proposal_needs_a_title():
-    assert refused("propose_agenda_item", title=" ") == "Proposal title is required"
+    assert refused("propose_agenda_item", title=" ") == "title: This is required"
     assert sql("SELECT count(*) FROM council_submissions") == [(0,)]
 
 

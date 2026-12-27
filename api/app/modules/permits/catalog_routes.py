@@ -158,9 +158,7 @@ def _saving_catalog_entry(kind: str):
 
 @router.post("/admin/types", status_code=201)
 def create_permit_type(body: PermitTypeIn, user: dict = Depends(require_permission("permits.manage"))):
-    name = body.name.strip()
-    if not name:
-        raise HTTPException(status_code=400, detail="Permit type name is required")
+    name = body.name
     req_fields = clean_required_fields(body.required_fields) or []
     c_fields = clean_custom_fields(body.custom_fields) or []
     wf_steps = clean_workflow_template(body.workflow_template) or []
@@ -244,7 +242,7 @@ def update_permit_type(type_id: int, body: PermitTypePatch, user: dict = Depends
             "                        pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment, "
             "                        requires_as_built, as_built_requirements_text, as_built_approver_role",
             (
-                body.name.strip() if body.name is not None else None,
+                body.name,
                 body.description.strip() if body.description is not None else None,
                 body.sort_order,
                 body.is_active,
@@ -301,9 +299,7 @@ def delete_permit_type(type_id: int, user: dict = Depends(require_permission("pe
 
 @router.post("/admin/uses", status_code=201)
 def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission("permits.manage"))):
-    name = body.name.strip()
-    if not name:
-        raise HTTPException(status_code=400, detail="Permit use name is required")
+    name = body.name
     with _saving_catalog_entry("use"), pool.connection() as conn:
         row = returned_row(conn.execute(
             "INSERT INTO permit_uses "
@@ -362,7 +358,7 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
             "RETURNING id, permit_type_id, name, description, fee_amount, requires_plans, requires_coi, requires_survey, gives_occupancy, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents",
             (
                 body.permit_type_id,
-                body.name.strip() if body.name is not None else None,
+                body.name,
                 body.description.strip() if body.description is not None else None,
                 body.fee_amount.strip() if body.fee_amount is not None else None,
                 body.requires_plans,

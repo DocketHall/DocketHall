@@ -219,7 +219,6 @@ def test_changing_a_program_keeps_what_was_not_sent(admin_client):
 
 def test_a_change_to_a_program_is_checked(admin_client):
     program = _staff_program(admin_client)["id"]
-    _refused(admin_client.patch(f"{URL}/{program}", json={"title": "  ", "start_date": "June"}), 400, "Program title cannot be empty")
     _refused(admin_client.patch(f"{URL}/{program}", json={"start_date": "June"}), 400, "Invalid start_date (expected YYYY-MM-DD)")
     _refused(admin_client.patch(f"{URL}/999999", json={"title": "New", "fee_amount": "Call us"}), 404, "Program not found")
 

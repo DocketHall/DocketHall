@@ -82,7 +82,7 @@ def create_map(body: MapIn, *, may_choose_permit: bool) -> dict:
             if body.permit_type_id is not None:
                 _require_right_to_choose(may_choose_permit)
             _check_permit_type(conn, body.permit_type_id)
-            map_id = queries.insert_map(conn, {**body.model_dump(), "name": body.name.strip()})
+            map_id = queries.insert_map(conn, {**body.model_dump(), "name": body.name})
             return load_map(conn, map_id)
     except UniqueViolation:
         raise field_error("A map with that name already exists", "name", status_code=409) from None

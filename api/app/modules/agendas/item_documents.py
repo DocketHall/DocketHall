@@ -152,11 +152,7 @@ def create_text_document(
 ):
     require_not_demo_mode("Creating agenda text documents")
     doc_title = body.title.strip()
-    text = body.content.strip()
-    if not doc_title:
-        raise HTTPException(status_code=400, detail="Document title is required")
-    if not text:
-        raise HTTPException(status_code=400, detail="Document text is required")
+    text = body.content
 
     data = text.encode("utf-8")
     slug = _SAFE_NAME_RE.sub("_", doc_title).strip("._") or "note"
@@ -225,8 +221,6 @@ def generate_document_from_template(
     require_not_demo_mode("Generating agenda documents")
     doc_title = body.title.strip()
     raw_body = body.body.strip()
-    if not doc_title or not raw_body:
-        raise HTTPException(status_code=400, detail="Document title and body are required")
 
     doc_num = body.doc_number.strip()
     eff_date = body.effective_date.strip()

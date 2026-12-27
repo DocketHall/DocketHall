@@ -63,7 +63,7 @@ def test_nothing_else_measures_a_password():
 
 _OTHER_CONTACT_FIELDS = {
     # Lists of addresses, read by integrations/email_lists.py or email_addresses.parse_and_validate_forward_emails.
-    "EmailConfigTestIn.to_email", "EventRouteIn.extra_emails", "FormIn.forward_emails", "FormPatch.forward_emails", "RuleIn.escalation_email",
+    "EmailTestIn.to_email", "NotificationRuleIn.extra_emails", "FormIn.forward_emails", "FormPatch.forward_emails", "SlaRulePatch.escalation_email",
     # The form sends back a number saved before there was a rule, so edits.py checks it only when it was changed.
     "PermitDraftPatchIn.applicant_phone", "PermitPatchIn.applicant_phone",
 }
@@ -84,3 +84,60 @@ def test_a_field_for_a_phone_number_or_an_address_has_the_type_that_checks_it():
 def test_an_address_put_into_a_page_is_escaped_with_its_quotes():
     """An address may have an apostrophe, which would end an attribute in single quotes."""
     assert [name for name, text in _python().items() if "quote=False" in text] == []
+
+
+# Text a request must carry that has a check of its own, which also says what is wrong with an empty one.
+_CHECKED_ELSEWHERE = {
+    # Dates, amounts, web addresses and codes, each read by its own function.
+    "CalendarEventIn.event_date", "ProgramIn.start_date", "PublicReservationIn.event_date", "PeriodIn.sales_open_at", "PeriodIn.starts_at",
+    "PeriodIn.ends_at", "NoticeOfViolationIn.violation_datetime", "NoticeOfViolationIn.compliance_deadline",
+    "RecordPaymentIn.payment_amount", "RefundIn.refund_amount", "ImportUrlItem.url", "WebhookIn.target_url", "FieldDef.key",
+    "TenantCreateIn.slug", "TotpVerifyIn.code", "VerifySessionIn.session_id",
+    # One of a list of known words.
+    "BulkSectionActionIn.action", "PermitEvaluateIn.check_type", "ResolveOneIn.item_key", "AuditRemediateIn.source_type",
+    "RemediationRequestUpdateIn.status", "TriageUpdateIn.triage_status", "PresetApplyIn.preset", "AiPendingActionIn.tool",
+    # Passwords and links are never trimmed, and signing in does not say what was wrong.
+    "ChangePasswordIn.current_password", "ChangePasswordIn.new_password", "PasswordResetConfirmIn.new_password", "RegisterIn.password",
+    "LoginIn.username", "LoginIn.password", "ReauthIn.password", "TotpVerifyIn.password", "PasswordResetRequestIn.identifier",
+    "PasswordResetCheckIn.token", "PasswordResetConfirmIn.token", "EmailVerificationConfirmIn.token", "AiPendingActionIn.confirm_token",
+    # What a person asks the assistant, and what it answered.
+    "AiCommandIn.prompt", "AiHistoryMsg.text",
+    "CheckoutIn.item_type",
+    # An empty row in the settings list is left out.
+    "AgendaCategoryIn.name",
+    # A whole page.
+    "CompanionUpsertIn.html_content",
+}
+
+
+def _is_required(stmt):
+    if not isinstance(stmt, ast.AnnAssign):
+        return False
+    default = stmt.value
+    if isinstance(default, ast.Call):
+        default = default.args[0] if default.args else next((k.value for k in default.keywords if k.arg == "default"), None)
+        return default is None or ast.unparse(default) == "..."
+    return default is None
+
+
+def test_text_that_must_be_there_cannot_be_only_spaces():
+    plain = {field for _, field, kind, stmt in _typed_fields() if kind == "str" and _is_required(stmt)}
+    assert plain == _CHECKED_ELSEWHERE, "Use RequiredText from bounded_types.py."
+
+
+def test_a_change_cannot_blank_what_a_new_record_must_have():
+    """ThingPatch.name follows ThingIn.name."""
+    kinds = {field: kind for _, field, kind, _ in _typed_fields()}
+    needed = {re.sub(r"In\.", ".", field) for field, kind in kinds.items() if kind == "RequiredText"}
+    blanked = {
+        field for field, kind in kinds.items()
+        if kind == "str" and (twin := re.sub(r"Patch(In)?\.", ".", field)) != field and twin in needed
+    }
+    # The body is one of a list of known words.
+    assert blanked == {"AgendaPatch.body"}, "Use RequiredText | None from bounded_types.py."
+
+
+def test_the_message_about_an_empty_field_is_written_once():
+    """The type answers it. Where the need depends on something else, use REQUIRED from field_errors.py."""
+    own = re.compile(r"""field_error\(\s*f?["'][^"']*(?:is required|are required|cannot be empty)["']""")
+    assert {name for name, text in _python().items() if own.search(text)} == set()

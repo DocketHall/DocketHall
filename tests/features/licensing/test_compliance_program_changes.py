@@ -32,11 +32,10 @@ def listed(admin):
 
 
 @pytest.mark.parametrize(("over", "detail"), [
-    ({"property_address": "   "}, "Property address is required"),
     ({"status": "paused"}, "Invalid status"),
     ({"last_result": "great"}, "Invalid inspection result"),
 ])
-def test_a_program_with_a_missing_address_or_unknown_word_is_refused(admin_client, over, detail):
+def test_a_program_with_an_unknown_word_is_refused(admin_client, over, detail):
     res = admin_client.post(URL, json={"property_address": "1 Elm St", **over})
     assert (res.status_code, res.json()["detail"]) == (400, detail)
     assert listed(admin_client) == {}

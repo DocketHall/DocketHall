@@ -107,9 +107,7 @@ def _free_slug(conn: Conn, base: str) -> str:
 
 
 def create(body: FormIn, username: str) -> dict:
-    title = body.title.strip()
-    if not title:
-        raise HTTPException(status_code=400, detail="Title is required")
+    title = body.title
     base_slug = slugify(body.slug or title, "form", 60)
     fields = clean_fields(body.fields)
     if body.is_public:
@@ -141,11 +139,9 @@ def create(body: FormIn, username: str) -> dict:
 def _changes(body: FormPatch) -> dict[str, object]:
     """The columns to write: those that were sent. Only the closing date can be cleared."""
     fields = clean_fields(body.fields) if body.fields is not None else None
-    if body.title is not None and not body.title.strip():
-        raise HTTPException(status_code=400, detail="Form title cannot be empty")
     closes: date | None = parse_optional_date(body.closes_at)
     sent = {
-        "title": body.title.strip() if body.title is not None else None,
+        "title": body.title,
         "form_kind": body.form_kind,
         "description": body.description.strip() if body.description is not None else None,
         "fields": json.dumps(fields) if fields is not None else None,

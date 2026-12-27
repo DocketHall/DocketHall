@@ -18,11 +18,11 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from ....bounded_types import Email, Phone
+from ....bounded_types import Email, Phone, RequiredText
 
 
 class NoticeIn(BaseModel):
-    title: str = Field(..., max_length=300)
+    title: RequiredText = Field(..., max_length=300)
     category: Literal["news", "public_notice", "bid", "job"] = "news"
     summary: str = Field(default="", max_length=2000)
     body: str = Field(default="", max_length=50000)
@@ -41,7 +41,7 @@ class NoticeIn(BaseModel):
 
 
 class NoticePatch(BaseModel):
-    title: str | None = Field(default=None, max_length=300)
+    title: RequiredText | None = Field(default=None, max_length=300)
     category: Literal["news", "public_notice", "bid", "job"] | None = None
     summary: str | None = Field(default=None, max_length=2000)
     body: str | None = Field(default=None, max_length=50000)
@@ -59,7 +59,7 @@ class NoticePatch(BaseModel):
 
 
 class NoticeResponseIn(BaseModel):
-    applicant_name: str = Field(..., max_length=200)
+    applicant_name: RequiredText = Field(..., max_length=200)
     applicant_email: Email = ""
     applicant_phone: Phone = ""
     organization: str = Field(default="", max_length=200)

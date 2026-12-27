@@ -20,7 +20,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from ...bounded_types import Email, Phone
+from ...bounded_types import Email, Phone, RequiredText
 from ...money import require_one_amount
 from .schema import DEFAULT_HEARING_BODY, DEFAULT_HEARING_DAYS, DEFAULT_ORDINANCE_PRESETS, check_finite_coord
 
@@ -46,7 +46,7 @@ class ComplaintCreateIn(BaseModel):
     subject_property_address: str = Field(default="", max_length=300)
     subject_person_name: str = Field(default="", max_length=200)
     ordinance_section: str = Field(default="", max_length=200)
-    conduct_description: str = Field(..., max_length=5000)
+    conduct_description: RequiredText = Field(..., max_length=5000)
     date_observed: str = Field(default="", max_length=64)
     latitude: float | None = Field(default=None, ge=-90.0, le=90.0, allow_inf_nan=False)
     longitude: float | None = Field(default=None, ge=-180.0, le=180.0, allow_inf_nan=False)
@@ -88,15 +88,15 @@ class ComplaintDocumentPatch(BaseModel):
 
 
 class NoticeOfViolationIn(BaseModel):
-    issuing_official: str = Field(..., max_length=200)
+    issuing_official: RequiredText = Field(..., max_length=200)
     violation_datetime: str = Field(..., max_length=64)  # YYYY-MM-DD, or YYYY-MM-DDTHH:MM when the time is known
-    observed_violation: str = Field(..., max_length=5000)  # what the city found, never the words of the complainant
-    required_action: str = Field(..., max_length=5000)
+    observed_violation: RequiredText = Field(..., max_length=5000)  # what the city found, never the words of the complainant
+    required_action: RequiredText = Field(..., max_length=5000)
     compliance_deadline: str = Field(..., max_length=64)  # YYYY-MM-DD, <= 60 days from today per Section 618.040
 
 
 class ComplaintMessageIn(BaseModel):
-    body: str = Field(..., max_length=5000)
+    body: RequiredText = Field(..., max_length=5000)
     is_internal: bool = False
 
 
@@ -105,7 +105,7 @@ class WorkOrderIn(BaseModel):
     asset_id: str = Field(default="", max_length=120)
     asset_record_id: int | None = None
     location: str = Field(default="", max_length=300)
-    description: str = Field(..., max_length=5000)
+    description: RequiredText = Field(..., max_length=5000)
     priority: str = Field(default="normal", max_length=32)
     assigned_crew: str = Field(default="", max_length=200)
     estimated_cost: str = Field(default="", max_length=64)
@@ -136,7 +136,7 @@ class WorkOrderPatch(BaseModel):
 class PublicWorkOrderIn(BaseModel):
     category: str = Field(default="Pothole / Street", max_length=120)
     location: str = Field(default="", max_length=300)
-    description: str = Field(..., max_length=5000)
+    description: RequiredText = Field(..., max_length=5000)
     reporter_name: str = Field(default="", max_length=200)
     reporter_email: Email = ""
     latitude: float | None = Field(default=None, ge=-90.0, le=90.0, allow_inf_nan=False)
@@ -148,7 +148,7 @@ class PublicWorkOrderIn(BaseModel):
 
 class AssetIn(BaseModel):
     asset_tag: str = Field("", max_length=60)
-    name: str = Field(..., min_length=1, max_length=200)
+    name: RequiredText = Field(..., max_length=200)
     category: str = Field("Streets & Sidewalks", max_length=100)
     location: str = Field("", max_length=240)
     status: Literal["operational", "needs_maintenance", "out_of_service", "retired"] = "operational"
@@ -164,7 +164,7 @@ class AssetIn(BaseModel):
 
 class AssetPatch(BaseModel):
     asset_tag: str | None = Field(None, max_length=60)
-    name: str | None = Field(None, max_length=200)
+    name: RequiredText | None = Field(None, max_length=200)
     category: str | None = Field(None, max_length=100)
     location: str | None = Field(None, max_length=240)
     status: Literal["operational", "needs_maintenance", "out_of_service", "retired"] | None = None

@@ -113,8 +113,6 @@ def _save_description(conn: Conn, doc_id: int, body: DocPatch) -> None:
     """The title and alternative text, when sent."""
     if body.title is not None:
         new_title = body.title.strip()
-        if not new_title:
-            raise HTTPException(status_code=400, detail="Document title cannot be empty")
         conn.execute(
             "UPDATE agenda_documents SET title = %s WHERE id = %s",
             (new_title, doc_id),

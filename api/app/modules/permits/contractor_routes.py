@@ -41,7 +41,6 @@ from .contractors import (
     check_contractor_compliance,
     contractor_update_summary,
     refuse_approving_expired_license,
-    refuse_blank_names,
     row_to_contractor,
 )
 from .licensing_staff import require_licensing_staff
@@ -165,10 +164,8 @@ def list_contractor_permits(
 
 def add_contractor(body: ContractorIn, user: dict) -> dict:
     """Add a contractor license to the registry."""
-    lic = body.license_number.strip()
-    biz = body.business_name.strip()
-    if not lic or not biz:
-        raise HTTPException(status_code=400, detail="License number and business name are required")
+    lic = body.license_number
+    biz = body.business_name
     status = body.status.strip().lower()
     if status not in CONTRACTOR_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid contractor status")
@@ -197,8 +194,8 @@ def add_contractor(body: ContractorIn, user: dict) -> dict:
                     biz,
                     body.license_type.strip() or "General Contractor",
                     body.contact_name.strip(),
-                    body.email.strip(),
-                    body.phone.strip(),
+                    body.email,
+                    body.phone,
                     body.address.strip(),
                     lic_exp,
                     body.insurance_carrier.strip(),
@@ -226,7 +223,6 @@ def edit_contractor(contractor_id: int, body: ContractorPatch, user: dict) -> di
     new_status = body.status.strip().lower() if body.status is not None else None
     if new_status is not None and new_status not in CONTRACTOR_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid contractor status")
-    refuse_blank_names(body.license_number, body.business_name)
     with pool.connection() as conn, conn.transaction():
         cur = conn.execute(
             sql.SQL("SELECT {} FROM contractor_licenses WHERE id = %s FOR UPDATE").format(sql.SQL(_CONTRACTOR_COLS)),

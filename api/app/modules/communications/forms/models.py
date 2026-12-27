@@ -18,13 +18,13 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from ....bounded_types import Email, Phone
+from ....bounded_types import Email, Phone, RequiredText
 from ....email_addresses import normalize_forward_emails
 from .questions import MAX_ANSWERS
 
 
 class FormIn(BaseModel):
-    title: str = Field(..., max_length=200)
+    title: RequiredText = Field(..., max_length=200)
     slug: str = Field("", max_length=100)
     form_kind: Literal["form", "poll"] = "form"
     description: str = Field("", max_length=5000)
@@ -43,7 +43,7 @@ class FormIn(BaseModel):
 
 
 class FormPatch(BaseModel):
-    title: str | None = Field(None, max_length=200)
+    title: RequiredText | None = Field(None, max_length=200)
     form_kind: Literal["form", "poll"] | None = None
     description: str | None = Field(None, max_length=5000)
     fields: list[dict[str, Any]] | None = Field(None, max_length=100)

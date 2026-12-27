@@ -202,7 +202,7 @@ def test_form_closing_date_follows_the_city_and_can_be_cleared(admin_client, ano
     url = f"/api/forms/{form['id']}"
     assert admin_client.patch(url, json={"title": "Renamed"}).json()["closes_at"] == "2030-01-10"
     assert admin_client.patch(url, json={"closes_at": None}).json()["closes_at"] is None
-    assert admin_client.patch(url, json={"title": "  "}).status_code == 400
+    assert admin_client.patch(url, json={"title": "  "}).status_code == 422
 
 
 def test_form_submissions_page(admin_client, anon_client):
@@ -257,6 +257,6 @@ def test_location_coordinates_can_be_cleared_and_omitted_ones_stay(admin_client)
 def test_directory_names_cannot_be_blanked(admin_client, path, body, field):
     made = admin_client.post(f"/api/directory/{path}", json=body).json()
     res = admin_client.patch(f"/api/directory/{path}/{made['id']}", json={field: "   "})
-    assert res.status_code == 400
+    assert res.status_code == 422
     rows = admin_client.get(f"/api/directory/{path}").json()
     assert next(r for r in rows if r["id"] == made["id"])[field] == body[field]

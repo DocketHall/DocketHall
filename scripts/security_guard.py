@@ -116,6 +116,10 @@ BACKUP_NO_DEMO_ROUTES = {
 }
 
 
+# RequiredText says that something must be there, not how long it may be.
+_UNLIMITED_TEXT = {"str", "RequiredText"}
+
+
 def _rel(path: Path) -> str:
     return path.relative_to(API_APP).as_posix()
 
@@ -127,14 +131,14 @@ def _is_str_annotation(ann: ast.AST | None) -> bool:
     if isinstance(ann, ast.Name):
         if ann.id in BOUNDED_TYPE_NAMES:
             return False
-        return ann.id == "str"
+        return ann.id in _UNLIMITED_TEXT
     if isinstance(ann, ast.BinOp) and isinstance(ann.op, ast.BitOr):
         sides = [ann.left, ann.right]
-        has_str = any(isinstance(s, ast.Name) and s.id == "str" for s in sides)
+        has_str = any(isinstance(s, ast.Name) and s.id in _UNLIMITED_TEXT for s in sides)
         has_none = any(isinstance(s, ast.Constant) and s.value is None for s in sides)
         return has_str and has_none
     if isinstance(ann, ast.Subscript) and isinstance(ann.value, ast.Name) and ann.value.id == "Optional":
-        return isinstance(ann.slice, ast.Name) and ann.slice.id == "str"
+        return isinstance(ann.slice, ast.Name) and ann.slice.id in _UNLIMITED_TEXT
     return False
 
 

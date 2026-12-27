@@ -24,7 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
-from ...bounded_types import Email, Phone
+from ...bounded_types import Email, Phone, RequiredText
 from ...civic_time import clock_in_words
 from ...dates import in_words
 from ...audit import record_audit
@@ -49,7 +49,7 @@ router = APIRouter()
 
 class PublicSpeakerIn(BaseModel):
     agenda_item_id: int | None = None
-    speaker_name: str = Field(..., min_length=1, max_length=140)
+    speaker_name: RequiredText = Field(..., max_length=140)
     organization: str = Field("", max_length=160)
     email: Email = ""
     phone: Phone = ""
@@ -171,9 +171,7 @@ def _require_signup_open(conn: Conn, agenda_id: int) -> None:
 )
 def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Request):
     """Allow a resident to sign up for public comment on a published agenda."""
-    if not body.speaker_name.strip():
-        raise HTTPException(status_code=400, detail="Speaker name is required")
-    if not body.email.strip() and not body.phone.strip():
+    if not body.email and not body.phone:
         raise field_error("Give an email address or a phone number, so that the city can reach you.", "email", "phone")
     user = current_user(request) or {}
     with pool.connection() as conn, conn.transaction():
@@ -209,7 +207,7 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
             "SELECT 1 FROM agenda_speakers WHERE agenda_id = %s AND agenda_item_id IS NOT DISTINCT FROM %s "
             "AND status IN ('waiting', 'speaking') AND LOWER(speaker_name) = LOWER(%s) "
             "AND ((email <> '' AND LOWER(email) = LOWER(%s)) OR (phone <> '' AND phone = %s))",
-            (agenda_id, body.agenda_item_id, name, body.email.strip(), body.phone.strip()),
+            (agenda_id, body.agenda_item_id, name, body.email, body.phone),
         ).fetchone():
             raise HTTPException(status_code=409, detail="You are already signed up to speak on this.")
         next_ord = returned_row(conn.execute(
@@ -225,8 +223,8 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
                 body.agenda_item_id,
                 name,
                 body.organization.strip(),
-                body.email.strip(),
-                body.phone.strip(),
+                body.email,
+                body.phone,
                 body.stance,
                 body.topic_note.strip(),
                 next_ord,
@@ -235,7 +233,7 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
         ))
         cancel_token = secrets.token_urlsafe(32)
         conn.execute("UPDATE agenda_speakers SET cancel_token_hash = %s WHERE id = %s", (_hash_token(cancel_token), row["id"]))
-        held = _confirm_to_speaker(conn, agenda_id, body.email.strip(), cancel_token)
+        held = _confirm_to_speaker(conn, agenda_id, body.email, cancel_token)
         full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (row["id"],)).fetchone()
         if may_email_staff(request, "agendas_speaker_signup"):
             send_notification_email(
@@ -431,8 +429,6 @@ def list_staff_speakers(agenda_id: int, _: dict = Depends(get_staff_user)):
 @router.post("/{agenda_id}/speakers", status_code=201)
 def add_staff_speaker(agenda_id: int, body: StaffSpeakerIn, user: dict = Depends(get_staff_user)):
     name = " ".join(body.speaker_name.split())
-    if not name:
-        raise HTTPException(status_code=400, detail="Speaker name is required")
     with pool.connection() as conn, conn.transaction():
         if not conn.execute("SELECT 1 FROM agendas WHERE id = %s", (agenda_id,)).fetchone():
             raise HTTPException(status_code=404, detail="Agenda not found")
@@ -456,8 +452,8 @@ def add_staff_speaker(agenda_id: int, body: StaffSpeakerIn, user: dict = Depends
                 body.agenda_item_id,
                 name,
                 body.organization.strip(),
-                body.email.strip(),
-                body.phone.strip(),
+                body.email,
+                body.phone,
                 body.stance,
                 body.topic_note.strip(),
                 next_ord,

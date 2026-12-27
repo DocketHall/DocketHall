@@ -23,7 +23,7 @@ from fastapi import HTTPException, Request
 from . import forwarding, queries
 from .... import mail
 from ....db import pool
-from ....field_errors import field_error
+from ....field_errors import REQUIRED, field_error
 from ....mail import send_notification_email
 from ....public_limits import enforce_visitor_limit, may_add_when_full, may_email_staff
 from ....rate_limit import check_public_confirm_email_rate_limit
@@ -53,7 +53,7 @@ def _check_sender(conn: Conn, form: Row, name: str, email: str, phone: str, user
     if form["form_kind"] == "poll":
         return check_voter(conn, form["id"], allow_anonymous, user)
     if not allow_anonymous and not name:
-        raise field_error("Enter your name", "submitter_name")
+        raise field_error(REQUIRED, "submitter_name")
     if not allow_anonymous and not (email or phone):
         raise field_error("Enter an email or a phone number, so the city can reply to you", "submitter_email", "submitter_phone")
     return "", ""
@@ -98,7 +98,7 @@ def _confirm(conn: Conn, form: Row, answer: _Answer) -> bool:
 
 def submit(form_id: int, body: FormSubmitIn, user: dict | None, *, request: Request) -> dict:
     """Check and save an answer, and queue the emails about it with it."""
-    name, email = body.submitter_name.strip(), body.submitter_email.strip()
+    name, email = body.submitter_name.strip(), body.submitter_email
     phone = body.submitter_phone
     with pool.connection() as conn, conn.transaction():
         form = lock_open_form(conn, form_id)

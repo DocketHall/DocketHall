@@ -16,11 +16,11 @@
 """What the staff directory endpoints accept."""
 from pydantic import BaseModel, Field
 
-from ....bounded_types import Email, ListedPhone
+from ....bounded_types import Email, ListedPhone, RequiredText
 
 
 class ContactIn(BaseModel):
-    name: str = Field(..., max_length=160)
+    name: RequiredText = Field(..., max_length=160)
     title_role: str = Field("", max_length=160)
     department: str = Field("", max_length=160)
     email: Email = ""
@@ -34,7 +34,7 @@ class ContactIn(BaseModel):
 
 
 class ContactPatch(BaseModel):
-    name: str | None = Field(None, max_length=160)
+    name: RequiredText | None = Field(None, max_length=160)
     title_role: str | None = Field(None, max_length=160)
     department: str | None = Field(None, max_length=160)
     email: Email | None = None
@@ -48,7 +48,7 @@ class ContactPatch(BaseModel):
 
 
 class FaqIn(BaseModel):
-    question: str = Field(..., max_length=500)
+    question: RequiredText = Field(..., max_length=500)
     answer: str = Field("", max_length=10000)
     category: str = Field("General", max_length=100)
     sort_order: int = 0
@@ -56,7 +56,7 @@ class FaqIn(BaseModel):
 
 
 class FaqPatch(BaseModel):
-    question: str | None = Field(None, max_length=500)
+    question: RequiredText | None = Field(None, max_length=500)
     answer: str | None = Field(None, max_length=10000)
     category: str | None = Field(None, max_length=100)
     sort_order: int | None = None
@@ -64,7 +64,7 @@ class FaqPatch(BaseModel):
 
 
 class ResourceIn(BaseModel):
-    name: str = Field(..., max_length=200)
+    name: RequiredText = Field(..., max_length=200)
     category: str = Field("Local Business", max_length=100)
     description: str = Field("", max_length=5000)
     address: str = Field("", max_length=300)
@@ -79,7 +79,7 @@ class ResourceIn(BaseModel):
 
 
 class ResourcePatch(BaseModel):
-    name: str | None = Field(None, max_length=200)
+    name: RequiredText | None = Field(None, max_length=200)
     category: str | None = Field(None, max_length=100)
     description: str | None = Field(None, max_length=5000)
     address: str | None = Field(None, max_length=300)
@@ -94,7 +94,7 @@ class ResourcePatch(BaseModel):
 
 
 class BoardMemberIn(BaseModel):
-    board_name: str = Field(..., max_length=160)
+    board_name: RequiredText = Field(..., max_length=160)
     seat_name: str = Field("", max_length=160)
     member_name: str = Field("", max_length=160)
     email: Email = ""
@@ -108,7 +108,7 @@ class BoardMemberIn(BaseModel):
 
 
 class BoardMemberPatch(BaseModel):
-    board_name: str | None = Field(None, max_length=160)
+    board_name: RequiredText | None = Field(None, max_length=160)
     seat_name: str | None = Field(None, max_length=160)
     member_name: str | None = Field(None, max_length=160)
     email: Email | None = None
@@ -122,7 +122,7 @@ class BoardMemberPatch(BaseModel):
 
 
 class LocationIn(BaseModel):
-    name: str = Field(..., max_length=200)
+    name: RequiredText = Field(..., max_length=200)
     category: str = Field("Park & Trail", max_length=100)
     description: str = Field("", max_length=5000)
     address: str = Field("", max_length=300)
@@ -140,7 +140,7 @@ class LocationIn(BaseModel):
 
 
 class LocationPatch(BaseModel):
-    name: str | None = Field(None, max_length=200)
+    name: RequiredText | None = Field(None, max_length=200)
     category: str | None = Field(None, max_length=100)
     description: str | None = Field(None, max_length=5000)
     address: str | None = Field(None, max_length=300)

@@ -128,9 +128,7 @@ def _read_changes(body: ProgramPatch) -> dict:
     changes = body.model_dump(include=_SETTINGS, exclude_none=True)
     changes |= {name: text.strip() for name, text in body.model_dump(include=_TEXTS, exclude_none=True).items()}
     if body.title is not None:
-        changes["title"] = body.title.strip()
-        if not changes["title"]:
-            raise HTTPException(status_code=400, detail="Program title cannot be empty")
+        changes["title"] = body.title
     if start := _read_date(body.start_date, "start_date"):
         changes["start_date"] = start
     for name in ("end_date", "registration_deadline"):

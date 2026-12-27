@@ -82,9 +82,7 @@ def _empty_page() -> HTTPException:
 
 
 def add_page(body: PageIn, username: str) -> dict:
-    title = body.title.strip()
-    if not title:
-        raise HTTPException(status_code=400, detail="Page title is required")
+    title = body.title
     if body.is_public and not body.body.strip():
         raise _empty_page()
     base_slug = slugify(body.slug or title, "page", 60)
@@ -110,8 +108,6 @@ def add_page(body: PageIn, username: str) -> dict:
 
 def change_page(page_id: int, body: PagePatch, username: str) -> dict:
     changes = {field: value.strip() if isinstance(value, str) else value for field, value in body if value is not None}
-    if changes.get("title") == "":
-        raise HTTPException(status_code=400, detail="Page title cannot be empty")
     with pool.connection() as conn:
         row = queries.update_page(conn, page_id, changes, username, queries.PAGE_COLS)
         if not row:

@@ -18,6 +18,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from ...bounded_types import RequiredText
 from ...audit import record_audit
 from ...auth.sessions import current_user, db_user_id
 from ...auth.config import require_not_demo_mode
@@ -42,7 +43,7 @@ class PublicCommentIn(BaseModel):
     agenda_item_id: int | None = None
     author_name: str = Field(default="", max_length=200)
     author_address: str = Field(default="", max_length=300)
-    body: str = Field(..., max_length=5000)
+    body: RequiredText = Field(..., max_length=5000)
 
 
 class CommentStatusPatch(BaseModel):

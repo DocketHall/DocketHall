@@ -253,8 +253,6 @@ def _added(result: str, by_staff: bool) -> str:
 def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, request: Request | None = None) -> dict:
     """Add an inspection. An applicant may only ask for one on their own approved or issued permit."""
     require_inspections_enabled()
-    if not body.inspection_type.strip():
-        raise HTTPException(status_code=400, detail="Inspection type is required")
     is_mgr = has_permission(user, "permits.manage")
     result = body.result if (is_mgr and body.result in INSPECTION_RESULTS) else "scheduled"
     checklist = clean_checklist(body.checklist)
@@ -283,10 +281,10 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
                     status_code=429,
                     detail=f"Maximum number of inspections per permit reached ({_MAX_INSPECTIONS_PER_PERMIT})",
                 )
-        _refuse_second_final(conn, permit_id, body.inspection_type.strip(), is_mgr)
+        _refuse_second_final(conn, permit_id, body.inspection_type, is_mgr)
         _check_asked_day(conn, is_mgr, result, body.scheduled_date)
         _require_visit_made(conn, result, body.scheduled_date.strip())
-        require_issued_for_pass(permit, body.inspection_type.strip(), result)
+        require_issued_for_pass(permit, body.inspection_type, result)
         require_reason(result, checklist, body.notes)
         applicant_email = resolve_applicant_email(conn, permit)
         notes = body.notes.strip()
@@ -300,7 +298,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
             ).format(comp_val),
             (
                 permit_id,
-                body.inspection_type.strip(),
+                body.inspection_type,
                 body.scheduled_date.strip(),
                 body.requested_window.strip(),
                 body.inspector.strip() if is_mgr else "",
@@ -313,14 +311,14 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
         if result in ("failed", "partial"):
             _withdraw_certificate_override(conn, permit_id)
         happened = _added(result, is_mgr)
-        log_activity(conn, permit_id, happened, user["username"], body.inspection_type.strip() + _open_items(result, checklist))
-        record_audit(user["username"], "permits.inspection_added", "permits", str(permit_id), f"{body.inspection_type.strip()} ({result})", conn=conn)
+        log_activity(conn, permit_id, happened, user["username"], body.inspection_type + _open_items(result, checklist))
+        record_audit(user["username"], "permits.inspection_added", "permits", str(permit_id), f"{body.inspection_type} ({result})", conn=conn)
         updated = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         notify_permit_staff(
             "permits_activity",
             updated,
             happened,
-            f"Type: {body.inspection_type.strip()}" + (f" ({in_words(body.scheduled_date.strip())})" if body.scheduled_date.strip() else ""),
+            f"Type: {body.inspection_type}" + (f" ({in_words(body.scheduled_date.strip())})" if body.scheduled_date.strip() else ""),
             user["username"],
             request=request,
             conn=conn,
@@ -330,7 +328,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
                 [applicant_email],
                 f"[DocketHall] Inspection {_subject_word(result, body.scheduled_date.strip())} — Permit {permit['permit_number']}",
                 _result_text(
-                    f"An inspection ({body.inspection_type.strip()}) for permit {permit['permit_number']} ({permit['property_address']})",
+                    f"An inspection ({body.inspection_type}) for permit {permit['permit_number']} ({permit['property_address']})",
                     result,
                     f"{' for' if result == 'scheduled' else ' on'} {in_words(body.scheduled_date.strip())}" if body.scheduled_date.strip() else "",
                     checklist, notes,

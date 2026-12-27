@@ -102,9 +102,7 @@ def adopt_ordinance_to_code(
     """Adopt an ordinance agenda item and tag/update the corresponding City Code section."""
     require_not_demo_mode("Adopting ordinance to City Code")
     city_code = _code_adoption_for(user)
-    sec_num = body.section_number.strip()
-    if not sec_num:
-        raise HTTPException(status_code=400, detail="section_number is required")
+    sec_num = body.section_number
 
     with pool.connection() as conn:
         row = _lock_passed_item(conn, agenda_id, item_id)

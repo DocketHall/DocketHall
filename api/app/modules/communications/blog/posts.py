@@ -58,9 +58,7 @@ def _check_dates(conn: Conn, publish_at: datetime | None, expires_at: date | Non
 def add_post(body: PostIn, user: dict) -> dict:
     """Add a blog post, and announce it if it is out now."""
     require_not_demo_mode("Creating blog posts")
-    title = body.title.strip()
-    if not title:
-        raise HTTPException(status_code=400, detail="Post title is required")
+    title = body.title
     now = datetime.now(UTC)
     publish_at = parse_publish_at(body.publish_at) or now
     pending = ""
@@ -123,8 +121,6 @@ def _rss_changes(policy: str, body: PostPatch) -> dict:
 def edit_post(post_id: int, body: PostPatch, user: dict) -> dict:
     """Change a blog post, and announce it when it first comes out."""
     require_not_demo_mode("Updating blog posts")
-    if body.title is not None and not body.title.strip():
-        raise HTTPException(status_code=400, detail="Post title cannot be empty")
     changes = _sent_changes(body)
     with pool.connection() as conn, conn.transaction():
         prev = queries.lock_post(conn, post_id)

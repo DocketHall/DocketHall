@@ -177,7 +177,7 @@ def test_a_form_that_is_not_anonymous_needs_a_name_and_a_way_to_reply(admin_clie
     form = make_form(admin_client, allow_anonymous=False)
     no_reply = "Enter an email or a phone number, so the city can reply to you"
     for client in (anon_client, applicant_client):
-        refused(client, form, {}, "Enter your name", ["submitter_name"], submitter_name=" ", submitter_email="pat@example.com")
+        refused(client, form, {}, "Field required", ["submitter_name"], submitter_name=" ", submitter_email="pat@example.com")
         refused(client, form, {}, no_reply, ["submitter_email"], ["submitter_phone"], submitter_name="Pat", submitter_phone=" ")
     ok(answer(anon_client, form, submitter_name="Pat", submitter_email="pat@example.com"), 201)
     ok(answer(anon_client, form, submitter_name="Pat", submitter_phone=" 651-555-0142 "), 201)
@@ -372,12 +372,9 @@ def test_a_date_rule_must_name_another_date_on_the_form(admin_client):
 
 def test_wrong_forms_are_not_saved(admin_client):
     long = [{"label": f"Q{n}", "help_text": "x" * 1000} for n in range(80)]
-    form = make_form(admin_client)
     for call, status, detail in (
-        (admin_client.post("/api/forms", json={"title": " "}), 400, "Title is required"),
         (admin_client.post("/api/forms", json={"title": "A", "fields": long}), 413, "Form fields definition exceeds 64 KB limit"),
         (admin_client.patch("/api/forms/999999", json={"title": "A"}), 404, "Form not found"),
-        (admin_client.patch(f"/api/forms/{form}", json={"title": " "}), 400, "Form title cannot be empty"),
         (admin_client.delete("/api/forms/999999"), 404, "Form not found"),
         (admin_client.get("/api/forms/999999/submissions.csv"), 404, "Form not found"),
         (admin_client.get("/api/forms/submissions/999999/pdf"), 404, "Submission not found"),

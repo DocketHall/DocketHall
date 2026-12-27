@@ -120,7 +120,7 @@ def clone_agenda(agenda_id: int, user: dict = Depends(get_staff_user)):
 def save_agenda_as_template(
     agenda_id: int, body: SaveTemplateIn, user: dict = Depends(get_staff_user)
 ):
-    template = starting.save_as_template(agenda_id, body.name.strip())
+    template = starting.save_as_template(agenda_id, body.name)
     record_audit(user["username"], "agenda.template_saved", "agendas", str(agenda_id), f"Saved agenda #{agenda_id} as template '{template['name']}'")
     return template
 

@@ -74,9 +74,7 @@ def create_complaint_row(
     allow_staff_channel: bool,
     request: Request | None = None,
 ) -> dict:
-    conduct = body.conduct_description.strip()
-    if not conduct:
-        raise field_error("Conduct description is required", "conduct_description")
+    conduct = body.conduct_description
 
     # The public form sends a calendar date. Older callers may send words, which are kept as written.
     observed = saved_date(body.date_observed)

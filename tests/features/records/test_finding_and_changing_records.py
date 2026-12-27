@@ -97,7 +97,7 @@ def test_an_edit_changes_only_what_was_sent(admin_client):
     before = ok(admin_client.get(f"/api/records/{record}"))
     # A title cannot be emptied, and saying so is better than keeping the old one without a word.
     res = admin_client.patch(f"/api/records/{record}", json={"title": " ", "counterparty": "Other"})
-    assert (res.status_code, res.json()["detail"][0]["loc"]) == (400, ["body", "title"])
+    assert (res.status_code, res.json()["detail"][0]["loc"]) == (422, ["body", "title"])
     assert ok(admin_client.get(f"/api/records/{record}")) == before
     # Nor can a number or a category; the other texts can.
     sent = {"category": "", "doc_number": "", "counterparty": " ", "is_public": False, "renewal_notice_days": 0}

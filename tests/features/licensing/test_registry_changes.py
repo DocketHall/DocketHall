@@ -24,14 +24,9 @@ from tests.support.permits import PDF, make_contractor, stored_files
 URL = "/api/permits/contractors"
 
 
-@pytest.mark.parametrize(("over", "detail"), [
-    ({"license_number": "  "}, "License number and business name are required"),
-    ({"business_name": "  "}, "License number and business name are required"),
-    ({"status": "banned"}, "Invalid contractor status"),
-])
-def test_an_incomplete_or_unknown_registration_is_refused(admin_client, over, detail):
-    res = admin_client.post(URL, json={"license_number": "L-1", "business_name": "Oakridge Builders", **over})
-    assert (res.status_code, res.json()["detail"]) == (400, detail)
+def test_an_unknown_registration_status_is_refused(admin_client):
+    res = admin_client.post(URL, json={"license_number": "L-1", "business_name": "Oakridge Builders", "status": "banned"})
+    assert (res.status_code, res.json()["detail"]) == (400, "Invalid contractor status")
     assert sql("SELECT count(*) FROM contractor_licenses")[0] == 0
 
 

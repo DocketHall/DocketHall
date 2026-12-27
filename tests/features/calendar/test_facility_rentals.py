@@ -84,7 +84,6 @@ def mail():
 
 
 @pytest.mark.parametrize(("fields", "message"), [
-    ({"requester_name": " "}, "Your name is required"),
     ({"requester_phone": " "}, "Please provide an email address or phone number"),
     ({"event_date": "soon"}, "Reservation date must be YYYY-MM-DD"),
     ({"event_date": day(-3)}, "Reservation date cannot be in the past"),
@@ -410,16 +409,13 @@ def test_facilities_staff_keep(admin_client, anon_client):
     assert [f["id"] for f in ok(anon_client.get(f"{URL}/facilities/public"))["facilities"]] == [made["id"]]
 
     refused = [
-        admin_client.post(f"{URL}/facilities", json={"name": " "}),
         admin_client.post(f"{URL}/facilities", json={"name": "Hall"}),
-        admin_client.patch(url, json={"name": " "}),
         admin_client.patch(url, json={"name": "Annex"}),
         admin_client.patch(f"{URL}/facilities/999999", json={"name": "Barn"}),
         admin_client.delete(f"{URL}/facilities/999999"),
     ]
     assert [refusal(r) for r in refused] == [
-        (400, "Facility name is required"), (409, "Facility 'Hall' already exists"), (400, "Facility name cannot be empty"),
-        (409, "A facility with that name already exists"), (404, "Facility not found"), (404, "Facility not found")]
+        (409, "Facility 'Hall' already exists"), (409, "A facility with that name already exists"), (404, "Facility not found"), (404, "Facility not found")]
 
 
 @pytest.mark.parametrize("typed", ["many", "0", "-5", "12.5", "60 people"])

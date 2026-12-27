@@ -22,7 +22,7 @@ from typing import Annotated, Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
-from ....bounded_types import Email
+from ....bounded_types import Email, RequiredText
 from .queries import first_category_id as first_category_id  # The assistant imports it from here.
 from .rules import compute_post_status, effective_comment_policy, post_included_in_rss
 from ....public_names import public_author_name, public_byline
@@ -35,7 +35,7 @@ TagsInput = (
 
 
 class CategoryIn(BaseModel):
-    name: str = Field(..., max_length=500)
+    name: RequiredText = Field(..., max_length=500)
     slug: str = Field(default="", max_length=120)
     description: str = Field(default="", max_length=20000)
     header_text: str = Field(default="", max_length=20000)
@@ -48,7 +48,7 @@ class CategoryIn(BaseModel):
 
 
 class CategoryPatch(BaseModel):
-    name: str | None = Field(default=None, max_length=500)
+    name: RequiredText | None = Field(default=None, max_length=500)
     description: str | None = Field(default=None, max_length=20000)
     header_text: str | None = Field(default=None, max_length=20000)
     comment_policy: Literal["disabled", "moderated", "open"] | None = None
@@ -61,7 +61,7 @@ class CategoryPatch(BaseModel):
 
 class PostIn(BaseModel):
     category_id: int
-    title: str = Field(..., max_length=500)
+    title: RequiredText = Field(..., max_length=500)
     slug: str = Field(default="", max_length=120)
     lead_in: str = Field(default="", max_length=20000)
     body: str = Field(default="", max_length=200000)
@@ -80,7 +80,7 @@ class PostIn(BaseModel):
 
 class PostPatch(BaseModel):
     category_id: int | None = None
-    title: str | None = Field(default=None, max_length=500)
+    title: RequiredText | None = Field(default=None, max_length=500)
     lead_in: str | None = Field(default=None, max_length=20000)
     body: str | None = Field(default=None, max_length=200000)
     tags: TagsInput | None = None
@@ -97,9 +97,9 @@ class PostPatch(BaseModel):
 
 
 class CommentIn(BaseModel):
-    author_name: str = Field(..., max_length=120)
+    author_name: RequiredText = Field(..., max_length=120)
     author_email: Email = ""
-    body: str = Field(..., max_length=4000)
+    body: RequiredText = Field(..., max_length=4000)
     website: str = Field(default="", max_length=200)
 
 

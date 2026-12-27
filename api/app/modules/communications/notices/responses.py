@@ -48,9 +48,7 @@ def _require_open(posting: Row | None) -> Row:
 
 
 def submit(notice_id: int, body: NoticeResponseIn, *, request: Request) -> dict:
-    name, email, phone = body.applicant_name.strip(), body.applicant_email.strip(), body.applicant_phone.strip()
-    if not name:
-        raise HTTPException(status_code=400, detail="Your name is required")
+    name, email, phone = body.applicant_name, body.applicant_email, body.applicant_phone
     if not email and not phone:
         raise field_error(
             "Enter an email address or a phone number, so the city can reach you", "applicant_email", "applicant_phone"

@@ -19,7 +19,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from ...bounded_types import Email, Phone
+from ...bounded_types import Email, Phone, RequiredText
 from ... import mail
 from ...db import pool
 from ...field_errors import field_error
@@ -34,9 +34,9 @@ router = APIRouter(prefix="/api/payments", tags=["payments"])
 
 
 class ContestCitationIn(BaseModel):
-    reference_number: str = Field(..., max_length=64)
+    reference_number: RequiredText = Field(..., max_length=64)
     verify: str = Field(default="", max_length=64)
-    reason: str = Field(default="", max_length=2000)
+    reason: RequiredText = Field(..., max_length=2000)
     contact_email: Email = ""
     contact_phone: Phone = ""
 
@@ -44,12 +44,8 @@ class ContestCitationIn(BaseModel):
 
 @router.post("/public/bills/contest", dependencies=[Depends(require_public_card_enabled("citations"))], response_model=PublicBillOut, response_model_exclude_unset=True)
 def contest_public_citation(body: ContestCitationIn, request: Request):
-    ref = body.reference_number.strip().upper()
-    reason = body.reason.strip()
-    if not ref:
-        raise field_error("Enter the citation number", "reference_number")
-    if not reason:
-        raise field_error("Say why you are contesting the citation", "reason")
+    ref = body.reference_number.upper()
+    reason = body.reason
     contact = ", ".join(c for c in (body.contact_email, body.contact_phone) if c)
     if not contact:
         raise field_error("Enter an email address or a phone number, so the city can reply", "contact_email", "contact_phone")

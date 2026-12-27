@@ -88,7 +88,7 @@ def test_visitors_must_sign_in(admin_client, anon_client):
 
 @pytest.mark.parametrize(("over", "words", "field"), [
     ({"accepted_terms": False}, "You must accept the application terms", "accepted_terms"),
-    ({"applicant_name": "  "}, "Applicant name is required", "applicant_name"),
+    ({"applicant_name": "  "}, "Field required", "applicant_name"),
     ({"accepted_terms": False, "applicant_name": "", "permit_type_id": 999999}, "You must accept the application terms", "accepted_terms"),
 ])
 def test_an_application_without_the_terms_or_a_name_says_what_is_missing(admin_client, applicant_client, over, words, field):

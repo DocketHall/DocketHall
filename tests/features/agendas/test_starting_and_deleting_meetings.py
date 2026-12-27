@@ -85,8 +85,8 @@ def test_a_new_meeting_needs_a_title_a_known_body_and_a_real_template(admin_clie
         res = admin_client.post("/api/agendas", json={"title": "June", "body": "City Council", "meeting_date": "2027-06-01", **fields})
         return res.status_code, res.json()["detail"]
 
-    assert refused(title=" ", body=" ") == (400, "Agenda title is required")
-    assert refused(body=" ") == (400, "Governing body is required")
+    status, problems = refused(title=" ", body=" ")
+    assert (status, [problem["loc"][-1] for problem in problems]) == (422, ["title", "body"])
     assert refused(body="Unknown", template_id=99999999) == (400, "Body must be one of the configured agenda bodies")
     assert refused(template_id=99999999) == (404, "Template not found")
     assert ok(admin_client.get("/api/agendas")) == []

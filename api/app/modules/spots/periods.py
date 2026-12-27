@@ -131,7 +131,7 @@ def _write(conn: Conn, body: PeriodIn, current: Row | None) -> int:
         raise HTTPException(status_code=400, detail="Map not found")
     values = {
         **body.model_dump(exclude={"map_ids"}),
-        "name": body.name.strip(),
+        "name": body.name,
         "sales_open_at": opens,
         "sales_close_at": closes,
         "starts_at": starts,

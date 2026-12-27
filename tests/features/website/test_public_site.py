@@ -26,8 +26,6 @@ from datetime import datetime, UTC
 from unittest.mock import patch
 
 from app.modules.communications.pages import content, routes
-from app.modules.communications.pages.models import PagePatch, QuickLinkPatch
-from fastapi import HTTPException
 from tests.support.rows import row
 
 
@@ -168,18 +166,3 @@ class PublicSiteTests(unittest.TestCase):
             out = routes.get_public_pages(Response(), q="")
         self.assertEqual(len(out["pages"]), 1)
         self.assertNotIn("updated_by", out["pages"][0])
-
-    def test_update_page_and_quick_link_reject_whitespace_only_labels(self):
-        with (
-            patch.object(routes, "require_not_demo_mode"),
-            self.assertRaises(HTTPException) as ctx_page,
-        ):
-            routes.update_page(1, PagePatch(title="   "), {"username": "staff"})
-        self.assertEqual(ctx_page.exception.status_code, 400)
-
-        with (
-            patch.object(routes, "require_not_demo_mode"),
-            self.assertRaises(HTTPException) as ctx_link,
-        ):
-            routes.update_quick_link(1, QuickLinkPatch(label="   "), {"username": "staff"})
-        self.assertEqual(ctx_link.exception.status_code, 400)

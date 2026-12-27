@@ -16,13 +16,13 @@
 """What staff and residents send."""
 from pydantic import BaseModel, Field, field_validator
 
-from ...bounded_types import Email, Phone
+from ...bounded_types import Email, Phone, RequiredText
 
 
 class RecordCreateIn(BaseModel):
     doc_number: str = Field(default="", max_length=120)
     category: str = Field(default="Resolution", max_length=120)
-    title: str = Field(..., max_length=300)
+    title: RequiredText = Field(..., max_length=300)
     counterparty: str = Field(default="", max_length=300)
     effective_date: str = Field(default="", max_length=64)
     expiration_date: str = Field(default="", max_length=64)
@@ -37,7 +37,7 @@ class RecordCreateIn(BaseModel):
 class RecordPatchIn(BaseModel):
     doc_number: str | None = Field(default=None, max_length=120)
     category: str | None = Field(default=None, max_length=120)
-    title: str | None = Field(default=None, max_length=300)
+    title: RequiredText | None = Field(default=None, max_length=300)
     counterparty: str | None = Field(default=None, max_length=300)
     effective_date: str | None = Field(default=None, max_length=64)
     expiration_date: str | None = Field(default=None, max_length=64)
@@ -54,7 +54,7 @@ class FoiaRequestIn(BaseModel):
     requester_name: str = Field(default="", max_length=200)
     requester_email: Email = ""
     requester_phone: Phone = ""
-    subject: str = Field(..., max_length=300)
+    subject: RequiredText = Field(..., max_length=300)
     description: str = Field(default="", max_length=5000)
     department: str = Field(default="City Clerk", max_length=120)
 

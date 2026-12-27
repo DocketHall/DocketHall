@@ -79,8 +79,6 @@ def _hash_token(token: str) -> str:
 def _clean_contact(body: PublicReservationIn) -> dict:
     """Who is asking, by column. Refuses a request with no name or no way to reach them."""
     contact = {name: getattr(body, name).strip() for name in ("requester_name", "requester_email", "requester_phone")}
-    if not contact["requester_name"]:
-        raise field_error("Your name is required", "requester_name")
     if not contact["requester_email"] and not contact["requester_phone"]:
         raise field_error("Please provide an email address or phone number", "requester_email", "requester_phone")
     return contact

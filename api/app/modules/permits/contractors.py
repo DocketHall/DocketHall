@@ -65,12 +65,6 @@ _CONTRACTOR_COLS = (
 )
 
 
-def refuse_blank_names(license_number: str | None, business_name: str | None) -> None:
-    """A change may leave either out, but may not empty it."""
-    if any(value is not None and not value.strip() for value in (license_number, business_name)):
-        raise HTTPException(status_code=400, detail="License number and business name are required")
-
-
 def _approval_refusal(license_expires: date | None, was: str, becomes: str, today: date) -> str:
     """Why a registration may not become active, or "". One that already is active may still be corrected."""
     if becomes != "active" or was == "active" or license_expires is None or license_expires >= today:

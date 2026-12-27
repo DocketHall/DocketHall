@@ -80,14 +80,11 @@ def test_an_override_cannot_go_below_the_state_surcharge(admin_client):
     assert res.status_code == 400 and "at least $10.00" in res.json()["detail"], res.text
 
 
-@pytest.mark.parametrize("over, words", [
-    ({"amount_dollars": 0}, "greater than zero"), ({"description": "   "}, "Description is required"),
-])
-def test_a_ledger_entry_needs_an_amount_and_a_description(admin_client, over, words):
+def test_a_ledger_entry_needs_an_amount(admin_client):
     pid = _priced_permit(admin_client)
-    body = {"entry_type": "fee", "amount_dollars": 10, "description": "Entry", **over}
+    body = {"entry_type": "fee", "amount_dollars": 0, "description": "Entry"}
     res = admin_client.post(f"/api/permits/{pid}/fees", json=body)
-    assert res.status_code == 400 and words in res.json()["detail"], res.text
+    assert res.status_code == 400 and "greater than zero" in res.json()["detail"], res.text
 
 
 def test_paying_a_permit_marks_its_fees_paid_and_no_other_entry(admin_client):

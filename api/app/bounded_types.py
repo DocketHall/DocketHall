@@ -20,7 +20,7 @@ from __future__ import annotations
 import json
 from typing import Annotated, Any
 
-from pydantic import AfterValidator, Field
+from pydantic import AfterValidator, Field, StringConstraints
 
 from .email_addresses import validate_optional_email
 from .phone_numbers import validate_listed_phone, validate_optional_phone
@@ -31,6 +31,10 @@ TitleStr = Annotated[str, Field(max_length=512)]
 UrlStr = Annotated[str, Field(max_length=2048)]
 TextStr = Annotated[str, Field(max_length=10_000)]
 LongTextStr = Annotated[str, Field(max_length=100_000)]
+
+# Text that must be there: spaces around it are dropped, and only spaces is nothing. Give the length beside it, as in
+# `name: RequiredText = Field(..., max_length=200)`. In a change it is `RequiredText | None`: left out, but not blanked.
+RequiredText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 # One address or number, trimmed. "" is accepted: whether one is needed is for each form to say.
 Email = Annotated[str, Field(max_length=254), AfterValidator(validate_optional_email)]

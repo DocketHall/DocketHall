@@ -26,7 +26,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field, field_validator
 
-from .bounded_types import Email, Phone
+from .bounded_types import Email, Phone, RequiredText
 from .paging import Limit, Offset, cut_pages
 from .audit import record_audit
 from .auth.sessions import verify_recent_reauth_for_user, issue_email_verification_token, require_authenticated
@@ -51,30 +51,22 @@ router = APIRouter(prefix="/api/my-account", tags=["my-account"])
 
 class ProfileUpdateIn(BaseModel):
     email: Email | None = None
-    first_name: str | None = Field(None, max_length=100)
+    first_name: RequiredText | None = Field(None, max_length=100)
     last_name: str | None = Field(None, max_length=100)
     phone: Phone | None = None
 
 
 
-def _filled(value: str) -> str:
-    if not value.strip():
-        raise ValueError("This is required")
-    return value.strip()
-
-
 class AddressIn(BaseModel):
-    label: str = Field(..., max_length=60)
+    label: RequiredText = Field(..., max_length=60)
     # Together they fit the 300 characters that forms take for an address.
-    line1: str = Field(..., max_length=100)
+    line1: RequiredText = Field(..., max_length=100)
     line2: str = Field("", max_length=60)
-    city: str = Field(..., max_length=60)
-    state: str = Field(..., max_length=2)
-    zip_code: str = Field(..., max_length=10)
+    city: RequiredText = Field(..., max_length=60)
+    state: RequiredText = Field(..., max_length=2)
+    zip_code: RequiredText = Field(..., max_length=10)
     connection: Literal["owner", "renter", "manager", "business", "other"]
     is_mailing: bool = False
-
-    _required = field_validator("label", "line1", "city", "state", "zip_code")(_filled)
 
     @field_validator("line2")
     @classmethod
@@ -109,7 +101,7 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
         raise HTTPException(status_code=400, detail="No profile fields to update")
     user_id = _own_account(user)
     new_email = body.email
-    new_first = body.first_name.strip() if body.first_name is not None else None
+    new_first = body.first_name
     new_last = body.last_name.strip() if body.last_name is not None else None
 
     try:

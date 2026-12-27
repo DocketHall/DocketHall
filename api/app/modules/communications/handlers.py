@@ -52,7 +52,6 @@ from ...tool_helpers import (
     require_cms_record,
     require_new_title,
     require_screen_limits,
-    require_text,
     section_is_open,
     text_arg,
 )
@@ -197,7 +196,6 @@ def create_directory_entry_tool(call: ToolCall) -> ToolResult:
         "is_elected": elected,
         "is_public": bool(args.get("is_public")),
     }
-    require_text(entry_name, "Name is required")
     require_screen_limits(ContactIn, **values)
     row = directory_queries.insert_contact(conn, values)
     return (
@@ -212,7 +210,6 @@ def create_faq_tool(call: ToolCall) -> ToolResult:
     a = str(args.get("answer") or "").strip()
     cat = str(args.get("category") or "").strip() or "General"
     values = {"question": q, "answer": a, "category": cat, "is_public": bool(args.get("is_public"))}
-    require_text(q, "Question is required")
     require_screen_limits(FaqIn, **values)
     row = directory_queries.insert_faq(conn, values)
     return (
@@ -227,7 +224,6 @@ def create_page_tool(call: ToolCall) -> ToolResult:
     summary = str(args.get("summary") or "").strip()
     body_txt = str(args.get("body") or "").strip()
     is_pub = bool(args.get("is_public"))
-    require_text(title, "Page title is required")
     slug = slugify(title, "page", 80)
     existing = conn.execute(
         "SELECT id, is_public, slug FROM city_pages WHERE slug = %s OR LOWER(trim(title)) = LOWER(%s) ORDER BY id DESC LIMIT 1",
@@ -280,7 +276,6 @@ def update_page_tool(call: ToolCall) -> ToolResult:
     changes: dict = {}
     if args.get("title"):
         changes["title"] = str(args["title"]).strip()
-        require_text(changes["title"], "Page title cannot be empty")
     if args.get("summary") is not None:
         changes["summary"] = str(args["summary"]).strip()
     if args.get("body"):
@@ -392,8 +387,6 @@ def update_faq_tool(call: ToolCall) -> ToolResult:
     changes: dict = {k: str(args[k]).strip() for k in ("question", "answer", "category") if args.get(k) is not None}
     if args.get("is_public") is not None:
         changes["is_public"] = bool(args["is_public"])
-    if "question" in changes:
-        require_text(changes["question"], "Question is required")
     require_screen_limits(FaqPatch, **changes)
     row = directory_queries.update_faq(conn, fid, changes, "id, question")
     if not row:
@@ -419,8 +412,6 @@ def list_form_submissions_tool(call: ToolCall) -> ToolResult:
 def _form_changes(args: dict) -> dict | str:
     """The columns ``update_form`` writes, or why they were refused."""
     changes: dict = {k: str(args[k]).strip() for k in ("title", "description") if args.get(k) is not None}
-    if "title" in changes:
-        require_text(changes["title"], "Form title cannot be empty")
     if args.get("forward_emails") is not None:
         try:
             changes["forward_emails"] = normalize_forward_emails(str(args["forward_emails"]))

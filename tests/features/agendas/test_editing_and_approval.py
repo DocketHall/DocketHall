@@ -357,7 +357,7 @@ def test_editing_a_submission_changes_only_sent_fields(admin_client):
         "Renamed", "Background", agenda_id, "2090-03-01",
     )
     assert admin_client.patch(url, json={"target_date": None}).json()["target_date"] is None
-    assert admin_client.patch(url, json={"title": " "}).status_code == 400
+    assert admin_client.patch(url, json={"title": " "}).status_code == 422
 
 
 def test_late_attachments_follow_the_item_to_its_current_agenda(admin_client):

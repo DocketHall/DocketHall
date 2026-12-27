@@ -56,8 +56,6 @@ def list_parcels(
 def save_parcel(body: ParcelIn, user: dict) -> dict:
     """Add a parcel, or change the sent fields of the one with this parcel ID."""
     pid = body.parcel_id.strip()
-    if not pid:
-        raise HTTPException(status_code=400, detail="Parcel ID is required")
     cols = ("address", "building_name", "suite_name", "owner_name", "lot", "block", "section", "notes", "zoning_district", "latitude", "longitude")
     values = {c: (v.strip() if isinstance(v := getattr(body, c), str) else v) for c in cols}
     # Saving a parcel ID that already exists changes only the fields that were sent.

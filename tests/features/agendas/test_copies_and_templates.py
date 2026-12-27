@@ -58,7 +58,7 @@ def test_a_meeting_can_be_kept_as_a_template_and_the_template_deleted(admin_clie
     url = f"/api/agendas/{source}/save-template"
     saved = ok(admin_client.post(url, json={"name": "  Regular meeting "}), 201)
     assert (saved["name"], saved["item_count"]) == ("Regular meeting", 2)
-    assert admin_client.post(url, json={"name": "  "}).status_code == 400
+    assert admin_client.post(url, json={"name": "  "}).status_code == 422
 
     new = make_agenda(admin_client, template_id=saved["id"])
     assert _items(new) == _items(ok(admin_client.get(f"/api/agendas/{source}")))

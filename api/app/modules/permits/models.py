@@ -20,18 +20,11 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from ...bounded_types import Email, Phone, validate_jsonb_payload
+from ...bounded_types import Email, Phone, RequiredText, validate_jsonb_payload
 from ...money import read_cents, require_one_amount
 
 class CertificateOverrideIn(BaseModel):
-    reason: str = Field(max_length=2000)
-
-    @field_validator("reason")
-    @classmethod
-    def _needs_a_reason(cls, value: str) -> str:
-        if not value.strip():
-            raise ValueError("Enter a reason")
-        return value.strip()
+    reason: RequiredText = Field(max_length=2000)
 
 
 class ValuationBracketIn(BaseModel):
@@ -54,7 +47,7 @@ class PortalSettingsIn(BaseModel):
 
 
 class PermitTypeIn(BaseModel):
-    name: str = Field(..., max_length=500)
+    name: RequiredText = Field(..., max_length=500)
     description: str = Field(default="", max_length=20000)
     sort_order: int = 0
     is_active: bool = True
@@ -78,7 +71,7 @@ class PermitTypeIn(BaseModel):
 
 
 class PermitTypePatch(BaseModel):
-    name: str | None = Field(default=None, max_length=500)
+    name: RequiredText | None = Field(default=None, max_length=500)
     description: str | None = Field(default=None, max_length=20000)
     sort_order: int | None = None
     is_active: bool | None = None
@@ -108,7 +101,7 @@ _BUILT_IN_DOCUMENTS = ("design plans", "certificate of insurance", "land survey 
 class ChecklistDocument(BaseModel):
     """One more document a catalog item asks for."""
 
-    name: str = Field(..., max_length=120)
+    name: RequiredText = Field(..., max_length=120)
     required: bool = True
     note: str = Field(default="", max_length=500)
 
@@ -120,8 +113,6 @@ def _clean_checklist(items: list[ChecklistDocument] | None) -> list[ChecklistDoc
     for item in items:
         item.name = " ".join(item.name.split())
         item.note = item.note.strip()
-        if not item.name:
-            raise ValueError("Enter a name for each document")
         if item.name.lower() in seen:
             raise ValueError(f"'{item.name}' is already on the checklist")
         seen.add(item.name.lower())
@@ -130,7 +121,7 @@ def _clean_checklist(items: list[ChecklistDocument] | None) -> list[ChecklistDoc
 
 class PermitUseIn(BaseModel):
     permit_type_id: int
-    name: str = Field(..., max_length=500)
+    name: RequiredText = Field(..., max_length=500)
     description: str = Field(default="", max_length=20000)
     fee_amount: str = Field(default="", max_length=500)
     requires_plans: bool = False
@@ -153,7 +144,7 @@ class PermitUseIn(BaseModel):
 
 class PermitUsePatch(BaseModel):
     permit_type_id: int | None = None
-    name: str | None = Field(default=None, max_length=500)
+    name: RequiredText | None = Field(default=None, max_length=500)
     description: str | None = Field(default=None, max_length=20000)
     fee_amount: str | None = Field(default=None, max_length=500)
     requires_plans: bool | None = None
@@ -290,8 +281,8 @@ CONTRACTOR_STATUSES = ("active", "pending", "suspended", "expired", "revoked")
 
 
 class ContractorIn(BaseModel):
-    license_number: str = Field(..., max_length=500)
-    business_name: str = Field(..., max_length=500)
+    license_number: RequiredText = Field(..., max_length=500)
+    business_name: RequiredText = Field(..., max_length=500)
     license_type: str = Field(default="General Contractor", max_length=500)
     contact_name: str = Field(default="", max_length=500)
     email: Email = ""
@@ -311,8 +302,8 @@ class ContractorIn(BaseModel):
 
 
 class ContractorSelfRegisterIn(BaseModel):
-    license_number: str = Field(..., max_length=500)
-    business_name: str = Field(..., max_length=500)
+    license_number: RequiredText = Field(..., max_length=500)
+    business_name: RequiredText = Field(..., max_length=500)
     license_type: str = Field(default="General Contractor", max_length=500)
     contact_name: str = Field(default="", max_length=500)
     email: Email = ""
@@ -330,8 +321,8 @@ class ContractorSelfRegisterIn(BaseModel):
 
 
 class ContractorSelfPatchIn(BaseModel):
-    license_number: str | None = Field(default=None, max_length=500)
-    business_name: str | None = Field(default=None, max_length=500)
+    license_number: RequiredText | None = Field(default=None, max_length=500)
+    business_name: RequiredText | None = Field(default=None, max_length=500)
     license_type: str | None = Field(default=None, max_length=500)
     contact_name: str | None = Field(default=None, max_length=500)
     email: Email | None = None
@@ -349,8 +340,8 @@ class ContractorSelfPatchIn(BaseModel):
 
 
 class ContractorPatch(BaseModel):
-    license_number: str | None = Field(default=None, max_length=500)
-    business_name: str | None = Field(default=None, max_length=500)
+    license_number: RequiredText | None = Field(default=None, max_length=500)
+    business_name: RequiredText | None = Field(default=None, max_length=500)
     license_type: str | None = Field(default=None, max_length=500)
     contact_name: str | None = Field(default=None, max_length=500)
     email: Email | None = None
@@ -370,7 +361,7 @@ class ContractorPatch(BaseModel):
 
 
 class ParcelIn(BaseModel):
-    parcel_id: str = Field(..., max_length=500)
+    parcel_id: RequiredText = Field(..., max_length=500)
     address: str = Field(default="", max_length=500)
     building_name: str = Field(default="", max_length=500)
     suite_name: str = Field(default="", max_length=500)
@@ -385,7 +376,7 @@ class ParcelIn(BaseModel):
 
 
 class WorkflowStepIn(BaseModel):
-    step_name: str = Field(..., max_length=500)
+    step_name: RequiredText = Field(..., max_length=500)
     department: str = Field(default="", max_length=500)
     assigned_to: str = Field(default="", max_length=500)
     status: str = Field(default="pending", max_length=120)
@@ -403,7 +394,7 @@ class WorkflowStepPatch(BaseModel):
 
 
 class InspectionIn(BaseModel):
-    inspection_type: str = Field(..., max_length=1000)
+    inspection_type: RequiredText = Field(..., max_length=1000)
     scheduled_date: str = Field(default="", max_length=64)
     requested_window: str = Field(default="", max_length=1000)
     inspector: str = Field(default="", max_length=1000)
@@ -447,7 +438,7 @@ class InspectionPatch(BaseModel):
 
 
 class PermitMessageIn(BaseModel):
-    body: str = Field(..., max_length=20000)
+    body: RequiredText = Field(..., max_length=20000)
     is_internal: bool = False
 
 
@@ -459,7 +450,7 @@ FEE_ITEM_STATUSES = ("unpaid", "paid", "waived")
 class FeeEntryIn(BaseModel):
     entry_type: str = Field(default="fee", max_length=1000)
     category: str = Field(default="other", max_length=120)
-    description: str = Field(..., max_length=20000)
+    description: RequiredText = Field(..., max_length=20000)
     amount_dollars: float = Field(..., ge=-100_000_000.0, le=100_000_000.0, allow_inf_nan=False)
     status: str = Field(default="", max_length=120)
     invoice_ref: str = Field(default="", max_length=1000)
@@ -471,7 +462,7 @@ class FeeEntryIn(BaseModel):
 
 
 class FeeEntryPatch(BaseModel):
-    description: str | None = Field(default=None, max_length=20000)
+    description: RequiredText | None = Field(default=None, max_length=20000)
     amount_dollars: float | None = Field(default=None, ge=-100_000_000.0, le=100_000_000.0, allow_inf_nan=False)
     category: str | None = Field(default=None, max_length=120)
     status: str | None = Field(default=None, max_length=120)
@@ -494,7 +485,7 @@ class AsBuiltReviewIn(BaseModel):
 
 class ComplianceProgramIn(BaseModel):
     program_type: str = Field(default="Rental Housing", max_length=1000)
-    property_address: str = Field(..., max_length=500)
+    property_address: RequiredText = Field(..., max_length=500)
     parcel_id: str = Field(default="", max_length=500)
     unit_count: int = Field(default=1, ge=1, le=100_000)
     owner_name: str = Field(default="", max_length=500)
@@ -514,7 +505,7 @@ class ComplianceProgramIn(BaseModel):
 
 class ComplianceProgramPatch(BaseModel):
     program_type: str | None = Field(default=None, max_length=1000)
-    property_address: str | None = Field(default=None, max_length=500)
+    property_address: RequiredText | None = Field(default=None, max_length=500)
     parcel_id: str | None = Field(default=None, max_length=500)
     unit_count: int | None = Field(default=None, ge=1, le=100_000)
     owner_name: str | None = Field(default=None, max_length=500)

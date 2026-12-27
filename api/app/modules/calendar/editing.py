@@ -75,8 +75,6 @@ def rental_warning(conn: Conn, r: Row) -> str:
 
 def create_event(body: CalendarEventIn, username: str) -> dict:
     values = {name: text.strip() for name, text in body.model_dump(include=_TEXTS).items()}
-    if not values["title"]:
-        raise HTTPException(status_code=400, detail="Event title is required")
     _check_times(values["start_time"], values["end_time"])
     values |= {
         "event_date": parse_date(body.event_date, _BAD_DATE),
@@ -93,8 +91,6 @@ def create_event(body: CalendarEventIn, username: str) -> dict:
 
 def _read_changes(body: CalendarEventPatch) -> dict:
     changes: dict = {name: text.strip() for name, text in body.model_dump(include=_TEXTS, exclude_none=True).items()}
-    if changes.get("title") == "":
-        raise HTTPException(status_code=400, detail="Event title cannot be empty")
     if body.event_date is not None:
         changes["event_date"] = parse_date(body.event_date, _BAD_DATE)
     if "category" in changes:

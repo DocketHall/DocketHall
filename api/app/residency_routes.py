@@ -25,6 +25,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel, Field
 
+from .bounded_types import RequiredText
 from .dates import long_date
 from . import residency, saved_contact, tenancy
 from .audit import record_audit
@@ -168,7 +169,7 @@ class ApproveIn(BaseModel):
 
 
 class ReasonIn(BaseModel):
-    reason: str = Field(..., min_length=1, max_length=500)
+    reason: RequiredText = Field(..., max_length=500)
 
 
 def _name(row: Row) -> str:
@@ -304,7 +305,7 @@ def approve(request_id: int, body: ApproveIn, user: dict = Depends(require_permi
 @router.post("/requests/{request_id}/decline")
 def decline(request_id: int, body: ReasonIn, user: dict = Depends(require_permission("residents.verify"))):
     require_not_demo_mode("Verifying an address")
-    reason = _reason(body)
+    reason = body.reason
     with pool.connection() as conn, conn.transaction():
         row = _locked(conn, request_id, "waiting", _ANSWERED)
         files = residency.decide(conn, row, "declined", decided_by=user["username"], reason=reason)
@@ -321,18 +322,11 @@ def decline(request_id: int, body: ReasonIn, user: dict = Depends(require_permis
     return {"declined": True}
 
 
-def _reason(body: ReasonIn) -> str:
-    reason = body.reason.strip()
-    if not reason:
-        raise field_error("Enter a reason. The resident sees it.", "reason")
-    return reason
-
-
 @router.post("/verified/{request_id}/end")
 def end_verification(request_id: int, body: ReasonIn, user: dict = Depends(require_permission("residents.verify"))):
     """For someone who moved away, or was approved by mistake."""
     require_not_demo_mode("Verifying an address")
-    reason = _reason(body)
+    reason = body.reason
     with pool.connection() as conn, conn.transaction():
         row = _locked(conn, request_id, "approved", "This address is no longer verified")
         residency.decide(conn, row, "ended", decided_by=user["username"], reason=reason)

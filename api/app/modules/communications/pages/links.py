@@ -39,8 +39,6 @@ def _checked_url(raw: str) -> str:
     if any(ord(c) < 32 or c == "\x7f" for c in raw_str) or "\\" in raw_str or "%5c" in raw_str.lower():
         raise HTTPException(status_code=400, detail="Quick link URL contains invalid characters")
     val = raw_str.strip()
-    if not val:
-        raise HTTPException(status_code=400, detail="Label and URL are required")
     low = val.lower()
     is_http = low.startswith("http://") or low.startswith("https://")
     is_safe_rel = val.startswith("/") and not val.startswith("//")
@@ -58,9 +56,7 @@ def all_links() -> list[dict]:
 
 
 def add_link(body: QuickLinkIn) -> dict:
-    label = body.label.strip()
-    if not label:
-        raise HTTPException(status_code=400, detail="Label and URL are required")
+    label = body.label
     values = {
         "label": label,
         "description": body.description.strip(),
@@ -73,9 +69,7 @@ def add_link(body: QuickLinkIn) -> dict:
 
 
 def change_link(link_id: int, body: QuickLinkPatch) -> dict:
-    label = body.label.strip() if body.label is not None else None
-    if label == "":
-        raise HTTPException(status_code=400, detail="Quick link label cannot be empty")
+    label = body.label
     sent = {
         "label": label,
         "description": body.description.strip() if body.description is not None else None,

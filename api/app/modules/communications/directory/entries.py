@@ -50,12 +50,9 @@ def clean_optional_url(raw: str) -> str:
     return val
 
 
-def _typed(body: BaseModel, required: str, missing: str) -> dict:
-    """What was sent, without spaces around it. The required name may be left out of a change but not emptied."""
-    values = {field: value.strip() if isinstance(value, str) else value for field, value in body if value is not None}
-    if values.get(required) == "":
-        raise HTTPException(status_code=400, detail=missing)
-    return values
+def _typed(body: BaseModel) -> dict:
+    """What was sent, without spaces around it."""
+    return {field: value.strip() if isinstance(value, str) else value for field, value in body if value is not None}
 
 
 def _found(row: Row | None, missing: str) -> Row:
@@ -93,13 +90,13 @@ def contacts() -> list[dict]:
 
 
 def add_contact(body: ContactIn) -> dict:
-    values = _typed(body, "name", "Name is required")
+    values = _typed(body)
     with pool.connection() as conn:
         return shown.contact(queries.insert_contact(conn, values))
 
 
 def change_contact(contact_id: int, body: ContactPatch) -> dict:
-    changes = _typed(body, "name", "Name is required")
+    changes = _typed(body)
     with pool.connection() as conn:
         return shown.contact(_found(queries.update_contact(conn, contact_id, changes), "Directory contact not found"))
 
@@ -125,7 +122,7 @@ def faqs() -> list[dict]:
 
 
 def add_faq(body: FaqIn) -> dict:
-    values = _typed(body, "question", "Question is required")
+    values = _typed(body)
     values["category"] = values["category"] or "General"
     _require_answer(values["is_public"], values["answer"])
     with pool.connection() as conn:
@@ -133,7 +130,7 @@ def add_faq(body: FaqIn) -> dict:
 
 
 def change_faq(faq_id: int, body: FaqPatch) -> dict:
-    changes = _typed(body, "question", "Question is required")
+    changes = _typed(body)
     with pool.connection() as conn:
         row = _found(queries.update_faq(conn, faq_id, changes), "FAQ not found")
         # Checked as it would be saved; refusing here undoes the change.
@@ -155,7 +152,7 @@ def resources() -> list[dict]:
 
 
 def add_resource(body: ResourceIn) -> dict:
-    values = _typed(body, "name", "Resource name is required")
+    values = _typed(body)
     values["category"] = values["category"] or "Local Business"
     values["website_url"] = clean_optional_url(body.website_url)
     with pool.connection() as conn:
@@ -164,7 +161,7 @@ def add_resource(body: ResourceIn) -> dict:
 
 def change_resource(resource_id: int, body: ResourcePatch) -> dict:
     website = {} if body.website_url is None else {"website_url": clean_optional_url(body.website_url)}
-    changes = {**_typed(body, "name", "Resource name is required"), **website}
+    changes = {**_typed(body), **website}
     with pool.connection() as conn:
         return shown.resource(_found(queries.update_resource(conn, resource_id, changes), "Community resource not found"))
 
@@ -197,7 +194,7 @@ def _check_holder(seat: dict | Row) -> None:
 
 
 def add_seat(body: BoardMemberIn) -> dict:
-    values = _typed(body, "board_name", "Board / Commission name is required")
+    values = _typed(body)
     _check_holder(values)
     _check_term(values["term_start"], values["term_end"])
     with pool.connection() as conn:
@@ -205,7 +202,7 @@ def add_seat(body: BoardMemberIn) -> dict:
 
 
 def change_seat(seat_id: int, body: BoardMemberPatch) -> dict:
-    changes = _typed(body, "board_name", "Board / Commission name is required")
+    changes = _typed(body)
     with pool.connection() as conn:
         row = _found(queries.update_seat(conn, seat_id, changes), "Board member not found")
         # Raising rolls the change back.
@@ -230,7 +227,7 @@ def locations() -> list[dict]:
 
 
 def add_location(body: LocationIn) -> dict:
-    values = _typed(body, "name", "Location name is required")
+    values = _typed(body)
     values["category"] = values["category"] or "Park & Trail"
     values["website_url"] = clean_optional_url(body.website_url)
     with pool.connection() as conn:
@@ -241,7 +238,7 @@ def change_location(location_id: int, body: LocationPatch) -> dict:
     """Coordinates sent as null are cleared; other nulls leave a field as it is."""
     website = {} if body.website_url is None else {"website_url": clean_optional_url(body.website_url)}
     coordinates = {field: getattr(body, field) for field in ("latitude", "longitude") if field in body.model_fields_set}
-    changes = {**_typed(body, "name", "Location name is required"), **website, **coordinates}
+    changes = {**_typed(body), **website, **coordinates}
     with pool.connection() as conn:
         return shown.location(_found(queries.update_location(conn, location_id, changes), "Location not found"))
 

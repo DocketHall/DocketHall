@@ -23,7 +23,7 @@ from urllib.parse import urlencode
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from ..bounded_types import Email, Phone
+from ..bounded_types import Email, Phone, RequiredText
 from ..dates import long_date
 from ..paging import PAGE_SIZE, Limit, Offset, cut_page
 from ..rows import Conn, Cursor, Row, returned_row
@@ -61,7 +61,7 @@ def add_business_days(start: datetime, days: int) -> datetime:
 class RemediationRequestCreateIn(BaseModel):
     source_type: str = Field("", max_length=64)
     source_id: int | None = None
-    document_title: str = Field(..., min_length=1, max_length=240)
+    document_title: RequiredText = Field(..., max_length=240)
     document_url: str = Field("", max_length=500)
     requester_name: str = Field("", max_length=160)
     requester_email: Email = ""
@@ -154,7 +154,7 @@ def create_public_remediation_request(body: RemediationRequestCreateIn, request:
             (
                 st,
                 body.source_id,
-                body.document_title.strip(),
+                body.document_title,
                 doc_url,
                 body.requester_name.strip(),
                 email,
