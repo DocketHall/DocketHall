@@ -50,7 +50,8 @@ afterEach(() => vi.unstubAllGlobals());
 /** The confirmation has the focus, and it and what follows say this. */
 const expectSent = async (text) => {
   const heading = await screen.findByRole('heading', { name: /^REG-2030-0001: / });
-  expect(heading).toHaveFocus();
+  // The focus moves just after the message is drawn.
+  await waitFor(() => expect(heading).toHaveFocus());
   expect(heading.parentElement).toHaveTextContent(text);
 };
 
