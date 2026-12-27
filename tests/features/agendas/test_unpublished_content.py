@@ -81,5 +81,5 @@ def test_an_archived_item_is_public_only_once_its_agenda_is_final(admin_client, 
         finalize(admin_client, agenda["id"])
     url = f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}/archive-to-records"
     assert (agree(admin_client, "POST", url, json={"is_public": True}).status_code < 300) == finalized
-    assert admin_client.post(url, json={}).status_code < 300
+    assert agree(admin_client, "POST", url, json={}).status_code < 300
     assert ("Land purchase" in anon_client.get("/api/records/public").text) == finalized

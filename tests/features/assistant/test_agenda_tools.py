@@ -37,14 +37,14 @@ def proposal(admin_client):
     return done("propose_agenda_item", title="Dog park", description="Add one", target_date="2027-03-01")["submission_id"]
 
 
-def test_a_finalized_agenda_cannot_be_changed(admin_client, permit, proposal):
+def test_a_finalized_agenda_keeps_its_items_and_their_sections(admin_client, permit, proposal):
     agenda = make_agenda(admin_client, "One", "Two")
     first, second = (i["id"] for i in agenda["items"])
     todo = done("create_todo", title="Later")["todo_id"]
     finalize(admin_client, agenda["id"])
     for tool, args in (
         ("add_agenda_item", {"title": "Three"}),
-        ("update_agenda_item", {"item_id": first, "title": "Changed"}),
+        ("update_agenda_item", {"item_id": first, "section_name": "Consent Agenda"}),
         ("delete_agenda_item", {"item_id": first}),
         ("merge_agenda_items", {"keep_item_id": first, "remove_item_id": second, "title": "Both"}),
         ("push_permit_to_agenda", {"permit_number": permit["permit_number"]}),
@@ -54,6 +54,15 @@ def test_a_finalized_agenda_cannot_be_changed(admin_client, permit, proposal):
         assert "finalized" in refused(tool, agenda_id=agenda["id"], **args).lower(), tool
     assert titles(admin_client, agenda["id"]) == ["One", "Two"]
     assert sql("SELECT status FROM council_submissions WHERE id = %s", proposal) == [("pending",)]
+
+
+def test_wording_corrected_in_a_finalized_agenda_marks_it_as_amended(admin_client):
+    """As on the screen, which allows the same."""
+    agenda = make_agenda(admin_client, "Rode salt")
+    finalize(admin_client, agenda["id"])
+    done("update_agenda_item", agenda_id=agenda["id"], item_id=agenda["items"][0]["id"], title="Road salt")
+    assert titles(admin_client, agenda["id"]) == ["Road salt"]
+    assert sql("SELECT amended_at IS NOT NULL FROM agendas WHERE id = %s", agenda["id"]) == [(True,)]
 
 
 def test_a_draft_agenda_can_be_changed(admin_client, permit, proposal):

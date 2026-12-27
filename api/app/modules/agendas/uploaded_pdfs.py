@@ -137,7 +137,7 @@ def _upload_standalone_agenda_pdf(
         old_key = ""
         with pool.connection() as conn, conn.transaction():
             row = conn.execute(
-                sql.SQL("SELECT {} AS object_key, {} AS name, minutes_status FROM agendas WHERE id = %s FOR UPDATE").format(
+                sql.SQL("SELECT {} AS object_key, {} AS name, status, finalized_at, minutes_status FROM agendas WHERE id = %s FOR UPDATE").format(
                     sql.Identifier(key_col), sql.Identifier(name_col)
                 ),
                 (agenda_id,),

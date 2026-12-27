@@ -268,7 +268,8 @@ def slot(request, admin_client):
 
 
 def _upload_picture(client, url):
-    return client.post(url, files={"file": ("p.png", picture(), "image/png")}, data={"alt_text": "A park"}).status_code
+    """The second of two at once is asked whether it may replace the first."""
+    return agree(client, "POST", url, files={"file": ("p.png", picture(), "image/png")}, data={"alt_text": "A park"}).status_code
 
 
 def test_replacing_a_file_twice_at_once_leaves_one_file(slot, admin_client):

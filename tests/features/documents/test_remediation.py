@@ -86,8 +86,8 @@ CHECKLIST = {
 }
 
 def attach(client, notice_id, pdf):
-    res = client.post(
-        f"/api/notices/{notice_id}/attachment",
+    res = agree(
+        client, "POST", f"/api/notices/{notice_id}/attachment",
         files={"file": ("notice.pdf", pdf, "application/pdf")},
         data={"override_reason": REASON},
     )
@@ -309,8 +309,8 @@ def test_accessible_version_needs_a_stored_pdf(admin_client):
 def test_audit_pages_reach_every_document(admin_client, notice):
     extra = []
     for _ in range(2):
-        nid = admin_client.post(
-            "/api/notices", json={"title": "Extra", "category": "public_notice", "body": "x", "is_published": True}
+        nid = agree(
+            admin_client, "POST", "/api/notices", json={"title": "Extra", "category": "public_notice", "body": "x", "is_published": True}
         ).json()["id"]
         attach(admin_client, nid, text_pdf("Another notice"))
         extra.append(nid)

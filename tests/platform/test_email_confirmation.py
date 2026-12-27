@@ -219,7 +219,9 @@ def test_unverified_requests_never_hold_the_slot_without_mail(admin_client, anon
     assert _book(admin_client, facility).status_code == 201
     assert _book(anon_client, facility).status_code == 409
 
-    approved = admin_client.patch(f"/api/calendar/reservations/{res.json()['id']}", json={"status": "approved"})
+    approved = agree(
+        admin_client, "PATCH", f"/api/calendar/reservations/{res.json()['id']}", reason="The others withdrew", json={"status": "approved"},
+    )
     assert approved.status_code == 200
     assert approved.json()["contact_verified"] is True
 

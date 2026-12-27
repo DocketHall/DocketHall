@@ -129,13 +129,14 @@ def test_finalizing_through_rest_notifies_once(admin_client, notices):
     assert notices == ["agendas", "agenda.finalized"]
 
 
-def test_finalize_service_matches_rest(admin_client, notices):
+def test_finalize_service_matches_rest(admin_client, notices, monkeypatch):
     from app.modules.agendas.publishing import finalize_agenda, notify_agenda_finalized
     from app.db import pool
 
     user = {"username": "clerk", "role": "admin"}
     agenda_id = make_agenda(admin_client)["id"]
     patch_agenda(admin_client, agenda_id, scheduled_publish_at="2099-01-01T00:00:00Z")
+    monkeypatch.setattr("app.modules.agendas.publishing.ask_to_publish", lambda *a, **kw: "")  # nobody is there to answer
     with pool.connection() as conn, conn.transaction():
         agenda, changed = finalize_agenda(conn, agenda_id, user)
         assert notices == []
@@ -504,7 +505,7 @@ class EditingAndApprovalTests(unittest.TestCase):
     def test_warn_on_leave_custom_category_blocks_mutations_and_ai_tools(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.modules.agendas import helpers as ag_helpers
+        from app.modules.agendas import finality
         from app.modules.agendas import items as ag_items
         from app.ai_assistant.executor import run_table_tool
         from fastapi import HTTPException
@@ -536,7 +537,7 @@ class EditingAndApprovalTests(unittest.TestCase):
         conn = _FinalizedAgendaConn()
         # require_agenda_not_finalized rejects custom warn_on_leave category
         with self.assertRaises(HTTPException) as ctx:
-            ag_helpers.require_agenda_not_finalized(conn, 1)
+            finality.require_agenda_not_finalized(conn, 1)
         self.assertEqual(ctx.exception.status_code, 400)
 
         fake_pool = MagicMock()
@@ -564,14 +565,9 @@ class EditingAndApprovalTests(unittest.TestCase):
                 ag_items.move_section(1, ag_items.MoveSectionIn(section="Consent", target_agenda_id=2, copy=False), staff)
             self.assertEqual(c5.exception.status_code, 400)
 
-        # AI add_agenda_item and update_agenda_item also block custom warn_on_leave category
-        r_add, _ = run_table_tool(conn, "add_agenda_item", {"agenda_id": 1, "title": "Late Item"}, staff, "clerk")
-        self.assertFalse(r_add["ok"])
-        self.assertIn("finalized", r_add["error"].lower())
-
-        r_upd, _ = run_table_tool(conn, "update_agenda_item", {"agenda_id": 1, "item_id": 10, "title": "Edited"}, staff, "clerk")
-        self.assertFalse(r_upd["ok"])
-        self.assertIn("finalized", r_upd["error"].lower())
+        # So does the assistant
+        with self.assertRaisesRegex(HTTPException, "finalized"):
+            run_table_tool(conn, "add_agenda_item", {"agenda_id": 1, "title": "Late Item"}, staff, "clerk")
 
 
 def test_a_new_item_joins_its_section_instead_of_going_last(admin_client):

@@ -78,7 +78,7 @@ def test_pdf_attachment_is_public_only_once_the_agenda_is(admin_client, api_app)
     assert anon.get(url).status_code == 404
     assert admin_client.get(url).status_code == 200  # staff previewing a draft packet
 
-    res = admin_client.patch(f"/api/agendas/{agenda_id}", json={"status": "Finalized Agendas"})
+    res = agree(admin_client, "PATCH", f"/api/agendas/{agenda_id}", json={"status": "Finalized Agendas"})
     assert res.status_code == 200, res.text
     res = anon.get(url)
     assert res.status_code == 200
@@ -94,7 +94,7 @@ def test_publishing_needs_a_description_for_attached_pictures(admin_client):
     agenda_id, item_id = _agenda_with_item(admin_client)
     doc = _upload(admin_client, agenda_id, item_id, "site.png", PNG)
 
-    res = admin_client.patch(f"/api/agendas/{agenda_id}", json={"status": "Finalized Agendas"})
+    res = agree(admin_client, "PATCH", f"/api/agendas/{agenda_id}", json={"status": "Finalized Agendas"})
     assert res.status_code == 400 and "image description" in res.json()["detail"]
     res = admin_client.patch(f"/api/agendas/{agenda_id}", json={"scheduled_publish_at": "2030-01-01T00:00:00Z"})
     assert res.status_code == 400
@@ -105,7 +105,7 @@ def test_publishing_needs_a_description_for_attached_pictures(admin_client):
     )
     assert res.status_code == 200, res.text
     assert res.json()["items"][0]["documents"][0]["alt_text"].startswith("Site plan")
-    res = admin_client.patch(f"/api/agendas/{agenda_id}", json={"status": "Finalized Agendas"})
+    res = agree(admin_client, "PATCH", f"/api/agendas/{agenda_id}", json={"status": "Finalized Agendas"})
     assert res.status_code == 200, res.text
 
 
@@ -123,7 +123,7 @@ def test_notice_picture_needs_a_description_to_be_published(admin_client):
     assert res.status_code == 200, res.text
     res = agree(admin_client, "PATCH", f"/api/notices/{draft['id']}", json={"is_published": True})
     assert res.status_code == 400
-    res = admin_client.patch(
+    res = agree(admin_client, "PATCH",
         f"/api/notices/{draft['id']}", json={"is_published": True, "attachment_alt": "Flyer: open house May 3"}
     )
     assert res.status_code == 200, res.text
@@ -286,7 +286,7 @@ def test_uploaded_standalone_agenda_packet_pdf(admin_client, anon_client):
     )
     assert created.status_code == 201
     aid = created.json()["id"]
-    admin_client.patch(f"/api/agendas/{aid}", json={"status": "Finalized Agendas"})
+    agree(admin_client, "PATCH", f"/api/agendas/{aid}", json={"status": "Finalized Agendas"})
 
     import io
 
@@ -332,7 +332,7 @@ def test_uploaded_standalone_minutes_pdf(admin_client, anon_client):
     )
     assert created.status_code == 201
     aid = created.json()["id"]
-    admin_client.patch(f"/api/agendas/{aid}", json={"status": "Finalized Agendas"})
+    agree(admin_client, "PATCH", f"/api/agendas/{aid}", json={"status": "Finalized Agendas"})
 
     bad = admin_client.post(
         f"/api/agendas/{aid}/minutes-pdf",
@@ -418,7 +418,7 @@ def test_archive_agenda_item_to_records(admin_client, anon_client):
     assert doc.status_code == 201
     finalize(admin_client, aid)
 
-    arch = admin_client.post(
+    arch = agree(admin_client, "POST",
         f"/api/agendas/{aid}/items/{iid}/archive-to-records",
         json={"category": "Contract", "doc_number": "CTR-2026-99", "counterparty": "Midwest Paving", "is_public": True},
     )

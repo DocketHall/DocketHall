@@ -26,5 +26,5 @@ def test_a_notice_gives_the_size_of_its_file(admin_client, api_client):
     notice = ok(agree(admin_client, "POST", "/api/notices", json={"title": "Sewer bid", "is_published": True}), 201)["id"]
     ok(admin_client.post(f"/api/notices/{notice}/attachment", files={"file": ("terms.txt", b"Bids are open.", "text/plain")}))
     assert _public(api_client, notice)["attachment_size_bytes"] == 14
-    ok(admin_client.patch(f"/api/notices/{notice}", json={"attachment_url": "https://example.org/terms.pdf"}))
+    ok(agree(admin_client, "PATCH", f"/api/notices/{notice}", json={"attachment_url": "https://example.org/terms.pdf"}))
     assert _public(api_client, notice)["attachment_size_bytes"] == 0

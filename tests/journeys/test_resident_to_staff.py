@@ -285,7 +285,7 @@ def test_agenda_amend_and_contractor_compliance_workflows(admin_client):
     )
     assert ag.status_code == 201
     aid = ag.json()["id"]
-    admin_client.patch(f"/api/agendas/{aid}", json={"status": "Finalized Agendas"})
+    agree(admin_client, "PATCH", f"/api/agendas/{aid}", json={"status": "Finalized Agendas"})
 
     # Finalized agendas reject new items directly
     blocked = admin_client.post(
@@ -817,7 +817,7 @@ def test_agenda_live_meeting_minutes_and_premade_override_lifecycle(admin_client
     iid = it.json()["items"][-1]["id"]
 
     # Finalize agenda
-    fin = admin_client.patch(f"/api/agendas/{aid}", json={"status": "Finalized Agendas"})
+    fin = agree(admin_client, "PATCH", f"/api/agendas/{aid}", json={"status": "Finalized Agendas"})
     assert fin.status_code == 200
 
     # Record attendance, motion, roll-call vote, and auto-generate draft minutes

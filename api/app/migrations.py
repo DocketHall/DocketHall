@@ -373,7 +373,7 @@ MIGRATIONS: tuple[Migration, ...] = (
             item_id      BIGINT NOT NULL,
             published_at TIMESTAMPTZ NOT NULL DEFAULT now(),
             PRIMARY KEY (topic, item_id)
-        )
+        );
         """,
     ),
     Migration("0018", "note_what_is_public_already", _NOTE_WHAT_IS_PUBLIC, repeat_on_restore=True),

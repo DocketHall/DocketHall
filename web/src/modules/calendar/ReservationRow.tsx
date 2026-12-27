@@ -30,9 +30,9 @@ type Patch = ReturnType<typeof useReservationActions>['patchReservation'];
 
 /** Back to the status it had before it was declined or cancelled. */
 function restoring(r: Reservation, patchReservation: Patch) {
-  const [as, now] = r.approved_before_end ? ['Approved', 'approved'] : ['Pending', 'waiting for review'];
+  const [label, now] = r.approved_before_end ? ['Restore as Approved', 'approved'] : ['Restore as Pending', 'waiting for review'];
   return {
-    label: `Restore as ${as}`,
+    label,
     ariaLabel: `Restore reservation ${r.reservation_number}`,
     hidden: r.status !== 'cancelled' && r.status !== 'declined',
     onClick: () => patchReservation(r, { status: 'restored' }, `${r.reservation_number} is ${now} again`),

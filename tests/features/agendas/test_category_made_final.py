@@ -46,7 +46,7 @@ def test_agendas_already_in_a_category_that_becomes_final_keep_their_packet(admi
     url = f"/api/agendas/{agenda}/packet-pdf"
 
     def upload(client):
-        return client.post(url, files={"file": ("packet.pdf", out.getvalue(), "application/pdf")})
+        return agree(client, "POST", url, files={"file": ("packet.pdf", out.getvalue(), "application/pdf")})
 
     name_categories(admin_client, final=False)
     patch_agenda(admin_client, agenda, status="Adopted")

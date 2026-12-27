@@ -40,7 +40,7 @@ def upload_pdf(client, agenda, kind):
     with pymupdf.open() as pdf:
         pdf.new_page().insert_text((72, 72), "Signed")
         raw = pdf.tobytes()
-    return client.post(f"/api/agendas/{agenda['id']}/{kind}-pdf", files={"file": ("signed.pdf", raw, "application/pdf")})
+    return agree(client, "POST", f"/api/agendas/{agenda['id']}/{kind}-pdf", files={"file": ("signed.pdf", raw, "application/pdf")})
 
 
 @pytest.mark.parametrize("kind", ["packet", "minutes"])

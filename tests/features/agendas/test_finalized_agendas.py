@@ -77,5 +77,5 @@ def test_agenda_staff_need_the_right_to_publish_in_the_code_or_the_records(admin
     refused = sign_up("non_admin_staff", "agendas.manage").post(url, json=body)
     assert refused.status_code == 403
     assert permission_label(permission) in refused.json()["detail"]
-    allowed = sign_up("non_admin_staff", "agendas.manage", permission).post(url, json=body)
+    allowed = agree(sign_up("non_admin_staff", "agendas.manage", permission), "POST", url, json=body)
     assert allowed.status_code in (200, 201), allowed.text

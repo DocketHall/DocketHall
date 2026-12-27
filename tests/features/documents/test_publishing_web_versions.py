@@ -33,7 +33,7 @@ def scan(text="Water rates for the coming year") -> bytes:
 
 
 def attach(admin, notice, raw):
-    ok(admin.post(f"/api/notices/{notice}/attachment", files={"file": ("a.pdf", raw, "application/pdf")}, data={"override_reason": "A test"}))
+    ok(agree(admin, "POST", f"/api/notices/{notice}/attachment", files={"file": ("a.pdf", raw, "application/pdf")}, data={"override_reason": "A test"}))
 
 
 @pytest.fixture

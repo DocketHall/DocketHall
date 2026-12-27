@@ -28,6 +28,8 @@ from app.ai_assistant import confirmations, conversation, providers
 from app.db import pool
 from app.modules.permits import ai_reviews
 
+from tests.support.assistant import agreed
+
 GEMINI = "gemini-3.8-flash"
 
 MUSE = "muse-ember-1.1"
@@ -246,9 +248,9 @@ def test_confirmation_shows_everything_and_signs_what_it_shows(propose, me):
     )
 
 
-def test_an_update_names_the_record_and_its_visibility(propose, run):
+def test_an_update_names_the_record_and_its_visibility(propose, me):
     title = f"Flushing {uuid.uuid4().hex[:8]}"
-    notice = run("create_notice", title=title, body="b", is_public=True)
+    notice = agreed("create_notice", me, title=title, body="b", is_public=True)
     told, pending = propose("update_notice", notice_id=notice["notice_id"], body="new")
     assert title in told["proposed"]
     assert pending[0]["visibility"].startswith("Already public")
@@ -400,17 +402,17 @@ def test_paid_bill_cannot_be_changed(run):
     assert res["ok"] is False and "paid" in res["error"]
 
 
-def test_reservation_decision_uses_the_calendar_rules(run):
+def test_reservation_decision_uses_the_calendar_rules(run, me):
     name = f"Shelter {uuid.uuid4().hex[:8]}"
     run("create_facility", name=name)
     made = run("create_facility_reservation", facility_name=name, event_date="2027-07-04", requester_name="Pat", requester_phone="555-0100")
     listed = run("list_facility_reservations", query=name)["reservations"]
     assert [r["id"] for r in listed] == [made["reservation_id"]]
-    assert run("decide_facility_reservation", reservation_id=made["reservation_id"], status="denied")["status"] == "declined"
+    assert agreed("decide_facility_reservation", me, reservation_id=made["reservation_id"], status="denied")["status"] == "declined"
     assert run("decide_facility_reservation", reservation_id=made["reservation_id"], status="unconfirmed")["ok"] is False
 
 
-def test_other_actions_run_through_the_normal_routes(run):
+def test_other_actions_run_through_the_normal_routes(run, me):
     tag = uuid.uuid4().hex[:8]
     order = run("create_work_order", location="Main", description="Hole", priority="urgent")
     assert _sql("SELECT priority FROM public_works_orders WHERE id = %s", (order["work_order_id"],)) == [("emergency",)]
@@ -430,7 +432,7 @@ def test_other_actions_run_through_the_normal_routes(run):
     prog = run("create_compliance_program", program_type="Fire", property_address="1 Main")
     assert run("record_compliance_inspection", program_id=prog["program_id"], result="pass")["result"] == "passed"
     rec = run("create_public_record", title=f"Rec {tag}", category="Policy")
-    assert run("update_public_record", doc_id=rec["record_id"], is_public=True)["is_public"] is True
+    assert agreed("update_public_record", me, doc_id=rec["record_id"], is_public=True)["is_public"] is True
 
 
 def test_permit_check_prompt_holds_only_the_permit_number(admin_client, me):

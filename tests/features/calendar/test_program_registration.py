@@ -235,8 +235,9 @@ def test_a_cancelled_place_goes_to_the_one_who_waited_longest(admin_client, anon
     changed = ok(agree(admin_client, "PATCH", f"{URL}/registrations/{first['id']}", json={"status": "cancelled"}))
     assert changed["promoted_registration_number"] == second["registration_number"]
     assert (status(second), status(third)) == ("confirmed", "waitlisted")
-    to, subject, body = mail()[-1]
+    (to, subject, body), lost = mail()[-2:]
     assert (to, subject) == ("bo@example.com", f"Waitlist Spot Open: {second['registration_number']} — Swim")
+    assert lost[:2] == ("ann@example.com", f"Program Registration {first['registration_number']} Cancelled — Swim")
     assert "Participant: Bo\n" in body
     assert "Your spot is held for 7 days. Pay the fee online or at City Hall to keep it." in body
     assert body.endswith(f"https://city.example/reserve/program-{pid}")
@@ -248,7 +249,10 @@ def test_a_place_goes_to_the_next_person_when_staff_move_someone_back_to_the_wai
     changed = ok(agree(admin_client, "PATCH", f"{URL}/registrations/{first['id']}", json={"status": "waitlisted"}))
     assert (changed["status"], changed["promoted_registration_number"]) == ("waitlisted", second["registration_number"])
     assert [status(r) for r in (first, second, third)] == ["waitlisted", "confirmed", "waitlisted"]
-    assert mail()[-1][:2] == ("bo@example.com", f"Waitlist Spot Open: {second['registration_number']} — Swim")
+    assert [m[:2] for m in mail()[-2:]] == [
+        ("bo@example.com", f"Waitlist Spot Open: {second['registration_number']} — Swim"),
+        ("ann@example.com", f"Program Registration {first['registration_number']} Waitlisted — Swim"),
+    ]
 
 
 def test_someone_moved_back_to_an_empty_waitlist_does_not_get_the_place_again(admin_client, anon_client):
@@ -317,7 +321,7 @@ def test_holds_in_cancelled_and_past_programs_are_left_alone(admin_client, anon_
     pid = program(admin_client)
     held = ok(join(anon_client, pid), 201)
     expire(held)
-    ok(admin_client.patch(f"{URL}/{pid}", json=over))
+    ok(agree(admin_client, "PATCH", f"{URL}/{pid}", json=over))
     ok(anon_client.get(f"{URL}/public"))
     assert status(held) == "confirmed"
 

@@ -86,5 +86,5 @@ def test_two_templates_cannot_have_the_same_name(admin_client):
     other = ok(admin_client.post(documents, json={"name": "Proclaim", "body_template": "B"}), 201)["id"]
     assert admin_client.post(documents, json={"name": "STREET CLOSING", "body_template": "C"}).status_code == 409
     assert admin_client.patch(f"{documents}/{other}", json={"name": "street closing"}).status_code == 409
-    ok(admin_client.patch(f"{documents}/{first}", json={"name": "Street Closing", "body_template": "D"}))
+    ok(agree(admin_client, "PATCH", f"{documents}/{first}", json={"name": "Street Closing", "body_template": "D"}))
     ok(admin_client.patch(f"{documents}/{other}", json={"name": "Proclamation"}))

@@ -71,13 +71,13 @@ def test_a_notice_cannot_be_hidden_before_it_is_published(admin_client):
     refused(admin_client.post(url, json={"title": "Gone", "expires_at": yesterday}))
     refused(admin_client.post(url, json={"title": "Later", "is_published": False, "publish_at": "2099-06-10T18:00:00Z", "expires_at": "2099-06-09"}))
     ok(agree(admin_client, "POST", url, json={"title": "Old", "publish_at": last_month, "expires_at": yesterday}), 201)
-    ok(admin_client.post(url, json={"title": "Today", "expires_at": day(0)}), 201)
+    ok(agree(admin_client, "POST", url, json={"title": "Today", "expires_at": day(0)}), 201)
     draft = f"{url}/{ok(admin_client.post(url, json={'title': 'Draft', 'is_published': False, 'expires_at': yesterday}), 201)['id']}"
     refused(admin_client.patch(draft, json={"is_published": True}))
     assert ok(admin_client.get(draft))["is_published"] is False
     refused(admin_client.patch(draft, json={"publish_at": "2099-06-10T18:00:00Z"}))
     ok(admin_client.patch(draft, json={"title": "Still a draft", "expires_at": day(-2)}))
-    ok(admin_client.patch(draft, json={"is_published": True, "expires_at": day(0)}))
+    ok(agree(admin_client, "PATCH", draft, json={"is_published": True, "expires_at": day(0)}))
     refused(admin_client.patch(draft, json={"expires_at": day(-400)}))
 
 

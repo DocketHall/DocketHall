@@ -52,6 +52,7 @@ ANYONE_MAY_READ = {"users", "core_audit_log", "core_modules", "municipal_bills"}
 # Of the code in EXEMPT, whose tables _owners() leaves out.
 OF_EXEMPT = {
     "schema_migrations": "migrations",
+    "first_publications": "announcements",
     "payment_reversals": "payments",
     "user_addresses": "saved_contact",
     "address_verifications": "residency",

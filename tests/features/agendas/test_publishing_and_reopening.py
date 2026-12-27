@@ -187,7 +187,7 @@ def test_publishing_and_its_messages_are_saved_together(admin_client, listeners,
     before = stored(agenda)
     monkeypatch.setattr(webhooks, "dispatch_webhook_event", broken)
     with pytest.raises(RuntimeError, match="stopped"):
-        admin_client.patch(f"/api/agendas/{agenda}", json={"status": FINAL})
+        agree(admin_client, "PATCH", f"/api/agendas/{agenda}", json={"status": FINAL})
     assert stored(agenda) == before
 
 
@@ -332,7 +332,7 @@ def test_a_scheduled_agenda_is_published_when_its_time_comes(admin_client, liste
     assert publishing.run_scheduled_publishing() == 1
     published = get_agenda(admin_client, due)
     assert published["status"] == FINAL and published["finalized_at"] and schedule(due) is None
-    assert log(due)[1:] == [(f"moved to {FINAL}", ""), ("scheduled_publish", "Auto-published on schedule")]
+    assert log(due)[1:] == [("publishing scheduled", ""), (f"moved to {FINAL}", ""), ("scheduled_publish", "Auto-published on schedule")]
     assert audited(due) == [("agenda.finalized", "Finalized agenda 'June'")]
     assert queued(due) and messages() == ["email", "webhook"]
     assert get_agenda(admin_client, later)["finalized_at"] is None

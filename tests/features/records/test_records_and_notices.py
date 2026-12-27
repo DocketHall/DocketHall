@@ -167,7 +167,7 @@ def test_scheduled_notice_and_agenda_auto_publishing(admin_client):
     )
     assert ag.status_code == 201
     aid = ag.json()["id"]
-    upd = admin_client.patch(f"/api/agendas/{aid}", json={"scheduled_publish_at": past_iso})
+    upd = agree(admin_client, "PATCH", f"/api/agendas/{aid}", json={"scheduled_publish_at": past_iso})
     assert upd.status_code == 200
 
     pub_a = publishing.run_scheduled_publishing()
@@ -201,7 +201,7 @@ def test_requester_is_emailed_once_when_the_packet_is_ready(admin_client, anon_c
     rid = admin_client.get("/api/records/requests", params={"q": number}).json()[0]["id"]
     sent_emails.clear()  # the note that the request arrived is not what is counted here
     for _ in range(2):
-        res = admin_client.post(
+        res = agree(admin_client, "POST",
             f"/api/records/requests/{rid}/fulfillment-file", files={"file": ("packet.txt", b"records", "text/plain")}
         )
         assert res.status_code == 200, res.text
@@ -254,7 +254,7 @@ def test_removing_an_attachment_stops_serving_the_file(admin_client, anon_client
     admin_client.patch(f"/api/notices/{n['id']}", json={"title": "Renamed"})
     admin_client.patch(f"/api/notices/{n['id']}", json={"attachment_url": up.json()["attachment_url"]})
     assert anon_client.get(public).status_code == 200
-    assert admin_client.patch(f"/api/notices/{n['id']}", json={"attachment_url": new_url}).status_code == 200
+    assert agree(admin_client, "PATCH", f"/api/notices/{n['id']}", json={"attachment_url": new_url}).status_code == 200
     assert anon_client.get(public).status_code == 404
     with pool.connection() as conn:
         assert conn.execute("SELECT attachment_key FROM city_notices WHERE id = %s", (n["id"],)).fetchone()[0] == ""
@@ -341,8 +341,8 @@ def test_replacing_a_notice_pdf_retires_its_accessible_copy(admin_client, anon_c
 def test_record_expiry_follows_the_city_clock(admin_client, anon_client, today_in_the_west):
     day = today_in_the_west
     title = f"Permit {uuid.uuid4().hex[:8]}"
-    rec = admin_client.post(
-        "/api/records",
+    rec = agree(
+        admin_client, "POST", "/api/records",
         json={
             "title": title, "is_public": True, "auto_unpublish_on_expire": True,
             "expiration_date": day.isoformat(), "renewal_notice_days": 0,

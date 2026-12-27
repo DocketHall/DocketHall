@@ -89,4 +89,4 @@ def test_unsafe_attachment_links_are_refused(admin_client, notice, url):
     body = {"title": "Bid", "category": "bid", "attachment_url": url}
     assert admin_client.post("/api/notices", json=body).status_code == 400
     assert admin_client.patch(f"/api/notices/{notice}", json={"attachment_url": url}).status_code == 400
-    ok(admin_client.patch(f"/api/notices/{notice}", json={"attachment_url": "https://example.com/bid.pdf"}))
+    ok(agree(admin_client, "PATCH", f"/api/notices/{notice}", json={"attachment_url": "https://example.com/bid.pdf"}))

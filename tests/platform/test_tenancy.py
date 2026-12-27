@@ -37,6 +37,7 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from tests.support.payments import sql
 from tests.support.platform import another_city
+from tests.support.questions import agree
 from tests.support.rows import row
 
 class _FakeResult:
@@ -221,8 +222,8 @@ def test_multi_tenant_city_a_cannot_read_city_b_data_or_files_and_writes_are_aud
         assert client_b.post("/api/login", json={"username": "admin", "password": rb.json()["initial_admin_password"]}).status_code == 200
 
         # City B creates a public record + uploads a PDF
-        rec_b = client_b.post(
-            "/api/records",
+        rec_b = agree(
+            client_b, "POST", "/api/records",
             json={
                 "title": f"City B Confidential Contract {suffix}",
                 "category": "Contract",
@@ -274,7 +275,7 @@ def test_multi_tenant_city_a_cannot_read_city_b_data_or_files_and_writes_are_aud
         )
         assert ag_b.status_code == 201, ag_b.text
         ag_b_id = ag_b.json()["id"]
-        assert client_b.patch(f"/api/agendas/{ag_b_id}", json={"status": "Finalized Agendas"}).status_code == 200
+        assert agree(client_b, "PATCH", f"/api/agendas/{ag_b_id}", json={"status": "Finalized Agendas"}).status_code == 200
 
         # City A clerk & public user MUST NOT see City B's records, files, permits, or agendas
         def _as_list(payload, *keys):

@@ -47,7 +47,7 @@ def test_a_file_fulfils_a_request_without_notes(admin_client):
 
 @pytest.mark.parametrize("status", ["in_review", "ready", "denied"])
 def test_other_statuses_need_no_file(admin_client, status):
-    assert ok(admin_client.patch(new_request(admin_client), json={"status": status}))["status"] == status
+    assert ok(agree(admin_client, "PATCH", new_request(admin_client), json={"status": status}))["status"] == status
 
 
 @pytest.mark.parametrize("fee", ["abc", "-5", "$10 to $20", "about $25"])
@@ -69,7 +69,7 @@ def test_a_first_file_added_after_the_answer_is_emailed_once(admin_client, monke
     monkeypatch.setattr("app.mail.send_direct_email", lambda to, subject, body, **kw: sent.append(body))
     url = new_request(admin_client)
     sql("UPDATE public_records_requests SET requester_email = 'pat@example.com' WHERE id = %s", int(url.rsplit("/", 1)[1]))
-    ok(admin_client.patch(url, json={"status": status, "response_notes": "Being copied."}))
+    ok(agree(admin_client, "PATCH", url, json={"status": status, "response_notes": "Being copied."}))
     sent.clear()
 
     for _ in range(2):

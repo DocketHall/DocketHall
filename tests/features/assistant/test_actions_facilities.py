@@ -50,7 +50,7 @@ def test_a_facility_can_be_booked_for_today():
 
 def test_a_booking_must_end_later_than_it_starts():
     assert refused("create_facility_reservation", facility_name="Lodge", **PAT, event_date=SOON,
-                   start_time="10:00", end_time="10:00") == "End time must be after start time"
+                   start_time="10:00", end_time="10:00") == "end_time: End time must be after start time"
 
 
 def test_a_new_facility_needs_a_name():
@@ -73,7 +73,7 @@ def test_a_booking_can_be_proposed_with_the_facility_it_needs():
 
 def test_the_assistant_books_no_hours_too_short_to_rent():
     assert refused("create_facility_reservation", facility_name="Lodge", **PAT, event_date=SOON,
-                   start_time="10:00", end_time="10:29") == "An hourly rental is at least 30 minutes"
+                   start_time="10:00", end_time="10:29") == "end_time: An hourly rental is at least 30 minutes"
 
 
 def test_a_capacity_in_words_is_not_saved():

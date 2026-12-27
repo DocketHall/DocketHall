@@ -25,6 +25,8 @@ from datetime import UTC, datetime
 from unittest import mock
 from unittest.mock import MagicMock, patch
 
+from fastapi import HTTPException
+
 from app import registry
 from app.ai_assistant import billing_tools
 from app.ai_assistant.catalog import find_tool
@@ -410,15 +412,9 @@ class ToolRulesTests(unittest.TestCase):
         conn.execute.assert_not_called()
 
         # Invalid requester_email rejected
-        out2, meta2 = run_table_tool(
-            conn,
-            "create_facility_reservation",
-            {"facility_name": "Pavilion", "event_date": "2026-12-20", "requester_email": "not-an-email"},
-            user,
-            "clerk",
-        )
-        self.assertFalse(out2["ok"])
-        self.assertIsNone(meta2)
+        booking = {"facility_name": "Pavilion", "event_date": "2026-12-20", "requester_name": "Pat", "requester_email": "not-an-email"}
+        with self.assertRaisesRegex(HTTPException, "requester_email"):
+            run_table_tool(conn, "create_facility_reservation", booking, user, "clerk")
 
     def test_ai_tools_block_bad_email_and_bad_due_date(self):
 
@@ -501,6 +497,8 @@ class ToolRulesTests(unittest.TestCase):
             patch("app.auth.config.is_demo_mode", return_value=False),
             patch("app.registry.get_enabled_modules", registry.get_all_registered_modules),
             patch("app.auth.roles.has_permission", return_value=True),
+            patch("app.modules.records.archive.get_record_or_404"),
+            patch("app.modules.records.archive.publish_if_shown"),
         ):
             res_draft, _ = run_table_tool(
                 conn_draft,
@@ -521,6 +519,8 @@ class ToolRulesTests(unittest.TestCase):
             patch("app.auth.config.is_demo_mode", return_value=False),
             patch("app.registry.get_enabled_modules", registry.get_all_registered_modules),
             patch("app.auth.roles.has_permission", return_value=True),
+            patch("app.modules.records.archive.get_record_or_404"),
+            patch("app.modules.records.archive.publish_if_shown"),
         ):
             res_reject, _ = run_table_tool(
                 conn_draft_pub,
@@ -534,6 +534,7 @@ class ToolRulesTests(unittest.TestCase):
         # Finalized agenda allows is_public=True
         conn_final = _FakeConn_2([
             [row(title="Adopted Item", description="Approved notes", finalized_at=datetime.now(UTC), status="Finalized Agendas")],
+            [row(found=1)],  # the agenda is final
             [],  # no saved time zone
             [row(id=13)],
             [],
@@ -542,6 +543,8 @@ class ToolRulesTests(unittest.TestCase):
             patch("app.auth.config.is_demo_mode", return_value=False),
             patch("app.registry.get_enabled_modules", registry.get_all_registered_modules),
             patch("app.auth.roles.has_permission", return_value=True),
+            patch("app.modules.records.archive.get_record_or_404"),
+            patch("app.modules.records.archive.publish_if_shown"),
         ):
             res_final, _ = run_table_tool(
                 conn_final,
@@ -552,7 +555,7 @@ class ToolRulesTests(unittest.TestCase):
             )
         self.assertTrue(res_final["ok"])
         self.assertTrue(res_final["is_public"])
-        self.assertTrue(conn_final.executed[2][1][7])
+        self.assertTrue(conn_final.executed[3][1][7])
 
     def test_bill_tools_enforce_dynamic_module_gates(self):
         self.assertEqual(find_tool("record_bill_payment")[0], "")

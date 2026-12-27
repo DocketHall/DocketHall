@@ -26,6 +26,7 @@ from app.modules.agendas import live_meeting
 
 from tests.support.rows import row
 from tests.support.paths import REPO
+from tests.support.questions import agree
 
 REPO_ROOT = REPO
 
@@ -56,7 +57,7 @@ def test_public_speaker_signup_enforces_per_agenda_cap(admin_client, anon_client
         (c["name"] for c in prefs.get("categories", []) if c.get("warn_on_leave") or c["name"].lower().startswith("final")),
         "Finalized",
     )
-    pub = admin_client.patch(f"/api/agendas/{agenda_id}", json={"status": final_cat})
+    pub = agree(admin_client, "PATCH", f"/api/agendas/{agenda_id}", json={"status": final_cat})
     assert pub.status_code == 200, pub.text
 
     monkeypatch.setattr(live_meeting, "MAX_PUBLIC_SPEAKERS_PER_AGENDA", 2)
@@ -95,7 +96,7 @@ def test_public_speaker_signup_and_live_voting_board(admin_client, anon_client):
         (c["name"] for c in prefs.get("categories", []) if c.get("warn_on_leave") or c["name"].lower().startswith("final")),
         "Finalized",
     )
-    pub = admin_client.patch(f"/api/agendas/{agenda_id}", json={"status": final_cat})
+    pub = agree(admin_client, "PATCH", f"/api/agendas/{agenda_id}", json={"status": final_cat})
     assert pub.status_code == 200, pub.text
 
     # Public resident signs up to speak

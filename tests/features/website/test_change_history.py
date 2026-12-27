@@ -47,7 +47,7 @@ def test_blog_changes_are_recorded(admin_client, anon_client):
     from app.modules.communications.blog import routes
 
     def do(method, path, status=200, **kw):
-        return ok(admin_client.request(method, f"/api/blog/{path}", **kw), status)
+        return ok(agree(admin_client, method, f"/api/blog/{path}", **kw), status)
 
     category = str(do("POST", "categories", 201, json={"name": f"News {uid()}"})["id"])
     do("PATCH", f"categories/{category}", json={"description": "New"})
