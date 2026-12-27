@@ -123,6 +123,8 @@ class PublicSpotOrderOut(PublicAnswer):
     pay_by: str
     # The city's online payment page, while a payment is still owed. "" when it has none.
     payment_url: str
+    # The instructions of the sale, or how to pay at city hall when it has none.
+    other_ways_to_pay: str
     # Whether the city has such a page, and whether the buyer is emailed the link to it.
     online_payment: bool
     emails_payment_link: bool

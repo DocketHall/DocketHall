@@ -40,7 +40,6 @@ function SpotNames({ bookings }: { bookings: PublicSpotBooking[] }) {
 
 /** Reserved to be paid for later. */
 export function ReservedStep({ order, headingRef, error, busy, onReserveAnother, onRelease }: StepProps & { onReserveAnother: () => void }) {
-  const sale = order.period;
   return (
     <div className="form-stack">
       <h3 ref={headingRef}>Reserved. Pay {formatCents(order.total_cents)} by {formatDateOnly(order.pay_by)}</h3>
@@ -48,7 +47,7 @@ export function ReservedStep({ order, headingRef, error, busy, onReserveAnother,
       <SpotNames bookings={order.bookings} />
       <PayOnlineLink order={order} />
       {order.payment_url && <h4>Or pay another way</h4>}
-      {sale.pay_later_instructions && <p className="keep-lines">{sale.pay_later_instructions}</p>}
+      <p className="keep-lines">{order.other_ways_to_pay}</p>
       <p>Reference number: <strong>{order.order_number}</strong>. Keep it: it is how city hall finds your reservation.</p>
       <FormError error={error} />
       <div className="form-actions">

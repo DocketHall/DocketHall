@@ -44,6 +44,7 @@ from ...payment_links import build_external_payment_url
 from ...public_limits import visitor_key
 from ...rate_limit import check_public_confirm_email_rate_limit
 from ...rows import Conn, Row
+from ...site_settings.contact import pay_at_city_hall
 from ...storage import get_storage_client, staged_object
 from ...tenancy import tenant_object_key
 from . import queries
@@ -242,6 +243,7 @@ def _order_dict(conn: Conn, number: str) -> dict:
         "buyer_name": row["buyer_name"],
         "pay_by": row["hold_expires_at"].astimezone(tz).date().isoformat() if row["status"] == "awaiting_payment" and row["hold_expires_at"] else "",
         "payment_url": _payment_url(pay_page, row) if row["status"] == "awaiting_payment" else "",
+        "other_ways_to_pay": period["pay_later_instructions"] or pay_at_city_hall(conn, f"reference number {row['order_number']}"),
         "online_payment": bool(pay_page),
         "emails_payment_link": bool(pay_page and row["buyer_email"] and get_smtp_config(conn)),
         "needs_email_confirmation": row["status"] == "held" and bool(row["confirm_token_hash"]),
@@ -530,7 +532,7 @@ def _send_payment_reminder(
                 f"{order['payment_url']}\n\nOr pay another way:\n"
                 if order["payment_url"] else ""
             )
-            + f"{period['pay_later_instructions']}\n\nReference number: {order['order_number']}",
+            + f"{order['other_ways_to_pay']}\n\nReference number: {order['order_number']}",
             link_path=unpaid_order_path(order["order_number"], period["link_name"], period["name"]),
             conn=conn,
         )

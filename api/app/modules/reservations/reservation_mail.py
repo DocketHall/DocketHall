@@ -26,7 +26,7 @@ from ...money import format_cents, parse_fee_cents, shown_fee
 from ...payment_links import build_external_payment_url
 from ...registry import is_public_card_enabled
 from ...rows import Conn
-from ...site_settings.contact import city_hall
+from ...site_settings.contact import pay_at_city_hall
 from .links import facility_path
 from ...civic_time import clock_in_words
 from ...dates import in_words
@@ -102,7 +102,7 @@ def _how_to_pay(conn: Conn, res: dict) -> str:
     number = res["reservation_number"]
     return (
         f"\n\nHow to pay {format_cents(cents)}:\n{_pay_online_line(conn, number, cents)}"
-        f"- In person or by mail: contact {city_hall(conn)} and give reservation number {number}."
+        f"- {pay_at_city_hall(conn, f'reservation number {number}')}"
     )
 
 

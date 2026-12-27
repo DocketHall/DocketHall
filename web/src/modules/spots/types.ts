@@ -141,6 +141,7 @@ export interface PublicSpotOrder {
   buyer_name: string;
   pay_by: string;
   payment_url: string;
+  other_ways_to_pay: string;
   online_payment: boolean;
   emails_payment_link: boolean;
   needs_email_confirmation: boolean;

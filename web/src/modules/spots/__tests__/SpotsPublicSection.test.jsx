@@ -84,10 +84,10 @@ describe('SpotsPublicSection', () => {
 describe('paying later', () => {
   it('is offered without card payments and shows the deadline', async () => {
     sessionStorage.setItem('dockethall_spot_order', 'SPT-2');
-    const later = { ...period, pay_later_days: 7, pay_later_instructions: 'Use the drop box.' };
+    const later = { ...period, pay_later_days: 7, pay_later_instructions: '' };
     const order = {
       status: 'awaiting_payment', order_number: 'SPT-2', total_cents: 4000, pay_by: '2031-03-08', period: later,
-      payment_url: 'https://secure.cpteller.com/terminal/portal/?op=x',
+      payment_url: 'https://secure.cpteller.com/terminal/portal/?op=x', other_ways_to_pay: 'In person or by mail: contact City Hall.',
       bookings: [{ id: 1, map_name: 'Harbor', spot_label: '1' }],
     };
     vi.stubGlobal('fetch', vi.fn((url) => Promise.resolve({
@@ -96,7 +96,7 @@ describe('paying later', () => {
     })));
     render(<SpotsPublicSection stripeEnabled={false} />);
     expect(await screen.findByText(/Pay \$40\.00 by 8 Mar 2031/)).toBeInTheDocument();
-    expect(screen.getByText('Use the drop box.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Or pay another way' }).nextElementSibling).toHaveTextContent('In person or by mail: contact City Hall.');
     expect(screen.getByRole('link', { name: /^Pay \$40\.00 Online/ })).toHaveAttribute('href', order.payment_url);
     expect(screen.getByText(/the amount is \$40\.00 and the reference number is SPT-2\./)).toHaveTextContent('enter your own name and address');
     expect(screen.queryByText(/filled in/)).toBeNull();

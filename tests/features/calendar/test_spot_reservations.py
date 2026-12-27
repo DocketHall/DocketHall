@@ -442,6 +442,7 @@ def test_promise_to_pay_holds_the_spot_until_staff_record_the_check(admin_client
     promised = anon_client.post(url)
     assert promised.status_code == 200, promised.text
     assert promised.json()["status"] == "awaiting_payment" and promised.json()["pay_by"]
+    assert promised.json()["other_ways_to_pay"] == "Use the drop box."
     assert _states(anon_client, period_id, map_id)["1"] == "taken"
     [waiting] = _staff_orders(admin_client, period_id)
     assert waiting["bookings"][0]["permit_id"] is None, "no permit until the money arrives"
