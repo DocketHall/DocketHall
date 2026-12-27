@@ -133,14 +133,14 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
           </span>
         ) : (
           <>
-            <select aria-label={`Assign agenda for ${sub.title}`} className="min-lg" value={selAgenda} onChange={(e) => setSelAgenda(e.target.value)}>
+            <select aria-label={`Assign agenda for ${sub.title}`} className="min-lg max-lg" value={selAgenda} onChange={(e) => setSelAgenda(e.target.value)}>
               {targetOptions.map(a => (
                 <option key={a.id} value={a.id}>{a.title}{a.meeting_date ? ` (${formatDateOnly(a.meeting_date)})` : ''}</option>
               ))}
               <option value="__new__">+ Create new council agenda…</option>
             </select>
             {selAgenda === '__new__' && (
-              <div className="gap-above-sm inline-group">
+              <div className="gap-above-sm stack-sm">
                 <label className="labelled-field">
                   <span>New agenda title</span>
                   <input name="new_agenda_title" aria-label={`New agenda title for ${sub.title}`} placeholder="New agenda title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />

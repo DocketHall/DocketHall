@@ -39,6 +39,7 @@ export default function PacketStage({ agenda, me = null, setAgenda, onPublish }:
             <h2 className="flush-top gap-below-sm">Packet &amp; Publishing</h2>
             <p className="muted flush small-text">
               Review the packet order and check PDF accessibility, then publish the agenda.
+              An attached PDF stays a file of its own: the packet has a page with a link to it.
             </p>
           </div>
           <div className="actions">
