@@ -197,11 +197,16 @@ def test_a_new_program_is_tidied_and_given_defaults(admin_client):
         "spots_remaining": 20, "is_full": False}
 
 
+def field(name):
+    """The refusal of a date, beside its field."""
+    return [{"loc": ["body", name], "msg": "Enter the date as YYYY-MM-DD", "type": "value_error"}]
+
+
 @pytest.mark.parametrize(("over", "detail"), [
     ({"start_date": " ", "end_date": "soon"}, "Start date is required"),
-    ({"start_date": "June"}, "Invalid start_date (expected YYYY-MM-DD)"),
-    ({"end_date": "June", "registration_deadline": "May"}, "Invalid end_date (expected YYYY-MM-DD)"),
-    ({"registration_deadline": "May", "fee_amount": "Call us"}, "Invalid registration_deadline (expected YYYY-MM-DD)"),
+    ({"start_date": "June"}, field("start_date")),
+    ({"end_date": "June", "registration_deadline": "May"}, field("end_date")),
+    ({"registration_deadline": "May", "fee_amount": "Call us"}, field("registration_deadline")),
 ])
 def test_a_program_needs_clear_dates(admin_client, over, detail):
     _refused(admin_client.post(URL, json={"title": "Swim", "start_date": "2099-06-01", **over}), 400, detail)
@@ -220,7 +225,7 @@ def test_changing_a_program_keeps_what_was_not_sent(admin_client):
 
 def test_a_change_to_a_program_is_checked(admin_client):
     program = _staff_program(admin_client)["id"]
-    _refused(admin_client.patch(f"{URL}/{program}", json={"start_date": "June"}), 400, "Invalid start_date (expected YYYY-MM-DD)")
+    _refused(admin_client.patch(f"{URL}/{program}", json={"start_date": "June"}), 400, field("start_date"))
     _refused(admin_client.patch(f"{URL}/999999", json={"title": "New", "fee_amount": "Call us"}), 404, "Program not found")
 
 

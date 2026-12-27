@@ -228,7 +228,7 @@ def _customer_details(customer: _Customer, account: dict | None) -> dict:
 
 def _service_period(body: GenerateBillIn) -> str:
     start, end = (
-        date_text(getattr(body, field), "Enter the date as YYYY-MM-DD", field=field) for field in ("service_period_from", "service_period_to")
+        date_text(getattr(body, field), field=field) for field in ("service_period_from", "service_period_to")
     )
     require_order(start, end, "The service period ends before it starts", "service_period_to")
     return service_period(start, end)

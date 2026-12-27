@@ -48,7 +48,7 @@ def _compute_next_due(interval_days: int, last_maint: date | None, installed: da
 
 
 def _read_date(body: AssetIn | AssetPatch, field: str) -> date | None:
-    return parse_optional_date(getattr(body, field), f"Invalid {field} (expected YYYY-MM-DD)")
+    return parse_optional_date(getattr(body, field), field=field)
 
 
 def _refuse_future_dates(dates: dict, today: date) -> None:

@@ -43,7 +43,7 @@ from ...db import pool
 from ...slugs import slugify
 from ...storage import WEB_PICTURE, document_bucket, document_storage, read_upload, staged_object
 from ...tenancy import tenant_object_key
-from ...paging import cut_page
+from ...paging import Search, cut_page
 from ...rows import Conn, returned_row
 from ...two_editors import ask_before_overwriting
 from .records import ALBUM_COLS, ALBUM_COLS_A, PHOTO_COLS, PHOTO_ON_SHOW, SAFE_FILE_RE, album_dict, photo_dict
@@ -208,7 +208,7 @@ def delete_album(album_id: int, user: dict = Depends(require_permission("gallery
 def list_photos(
     response: Response,
     album_id: int | None = Query(None),
-    q: str = Query("", max_length=120),
+    q: Search = "",
     limit: int = Query(500, ge=1, le=500),
     offset: int = Query(0, ge=0),
     user: dict = Depends(require_permission("gallery.manage", "blog.manage", "pages.manage", "notices.manage")),
@@ -262,7 +262,7 @@ async def upload_photo(
     def _store_photo(raw: bytes) -> dict:
         ext, ctype, raw = clean_picture(raw)
         pub_ts = parse_optional_timestamp(publish_at) or datetime.now(UTC)
-        exp_dt = parse_optional_date(expires_at)
+        exp_dt = parse_optional_date(expires_at, field="expires_at")
 
         with pool.connection() as conn:
             require_day_on_show(conn, pub_ts, exp_dt)
@@ -319,7 +319,7 @@ async def upload_photo(
 def update_photo(photo_id: int, body: PhotoPatch, user: dict = Depends(require_permission("gallery.manage"))):
     require_not_demo_mode("Updating gallery photos")
     pub_ts = parse_optional_timestamp(body.publish_at) if body.publish_at is not None else None
-    exp_dt = parse_optional_date(body.expires_at) if body.expires_at is not None else None
+    exp_dt = parse_optional_date(body.expires_at, field="expires_at") if body.expires_at is not None else None
     clear_exp = "expires_at" in body.model_fields_set and exp_dt is None
     # Clearing the start date means "show it now"; a photo already showing keeps its date.
     clear_pub = "publish_at" in body.model_fields_set and pub_ts is None

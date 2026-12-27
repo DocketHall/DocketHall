@@ -33,6 +33,7 @@ from .field_errors import field_error
 
 _ISO_DATE = re.compile(r"\d{4}-\d{2}-\d{2}", re.ASCII)
 _US_DATE = re.compile(r"(\d{1,2})[/-](\d{1,2})[/-](\d{4}|\d{2})", re.ASCII)
+BAD_DAY = "Enter the date as YYYY-MM-DD"
 _EARLIEST_YEAR = 1800  # an old survey or record can be that old; anything before is a slip
 
 
@@ -62,7 +63,7 @@ def _refusal(message: str, value: str, field: str) -> HTTPException:
 
 
 def parse_optional_date(
-    raw: str | None, error: str = "Invalid date format '{value}'; expected YYYY-MM-DD", *, field: str = ""
+    raw: str | None, error: str = BAD_DAY, *, field: str = ""
 ) -> date | None:
     """With `field`, the refusal is shown beside that field of the form."""
     value = str(raw or "").strip()
@@ -74,7 +75,7 @@ def parse_optional_date(
         raise _refusal(error, value, field) from exc
 
 
-def date_text(raw: str | None, error: str, *, field: str = "") -> str:
+def date_text(raw: str | None, error: str = BAD_DAY, *, field: str = "") -> str:
     """A typed date for a column that holds text, or ""."""
     day = parse_optional_date(raw, error, field=field)
     return day.isoformat() if day else ""

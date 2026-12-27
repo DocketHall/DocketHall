@@ -15,6 +15,11 @@ describe('the total of a rental request', () => {
     expect(rentalPrice(hall, 'hourly', '18:00', '20:00').total).toBe('$150.00');
   });
 
+  it.each([['10:00', '11:20', '1 hour 20 minutes'], ['10:00', '10:45', '45 minutes'], ['10:00', '12:00', '2 hours'], ['10:00', '10:01', '1 minute']])(
+    'says how long %s to %s is', (from, to, words) => {
+      expect(rentalPrice({ ...hall, deposit_amount: '' }, 'hourly', from, to).detail).toBe(words);
+    });
+
   it('never charges more for some hours than for the day', () => {
     const four = rentalPrice(hall, 'hourly', '09:00', '13:00');
     expect(four.total).toBe('$175.00');

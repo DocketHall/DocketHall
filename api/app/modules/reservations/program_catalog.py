@@ -37,10 +37,6 @@ _TEXTS = {"category", "description", "instructor", "location", "age_group", "sch
 _SETTINGS = {"capacity", "is_public", "status"}
 
 
-def _read_date(typed: str | None, label: str) -> date | None:
-    return parse_optional_date(typed, f"Invalid {label} (expected YYYY-MM-DD)")
-
-
 def _program_dict(r: Row) -> dict:
     capacity, enrolled, waitlist = r["capacity"], r["enrolled_count"], r["waitlist_count"]
     # Open spots belong to the waitlist first, so a program with a waitlist is full to newcomers.
@@ -99,7 +95,7 @@ def _check_dates(start: date, end: date | None, deadline: date | None) -> None:
 
 
 def create_program(body: ProgramIn) -> dict:
-    start = _read_date(body.start_date, "start_date")
+    start = parse_optional_date(body.start_date, field="start_date")
     if not start:
         raise HTTPException(status_code=400, detail="Start date is required")
     texts = {name: text.strip() for name, text in body.model_dump(include=_TEXTS | {"title"}).items()}
@@ -109,8 +105,8 @@ def create_program(body: ProgramIn) -> dict:
         "category": texts["category"] or "Recreation",
         "fee_amount": texts["fee_amount"] or "$0.00",
         "start_date": start,
-        "end_date": _read_date(body.end_date, "end_date"),
-        "registration_deadline": _read_date(body.registration_deadline, "registration_deadline"),
+        "end_date": parse_optional_date(body.end_date, field="end_date"),
+        "registration_deadline": parse_optional_date(body.registration_deadline, field="registration_deadline"),
     }
     require_fee(body.fee_amount, "fee_amount")
     _check_dates(start, values["end_date"], values["registration_deadline"])
@@ -124,11 +120,11 @@ def _read_changes(body: ProgramPatch) -> dict:
     changes |= {name: text.strip() for name, text in body.model_dump(include=_TEXTS, exclude_none=True).items()}
     if body.title is not None:
         changes["title"] = body.title
-    if start := _read_date(body.start_date, "start_date"):
+    if start := parse_optional_date(body.start_date, field="start_date"):
         changes["start_date"] = start
     for name in ("end_date", "registration_deadline"):
         if name in body.model_fields_set:
-            changes[name] = _read_date(getattr(body, name), name)
+            changes[name] = parse_optional_date(getattr(body, name), field=name)
     return changes
 
 
