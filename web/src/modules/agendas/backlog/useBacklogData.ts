@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { useAssistantChanges } from '../../../core/assistantChanges.js';
 import { api } from '../../../core/api.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import { isAgendaFinalized } from './agendaRules.js';
@@ -54,11 +55,7 @@ export default function useBacklogData(onBadge?: (name: string, count: number) =
     loadFirst();
   }, [loadFirst]);
 
-  useEffect(() => {
-    const onAiAction = () => loadAll().catch(() => {}); // a background refresh: what is on screen stays
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadAll]);
+  useAssistantChanges(loadAll);
 
   return { items, agendas, bodies, sections, loaded, loadErr, setLoadErr, loadAll, loadFirst };
 }

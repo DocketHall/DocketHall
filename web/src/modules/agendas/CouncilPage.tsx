@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useAssistantChanges } from '../../core/assistantChanges.js';
 import { api } from '../../core/api.js';
 import { scrollBehavior } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
@@ -84,11 +85,7 @@ export default function CouncilPage({ onNavigate, staffView = false }: CouncilPa
     loadFirst();
   }, [loadFirst]);
 
-  useEffect(() => {
-    const onAiAction = () => { loadData().catch(() => {}); }; // a background refresh: what is on screen stays
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadData]);
+  useAssistantChanges(loadData);
 
   useEffect(() => {
     const prevent = (e: DragEvent) => {

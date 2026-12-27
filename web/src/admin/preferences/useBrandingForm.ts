@@ -17,6 +17,7 @@
 
 import { openedAfterRefresh } from '../../core/recordForm.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAssistantChanges } from '../../core/assistantChanges.js';
 import type React from 'react';
 import { api } from '../../core/api.js';
 import { applyTheme } from '../../core/theme.js';
@@ -71,11 +72,7 @@ export function useBrandingForm(onBrandingChange?: (change: BrandingChange) => v
     loadBranding();
   }, [loadBranding]);
 
-  useEffect(() => {
-    const onAiAction = () => { loadBranding(); };
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadBranding]);
+  useAssistantChanges(loadBranding);
 
   // A previewed theme that was not saved ends with the page.
   useEffect(() => () => {

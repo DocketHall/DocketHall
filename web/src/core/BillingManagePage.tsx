@@ -15,7 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useMemo } from 'react';
+import React, { useMemo } from 'react';
+import { useAssistantChanges } from './assistantChanges.js';
 import type { Ledger } from './componentTypes.js';
 import { tabPanelAttrs } from './a11y.js';
 import PaymentReversalsCard from './PaymentReversalsCard.jsx';
@@ -65,14 +66,10 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
   const payment = useRecordPayment(loadBills);
   const { handleReopen, handleSetStatus, handleDelete } = useBillActions(loadBills);
 
-  useEffect(() => {
-    const onAiAction = () => {
-      loadBills();
-      if (tab === 'reconciliation') loadReconciliation();
-    };
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadBills, loadReconciliation, tab]);
+  useAssistantChanges(() => {
+    loadBills();
+    if (tab === 'reconciliation') loadReconciliation();
+  });
 
   return (
     <section id={`section-${sectionKey}`} className="shrinkable">

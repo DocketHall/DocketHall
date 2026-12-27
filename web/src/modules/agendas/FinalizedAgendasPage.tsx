@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useAssistantChanges } from '../../core/assistantChanges.js';
 import Tag from '../../core/Tag.jsx';
 import { formatTime, formatDateOnly, formatDate } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
@@ -55,11 +56,7 @@ export default function FinalizedAgendasPage({ me, onNavigate }: FinalizedAgenda
     loadFirst();
   }, [loadFirst]);
 
-  useEffect(() => {
-    const onAiAction = () => loadData().catch(() => {}); // a background refresh: what is on screen stays
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadData]);
+  useAssistantChanges(loadData);
 
   const bodies = useMemo(() => {
     const s = new Set<string>();

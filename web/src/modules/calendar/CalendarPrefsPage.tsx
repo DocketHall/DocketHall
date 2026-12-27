@@ -15,7 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
+import { useAssistantChanges } from '../../core/assistantChanges.js';
 import LoadError from '../../core/LoadError.jsx';
 import { useFeature } from '../../core/features.js';
 import { api } from '../../core/api.js';
@@ -63,11 +64,7 @@ export default function CalendarPrefsPage() {
   }, [rentalsOn]);
   const { loadError, reload: load } = useLoad(fetchFacilities, 'Facilities could not be loaded');
 
-  useEffect(() => {
-    const onAiAction = () => load();
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [load]);
+  useAssistantChanges(load);
 
   const { saveFee, feeErrorProps, feeError } = useFacilityFees(load);
 

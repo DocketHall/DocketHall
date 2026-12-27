@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { useAssistantChanges } from '../../core/assistantChanges.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import type { DirectoryUser } from './types.js';
 
@@ -41,11 +42,7 @@ export function useUsersList() {
     loadUsers().catch(() => {});
   }, [loadUsers]);
 
-  useEffect(() => {
-    const onAiAction = () => loadUsers().catch(() => {}); // a background refresh: what is on screen stays
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadUsers]);
+  useAssistantChanges(loadUsers);
 
   return { users, loadError, loaded, loadUsers };
 }

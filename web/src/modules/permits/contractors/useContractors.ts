@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAssistantChanges } from '../../../core/assistantChanges.js';
 import { api } from '../../../core/api.js';
 import { amountError } from '../../../core/amountFields.js';
 import { useToast } from '../../../core/toast.jsx';
@@ -72,11 +73,7 @@ export function useContractors(initialTab?: string) {
     return () => { active = false; };
   }, [load]);
 
-  useEffect(() => {
-    const onAiAction = () => load().catch(() => {}); // a background refresh: what is on screen stays
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [load]);
+  useAssistantChanges(load);
 
   const openContractor = (c: Contractor) => {
     setEditId(c.id);

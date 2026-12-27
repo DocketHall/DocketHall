@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { useAssistantChanges } from '../../../core/assistantChanges.js';
 import { api } from '../../../core/api.js';
 import { useFeature } from '../../../core/features.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
@@ -73,11 +74,7 @@ export default function useAgendaDetail(agendaId: number, onBadge?: (name: strin
     loadFirst();
   }, [loadFirst]);
 
-  useEffect(() => {
-    const onAiAction = () => loadAll().catch(() => {}); // a background refresh: what is on screen stays
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadAll]);
+  useAssistantChanges(loadAll);
 
   return {
     agenda, setAgenda, loadErr, setLoadErr, agendasList, configuredBodies, configuredSections,

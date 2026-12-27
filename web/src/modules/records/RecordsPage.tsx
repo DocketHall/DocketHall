@@ -16,6 +16,7 @@
  */
 
 import { useMemo, useEffect, useState } from 'react';
+import { useAssistantChanges } from '../../core/assistantChanges.js';
 import { useFeature } from '../../core/features.js';
 import { api, hasPermission } from '../../core/api.js';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
@@ -83,14 +84,10 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
     if (fresh) applyRecord(fresh);
   }, [items, applyRecord, selectedIdRef]);
 
-  useEffect(() => {
-    const onAiAction = () => {
-      loadRecords();
-      if (tab === 'foia') loadFoia();
-    };
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadRecords, loadFoia, tab]);
+  useAssistantChanges(() => {
+    loadRecords();
+    if (tab === 'foia') loadFoia();
+  });
 
   function openDetail(rec: RepositoryRecord, pushUrl = true) {
     if (selectedIdRef.current !== rec.id) {

@@ -15,7 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useAssistantChanges } from '../../core/assistantChanges.js';
 import LoadError from '../../core/LoadError.jsx';
 import { usePagination } from '../../core/Pagination.jsx';
 import { useToast } from '../../core/toast.jsx';
@@ -67,11 +68,7 @@ export default function CalendarManagePage({ initialTab = '' }: { initialTab?: s
     reservationsPg.setPage(1);
   }
 
-  useEffect(() => {
-    const onAiAction = () => loadAll();
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadAll]);
+  useAssistantChanges(loadAll);
 
   return (
     <section id="section-calendar-manage">

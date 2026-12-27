@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useAssistantChanges } from '../../../core/assistantChanges.js';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { BlogCategory, BlogPost, CommentQueue, PostForm, QueuedComment } from './types.js';
 import { api } from '../../../core/api.js';
@@ -101,15 +102,7 @@ export function useBlogData(setPostForm: Dispatch<SetStateAction<PostForm>>, sho
     loadComments();
   }, [loadComments]);
 
-  useEffect(() => {
-    const onAiAction = () => {
-      loadPosts();
-      loadCategories().catch(() => {});
-      loadComments();
-    };
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadPosts, loadCategories, loadComments]);
+  useAssistantChanges(() => Promise.all([loadPosts(), loadCategories(), loadComments()]));
 
   return {
     categories, posts, postsPg, postsError, commentsError, commentData,

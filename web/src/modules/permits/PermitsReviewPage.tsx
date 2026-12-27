@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useAssistantChanges } from '../../core/assistantChanges.js';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlItemId } from '../../core/useUrlTab.js';
@@ -82,11 +83,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
     loadAll();
   }, [loadAll]);
 
-  useEffect(() => {
-    const onAiAction = () => loadAll();
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadAll]);
+  useAssistantChanges(loadAll);
 
   useEffect(() => {
     if (showParcels) loadParcels(parcelQuery).catch((e) => showToast(e.message, 'error'));

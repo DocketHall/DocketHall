@@ -18,6 +18,7 @@
 /* The pending action items, held once for the page and the header, so that both always show the same ones. */
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { onAssistantChanges } from './assistantChanges.js';
 import { api, readableDates } from './api.js';
 import type { ActionItem, Failure } from './componentTypes.js';
 import { announce } from './announce.js';
@@ -61,6 +62,8 @@ async function refresh() {
   }
 }
 
+let stopListening = () => {};
+
 /** Keep the items up to date while a component shows them. The last one to go clears them for the next person. */
 function watch() {
   watchers += 1;
@@ -68,14 +71,14 @@ function watch() {
   if (watchers === 1) {
     timer = setInterval(refresh, POLL_MS);
     window.addEventListener('focus', refresh);
-    window.addEventListener('dockethall:ai-action', refresh);
+    stopListening = onAssistantChanges(refresh);
   }
   return () => {
     watchers -= 1;
     if (watchers) return;
     clearInterval(timer);
     window.removeEventListener('focus', refresh);
-    window.removeEventListener('dockethall:ai-action', refresh);
+    stopListening();
     latest += 1;
     state = NOTHING;
   };

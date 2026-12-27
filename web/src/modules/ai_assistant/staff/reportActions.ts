@@ -16,6 +16,7 @@
  */
 
 import type { ShowToast } from '../../../core/toast.jsx';
+import { announceAssistantChanges } from '../../../core/assistantChanges.js';
 import type { DoneAction } from '../types.js';
 
 /** Say what the assistant changed, refresh the screens that show it, and open the first of them. */
@@ -25,7 +26,7 @@ export function reportActions(
 ) {
   if (actions.length === 0) return;
   showToast(actions[0].summary, 'ok');
-  window.dispatchEvent(new CustomEvent('dockethall:ai-action', { detail: actions }));
+  announceAssistantChanges(actions);
   if (actions[0].route) {
     onNavigate?.(actions[0].route);
   }

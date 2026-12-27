@@ -91,6 +91,7 @@ A rule is written once, on the server where that is possible, and everything els
 | How a form says that a field must be filled in | `web/src/core/RequiredMark.tsx`, which `core/Field.tsx` puts there with `required` |
 | The tabs above a page's sections | `web/src/core/TabList.tsx` |
 | A list or page that could not be loaded, and trying again | `web/src/core/LoadError.tsx` |
+| Loading a screen again after the assistant changed something | `web/src/core/assistantChanges.ts` |
 
 When you change a rule:
 

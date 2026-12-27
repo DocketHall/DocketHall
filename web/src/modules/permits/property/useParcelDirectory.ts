@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { useAssistantChanges } from '../../../core/assistantChanges.js';
 import { api } from '../../../core/api.js';
 import type { BrandingPayload } from '../../../core/types.js';
 import type { MapParcel, Parcel } from '../detailTypes.js';
@@ -58,11 +59,7 @@ export function useParcelDirectory() {
       .catch(() => {}); // only suggests a region for address lookups, which can be typed
   }, [loadParcels]);
 
-  useEffect(() => {
-    const onAiAction = () => loadParcels();
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadParcels]);
+  useAssistantChanges(loadParcels);
 
   useEffect(() => {
     try {

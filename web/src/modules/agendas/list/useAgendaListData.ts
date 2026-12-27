@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { useAssistantChanges } from '../../../core/assistantChanges.js';
 import { api, toTimeInputValue } from '../../../core/api.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import { dueCount } from '../backlog/dueCount.js';
@@ -98,11 +99,7 @@ export default function useAgendaListData({ backlogOn, proposalsOn, onBadge, set
     loadFirst();
   }, [loadFirst]);
 
-  useEffect(() => {
-    const onAiAction = () => loadAll().catch(() => {}); // a background refresh: what is on screen stays
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadAll]);
+  useAssistantChanges(loadAll);
 
   return {
     agendas, bodies, categories, templates, submissions, dueBacklogCount, loaded, loadErr, setLoadErr,

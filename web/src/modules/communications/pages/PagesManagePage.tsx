@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useAssistantChanges } from '../../../core/assistantChanges.js';
 import LoadError from '../../../core/LoadError.jsx';
 import TabList from '../../../core/TabList.jsx';
 import { api } from '../../../core/api.js';
@@ -96,11 +97,7 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
 
   useEffect(() => { retryLoad(); }, [retryLoad]);
 
-  useEffect(() => {
-    const onAiAction = () => loadAll().catch(() => {}); // a background refresh: what is on screen stays
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadAll]);
+  useAssistantChanges(loadAll);
 
   const openPage = (row: CityPage) => { openedRef.current.page = row; setEditPageId(row.id); setPageForm({ ...row }); window.scrollTo?.({ top: 0, behavior: scrollBehavior() }); };
   useEditAddress('page', {

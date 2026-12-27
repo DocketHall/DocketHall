@@ -15,7 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect } from 'react';
+import { useCallback } from 'react';
+import { useAssistantChanges } from '../../../../core/assistantChanges.js';
 import { api } from '../../../../core/api.js';
 import { usePagination } from '../../../../core/Pagination.jsx';
 import { usePagedList } from '../../../../core/usePagedList.js';
@@ -39,11 +40,7 @@ export function useNoticesList(state: ReturnType<typeof useNoticesState>) {
   const { reload: loadItems } = list;
   const pg = usePagination(items, 25);
 
-  useEffect(() => {
-    const onAiAction = () => loadItems();
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadItems]);
+  useAssistantChanges(loadItems);
 
   return { loadPage, list, pg, items, loadItems };
 }

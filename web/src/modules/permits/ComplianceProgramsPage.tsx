@@ -16,6 +16,7 @@
  */
 
 import { withTold } from '../../core/mailStatus.js';
+import { useAssistantChanges } from '../../core/assistantChanges.js';
 import TabList from '../../core/TabList.jsx';
 import Tag from '../../core/Tag.jsx';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
@@ -100,11 +101,7 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }: C
     return () => { active = false; };
   }, [load]);
 
-  useEffect(() => {
-    const onAiAction = () => load().catch(() => {}); // a background refresh: what is on screen stays
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [load]);
+  useAssistantChanges(load);
 
   const openProgram = (p: ComplianceProgram) => {
     setEditId(p.id);
