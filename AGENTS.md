@@ -24,6 +24,7 @@ The `planted-bugs-in-changes` check makes small mistakes in the lines of `api/ap
 
 - **Backend (`api/app/`):** FastAPI + `psycopg` (PostgreSQL). New modules or database tables must be registered in `api/app/modules/` with `*_BACKUP_TABLES` kept in sync with SQL schemas (validated by `tests/rules/test_database.py`).
 - **Frontend (`web/src/`):** React + Vite. Relative imports and JSX component references are checked by `tests/rules/test_frontend.py`. It is written in TypeScript; see [`docs/TYPESCRIPT.md`](docs/TYPESCRIPT.md).
+- **One owner per rule:** Before writing a check, a format, a confirmation or a status rule, look it up in [`docs/decisions/0004-one-owner-per-rule.md`](docs/decisions/0004-one-owner-per-rule.md). Call the owner; never write a second copy.
 - **AI Assistant (`api/app/ai_assistant/`):** Update/publish actions must use `list_*` / `update_*` tools rather than creating duplicate records.
 - **Python types:** `mypy` checks the files listed under `[tool.mypy]` in `pyproject.toml`. Add to that list; never remove from it.
 - **Help guides (`api/app/help_docs/`):** A change to a screen updates its guide in the same pull request. Bold is only for on-screen names (checked by `tests/rules/test_help_guides.py`).

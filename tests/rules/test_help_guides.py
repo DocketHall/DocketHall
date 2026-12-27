@@ -52,6 +52,8 @@ def _ui_text() -> str:
         if "__tests__" not in path.parts and "test" not in path.parts and not path.name.startswith("HelpDocs")
     ]
     files += (ROOT / "api/app/modules").rglob("*.py")
+    # Shared code words the questions the server asks before it goes on.
+    files += (path for path in (ROOT / "api/app").glob("*.py") if "ask_first(" in path.read_text(encoding="utf-8"))
     text = "\n".join(path.read_text(encoding="utf-8") for path in files)
     return text.replace("&amp;", "&").replace("&rsquo;", "’")
 

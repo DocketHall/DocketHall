@@ -231,3 +231,4 @@ To send a message, add it to the outbox on the same connection as the change tha
 - [Plain SQL](decisions/0001-plain-sql.md)
 - [One web process](decisions/0002-one-web-process.md)
 - [A schema for each city](decisions/0003-schema-per-city.md)
+- [Each rule has one owner](decisions/0004-one-owner-per-rule.md)

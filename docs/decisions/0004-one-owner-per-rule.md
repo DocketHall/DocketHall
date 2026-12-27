@@ -1,0 +1,32 @@
+# 4. Each rule has one owner
+
+## Context
+
+The same rule had been written in several places: what is still owed on a bill, which phone numbers are accepted, who is told when a permit changes. The copies drifted apart, and a bug fixed on one screen stayed on the next.
+
+## Decision
+
+A rule is written once, on the server where that is possible, and everything else calls it. The table says where.
+
+| Rule | Owner |
+| --- | --- |
+| Asking the person before going on, with or without a written reason | `api/app/ask_first.py`; the web app shows the question by itself |
+
+When you change a rule:
+
+1. Change the owner. If there is none, make one and move every copy to it in the same pull request.
+2. Add a check to `tests/rules/` that fails on a new copy.
+3. Test a case on which the copies used to disagree.
+
+### Asking before going on
+
+- **Ask** when an action cannot be undone, sends email, makes something public, moves money, or goes past a check. Do not ask about anything else: people stop reading questions they always answer with yes.
+- **The server asks** whenever the answer depends on facts it holds, such as a balance or a number of subscribers. The screen sends the request as usual. A screen asks by itself (`confirmAction`) only about what it alone knows, such as text not yet saved, or before a plain delete.
+- **The title is the question** and names the record: "Delete permit PRM-12?". The text says what will happen. The button says what is done, never "OK" or "Confirm".
+- **Red** is for what destroys something or cannot be taken back.
+- **Going past a check needs a reason** of at least 8 characters, which is kept in the log with the person's name.
+- Asking is not a permission check. Check first that the person may do it at all.
+
+## Consequences
+
+Some things look alike and are not the same rule. A listed phone number may be 911; a resident's may not. Keep those apart, and say why where they are defined.

@@ -20,7 +20,6 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { sentBodies, serveApi } from '../../../test/api.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
-import { ApiError } from '../../../core/api.js';
 import UtilityAccountsTab from '../UtilityAccountsTab.jsx';
 
 const mockApi = vi.fn();
@@ -28,48 +27,6 @@ const mockToast = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
 vi.mock('../../../core/toast.jsx', () => ({ useToast: () => mockToast }));
 vi.mock('../../../core/BillingManagePage.jsx', () => ({ default: () => null }));
-
-describe('approving applications', () => {
-  const serve = (routes) => serveApi(mockApi, routes, { fallback: [], anyQuery: true });
-  const show = (ui) => render(<><ConfirmDialogHost />{ui}</>);
-
-  beforeEach(() => {
-    mockApi.mockReset();
-    mockToast.mockReset();
-  });
-
-  it('lets staff approve an application when the prior account still owes money', async () => {
-    serve({
-      'GET /api/utilities/accounts': [{ id: 2, account_number: 'APP-2', customer_name: 'Bo', status: 'pending' }],
-      'POST /api/utilities/accounts/2/approve': (_opts, url) => {
-        if (!url.includes('force_close_with_balance=true')) throw new ApiError('The prior active account U-1 has an unpaid balance of $30.00.', 409);
-        return {};
-      },
-    });
-    show(<UtilityAccountsTab />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Approve utility account APP-2' }));
-    const confirm = await screen.findByRole('dialog', { name: 'Close the prior account?' });
-    expect(confirm).toHaveTextContent('$30.00');
-    fireEvent.click(within(confirm).getByRole('button', { name: 'Close it and approve' }));
-    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Approved APP-2', 'ok'));
-  });
-
-  it('asks before closing another customer\'s account', async () => {
-    serve({
-      'GET /api/utilities/accounts': [{ id: 2, account_number: 'APP-2', customer_name: 'Bo', status: 'pending' }],
-      'POST /api/utilities/accounts/2/approve': (_opts, url) => {
-        if (!url.includes('confirm_close_existing=true')) throw new ApiError('Approving this application will close active account U-1 (Ann).', 409);
-        return {};
-      },
-    });
-    show(<UtilityAccountsTab />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Approve utility account APP-2' }));
-    const confirm = await screen.findByRole('dialog', { name: 'Close the prior account?' });
-    expect(confirm).toHaveTextContent('U-1 (Ann)');
-    fireEvent.click(within(confirm).getByRole('button', { name: 'Close it and approve' }));
-    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Approved APP-2', 'ok'));
-  });
-});
 
 describe('accounts and meters', () => {
   beforeEach(() => {

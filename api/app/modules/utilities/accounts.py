@@ -22,6 +22,7 @@ from psycopg import sql
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
+from ...ask_first import ask_first
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
@@ -382,8 +383,6 @@ def apply_for_utility_account(
 def approve_utility_account(
     account_id: int,
     close_existing_at_address: bool = True,
-    force_close_with_balance: bool = False,
-    confirm_close_existing: bool = False,
     user: dict = Depends(require_utilities_staff),
 ):
     """Approve a pending application. Closing another customer's active account at the same meter or address must be confirmed."""
@@ -416,22 +415,14 @@ def approve_utility_account(
             if prior:
                 prior_label = f"{prior['account_number']} ({', '.join(x for x in (prior['customer_name'], prior['service_address'], prior['meter_id'] and f'meter {prior['meter_id']}') if x) or 'no customer name'})"
                 closed_prior_balance = float(prior["previous_balance"] or 0)
-                if closed_prior_balance > 0 and not force_close_with_balance:
-                    raise HTTPException(
-                        status_code=409,
-                        detail=(
-                            f"The prior active account {prior_label} has an unpaid balance of ${closed_prior_balance:,.2f}. "
-                            "Confirm to close it with that balance still owed."
-                        ),
-                    )
-                if not (confirm_close_existing or force_close_with_balance):
-                    raise HTTPException(
-                        status_code=409,
-                        detail=(
-                            f"Approving this application will close active account {prior_label}. "
-                            "If that customer is staying, correct the application's meter ID or service address first."
-                        ),
-                    )
+                owes = [f"It has an unpaid balance of ${closed_prior_balance:,.2f}, which stays owed."] if closed_prior_balance > 0 else []
+                ask_first(
+                    "close_prior_account",
+                    f"Close active account {prior_label}?",
+                    because=[*owes, "If that customer is staying, correct the application's meter ID or service address first."],
+                    button="Close it and approve",
+                    danger=True,
+                )
                 prev_id = prior["id"]
                 carry_read = prior["last_read_value"]
                 carry_date = prior["last_read_date"]

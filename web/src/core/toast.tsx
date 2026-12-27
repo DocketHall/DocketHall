@@ -183,8 +183,10 @@ export function ToastProvider({ children }: { children?: ReactNode }) {
     const onUnhandled = (e: PromiseRejectionEvent) => {
       const err = e.reason;
       const isNetwork = err instanceof TypeError && /fetch|network|load failed/i.test(err.message || '');
-      if (err?.name !== 'ApiError' && !isNetwork) return;
+      const said = err?.name === 'NotConfirmed';  // the person's own answer, so there is nothing to tell them
+      if (err?.name !== 'ApiError' && !isNetwork && !said) return;
       e.preventDefault();
+      if (said) return;
       showToast(isNetwork ? 'Unable to reach the server. Your change was not saved.' : err.message, 'error');
     };
     window.addEventListener('unhandledrejection', onUnhandled);

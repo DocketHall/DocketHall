@@ -21,7 +21,7 @@ export {
   INSPECTOR_DRAFTS_KEY_PREFIX, PERMIT_PREFILL_STORAGE_KEY, clearClientSessionCaches, signOut,
 } from './session.js';
 export {
-  ApiError, api, apiFetch, formatApiError, holdSignInRedirect, setAfterWrite, setReauthHandler,
+  ApiError, NotConfirmed, api, apiFetch, formatApiError, holdSignInRedirect, setAfterWrite, setQuestionHandler, setReauthHandler,
 } from './http.js';
 export {
   categoryBadgeClass, formatDate, formatDateOnly, formatLocalDate, formatSize, formatTime, readableDates,

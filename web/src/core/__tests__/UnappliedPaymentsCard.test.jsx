@@ -18,13 +18,13 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { serveApi } from '../../test/api.js';
+import { serveApi, sentBody } from '../../test/api.js';
 import UnappliedPaymentsCard from '../UnappliedPaymentsCard.jsx';
 
 const mockApi = vi.fn();
 vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
 
-const calls = (path) => mockApi.mock.calls.filter(([p]) => p === path).map(([, o]) => JSON.parse(o.body));
+const calls = (path) => mockApi.mock.calls.filter(([p]) => p === path).map(([, o]) => sentBody(o));
 const serve = (routes) => serveApi(mockApi, routes, { fallback: [], anyQuery: true });
 
 beforeEach(() => {

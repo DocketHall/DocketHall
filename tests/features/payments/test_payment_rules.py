@@ -28,6 +28,7 @@ from app import stripe_api
 from app.db import pool
 from app.modules.citations.bills import bill_fine
 from app import lookup_guard
+from tests.support.questions import agree
 from tests.support.payments import post_bill
 from tests.support.pdf_files import small_pdf
 
@@ -393,7 +394,7 @@ def test_approval_never_closes_another_account_silently(admin_client):
     assert number in refused.json()["detail"] and "Nora Neighbor" in refused.json()["detail"]
     status = "SELECT status FROM utility_accounts WHERE id = %s"
     assert (_sql(status, prior["id"])[0], _sql(status, pending["id"])[0]) == ("active", "pending")
-    _ok(admin_client.post(f"{url}?confirm_close_existing=true"))
+    _ok(agree(admin_client, "POST", url))
     assert (_sql(status, prior["id"])[0], _sql(status, pending["id"])[0]) == ("closed", "active")
 
 

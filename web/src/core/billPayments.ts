@@ -15,8 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { api } from './api.js';
-import type { ApiError } from './api.js';
 import { confirmAction } from './ConfirmDialog.jsx';
 
 export const OPEN_BILL_STATUSES = ['unpaid', 'partial'];
@@ -83,26 +81,4 @@ export function confirmPayment(item: string, amount: string) {
     confirmLabel: 'Continue to payment',
     danger: false,
   });
-}
-
-/**
- * POST a payment, asking first when the server says it is more than the bill needs.
- * Resolves false if staff decide not to record the overpayment, and otherwise what the server answered.
- */
-export async function postPayment<T = unknown>(path: string, payload: object): Promise<T | true | false> {
-  const send = async (extra: object) => ((await api(path, { method: 'POST', body: JSON.stringify({ ...payload, ...extra }) })) ?? true) as T | true;
-  try {
-    return await send({});
-  } catch (caught) {
-    const err = caught as ApiError;  // what api() throws
-    if (err?.status !== 409 || !/more than .* still owed/i.test(err.message || '')) throw err;
-    const ok = await confirmAction({
-      title: 'Record an overpayment?',
-      message: err.message,
-      confirmLabel: 'Record overpayment',
-      danger: false,
-    });
-    if (!ok) return false;
-    return await send({ allow_overpayment: true });
-  }
 }

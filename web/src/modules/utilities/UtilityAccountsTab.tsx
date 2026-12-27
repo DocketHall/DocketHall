@@ -52,21 +52,7 @@ export default function UtilityAccountsTab({ outsideRatesMissing = false }: { ou
   const handleApprove = async (acct: UtilityAccount) => {
     const url = `/api/utilities/accounts/${acct.id}/approve`;
     try {
-      try {
-        await api(url, { method: 'POST' });
-      } catch (err) {
-        const { status, message } = err as Thrown & { status?: number }; // api's ApiError carries the status
-        const unpaid = /unpaid balance/i.test(message || '');
-        if (status !== 409 || !(unpaid || /will close active account/i.test(message || ''))) throw err;
-        const ok = await confirmAction({
-          title: 'Close the prior account?',
-          message,
-          confirmLabel: 'Close it and approve',
-          danger: true,
-        });
-        if (!ok) return;
-        await api(`${url}?${unpaid ? 'force_close_with_balance' : 'confirm_close_existing'}=true`, { method: 'POST' });
-      }
+      await api(url, { method: 'POST' });
       showToast(`Approved ${acct.account_number}`, 'ok');
       await load();
     } catch (err) {

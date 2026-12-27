@@ -29,6 +29,7 @@ from app.crypto import encrypt_secret
 from app.db import pool
 from app.payments import bills as bills_mod
 
+from tests.support.questions import agree
 from tests.support.paths import REPO
 from app.payments.bills import _BILL_COLS
 from tests.support.rows import row
@@ -162,7 +163,7 @@ def test_approving_an_application_explains_the_prior_balance(admin_client):
     refused = admin_client.post(url)
     assert refused.status_code == 409
     assert number in refused.json()["detail"] and "unpaid balance of $30.00" in refused.json()["detail"]
-    assert admin_client.post(f"{url}?force_close_with_balance=true").status_code == 200
+    assert agree(admin_client, "POST", url).status_code == 200
 
 
 def test_utility_account_transfer_and_application_flow(admin_client, applicant_client):
@@ -217,7 +218,7 @@ def test_utility_account_transfer_and_application_flow(admin_client, applicant_c
     app_acct = app_r.json()
     assert app_acct["status"] == "pending"
 
-    appr = admin_client.post(f"/api/utilities/accounts/{app_acct['id']}/approve?confirm_close_existing=true")
+    appr = agree(admin_client, "POST", f"/api/utilities/accounts/{app_acct['id']}/approve")
     assert appr.status_code == 200, appr.text
     assert appr.json()["status"] == "active"
     assert appr.json()["transferred_from_account_id"] == a2["id"]

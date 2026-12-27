@@ -18,7 +18,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { serveApi } from '../../test/api.js';
+import { serveApi, sentBody } from '../../test/api.js';
 import BillingManagePage from '../BillingManagePage.jsx';
 import { ConfirmDialogHost } from '../ConfirmDialog.jsx';
 import { ApiError, todayIso } from '../api.js';
@@ -30,7 +30,7 @@ const BILL = {
   id: 1, bill_type: 'utility', reference_number: 'UTIL-1', amount_due: '$1,100.00', amount_paid: '$40.00',
   payment_status: 'partial', due_date: '2026-12-01', payer_name: 'Pat', dispute_status: '',
 };
-const calls = (path) => mockApi.mock.calls.filter(([p]) => p === path).map(([, o]) => JSON.parse(o.body));
+const calls = (path) => mockApi.mock.calls.filter(([p]) => p === path).map(([, o]) => sentBody(o));
 const more = async (item, bill = 'UTIL-1') => {
   fireEvent.click(await screen.findByRole('button', { name: `More actions for bill ${bill}` }));
   fireEvent.click(screen.getByRole('menuitem', { name: item }));
@@ -48,26 +48,16 @@ beforeEach(() => {
 });
 
 describe('BillingManagePage', () => {
-  it('starts a payment at the remaining balance and asks before an overpayment', async () => {
+  it('starts a payment at the remaining balance', async () => {
     const path = '/api/payments/bills/1/record-payment';
-    serve({
-      '/api/payments/bills': [BILL],
-      [`POST ${path}`]: (o) => {
-        if (!JSON.parse(o.body).allow_overpayment) {
-          throw new ApiError('A payment of $2000.00 is more than the $1060.00 still owed on this bill.', 409);
-        }
-        return {};
-      },
-    });
+    serve({ '/api/payments/bills': [BILL], [`POST ${path}`]: {} });
     renderBilling();
     fireEvent.click(await screen.findByRole('button', { name: 'Record Payment for bill UTIL-1' }));
     const amount = screen.getByLabelText('Payment Amount *');
     expect(amount).toHaveValue('1060.00');
-    fireEvent.change(amount, { target: { value: '2000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Record Payment' }));
-
-    fireEvent.click(within(await dialog('Record an overpayment?')).getByRole('button', { name: 'Record overpayment' }));
-    await waitFor(() => expect(calls(path).map((b) => Boolean(b.allow_overpayment))).toEqual([false, true]));
+    await waitFor(() => expect(calls(path)).toHaveLength(1));
+    expect(calls(path)[0].payment_amount).toBe('1060.00');
   });
 
   it('asks before marking paid or waiving', async () => {

@@ -1,0 +1,98 @@
+/*
+ * Copyright 2026 Ryan Hankins
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as
+ * published by the Free Software Foundation, either version 3 of the
+ * License, or (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+
+import React from 'react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { api } from '../api.js';
+import { ToastProvider } from '../toast.jsx';
+
+const question = (over = {}) => ({
+  key: 'overpayment', seen: 'a1', title: 'Record an overpayment on bill U-1?', because: ['$20.00 is more than the $10.00 still owed.'],
+  button: 'Record overpayment', danger: false, reason: '', min_reason: 8, max_reason: 500, ...over,
+});
+const answer = (status, body) => new Response(JSON.stringify(body), { status });
+const asks = (q) => answer(409, { detail: q.title, question: q });
+const sentAnswers = () => fetch.mock.calls.map(([, init]) => {
+  const header = new Headers(init.headers).get('X-Confirmed');
+  return header && JSON.parse(decodeURIComponent(header));
+});
+const pay = () => api('/api/pay', { method: 'POST', body: { amount: '20' } });
+
+describe('a question from the server', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn());
+    render(<ToastProvider />);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('is shown, and the same request is sent again with the answer', async () => {
+    fetch.mockResolvedValueOnce(asks(question())).mockResolvedValueOnce(answer(200, { ok: true }));
+    const paid = pay();
+    const dialog = await screen.findByRole('dialog', { name: 'Record an overpayment on bill U-1?' });
+    expect(dialog).toHaveTextContent('$20.00 is more than the $10.00 still owed.');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Record overpayment' }));
+    expect(await paid).toEqual({ ok: true });
+    expect(sentAnswers()).toEqual([null, { overpayment: { seen: 'a1', reason: '' } }]);
+    expect(fetch.mock.calls[1][1].body).toBe(fetch.mock.calls[0][1].body);
+  });
+
+  it('sends nothing more when the person decides against it', async () => {
+    fetch.mockResolvedValueOnce(asks(question()));
+    const paid = pay().catch((err) => err);
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(await paid).toMatchObject({ name: 'NotConfirmed', message: 'Cancelled. Nothing was changed.' });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('wants a written reason, and lists everything in the way', async () => {
+    fetch.mockResolvedValueOnce(asks(question({ reason: 'Reason for issuing anyway', because: ['A fee is unpaid.', 'A step is open.'], danger: true })))
+      .mockResolvedValueOnce(answer(200, {}));
+    const paid = pay();
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['A fee is unpaid.', 'A step is open.']);
+    const box = within(dialog).getByLabelText(/Reason for issuing anyway/);
+    const go = within(dialog).getByRole('button', { name: 'Record overpayment' });
+    fireEvent.change(box, { target: { value: 'ok       ' } });
+    fireEvent.click(go);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(box.validationMessage).toBe('Write at least 8 characters.');
+    fireEvent.change(box, { target: { value: ' Café owner’s emergency ' } });
+    fireEvent.click(go);
+    await paid;
+    expect(sentAnswers()[1]).toEqual({ overpayment: { seen: 'a1', reason: 'Café owner’s emergency' } });
+  });
+
+  it('is asked again when it changed, and answers to other questions are kept', async () => {
+    fetch.mockResolvedValueOnce(asks(question()))
+      .mockResolvedValueOnce(asks(question({ key: 'email', seen: 'b1', title: 'Email 5 people?', button: 'Email them' })))
+      .mockResolvedValueOnce(asks(question({ key: 'email', seen: 'b2', title: 'Email 50 people?', button: 'Email them' })))
+      .mockResolvedValueOnce(answer(200, {}));
+    const paid = pay();
+    fireEvent.click(await screen.findByRole('button', { name: 'Record overpayment' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Email 5 people?' })).getByRole('button', { name: 'Email them' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Email 50 people?' })).getByRole('button', { name: 'Email them' }));
+    await paid;
+    expect(sentAnswers()[3]).toEqual({ overpayment: { seen: 'a1', reason: '' }, email: { seen: 'b2', reason: '' } });
+  });
+
+  it('is not needed for an ordinary refusal', async () => {
+    fetch.mockResolvedValueOnce(answer(409, { detail: 'This bill is paid.' }));
+    await expect(pay()).rejects.toThrow('This bill is paid.');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+});

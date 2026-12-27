@@ -14,6 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """Applying for a utility account, and what staff may do with accounts."""
 
+import json
 import pytest
 
 from tests.support.payments import account, clerk, make_account, make_bill, meanwhile, ok, sql
@@ -160,8 +161,10 @@ def test_an_application_decided_at_the_same_moment_is_not_approved_again(admin_c
 def test_approval_sees_a_charge_made_to_the_old_account_at_the_same_moment(admin_client):
     old = make_account(admin_client, meter_id="M-1")
     new = pending(admin_client, meter_id="M-1")
+    asked = approve(admin_client, new).json()["question"]
+    agreed = {"X-Confirmed": json.dumps({asked["key"]: {"seen": asked["seen"]}})}
     res = meanwhile("UPDATE utility_accounts SET previous_balance = 50 WHERE id = %s", (old["id"],),
-                    lambda: approve(admin_client, new, confirm_close_existing=True))
+                    lambda: admin_client.post(f"{ACCOUNTS}/{new['id']}/approve", headers=agreed))
     assert res.status_code == 409 and "$50.00" in res.json()["detail"]
     assert (account(old["id"])["status"], account(new["id"])["status"]) == ("active", "pending")
 

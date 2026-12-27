@@ -15,6 +15,7 @@
 
 """The receipt for a payment that staff record. A card payment made online sends its own."""
 from . import mail
+from .ask_first import ask_first
 from .civic_time import city_today
 from .dates import in_words
 from .money import format_cents
@@ -37,3 +38,14 @@ def email_payment_receipt(conn: Conn, email: str, what: str, cents: int, method:
 
 def bill_name(bill_type: str, reference: str) -> str:
     return f"{'citation' if bill_type == 'citation' else 'bill'} {reference}"
+
+
+def ask_about_overpayment(record: str, paid_cents: int, owed_cents: int) -> None:
+    """Ask before recording more than is owed, for every kind of record that takes payments."""
+    if paid_cents > owed_cents:
+        ask_first(
+            "overpayment",
+            f"Record an overpayment on {record}?",
+            because=f"A payment of {format_cents(paid_cents)} is more than the {format_cents(owed_cents)} still owed.",
+            button="Record overpayment",
+        )

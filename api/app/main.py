@@ -60,6 +60,7 @@ from .auth import (
     roles as auth_roles,
     sessions as auth_sessions,
 )
+from .ask_first import AnswersMiddleware, AskFirst
 from .db import pool
 from .env import settings as env_settings
 from .field_errors import is_unstorable_text
@@ -117,6 +118,7 @@ app = FastAPI(
 )
 # Added first, so it runs inside the tenant and rate-limit middleware below.
 app.add_middleware(body_guard.BodyGuardMiddleware)
+app.add_middleware(AnswersMiddleware)
 
 
 _MAX_ERRORS_SHOWN = 100
@@ -127,6 +129,11 @@ async def refuse_invalid_request(_request: Request, exc: RequestValidationError)
     # Without what was sent: repeating a large body holds up every other request, and JSON cannot hold NaN or Infinity.
     detail = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()[:_MAX_ERRORS_SHOWN]]
     return JSONResponse(status_code=422, content={"detail": detail})
+
+
+@app.exception_handler(AskFirst)
+async def ask_before_going_on(_request: Request, exc: AskFirst):
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail, "question": exc.question})
 
 
 @app.exception_handler(DataError)
