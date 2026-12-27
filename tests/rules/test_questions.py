@@ -70,8 +70,8 @@ def test_a_screen_does_not_repeat_the_question_the_server_asks_before_a_delete()
     assert not found, "ask_to_delete() on the server asks. Remove confirmAction() here."
 
 
-# Questions about something other than money: typed text that would be lost.
-_ASKS_IN_THE_BROWSER = {"core/billing/useCreateBill.ts"}
+# Questions about something other than money: typed text that would be lost, and spots that a buyer gives up.
+_ASKS_IN_THE_BROWSER = {"core/billing/useCreateBill.ts", "modules/spots/useSpotOrderActions.ts"}
 
 
 def test_the_server_asks_every_question_about_money():

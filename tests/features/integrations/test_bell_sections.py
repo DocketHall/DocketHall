@@ -8,7 +8,7 @@ from tests.support.platform import sign_up
 
 # Urgent first, then newest first.
 STAFF = [
-    ("accessibility", "Overdue a11y request", "urgent", "Accessible version of Code book", "Requested from Mo (due 2 Jan 2020) · status: open", "#pdf-accessibility?tab=requests"),
+    ("accessibility", "Overdue a11y request", "urgent", "Accessible version of Code book", "Requested from Mo (due 2 Jan 2020) · status: open", "#pdf-accessibility/requests"),
     ("accessibility", "Web version out of date", "urgent", "Budget", "The PDF changed, so its web version is offline. Review it again and approve it.", "#pdf-accessibility"),
     ("billing", "Payment Not Credited", "urgent", "$12.50 · T-9", "Already paid", "#citations-manage"),
     ("citations", "Citation Contested", "urgent", "T-1 · Parking", "Not mine", "#citations-manage/contests?edit=contest-1"),
@@ -18,6 +18,7 @@ STAFF = [
     ("permits", "As-Built Review", "urgent", "P-4 · 4 A St", "As-Built drawing submitted — awaiting sign-off before closing.", "#permits-review/4"),
     ("notices", "Job Application", "standard", "Clerk wanted", "Submitted by Al.", "#notices-manage?edit=responses-1"),
     ("blog", "Blog Comment", "standard", "Hello", "From Vi: Nice", "#blog-manage/comments"),
+    ("permits", "New Contractor", "standard", "Elm Roofing (L-1)", "Registered online and waiting for approval.", "#contractors?edit=contractor-1"),
     ("forms", "Form Submission", "standard", "Poll", "Submitted by Jo — ready for review.", "#forms-manage/1/submissions"),
     ("calendar", "Program Reg", "standard", "G-1 · Camp", "Kid (confirmed)", "#calendar-manage/programs?edit=roster-1"),
     ("calendar", "Reservation", "standard", "R-1 · Hall (2 Jan 2030)", "Requested by Kim for Party", "#calendar-manage/reservations"),
@@ -27,7 +28,6 @@ STAFF = [
     ("permits", "Routed to You", "standard", "P-4 · 4 A St", "Zoning (Planning) — awaiting your review.", "#permits-review/4"),
     ("permits", "Feedback", "standard", "P-1 · 1 A St", "From @inspector (admin): Looks good.", "#permits-review/1"),
     ("permits", "New Permit", "standard", "P-4 · 4 A St", "Submitted by applicant — ready for intake.", "#permits-review/4"),
-    ("permits", "New Contractor", "standard", "Elm Roofing (L-1)", "Registered online and waiting for approval.", "#contractors?edit=contractor-1"),
 ]
 
 RESIDENT = [

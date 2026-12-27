@@ -94,3 +94,12 @@ def test_an_expired_record_that_is_hidden_does_not_read_as_public(admin_client):
     assert add(is_public=True, auto_unpublish_on_expire=True) is True
     assert add(is_public=True) is False
     assert add(auto_unpublish_on_expire=True) is False
+
+
+@pytest.mark.parametrize("field", ["effective_date", "expiration_date"])
+def test_a_date_that_does_not_exist_is_marked(admin_client, field):
+    made = ok(admin_client.post("/api/records", json={"title": "Lease"}), 201)["id"]
+    for res in (admin_client.post("/api/records", json={"title": "Deed", field: "2025-13-01"}),
+                admin_client.patch(f"/api/records/{made}", json={field: "2025-13-01"})):
+        assert (res.status_code, res.json()["detail"][0]["loc"], res.json()["detail"][0]["msg"]) == (
+            400, ["body", field], "Enter the date as YYYY-MM-DD")

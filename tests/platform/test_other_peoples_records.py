@@ -39,6 +39,8 @@ NOT_RECORDS = {
     "GET /api/integrations/notifications/{module_id}", "PUT /api/integrations/notifications/{module_id}",
     "PATCH /api/modules/admin/{module_id}", "PATCH /api/sla/rules/{rule_key}", "PATCH /api/platform/tenants/{slug}",
 }
+# Answers only about a form that has closed, and the one made here is open: see test_answering_forms.py.
+ONLY_CLOSED = {"GET /api/forms/public/{form_id}/closed"}
 # Whoever has one of these numbers may use it, signed in or not. Guessing them is limited: see test_lookup_limits.py.
 KNOWN_BY_NUMBER = {"order_number", "reference_number", "request_number"}
 # Asked before the other changes, because one of those settles what these need to be still open.
@@ -54,7 +56,7 @@ ANY_SOURCE = {"source_type": "agenda_document", "source_id": 1}
 @pytest.fixture()
 def routes(api_app, monkeypatch):
     monkeypatch.setenv("APP_BASE_URL", "https://city.example.com")
-    return [op for op in operations(api_app, "GET", "POST", "PUT", "PATCH", "DELETE") if op.names and op.name not in NOT_RECORDS]
+    return [op for op in operations(api_app, "GET", "POST", "PUT", "PATCH", "DELETE") if op.names and op.name not in NOT_RECORDS | ONLY_CLOSED]
 
 
 class Request:

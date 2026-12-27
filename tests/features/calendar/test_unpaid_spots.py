@@ -575,7 +575,7 @@ def test_an_unpaid_reservation_opens_from_the_account_and_the_email(api_app, ano
 
 def test_staff_see_that_a_season_without_a_shown_map_is_hidden(admin_client, rack):
     period, _ = rack
-    shown = lambda: next(p for p in ok(admin_client.get(f"{SPOTS}/periods"))["periods"] if p["id"] == period)["has_shown_map"]  # noqa: E731
+    shown = lambda: next(p for p in ok(admin_client.get(f"{SPOTS}/periods")) if p["id"] == period)["has_shown_map"]  # noqa: E731
     assert shown() is True
     sql("UPDATE spot_maps SET is_active = FALSE")
     assert shown() is False

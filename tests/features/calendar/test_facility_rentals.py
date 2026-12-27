@@ -722,9 +722,9 @@ def test_a_holiday_is_still_pointed_out_on_the_day_itself():
 
 
 @pytest.mark.parametrize("field", ["daily_fee", "hourly_fee", "deposit_amount"])
-@pytest.mark.parametrize(("typed", "status"), [("$75.50", 201), ("free", 422), ("1,23", 422)])
+@pytest.mark.parametrize(("typed", "status"), [("$75.50", 201), ("Free", 201), ("$50.00 + $20.00 deposit", 400), ("1,23", 400)])
 def test_a_facility_fee_is_an_amount(admin_client, field, typed, status):
     res = admin_client.post(f"{URL}/facilities", json={"name": "Barn", field: typed})
     assert res.status_code == status, res.text
-    if status == 422:
+    if status == 400:
         assert res.json()["detail"][0]["loc"] == ["body", field]
