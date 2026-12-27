@@ -25,14 +25,16 @@ from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...db import pool
 from ...rows import Conn, Row
+from ...two_editors import NOT_NAMED
 from .sold_permits import refuse_if_sold_by_module
-from .loading import get_permit_or_404
-from .notices import build_payment_context, notify_permit_staff, resolve_applicant_email
+from .loading import check_permit_access, get_permit_or_404
+from .notices import build_payment_context, notify_permit_staff
+from .whose_permit import resolve_applicant_email
 from .fees import permit_payment_received
 from .value_fees import recharge_after_value_change
 from .contractors import next_contractor_link, refuse_expired_insurance
-from .workflow import reopen_on_applicant_resubmission
-from .edits import changed_fields, check_changed_details, describe_form_changes, field_names
+from .status_changes import reopen_on_applicant_resubmission
+from .edits import ask_about_changes, changed_fields, check_changed_details, describe_form_changes, field_names, with_answers
 from . import application_queries as queries
 from .custom_fields import clean_custom_data
 from .models import PermitCreateIn, PermitDraftPatchIn
@@ -65,8 +67,7 @@ def _lock_editable_draft(conn: Conn, permit_id: int, user: dict) -> dict:
     if not locked:
         raise HTTPException(status_code=404, detail="Permit not found")
     cur = get_permit_or_404(conn, permit_id)
-    if not has_permission(user, "permits.manage") and cur.get("applicant_user_id") != user["id"]:
-        raise HTTPException(status_code=403, detail="You can only edit your own draft permits")
+    check_permit_access(cur, user, "You can only edit your own draft permits")
     if cur["status"] not in ("draft", "needs_info"):
         raise HTTPException(status_code=400, detail="Only drafts and applications the city has asked you to change can be edited")
     return cur
@@ -121,7 +122,7 @@ def _write_draft(
     email_changed = next_email is not None and next_email != (cur.get("applicant_email") or "")
 
     next_cid, next_cname, next_clicense = next_contractor_link(conn, body, cur, user)
-    next_custom = clean_custom_data(body.custom_data) if body.custom_data is not None else cur.get("custom_data") or {}
+    next_custom = clean_custom_data(with_answers(cur["custom_data"], body.custom_data) or cur["custom_data"])
     conn.execute(
         "UPDATE permits SET "
         "permit_type_id = %s, permit_use_id = %s, permit_type_name = %s, permit_use_name = %s, "
@@ -205,6 +206,7 @@ def update_draft_permit(
     with pool.connection() as conn, conn.transaction():
         cur = _lock_editable_draft(conn, permit_id, user)
         is_mgr = has_permission(user, "permits.manage")
+        body = ask_about_changes(conn, body, cur, ("permits", cur["permit_number"]) if is_mgr else NOT_NAMED)
         correcting = cur["status"] == "needs_info"
         t_row, u_row = _chosen_type_and_use(conn, body, cur, correcting)
         next_fee = _fee_after_edit(conn, cur, t_row, u_row, correcting)
@@ -214,7 +216,7 @@ def update_draft_permit(
         if "prerequisite_permit_id" in body.model_fields_set:
             if correcting:
                 raise HTTPException(status_code=409, detail="The prerequisite permit cannot be changed after submission. Contact the city to correct it.")
-            change_draft_prerequisite(conn, permit_id, body.prerequisite_permit_id, user, is_mgr)
+            change_draft_prerequisite(conn, permit_id, body.prerequisite_permit_id, user)
         if correcting:
             changed_to = get_permit_or_404(conn, permit_id).get("contractor_id")
             # One already on the application stays: only naming another is checked here.
@@ -242,8 +244,7 @@ def resubmit_corrected_permit(
             raise HTTPException(status_code=404, detail="Permit not found")
         cur = get_permit_or_404(conn, permit_id)
         is_mgr = has_permission(user, "permits.manage")
-        if not is_mgr and cur.get("applicant_user_id") != user["id"]:
-            raise HTTPException(status_code=403, detail="You can only send back your own applications")
+        check_permit_access(cur, user, "You can only send back your own applications")
         if cur["status"] != "needs_info":
             raise HTTPException(status_code=400, detail="The city has not asked for changes to this application")
         t_row = conn.execute(
@@ -255,7 +256,7 @@ def resubmit_corrected_permit(
             require_reply_contact(cur, user)
         if not is_mgr:
             refuse_unchanged_resubmission(conn, cur, user)
-        reopen_on_applicant_resubmission(conn, permit_id, user["username"])
+        reopen_on_applicant_resubmission(conn, cur, user["username"])
         result = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         notify_permit_staff(
             "permits_activity",
@@ -281,26 +282,16 @@ def submit_draft_permit(
             raise HTTPException(status_code=404, detail="Permit not found")
         cur = get_permit_or_404(conn, permit_id)
         is_mgr = has_permission(user, "permits.manage")
-        if not is_mgr and cur.get("applicant_user_id") != user["id"]:
-            raise HTTPException(status_code=403, detail="You can only submit your own draft permits")
+        check_permit_access(cur, user, "You can only submit your own draft permits")
         if cur["status"] != "draft":
             raise HTTPException(status_code=400, detail="Only draft permits can be submitted")
 
         refuse_if_sold_by_module(conn, cur.get("permit_type_id"))
 
-        t_row = conn.execute(
-            "SELECT id, name, kind, required_fields, custom_fields, workflow_template, "
-            "       pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment "
-            "FROM permit_types WHERE id = %s AND is_active = TRUE",
-            (cur.get("permit_type_id"),),
-        ).fetchone()
+        t_row = queries.active_type(conn, cur["permit_type_id"])
         if not t_row:
             raise HTTPException(status_code=400, detail="Selected permit type not found")
-        u_row = conn.execute(
-            "SELECT id, name, fee_amount, upfront_fee_cents, escrow_cents FROM permit_uses "
-            "WHERE id = %s AND permit_type_id = %s AND is_active = TRUE",
-            (cur.get("permit_use_id"), cur.get("permit_type_id")),
-        ).fetchone()
+        u_row = queries.active_use(conn, cur["permit_use_id"], cur["permit_type_id"])
         if not u_row:
             raise HTTPException(status_code=400, detail="Selected permit use not found")
 
@@ -316,7 +307,8 @@ def submit_draft_permit(
             (permit_id,),
         )
         initial_reviewer_emails = finalize_permit_submission(
-            conn, permit_id, t_row, u_row, user, contractor_id=cid, contractor_license=clicense
+            conn, permit_id, t_row, u_row, user,
+            estimated_value=cur["estimated_value"], contractor_id=cid, contractor_license=clicense,
         )
         result = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         applicant_email = resolve_applicant_email(conn, result)

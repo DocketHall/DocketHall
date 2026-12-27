@@ -20,6 +20,7 @@ from ...dates import in_words
 from ...module_parts import AssistantTool
 from ...tool_helpers import rest_action
 from . import handlers
+from ...words import in_sentence
 
 
 def _create_permit_title(a: dict) -> str:
@@ -68,7 +69,7 @@ TOOLS: list[AssistantTool] = [
             "required": ["permit_number", "status"],
         },
         open_in_demo=True,
-        title=lambda a: f"Update permit {a.get('permit_number', '')} status to {str(a.get('status', '')).replace('_', ' ')}",
+        title=lambda a: f"Update permit {a.get('permit_number', '')} status to {in_sentence('permit_status', a.get('status'))}",
         prepare=handlers.check_status_change,
         audience=lambda _a: "The applicant can see the new status and the notes, and may be emailed them.",
     ),
@@ -171,7 +172,7 @@ TOOLS: list[AssistantTool] = [
         },
         features=("inspections",),
         open_in_demo=True,
-        title=lambda a: f"Update inspection #{a.get('inspection_id', '')}" + (f" ({a['result']})" if a.get("result") else ""),
+        title=lambda a: f"Update inspection #{a.get('inspection_id', '')}" + (f" ({in_sentence('inspection_result', a['result'])})" if a.get("result") else ""),
     ),
     AssistantTool(
         name="add_permit_fee",
@@ -215,7 +216,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="push_permit_to_agenda",
         description="Push a permit or variance application onto a meeting agenda for council/board review.",
-        handler=handlers.push_permit_to_agenda_tool,
+        action=rest_action("push_permit_to_agenda", handlers.push_permit_to_agenda_tool),
         permissions=("permits.manage",),
         parameters={
             "type": "OBJECT",

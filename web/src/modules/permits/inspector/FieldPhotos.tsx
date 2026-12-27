@@ -19,6 +19,8 @@ import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { announce } from '../../../core/announce.js';
 import type { ChangeEvent } from 'react';
 import type { FieldPhoto } from './storage.js';
+import FileInput from '../../../core/FileInput.jsx';
+import { counted } from '../../../core/words.js';
 
 export default function FieldPhotos({ busy, handlePhotoCapture, activePhotos, removePhoto }: {
   busy?: boolean; handlePhotoCapture: (e: ChangeEvent<HTMLInputElement>) => void; activePhotos: FieldPhoto[];
@@ -27,17 +29,16 @@ export default function FieldPhotos({ busy, handlePhotoCapture, activePhotos, re
   return (
     <div>
       <h3 className="panel-title">Field Photos (Camera Capture)</h3>
-      <input aria-label="Upload field inspection photos"
-        type="file"
-        accept="image/*"
-        capture="environment"
+      <FileInput aria-label="Upload field inspection photos"
+        kind="permit_document"
+        camera
         multiple
         aria-disabled={busy || undefined}
         onChange={(e) => { if (!busy) handlePhotoCapture(e); }}
       />
       {activePhotos.length > 0 && (
         <div className="muted small-text gap-above-sm">
-          {activePhotos.length} photo(s) on this device waiting to upload:
+          {counted(activePhotos.length, 'photo')} on this device waiting to upload:
           <ul className="list-grid sublist">
             {activePhotos.map((p) => (
               <li key={p.id}>
@@ -47,7 +48,7 @@ export default function FieldPhotos({ busy, handlePhotoCapture, activePhotos, re
                   className="link-btn"
                   aria-label={`Remove photo ${p.name || ''}`}
                   onClick={async () => {
-                    if (await confirmAction({ message: `Remove ${p.name || 'this photo'}? It has not been uploaded.`, confirmLabel: 'Remove', danger: true })) {
+                    if (await confirmAction({ title: `Remove ${p.name || 'this photo'}?`, message: 'It has not been uploaded, so it is lost.', confirmLabel: 'Remove', danger: true })) {
                       await removePhoto(p.id);
                       announce(`${p.name || 'Photo'} removed`);
                     }

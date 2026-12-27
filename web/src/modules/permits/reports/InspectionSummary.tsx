@@ -15,15 +15,18 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import ReportCutShort from './ReportCutShort.jsx';
+import LoadError from '../../../core/LoadError.jsx';
+import StatusBadge from '../../../core/StatusBadge.jsx';
+import CsvLink from '../../../core/CsvLink.jsx';
 import { formatDateOnly } from '../../../core/api.js';
 import DataTable from '../../../core/DataTable.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
-import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 import type { PermitReports } from './usePermitReports.js';
 
 export default function InspectionSummary({ vm }: { vm: PermitReports }) {
-  const { inspectorQs, inspFilter, setInspFilter, inspStatus, setInspStatus, inspStart, setInspStart, inspEnd, setInspEnd, inspLoading, listErrors, loadInspector, inspRows } = vm;
+  const { inspectorQs, inspFilter, setInspFilter, inspStatus, setInspStatus, inspStart, setInspStart, inspEnd, setInspEnd, inspLoading, listErrors, loadInspector, inspRows, inspCut } = vm;
   return (
     <div className="card report-card">
       <div className="between card-heading">
@@ -37,9 +40,7 @@ export default function InspectionSummary({ vm }: { vm: PermitReports }) {
           <a className="btn sm primary" href={`/api/permits/reports/inspector.pdf?${inspectorQs}`} target="_blank" rel="noreferrer">
             Export PDF
           <span className="sr-only"> (opens in new tab)</span></a>
-          <a className="btn sm" href={`/api/permits/reports/inspector.csv?${inspectorQs}`} download="building-inspection-summary.csv">
-            Export CSV
-          </a>
+          <CsvLink className="btn sm" href={`/api/permits/reports/inspector.csv?${inspectorQs}`}>Export CSV</CsvLink>
         </div>
       </div>
       <div className="row report-filters">
@@ -68,9 +69,7 @@ export default function InspectionSummary({ vm }: { vm: PermitReports }) {
       {inspLoading ? (
         <LoadingSkeleton variant="table" label="Loading inspection summary…" />
       ) : listErrors.inspector ? (
-        <div className="error-msg" role="alert">
-          {listErrors.inspector} <button type="button" className="btn sm" onClick={loadInspector}>Try Again</button>
-        </div>
+        <LoadError message={listErrors.inspector} onRetry={loadInspector} />
       ) : !inspRows.length ? (
         <EmptyState>No active permits match the selected inspection filters.</EmptyState>
       ) : (
@@ -91,11 +90,12 @@ export default function InspectionSummary({ vm }: { vm: PermitReports }) {
                   <td>{r.permit_type || '—'}</td>
                   <td>{formatDateOnly(r.issued_date, '—')}</td>
                   <td>{r.pending_inspections || '—'}</td>
-                  <td><span className="badge neutral">{formatStatusLabel(r.as_built_status)}</span></td>
+                  <td><StatusBadge kind="as_built_status" status={r.as_built_status} /></td>
                 </tr>
               ))}
             </tbody>
           </DataTable>
+          {inspCut && <ReportCutShort count={inspRows.length} />}
           {inspRows.length > 25 && (
             <p className="muted truncated-note">
               Showing first 25 of {inspRows.length} rows — use Export PDF or Export CSV for the full list.

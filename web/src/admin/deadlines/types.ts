@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import type { WordKind } from '../../core/words.js';
 /** A deadline rule (api/app/sla.py, `_row_to_rule`). The day counts are text while being typed. */
 export interface SlaRule {
   rule_key: string;
@@ -44,6 +45,7 @@ export interface SlaAlert {
   title: string;
   detail: string;
   status: string;
+  status_kind: WordKind;
   assigned_to: string;
   due_date: string;
   days_remaining: number;

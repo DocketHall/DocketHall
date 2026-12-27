@@ -20,7 +20,7 @@ import re
 from collections.abc import Iterable
 from typing import NamedTuple
 
-from ...payments.schema import normalize_date
+from ...dates import dates_in, iso_date
 from ...rows import Conn
 
 _SERVICE_PERIOD = re.compile(r"From:(.*?)To:(.*)")
@@ -38,7 +38,7 @@ class Usage(NamedTuple):
 
 def _period(start: str | None, end: str | None) -> Period | None:
     """These dates as YYYY-MM-DD. One date alone stands for both."""
-    start, end = normalize_date(start), normalize_date(end)
+    start, end = iso_date(start), iso_date(end)
     return (start or end, end or start) if start or end else None
 
 
@@ -66,8 +66,8 @@ def _usage_of_bill(meta: dict) -> Usage:
         if written:
             period = _period(*written.groups())
         else:
-            starts = [normalize_date(r.get("prev_date")) for r in readings]
-            ends = [normalize_date(r.get("cur_date")) for r in readings]
+            starts = [iso_date(r.get("prev_date")) for r in readings]
+            ends = [iso_date(r.get("cur_date")) for r in readings]
             period = _period(min(starts, default=""), max(ends, default=""))
     except ValueError:
         period = None
@@ -112,3 +112,14 @@ class BilledUsage:
                     f"Not billed again: bill {reference_number} already covers this usage{when}. "
                     "To replace that bill, delete or waive it first."
                 )
+
+
+def service_period(first: str | None, last: str | None) -> str:
+    """The days a statement covers, as they are stored with it. Raises ValueError."""
+    period = _period(first, last)
+    return f"From: {period[0]} To: {period[1]}" if period else ""
+
+
+def statement_description(period: str) -> str:
+    """What a statement is called on the bill, in lists and in emails."""
+    return f"Utility Statement ({dates_in(period)})" if period else "Utility Statement"

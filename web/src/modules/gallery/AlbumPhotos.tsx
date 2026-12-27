@@ -16,6 +16,7 @@
  */
 
 import EmptyState from '../../core/EmptyState.jsx';
+import LoadError from '../../core/LoadError.jsx';
 import Pagination from '../../core/Pagination.jsx';
 import PhotoCard from './PhotoCard.jsx';
 import PhotoEditForm from './PhotoEditForm.jsx';
@@ -49,10 +50,7 @@ export default function AlbumPhotos({ selectedAlbum, selection, photoList, edito
       )}
 
       {photosError ? (
-        <div role="alert" className="error-msg">
-          Photos could not be loaded: {photosError}{' '}
-          <button type="button" className="btn sm" onClick={() => loadPhotos(selectedAlbumId)}>Try Again</button>
-        </div>
+        <LoadError what="Photos" message={photosError} onRetry={() => loadPhotos(selectedAlbumId)} />
       ) : photos.length === 0 ? (
         <EmptyState>No photos in this album yet.</EmptyState>
       ) : (

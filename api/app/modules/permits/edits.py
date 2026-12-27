@@ -22,12 +22,15 @@ import json
 from fastapi import HTTPException, Request
 from psycopg import sql
 
+from ...ask_first import ask_first
 from ...civic_time import city_today
 from ...dates import in_words, parse_optional_date
 from ...field_errors import field_error
-from ...money import money_text, require_fee
+from ...money import format_cents, money_text, require_plain_amount
 from ...phone_numbers import validate_optional_phone
-from .loading import clean_planning_data, get_permit_or_404, link_counter_applications
+from ...told import was_told
+from .activity import log_activity
+from .loading import clean_planning_data, get_permit_or_404
 from .notices import (
     build_payment_context,
     notify_permit_staff,
@@ -35,14 +38,21 @@ from .notices import (
     escrow_notice,
     payment_request_text,
 )
-from .fees import override_assessed_fee
+from .fee_questions import ask_before_waiving_all
+from .fee_routes import save_fee_entry
+from .fees import override_assessed_fee, set_status_without_ledger
+from .credit_notices import tell_applicant_of_credit
 from .value_fees import recharge_after_value_change
 from .contractors import next_contractor_link
+from .reviewers import require_reviewers
 from .status_changes import notify_permit_status_change
 from .custom_fields import clean_custom_data
-from .models import PermitDraftPatchIn, PermitPatchIn, validate_estimate
+from .models import FeeEntryIn, PermitDraftPatchIn, PermitPatchIn, validate_estimate
+from .whose_permit import link_counter_applications
 from .surveys import file_permit_surveys
-from ...rows import Conn
+from ...rows import Conn, returned_row
+from ...two_editors import ask_about
+from ...words import in_sentence
 
 
 def check_changed_details(body: PermitDraftPatchIn | PermitPatchIn, cur: dict) -> None:
@@ -64,14 +74,7 @@ def _expiry_assignment(expires_at: str | None) -> tuple[sql.Composable, tuple]:
     """The extra SET clause and value for a new expiration date, empty when none was sent."""
     if expires_at is None:
         return sql.SQL(""), ()
-    exp_val = expires_at.strip()
-    if exp_val == "":
-        return sql.SQL(", expires_at = NULL"), ()
-    try:
-        date.fromisoformat(exp_val)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Expiration date must be YYYY-MM-DD") from None
-    return sql.SQL(", expires_at = %s"), (exp_val,)
+    return sql.SQL(", expires_at = %s"), (parse_optional_date(expires_at, "Expiration date must be YYYY-MM-DD"),)
 
 
 def without_paid_status(body: PermitPatchIn, cur: dict) -> PermitPatchIn:
@@ -106,30 +109,77 @@ def _check_hearing_dates(conn: Conn, new: dict, old: dict) -> None:
             raise HTTPException(status_code=400, detail=f"{label} has passed. Choose today or a later date.")
 
 
+def _choose_payment_status(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dict, username: str) -> None:
+    """Waived means that nothing is owed, so choosing it waives the rest on the ledger. The ledger says when a fee is paid or unpaid.
+
+    It comes last, so that a fee changed in the same save is waived too.
+    """
+    permit = get_permit_or_404(conn, permit_id)
+    if body.payment_status in (None, permit["payment_status"], cur["payment_status"]):
+        return
+    if body.payment_status == "waived" and (owed := ask_before_waiving_all(conn, permit)):
+        waiver = FeeEntryIn.model_validate({"entry_type": "waiver", "description": "Whole fee waived", "amount_dollars": format_cents(owed)})
+        save_fee_entry(conn, permit_id, waiver, username, may_issue=body.status in (None, cur["status"]))
+        return
+    if any(entry["entry_type"] == "fee" for entry in permit["fee_entries"]):
+        settled_by = "Remove the waiver" if permit["payment_status"] == "waived" else "Record a refund"
+        raise field_error(f"{settled_by} under Fees & Escrow to charge the fee again.", "payment_status")
+    set_status_without_ledger(conn, permit_id, body.payment_status)
+
+
+def ask_about_changes[Sent: (PermitPatchIn, PermitDraftPatchIn)](conn: Conn, body: Sent, cur: dict, logged: tuple[str, str]) -> Sent:
+    """Ask before this save replaces what somebody else wrote in the permit since the form was opened.
+
+    The planning details and the answers to the application form are stored as one value each, and compared one by one.
+    A form marks them as "custom_data.roof", because an answer can have the name of a detail of the permit.
+    Returns what to save: an answer that is a list also has the lines that only the other person changed.
+    """
+    stored, changes = dict(cur), body.model_dump(exclude_none=True, exclude={"custom_data", "planning_data"})
+    for whole, clean in (("custom_data", clean_custom_data), ("planning_data", clean_planning_data)):
+        sent = getattr(body, whole, None)
+        if sent is not None:
+            stored |= {f"{whole}.{name}": value for name, value in (cur[whole] or {}).items()}
+            changes |= {f"{whole}.{name}": value for name, value in clean(sent).items() if name in sent}
+    save = ask_about(conn, stored, changes, logged, row="permits")
+    answers = {
+        whole: sent | {name: save[f"{whole}.{name}"] for name in sent if f"{whole}.{name}" in save}
+        for whole in ("custom_data", "planning_data") if (sent := getattr(body, whole, None)) is not None
+    }
+    return body.model_copy(update=answers)
+
+
+def with_answers(saved: dict | None, sent: dict | None) -> dict | None:
+    """All answers after this save. One that was not sent stays: somebody else may have given it since the form was opened."""
+    return None if sent is None else {**(saved or {}), **sent}
+
+
 def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dict, user: dict) -> None:
     """Write the edited columns. The caller holds the permit's row lock."""
     check_changed_details(body, cur)
-    if body.planning_data is not None:
-        _check_hearing_dates(conn, clean_planning_data(body.planning_data), clean_planning_data(cur["planning_data"]))
+    body = ask_about_changes(conn, body, cur, ("permits", cur["permit_number"]))
+    custom, planning = with_answers(cur["custom_data"], body.custom_data), with_answers(cur["planning_data"], body.planning_data)
+    if planning is not None:
+        _check_hearing_dates(conn, clean_planning_data(planning), clean_planning_data(cur["planning_data"]))
     next_cid, next_cname, next_clicense = next_contractor_link(conn, body, cur, user)
     exp_clause, exp_params = _expiry_assignment(body.expires_at)
+    email_changed = body.applicant_email is not None and body.applicant_email != (cur.get("applicant_email") or "")
     if body.assessment_final_date is not None:
         final_date = parse_optional_date(body.assessment_final_date, "Assessment final date must be YYYY-MM-DD")
         conn.execute("UPDATE permits SET assessment_final_date = %s WHERE id = %s", (final_date, permit_id))
-    # Before the update below, so that a payment status sent with the new fee wins over the recomputed one.
+    if body.assigned_to is not None and body.assigned_to.strip() != cur["assigned_to"]:
+        require_reviewers(conn, *(name.strip() for name in body.assigned_to.split(",")))
     next_fee = body.fee_amount.strip() if body.fee_amount is not None else None
     if next_fee is not None and next_fee != cur["fee_amount"]:
-        require_fee(next_fee, "fee_amount")
+        require_plain_amount(next_fee, "fee_amount")
         if override_assessed_fee(conn, permit_id, cur["status"], next_fee, user["username"]):
             next_fee = None  # the ledger has set the formatted total
         elif cur["payment_status"] == "paid":
             # No payment is recorded, so a new fee is owed.
-            conn.execute("UPDATE permits SET payment_status = 'unpaid' WHERE id = %s", (permit_id,))
+            set_status_without_ledger(conn, permit_id, "unpaid")
     conn.execute(
         sql.SQL(
             "UPDATE permits SET "
             "fee_amount = COALESCE(%s, fee_amount), "
-            "payment_status = COALESCE(%s, payment_status), "
             "review_notes = COALESCE(%s, review_notes), "
             "assigned_to = COALESCE(%s, assigned_to), "
             "applicant_name = COALESCE(%s, applicant_name), "
@@ -155,12 +205,11 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
         ).format(exp_clause),
         (
             next_fee,
-            body.payment_status,
             body.review_notes.strip() if body.review_notes is not None else None,
             body.assigned_to.strip() if body.assigned_to is not None else None,
             body.applicant_name.strip() if body.applicant_name is not None else None,
-            body.applicant_email.strip() if body.applicant_email is not None else None,
-            body.applicant_email is not None and body.applicant_email.strip() != (cur.get("applicant_email") or ""),
+            body.applicant_email,
+            email_changed,
             user["username"],
             body.applicant_phone.strip() if body.applicant_phone is not None else None,
             body.property_address.strip() if body.property_address is not None else None,
@@ -174,23 +223,42 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
             body.project_description.strip() if body.project_description is not None else None,
             body.estimated_value.strip() if body.estimated_value is not None else None,
             body.project_name.strip() if body.project_name is not None else None,
-            json.dumps(clean_custom_data(body.custom_data)) if body.custom_data is not None else None,
-            json.dumps(clean_planning_data(body.planning_data)) if body.planning_data is not None else None,
+            json.dumps(clean_custom_data(custom)) if custom is not None else None,
+            json.dumps(clean_planning_data(planning)) if planning is not None else None,
             user["username"],
             *exp_params,
             permit_id,
         ),
     )
-    if body.applicant_email is not None and body.applicant_email.strip() != (cur.get("applicant_email") or ""):
+    if email_changed:
         link_counter_applications(conn, permit_id=permit_id)
     if body.estimated_value is not None and body.estimated_value.strip() != cur["estimated_value"]:
         recharge_after_value_change(conn, permit_id, user["username"])
+    _choose_payment_status(conn, permit_id, body, cur, user["username"])
+
+
+def _ask_before_confirming(conn: Conn, permit: dict) -> None:
+    """Confirming shows the applicant what the city has on file for the property. No screen takes that back."""
+    surveys = returned_row(conn.execute(
+        "SELECT COUNT(*) FROM property_surveys s JOIN permit_parcels p ON p.id = s.property_id WHERE LOWER(p.parcel_id) = LOWER(%s)",
+        (permit["parcel_id"],),
+    ))[0]
+    ask_first(
+        "permits.confirm_property", f"Confirm the property of permit {permit['permit_number']}?",
+        because=[
+            f"{permit['applicant_name'] or 'The applicant'} can then see every survey of parcel {permit['parcel_id'] or '(none given)'}. On file now: {surveys}.",
+            "Confirm it only for the owner, or for someone who works for the owner. This cannot be undone.",
+        ],
+        button="Confirm Property",
+    )
 
 
 def confirm_parcel(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dict, user: dict) -> list[str]:
     """Record whether the parcel was confirmed, and describe the change."""
     changes: list[str] = []
     if body.parcel_verified is not None and body.parcel_verified != cur["parcel_verified"]:
+        if body.parcel_verified:
+            _ask_before_confirming(conn, cur)
         conn.execute(
             "UPDATE permits SET parcel_verified_by = %s WHERE id = %s",
             (user["username"] if body.parcel_verified else "", permit_id),
@@ -254,11 +322,11 @@ def describe_decision_changes(
 ) -> None:
     """Status, money and assignment changes, for the activity log and the staff email."""
     if body.status is not None and body.status != cur["status"]:
-        changes.append(f"Status -> {body.status}")
-        email_changes.append(f"Status: {body.status.replace('_', ' ')} (was {cur['status'].replace('_', ' ')})")
+        changes.append(f"Status -> {in_sentence('permit_status', body.status)}")
+        email_changes.append(f"Status: {in_sentence('permit_status', body.status)} (was {in_sentence('permit_status', cur['status'])})")
     if saved["payment_status"] != cur["payment_status"]:
-        changes.append(f"Payment -> {saved['payment_status']}")
-        email_changes.append(f"Payment Status: {saved['payment_status'].replace('_', ' ')} (was {cur['payment_status'].replace('_', ' ')})")
+        changes.append(f"Payment -> {in_sentence('payment_status', saved['payment_status'])}")
+        email_changes.append(f"Payment Status: {in_sentence('payment_status', saved['payment_status'])} (was {in_sentence('payment_status', cur['payment_status'])})")
     if body.fee_amount is not None and saved["fee_amount"] != cur["fee_amount"]:
         changes.append(f"Fee -> {money_text(body.fee_amount)}")
         email_changes.append(f"Fee Amount: {money_text(body.fee_amount)}")
@@ -294,15 +362,8 @@ def log_permit_activity(
     changes: list[str], notes_changed: bool,
 ) -> None:
     if changes or notes_changed:
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, %s, %s, %s)",
-            (
-                permit_id,
-                ", ".join(changes) if changes else "Review Updated",
-                user["username"],
-                (body.review_notes or "").strip(),
-            ),
+        log_activity(
+            conn, permit_id, ", ".join(changes) if changes else "Review Updated", user["username"], (body.review_notes or "").strip(),
         )
 
 
@@ -323,13 +384,20 @@ def send_permit_update_notices(
     fee_changed = body.fee_amount is not None and body.fee_amount.strip() != cur["fee_amount"]
     approved = bool(status_change) and next_status == "approved"
     pay_ctx = build_payment_context(conn, result) if fee_changed or approved else {"payable": False}
+    told = ""  # stays empty when nothing here is news to the applicant
+    waived = result["fee_summary"]["waivers_cents"] - cur["fee_summary"]["waivers_cents"] if body.payment_status == "waived" else 0
+    if waived > 0 and not status_change:
+        told = tell_applicant_of_credit(conn, result, "waiver", waived)
     if status_change:
         owed = f"{payment_request_text(result, pay_ctx)}{escrow_notice(result)}".strip() if approved else ""
-        notify_permit_status_change(status_change, payment_text=owed, conn=conn)
+        waiver = f"The city waived {format_cents(waived)} of the fees." if waived > 0 else ""
+        told = notify_permit_status_change(status_change, payment_text=f"{waiver}\n\n{owed}".strip(), conn=conn)
     if fee_changed and not approved and pay_ctx["payable"] and applicant_email:
-        send_permit_payment_request(applicant_email, result, pay_ctx, conn=conn)
+        told = was_told(applicant_email, send_permit_payment_request(applicant_email, result, pay_ctx, conn=conn))
+    if told:
+        result["told"] = told
     if email_changes:
-        action_summary = f"Status: {(body.status or '').replace('_', ' ')}" if status_changed else "Details Updated"
+        action_summary = f"Status: {in_sentence('permit_status', body.status)}" if status_changed else "Details Updated"
         notify_permit_staff(
             "permits_updated",
             result,

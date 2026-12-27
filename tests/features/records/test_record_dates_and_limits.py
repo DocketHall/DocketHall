@@ -18,19 +18,20 @@
 import pytest
 
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 
 @pytest.mark.parametrize("field", ["effective_date", "expiration_date"])
-@pytest.mark.parametrize("value", ["12/01/2025", "2025-13-01", "soon"])
+@pytest.mark.parametrize("value", ["13/01/2025", "2025-13-01", "soon"])
 def test_a_date_that_cannot_be_read_is_refused(admin_client, field, value):
     assert admin_client.post("/api/records", json={"title": "Lease", field: value}).status_code == 400
-    record = ok(admin_client.post("/api/records", json={"title": "Lease", field: "2025-12-01"}), 201)
+    record = ok(agree(admin_client, "POST", "/api/records", json={"title": "Lease", field: "2025-12-01"}), 201)
     assert admin_client.patch(f"/api/records/{record['id']}", json={field: value}).status_code == 400
     assert ok(admin_client.get(f"/api/records/{record['id']}"))[field] == "2025-12-01"
 
 
 def test_a_record_with_an_unreadable_expiry_date_is_hidden(admin_client, anon_client):
-    record = ok(admin_client.post("/api/records", json={
+    record = ok(agree(admin_client, "POST", "/api/records", json={
         "title": "Zebrafish", "is_public": True, "auto_unpublish_on_expire": True, "expiration_date": "2099-01-01"}), 201)["id"]
     file_id = ok(admin_client.post(f"/api/records/{record}/files", files={"file": ("p.txt", b"text", "text/plain")}), 201)["files"][0]["id"]
 
@@ -59,9 +60,9 @@ def test_public_downloads_are_limited_to_thirty_a_minute(anon_client, monkeypatc
 
 def test_a_record_cannot_expire_before_it_takes_effect(admin_client):
     bad = {"title": "Lease", "effective_date": "2027-05-01", "expiration_date": "2027-04-30"}
-    res = admin_client.post("/api/records", json=bad)
+    res = agree(admin_client, "POST", "/api/records", json=bad)
     assert (res.status_code, res.json()["detail"][0]["loc"]) == (400, ["body", "expiration_date"])
-    made = admin_client.post("/api/records", json={**bad, "expiration_date": "2027-05-01"})
+    made = agree(admin_client, "POST", "/api/records", json={**bad, "expiration_date": "2027-05-01"})
     assert made.status_code == 201, made.text
     url = f"/api/records/{made.json()['id']}"
     for change in ({"expiration_date": "2027-04-30"}, {"effective_date": "2027-05-02"}):
@@ -73,7 +74,7 @@ def test_a_record_cannot_expire_before_it_takes_effect(admin_client):
 
 def test_two_records_cannot_have_the_same_number(admin_client):
     def add(number, title="Lease"):
-        return admin_client.post("/api/records", json={"title": title, "doc_number": number})
+        return agree(admin_client, "POST", "/api/records", json={"title": title, "doc_number": number})
 
     first, other = add("C-100"), add("C-101")
     assert (first.status_code, other.status_code) == (201, 201)
@@ -86,10 +87,19 @@ def test_two_records_cannot_have_the_same_number(admin_client):
 
 def test_an_expired_record_that_is_hidden_does_not_read_as_public(admin_client):
     def add(**fields):
-        res = admin_client.post("/api/records", json={"title": "Permit", "expiration_date": "2020-01-01", **fields})
+        res = agree(admin_client, "POST", "/api/records", json={"title": "Permit", "expiration_date": "2020-01-01", **fields})
         assert res.status_code == 201, res.text
         return res.json()["hidden_as_expired"]
 
     assert add(is_public=True, auto_unpublish_on_expire=True) is True
     assert add(is_public=True) is False
     assert add(auto_unpublish_on_expire=True) is False
+
+
+@pytest.mark.parametrize("field", ["effective_date", "expiration_date"])
+def test_a_date_that_does_not_exist_is_marked(admin_client, field):
+    made = ok(admin_client.post("/api/records", json={"title": "Lease"}), 201)["id"]
+    for res in (admin_client.post("/api/records", json={"title": "Deed", field: "2025-13-01"}),
+                admin_client.patch(f"/api/records/{made}", json={field: "2025-13-01"})):
+        assert (res.status_code, res.json()["detail"][0]["loc"], res.json()["detail"][0]["msg"]) == (
+            400, ["body", field], "Enter the date as YYYY-MM-DD")

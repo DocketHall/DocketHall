@@ -22,6 +22,7 @@ Find the message you saw and follow the advice. If it is not listed, note what y
 | Not authenticated, or Your session has ended | [Sign in](sign-in.md) again |
 | Password must be at least N characters | Use a longer password: 12 for staff and council, 8 for residents |
 | Password is too common; choose a stronger password | Choose a less common password |
+| Password cannot be only spaces or one character repeated | Choose a password with different characters |
 | Password must not match username | Choose a different password |
 | New password must differ from current password | Choose a new one |
 | Choose your own password before you continue | Sign in to your workspace and replace the first or temporary password |
@@ -31,6 +32,12 @@ Find the message you saw and follow the advice. If it is not listed, note what y
 | This password reset link has expired or no longer works. | Request a new link |
 | This link is incomplete, was used already or has expired | Ask for the verification email again |
 | Email address is already registered | Sign in, or reset the password |
+
+## Two people, one record
+
+| Message | What to do |
+| --- | --- |
+| This was changed after you opened it. Replace the other text with yours? | Read what the question says about the other text. **Cancel** saves nothing and keeps what you typed on the screen, so you can open the page in a second tab and compare. **Replace It** saves your text over the other one |
 
 ## Permission
 
@@ -49,7 +56,7 @@ Find the message you saw and follow the advice. If it is not listed, note what y
 | --- | --- |
 | Enter a reason for overriding the issuance checks | Fill in why the permit is being issued although something holds it back |
 | Balance due remains unpaid | Record the payment, or check the override option to close |
-| Prerequisite permit(s) must be approved before issuance | Finish the listed permits first |
+| A prerequisite permit must be approved before issuance | Finish the listed permits first |
 | An escrow deposit is required before issuance | Record the deposit under Fees and Escrow |
 | Contractor Compliance Gate failed before issuance | Fix the contractor's license or insurance record |
 | Waiting on approved As-Built drawing | Submit or approve the drawing |
@@ -59,6 +66,7 @@ Find the message you saw and follow the advice. If it is not listed, note what y
 | Message | What to do |
 | --- | --- |
 | This bill was paid online. Record a refund instead of reopening it | Record a refund |
+| This bill was paid on a later statement. Record a refund instead of reopening it | Record a refund on this bill |
 | Refund amount exceeds amount paid | Enter a smaller amount |
 | Only a full refund can also cancel the bill | Refund the full amount, or do not cancel |
 
@@ -66,7 +74,7 @@ Find the message you saw and follow the advice. If it is not listed, note what y
 
 | Message | What to do |
 | --- | --- |
-| Uploaded file exceeds 50 MB limit | Make the file smaller or split it |
+| "The file must be … MB or smaller" | Make the file smaller, or split it. The size that each box takes is written beside it |
 | File is too large | Make the file smaller |
 | Image dimensions exceed maximum allowed size | Reduce the picture's width and height |
 | This PDF is damaged and cannot be opened | Save or export the PDF again, then add the new copy |

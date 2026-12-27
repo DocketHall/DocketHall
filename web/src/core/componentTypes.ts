@@ -19,6 +19,7 @@
  * types.ts.
  */
 
+import type { WordKind } from './words.js';
 import type { ComponentType, Dispatch, FormEvent, Ref, SetStateAction } from 'react';
 import type { Page } from './shell/resolveRoute.js';
 import type { SavedAddress } from './savedAddresses.js';
@@ -52,7 +53,7 @@ export interface AccountUser extends Omit<UserPayload, 'id' | 'email' | 'first_n
 export interface ModuleList {
   id: string;
   label: string;
-  items: { title: string; detail: string; status: string; href: string }[];
+  items: { title: string; detail: string; status: string; status_kind: WordKind; href: string }[];
 }
 
 export interface AccountCardProps {
@@ -109,7 +110,7 @@ export interface ActionItem {
   detail: string;
   badge: string;
   category: string;
-  severity: string;
+  severity: 'urgent' | 'standard';
   route: string;
   /** ISO time, or "" */
   created_at: string;
@@ -159,16 +160,7 @@ export interface ImportError {
   account_number?: string | null;
 }
 
-/** The refusal of an import that changes existing bills, with the code that agrees to exactly these changes. */
-export interface ImportChangesWaiting {
-  confirm: string;
-  changes: { row: number; reference_number: string; changes: { field: string; before: string; after: string }[] }[];
-}
-
 export interface BillTools {
-  importChanges: ImportChangesWaiting | null;
-  confirmImport: () => void;
-  cancelImport: () => void;
   csvRef: Ref<HTMLInputElement>;
   sendImportEmails: boolean;
   setSendImportEmails: (send: boolean) => void;

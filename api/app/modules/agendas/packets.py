@@ -41,13 +41,8 @@ from ... import storage
 from .agenda_pdf import build_agenda_packet_pdf, build_minutes_pdf
 from .agenda_pdf.packet_and_minutes import meeting_title
 from .agenda_pdf.packet_and_minutes import PDF_RENDERER_VERSION, resolve_minutes_base_url
-from .helpers import (
-    is_council_finalized,
-    load_agenda,
-    load_preferences,
-    get_agenda_viewer_user,
-    get_staff_user,
-)
+from .finality import is_council_finalized, named_finalized
+from .helpers import load_agenda, load_preferences, get_agenda_viewer_user, get_staff_user
 from .schema import _SAFE_NAME_RE
 from . import item_documents, member_names, packet_queue, pdf_sizes
 from ...pdf.file_names import named_for
@@ -75,7 +70,8 @@ def _open_file(object_key: str) -> StoredFile:
 
 
 def _is_finalized_agenda(agenda: dict) -> bool:
-    return bool(agenda.get("finalized_at") or str(agenda.get("status") or "").lower().startswith("finalized"))
+    """Whether the public can read it, for a loaded agenda: as `is_council_finalized`."""
+    return bool(agenda.get("finalized_at") or named_finalized(agenda.get("status")))
 
 
 def _agenda_pdf_cache_key(agenda: dict, prefs: dict, kind: str) -> str:

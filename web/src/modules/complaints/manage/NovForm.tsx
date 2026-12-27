@@ -16,6 +16,7 @@
  */
 
 import BusyButton from '../../../core/BusyButton.jsx';
+import RequiredMark from '../../../core/RequiredMark.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { todayIso } from '../../../core/api.js';
 import type { FormEvent } from 'react';
@@ -28,7 +29,7 @@ type CaseBasis = Pick<Complaint, 'ordinance_section' | 'code_section_id' | 'subj
 function missingForNotice(c: CaseBasis): string[] {
   const missing: string[] = [];
   if (!c.ordinance_section?.trim() && !c.code_section_id) missing.push('Ordinance Section');
-  if (!c.subject_property_address?.trim() && !c.subject_person_name?.trim()) missing.push('Property / Location, or Person(s) Involved');
+  if (!c.subject_property_address?.trim() && !c.subject_person_name?.trim()) missing.push('Property / Location, or People Involved');
   return missing;
 }
 
@@ -58,9 +59,12 @@ export default function NovForm({ selected, novForm, setNovForm, onSubmit, busy,
       className="box-error box-pad list-grid"
     >
       <strong>Issue Notice of Violation</strong>
+      <p className="muted small-text flush">
+        This records the notice and makes its PDF. Print and deliver it yourself: the owner is not emailed. Whoever complained is emailed that a notice was issued.
+      </p>
       <div className="field-row">
         <label>
-          <div className="muted small-text">Issuing Official (required)</div>
+          <div className="muted small-text">Issuing Official<RequiredMark /></div>
           <input
             className="input"
             required
@@ -71,7 +75,7 @@ export default function NovForm({ selected, novForm, setNovForm, onSubmit, busy,
           />
         </label>
         <label>
-          <div className="muted small-text">Date of Violation (required)</div>
+          <div className="muted small-text">Date of Violation<RequiredMark /></div>
           <input
             type="date"
             className="input"
@@ -92,7 +96,7 @@ export default function NovForm({ selected, novForm, setNovForm, onSubmit, busy,
           />
         </label>
         <label>
-          <div className="muted small-text">Compliance Deadline (≤ 60 days) (required)</div>
+          <div className="muted small-text">Compliance Deadline (≤ 60 days)<RequiredMark /></div>
           <input
             type="date"
             className="input"
@@ -104,7 +108,7 @@ export default function NovForm({ selected, novForm, setNovForm, onSubmit, busy,
         </label>
       </div>
       <label>
-        <div className="muted small-text">Observed Violation (required)</div>
+        <div className="muted small-text">Observed Violation<RequiredMark /></div>
         <textarea
           className="input"
           rows={3}
@@ -120,7 +124,7 @@ export default function NovForm({ selected, novForm, setNovForm, onSubmit, busy,
         Printed on the notice. Say what the city saw, in your own words. Do not copy the complaint: its words can reveal who complained.
       </p>
       <label>
-        <div className="muted small-text">Required Compliance Action (required)</div>
+        <div className="muted small-text">Required Compliance Action<RequiredMark /></div>
         <textarea
           className="input"
           rows={2}
@@ -131,7 +135,7 @@ export default function NovForm({ selected, novForm, setNovForm, onSubmit, busy,
         />
       </label>
       <BusyButton type="submit" className="btn danger" busy={busy}>
-        {busy ? 'Issuing…' : 'Confirm & Issue Notice of Violation'}
+        {busy ? 'Issuing…' : 'Issue This Notice'}
       </BusyButton>
       <FormError error={error} />
     </form>

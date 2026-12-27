@@ -15,12 +15,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { withTold } from '../../../core/mailStatus.js';
+import RowTextBox from '../../../core/RowTextBox.jsx';
 import React, { useState } from 'react';
 import { api, formatDateOnly } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import InspectionScheduling from './InspectionScheduling.jsx';
 import InspectionChecklist from './InspectionChecklist.jsx';
 import VisitDay from './VisitDay.jsx';
@@ -44,12 +45,16 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
   const inspections = permit.inspections || [];
   const docs = permit.documents || [];
 
-  async function patchInspection(ins: Inspection, body: InspectionChanges) {
+  /** `opened` is what a changed text held when the person began. The result is a menu, which shows what it replaces. */
+  async function patchInspection(ins: Inspection, body: InspectionChanges, opened?: Partial<Inspection>) {
     try {
-      onUpdated(await api<PermitDetail>(`/api/permits/${permit.id}/inspections/${ins.id}`, {
+      const updated = await api<PermitDetail>(`/api/permits/${permit.id}/inspections/${ins.id}`, {
         method: 'PATCH',
         body: JSON.stringify(body),
-      }));
+        opened,
+      });
+      onUpdated(updated);
+      if (updated.told) showToast(withTold(`${ins.inspection_type} saved`, updated), 'ok');
     } catch (err) {
       showToast((err as Error).message, 'error');
     }
@@ -58,10 +63,10 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
   return (
     <div className="card">
       <h2>Inspections &amp; Field Checklists</h2>
-      {isManager && <p id="inspection-autosave-hint" className="muted">Result and checklist status save as soon as you change them, and a date, window or inspector when you leave the box. A visit can be given a result from its date on.</p>}
+      {isManager && <p id="inspection-autosave-hint" className="muted">Result and checklist status save as soon as you change them, and a date, window or inspector when you leave the box. A visit can be given a result from its date on. The applicant is emailed when a result or the day changes.</p>}
       {isManager && (
         <datalist id="permit-inspector-names">
-          {staffUsers.filter((s) => s.can_manage_permits).map((s) => <option key={s.id} value={s.username} />)}
+          {staffUsers.map((s) => <option key={s.id} value={s.username} />)}
         </datalist>
       )}
       <InspectionScheduling permit={permit} isManager={isManager} busy={busy} setBusy={setBusy} onUpdated={onUpdated} />
@@ -94,22 +99,18 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
                     </td>
                     <td>
                       {isManager ? (
-                        <input aria-label={`Inspector of ${ins.inspection_type}`}
-                          key={ins.inspector}
+                        <RowTextBox aria-label={`Inspector of ${ins.inspection_type}`}
                           className="inline-select"
                           list="permit-inspector-names"
                           placeholder="Not assigned"
                           maxLength={1000}
-                          defaultValue={ins.inspector || ''}
+                          saved={ins.inspector}
                           aria-describedby="inspection-autosave-hint"
-                          onBlur={(e) => {
-                            const inspector = e.target.value.trim();
-                            if (inspector !== (ins.inspector || '')) patchInspection(ins, { inspector });
-                          }}
+                          onSave={(inspector) => patchInspection(ins, { inspector })}
                         />
                       ) : (ins.inspector || '—')}
                       {isManager && namesNobody(ins.inspector || '', staffUsers) && (
-                        <div className="text-warn fine-print">No staff account has this name, so the visit is in nobody’s Assigned to Me list.</div>
+                        <div className="text-warn fine-print">Nobody who can manage permits has this name, so the visit is in nobody’s Assigned to Me list.</div>
                       )}
                     </td>
                     <td>
@@ -130,8 +131,9 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
                           className="btn sm danger"
                           aria-label={`Remove inspection ${ins.inspection_type || ins.id}`}
                           onClick={async () => {
-                            if (!(await confirmAction({ message: `Remove the ${ins.inspection_type} inspection and its checklist?`, confirmLabel: 'Remove', danger: true }))) return;
-                            onUpdated(await api<PermitDetail>(`/api/permits/${permit.id}/inspections/${ins.id}`, { method: 'DELETE' }));
+                            const updated = await api<PermitDetail>(`/api/permits/${permit.id}/inspections/${ins.id}`, { method: 'DELETE' });
+                            onUpdated(updated);
+                            showToast(withTold(`${ins.inspection_type} removed`, updated), 'ok');
                           }}
                         >
                           Remove

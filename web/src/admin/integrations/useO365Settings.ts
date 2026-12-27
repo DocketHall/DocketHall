@@ -18,7 +18,6 @@
 import { useCallback, useState } from 'react';
 import type React from 'react';
 import { api } from '../../core/api.js';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import type { SettingsSection } from './useSettingsLoader.js';
 import type { O365Config, StatusLine } from './types.js';
@@ -58,12 +57,6 @@ export function useO365Settings() {
   ), { within: '/app/integrations' });
 
   async function removeO365(reload: (only: SettingsSection[]) => Promise<void>) {
-    if (!(await confirmAction({
-      title: 'Remove Microsoft 365 sign-in?',
-      message: 'Staff will no longer be able to sign in with Microsoft. Anyone without a DocketHall password needs a password reset to get in.',
-      confirmLabel: 'Remove',
-      danger: true,
-    }))) return;
     setO365Busy(true);
     setO365Msg({ text: '', isError: false });
     setO365Error(null);

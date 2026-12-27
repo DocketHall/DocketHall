@@ -40,6 +40,8 @@ from reportlab.pdfgen import canvas
 
 from tests.support.rows import row
 from tests.support.paths import REPO
+from tests.support.questions import agree
+from tests.support.two_editors import opened
 
 
 def _make_bare_pdf(pages: list[str]) -> bytes:
@@ -85,16 +87,16 @@ CHECKLIST = {
 }
 
 def attach(client, notice_id, pdf):
-    res = client.post(
-        f"/api/notices/{notice_id}/attachment",
+    res = agree(
+        client, "POST", f"/api/notices/{notice_id}/attachment",
         files={"file": ("notice.pdf", pdf, "application/pdf")},
-        data={"override_reason": REASON},
+        reason=REASON,
     )
     assert res.status_code == 200, res.text
 
 @pytest.fixture
 def notice(admin_client):
-    res = admin_client.post(
+    res = agree(admin_client, "POST",
         "/api/notices",
         json={"title": "Hearing", "category": "public_notice", "body": "Hearing.", "is_published": True},
     )
@@ -104,7 +106,7 @@ def notice(admin_client):
     yield nid
     with pool.connection() as conn:
         conn.execute("DELETE FROM accessible_html_companions WHERE source_type = 'notice' AND source_id = %s", (nid,))
-    admin_client.delete(f"/api/notices/{nid}")
+    agree(admin_client, "DELETE", f"/api/notices/{nid}")
 
 def companion(nid):
     with pool.connection() as conn:
@@ -117,8 +119,9 @@ def companion(nid):
 def save(client, nid, **extra):
     return client.put(f"/api/pdf/companions/notice/{nid}", json={"title": "Hearing", "html_content": "<p>March 3</p>", **extra})
 
-def approve(client, nid, **extra):
-    return client.post(f"/api/pdf/companions/notice/{nid}/approve", json={**CHECKLIST, **extra})
+def approve(client, nid, read=None, **extra):
+    """`read` is the version that the reviewer has open."""
+    return client.post(f"/api/pdf/companions/notice/{nid}/approve", json={**CHECKLIST, **extra}, headers=opened(read or {}))
 
 REPO_ROOT = REPO
 
@@ -131,7 +134,7 @@ def test_pdf_remediate_and_accessible_html(admin_client):
         "Page two capital projects summary with sufficient selectable text.",
     ])
 
-    res = admin_client.post(
+    res = agree(admin_client, "POST",
         "/api/pdf/remediate",
         data={"title": "Annual Budget 2026", "language": "en-US", "run_ocr": "false"},
         files={"file": ("budget.pdf", raw_pdf, "application/pdf")},
@@ -164,7 +167,7 @@ def test_site_wide_pdf_audit_and_in_place_remediation(admin_client, applicant_cl
     assert applicant_client.get("/api/pdf/audit").status_code == 403
 
     # Create a city notice and attach a bare PDF lacking accessibility metadata
-    notice = admin_client.post(
+    notice = agree(admin_client, "POST",
         "/api/notices",
         json={
             "title": "Public Hearing Water Rates",
@@ -181,12 +184,13 @@ def test_site_wide_pdf_audit_and_in_place_remediation(admin_client, applicant_cl
         f"/api/notices/{nid}/attachment",
         files={"file": ("hearing_notice.pdf", bare, "application/pdf")},
     )
-    assert blocked.status_code == 422, blocked.text
+    assert blocked.status_code == 409, blocked.text
 
-    att = admin_client.post(
+    att = agree(
+        admin_client, "POST",
         f"/api/notices/{nid}/attachment",
         files={"file": ("hearing_notice.pdf", bare, "application/pdf")},
-        data={"override_reason": "Uploading bare PDF for remediation test"},
+        reason="Uploading bare PDF for remediation test",
     )
     assert att.status_code == 200, att.text
 
@@ -196,8 +200,8 @@ def test_site_wide_pdf_audit_and_in_place_remediation(admin_client, applicant_cl
     assert len(items) == 1
     before_score = items[0]["score"]
 
-    rem = admin_client.post(
-        "/api/pdf/audit/remediate",
+    rem = agree(
+        admin_client, "POST", "/api/pdf/audit/remediate",
         json={"source_type": "notice", "source_id": nid, "title": "Public Hearing Water Rates", "run_ocr": False},
     )
     assert rem.status_code == 200, rem.text
@@ -218,7 +222,7 @@ def test_remediation_makes_every_scanned_page_searchable(admin_client):
     assert res.status_code == 200, res.text
     pages = pdf_text(base64.b64decode(res.json()["pdf_base64"]))
     assert "Budget" in pages[0] and "Sidewalk" in pages[1] and "Library" in pages[2]
-    assert any("page(s) 1-3" in a for a in res.json()["actions_taken"])
+    assert any("pages 1-3" in a for a in res.json()["actions_taken"])
 
 
 def test_long_ocr_text_is_shrunk_to_fit_and_never_dropped(monkeypatch):
@@ -233,7 +237,7 @@ def test_ocr_layer_is_not_claimed_when_text_cannot_be_added(monkeypatch):
     monkeypatch.setattr(pdf_remediate, "extract_pdf_document", fake_extract("word " * 200_000))
     _, _, _, actions = pdf_remediate.remediate_pdf_bytes(scanned_pdf("x"))
     assert not any("Added searchable" in a for a in actions)
-    assert any("Page(s) 1 still have no readable text" in a for a in actions)
+    assert any("Page 1 still has no readable text" in a for a in actions)
 
 
 def test_remediation_keeps_the_documents_own_language():
@@ -272,7 +276,7 @@ def test_replacing_a_pdf_retires_its_accessible_version(admin_client, anon_clien
     assert saved.status_code == 200, saved.text
     assert companion(notice)[1] == view["source_sha256"]
     assert companion(notice)[2] != "made/up.pdf"
-    assert approve(admin_client, notice, expected_updated_at=saved.json()["updated_at"]).status_code == 200
+    assert approve(admin_client, notice, saved.json()).status_code == 200
     public = f"/api/pdf/public/companions/notice/{notice}?format=json"
     assert anon_client.get(public).status_code == 200
 
@@ -296,7 +300,7 @@ def test_versions_without_a_hash_go_stale_when_the_pdf_changes(admin_client, not
 def test_approval_covers_only_the_version_that_was_read(admin_client, notice):
     first = save(admin_client, notice).json()
     save(admin_client, notice, html_content="<p>Different text</p>")
-    assert approve(admin_client, notice, expected_updated_at=first["updated_at"]).status_code == 409
+    assert approve(admin_client, notice, first).status_code == 409
     assert companion(notice)[0] == "draft"
 
 
@@ -308,8 +312,8 @@ def test_accessible_version_needs_a_stored_pdf(admin_client):
 def test_audit_pages_reach_every_document(admin_client, notice):
     extra = []
     for _ in range(2):
-        nid = admin_client.post(
-            "/api/notices", json={"title": "Extra", "category": "public_notice", "body": "x", "is_published": True}
+        nid = agree(
+            admin_client, "POST", "/api/notices", json={"title": "Extra", "category": "public_notice", "body": "x", "is_published": True}
         ).json()["id"]
         attach(admin_client, nid, text_pdf("Another notice"))
         extra.append(nid)
@@ -326,7 +330,7 @@ def test_audit_pages_reach_every_document(admin_client, notice):
             assert {notice, *extra} <= seen
     finally:
         for nid in extra:
-            admin_client.delete(f"/api/notices/{nid}")
+            agree(admin_client, "DELETE", f"/api/notices/{nid}")
 
 
 def test_changing_a_request_status_keeps_its_note(admin_client, anon_client):
@@ -563,3 +567,13 @@ def test_no_result_is_emailed_before_a_request_is_finished(admin_client, anon_cl
     req = anon_client.post("/api/pdf/public/remediation-requests", json={"document_title": "Budget", "requester_email": "pat@example.com"}).json()
     res = admin_client.patch(f"/api/pdf/remediation-requests/{req['id']}", json={"status": "in_progress"})
     assert res.status_code == 200 and res.json()["result_emailed"] is False and sent == []
+
+
+@pytest.mark.parametrize(("typed", "status"), [("es", 200), ("en-US", 200), ("hmn", 200), ("english", 422), ("xx", 422), ("en-", 422)])
+def test_the_language_of_a_pdf_is_a_real_one(admin_client, typed, status):
+    """A screen reader takes its pronunciation from it."""
+    res = agree(admin_client, "POST", "/api/pdf/remediate", data={"title": "Budget", "language": typed, "run_ocr": "false"},
+                files={"file": ("budget.pdf", _make_bare_pdf(["Selectable text of the budget."]), "application/pdf")})
+    assert res.status_code == status, res.text
+    if status == 422:
+        assert res.json()["detail"][0]["loc"] == ["body", "language"]

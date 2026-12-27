@@ -20,9 +20,11 @@ import { api } from '../../../core/api.js';
 import { announce } from '../../../core/announce.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
+import { isAgendaFinalized } from '../backlog/agendaRules.js';
 import TransferSelect from './TransferSelect.jsx';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import type { Agenda, AgendaItem, AgendaSummary, UpdateAgenda } from '../types.js';
+import { counted } from '../../../core/words.js';
 
 interface SectionHeaderProps {
   agenda: Agenda;
@@ -48,6 +50,7 @@ export default function SectionHeader({
   secHeaderDropIdx, setSecHeaderDropIdx, setCollapsedSections,
   dragItemRef, dragSectionRef, onAgendaUpdated, onNavigate,
 }: SectionHeaderProps) {
+  const final = isAgendaFinalized(agenda);
   return (
     <div
       className="between"
@@ -84,6 +87,8 @@ export default function SectionHeader({
       }}
     >
       <div className="icon-row">
+        {!final && (
+          <>
         <span
           className="drag-handle"
           aria-hidden="true"
@@ -141,6 +146,8 @@ export default function SectionHeader({
         >
           &darr;
         </BusyButton>
+          </>
+        )}
         <button
           type="button"
           className="btn sm agd-tiny-btn"
@@ -162,7 +169,7 @@ export default function SectionHeader({
           <h2 className="plain-heading">{group.section}</h2>
         </div>
         <span className="muted small-text">
-          ({group.items.length} {group.items.length === 1 ? 'item' : 'items'})
+          ({counted(group.items.length, 'item')})
         </span>
       </div>
 
@@ -171,8 +178,9 @@ export default function SectionHeader({
         className="section-move-select"
         placeholder="Move/Copy Section…"
         ariaLabel={`Move or copy section to another agenda: ${group.section}`}
-        subjectLabel={`section "${group.section}" (${groups.reduce((n, g) => (g.section === group.section ? n + g.items.length : n), 0)} item(s))`}
+        subjectLabel={`section "${group.section}" (${counted(groups.reduce((n, g) => (g.section === group.section ? n + g.items.length : n), 0), 'item')})`}
         onNavigate={onNavigate}
+        copyOnly={final}
         onTransfer={async (targetId, copy) => {
           onAgendaUpdated(await api(`/api/agendas/${agenda.id}/sections/move`, {
             method: 'POST',

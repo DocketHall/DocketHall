@@ -84,10 +84,10 @@ describe('SpotsPublicSection', () => {
 describe('paying later', () => {
   it('is offered without card payments and shows the deadline', async () => {
     sessionStorage.setItem('dockethall_spot_order', 'SPT-2');
-    const later = { ...period, pay_later_days: 7, pay_later_instructions: 'Use the drop box.' };
+    const later = { ...period, pay_later_days: 7, pay_later_instructions: '' };
     const order = {
       status: 'awaiting_payment', order_number: 'SPT-2', total_cents: 4000, pay_by: '2031-03-08', period: later,
-      payment_url: 'https://secure.cpteller.com/terminal/portal/?op=x',
+      payment_url: 'https://secure.cpteller.com/terminal/portal/?op=x', other_ways_to_pay: 'In person or by mail: contact City Hall.',
       bookings: [{ id: 1, map_name: 'Harbor', spot_label: '1' }],
     };
     vi.stubGlobal('fetch', vi.fn((url) => Promise.resolve({
@@ -96,12 +96,21 @@ describe('paying later', () => {
     })));
     render(<SpotsPublicSection stripeEnabled={false} />);
     expect(await screen.findByText(/Pay \$40\.00 by 8 Mar 2031/)).toBeInTheDocument();
-    expect(screen.getByText('Use the drop box.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Or pay another way' }).nextElementSibling).toHaveTextContent('In person or by mail: contact City Hall.');
     expect(screen.getByRole('link', { name: /^Pay \$40\.00 Online/ })).toHaveAttribute('href', order.payment_url);
     expect(screen.getByText(/the amount is \$40\.00 and the reference number is SPT-2\./)).toHaveTextContent('enter your own name and address');
     expect(screen.queryByText(/filled in/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Reserve another spot' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Spot 1 open, North' })).toBeEnabled());
+  });
+
+  it('opens the reservation that a link names, and keeps it for when the buyer comes back from paying', async () => {
+    history.replaceState(null, '', '/reserve/docks?order=SPT-9');
+    const fetched = mockFetch();
+    render(<SpotsPublicSection stripeEnabled={false} />);
+    await waitFor(() => expect(fetched.map(([url]) => url)).toContain('/api/calendar/spots/public/orders/SPT-9'));
+    expect(location.search).toBe('');
+    history.replaceState(null, '', '/');
   });
 });
 
@@ -257,7 +266,7 @@ describe('reserving spots, step by step', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Loading what is on sale');
     expect(await screen.findByRole('alert')).toHaveTextContent('Down for a moment');
     table['GET /public'] = { periods: [season] };
-    press('Try again');
+    press('Try Again');
     expect(await screen.findByRole('button', { name: 'Spot 1 open, North' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -389,6 +398,22 @@ describe('reserving spots, step by step', () => {
   it('goes straight to payment when the application was already sent', async () => {
     await resume({}, heldOrder({ details_complete: true }));
     expect(screen.getByRole('button', { name: 'Pay $80.00 now' })).toBeInTheDocument();
+  });
+
+  it('asks before a reservation that is paid later is cancelled', async () => {
+    sessionStorage.setItem('dockethall_spot_order', 'SPT-9');
+    const { sent } = serve({ 'GET /orders/SPT-9': heldOrder({ status: 'awaiting_payment', pay_by: '2031-05-01' }) });
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<SpotsPublicSection stripeEnabled />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel this reservation' }));
+    await waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
+    expect(ask.mock.calls[0][0]).toContain('Cancel reservation SPT-9?');
+    const cancelled = () => sent.filter(([method]) => method === 'DELETE').length;
+    expect(cancelled()).toBe(0);
+    ask.mockReturnValue(true);
+    press('Cancel this reservation');
+    await waitFor(() => expect(cancelled()).toBe(1));
+    ask.mockRestore();
   });
 
   it('keeps a reservation that could not be released', async () => {

@@ -25,13 +25,13 @@ SECTION = PublicSection("codification", staff=("codification.manage",))
 TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="search_city_code",
-        description="Search the Municipal City Code by keyword(s) or section number. Returns matching sections with their chapter, parent topic, and text. Always check the chapter/parent to ensure a section applies (e.g. don't cite Floodplain § 405 for general zoning unless floodplain is relevant), and cite the exact section_number returned.",
+        description="Search the Municipal City Code by keywords or section number. Returns matching sections with their chapter, parent topic, and text. Always check the chapter/parent to ensure a section applies (e.g. don't cite Floodplain § 405 for general zoning unless floodplain is relevant), and cite the exact section_number returned.",
         handler=handlers.search_city_code_tool,
         permissions=(),
         parameters={
             "type": "OBJECT",
             "properties": {
-                "query": {"type": "STRING", "description": "Keyword(s) or section number (e.g. '605.020', 'dogs', 'fence')"},
+                "query": {"type": "STRING", "description": "Keywords or section number (e.g. '605.020', 'dogs', 'fence')"},
             },
             "required": ["query"],
         },

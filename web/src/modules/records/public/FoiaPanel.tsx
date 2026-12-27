@@ -21,14 +21,15 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
 import FormError from '../../../core/FormError.jsx';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
-import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 import { responseFileTitle } from '../responseFile.js';
 import { NO_REPLY, type useFoiaRequest } from './useFoiaRequest.js';
+import StatusLookup from '../../../core/StatusLookup.jsx';
 import SentConfirmation from '../../../core/SentConfirmation.jsx';
 import type { ChangeEvent } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import { receiptNote } from '../../../core/receiptNote.js';
 import { useLinkedHeading } from '../../../core/useLinkedHeading.js';
+import { EMAIL_LENGTH, PHONE_LENGTH } from '../../../core/contactLimits.js';
 
 type Foia = ReturnType<typeof useFoiaRequest>;
 
@@ -57,10 +58,10 @@ function FoiaRequestForm({ foia, lawName }: { foia: Foia; lawName: string }) {
         </Field>
         <div className="field-row">
           <Field label="Email (optional)">
-            <input id="foia-req-email" name="requester_email" type="email" autoComplete="email" maxLength={254} value={foiaForm.requester_email} onChange={set('requester_email')} />
+            <input id="foia-req-email" name="requester_email" type="email" autoComplete="email" maxLength={EMAIL_LENGTH} value={foiaForm.requester_email} onChange={set('requester_email')} />
           </Field>
           <Field label="Phone (optional)">
-            <input id="foia-req-phone" name="requester_phone" type="tel" autoComplete="tel" maxLength={40} value={foiaForm.requester_phone} onChange={set('requester_phone')} />
+            <input id="foia-req-phone" name="requester_phone" type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} value={foiaForm.requester_phone} onChange={set('requester_phone')} />
           </Field>
         </div>
         <p className="field-hint" id="foia-reply-note">
@@ -91,40 +92,33 @@ function FoiaRequestForm({ foia, lawName }: { foia: Foia; lawName: string }) {
   );
 }
 
-/** Its own form, so that Enter in the number box checks the status. */
-function FoiaStatusLookup({ foia, me }: { foia: Foia; me?: UserPayload | null }) {
-  const { foiaLookupNum, setFoiaLookupNum, foiaLookupRes, foiaLookupErr, foiaLookupBusy, lookUpFoia, linkedNumber } = foia;
+function FoiaStatusLookup({ foia: { lookup, linkedNumber }, me }: { foia: Foia; me?: UserPayload | null }) {
   const heading = useLinkedHeading(linkedNumber);
-  const ready = foiaLookupRes?.fulfillment_filename && (foiaLookupRes.status === 'ready' || foiaLookupRes.status === 'fulfilled');
-
   return (
-    <form className="form-stack divided" onSubmit={lookUpFoia} noValidate>
-      <h2 className="panel-title" ref={heading} tabIndex={-1}>Check on a request</h2>
-      <Field label="Track public records request number" hint="The number you were given, such as PRR-2026-0001-1A2B3C4D5E6F.">
-        <input id="foia-track" name="request_number" autoComplete="off" spellCheck={false} maxLength={64} value={foiaLookupNum} onChange={(e) => setFoiaLookupNum(e.target.value)} />
-      </Field>
-      <FormError error={foiaLookupErr} fields={{ request_number: 'foia-track' }} />
-      <div className="form-actions">
-        <BusyButton type="submit" className="btn" busy={foiaLookupBusy}>{foiaLookupBusy ? 'Checking…' : 'Check Status'}</BusyButton>
-      </div>
-      {foiaLookupRes && (
-        <div className="form-success">
-          <p>
-            <span className="reference">{foiaLookupRes.request_number}</span>: {formatStatusLabel(foiaLookupRes.status)} (Due {formatDateOnly(foiaLookupRes.due_date, '—')})
-          </p>
-          {foiaLookupRes.fee_estimate && <p>Estimated fee: {foiaLookupRes.fee_estimate}</p>}
-          {foiaLookupRes.response_notes && <p className="preserve-lines">The city’s answer: {foiaLookupRes.response_notes}</p>}
-          {ready && (
+    <StatusLookup
+      className="divided"
+      lookup={lookup}
+      heading={<h2 className="panel-title" ref={heading} tabIndex={-1}>Check on a request</h2>}
+      label="Track public records request number"
+      hint="The number you were given, such as PRR-2026-0001-1A2B3C4D5E6F."
+      kind="records_request_status"
+      about={(found) => `Due ${formatDateOnly(found.due_date, '—')}`}
+    >
+      {(found) => (
+        <>
+          {found.fee_estimate && <p>Estimated fee: {found.fee_estimate}</p>}
+          {found.response_notes && <p className="preserve-lines">The city’s answer: {found.response_notes}</p>}
+          {found.fulfillment_filename && (found.status === 'ready' || found.status === 'fulfilled') && (
             <p>
-              <a href={`/api/records/requests/public-download/${encodeURIComponent(foiaLookupRes.request_number)}`} target="_blank" rel="noreferrer">
-                Download {foiaLookupRes.fulfillment_filename}<span className="sr-only"> (opens in new tab)</span>
+              <a href={`/api/records/requests/public-download/${encodeURIComponent(found.request_number)}`} target="_blank" rel="noreferrer">
+                Download {found.fulfillment_filename}<span className="sr-only"> (opens in new tab)</span>
               </a>{' '}
-              <RequestAccessibleVersionButton documentTitle={responseFileTitle(foiaLookupRes)} documentUrl="/records" me={me} />
+              <RequestAccessibleVersionButton documentTitle={responseFileTitle(found)} documentUrl="/records" me={me} />
             </p>
           )}
-        </div>
+        </>
       )}
-    </form>
+    </StatusLookup>
   );
 }
 

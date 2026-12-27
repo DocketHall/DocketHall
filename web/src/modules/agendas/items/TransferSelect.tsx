@@ -16,8 +16,8 @@
  */
 
 import React, { useState } from 'react';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { formatDateOnly } from '../../../core/api.js';
+import SelectThenApply from '../../../core/SelectThenApply.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import type { AgendaSummary } from '../types.js';
 
@@ -27,53 +27,49 @@ interface TransferSelectProps {
   placeholder: string;
   ariaLabel: string;
   subjectLabel: string;
+  /** What is on a finalized agenda stays on it. */
+  copyOnly?: boolean;
   onTransfer: (targetId: number, copy: boolean) => Promise<void>;
   onNavigate: (hash: string) => void;
 }
 
-export default function TransferSelect({ otherAgendas, className, placeholder, ariaLabel, subjectLabel, onTransfer, onNavigate }: TransferSelectProps) {
+/** Moves or copies an item or section to another agenda, once its button is pressed. */
+export default function TransferSelect({ otherAgendas, className, placeholder, ariaLabel, subjectLabel, copyOnly = false, onTransfer, onNavigate }: TransferSelectProps) {
   const showToast = useToast();
   const [busy, setBusy] = useState(false);
   if (!otherAgendas.length) return null;
 
+  const transfer = async (picked: string) => {
+    if (busy) return;
+    const [mode, idStr] = picked.split(':');
+    const copy = mode === 'copy';
+    const target = otherAgendas.find((a) => a.id === Number(idStr));
+    setBusy(true);
+    try {
+      await onTransfer(Number(idStr), copy);
+      showToast(
+        `${copy ? 'Copied' : 'Moved'} ${subjectLabel} to "${target?.title}"`,
+        'ok',
+        { label: 'Open', onClick: () => onNavigate(`#agendas/${idStr}`) },
+      );
+    } catch (err) {
+      // What a failed request or upload throws is an Error.
+      showToast((err as Error).message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
-    <select
+    <SelectThenApply
       className={`btn sm ${className} fit-width`}
-      aria-label={ariaLabel}
+      label={ariaLabel}
+      action={copyOnly ? 'Copy' : 'Move or Copy'}
       aria-disabled={busy || undefined}
-      defaultValue=""
-      onChange={async (e) => {
-        const raw = e.target.value;
-        if (busy) { e.target.value = ''; return; }
-        if (!raw) return;
-        const [mode, idStr] = raw.split(':');
-        const targetId = Number(idStr);
-        const targetTitle = e.target.options[e.target.selectedIndex].textContent;
-        const verb = mode === 'copy' ? 'Copy' : 'Move';
-        if (!(await confirmAction(`${verb} ${subjectLabel} to "${targetTitle}"?`))) {
-          e.target.value = '';
-          return;
-        }
-        const select = e.target;
-        setBusy(true);
-        try {
-          await onTransfer(targetId, mode === 'copy');
-          showToast(
-            `${mode === 'copy' ? 'Copied' : 'Moved'} ${subjectLabel} to "${targetTitle}"`,
-            'ok',
-            { label: 'Open', onClick: () => onNavigate(`#agendas/${targetId}`) },
-          );
-        } catch (err) {
-          // What a failed request or upload throws is an Error.
-          showToast((err as Error).message, 'error');
-        } finally {
-          select.value = '';
-          setBusy(false);
-        }
-      }}
+      onApply={transfer}
     >
       <option value="">{placeholder}</option>
-      {[['move', 'Move to…'], ['copy', 'Copy to…']].map(([mode, grpLbl]) => (
+      {[['move', 'Move to…'], ['copy', 'Copy to…']].slice(copyOnly ? 1 : 0).map(([mode, grpLbl]) => (
         <optgroup key={mode} label={grpLbl}>
           {otherAgendas.map(oa => (
             <option key={`${mode}-${oa.id}`} value={`${mode}:${oa.id}`}>
@@ -82,6 +78,6 @@ export default function TransferSelect({ otherAgendas, className, placeholder, a
           ))}
         </optgroup>
       ))}
-    </select>
+    </SelectThenApply>
   );
 }

@@ -21,8 +21,9 @@ def sent(monkeypatch, applicant_client):
 
     def capture(to_emails, subject, body, **kwargs):
         mails.append({"to": to_emails, "subject": subject, "body": body})
+        return len(to_emails)
 
-    for mod in ("routes", "notices", "status_changes", "workflow_routes", "inspections", "messages", "renewals"):
+    for mod in ("routes", "notices", "status_changes", "inspections", "messages", "renewals"):
         monkeypatch.setattr(f"app.modules.permits.{mod}.send_direct_email", capture)
     return mails
 
@@ -76,7 +77,7 @@ def test_applicant_corrects_adds_a_document_and_sends_back(admin_client, applica
     permit = _apply(applicant_client, admin_client, project_description="Deck")
     url = f"/api/permits/{permit['id']}"
     assert applicant_client.patch(f"{url}/draft", json={"project_description": "Early"}).status_code == 400
-    _ok(admin_client.patch(url, json={"parcel_verified": True}))
+    _ok(agree(admin_client, "PATCH", url, json={"parcel_verified": True}))
     _ask_for_changes(admin_client, permit)
 
     upload = applicant_client.post(f"{url}/documents", data={"doc_category": "Site Plan"}, files={"file": ("plan.pdf", small_pdf(), "application/pdf")})
@@ -127,15 +128,15 @@ def test_a_denial_keeps_what_was_asked_for(admin_client, applicant_client):
     permit = _apply(applicant_client, admin_client)
     url = f"/api/permits/{permit['id']}"
     _ok(admin_client.patch(url, json={"status": "needs_info", "review_notes": "Please add plans."}))
-    assert _ok(admin_client.patch(url, json={"status": "denied"}))["review_notes"] == "Please add plans."
+    assert _ok(agree(admin_client, "PATCH", url, json={"status": "denied"}))["review_notes"] == "Please add plans."
 
 
 def test_a_denial_says_why(admin_client, applicant_client):
     permit = _apply(applicant_client, admin_client)
     url = f"/api/permits/{permit['id']}"
-    refused = admin_client.patch(url, json={"status": "denied"})
+    refused = agree(admin_client, "PATCH", url, json={"status": "denied"})
     assert refused.status_code in (400, 422) and "reason for the denial" in refused.text, refused.text
-    assert _ok(admin_client.patch(url, json={"status": "denied", "review_notes": "Too close to the lake."}))["status"] == "denied"
+    assert _ok(agree(admin_client, "PATCH", url, json={"status": "denied", "review_notes": "Too close to the lake."}))["status"] == "denied"
 
 
 def _add_photo(client, url):
@@ -263,7 +264,7 @@ def test_payment_alone_does_not_issue_a_permit_with_missing_documents(admin_clie
     sql("UPDATE permit_uses SET requires_plans = TRUE WHERE id = %s", permit["permit_use_id"])
     sent.clear()
     pay = {"entry_type": "payment", "description": "Check", "amount_dollars": 40}
-    paid = _ok(admin_client.post(f"/api/permits/{permit['id']}/fees", json=pay))
+    paid = _ok(agree(admin_client, "POST", f"/api/permits/{permit['id']}/fees", json=pay))
     assert (paid["status"], paid["payment_status"]) == ("submitted", "paid")
     [missing] = paid["missing_documents"]
     assert [missing in e["note"] for e in paid["activity_log"] if e["action"] == "Auto-Issue Held"] == [True]

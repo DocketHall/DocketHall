@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any, ClassVar, NamedTuple, Protocol
 
+from .stand_ins import SYSTEM
 from .rows import Conn, Row
 
 
@@ -191,7 +192,7 @@ class MeetingItems(Offer):
     """Putting something on the agenda of a meeting."""
 
     # Adds the item at the end and returns its ID. Raises an HTTPException when there is no such agenda, when this
-    # person may not change it any more, or when a text is too long.
+    # person may not change it any more, and a ValidationError when a text is too long.
     add: AddToMeeting
 
 
@@ -207,25 +208,22 @@ class BodySeats(Offer):
 class MeetingDefaults(Offer):
     """The usual time and place of meetings, which new agendas start with."""
 
-    # Checks `meeting_time` and `meeting_location` as the settings screen does, and raises an HTTPException when one
-    # is too long. Those left out are not checked.
-    check: Callable[[dict[str, str]], None]
-    # Saves those given.
-    save: Callable[[Conn, dict[str, str]], None]
+    # Saves `meeting_time` and `meeting_location`, or the one given, as the settings screen does, for this person.
+    save: Callable[[dict[str, str], dict], None]
 
 
 class BillFine(Protocol):
     def __call__(
         self, conn: Conn, *, complaint_number: str, property_address: str, ordinance_section: str, fine_cents: int,
-        violator_name: str = "", due_date: str = "", actor_username: str = "system",
-    ) -> None: ...
+        violator_name: str = "", due_date: str = "", actor_username: str = SYSTEM,
+    ) -> list[str]: ...
 
 
 @dataclass(frozen=True)
 class FineBilling(Offer):
     """Billing a fine set on a code case."""
 
-    # Adds the bill, or corrects it when the fine has changed.
+    # Adds the bill, corrects it when the fine has changed, or waives it when the fine is 0 and answers what that does.
     bill: BillFine
 
 
@@ -327,6 +325,18 @@ class RevokePermit(Protocol):
     def __call__(
         self, conn: Conn, permit_id: int | None, *, actor: str, refund_cents: int, method: str, reference: str, source: str
     ) -> None: ...
+
+
+@dataclass(frozen=True)
+class PaidBills(Offer):
+    """Something that goes on once a bill is paid, such as a renewal whose fee is on that bill."""
+
+    from_several: ClassVar[bool] = True
+    # Takes the bill's reference number and who recorded the payment, "stripe" for one made online. It runs in the
+    # payment's transaction for every bill that is paid, and must not ask anything.
+    go_on: Callable[[Conn, str, str], None]
+    # Takes the bill's reference number, and locks what `go_on` changes. Called before the bill is locked.
+    lock: Callable[[Conn, str], None]
 
 
 @dataclass(frozen=True)

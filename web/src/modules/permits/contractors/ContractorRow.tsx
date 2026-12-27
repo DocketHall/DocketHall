@@ -15,9 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { withTold } from '../../../core/mailStatus.js';
+import Tag from '../../../core/Tag.jsx';
 import React, { useState } from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api, formatDateOnly } from '../../../core/api.js';
 import RowActions from '../../../core/RowActions.jsx';
 import ContractorDocs from './ContractorDocs.jsx';
@@ -26,17 +27,15 @@ import type { Contractor } from '../detailTypes.js';
 import type { ContractorPermit, Contractors } from './useContractors.js';
 
 export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractors }) {
-  const { openPermitsId, setOpenPermitsId, permitsByCid, setPermitsByCid, showToast, openContractor, load } = vm;
+  const { openPermitsId, setOpenPermitsId, permitsByCid, setPermitsByCid, showToast, open, reload } = vm;
   const [approving, setApproving] = useState(false);
   const name = c.business_name || c.license_number;
   const approve = async () => {
-    const message = `Approve the registration of ${name}? Check its documents first, and that the person who registered works for this contractor.`;
-    if (!(await confirmAction({ message, confirmLabel: 'Approve' }))) return;
     setApproving(true);
     try {
-      await api(`/api/permits/contractors/${c.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'active' }) });
-      showToast(`${name} approved`, 'ok');
-      await load();
+      const approved = await api<Contractor>(`/api/permits/contractors/${c.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'active' }) });
+      showToast(withTold(`${name} approved`, approved), 'ok');
+      await reload();
     } catch (err) {
       showToast((err as Error).message, 'error');
     } finally {
@@ -54,7 +53,7 @@ export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractor
           </div>
         )}
       </td>
-      <td><span className="badge neutral">{c.license_type}</span></td>
+      <td><Tag>{c.license_type}</Tag></td>
       <td className="small-text">
         <div>License Exp: {formatDateOnly(c.license_expires_at, '—')}</div>
         <div>COI Exp: {formatDateOnly(c.insurance_expires_at, '—')} {c.insurance_carrier ? `(${c.insurance_carrier})` : ''}</div>
@@ -64,17 +63,20 @@ export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractor
       <td>
         {c.status === 'pending' && (
           <div className="cluster-center gap-below-sm">
-            <span className="badge draft">Pending approval</span>
-            <BusyButton type="button" className="btn sm primary" busy={approving} aria-label={`Approve ${name}`} onClick={approve}>
+            <Tag tone="warn">Pending approval</Tag>
+            <BusyButton type="button" className="btn sm primary" busy={approving} aria-label={`Approve ${name}`} aria-describedby={`approve-hint-${c.id}`} onClick={approve}>
               Approve
             </BusyButton>
+            <span id={`approve-hint-${c.id}`} className="muted fine-print">
+              Check the documents first, and that the person who registered works for this contractor. Approving emails the contractor.
+            </span>
           </div>
         )}
         {c.compliant ? (
-          <span className="badge active">{c.expiring_soon ? 'Compliant (Expiring Soon)' : 'Compliant'}</span>
+          <Tag tone="ok">{c.expiring_soon ? 'Compliant (Expiring Soon)' : 'Compliant'}</Tag>
         ) : (
           <div>
-            <span className="badge disabled">Blocked</span>
+            <Tag tone="danger">Blocked</Tag>
             <div className="help-text text-error">
               {c.compliance_issues.join('; ')}
             </div>
@@ -111,7 +113,7 @@ export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractor
             type="button"
             className="btn sm"
             aria-label={`Edit contractor ${c.business_name || c.license_number}`}
-            onClick={() => openContractor(c)}
+            onClick={() => open(c)}
           >
             Edit
           </button>
@@ -120,9 +122,8 @@ export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractor
             className="btn sm danger"
             aria-label={`Delete contractor ${c.business_name || c.license_number}`}
             onClick={async () => {
-              if (!(await confirmAction(`Delete license "${c.license_number}"?`))) return;
               await api(`/api/permits/contractors/${c.id}`, { method: 'DELETE' });
-              await load();
+              await reload();
             }}
           >
             Delete

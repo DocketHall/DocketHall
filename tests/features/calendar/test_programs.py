@@ -25,6 +25,7 @@ import pytest
 
 from tests.support.complaints import audits
 from tests.support.payments import make_reservation, ok, sql
+from tests.support.questions import agree
 
 URL = "/api/calendar/programs"
 
@@ -175,7 +176,7 @@ def test_what_someone_paid_for_is_not_deleted(admin_client, anon_client, path, w
 def test_deleting_a_program_removes_its_unpaid_registrations(admin_client, anon_client):
     program = _staff_program(admin_client)["id"]
     _join(anon_client, program)
-    assert ok(admin_client.delete(f"{URL}/{program}")) == {"deleted": True, "id": program}
+    assert ok(agree(admin_client, "DELETE", f"{URL}/{program}")) == {"deleted": True, "id": program}
     assert sql("SELECT count(*) FROM program_registrations") == (0,)
     _refused(admin_client.delete(f"{URL}/{program}"), 404, "Program not found")
 
@@ -196,11 +197,16 @@ def test_a_new_program_is_tidied_and_given_defaults(admin_client):
         "spots_remaining": 20, "is_full": False}
 
 
+def field(name):
+    """The refusal of a date, beside its field."""
+    return [{"loc": ["body", name], "msg": "Enter the date as YYYY-MM-DD", "type": "value_error"}]
+
+
 @pytest.mark.parametrize(("over", "detail"), [
     ({"start_date": " ", "end_date": "soon"}, "Start date is required"),
-    ({"start_date": "June"}, "Invalid start_date (expected YYYY-MM-DD)"),
-    ({"end_date": "June", "registration_deadline": "May"}, "Invalid end_date (expected YYYY-MM-DD)"),
-    ({"registration_deadline": "May", "fee_amount": "Call us"}, "Invalid registration_deadline (expected YYYY-MM-DD)"),
+    ({"start_date": "June"}, field("start_date")),
+    ({"end_date": "June", "registration_deadline": "May"}, field("end_date")),
+    ({"registration_deadline": "May", "fee_amount": "Call us"}, field("registration_deadline")),
 ])
 def test_a_program_needs_clear_dates(admin_client, over, detail):
     _refused(admin_client.post(URL, json={"title": "Swim", "start_date": "2099-06-01", **over}), 400, detail)
@@ -219,8 +225,7 @@ def test_changing_a_program_keeps_what_was_not_sent(admin_client):
 
 def test_a_change_to_a_program_is_checked(admin_client):
     program = _staff_program(admin_client)["id"]
-    _refused(admin_client.patch(f"{URL}/{program}", json={"title": "  ", "start_date": "June"}), 400, "Program title cannot be empty")
-    _refused(admin_client.patch(f"{URL}/{program}", json={"start_date": "June"}), 400, "Invalid start_date (expected YYYY-MM-DD)")
+    _refused(admin_client.patch(f"{URL}/{program}", json={"start_date": "June"}), 400, field("start_date"))
     _refused(admin_client.patch(f"{URL}/999999", json={"title": "New", "fee_amount": "Call us"}), 404, "Program not found")
 
 
@@ -261,10 +266,10 @@ def test_program_roster_export_audits_and_sets_nosniff(admin_client, anon_client
     assert resp.headers["x-content-type-options"] == "nosniff"
     assert resp.headers["cache-control"] == "private, no-store"
     assert resp.headers["content-disposition"] == 'attachment; filename="Swim_Level_1_roster.csv"'
-    heading, line = csv.reader(io.StringIO(resp.text))
+    heading, line = csv.reader(io.StringIO(resp.content.decode("utf-8-sig")))
     assert heading == ["Registration #", "Participant", "Age", "Guardian", "Email", "Phone",
                        "Emergency Contact", "Status", "Fee", "Payment Status", "Notes", "Registered At"]
-    assert line[:11] == [made["registration_number"], "Child", "8", "'=Parent", "", "555-0100", "", "confirmed", "$0.00", "waived", ""]
+    assert line[:11] == [made["registration_number"], "Child", "8", "'=Parent", "", "555-0100", "", "Confirmed", "$0.00", "Waived", ""]
     assert audits("calendar.program_roster") == [
         ("admin", "calendar.program_roster_export", "recreation_programs", str(program))]
     _refused(admin_client.get(f"{URL}/999999/registrations/export"), 404, "Program not found")

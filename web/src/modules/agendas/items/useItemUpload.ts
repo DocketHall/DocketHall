@@ -17,21 +17,20 @@
 
 import { useRef, useState } from 'react';
 import { useToast } from '../../../core/toast.jsx';
-import { usePdfUpload } from '../../../core/usePdfUpload.js';
+import { nameFailed, sendEach } from '../../../core/sendEach.js';
+import { uploadFile } from '../../../core/uploadFile.js';
 import { warnUploadCheck } from '../../../core/warnPdf.js';
 import { IMAGE_DOC_RE } from './ImageDescription.jsx';
-import type { UserPayload } from '../../../core/types.js';
 import type { Agenda, AgendaItem, UpdateAgenda, UploadCheck } from '../types.js';
 
 interface UploadTarget {
-  me: UserPayload | null;
   agenda: Agenda;
   item: AgendaItem;
   onAgendaUpdated: UpdateAgenda;
 }
 
 /** The attachment form's fields and the upload they (or a file drop) start. */
-export default function useItemUpload({ me, agenda, item, onAgendaUpdated }: UploadTarget) {
+export default function useItemUpload({ agenda, item, onAgendaUpdated }: UploadTarget) {
   const [docTitle, setDocTitle] = useState('');
   const [docErr, setDocErr] = useState<Error | null>(null);
   const [docAlt, setDocAlt] = useState('');
@@ -39,33 +38,24 @@ export default function useItemUpload({ me, agenda, item, onAgendaUpdated }: Upl
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const showToast = useToast();
-  const { uploadFile, overrideDialog } = usePdfUpload(me);
 
   const handleUploadFiles = async (files: File[], explicitTitle = '', altText = '') => {
     if (uploading) return;
     setDocErr(null);
     setUploading(true);
     let latest: Agenda | null = null;
-    const uploaded: File[] = [];
     const checks: [UploadCheck | null | undefined, File][] = [];
-    const failed: string[] = [];
-    for (const f of files) {
+    const failed = await sendEach(files, async (f) => {
       const fields: Record<string, string> = {};
       if (files.length === 1 && explicitTitle) fields.title = explicitTitle;
       if (altText && IMAGE_DOC_RE.test(f.name)) fields.alt_text = altText;
-      try {
-        const { upload_check: check, ...updated } = await uploadFile(`/api/agendas/${agenda.id}/items/${item.id}/documents`, f, fields);
-        latest = updated;
-        checks.push([check, f]);
-        uploaded.push(f);
-      } catch (err) {
-        // What a failed request or upload throws is an Error.
-        failed.push(`"${f.name}": ${(err as Error).message}`);
-      }
-    }
+      const { upload_check: check, ...updated } = await uploadFile(`/api/agendas/${agenda.id}/items/${item.id}/documents`, f, fields);
+      latest = updated;
+      checks.push([check, f]);
+    });
     if (latest) onAgendaUpdated(latest);
     if (failed.length) {
-      setDocErr(new Error(`${uploaded.length ? `Uploaded ${uploaded.length} of ${files.length} files. ` : ''}Not uploaded: ${failed.join('; ')}`));
+      setDocErr(new Error(`${checks.length ? `Uploaded ${checks.length} of ${files.length} files. ` : ''}Not uploaded: ${nameFailed(failed)}`));
     } else {
       setDocTitle('');
       setDocAlt('');
@@ -78,6 +68,6 @@ export default function useItemUpload({ me, agenda, item, onAgendaUpdated }: Upl
 
   return {
     docTitle, setDocTitle, docErr, docAlt, setDocAlt, pickedImage, setPickedImage,
-    uploading, fileInputRef, handleUploadFiles, overrideDialog,
+    uploading, fileInputRef, handleUploadFiles,
   };
 }

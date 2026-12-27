@@ -15,13 +15,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { withTold } from '../../../core/mailStatus.js';
+import RequiredMark from '../../../core/RequiredMark.jsx';
+import Tag from '../../../core/Tag.jsx';
 import React, { useMemo, useState } from 'react';
 import { api, formatDate, readableDates } from '../../../core/api.js';
 import EmptyState from '../../../core/EmptyState.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { useToast } from '../../../core/toast.jsx';
-import { codesInWords } from '../statuses.js';
 import type { ActivityEntry, PermitDetail, PermitMessage } from '../detailTypes.js';
 
 type FeedEntry = { key: string; created_at: string | null } & (
@@ -89,9 +91,9 @@ export default function PermitMessages({ permit, isManager, busy, setBusy, onUpd
                 className="between surface box-pad-sm small-text"
               >
                 <span>
-                  <span className="badge neutral tag">{codesInWords(l.action)}</span>
+                  <Tag className="tag">{l.action}</Tag>
                   <strong>{l.actor || 'system'}</strong>
-                  {l.note && <span className="muted"> — {readableDates(codesInWords(l.note))}</span>}
+                  {l.note && <span className="muted"> — {readableDates(l.note)}</span>}
                 </span>
                 <span className="muted">{formatDate(l.created_at)}</span>
               </div>
@@ -106,7 +108,7 @@ export default function PermitMessages({ permit, isManager, busy, setBusy, onUpd
               <div className="between gap-below-sm">
                 <span>
                   <strong>{m.sender_username}</strong> ({m.sender_role})
-                  {m.is_internal && <span className="badge draft">Internal Staff Note</span>}
+                  {m.is_internal && <Tag tone="warn">Internal Staff Note</Tag>}
                 </span>
                 <span className="muted">{formatDate(m.created_at)}</span>
               </div>
@@ -120,19 +122,13 @@ export default function PermitMessages({ permit, isManager, busy, setBusy, onUpd
         onSubmit={async (e) => {
           e.preventDefault();
           setMessageError(null);
-          if (!msgText.trim()) return;
           setBusy(true);
           try {
             const updated = await api<PermitDetail>(`/api/permits/${permit.id}/messages`, {
               method: 'POST',
               body: JSON.stringify({ body: msgText.trim(), is_internal: isManager && msgInternal }),
             });
-            if (updated.message_emailed !== undefined) {
-              showToast(updated.message_emailed
-                ? 'Message sent and emailed to the applicant'
-                : 'Message saved on the permit, but not emailed: there is no address to use, or email is off. Contact the applicant another way.',
-              updated.message_emailed ? 'ok' : 'error');
-            }
+            showToast(withTold(isManager && msgInternal ? 'Note saved' : 'Message saved on the permit', updated), 'ok');
             setMsgText('');
             setMsgInternal(false);
             onUpdated(updated);
@@ -146,8 +142,8 @@ export default function PermitMessages({ permit, isManager, busy, setBusy, onUpd
         <FormError error={messageError} />
         <div className="field">
           <label className="labelled-field">
-            <span>Write a message (required)</span>
-            <textarea aria-label="Write a message (required)" rows={2} required placeholder="Write a message (required)..." name="body" value={msgText} onChange={(e) => setMsgText(e.target.value)} />
+            <span>Write a message<RequiredMark /></span>
+            <textarea rows={2} required placeholder="Write a message..." name="body" value={msgText} onChange={(e) => setMsgText(e.target.value)} />
           </label>
         </div>
         <div className="between">

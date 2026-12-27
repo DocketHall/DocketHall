@@ -18,6 +18,7 @@
 import React from 'react';
 import type { GalleryPicker } from '../componentTypes.js';
 import ModalDialog from '../ModalDialog.jsx';
+import CloseDialogButton from '../CloseDialogButton.jsx';
 import GalleryGrid from './GalleryGrid.jsx';
 import QuickUploadForm from './QuickUploadForm.jsx';
 import LiveStatus from '../LiveStatus.jsx';
@@ -38,7 +39,7 @@ export default function PhotoPickerDialog({ fieldId, picker, insertImageMarkdown
       <div className="modal-card md">
         <div className="between gap-below">
           <h2 className="card-title">Insert Picture</h2>
-          <button type="button" className="btn sm" onClick={() => setPickerOpen(false)}>Close</button>
+          <CloseDialogButton className="btn sm">Close</CloseDialogButton>
         </div>
 
         {galleryUnavailable ? (

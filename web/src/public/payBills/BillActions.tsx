@@ -17,8 +17,8 @@
 
 import React from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
-import { OPEN_BILL_STATUSES, billPdfLabel } from '../../core/billPayments.js';
-import { buildItemPaymentUrl } from '../../core/paymentUrl.js';
+import { OPEN_BILL_STATUSES, billPdfLabel, remainingCents } from '../../core/billPayments.js';
+import { buildPaymentUrl } from '../../core/paymentUrl.js';
 import type { UserPayload } from '../../core/types.js';
 import type { PublicBill } from './types.js';
 
@@ -55,7 +55,7 @@ export default function BillActions({
             <a
               className="btn sm primary"
               aria-label={`Pay Online for bill ${b.reference_number} (opens in new tab)`}
-              href={buildItemPaymentUrl(externalPaymentUrl, b)}
+              href={buildPaymentUrl(externalPaymentUrl, b.reference_number, remainingCents(b))}
               target="_blank"
               rel="noreferrer"
             >

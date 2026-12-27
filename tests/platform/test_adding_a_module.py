@@ -31,6 +31,7 @@ from tests.support.integrations import audits, staff
 from tests.support.modules import garden_plots_installed
 from tests.support.payments import ok, sql
 from tests.support.platform import another_city
+from tests.support.questions import agree
 
 MODULES = "/api/modules/admin"
 SWITCH = f"{MODULES}/garden_plots"
@@ -229,7 +230,7 @@ def test_without_any_module_nothing_is_late(admin_client, monkeypatch):
     assert ok(admin_client.get("/api/sla/alerts")) == {
         "summary": {"total": 0, "overdue": 0, "warning": 0, "by_rule": {}}, "alerts": [],
     }
-    assert ok(admin_client.post("/api/sla/run-digest"))["sent"] is False
+    assert ok(agree(admin_client, "POST", "/api/sla/run-digest"))["sent"] is False
 
 
 @pytest.mark.usefixtures("garden_plots")

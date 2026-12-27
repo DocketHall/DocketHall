@@ -28,11 +28,12 @@ from ..auth.sessions import current_user, require_permission
 from ..db import pool
 from ..env import constant_time_equal
 from ..lookup_guard import BillGuard
-from ..money import parse_fee_cents
+from ..money import read_cents
 from ..registry import is_module_enabled
 from ..rows import Conn, Row
-from .bill_fields import BILL_AMOUNT_RE, BillType
+from .bill_fields import BillType
 from .bill_kinds import bill_kinds, find_bill_kind, types_in_use
+from .bill_status import late_fee_cents
 from .bill_queries import BILL_COLS
 
 
@@ -100,8 +101,7 @@ def _clean_proof(value: str) -> str:
 def _bill_amounts_cents(row: Row) -> set[int]:
     """Amounts a customer may read off this bill: billed, still owed, and billed before a late fee."""
     due = row["amount_due_cents"] or 0
-    items = row["line_items"] if isinstance(row["line_items"], list) else []
-    late = sum(parse_fee_cents(i.get("amount")) for i in items if isinstance(i, dict) and i.get("label") == "Past-Due Late Fee")
+    late = late_fee_cents(row)
     paid = row["amount_paid_cents"] or 0
     return {c for c in (due, due - late, due - paid) if c > 0}
 
@@ -112,8 +112,10 @@ def _is_billed_to_account(bill_type: str) -> bool:
 
 
 def _matches_bill_amount(row: Row, verify: str) -> bool:
-    v = (verify or "").strip()
-    return bool(BILL_AMOUNT_RE.match(v)) and parse_fee_cents(v) in _bill_amounts_cents(row)
+    try:
+        return read_cents(verify) in _bill_amounts_cents(row)
+    except ValueError:
+        return False
 
 
 def _account_is_in_reference(row: Row) -> bool:

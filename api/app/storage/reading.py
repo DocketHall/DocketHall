@@ -18,22 +18,38 @@ from __future__ import annotations
 
 from fastapi import HTTPException, UploadFile
 
+from ..field_errors import field_error
+from .file_types import UploadKind
 
-async def read_upload_limited(file: UploadFile, max_bytes: int, limit_label: str) -> bytes:
-    chunks: list[bytes] = []
-    total = 0
-    while True:
-        chunk = await file.read(1024 * 1024)
-        if not chunk:
-            break
-        total += len(chunk)
-        if total > max_bytes:
-            raise HTTPException(
-                status_code=413,
-                detail=f"Uploaded file exceeds {limit_label} limit",
-            )
-        chunks.append(chunk)
-    return b"".join(chunks)
+
+def _whole(raw: bytes, kind: UploadKind) -> bytes:
+    if len(raw) > kind.max_bytes:
+        raise field_error(kind.too_large, "file", status_code=413)
+    if not raw:
+        raise field_error("The file is empty", "file")
+    return raw
+
+
+# A browser sends these marks of a file's name as codes, and no others.
+_SENT_AS_CODES = {"%22": '"', "%0D": " ", "%0A": " "}
+
+
+def undo_codes_in_name(file: UploadFile) -> None:
+    """Give the file the name it has on the sender's computer: `plan "A".pdf`, not `plan %22A%22.pdf`."""
+    for code, mark in _SENT_AS_CODES.items():
+        file.filename = (file.filename or "").replace(code, mark)
+
+
+async def read_upload(file: UploadFile, kind: UploadKind) -> bytes:
+    """An uploaded file, refused when it is empty or too large. One byte more than the limit is read to know."""
+    undo_codes_in_name(file)
+    return _whole(await file.read(kind.max_bytes + 1), kind)
+
+
+def read_upload_now(file: UploadFile, kind: UploadKind) -> bytes:
+    """The same, for a route that runs in a thread."""
+    undo_codes_in_name(file)
+    return _whole(file.file.read(kind.max_bytes + 1), kind)
 
 
 DEFAULT_MAX_OBJECT_READ_BYTES = 100 * 1024 * 1024

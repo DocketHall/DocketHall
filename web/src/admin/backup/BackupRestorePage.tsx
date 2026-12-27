@@ -31,6 +31,7 @@ import { useBackupJobs } from './useBackupJobs.js';
 import { useBackupPolicy } from './useBackupPolicy.js';
 import { useReadiness } from './useReadiness.js';
 import type { BackupForm, FormErrors } from './types.js';
+import { isAdministrator } from '../../core/roles.js';
 
 const BACKUP_TABS = ['manual', 'offsite', 'retention', 'storage', 'onboarding'];
 const BACKUP_TABS_ADMIN_ONLY = ['manual', 'onboarding'];
@@ -42,14 +43,14 @@ interface BackupRestorePageProps {
   reminderDays?: number;
   onRefreshBackupBanner?: () => unknown;
   onRestored?: () => unknown;
-  user?: { role?: string; can_manage_infra?: boolean } | null;
+  user?: { permissions?: string[]; can_manage_infra?: boolean } | null;
   initialTab?: string;
 }
 
 export default function BackupRestorePage({ reminderDays, onRefreshBackupBanner, onRestored, user = null, initialTab = '' }: BackupRestorePageProps) {
   // Archives, policies and storage need infrastructure access; the reminder needs an administrator.
   const isManagedLocked = user?.can_manage_infra === false;
-  const isAdmin = !user || user.role === 'admin';
+  const isAdmin = !user || isAdministrator(user);
   let tabs = BACKUP_TABS;
   if (isManagedLocked) tabs = isAdmin ? BACKUP_TABS_ADMIN_ONLY : BACKUP_TABS_STAFF;
   const [tab, setTab] = useUrlTab('preferences-backup', tabs, tabs[0], initialTab);

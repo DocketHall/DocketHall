@@ -16,6 +16,8 @@
  */
 
 import React from 'react';
+import LoadError from '../../core/LoadError.jsx';
+import Tag from '../../core/Tag.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import type { Readiness } from './types.js';
@@ -23,9 +25,10 @@ import type { Readiness } from './types.js';
 interface ReadinessCardProps {
   readiness: Readiness | null;
   readinessErr: string;
+  onRetry: () => unknown;
 }
 
-export default function ReadinessCard({ readiness, readinessErr }: ReadinessCardProps) {
+export default function ReadinessCard({ readiness, readinessErr, onRetry }: ReadinessCardProps) {
   return (
     <div className="card flush">
       <h2>City Launch Readiness Checklist</h2>
@@ -33,7 +36,7 @@ export default function ReadinessCard({ readiness, readinessErr }: ReadinessCard
         Verify core configuration before sharing your public portal with residents.
       </p>
       {readinessErr ? (
-        <p role="alert" className="error-msg">{readinessErr}</p>
+        <LoadError what="The checklist" message={readinessErr} onRetry={onRetry} />
       ) : !readiness ? (
         <LoadingSkeleton variant="table" label="Loading readiness checks…" />
       ) : (
@@ -41,9 +44,9 @@ export default function ReadinessCard({ readiness, readinessErr }: ReadinessCard
           {(readiness.checks || []).map((chk) => (
             <div key={chk.id} className="between panel gap-sm box-pad-sm">
               <div className="icon-row">
-                <span className={`badge ${chk.done ? 'active' : chk.problem ? 'disabled' : 'draft'}`}>
+                <Tag tone={chk.done ? 'ok' : chk.problem ? 'danger' : 'warn'}>
                   {chk.done ? 'Done' : chk.problem ? 'Failing' : 'Pending'}
-                </span>
+                </Tag>
                 <span><strong>{chk.label}</strong>{chk.problem && <><br />{chk.problem}</>}</span>
               </div>
               {!chk.done && safeHttpUrl(chk.route) && (

@@ -16,73 +16,48 @@
 """Assistant tools for modules, branding, users and the audit log."""
 from __future__ import annotations
 
-from psycopg import sql
+from collections import Counter
 
-from ..rows import Conn, Row
-from ..untrusted_text import wrap_untrusted
-from ..tool_call import ToolCall, ToolHandler, ToolResult
-from .. import audit, registry, user_queries
+from .. import audit, registry
+from ..db import pool
+from ..notifications import pending_action_items
 from ..offers import MeetingDefaults
+from ..registry_routes import ModuleToggleIn, change_module
+from ..site_settings.general import update_general_preferences
 from ..site_settings.models import GeneralPreferencesIn
-from ..site_settings.queries import save_preference_columns
-from ..auth import config as auth_config
-from ..module_queries import save_module
-from ..tool_helpers import require_screen_limits
+from ..tool_call import ToolCall, ToolResult
+from ..tool_helpers import text_arg
+from ..untrusted_text import wrap_untrusted
+from ..users import UpdateUserIn, change_account
 
 
-def _toggle_module(call: ToolCall) -> ToolResult:
-    conn, name, args, username = call.conn, call.name, call.args, call.username
-    if auth_config.is_demo_mode():
-        return {"ok": False, "error": "Toggling modules is disabled in demo mode"}, None
-    mid = str(args.get("module_id") or "").strip().lower()
-    valid_modules = {m.id for m in registry.modules_of_city(conn)}
-    if mid not in valid_modules:
-        return {"ok": False, "error": f"Unknown module '{mid}'"}, None
-    en = bool(args.get("enabled", True))
-    save_module(conn, mid, en, {})
-    audit.record_audit(
-        username,
-        "module.enabled" if en else "module.disabled",
-        "modules",
-        mid,
-        f"{'Enabled' if en else 'Disabled'} module '{mid}' via AI assistant",
-        conn=conn,
-    )
+def toggle_module(args: dict, user: dict) -> ToolResult:
+    module_id, enabled = text_arg(args, "module_id").lower(), bool(args.get("enabled", True))
+    change_module(module_id, ModuleToggleIn(enabled=enabled), user)
     return (
-        {"ok": True, "module_id": mid, "enabled": en},
-        {"tool": name, "summary": f"{'Enabled' if en else 'Disabled'} module '{mid}'", "route": "/app/modules"},
+        {"ok": True, "module_id": module_id, "enabled": enabled},
+        {"summary": f"{'Enabled' if enabled else 'Disabled'} module '{module_id}'", "route": "/app/modules"},
     )
 
 
-def _update_branding(call: ToolCall) -> ToolResult:
-    conn, name, args = call.conn, call.name, call.args
-    if auth_config.is_demo_mode():
-        return {"ok": False, "error": "Updating city branding is disabled in demo mode"}, None
-    updates = {
-        col: str(args[col]).strip()
-        for col in ("city_title", "meeting_time", "meeting_location", "footer_text")
-        if args.get(col) is not None and str(args[col]).strip()
-    }
-    if updates:
-        general = {k: v for k, v in updates.items() if k in GeneralPreferencesIn.model_fields}
-        meeting = {k: v for k, v in updates.items() if k not in general}
-        meetings = registry.find_offer(MeetingDefaults, even_if_off=True) if meeting else None
-        if meeting and not meetings:
+def update_branding(args: dict, user: dict) -> ToolResult:
+    general = {k: text_arg(args, k) for k in ("city_title", "footer_text") if text_arg(args, k)}
+    meeting = {k: text_arg(args, k) for k in ("meeting_time", "meeting_location") if text_arg(args, k)}
+    checked = GeneralPreferencesIn.model_validate(general)
+    if meeting:
+        meetings = registry.find_offer(MeetingDefaults, even_if_off=True)
+        if not meetings:
             return {"ok": False, "error": "There are no agendas here to set a meeting time or place for"}, None
-        require_screen_limits(GeneralPreferencesIn, **general)
-        if meetings:
-            meetings.check(meeting)
-        if general:
-            save_preference_columns(conn, general)
-        if meetings:
-            meetings.save(conn, meeting)
+        meetings.save(meeting, user)
+    if general:
+        update_general_preferences(checked, user)
     return (
-        {"ok": True, "updated": list(args.keys())},
-        {"tool": name, "summary": "Updated city branding/preferences", "route": "/app/preferences-general"},
+        {"ok": True, "updated": [*general, *meeting]},
+        {"summary": "Updated city branding/preferences", "route": "/app/preferences-general"},
     )
 
 
-def _list_users(call: ToolCall) -> ToolResult:
+def list_users(call: ToolCall) -> ToolResult:
     conn, args = call.conn, call.args
     lim = max(1, min(int(args.get("limit") or 25), 50))
     rows = conn.execute(
@@ -95,101 +70,44 @@ def _list_users(call: ToolCall) -> ToolResult:
     )
 
 
-def _role_change_refusal(conn: Conn, user: dict, target: Row, new_role: str | None, new_active: bool | None) -> str | None:
-    """Why this change to a locked account row is refused, or None. Locks the active administrators when it matters."""
-    target_id, cur_role = target["id"], target["role"]
-    valid_roles = ("council_member", "admin_staff", "non_admin_staff", "applicant", "read_only")
-    if new_role is not None and new_role not in valid_roles:
-        return f"Invalid role '{new_role}'. Must be one of: {', '.join(valid_roles)}"
-    if target_id == user.get("id") and ((new_role is not None and new_role != cur_role) or new_active is False):
-        return "You cannot change your own role or disable your own account"
-    if cur_role == "admin":
-        if new_role is not None and new_role != "admin":
-            return "Cannot change an administrator's role via the AI assistant"
-        if new_active is False:
-            active_admins = conn.execute(
-                "SELECT id FROM users WHERE role = 'admin' AND is_active = TRUE ORDER BY id FOR UPDATE"
-            ).fetchall()
-            if not any(r["id"] != target_id for r in active_admins):
-                return "Cannot disable the last active administrator"
-    return None
-
-
-def _role_updates(new_role: str | None, cur_role: str, new_active: bool | None) -> dict:
-    changes: dict = {}
-    if new_role is not None:
-        changes["role"] = new_role
-        if new_role != cur_role:
-            changes["permissions"] = sql.SQL("'[]'::jsonb")
-    if new_active is not None:
-        changes["is_active"] = new_active
-    return changes
-
-
-def _update_user_role(call: ToolCall) -> ToolResult:
-    conn, name, args, user, username = call.conn, call.name, call.args, call.user, call.username
-    if auth_config.is_demo_mode():
-        return {"ok": False, "error": "User role changes are disabled in demo mode"}, None
-    uname = str(args["username"]).strip()
-    target = conn.execute(
-        "SELECT id, username, role, is_active FROM users WHERE username = %s FOR UPDATE",
-        (uname,),
-    ).fetchone()
-    if not target:
-        return {"ok": False, "error": f"User '{uname}' not found"}, None
-    target_id, cur_role = target["id"], target["role"]
-    new_role = str(args["role"]).strip() if args.get("role") else None
-    new_active = bool(args["is_active"]) if args.get("is_active") is not None else None
-    refusal = _role_change_refusal(conn, user, target, new_role, new_active)
-    if refusal:
-        return {"ok": False, "error": refusal}, None
-    changes = _role_updates(new_role, cur_role, new_active)
-    if not changes:
-        return {"ok": False, "error": "No fields provided"}, None
-    row = user_queries.update_user(conn, target_id, changes, "id, username, role, is_active")
-    if not row:
-        return {"ok": False, "error": f"User '{uname}' not found"}, None
-    if new_active is False:
-        user_queries.end_sessions(conn, target_id)
-        user_queries.drop_reset_tokens(conn, target_id)
-    audit.record_audit(
-        username,
-        "user.update",
-        "users",
-        row["id"],
-        f"Updated user '{row['username']}' (role={row['role']}, is_active={row['is_active']}) via AI assistant",
-        conn=conn,
-    )
+def update_user_role(args: dict, user: dict) -> ToolResult:
+    with pool.connection() as conn:
+        found = conn.execute("SELECT id FROM users WHERE username = %s", (text_arg(args, "username"),)).fetchone()
+    if not found:
+        return {"ok": False, "error": f"User '{text_arg(args, 'username')}' not found"}, None
+    changes = UpdateUserIn.model_validate({"role": text_arg(args, "role") or None, "is_active": args.get("is_active")})
+    account = change_account(found["id"], changes, user)
     return (
-        {"ok": True, "user_id": row["id"], "username": row["username"], "role": row["role"], "is_active": row["is_active"]},
-        {"tool": name, "summary": f"Updated user '{row['username']}' ({row['role']})", "route": "/app/users"},
+        {"ok": True, "user_id": account["id"], **{k: account[k] for k in ("username", "role", "is_active")}},
+        {"summary": f"Updated user '{account['username']}' ({account['role']})", "route": "/app/users"},
     )
 
 
-def _list_audit_log(call: ToolCall) -> ToolResult:
+def list_audit_log(call: ToolCall) -> ToolResult:
     conn, args = call.conn, call.args
     lim = max(1, min(int(args.get("limit") or 20), 50))
-    q = str(args.get("action_filter") or "").strip()
-    if q:
-        rows = conn.execute(
-            "SELECT id, actor_username, action, target_type, summary, created_at FROM core_audit_log WHERE action ILIKE %s OR summary ILIKE %s ORDER BY id DESC LIMIT %s",
-            (f"%{q}%", f"%{q}%", lim),
-        ).fetchall()
-    else:
-        rows = conn.execute(
-            "SELECT id, actor_username, action, target_type, summary, created_at FROM core_audit_log ORDER BY id DESC LIMIT %s",
-            (lim,),
-        ).fetchall()
+    rows = audit.find_entries(conn, str(args.get("action_filter") or ""), lim)
     return (
         {"ok": True, "audit_log": [{"id": r["id"], "actor": r["actor_username"], "action": r["action"], "target_type": r["target_type"], "summary": wrap_untrusted(r["summary"]), "created_at": r["created_at"].isoformat() if r["created_at"] else None} for r in rows]},
         None,
     )
 
 
-TOOLS: dict[str, ToolHandler] = {
-    "toggle_module": _toggle_module,
-    "update_branding": _update_branding,
-    "list_users": _list_users,
-    "update_user_role": _update_user_role,
-    "list_audit_log": _list_audit_log,
-}
+def list_action_items(call: ToolCall) -> ToolResult:
+    """The same items as the Action Items page and the number in the header."""
+    items, more = pending_action_items(call.conn, call.user)
+    lim = max(1, min(int(call.args.get("limit") or 25), 50))
+    return {
+        "ok": True,
+        "count": len(items),
+        "count_is_at_least": more,
+        "urgent": sum(it["severity"] == "urgent" for it in items),
+        "by_kind": dict(Counter(it["badge"] for it in items)),
+        "items": [
+            {
+                "kind": it["badge"], "severity": it["severity"], "title": wrap_untrusted(it["title"]),
+                "detail": wrap_untrusted(it["detail"]), "route": it["route"], "since": it["created_at"],
+            }
+            for it in items[:lim]
+        ],
+    }, None

@@ -15,9 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useState, type FormEvent } from 'react';
 import type { ShowToast } from '../../../core/toast.jsx';
 import { api } from '../../../core/api.js';
+import { useLoad } from '../../../core/useLoad.js';
 
 /** How the latest posts are shown on the city's main page. */
 export function useHomeBlogSettings(showToast: ShowToast) {
@@ -29,17 +30,15 @@ export function useHomeBlogSettings(showToast: ShowToast) {
   const [savingHomeBlog, setSavingHomeBlog] = useState(false);
   const [homeError, setHomeError] = useState<unknown>(null);
 
-  useEffect(() => {
-    api('/api/branding')
-      .then((b) => {
-        setHomeBlogEnabled(b?.home_blog_enabled !== false);
-        setHomeBlogCount(Number(b?.home_blog_count) || 3);
-        setHomeBlogStyle(b?.home_blog_style === 'full' ? 'full' : 'cards');
-        setHomeBlogPosition(b?.home_blog_position === 'above_services' ? 'above_services' : 'below_services');
-        setHomeBlogHeading(b?.home_blog_heading || '');
-      })
-      .catch(() => {});
+  const load = useCallback(async () => {
+    const b = await api('/api/branding');
+    setHomeBlogEnabled(b?.home_blog_enabled !== false);
+    setHomeBlogCount(Number(b?.home_blog_count) || 3);
+    setHomeBlogStyle(b?.home_blog_style === 'full' ? 'full' : 'cards');
+    setHomeBlogPosition(b?.home_blog_position === 'above_services' ? 'above_services' : 'below_services');
+    setHomeBlogHeading(b?.home_blog_heading || '');
   }, []);
+  const { loadError: homeLoadError, reload: reloadHomeBlog } = useLoad(load);
 
   const handleSaveHomeBlogSettings = async (e: FormEvent) => {
     e.preventDefault();
@@ -70,6 +69,7 @@ export function useHomeBlogSettings(showToast: ShowToast) {
   };
 
   return {
+    homeLoadError, reloadHomeBlog,
     homeBlogEnabled, setHomeBlogEnabled, homeBlogCount, setHomeBlogCount,
     homeBlogStyle, setHomeBlogStyle, homeBlogPosition, setHomeBlogPosition,
     homeBlogHeading, setHomeBlogHeading, savingHomeBlog, handleSaveHomeBlogSettings,

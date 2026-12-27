@@ -35,6 +35,17 @@ def test_a_section_is_found_by_its_number_title_or_words(admin_client, anon_clie
     assert (_found(anon_client, "rooster"), _found(anon_client, "duck")) == ([], ["9-77"])
 
 
+@pytest.mark.parametrize("words", ["setbacks accessory", "feet building 12-4", "BUILDINGS feet"])
+def test_the_code_page_and_the_staff_list_find_each_word_in_any_order(admin_client, anon_client, words):
+    chapter = make_chapter(admin_client)
+    make_section(admin_client, chapter, "12-4", title="Accessory building setbacks", body="Five feet.")
+    make_section(admin_client, chapter, "12-5", title="Accessory uses", body="Six feet.")
+    for client, url in ((anon_client, "/api/codification/public"), (admin_client, "/api/codification/admin")):
+        chapters = ok(client.get(url, params={"q": words}))["chapters"]
+        assert [s["section_number"] for c in chapters for s in c["sections"]] == ["12-4"]
+    assert ok(anon_client.get("/api/codification/public", params={"q": "fence setbacks"}))["chapters"] == []
+
+
 def test_drafts_and_what_is_under_them_are_not_found(admin_client, anon_client):
     chapter = make_chapter(admin_client)
     draft = make_section(admin_client, chapter, "1", body="rooster", is_published=False)

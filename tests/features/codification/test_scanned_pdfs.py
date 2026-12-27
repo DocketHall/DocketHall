@@ -123,7 +123,7 @@ def test_words_ocr_is_not_sure_of_are_named(monkeypatch):
     out = extract_pdf_document(scanned_pdf("One", "Two"))
     assert out["low_confidence_pages"] == [2] and out["unsure_words"] == {2: ["s100"]} and out["ocr_words"] == {}
     [warning] = out["warnings"]
-    assert "page(s) 2." in warning and "s100" in warning
+    assert "page 2." in warning and "s100" in warning
 
 
 def test_busy_ocr_service_is_reported_and_slot_is_returned(monkeypatch):

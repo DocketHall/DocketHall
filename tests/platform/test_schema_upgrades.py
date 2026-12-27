@@ -269,7 +269,7 @@ def test_a_city_that_lacks_what_was_folded_is_refused_and_left_alone(city, monke
         upgrade_check.refuse_earlier_version()
     assert upgrade_check.main() == upgrade_check.PROBLEMS_FOUND
     listed = capsys.readouterr().err
-    assert "City upgrade: 1 thing(s)" in listed and "v2.9.0" in listed and "City default" not in listed
+    assert "City upgrade: 1 thing" in listed and "v2.9.0" in listed and "City default" not in listed
     with pytest.raises(RuntimeError, match=r"v2\.9\.0"):
         _start()
     assert _recorded() == before | {"gallery:9001"}

@@ -27,9 +27,10 @@ Have your fee schedule, the documents you require and your review order ready. U
 5. Under **Custom Form Questions**, add your own questions with **+ Add Question**. These save as soon as you add them.
 6. Under **Review Workflow Template**, add the review steps in order with **+ Add Step**. These also save at once. Removing a step asks first; permits already submitted keep theirs.
 7. Select **Expand** on the category. Add each kind of work with **Add Item**: its name, fee, GL code, and whether it needs **COI**, **Plans** or **Survey**. When you edit an item, tick **Gives occupancy certificate** for work that makes a building ready to live in; other items give a certificate of completion.
+   **Fee** takes one amount, such as $75 or $50/year, which is what applicants pay. Write anything else about the price, such as "Varies by size", in **Fee note**. Applicants read both; a note alone means that staff work out the fee.
 8. To ask for other documents, select **Edit** on an item. Under **Other documents**, select **Add Document**, enter its name and a note for applicants, and clear **Required** if not every project needs it. Then save the item. Applicants and staff see which documents have been added. If you rename a document, files added under the old name no longer count toward it.
-9. To take money at submission or hold a deposit, select **Edit** on an item and fill in **Charged on submission ($)** or **Refundable escrow ($)**. Only the amount in **Refundable escrow ($)** is asked for and collected. An escrow written only in the fee text is not, and the item list warns you.
-10. If you calculate building fees from project value, set up **Building Permit Valuation Fee Brackets**, from the lowest **Max Valuation ($)** to the highest, and select **Save Valuation Brackets**. Then set **Pricing Mode** to **By Project Value** on each category charged that way. Text such as "Valuation-based" in an item's fee does not do this by itself.
+9. To take money at submission or hold a deposit, select **Edit** on an item and fill in **Charged on submission ($)** or **Refundable escrow ($)**. Only the amount in **Refundable escrow ($)** is asked for and collected. An escrow written only in the fee note is not, and the item list warns you.
+10. If you calculate building fees from project value, set up **Building Permit Valuation Fee Brackets**, from the lowest **Max Valuation ($)** to the highest, and select **Save Valuation Brackets**. Then set **Pricing Mode** to **By Project Value** on each category charged that way. Text such as "Valuation-based" in an item's fee note does not do this by itself.
 11. Open **Portal Instructions & Links** for the applicant instructions, fee schedule link and payment instructions. Select **Save Portal Settings**. While Stripe card payment is on and there is an external payment page, emails leave the payment instructions out, because they are about that page.
 12. Open **Email Notifications** to choose who is told about new applications, changes, documents and activity.
 
@@ -49,7 +50,7 @@ Edit the category or item again. **Remove Category** and **Delete** take entries
 
 - "A permit type with this name already exists" or "A permit use with this name already exists": choose another name.
 - "Only one valuation bracket may have an open-ended upper limit": fill in **Max Valuation ($)** on all brackets but the top one.
-- "Payment URL must start with http:// or https://": paste the full address.
+- "Enter a web address that starts with https:// or http://": paste the full address.
 - "Bracket 2 must have a higher Max Valuation than bracket 1": put the brackets in order. Nothing was saved.
 
 ## Related

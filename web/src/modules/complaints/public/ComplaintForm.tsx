@@ -16,22 +16,26 @@
  */
 
 import React from 'react';
+import OrdinancePresets from '../OrdinancePresets.jsx';
+import type { useOrdinancePresets } from '../useOrdinancePresets.js';
 import AddressPicker from '../../../core/AddressPicker.jsx';
 import { todayIso } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
 import FormError from '../../../core/FormError.jsx';
-import { EVIDENCE_TYPES, EvidencePrivacy } from '../EvidenceUpload.jsx';
+import { EvidencePrivacy } from '../EvidenceUpload.jsx';
 import SentConfirmation from '../../../core/SentConfirmation.jsx';
 import type { Resident } from '../types.js';
 import type { useComplaintFiling } from './useComplaintFiling.js';
+import FileInput from '../../../core/FileInput.jsx';
+import { EMAIL_LENGTH, PHONE_LENGTH } from '../../../core/contactLimits.js';
 
 type Filing = ReturnType<typeof useComplaintFiling>;
 
 /** Sends the reader to sign in or register, then back to `path`. */
 export type RequireAuth = (path: string, register: boolean, message: string) => void;
 
-function IncidentFields({ filing, presets, me }: { filing: Filing; presets: string[]; me?: Resident | null }) {
+function IncidentFields({ filing, ordinances, me }: { filing: Filing; ordinances: ReturnType<typeof useOrdinancePresets>; me?: Resident | null }) {
   const {
     conduct, setConduct, subjectProperty, setSubjectProperty, subjectPerson, setSubjectPerson,
     ordinance, setOrdinance, dateObserved, setDateObserved,
@@ -58,16 +62,14 @@ function IncidentFields({ filing, presets, me }: { filing: Filing; presets: stri
         </Field>
       </div>
       <div className="field-row">
-        <Field label="Person(s) Involved (if known)">
+        <Field label="People Involved (if known)">
           <input className="input" name="subject_person_name" maxLength={200} value={subjectPerson} onChange={(e) => setSubjectPerson(e.target.value)} />
         </Field>
         <Field label="Ordinance Provision (if known)">
           <input className="input" name="ordinance_section" list="pub-ord-presets" maxLength={200} value={ordinance} onChange={(e) => setOrdinance(e.target.value)} />
         </Field>
-        <datalist id="pub-ord-presets">
-          {presets.map((o) => <option key={o} value={o} />)}
-        </datalist>
       </div>
+      <OrdinancePresets id="pub-ord-presets" ordinances={ordinances} />
       <LocationFields filing={filing} />
     </fieldset>
   );
@@ -123,12 +125,12 @@ function ComplainantFields({ filing, me }: { filing: Filing; me?: Resident | nul
               <input className="input" name="complainant_name" autoComplete="name" maxLength={200} value={complainantName} onChange={(e) => setComplainantName(e.target.value)} />
             </Field>
             <Field label="Email (Private)">
-              <input id="pub-complaint-email" className="input" name="complainant_email" type="email" autoComplete="email" maxLength={254} value={complainantEmail} onChange={(e) => setComplainantEmail(e.target.value)} />
+              <input id="pub-complaint-email" className="input" name="complainant_email" type="email" autoComplete="email" maxLength={EMAIL_LENGTH} value={complainantEmail} onChange={(e) => setComplainantEmail(e.target.value)} />
             </Field>
           </div>
           <div className="field-row">
             <Field label="Phone (Private)">
-              <input className="input" name="complainant_phone" type="tel" autoComplete="tel" maxLength={40} value={complainantPhone} onChange={(e) => setComplainantPhone(e.target.value)} />
+              <input className="input" name="complainant_phone" type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} value={complainantPhone} onChange={(e) => setComplainantPhone(e.target.value)} />
             </Field>
           </div>
           <AddressPicker
@@ -148,11 +150,11 @@ function ComplainantFields({ filing, me }: { filing: Filing; me?: Resident | nul
 }
 
 /** `heading` is left out on a page that already has this title. */
-export default function ComplaintForm({ me, onRequireAuth, filing, presets, heading = 'File a Code Complaint' }: {
+export default function ComplaintForm({ me, onRequireAuth, filing, ordinances, heading = 'File a Code Complaint' }: {
   me?: Resident | null;
   onRequireAuth?: RequireAuth;
   filing: Filing;
-  presets: string[];
+  ordinances: ReturnType<typeof useOrdinancePresets>;
   heading?: string;
 }) {
   const {
@@ -174,11 +176,11 @@ export default function ComplaintForm({ me, onRequireAuth, filing, presets, head
           </>
         )}
       </p>
-      <IncidentFields filing={filing} presets={presets} me={me} />
+      <IncidentFields filing={filing} ordinances={ordinances} me={me} />
       <fieldset className="form-section">
         <legend>Photos or documents</legend>
         <Field label="Supporting Photos or Documents (optional)">
-          <input key={fileInputKey} type="file" multiple accept={EVIDENCE_TYPES} aria-describedby="pub-evidence-notice" onChange={(e) => setFiles(Array.from(e.target.files || []))} />
+          <FileInput key={fileInputKey} multiple kind="complaint_evidence" aria-describedby="pub-evidence-notice" onChange={(e) => setFiles(Array.from(e.target.files || []))} />
         </Field>
         <EvidencePrivacy id="pub-evidence-notice" confidential={filesConfidential} onChange={setFilesConfidential} />
       </fieldset>

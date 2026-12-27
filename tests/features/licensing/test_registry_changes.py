@@ -20,25 +20,39 @@ import pytest
 
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import PDF, make_contractor, stored_files
+from tests.support.questions import agree
 
 URL = "/api/permits/contractors"
 
 
-@pytest.mark.parametrize(("over", "detail"), [
-    ({"license_number": "  "}, "License number and business name are required"),
-    ({"business_name": "  "}, "License number and business name are required"),
-    ({"status": "banned"}, "Invalid contractor status"),
-])
-def test_an_incomplete_or_unknown_registration_is_refused(admin_client, over, detail):
-    res = admin_client.post(URL, json={"license_number": "L-1", "business_name": "Oakridge Builders", **over})
-    assert (res.status_code, res.json()["detail"]) == (400, detail)
+def test_an_unknown_registration_status_is_refused(admin_client):
+    res = admin_client.post(URL, json={"license_number": "L-1", "business_name": "Oakridge Builders", "status": "banned"})
+    assert (res.status_code, res.json()["detail"]) == (400, "Invalid contractor status")
     assert sql("SELECT count(*) FROM contractor_licenses")[0] == 0
 
 
 def test_a_license_number_in_other_letter_case_is_already_taken(admin_client):
     make_contractor(admin_client, license_number="lic-abc")
     res = admin_client.post(URL, json={"license_number": "LIC-ABC", "business_name": "Elm Homes"})
-    assert (res.status_code, res.json()["detail"]) == (409, "License number LIC-ABC already exists")
+    assert (res.status_code, res.json()["detail"]) == (409, "Another contractor has this license number")
+
+
+@pytest.mark.parametrize("save", [
+    lambda admin, builder, mine: admin.post(URL, json={"license_number": "LIC-ABC", "business_name": "Elm Homes"}),
+    lambda admin, builder, mine: admin.patch(f"{URL}/{mine}", json={"license_number": "LIC-ABC"}),
+    lambda admin, builder, mine: builder.patch(f"{URL}/mine", json={"license_number": "LIC-ABC"}),
+], ids=["staff add", "staff edit", "own edit"])
+def test_a_taken_license_number_is_refused_in_the_same_words_everywhere(admin_client, applicant_client, save):
+    make_contractor(admin_client, license_number="lic-abc")
+    mine = ok(applicant_client.post(f"{URL}/mine", json={"license_number": "L-2", "business_name": "Elm Homes"}), 201)["contractor"]["id"]
+    res = save(admin_client, applicant_client, mine)
+    assert (res.status_code, res.json()["detail"]) == (409, "Another contractor has this license number")
+
+
+def test_a_taken_license_number_is_refused_when_a_builder_registers(admin_client, applicant_client):
+    make_contractor(admin_client, license_number="lic-abc")
+    res = applicant_client.post(f"{URL}/mine", json={"license_number": "LIC-ABC", "business_name": "Elm Homes"})
+    assert (res.status_code, res.json()["detail"]) == (409, "Another contractor has this license number")
 
 
 @pytest.mark.parametrize("path", ["", "/registered"])
@@ -95,6 +109,6 @@ def test_deleting_a_contractor_leaves_the_others_and_their_files(admin_client):
     ok(admin_client.post(f"{URL}/{kept}/coi", files={"file": ("coi.pdf", PDF, "application/pdf")}), 201)
     # Registered after the upload, and with no file of its own.
     gone = make_contractor(admin_client)["id"]
-    ok(admin_client.delete(f"{URL}/{gone}"))
+    ok(agree(admin_client, "DELETE", f"{URL}/{gone}"))
     assert sql("SELECT array_agg(id) FROM contractor_licenses")[0] == [kept]
     assert len(stored_files(f"contractors/{kept}/")) == 1

@@ -19,6 +19,7 @@ import pytest
 
 from tests.support.outbox import mail_settings
 from tests.support.payments import make_bill, ok, sql
+from tests.support.questions import agree
 
 ROWS = ("reference_number,bill_type,payer_name,payer_email,amount_due\n"
         "C-1,citation,Pat,pat@example.com,10\nC-2,citation,Sam,sam@example.com,10")
@@ -42,7 +43,7 @@ def cannot_save(*_, **__):
 
 
 def import_bills(admin):
-    return admin.post("/api/payments/bills/import-csv", data={"send_emails": "true"},
+    return agree(admin, "POST", "/api/payments/bills/import-csv", data={"send_emails": "true"},
                       files={"file": ("b.csv", ROWS, "text/csv")})
 
 
@@ -59,7 +60,7 @@ def test_no_bill_is_imported_if_its_mail_cannot_be_saved(admin_client, mail, mon
 
 
 def apply_fees(admin):
-    return admin.post("/api/payments/bills/apply-late-fees",
+    return agree(admin, "POST", "/api/payments/bills/apply-late-fees",
                       json={"bill_type": "citation", "flat_fee": "5.00", "send_emails": True})
 
 

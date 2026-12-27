@@ -17,75 +17,61 @@
 from psycopg import sql
 
 from ...civic_time import CITY_TIMEZONE_SQL
-from ...payable import FeeLines
-from ...rows import Conn
+from ...payable import FeeLines, LedgerLine
+from ...registry import permits_sold_by_modules
+from ...rows import Conn, Row
+from .fees import fee_totals_by_permit
 
 
-def _fee_lines(conn: Conn, date_from: str, date_to: str, payment_status: str, totals: bool) -> list[dict]:
-    """Every permit with a fee, by the day it was paid or else created. See ``FeeLines.lines``."""
-    items: list[dict] = []
-    p_clauses = [sql.SQL("p.fee_amount != ''")]
-    p_params: list = []
+def _fee_lines(conn: Conn, date_from: str, date_to: str, payment_status: str) -> list[LedgerLine]:
+    """Every received permit with a fee, by the day it was paid or else created. See ``FeeLines.lines``."""
+    # A permit that came with a purchase is that purchase's line.
+    clauses = [sql.SQL("p.status <> 'draft'"), sql.SQL("p.id <> ALL(%s)")]
+    params: list = [list(permits_sold_by_modules(conn))]
     if payment_status:
-        p_clauses.append(sql.SQL("p.payment_status = %s"))
-        p_params.append(payment_status)
+        clauses.append(sql.SQL("p.payment_status = %s"))
+        params.append(payment_status)
     if date_from:
-        p_clauses.append(
-            sql.SQL(f"COALESCE(paid_ts, p.created_at) >= (%s::date)::timestamp AT TIME ZONE {CITY_TIMEZONE_SQL}")
-        )
-        p_params.append(date_from)
+        clauses.append(sql.SQL(f"COALESCE(e.paid_at, p.created_at) >= (%s::date)::timestamp AT TIME ZONE {CITY_TIMEZONE_SQL}"))
+        params.append(date_from)
     if date_to:
-        p_clauses.append(
-            sql.SQL(f"COALESCE(paid_ts, p.created_at) < (%s::date + 1)::timestamp AT TIME ZONE {CITY_TIMEZONE_SQL}")
-        )
-        p_params.append(date_to)
-    select_sql, tail_sql = (
-        ("'' AS permit_number, gl_code, '' AS parcel_id, '' AS applicant_name, '' AS property_address, '' AS descr, "
-         "fee_amount, payment_status, NULL::timestamptz AS paid_ts, ledger_paid_cents, COUNT(*) AS count ",
-         "GROUP BY gl_code, fee_amount, payment_status, ledger_paid_cents")
-        if totals
-        else ("permit_number, gl_code, parcel_id, applicant_name, property_address, descr, "
-              "fee_amount, payment_status, paid_ts, ledger_paid_cents, 1 AS count ",
-              "ORDER BY p.id DESC")
-    )
-    prows = conn.execute(
+        clauses.append(sql.SQL(f"COALESCE(e.paid_at, p.created_at) < (%s::date + 1)::timestamp AT TIME ZONE {CITY_TIMEZONE_SQL}"))
+        params.append(date_to)
+    permits = conn.execute(
         sql.SQL(
-            "WITH permit_paid AS ("
-            "  SELECT p.id, p.permit_number, COALESCE(u.gl_account_code, '') AS gl_code, p.parcel_id, "
-            "  p.applicant_name, p.property_address, p.permit_type_name || ' - ' || p.permit_use_name AS descr, "
-            "  p.fee_amount, p.payment_status, p.created_at, "
-            "  (SELECT COALESCE(SUM(CASE WHEN e.entry_type = 'payment' THEN e.amount_cents WHEN e.entry_type = 'refund' THEN -e.amount_cents ELSE 0 END), 0) "
-            "   FROM permit_fee_entries e WHERE e.permit_id = p.id) AS ledger_paid_cents, "
-            "  (SELECT MAX(e.paid_at) FROM permit_fee_entries e WHERE e.permit_id = p.id AND e.paid_at IS NOT NULL) AS ledger_paid_at "
-            "  FROM permits p LEFT JOIN permit_uses u ON u.id = p.permit_use_id"
-            "), normalized AS ("
-            "  SELECT *, ledger_paid_at AS paid_ts "
-            "  FROM permit_paid"
-            ") "
-            "SELECT {select} FROM normalized p WHERE {where} {tail}"
-        ).format(select=sql.SQL(select_sql), where=sql.SQL(" AND ").join(p_clauses), tail=sql.SQL(tail_sql)),
-        tuple(p_params),
+            "SELECT p.id, p.permit_number, p.status, p.fee_amount, p.payment_status, p.parcel_id, p.applicant_name, "
+            "p.property_address, p.permit_type_name || ' - ' || p.permit_use_name AS description, "
+            "u.gl_account_code, e.paid_at, last.payment_method, last.reference_number "
+            "FROM permits p LEFT JOIN permit_uses u ON u.id = p.permit_use_id "
+            "LEFT JOIN (SELECT permit_id, MAX(paid_at) AS paid_at FROM permit_fee_entries GROUP BY permit_id) e ON e.permit_id = p.id "
+            "LEFT JOIN LATERAL (SELECT payment_method, reference_number FROM permit_fee_entries "
+            "WHERE permit_id = p.id AND entry_type = 'payment' ORDER BY paid_at DESC NULLS LAST, id DESC LIMIT 1) last ON TRUE "
+            "WHERE {where} ORDER BY p.id DESC"
+        ).format(where=sql.SQL(" AND ").join(clauses)),
+        tuple(params),
     ).fetchall()
-    for r in prows:
-        ledger_c = int(r["ledger_paid_cents"] or 0)
-        paid_val = f"${ledger_c / 100:,.2f}" if ledger_c > 0 else ""
-        items.append({
-            "reference_number": r["permit_number"],
-            "bill_type": "permit",
-            "gl_account_code": r["gl_code"] or "",
-            "account_number": r["parcel_id"] or "",
-            "payer_name": r["applicant_name"] or "",
-            "service_address": r["property_address"] or "",
-            "description": r["descr"] or "Permit Fee",
-            "amount_due": r["fee_amount"] or "",
-            "amount_paid": paid_val,
-            "payment_status": r["payment_status"] or "unpaid",
-            "paid_at": r["paid_ts"].isoformat() if r["paid_ts"] else None,
-            "payment_method": "permit",
-            "payment_ref": r["permit_number"],
-            "count": r["count"],
-        })
-    return items
+    totals = fee_totals_by_permit(conn, permits)
+    lines = [_line(p, totals[p["id"]]) for p in permits]
+    return [line for line in lines if line.billed_cents or line.collected_cents]
+
+
+def _line(permit: Row, totals: dict[str, int]) -> LedgerLine:
+    return LedgerLine(
+        reference_number=permit["permit_number"],
+        bill_type="permit",
+        gl_account_code=permit["gl_account_code"] or "",
+        account_number=permit["parcel_id"] or "",
+        payer_name=permit["applicant_name"],
+        service_address=permit["property_address"],
+        description=permit["description"],
+        billed_cents=totals["fees_assessed_cents"],
+        collected_cents=totals["payments_cents"],
+        outstanding_cents=totals["balance_due_cents"],
+        payment_status=permit["payment_status"],
+        paid_at=permit["paid_at"],
+        payment_method=permit["payment_method"] or "",
+        payment_ref=permit["reference_number"] or "",
+    )
 
 
 PERMIT_FEE_LINES = FeeLines("permit", "permits.manage", _fee_lines)

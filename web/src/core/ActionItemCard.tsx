@@ -18,16 +18,19 @@
 /* One pending item on the Action Items page. */
 
 import React from 'react';
+import Tag from './Tag.jsx';
 import type { ActionItem } from './componentTypes.js';
 import { formatDate, readableDates } from './api.js';
-import { CATEGORY_LABELS, formatRelativeTime } from './actionItemsUtils.js';
+import { isUrgent } from './actionItems.js';
+import { categoryName } from './ActionItemsFilters.jsx';
+import { formatRelativeTime } from './actionItemsUtils.js';
 import BusyButton from './BusyButton.jsx';
 
 interface ActionItemCardProps {
   item: ActionItem;
   busyKey: string;
   onOpenRoute: (route: string) => void;
-  onResolve: (key: string, title: string, button: HTMLButtonElement) => void;
+  onResolve: (item: ActionItem, button: HTMLButtonElement) => void;
 }
 
 export default function ActionItemCard({ item: it, busyKey, onOpenRoute, onResolve }: ActionItemCardProps) {
@@ -35,7 +38,7 @@ export default function ActionItemCard({ item: it, busyKey, onOpenRoute, onResol
     <div
       style={{
         border: '1px solid var(--cd-slate-200)',
-        borderLeft: it.severity === 'urgent' ? '4px solid var(--cd-red-600)' : '4px solid var(--cd-blue-600)',
+        borderLeft: isUrgent(it) ? '4px solid var(--cd-red-600)' : '4px solid var(--cd-blue-600)',
         borderRadius: '8px',
         padding: '.85rem 1rem',
         background: 'var(--cd-white)',
@@ -43,20 +46,11 @@ export default function ActionItemCard({ item: it, busyKey, onOpenRoute, onResol
     >
       <div className="between label-line">
         <div className="actions wraps">
-          <span
-            className="badge"
-            style={
-              it.severity === 'urgent'
-                ? { background: 'var(--cd-red-100)', color: 'var(--cd-red-800)' }
-                : { background: 'var(--cd-blue-50)', color: 'var(--cd-blue-700)' }
-            }
-          >
-            {it.badge}
-          </span>
+          <Tag tone={isUrgent(it) ? 'danger' : 'info'}>{it.badge}</Tag>
           {it.category && (
-            <span className="badge tone-neutral">
-              {(CATEGORY_LABELS as Record<string, string>)[it.category] || it.category}
-            </span>
+            <Tag>
+              {categoryName(it)}
+            </Tag>
           )}
         </div>
         {it.created_at && (
@@ -77,7 +71,7 @@ export default function ActionItemCard({ item: it, busyKey, onOpenRoute, onResol
         <button
           type="button"
           className="btn sm primary"
-          aria-label={`Open ${it.title}`}
+          aria-label={`Open ${readableDates(it.title)}`}
           onClick={() => onOpenRoute(it.route)}
         >
           Open &rarr;
@@ -86,9 +80,9 @@ export default function ActionItemCard({ item: it, busyKey, onOpenRoute, onResol
           type="button"
           className="btn sm"
           busy={busyKey === it.key}
-          aria-label={`Resolve ${it.title}`}
+          aria-label={`Resolve ${readableDates(it.title)}`}
           data-resolve=""
-          onClick={(e) => onResolve(it.key, it.title, e.currentTarget)}
+          onClick={(e) => onResolve(it, e.currentTarget)}
         >
           {busyKey === it.key ? 'Resolving…' : '✓ Resolve'}
         </BusyButton>

@@ -53,7 +53,8 @@ interface InlineEditableProps {
   /** Any element name. */
   as?: ElementType;
   style?: CSSProperties;
-  onSave: (next: string) => unknown;
+  /** `was` is what the field held when the person opened it, for `opened` of the request that saves. */
+  onSave: (next: string, was: string) => unknown;
 }
 
 /**
@@ -89,6 +90,7 @@ export function InlineEditable({
   const triggerRef = useRef<HTMLElement>(null);
   const doneRef = useRef(false);
   const takeFocusRef = useRef(true);
+  const openedRef = useRef('');
   const [refused, setRefused] = useState(false);
   const { display, setSaving } = useShownWhileSaving(value);
   const showToast = useToast();
@@ -109,6 +111,7 @@ export function InlineEditable({
     doneRef.current = false;
     takeFocusRef.current = true;
     setRefused(false);
+    openedRef.current = display;
     setDraft(display);
     setEditing(true);
   };
@@ -140,7 +143,7 @@ export function InlineEditable({
     restoreFocus();
     setSaving(next);
     try {
-      await onSave(next);
+      await onSave(next, openedRef.current);
       announce('Saved');
     } catch (err) {
       showToast((err as Error).message, 'error');

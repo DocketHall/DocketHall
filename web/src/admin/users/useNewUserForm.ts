@@ -16,7 +16,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import type React from 'react';
+import { useSubmit } from '../../core/useSubmit.js';
 import { api } from '../../core/api.js';
 import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import { CUSTOM } from './constants.js';
@@ -70,8 +70,7 @@ export function useNewUserForm({ permissionsCatalog, loadUsers, onCreated }: {
     setNewPerms(prev => (prev.includes(key) ? prev.filter(p => p !== key) : [...prev, key]));
   };
 
-  const handleCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const [creating, handleCreate] = useSubmit(async () => {
     setErr(null);
     try {
       const created = await api<CreatedUser>('/api/users', {
@@ -98,12 +97,12 @@ export function useNewUserForm({ permissionsCatalog, loadUsers, onCreated }: {
     } catch (error) {
       setErr(error);
     }
-  };
+  });
 
   return {
     firstName, setFirstName, lastName, setLastName, email, setEmail, title, setTitle,
     role, setRole, newPerms, positions, typePermissions, position, setPosition,
-    customOpen, setCustomOpen, err, choosePosition, toggleNewPerm, handleCreate,
+    customOpen, setCustomOpen, err, choosePosition, toggleNewPerm, creating, handleCreate,
   };
 }
 

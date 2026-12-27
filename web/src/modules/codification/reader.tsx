@@ -28,10 +28,12 @@ import { watchForUpdates } from '../../core/siteUpdated.js';
 import { fetchBrandingWithRetry, loadCachedBranding } from '../../core/theme.js';
 import CodeLibraryViewer from './CodeLibraryViewer.jsx';
 import AuthModal from '../../public/AuthModal.jsx';
-import { loadSignedInUser } from '../../core/session.js';
+import { loadSignedInUser } from '../../core/signedIn.js';
+import { useUnsavedWarning } from '../../core/unsavedChanges.js';
 import type { BrandingPayload, UserPayload } from '../../core/types.js';
 
 function PublicCityCode() {
+  useUnsavedWarning();
   const [branding, setBranding] = useState(() => loadCachedBranding());
   const [me, setMe] = useState<UserPayload | null>(null);
   const [authState, setAuthState] = useState({ open: false, register: false, nextUrl: '/code', reason: '' });
@@ -85,14 +87,15 @@ function PublicCityCode() {
         <CodeLibraryViewer branding={branding} standalone me={me} />
       </main>
       <PublicFooter branding={branding} signedIn={Boolean(me)} />
-      <AuthModal
-        open={authState.open}
-        initialRegister={authState.register}
-        nextUrl={authState.nextUrl}
-        reason={authState.reason}
-        demoMode={Boolean(branding.demo_mode)}
-        onClose={() => setAuthState((s) => ({ ...s, open: false }))}
-      />
+      {authState.open && (
+        <AuthModal
+          initialRegister={authState.register}
+          nextUrl={authState.nextUrl}
+          reason={authState.reason}
+          demoMode={Boolean(branding.demo_mode)}
+          onClose={() => setAuthState((s) => ({ ...s, open: false }))}
+        />
+      )}
     </div>
   );
 }

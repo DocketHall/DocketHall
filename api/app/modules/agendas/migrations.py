@@ -16,8 +16,10 @@
 """Changes to the module's tables since they were first released."""
 from psycopg.types.json import Jsonb
 
+from ...dates import long_date, saved_date
 from ...migrations import Migration
 from ...rows import Conn
+from ...unique_names import Name, OneOfEach
 from .schema import _DOCUMENT_TEMPLATES
 
 # What the public may find: approved minutes only. PostgreSQL works it out again whenever a row changes, also when only
@@ -83,6 +85,14 @@ def _use_league_wording(conn: Conn) -> None:
             )
 
 
+def _write_folder_dates_in_words(conn: Conn) -> None:
+    """A folder kept from a deleted meeting said (2027-03-05). Dates everywhere else, and in newer folders, are 5 Mar 2027."""
+    rows = conn.execute("SELECT DISTINCT folder FROM agenda_items WHERE folder ~ '^From: .* \\(\\d{4}-\\d\\d-\\d\\d\\)$'").fetchall()
+    for folder in (r["folder"] for r in rows):
+        if day := saved_date(folder[-11:-1]):
+            conn.execute("UPDATE agenda_items SET folder = %s WHERE folder = %s", (f"{folder[:-12]}({long_date(day)})", folder))
+
+
 MIGRATIONS = (
     Migration(
         "0001", "comment_client_key",
@@ -139,4 +149,7 @@ MIGRATIONS = (
         "ALTER TABLE agenda_speakers ADD COLUMN cancel_token_hash TEXT NOT NULL DEFAULT ''",
     ),
     Migration("0008", "league_model_documents", _use_league_wording, repeat_on_restore=True),
+    # Two templates with one name cannot be told apart in the list.
+    OneOfEach("0009", "one_template_of_each_name", names=(Name("agenda_templates", "name"), Name("document_templates", "name"))),
+    Migration("0010", "folder_dates_in_words", _write_folder_dates_in_words, repeat_on_restore=True),
 )

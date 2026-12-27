@@ -20,14 +20,18 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg import sql
 
+from ...paging import Search
+from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
-from ...dates import add_months, in_words, long_date, parse_optional_date
+from ...dates import add_months, in_words, long_date, parse_optional_date, require_order
 from ...db import pool
 from ...field_errors import field_error
 from ...mail import send_direct_email
 from ...rows import Conn, returned_row
+from ...told import was_told
+from ...two_editors import ask_before_overwriting
 from . import compliance_certificate, queries
 from .compliance_rows import row_to_comp_program
 from .licensing_staff import require_licensing_staff
@@ -39,12 +43,13 @@ from .models import (
     ComplianceRecordInspectionIn,
 )
 from .queries import _COMP_COLS
+from .renewal_bills import bills_that_stay, program_bill_start
 
 router = APIRouter()
 
 @router.get("/compliance-programs")
 def list_compliance_programs(
-    q: Annotated[str, Query(max_length=200)] = "",
+    q: Search = "",
     program_type: Annotated[str, Query(max_length=1000)] = "",
     status: Annotated[str, Query(max_length=64)] = "",
     _: dict = Depends(require_licensing_staff),
@@ -60,15 +65,12 @@ def list_compliance_programs(
 def _check_dates(last: date | None, due: date | None, today: date) -> None:
     if last and last > today:
         raise field_error("The last inspection date cannot be in the future.", "last_inspected_date")
-    if last and due and due < last:
-        raise field_error("The next inspection cannot be due before the last one.", "next_inspection_date")
+    require_order(last, due, "The next inspection cannot be due before the last one.", "next_inspection_date")
 
 
 def add_compliance_program(body: ComplianceProgramIn, user: dict) -> dict:
     """Add a property to a recurring inspection program."""
     addr = body.property_address.strip()
-    if not addr:
-        raise HTTPException(status_code=400, detail="Property address is required")
     st = body.status.strip().lower()
     if st not in COMPLIANCE_PROGRAM_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid status")
@@ -94,8 +96,8 @@ def add_compliance_program(body: ComplianceProgramIn, user: dict) -> dict:
                 max(1, body.unit_count),
                 body.owner_name.strip(),
                 body.local_agent_name.strip(),
-                body.local_agent_phone.strip(),
-                body.local_agent_email.strip(),
+                body.local_agent_phone,
+                body.local_agent_email,
                 max(1, body.cycle_months),
                 last_d,
                 next_d,
@@ -132,6 +134,7 @@ def update_compliance_program(
         ).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Compliance program not found")
+        ask_before_overwriting(conn, "recurring_compliance_programs", body.model_dump(exclude_none=True), {"id": prog_id})
         last_d = parse_optional_date(body.last_inspected_date, "Last inspected date must be YYYY-MM-DD") if body.last_inspected_date is not None else cur["last_inspected_date"]
         next_d = parse_optional_date(body.next_inspection_date, "Next inspection date must be YYYY-MM-DD") if body.next_inspection_date is not None else cur["next_inspection_date"]
         # Dates saved before they were checked do not stop another change.
@@ -166,8 +169,8 @@ def update_compliance_program(
                 max(1, body.unit_count) if body.unit_count is not None else None,
                 body.owner_name.strip() if body.owner_name is not None else None,
                 body.local_agent_name.strip() if body.local_agent_name is not None else None,
-                body.local_agent_phone.strip() if body.local_agent_phone is not None else None,
-                body.local_agent_email.strip() if body.local_agent_email is not None else None,
+                body.local_agent_phone,
+                body.local_agent_email,
                 max(1, body.cycle_months) if body.cycle_months is not None else None,
                 last_d,
                 next_d,
@@ -184,11 +187,11 @@ def update_compliance_program(
     return row_to_comp_program(row, city_today())
 
 
-def _tell_agent_of_failure(conn: Conn, program: dict) -> bool:
-    """Email what must be corrected, and by when, to the one address a program has. False when there is none, or email is off."""
-    return send_direct_email(
+def _tell_agent_of_failure(conn: Conn, program: dict) -> str:
+    """Email what must be corrected, and by when, to the one address a program has. Answers whether they were emailed."""
+    sent = send_direct_email(
         [program["local_agent_email"]],
-        f"[DocketHall] {program['program_type']} Inspection Not Passed — {program['property_address']}",
+        f"{program['program_type']} Inspection Not Passed — {program['property_address']}",
         f"Hello {program['local_agent_name'] or program['owner_name'] or 'Property Representative'},\n\n"
         f"{program['property_address']} did not pass its {program['program_type']} inspection on "
         f"{in_words(program['last_inspected_date'])}.\n\n"
@@ -197,7 +200,8 @@ def _tell_agent_of_failure(conn: Conn, program: dict) -> bool:
         f"It is due by {in_words(program['next_inspection_date'])}.",
         link_path="/directory",
         conn=conn,
-    ) > 0
+    )
+    return was_told(program["local_agent_email"], sent)
 
 
 def save_compliance_inspection(prog_id: int, body: ComplianceRecordInspectionIn, user: dict) -> dict:
@@ -240,7 +244,7 @@ def save_compliance_inspection(prog_id: int, body: ComplianceRecordInspectionIn,
         ))
         saved = row_to_comp_program(row, city_today(conn))
         if res == "failed":
-            saved["agent_emailed"] = _tell_agent_of_failure(conn, saved)
+            saved["told"] = _tell_agent_of_failure(conn, saved)
     record_audit(user["username"], "permits.compliance_inspect", "recurring_compliance_programs", str(prog_id), f"Program #{prog_id} -> {res}")
     return saved
 
@@ -261,12 +265,13 @@ router.include_router(compliance_certificate.router)
 @router.delete("/compliance-programs/{prog_id}")
 def delete_compliance_program(prog_id: int, user: dict = Depends(require_licensing_staff)):
     require_not_demo_mode("Deleting compliance programs")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         row = conn.execute(
-            "DELETE FROM recurring_compliance_programs WHERE id = %s RETURNING id, property_address",
+            "DELETE FROM recurring_compliance_programs WHERE id = %s RETURNING program_type, property_address",
             (prog_id,),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Compliance program not found")
+        ask_to_delete(f"the {row['program_type']} program for {row['property_address']}", because=[bills_that_stay(conn, program_bill_start(prog_id))])  # a no, or no answer yet, takes the delete back
     record_audit(user["username"], "permits.compliance_delete", "recurring_compliance_programs", str(prog_id), f"Deleted compliance program #{prog_id}: {row['property_address']}")
     return {"deleted": True, "id": prog_id}

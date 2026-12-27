@@ -15,8 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
+import Tag from '../../../core/Tag.jsx';
 import FileCheckNote from '../../../core/FileCheckNote.jsx';
 import type { Contractor, ContractorDocument, ShowToast } from '../detailTypes.js';
 
@@ -34,9 +34,9 @@ export default function ContractorDocRow({ c, d, load, showToast }: {
         opacity: d.is_superseded ? 0.6 : 1,
       }}
     >
-      <span className="badge text">{d.doc_category || 'Certificate of Insurance'}</span>
-      <span className="badge neutral">v{d.revision_round || 1}</span>
-      {d.is_superseded && <span className="badge disabled">Superseded</span>}
+      <Tag tone="info">{d.doc_category || 'Certificate of Insurance'}</Tag>
+      <Tag>v{d.revision_round || 1}</Tag>
+      {d.is_superseded && <Tag tone="danger">Superseded</Tag>}
       <a
         href={`/api/permits/contractors/${c.id}/documents/${d.id}/download`}
         target="_blank"
@@ -62,7 +62,6 @@ export default function ContractorDocRow({ c, d, load, showToast }: {
         className="btn sm danger"
         aria-label={`Remove document ${d.title || d.filename || ''}`}
         onClick={async () => {
-          if (!(await confirmAction({ message: `Remove "${d.filename || d.title || 'this document'}" from ${c.business_name}? The file is deleted permanently.`, confirmLabel: 'Remove', danger: true }))) return;
           await api(`/api/permits/contractors/${c.id}/documents/${d.id}`, { method: 'DELETE' });
           showToast('Document removed', 'ok');
           await load();

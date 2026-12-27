@@ -20,8 +20,11 @@ import secrets
 
 import pytest
 
+from app.field_errors import CONTACT_NEEDED
+from tests.support.days import day
 from tests.support.outbox import mail_settings
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 FIELDS = [
     {"key": "name", "label": "Name", "type": "text"},
@@ -40,7 +43,7 @@ ANSWERS = {
 
 
 def make_form(admin, *fields, **over):
-    return ok(admin.post("/api/forms", json={"title": "Survey", "fields": list(fields) or [{"label": "Note"}], **over}), 201)["id"]
+    return ok(agree(admin, "POST", "/api/forms", json={"title": "Survey", "fields": list(fields) or [{"label": "Note"}], **over}), 201)["id"]
 
 
 def answer(client, form, answers=None, **sender):
@@ -113,8 +116,8 @@ def test_staff_read_the_answers_in_the_pdf_and_spreadsheet(admin_client, anon_cl
 
     form = make_form(admin_client, *FIELDS)
     made = ok(answer(anon_client, form, ANSWERS, submitter_name="Pat"), 201)
-    header, *lines = admin_client.get(f"/api/forms/{form}/submissions.csv").text.splitlines()
-    assert header == "ID,Submitted,Name,Email,Phone,Status,Name,Story,Count,Day,Color,Park,Before,Surfaces"
+    header, *lines = admin_client.get(f"/api/forms/{form}/submissions.csv").content.decode("utf-8-sig").splitlines()
+    assert header == "ID,Submitted,Name,Email,Phone,Status,Name,Story,Count,Day,Color,Park,Before,Surfaces,Staff Notes"
     assert "yes: Twice" in lines[-1] and '{""Garage"": {""existing"": ""200""}}' in lines[-1]
     text = pdf_text(admin_client.get(f"/api/forms/submissions/{made['id']}/pdf").content)
     for part in ("Survey", f"Submission#{made['id']}", "Pat", "YES—Twice", "Garage"):
@@ -175,10 +178,9 @@ def test_a_required_question_must_be_answered(admin_client, anon_client, kind, b
 
 def test_a_form_that_is_not_anonymous_needs_a_name_and_a_way_to_reply(admin_client, anon_client, applicant_client):
     form = make_form(admin_client, allow_anonymous=False)
-    no_reply = "Enter an email or a phone number, so the city can reply to you"
     for client in (anon_client, applicant_client):
-        refused(client, form, {}, "Enter your name", ["submitter_name"], submitter_name=" ", submitter_email="pat@example.com")
-        refused(client, form, {}, no_reply, ["submitter_email"], ["submitter_phone"], submitter_name="Pat", submitter_phone=" ")
+        refused(client, form, {}, "Field required", ["submitter_name"], submitter_name=" ", submitter_email="pat@example.com")
+        refused(client, form, {}, CONTACT_NEEDED, ["submitter_email"], ["submitter_phone"], submitter_name="Pat", submitter_phone=" ")
     ok(answer(anon_client, form, submitter_name="Pat", submitter_email="pat@example.com"), 201)
     ok(answer(anon_client, form, submitter_name="Pat", submitter_phone=" 651-555-0142 "), 201)
     assert sql("SELECT submitter_email, submitter_phone FROM city_form_submissions ORDER BY id DESC LIMIT 1") == ("", "651-555-0142")
@@ -191,7 +193,7 @@ def test_staff_see_the_phone_number_wherever_they_read_an_answer(admin_client, a
     form = make_form(admin_client, forward_emails="clerk@example.com")
     made = ok(answer(anon_client, form, submitter_name="Pat", submitter_phone="651-555-0142"), 201)
     assert ok(admin_client.get(f"/api/forms/{form}/submissions"))[0]["submitter_phone"] == "651-555-0142"
-    assert "Pat,,651-555-0142,new" in admin_client.get(f"/api/forms/{form}/submissions.csv").text
+    assert "Pat,,651-555-0142,New" in admin_client.get(f"/api/forms/{form}/submissions.csv").text
     assert "651-555-0142" in pdf_text(admin_client.get(f"/api/forms/submissions/{made['id']}/pdf").content)
     assert ["Submitted By: Pat (651-555-0142)" in body for to, _, body in mail() if to == "clerk@example.com"] == [True]
 
@@ -344,7 +346,7 @@ def test_no_answer_is_kept_if_its_mail_cannot_be_saved(admin_client, anon_client
 
 
 def test_questions_are_tidied_when_a_form_is_saved(admin_client):
-    made = ok(admin_client.post("/api/forms", json={"title": " Survey ", "is_public": False, "fields": [
+    made = ok(agree(admin_client, "POST", "/api/forms", json={"title": " Survey ", "is_public": False, "fields": [
         {"label": " First Name "}, {"key": "First-Name", "label": "Again", "type": "magic"}, {"label": ""},
         {"key": "first_name", "label": "Third", "type": "select", "options": " A \n\nB", "required": 1, "section": " S ", "help_text": " H "},
         {"key": "--", "label": "??", "type": "impervious_table", "rows": [" Roof ", ""]},
@@ -362,7 +364,7 @@ def test_questions_are_tidied_when_a_form_is_saved(admin_client):
 
 
 def test_a_date_rule_must_name_another_date_on_the_form(admin_client):
-    made = ok(admin_client.post("/api/forms", json={"title": "Stay", "fields": [
+    made = ok(agree(admin_client, "POST", "/api/forms", json={"title": "Stay", "fields": [
         *STAY, {"key": "self", "label": "Self", "type": "date", "not_before": "self"},
         {"key": "gone", "label": "Gone", "type": "date", "not_before": "removed"},
         {"key": "text", "label": "Text", "not_before": "from"}, {"key": "after_text", "label": "After", "type": "date", "not_before": "text"},
@@ -372,18 +374,34 @@ def test_a_date_rule_must_name_another_date_on_the_form(admin_client):
 
 def test_wrong_forms_are_not_saved(admin_client):
     long = [{"label": f"Q{n}", "help_text": "x" * 1000} for n in range(80)]
-    form = make_form(admin_client)
     for call, status, detail in (
-        (admin_client.post("/api/forms", json={"title": " "}), 400, "Title is required"),
-        (admin_client.post("/api/forms", json={"title": "A", "fields": long}), 413, "Form fields definition exceeds 64 KB limit"),
+        (agree(admin_client, "POST", "/api/forms", json={"title": "A", "fields": long}), 413, "Form fields definition exceeds 64 KB limit"),
         (admin_client.patch("/api/forms/999999", json={"title": "A"}), 404, "Form not found"),
-        (admin_client.patch(f"/api/forms/{form}", json={"title": " "}), 400, "Form title cannot be empty"),
         (admin_client.delete("/api/forms/999999"), 404, "Form not found"),
         (admin_client.get("/api/forms/999999/submissions.csv"), 404, "Form not found"),
         (admin_client.get("/api/forms/submissions/999999/pdf"), 404, "Submission not found"),
         (admin_client.patch("/api/forms/submissions/999999", json={"status": "new"}), 404, "Submission not found"),
     ):
         assert (call.status_code, call.json()["detail"]) == (status, detail)
+
+
+@pytest.mark.parametrize(("over", "status"), [
+    ({"closes_at": "2020-01-02"}, 200), ({"closes_at": "2020-01-02", "is_public": False}, 404), ({}, 404), ("today", 404),
+])
+def test_the_link_of_a_closed_form_says_that_it_has_closed(admin_client, anon_client, over, status):
+    make_form(admin_client, closes_at="2019-01-02")  # another one, closed on another day
+    form = make_form(admin_client, **({"closes_at": day(0)} if over == "today" else over))
+    res = anon_client.get(f"/api/forms/public/{form}/closed")
+    assert res.status_code == status
+    if status == 200:
+        assert res.json() == {"title": "Survey", "closed_on": "2020-01-02"}
+
+
+def test_the_spreadsheet_has_the_notes_of_staff(admin_client, anon_client):
+    form = make_form(admin_client, FIELDS[0])
+    number = ok(answer(anon_client, form, {"name": "Pat"}), 201)["id"]
+    ok(admin_client.patch(f"/api/forms/submissions/{number}", json={"staff_notes": "Called back"}))
+    assert admin_client.get(f"/api/forms/{form}/submissions.csv").text.rstrip().endswith(",Pat,Called back")
 
 
 def test_an_answer_is_marked_and_a_deleted_form_takes_its_answers_along(admin_client, anon_client):
@@ -394,7 +412,7 @@ def test_an_answer_is_marked_and_a_deleted_form_takes_its_answers_along(admin_cl
     assert ok(admin_client.patch(url, json={"status": "reviewed"})) == {"id": number, "status": "reviewed", "staff_notes": "Called"}
     [listed] = ok(admin_client.get(f"/api/forms/{form}/submissions"))
     assert (listed["responses"], listed["status"], listed["staff_notes"]) == ({"name": "Pat"}, "reviewed", "Called")
-    assert ok(admin_client.delete(f"/api/forms/{form}")) == {"deleted": True, "id": form}
+    assert ok(agree(admin_client, "DELETE", f"/api/forms/{form}")) == {"deleted": True, "id": form}
     assert saved() == []
 
 
@@ -419,9 +437,9 @@ def test_a_sender_who_has_had_enough_confirmations_gets_no_more(admin_client, an
 ])
 @pytest.mark.parametrize("kind", ["form", "poll"])
 def test_a_form_nobody_could_fill_in_is_not_published(admin_client, fields, message, kind):
-    res = admin_client.post("/api/forms", json={"title": "Empty", "form_kind": kind, "fields": fields})
+    res = agree(admin_client, "POST", "/api/forms", json={"title": "Empty", "form_kind": kind, "fields": fields})
     assert (res.status_code, res.json()["detail"]) == (400, message)
-    draft = ok(admin_client.post("/api/forms", json={"title": "Empty", "fields": fields, "is_public": False}), 201)["id"]
+    draft = ok(agree(admin_client, "POST", "/api/forms", json={"title": "Empty", "fields": fields, "is_public": False}), 201)["id"]
     res = admin_client.patch(f"/api/forms/{draft}", json={"is_public": True, "title": "Changed"})
     assert (res.status_code, res.json()["detail"]) == (400, message)
     kept = next(f for f in ok(admin_client.get("/api/forms")) if f["id"] == draft)

@@ -15,6 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import FilterChips from '../../core/FilterChips.jsx';
+import LoadError from '../../core/LoadError.jsx';
 import React, { useCallback, useState } from 'react';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { api, hasPermission } from '../../core/api.js';
@@ -51,14 +53,8 @@ export default function SpotsManagePage({ me = null, initialTab = '' }: { me?: U
   return (
     <section id="section-spots" ref={keepRef}>
       <h1>Pick-a-Spot</h1>
-      <div className="row gap-below" role="group" aria-label="Spot reservation views">
-        {VIEWS.map(([id, label]) => (
-          <button key={id} type="button" className={`category-chip${view === id ? ' active' : ''}`} aria-pressed={view === id} onClick={() => setView(id)}>
-            {label}
-          </button>
-        ))}
-      </div>
-      {error && <div role="alert" className="error-msg">{error} <button type="button" className="btn sm" onClick={reload}>Try Again</button></div>}
+      <FilterChips label="Spot reservation views" className="row gap-below" choices={VIEWS.map(([id, label]) => ({ id, label }))} value={view} onChange={setView} />
+      {error && <LoadError message={error} onRetry={reload} />}
       {loading ? <LoadingSkeleton variant="table" />
         : view === 'maps' ? <SpotMapsPanel maps={maps} permitTypes={permitTypes} canChoosePermit={hasPermission(me, 'permits.manage')} onChange={reload} />
           : view === 'periods' ? <SpotPeriodsPanel maps={maps} periods={periods} onChange={reload} />

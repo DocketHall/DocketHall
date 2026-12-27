@@ -61,8 +61,7 @@ export default function CitationHearingReview({
         Adjusted Fine Amount ($)
         <input
           id="contest-amount"
-          type="number"
-          step="0.01"
+          inputMode="decimal"
           value={adjustedAmount}
           onChange={(e) => setAdjustedAmount(e.target.value)}
         />

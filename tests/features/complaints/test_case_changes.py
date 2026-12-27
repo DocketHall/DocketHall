@@ -17,16 +17,17 @@
 """What staff change on a case: its fields, stage, visits and link to the City Code, and what the history says."""
 
 import io
-from datetime import timedelta
 
 import pytest
 from pypdf import PdfReader
 
-from app.civic_time import city_today
 from app.dates import in_words
+from app.words import in_sentence
 from tests.support.complaints import audits, file_complaint
+from tests.support.days import day
 from tests.support.modules import leave_out, switch_off
 from tests.support.payments import ok, sql
+from tests.support.questions import agree, question
 
 URL = "/api/complaints"
 
@@ -35,10 +36,6 @@ URL = "/api/complaints"
 def case(anon_client):
     """The address of a new complaint."""
     return f"{URL}/{file_complaint(anon_client, subject_property_address='12 Elm St')['id']}"
-
-
-def day(offset):
-    return (city_today() + timedelta(days=offset)).isoformat()
 
 
 def change(admin, case, **fields):
@@ -99,14 +96,14 @@ def test_closing_a_case_records_when_and_why(admin_client, case):
     closed = change(admin_client, case, status="resolved", final_resolution=" Mowed ", investigation_report="Visited")
     assert (closed["status"], closed["final_resolution"], bool(closed["resolved_at"])) == ("resolved", "Mowed", True)
     assert closed["activity"][0]["note"] == "Status set to resolved; Final resolution updated; Investigation report updated"
-    assert audits("complaint.updated") == [("admin", "complaint.updated", "complaints", number)]
+    assert audits("complaints.updated") == [("admin", "complaints.updated", "complaints", number)]
     assert change(admin_client, case, status="dismissed")["resolved_at"] == closed["resolved_at"]
 
 
 def test_asking_for_a_hearing_moves_the_case_unless_staff_choose_a_status(admin_client, case):
     asked = change(admin_client, case, hearing_requested=True)
     assert (asked["status"], bool(asked["hearing_requested_at"])) == ("hearing_requested", True)
-    assert asked["activity"][0]["note"] == "Status set to hearing_requested; Public hearing requested"
+    assert asked["activity"][0]["note"] == "Status set to hearing requested; Public hearing requested"
     assert change(admin_client, case, hearing_requested=True, status="council_review")["status"] == "council_review"
 
 
@@ -147,7 +144,7 @@ def test_what_a_visit_does_to_the_case(admin_client, case, visit, status, stage)
     assert after["reinspection_date"] == (when if visit["outcome"] == "scheduled" else "")
     assert bool(after["resolved_at"]) == (status == "resolved")
     assert [(r["inspect_date"], r["inspector"]) for r in after["reinspections"]] == [(when, "admin")]
-    assert after["activity"][0]["note"] == f"Reinspection ({in_words(when)}): {visit['outcome'].replace('_', ' ')}"
+    assert after["activity"][0]["note"] == f"Reinspection ({in_words(when)}): {in_sentence('reinspection_outcome', visit['outcome'])}"
 
 
 @pytest.mark.parametrize("outcome", ["in_compliance", "non_compliant"])
@@ -172,7 +169,7 @@ def test_reopening_a_case_takes_back_how_it_ended_but_keeps_it_in_the_history(ad
     reopened = change(admin_client, case, status="investigating", **resent)
     assert (reopened["final_resolution"], reopened["resolved_at"]) == ("", "")
     assert [a["note"] for a in reopened["activity"]][:2] == [
-        "Status set to investigating", f"Case reopened. It was {status} before: Owner mowed"]
+        "Status set to investigating", f"Case reopened. It was {in_sentence('complaint_status', status)} before: Owner mowed"]
 
 
 def test_new_words_typed_while_reopening_a_case_are_kept(admin_client, case):
@@ -185,7 +182,7 @@ def test_asking_for_a_hearing_reopens_a_closed_case(admin_client, case):
     sql("UPDATE complaints SET status = 'dismissed', resolved_at = now()")
     asked = change(admin_client, case, hearing_requested=True)
     assert (asked["status"], asked["resolved_at"]) == ("hearing_requested", "")
-    assert asked["activity"][1]["note"] == "Case reopened. It was dismissed before"
+    assert asked["activity"][1]["note"] == "Case reopened. It was dismissed / no violation before"
 
 
 def test_a_closed_case_that_stays_closed_keeps_how_it_ended(admin_client, case):
@@ -205,9 +202,9 @@ def test_a_visit_needs_a_known_outcome_and_can_be_deleted(admin_client, case):
     assert admin_client.post(f"{URL}/999999/reinspections", json={"outcome": "scheduled"}).status_code == 404
     visit = ok(admin_client.post(f"{case}/reinspections", json={"outcome": "scheduled"}), 201)["reinspections"][0]
     assert visit["inspect_date"] == day(0)
-    assert ok(admin_client.delete(f"{case}/reinspections/{visit['id']}"))["reinspections"] == []
-    ok(admin_client.delete(f"{case}/reinspections/{visit['id']}"))
-    assert audits("complaints.reinspection") == [
+    assert ok(agree(admin_client, "DELETE", f"{case}/reinspections/{visit['id']}"))["reinspections"] == []
+    ok(agree(admin_client, "DELETE", f"{case}/reinspections/{visit['id']}"))
+    assert audits("complaints.reinspection_deleted") == [
         ("admin", "complaints.reinspection_deleted", "complaint_reinspections", str(visit["id"]))]
 
 
@@ -251,7 +248,7 @@ def test_a_case_is_not_closed_without_saying_how_it_ended(admin_client, case, st
     assert refused.status_code == 400
     [problem] = refused.json()["detail"]
     assert problem["loc"][-1] == "final_resolution"
-    assert problem["msg"] == f"Say in Final Resolution how the case ended before marking it {status}"
+    assert problem["msg"] == f"Say in Final Resolution how the case ended before marking it {in_sentence('complaint_status', status)}"
     after = ok(admin_client.get(case))
     assert (after["status"], after["resolved_at"]) == ("submitted", "")
 
@@ -271,7 +268,7 @@ def test_a_case_closed_with_no_resolution_can_still_be_edited(admin_client, case
 
 @pytest.mark.parametrize(("stage", "after"), [("intake", "formal_nov"), ("closed", "formal_nov"), ("citation", "citation")])
 def test_a_notice_of_violation_never_moves_a_case_back(stage, after):
-    from app.modules.complaints.casework import _stage_after
+    from app.modules.complaints.case_status import _stage_after
 
     assert _stage_after("notice_of_violation", stage) == after
 
@@ -293,3 +290,45 @@ def test_no_visit_is_planned_and_no_deadline_moved_on_a_closed_case(admin_client
     refused = admin_client.post(f"{case}/reinspections", json={"outcome": outcome, "inspect_date": day(5)})
     assert refused.status_code == 409 and "This case is closed. Reopen it" in refused.text
     assert ok(admin_client.get(case))["reinspections"] == []
+
+
+@pytest.mark.parametrize("before", ["investigating", "notice_of_violation"])
+def test_a_case_closes_the_same_way_from_the_form_and_from_a_reinspection(admin_client, before):
+    ended = []
+    for route in ("form", "visit"):
+        case = f"{URL}/{file_complaint(admin_client)['id']}"
+        change(admin_client, case, status=before)
+        if route == "form":
+            change(admin_client, case, status="resolved", final_resolution="Fixed")
+        else:
+            change(admin_client, case, final_resolution="Fixed")
+            ok(admin_client.post(f"{case}/reinspections", json={"outcome": "in_compliance", "resolve_if_compliant": True}), 201)
+        ended.append(sql("SELECT status, enforcement_stage, final_resolution, resolved_at IS NOT NULL FROM complaints WHERE id = %s", case.split("/")[-1]))
+    assert ended == [("resolved", "closed", "Fixed", True)] * 2
+
+
+def test_the_stage_never_says_something_else_than_the_status(admin_client, case):
+    refused = "Change the status to close or reopen a case. Its stage follows"
+
+    def refusal(**fields):
+        res = admin_client.patch(case, json=fields)
+        return res.status_code, res.json()["detail"][0]["msg"]
+
+    assert refusal(enforcement_stage="closed") == (400, refused)
+    assert refusal(status="resolved", final_resolution="Fixed", enforcement_stage="citation") == (400, refused)
+    stage = ok(admin_client.get(case))["enforcement_stage"]
+    closed = change(admin_client, case, status="resolved", final_resolution="Fixed", enforcement_stage=stage)
+    assert (closed["status"], closed["enforcement_stage"]) == ("resolved", "closed")
+    assert refusal(enforcement_stage="citation") == (400, refused)
+    opened = change(admin_client, case, status="investigating", enforcement_stage="citation")
+    assert (opened["status"], opened["enforcement_stage"], opened["resolved_at"]) == ("investigating", "citation", "")
+
+
+def test_only_removing_a_fine_asks(admin_client, case):
+    for fine in ("150", "150", "175"):
+        ok(admin_client.patch(case, json={"citation_amount": fine}))
+    asked = question(admin_client.patch(case, json={"citation_amount": "0"}))
+    assert asked["title"].startswith("Remove the fine of $175.00 from complaint ")
+    assert ok(admin_client.get(case))["citation_amount"] == "$175.00"
+    ok(agree(admin_client, "PATCH", case, json={"citation_amount": ""}))
+    ok(admin_client.patch(case, json={"citation_amount": ""}))

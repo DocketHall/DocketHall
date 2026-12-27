@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import { componentSources, WEB_ROOT } from '../sourceFiles.js';
+import { componentSources, WEB_ROOT, webSources } from '../sourceFiles.js';
 
 const MODULES_PY_DIR = path.resolve(WEB_ROOT, '../api/app/modules');
 
@@ -18,6 +19,23 @@ const ALLOWLISTED_FILES = new Set([
   'BackupRestorePage.jsx',
   'SetupWizardModal.tsx',
 ]);
+
+const isText = (node) => ts.isStringLiteralLike(node) || ts.isJsxText(node) || ts.isTemplateHead(node) || ts.isTemplateMiddleOrTemplateTail(node);
+
+/** "bill(s)" in what a file shows, and each choice between a noun and the same noun with an "s". */
+function plurals(source) {
+  const found = [];
+  const look = (node) => {
+    if (isText(node) && /[a-z]\((s|es)\)/i.test(node.text)) found.push(node.text.trim());
+    if (ts.isConditionalExpression(node) && ts.isStringLiteralLike(node.whenTrue) && ts.isStringLiteralLike(node.whenFalse)) {
+      const [one, many] = [node.whenTrue.text, node.whenFalse.text].sort((a, b) => a.length - b.length);
+      if (many === `${one}s` || many === `${one}es`) found.push(node.getText());
+    }
+    ts.forEachChild(node, look);
+  };
+  look(ts.createSourceFile('a.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
+  return found;
+}
 
 describe('Plain-language UI jargon check', () => {
   it('avoids developer and statutory jargon in user-facing JSX copy', () => {
@@ -63,5 +81,15 @@ describe('Plain-language UI jargon check', () => {
       }
     }
     expect(violations, `Found jargon in module display labels:\n${violations.join('\n')}`).toEqual([]);
+  });
+
+  it('sees a plural that is left open or made by hand', () => {
+    for (const text of ['`${n} bill(s)`', '<b>{n} bill(s) left</b>', "<b>bill{n === 1 ? '' : 's'}</b>", "n > 1 ? 'pages' : 'page'"]) expect(plurals(text)).toHaveLength(1);
+    for (const text of ['draft.edit(s);', '`${decisionText(s)}`', "n === 1 ? 'it' : 'them'"]) expect(plurals(text)).toEqual([]);
+  });
+
+  it('counts things with counted() from core/words.ts', () => {
+    const found = webSources().flatMap(({ rel, text }) => (rel.endsWith('core/words.ts') ? [] : plurals(text).map((said) => `${rel}: ${said}`)));
+    expect(found, "Use counted(n, 'bill') or pluralOf(). A label for one or more things takes the plural").toEqual([]);
   });
 });

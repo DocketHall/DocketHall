@@ -14,48 +14,37 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """General ledger reconciliation report."""
-import io
-from datetime import date
+from collections import Counter
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg import sql
-from fastapi.responses import Response
 
-from ..civic_time import CITY_TIMEZONE_SQL
+from ..dates import date_text
+from ..civic_time import CITY_TIMEZONE_SQL, city_timezone
 from ..auth.roles import has_permission
-from ..csv_utils import safe_csv_writer
+from ..csv_utils import Downloaded, csv_download, csv_moment
 from ..db import pool
-from ..payable import FeeLines
+from ..payable import FeeLines, LedgerLine
 from ..registry import get_all_registered_modules, is_module_enabled
+from .bill_status import billed_cents, owed_cents
 from .bills import (
     bill_types_allowed_for,
     parse_bill_types,
     require_bill_type_permission,
     require_billing_staff,
 )
-from ..money import format_cents, parse_fee_cents
+from ..money import format_cents
 from .models import ReconciliationOut
+from ..words import words_for, counted
 
 router = APIRouter()
 
 
-def _parse_iso_date_param(raw: str, name: str) -> str:
-    cleaned = (raw or "").strip()
-    if not cleaned:
-        return ""
-    try:
-        return date.fromisoformat(cleaned).isoformat()
-    except ValueError:
-        raise HTTPException(status_code=400, detail=f"Invalid {name}: expected YYYY-MM-DD") from None
-
-
-_RECONCILIATION_TOTAL_COLS = ("bill_type", "gl_account_code", "payment_status", "amount_due_cents", "amount_paid_cents")
-
-
-_RECONCILIATION_BILL_COLS = (
-    *_RECONCILIATION_TOTAL_COLS, "reference_number", "account_number", "payer_name", "service_address",
-    "description", "paid_at", "payment_method", "payment_ref",
+# The columns that decide the totals, and the rest of a bill's line in the file.
+_TOTAL_COLS = ("bill_type", "gl_account_code", "payment_status", "amount_due_cents", "amount_paid_cents")
+_DETAIL_COLS = (
+    "reference_number", "account_number", "payer_name", "service_address", "description", "payment_method", "payment_ref",
 )
 
 
@@ -64,7 +53,7 @@ _PAID_AT = (
     "COALESCE(paid_at, CASE WHEN amount_paid_cents > 0 THEN (SELECT MAX(made.created_at) FROM ("
     "SELECT t.kind, t.created_at, LEAD(t.kind) OVER (ORDER BY t.id) AS next_kind "
     "FROM bill_transactions t WHERE t.bill_id = municipal_bills.id) made "
-    "WHERE made.kind = 'payment' AND made.next_kind IS DISTINCT FROM 'void') END)"
+    "WHERE made.kind IN ('payment', 'moved_in') AND made.next_kind IS DISTINCT FROM 'void') END)"
 )
 
 
@@ -87,10 +76,9 @@ def _fees_requested(user: dict, req_types: list[str]) -> tuple[list[FeeLines], l
     return chosen, [t for t in req_types if t not in kinds]
 
 
-def _bill_rows(
+def _bill_lines(
     allowed_bills: set[str], req_bills: list[str], clean_from: str, clean_to: str, payment_status: str, totals: bool
-) -> list[dict]:
-    items: list[dict] = []
+) -> list[LedgerLine]:
     clauses = [sql.SQL("bill_type = ANY(%s)")]
     params: list = [sorted(allowed_bills)]
     if req_bills:
@@ -105,24 +93,30 @@ def _bill_rows(
     if clean_to:
         clauses.append(sql.SQL(f"COALESCE({_PAID_AT}, created_at) < (%s::date + 1)::timestamp AT TIME ZONE {CITY_TIMEZONE_SQL}"))
         params.append(clean_to)
-    where = sql.SQL(" AND ").join(clauses)
-    cols = _RECONCILIATION_TOTAL_COLS if totals else _RECONCILIATION_BILL_COLS
-    col_sql = sql.SQL(", ").join(sql.SQL(f"{_PAID_AT} AS paid_at") if c == "paid_at" else sql.Identifier(c) for c in cols)
+    decide = sql.SQL(", ").join(map(sql.Identifier, _TOTAL_COLS))
     query = (
-        sql.SQL("SELECT {cols}, COUNT(*) AS count FROM municipal_bills WHERE {where} GROUP BY {cols}")
+        sql.SQL("SELECT {decide}, COUNT(*) AS count FROM municipal_bills WHERE {where} GROUP BY {decide}")
         if totals
-        else sql.SQL("SELECT {cols}, 1 AS count FROM municipal_bills WHERE {where} ORDER BY id DESC")
-    ).format(cols=col_sql, where=where)
+        else sql.SQL("SELECT {decide}, {detail}, {paid_at} AS paid_at FROM municipal_bills WHERE {where} ORDER BY id DESC")
+    ).format(
+        decide=decide, detail=sql.SQL(", ").join(map(sql.Identifier, _DETAIL_COLS)), paid_at=sql.SQL(_PAID_AT),
+        where=sql.SQL(" AND ").join(clauses),
+    )
     with pool.connection() as conn:
         rows = conn.execute(query, tuple(params)).fetchall()
-    for r in rows:
-        item = {**{c: r[c] for c in cols}, "count": r["count"]}
-        item["amount_due"] = format_cents(item.pop("amount_due_cents"))
-        item["amount_paid"] = format_cents(item.pop("amount_paid_cents"))
-        if item.get("paid_at"):
-            item["paid_at"] = item["paid_at"].isoformat()
-        items.append(item)
-    return items
+    return [
+        LedgerLine(
+            bill_type=r["bill_type"],
+            gl_account_code=r["gl_account_code"] or "",
+            payment_status=r["payment_status"],
+            billed_cents=billed_cents(r),
+            collected_cents=r["amount_paid_cents"] or 0,
+            outstanding_cents=owed_cents(r),
+            **({"reference_number": "", "count": r["count"]} if totals
+               else {"paid_at": r["paid_at"], **{c: r[c] or "" for c in _DETAIL_COLS}}),
+        )
+        for r in rows
+    ]
 
 
 def _query_reconciliation_rows(
@@ -133,10 +127,10 @@ def _query_reconciliation_rows(
     *,
     user: dict,
     totals: bool = False,
-) -> list[dict]:
-    """Every matching bill and fee, or with `totals` one row per GL code, status and amount with its `count`."""
-    clean_from = _parse_iso_date_param(date_from, "date_from")
-    clean_to = _parse_iso_date_param(date_to, "date_to")
+) -> list[LedgerLine]:
+    """Every matching bill and fee. With `totals`, equal bills are one line with their `count`."""
+    clean_from = date_text(date_from, "Invalid date_from: expected YYYY-MM-DD")
+    clean_to = date_text(date_to, "Invalid date_to: expected YYYY-MM-DD")
     req_types = parse_bill_types(bill_type)
     allowed_bills = bill_types_allowed_for(user)
     fees_requested, req_bills = _fees_requested(user, req_types)
@@ -144,12 +138,12 @@ def _query_reconciliation_rows(
         require_bill_type_permission(user, req_type)
 
     status = payment_status.strip()
-    items: list[dict] = []
+    items: list[LedgerLine] = []
     if (req_bills or not req_types) and allowed_bills:
-        items += _bill_rows(allowed_bills, req_bills, clean_from, clean_to, status, totals)
+        items += _bill_lines(allowed_bills, req_bills, clean_from, clean_to, status, totals)
     for fees in fees_requested:
         with pool.connection() as conn:
-            items += fees.lines(conn, clean_from, clean_to, status, totals)
+            items += fees.lines(conn, clean_from, clean_to, status)
     return items
 
 
@@ -163,34 +157,24 @@ def get_gl_reconciliation(
 ):
     """Summarize billed and collected totals grouped by GL account code."""
     items = _query_reconciliation_rows(date_from, date_to, bill_type, payment_status, user=user, totals=True)
-    groups: dict[str, dict] = {}
-    for b in items:
-        gl = (b.get("gl_account_code") or "").strip() or "(Unassigned)"
-        g = groups.setdefault(
-            gl,
-            {"gl_account_code": gl, "count": 0, "billed_cents": 0, "collected_cents": 0},
-        )
-        g["count"] += b["count"]
-        billed_c = parse_fee_cents(b.get("amount_due") or "")
-        paid_c = parse_fee_cents(b.get("amount_paid") or "")
-        if b.get("payment_status") == "paid" and paid_c < billed_c:
-            paid_c = billed_c
-        if b.get("payment_status") == "rolled_over":
-            billed_c = paid_c  # the unpaid rest is billed again on the next statement
-        g["billed_cents"] += billed_c * b["count"]
-        g["collected_cents"] += paid_c * b["count"]
-
-    summary = []
-    for g in sorted(groups.values(), key=lambda x: x["gl_account_code"]):
-        out_c = max(0, g["billed_cents"] - g["collected_cents"])
-        summary.append({
-            "gl_account_code": g["gl_account_code"],
-            "count": g["count"],
-            "billed": f"${g['billed_cents'] / 100:,.2f}",
-            "collected": f"${g['collected_cents'] / 100:,.2f}",
-            "outstanding": f"${out_c / 100:,.2f}",
-        })
-    return {"summary": summary, "total_rows": sum(g["count"] for g in groups.values())}
+    groups: dict[str, Counter[str]] = {}
+    for line in items:
+        group = groups.setdefault(line.gl_account_code.strip() or "(Unassigned)", Counter())
+        group["count"] += line.count
+        group["billed"] += line.billed_cents * line.count
+        group["collected"] += line.collected_cents * line.count
+        group["outstanding"] += line.outstanding_cents * line.count
+    summary = [
+        {
+            "gl_account_code": code,
+            "count": group["count"],
+            "billed": format_cents(group["billed"]),
+            "collected": format_cents(group["collected"]),
+            "outstanding": format_cents(group["outstanding"]),
+        }
+        for code, group in sorted(groups.items())
+    ]
+    return {"summary": summary, "total_rows": sum(group["count"] for group in groups.values())}
 
 
 @router.get("/reconciliation.csv")
@@ -204,36 +188,21 @@ def export_gl_reconciliation_csv(
     """Export accounting reconciliation batch CSV with GL account codes."""
 
     items = _query_reconciliation_rows(date_from, date_to, bill_type, payment_status, user=user)
-    buf = io.StringIO()
-    w = safe_csv_writer(buf)
-    w.writerow([
+    zone = city_timezone()
+    lines: list[list] = [[
         "Reference #", "Bill Type", "GL Account Code", "Account #",
         "Payer Name", "Service Address", "Description",
-        "Amount Due", "Amount Paid", "Payment Status",
+        "Total Billed", "Collected", "Outstanding", "Payment Status",
         "Paid At", "Payment Method", "Payment Ref",
-    ])
-    for b in items:
-        w.writerow([
-            b.get("reference_number", ""),
-            b.get("bill_type", ""),
-            b.get("gl_account_code", ""),
-            b.get("account_number", ""),
-            b.get("payer_name", ""),
-            b.get("service_address", ""),
-            b.get("description", ""),
-            b.get("amount_due", ""),
-            b.get("amount_paid", ""),
-            b.get("payment_status", ""),
-            b.get("paid_at") or "",
-            b.get("payment_method", ""),
-            b.get("payment_ref", ""),
+    ]]
+    for line in items:
+        lines.append([
+            line.reference_number, words_for("bill_type", line.bill_type), line.gl_account_code, line.account_number,
+            line.payer_name, line.service_address, line.description,
+            format_cents(line.billed_cents), format_cents(line.collected_cents), format_cents(line.outstanding_cents),
+            words_for("payment_status", line.payment_status),
+            csv_moment(line.paid_at, zone), words_for("payment_method", line.payment_method), line.payment_ref,
         ])
-    return Response(
-        content=buf.getvalue(),
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": 'attachment; filename="dockethall-gl-reconciliation.csv"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
-    )
+    return csv_download("dockethall-gl-reconciliation.csv", lines, log=Downloaded(
+        user["username"], "payments.reconciliation_export", "municipal_bills", "", f"Exported {counted(len(items), 'reconciliation row')} as CSV",
+    ))

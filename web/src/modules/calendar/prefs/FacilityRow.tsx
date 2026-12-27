@@ -16,9 +16,10 @@
  */
 
 import React, { useState } from 'react';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
+import Tag from '../../../core/Tag.jsx';
 import PageLinks from '../../../core/PageLinks.jsx';
 import RowActions from '../../../core/RowActions.jsx';
+import RowTextBox from '../../../core/RowTextBox.jsx';
 import { announce } from '../../../core/announce.js';
 import { api } from '../../../core/api.js';
 import { holdFocus } from '../../../core/holdFocus.js';
@@ -28,14 +29,6 @@ import type useFacilityFees from './useFacilityFees.jsx';
 import type { Facility } from '../types.js';
 
 type FeeTools = ReturnType<typeof useFacilityFees>;
-
-function deleteQuestion(fac: Facility) {
-  const total = fac.reservation_count || 0;
-  if (!total) return `Delete "${fac.name}"? It has no reservations.`;
-  const upcoming = fac.upcoming_reservation_count || 0;
-  return `Delete "${fac.name}" and its ${total} ${total === 1 ? 'reservation' : 'reservations'}, ${
-    upcoming || 'none'} of them still to come? The people who made them are not emailed.`;
-}
 
 export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee, load }: FeeTools & {
   fac: Facility;
@@ -50,45 +43,42 @@ export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee, loa
         {fac.description && <div className="muted small-text">{fac.description}</div>}
       </td>
       <td>
-        <input
+        <RowTextBox
           aria-label={`Daily fee for ${fac.name}`}
           {...feeErrorProps(fac, 'daily_fee')}
           className="input-xs"
-          defaultValue={fac.daily_fee}
-          onBlur={(e) => {
-            if (!e.target.value.trim()) e.target.value = fac.daily_fee;
-            saveFee(e.target, fac, 'daily_fee', 'daily fee');
-          }}
+          saved={fac.daily_fee}
+          onSave={(fee, was) => fee && saveFee(fee, was, fac, 'daily_fee', 'daily fee')}
         />
         {feeError(fac, 'daily_fee')}
       </td>
       <td>
-        <input
+        <RowTextBox
           aria-label={`Hourly fee for ${fac.name}`}
           {...feeErrorProps(fac, 'hourly_fee')}
           className="input-xs"
           placeholder="None"
-          defaultValue={fac.hourly_fee || ''}
-          onBlur={(e) => saveFee(e.target, fac, 'hourly_fee', 'hourly fee')}
+          saved={fac.hourly_fee}
+          onSave={(fee, was) => saveFee(fee, was, fac, 'hourly_fee', 'hourly fee')}
         />
         {feeError(fac, 'hourly_fee')}
       </td>
       <td>
-        <input
+        <RowTextBox
           aria-label={`Deposit for ${fac.name}`}
           {...feeErrorProps(fac, 'deposit_amount')}
           className="input-xs"
           placeholder="None"
-          defaultValue={fac.deposit_amount || ''}
-          onBlur={(e) => saveFee(e.target, fac, 'deposit_amount', 'deposit')}
+          saved={fac.deposit_amount}
+          onSave={(fee, was) => saveFee(fee, was, fac, 'deposit_amount', 'deposit')}
         />
         {feeError(fac, 'deposit_amount')}
       </td>
       <td>{fac.capacity || '—'}</td>
       <td>
-        <span className={`badge ${fac.is_active ? 'active' : 'disabled'}`}>
+        <Tag tone={fac.is_active ? 'ok' : 'danger'}>
           {fac.is_active ? 'Active' : 'Hidden'}
-        </span>
+        </Tag>
       </td>
       <td>
         <RowActions label={`More actions for facility ${fac.name}`} focusGroup="facility-remove">
@@ -106,11 +96,6 @@ export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee, loa
             className="btn sm"
             aria-label={fac.is_active ? `Hide facility ${fac.name}` : `Enable facility ${fac.name}`}
             onClick={async () => {
-              if (fac.is_active && !(await confirmAction({
-                title: `Hide "${fac.name}"?`,
-                message: 'Residents can no longer request it until you enable it again. Reservations already made stay.',
-                confirmLabel: 'Hide',
-              }))) return;
               await api(`/api/calendar/facilities/${fac.id}`, {
                 method: 'PATCH',
                 body: JSON.stringify({ is_active: !fac.is_active }),
@@ -129,7 +114,6 @@ export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee, loa
             data-focus-group="facility-remove"
             onClick={async (e) => {
               const restore = holdFocus(e.currentTarget);
-              if (!(await confirmAction(deleteQuestion(fac)))) return;
               await api(`/api/calendar/facilities/${fac.id}`, { method: 'DELETE' });
               await load();
               announce(`Removed ${fac.name}`);

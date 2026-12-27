@@ -23,21 +23,24 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from psycopg.types.json import Jsonb
 
+from ..stand_ins import SYSTEM
 from ..env import settings as env_settings
-from ..audit import delete_old_entries, record_audit
+from ..audit import record_audit
 from ..integration_queries import save_provider
-from ..registry import get_all_registered_modules
 from ..site_settings.queries import record_backup_time
 from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..auth.sessions import require_infra_admin, require_recent_reauth
 from ..crypto import decrypt_secret, encrypt_secret
 from ..db import pool
+from ..saved_secrets import ask_to_replace_secrets
 from ..storage import BotoS3StorageClient, document_bucket, document_storage, remove_storage_objects, TenantStorage
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix
 from .s3_endpoint import resolve_s3_endpoint_target
 from .export import build_backup_zip, record_backup_warning, restore_problems
 from . import encrypted
+from ..notification_items import ActionItem
 from ..rows import Conn
+from .old_records import ask_to_delete_old_records, delete_old_records, deletes_more
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -298,6 +301,17 @@ def update_backup_policy(
             "retention_audit_years": body.retention_audit_years,
         }
         next_cfg.pop("has_s3_secret", None)
+        if deletes_more(next_cfg, cur_cfg):
+            ask_to_delete_old_records(
+                conn, next_cfg, "Delete old records automatically?", button="Save and Delete Daily",
+                because="From now on, records are deleted every day once they are as old as you chose.",
+            )
+        old_password, next_password = (decrypt_secret(cfg.get("archive_password")) for cfg in (cur_cfg, next_cfg))
+        ask_to_replace_secrets(
+            ("offsite storage secret key", cur_secret, next_secret),
+            ("archive password", old_password, next_password),
+            also=_OLD_ARCHIVES if old_password and old_password != next_password else "",
+        )
         save_provider(conn, "offsite_backup_policy", {
             "enabled": bool(next_cfg["enabled"]),
             "api_key": encrypt_secret(next_secret),
@@ -326,6 +340,7 @@ def _save_policy_state(conn: Conn, cfg: dict, secret: str, actor_username: str) 
 
 _SCHEDULED_BACKUP_RE = re.compile(r"dockethall_backup_\d{8}_\d{6}\.zip(\.enc)?")
 _SHORTEST_ARCHIVE_PASSWORD = 12
+_OLD_ARCHIVES = "Encrypted backups that were made until now still open only with the archive password that is saved now."
 
 
 def _ran_recently(cfg: dict) -> bool:
@@ -420,7 +435,7 @@ def _failure_message(exc: Exception, bucket: str) -> str:
     return f"Offsite backup failed{_refusal(exc)}; check server logs."
 
 
-def offsite_failure_items(conn: Conn) -> list[dict]:
+def offsite_failure_items(conn: Conn) -> list[ActionItem]:
     """The action item for the latest offsite backup having failed. A later copy that works clears it."""
     cfg, _ = load_backup_policy(conn)
     if not cfg.get("last_offsite_error"):
@@ -489,7 +504,7 @@ def _record_offsite_success(obj_key: str, problems: list[str], actor_username: s
         record_backup_warning(conn, problems)
 
 
-def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = False) -> dict:
+def run_scheduled_offsite_backup(actor_username: str = SYSTEM, force: bool = False) -> dict:
     if is_demo_mode():
         return {"ran": False, "reason": "demo_mode"}
     with pool.connection() as conn:
@@ -507,7 +522,7 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
     return {"ran": True, **done, "warning": " ".join(problems)}
 
 
-def _record_offsite_error(*, actor_username: str = "system", error_msg: str = "") -> None:
+def _record_offsite_error(*, actor_username: str = SYSTEM, error_msg: str = "") -> None:
     try:
         with pool.connection() as conn:
             cur_cfg, cur_secret = load_backup_policy(conn)
@@ -519,7 +534,7 @@ def _record_offsite_error(*, actor_username: str = "system", error_msg: str = ""
         logger.warning("Failed to persist offsite backup error", exc_info=True)
 
 
-def run_retention_policies(actor_username: str = "system", force: bool = False) -> dict:
+def run_retention_policies(actor_username: str = SYSTEM, force: bool = False, ask: bool = False) -> dict:
     if is_demo_mode():
         return {"ran": False, "reason": "demo_mode"}
     with pool.connection() as conn, conn.transaction():
@@ -527,19 +542,9 @@ def run_retention_policies(actor_username: str = "system", force: bool = False) 
         if not force and not cfg.get("retention_enabled"):
             return {"ran": False, "reason": "disabled"}
 
-        pruned: dict[str, int] = {"audit_pruned": 0}
-        keys_to_remove: list[str] = []
-
-        for rule in (r for m in get_all_registered_modules() for r in m.retention):
-            pruned[rule.counted_as] = 0
-            years = int(cfg.get(rule.setting) or 0)
-            if years > 0:
-                pruned[rule.counted_as], keys = rule.delete(conn, years)
-                keys_to_remove.extend(keys)
-
-        a_yrs = int(cfg.get("retention_audit_years") or 0)
-        if a_yrs > 0:
-            pruned["audit_pruned"] = delete_old_entries(conn, a_yrs)
+        if ask:
+            ask_to_delete_old_records(conn, cfg, "Delete old records now?", because="", button="Delete Old Records")
+        pruned, keys_to_remove = delete_old_records(conn, cfg)
 
         cfg.pop("has_s3_secret", None)
         cfg["last_retention_run_at"] = datetime.now(UTC).isoformat()
@@ -583,4 +588,4 @@ def trigger_retention_policies(
 ):
     require_not_demo_mode("Running retention pruning")
     # audit-exempt: run_retention_policies records what was deleted
-    return run_retention_policies(actor_username=user["username"], force=True)
+    return run_retention_policies(actor_username=user["username"], force=True, ask=True)

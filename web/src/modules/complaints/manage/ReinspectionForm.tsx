@@ -16,11 +16,13 @@
  */
 
 import BusyButton from '../../../core/BusyButton.jsx';
+import Field from '../../../core/Field.jsx';
 import FormError from '../../../core/FormError.jsx';
 import type { FormEvent } from 'react';
 import type { ReinspectionDraft } from './caseForms.js';
 import type { Complaint } from '../types.js';
 import { formatDateOnly } from '../../../core/format.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 export default function ReinspectionForm({ selected, reinspForm, setReinspForm, onSubmit, busy, error }: {
   selected: Complaint;
@@ -30,31 +32,28 @@ export default function ReinspectionForm({ selected, reinspForm, setReinspForm, 
   busy: boolean;
   error: unknown;
 }) {
+  const extended = reinspForm.outcome === 'extended';
   return (
     <form
       className="cluster-center"
       onSubmit={onSubmit}
     >
-      <input
-        aria-label={reinspForm.outcome === 'extended' ? 'New compliance deadline (required)' : 'Inspect date'}
-        title={reinspForm.outcome === 'extended' ? 'New compliance deadline (required)' : 'Inspect date'}
-        type="date"
-        required={reinspForm.outcome === 'extended'}
-        className="input fit-width"
-        data-field="inspect_date"
-        value={reinspForm.inspect_date}
-        onChange={(e) => setReinspForm({ ...reinspForm, inspect_date: e.target.value })}
-      />
+      <Field label={extended ? 'New compliance deadline' : 'Inspect date'} required={extended}>
+        <input
+          type="date"
+          className="input fit-width"
+          data-field="inspect_date"
+          value={reinspForm.inspect_date}
+          onChange={(e) => setReinspForm({ ...reinspForm, inspect_date: e.target.value })}
+        />
+      </Field>
       <select aria-label="Outcome"
         className="input fit-width"
         data-field="outcome"
         value={reinspForm.outcome}
         onChange={(e) => setReinspForm({ ...reinspForm, outcome: e.target.value })}
       >
-        <option value="scheduled">Scheduled Reinspection</option>
-        <option value="in_compliance">In Compliance</option>
-        <option value="non_compliant">Still Non-Compliant</option>
-        <option value="extended">Deadline Extended</option>
+        <WordOptions kind="reinspection_outcome" />
       </select>
       <label className="labelled-field">
         <span>Field observations / notes</span>
@@ -76,7 +75,7 @@ export default function ReinspectionForm({ selected, reinspForm, setReinspForm, 
           <span>Resolve case</span>
         </label>
       )}
-      {reinspForm.outcome === 'extended' && (
+      {extended && (
         <span className="muted small-text">
           The date is the new deadline (current: {formatDateOnly(selected.nov_compliance_deadline || selected.reinspection_date, 'none')}).
         </span>

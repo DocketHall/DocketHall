@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import BackupRestorePage from '../BackupRestorePage.jsx';
 import { DEFAULT_POLICY } from '../policy.js';
@@ -45,7 +45,6 @@ it('sends the chosen archive as a request the server accepts from this site', as
   fireEvent.change(input, { target: { files: [file] } });
   fireEvent.change(screen.getByLabelText('Archive Password (if encrypted)'), { target: { value: 'kept somewhere safe' } });
   fireEvent.submit(input.closest('form'));
-  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Replace everything' }));
   expect(await screen.findByText('Restored 3 database rows and 4 files.')).toBeInTheDocument();
   const [, sent] = globalThis.fetch.mock.calls.find(([url]) => url === '/api/backup/import');
   expect(sent.method).toBe('POST');
@@ -60,7 +59,6 @@ it('lists what a restored archive was made without', async () => {
   const input = screen.getByLabelText(/Restore from Archive/);
   fireEvent.change(input, { target: { files: [new File(['x'], 'backup.zip')] } });
   fireEvent.submit(input.closest('form'));
-  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Replace everything' }));
   expect(await screen.findByText('Missing storage object records/gone.pdf: not found')).toBeInTheDocument();
   expect(screen.getByRole('alert')).toHaveTextContent('made without some stored files');
 });
@@ -71,9 +69,6 @@ it('lists what has to be set up again after a restore', async () => {
   const input = screen.getByLabelText(/Restore from Archive/);
   fireEvent.change(input, { target: { files: [new File(['x'], 'backup.zip')] } });
   fireEvent.submit(input.closest('form'));
-  const dialog = await screen.findByRole('dialog');
-  expect(dialog).toHaveTextContent('Archives hold no passwords, keys or two-factor settings');
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Replace everything' }));
   expect(await screen.findByText('Two-factor sign-in for pat')).toBeInTheDocument();
   expect(screen.getByRole('alert')).toHaveTextContent('Set these up again.');
 });
@@ -99,7 +94,7 @@ it('says that offsite backups are readable until they are encrypted, and sends t
   const password = screen.getByLabelText(/^Archive Password/);
   expect(password).toBeRequired();
   fireEvent.change(password, { target: { value: 'kept somewhere safe' } });
-  fireEvent.change(screen.getByLabelText('Confirm Archive Password'), { target: { value: 'kept somewhere safe' } });
+  fireEvent.change(screen.getByLabelText(/^Confirm Archive Password/), { target: { value: 'kept somewhere safe' } });
   fireEvent.submit(password.closest('form'));
   await waitFor(() => expect(puts()).toEqual([{ encrypt_archives: true, archive_password: 'kept somewhere safe' }]));
   await waitFor(() => expect(password).toHaveValue(''));

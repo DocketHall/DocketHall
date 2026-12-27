@@ -97,6 +97,14 @@ describe('editing a saved form', () => {
     expect(patches()[0][1].fields.slice(1).map((f) => [f.key, f.not_before])).toEqual([['date', undefined], ['date_3', 'date']]);
   });
 
+  it('marks a question without words', async () => {
+    show();
+    fireEvent.click(await findRowAction('Edit form Permit intake'));
+    fireEvent.change(screen.getByLabelText('Question / Field Label'), { target: { value: '  ' } });
+    fireEvent.click(screen.getByRole('button', { name: '+ Add Question' }));
+    await waitFor(() => expect(screen.getByLabelText('Question / Field Label')).toHaveAttribute('aria-invalid', 'true'));
+  });
+
   it('offers questions about the sender and says what they are for', async () => {
     show();
     fireEvent.click(await findRowAction('Edit form Permit intake'));

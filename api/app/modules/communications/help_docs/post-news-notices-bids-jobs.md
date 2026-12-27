@@ -29,24 +29,23 @@ Staff with the **Manage City News, Public Notices, Bids & Jobs** permission. The
 6. Choose **Pin to top** if it should stay first.
 7. To email the people signed up for that alert, check **Email News, Notices & Bids Subscribers When Published**. It starts cleared.
 8. Leave **Published on Public Portal** checked, or clear it to save a draft. Select **Publish Post**.
-9. If you chose to email subscribers, you are told how many there are. Select **Publish and Email**, or **Go Back** to change something.
+9. You are asked to agree before the post goes public. If you chose to email subscribers, the question says how many there are.
 
 To see who answered a bid or job, open the ⋯ menu on its row and select **Responses**. **Export CSV** downloads the list. After 500 responses, only an internet connection that has sent fewer than 5 can send more.
 
 ## What happens next
 
 - A published post appears on the [public notices page](/notices).
-- Staff chosen under the **Email Notifications** tab are told. **News, Notices & Bids** subscribers are emailed only if you checked the box and confirmed. Editing a published post emails nobody.
+- Staff chosen under the **Email Notifications** tab are told. **News, Notices & Bids** subscribers are emailed only if you checked the box, and only the first time the post is published. Editing it, or publishing it again after **Unpublish**, emails nobody. **Publish** on a post with a later start date puts it on the site now.
 - Residents can respond to bids and jobs until the deadline passes. They must give an email address or a phone number.
 
 ## How to undo it
 
-In the post's ⋯ menu, **Unpublish** hides it once you confirm, and **Delete** removes it for good. Sent notices cannot be recalled.
+In the post's ⋯ menu, **Unpublish** hides it, **Publish** puts it back, and **Delete** removes it for good. Sent notices cannot be recalled.
 
 ## If something goes wrong
 
 - "Saved as a draft, not published.": the attachment was refused. Read the rest of the message, fix it and save again. Files must be under 25 MB.
-- "Publishing this emails … subscribers": more people have signed up since you confirmed, or the post was not published from this screen. Publish it again here to see the new number.
 - "Attachment URL must start with https://, http://, or /": correct the address.
 - A post is missing from the site: its status in the list must be **Published**, not **Draft** or **Past Hide Date**.
 

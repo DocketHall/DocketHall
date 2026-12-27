@@ -17,6 +17,7 @@
 from ...migrations import Migration
 from ...pdf_accessibility import exemptions
 from ...rows import Conn
+from ...unique_names import Name, OneOfEach
 from .stored_pdfs import REPEALED_TITLE
 
 def _withdraw_when_current_again(conn: Conn) -> None:
@@ -31,6 +32,7 @@ def _withdraw_from_current_code(conn: Conn) -> None:
     """Earlier versions let staff exempt the PDF of a current section."""
     rows = conn.execute("SELECT id FROM code_sections WHERE title !~* %s", (REPEALED_TITLE,)).fetchall()
     exemptions.withdraw(conn, "codification", [row["id"] for row in rows])
+
 
 MIGRATIONS = (
     # When the file there now was stored (pdf_accessibility/exemptions.py). A file uploaded before this was recorded
@@ -63,4 +65,8 @@ MIGRATIONS = (
         ) STORED;
         CREATE INDEX code_sections_public_search_idx ON code_sections USING GIN (public_search);
     """),
+    # A PDF import already takes 5-1a and 5-1A for the same section.
+    OneOfEach("0005", "one_code_number_of_each", names=(
+        Name("code_chapters", "code_prefix"), Name("code_sections", "section_number", within="chapter_id"),
+    )),
 )

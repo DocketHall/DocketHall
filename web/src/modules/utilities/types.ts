@@ -123,6 +123,8 @@ export interface CsvBatchResult {
   pdf_url: string;
   /** Each has a row, an account number and what was wrong. */
   errors: ImportError[];
+  /** Rows that were billed, but not as the file said. */
+  notes?: ImportError[];
   bills: StaffBill[];
   /** Account numbers the file did not find, and so created. */
   new_accounts?: string[];

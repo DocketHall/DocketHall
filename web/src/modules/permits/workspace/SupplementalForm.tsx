@@ -20,6 +20,7 @@ import React, { useState } from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { api } from '../../../core/api.js';
+import { openedParts } from '../../../core/openedText.js';
 import CustomFieldsRenderer from '../CustomFieldsRenderer.jsx';
 import type { CustomData, CustomField, PermitDetail, RecordForm, ShowToast } from '../detailTypes.js';
 
@@ -44,7 +45,8 @@ export default function SupplementalForm({ permit, isManager, customForm, custom
               try {
                 const updated = await api<PermitDetail>(`/api/permits/${permit.id}`, {
                   method: 'PATCH',
-                  body: JSON.stringify({ custom_data: customData }),
+                  body: JSON.stringify({ custom_data: customForm.changes() }),
+                  opened: openedParts('custom_data', customForm.changes(), customForm.opened()),
                 });
                 customForm.markSaved();
                 onUpdated?.(updated);

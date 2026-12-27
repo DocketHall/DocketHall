@@ -19,6 +19,7 @@ from __future__ import annotations
 from datetime import date
 
 from fastapi import HTTPException
+from psycopg.errors import UniqueViolation
 
 from ...db import pool
 from ...rows import Conn
@@ -46,10 +47,6 @@ def _with_rental_warning(conn: Conn, agenda_id: int, day: date | None, meeting_t
 
 def start_agenda(body: AgendaIn, user: dict) -> dict:
     title, governing_body = body.title.strip(), body.body.strip()
-    if not title:
-        raise HTTPException(status_code=400, detail="Agenda title is required")
-    if not governing_body:
-        raise HTTPException(status_code=400, detail="Governing body is required")
     with pool.connection() as conn:
         prefs = load_preferences(conn)
         require_configured_body(prefs, governing_body)
@@ -72,7 +69,10 @@ def start_agenda(body: AgendaIn, user: dict) -> dict:
 
 
 def clone_agenda(agenda_id: int, user: dict) -> tuple[dict, str]:
-    """Copy an agenda and its items as a draft. Returns the copy and the title of the original."""
+    """Copy an agenda and its items as a draft. Its files stay with the original.
+
+    Returns the copy and the title of the original.
+    """
     with pool.connection() as conn, conn.transaction():
         source = queries.agenda_details(conn, agenda_id)
         if not source:
@@ -86,20 +86,20 @@ def clone_agenda(agenda_id: int, user: dict) -> tuple[dict, str]:
             texts = {name: item[name] for name in _ITEM_TEXTS}
             queries.insert_item(conn, {"agenda_id": copy_id, "position": item["position"], **texts})
         log_agenda_event(conn, copy_id, "cloned", user["username"], f"Cloned from agenda #{agenda_id}")
-        return _with_rental_warning(conn, copy_id, source["meeting_date"], source["meeting_time"]), source["title"]
+        copy = _with_rental_warning(conn, copy_id, source["meeting_date"], source["meeting_time"])
+        return {**copy, "files_left": queries.count_files(conn, agenda_id)}, source["title"]
 
 
 def save_as_template(agenda_id: int, name: str) -> dict:
-    if not name:
-        raise HTTPException(status_code=400, detail="Template name is required")
     with pool.connection() as conn:
         source = queries.agenda_details(conn, agenda_id)
         if not source:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        if queries.template_name_in_use(conn, name):
-            raise HTTPException(status_code=409, detail=f"A meeting template named '{name}' already exists. Use another name.")
         items = [{text: item[text] for text in _ITEM_TEXTS} for item in queries.agenda_items(conn, agenda_id)]
-        template_id = queries.insert_template(
-            conn, name=name, body=source["body"], meeting_time=source["meeting_time"], items=items
-        )
+        try:
+            template_id = queries.insert_template(
+                conn, name=name, body=source["body"], meeting_time=source["meeting_time"], items=items
+            )
+        except UniqueViolation:
+            raise HTTPException(status_code=409, detail=f"A meeting template named '{name}' already exists. Use another name.") from None
     return {"id": template_id, "name": name, "item_count": len(items)}

@@ -8,6 +8,7 @@ import pytest
 from app.modules import find_modules
 from app.registry import MODULE_PRESETS
 from tests.support.payments import sql
+from tests.support.questions import agree
 
 
 def _switch(admin, module: str, feature: str, on: bool) -> None:
@@ -52,7 +53,7 @@ def test_staff_routes_answer_only_while_their_feature_is_on(admin_client, module
 @pytest.mark.parametrize(("category", "feature"), [("bid", "bids"), ("job", "jobs")])
 def test_a_switched_off_notice_category_is_not_listed_or_accepted(admin_client, anon_client, category, feature):
     body = {"title": f"A {category}", "category": category, "summary": "s", "body": "b", "is_published": True}
-    assert admin_client.post("/api/notices", json=body).status_code == 201
+    assert agree(admin_client, "POST", "/api/notices", json=body).status_code == 201
     _switch(admin_client, "communications", feature, False)
 
     assert [n for n in anon_client.get("/api/notices/public").json() if n["category"] == category] == []

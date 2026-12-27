@@ -16,12 +16,12 @@
  */
 import React, { useCallback, useState } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import { api } from '../../core/api.js';
-import { formatCents } from '../../core/money.js';
+import { amountToCents } from '../../core/billPayments.js';
+import { centsToAmount } from '../../core/money.js';
 import { useToast } from '../../core/toast.jsx';
 import { useLoad } from '../../core/useLoad.js';
 import MailOffNote from '../../core/MailOffNote.jsx';
@@ -45,7 +45,7 @@ type LateFeeForm = Omit<LateFeeSettings, NumberName> & Record<NumberName, number
 
 /** The form's own values. A flat fee is used before a percentage, so one that is set is the fee charged. */
 function toForm(saved: LateFeeSettings): LateFeeForm {
-  const flat = String(saved.flat_fee || '').replace(/[$,]/g, '') || '0.00';
+  const flat = centsToAmount(amountToCents(saved.flat_fee));
   return { ...saved, flat_fee: flat, kind: Number(flat) === 0 && Number(saved.percent_fee) > 0 ? 'percent' : 'flat' };
 }
 
@@ -60,26 +60,18 @@ function toBody({ kind, own_rules: _ownRules, ...form }: LateFeeForm) {
   });
 }
 
-/** Asks first when the next daily run would charge somebody. */
-async function agreed(body: string, sendsEmails: boolean) {
-  const next = await api<{ applied: number; fee_total_cents: number; emails: number }>(`${URL}/preview`, { method: 'POST', body });
-  if (!next.applied) return true;
-  return confirmAction({
-    title: 'Charge late fees automatically?',
-    message: `The next daily run will add late fees totaling ${formatCents(next.fee_total_cents)} to ${next.applied} bill(s) that are already overdue`
-      + `${sendsEmails && next.emails ? ` and email ${next.emails} payer(s)` : ''}. A late fee cannot be removed on its own.`,
-    confirmLabel: 'Save and charge late fees',
-    danger: true,
-  });
-}
-
 /** What the daily job charges on overdue bills, and when it reminds people who have not paid. */
 export default function LateFeesPage() {
   const showToast = useToast();
   const [form, setForm] = useState<LateFeeForm | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const load = useCallback(async () => setForm(toForm(await api<LateFeeSettings>(URL))), []);
+  const [opened, setOpened] = useState<LateFeeSettings | null>(null);
+  const show = (saved: LateFeeSettings) => {
+    setOpened(saved);
+    setForm(toForm(saved));
+  };
+  const load = useCallback(async () => show(await api<LateFeeSettings>(URL)), []);
   const { loadError, reload } = useLoad(load, 'The late fee settings could not be loaded');
   // The fields, the only callers, are rendered once the form is loaded.
   const set = (patch: Partial<LateFeeForm>) => setForm((f) => ({ ...(f as LateFeeForm), ...patch }));
@@ -93,9 +85,8 @@ export default function LateFeesPage() {
       // The form that submits is rendered once loaded.
       const loaded = form as LateFeeForm;
       const body = toBody(loaded);
-      if (loaded.auto_late_fees_enabled && !(await agreed(body, loaded.send_emails))) return;
-      setForm(toForm(await api<LateFeeSettings>(URL, { method: 'PUT', body })));
-      showToast(loaded.auto_late_fees_enabled ? 'Saved. Late fees are charged automatically.' : 'Saved. Automatic late fees are off.', 'success');
+      show(await api<LateFeeSettings>(URL, { method: 'PUT', body, opened }));
+      showToast(loaded.auto_late_fees_enabled ? 'Saved. Late fees are charged automatically.' : 'Saved. Automatic late fees are off.', 'ok');
     } catch (err) {
       setError(err);
     } finally {

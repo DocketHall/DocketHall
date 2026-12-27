@@ -24,6 +24,7 @@ import type { ShowToast } from '../../../core/toast.jsx';
 import type { ImportPreview } from '../types.js';
 import type { ImportSettings } from './useImportOptions.js';
 import type { ImportRun } from './useImportRun.js';
+import { counted } from '../../../core/words.js';
 
 /** The files chosen for upload, and analyzing or importing them batch by batch. */
 interface PdfImportOptions {
@@ -119,10 +120,10 @@ export function usePdfImport({ run, options, showToast, onRefresh }: PdfImportOp
         setImportPreview(merged);
         setPreviewBatches(batches);
         // Without commit, the files were analyzed above.
-        showToast(`Analyzed ${merged!.files_processed} PDF(s) — ${merged!.total_nodes || merged!.total_sections} node(s)`, 'ok');
+        showToast(`Analyzed ${counted(merged!.files_processed, 'PDF')} — ${counted(merged!.total_nodes || merged!.total_sections, 'node')}`, 'ok');
       } else {
         setImportPreview(null);
-        showToast(`Imported ${summary.files_processed} PDF(s): ${summaryText(summary)}`, summary.failed.length ? 'error' : 'ok');
+        showToast(`Imported ${counted(summary.files_processed, 'PDF')}: ${summaryText(summary)}`, summary.failed.length ? 'error' : 'ok');
       }
     } catch (err) {
       setImportError(err);

@@ -63,7 +63,7 @@ def action_items(bell):
     if not has_permission(bell.user, "garden_plots.manage"):
         return []
     return [{
-        "key": "garden_plots-1", "category": "garden_plots", "badge": "Garden Plot", "severity": "action",
+        "key": "garden_plots-1", "category": "garden_plots", "badge": "Garden Plot", "severity": "standard",
         "title": "A plot needs water", "detail": PLOT, "route": "#garden-plots", "created_at": "2026-01-01T00:00:00+00:00",
     }]
 
@@ -76,5 +76,5 @@ def list_tool(_call):
     return {"ok": True, "plots": [PLOT]}, None
 
 
-def clear_tool(_call):
-    return {"ok": True}, {"tool": "clear_garden_plot", "summary": "Cleared a plot", "route": "/app/garden-plots"}
+def clear_tool(_args, _user):
+    return {"ok": True}, {"summary": "Cleared a plot", "route": "/app/garden-plots"}

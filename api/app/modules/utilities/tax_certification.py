@@ -15,7 +15,6 @@
 
 """Certifying unpaid balances to the county tax roll."""
 
-import io
 from decimal import Decimal
 from typing import Annotated, Literal
 
@@ -23,11 +22,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from psycopg import sql
 
+from ...ask_first import ask_first
 from ...audit import record_audit
-from ...payments.bill_queries import certify_open_statements, not_yet_due_cents
+from ...payments.carried_debt import certify_open_statements, not_yet_due_cents
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
-from ...csv_utils import safe_csv_writer
+from ...csv_utils import Downloaded, csv_download
 from ...db import pool
 from ...money import format_dollars
 from ...pdf.ua import blank, data_table_html, esc, render_pdf_ua
@@ -35,6 +35,7 @@ from .common import _ACCOUNT_COLS, _SETTINGS_COLS, require_utilities_staff, row_
 from .rates import late_fee_on
 from ...rows import Conn
 from ...pdf.file_names import named_for_title
+from ...words import counted
 
 
 router = APIRouter()
@@ -159,16 +160,14 @@ def get_tax_certification_list(
 def export_tax_certification_csv(
     year: int | None = Query(default=None, ge=2000, le=2100),
     roll: Literal["auto", "pending", "certified"] = "auto",
-    _: dict = Depends(require_utilities_staff),
+    user: dict = Depends(require_utilities_staff),
 ):
     with pool.connection() as conn:
         yr = year or city_today(conn).year
         _settings, items, _certified = _load_tax_roll_for_export(conn, yr, roll)
-    buf = io.StringIO()
-    w = safe_csv_writer(buf)
-    w.writerow(["Tax Year", "Parcel ID", "Service Address", "Account Number", "Customer / Owner", "Account Status", "Unpaid Utility Balance", "Admin Fee", "Total Certified to Taxes"])
+    lines: list[list] = [["Tax Year", "Parcel ID", "Service Address", "Account Number", "Customer / Owner", "Account Status", "Unpaid Utility Balance", "Admin Fee", "Total Certified to Taxes"]]
     for it in items:
-        w.writerow([
+        lines.append([
             yr,
             it["parcel_id"],
             it["service_address"],
@@ -179,15 +178,9 @@ def export_tax_certification_csv(
             f"{it['admin_fee']:.2f}",
             f"{it['total_certified']:.2f}",
         ])
-    return Response(
-        content=buf.getvalue(),
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": f'attachment; filename="delinquent_utility_tax_roll_{yr}.csv"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
-    )
+    return csv_download(f"delinquent_utility_tax_roll_{yr}.csv", lines, log=Downloaded(
+        user["username"], "utilities.tax_roll_export", "utility_accounts", str(yr), f"Exported the {yr} delinquent utility roll as CSV ({counted(len(items), 'account')})",
+    ))
 
 
 @router.get("/tax-certification.pdf")
@@ -215,7 +208,7 @@ def export_tax_certification_pdf(
         title += f", part {part} of {parts}"
         part_note = (
             f"<p><strong>Part {part} of {parts}: accounts {start + 1:,} to {start + len(listed):,} of {len(items):,}, "
-            f"totaling ${sum(it['total_certified'] for it in listed):,.2f}. The other parts are separate files.</strong></p>"
+            f"totaling {format_dollars(sum(it['total_certified'] for it in listed))}. The other parts are separate files.</strong></p>"
         )
     rows = [
         [
@@ -223,9 +216,9 @@ def export_tax_certification_pdf(
             it["service_address"] or "Not recorded",
             it["account_number"],
             it["customer_name"] or "Not recorded",
-            f"${it['utility_balance']:,.2f}",
-            f"${it['admin_fee']:,.2f}",
-            f"${it['total_certified']:,.2f}",
+            format_dollars(it['utility_balance']),
+            format_dollars(it['admin_fee']),
+            format_dollars(it['total_certified']),
         ]
         for it in listed
     ]
@@ -233,7 +226,7 @@ def export_tax_certification_pdf(
     body = (
         f'<p style="font-size:13pt;font-weight:bold;margin:0 0 2pt;">{esc(util_name)}</p>'
         f"<h1>Year-End Delinquent Utility Assessment Roll — {'Certified to Property Taxes' if is_certified else 'Pending Certification'} ({yr})</h1>"
-        f'<p class="meta">Submitted to: {esc(county)} &middot; Accounts: {len(items)} &middot; Total Assessment: ${total_sum:,.2f}</p>'
+        f'<p class="meta">Submitted to: {esc(county)} &middot; Accounts: {len(items)} &middot; Total Assessment: {format_dollars(total_sum)}</p>'
         f"{part_note}"
     )
     if rows:
@@ -269,6 +262,20 @@ def mark_tax_certification_applied(
         yr = year or city_today(conn).year
         settings, items, no_parcel = _load_tax_certification_rows(conn, yr, for_update=True)
 
+        if items:
+            ask_first(
+                "certify_tax_roll",
+                f"Certify {counted(len(items), 'account')} to {yr} property taxes?",
+                because=[
+                    f"{format_dollars(sum(it['total_certified'] for it in items))} goes to the county to collect, with the fees, "
+                    "and the accounts no longer owe it here.",
+                    f"{counted(len(no_parcel), 'more account')} with no parcel ID will be left out." if no_parcel else "",
+                    "This cannot be undone here.",
+                ],
+                button="Certify accounts",
+                danger=True,
+            )
+
         def after_due(cents: int) -> str:
             total = Decimal(cents) / 100
             return format_dollars(total + late_fee_on(settings, total))
@@ -303,7 +310,7 @@ def mark_tax_certification_applied(
     left_out = [it["account_number"] for it in no_parcel]
     record_audit(
         user["username"], "utilities.certify_tax_roll", "tax_year", str(yr),
-        f"Certified {certified_count} delinquent utility account(s) to {yr} property taxes"
+        f"Certified {counted(certified_count, 'delinquent utility account')} to {yr} property taxes"
         + (f"; left out {len(left_out)} without a parcel ID" if left_out else ""),
     )
     return {"year": yr, "certified_count": certified_count, "no_parcel": left_out}

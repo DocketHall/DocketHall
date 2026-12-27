@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
 import AddName from './AddName.jsx';
 import type usePrefsForm from './usePrefsForm.js';
@@ -35,7 +36,7 @@ export default function SectionsEditor({ prefs }: SectionsEditorProps) {
       </p>
       <div className="cluster gap-below">
         {sections.map((s, idx) => (
-          <span key={s} className="badge neutral icon-label">
+          <Tag key={s} className="icon-label">
             {s}
             <button
               type="button"
@@ -46,7 +47,7 @@ export default function SectionsEditor({ prefs }: SectionsEditorProps) {
             >
               &times;
             </button>
-          </span>
+          </Tag>
         ))}
       </div>
       <AddName

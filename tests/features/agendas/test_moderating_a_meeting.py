@@ -20,6 +20,7 @@ import pytest
 
 from tests.support.agendas import COMING, finalize, get_agenda, make_agenda, patch_agenda
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 
 @pytest.fixture()
@@ -51,7 +52,7 @@ def test_a_comment_is_public_only_while_staff_allow_it(admin_client, anon_client
 
 def test_a_deleted_comment_is_gone_and_the_others_stay(admin_client, applicant_client, agenda):
     first, second = _comment(applicant_client, agenda), _comment(applicant_client, agenda, "Keep the park open.")
-    ok(admin_client.delete(f"/api/agendas/{agenda}/comments/{first}"))
+    ok(agree(admin_client, "DELETE", f"/api/agendas/{agenda}/comments/{first}"))
     assert [c["id"] for c in ok(admin_client.get(f"/api/agendas/{agenda}/comments"))] == [second]
     assert admin_client.delete(f"/api/agendas/{agenda}/comments/{first}").status_code == 404
 
@@ -59,7 +60,7 @@ def test_a_deleted_comment_is_gone_and_the_others_stay(admin_client, applicant_c
 def test_a_speaker_can_be_removed(admin_client, agenda):
     url = f"/api/agendas/{agenda}/speakers"
     first, second = (ok(admin_client.post(url, json={"speaker_name": name}), 201)["id"] for name in ("Pat", "Sam"))
-    assert ok(admin_client.delete(f"{url}/{first}")) == {"deleted": True, "id": first}
+    assert ok(agree(admin_client, "DELETE", f"{url}/{first}")) == {"deleted": True, "id": first}
     assert [s["id"] for s in ok(admin_client.get(url))] == [second]
 
 
@@ -79,6 +80,6 @@ def test_removed_captions_are_no_longer_offered(admin_client, anon_client, agend
     ok(admin_client.post(f"/api/agendas/{agenda}/captions", files={"file": ("meeting.vtt", captions, "text/vtt")}))
     public = f"/api/agendas/public/{agenda}/captions.vtt"
     assert "Good evening" in anon_client.get(public).text
-    ok(admin_client.delete(f"/api/agendas/{agenda}/captions"))
+    ok(agree(admin_client, "DELETE", f"/api/agendas/{agenda}/captions"))
     assert anon_client.get(public).status_code == 404
     assert get_agenda(admin_client, agenda)["id"] == agenda

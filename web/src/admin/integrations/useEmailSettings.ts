@@ -18,7 +18,6 @@
 import { useCallback, useState } from 'react';
 import type React from 'react';
 import { api } from '../../core/api.js';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import type { ShowToast } from '../../core/toast.jsx';
 import type { EmailConfig, StatusLine } from './types.js';
@@ -124,7 +123,7 @@ export function useEmailSettings(showToast: ShowToast) {
   }
 
   async function removeEmailConfig() {
-    if (!(await confirmAction('Remove stored SMTP password and disable email notifications?'))) return;
+    setEmailSaveError(null);
     setEmailBusy(true);
     try {
       const updated = await api<EmailConfig>('/api/integrations/email', { method: 'DELETE' });
@@ -138,7 +137,7 @@ export function useEmailSettings(showToast: ShowToast) {
       setEmailMsg({ text: 'Email configuration removed.', isError: false });
       showToast('Email configuration removed', 'ok');
     } catch (err) {
-      setEmailMsg({ text: (err as Error).message, isError: true });
+      setEmailSaveError(err);
     } finally {
       setEmailBusy(false);
   }

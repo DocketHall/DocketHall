@@ -20,10 +20,9 @@ import hmac
 import secrets
 from fastapi import HTTPException
 
+from .roles import CITY_ROLES
+
 PBKDF2_ITERATIONS = 600_000
-
-
-_PRIVILEGED_ROLES = {"admin", "admin_staff", "non_admin_staff", "council_member"}
 
 
 _COMMON_BREACHED_PASSWORDS = {
@@ -44,13 +43,16 @@ _COMMON_BREACHED_PASSWORDS = {
 
 
 def min_password_length(role: str | None) -> int:
-    return 12 if role in _PRIVILEGED_ROLES else 8
+    return 12 if role in CITY_ROLES else 8
 
 
 def validate_password_strength(password: str, username: str = "", *, role: str = "applicant") -> None:
+    """The one rule for a password somebody chooses. It is kept as typed: a space in it is part of it."""
     min_len = min_password_length(role)
     if len(password) < min_len:
         raise HTTPException(status_code=400, detail=f"Password must be at least {min_len} characters")
+    if len(set(password.strip())) <= 1:
+        raise HTTPException(status_code=400, detail="Password cannot be only spaces or one character repeated")
     if username and password.strip().lower() == username.strip().lower():
         raise HTTPException(status_code=400, detail="Password must not match username")
     if password.strip().lower() in _COMMON_BREACHED_PASSWORDS:

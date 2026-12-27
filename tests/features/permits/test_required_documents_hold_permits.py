@@ -20,6 +20,7 @@ import pytest
 
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import attach
+from tests.support.questions import agree
 
 URL = "/api/permits"
 MISSING = "Design Plans, Land Survey / Photos"
@@ -36,34 +37,31 @@ def patch(admin, permit, **body):
     return admin.patch(f"{URL}/{permit['id']}", json=body)
 
 
+def past(admin, permit, status, reason):
+    return agree(admin, "PATCH", f"{URL}/{permit['id']}", json={"status": status}, reason=reason)
+
+
 @pytest.mark.parametrize("status", ["approved", "issued"])
-@pytest.mark.parametrize("flags", [{}, {"override_compliance": True, "override_reason": "Please"}])
-def test_a_missing_document_holds_it(admin_client, permit, status, flags):
-    res = patch(admin_client, permit, status=status, **flags)
-    assert res.status_code == 400 and f"Required documents are missing: {MISSING}." in res.json()["detail"], res.text
+def test_a_missing_document_holds_it(admin_client, permit, status):
+    res = patch(admin_client, permit, status=status)
+    assert res.status_code == 409 and f"Required documents are missing: {MISSING}." in res.json()["detail"], res.text
     assert ok(admin_client.get(f"{URL}/{permit['id']}"))["status"] == "submitted"
 
 
-@pytest.mark.parametrize("status", ["approved", "issued"])
-def test_an_override_needs_a_reason(admin_client, permit, status):
-    res = patch(admin_client, permit, status=status, override_gates=True, override_reason="  ")
-    assert res.status_code == 400 and res.json()["detail"][0]["loc"] == ["body", "override_reason"], res.text
-
-
 @pytest.mark.parametrize(("status", "action"), [("approved", "Approved With Override"), ("issued", "Issued With Override")])
-def test_an_override_is_recorded(admin_client, permit, status, action):
-    saved = ok(patch(admin_client, permit, status=status, override_gates=True, override_reason="Plans are on paper"))
+def test_the_reason_is_recorded(admin_client, permit, status, action):
+    saved = ok(past(admin_client, permit, status, "Plans are on paper"))
     assert saved["status"] == status
     [entry] = [a for a in saved["activity_log"] if a["action"] == action]
-    unpaid = "; a balance of $100.00 was unpaid" if status == "issued" else ""
-    assert entry["note"] == f"Plans are on paper (Overrode: required documents were missing: {MISSING}{unpaid})"
-    logged = sql("SELECT summary FROM core_audit_log WHERE action = 'permits.gates_override'")[0]
-    assert logged.startswith(f"{status.title()} {permit['permit_number']} although required documents were missing")
+    unpaid = " A balance of $100.00 is unpaid." if status == "issued" else ""
+    assert entry["note"] == f"Plans are on paper (Overrode: Required documents are missing: {MISSING}.{unpaid})"
+    logged = sql("SELECT summary FROM core_audit_log WHERE action = 'permits.override'")[0]
+    assert logged.startswith(f"{status.title()} {permit['permit_number']} although: Required documents are missing")
 
 
 def test_issue_asks_again_after_an_approval_was_overridden(admin_client, permit):
-    ok(patch(admin_client, permit, status="approved", override_gates=True, override_reason="Coming by mail"))
-    assert patch(admin_client, permit, status="issued").status_code == 400
+    ok(past(admin_client, permit, "approved", "Coming by mail"))
+    assert patch(admin_client, permit, status="issued").status_code == 409
 
 
 @pytest.mark.parametrize("status", ["approved", "issued"])
@@ -74,14 +72,14 @@ def test_nothing_holds_it_once_the_documents_arrive(admin_client, permit, status
 
 
 def test_it_can_still_be_denied(admin_client, permit):
-    assert ok(patch(admin_client, permit, status="denied", review_notes="Not allowed here."))["status"] == "denied"
+    assert ok(agree(admin_client, "PATCH", f"{URL}/{permit['id']}", json={"status": "denied", "review_notes": "Not allowed here."}))["status"] == "denied"
 
 
 def test_an_unpaid_escrow_holds_issue_but_not_approval(admin_client, applicant_client):
     permit = make_permit(admin_client, applicant_client)
     sql("UPDATE permits SET escrow_required_cents = 5000 WHERE id = %s", permit["id"])
     assert ok(patch(admin_client, permit, status="approved"))["status"] == "approved"
-    assert patch(admin_client, permit, status="issued").status_code == 400
+    assert patch(admin_client, permit, status="issued").status_code == 409
 
 
 def test_a_permit_issued_unpaid_never_tells_the_applicant_it_is_paid(admin_client, applicant_client):

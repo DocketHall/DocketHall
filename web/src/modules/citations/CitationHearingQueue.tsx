@@ -16,6 +16,8 @@
  */
 
 import React from 'react';
+import LoadError from '../../core/LoadError.jsx';
+import StatusBadge from '../../core/StatusBadge.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
@@ -60,9 +62,7 @@ export default function CitationHearingQueue({
       </div>
 
       {loadError ? (
-        <div className="error-msg" role="alert">
-          {loadError} <button type="button" className="btn sm" onClick={() => loadCitations()}>Try again</button>
-        </div>
+        <LoadError message={loadError} onRetry={() => loadCitations()} />
       ) : loading ? (
         <LoadingSkeleton variant="table" label="Loading contested citations…" />
       ) : citations.length === 0 ? (
@@ -92,9 +92,7 @@ export default function CitationHearingQueue({
                   <td>{c.description || '—'}</td>
                   <td align="right">{formatCents(amountToCents(c.amount_due))}</td>
                   <td>
-                    <span className={`badge ${c.dispute_status === 'dismissed' ? 'published' : 'draft'}`}>
-                      {c.dispute_status}
-                    </span>
+                    <StatusBadge kind="dispute_status" status={c.dispute_status} />
                   </td>
                   <td className="excerpt keep-lines">
                     {c.dispute_notes || '—'}

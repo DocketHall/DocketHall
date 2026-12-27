@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import pytest
 from tests.support.pdf_files import small_pdf
+from tests.support.questions import agree
 
 
 @pytest.mark.usefixtures("sample_city")
@@ -70,7 +71,7 @@ def test_property_survey_history_log_and_lookup(admin_client, applicant_client):
     assert applicant_client.get(lookup).json()["count"] == 0
 
     # Once staff confirm the property, its survey is filed, and the next one as soon as it is uploaded.
-    confirmed = admin_client.patch(f"/api/permits/{pid}", json={"parcel_verified": True})
+    confirmed = agree(admin_client, "PATCH", f"/api/permits/{pid}", json={"parcel_verified": True})
     assert confirmed.status_code == 200, confirmed.text
     up = applicant_client.post(
         f"/api/permits/{pid}/documents",

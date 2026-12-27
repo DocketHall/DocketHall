@@ -29,7 +29,7 @@ export function useSelectedRecord() {
   const recordHeadingRef = useViewFocus(selected?.id);
   useEffect(() => { setEditError(null); }, [selected?.id]);
   // The open record's form plus the values it was opened with, so a save sends only edits.
-  const [edit, setEdit] = useState<{ base: RecordForm; form: RecordForm } | null>(null);
+  const [edit, setEdit] = useState<{ base: RecordForm; form: RecordForm; opened?: RecordForm } | null>(null);
   const editForm = edit?.form;
   // Only the open record's panel calls this, so there is an edit to add to.
   const setEditForm = (form: RecordForm) => setEdit((prev) => ({ ...prev!, form }));
@@ -40,7 +40,7 @@ export function useSelectedRecord() {
     if (!updated?.id || selectedIdRef.current !== updated.id) return;
     setSelected(updated);
     setEdit((prev) => (prev
-      ? rebaseEdit({ base: { ...prev.base, ...sent }, form: prev.form }, recordToForm(updated))
+      ? rebaseEdit(prev, recordToForm(updated), sent)
       : prev));
   }, []);
 

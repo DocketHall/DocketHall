@@ -16,6 +16,8 @@
  */
 
 
+import { withTold } from '../../../core/mailStatus.js';
+import RequiredMark from '../../../core/RequiredMark.jsx';
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -29,14 +31,13 @@ interface Chosen {
 
 function StaffChoices({ staffUsers, sendUserIds, setSendUserIds }: Chosen & { setSendUserIds: Dispatch<SetStateAction<number[]>> }) {
   if (staffUsers.length === 0) {
-    return <div className="muted fine-print">No active staff users configured.</div>;
+    return <div className="muted fine-print">No active staff can manage permits. Give somebody the permission under Users.</div>;
   }
   return (
     <div role="group" aria-labelledby="send-review-staff" className="check-list">
       {staffUsers.map((u) => {
         const checked = sendUserIds.includes(u.id);
         const lbl = u.title ? `${u.title} (${u.username})` : `${u.username} (${u.role})`;
-        const lacksPerm = u.can_manage_permits === false;
         return (
           <label key={u.id} className="check-label">
             <input
@@ -47,27 +48,9 @@ function StaffChoices({ staffUsers, sendUserIds, setSendUserIds }: Chosen & { se
               ))}
             />
             <span>{lbl}</span>
-            {lacksPerm && <span className="muted fine-print">(no permit access)</span>}
           </label>
         );
       })}
-    </div>
-  );
-}
-
-function MissingPermission({ staffUsers, sendUserIds }: Chosen) {
-  const missingPermUsers = staffUsers.filter((u) => sendUserIds.includes(u.id) && u.can_manage_permits === false);
-  if (!missingPermUsers.length) return null;
-  return (
-    <div
-      role="alert"
-      className="notice warning"
-    >
-      <strong>Missing Permit Permission:</strong>{' '}
-      {missingPermUsers.map((u) => u.username).join(', ')}{' '}
-      {missingPermUsers.length === 1 ? 'does' : 'do'} not have{' '}
-      the permission <strong>Review Permits &amp; Manage Permit Catalog</strong> and will not be able to open or update this permit until an admin grants it in{' '}
-      <a href="/app/users">Users</a>.
     </div>
   );
 }
@@ -105,7 +88,7 @@ export default function SendForReviewForm({
           setSendUserIds([]);
           setSendReviewOpen(false);
           onUpdated(updated);
-          showToast('Permit sent for review', 'ok');
+          showToast(withTold('Permit sent for review', updated), 'ok');
         } catch (err) {
           setSendError(err);
         } finally {
@@ -119,10 +102,9 @@ export default function SendForReviewForm({
         <button type="button" className="btn sm" onClick={() => setSendReviewOpen(false)}>Cancel</button>
       </div>
       <div className="field form-block">
-        <span id="send-review-staff" className="field-label">Staff Member(s) *</span>
+        <span id="send-review-staff" className="field-label">Staff Members<RequiredMark spoken /></span>
         <StaffChoices staffUsers={staffUsers} sendUserIds={sendUserIds} setSendUserIds={setSendUserIds} />
       </div>
-      <MissingPermission staffUsers={staffUsers} sendUserIds={sendUserIds} />
       <div className="row inline-entry">
         <div className="field field-wide">
           <label htmlFor="send-review-msg">Optional Message (logged &amp; emailed with permit link)</label>

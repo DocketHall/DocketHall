@@ -15,9 +15,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction } from './ConfirmDialog.jsx';
+import { readCents } from './money.js';
+import { inWords } from './words.js';
 
 export const OPEN_BILL_STATUSES = ['unpaid', 'partial'];
+
+/** Whether staff can record a payment: also on a statement for nothing, which is saved as paid and turns all of it into credit. */
+export const takesPayment = (bill: { payment_status: string; amount_due: string; amount_paid?: string }) =>
+  OPEN_BILL_STATUSES.includes(bill.payment_status)
+  || (bill.payment_status === 'paid' && !amountToCents(bill.amount_due) && !amountToCents(bill.amount_paid));
 
 // The server heads the PDF "Billing Receipt" only when the city has the money, and "Bill" otherwise.
 const hasReceipt = (status: string) => status === 'paid' || status === 'refunded';
@@ -25,60 +31,25 @@ const hasReceipt = (status: string) => status === 'paid' || status === 'refunded
 export const billPdfLabel = (status: string, reference: string) =>
   `PDF ${hasReceipt(status) ? 'receipt for' : 'of'} bill ${reference} (opens in new tab)`;
 
+/** The page of this site that finds a bill, and takes payment for it. */
+export const billPagePath = (reference: string) => (reference ? `/pay?ref=${encodeURIComponent(reference)}` : '/pay');
+
 export const billDocumentTitle = (status: string, reference: string) =>
   `${hasReceipt(status) ? 'Receipt for bill' : 'Bill'} ${reference}`;
-
-export const BILL_STATUS_LABELS: Record<string, string> = {
-  unpaid: 'Unpaid',
-  partial: 'Partially paid',
-  paid: 'Paid',
-  waived: 'Waived',
-  refunded: 'Refunded & cancelled',
-  rolled_over: 'Rolled over to next statement',
-  certified_to_tax: 'Certified to property tax',
-};
-
-const ITEM_LABELS: Record<string, string> = {
-  bill: 'Bill',
-  permit: 'Permit',
-  reservation: 'Facility reservation',
-  program_registration: 'Program registration',
-};
 
 /** What an online payment was for, such as "Bill UTIL-1", or "Garden plot #3" for something a module sells. */
 export function paidItemLabel({ item_type: type, item_id: id, reference_number: reference }: {
   item_type: string; item_id: number | string | null; reference_number?: string | null;
 }) {
-  const label = ITEM_LABELS[type] || type.charAt(0).toUpperCase() + type.slice(1).replace(/_/g, ' ');
-  return `${label} ${reference || `#${id}`}`;
+  return `${inWords('paid_item', type)} ${reference || `#${id}`}`;
 }
 
 /** Read a stored amount such as "$1,234.50" as whole cents. */
 export function amountToCents(value: unknown) {
-  const m = String(value ?? '').replace(/,/g, '').match(/(\d+)(?:\.(\d{1,2}))?/);
-  return m ? Number(m[1]) * 100 + Number((m[2] || '').padEnd(2, '0')) : 0;
+  return readCents(value) || 0;
 }
 
-/** Format cents as "1234.50", the form used in amount fields. */
-export function centsToAmount(cents: number) {
-  return (cents / 100).toFixed(2);
-}
-
-/** What is still owed on a bill, in cents. */
-export function remainingCents(bill: { amount_due?: string | null; amount_paid?: string | null } | null | undefined) {
-  return Math.max(0, amountToCents(bill?.amount_due) - amountToCents(bill?.amount_paid));
-}
-
-/**
- * Ask before leaving for the online payment page. Resolves false if the payer decides not to go.
- * @param item What is being paid for, such as "Citation CIT-1"
- * @param amount Such as "$60.00"
- */
-export function confirmPayment(item: string, amount: string) {
-  return confirmAction({
-    title: 'Go to the payment page?',
-    message: `You are about to pay ${amount} for ${item}. You enter your card on the next page.`,
-    confirmLabel: 'Continue to payment',
-    danger: false,
-  });
+/** What is still owed on a bill, in cents. The server works it out: nothing on a bill that was paid, waived or replaced. */
+export function remainingCents(bill: { balance_due: string }) {
+  return amountToCents(bill.balance_due);
 }

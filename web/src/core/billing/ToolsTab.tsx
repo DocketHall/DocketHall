@@ -19,12 +19,11 @@ import React from 'react';
 import type { Ledger } from '../componentTypes.js';
 import type { BillTools } from '../componentTypes.js';
 import ImportErrors from '../ImportErrors.jsx';
-import ImportChanges from './ImportChanges.jsx';
 import ImportBillsForm from './ImportBillsForm.jsx';
 import LateFeeForm from './LateFeeForm.jsx';
 
 export default function ToolsTab({ fixedBillType, ledger, tools }: { fixedBillType: string; ledger: Ledger; tools: BillTools }) {
-  const { csvRef, sendImportEmails, setSendImportEmails, importing, importError, handleImportCsv, importErrors, importChanges, confirmImport, cancelImport } = tools;
+  const { csvRef, sendImportEmails, setSendImportEmails, importing, importError, handleImportCsv, importErrors } = tools;
   return (
       <div className="card stack-lg">
       {fixedBillType !== 'utility' && (
@@ -38,7 +37,6 @@ export default function ToolsTab({ fixedBillType, ledger, tools }: { fixedBillTy
           handleImportCsv={handleImportCsv}
         />
       )}
-      <ImportChanges waiting={importChanges} importing={importing} onConfirm={confirmImport} onCancel={cancelImport} />
       <ImportErrors errors={importErrors} />
 
       <LateFeeForm fixedBillType={fixedBillType} ledger={ledger} tools={tools} />

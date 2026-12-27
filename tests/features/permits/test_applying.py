@@ -23,6 +23,7 @@ from tests.support.accounts import make_user
 from tests.support.outbox import mail_settings
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.permits import attach, make_contractor, set_status, sign_up
+from tests.support.questions import agree
 
 URL = "/api/permits"
 
@@ -88,7 +89,7 @@ def test_visitors_must_sign_in(admin_client, anon_client):
 
 @pytest.mark.parametrize(("over", "words", "field"), [
     ({"accepted_terms": False}, "You must accept the application terms", "accepted_terms"),
-    ({"applicant_name": "  "}, "Applicant name is required", "applicant_name"),
+    ({"applicant_name": "  "}, "Field required", "applicant_name"),
     ({"accepted_terms": False, "applicant_name": "", "permit_type_id": 999999}, "You must accept the application terms", "accepted_terms"),
 ])
 def test_an_application_without_the_terms_or_a_name_says_what_is_missing(admin_client, applicant_client, over, words, field):
@@ -222,6 +223,20 @@ def test_an_address_staff_enter_gives_only_a_counter_application_to_its_owner(ad
     ok(applicant_client.get(f"{URL}/{theirs}"))
 
 
+def test_only_an_address_that_staff_change_counts_as_theirs(admin_client, applicant_client):
+    mine = ok(applicant_client.post(URL, json=application(choice(admin_client))), 201)
+
+    def entered_by():
+        return sql("SELECT applicant_email_set_by FROM permits WHERE id = %s", mine["id"])[0]
+
+    before = entered_by()
+    for change in ({"review_notes": "Seen"}, {"applicant_email": mine["applicant_email"]}):
+        ok(admin_client.patch(f"{URL}/{mine['id']}", json=change))
+        assert entered_by() == before == ""
+    ok(admin_client.patch(f"{URL}/{mine['id']}", json={"applicant_email": "other@example.com"}))
+    assert entered_by() == "admin"
+
+
 def test_a_draft_may_be_incomplete_and_starts_nothing(admin_client, applicant_client, mail):
     chosen = choice(admin_client, required_fields=["parcel_id"], pricing_mode="fixed_instant", base_fee_cents=5000,
                     custom_fields=[{"key": "q", "label": "Q", "required": True}])
@@ -278,7 +293,7 @@ def test_linked_permits_are_joined_and_give_the_project_its_name(admin_client, a
     ({"pricing_mode": "quote_required", "base_fee_cents": 5000}, {"upfront_fee_cents": 700}, [["base_permit", 700]], "$7.00"),
     ({"pricing_mode": "fixed_instant", "base_fee_cents": 5000, "state_surcharge_cents": 125}, {"upfront_fee_cents": 0}, [], "$0.00"),
     ({"pricing_mode": "quote_required", "base_fee_cents": 5000}, {"fee_amount": "$80.00"}, [], "$80.00"),
-    ({"pricing_mode": "fixed_instant"}, {"fee_amount": "$150 + $100/hr"}, [], ""),
+    ({"pricing_mode": "fixed_instant"}, {"fee_note": "$150 + $100/hr"}, [], ""),
 ])
 def test_what_an_application_costs(admin_client, applicant_client, kind, use, entries, fee):
     made = ok(applicant_client.post(URL, json=application(choice(admin_client, use=use, **kind))), 201)
@@ -291,7 +306,7 @@ def test_escrow_is_asked_for_when_applying(admin_client, applicant_client):
     assert sql("SELECT escrow_required_cents FROM permits WHERE id = %s", made["id"]) == (90000,)
     assert made["fee_summary"]["escrow_due_cents"] == 90000
     deposit = {"entry_type": "escrow_deposit", "description": "Check", "amount_dollars": 500}
-    after = ok(admin_client.post(f"{URL}/{made['id']}/fees", json=deposit), 201)
+    after = ok(agree(admin_client, "POST", f"{URL}/{made['id']}/fees", json=deposit), 201)
     assert after["fee_summary"]["escrow_due_cents"] == 40000
 
 
@@ -317,7 +332,7 @@ def test_the_applicant_staff_and_first_reviewer_are_told(admin_client, api_app, 
     assert list(sent) == [reviewer["email"], "desk@example.com", applicant.user["email"]]
     subject, body = sent[reviewer["email"]]
     assert subject == f"[DocketHall] Permit {number} — Review Requested"
-    assert f"New permit {number} (1 Main St) was assigned to you (Planner) for review." in body
+    assert f"{applicant.user['username']} sent Permit {number} (1 Main St) to you (Planner) for review." in body
     assert f"Permit {number} ({what}) was submitted by" in body
     subject, body = sent["desk@example.com"]
     assert subject == f"[DocketHall] New Permit Application {number}"
@@ -353,8 +368,9 @@ def test_an_application_with_documents_is_one_message_to_each_member_of_staff(ad
     # A file added afterwards is news.
     sql("DELETE FROM core_outbox")
     ok(attach(applicant, draft, "Plans", "revised.pdf"), 201)
-    ((told, (subject, _)),) = mail().items()
+    ((told, (subject, body)),) = mail().items()
     assert subject == f"[DocketHall] Permit {number} — Document Uploaded"
+    assert "File: revised.pdf, Round 1" in body  # the title is the file's name until somebody gives it another
     assert set(told.split(", ")) == {reviewer["email"], clerk["email"], filing["email"]}
 
 
@@ -463,7 +479,7 @@ def test_only_unfinished_earlier_permits_hold_a_permit_back(admin_client, applic
 ])
 def test_a_counter_permit_goes_only_to_the_verified_resident_it_names(admin_client, permit_change, account, given):
     from app.db import pool
-    from app.modules.permits.loading import link_counter_applications
+    from app.modules.permits.whose_permit import link_counter_applications
 
     body = application(choice(admin_client), applicant_email="resident@example.com")
     permit = ok(admin_client.post(URL, json=body), 201)

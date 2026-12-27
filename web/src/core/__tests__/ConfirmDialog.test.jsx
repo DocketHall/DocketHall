@@ -67,7 +67,7 @@ describe('ConfirmDialog', () => {
     const onResult = vi.fn();
     render(<ConfirmHarness onResult={onResult} promptRequired />);
     fireEvent.click(screen.getByRole('button', { name: 'Open Prompt' }));
-    const input = screen.getByLabelText('Template name');
+    const input = screen.getByLabelText(/^Template name/);
     for (const blank of ['', '   ']) {
       fireEvent.change(input, { target: { value: blank } });
       expect(input).toBeInvalid();
@@ -87,7 +87,7 @@ describe('ConfirmDialog', () => {
     );
     let pending;
     act(() => {
-      pending = confirmAction('Delete item "Test"?');
+      pending = confirmAction({ title: 'Delete item "Test"?', message: 'This cannot be undone.', confirmLabel: 'Delete', danger: true });
     });
     const dialog = await screen.findByRole('dialog', { name: 'Delete item "Test"?' });
     expect(dialog).toHaveTextContent('This cannot be undone.');
@@ -102,14 +102,14 @@ describe('ConfirmDialog', () => {
     });
   });
 
-  it.each([
-    ['Delete FAQ "When is pickup? And where?"?'],
-    [`Delete FAQ "${'Long question '.repeat(12)}"?`],
-  ])('says that deleting cannot be undone when the name is a question or long', async (question) => {
+  it('gives what was typed, or null when a prompt is cancelled', async () => {
     render(<ToastProvider><div /></ToastProvider>);
-    act(() => { confirmAction(question); });
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent(question.replace(/\s+/g, ' '));
-    expect(dialog).toHaveTextContent('This cannot be undone.');
+    for (const [button, given] of [['Cancel', null], ['Return It', 'Page 2 is missing']]) {
+      let pending;
+      act(() => { pending = confirmAction({ title: 'Return the plan?', message: 'The applicant is emailed.', confirmLabel: 'Return It', promptLabel: 'What to change' }); });
+      fireEvent.change(await screen.findByLabelText('What to change'), { target: { value: 'Page 2 is missing' } });
+      fireEvent.click(screen.getByRole('button', { name: button }));
+      await expect(pending).resolves.toBe(given);
+    }
   });
 });

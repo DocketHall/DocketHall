@@ -27,15 +27,16 @@ import uuid
 from fastapi import HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
+from ....ask_first import ask_to_delete, ask_to_replace
 from . import queries
 from .helpers import row_to_category, row_to_post
+from ....file_use import remove_unused_files
 from ....db import pool
-from ....images import detect_safe_image_type, strip_image_metadata
+from ....images import clean_picture
 from ....rows import Conn, require_row
-from ....storage import document_bucket, document_storage, remove_storage_objects, staged_object
+from ....storage import WEB_PICTURE, document_bucket, document_storage, read_upload, staged_object
 from ....tenancy import tenant_object_key
 
-_MAX_BYTES = 10 * 1024 * 1024
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
@@ -48,17 +49,8 @@ class Picture(NamedTuple):
 
 async def read_picture(file: UploadFile, prefix: str) -> Picture:
     """An uploaded picture without its metadata, and where to store it."""
-    raw = await file.read(_MAX_BYTES + 1)
-    if not raw or len(raw) > _MAX_BYTES:
-        raise HTTPException(status_code=400, detail="Image must be non-empty and under 10 MB")
-    detected = detect_safe_image_type(raw)
-    if not detected:
-        raise HTTPException(status_code=400, detail="Only PNG, JPEG, GIF, or WEBP images are supported")
-    ext, media_type = detected
-    try:
-        data = await run_in_threadpool(lambda: strip_image_metadata(raw, ext, strict=True))
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    raw = await read_upload(file, WEB_PICTURE)
+    ext, media_type, data = await run_in_threadpool(clean_picture, raw)
     filename = _SAFE_FILE_RE.sub("_", os.path.basename(file.filename or f"image.{ext}")) or f"image.{ext}"
     return Picture(tenant_object_key(f"{prefix}/{uuid.uuid4().hex[:12]}-{filename}"), filename, media_type, data)
 
@@ -88,10 +80,11 @@ def set_category_picture(category_id: int, picture: Picture) -> dict:
         locked = queries.lock_category(conn, category_id)
         if not locked:
             raise HTTPException(status_code=404, detail="Blog category not found")
+        ask_to_replace(locked["image_filename"] if locked["image_key"] else "", picture.filename)
         changes = {"image_key": picture.key, "image_filename": picture.filename}
         row = require_row(queries.update_category(conn, category_id, changes))
     if locked["image_key"]:
-        remove_storage_objects([locked["image_key"]])
+        remove_unused_files([locked["image_key"]])
     return row_to_category(row)
 
 
@@ -100,9 +93,11 @@ def remove_category_picture(category_id: int) -> dict:
         locked = queries.lock_category(conn, category_id)
         if not locked:
             raise HTTPException(status_code=404, detail="Blog category not found")
+        if locked["image_key"]:
+            ask_to_delete(f"the picture {locked['image_filename']}")
         row = require_row(queries.update_category(conn, category_id, {"image_key": "", "image_filename": ""}))
     if locked["image_key"]:
-        remove_storage_objects([locked["image_key"]])
+        remove_unused_files([locked["image_key"]])
     return row_to_category(row)
 
 
@@ -119,6 +114,7 @@ def set_post_picture(post_id: int, picture: Picture, alt: str | None, decorative
         if not locked:
             raise HTTPException(status_code=404, detail="Blog post not found")
         old_key = locked["image_key"]
+        ask_to_replace(locked["image_filename"] if old_key else "", picture.filename)
         if alt is not None or decorative is not None:
             changes |= {"image_alt": (alt or "").strip(), "image_decorative": bool(decorative)}
         elif old_key:
@@ -127,7 +123,7 @@ def set_post_picture(post_id: int, picture: Picture, alt: str | None, decorative
         queries.update_post(conn, post_id, changes)
         row = queries.post(conn, post_id)
     if old_key:
-        remove_storage_objects([old_key])
+        remove_unused_files([old_key])
     return row_to_post(row)
 
 
@@ -136,8 +132,10 @@ def remove_post_picture(post_id: int) -> dict:
         locked = queries.lock_post(conn, post_id)
         if not locked:
             raise HTTPException(status_code=404, detail="Blog post not found")
+        if locked["image_key"]:
+            ask_to_delete(f"the picture {locked['image_filename']}")
         queries.update_post(conn, post_id, {"image_key": "", "image_filename": "", "image_alt": "", "image_decorative": False})
         row = queries.post(conn, post_id)
     if locked["image_key"]:
-        remove_storage_objects([locked["image_key"]])
+        remove_unused_files([locked["image_key"]])
     return row_to_post(row)

@@ -16,27 +16,28 @@
 """Every change staff make to the website is in the audit log: who, what kind of thing, and which one."""
 
 from tests.support.payments import ok, sql, uid
+from tests.support.questions import agree
 from tests.support.website import audits, picture
 
 IMAGE = {"file": ("p.png", picture(), "image/png")}
 
 
 def test_page_and_quick_link_changes_are_recorded(admin_client):
-    page = str(ok(admin_client.post("/api/pages", json={"title": "Parks", "body": "Text"}), 201)["id"])
+    page = str(ok(agree(admin_client, "POST", "/api/pages", json={"title": "Parks", "body": "Text"}), 201)["id"])
     ok(admin_client.patch(f"/api/pages/{page}", json={"summary": "New"}))
-    ok(admin_client.delete(f"/api/pages/{page}"))
+    ok(agree(admin_client, "DELETE", f"/api/pages/{page}"))
     link = str(ok(admin_client.post("/api/pages/quick-links", json={"label": "Pay", "url": "/pay"}), 201)["id"])
     ok(admin_client.patch(f"/api/pages/quick-links/{link}", json={"label": "Pay a bill"}))
-    ok(admin_client.delete(f"/api/pages/quick-links/{link}"))
+    ok(agree(admin_client, "DELETE", f"/api/pages/quick-links/{link}"))
     ok(admin_client.post("/api/pages/seed-legal-templates"))
     statement = ok(admin_client.post("/api/pages/accessibility-statement/use-current-template"))["id"]
     assert audits("pages.") == [
         ("admin", "pages.create", "city_pages", page),
         ("admin", "pages.update", "city_pages", page),
         ("admin", "pages.delete", "city_pages", page),
-        ("admin", "pages.quick_link_create", "quick_link", link),
-        ("admin", "pages.quick_link_update", "quick_link", link),
-        ("admin", "pages.quick_link_delete", "quick_link", link),
+        ("admin", "pages.quick_link_create", "city_quick_links", link),
+        ("admin", "pages.quick_link_update", "city_quick_links", link),
+        ("admin", "pages.quick_link_delete", "city_quick_links", link),
         ("admin", "pages.seed_legal_templates", "city_pages", "legal_templates"),
         ("admin", "pages.statement_replaced", "city_pages", str(statement)),
     ]
@@ -46,7 +47,7 @@ def test_blog_changes_are_recorded(admin_client, anon_client):
     from app.modules.communications.blog import routes
 
     def do(method, path, status=200, **kw):
-        return ok(admin_client.request(method, f"/api/blog/{path}", **kw), status)
+        return ok(agree(admin_client, method, f"/api/blog/{path}", **kw), status)
 
     category = str(do("POST", "categories", 201, json={"name": f"News {uid()}"})["id"])
     do("PATCH", f"categories/{category}", json={"description": "New"})
@@ -84,11 +85,11 @@ def test_blog_changes_are_recorded(admin_client, anon_client):
 
 
 def test_taking_answers_out_of_the_system_is_recorded(admin_client, anon_client):
-    form = str(ok(admin_client.post("/api/forms", json={"title": "Survey", "fields": [{"key": "note", "label": "Note"}]}), 201)["id"])
+    form = str(ok(agree(admin_client, "POST", "/api/forms", json={"title": "Survey", "fields": [{"key": "note", "label": "Note"}]}), 201)["id"])
     answer = str(ok(anon_client.post(f"/api/forms/public/{form}/submit", json={"responses": {"note": "Hi"}}), 201)["id"])
     assert admin_client.get(f"/api/forms/{form}/submissions.csv").status_code == 200
     assert admin_client.get(f"/api/forms/submissions/{answer}/pdf").status_code == 200
     assert audits("form.submission") == [
         ("admin", "form.submissions_export", "city_forms", form),
-        ("admin", "form.submission_pdf", "form_submission", answer),
+        ("admin", "form.submission_pdf", "city_form_submissions", answer),
     ]

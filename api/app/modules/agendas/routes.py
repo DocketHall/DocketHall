@@ -24,12 +24,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response
 
+from ...file_use import remove_unused_files
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...db import pool
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 from ...registry import require_public_card_enabled
-from ...storage import remove_storage_objects
 from . import deleting, editing, listings, starting
 from .answers import PublicAgendaListOut
 from .helpers import get_agenda_viewer_user, get_staff_user
@@ -120,7 +120,7 @@ def clone_agenda(agenda_id: int, user: dict = Depends(get_staff_user)):
 def save_agenda_as_template(
     agenda_id: int, body: SaveTemplateIn, user: dict = Depends(get_staff_user)
 ):
-    template = starting.save_as_template(agenda_id, body.name.strip())
+    template = starting.save_as_template(agenda_id, body.name)
     record_audit(user["username"], "agenda.template_saved", "agendas", str(agenda_id), f"Saved agenda #{agenda_id} as template '{template['name']}'")
     return template
 
@@ -131,7 +131,7 @@ def delete_agenda(agenda_id: int, user: dict = Depends(get_staff_user)):
     with pool.connection() as conn, conn.transaction():
         deleted = deleting.delete_agenda(conn, agenda_id, user)
         record_audit(user["username"], "agenda.deleted", "agendas", str(agenda_id), f"Deleted agenda '{deleted.title}'", conn=conn)
-    remove_storage_objects(deleted.object_keys)
+    remove_unused_files(deleted.object_keys)
     return {
         "deleted": True,
         "id": agenda_id,

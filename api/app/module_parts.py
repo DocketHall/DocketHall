@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any, NotRequired, TypedDict
 
-from .notification_items import Bell
+from .notification_items import ActionItem, Bell
 from .payable import BillKind, FeeLines, PayableKind
 from .rows import Conn, Row
 from .search_words import ORDINARY
@@ -242,6 +242,8 @@ class RetentionRule:
     setting: str
     # The name of the count in the answer.
     counted_as: str
+    # What they are called in a question: "closed complaints".
+    called: str
     # Given the years: how many were deleted, and the keys of their files.
     delete: Callable[[Conn, int], tuple[int, list[str]]]
 
@@ -275,6 +277,8 @@ class AccountItem:
     status: str = ""
     # An address on this site.
     href: str = ""
+    # The list in app/words.py that the status is in.
+    status_kind: str = ""
 
 
 @dataclass(frozen=True)
@@ -353,6 +357,8 @@ class OpenCase:
     status: str
     due: date
     assigned_to: str = ""
+    # The list in app/words.py that the status is in.
+    status_kind: str = ""
 
 
 @dataclass(frozen=True)
@@ -367,8 +373,8 @@ class DeadlineRule:
     warning_days: int
     # Who sees the rule and what is late, besides those who manage the settings.
     permission: str
-    # The staff screen that lists the work.
-    link_hash: str
+    # Where staff open one piece of the work, by its id.
+    link_to: Callable[[int], str]
     # Unfinished work, oldest first and at most 500. It is given a function that turns the time something started
     # into the last day the rule allows.
     open_cases: Callable[[Conn, Callable[[datetime], date]], list[OpenCase]]
@@ -395,7 +401,7 @@ class AssistantTool:
     description: str
     # The assistant offers it to people with any of these. When empty, it is for everyone who is signed in.
     permissions: tuple[str, ...]
-    # A handler runs in one transaction, which is undone if it fails. A tool has this or an action.
+    # A handler only reads, on a connection it is given. A tool that changes data has an action (see ``rest_action``).
     handler: ToolHandler | None = None
     parameters: dict = field(default_factory=lambda: {"type": "OBJECT", "properties": {}})
     action: ToolAction | None = None
@@ -424,11 +430,12 @@ class AssistantTool:
     publishes: str = ""
     new_title: NewTitle | None = None
     changes: RecordToChange | None = None
-    # Given the arguments and the actions proposed before it ({"tool", "args"}). Returns the arguments that will run,
-    # or raises HTTPException when it cannot, so that nobody is asked to confirm it.
+    # Given the arguments and the actions proposed before it ({"tool", "args"}). Returns the arguments that will run, or raises.
     prepare: Callable[[dict, list[dict]], dict] | None = None
-    # Its own code writes the audit log entry.
-    records_own_audit: bool = False
+
+    def __post_init__(self) -> None:
+        if self.changes_data and self.handler:
+            raise ValueError(f"{self.name} changes data, so it needs an action")
 
     @property
     def flags(self) -> set[str]:
@@ -462,7 +469,7 @@ class PublicSite:
     cards: tuple[PublicCard, ...] = ()
     # A page of its own at /services/<module id>, with a card named after the module.
     page: PublicPage | None = None
-    # Given an ILIKE pattern, results in the shape of ``SearchHitOut``. Not asked while the section of the home page
+    # Given what was typed, results in the shape of ``SearchHitOut``. Not asked while the section of the home page
     # with the module's id is hidden.
     search: Callable[[Conn, str], list[dict]] | None = None
     # Where its hits stand among others that match equally well (``search_words``). A hit may carry its own ``tier``.
@@ -504,9 +511,7 @@ class Account:
 class BellItems:
     """What waits for a person, under the bell, as notifications.py builds it."""
 
-    waiting: Callable[[Bell], list[dict]]
-    # How the keys of its items start, when that is not the module's id and "-".
-    keys: tuple[str, ...] = ()
+    waiting: Callable[[Bell], list[ActionItem]]
 
 
 @dataclass(frozen=True, kw_only=True)

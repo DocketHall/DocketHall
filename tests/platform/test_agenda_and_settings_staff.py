@@ -21,6 +21,7 @@ import pytest
 from tests.support.agendas import make_agenda
 from tests.support.payments import ok
 from tests.support.platform import picture, sign_up
+from tests.support.questions import agree
 
 BRANDING = [
     ("PUT", "/api/branding", {"json": {"city_title": "Changed"}}),
@@ -66,4 +67,4 @@ def test_only_agenda_staff_work_on_agendas(admin_client):
         assert settings.request(method, path, json=body).status_code == 403, (method, path)
     assert ok(admin_client.get(url))["title"] == agenda["title"]
     for method, path, body in requests:
-        assert agendas.request(method, path, json=body).status_code in (200, 201), (method, path)
+        assert agree(agendas, method, path, json=body).status_code in (200, 201), (method, path)

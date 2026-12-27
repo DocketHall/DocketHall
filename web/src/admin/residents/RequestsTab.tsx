@@ -115,7 +115,7 @@ export default function RequestsTab() {
   const list = usePagedList(load, { pageSize: PAGE });
 
   const onDone = (request: ResidencyRequest, said: string) => {
-    showToast(said, 'success');
+    showToast(said, 'ok');
     list.setItems((all) => all.filter((r) => r.id !== request.id));
     heading.current?.focus(); // the pressed button is gone
     list.reload();

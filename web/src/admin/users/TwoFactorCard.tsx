@@ -16,8 +16,9 @@
  */
 
 import React, { useState } from 'react';
+import Field from '../../core/Field.jsx';
+import Tag from '../../core/Tag.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
-import RequiredMark from '../../core/RequiredMark.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
@@ -65,7 +66,7 @@ export default function TwoFactorCard({ enabled, loaded, onChanged }: TwoFactorC
       setSetup(null);
       setPassword('');
       setCode('');
-      showToast(enabled ? 'Two-factor sign-in is off.' : 'Two-factor sign-in is on. Other sessions were signed out.', 'success');
+      showToast(enabled ? 'Two-factor sign-in is off.' : 'Two-factor sign-in is on. Other sessions were signed out.', 'ok');
       await onChanged().catch(() => {});
     });
   };
@@ -75,7 +76,7 @@ export default function TwoFactorCard({ enabled, loaded, onChanged }: TwoFactorC
       <h2>Two-Factor Sign-In for Your Account</h2>
       <p className="muted">
         Adds a 6-digit code from an authenticator app to your password. Status:{' '}
-        <span className={`badge ${enabled ? 'active' : 'draft'}`}>{!loaded ? <span role="status">Loading…</span> : enabled ? 'On' : 'Off'}</span>
+        <Tag tone={enabled ? 'ok' : 'warn'}>{!loaded ? <span role="status">Loading…</span> : enabled ? 'On' : 'Off'}</Tag>
       </p>
       {!enabled && !setup && (
         <BusyButton
@@ -108,14 +109,12 @@ export default function TwoFactorCard({ enabled, loaded, onChanged }: TwoFactorC
       )}
       {(enabled || setup) && (
         <form onSubmit={submit}>
-          <div className="field">
-            <label htmlFor="totp-password">Password<RequiredMark /></label>
-            <input id="totp-password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-          </div>
-          <div className="field">
-            <label htmlFor="totp-code">6-digit code<RequiredMark /></label>
-            <input id="totp-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={16} required value={code} onChange={(e) => setCode(e.target.value)} />
-          </div>
+          <Field label="Password" required>
+            <input id="totp-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          </Field>
+          <Field label="6-digit code" required>
+            <input id="totp-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={16} value={code} onChange={(e) => setCode(e.target.value)} />
+          </Field>
           <BusyButton type="submit" className={`btn ${enabled ? 'danger' : 'primary'}`} busy={busy}>
             {enabled ? 'Turn Off Two-Factor Sign-In' : 'Turn On Two-Factor Sign-In'}
           </BusyButton>

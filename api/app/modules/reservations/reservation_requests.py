@@ -31,7 +31,7 @@ from ...auth.sessions import current_user
 from ...civic_time import city_today
 from ...dates import parse_date
 from ...db import pool
-from ...field_errors import field_error
+from ...field_errors import field_error, require_contact
 from ...mail import email_base_url
 from ...mail_server import get_smtp_config
 from ...public_limits import enforce_visitor_limit, visitor_key
@@ -66,6 +66,11 @@ class _Sender:
     link_base: str
     # Whose limit the request counts toward, or "" for somebody we know.
     client_key: str
+    # Staff are told which booking or meeting is in the way.
+    staff: bool = False
+
+
+_STAFF = _Sender(known=True, link_base="", client_key="", staff=True)
 
 
 def confirm_link(token: str) -> str:
@@ -79,10 +84,7 @@ def _hash_token(token: str) -> str:
 def _clean_contact(body: PublicReservationIn) -> dict:
     """Who is asking, by column. Refuses a request with no name or no way to reach them."""
     contact = {name: getattr(body, name).strip() for name in ("requester_name", "requester_email", "requester_phone")}
-    if not contact["requester_name"]:
-        raise field_error("Your name is required", "requester_name")
-    if not contact["requester_email"] and not contact["requester_phone"]:
-        raise field_error("Please provide an email address or phone number", "requester_email", "requester_phone")
+    require_contact(contact["requester_email"], contact["requester_phone"], "requester_email", "requester_phone")
     return contact
 
 
@@ -116,18 +118,19 @@ def _read_slot(body: PublicReservationIn) -> _Slot:
     return _Slot(day, body.rental_mode, _hhmm(start), _hhmm(end), start, end)
 
 
-def _is_known_requester(user: dict | None, email: str) -> bool:
-    """Staff who manage the calendar, or a resident using the verified email address of their own account."""
+def _is_own_address(user: dict | None, email: str) -> bool:
+    """Whether a resident gave the verified email address of their own account."""
     if not user:
         return False
-    if has_permission(user, "calendar.manage"):
-        return True
     own = (user.get("email") or "").strip().lower()
     return bool(user.get("email_verified") and own and own == email.lower())
 
 
 def _identify(request: Request, email: str) -> _Sender:
-    known = _is_known_requester(current_user(request), email)
+    user = current_user(request)
+    if user and has_permission(user, "calendar.manage"):
+        return _STAFF
+    known = _is_own_address(user, email)
     base = "" if (known or is_demo_mode()) else email_base_url()
     with pool.connection() as conn:
         can_mail = bool(email and base and get_smtp_config(conn))
@@ -179,36 +182,44 @@ def _save(conn: Conn, facility: Row, slot: _Slot, asked: dict, sender: _Sender, 
 
 
 def request_reservation(body: PublicReservationIn, request: Request) -> dict:
-    """Save a request for staff to review, or, when we can check who sent it, ask them to confirm it by email first."""
-    contact = _clean_contact(body)
-    slot = _read_slot(body)
-    email = contact["requester_email"]
-    sender = _identify(request, email)
-    token = secrets.token_urlsafe(32) if sender.link_base else ""
+    """What the public page sends: a request for staff to review, once its sender confirmed it by email if we can ask."""
+    contact, slot = _clean_contact(body), _read_slot(body)
+    sender = _identify(request, contact["requester_email"])
     with pool.connection() as conn, conn.transaction():
-        facility = _lock_open_facility(conn, body.facility_id, slot.rental_mode)
-        # Requests nobody confirmed in time are dropped rather than kept as personal data.
-        queries.delete_expired_requests(conn)
-        require_slot_available(
-            conn, facility["id"], facility["name"], slot.day, slot.rental_mode, slot.start_time, slot.end_time,
-            email, contact["requester_phone"], client_key=sender.client_key, known=sender.known,
-        )
-        if token:
-            _refuse_too_many_mails(email)
-        asked = {**contact, "event_title": body.event_title.strip(), "notes": body.notes.strip()}
-        res = _save(conn, facility, slot, asked, sender, token)
-        if token:
-            if ask_to_confirm(res, f"{sender.link_base}{confirm_link(token)}", conn=conn):
-                return {**res, "needs_email_confirmation": True}
-            # Email was switched off meanwhile: hand the request to staff as unverified instead of losing it.
-            handed_over = queries.stop_waiting_for_link(conn, res["id"])
-            res = reservation_dict(handed_over) if handed_over else res
-        tell_staff(res, conn=conn)
-        held = False
-        if sender.known and email:
-            held = not check_public_confirm_email_rate_limit(email, "reservation")
-            if not held:
-                say_received(res, conn=conn)
+        return _take_request(conn, body, contact, slot, sender, (current_user(request) or {}).get("username", ""))
+
+
+def enter_request(conn: Conn, body: PublicReservationIn, *, actor: str) -> dict:
+    """The same request, entered by staff through the assistant, in the caller's transaction."""
+    return _take_request(conn, body, _clean_contact(body), _read_slot(body), _STAFF, actor)
+
+
+def _take_request(conn: Conn, body: PublicReservationIn, contact: dict, slot: _Slot, sender: _Sender, actor: str) -> dict:
+    email = contact["requester_email"]
+    token = secrets.token_urlsafe(32) if sender.link_base else ""
+    facility = _lock_open_facility(conn, body.facility_id, slot.rental_mode)
+    # Requests nobody confirmed in time are dropped rather than kept as personal data.
+    queries.delete_expired_requests(conn)
+    require_slot_available(
+        conn, facility["id"], facility["name"], slot.day, slot.rental_mode, slot.start_time, slot.end_time,
+        email, contact["requester_phone"], client_key=sender.client_key, known=sender.known, staff=sender.staff,
+    )
+    if token:
+        _refuse_too_many_mails(email)
+    asked = {**contact, "event_title": body.event_title.strip(), "notes": body.notes.strip()}
+    res = _save(conn, facility, slot, asked, sender, token)
+    if token:
+        if ask_to_confirm(res, f"{sender.link_base}{confirm_link(token)}", conn=conn):
+            return {**res, "needs_email_confirmation": True}
+        # Email was switched off meanwhile: hand the request to staff as unverified instead of losing it.
+        handed_over = queries.stop_waiting_for_link(conn, res["id"])
+        res = reservation_dict(handed_over) if handed_over else res
+    tell_staff(res, actor=actor, conn=conn)
+    held = False
+    if sender.known and email:
+        held = not check_public_confirm_email_rate_limit(email, "reservation")
+        if not held:
+            say_received(res, conn=conn)
     return {**res, "needs_email_confirmation": False, **({"receipt_held_back": True} if held else {})}
 
 
@@ -235,6 +246,6 @@ def confirm(token: str) -> dict | None:
             waiting["end_time"], waiting["requester_email"], waiting["requester_phone"],
         )
         res = reservation_dict(require_row(queries.confirm_request(conn, waiting["id"])))
-        tell_staff(res, conn=conn)
+        tell_staff(res, actor="", conn=conn)
         say_received(res, conn=conn)
     return res

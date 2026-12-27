@@ -68,7 +68,7 @@ def _for_staff(city_label: str, today_str: str) -> str:
         "read the returned text, and give a clear, accurate answer citing the specific Code Section or document title. "
         "For how to do something in DocketHall itself, use search_help, answer from the guide and link it with its url; "
         "if no guide covers it, say so rather than guessing at menu names. "
-        "2) When the user asks to CREATE, UPDATE, or DO something, call the appropriate action tool(s) with clean, properly "
+        "2) When the user asks to CREATE, UPDATE, or DO something, call the appropriate action tools with clean, properly "
         "formatted arguments (YYYY-MM-DD dates, '6:00 PM' times; if the year is omitted for a future date like 'December 1', "
         "choose the next upcoming occurrence relative to today). When asked to PUBLISH, UNPUBLISH, or EDIT an existing "
         "blog post, notice, or info page, ALWAYS use list_blog_posts / list_notices / list_pages to find it and call "
@@ -124,7 +124,7 @@ def instructions(staff: dict | None) -> str:
     if ext_urls:
         text += (
             f" EXTERNAL WEBSITES: If information is not found in DocketHall, you may also call search_external_website "
-            f"to search the configured external municipal website(s) ({', '.join(ext_urls)}) and cite the returned page URL(s)."
+            f"to search the configured external municipal websites ({', '.join(ext_urls)}) and cite the returned page URLs."
         )
     return text
 

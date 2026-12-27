@@ -16,7 +16,10 @@
  */
 
 import BusyButton from '../../../core/BusyButton.jsx';
+import LoadError from '../../../core/LoadError.jsx';
+import Tag from '../../../core/Tag.jsx';
 import type { InspectorView } from './useInspectionActions.js';
+import { counted } from '../../../core/words.js';
 
 export default function InspectorHeader({ vm }: { vm: InspectorView }) {
   const { online, pendingIds, syncAll, syncing, loadQueue, loading, loadError, syncErrors } = vm;
@@ -26,16 +29,16 @@ export default function InspectorHeader({ vm }: { vm: InspectorView }) {
         <div>
           <h1 className="flush">Field Inspector Mode</h1>
           <p className="muted subtitle">
-            Mobile-friendly queue with one-tap checklists, camera photos, signature capture, and offline draft sync.
+            Mobile-friendly queue with one-tap checklists, camera photos, signature capture, and saving without a connection.
           </p>
         </div>
         <div className="actions">
-          <span className={`badge ${online ? 'final' : 'disabled'}`}>
+          <Tag tone={online ? 'ok' : 'danger'}>
             {online ? 'Online' : 'Offline Mode'}
-          </span>
+          </Tag>
           {pendingIds.size > 0 && (
             <BusyButton type="button" className="btn sm primary" onClick={syncAll} unavailable={!online || syncing}>
-              {syncing ? 'Syncing…' : `Sync ${pendingIds.size} Draft(s)`}
+              {syncing ? 'Syncing…' : `Sync ${counted(pendingIds.size, 'Saved Visit')}`}
             </BusyButton>
           )}
           <BusyButton type="button" className="btn sm" onClick={loadQueue} busy={loading}>Refresh</BusyButton>
@@ -43,10 +46,7 @@ export default function InspectorHeader({ vm }: { vm: InspectorView }) {
       </div>
 
       {loadError && (
-        <div className="error-msg gap-below" role="alert">
-          {loadError}{' '}
-          <BusyButton type="button" className="btn sm" onClick={loadQueue} busy={loading}>Try Again</BusyButton>
-        </div>
+        <LoadError message={loadError} onRetry={loadQueue} busy={loading} />
       )}
       {syncErrors.length > 0 && (
         <div className="error-msg gap-below" role="alert">

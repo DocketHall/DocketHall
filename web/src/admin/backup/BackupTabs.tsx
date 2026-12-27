@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { handleTabListKeyDown, tabAttrs } from '../../core/a11y.js';
+import TabList from '../../core/TabList.jsx';
 
 interface BackupTabsProps {
   tab: string;
@@ -27,30 +27,18 @@ interface BackupTabsProps {
 
 export default function BackupTabs({ tab, setTab, tabs, isManagedLocked }: BackupTabsProps) {
   return (
-    <div className="tabs" role="tablist" aria-label="Backup and restore sections" onKeyDown={handleTabListKeyDown}>
-      {tabs.includes('manual') && (
-        <button role="tab" aria-selected={tab === 'manual'} {...tabAttrs('backup', 'manual', tab)} tabIndex={tab === 'manual' ? 0 : -1} type="button" className={`btn sm${tab === 'manual' ? ' active' : ''}`} onClick={() => setTab('manual')}>
-          Manual Backup &amp; Restore
-        </button>
-      )}
-      {!isManagedLocked && (
-        <button role="tab" aria-selected={tab === 'offsite'} {...tabAttrs('backup', 'offsite', tab)} tabIndex={tab === 'offsite' ? 0 : -1} type="button" className={`btn sm${tab === 'offsite' ? ' active' : ''}`} onClick={() => setTab('offsite')}>
-          Scheduled Offsite (S3)
-        </button>
-      )}
-      {!isManagedLocked && (
-        <button role="tab" aria-selected={tab === 'retention'} {...tabAttrs('backup', 'retention', tab)} tabIndex={tab === 'retention' ? 0 : -1} type="button" className={`btn sm${tab === 'retention' ? ' active' : ''}`} onClick={() => setTab('retention')}>
-          Record Retention
-        </button>
-      )}
-      {!isManagedLocked && (
-        <button role="tab" aria-selected={tab === 'storage'} {...tabAttrs('backup', 'storage', tab)} tabIndex={tab === 'storage' ? 0 : -1} type="button" className={`btn sm${tab === 'storage' ? ' active' : ''}`} onClick={() => setTab('storage')}>
-          Storage &amp; Files
-        </button>
-      )}
-      <button role="tab" aria-selected={tab === 'onboarding'} {...tabAttrs('backup', 'onboarding', tab)} tabIndex={tab === 'onboarding' ? 0 : -1} type="button" className={`btn sm${tab === 'onboarding' ? ' active' : ''}`} onClick={() => setTab('onboarding')}>
-        Launch &amp; Demo Setup
-      </button>
-    </div>
+    <TabList
+      label="Backup and restore sections"
+      prefix="backup"
+      tab={tab}
+      onTab={setTab}
+      tabs={[
+        tabs.includes('manual') && ['manual', 'Manual Backup & Restore'],
+        !isManagedLocked && ['offsite', 'Scheduled Offsite (S3)'],
+        !isManagedLocked && ['retention', 'Record Retention'],
+        !isManagedLocked && ['storage', 'Storage & Files'],
+        ['onboarding', 'Launch & Demo Setup'],
+      ]}
+    />
   );
 }

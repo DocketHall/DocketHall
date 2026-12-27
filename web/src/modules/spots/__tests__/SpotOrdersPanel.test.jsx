@@ -91,6 +91,19 @@ describe('seeing who has a spot', () => {
     expect(screen.queryByRole('button', { name: /^Cancel/ })).not.toBeInTheDocument();
   });
 
+  it('tells a spot that waits for payment from one that is being checked out', async () => {
+    await openPanel([unpaid, order({ status: 'held', payment_status: 'unpaid', bookings: [booking({ status: 'held' })] })]);
+    const rows = screen.getAllByRole('row').slice(1).map((r) => r.cells[0].textContent);
+    expect(rows).toEqual(['Marina A2Awaiting Payment', 'Marina A1Held']);
+  });
+
+  it('says for each spot whether its price went back', async () => {
+    await openPanel([order({ payment_status: 'partial_refund', bookings: [booking({ status: 'cancelled', refunded_cents: 4050 }), booking({ id: 1003, spot_id: 103, spot_label: 'A3' })] })]);
+    const payments = screen.getAllByRole('row').slice(1).map((r) => r.cells[3].textContent);
+    expect(payments[0]).toContain('$40.50 refunded');
+    expect(payments[1]).toContain('Paid');
+  });
+
   it('lists the holder, answers, attachment and payment', async () => {
     await openPanel([order({ has_attachment: true, attachment_name: 'license.pdf' })]);
     const row = within(screen.getByRole('table', { name: 'Spot reservations' })).getByText('Marina A1').closest('tr');
@@ -98,7 +111,7 @@ describe('seeing who has a spot', () => {
     expect(row).toHaveTextContent('pat@home.example 555-0100');
     expect(row).toHaveTextContent('Boat name: Skipper');
     expect(row).not.toHaveTextContent('Color');
-    expect(row).toHaveTextContent('check 2211');
+    expect(row).toHaveTextContent('Check 2211');
     expect(within(row).getByRole('link', { name: 'Download license.pdf' })).toHaveAttribute('href', '/api/calendar/spots/orders/501/attachment');
   });
 
@@ -272,28 +285,18 @@ describe('reservations awaiting payment', () => {
     await waitFor(() => expect(screen.getByLabelText('Check number received')).toHaveValue(''));
   });
 
-  it('puts the spots back on sale only after confirming', async () => {
+  it('puts the spots back on sale', async () => {
     const routes = await openPanel([unpaid]);
-    mockConfirm.mockResolvedValueOnce(false);
-    press('Release the spots held for Sam Lowe');
-    await settle();
-    expect(mockConfirm).toHaveBeenCalledWith("Put Sam Lowe's spots back on sale?");
-    expect(writes()).toEqual([]);
     routes[`POST ${RELEASE}`] = () => { routes[ORDERS] = []; return { released: true }; };
     press('Release the spots held for Sam Lowe');
     expect(await screen.findByRole('button', { name: 'Spot A2 open, Dock A' })).toBeEnabled();
     expect(calls('POST', RELEASE)).toHaveLength(1);
   });
 
-  it('releases everyone who has not paid only after confirming how many', async () => {
+  it('releases everyone who has not paid', async () => {
     const ALL = '/api/calendar/spots/periods/8/release-unpaid';
     const other = { ...unpaid, id: 504, buyer_name: 'Lee Fox', bookings: [booking({ id: 1004, spot_id: 103, spot_label: 'A3', status: 'held', answers: {} })] };
     const routes = await openPanel([order(), unpaid, other]);
-    mockConfirm.mockResolvedValueOnce(false);
-    press('Release all unpaid');
-    await settle();
-    expect(mockConfirm).toHaveBeenCalledWith(expect.stringContaining('Release all 2 reservations awaiting payment for Summer docks?'));
-    expect(writes()).toEqual([]);
     routes[`POST ${ALL}`] = () => { routes[ORDERS] = [order()]; return { released: 2 }; };
     press('Release all unpaid');
     expect(await screen.findByRole('button', { name: 'Spot A2 open, Dock A' })).toBeEnabled();
@@ -323,7 +326,7 @@ describe('changing a reservation', () => {
     expect(number()).toHaveValue('9001');
     routes[`POST ${CANCEL}`] = () => { routes[ORDERS] = [order({ status: 'cancelled', payment_status: 'refunded', bookings: [booking({ status: 'cancelled' })] })]; return {}; };
     send();
-    expect(await screen.findByText('refunded')).toBeInTheDocument();
+    expect(await screen.findByText('Refunded')).toBeInTheDocument();
     expect(calls('POST', CANCEL).at(-1)[1].body).toEqual({ refund: true, refund_ref: '9001' });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
@@ -338,29 +341,15 @@ describe('changing a reservation', () => {
     expect(screen.getByLabelText(/^Refund receipt number/)).toHaveValue('');
   });
 
-  it('says a card payment goes back to the card', async () => {
-    mockConfirm.mockResolvedValue(false);
-    await openPanel([order({ payment_method: 'stripe' })]);
+  it('refunds a card without asking for a number', async () => {
+    await openPanel([order({ payment_method: 'stripe' })], { [`POST ${CANCEL}`]: {} });
     press('Cancel & refund Marina A1');
-    await settle();
-    expect(mockConfirm).toHaveBeenCalledWith('Cancel Marina A1 for Pat Reed and refund $40.50 to the card? pat@home.example is emailed about it, if outgoing email is set up.');
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Cancelled'));
+    expect(calls('POST', CANCEL)[0][1].body).toEqual({ refund: true, refund_ref: '' });
   });
 
-  it('says to tell a buyer with no email address', async () => {
-    mockConfirm.mockResolvedValue(false);
-    await openPanel([order({ buyer_email: '' })]);
-    press('Cancel only Marina A1, without a refund');
-    await settle();
-    expect(mockConfirm).toHaveBeenCalledWith('Cancel Marina A1 for Pat Reed without a refund? No email address was given, so tell them yourself.');
-  });
-
-  it('cancels without a refund only after confirming, and reports a refusal', async () => {
+  it('cancels without a refund, and reports a refusal', async () => {
     await openPanel([order()], { [`POST ${CANCEL}`]: new Error('Only a confirmed reservation can be cancelled') });
-    mockConfirm.mockResolvedValueOnce(false);
-    press('Cancel only Marina A1, without a refund');
-    await settle();
-    expect(mockConfirm).toHaveBeenCalledWith('Cancel Marina A1 for Pat Reed without a refund? pat@home.example is emailed about it, if outgoing email is set up.');
-    expect(writes()).toEqual([]);
     press('Cancel only Marina A1, without a refund');
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Only a confirmed reservation can be cancelled', expect.anything()));
     expect(calls('POST', CANCEL)[0][1].body).toMatchObject({ refund: false });

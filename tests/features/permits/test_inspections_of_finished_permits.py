@@ -16,7 +16,9 @@
 """A revoked or denied permit sends nobody to its site."""
 
 import pytest
+from tests.support.days import day
 from tests.support.payments import make_permit, ok, sql
+from tests.support.questions import agree
 
 
 def with_visits(admin, applicant):
@@ -25,7 +27,7 @@ def with_visits(admin, applicant):
     sql("UPDATE permits SET status = 'issued' WHERE id = %s", permit["id"])
     url = f"/api/permits/{permit['id']}/inspections"
     ok(admin.post(url, json={"inspection_type": "Footing", "result": "passed"}), 201)
-    ok(admin.post(url, json={"inspection_type": "Final", "scheduled_date": "2099-01-02"}), 201)
+    ok(admin.post(url, json={"inspection_type": "Final", "scheduled_date": day()}), 201)
     return permit
 
 
@@ -47,7 +49,7 @@ def revoke(permit):
 
 
 def deny(admin, permit):
-    ok(admin.patch(f"/api/permits/{permit['id']}", json={"status": "denied", "review_notes": "Not allowed here."}))
+    ok(agree(admin, "PATCH", f"/api/permits/{permit['id']}", json={"status": "denied", "review_notes": "Not allowed here."}))
 
 
 @pytest.mark.parametrize("status", ["revoked", "denied"])
@@ -69,5 +71,5 @@ def test_scheduled_inspections_are_cancelled_and_kept(admin_client, applicant_cl
 
 def test_closing_a_permit_leaves_its_final_inspection(admin_client, applicant_client):
     permit = with_visits(admin_client, applicant_client)
-    ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"status": "closed", "override_unpaid_balance": True, "override_inspections": True}))
+    ok(agree(admin_client, "PATCH", f"/api/permits/{permit['id']}", json={"status": "closed"}, reason="Seen from the road"))
     assert queued(admin_client, permit) == ["Final"]

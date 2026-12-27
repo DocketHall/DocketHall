@@ -25,22 +25,6 @@ from tests.support.payments import sql
 
 
 class DirectoryTests(unittest.TestCase):
-    def test_directory_clean_optional_url(self):
-        from app.modules.communications.directory.entries import clean_optional_url
-        from fastapi import HTTPException
-
-        self.assertEqual(clean_optional_url(""), "")
-        self.assertEqual(clean_optional_url("https://example.com/info"), "https://example.com/info")
-        self.assertEqual(clean_optional_url("http://example.com"), "http://example.com")
-
-        for bad in (
-            "https://",
-            "https://example.com/has space",
-            "https://example.com/" + "a" * 2050,
-        ):
-            with self.assertRaises(HTTPException):
-                clean_optional_url(bad)
-
     def test_directory_email_validation(self):
         from app.modules.communications import directory
 

@@ -25,6 +25,7 @@ import InspectorHeader from './inspector/InspectorHeader.jsx';
 import QueueView from './inspector/QueueView.jsx';
 import InspectionDetail from './inspector/InspectionDetail.jsx';
 import type { UserPayload } from '../../core/types.js';
+import NotFoundNote from '../../core/NotFoundNote.jsx';
 
 interface FieldInspectorPageProps {
   me?: UserPayload | null;
@@ -36,12 +37,13 @@ export default function FieldInspectorPage({ me, initialTab = '', initialInspect
   const state = useInspectorState({ me, initialTab, initialInspectionId });
   const loaded = useQueueLoading(useFieldPhotoQueue(state));
   const vm = useInspectionActions(useActiveInspection(useInspectionSync(loaded)));
-  const { keepRef, activeIns } = vm;
+  const { keepRef, activeIns, loading, loadError, selectedId } = vm;
 
   return (
     <section ref={keepRef} id="section-field-inspector" className="page-narrow">
       <InspectorHeader vm={vm} />
 
+      {!activeIns && Boolean(selectedId) && !loading && !loadError && <NotFoundNote what="inspection" hint="Only the visits still to be made are listed here." />}
       {!activeIns ? <QueueView vm={vm} /> : <InspectionDetail vm={vm} />}
     </section>
   );

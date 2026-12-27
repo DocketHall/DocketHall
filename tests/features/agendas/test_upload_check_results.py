@@ -14,17 +14,18 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """An upload answers with the accessibility check it was given, so the file is not sent again to be checked."""
-import io
 
 import pytest
 
-from tests.features.agendas.test_uploaded_agenda_files import _pdf
+from tests.support.platform import blank_pdf
 from tests.support.agendas import make_agenda
 from tests.support.payments import ok
+from tests.support.questions import agree
 
 
-def _upload(client, url, **fields):
-    return client.post(url, files={"file": ("plan.pdf", io.BytesIO(_pdf()), "application/pdf")}, data=fields)
+def _upload(client, url, *, reason=""):
+    file = {"file": ("plan.pdf", blank_pdf(), "application/pdf")}
+    return agree(client, "POST", url, files=file, reason=reason) if reason else client.post(url, files=file)
 
 
 @pytest.fixture
@@ -52,5 +53,6 @@ def test_every_agenda_upload_says_how_the_file_did(admin_client, advisory):
 def test_an_administrator_can_give_a_reason_to_attach_a_refused_file(admin_client):
     agenda = make_agenda(admin_client, "Contract")
     url = f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}/documents"
-    assert _upload(admin_client, url).status_code == 422
-    assert ok(_upload(admin_client, url, override_reason="Needed tonight"), 201)["upload_check"]["reason"] == "admin_override"
+    asked = _upload(admin_client, url)
+    assert asked.status_code == 409 and asked.json()["question"]["title"].startswith("Accept “plan.pdf” although")
+    assert ok(_upload(admin_client, url, reason="Needed tonight"), 201)["upload_check"]["reason"] == "admin_override"

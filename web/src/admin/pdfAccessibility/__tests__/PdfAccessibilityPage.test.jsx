@@ -18,6 +18,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { openedHeader } from '../../../core/openedText.js';
 import { jsonResponse } from '../../../test/fetch.js';
 import PdfAccessibilityPage from '../PdfAccessibilityPage.jsx';
 
@@ -44,7 +45,7 @@ beforeEach(() => {
   calls = [];
   routes = [['GET', '/api/pdf/audit?', () => jsonResponse({ summary: summary(), items: [doc(1)] })]];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, opts = {}) => {
-    const call = { url: String(url), method: (opts.method || 'GET').toUpperCase(), body: opts.body };
+    const call = { url: String(url), method: (opts.method || 'GET').toUpperCase(), body: opts.body, headers: opts.headers };
     calls.push(call);
     const hit = routes.find(([method, part]) => method === call.method && call.url.includes(part));
     return hit ? hit[2](call) : jsonResponse({ detail: 'Not found' }, 404);
@@ -58,6 +59,52 @@ afterEach(() => {
 
 const bodyOf = (method, part) => JSON.parse(calls.find((c) => c.method === method && c.url.includes(part)).body);
 const openDoc = async () => fireEvent.click(await screen.findByRole('button', { name: 'Web version: Doc 1' }));
+
+describe('opened while another scan runs', () => {
+  const busy = () => jsonResponse({ detail: 'PDF compliance checker is busy. Please retry shortly.' }, 503);
+  const scans = () => calls.filter((c) => c.url.includes('/api/pdf/audit?')).length;
+  const pass = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('says that it waits, and shows the files when there is room', async () => {
+    const free = routes[0][2];
+    routes[0][2] = busy;
+    render(<PdfAccessibilityPage canManageSettings />);
+    await pass(0);
+    expect(screen.getByText(/^Another scan is running/)).toHaveAttribute('role', 'status');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    routes[0][2] = free;
+    await pass(10_000);
+    expect(screen.getByText('Doc 1')).toBeInTheDocument();
+    expect(screen.queryByText(/^Another scan is running/)).not.toBeInTheDocument();
+    expect(scans()).toBe(2);
+  });
+
+  it('gives up after two minutes, and does not ask for a page that was closed', async () => {
+    routes[0][2] = busy;
+    const { unmount } = render(<PdfAccessibilityPage canManageSettings />);
+    await pass(100_000);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await pass(10_000);
+    expect(screen.getByRole('alert')).toHaveTextContent('PDF compliance checker is busy');
+    expect(screen.queryByText(/^Another scan is running/)).not.toBeInTheDocument();
+    expect(scans()).toBe(12);
+    fireEvent.click(screen.getByRole('button', { name: 'Rescan PDFs' }));
+    await pass(0);
+    unmount();
+    await pass(60_000);
+    expect(scans()).toBe(13);
+  });
+
+  it('shows another failure at once', async () => {
+    routes[0][2] = () => jsonResponse({ detail: 'The storage is down' }, 500);
+    render(<PdfAccessibilityPage canManageSettings />);
+    await pass(0);
+    expect(screen.getByRole('alert')).toHaveTextContent('The storage is down');
+    expect(scans()).toBe(1);
+  });
+});
 
 describe('PDF accessibility companions', () => {
   it('reviews the saved version, not a fresh conversion, and approves exactly that version', async () => {
@@ -74,7 +121,8 @@ describe('PDF accessibility companions', () => {
     for (const name of [/Numbers, dates/, /Headings, lists/, /Meaningful images/]) fireEvent.click(screen.getByLabelText(name));
     fireEvent.click(screen.getByRole('button', { name: /Approve & Publish/ }));
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith(expect.stringContaining('Approved'), 'ok'));
-    expect(bodyOf('POST', '/approve')).toMatchObject({ expected_updated_at: 'v1', numbers_dates_checked: true });
+    expect(bodyOf('POST', '/approve')).toMatchObject({ numbers_dates_checked: true });
+    expect(calls.find((c) => c.method === 'POST' && c.url.endsWith('/approve')).headers['X-Opened']).toMatch(/html_content:[0-9a-f]{8}/);
   });
 
   it('saves a conversion with the file it came from and its language, and warns about unread pages', async () => {
@@ -154,7 +202,7 @@ describe('PDF accessibility audit, requests and settings', () => {
     expect(alert).toHaveTextContent('Settings unavailable');
     expect(screen.queryByRole('button', { name: 'Save Policy Settings' })).toBeNull();
     ok = true;
-    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try Again' }));
     expect(await screen.findByLabelText(/Publishing guardrail/)).toHaveValue('strict');
   });
 });
@@ -282,7 +330,7 @@ describe('PDF accessibility staff actions', () => {
     window.history.replaceState(null, '', address);
     answers = { [`GET ${AUDIT}`]: audit([row()]), ...more };
     globalThis.fetch.mockImplementation(async (url, opts = {}) => {
-      const call = { url: String(url), method: (opts.method || 'GET').toUpperCase(), body: opts.body };
+      const call = { url: String(url), method: (opts.method || 'GET').toUpperCase(), body: opts.body, headers: opts.headers };
       calls.push(call);
       const answer = answers[`${call.method} ${call.url}`];
       if (answer === undefined) return jsonResponse({ detail: 'Not found' }, 404);
@@ -344,8 +392,8 @@ describe('PDF accessibility staff actions', () => {
     });
 
     it('says when the check failed, and can run it again', async () => {
-      await openPage({ [`GET ${AUDIT}`]: refuse('PDF compliance checker is busy. Please retry shortly.', 503) });
-      expect(screen.getByRole('alert')).toHaveTextContent('PDF compliance checker is busy');
+      await openPage({ [`GET ${AUDIT}`]: refuse('The files could not be read.', 500) });
+      expect(screen.getByRole('alert')).toHaveTextContent('The files could not be read');
       expect(screen.queryByText(/No stored PDFs/)).not.toBeInTheDocument();
       answers[`GET ${AUDIT}`] = audit([row()]);
       press('Rescan PDFs');
@@ -409,20 +457,6 @@ describe('PDF accessibility staff actions', () => {
       expect(screen.getByText(/A person must still review/)).toBeInTheDocument();
     });
 
-    it('asks before a fix takes down a web version or ends an exemption', async () => {
-      await openPage({
-        [`GET ${AUDIT}`]: audit([row({ companion_status: 'approved', triage_status: 'archived_exempt' })]),
-        'POST /api/pdf/audit/remediate': { changed: true, actions_taken: [], remaining_problems: [] },
-      });
-      window.confirm.mockReturnValueOnce(false);
-      press('Fix metadata and OCR: Doc 1');
-      await settle();
-      expect(window.confirm).toHaveBeenCalledWith(expect.stringMatching(/web version goes offline.*exemption is removed/));
-      expect(changes()).toEqual([]);
-      press('Fix metadata and OCR: Doc 1');
-      await settle();
-      expect(sent('POST', '/api/pdf/audit/remediate')).toMatchObject({ confirm_withdrawal: true });
-    });
   });
 
   describe('sorting active and archived files', () => {
@@ -431,14 +465,16 @@ describe('PDF accessibility staff actions', () => {
     const choose = (value) => type('Triage status for Doc 1', value);
     const save = () => press('Save triage status for Doc 1');
 
-    it('saves a choice only with its button, and keeps it when refused', async () => {
+    it('saves a choice only with its button, and shows what is saved when it was refused', async () => {
       await openPage({ [TRIAGE]: refuse("Permission 'records.manage' is required", 403) });
       choose('archive_candidate');
       await settle();
       expect(changes()).toEqual([]);
       save();
       await waitFor(() => expect(mockToast).toHaveBeenCalledWith("Permission 'records.manage' is required", 'error'));
-      expect(choice()).toHaveValue('archive_candidate');
+      await waitFor(() => expect(choice()).toHaveValue('active'));
+      expect(screen.queryByRole('button', { name: /^Save triage status/ })).not.toBeInTheDocument();
+      choose('archive_candidate');
       answers[TRIAGE] = () => {
         answers[`GET ${AUDIT}`] = audit([row({ triage_status: 'archive_candidate' })]);
         return jsonResponse({});
@@ -457,6 +493,8 @@ describe('PDF accessibility staff actions', () => {
       await settle();
       expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('and its reason will be removed'));
       expect(changes()).toEqual([]);
+      expect(choice()).toHaveValue('archived_exempt');
+      choose('active');
       save();
       await settle();
       expect(sent('PUT', '/api/pdf/triage/record/1').triage_status).toBe('active');
@@ -497,6 +535,17 @@ describe('PDF accessibility staff actions', () => {
       await settle();
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(changes()).toEqual([]);
+      expect(choice()).toHaveValue('active');
+      expect(screen.queryByRole('button', { name: /^Save triage status/ })).not.toBeInTheDocument();
+    });
+
+    it('forgets a choice nobody saved when several files are set together', async () => {
+      await openPage({ [`GET ${AUDIT}`]: () => jsonResponse(audit([row()])), [TRIAGE]: {} });
+      choose('archive_candidate');
+      fireEvent.click(screen.getByLabelText('Select Doc 1'));
+      press('Set to Active');
+      expect(await screen.findByText('1 set to Active.')).toBeInTheDocument();
+      await waitFor(() => expect(choice()).toHaveValue('active'));
     });
 
     it('sorts several files at once, but never exempt ones, and names those not changed', async () => {
@@ -610,7 +659,7 @@ describe('PDF accessibility staff actions', () => {
       window.confirm.mockReturnValueOnce(false);
       press(/Approve & Publish/);
       await settle();
-      expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('can no longer open the PDF of "Doc 1"'));
+      expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('retire the PDF of "Doc 1"?'));
       expect(changes()).toEqual([]);
       press(/Approve & Publish/);
       await waitFor(() => expect(requests('POST', `${SAVED}/approve`)).toHaveLength(1));
@@ -652,7 +701,7 @@ describe('PDF accessibility staff actions', () => {
     });
 
     it('needs a reason to keep the PDF public, and shows why approval was refused', async () => {
-      await openPage({ [`GET ${SAVED}`]: saved(), [`POST ${SAVED}/approve`]: refuse('1 table(s) in the web version have no header cells.') });
+      await openPage({ [`GET ${SAVED}`]: saved(), [`POST ${SAVED}/approve`]: refuse('2 tables in the web version have no header cells.') });
       await open();
       const approve = () => screen.getByRole('button', { name: /Approve & Publish/ });
       expect(approve()).toHaveAttribute('aria-disabled', 'true');
@@ -667,7 +716,7 @@ describe('PDF accessibility staff actions', () => {
       expect(screen.getByLabelText(/^Technical or legal reason/)).toHaveValue(' Signed original required ');
       expect(sent('POST', `${SAVED}/approve`)).toEqual({
         numbers_dates_checked: true, headings_tables_order_checked: true, alt_text_checked: true, visual_keyboard_checked: false, review_note: 'Checked twice',
-        expected_updated_at: 'v1', publication: 'alongside', keep_pdf_reason: 'Signed original required', resolved_gaps: [],
+        publication: 'alongside', keep_pdf_reason: 'Signed original required', resolved_gaps: [],
       });
     });
 
@@ -710,7 +759,7 @@ describe('PDF accessibility staff actions', () => {
       await openPage({ [`GET ${SAVED}`]: saved(), 'GET /api/pdf/audit/record/1/file': refuse('Gone', 404) });
       await open();
       press('Show the PDF Beside It');
-      await waitFor(() => expect(mockToast).toHaveBeenCalledWith('The source PDF could not be opened.', 'error'));
+      await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Gone', 'error'));
       answers['GET /api/pdf/audit/record/1/file'] = () => new Response('pdf');
       press('Show the PDF Beside It');
       expect(await screen.findByTitle('Original source PDF')).toHaveAttribute('src', 'blob:made-here');
@@ -738,14 +787,14 @@ describe('PDF accessibility staff actions', () => {
     });
 
     it('says what is wrong with the file, and offers a tagged export only for a file without tags', async () => {
-      const stamp = { id: 'text', status: 'warn', label: 'Text', detail: 'Page(s) 1 are almost all picture.' };
+      const stamp = { id: 'text', status: 'warn', label: 'Text', detail: 'Page 1 is almost all picture.' };
       await openUpload({ [CHECK]: { compliant: false, summary: 'Non-Compliant', problems: ['It is locked with a password.'], checks: [] } });
       await pick();
       expect(screen.getByText('It is locked with a password.')).toBeInTheDocument();
       expect(screen.queryByText(/tagged export/)).not.toBeInTheDocument();
       answers[CHECK] = { compliant: true, summary: 'Needs Attention', is_tagged: true, problems: [], checks: [stamp] };
       await pick();
-      expect(screen.getByText('Page(s) 1 are almost all picture.')).toBeInTheDocument();
+      expect(screen.getByText('Page 1 is almost all picture.')).toBeInTheDocument();
       expect(screen.queryByText(/found no problems/)).not.toBeInTheDocument();
     });
 
@@ -765,7 +814,7 @@ describe('PDF accessibility staff actions', () => {
       press('Fix Metadata / OCR Only');
       expect(await screen.findByText(/Nothing in this file was changed, so/)).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Download Updated PDF' })).not.toBeInTheDocument();
-      expect(mockToast).toHaveBeenCalledWith('Nothing in this file was changed. It still needs human review.', 'info');
+      expect(mockToast).toHaveBeenCalledWith('Nothing in this file was changed. It still needs human review.', 'ok');
     });
 
     it('converts it to a web page, or shows why not', async () => {
@@ -873,6 +922,23 @@ describe('PDF accessibility staff actions', () => {
       await settle();
     });
 
+    it('says what the note was when the person began to type, also after the list was loaded again', async () => {
+      const both = (note) => ({ items: [ask({ resolution_note: note }), ask({ id: 6 })] });
+      await openRequests({ [`GET ${LIST}`]: both('Called back'), [`PATCH ${LIST}/5`]: { result_emailed: false }, [`PATCH ${LIST}/6`]: { result_emailed: false } });
+      type('Resolution note for request 5', 'My note');
+      answers[`GET ${LIST}`] = both('Their note');
+      press('Start request 6');
+      expect(await screen.findByText(/^Request #6 is now/)).toBeInTheDocument();
+      await settle();
+      type('Resolution note for request 5', 'My longer note');
+      press('Start request 5');
+      expect(await screen.findByText(/^Request #5 is now/)).toBeInTheDocument();
+      const marks = (id) => requests('PATCH', `${LIST}/${id}`).map(({ headers }) => new Headers(headers).get('X-Opened'));
+      expect(marks(5)).toEqual([openedHeader({ resolution_note: 'Called back' })['X-Opened']]);
+      expect(marks(6)).toEqual([null]);
+      await settle();
+    });
+
     it.each([
       ['/api/pdf/public/companions/record/3?format=html', 'The email links to the published web version.'],
       ['', 'No web version of this document is published, so the email has no link.'],
@@ -896,7 +962,7 @@ describe('PDF accessibility staff actions', () => {
       window.history.replaceState(null, '', '/app/pdf-accessibility');
       routes.push(['GET', LIST, () => jsonResponse({ items: [ask({ status: 'in_progress' })] })]);
       render(<PdfAccessibilityPage canAnswerRequests />);
-      expect(await screen.findByText('In progress')).toBeInTheDocument();
+      expect(await screen.findByText('In Progress')).toBeInTheDocument();
       expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Accessibility Requests', 'Check a File']);
       expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Accessibility Requests');
       expect(calls.some((c) => c.url.includes('/audit') || c.url.includes('/settings'))).toBe(false);
@@ -907,7 +973,7 @@ describe('PDF accessibility staff actions', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('Database busy');
       expect(screen.queryByText('No requests for accessible versions yet.')).not.toBeInTheDocument();
       answers[`GET ${LIST}`] = { items: [] };
-      press('Try again');
+      press('Try Again');
       expect(await screen.findByText('No requests for accessible versions yet.')).toBeInTheDocument();
     });
   });
@@ -943,6 +1009,7 @@ describe('PDF accessibility staff actions', () => {
         publish_policy: 'advisory', remediation_sla_days: 10, compliance_date: '2027-04-26', contact_name: 'Sam Fox', contact_title: 'Deputy clerk',
         contact_phone: '555-0100', contact_email: 'access@oakridge.example', remediation_target: 'End of 2027',
       });
+      expect(new Headers(requests('PUT', SETTINGS)[0].headers).get('X-Opened')).toBe(openedHeader(stored)['X-Opened']);
       answers[`PUT ${SETTINGS}`] = { ...stored, warnings: [] };
       press('Save Policy Settings');
       await waitFor(() => expect(screen.queryByText('Add the accessibility contact.')).not.toBeInTheDocument());

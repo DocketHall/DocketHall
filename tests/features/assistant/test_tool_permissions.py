@@ -20,7 +20,8 @@ import pytest
 from app import ai_assistant
 from app.ai_assistant import catalog
 
-from tests.support.assistant import ADMIN, PUBLIC, refused, run, sql, staff
+from tests.support.agendas import make_agenda
+from tests.support.assistant import ADMIN, PUBLIC, done, refused, run, sql, staff
 
 pytestmark = pytest.mark.usefixtures("api_app")
 
@@ -73,7 +74,7 @@ RULES = [
     ([("citations", ["citations.manage"])], "create_citation list_citations"),
     ([(None, ["billing.manage", "utilities.manage", "citations.manage", "licensing.manage"])], "record_bill_payment update_bill"),
     ([("ai_assistant", EVERYONE)], "search_external_website"),
-    ([(None, EVERYONE)], "search_help"),
+    ([(None, EVERYONE)], "search_help list_action_items"),
 ]
 ADMIN_ONLY = "toggle_module update_branding list_users update_user_role list_audit_log".split()
 PUBLIC_TOOLS = {
@@ -171,14 +172,26 @@ def test_demo_sites_close_the_tools_that_change_published_content(monkeypatch):
     assert refusing == set(CLOSED_IN_DEMO)
 
 
-@pytest.mark.parametrize("tool", [
-    "toggle_module", "update_branding", "update_urgent_alert", "delete_calendar_event", "update_user_role", "delete_agenda_item",
-    "merge_agenda_items", "archive_item_to_records", "add_agenda_item_attachment",
-])
-def test_tools_that_remove_or_reconfigure_also_check_demo_mode_themselves(monkeypatch, tool):
+def test_tools_that_remove_or_reconfigure_also_check_demo_mode_themselves(admin_client, monkeypatch):
+    agenda = make_agenda(admin_client, "Budget", "Parade")
+    first, second = (item["id"] for item in agenda["items"])
+    event = done("create_calendar_event", title="Fair", event_date="2027-07-04")["event_id"]
+    sql("INSERT INTO users (username, email, password_hash, role) VALUES ('pat', 'pat@example.com', 'x', 'read_only')")
     monkeypatch.setenv("DEMO_MODE", "true")
     monkeypatch.setattr(catalog, "_closed_in_demo", lambda _tool: False)
-    assert "demo mode" in run(tool)["error"]
+    item = {"agenda_id": agenda["id"], "item_id": first}
+    for tool, args in {
+        "toggle_module": {"module_id": "gallery", "enabled": False},
+        "update_branding": {"city_title": "Elsewhere"},
+        "update_urgent_alert": {"enabled": True, "message": "Boil water"},
+        "delete_calendar_event": {"event_id": event},
+        "update_user_role": {"username": "pat", "is_active": False},
+        "delete_agenda_item": item,
+        "merge_agenda_items": {"agenda_id": agenda["id"], "keep_item_id": first, "remove_item_id": second, "title": "Both"},
+        "archive_item_to_records": item,
+        "add_agenda_item_attachment": {**item, "title": "Memo", "content": "Text"},
+    }.items():
+        assert "demo" in run(tool, **args)["error"].lower(), tool
 
 
 @pytest.mark.parametrize("method,path,body", [

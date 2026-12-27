@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAssistantChanges } from '../../../../core/assistantChanges.js';
 import { api } from '../../../../core/api.js';
 import type { BoardSeat, CityLocation, CommunityResource, DirectoryContact, Faq } from '../../types.js';
 
@@ -59,11 +60,7 @@ export function useDirectoryData(resourcesOn: boolean) {
 
   useEffect(() => { loadAll(); }, [loadAll]);
 
-  useEffect(() => {
-    const onAiAction = () => loadAll().catch(() => {}); // a background refresh: what is on screen stays
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadAll]);
+  useAssistantChanges(loadAll);
 
   return { openedRef, loadAll, contacts, setContacts, faqs, setFaqs, resources, setResources, boards, setBoards, locations, setLocations, loadError, setLoadError };
 }

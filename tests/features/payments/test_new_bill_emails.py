@@ -20,7 +20,8 @@ from datetime import date, timedelta
 import pytest
 
 from tests.support.mail import SITE, collect, to
-from tests.support.payments import clerk, make_account, make_bill, ok, sql, upload
+from tests.support.payments import clerk, make_account, make_bill, ok, sql, upload_confirmed
+from tests.support.questions import agree
 
 
 @pytest.fixture()
@@ -28,7 +29,7 @@ def sent(api_client, monkeypatch):
     return collect(monkeypatch)
 
 
-@pytest.mark.parametrize(("kind", "called"), [("citation", "Citation"), ("utility", "Utility Bill"), ("license", "License Bill"), ("misc", "Bill")])
+@pytest.mark.parametrize(("kind", "called"), [("citation", "Municipal Citation"), ("utility", "Utility Bill"), ("license", "License Renewal"), ("misc", "Misc. Fee")])
 def test_a_bill_entered_by_staff(admin_client, sent, kind, called):
     bill = make_bill(admin_client, bill_type=kind, send_email=True, payer_email="dana@example.com", due_date="2099-03-05", description="Water")
     (mail,) = to(sent, "dana@example.com")
@@ -82,7 +83,7 @@ def imported(admin, days=30):
     due = date.today() + timedelta(days=days)
     text = (f"account_number,customer_name,customer_email,due_date,previous_balance\nE-1,Ann Able,ann@example.com,{due},100.00\n"
             f"E-2,Bo Able,,{due},50.00\nE-3,Cy Able,cy@example.com,{due},\n")
-    return ok(upload(admin, "/api/utilities/import-csv", text), 201)
+    return ok(upload_confirmed(admin, "/api/utilities/import-csv", text), 201)
 
 
 def held(admin, batch):
@@ -94,14 +95,14 @@ def test_an_imported_batch_is_emailed_once_and_only_when_staff_release_it(admin_
     assert [b["notice_held"] for b in batch["bills"]] == [True, False, False]
     assert sent == [] and held(admin_client, batch) == 1
     url = f"/api/utilities/batches/{batch['batch_id']}/email"
-    assert ok(admin_client.post(url)) == {"emailed": 1}
+    assert ok(agree(admin_client, "POST", url)) == {"emailed": 1}
     (mail,) = sent
     assert mail["to"] == ["ann@example.com"] and "$100.00" in mail["body"] and SITE in mail["body"]
     assert batch["bills"][0]["reference_number"] in mail["body"]
     assert held(admin_client, batch) == 0
-    assert admin_client.post(url).status_code == 404 and len(sent) == 1
+    assert agree(admin_client, "POST", url).status_code == 404 and len(sent) == 1
     assert list(sql("SELECT actor_username, target_type, target_id, summary FROM core_audit_log WHERE action = 'utilities.release_statements'")) == [
-        "admin", "utility_batch", batch["batch_id"], "Emailed 1 utility statement(s) to customers"]
+        "admin", "utility_batch", batch["batch_id"], "Emailed 1 utility statement to customers"]
 
 
 def test_releasing_one_batch_leaves_the_others_waiting(admin_client, sent):
@@ -110,18 +111,18 @@ def test_releasing_one_batch_leaves_the_others_waiting(admin_client, sent):
     assert [held(admin_client, b) for b in (first, second)] == [0, 1]  # the second one replaced the first
     ok(admin_client.post(f"/api/utilities/bills/{alone['id']}/email"))
     assert [m["to"] for m in sent] == [["dana@example.com"]] and held(admin_client, second) == 1
-    assert admin_client.post(f"/api/utilities/batches/{first['batch_id']}/email").status_code == 404
-    assert admin_client.post("/api/utilities/batches/%20/email").status_code == 404
+    assert agree(admin_client, "POST", f"/api/utilities/batches/{first['batch_id']}/email").status_code == 404
+    assert agree(admin_client, "POST", "/api/utilities/batches/%20/email").status_code == 404
     assert len(sent) == 1
 
 
 def test_a_generated_statement_waits_and_says_what_is_left_to_pay(admin_client, sent):
     account = make_account(admin_client, customer_email="lee@example.com")
-    bill = ok(admin_client.post("/api/utilities/generate-bill", json={
+    bill = ok(agree(admin_client, "POST", "/api/utilities/generate-bill", json={
         "account_id": account["id"], "due_date": "2099-03-05", "line_items_override": [{"label": "Water", "amount": "20.00"}]}), 201)
     assert sent == [] and bill["notice_held"] is True
-    ok(admin_client.post(f"/api/payments/bills/{bill['id']}/record-payment", json={"payment_amount": "5"}))
-    ok(admin_client.post(f"/api/utilities/bills/{bill['id']}/email"))
+    ok(agree(admin_client, "POST", f"/api/payments/bills/{bill['id']}/record-payment", json={"payment_amount": "5"}))
+    ok(agree(admin_client, "POST", f"/api/utilities/bills/{bill['id']}/email"))
     (mail,) = [m for m in to(sent, "lee@example.com") if "New Utility Bill" in m["subject"]]
     assert "Amount due: $15.00." in mail["body"] and "Due date: 5 Mar 2099." in mail["body"]
     audited = tuple(sql("SELECT target_type, target_id FROM core_audit_log WHERE action = 'utilities.release_statements'"))
@@ -146,7 +147,7 @@ def test_only_utility_bills_are_released_here(admin_client, sent):
 
 def test_nothing_is_released_while_mail_is_off(admin_client):
     batch = imported(admin_client)
-    res = admin_client.post(f"/api/utilities/batches/{batch['batch_id']}/email")
+    res = agree(admin_client, "POST", f"/api/utilities/batches/{batch['batch_id']}/email")
     assert res.status_code == 409 and "Outgoing email is not set up" in res.json()["detail"]
     assert held(admin_client, batch) == 1
 
@@ -160,5 +161,5 @@ def test_only_utility_staff_release_statements_and_never_in_a_demo(admin_client,
     assert [admin_client.post(url).status_code for url in urls] == [403, 403]
     monkeypatch.delenv("DEMO_MODE")
     assert to(sent, "ann@example.com") == []
-    assert ok(clerk("utilities.manage").post(urls[0])) == {"emailed": 1}
+    assert ok(agree(clerk("utilities.manage"), "POST", urls[0])) == {"emailed": 1}
     assert len(to(sent, "ann@example.com")) == 1

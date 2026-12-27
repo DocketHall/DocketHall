@@ -35,7 +35,7 @@ Account, permit, payment and alert messages are sent. Staff notices go only to t
 
 A message that fails is tried again up to six times over several hours. **Unsent Messages** lists the failures and has a **Retry** button.
 
-The **Subscribers & Bulletins** tab lists residents who signed up for alerts. **Not confirmed** means that they never opened the link in the first email, so they get nothing yet. From there you can remove one, or send a bulletin with **Send Email Bulletin**.
+The **Subscribers & Bulletins** tab lists residents who signed up for alerts. **Not confirmed** means that they never opened the link in the first email, so they get nothing yet. From there you can remove one, or send a bulletin with **Send Email Bulletin**, which first shows how many people get it.
 
 ## How to undo it
 

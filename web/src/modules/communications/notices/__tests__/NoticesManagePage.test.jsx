@@ -68,16 +68,10 @@ describe('posts and files', () => {
     expect(await screen.findByText('No posts match your search or category.')).toBeInTheDocument();
   });
 
-  it('asks before a post is taken off the public site', async () => {
-    render(<><NoticesManagePage me={{ role: 'admin' }} /><ConfirmDialogHost /></>);
+  it('takes a post off the public site at once, because Publish puts it back', async () => {
+    render(<NoticesManagePage me={{ role: 'admin' }} />);
     await screen.findByText('Notice 1');
     fireEvent.click(rowAction('Unpublish notice Notice 1'));
-    expect(await screen.findByRole('dialog', { name: 'Unpublish "Notice 1"?' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(writes()).toEqual([]);
-    fireEvent.click(rowAction('Unpublish notice Notice 1'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Unpublish' }));
     await waitFor(() => expect(writes()).toEqual([['PATCH /api/notices/1', { is_published: false }]]));
   });
 
@@ -96,47 +90,32 @@ describe('posts and files', () => {
     publish();
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0][1].notify_subscribers).toBe(false);
-    expect(mockApi).not.toHaveBeenCalledWith('/api/notices/recipients');
   });
 
-  it('says how many people a new post emails, and sends only once staff agree', async () => {
+  it('sends whether subscribers are emailed, and leaves the question to the server', async () => {
     handlers['POST /api/notices'] = ({ body }) => notice(9, JSON.parse(body));
-    handlers['GET /api/notices/recipients'] = () => ({ recipients: 12 });
     fireEvent.click(await emailing());
     publish();
-    expect(await screen.findByText('Email 12 subscribers?')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Go Back' }));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Publish Post' })).toBeEnabled());
-    expect(writes()).toEqual([]);
-    publish();
-    fireEvent.click(await screen.findByRole('button', { name: 'Publish and Email' }));
     await waitFor(() => expect(writes()).toHaveLength(1));
-    expect(writes()[0][1]).toMatchObject({ is_published: true, notify_subscribers: true, confirmed_recipients: 12 });
+    expect(writes()[0][1]).toMatchObject({ is_published: true, notify_subscribers: true });
   });
 
-  it('shows why the number could not be read, and publishes nothing', async () => {
-    handlers['GET /api/notices/recipients'] = () => { throw new ApiError('Service unavailable', 503); };
-    fireEvent.click(await emailing());
-    publish();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Service unavailable');
-    expect(writes()).toEqual([]);
+  it('opens the answers to the post that the address names', async () => {
+    handlers['GET /api/notices/1/responses?limit=500&offset=0'] = () => ({ items: [{ id: 4, applicant_name: 'Sam Roe', created_at: '2026-01-02T12:00:00Z' }] });
+    window.history.replaceState(null, '', '/app/notices-manage?edit=responses-1');
+    render(<NoticesManagePage me={{ role: 'admin' }} />);
+    expect(await screen.findByText('Sam Roe')).toBeInTheDocument();
+    window.history.replaceState(null, '', '/app/notices-manage');
   });
 
-  it('asks before publishing a draft from the list, when it emails subscribers', async () => {
-    handlers['GET /api/notices'] = () => [notice(1, { is_published: false, notify_subscribers: true }), notice(2, { is_published: false })];
-    handlers['GET /api/notices/recipients'] = () => ({ recipients: 1 });
-    render(<><NoticesManagePage me={{ role: 'admin' }} /><ConfirmDialogHost /></>);
+  it('marks a title of only spaces, which the server refuses', async () => {
+    handlers['POST /api/notices'] = () => { throw new ApiError('This is required', 422, [{ loc: ['body', 'title'], msg: 'This is required' }]); };
+    render(<NoticesManagePage me={{ role: 'admin_staff' }} />);
     await screen.findByText('Notice 1');
-    fireEvent.click(rowAction('Publish notice Notice 2'));
-    await waitFor(() => expect(writes()).toEqual([['PATCH /api/notices/2', { is_published: true }]]));
-    fireEvent.click(rowAction('Publish notice Notice 1'));
-    expect(await screen.findByText('Email 1 subscriber?')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Go Back' }));
-    await waitFor(() => expect(screen.queryByText('Email 1 subscriber?')).toBeNull());
-    expect(writes()).toHaveLength(1);
-    fireEvent.click(rowAction('Publish notice Notice 1'));
-    fireEvent.click(await screen.findByRole('button', { name: 'Publish and Email' }));
-    await waitFor(() => expect(writes()[1]).toEqual(['PATCH /api/notices/1', { is_published: true, confirmed_recipients: 1 }]));
+    fireEvent.click(screen.getByRole('button', { name: '+ Create Post' }));
+    fireEvent.change(screen.getByLabelText('Title (required)'), { target: { value: '   ' } });
+    publish();
+    await waitFor(() => expect(screen.getByLabelText('Title (required)')).toHaveAttribute('aria-invalid', 'true'));
   });
 
   it('drops a chosen file when another post is opened', async () => {

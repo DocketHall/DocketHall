@@ -66,15 +66,25 @@ def test_any_one_of_the_permissions_opens_a_guarded_route(monkeypatch):
     assert auth_sessions.require_permission("records.manage", "settings.manage")(object()) is user
 
 
-@pytest.mark.parametrize(("role", "extra", "does"), [
-    ("admin", [], True),
-    ("admin_staff", [], True),
-    ("non_admin_staff", [], False),
-    ("non_admin_staff", ["permits.manage"], True),
-    ("applicant", ["permits.manage"], False),
-    ("read_only", ["permits.manage"], False),
-    ("council_member", ["permits.manage"], False),
+@pytest.mark.parametrize(("role", "extra", "staff_work", "workspace", "as_resident"), [
+    ("admin", [], True, True, False),
+    ("admin_staff", [], True, True, False),
+    ("non_admin_staff", [], False, True, True),
+    ("non_admin_staff", ["permits.manage"], True, True, False),
+    ("applicant", ["permits.manage"], False, False, True),
+    ("read_only", ["permits.manage"], False, False, False),
+    ("council_member", ["permits.manage"], False, True, True),
 ])
-def test_staff_tools_are_offered_to_those_with_staff_work(role, extra, does):
+def test_what_the_browser_is_told_of_an_account(role, extra, staff_work, workspace, as_resident):
+    """The browser never looks at the name of a role."""
     user = {"role": role, "permissions": auth_roles.effective_permissions(role, extra)}
-    assert auth_roles.does_staff_work(user) is does
+    assert auth_roles.does_staff_work(user) is staff_work
+    assert auth_roles.has_workspace(user) is workspace
+    assert auth_roles.browses_as_resident(user) is as_resident
+
+
+def test_a_session_says_what_the_browser_needs(admin_client, applicant_client):
+    for client, workspace, length in ((admin_client, True, 12), (applicant_client, False, 8)):
+        me = client.get("/api/me").json()
+        assert (me["has_workspace"], me["browses_as_resident"], me["min_password_length"]) == (workspace, not workspace, length)
+        assert ("*" in me["permissions"]) is workspace  # only an administrator holds it

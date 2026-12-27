@@ -16,7 +16,7 @@
  */
 
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { fieldNameFromLoc, formatApiError, plainValidationMessage } from './http.js';
+import { NOT_CONFIRMED, fieldFromLoc, fieldNameFromLoc, formatApiError, plainValidationMessage } from './http.js';
 import { URL_PUSHED_EVENT } from './router.js';
 
 const FOCUS_DELAY = 150;  // ms
@@ -37,10 +37,10 @@ export function errorFields(error: unknown) {
   if (!Array.isArray(detail)) return [];
   return (detail as (ValidationItem | null | undefined)[]) // a FastAPI 422 body
     .map((d) => {
-      const loc = (d?.loc || []).filter((part): part is string => typeof part === 'string' && part !== 'body' && part !== 'query');
-      if (!loc.length) return null;
+      const name = fieldFromLoc(d?.loc);
+      if (!name) return null;
       const { text, stock } = plainValidationMessage(d!.msg!); // it has a loc, so it is there
-      return { name: loc[loc.length - 1], message: text, stock, fallbackLabel: fieldNameFromLoc(d!.loc) };
+      return { name, message: text, stock, fallbackLabel: fieldNameFromLoc(d!.loc) };
     })
     .filter((item) => item !== null);
 }
@@ -86,7 +86,8 @@ export default function FormError({ error, fields }: { error?: unknown; fields?:
   // The same words may be the answer to a later attempt too.
   if (!error && outdated) setOutdated(null);
   const hidden = Boolean(error) && outdated === error;
-  const message = hidden ? '' : typeof error === 'string' ? error : thrown?.message || '';
+  const text = typeof error === 'string' ? error : thrown?.message || '';
+  const message = hidden || text === NOT_CONFIRMED ? '' : text;
   useEffect(() => {
     if (!hidden) return undefined;
     const again = () => setOutdated((was: unknown) => (typeof was === 'string' ? null : was));

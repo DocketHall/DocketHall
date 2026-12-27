@@ -16,24 +16,23 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { publicFetch } from '../../core/publicFetch.js';
+import LoadError from '../../core/LoadError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
-import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
-import { hasPayableFee, shownFee } from '../../core/money.js';
-import { contactMissing } from './public/contactMissing.js';
-import { confirmPayment } from '../../core/billPayments.js';
-import { publicJson, startCheckout } from '../../public/publicJson.js';
+import { loadKnownContact, useLateContact, fillBlanks, saveKnownContact } from '../../core/contactPrefill.js';
+import { hasPayableFee } from '../../core/money.js';
+import { startCheckout } from '../../public/startCheckout.js';
 import { replaceUrl } from '../../core/router.js';
 import ProgramSectionHeading from './public/ProgramSectionHeading.jsx';
 import ProgramCard from './public/ProgramCard.jsx';
 import ProgramRegistrationForm from './public/ProgramRegistrationForm.jsx';
 import ProgramStatusLookup from './public/ProgramStatusLookup.jsx';
 import RegistrationMessage from './public/RegistrationMessage.jsx';
-import { confirmedText, holdText, pendingConfirmation } from './public/programRegistrationText.js';
-import useProgramStatusLookup from './public/useProgramStatusLookup.js';
+import { confirmedNotice, pendingConfirmation, registeredNotice } from './public/programRegistrationText.js';
+import { useStatusLookup } from '../../core/useStatusLookup.js';
 import type { ChangeEvent, FormEvent } from 'react';
-import type { RegistrationNotice } from './public/RegistrationMessage.jsx';
+import type { PlaceNotice } from './public/RegistrationMessage.jsx';
 import type { Program, PublicRegistration } from './types.js';
-import { receiptNote } from '../../core/receiptNote.js';
 
 const EMPTY_REG = {
   participant_name: '',
@@ -61,31 +60,26 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
     contact_email: initialContact.email,
     contact_phone: initialContact.phone,
   });
-  useEffect(() => {
-    if (me?.email) {
-      setRegForm((f) => (f.contact_email ? f : { ...f, contact_email: me.email!.trim() })); // checked just above
-    }
-  }, [me?.email]);
+  useLateContact(me, ({ email, phone }) => setRegForm((typed) => fillBlanks(typed, { contact_email: email, contact_phone: phone })));
   const setReg = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { name, value } = e.target;
     setRegForm((f) => ({ ...f, [name]: value }));
   };
   const [submitting, setSubmitting] = useState(false);
-  const [regMsg, setRegMsg] = useState<RegistrationNotice | null>(null);
-  const [lastReg, setLastReg] = useState<PublicRegistration | null>(null);
+  const [formError, setFormError] = useState<unknown>(null);
+  /** What went wrong with confirming or paying, which the form does not show. */
+  const [problem, setProblem] = useState('');
+  const [place, setPlace] = useState<PlaceNotice | null>(null);
   const [paying, setPaying] = useState(false);
 
   const [toConfirm, setToConfirm] = useState(pendingConfirmation);
   const [confirming, setConfirming] = useState(false);
-  // The confirm button goes away once it works, so the result takes focus.
-  const msgRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (regMsg?.takeFocus) msgRef.current?.focus(); }, [regMsg]);
 
-  const { lookupNum, setLookupNum, lookupRes, lookupErr, lookupBusy, checkStatus } = useProgramStatusLookup();
+  const lookup = useStatusLookup<PublicRegistration>('/api/calendar/programs/registrations/public-lookup', 'registration_number');
 
   const loadPrograms = useCallback(async () => {
     try {
-      const d = await publicJson('/api/calendar/programs/public');
+      const d = await publicFetch('/api/calendar/programs/public');
       setPrograms(Array.isArray(d) ? d : []);
       setLoadError('');
     } catch (err) {
@@ -109,24 +103,26 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
 
   const shown = single ? programs.filter((p) => p.id === programId) : programs;
 
-  if (!single && !programs.length && !lastReg && !loadError && !toConfirm && !regMsg) return null;
+  if (!single && !programs.length && !loadError && !toConfirm && !place && !problem) return null;
 
   function openForm(p: Program) {
     setSelectedProg(p);
-    setRegMsg(null);
+    setFormError(null);
+    setProblem('');
+    setPlace(null);
     requestAnimationFrame(() => document.getElementById('prog-reg-form-heading')?.focus?.());
   }
 
   async function confirmSpot() {
     setConfirming(true);
+    setProblem('');
     try {
-      const d = await publicJson(`/api/calendar/programs/${toConfirm!.programId}/register`, {
-        method: 'POST',
-        body: JSON.stringify({ confirm_token: toConfirm!.token }),
-      }, 'Your spot could not be confirmed');
-      setLastReg(d);
-      setRegMsg({ isError: false, text: confirmedText(d), takeFocus: true });
-      setLookupNum(d.registration_number);
+      const d = await publicFetch(`/api/calendar/programs/${toConfirm!.programId}/register`, {
+        body: { confirm_token: toConfirm!.token },
+        fallback: 'Your spot could not be confirmed',
+      });
+      setPlace(confirmedNotice(d));
+      lookup.setNumber(d.registration_number);
       setToConfirm(null);
       const rest = new URLSearchParams(window.location.search);
       rest.delete('confirm_registration');
@@ -134,7 +130,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
       const qs = rest.toString();
       replaceUrl(`${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`, window.history.state);
     } catch (err) {
-      setRegMsg({ isError: true, text: (err as Error).message || 'Your spot could not be confirmed' });
+      setProblem((err as Error).message || 'Your spot could not be confirmed');
     } finally {
       setConfirming(false);
     }
@@ -143,30 +139,20 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
   async function submitRegistration(e: FormEvent) {
     e.preventDefault();
     if (!selectedProg || submitting) return;
-    if (!regForm.contact_email.trim() && !regForm.contact_phone.trim()) {
-      const error = contactMissing('contact_email', 'contact_phone');
-      setRegMsg({ isError: true, text: error.message, field: true, error });
-      return;
-    }
     setSubmitting(true);
-    setRegMsg(null);
-    setLastReg(null);
+    setFormError(null);
+    setProblem('');
+    setPlace(null);
     try {
-      const d = await publicJson(`/api/calendar/programs/${selectedProg.id}/register`, {
-        method: 'POST',
-        body: JSON.stringify(regForm),
-      }, 'Registration failed');
-      setLastReg(d);
-      setLookupNum(d.registration_number || '');
+      const d = await publicFetch(`/api/calendar/programs/${selectedProg.id}/register`, {
+        body: regForm,
+        fallback: 'Registration failed',
+      });
+      setPlace(registeredNotice(d, regForm.contact_email));
+      lookup.setNumber(d.registration_number || '');
       saveKnownContact({
         email: regForm.contact_email,
         phone: regForm.contact_phone,
-      });
-      setRegMsg({
-        isError: false,
-        text: d.hold_expires_at
-          ? `${d.registration_number}: ${d.participant_name} is registered for ${d.program_title}. ${holdText(d)} ${receiptNote(d.receipt_held_back, regForm.contact_email)}`.trim()
-          : `${d.registration_number}: ${d.participant_name} is ${d.status} for ${d.program_title}. ${holdText(d)} ${receiptNote(d.receipt_held_back, regForm.contact_email)}`.trim(),
       });
       setSelectedProg(null);
       setRegForm({
@@ -176,24 +162,25 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
       });
       await loadPrograms();
     } catch (err) {
-      setRegMsg({ isError: true, text: (err as Error).message || 'Registration failed', field: true, error: err });
+      setFormError(err);
     } finally {
       setSubmitting(false);
     }
   }
 
   async function startPayment(reg: PublicRegistration) {
-    if (!(await confirmPayment(`program registration ${reg.registration_number}`, shownFee(reg.fee_amount)))) return; // only offered when there is a fee
     setPaying(true);
+    setProblem('');
     try {
       await startCheckout('program_registration', reg.id, reg.registration_number);
     } catch (err) {
-      setRegMsg({ isError: true, text: (err as Error).message || 'Payment failed' });
+      setProblem((err as Error).message || 'Payment failed');
       setPaying(false);
     }
   }
 
-  const canPay = (reg: PublicRegistration | null) => stripeEnabled && reg?.id && reg.status === 'confirmed' && reg.payment_status === 'unpaid' && hasPayableFee(reg.fee_amount);
+  const canPay = (reg: PublicRegistration) => Boolean(stripeEnabled && reg.id && reg.status === 'confirmed'
+    && reg.payment_status === 'unpaid' && hasPayableFee(reg.fee_amount));
 
   return (
     <div className="card gap-above">
@@ -208,22 +195,19 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
         </div>
       )}
 
-      {regMsg && !regMsg.field && (
+      {problem && <div role="alert" className="error-msg">{problem}</div>}
+      {place && (
         <RegistrationMessage
-          msgRef={msgRef}
-          regMsg={regMsg}
-          lastReg={lastReg}
-          showPay={!regMsg.isError && canPay(lastReg)}
+          key={place.registration.registration_number}
+          place={place}
+          showPay={canPay(place.registration)}
           paying={paying}
           startPayment={startPayment}
         />
       )}
 
       {loadError && (
-        <div role="alert" className="error-msg">
-          Programs could not be loaded: {loadError}{' '}
-          <button type="button" className="btn sm" onClick={loadPrograms}>Try Again</button>
-        </div>
+        <LoadError what="Programs" message={loadError} onRetry={loadPrograms} />
       )}
 
       <div className="list-grid">
@@ -238,24 +222,14 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
           single={single}
           regForm={regForm}
           setReg={setReg}
-          regMsg={regMsg}
+          error={formError}
           submitting={submitting}
           submitRegistration={submitRegistration}
           onCancel={() => setSelectedProg(null)}
         />
       )}
 
-      <ProgramStatusLookup
-        lookupNum={lookupNum}
-        setLookupNum={setLookupNum}
-        lookupRes={lookupRes}
-        lookupErr={lookupErr}
-        lookupBusy={lookupBusy}
-        checkStatus={checkStatus}
-        showPay={canPay(lookupRes)}
-        paying={paying}
-        startPayment={startPayment}
-      />
+      <ProgramStatusLookup lookup={lookup} canPay={canPay} paying={paying} startPayment={startPayment} />
     </div>
   );
 }

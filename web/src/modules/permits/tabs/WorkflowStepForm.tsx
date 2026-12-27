@@ -16,6 +16,7 @@
  */
 
 import React, { useState } from 'react';
+import Field from '../../../core/Field.jsx';
 import { api } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -35,7 +36,6 @@ export default function WorkflowStepForm({ permit, staffUsers, busy, setBusy, on
       onSubmit={async (e) => {
         e.preventDefault();
         setStepError(null);
-        if (!wfName.trim()) return;
         setBusy(true);
         try {
           const match = staffUsers.find((u) => u.username === wfAssign.trim());
@@ -58,27 +58,22 @@ export default function WorkflowStepForm({ permit, staffUsers, busy, setBusy, on
       }}
     >
       <FormError error={stepError} />
-      <div className="field field-wide">
-        <label htmlFor="permitworkflowtab-review-step">Review Step (required)</label>
-        <input id="permitworkflowtab-review-step" placeholder="e.g. Zoning Review, Plan Check, Engineering" required name="step_name" value={wfName} onChange={(e) => setWfName(e.target.value)} />
-      </div>
+      <Field label="Review Step" className="field-wide" required>
+        <input id="permitworkflowtab-review-step" placeholder="e.g. Zoning Review, Plan Check, Engineering" name="step_name" value={wfName} onChange={(e) => setWfName(e.target.value)} />
+      </Field>
       <div className="field field-grow">
         <label htmlFor="permitworkflowtab-assignee">Assignee</label>
-        {staffUsers.length > 0 ? (
-          <select id="permitworkflowtab-assignee"
-            name="assigned_to" value={wfAssign}
-            onChange={(e) => setWfAssign(e.target.value)}
-          >
-            <option value="">Unassigned</option>
-            {staffUsers.map((u) => (
-              <option key={u.id} value={u.username}>
-                {u.title ? `${u.title} (${u.username})` : u.username}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <input id="permitworkflowtab-assignee" placeholder="e.g. City Engineer" name="assigned_to" value={wfAssign} onChange={(e) => setWfAssign(e.target.value)} />
-        )}
+        <select id="permitworkflowtab-assignee"
+          name="assigned_to" value={wfAssign}
+          onChange={(e) => setWfAssign(e.target.value)}
+        >
+          <option value="">Unassigned</option>
+          {staffUsers.map((u) => (
+            <option key={u.id} value={u.username}>
+              {u.title ? `${u.title} (${u.username})` : u.username}
+            </option>
+          ))}
+        </select>
       </div>
       <BusyButton type="submit" className="btn sm primary" busy={busy}>Add Step</BusyButton>
     </form>

@@ -40,7 +40,7 @@ Select your name at the top of the page, then **Sign Out**. Always do this on a 
 
 ## If something goes wrong
 
-- "Invalid email or password.": check both and try again, or [reset your password](reset-your-password.md).
+- "Invalid username or password": check both and try again, or [reset your password](reset-your-password.md).
 - "Too many attempts. Please wait a minute.": wait, then try again.
 - "Unable to reach the server.": check your internet connection.
 

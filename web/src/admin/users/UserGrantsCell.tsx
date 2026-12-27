@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import type { CatalogPermission, DirectoryUser } from './types.js';
 
 interface UserGrantsCellProps {
@@ -39,22 +40,22 @@ export default function UserGrantsCell({ user: u, permByKey, openGrantsModal }: 
               {explicit.slice(0, 2).map(key => {
                 const p = permByKey.get(key);
                 return (
-                  <span
+                  <Tag
                     key={key}
-                    className="badge tone-info"
+                    tone="info"
                     title={p ? `${p.label} (${key})` : key}
                   >
                     {p ? p.label : key}
-                  </span>
+                  </Tag>
                 );
               })}
               {explicit.length > 2 && (
-                <span
-                  className="badge tone-neutral nowrap"
+                <Tag
+                  className="nowrap"
                   title={explicit.slice(2).map(k => permByKey.get(k)?.label || k).join('\n')}
                 >
                   +{explicit.length - 2} more
-                </span>
+                </Tag>
               )}
             </>
           )}

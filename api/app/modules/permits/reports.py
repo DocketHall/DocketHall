@@ -14,14 +14,12 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """The permit reports. The operational summary is here; each other report has a module of its own."""
-import io
 
 from fastapi import APIRouter, Depends
-from fastapi.responses import Response
 
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
-from ...csv_utils import safe_csv_writer
+from ...csv_utils import csv_download
 from ...db import pool
 from . import assessor_reports, doli_reports, inspector_reports
 from .operational_report import build_operational_report
@@ -40,44 +38,34 @@ def export_operational_report_csv(user: dict = Depends(require_permission("permi
     can_ce = has_permission(user, "complaints.manage")
     with pool.connection() as conn:
         rep = build_operational_report(conn, include_code_enforcement=can_ce)
-    buf = io.StringIO()
-    w = safe_csv_writer(buf)
-    w.writerow(["Category", "Metric", "Value"])
+    lines: list[list] = [["Category", "Metric", "Value"]]
     p = rep["permits"]
-    w.writerow(["Permits", "Total Permits", p["total"]])
-    w.writerow(["Permits", "Open Permits", p["open"]])
-    w.writerow(["Permits", "Issued / Closed Permits", p["issued"]])
-    w.writerow(["Permits", "Avg Turnaround (Days)", p["avg_turnaround_days"] if p["avg_turnaround_days"] is not None else ""])
-    w.writerow(["Permits", "Total Estimated Valuation ($)", f"{p['total_estimated_value']:.2f}"])
+    lines.append(["Permits", "Total Permits", p["total"]])
+    lines.append(["Permits", "Open Permits", p["open"]])
+    lines.append(["Permits", "Issued / Closed Permits", p["issued"]])
+    lines.append(["Permits", "Avg Turnaround (Days)", p["avg_turnaround_days"]])
+    lines.append(["Permits", "Total Estimated Valuation ($)", f"{p['total_estimated_value']:.2f}"])
     rv = rep["revenue"]
-    w.writerow(["Revenue", "Fees Assessed ($)", f"{rv['fees_assessed_cents'] / 100:.2f}"])
-    w.writerow(["Revenue", "Payments Collected ($)", f"{rv['payments_cents'] / 100:.2f}"])
-    w.writerow(["Revenue", "Waivers ($)", f"{rv['waivers_cents'] / 100:.2f}"])
-    w.writerow(["Revenue", "Balance Due ($)", f"{rv['balance_due_cents'] / 100:.2f}"])
-    w.writerow(["Revenue", "Not Collected ($)", f"{rv['not_collected_cents'] / 100:.2f}"])
-    w.writerow(["Revenue", "Escrow Held ($)", f"{rv['escrow_held_cents'] / 100:.2f}"])
+    lines.append(["Revenue", "Fees Assessed ($)", f"{rv['fees_assessed_cents'] / 100:.2f}"])
+    lines.append(["Revenue", "Payments Collected ($)", f"{rv['payments_cents'] / 100:.2f}"])
+    lines.append(["Revenue", "Waivers ($)", f"{rv['waivers_cents'] / 100:.2f}"])
+    lines.append(["Revenue", "Balance Due ($)", f"{rv['balance_due_cents'] / 100:.2f}"])
+    lines.append(["Revenue", "Not Collected ($)", f"{rv['not_collected_cents'] / 100:.2f}"])
+    lines.append(["Revenue", "Escrow Held ($)", f"{rv['escrow_held_cents'] / 100:.2f}"])
     ins = rep["inspections"]
-    w.writerow(["Inspections", "Scheduled", ins["scheduled"]])
-    w.writerow(["Inspections", "Passed", ins["passed"]])
-    w.writerow(["Inspections", "Failed", ins["failed"]])
+    lines.append(["Inspections", "Scheduled", ins["scheduled"]])
+    lines.append(["Inspections", "Passed", ins["passed"]])
+    lines.append(["Inspections", "Failed", ins["failed"]])
     ct = rep["contractors"]
-    w.writerow(["Contractors", "Compliant", ct["compliant"]])
-    w.writerow(["Contractors", "Blocked / Non-Compliant", ct["blocked"]])
+    lines.append(["Contractors", "Compliant", ct["compliant"]])
+    lines.append(["Contractors", "Blocked / Non-Compliant", ct["blocked"]])
     cp = rep["compliance_programs"]
-    w.writerow(["Recurring Compliance", "Overdue", cp["overdue"]])
-    w.writerow(["Recurring Compliance", "Due <= 30d", cp["due_soon"]])
+    lines.append(["Recurring Compliance", "Overdue", cp["overdue"]])
+    lines.append(["Recurring Compliance", "Due <= 30d", cp["due_soon"]])
     ce = rep["code_enforcement"]
-    w.writerow(["Code Enforcement", "Open Cases", "Unavailable" if ce["open"] is None else ce["open"]])
-    w.writerow(["Code Enforcement", "Overdue Deadlines", "Unavailable" if ce["overdue"] is None else ce["overdue"]])
-    return Response(
-        content=buf.getvalue(),
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": 'attachment; filename="dockethall-operational-report.csv"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
-    )
+    lines.append(["Code Enforcement", "Open Cases", "Unavailable" if ce["open"] is None else ce["open"]])
+    lines.append(["Code Enforcement", "Overdue Deadlines", "Unavailable" if ce["overdue"] is None else ce["overdue"]])
+    return csv_download("dockethall-operational-report.csv", lines, log=None)
 
 
 router.include_router(doli_reports.router)

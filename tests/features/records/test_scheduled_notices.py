@@ -21,6 +21,7 @@ import re
 import pytest
 
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 LATER = "2099-01-01T00:00:00Z"
 EARLIER = "2020-01-01T00:00:00Z"
@@ -34,7 +35,7 @@ def publish(api_client):
 
 
 def _notice(admin, **fields):
-    return ok(admin.post("/api/notices", json={"title": "Bid", "category": "bid", **fields}), 201)["id"]
+    return ok(agree(admin, "POST", "/api/notices", json={"title": "Bid", "category": "bid", **fields}), 201)["id"]
 
 
 def _shown(anon):
@@ -51,7 +52,7 @@ def test_a_draft_with_a_date_is_published_once_when_that_date_comes(admin_client
     plan = {"is_published": False, "publish_at": LATER}
     number = _notice(admin_client, **(plan if scheduled_by == "creating" else {"is_published": False}))
     if scheduled_by == "editing":
-        ok(admin_client.patch(f"/api/notices/{number}", json=plan))
+        ok(agree(admin_client, "PATCH", f"/api/notices/{number}", json=plan))
     assert publish() == 0
     _time_passes()
     assert (publish(), _shown(anon_client)) == (1, [number])

@@ -20,6 +20,7 @@ import pytest
 from tests.support.payments import make_bill, ok, sql
 from tests.support.platform import nothing_leaves_this_computer, outside_calls_blocked  # noqa: F401
 from tests.support.platform import while_changing
+from tests.support.questions import agree
 
 
 @pytest.fixture()
@@ -27,7 +28,7 @@ def daily_run(admin_client, monkeypatch):
     from app import payments
 
     monkeypatch.setattr("app.mail.send_direct_email", lambda *_a, **_k: True)
-    ok(admin_client.put("/api/payments/automation-settings", json={"auto_late_fees_enabled": True, "grace_days": 0, "flat_fee": "$15.00"}))
+    ok(agree(admin_client, "PUT", "/api/payments/automation-settings", json={"auto_late_fees_enabled": True, "grace_days": 0, "flat_fee": "$15.00"}))
     return payments.run_daily_late_fees_and_delinquency
 
 
@@ -64,5 +65,5 @@ def test_a_late_notice_keeps_what_else_is_known_about_the_bill(admin_client, dai
 def test_a_bill_paid_as_it_is_deleted_is_kept(admin_client):
     bill = make_bill(admin_client)["id"]
     paid = "UPDATE municipal_bills SET payment_status = 'paid', amount_paid_cents = 10000 WHERE id = %s", (bill,)
-    assert while_changing(*paid, lambda: admin_client.delete(f"/api/payments/bills/{bill}").status_code) == [409]
+    assert while_changing(*paid, lambda: agree(admin_client, "DELETE", f"/api/payments/bills/{bill}").status_code) == [409]
     assert sql("SELECT payment_status FROM municipal_bills WHERE id = %s", bill)[0] == "paid"

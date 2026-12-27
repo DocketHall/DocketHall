@@ -22,12 +22,13 @@ import pytest
 
 from tests.support.backup import restore
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 PASSWORD = "kept outside the server"
 
 
 def policy(admin, **changes):
-    return ok(admin.put("/api/backup/policy", json=changes))["policy"]
+    return ok(agree(admin, "PUT", "/api/backup/policy", json=changes))["policy"]
 
 
 @pytest.fixture()
@@ -43,7 +44,7 @@ def encrypted_backup(admin_client):
 
 
 def import_with(admin, archive, password):
-    return admin.post("/api/backup/import", files={"file": ("b.zip.enc", archive)}, data={"archive_password": password})
+    return agree(admin, "POST", "/api/backup/import", files={"file": ("b.zip.enc", archive)}, data={"archive_password": password})
 
 
 def title():

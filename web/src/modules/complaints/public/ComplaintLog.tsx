@@ -20,46 +20,34 @@ import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import LoadError from '../../../core/LoadError.jsx';
 import Pagination from '../../../core/Pagination.jsx';
-import { publicFetch } from '../../../core/publicFetch.js';
-import { COMPLAINT_STATUSES } from '../constants.jsx';
+import StatusLookup from '../../../core/StatusLookup.jsx';
+import { useStatusLookup } from '../../../core/useStatusLookup.js';
 import ComplaintCard from './ComplaintCard.jsx';
 import ComplaintDetail from './ComplaintDetail.jsx';
-import type { FormEvent } from 'react';
-import type { Complaint, Thrown } from '../types.js';
+import type { Complaint } from '../types.js';
 import type { useComplaintLog } from './useComplaintLog.js';
+import { wordChoices } from '../../../core/words.js';
+import NotFoundNote from '../../../core/NotFoundNote.jsx';
+import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
 type LogState = ReturnType<typeof useComplaintLog>;
 type ItemChange = (slug: string) => void;
 
+/** What it finds opens beside the log. */
 function ComplaintLookup({ log, onItemChange }: { log: LogState; onItemChange?: ItemChange }) {
-  const { trackErr, setTrackErr, setSelected } = log;
-
-  async function lookUp(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setTrackErr('');
-    // The cast names the form's own text box.
-    const num = ((e.currentTarget.elements.namedItem('trackNum') as HTMLInputElement | null)?.value || '').trim();
-    if (!num) return;
-    try {
-      const d = await publicFetch(`/api/complaints/public-lookup?number=${encodeURIComponent(num)}`, { fallback: 'Complaint not found' });
-      setSelected(d);
-      onItemChange?.(d.complaint_number);
-    } catch (err) {
-      setTrackErr((err as Thrown).message || 'Complaint not found');
-    }
-  }
-
+  const lookup = useStatusLookup<Complaint>('/api/complaints/public-lookup', 'number', (found) => {
+    log.setSelected(found);
+    onItemChange?.(found.complaint_number);
+  });
   return (
     <>
-      <form
-        onSubmit={lookUp}
-        className="cluster-center ruled gap-below"
-      >
-        <label htmlFor="pub-track-num" className="small-strong flush-top flush-bottom">Track complaint by number</label>
-        <input id="pub-track-num" name="trackNum" aria-invalid={Boolean(trackErr) || undefined} aria-describedby={trackErr ? 'pub-track-err' : undefined} placeholder="e.g. CMP-2026-0001-1A2B3C4D" className="narrow" />
-        <button type="submit" className="btn sm">Look Up</button>
-      </form>
-      {trackErr && <div id="pub-track-err" className="error-msg gap-below" role="alert">{trackErr}</div>}
+      <StatusLookup
+        className="ruled gap-below"
+        lookup={lookup}
+        label="Track complaint by number"
+        hint="The number you were given when you filed it, such as CMP-2026-0001-1A2B3C4D."
+      />
+      {log.linkErr && <div className="error-msg gap-below" role="alert">{log.linkErr}</div>}
     </>
   );
 }
@@ -69,10 +57,10 @@ function LogFilters({ log }: { log: LogState }) {
 
   return (
     <div className="cluster gap-below">
-      <input aria-label="Search complaints" className="field-lg" placeholder="Search complaint #, property, ordinance, resolution…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input maxLength={SEARCH_LENGTH} aria-label="Search complaints" className="field-lg" placeholder="Search complaint #, property, ordinance, resolution…" value={q} onChange={(e) => setQ(e.target.value)} />
       <select aria-label="Filter complaints by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
         <option value="">All Statuses</option>
-        {COMPLAINT_STATUSES.filter((s) => s.value !== 'submitted').map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+        {wordChoices('complaint_status').filter((s) => s.value !== 'submitted').map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
       </select>
     </div>
   );
@@ -90,6 +78,7 @@ export default function ComplaintLog({ state, onItemChange }: { state: LogState;
   return (
     <div className="card">
       <ComplaintLookup log={state} onItemChange={onItemChange} />
+      {state.missing && <NotFoundNote what="complaint" hint="Check its number, or search the log." />}
       <LogFilters log={state} />
       <div className={`split-detail-layout${selected ? '' : ' single'}`}>
         <div role="region" aria-label="Public complaint log" className="shrinkable">

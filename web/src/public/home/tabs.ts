@@ -20,8 +20,12 @@ import type { PublicTab } from '../../core/siteParts.js';
 import type { ModulePageInfo, PublicFeatures, ServiceCard } from '../types.js';
 import { hasModulePage } from './ModulePage.jsx';
 
-// The pages that belong to no module, by address, with their headings.
-const SHARED_PAGES: Record<string, string> = { pay: 'Pay Bills', transparency: 'Performance Dashboard', help: 'Help' };
+// The pages that belong to no module, by address.
+const SHARED_PAGES: Record<string, { heading: string; opensItems?: boolean }> = {
+  pay: { heading: 'Pay Bills' },
+  transparency: { heading: 'Performance Dashboard' },
+  help: { heading: 'Help', opensItems: true },
+};
 
 export const findTab = (tabId: string) => PUBLIC_TABS.find((t) => t.id === tabId);
 
@@ -46,14 +50,20 @@ export function isTabOn(tabId: string, enabledModules: string[] | null, features
 /** Whether there is a page at this name. A module can be on and have none: its pages may go by other names. */
 export const isPageName = (tabId: string) => Boolean(findTab(tabId)) || Object.hasOwn(SHARED_PAGES, tabId) || hasModulePage(tabId);
 
-/** Whether the address of a page works. */
-export function isPublicTabAllowed(tabId: string, enabledList: string[] | null, publicFeatures: PublicFeatures = {}) {
-  if (!tabId) return false;
+/** Whether the address of a page, or of the thing `slug` on it, works. Whether there is such a thing is for the page to say. */
+export function isPublicTabAllowed(tabId: string, enabledList: string[] | null, publicFeatures: PublicFeatures = {}, slug = '') {
+  if (!tabId || (slug && !takesSlug(tabId))) return false;
   if (Object.hasOwn(SHARED_PAGES, tabId)) return true;
   const list = Array.isArray(enabledList) ? enabledList : [];
   const tab = findTab(tabId);
   return tab ? Boolean(tab.opensAlways) || isOn(tab, list, publicFeatures) : list.includes(tabId);
 }
+
+/** Whether a page can have more in its address than its name. A page that a module supplies reads the rest itself. */
+const takesSlug = (tabId: string) => {
+  const page = findTab(tabId) || SHARED_PAGES[tabId];
+  return page ? Boolean(page.opensItems) : hasModulePage(tabId);
+};
 
 /** The name a tab goes by in the home page's hidden-cards setting. */
 export const cardOf = (tabId: string) => findTab(tabId)?.card || tabId;
@@ -122,7 +132,7 @@ export function buildVisibleTabs(
 /** The heading of a page whose card is not shown. */
 export function fallbackHeading(activeTab: string, publicFeatures: PublicFeatures) {
   const tab = findTab(activeTab);
-  if (!tab) return SHARED_PAGES[activeTab] || '';
+  if (!tab) return SHARED_PAGES[activeTab]?.heading || '';
   const worded: PublicTab = { ...tab, ...tab.wording?.(publicFeatures) };
   return worded.heading || worded.label;
 }

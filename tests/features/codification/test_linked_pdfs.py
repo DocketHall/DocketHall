@@ -19,6 +19,7 @@
 import pytest
 
 from tests.support.payments import ok, sql, uid
+from tests.support.questions import agree
 
 
 @pytest.mark.parametrize(("link", "followed"), [
@@ -29,7 +30,7 @@ def test_readers_are_sent_only_to_sites_the_city_trusts(admin_client, anon_clien
     monkeypatch.setenv("APP_BASE_URL", "https://city.example.com")
     monkeypatch.setenv("CODIFICATION_ALLOWED_PDF_HOSTS", "files.example.com, other.example.com")
     chapter = ok(admin_client.post("/api/codification/chapters", json={"code_prefix": uid(), "title": "Zoning", "is_published": True}), 201)["id"]
-    section = ok(admin_client.post("/api/codification/sections", json={
+    section = ok(agree(admin_client, "POST", "/api/codification/sections", json={
         "chapter_id": chapter, "section_number": "1-1", "title": "Setbacks"}), 201)["id"]
     sql("UPDATE code_sections SET source_pdf_url = %s, is_published = TRUE WHERE id = %s", link, section)
     res = anon_client.get(f"/api/codification/sections/{section}/pdf", follow_redirects=False)

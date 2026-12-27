@@ -16,12 +16,16 @@
  */
 
 import React from 'react';
+import Field from '../Field.jsx';
 import type { PaymentState } from '../componentTypes.js';
 import BusyButton from '../BusyButton.jsx';
 import FormError from '../FormError.jsx';
 import ModalDialog from '../ModalDialog.jsx';
+import CloseDialogButton from '../CloseDialogButton.jsx';
 import ModalHeader from '../ModalHeader.jsx';
 import RefundFields from './RefundFields.jsx';
+import WordOptions from '../WordOptions.jsx';
+import { PAID_BY } from '../words.js';
 
 export default function RecordPaymentDialog({ payment }: { payment: PaymentState }) {
   const {
@@ -31,28 +35,25 @@ export default function RecordPaymentDialog({ payment }: { payment: PaymentState
   return (
     <ModalDialog
       ariaLabelledBy="record-payment-title"
-      onClose={() => { if (!recordingPayment) setPaymentBill(null); }}
+      onClose={() => setPaymentBill(null)}
+      busy={recordingPayment}
       className="modal-backdrop"
     >
       <div className="modal-card sm">
-        <ModalHeader id="record-payment-title" onClose={() => { if (!recordingPayment) setPaymentBill(null); }}>{paymentMode === 'refund' ? 'Record Refund' : 'Record Payment'} — {paymentBill?.reference_number}</ModalHeader>
+        <ModalHeader id="record-payment-title">{paymentMode === 'refund' ? 'Record Refund' : 'Record Payment'} — {paymentBill?.reference_number}</ModalHeader>
         <p className="muted flush-top">
           Amount Due: <strong>{paymentBill?.amount_due}</strong>
           {paymentBill?.amount_paid ? ` · Paid: ${paymentBill.amount_paid}` : ''}
         </p>
         <form onSubmit={submitRecordPayment} className="stack">
           <FormError error={paymentError} fields={{ payment_amount: 'pay-modal-amount', refund_amount: 'pay-modal-amount', payment_method: 'pay-modal-method', payment_ref: 'pay-modal-ref', reason: 'pay-modal-reason' }} />
-          <div className="field">
-            <label htmlFor="pay-modal-amount">{paymentMode === 'refund' ? 'Refund Amount *' : 'Payment Amount *'}</label>
-            <input id="pay-modal-amount" required value={payAmount} onChange={(e) => setPayAmount(e.target.value)} placeholder="e.g. 75.00" />
-          </div>
+          <Field label={paymentMode === 'refund' ? 'Refund Amount' : 'Payment Amount'} required>
+            <input id="pay-modal-amount" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} placeholder="e.g. 75.00" />
+          </Field>
           <div className="field">
             <label htmlFor="pay-modal-method">Method</label>
             <select id="pay-modal-method" value={payMethod} onChange={(e) => setPayMethod(e.target.value)}>
-              <option value="check">Check</option>
-              <option value="cash">Cash</option>
-              <option value="ach">ACH / Bank Transfer</option>
-              <option value="card">Card</option>
+              <WordOptions kind="payment_method" only={PAID_BY} />
             </select>
           </div>
           <div className="field">
@@ -65,8 +66,11 @@ export default function RecordPaymentDialog({ payment }: { payment: PaymentState
             </p>
           )}
           {paymentMode === 'refund' && <RefundFields payment={payment} />}
+          {paymentMode !== 'refund' && paymentBill?.payer_email && (
+            <p className="field-hint">Saving emails a receipt to {paymentBill.payer_email}, if outgoing email is set up.</p>
+          )}
           <div className="actions actions-end gap-above-sm">
-            <BusyButton type="button" className="btn" busy={recordingPayment} onClick={() => setPaymentBill(null)}>Cancel</BusyButton>
+            <CloseDialogButton />
             <BusyButton type="submit" className="btn primary" busy={recordingPayment}>
               {recordingPayment ? 'Saving…' : (paymentMode === 'refund' ? 'Record Refund' : 'Record Payment')}
             </BusyButton>

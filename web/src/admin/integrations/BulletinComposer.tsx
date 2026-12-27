@@ -16,14 +16,14 @@
  */
 
 import React, { useState } from 'react';
+import Field from '../../core/Field.jsx';
 import LiveStatus from '../../core/LiveStatus.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import FormError from '../../core/FormError.jsx';
-import RequiredMark from '../../core/RequiredMark.jsx';
 import { api } from '../../core/api.js';
 import type { ShowToast } from '../../core/toast.jsx';
 import type { SubscriptionTopic } from './types.js';
+import { counted } from '../../core/words.js';
 
 interface BulletinComposerProps {
   topics: SubscriptionTopic[];
@@ -41,8 +41,6 @@ export function BulletinComposer({ topics, showToast }: BulletinComposerProps) {
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!subject.trim() || !body.trim()) return;
-    if (!(await confirmAction('Send this email bulletin to all active subscribers in the selected group?'))) return;
     setSending(true);
     setMsg('');
     setError(null);
@@ -56,7 +54,7 @@ export function BulletinComposer({ topics, showToast }: BulletinComposerProps) {
           link_path: linkPath.trim(),
         }),
       });
-      const ok = `Bulletin queued for ${res.recipient_count} subscriber(s).`;
+      const ok = `Bulletin queued for ${counted(res.recipient_count, 'subscriber')}.`;
       setMsg(ok);
       showToast(ok, 'ok');
       setSubject('');
@@ -86,15 +84,13 @@ export function BulletinComposer({ topics, showToast }: BulletinComposerProps) {
               ))}
             </select>
           </div>
-          <div className="field field-main">
-            <label htmlFor="bul-subj">Subject<RequiredMark /></label>
-            <input id="bul-subj" required placeholder="e.g. November City Newsletter & Snow Plow Reminder" value={subject} onChange={(e) => setSubject(e.target.value)} />
-          </div>
+          <Field label="Subject" className="field-main" required>
+            <input id="bul-subj" placeholder="e.g. November City Newsletter & Snow Plow Reminder" value={subject} onChange={(e) => setSubject(e.target.value)} />
+          </Field>
         </div>
-        <div className="field">
-          <label htmlFor="bul-body">Message<RequiredMark /></label>
-          <textarea id="bul-body" rows={4} required placeholder="Write your city update or announcement..." value={body} onChange={(e) => setBody(e.target.value)} />
-        </div>
+        <Field label="Message" required>
+          <textarea id="bul-body" rows={4} placeholder="Write your city update or announcement..." value={body} onChange={(e) => setBody(e.target.value)} />
+        </Field>
         <div className="field">
           <label htmlFor="bul-link">Optional Link URL or Path (e.g. /#notices or https://...)</label>
           <input id="bul-link" placeholder="/#notices" value={linkPath} onChange={(e) => setLinkPath(e.target.value)} />

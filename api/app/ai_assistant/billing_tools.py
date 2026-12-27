@@ -16,13 +16,9 @@
 """Assistant tools for bills of every kind."""
 from __future__ import annotations
 
-import math
-
-from fastapi import HTTPException
-
 from .. import registry
 from ..db import pool
-from ..money import format_cents, parse_fee_cents
+from ..money import format_cents
 from ..payments.bill_kinds import find_bill_kind
 from ..payments.bills import (
     BillPatchIn,
@@ -31,8 +27,9 @@ from ..payments.bills import (
     bill_types_allowed_for,
     edit_bill,
 )
-from ..tool_call import ToolCall, ToolHandler, ToolResult
-from ..tool_helpers import date_arg, sent_args, text_arg
+from ..tool_call import ToolResult
+from ..tool_helpers import cents_arg, date_arg, sent_args, text_arg
+from ..words import PAID_BY
 
 
 def _module_refusal(bill_type: str) -> str | None:
@@ -55,57 +52,30 @@ def _bill_payment_refusal(user: dict, bill_type: str, ref: str) -> str | None:
     return None
 
 
-def _payment_cents(value) -> int | str:
-    """A typed payment amount in cents, or why it was refused."""
-    raw_amt = str(value).strip().lstrip("$").replace(",", "")
-    try:
-        amt_val = float(raw_amt)
-    except (TypeError, ValueError):
-        return "Invalid amount_paid: must be a numeric amount"
-    if not math.isfinite(amt_val) or amt_val <= 0 or amt_val > 1_000_000.0:
-        return "amount_paid must be a finite value between $0.01 and $1,000,000"
-    pay_cents = int(round(amt_val * 100))
-    if pay_cents <= 0:
-        return "amount_paid must be a finite value between $0.01 and $1,000,000"
-    return pay_cents
-
-
-def _record_bill_payment(call: ToolCall) -> ToolResult:
-    conn, name, args, user, username = call.conn, call.name, call.args, call.user, call.username
-    ref = str(args["reference_number"]).strip()
-    existing = conn.execute(
-        "SELECT id, bill_type FROM municipal_bills WHERE reference_number = %s",
-        (ref,),
-    ).fetchone()
-    if not existing:
-        return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
-    refusal = _bill_payment_refusal(user, existing["bill_type"], ref)
-    if refusal:
-        return {"ok": False, "error": refusal}, None
-    pay_cents = _payment_cents(args["amount_paid"])
-    if isinstance(pay_cents, str):
-        return {"ok": False, "error": pay_cents}, None
-    amt = f"{pay_cents / 100:.2f}"
-    method = str(args.get("payment_method") or "check").strip().lower()
-    valid_methods = ("cash", "check", "card", "ach", "stripe", "online", "money_order", "other")
-    if method not in valid_methods:
-        return {"ok": False, "error": f"Invalid payment_method '{method}'. Must be one of: {', '.join(valid_methods)}"}, None
-    pref = str(args.get("payment_ref") or "").strip()
-    notes = str(args.get("notes") or "").strip()
-    try:
-        row = apply_bill_payment(conn, existing["id"], pay_cents, method, pref, username, notes=notes)
-    except HTTPException as exc:
-        return {"ok": False, "error": str(exc.detail)}, None
-    if not row:
-        return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
-    route = f"/app/{bill_ledger_route(row["bill_type"])}"
+def record_bill_payment(args: dict, user: dict) -> ToolResult:
+    ref, method = text_arg(args, "reference_number"), text_arg(args, "payment_method", "check").lower()
+    with pool.connection() as conn, conn.transaction():
+        found = conn.execute("SELECT id, bill_type FROM municipal_bills WHERE reference_number = %s", (ref,)).fetchone()
+        if not found:
+            return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
+        if refusal := _bill_payment_refusal(user, found["bill_type"], ref):
+            return {"ok": False, "error": refusal}, None
+        cents = cents_arg(args, "amount_paid")
+        if method not in PAID_BY:
+            return {"ok": False, "error": f"Invalid payment_method '{method}'. Must be one of: {', '.join(PAID_BY)}"}, None
+        done = apply_bill_payment(
+            conn, found["id"], cents, method, text_arg(args, "payment_ref"), user["username"], notes=text_arg(args, "notes")
+        )
+        if not done:  # harmless: the bill was found above
+            return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
+    row, told = done
     return (
-        {"ok": True, "bill_id": row["id"], "reference_number": row["reference_number"], "payment_status": row["payment_status"], "amount_paid": format_cents(row["amount_paid_cents"])},
-        {"tool": name, "summary": f"Recorded ${amt} payment on {row['reference_number']} ({row['payer_name']})", "route": route},
+        {"ok": True, "bill_id": row["id"], "reference_number": ref, "payment_status": row["payment_status"], "amount_paid": format_cents(row["amount_paid_cents"]), "told": told},
+        {"summary": f"Recorded {format_cents(cents)} payment on {ref} ({row['payer_name']})" + (f". {told}" if told else ""), "route": f"/app/{bill_ledger_route(row['bill_type'])}"},
     )
 
 
-def update_bill(args: dict, user: dict) -> tuple[dict, dict | None]:
+def update_bill(args: dict, user: dict) -> ToolResult:
     ref = text_arg(args, "reference_number")
     with pool.connection() as conn:
         found = conn.execute("SELECT id, bill_type FROM municipal_bills WHERE reference_number = %s", (ref,)).fetchone()
@@ -115,19 +85,14 @@ def update_bill(args: dict, user: dict) -> tuple[dict, dict | None]:
     if refusal:
         return {"ok": False, "error": refusal}, None
     fields = sent_args(args, "amount_due", "dispute_status", "notes")
-    if "amount_due" in fields and parse_fee_cents(str(fields["amount_due"])) > 100_000_000:
-        return {"ok": False, "error": "amount_due must be at most $1,000,000"}, None
+    if "amount_due" in fields:
+        cents_arg(fields, "amount_due")
     if text_arg(args, "due_date"):
         fields["due_date"] = date_arg(args, "due_date")
     if not fields:
         return {"ok": False, "error": "No fields provided to update"}, None
-    edit_bill(found["id"], BillPatchIn.model_validate(fields), user)
+    told = edit_bill(found["id"], BillPatchIn.model_validate(fields), user)["told"]
     return (
-        {"ok": True, "bill_id": found["id"], "reference_number": ref},
-        {"summary": f"Updated {ref}", "route": f"/app/{bill_ledger_route(found['bill_type'])}"},
+        {"ok": True, "bill_id": found["id"], "reference_number": ref, "told": told},
+        {"summary": f"Updated {ref}" + (f". {told}" if told else ""), "route": f"/app/{bill_ledger_route(found['bill_type'])}"},
     )
-
-
-TOOLS: dict[str, ToolHandler] = {
-    "record_bill_payment": _record_bill_payment,
-}

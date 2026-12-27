@@ -16,10 +16,11 @@
  */
 
 import FormError from '../../../core/FormError.jsx';
+import BusyButton from '../../../core/BusyButton.jsx';
 import type { CatalogAdmin } from './useCatalogAdmin.js';
 
 export default function PortalSettingsForm({ vm }: { vm: CatalogAdmin }) {
-  const { handleSaveSettings, settingsError, settings, setSettings, msg } = vm;
+  const { savingSettings, handleSaveSettings, settingsError, settings, setSettings, msg } = vm;
   return (
     <div className="card">
       <h2>Public Portal Instructions &amp; Payment Links</h2>
@@ -59,7 +60,7 @@ export default function PortalSettingsForm({ vm }: { vm: CatalogAdmin }) {
             <small className="muted">CP Teller / IntelliPay links automatically pre-fill Permit #, applicant info, and flat fees.</small>
           </div>
         </div>
-        <button type="submit" className="btn primary">Save Portal Settings</button>
+        <BusyButton type="submit" className="btn primary" busy={savingSettings}>{savingSettings ? 'Saving…' : 'Save Portal Settings'}</BusyButton>
         {msg.text && <div className="ok-msg" role="status">{msg.text}</div>}
       </form>
     </div>

@@ -16,33 +16,35 @@
  */
 
 import { formatMoney } from '../../../core/api.js';
+import Tag from '../../../core/Tag.jsx';
 import type { PermitType, PermitUse } from '../detailTypes.js';
+import { counted } from '../../../core/words.js';
 
 export default function CategoryBadges({ permitType, uses }: { permitType: PermitType; uses: PermitUse[] }) {
   return (
     <>
       <strong>{permitType.name}</strong>
-      <span className="badge neutral gap-left">
-        {uses.length} {uses.length === 1 ? 'item' : 'items'}
-      </span>
-      <span className="badge gap-left">
+      <Tag className="gap-left">
+        {counted(uses.length, 'item')}
+      </Tag>
+      <Tag className="gap-left">
         {permitType.kind === 'annual_license' ? 'Annual License' : 'Zoning / Construction'}
-      </span>
+      </Tag>
       {permitType.expiration_rule && permitType.expiration_rule !== 'none' && (
-        <span className="badge gap-left">
+        <Tag className="gap-left">
           {permitType.expiration_rule === 'calendar_year' ? 'Expires Dec 31' : 'Expires +365d'}
-        </span>
+        </Tag>
       )}
       {permitType.pricing_mode && permitType.pricing_mode !== 'quote_required' && (
-        <span className="badge ok gap-left">
+        <Tag tone="ok" className="gap-left">
           {{ fixed_instant: 'Fixed Instant', base_plus_review: 'Base + Review', valuation: 'By Project Value' }[permitType.pricing_mode]}
           {permitType.pricing_mode !== 'valuation' && permitType.base_fee_cents != null ? ` (${formatMoney((permitType.base_fee_cents / 100))})` : ''}
-        </span>
+        </Tag>
       )}
       {permitType.requires_as_built && (
-        <span className="badge warn gap-left">
+        <Tag tone="warn" className="gap-left">
           As-Built Required
-        </span>
+        </Tag>
       )}
     </>
   );

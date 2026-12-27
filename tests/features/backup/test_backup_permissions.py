@@ -23,9 +23,7 @@ EXPORT = ("GET", "/api/backup/export", {})
 IMPORT = ("POST", "/api/backup/import", {"files": {"file": ("backup.zip", b"x", "application/zip")}})
 LIST = ("GET", "/api/backup/storage", {})
 DELETE = ("DELETE", "/api/backup/storage/object", {"params": {"key": "missing.pdf"}})
-FORCED_DELETE = ("DELETE", "/api/backup/storage/object?key=missing.pdf&force=true", {})
 PURGE = ("POST", "/api/backup/storage/purge-orphans", {"json": {"grace_hours": 720}})
-PREVIEW = ("POST", "/api/backup/storage/purge-orphans", {"json": {"grace_hours": 720, "dry_run": True}})
 
 
 def send(client, request):
@@ -33,7 +31,7 @@ def send(client, request):
     return client.request(method, path, **body)
 
 
-@pytest.mark.parametrize("request_", [EXPORT, IMPORT, FORCED_DELETE, PURGE])
+@pytest.mark.parametrize("request_", [EXPORT, IMPORT, PURGE])
 def test_the_password_is_needed_again_after_ten_minutes(admin_client, request_):
     sql("UPDATE sessions SET reauthenticated_at = now() - interval '11 minutes'")
     res = send(admin_client, request_)
@@ -41,13 +39,13 @@ def test_the_password_is_needed_again_after_ten_minutes(admin_client, request_):
     assert "password confirmation" in res.json()["detail"]
 
 
-@pytest.mark.parametrize("request_", [DELETE, PREVIEW])
-def test_harmless_cleanup_does_not_ask_for_the_password(admin_client, request_):
+def test_deleting_an_unused_file_does_not_ask_for_the_password(admin_client):
     sql("UPDATE sessions SET reauthenticated_at = now() - interval '11 minutes'")
-    assert send(admin_client, request_).status_code == 200
+    asked = send(admin_client, DELETE)
+    assert asked.status_code == 409 and not asked.json()["question"]["reason"]
 
 
-@pytest.mark.parametrize("request_", [EXPORT, IMPORT, LIST, DELETE, PREVIEW])
+@pytest.mark.parametrize("request_", [EXPORT, IMPORT, LIST, DELETE, PURGE])
 def test_a_hosted_city_leaves_them_to_its_host(admin_client, monkeypatch, request_):
     monkeypatch.setenv("MANAGED_HOSTING", "true")
     res = send(admin_client, request_)

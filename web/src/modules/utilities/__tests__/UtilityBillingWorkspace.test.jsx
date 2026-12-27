@@ -52,7 +52,7 @@ describe('utility rates', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Server unavailable');
     expect(screen.getByRole('button', { name: /Save Rates/ })).toHaveAttribute('aria-disabled', 'true');
     fail = false;
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(await screen.findByDisplayValue('4.25')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Save Rates/ })).toBeEnabled();
     expect(screen.getByLabelText('Late Fee Calculation Mode')).toHaveValue('both');
@@ -66,7 +66,7 @@ describe('utility rates', () => {
     fireEvent.change(screen.getByLabelText('Flat Late Fee ($)'), { target: { value: '20' } });
     fireEvent.click(screen.getByRole('button', { name: /Save Rates/ }));
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/api/utilities/settings', {
-      method: 'PUT', body: JSON.stringify({ late_fee_mode: 'both', late_fee_flat: 20 }),
+      method: 'PUT', body: JSON.stringify({ late_fee_mode: 'both', late_fee_flat: 20 }), opened: expect.objectContaining({ late_fee_mode: 'percent' }),
     }));
   });
 });
@@ -142,9 +142,8 @@ describe('rates outside the city', () => {
 describe('emails about new statements', () => {
   const batch = { batch_id: 'B2', billing_date: '2026-12-01', bill_count: 3, paid_count: 0, held_count: 2, pdf_url: '/x.pdf' };
   const posts = () => mockApi.mock.calls.filter(([url, o]) => o?.method === 'POST' && url.endsWith('/email')).map(([url]) => url);
-  const answer = async (name) => fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
 
-  it('are sent for a batch only after staff confirm', async () => {
+  it('are sent for a batch when staff say so', async () => {
     let waiting = 2;
     serve({
       'GET /api/utilities/batches': () => [{ ...batch, held_count: waiting }],
@@ -158,14 +157,9 @@ describe('emails about new statements', () => {
     fireEvent.submit(input.closest('form'));
     expect(await screen.findByText(/Nobody has been emailed yet/)).toBeInTheDocument();
     const button = screen.getByRole('button', { name: 'Email Residents (2)' });
-    fireEvent.click(button);
-    expect(await screen.findByText(/Email 2 resident\(s\) that their statement in batch B2 is ready\?/)).toBeInTheDocument();
-    await answer('Cancel');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(posts()).toEqual([]);
-    fireEvent.click(await screen.findByRole('button', { name: 'Email Residents (2)' }));
-    await answer('Confirm');
-    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Emailed 2 statement(s)', 'ok'));
+    fireEvent.click(button);
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Emailed 2 statements', 'ok'));
     expect(posts()).toEqual(['/api/utilities/batches/B2/email']);
     await waitFor(() => expect(screen.queryByText(/Nobody has been emailed yet/)).toBeNull());
     expect(screen.queryByText('2 not sent yet')).toBeNull();
@@ -178,21 +172,18 @@ describe('emails about new statements', () => {
     });
     show(<UtilityBillingWorkspace initialTab="batch" />);
     fireEvent.click(await findRowAction('Email Residents for batch B2'));
-    await answer('Confirm');
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Outgoing email is not set up', 'error'));
     expect(() => rowAction('Email Residents for batch B1')).toThrow();
   });
 
   it('can be sent for one bill that waits', async () => {
-    const bill = { id: 3, reference_number: 'UTIL-3', account_number: 'A', amount_due: '$10.00', payment_status: 'unpaid', payer_email: 'pat@example.com', notice_held: true };
+    const bill = { id: 3, reference_number: 'UTIL-3', account_number: 'A', amount_due: '$10.00', balance_due: '$10.00', payment_status: 'unpaid', payer_email: 'pat@example.com', notice_held: true };
     serve({
       'GET /api/payments/bills': [bill, { ...bill, id: 4, reference_number: 'UTIL-4', notice_held: false }],
       'POST /api/utilities/bills/3/email': { emailed: 1 },
     });
     show(<UtilityBillingWorkspace initialTab="batch" />);
     fireEvent.click(await findRowAction('Email Resident for bill UTIL-3'));
-    expect(await screen.findByText(/Email pat@example\.com that bill UTIL-3 for \$10\.00 is ready\?/)).toBeInTheDocument();
-    await answer('Confirm');
     await waitFor(() => expect(posts()).toEqual(['/api/utilities/bills/3/email']));
     expect(() => rowAction('Email Resident for bill UTIL-4')).toThrow();
   });
@@ -200,18 +191,15 @@ describe('emails about new statements', () => {
 
 describe('utility batches', () => {
   const batch = { batch_id: 'B1', billing_date: '2026-12-01', bill_count: 450, paid_count: 0, pdf_url: '/x.pdf' };
-  const preview = { configured: true, vendor: 'PostalCo', mailable_count: 450, skipped_already_mailed: 0, skipped_paperless: 0, skipped_missing_address: 0 };
 
   async function mail(results) {
     const queue = [...results];
     serve({
       'GET /api/utilities/batches': [batch],
-      'GET /api/utilities/batches/B1/mail-preview': preview,
       'POST /api/utilities/batches/B1/mail': () => queue.shift(),
     });
     show(<UtilityBillingWorkspace initialTab="batch" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Send via Mail Service for batch B1' }));
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }));
     await waitFor(() => expect(mockToast).toHaveBeenCalled());
     return queue;
   }
@@ -222,23 +210,22 @@ describe('utility batches', () => {
       { sent_count: 200, failed_count: 0, remaining_count: 50 },
       { sent_count: 50, failed_count: 0, remaining_count: 0 },
     ]);
-    expect(mockToast).toHaveBeenCalledWith('Mailed 450 statement(s) via PostalCo', 'ok');
+    expect(mockToast).toHaveBeenCalledWith('Mailed 450 statements', 'ok');
   });
 
   it('speaks how far the mailing has got', async () => {
     let finish;
+    const queue = [{ sent_count: 200, failed_count: 0, remaining_count: 250 }];
     serve({
       'GET /api/utilities/batches': [batch],
-      'GET /api/utilities/batches/B1/mail-preview': preview,
-      'POST /api/utilities/batches/B1/mail': () => new Promise((resolve) => { finish = resolve; }),
+      'POST /api/utilities/batches/B1/mail': () => queue.shift() || new Promise((resolve) => { finish = resolve; }),
     });
     show(<UtilityBillingWorkspace initialTab="batch" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Send via Mail Service for batch B1' }));
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirm' }));
-    const progress = 'Mailing batch B1: 0 of 450 sent…';
+    const progress = 'Mailing batch B1: 200 sent, 250 to go…';
     expect(await screen.findByText(progress, { selector: 'p' })).not.toHaveAttribute('role');
     await waitFor(() => expect(document.getElementById('cd-announcer-polite')).toHaveTextContent(progress));
-    finish({ sent_count: 450, failed_count: 0, remaining_count: 0 });
+    finish({ sent_count: 250, failed_count: 0, remaining_count: 0 });
     await waitFor(() => expect(mockToast).toHaveBeenCalled());
   });
 
@@ -251,10 +238,19 @@ describe('utility batches', () => {
     expect(mockToast).toHaveBeenCalledWith(expect.stringMatching(/Mailed 190 .*10 failed.*250 not sent yet/), 'error');
   });
 
+  it.each([
+    ['in_transit', 'In Transit', 'info'], ['delivered', 'Delivered', 'ok'], ['returned', 'Returned', 'danger'],
+  ])('says in words that a mailed bill is %s', async (mail_status, words, tone) => {
+    serve({ 'GET /api/payments/bills': [{ id: 3, reference_number: 'UTIL-3', amount_due: '$5.00', payment_status: 'unpaid', mail_status }] });
+    show(<UtilityBillingWorkspace initialTab="batch" />);
+    expect(await screen.findByText(words)).toHaveClass(tone);
+  });
+
   it('starts a payment at the remaining balance and lists rejected import rows', async () => {
     serve({
-      'GET /api/payments/bills': [{ id: 3, reference_number: 'UTIL-3', account_number: 'A', amount_due: '$1,100.00', amount_paid: '$100.00', payment_status: 'partial' },
-        { id: 4, reference_number: 'UTIL-4', account_number: 'A', amount_due: '$5.00', payment_status: 'rolled_over' }],
+      'GET /api/payments/bills': [{ id: 3, reference_number: 'UTIL-3', account_number: 'A', amount_due: '$1,100.00', balance_due: '$1,000.00', amount_paid: '$100.00', payment_status: 'partial' },
+        { id: 4, reference_number: 'UTIL-4', account_number: 'A', amount_due: '$5.00', balance_due: '$0.00', payment_status: 'rolled_over' },
+        { id: 5, reference_number: 'UTIL-5', account_number: 'A', amount_due: '$0.00', amount_paid: '$0.00', balance_due: '$0.00', payment_status: 'paid' }],
       'POST /api/utilities/import-csv': { batch_id: 'B2', created_count: 1, errors: [{ row: 4, account_number: 'A-9', error: 'Invalid due_date' }] },
     });
     show(<UtilityBillingWorkspace initialTab="batch" />);
@@ -266,6 +262,8 @@ describe('utility batches', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Record Payment for bill UTIL-3' })).toHaveFocus());
     expect(screen.queryByRole('button', { name: 'Record Payment for bill UTIL-4' })).toBeNull();
+    // A statement for nothing takes a payment, which becomes credit.
+    expect(screen.getByRole('button', { name: 'Record Payment for bill UTIL-5' })).toBeInTheDocument();
 
     const input = screen.getByLabelText('Meter readings CSV file');
     fireEvent.change(input, { target: { files: [new File(['x'], 'u.csv', { type: 'text/csv' })] } });

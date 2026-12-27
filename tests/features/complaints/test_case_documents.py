@@ -22,6 +22,8 @@ import pytest
 
 from tests.support.complaints import attach, audits, during, file_complaint, picture, stored
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
+from tests.support.uploads import limit_size
 
 
 @pytest.fixture()
@@ -67,14 +69,14 @@ def test_files_sent_at_the_same_moment_count_too(applicant_client, complaint):
 
 def test_adding_a_file_is_recorded(admin_client, complaint):
     ok(attach(admin_client, complaint))
-    assert audits("complaint.document") == [("admin", "complaint.document_uploaded", "complaints", str(complaint["id"]))]
+    assert audits("complaints.document") == [("admin", "complaints.document_uploaded", "complaints", str(complaint["id"]))]
     assert sql("SELECT actor_username, note FROM complaint_activity_log WHERE action = 'document_uploaded'") == (
-        "admin", "Uploaded evidence: note.txt")
+        "admin", "Uploaded evidence / photo: note.txt")
 
 
 @pytest.fixture()
 def public_file(admin_client, complaint):
-    doc = ok(attach(admin_client, complaint))["documents"][0]
+    doc = ok(attach(admin_client, complaint, is_confidential="false"))["documents"][0]
     return f"/api/complaints/documents/{doc['id']}/download"
 
 
@@ -86,11 +88,9 @@ def test_the_public_needs_the_complaint_number_to_open_a_file(anon_client, compl
 
 
 def test_a_stored_file_over_the_size_limit_is_not_sent(admin_client, public_file, monkeypatch):
-    from app.modules.complaints import documents
-
-    monkeypatch.setattr(documents, "MAX_COMPLAINT_DOC_BYTES", len(b"evidence"))
+    limit_size(monkeypatch, "COMPLAINT_FILE", len(b"evidence"))
     assert admin_client.get(public_file).status_code == 200
-    monkeypatch.setattr(documents, "MAX_COMPLAINT_DOC_BYTES", len(b"evidence") - 1)
+    limit_size(monkeypatch, "COMPLAINT_FILE", len(b"evidence") - 1)
     assert admin_client.get(public_file).status_code == 413
 
 
@@ -118,3 +118,54 @@ def test_one_internet_address_adds_only_so_many_files_in_a_day(admin_client, app
     first, second = file_complaint(applicant_client), file_complaint(applicant_client)
     assert [attach(applicant_client, case).status_code for case in (first, second, first)] == [200, 200, 429]
     ok(attach(admin_client, first))
+
+
+NAMES = "Anyone will be able to download it. Check first that it does not identify the complainant."
+
+
+def test_a_file_staff_add_is_confidential_unless_they_agree_to_publish_it(admin_client, complaint):
+    assert ok(attach(admin_client, complaint))["documents"][0]["is_confidential"] is True
+    url, before = f"/api/complaints/{complaint['id']}/documents", stored()
+    sent = {"data": {"is_confidential": "false"}, "files": {"file": ("owner photo.txt", b"seen", "text/plain")}}
+    refused = admin_client.post(url, **sent)
+    assert refused.status_code == 409 and refused.json()["question"]["because"] == [NAMES]
+    assert refused.json()["question"]["title"] == "Show owner_photo.txt in the public Complaint Log Book?"
+    assert stored() == before and sql("SELECT count(*) FROM complaint_documents") == (1,)
+    assert ok(agree(admin_client, "POST", url, **sent))["documents"][-1]["is_confidential"] is False
+
+
+def test_making_a_stored_file_public_asks_the_same_question(admin_client, applicant_client, complaint):
+    ours = ok(attach(admin_client, complaint, name="ours.txt"))["documents"][0]["id"]
+    ok(attach(applicant_client, complaint, name="theirs.txt"))
+    theirs = sql("SELECT id FROM complaint_documents WHERE filename = 'theirs.txt'")[0]
+    for doc in (ours, theirs):
+        url = f"/api/complaints/{complaint['id']}/documents/{doc}"
+        refused = admin_client.patch(url, json={"is_confidential": False})
+        assert refused.status_code == 409 and refused.json()["question"]["because"] == [NAMES]
+        ok(agree(admin_client, "PATCH", url, json={"is_confidential": False}))
+        ok(admin_client.patch(url, json={"is_confidential": False}))  # public already
+        ok(admin_client.patch(url, json={"is_confidential": True}))
+
+
+def test_the_question_says_who_could_not_read_the_file(admin_client, complaint, monkeypatch):
+    from fastapi import HTTPException
+
+    from app.modules.complaints import documents
+
+    def busy(*_args):
+        raise HTTPException(status_code=503, detail="Busy")
+
+    url = f"/api/complaints/{complaint['id']}/documents"
+    doc = ok(attach(admin_client, complaint))["documents"][0]["id"]
+    for checked, said in ((lambda *_: ["It has no tags."], "It has no tags."), (busy, "It could not be checked.")):
+        monkeypatch.setattr(documents, "file_problems", checked)
+        monkeypatch.setattr(documents, "stored_file_problems", lambda *a, check=checked: {"problems": check(*a)})
+        sent = [admin_client.post(url, data={"is_confidential": "false"}, files={"file": ("a.txt", b"x")}),
+                admin_client.patch(f"{url}/{doc}", json={"is_confidential": False})]
+        assert [res.json()["question"]["because"][1:] for res in sent] == [[f"Accessibility warning: {said}"]] * 2
+
+
+def test_what_a_resident_adds_waits_for_review_and_asks_nothing(applicant_client, admin_client, complaint):
+    res = applicant_client.post(f"/api/complaints/{complaint['id']}/documents", files={"file": ("a.txt", b"x")})
+    ok(res)
+    assert sql("SELECT is_confidential, pending_review FROM complaint_documents") == (False, True)

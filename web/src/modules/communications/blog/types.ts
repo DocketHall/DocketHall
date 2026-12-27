@@ -162,6 +162,8 @@ export interface PostModalForm extends PostModalFields {
   goLiveLabel?: string;
   /** What an edited post was opened with. */
   original?: Record<string, unknown>;
+  /** That post as the server sent it. */
+  loaded?: BlogPost;
 }
 
 export interface CategoryModalForm {
@@ -171,6 +173,8 @@ export interface CategoryModalForm {
   header_text: string;
   comment_policy: string;
   rss_policy: string;
+  /** The same fields as they were when the dialog opened. */
+  original?: CategoryModalForm;
 }
 
 /** Sets, changes or closes the draft of an open dialog. */

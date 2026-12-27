@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { API_CSRF_HEADERS } from '../fixtures/auth.js';
 import { ensurePermitUse } from '../fixtures/cityRecords.js';
+import { day } from '../fixtures/days.js';
+import { send } from '../fixtures/staffTasks.js';
 
 const FILE = path.join(import.meta.dirname, '..', 'wcag-samples.json');  // not in test-results, which each run empties
 
@@ -16,11 +18,7 @@ export const samples = () => JSON.parse(fs.readFileSync(FILE, 'utf8'));
 export const address = (url) => url.replace(/\{(\w+)\}/g, (_, kind) => samples().ids[kind]);
 
 export async function makeSamples(page, browser, baseURL) {
-  const api = async (method, url, data) => {
-    const res = await page.request[method](url, { headers: API_CSRF_HEADERS, ...(data && { data }) });
-    if (!res.ok()) throw new Error(`${method} ${url}: ${res.status()} ${(await res.text()).slice(0, 300)}`);
-    return res.json();
-  };
+  const api = (method, url, data) => send(page, method, url, data);
   const post = (url, data) => api('post', url, data);
 
   const accounts = {};
@@ -57,7 +55,7 @@ export async function makeSamples(page, browser, baseURL) {
   await post(`/api/permits/${permit.id}/fees`, { description: 'Plan review', amount_dollars: 50 });
   await post(`/api/permits/${permit.id}/workflow`, { step_name: 'Zoning review', department: 'Planning' });
   await post(`/api/permits/${permit.id}/messages`, { body: 'Please send a drawing of the fence.' });
-  await post(`/api/permits/${permit.id}/inspections`, { inspection_type: 'Final Inspection', scheduled_date: '2027-03-01', inspector: 'Lee Test' });
+  await post(`/api/permits/${permit.id}/inspections`, { inspection_type: 'Final Inspection', scheduled_date: day(60), inspector: 'Lee Test' });
 
   const complaint = await post('/api/complaints', {
     complainant_name: 'Kim Doe', complainant_email: 'kim@example.com', subject_property_address: '14 Test Street',
@@ -69,7 +67,7 @@ export async function makeSamples(page, browser, baseURL) {
   const record = await post('/api/records', { title: 'Snow plowing contract', category: 'Contract', counterparty: 'Test Plows', is_public: true });
 
   const bodies = (await api('get', '/api/agendas/preferences')).bodies || ['City Council'];
-  const agenda = await post('/api/agendas', { title: 'Sample meeting', body: bodies[0], meeting_date: '2027-01-11' });
+  const agenda = await post('/api/agendas', { title: 'Sample meeting', body: bodies[0], meeting_date: day(20) });
   for (const title of ['Approve the minutes', 'Road repair budget']) await post(`/api/agendas/${agenda.id}/items`, { title, section: 'New Business', recommended_motion: 'Move to approve.' });
 
   // The resident's own, which only they can open.
@@ -91,9 +89,9 @@ export async function makeSamples(page, browser, baseURL) {
   const form = await post('/api/forms', { title: 'Park survey', is_public: true, fields: [{ id: 'park', label: 'Which park do you visit most?', type: 'text', required: true }] });
   const album = await post('/api/gallery/albums', { title: 'Summer concerts', description: 'Music in the park', is_public: true });
   const known = async (url) => { const all = await api('get', url); return all.items || all.accounts || all.contractors || all; };
-  if (!(await known('/api/permits/contractors')).length) await post('/api/permits/contractors', { license_number: 'T-100', business_name: 'Test Fences', contact_name: 'Lee Test', email: 'lee@example.com', license_expires_at: '2027-06-30' });
-  await post('/api/permits/compliance-programs', { property_address: '16 Test Street', owner_name: 'Pat Doe', unit_count: 4, next_inspection_date: '2027-02-01' });
-  await post('/api/calendar/events', { title: 'Skating party', event_date: '2027-01-20', location: 'Test Park', is_public: true });
+  if (!(await known('/api/permits/contractors')).length) await post('/api/permits/contractors', { license_number: 'T-100', business_name: 'Test Fences', contact_name: 'Lee Test', email: 'lee@example.com', license_expires_at: day(180) });
+  await post('/api/permits/compliance-programs', { property_address: '16 Test Street', owner_name: 'Pat Doe', unit_count: 4, next_inspection_date: day(40) });
+  await post('/api/calendar/events', { title: 'Skating party', event_date: day(25), location: 'Test Park', is_public: true });
   if (!(await known('/api/utilities/accounts')).some((a) => a.account_number === 'U-100')) await post('/api/utilities/accounts', { account_number: 'U-100', customer_name: 'Pat Doe', service_address: '12 Test Street' });
 
   await post('/api/pages/seed-legal-templates');

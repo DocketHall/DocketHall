@@ -15,6 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import CsvLink from '../../../../core/CsvLink.jsx';
+import LoadError from '../../../../core/LoadError.jsx';
 import DataTable from '../../../../core/DataTable.jsx';
 import LoadingSkeleton from '../../../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
@@ -34,7 +36,7 @@ export default function FormResponses({ vm, loadSubmissions }: { vm: OpenFormVm;
       <div className="between wraps-head">
         <h2 ref={responsesHeadingRef} tabIndex={-1} className="flush">Responses: {selectedForm.title} ({submissions.length})</h2>
         <div className="actions">
-          <a className="btn sm" href={`/api/forms/${selectedForm.id}/submissions.csv`} target="_blank" rel="noreferrer">Export CSV<span className="sr-only"> (opens in new tab)</span></a>
+          <CsvLink className="btn sm" href={`/api/forms/${selectedForm.id}/submissions.csv`}>Export CSV</CsvLink>
           <button
             type="button"
             className="btn sm"
@@ -48,10 +50,7 @@ export default function FormResponses({ vm, loadSubmissions }: { vm: OpenFormVm;
         </div>
       </div>
       {subsError ? (
-        <div role="alert" className="error-msg">
-          Responses could not be loaded: {subsError}{' '}
-          <button type="button" className="btn sm" onClick={() => loadSubmissions(selectedForm, false)}>Try Again</button>
-        </div>
+        <LoadError what="Responses" message={subsError} onRetry={() => loadSubmissions(selectedForm, false)} />
       ) : subsLoading ? (
         <LoadingSkeleton variant="table" label="Loading responses…" />
       ) : submissions.length === 0 ? (

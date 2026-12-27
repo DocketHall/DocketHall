@@ -22,6 +22,7 @@ from PIL import Image
 
 from tests.support.backup import make_chapter, make_section
 from tests.support.payments import ok, sql, uid
+from tests.support.questions import agree
 
 URL = "/api/codification"
 
@@ -55,7 +56,7 @@ def test_a_link_to_the_original_must_be_a_web_address(admin_client, link):
         admin_client.post(f"{URL}/import-tree", json={"target_chapter_id": chapter, "chapters": [{"sections": [new]}]}),
     ):
         assert res.status_code == 400, res.text
-        assert "source PDF URL" in res.json()["detail"] or "Source PDF URL" in res.json()["detail"]
+        assert [problem["loc"][-1] for problem in res.json()["detail"]] == ["source_pdf_url"]
     assert sql("SELECT array_agg(source_pdf_url) FROM code_sections WHERE chapter_id = %s", chapter) == (["https://example.com/a.pdf"],)
 
 
@@ -64,7 +65,7 @@ def test_an_imported_link_has_at_most_2000_characters(admin_client):
     link = "https://example.com/".ljust(2000, "a")
     for url, status in ((link + "a", 400), (link, 200)):
         section = {"section_number": "2-2", "title": "Fences", "source_pdf_url": url}
-        res = admin_client.post(f"{URL}/import-tree", json={"target_chapter_id": chapter, "chapters": [{"sections": [section]}]})
+        res = agree(admin_client, "POST", f"{URL}/import-tree", json={"target_chapter_id": chapter, "chapters": [{"sections": [section]}]})
         assert res.status_code == status, res.text
     assert sql("SELECT array_agg(source_pdf_url) FROM code_sections WHERE chapter_id = %s", chapter) == ([link],)
 
@@ -92,8 +93,28 @@ def test_pictures_of_a_hidden_chapter_are_hidden(admin_client, anon_client):
     section = make_section(admin_client, chapter)
     image = ok(admin_client.post(f"{URL}/sections/{section}/images", files={"file": ("map.png", picture(), "image/png")}))["url"]
     assert anon_client.get(image).status_code == 404
-    ok(admin_client.patch(f"{URL}/chapters/{chapter}", json={"is_published": True}))
+    ok(agree(admin_client, "PATCH", f"{URL}/chapters/{chapter}", json={"is_published": True}))
     assert anon_client.get(image).status_code == 200
+
+
+def test_publishing_a_hidden_chapter_again_brings_back_just_what_was_public(admin_client, anon_client):
+    """So hiding one asks nothing."""
+    chapter = make_chapter(admin_client)
+    shown = make_section(admin_client, chapter, "1", title="Fences")
+    draft = make_section(admin_client, chapter, "2", title="Sheds", is_published=False)
+    saved = "SELECT s::text FROM code_sections s WHERE id IN (%s, %s) ORDER BY id"
+    before = sql(saved, shown, draft)
+
+    def read():
+        text = anon_client.get(f"{URL}/public").text
+        return "Fences" in text, "Sheds" in text
+
+    assert read() == (True, False)
+    ok(admin_client.patch(f"{URL}/chapters/{chapter}", json={"is_published": False}))
+    assert read() == (False, False)
+    ok(agree(admin_client, "PATCH", f"{URL}/chapters/{chapter}", json={"is_published": True}))
+    assert read() == (True, False)
+    assert sql(saved, shown, draft) == before
 
 
 def test_sections_nested_in_a_circle_do_not_repeat_endlessly(admin_client):
@@ -122,7 +143,7 @@ def test_two_chapters_cannot_use_the_same_section_number(admin_client):
     other = make_section(admin_client, second, uid())
     assert admin_client.patch(f"{URL}/sections/{other}", json={"section_number": number}).status_code == 409
     # An article may repeat a number, but cannot then be turned into a section.
-    article = ok(admin_client.post(f"{URL}/sections", json={**new, "node_type": "article"}), 201)["id"]
+    article = ok(agree(admin_client, "POST", f"{URL}/sections", json={**new, "node_type": "article"}), 201)["id"]
     assert admin_client.patch(f"{URL}/sections/{article}", json={"node_type": "section"}).status_code == 409
 
 
@@ -151,10 +172,10 @@ def test_the_history_says_when_a_section_was_published_or_unpublished(admin_clie
         {"is_published": True}, {"is_published": False}, {"is_published": True, "body": "New."},
         {"is_published": False, "change_summary": "Withdrawn"},
     ):
-        ok(admin_client.patch(url, json=change))
+        ok(agree(admin_client, "PATCH", url, json=change))
     bulk = {"section_ids": [section]}
     for action in ("publish", "publish", "unpublish"):
-        ok(admin_client.post(f"{URL}/sections/bulk-action", json={**bulk, "action": action}))
+        ok(agree(admin_client, "POST", f"{URL}/sections/bulk-action", json={**bulk, "action": action}))
     assert history(section)[1:] == [
         "Published|false", "Unpublished|false", "Section updated — Published|true", "Withdrawn — Unpublished|true",
         "Published|false", "Unpublished|false",

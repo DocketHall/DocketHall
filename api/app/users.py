@@ -14,7 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Admin user management endpoints."""
-import re
 import secrets
 from datetime import timedelta
 from typing import Annotated, Literal, get_args
@@ -24,6 +23,8 @@ from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
+from .auth.usernames import refuse_reserved_username, require_plain_username
+from .bounded_types import Email
 from .audit import record_audit
 from .auth.roles import ROLE_PRESET_PERMISSIONS, effective_permissions
 from .auth.sessions import (
@@ -35,7 +36,6 @@ from .auth.sessions import (
 from .auth.passwords import hash_password
 from .auth import session_queries
 from .auth.session_queries import drop_verification_tokens
-from .auth.platform_support import is_reserved_platform_username
 from .auth.config import require_not_demo_mode
 from .sign_in import account_writes
 from .email_addresses import checked_email
@@ -59,11 +59,10 @@ def _validate_permissions(perms: list[str]) -> list[str]:
     cleaned = sorted({str(p).strip() for p in perms if str(p).strip()})
     invalid = [p for p in cleaned if p not in allowed]
     if invalid:
-        raise HTTPException(status_code=400, detail=f"Invalid permission(s): {', '.join(invalid)}")
+        raise HTTPException(status_code=400, detail=f"Not a permission: {', '.join(invalid)}")
     return cleaned
 
 UserRole = Literal["council_member", "admin_staff", "non_admin_staff", "applicant", "read_only"]
-_USERNAME_RE = re.compile(r"^[a-zA-Z0-9._-]{2,64}$")
 
 
 _LOWER = "abcdefghjkmnpqrstuvwxyz"
@@ -118,7 +117,7 @@ router = APIRouter(prefix="/api/users", tags=["users"])
 class CreateUserIn(BaseModel):
     username: str = Field("", max_length=254)
     role: UserRole
-    email: str = Field("", max_length=254)
+    email: Email = ""
     first_name: str = Field("", max_length=100)
     last_name: str = Field("", max_length=100)
     title: str = Field("", max_length=120)
@@ -128,7 +127,7 @@ class CreateUserIn(BaseModel):
 class UpdateUserIn(BaseModel):
     is_active: bool | None = None
     role: UserRole | None = None
-    email: str | None = Field(None, max_length=254)
+    email: Email | None = None
     first_name: str | None = Field(None, max_length=100)
     last_name: str | None = Field(None, max_length=100)
     title: str | None = Field(None, max_length=120)
@@ -168,7 +167,7 @@ def _name_conflict(exc: UniqueViolation) -> HTTPException:
 
 def _new_account_names(body: CreateUserIn) -> tuple[str, str]:
     """The username and email address of an account that an administrator adds."""
-    clean_email = checked_email(body.email)
+    clean_email = body.email
     username = body.username.strip() or clean_email
     if not username:
         raise HTTPException(status_code=400, detail="Username or email address is required")
@@ -176,13 +175,9 @@ def _new_account_names(body: CreateUserIn) -> tuple[str, str]:
         username = checked_email(username)
         if not clean_email:
             clean_email = username
-    elif not _USERNAME_RE.match(username):
-        raise HTTPException(
-            status_code=400,
-            detail="Username must be 2-64 characters (letters, digits, ., _, -) or a valid email address.",
-        )
-    if is_reserved_platform_username(username):
-        raise HTTPException(status_code=400, detail="Username is reserved")
+    else:
+        require_plain_username(username)
+    refuse_reserved_username(username)
     return username, clean_email
 
 
@@ -217,7 +212,7 @@ def _invitation(conn: Conn, user: Row, base_url: str) -> tuple[list[str], str, s
     first_name = user["first_name"]
     return (
         [user["email"]],
-        "[DocketHall] Your new account",
+        "Your new account",
         (
             f"Hello{' ' + first_name if first_name else ''},\n\n"
             f"The city made a DocketHall account for you. Your username is {user['username']}.\n"
@@ -279,7 +274,7 @@ def _lock_account_to_change(conn: Conn, user_id: int, body: UpdateUserIn) -> Row
         "SELECT id FROM users WHERE role = 'admin' AND is_active = TRUE ORDER BY id FOR UPDATE"
     ).fetchall() if body.is_active is False else []
     existing = conn.execute(
-        "SELECT id, role, email FROM users WHERE id = %s FOR UPDATE", (user_id,)
+        "SELECT id, role, username, email, email_verified FROM users WHERE id = %s FOR UPDATE", (user_id,)
     ).fetchone()
     if not existing:
         raise HTTPException(status_code=404, detail="User not found")
@@ -335,13 +330,19 @@ def _account_changes(body: UpdateUserIn, current_role: str, new_email: str | Non
 
 @router.patch("/{user_id}")
 def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_admin_recent_reauth)):
+    # audit-exempt: change_account calls record_audit()
+    return change_account(user_id, body, admin)
+
+
+def change_account(user_id: int, body: UpdateUserIn, admin: dict) -> dict:
+    """Change somebody's account, for the screen and the assistant alike. Whoever calls it checked the password again."""
     require_not_demo_mode("Updating user accounts")
     _require_possible_change(user_id, body, admin)
 
     try:
         with pool.connection() as conn, conn.transaction():
             existing = _lock_account_to_change(conn, user_id, body)
-            new_email = checked_email(body.email) if body.email is not None else None
+            new_email = body.email
             email_changed = new_email is not None and _takes_new_address(conn, existing, user_id, admin["id"], new_email)
             changes = _account_changes(body, existing["role"], new_email)
             if email_changed:
@@ -352,6 +353,8 @@ def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_
                 "COALESCE(email_verified, FALSE) AS email_verified, COALESCE(first_name, '') AS first_name, "
                 "COALESCE(last_name, '') AS last_name",
             )
+            if email_changed:
+                account_writes.tell_email_changed(conn, existing)
             if email_changed or body.is_active is False:
                 drop_verification_tokens(conn, user_id)
                 user_queries.drop_reset_tokens(conn, user_id)

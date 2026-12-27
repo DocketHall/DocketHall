@@ -22,9 +22,9 @@ import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import Pagination from '../../../core/Pagination.jsx';
 import { formatLocalDate } from '../../../core/api.js';
 import { formatRelativeTime } from '../../../core/actionItemsUtils.js';
-import { ComplaintStatusBadge } from '../constants.jsx';
 import type { useManageLists } from './useManageLists.js';
 import type { Complaint } from '../types.js';
+import StatusBadge from '../../../core/StatusBadge.jsx';
 
 /** The start of what was reported, enough to tell one complaint from another. */
 function snippet(text: string) {
@@ -82,7 +82,7 @@ export default function QueueList({ queue, pg, selected, openCase }: {
                   <div className="muted small-text">{c.subject_property_address || 'No property given'}</div>
                   {!selected && c.ordinance_section && <div className="muted small-text">{c.ordinance_section}</div>}
                 </td>
-                <td><ComplaintStatusBadge status={c.status} /></td>
+                <td><StatusBadge kind="complaint_status" status={c.status} /></td>
               </tr>
             ))}
           </tbody>

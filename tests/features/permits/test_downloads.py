@@ -23,6 +23,7 @@ import pytest
 
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.permits import PDF, attach, pdf_text, permit_with_status
+from tests.support.questions import agree
 
 PRIVATE = {"x-content-type-options": "nosniff", "cache-control": "private, no-store"}
 
@@ -103,7 +104,7 @@ def test_utility_files_download_privately(admin_client):
 
 def test_city_code_pdfs_are_not_guessed_at(admin_client, anon_client):
     chapter = ok(admin_client.post("/api/codification/chapters", json={"code_prefix": uid(), "title": "Streets"}), 201)
-    section = ok(admin_client.post("/api/codification/sections", json={
+    section = ok(agree(admin_client, "POST", "/api/codification/sections", json={
         "chapter_id": chapter["id"], "section_number": "1", "title": "Signs", "body": "Signs need a permit.", "is_published": True}), 201)
     for path in ("public/full.pdf", f"sections/{section['id']}/pdf"):
         res = anon_client.get(f"/api/codification/{path}")

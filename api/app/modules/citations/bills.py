@@ -17,18 +17,20 @@
 import json
 import secrets
 
+from ...stand_ins import SYSTEM
+from ...dates import iso_date
 from ...audit import record_audit
 from ...field_errors import field_error
-from ...money import parse_fee_cents
+from ...money import format_cents, parse_fee_cents
 from ...offers import FineBilling
-from ...payments.bill_emails import email_waived
+from ...payments.bill_emails import email_waived, told_when_waived
 from ...payments.bill_queries import change_charge, insert_bill, waive_fine
-from ...payments.schema import normalize_date
+from ...payments.bill_status import unpaid_cents
+from ...payment_receipts import bill_name
+from ...told import who_is_told
 from ...rows import Conn
 from .queries import locked_citation_of_complaint
-
-# How a bill that can no longer be changed from the case is described to staff.
-_FIXED = {"partial": "partly paid", "paid": "paid", "waived": "waived", "refunded": "refunded"}
+from ...words import in_sentence
 
 
 def bill_fine(
@@ -40,20 +42,22 @@ def bill_fine(
     fine_cents: int,
     violator_name: str = "",
     due_date: str = "",
-    actor_username: str = "system",
-) -> None:
+    actor_username: str = SYSTEM,
+) -> list[str]:
     """Make the bill match a new fine: create it, change it, or waive it when the fine is cleared (0).
+
+    Answers what becomes of the bill when it is waived, for the question the case asks. Else nothing.
 
     Saving a complaint resends its fine. An unchanged fine must leave the bill alone, or late
     fees and hearing adjustments made on the bill would be lost. A bill that has money on it, or was
     closed by staff, is not changed: the save is refused, so that the case and the bill cannot disagree.
     """
     try:
-        due_date = normalize_date(due_date)
+        due_date = iso_date(due_date)
     except ValueError:
         due_date = ""
     desc = f"Code Enforcement Citation ({ordinance_section})" if ordinance_section else f"Code Enforcement Citation ({complaint_number})"
-    line_items = [{"label": desc, "amount": f"${fine_cents / 100:,.2f}"}]
+    line_items = [{"label": desc, "amount": format_cents(fine_cents)}]
     existing = locked_citation_of_complaint(conn, complaint_number)
     if existing:
         items = existing["line_items"] if isinstance(existing["line_items"], list) else []
@@ -64,25 +68,31 @@ def bill_fine(
         billed_fine, status = int(billed_fine), existing["payment_status"]
         # Nothing is owed on a waived or refunded bill, so the case may drop its fine.
         if billed_fine == fine_cents or (not fine_cents and status in ("waived", "refunded")):
-            return
+            return []
         # A bill waived here by clearing the fine records 0. A fine set again gets a bill of its own.
         if status == "waived" and not billed_fine:
             existing = None
         elif status != "unpaid":
             raise field_error(
-                f"Citation bill {existing['reference_number']} is {_FIXED.get(status, status.replace('_', ' '))}, "
+                f"Citation bill {existing['reference_number']} is {in_sentence('bill_status', status)}, "
                 "so the fine cannot be changed here. Refund or adjust that bill in the Citations Ledger.",
                 "citation_amount",
                 status_code=409,
             )
     if existing:
         if not fine_cents:
-            email_waived(conn, waive_fine(conn, existing["id"]))
+            waived = waive_fine(conn, existing["id"])
+            said = [
+                f"Its {bill_name('citation', waived['reference_number'])} is waived, "
+                f"so {format_cents(unpaid_cents(waived))} will no longer be owed.",
+                who_is_told(conn, told_when_waived(waived)),
+            ]
+            email_waived(conn, waived)
             record_audit(
                 actor_username, "bill.updated", "municipal_bills", existing["id"],
                 f"Waived bill {existing['reference_number']}: the fine on complaint {complaint_number} was cleared", conn=conn,
             )
-            return
+            return said
         line_items += items[1:]
         change_charge(
             conn,
@@ -94,9 +104,9 @@ def bill_fine(
             due_date=due_date,
             details={"citation_fine_cents": fine_cents},
         )
-        return
+        return []
     if not fine_cents:
-        return
+        return []
     insert_bill(conn, {
         "reference_number": f"CIT-{complaint_number.strip().upper()}-{secrets.token_hex(4).upper()}",
         "bill_type": "citation",
@@ -110,6 +120,7 @@ def bill_fine(
         "line_items": json.dumps(line_items),
         "statement_meta": json.dumps({"citation_fine_cents": fine_cents}),
     })
+    return []
 
 
 FINE_BILLING = FineBilling(bill=bill_fine)

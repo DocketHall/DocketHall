@@ -17,6 +17,7 @@
 
 import React from 'react';
 import type { Dispatch, SetStateAction } from 'react';
+import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
 export default function RecordFilters({ q, setQ, category, setCategory, year, setYear, categoryOptions, yearOptions, features, showFoia, setShowFoia }: {
   q: string;
@@ -37,7 +38,7 @@ export default function RecordFilters({ q, setQ, category, setCategory, year, se
         <a href="/api/pdf/public/archive?format=html">Document archive</a>
       </p>
       <div className="cluster full-basis">
-        <input aria-label="Search public records" placeholder="Search doc #, title, counterparty…" value={q} onChange={(e) => setQ(e.target.value)} className="field-md" />
+        <input maxLength={SEARCH_LENGTH} aria-label="Search public records" placeholder="Search doc #, title, counterparty…" value={q} onChange={(e) => setQ(e.target.value)} className="field-md" />
         <select aria-label="Filter by Category" value={category} onChange={(e) => setCategory(e.target.value)} className="inline-select">
           <option value="">All Categories</option>
           {categoryOptions.map((c) => (

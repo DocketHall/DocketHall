@@ -19,6 +19,7 @@
 import pytest
 
 from tests.support.payments import import_batch, ok, sql
+from tests.support.questions import question as asked
 
 RATES = {"water_unit_divisor": 1000, "water_rate_per_unit": 5, "water_min_charge": 0, "sewer_unit_divisor": 1000,
          "sewer_rate_per_unit": 2, "sewer_min_charge": 0, "water_tiers": [], "fixed_charges": []}
@@ -58,19 +59,29 @@ def test_impossible_usage_is_refused(admin_client, usage):
     assert admin_client.post("/api/utilities/calculate", json=usage).status_code == 422
 
 
-def test_the_mail_preview_counts_every_statement_once_and_mails_nothing(admin_client):
+def test_mailing_a_batch_asks_once_with_the_counts(admin_client, monkeypatch):
+    from app.modules.utilities import mailing
+
     batch = import_batch(admin_client, rows=5)["batch_id"]
+    url = f"/api/utilities/batches/{batch}/mail"
+    monkeypatch.setattr(mailing, "_load_print_mail_runtime", lambda conn: (True, "lob", "key", {}))
     ids = [row for row, in _rows(batch)]
     sql("UPDATE municipal_bills SET statement_meta = statement_meta || '{\"paperless_only\": true}' WHERE id = %s", ids[0])
     sql("UPDATE municipal_bills SET statement_meta = statement_meta - 'mailing_address_line1' - 'mailing_address_line2' WHERE id = %s", ids[1])
     sql("UPDATE utility_accounts SET mailing_address_line1 = '' WHERE account_number = (SELECT account_number FROM municipal_bills WHERE id = %s)", ids[1])
-    sql("UPDATE municipal_bills SET mail_status = 'mailed' WHERE id = %s", ids[2])
-    seen = ok(admin_client.get(f"/api/utilities/batches/{batch}/mail-preview"))
-    assert (seen["total_bills"], seen["mailable_count"]) == (5, 2)
-    assert (seen["skipped_paperless"], seen["skipped_missing_address"], seen["skipped_already_mailed"]) == (1, 1, 1)
-    assert seen["configured"] is False
+    question = asked(admin_client.post(url))
+    assert question["title"] == f"Mail 3 statements of batch {batch} through lob?"
+    assert question["because"][0] == "Left out: 1 paperless, 1 with no full mailing address."
     assert sql("SELECT count(*) FROM municipal_bills WHERE mail_job_id <> ''") == (0,)
-    assert admin_client.get("/api/utilities/batches/nothing/mail-preview").status_code == 404
+
+    # The next request goes on with the same batch when it says how many letters it was told are left.
+    monkeypatch.setattr(mailing, "_send_letter_to_print_mail_api", lambda *args, **kwargs: "ltr_1")
+    sql("UPDATE municipal_bills SET mail_status = 'mailed' WHERE id = %s", ids[2])
+    assert ok(admin_client.post(f"{url}?remaining=2"))["sent_count"] == 2
+    res = admin_client.post(url)
+    assert (res.status_code, res.json()["detail"]) == (
+        409, f"No statement of batch {batch} can be mailed: 3 already mailed, 1 paperless, 1 with no full mailing address.")
+    assert admin_client.post("/api/utilities/batches/nothing/mail").status_code == 404
 
 
 def _rows(batch):

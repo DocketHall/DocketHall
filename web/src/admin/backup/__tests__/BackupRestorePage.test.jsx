@@ -90,15 +90,15 @@ describe('policies and restore', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Encrypt Offsite Backups' }));
     const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
     type(/^Archive Password/, 'correct horse battery');
-    type('Confirm Archive Password', 'correct horse batery');
-    const save = () => fireEvent.submit(screen.getByLabelText('Confirm Archive Password').closest('form'));
+    type('Confirm Archive Password (required)', 'correct horse batery');
+    const save = () => fireEvent.submit(screen.getByLabelText(/^Confirm Archive Password/).closest('form'));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save Offsite Policy' })).not.toHaveAttribute('aria-disabled'));
     save();
     expect(await screen.findByText(/do not match/)).toBeInTheDocument();
-    expect(screen.getByLabelText('Confirm Archive Password')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText(/^Confirm Archive Password/)).toHaveAttribute('aria-invalid', 'true');
     expect(calls('PUT', '/api/backup/policy')).toHaveLength(0);
 
-    type('Confirm Archive Password', 'correct horse battery');
+    type('Confirm Archive Password (required)', 'correct horse battery');
     save();
     await waitFor(() => expect(calls('PUT', '/api/backup/policy')).toHaveLength(1));
     expect(sentBody('PUT', '/api/backup/policy')).toMatchObject({ encrypt_archives: true, archive_password: 'correct horse battery' });
@@ -115,22 +115,12 @@ describe('policies and restore', () => {
 
   it('shows only what an administrator without infrastructure access can use', async () => {
     serve({});
-    render(<BackupRestorePage reminderDays={0} user={{ role: 'admin', can_manage_infra: false }} />);
+    render(<BackupRestorePage reminderDays={0} user={{ permissions: ['*'], can_manage_infra: false }} />);
     expect(screen.getAllByRole('tab')).toHaveLength(2);
     expect(document.querySelector('#backup-restore-form')).toBeNull();
     expect(calls('GET', '/api/backup/policy')).toHaveLength(0);
   });
 
-  it('says that a restore replaces everything', async () => {
-    serve({ '/api/backup/policy': { policy, snapshots: [] } });
-    mockConfirm.mockResolvedValue(false);
-    const { container } = render(<BackupRestorePage reminderDays={0} />);
-    const form = container.querySelector('#backup-restore-form');
-    fireEvent.change(form.querySelector('input[type=file]'), { target: { files: [new File(['x'], 'b.zip')] } });
-    fireEvent.submit(form);
-    await waitFor(() => expect(mockConfirm).toHaveBeenCalled());
-    expect(mockConfirm.mock.calls[0][0].message).toMatch(/every module.*user accounts.*uploaded files/s);
-  });
 });
 
 describe('launch checklist and offsite snapshots', () => {
@@ -174,9 +164,9 @@ describe('launch checklist and offsite snapshots', () => {
     expect(screen.queryByText('Loading readiness checks…')).not.toBeInTheDocument();
   });
 
-  it.each([['admin', 1], ['admin_staff', 0]])('offers the sample data to %s only if they may load it', (role, buttons) => {
+  it.each([['*', 1], ['settings.manage', 0]])('offers the sample data to someone with %s only if they may load it', (permission, buttons) => {
     serve({});
-    render(<BackupRestorePage reminderDays={0} user={{ role, can_manage_infra: false }} />);
+    render(<BackupRestorePage reminderDays={0} user={{ permissions: [permission], can_manage_infra: false }} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Launch & Demo Setup' }));
     expect(screen.queryAllByRole('button', { name: 'Load Sample City Data' })).toHaveLength(buttons);
   });

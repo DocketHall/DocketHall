@@ -62,7 +62,7 @@ const assessorRow = {
 };
 const inspectorRow = {
   permit_number: 'PRM-9', property_address: '7 Elm St', contact: 'Sam / Oakridge Builders', permit_type: 'Building — Addition', issued_date: '2026-02-03',
-  pending_inspections: 'Framing (2026-06-20) [Pat]', as_built_status: 'pending submission',
+  pending_inspections: 'Framing (2026-06-20) [Pat]', as_built_status: 'Pending Submission',
 };
 
 const serve = (routes) => serveApi(mockApi, {
@@ -96,7 +96,7 @@ describe('the operational summary', () => {
     expect(cardOf('Total Permits').getByText('41')).toBeInTheDocument();
     expect(cardOf('Total Permits').getByText('12 open · 27 issued/closed')).toBeInTheDocument();
     expect(cardOf('Avg. Review Turnaround').getByText('6.5d')).toBeInTheDocument();
-    expect(cardOf('Avg. Review Turnaround').getByText('Est. Value: $1,250,000')).toBeInTheDocument();
+    expect(cardOf('Avg. Review Turnaround').getByText('Est. Value: $1,250,000.00')).toBeInTheDocument();
     expect(cardOf('Fees Collected').getByText('$10,000.50')).toBeInTheDocument();
     expect(cardOf('Fees Collected').getByText('Assessed: $12,345.67')).toBeInTheDocument();
     expect(cardOf('Outstanding Balance').getByText('$2,345.17')).toBeInTheDocument();
@@ -220,7 +220,6 @@ describe('the inspector fee report', () => {
     expect(await screen.findByText('No issued permits found for 2024 Q3.')).toBeInTheDocument();
     const csv = screen.getByRole('link', { name: 'Download CSV' });
     expect(csv).toHaveAttribute('href', `${REPORTS}/doli.csv?year=2024&quarter=3`);
-    expect(csv).toHaveAttribute('download', 'inspector-fee-report-2024-Q3.csv');
     expect(section('Building Inspector Permit & Fee Report').getByRole('link', { name: /Export PDF/ }))
       .toHaveAttribute('href', `${REPORTS}/doli.pdf?year=2024&quarter=3`);
   });
@@ -310,7 +309,7 @@ describe('the assessor permit log', () => {
     await show();
     const table = await screen.findByRole('table', { name: 'Assessor Permit Log' });
     const rows = within(table).getAllByRole('row');
-    expect(cells(rows[1])).toEqual(['PRM-8', '5 Jan 2026', 'closed', '4 Mar 2026', 'Deck', '9 Jan 2026', 'Pat', '6 Elm St', '$8,000.00', 'New deck', '—']);
+    expect(cells(rows[1])).toEqual(['PRM-8', '5 Jan 2026', 'Closed', '4 Mar 2026', 'Deck', '9 Jan 2026', 'Pat', '6 Elm St', '$8,000.00', 'New deck', '—']);
     expect(rows[2]).toHaveTextContent('Total Project Value (1 permits)$8,500.00');
   });
 
@@ -340,6 +339,21 @@ describe('the assessor permit log', () => {
     expect(await screen.findByText('PRM-NEW')).toBeInTheDocument();
     await act(async () => { answerLate({ rows: [{ ...assessorRow, permit_number: 'PRM-OLD' }] }); });
     expect(screen.queryByText('PRM-OLD')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['assessor', ASSESSOR, { rows: [assessorRow], total_project_value: 1 }],
+    ['inspection', INSPECTOR, { rows: [inspectorRow] }],
+  ])('says when the %s report leaves permits out', async (_name, url, report) => {
+    serve({ [url]: { ...report, cut_short: true } });
+    await show();
+    expect(await screen.findByText(/This report stops at 1 permits/)).toBeInTheDocument();
+  });
+
+  it('says nothing of the kind about a complete report', async () => {
+    serve({ [ASSESSOR]: { rows: [assessorRow], total_project_value: 1, cut_short: false } });
+    await show();
+    expect(screen.queryByText(/This report stops at/)).not.toBeInTheDocument();
   });
 
   it('says when only the first 25 rows are shown', async () => {

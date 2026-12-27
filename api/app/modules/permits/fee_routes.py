@@ -13,21 +13,19 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Permit fees and receipts."""
+"""Permit fees."""
 from typing import NamedTuple
-import re
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
-from ...civic_time import city_timezone, city_today
 from ...db import pool
 from ...field_errors import field_error
-from ...money import exact, round_dollars
-from ...payment_receipts import ask_about_overpayment, email_payment_receipt
+from ...money import exact, format_cents, format_dollars, round_dollars
+from ...payment_receipts import email_payment_receipt
+from .activity import log_activity
 from .models import FEE_CATEGORIES, FEE_ENTRY_TYPES, FEE_ITEM_STATUSES, FeeEntryIn, FeeEntryPatch
 from .fees import (
     PLAN_REVIEW_PCT,
@@ -41,23 +39,28 @@ from .fees import (
     reopen_paid_fees,
     sync_permit_fee_totals,
 )
+from .fee_questions import (
+    ask_before_overpaying,
+    ask_before_refunding,
+    ask_before_removing,
+    ask_before_replacing,
+    ask_before_replacing_quote,
+    ask_before_waiving,
+)
 from .notices import (
     build_payment_context,
     notify_permit_staff,
-    resolve_applicant_email,
     send_permit_payment_request,
 )
+from .whose_permit import resolve_applicant_email
 from .credit_notices import tell_applicant_of_credit, tell_applicant_of_edit
-from .loading import check_permit_access, get_permit_or_404, load_settings
-from .printed import day_text, local_day_text, money_was_received, payment_text
+from .loading import get_permit_or_404, load_settings
 from .schema import FINISHED_PERMIT_STATUSES
 from .status_changes import maybe_auto_issue_permit
-from ...pdf.letterhead import letterhead_html
-from ...pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
 from ...rows import Conn, Row, require_row, returned_row
-from ...pdf.file_names import named_for_title
+from ...words import in_sentence, words_for
+from ...two_editors import ask_before_overwriting
 
-_SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 router = APIRouter()
 
 
@@ -72,7 +75,7 @@ def _lock_mutable_permit(conn: Conn, permit_id: int, *, settles: bool = False) -
         raise HTTPException(status_code=404, detail="Permit not found")
     status = (row["status"] or "").strip().lower()
     if status in FINISHED_PERMIT_STATUSES and not settles:
-        detail = f"Cannot add or change charges on a {status} permit. Payments, refunds and waivers can still be recorded."
+        detail = f"Cannot add or change charges on a {in_sentence('permit_status', status)} permit. Payments, refunds and waivers can still be recorded."
         raise HTTPException(status_code=409, detail=detail)
 
 
@@ -106,26 +109,14 @@ def _read_new_entry(body: FeeEntryIn) -> _NewEntry:
     if item_status not in FEE_ITEM_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid fee item status")
     desc = body.description.strip()
-    if not desc:
-        raise HTTPException(status_code=400, detail="Description is required")
-    cents = int(round(body.amount_dollars * 100))
-    if cents <= 0:
-        raise HTTPException(status_code=400, detail="Amount must be greater than zero")
-    return _NewEntry(etype, cat, item_status, desc, cents)
+    return _NewEntry(etype, cat, item_status, desc, body.amount_cents)
 
 
-def _paid_cents(amount_paid_dollars: float | None) -> int:
+def _paid_cents(amount_paid_cents: int | None) -> int:
     """The amount staff say was paid. Nothing is marked paid without it."""
-    cents = int(round((amount_paid_dollars or 0) * 100))
-    if cents <= 0:
+    if amount_paid_cents is None:
         raise field_error("Enter the amount paid", "amount_paid_dollars")
-    return cents
-
-
-def _ask_about_overpayment(conn: Conn, permit_id: int, cents: int) -> None:
-    permit = get_permit_or_404(conn, permit_id)
-    summary = permit["fee_summary"]
-    ask_about_overpayment(f"permit {permit['permit_number']}", cents, summary["balance_due_cents"] + summary["not_collected_cents"])
+    return amount_paid_cents
 
 
 def _insert_entry(conn: Conn, permit_id: int, entry: _NewEntry, body: FeeEntryIn, username: str) -> int:
@@ -145,7 +136,7 @@ def _insert_entry(conn: Conn, permit_id: int, entry: _NewEntry, body: FeeEntryIn
             entry.cents,
             status,
             body.invoice_ref.strip(),
-            body.payment_method.strip(),
+            body.payment_method,
             body.reference_number.strip(),
             username,
             body.notes.strip(),
@@ -163,7 +154,7 @@ def _require_escrow_covers_releases(conn: Conn, permit_id: int) -> None:
     over = totals["escrow_refunded_cents"] - totals["escrow_deposited_cents"]
     if over > 0:
         raise HTTPException(
-            status_code=400, detail=f"Escrow releases would be ${over / 100:,.2f} more than was deposited.",
+            status_code=400, detail=f"Escrow releases would be {format_cents(over)} more than was deposited.",
         )
 
 
@@ -182,7 +173,7 @@ def _pay_fee_line(
         raise HTTPException(status_code=400, detail="Nothing is owed on this fee")
     if cents > owed:
         raise field_error(
-            f"Only ${owed / 100:,.2f} is owed on this fee. Record a larger payment as Payment Received.",
+            f"Only {format_cents(owed)} is owed on this fee. Record a larger payment as Payment Received.",
             "amount_paid_dollars",
         )
     conn.execute(
@@ -196,10 +187,10 @@ def _pay_fee_line(
         conn.execute("UPDATE permit_fee_entries SET status = 'paid', paid_at = now() WHERE id = %s", (fee_id,))
 
 
-def _send_receipt(conn: Conn, permit_id: int, cents: int, method: str) -> None:
-    """Email the applicant a receipt for money just recorded on their permit."""
+def _send_receipt(conn: Conn, permit_id: int, cents: int, method: str) -> str:
+    """Email the applicant a receipt for money just recorded on their permit, and answer whether they were told."""
     permit = get_permit_or_404(conn, permit_id)
-    email_payment_receipt(conn, resolve_applicant_email(conn, permit), f"permit {permit['permit_number']}", cents, method)
+    return email_payment_receipt(conn, resolve_applicant_email(conn, permit), f"permit {permit['permit_number']}", cents, method)
 
 
 def _announce_entry(
@@ -209,8 +200,8 @@ def _announce_entry(
     notify_permit_staff(
         "permits_activity",
         permit,
-        f"Fee Ledger: {entry.entry_type.replace('_', ' ').title()}",
-        f"{entry.description} (${entry.cents / 100:,.2f})",
+        f"Fee Ledger: {words_for('fee_entry', entry.entry_type)}",
+        f"{entry.description} ({format_cents(entry.cents)})",
         username,
         request=request,
         conn=conn,
@@ -222,14 +213,53 @@ def _announce_entry(
 
 def _ask_for_payment(conn: Conn, permit: dict) -> None:
     """Email the applicant what is now owed, when a new charge leaves a balance the city can take."""
-    cents = permit["fee_summary"]["balance_due_cents"]
-    if cents <= 0:  # harmless: the payment context is not payable without a balance, so nothing is sent either way
-        return
     applicant_email = resolve_applicant_email(conn, permit)
     pay_ctx = build_payment_context(conn, permit)
-    send_permit_payment_request(
-        applicant_email, permit, pay_ctx, balance_due_text=f"${cents / 100:,.2f}", conn=conn,
-    )
+    send_permit_payment_request(applicant_email, permit, pay_ctx, conn=conn)
+
+
+def _ask_before_adding(conn: Conn, permit_id: int, entry: _NewEntry) -> None:
+    etype, cents = entry.entry_type, entry.cents
+    if etype == "fee":
+        ask_before_replacing_quote(conn, permit_id, entry.description, cents)
+    if etype == "payment":
+        ask_before_overpaying(conn, permit_id, cents)
+    if etype == "waiver":
+        ask_before_waiving(conn, permit_id, cents)
+    if etype in ("refund", "escrow_refund"):
+        permit = get_permit_or_404(conn, permit_id)
+        received = permit["fee_summary"]["payments_cents"]
+        if etype == "refund" and cents > received:
+            raise HTTPException(status_code=400, detail=f"Refund is more than the {format_cents(received)} received")
+        ask_before_refunding(conn, permit, "a refund" if etype == "refund" else "an escrow refund", cents)
+
+
+def save_fee_entry(
+    conn: Conn, permit_id: int, body: FeeEntryIn, username: str, *, paid_cents: int = 0, may_issue: bool = True
+) -> str:
+    """Write one entry to the ledger, with everything that follows from it, and answer whether the applicant got a receipt.
+
+    Everything that waives, charges or receives money by hand ends here. The caller has locked the permit and asked.
+    """
+    entry = _read_new_entry(body)
+    etype, desc, cents = entry.entry_type, entry.description, entry.cents
+    if etype != "fee":
+        ensure_quoted_fee_entry(conn, permit_id, username)
+    entry_id = _insert_entry(conn, permit_id, entry, body, username)
+    if etype == "escrow_refund":
+        _require_escrow_covers_releases(conn, permit_id)
+    if paid_cents:
+        _pay_fee_line(
+            conn, permit_id, entry_id, paid_cents,
+            method=body.payment_method, reference=body.reference_number, username=username,
+        )
+    sync_permit_fee_totals(conn, permit_id)
+    told = _send_receipt(conn, permit_id, cents if etype == "payment" else paid_cents, body.payment_method)
+    if may_issue and (etype in ("payment", "waiver") or paid_cents):
+        maybe_auto_issue_permit(conn, permit_id, username)
+    log_activity(conn, permit_id, f"Ledger: {words_for('fee_entry', etype)}", username, f"{desc} ({format_cents(cents)})")
+    record_audit(username, f"permits.fee_{etype}", "permits", permit_id, f"{desc} ({format_cents(cents)})", conn=conn)
+    return told
 
 
 def record_fee_entry(
@@ -241,42 +271,17 @@ def record_fee_entry(
 ) -> dict:
     """Add a fee, payment, refund, waiver or adjustment to a permit, and tell staff and the applicant."""
     entry = _read_new_entry(body)
-    etype, desc, cents = entry.entry_type, entry.description, entry.cents
-    paid_fee = etype == "fee" and entry.status == "paid"
-    if body.amount_paid_dollars is not None and not paid_fee:
+    paid_fee = entry.entry_type == "fee" and entry.status == "paid"
+    if body.amount_paid_cents is not None and not paid_fee:
         raise field_error("An amount paid is only for a fee marked paid", "amount_paid_dollars")
-    paid_cents = _paid_cents(body.amount_paid_dollars) if paid_fee else 0
+    paid_cents = _paid_cents(body.amount_paid_cents) if paid_fee else 0
     with pool.connection() as conn, conn.transaction():
-        _lock_mutable_permit(conn, permit_id, settles=etype in _SETTLING_ENTRY_TYPES)
-        if etype != "fee":
-            ensure_quoted_fee_entry(conn, permit_id, user["username"])
-        if etype == "payment":
-            _ask_about_overpayment(conn, permit_id, cents)
-        if etype == "refund":
-            received = get_permit_or_404(conn, permit_id)["fee_summary"]["payments_cents"]
-            if cents > received:
-                raise HTTPException(status_code=400, detail=f"Refund is more than the ${received / 100:,.2f} received")
-        entry_id = _insert_entry(conn, permit_id, entry, body, user["username"])
-        if etype == "escrow_refund":
-            _require_escrow_covers_releases(conn, permit_id)
-        if paid_fee:
-            _pay_fee_line(
-                conn, permit_id, entry_id, paid_cents,
-                method=body.payment_method, reference=body.reference_number, username=user["username"],
-            )
-        sync_permit_fee_totals(conn, permit_id)
-        _send_receipt(conn, permit_id, paid_cents if paid_fee else (cents if etype == "payment" else 0), body.payment_method)
-        if etype in ("payment", "waiver") or paid_fee:
-            maybe_auto_issue_permit(conn, permit_id, user["username"])
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, %s, %s, %s)",
-            (permit_id, f"Ledger: {etype.replace('_', ' ').title()}", user["username"], f"{desc} (${cents / 100:,.2f})"),
-        )
-        record_audit(user["username"], f"permits.fee_{etype}", "permits", permit_id, f"{desc} (${cents / 100:,.2f})", conn=conn)
+        _lock_mutable_permit(conn, permit_id, settles=entry.entry_type in _SETTLING_ENTRY_TYPES)
+        _ask_before_adding(conn, permit_id, entry)
+        told = save_fee_entry(conn, permit_id, body, user["username"], paid_cents=paid_cents)
         updated = get_permit_or_404(conn, permit_id, include_internal=True)
         _announce_entry(conn, updated, entry, user["username"], request)
-    return updated
+    return {**updated, "told": told}
 
 
 @router.post("/{permit_id}/fees", status_code=201)
@@ -286,16 +291,25 @@ def add_fee_entry(
     request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
+    # audit-exempt: save_fee_entry() calls record_audit()
     return record_fee_entry(permit_id, body, user, request=request)
 
 
 def _amount_marking_paid(body: FeeEntryPatch, marks_paid: bool) -> int:
     """The cents paid, which marking a fee paid needs and no other change takes."""
     if marks_paid:
-        return _paid_cents(body.amount_paid_dollars)
-    if body.amount_paid_dollars is not None:
+        return _paid_cents(body.amount_paid_cents)
+    if body.amount_paid_cents is not None:
         raise field_error("An amount paid is only for a fee being marked paid", "amount_paid_dollars")
     return 0
+
+
+def _newly_waived(existing: Row, new_cents: int | None, new_status: str | None) -> int:
+    """The cents that an edit waives, by raising a waiver or by waiving a fee line."""
+    if existing["entry_type"] == "waiver":
+        return 0 if new_cents is None else new_cents - existing["amount_cents"]
+    is_waived_now = existing["entry_type"] == "fee" and new_status == "waived" and existing["status"] != "waived"
+    return existing["amount_cents"] if is_waived_now else 0
 
 
 def _status_after_edit(existing: Row, new_cents: int | None, new_status: str | None, marks_paid: bool) -> str | None:
@@ -322,23 +336,23 @@ def update_fee_entry(
     new_status = body.status.strip().lower() if body.status is not None else None
     if new_status is not None and new_status not in FEE_ITEM_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid fee item status")
-    new_cents = int(round(body.amount_dollars * 100)) if body.amount_dollars is not None else None
-    if new_cents is not None and new_cents <= 0:
-        raise HTTPException(status_code=400, detail="Amount must be greater than zero")
+    new_cents = body.amount_cents
     # Marking a fee paid or waived settles it. A new amount, description or category, or "unpaid", charges anew.
-    settles = body.amount_dollars is None and body.description is None and new_cat is None and new_status != "unpaid"
+    settles = body.amount_cents is None and body.description is None and new_cat is None and new_status != "unpaid"
     with pool.connection() as conn, conn.transaction():
         _lock_mutable_permit(conn, permit_id, settles=settles)
         existing = conn.execute(
-            "SELECT entry_type, status, payment_method, amount_cents FROM permit_fee_entries "
+            "SELECT entry_type, status, payment_method, amount_cents, description FROM permit_fee_entries "
             "WHERE id = %s AND permit_id = %s FOR UPDATE",
             (entry_id, permit_id),
         ).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Fee ledger entry not found")
         _require_mutable_fee_entry(existing["entry_type"], existing["payment_method"], action="modify")
+        ask_before_overwriting(conn, "permit_fee_entries", body.model_dump(exclude_none=True), {"id": entry_id})
         marks_paid = existing["entry_type"] == "fee" and existing["status"] != "paid" and new_status == "paid"
         paid_cents = _amount_marking_paid(body, marks_paid)
+        ask_before_waiving(conn, permit_id, _newly_waived(existing, new_cents, new_status), existing["description"])
         new_status = _status_after_edit(existing, new_cents, new_status, marks_paid)
         row = conn.execute(
             "UPDATE permit_fee_entries SET "
@@ -378,27 +392,25 @@ def update_fee_entry(
         if existing["entry_type"] in ("escrow_deposit", "escrow_refund") and new_cents not in (None, existing["amount_cents"]):
             _require_escrow_covers_releases(conn, permit_id)
         sync_permit_fee_totals(conn, permit_id)
-        _send_receipt(conn, permit_id, paid_cents, body.payment_method)
+        told = _send_receipt(conn, permit_id, paid_cents, body.payment_method)
         if marks_paid:
             maybe_auto_issue_permit(conn, permit_id, user["username"])
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, 'Ledger Entry Updated', %s, %s)",
-            (permit_id, user["username"], f"{row['description']} (${row['amount_cents'] / 100:,.2f}, {row['status']})"),
+        log_activity(
+            conn, permit_id, "Ledger Entry Updated", user["username"], f"{row['description']} ({format_cents(row['amount_cents'])}, {in_sentence('payment_status', row['status'])})",
         )
-        record_audit(user["username"], "permits.fee_updated", "permits", permit_id, f"{row['description']} (${row['amount_cents'] / 100:,.2f}, {row['status']})", conn=conn)
+        record_audit(user["username"], "permits.fee_updated", "permits", permit_id, f"{row['description']} ({format_cents(row['amount_cents'])}, {in_sentence('payment_status', row['status'])})", conn=conn)
         updated = get_permit_or_404(conn, permit_id, include_internal=True)
         notify_permit_staff(
             "permits_activity",
             updated,
             "Fee Ledger Entry Updated",
-            f"{row['description']} (${row['amount_cents'] / 100:,.2f}, {row['status'].replace('_', ' ')})",
+            f"{row['description']} ({format_cents(row['amount_cents'])}, {in_sentence('payment_status', row['status'])})",
             user["username"],
             request=request,
             conn=conn,
         )
         tell_applicant_of_edit(conn, updated, existing, row)
-    return updated
+    return {**updated, "told": told}
 
 
 @router.delete("/{permit_id}/fees/{entry_id}")
@@ -419,6 +431,7 @@ def delete_fee_entry(
         if not existing:
             raise HTTPException(status_code=404, detail="Fee ledger entry not found")
         _require_mutable_fee_entry(existing["entry_type"], existing["payment_method"], action="delete")
+        ask_before_removing(existing)
         takes_back_credit = existing["entry_type"] in ("waiver", "adjustment")
         conn.execute(
             "DELETE FROM permit_fee_entries WHERE id = %s AND permit_id = %s",
@@ -430,94 +443,20 @@ def delete_fee_entry(
         if takes_back_credit:
             reopen_paid_fees(conn, permit_id)
         sync_permit_fee_totals(conn, permit_id)
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, 'Ledger Entry Removed', %s, %s)",
-            (permit_id, user["username"], f"{description} (${amount_cents / 100:,.2f})"),
-        )
-        record_audit(user["username"], "permits.fee_deleted", "permits", permit_id, f"{description} (${amount_cents / 100:,.2f})", conn=conn)
+        log_activity(conn, permit_id, "Ledger Entry Removed", user["username"], f"{description} ({format_cents(amount_cents)})")
+        record_audit(user["username"], "permits.fee_deleted", "permits", permit_id, f"{description} ({format_cents(amount_cents)})", conn=conn)
         updated = get_permit_or_404(conn, permit_id, include_internal=True)
         notify_permit_staff(
             "permits_activity",
             updated,
             "Fee Ledger Entry Removed",
-            f"{description} (${amount_cents / 100:,.2f})",
+            f"{description} ({format_cents(amount_cents)})",
             user["username"],
             request=request,
             conn=conn,
         )
         tell_applicant_of_credit(conn, updated, existing["entry_type"], amount_cents, change="removed")
     return updated
-
-
-@router.get("/{permit_id}/receipt")
-def get_permit_receipt_pdf(
-    permit_id: int,
-    user: dict = Depends(require_permission("permits.submit", "permits.manage")),
-):
-    with pool.connection() as conn:
-        permit = get_permit_or_404(conn, permit_id)
-        letterhead = letterhead_html(conn)
-    check_permit_access(permit, user)
-
-    meta_rows = [
-        ("Applicant", permit["applicant_name"] or "Not recorded"),
-        ("Property Address", permit["property_address"] or "Not recorded"),
-        ("Permit Type / Use", f"{permit['permit_type_name']} — {permit['permit_use_name']}"),
-        ("Overall Payment Status", payment_text(permit)),
-    ]
-    entries = permit.get("fee_entries") or []
-    summary = permit["fee_summary"]
-    # Not a receipt until the city has received something.
-    title = "Payment Receipt" if money_was_received(summary) else "Fee Statement"
-    ledger_html = ""
-    if entries:
-        tz = city_timezone()
-        t_rows = [
-            [
-                local_day_text(e.get("created_at"), tz) or "Not recorded",
-                e["entry_type"].replace("_", " ").title(),
-                e["description"],
-                " / ".join(x for x in (e.get("payment_method"), e.get("reference_number")) if x) or "None",
-                f"${e['amount_cents'] / 100:,.2f}",
-            ]
-            for e in entries
-        ]
-        ledger_html = (
-            "<h2>Itemized Fee &amp; Escrow Ledger</h2>"
-            + data_table_html(["Date", "Type", "Description", "Method / Ref", "Amount"], t_rows, row_header=2)
-        )
-    sum_rows = [
-        ("Total Fees Assessed", f"${summary.get('fees_assessed_cents', 0) / 100:,.2f}"),
-        ("Waivers / Credits", f"${summary.get('waivers_cents', 0) / 100:,.2f}"),
-        ("Payments Received", f"${summary.get('payments_cents', 0) / 100:,.2f}"),
-        ("Balance Due", f"${summary.get('balance_due_cents', 0) / 100:,.2f}"),
-        *([("Not Collected", f"${summary['not_collected_cents'] / 100:,.2f}")] if summary["not_collected_cents"] else []),
-        *([("Overpaid", f"${summary['overpaid_cents'] / 100:,.2f}")] if summary.get("overpaid_cents") else []),
-        ("Escrow Still Due", f"${summary.get('escrow_due_cents', 0) / 100:,.2f}"),
-        ("Escrow Deposited", f"${summary.get('escrow_deposited_cents', 0) / 100:,.2f}"),
-        ("Escrow Refunded / Released", f"${summary.get('escrow_refunded_cents', 0) / 100:,.2f}"),
-        ("Current Escrow Held", f"${summary.get('escrow_held_cents', 0) / 100:,.2f}"),
-    ]
-    body = (
-        f"{letterhead}<h1>{title}</h1>"
-        f'<p class="meta">Permit Number: <strong>{esc(permit['permit_number'] or "")}</strong> · Printed: {day_text(city_today())}</p>'
-        f"{kv_table_html(meta_rows, caption='Permit Details')}"
-        f"{ledger_html}"
-        "<h2>Summary</h2>"
-        f"{kv_table_html(sum_rows)}"
-    )
-    pdf_bytes = render_pdf_ua(f"{title} — {permit['permit_number'] or permit_id}", body)
-    safe_pnum = _SAFE_FILENAME_RE.sub("_", str(permit["permit_number"] or "")).strip("._") or f"permit-{permit_id}"
-    return Response(
-        content=pdf_bytes,
-        media_type="application/pdf",
-        headers={
-            "Content-Disposition": named_for_title(pdf_bytes, f"{safe_pnum}-{title.lower().replace(' ', '-')}"),
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
-    )
 
 
 class FeeCalculateIn(BaseModel):
@@ -548,7 +487,7 @@ def calculate_permit_fees(
         basis_label = f"Valuation ${val:,.0f}"
     else:
         base_fee = round_dollars(exact(sqft) * exact(max(0.01, body.rate_per_sqft)))
-        basis_label = f"{sqft:,.0f} sq ft @ ${body.rate_per_sqft:.2f}/sq ft"
+        basis_label = f"{sqft:,.0f} sq ft @ {format_dollars(body.rate_per_sqft)}/sq ft"
 
     plan_review_fee = plan_review_share(base_fee, body.plan_review_pct)
     total_fee = round_dollars(base_fee + plan_review_fee)
@@ -563,21 +502,18 @@ def calculate_permit_fees(
 
     with pool.connection() as conn, conn.transaction():
         _lock_mutable_permit(conn, permit_id)
-        remove_superseded_fees(conn, permit_id, user["username"])
+        ensure_quoted_fee_entry(conn, permit_id, user["username"])  # so that the question names it too
+        ask_before_replacing(remove_superseded_fees(conn, permit_id, user["username"]))
         add_calculated_fees(conn, permit_id, base_fee, plan_review_fee, basis_label, body.plan_review_pct, user["username"])
         sync_permit_fee_totals(conn, permit_id)
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, 'Calculated Fees Added', %s, %s)",
-            (permit_id, user["username"], f"Total ${total_fee:,.2f} ({basis_label})"),
-        )
-        record_audit(user["username"], "permits.fee_calculated", "permits", permit_id, f"Total ${total_fee:,.2f} ({basis_label})", conn=conn)
+        log_activity(conn, permit_id, "Calculated Fees Added", user["username"], f"Total {format_dollars(total_fee)} ({basis_label})")
+        record_audit(user["username"], "permits.fee_calculated", "permits", permit_id, f"Total {format_dollars(total_fee)} ({basis_label})", conn=conn)
         updated = get_permit_or_404(conn, permit_id, include_internal=True)
         notify_permit_staff(
             "permits_activity",
             updated,
             "Calculated Fees Added",
-            f"Total ${total_fee:,.2f} ({basis_label})",
+            f"Total {format_dollars(total_fee)} ({basis_label})",
             user["username"],
             request=request,
             conn=conn,

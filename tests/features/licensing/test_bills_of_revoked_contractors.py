@@ -17,6 +17,7 @@
 
 from tests.support.payments import make_bill, ok, sql
 from tests.support.permits import make_contractor
+from tests.support.questions import agree
 
 
 def renewal_bill(admin, contractor, year=2099, **over):
@@ -29,7 +30,7 @@ def state(bill):
 
 
 def set_status(admin, contractor, status):
-    ok(admin.patch(f"/api/permits/contractors/{contractor['id']}", json={"status": status}))
+    ok(agree(admin, "PATCH", f"/api/permits/contractors/{contractor['id']}", json={"status": status}))
 
 
 def audited(action, bill):
@@ -88,10 +89,10 @@ def contractor_status(contractor):
 def test_a_waiver_that_staff_made_stays(admin_client):
     contractor = make_contractor(admin_client)
     by_staff, reopened = renewal_bill(admin_client, contractor, 2098), renewal_bill(admin_client, contractor, 2099)
-    ok(admin_client.patch(f"/api/payments/bills/{by_staff['id']}", json={"payment_status": "waived"}))
+    ok(agree(admin_client, "PATCH", f"/api/payments/bills/{by_staff['id']}", json={"payment_status": "waived"}))
     set_status(admin_client, contractor, "revoked")
-    ok(admin_client.post(f"/api/payments/bills/{reopened['id']}/reopen", json={"reason": "Owed anyway"}))
-    ok(admin_client.patch(f"/api/payments/bills/{reopened['id']}", json={"payment_status": "waived"}))
+    ok(agree(admin_client, "POST", f"/api/payments/bills/{reopened['id']}/reopen", reason="Owed anyway"))
+    ok(agree(admin_client, "PATCH", f"/api/payments/bills/{reopened['id']}", json={"payment_status": "waived"}))
     set_status(admin_client, contractor, "active")
     assert state(by_staff)[0] == "waived"
     assert state(reopened)[0] == "waived"
@@ -103,7 +104,7 @@ def test_a_spreadsheet_that_revokes_waives_the_bills_too(admin_client):
 
     def upload(status):
         sheet = f"license_number,business_name,status\n{contractor['license_number']},Oakridge Builders,{status}\n"
-        ok(admin_client.post("/api/permits/contractors/import-csv", files={"file": ("c.csv", sheet, "text/csv")}))
+        ok(agree(admin_client, "POST", "/api/permits/contractors/import-csv", files={"file": ("c.csv", sheet, "text/csv")}))
 
     upload("revoked")
     assert state(bill)[0] == "waived"
@@ -117,7 +118,7 @@ def test_generating_renewals_bills_no_revoked_contractor_and_payment_leaves_stat
     contractor = make_contractor(admin_client, email="a@example.com")
     sql("UPDATE contractor_licenses SET license_expires_at = CURRENT_DATE + 10, status = 'revoked' WHERE id = %s", contractor["id"])
     bill = renewal_bill(admin_client, contractor, 2000)
-    ok(admin_client.post("/api/permits/renewals/generate", json={"send_emails": False}))
+    ok(agree(admin_client, "POST", "/api/permits/renewals/generate", json={"send_emails": False}))
     assert sql("SELECT count(*) FROM municipal_bills WHERE reference_number LIKE %s", f"REN-CTR-{contractor['id']}-%")[0] == 1
     pay(admin_client, bill, "100.00")
     assert contractor_status(contractor) == "revoked"

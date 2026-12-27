@@ -27,9 +27,11 @@ from pypdf.generic import ArrayObject, DictionaryObject, NameObject, NumberObjec
 
 from app.pdf.check_tags import analyze_structure
 from app.pdf.ua import render_pdf_ua
-from app.pdf_accessibility import remediate, stored_files
+from app.pdf_accessibility import remediate
 from tests.support.integrations import stored
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
+from tests.support.uploads import limit_size
 
 SIGNED = "has a digital signature"
 
@@ -140,14 +142,26 @@ def test_a_signed_file_is_not_changed(nested):
 
 
 def test_a_stored_signed_file_stays_as_it_is(admin_client):
-    number = ok(admin_client.post("/api/notices", json={"title": "Agreement", "body": "Text"}), 201)["id"]
-    ok(admin_client.post(f"/api/notices/{number}/attachment", files={"file": ("a.pdf", signature_pdf(True), "application/pdf")},
-                         data={"override_reason": "A test"}))
+    number = ok(agree(admin_client, "POST", "/api/notices", json={"title": "Agreement", "body": "Text"}), 201)["id"]
+    ok(agree(admin_client, "POST", f"/api/notices/{number}/attachment", files={"file": ("a.pdf", signature_pdf(True), "application/pdf")},
+                         reason="A test run"))
     files = stored()
     refused = admin_client.post("/api/pdf/audit/remediate", json={"source_type": "notice", "source_id": number})
     assert refused.status_code == 400 and SIGNED in refused.json()["detail"]
     assert stored() == files
     assert sql("SELECT count(*) FROM pdf_original_versions")[0] == 0
+
+
+@pytest.mark.parametrize(("limit", "message"), [(100, "Stored PDF exceeds"), (len(titled("")), "repaired file would not be")],
+                         # The size of the file differs a little each time, and every worker must give the test the same name.
+                         ids=["stored", "repaired"])
+def test_a_stored_file_too_large_to_repair_is_refused_without_a_question(admin_client, monkeypatch, limit, message):
+    number = ok(agree(admin_client, "POST", "/api/notices", json={"title": "Agreement", "body": "Text"}), 201)["id"]
+    ok(agree(admin_client, "POST", f"/api/notices/{number}/attachment", files={"file": ("a.pdf", titled(""), "application/pdf")},
+             reason="A test run"))
+    limit_size(monkeypatch, "PDF_TO_CHECK", limit)
+    refused = admin_client.post("/api/pdf/audit/remediate", json={"source_type": "notice", "source_id": number})
+    assert refused.status_code == 413 and message in refused.json()["detail"]
 
 
 def test_an_empty_signature_field_does_not_stop_a_repair():
@@ -156,22 +170,31 @@ def test_an_empty_signature_field_does_not_stop_a_repair():
 
 
 def test_a_repair_that_would_pass_the_size_limit_changes_nothing(monkeypatch):
-    monkeypatch.setattr(stored_files, "MAX_PDF_BYTES", 100)
+    limit_size(monkeypatch, "PDF_TO_CHECK", 100)
     with pytest.raises(HTTPException) as refused:
         remediate.remediate_pdf_bytes(titled(""), title="Agreement")
     assert refused.value.status_code == 413
 
 
+def test_a_repair_exactly_at_the_size_limit_is_kept(monkeypatch):
+    pdf = titled("")
+    run = remediate._run_repair_job
+    repaired = run("update_details", pdf, title="Agreement", language="", fallback_title="")
+    monkeypatch.setattr(remediate, "_run_repair_job", lambda job, *a, **kw: repaired if job == "update_details" else run(job, *a, **kw))
+    limit_size(monkeypatch, "PDF_TO_CHECK", len(repaired[1]))
+    assert remediate.remediate_pdf_bytes(pdf, title="Agreement")[0] == repaired[1]
+
+
 @pytest.mark.parametrize(("own", "used"), [("Water rate hearing", "Water rate hearing"), ("Microsoft Word - a.docx", "scan_0042.pdf"), ("", "scan_0042.pdf")])
 def test_a_record_known_only_by_its_file_name_keeps_the_title_in_the_pdf(admin_client, own, used):
     """The name of a record's file is its only name in the list, and must not become the title of the PDF or of its web page."""
-    record = ok(admin_client.post("/api/records", json={"title": "Hearings"}), 201)["id"]
-    reason = {"override_reason": "Made-up test file"}
-    added = ok(admin_client.post(f"/api/records/{record}/files", files={"file": ("scan_0042.pdf", titled(own), "application/pdf")}, data=reason), 201)
+    record = ok(agree(admin_client, "POST", "/api/records", json={"title": "Hearings"}), 201)["id"]
+    file = {"file": ("scan_0042.pdf", titled(own), "application/pdf")}
+    added = ok(agree(admin_client, "POST", f"/api/records/{record}/files", files=file, reason="Made-up test file"), 201)
     number = added["files"][0]["id"]
     page = ok(admin_client.get(f"/api/pdf/audit/record/{number}/html"))
     assert page["title"] == used and f"<h1>{used}</h1>" in page["html"]
-    ok(admin_client.post("/api/pdf/audit/remediate", json={"source_type": "record", "source_id": number}))
+    ok(agree(admin_client, "POST", "/api/pdf/audit/remediate", json={"source_type": "record", "source_id": number}))
     with pymupdf.open(stream=admin_client.get(f"/api/pdf/audit/record/{number}/file").content, filetype="pdf") as doc:
         assert doc.metadata["title"] == used
 

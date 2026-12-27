@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import { tabPanelAttrs } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
@@ -73,10 +74,9 @@ export default function IntegrationsPage({ user = null, initialTab = '' }: Integ
       <div {...tabPanelAttrs('integrations', tab)}>
 
       {loadErrors[tab] && (
-        <div className="error-msg gap-below" role="alert">
-          The saved settings could not be loaded, so they cannot be changed yet. {loadErrors[tab]}{' '}
-          <button type="button" className="btn sm" onClick={() => loadConfig([tab as SettingsSection]) /* only a section has a load error */}>Try again</button>
-        </div>
+        <LoadError what="The saved settings" message={loadErrors[tab]} onRetry={() => loadConfig([tab as SettingsSection]) /* only a section has a load error */}>
+          They cannot be changed yet.
+        </LoadError>
       )}
 
       {tab === 'o365' && <O365Tab o365={o365} reload={loadConfig} />}

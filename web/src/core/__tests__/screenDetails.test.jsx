@@ -18,7 +18,7 @@ const withStylesheet = () => {
 
 const signInBox = async (sso = false) => {
   vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ o365_enabled: sso }) })));
-  render(<AuthModal open nextUrl="/app" reason="" onClose={() => {}} />);
+  render(<AuthModal nextUrl="/app" reason="" onClose={() => {}} />);
 };
 
 describe('the sign-in box', () => {

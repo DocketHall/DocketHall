@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import LoadError from '../../../../core/LoadError.jsx';
 import BusyButton from '../../../../core/BusyButton.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
 import LoadingSkeleton from '../../../../core/LoadingSkeleton.jsx';
@@ -50,10 +51,7 @@ export default function PostList({
   if (feedError && posts.length === 0) {
     return (
       <div className="card">
-        <div role="alert" className="error-msg flush">
-          Blog posts could not be loaded: {feedError}{' '}
-          <button type="button" className="btn sm" onClick={loadFeed}>Try Again</button>
-        </div>
+        <LoadError what="Blog posts" message={feedError} onRetry={loadFeed} />
       </div>
     );
   }

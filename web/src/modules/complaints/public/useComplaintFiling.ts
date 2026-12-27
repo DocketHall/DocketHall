@@ -15,17 +15,17 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { publicFetch } from '../../../core/publicFetch.js';
 import { announce } from '../../../core/announce.js';
 import { todayIso } from '../../../core/api.js';
 import { validationError } from '../../../core/http.js';
-import { loadKnownContact, saveKnownContact } from '../../../core/contactPrefill.js';
+import { accountContact, useLateContact } from '../../../core/contactPrefill.js';
 import { coordinateErrors } from './coordinates.js';
-import { publicFetch } from '../../../core/publicFetch.js';
 import { uploadEvidence } from '../EvidenceUpload.jsx';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../../core/types.js';
-import type { FailedUpload } from '../EvidenceUpload.jsx';
+import type { FailedFile } from '../../../core/sendEach.js';
 import type { Complaint, Thrown } from '../types.js';
 import { receiptNote } from '../../../core/receiptNote.js';
 
@@ -36,7 +36,7 @@ const sendPublic = (body: object): Promise<Complaint> => publicFetch('/api/compl
  * `onFiled` is told of the complaint once it and its attachments are in; `send` files it.
  */
 export function useComplaintFiling(me: UserPayload | null | undefined, onFiled: (created: Complaint) => void, send = sendPublic) {
-  const initialContact = loadKnownContact(me);
+  const initialContact = accountContact(me);
   const [isAnonymous, setIsAnonymous] = useState(false);
   const [isRealProperty, setIsRealProperty] = useState(true);
   const [complainantName, setComplainantName] = useState(() => initialContact.name);
@@ -44,12 +44,12 @@ export function useComplaintFiling(me: UserPayload | null | undefined, onFiled: 
   const [complainantPhone, setComplainantPhone] = useState(() => initialContact.phone);
   const [complainantAddress, setComplainantAddress] = useState(() => initialContact.address);
 
-  useEffect(() => {
-    if (me?.email) {
-      const em = me.email.trim();
-      setComplainantEmail((prev) => prev || em);
-    }
-  }, [me?.email]);
+  useLateContact(me, (known) => {
+    setComplainantName((typed) => typed || known.name);
+    setComplainantEmail((typed) => typed || known.email);
+    setComplainantPhone((typed) => typed || known.phone);
+    setComplainantAddress((typed) => typed || known.address);
+  }, accountContact);
   const [subjectProperty, setSubjectProperty] = useState('');
   const [subjectPerson, setSubjectPerson] = useState('');
   const [ordinance, setOrdinance] = useState('');
@@ -61,7 +61,7 @@ export function useComplaintFiling(me: UserPayload | null | undefined, onFiled: 
   const [filesConfidential, setFilesConfidential] = useState(false);
   const [fileInputKey, setFileInputKey] = useState(0);
   // A complaint that is filed but still missing attachments: { complaint, failed, files }
-  const [pending, setPending] = useState<{ complaint: Complaint; failed: FailedUpload[]; files: File[] } | null>(null);
+  const [pending, setPending] = useState<{ complaint: Complaint; failed: FailedFile[]; files: File[] } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formMsg, setFormMsg] = useState<{ text: string; isError: boolean; error?: unknown; number?: string }>({ text: '', isError: false });
 
@@ -119,14 +119,6 @@ export function useComplaintFiling(me: UserPayload | null | undefined, onFiled: 
       const error = validationError(wrong);
       setFormMsg({ text: error.message, isError: true, error });
       return;
-    }
-    if (!isAnonymous) {
-      saveKnownContact({
-        name: complainantName,
-        email: complainantEmail,
-        phone: complainantPhone,
-        address: complainantAddress,
-      });
     }
     setSubmitting(true);
     try {

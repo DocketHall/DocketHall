@@ -19,13 +19,11 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RecordsPage from '../RecordsPage.jsx';
-import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
+import { ToastProvider } from '../../../core/toast.jsx';
 import { FeaturesContext } from '../../../core/features.js';
 
 const mockApi = vi.fn();
-const mockDownload = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
-vi.mock('../../../core/csv.js', () => ({ downloadCsv: (...args) => mockDownload(...args) }));
 vi.mock('../../../core/ModuleNotificationsCard.jsx', () => ({ default: () => null }));
 vi.mock('../../../core/PdfComplianceButton.jsx', () => ({ default: () => null }));
 
@@ -37,7 +35,6 @@ describe('editing and listing records', () => {
   beforeEach(() => {
     handlers = { 'GET /api/records': () => ({ items: [record] }) };
     window.history.replaceState(null, '', '/app/records-repo');
-    mockDownload.mockReset();
     mockApi.mockReset();
     mockApi.mockImplementation(async (path, opts = {}) => {
       const handler = handlers[`${opts.method || 'GET'} ${path}`];
@@ -89,38 +86,6 @@ describe('editing and listing records', () => {
     await waitFor(() => expect(document.querySelector('select[name="category"]')).toHaveValue('Planning'));
   });
 
-  const PUBLISH = 'Publish to public repository endpoint';
-  const answer = async (name) => fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
-
-  it('warns before a new record with no file is published', async () => {
-    handlers['POST /api/records'] = () => ({ ...record, id: 9, title: 'Budget' });
-    render(<><ConfirmDialogHost /><RecordsPage me={admin} initialTab="add" /></>);
-    fireEvent.change(screen.getByLabelText(/^Title/), { target: { value: 'Budget' } });
-    fireEvent.click(screen.getByLabelText(PUBLISH));
-    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
-    expect(await screen.findByRole('dialog')).toHaveTextContent('This record has no file attached.');
-    await answer('Cancel');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(calls('POST', '/api/records')).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
-    await answer('Publish without a file');
-    await waitFor(() => expect(calls('POST', '/api/records')).toHaveLength(1));
-  });
-
-  it.each([[[], 1], [[{ id: 1, filename: 'a.pdf', title: 'a', size_bytes: 1, created_at: '2026-01-01' }], 0]])(
-    'warns before a saved record is published only while it has no file', async (files, asked) => {
-      handlers['GET /api/records'] = () => ({ items: [{ ...record, files }] });
-      handlers['PATCH /api/records/4'] = ({ body }) => ({ ...record, files, ...JSON.parse(body) });
-      render(<><ConfirmDialogHost /><RecordsPage me={admin} /></>);
-      fireEvent.click(await screen.findByRole('button', { name: 'Paving contract' }));
-      fireEvent.click(screen.getByRole('checkbox', { name: /Publicly visible/ }));
-      fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
-      if (asked) await answer('Publish without a file');
-      await waitFor(() => expect(calls('PATCH', '/api/records/4')).toHaveLength(1));
-      expect(screen.queryByRole('dialog')).toBeNull();
-    },
-  );
-
   it('sends only the edited field, so notes are left alone', async () => {
     handlers['PATCH /api/records/4'] = ({ body }) => ({ ...record, ...JSON.parse(body) });
     render(<RecordsPage me={admin} />);
@@ -159,6 +124,20 @@ describe('editing and listing records', () => {
     expect(screen.getByLabelText('Notes')).toHaveValue('Keep me');
   });
 
+  it('names a file that was refused, and goes on with the others', async () => {
+    handlers['POST /api/records/4/files'] = ({ body }) => {
+      const { name } = body.get('file');
+      if (name === 'locked.csv') throw new Error('It needs a password');
+      return { ...record, files: [{ id: 9, title: name, filename: name, size_bytes: 1 }] };
+    };
+    render(<ToastProvider><RecordsPage me={admin} /></ToastProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Paving contract' }));
+    fireEvent.change(screen.getByLabelText('Upload record files'), { target: { files: [new File(['x'], 'locked.csv'), new File(['x'], 'plan.csv')] } });
+    expect(await screen.findByText('Not uploaded: "locked.csv": It needs a password')).toBeInTheDocument();
+    expect(screen.getByText('1 file uploaded')).toBeInTheDocument();
+    expect(calls('POST', '/api/records/4/files')).toHaveLength(2);
+  });
+
   it('asks before an edited FOIA dialog closes', async () => {
     handlers['GET /api/records/requests'] = () => [{ id: 7, request_number: 'PRR-2026-0007', requester_name: 'Alex', status: 'in_review' }];
     window.confirm = vi.fn(() => false);
@@ -169,7 +148,8 @@ describe('editing and listing records', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
     expect(window.confirm).not.toHaveBeenCalled();
     await open();
-    fireEvent.change(await screen.findByLabelText('Assigned To'), { target: { value: 'Lee' } });
+    (await screen.findByLabelText('Assigned To')).focus();
+    fireEvent.change(screen.getByLabelText('Assigned To'), { target: { value: 'Lee' } });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(window.confirm).toHaveBeenCalledTimes(1));
     expect(screen.getByLabelText('Assigned To')).toHaveValue('Lee');
@@ -188,33 +168,13 @@ describe('editing and listing records', () => {
     expect(await screen.findByText('Showing 201–201 of 201')).toBeInTheDocument();
   });
 
-  it('lets an administrator override the PDF policy with a reason', async () => {
-    const { ApiError } = await vi.importActual('../../../core/api.js');
-    handlers['POST /api/records/4/files'] = ({ body }) => {
-      if (!body.get('override_reason')) throw new ApiError('Strict PDF accessibility policy blocks publishing', 422);
-      return record;
-    };
-    render(<RecordsPage me={admin} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Paving contract' }));
-    fireEvent.change(screen.getByLabelText('Upload record files'), { target: { files: [new File(['x'], 'scan.pdf')] } });
-    fireEvent.change(await screen.findByLabelText(/Reason for publishing/i), { target: { value: 'Signed original' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Publish anyway' }));
-    await waitFor(() => expect(calls('POST', '/api/records/4/files')).toHaveLength(2));
-    expect(calls('POST', '/api/records/4/files')[1][1].body.get('override_reason')).toBe('Signed original');
-  });
-
-  it('exports every request and links staff to the staff download', async () => {
-    const row = { id: 7, request_number: 'PRR-2026-0007', requester_name: '=cmd', status: 'in_review', fulfillment_filename: 'packet.pdf' };
+  it('links staff to the staff download and the export', async () => {
+    const row = { id: 7, request_number: 'PRR-2026-0007', requester_name: 'Alex', status: 'in_review', fulfillment_filename: 'packet.pdf' };
     handlers['GET /api/records/requests'] = () => [row];
-    const full = Array.from({ length: 500 }, (_, i) => ({ ...row, id: i }));
-    handlers['GET /api/records/requests?limit=500&offset=0'] = () => full;
-    handlers['GET /api/records/requests?limit=500&offset=500'] = () => [{ ...row, id: 500 }];
     render(<RecordsPage me={admin} />);
     fireEvent.click(screen.getByRole('tab', { name: /FOIA/ }));
     expect(await screen.findByRole('link', { name: /packet\.pdf/ })).toHaveAttribute('href', '/api/records/requests/7/fulfillment-file');
-    fireEvent.click(screen.getByRole('button', { name: 'Export FOIA CSV' }));
-    await waitFor(() => expect(mockDownload).toHaveBeenCalled());
-    expect(mockDownload.mock.calls[0][1]).toHaveLength(502);
+    expect(screen.getByRole('link', { name: 'Export FOIA CSV' })).toHaveAttribute('href', '/api/records/requests/export.csv');
   });
 
   it('reports a failed FOIA load', async () => {

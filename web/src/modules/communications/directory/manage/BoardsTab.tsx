@@ -15,8 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction } from '../../../../core/ConfirmDialog.jsx';
 import DataTable from '../../../../core/DataTable.jsx';
+import RequiredMark from '../../../../core/RequiredMark.jsx';
+import Field from '../../../../core/Field.jsx';
+import Tag from '../../../../core/Tag.jsx';
 import { api, formatDateOnly } from '../../../../core/api.js';
 import CreatePanel from '../../../../core/CreatePanel.jsx';
 import { changedFields, formPayload } from '../../../../core/formFields.js';
@@ -25,6 +27,7 @@ import FormError from '../../../../core/FormError.jsx';
 import RowActions from '../../../../core/RowActions.jsx';
 import { EMPTY_BOARD } from './constants.js';
 import type { DirectoryVm } from './useDirectoryEditors.js';
+import { EMAIL_LENGTH } from '../../../../core/contactLimits.js';
 
 export default function BoardsTab({ vm }: { vm: DirectoryVm }) {
   const { editBoardId, boards, boardHeadingRef, setBoardError, boardForm, setBusy, openedRef, showToast, setBoardForm, setEditBoardId, loadAll, boardError, busy, openBoard } = vm;
@@ -37,12 +40,12 @@ export default function BoardsTab({ vm }: { vm: DirectoryVm }) {
             onSubmit={async (e) => {
               e.preventDefault();
               setBoardError(null);
-              if (!boardForm.board_name.trim()) return;
               setBusy(true);
               try {
                 const payload = formPayload(EMPTY_BOARD, boardForm);
                 if (editBoardId) {
-                  await api(`/api/directory/boards/${editBoardId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, formPayload(EMPTY_BOARD, openedRef.current.board! /* kept when the seat was opened */))) });
+                  const opened = openedRef.current.board!; // kept when the seat was opened
+                  await api(`/api/directory/boards/${editBoardId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, formPayload(EMPTY_BOARD, opened))), opened });
                   showToast('Board seat updated', 'ok');
                 } else {
                   await api('/api/directory/boards', { method: 'POST', body: JSON.stringify(payload) });
@@ -60,23 +63,22 @@ export default function BoardsTab({ vm }: { vm: DirectoryVm }) {
           >
             <FormError error={boardError} fields={{ board_name: 'directorymanagepage-board-commission', seat_name: 'directorymanagepage-seat-role', member_name: 'directorymanagepage-member-name', email: 'directorymanagepage-email', term_start: 'directorymanagepage-term-start', term_end: 'directorymanagepage-term-end', notes: 'directorymanagepage-notes', sort_order: 'directorymanagepage-order' }} />
             <div className="row gap-below">
-              <div className="field field-md">
-                <label htmlFor="directorymanagepage-board-commission">Board / Commission (required)</label>
-                <input id="directorymanagepage-board-commission" required placeholder="e.g. Planning Commission" value={boardForm.board_name} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, board_name: value })); }} />
-              </div>
+              <Field label="Board / Commission" className="field-md" required>
+                <input id="directorymanagepage-board-commission" placeholder="e.g. Planning Commission" value={boardForm.board_name} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, board_name: value })); }} />
+              </Field>
               <div className="field field-sm">
-                <label htmlFor="directorymanagepage-seat-role">Seat / Role{boardForm.is_vacant && !boardForm.member_name.trim() ? ' (required)' : ''}</label>
+                <label htmlFor="directorymanagepage-seat-role">Seat / Role{boardForm.is_vacant && !boardForm.member_name.trim() && <RequiredMark />}</label>
                 <input id="directorymanagepage-seat-role" required={boardForm.is_vacant && !boardForm.member_name.trim()} placeholder="e.g. Chair — Seat 1" value={boardForm.seat_name} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, seat_name: value })); }} />
               </div>
               <div className="field field-md">
-                <label htmlFor="directorymanagepage-member-name">Member Name{boardForm.is_vacant ? '' : ' (required)'}</label>
+                <label htmlFor="directorymanagepage-member-name">Member Name{!boardForm.is_vacant && <RequiredMark />}</label>
                 <input id="directorymanagepage-member-name" required={!boardForm.is_vacant} placeholder={boardForm.is_vacant ? 'Leave blank if vacant' : 'e.g. Pat Lee'} value={boardForm.member_name} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, member_name: value })); }} />
               </div>
             </div>
             <div className="row gap-below">
               <div className="field field-md">
                 <label htmlFor="directorymanagepage-email">Email</label>
-                <input id="directorymanagepage-email" type="email" autoComplete="email" value={boardForm.email} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, email: value })); }} />
+                <input id="directorymanagepage-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={boardForm.email} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, email: value })); }} />
               </div>
               <div className="field input-sm">
                 <label htmlFor="directorymanagepage-term-start">Term Start</label>
@@ -121,12 +123,12 @@ export default function BoardsTab({ vm }: { vm: DirectoryVm }) {
             {boards.map((b) => (
               <tr key={b.id}>
                 <td><strong>{b.board_name}</strong><div className="muted small-text">{b.seat_name || 'Member'}</div></td>
-                <td>{b.is_vacant ? <span className="badge draft">Vacant Seat</span> : (b.member_name || '—')}</td>
+                <td>{b.is_vacant ? <Tag tone="warn">Vacant Seat</Tag> : (b.member_name || '—')}</td>
                 <td className="small-text">{formatDateOnly(b.term_start, '—')} &rarr; {formatDateOnly(b.term_end, '—')}</td>
                 <td>
                   <RowActions label={`More actions for ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`}>
                     <button type="button" className="btn sm" aria-label={`Edit ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`} onClick={() => openBoard(b)}>Edit</button>
-                    <button type="button" className="btn sm danger" aria-label={`Delete ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`} onClick={async () => { if (!(await confirmAction(`Delete ${b.board_name} seat "${b.seat_name || b.member_name || 'member'}"?`))) return; await api(`/api/directory/boards/${b.id}`, { method: 'DELETE' }); await loadAll(); }}>Delete</button>
+                    <button type="button" className="btn sm danger" aria-label={`Delete ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`} onClick={async () => { await api(`/api/directory/boards/${b.id}`, { method: 'DELETE' }); await loadAll(); }}>Delete</button>
                   </RowActions>
                 </td>
               </tr>

@@ -16,12 +16,15 @@
  */
 
 
-import React, { type CSSProperties, type FormEventHandler } from 'react';
+import FilterChips from '../../../core/FilterChips.jsx';
+import LoadError from '../../../core/LoadError.jsx';
+import Field from '../../../core/Field.jsx';
+import StatusBadge from '../../../core/StatusBadge.jsx';
+import React, { type FormEventHandler } from 'react';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { BlogCategory, CategoryForm, CommentQueue, QueuedComment } from './types.js';
 import type { useCategoryFormState } from './useBlogFormState.js';
 import type { useHomeBlogSettings } from './useHomeBlogSettings.js';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import { api, formatDate } from '../../../core/api.js';
@@ -33,6 +36,7 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import RowActions from '../../../core/RowActions.jsx';
 import BlogCategoryList from './BlogCategoryList.jsx';
+import FileInput from '../../../core/FileInput.jsx';
 
 type PolicyOption = { value: string; label: string };
 type CategoryState = ReturnType<typeof useCategoryFormState>;
@@ -75,16 +79,13 @@ export function BlogCategoriesTab({
               <form onSubmit={handleSaveCategory}>
                 <FormError error={formError} fields={{ name: 'blog-cat-name', comment_policy: 'blog-cat-comments', rss_policy: 'blog-cat-rss', sort_order: 'blog-cat-order', description: 'blog-cat-desc', header_text: 'blog-cat-header' }} />
                 <div className="row gap-below">
-                  <div className="field field-main">
-                    <label htmlFor="blog-cat-name">Blog Category Name (required)</label>
+                  <Field label="Blog Category Name" className="field-main" required>
                     <input
-                      id="blog-cat-name"
-                      required
-                      placeholder="e.g. Mayor's Corner, Public Works Updates"
+                      id="blog-cat-name" placeholder="e.g. Mayor's Corner, Public Works Updates"
                       value={catForm.name}
                       onChange={(e) => { const { value } = e.target; setCatForm((f) => ({ ...f, name: value })); }}
                     />
-                  </div>
+                  </Field>
                   <div className="field field-md">
                     <label htmlFor="blog-cat-comments">Comments Option</label>
                     <select
@@ -143,12 +144,11 @@ export function BlogCategoriesTab({
                 </div>
 
                 <div className="field gap-below">
-                  <label htmlFor="blog-cat-img">Category Banner Image (PNG, JPEG, GIF, WEBP)</label>
-                  <input
+                  <label htmlFor="blog-cat-img">Category Banner Image</label>
+                  <FileInput
                     key={catImageInputKey}
                     id="blog-cat-img"
-                    type="file"
-                    accept="image/png,image/jpeg,image/gif,image/webp,.png,.jpg,.jpeg,.gif,.webp"
+                    kind="web_picture"
                     className="keep-size"
                     onChange={(e) => setCatImageFile(e.target.files?.[0] || null)}
                   />
@@ -163,7 +163,6 @@ export function BlogCategoriesTab({
                         type="button"
                         className="btn sm danger"
                         onClick={async () => {
-                          if (!(await confirmAction('Remove the banner image from this category?'))) return;
                           const updated = await api(`/api/blog/categories/${editingCatObj.id}/image`, { method: 'DELETE' });
                           setEditingCatObj(updated);
                           await loadCategories();
@@ -240,42 +239,31 @@ interface BlogCommentsTabProps {
   commentData: CommentQueue;
   commentFilter: string;
   setCommentFilter: (filter: string) => void;
-  STATUS_BADGE: Record<string, { cls: string; label: string; style?: CSSProperties }>;
   loadComments: () => unknown;
   loadPosts: () => unknown;
 }
 
-export function BlogCommentsTab({ commentsError = '', commentData, commentFilter, setCommentFilter, STATUS_BADGE, loadComments, loadPosts }: BlogCommentsTabProps) {
+export function BlogCommentsTab({ commentsError = '', commentData, commentFilter, setCommentFilter, loadComments, loadPosts }: BlogCommentsTabProps) {
   const pg = usePagination(commentData.items, COMMENTS_PER_PAGE);
   return (
         <div className="card">
           <div className="between wraps-head">
             <h2 className="flush">Resident Comment Moderation</h2>
-            <div className="actions" role="group" aria-label="Filter comments by status">
-              {[
-                { key: 'pending', label: `Pending (${commentData.counts.pending || 0})` },
-                { key: 'approved', label: `Approved (${commentData.counts.approved || 0})` },
-                { key: 'rejected', label: `Rejected (${commentData.counts.rejected || 0})` },
-                { key: 'all', label: 'All' },
-              ].map((opt) => (
-                <button
-                  key={opt.key}
-                  type="button"
-                  aria-pressed={commentFilter === opt.key}
-                  className={`category-chip${commentFilter === opt.key ? ' active' : ''}`}
-                  onClick={() => setCommentFilter(opt.key)}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+            <FilterChips
+              label="Filter comments by status"
+              choices={[
+                { id: 'pending', label: 'Pending', count: commentData.counts.pending || 0 },
+                { id: 'approved', label: 'Approved', count: commentData.counts.approved || 0 },
+                { id: 'rejected', label: 'Rejected', count: commentData.counts.rejected || 0 },
+                { id: 'all', label: 'All' },
+              ]}
+              value={commentFilter}
+              onChange={setCommentFilter}
+            />
           </div>
 
           {commentsError ? (
-            <div role="alert" className="error-msg">
-              Comments could not be loaded: {commentsError}{' '}
-              <button type="button" className="btn sm" onClick={loadComments}>Try Again</button>
-            </div>
+            <LoadError what="Comments" message={commentsError} onRetry={loadComments} />
           ) : commentData.items.length === 0 ? (
             <EmptyState>No comments in this queue.</EmptyState>
           ) : (
@@ -293,7 +281,6 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
               </thead>
               <tbody>
                 {pg.pageItems.map((cm: QueuedComment) => {
-                  const st = STATUS_BADGE[cm.status] || STATUS_BADGE.pending;
                   return (
                     <tr key={cm.id}>
                       <td>
@@ -307,7 +294,7 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
                       </td>
                       <td className="excerpt keep-lines">{cm.body}</td>
                       <td>
-                        <span className={`badge ${st.cls || ''}`} style={st.style}>{st.label}</span>
+                        <StatusBadge kind="blog_comment_status" status={cm.status} />
                       </td>
                       <td>
                         <RowActions label={`More actions for comment by ${cm.author_name || cm.id}`}>
@@ -348,7 +335,6 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
                             className="btn sm danger"
                             aria-label={`Delete comment by ${cm.author_name || cm.id}`}
                             onClick={async () => {
-                              if (!(await confirmAction(`Permanently delete the comment by ${cm.author_name || 'this resident'}?`))) return;
                               await api(`/api/blog/comments/${cm.id}`, { method: 'DELETE' });
                               await Promise.all([loadComments(), loadPosts()]);
                             }}
@@ -380,7 +366,7 @@ type BlogSettingsTabProps = ReturnType<typeof useHomeBlogSettings> & {
 export function BlogSettingsTab({
   homeBlogEnabled, setHomeBlogEnabled, homeBlogCount, setHomeBlogCount,
   homeBlogStyle, setHomeBlogStyle, homeBlogPosition, setHomeBlogPosition,
-  homeBlogHeading, setHomeBlogHeading, savingHomeBlog, handleSaveHomeBlogSettings, formError, events,
+  homeBlogHeading, setHomeBlogHeading, savingHomeBlog, handleSaveHomeBlogSettings, formError, events, homeLoadError, reloadHomeBlog,
 }: BlogSettingsTabProps) {
   return (
         <>
@@ -390,6 +376,8 @@ export function BlogSettingsTab({
               Control whether recent blog entries appear on the public main page, how many entries to show, and how they are presented.
               Only categories with <strong>Show Posts on Portal Homepage Feed</strong> enabled appear on the main page.
             </p>
+            {/* Saving without the settings read would replace them with the usual ones. */}
+            {homeLoadError ? <LoadError what="These settings" onRetry={reloadHomeBlog} /> : (
             <form onSubmit={handleSaveHomeBlogSettings}>
               <FormError error={formError} />
               <label className="check-option strong gap-below">
@@ -451,6 +439,7 @@ export function BlogSettingsTab({
                 {savingHomeBlog ? 'Saving…' : 'Save Display Settings'}
               </BusyButton>
             </form>
+            )}
           </div>
 
           <ModuleNotificationsCard

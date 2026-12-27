@@ -16,15 +16,17 @@
  */
 
 
-import React, { useState } from 'react';
+import { withTold } from '../../../core/mailStatus.js';
+import Tag from '../../../core/Tag.jsx';
+import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
-import FormError, { errorFields } from '../../../core/FormError.jsx';
-import { api, formatMoney } from '../../../core/api.js';
-import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
-import { issuanceIssuesFor, overrideNeedsReason } from './issuanceIssues.js';
+import FormError from '../../../core/FormError.jsx';
+import { api } from '../../../core/api.js';
 import type { ChangeEvent } from 'react';
-import type { ContractorCheck, PermitDetail, RecordForm, ShowToast } from '../detailTypes.js';
+import type { PermitDetail, RecordForm, ShowToast } from '../detailTypes.js';
 import type { ReviewValues } from './usePermitForms.js';
+import { inWords } from '../../../core/words.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 type SetReview = (key: keyof ReviewValues) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => void;
 type Tags = { id: number; label: string }[];
@@ -45,29 +47,23 @@ function StatusAndReviewers({ permit, status, setReview, outstandingTags, setSen
           value={status}
           onChange={setReview('status')}
           disabled={permit.status === 'revoked'}
-          aria-describedby={permit.status === 'revoked' ? 'permitdetailworkspace-status-hint' : undefined}
+          aria-describedby="permitdetailworkspace-status-hint"
         >
-          {KEPT_STATUSES.includes(permit.status) && <option value={permit.status}>{formatStatusLabel(permit.status)}</option>}
-          <option value="submitted">Submitted</option>
-          <option value="under_review">Under Review</option>
-          <option value="needs_info">Needs Info</option>
-          <option value="approved">Approved</option>
-          <option value="issued">Issued</option>
-          <option value="denied">Denied</option>
-          <option value="closed">Closed</option>
-          {permit.status !== 'denied' && <option value="withdrawn">Withdrawn</option>}
+          {KEPT_STATUSES.includes(permit.status) && <option value={permit.status}>{inWords('permit_status', permit.status)}</option>}
+          <WordOptions kind="permit_status" only={['submitted', 'under_review', 'needs_info', 'approved', 'issued', 'denied', 'closed']} />
+          {permit.status !== 'denied' && <WordOptions kind="permit_status" only={['withdrawn']} />}
         </select>
-        {permit.status === 'revoked' && (
-          <span id="permitdetailworkspace-status-hint" className="muted fine-print">The status of a revoked permit changes only by reinstating it.</span>
-        )}
+        <span id="permitdetailworkspace-status-hint" className="muted fine-print">
+          {permit.status === 'revoked' ? 'The status of a revoked permit changes only by reinstating it.' : 'Saving a new status emails the applicant.'}
+        </span>
       </div>
       <div className="field field-grow">
         <div className="field-label"><h2 className="plain-heading">Active Reviewers</h2></div>
         <div className="cluster-center">
           {outstandingTags.length > 0 ? outstandingTags.map((t) => (
-            <span key={t.id} className="badge review-tag">
+            <Tag key={t.id} tone="info">
               {t.label}
-            </span>
+            </Tag>
           )) : (
             <span className="muted">
               {permit.assigned_to || 'Unassigned'}
@@ -99,10 +95,7 @@ function FeeAndDates({ form, savedPayStatus, setReview }: { form: ReviewValues; 
         <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-payment-status">Payment Status</label>
           <select id="permitdetailworkspace-payment-status" name="payment_status" value={payStatus} onChange={setReview('payment_status')} aria-describedby="permitdetailworkspace-payment-status-hint">
-            <option value="unpaid">Unpaid</option>
-            {savedPayStatus === 'paid' && <option value="paid">Paid</option>}
-            <option value="waived">Waived</option>
-            {savedPayStatus === 'refunded' && <option value="refunded">Refunded</option>}
+            <WordOptions kind="payment_status" only={['unpaid', 'paid', 'waived', 'refunded'].filter((code) => code === savedPayStatus || code === 'unpaid' || code === 'waived')} />
           </select>
           <span id="permitdetailworkspace-payment-status-hint" className="muted fine-print">A permit shows as paid once payments under Fees &amp; Escrow cover the fee.</span>
         </div>
@@ -126,87 +119,6 @@ function FeeAndDates({ form, savedPayStatus, setReview }: { form: ReviewValues; 
   );
 }
 
-function ReadinessCheck({ issues, approving, overrideChecks, setOverrideChecks }: {
-  issues: string[]; approving: boolean; overrideChecks: boolean; setOverrideChecks: (override: boolean) => void;
-}) {
-  return (
-    <div role="alert" className="notice warning">
-      <strong>{approving ? 'Approval Readiness Check:' : 'Issuance Readiness Check:'}</strong>
-      <ul className="indented-list">
-        {issues.map((iss, idx) => <li key={idx}>{iss}</li>)}
-      </ul>
-      <label className="check-label">
-        <input type="checkbox" checked={overrideChecks} onChange={(e) => setOverrideChecks(e.target.checked)} />
-        <span>{approving ? 'Override readiness checks and approve anyway' : 'Override readiness & compliance checks and issue anyway'}</span>
-      </label>
-    </div>
-  );
-}
-
-/** Kept outside the warning above, which is announced again whenever its content changes. */
-function OverrideReason({ reason, setReason }: { reason: string; setReason: (reason: string) => void }) {
-  return (
-    <div className="field form-block">
-      <label htmlFor="permitdetailworkspace-override-reason">Reason for Override (required)</label>
-      <textarea
-        id="permitdetailworkspace-override-reason"
-        name="override_reason"
-        rows={2}
-        maxLength={2000}
-        aria-required="true"
-        aria-describedby="permitdetailworkspace-override-reason-hint"
-        value={reason}
-        onChange={(e) => setReason(e.target.value)}
-      />
-      <span id="permitdetailworkspace-override-reason-hint" className="muted fine-print">Staff can read this. Applicants cannot.</span>
-    </div>
-  );
-}
-
-function UnpaidBalanceWarning({ balanceCents, overrideUnpaidBalance, setOverrideUnpaidBalance }: {
-  balanceCents: number; overrideUnpaidBalance: boolean; setOverrideUnpaidBalance: (override: boolean) => void;
-}) {
-  return (
-    <div role="alert" className="notice warning">
-      <strong>Unpaid Balance Warning:</strong>{' '}
-      Balance due of {formatMoney(balanceCents / 100)} remains unpaid.
-      <div className="gap-above-sm">
-        <label className="check-label">
-          <input type="checkbox" checked={overrideUnpaidBalance} onChange={(e) => setOverrideUnpaidBalance(e.target.checked)} />
-          <span>Override unpaid balance and close permit anyway</span>
-        </label>
-      </div>
-    </div>
-  );
-}
-
-/** Whether staff agreed to close the permit with these inspections unfinished. Other issues need a new answer. */
-function useInspectionsOverride(permit: PermitDetail, status: string) {
-  const [agreedTo, setAgreedTo] = useState('');
-  const issues = (status === 'closed' && permit.status !== 'closed' && permit.closing_inspection_issues) || [];
-  const key = `${permit.id}:${issues.join(' ')}`;
-  const override = issues.length > 0 && agreedTo === key;
-  return { issues, override, waiting: issues.length > 0 && !override, setOverride: (agreed: boolean) => setAgreedTo(agreed ? key : '') };
-}
-
-function UnfinishedInspectionsWarning({ issues, override, setOverride }: {
-  issues: string[]; override: boolean; setOverride: (override: boolean) => void;
-}) {
-  if (!issues.length) return null;
-  return (
-    <div role="alert" className="notice warning">
-      <strong>Unfinished Inspections:</strong>
-      <ul className="indented-list">
-        {issues.map((issue) => <li key={issue}>{issue}</li>)}
-      </ul>
-      <label className="check-label">
-        <input type="checkbox" checked={override} onChange={(e) => setOverride(e.target.checked)} />
-        <span>Override inspections and close permit anyway</span>
-      </label>
-    </div>
-  );
-}
-
 /** Shown when a permit for work would close without a single visit. Some need none, so staff are told but not stopped. */
 function NeverInspectedNote({ permit, status, inspectionsEnabled = true }: { permit: PermitDetail; status: string; inspectionsEnabled?: boolean }) {
   if (status !== 'closed' || permit.status === 'closed' || !inspectionsEnabled) return null;
@@ -223,55 +135,24 @@ interface Review {
   setBusy: (busy: boolean) => void;
   onUpdated: (permit: PermitDetail) => void;
   showToast: ShowToast;
-  amountDue?: string | null;
-  contractorCheck?: ContractorCheck | null;
   inspectionsEnabled?: boolean;
   outstandingTags: Tags;
   setSendReviewOpen: (open: boolean) => void;
-  overrideChecks: boolean;
-  setOverrideChecks: (override: boolean) => void;
-  overrideUnpaidBalance: boolean;
-  setOverrideUnpaidBalance: (override: boolean) => void;
-  overrideReason: string;
-  setOverrideReason: (reason: string) => void;
 }
 
-const REASON_MISSING = 'Enter a reason for overriding the issuance checks.';
-
-/** Whether to ask why. The server's word counts too, in case this screen did not know what holds the permit. */
-function asksForReason({ permit, review, reviewError, contractorCheck, overrideChecks }: Review) {
-  const { status } = review.form;
-  if (!overrideChecks || !['approved', 'issued'].includes(status) || permit.status === status) return false;
-  return overrideNeedsReason(permit, status, contractorCheck) || errorFields(reviewError).some((f) => f.name === 'override_reason');
-}
-
-async function saveReview(props: Review, overrideInspections: boolean) {
-  const { permit, review, setReviewError, setBusy, onUpdated, showToast, overrideChecks, overrideUnpaidBalance, overrideReason } = props;
+/** The server asks before it goes past anything that holds the permit back (`holds.py`). */
+async function saveReview({ permit, review, setReviewError, setBusy, onUpdated, showToast }: Review) {
   setReviewError(null);
   const changed = review.changes();
   if (!Object.keys(changed).length) {
     showToast('No changes to save');
     return;
   }
-  const needsReason = asksForReason(props);
-  if (needsReason && !overrideReason.trim()) {
-    setReviewError({ message: REASON_MISSING, detail: [{ loc: ['body', 'override_reason'], msg: REASON_MISSING }] });
-    return;
-  }
   setBusy(true);
   try {
-    const updated = await api<PermitDetail>(`/api/permits/${permit.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({
-        ...changed,
-        ...(overrideChecks ? { override_compliance: true, override_gates: true } : {}),
-        ...(needsReason ? { override_reason: overrideReason.trim() } : {}),
-        ...(overrideUnpaidBalance ? { override_unpaid_balance: true } : {}),
-        ...(overrideInspections ? { override_inspections: true } : {}),
-      }),
-    });
+    const updated = await api<PermitDetail>(`/api/permits/${permit.id}`, { method: 'PATCH', body: JSON.stringify(changed), opened: review.opened() });
     review.markSaved();
-    showToast(`Updated ${permit.permit_number}`, 'ok');
+    showToast(withTold(`Updated ${permit.permit_number}`, updated), 'ok');
     onUpdated(updated);
   } catch (err) {
     setReviewError(err);
@@ -281,56 +162,24 @@ async function saveReview(props: Review, overrideInspections: boolean) {
 }
 
 export default function ReviewForm(props: Review) {
-  const {
-    permit, review, reviewError, busy, amountDue, contractorCheck, inspectionsEnabled, outstandingTags, setSendReviewOpen,
-    overrideChecks, setOverrideChecks, overrideUnpaidBalance, setOverrideUnpaidBalance, overrideReason, setOverrideReason,
-  } = props;
-  const { status, fee_amount: fee, payment_status: payStatus } = review.form;
+  const { permit, review, reviewError, busy, inspectionsEnabled, outstandingTags, setSendReviewOpen } = props;
+  const { status } = review.form;
   const setReview: SetReview = (key) => (e) => {
     const { value } = e.target;
     review.setForm((f) => ({ ...f, [key]: value }));
   };
-  const issuanceIssues = issuanceIssuesFor({
-    permit, status, fee, feeChanged: 'fee_amount' in review.changes(), payStatus, amountDue, contractorCheck,
-  });
-  // What a denied permit left unpaid is due again once it is closed instead.
-  const balanceCents = Number(permit.fee_summary?.balance_due_cents || 0) + Number(permit.fee_summary?.not_collected_cents || 0);
-  const unpaidClose = status === 'closed' && balanceCents > 0;
-  const inspections = useInspectionsOverride(permit, status);
-  const awaitingAsBuilt = status === 'closed' && permit.requires_as_built && permit.as_built_status !== 'approved';
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        saveReview(props, inspections.override);
+        saveReview(props);
       }}
     >
       <FormError error={reviewError} />
       <StatusAndReviewers permit={permit} status={status} setReview={setReview} outstandingTags={outstandingTags} setSendReviewOpen={setSendReviewOpen} />
       <FeeAndDates form={review.form} savedPayStatus={permit.payment_status} setReview={setReview} />
-      {issuanceIssues.length > 0 && (
-        <ReadinessCheck issues={issuanceIssues} approving={status === 'approved'} overrideChecks={overrideChecks} setOverrideChecks={setOverrideChecks} />
-      )}
-      {asksForReason(props) && <OverrideReason reason={overrideReason} setReason={setOverrideReason} />}
-      {unpaidClose && (
-        <UnpaidBalanceWarning balanceCents={balanceCents} overrideUnpaidBalance={overrideUnpaidBalance} setOverrideUnpaidBalance={setOverrideUnpaidBalance} />
-      )}
-      <UnfinishedInspectionsWarning {...inspections} />
       <NeverInspectedNote permit={permit} status={status} inspectionsEnabled={inspectionsEnabled} />
-      <BusyButton
-        type="submit"
-        className="btn primary"
-        title={awaitingAsBuilt ? 'Waiting on approved As-Built drawing.' : undefined}
-        busy={
-          busy
-          || (issuanceIssues.length > 0 && !overrideChecks)
-          || (unpaidClose && !overrideUnpaidBalance)
-          || inspections.waiting
-          || awaitingAsBuilt
-        }
-      >
-        Save Review
-      </BusyButton>
+      <BusyButton type="submit" className="btn primary" busy={busy}>Save Review</BusyButton>
     </form>
   );
 }

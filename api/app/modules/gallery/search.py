@@ -14,14 +14,13 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Public photo albums in the public search, found by their own words or by their photos'."""
-from ...civic_time import CITY_TODAY_SQL
 from ...rows import Conn
 from ...search_words import each_word
+from .records import PHOTO_ON_SHOW
 
 
-def search(conn: Conn, like: str) -> list[dict]:
+def search(conn: Conn, words: str) -> list[dict]:
     """Where every word typed is in the album's title or description, or in one showing photo's title or caption."""
-    words = each_word(like)
     return [
         {
             "module_id": "gallery",
@@ -35,10 +34,10 @@ def search(conn: Conn, like: str) -> list[dict]:
         for r in conn.execute(
             "SELECT a.id, a.slug, a.title, a.description FROM photo_albums a "
             "WHERE a.is_public = TRUE AND (concat_ws(' ', a.title, a.description) ILIKE ALL(%s) OR EXISTS ("
-            "  SELECT 1 FROM photo_items p WHERE p.album_id = a.id AND p.is_published = TRUE AND p.publish_at <= now() "
-            f"  AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL}) "
+            "  SELECT 1 FROM photo_items p WHERE p.album_id = a.id "
+            f"  AND {PHOTO_ON_SHOW} "
             "  AND concat_ws(' ', p.title, p.caption) ILIKE ALL(%s))) "
             "ORDER BY a.sort_order ASC, a.id DESC LIMIT 6",
-            (words, words),
+            (each_word(words), each_word(words)),
         ).fetchall()
     ]

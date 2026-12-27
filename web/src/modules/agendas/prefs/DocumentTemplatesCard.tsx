@@ -15,8 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { changedFields } from '../../../core/formFields.js';
 import React, { useCallback, useState } from 'react';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
+import Field from '../../../core/Field.jsx';
+import Tag from '../../../core/Tag.jsx';
+import { useSubmit } from '../../../core/useSubmit.js';
+import BusyButton from '../../../core/BusyButton.jsx';
 import { api } from '../../../core/api.js';
 import LoadError from '../../../core/LoadError.jsx';
 import { announce } from '../../../core/announce.js';
@@ -26,9 +30,15 @@ import { holdFocus } from '../../../core/holdFocus.js';
 import { useLoad } from '../../../core/useLoad.js';
 import type { DocumentTemplate } from '../types.js';
 import { useSpokenMessage } from '../../../core/useSpokenMessage.js';
+import { inWords } from '../../../core/words.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 /** A template as the edit form holds it: the kind is whatever the list of choices answers. */
-type TemplateDraft = Omit<DocumentTemplate, 'doc_kind'> & { doc_kind: string };
+type TemplateDraft = Omit<DocumentTemplate, 'doc_kind'> & { doc_kind: string; original: DocumentTemplate };
+
+const templatePayload = ({ name, doc_kind, description, body_template }: Omit<TemplateDraft, 'original'>) => ({
+  name, doc_kind, description, body_template,
+});
 
 export default function DocumentTemplatesCard() {
   const [docTemplates, setDocTemplates] = useState<DocumentTemplate[]>([]);
@@ -47,6 +57,41 @@ export default function DocumentTemplatesCard() {
   }, []);
   const { loading, loadError: loadErr, reload: load } = useLoad(fetchTemplates, 'The templates could not be loaded.');
 
+  const [saving, saveTemplate] = useSubmit(async () => {
+    if (!editing) return;
+    setErr('');
+    setMsg('');
+    try {
+      const opened = editing.original;
+      await api(`/api/agendas/doc-templates/${editing.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(changedFields(templatePayload(editing), templatePayload(opened))),
+        opened,
+      });
+      setEditing(null);
+      setMsg(`Saved "${editing.name}".`);
+      await load();
+    } catch (error) {
+      // What a failed request or upload throws is an Error.
+      setErr(error as Error);
+    }
+  });
+  const [creating, createTemplate] = useSubmit(async () => {
+    setCreateErr(null);
+    setMsg('');
+    try {
+      await api('/api/agendas/doc-templates', {
+        method: 'POST',
+        body: JSON.stringify({ name: newName.trim(), doc_kind: newKind, body_template: newBody }),
+      });
+      setNewName('');
+      setNewBody('');
+      setMsg('Created document template.');
+      await load();
+    } catch (error) {
+      setCreateErr(error as Error);
+    }
+  });
   return (
     <div className="card">
       <h2>Document Templates (Resolutions &amp; Ordinances)</h2>
@@ -62,51 +107,25 @@ export default function DocumentTemplatesCard() {
             <div key={t.id} className="surface box-pad">
               {editing?.id === t.id ? (
                 <form
-                  onSubmit={async (e) => {
-                    e.preventDefault();
-                    setErr('');
-                    setMsg('');
-                    try {
-                      await api(`/api/agendas/doc-templates/${t.id}`, {
-                        method: 'PATCH',
-                        body: JSON.stringify({
-                          name: editing.name,
-                          doc_kind: editing.doc_kind,
-                          description: editing.description,
-                          body_template: editing.body_template,
-                        }),
-                      });
-                      setEditing(null);
-                      setMsg(`Saved "${editing.name}".`);
-                      await load();
-                    } catch (error) {
-                      // What a failed request or upload throws is an Error.
-                      setErr(error as Error);
-                    }
-                  }}
+                  onSubmit={saveTemplate}
                 >
                   <h3 ref={editHeadingRef} tabIndex={-1} className="block-title">Edit {t.name}</h3>
                   <div className="row gap-below">
-                    <div className="field field-main">
-                      <label htmlFor="agendaprefspage-name">Name (required)</label>
-                      <input id="agendaprefspage-name" required value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
-                    </div>
+                    <Field label="Name" className="field-main" required>
+                      <input id="agendaprefspage-name" value={editing.name} onChange={(e) => setEditing({ ...editing, name: e.target.value })} />
+                    </Field>
                     <div className="field field-sm">
                       <label htmlFor="agendaprefspage-kind">Kind</label>
                       <select id="agendaprefspage-kind" value={editing.doc_kind} onChange={(e) => setEditing({ ...editing, doc_kind: e.target.value })}>
-                        <option value="resolution">resolution</option>
-                        <option value="ordinance">ordinance</option>
-                        <option value="proclamation">proclamation</option>
-                        <option value="memo">memo</option>
+                        <WordOptions kind="agenda_document" />
                       </select>
                     </div>
                   </div>
-                  <div className="field gap-below">
-                    <label htmlFor="agendaprefspage-template-body">Template Body (required)</label>
-                    <textarea id="agendaprefspage-template-body" rows={6} required value={editing.body_template} onChange={(e) => setEditing({ ...editing, body_template: e.target.value })} />
-                  </div>
+                  <Field label="Template Body" className="gap-below" required>
+                    <textarea id="agendaprefspage-template-body" rows={6} value={editing.body_template} onChange={(e) => setEditing({ ...editing, body_template: e.target.value })} />
+                  </Field>
                   <div className="actions">
-                    <button type="submit" className="btn sm primary">Save Template</button>
+                    <BusyButton type="submit" className="btn sm primary" busy={saving}>{saving ? 'Saving…' : 'Save Template'}</BusyButton>
                     <button type="button" className="btn sm" onClick={() => setEditing(null)}>Cancel</button>
                   </div>
                   <FormError error={err} fields={{ name: 'agendaprefspage-name', doc_kind: 'agendaprefspage-kind', body_template: 'agendaprefspage-template-body' }} />
@@ -114,11 +133,11 @@ export default function DocumentTemplatesCard() {
               ) : (
                 <div className="between align-top">
                   <div>
-                    <strong>{t.name}</strong> <span className="badge">{t.doc_kind}</span>
+                    <strong>{t.name}</strong> <Tag>{inWords('agenda_document', t.doc_kind)}</Tag>
                     {t.description && <div className="muted subtitle">{t.description}</div>}
                   </div>
                   <div className="actions">
-                    <button type="button" className="btn sm" aria-label={`Edit ${t.name}`} data-focus-key={`doctpl-edit-${t.id}`} onClick={() => setEditing({ ...t })}>Edit</button>
+                    <button type="button" className="btn sm" aria-label={`Edit ${t.name}`} data-focus-key={`doctpl-edit-${t.id}`} onClick={() => setEditing({ ...t, original: t })}>Edit</button>
                     {!t.is_system && (
                       <button
                         type="button"
@@ -127,7 +146,6 @@ export default function DocumentTemplatesCard() {
                         data-focus-group="doc-template"
                         onClick={async (e) => {
                           const restore = holdFocus(e.currentTarget);
-                          if (!(await confirmAction(`Delete document template "${t.name}"?`))) return;
                           await api(`/api/agendas/doc-templates/${t.id}`, { method: 'DELETE' });
                           await load();
                           announce(`Deleted template ${t.name}`);
@@ -149,44 +167,23 @@ export default function DocumentTemplatesCard() {
         <summary className="strong">+ Create New Document Template</summary>
         <form
           className="gap-above-sm"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setCreateErr(null);
-            setMsg('');
-            try {
-              await api('/api/agendas/doc-templates', {
-                method: 'POST',
-                body: JSON.stringify({ name: newName.trim(), doc_kind: newKind, body_template: newBody }),
-              });
-              setNewName('');
-              setNewBody('');
-              setMsg('Created document template.');
-              await load();
-            } catch (error) {
-              setCreateErr(error as Error);
-            }
-          }}
+          onSubmit={createTemplate}
         >
           <div className="row gap-below">
-            <div className="field field-main">
-              <label htmlFor="agendaprefspage-template-name">Template Name (required)</label>
-              <input id="agendaprefspage-template-name" required placeholder="e.g. Budget Amendment Resolution" value={newName} onChange={(e) => setNewName(e.target.value)} />
-            </div>
+            <Field label="Template Name" className="field-main" required>
+              <input id="agendaprefspage-template-name" placeholder="e.g. Budget Amendment Resolution" value={newName} onChange={(e) => setNewName(e.target.value)} />
+            </Field>
             <div className="field field-sm">
               <label htmlFor="agendaprefspage-kind-2">Kind</label>
               <select id="agendaprefspage-kind-2" value={newKind} onChange={(e) => setNewKind(e.target.value)}>
-                <option value="resolution">resolution</option>
-                <option value="ordinance">ordinance</option>
-                <option value="proclamation">proclamation</option>
-                <option value="memo">memo</option>
+                <WordOptions kind="agenda_document" />
               </select>
             </div>
           </div>
-          <div className="field gap-below">
-            <label htmlFor="agendaprefspage-template-body-2">Template Body (required)</label>
-            <textarea id="agendaprefspage-template-body-2" rows={5} required placeholder="WHEREAS, ..." value={newBody} onChange={(e) => setNewBody(e.target.value)} />
-          </div>
-          <button type="submit" className="btn sm primary">Create Template</button>
+          <Field label="Template Body" className="gap-below" required>
+            <textarea id="agendaprefspage-template-body-2" rows={5} placeholder="WHEREAS, ..." value={newBody} onChange={(e) => setNewBody(e.target.value)} />
+          </Field>
+          <BusyButton type="submit" className="btn sm primary" busy={creating}>{creating ? 'Creating…' : 'Create Template'}</BusyButton>
           <FormError error={createErr} fields={{ name: 'agendaprefspage-template-name', doc_kind: 'agendaprefspage-kind-2', body_template: 'agendaprefspage-template-body-2' }} />
         </form>
       </details>

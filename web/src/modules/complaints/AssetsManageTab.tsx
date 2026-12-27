@@ -18,7 +18,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import { useFeature } from '../../core/features.js';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { editedFields } from '../../core/recordForm.js';
@@ -30,6 +29,7 @@ import AssetFormPanel from './AssetFormPanel.jsx';
 import AssetInventory from './AssetInventory.jsx';
 import type { FormEvent } from 'react';
 import type { Asset, AssetSummaryData, Thrown } from './types.js';
+import { counted } from '../../core/words.js';
 
 const EMPTY_ASSET = {
   asset_tag: '',
@@ -109,6 +109,7 @@ export default function AssetsManageTab({ canDelete }: { canDelete: boolean }) {
         await api(`/api/complaints/assets/${editingId}`, {
           method: 'PATCH',
           body: JSON.stringify(payload),
+          opened: baseForm,
         });
         showToast('Asset updated', 'ok');
       } else {
@@ -141,7 +142,6 @@ export default function AssetsManageTab({ canDelete }: { canDelete: boolean }) {
 
   async function deleteAsset(a: Asset) {
     const restore = holdFocus();
-    if (!(await confirmAction(`Delete asset ${a.asset_tag} (${a.name})?`))) return;
     try {
       await api(`/api/complaints/assets/${a.id}`, { method: 'DELETE' });
       showToast('Asset deleted', 'ok');
@@ -159,7 +159,7 @@ export default function AssetsManageTab({ canDelete }: { canDelete: boolean }) {
         method: 'POST',
         body: JSON.stringify({}),
       });
-      showToast(`Generated ${res.created_count || 0} preventive maintenance work order(s)`, 'ok');
+      showToast(`Generated ${counted(res.created_count || 0, 'preventive maintenance work order')}`, 'ok');
       await loadAssets();
     } catch (err) {
       showToast((err as Thrown).message || 'Failed to generate PM work orders', 'error');

@@ -16,12 +16,14 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import WebVersionEditor from './WebVersionEditor.jsx';
 import PreviewHeader from './PreviewHeader.jsx';
 import PreviewPanes from './PreviewPanes.jsx';
+import { isEdited } from './previewContent.js';
 import SignOff from './SignOff.jsx';
 import type { Gap, PreviewProps } from './types.js';
 
@@ -61,7 +63,7 @@ function PreviewNotices({ htmlPreview, companion, previewTarget, riskTokens }: P
         <div className="box-warn box-pad gap-below small-text">
           <strong>Verify risky values (amounts/dates):</strong>{' '}
           {riskTokens.map((tok, i) => (
-            <code key={i} className="badge warn gap-right">{tok}</code>
+            <Tag key={i} tone="warn" className="gap-right"><code>{tok}</code></Tag>
           ))}
         </div>
       )}
@@ -96,14 +98,15 @@ function VersionNotes({ htmlPreview, companion, previewTarget }: PreviewProps) {
 }
 
 export default function PreviewDialog(props: PreviewProps) {
-  const { htmlPreview, setHtmlPreview, previewTarget, companion, splitView, leaveEditor, saveError } = props;
+  const { htmlPreview, setHtmlPreview, previewTarget, companion, splitView, saveError } = props;
   const signable = previewTarget && htmlPreview.saved && companion && !['approved', 'stale'].includes(companion.status)
     && !companion.is_unedited_conversion;
   return (
     <ModalDialog
       className="modal-backdrop"
       ariaLabelledBy="pdf-html-preview-title"
-      onClose={() => leaveEditor(null)}
+      onClose={() => setHtmlPreview(null)}
+      unsaved={isEdited(htmlPreview)}
     >
       <div className="modal-card lg" style={{ maxWidth: splitView ? 'min(1120px, calc(100vw - 1.5rem))' : 'min(780px, calc(100vw - 1.5rem))', maxHeight: 'calc(100vh - 2rem)', overflowY: 'auto' }}>
         {/* The title stays here so the dialog and the id that names it are in one file. */}

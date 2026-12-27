@@ -30,6 +30,7 @@ export function usePolicySettings({ setWarnings, showToast }: { setWarnings: (wa
   const [slaDays, setSlaDays] = useState(5);
   const [settingsBusy, setSettingsBusy] = useState(false);
   const [settings, setSettings] = useState<Partial<PolicySettings>>({});
+  const [opened, setOpened] = useState<PolicySettings | null>(null);
   const [saveError, setSaveError] = useState<unknown>(null);
 
   const loadSettings = useCallback(async () => {
@@ -38,6 +39,7 @@ export function usePolicySettings({ setWarnings, showToast }: { setWarnings: (wa
       setPolicy(res.publish_policy || 'strict');
       setSlaDays(Number(res.remediation_sla_days || 5));
       setSettings(res);
+      setOpened(res);
       setWarnings(res.warnings || []);
       setSettingsErr('');
     } catch (err) {
@@ -62,7 +64,9 @@ export function usePolicySettings({ setWarnings, showToast }: { setWarnings: (wa
           remediation_sla_days: Number(slaDays || 5),
           ...extra,
         }),
+        opened,
       });
+      setOpened(res);
       setWarnings(res?.warnings || []);
       showToast('Saved PDF accessibility policy settings', 'ok');
     } catch (err) {

@@ -45,6 +45,8 @@ import useRouteHeading from './public/home/useRouteHeading.js';
 import type { HomeData } from './public/home/useHomeData.js';
 import type { HomeContentProps } from './public/home/PublicTabContent.jsx';
 import type { AuthModalState, OpenAuth, PublicBranding, PublicFeatures, PublicUser, SelectTab } from './public/types.js';
+import { hasPermission } from './core/roles.js';
+import { guardNavigation, useUnsavedWarning } from './core/unsavedChanges.js';
 
 // Before anything reads the address.
 const emailed = takeEmailedCode();
@@ -149,10 +151,10 @@ function FloatingTools({ activeTab, enabledModules, publicFeatures }: {
     ));
 }
 
-function HomeContent(props: Omit<HomeContentProps, 'enabledModules'> & { enabledModules: string[] | null }) {
-  const { enabledModules, visibleTabs, catalogState, notFound, selectTab, setSearchOpen, activeTab } = props;
+function HomeContent(props: Omit<HomeContentProps, 'enabledModules'> & { enabledModules: string[] | null; reloadCatalog: () => void }) {
+  const { enabledModules, visibleTabs, catalogState, reloadCatalog, notFound, selectTab, setSearchOpen, activeTab } = props;
   if (enabledModules === null) return <CatalogLoading />;
-  if (visibleTabs.length === 0) return <CatalogEmpty catalogState={catalogState} />;
+  if (visibleTabs.length === 0) return <CatalogEmpty catalogState={catalogState} onRetry={reloadCatalog} />;
   if (notFound) return <PageNotFound selectTab={selectTab} setSearchOpen={setSearchOpen} />;
   const shown = { ...props, enabledModules };
   if (activeTab === 'overview') return <HomeOverview {...shown} />;
@@ -165,13 +167,13 @@ function useSiteNavigation({ enabledModules, publicFeatures, hiddenCards, catalo
 
   function selectTab(tabId: string, slug = '') {
     if (tabId !== 'overview' && !isPublicTabAllowed(tabId, enabledModules, publicFeatures)) return;
-    setNotFound(false);
-    setActiveTab(tabId);
-    setActiveItemSlug(slug || '');
     const targetPath = publicPath(tabId, slug);
-    if (location.pathname !== targetPath || location.hash) {
-      pushUrl(targetPath);
-    }
+    guardNavigation(() => {
+      setNotFound(false);
+      setActiveTab(tabId);
+      setActiveItemSlug(slug || '');
+      if (location.pathname !== targetPath || location.hash) pushUrl(targetPath);
+    }, { to: targetPath });
   }
 
   return { tabAllowed, selectTab };
@@ -233,6 +235,7 @@ function HomeHeader({ branding, activeTab, me, setMe, searchOpen, setSearchOpen,
 }
 
 function PublicHomePage() {
+  useUnsavedWarning();
   const params = useMemo(() => new URLSearchParams(location.search), []);
   const lang = 'en';
   const t = useCallback((key: string) => (PUBLIC_I18N[lang]?.[key]) || key, [lang]);
@@ -264,9 +267,7 @@ function PublicHomePage() {
 
   const serviceCategory = pickedCategory ?? 'all';
 
-  const canEditHomeText = Boolean(
-    me && Array.isArray(me.permissions) && ['*', 'settings.manage', 'pages.manage', 'blog.manage'].some((p) => me.permissions?.includes(p))
-  );
+  const canEditHomeText = hasPermission(me, ['settings.manage', 'pages.manage', 'blog.manage']);
 
   function openAuth(nextUrl = '/app', register = false, reason = '') {
     setAuthModal({ open: true, register, nextUrl, reason });
@@ -334,15 +335,16 @@ function PublicHomePage() {
         </div>
       </main>
 
-      <AuthModal
-        open={authModal.open}
-        initialRegister={authModal.register}
-        initialResetToken={authModal.resetToken}
-        nextUrl={authModal.nextUrl}
-        reason={authModal.reason}
-        demoMode={Boolean(branding.demo_mode)}
-        onClose={() => setAuthModal((prev) => ({ ...prev, open: false, resetToken: '' }))}
-      />
+      {authModal.open && (
+        <AuthModal
+          initialRegister={authModal.register}
+          initialResetToken={authModal.resetToken}
+          nextUrl={authModal.nextUrl}
+          reason={authModal.reason}
+          demoMode={Boolean(branding.demo_mode)}
+          onClose={() => setAuthModal((prev) => ({ ...prev, open: false, resetToken: '' }))}
+        />
+      )}
       {editor.homeEditOpen && <HomeTextDialog editor={editor} branding={branding} />}
       <FloatingTools activeTab={activeTab} enabledModules={enabledModules} publicFeatures={publicFeatures} />
       <PublicFooter branding={branding} onSelectTab={selectTab} isTabAllowed={tabAllowed} features={switches} signedIn={Boolean(me)} />

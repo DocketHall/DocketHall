@@ -21,6 +21,7 @@ from datetime import date, datetime
 from ...dates import saved_date
 from ...module_parts import DeadlineRule, OpenCase
 from ...rows import Conn
+from .links import request_link
 
 
 def _open_requests(conn: Conn, last_day: Callable[[datetime], date]) -> list[OpenCase]:
@@ -40,6 +41,7 @@ def _open_requests(conn: Conn, last_day: Callable[[datetime], date]) -> list[Ope
             status=r["status"],
             due=saved_date(r["due_date"]) or last_day(r["created_at"]),
             assigned_to=r["assigned_to"],
+            status_kind="records_request_status",
         )
         for r in rows
     ]
@@ -51,7 +53,7 @@ DEADLINE = DeadlineRule(
     target_days=10,
     warning_days=3,
     permission="records.manage",
-    link_hash="#records-repo/foia",
+    link_to=request_link,
     open_cases=_open_requests,
     feature="foia_requests",
 )

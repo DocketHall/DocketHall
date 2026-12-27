@@ -19,6 +19,7 @@
 import pytest
 
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 URL = "/api/permits/compliance-programs"
 
@@ -32,11 +33,10 @@ def listed(admin):
 
 
 @pytest.mark.parametrize(("over", "detail"), [
-    ({"property_address": "   "}, "Property address is required"),
     ({"status": "paused"}, "Invalid status"),
     ({"last_result": "great"}, "Invalid inspection result"),
 ])
-def test_a_program_with_a_missing_address_or_unknown_word_is_refused(admin_client, over, detail):
+def test_a_program_with_an_unknown_word_is_refused(admin_client, over, detail):
     res = admin_client.post(URL, json={"property_address": "1 Elm St", **over})
     assert (res.status_code, res.json()["detail"]) == (400, detail)
     assert listed(admin_client) == {}
@@ -77,7 +77,7 @@ def test_an_edit_changes_one_program_and_keeps_the_dates_it_does_not_send(admin_
 def test_leave_to_print_a_certificate_covers_one_program(admin_client):
     allowed = add(admin_client, last_result="failed")["id"]
     other = add(admin_client, last_result="failed")["id"]
-    ok(admin_client.post(f"{URL}/{allowed}/certificate", json={"reason": "Repairs are booked"}))
+    ok(agree(admin_client, "POST", f"{URL}/{allowed}/certificate", reason="Repairs are booked"))
     assert admin_client.get(f"{URL}/{other}/certificate").status_code == 400
     assert sql("SELECT certificate_number, certificate_override_at FROM recurring_compliance_programs WHERE id = %s",
                other) == ("", None)

@@ -19,7 +19,6 @@ import { useState } from 'react';
 import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
-import { guardNavigation, useUnsavedChanges } from '../../core/unsavedChanges.js';
 import { CUSTOM } from './constants.js';
 import type { DirectoryUser, Position } from './types.js';
 
@@ -38,12 +37,8 @@ export function useGrants({ positions, loadUsers }: { positions: Position[]; loa
   const savedPerms = Array.isArray(grantsUser?.permissions) ? grantsUser.permissions : [];
   // Boolean(grantsUser) is checked first.
   const edited = Boolean(grantsUser) && (grantsRole !== (grantsUser as DirectoryUser).role || !samePermissions(grantsDraft, savedPerms));
-  useUnsavedChanges(edited, { discard: () => setGrantsUser(null) });
 
-  // The address keeps a half-filled Add User form out of the question.
-  const closeGrants = () => {
-    if (!savingGrants) guardNavigation(() => setGrantsUser(null), { to: '/app/users' });
-  };
+  const closeGrants = () => setGrantsUser(null);
 
   const openGrantsModal = (u: DirectoryUser) => {
     setGrantsError(null);
@@ -89,7 +84,7 @@ export function useGrants({ positions, loadUsers }: { positions: Position[]; loa
       });
       setGrantsUser(null);
       await loadUsers();
-      showToast('Access updated.', 'success');
+      showToast('Access updated.', 'ok');
     } catch (error) {
       setGrantsError(error);
     } finally {
@@ -98,7 +93,7 @@ export function useGrants({ positions, loadUsers }: { positions: Position[]; loa
   };
 
   return {
-    grantsUser, closeGrants, grantsRole, grantsPosition, setGrantsPosition, grantsDraft,
+    grantsUser, closeGrants, edited, grantsRole, grantsPosition, setGrantsPosition, grantsDraft,
     setGrantsDraft, savingGrants, grantsError, openGrantsModal, chooseGrantsPosition,
     toggleDraftPerm, handleSaveGrants,
   };

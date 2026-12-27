@@ -47,7 +47,7 @@ describe('ActionItemsPage', () => {
             {
               key: 'agenda:2:proposed',
               category: 'agendas',
-              severity: 'normal',
+              severity: 'standard',
               badge: 'Agenda Proposal',
               title: 'Park Trail Grant Resolution',
               detail: 'Proposed by @council1',
@@ -81,7 +81,7 @@ describe('ActionItemsPage', () => {
     expect(onNavigate).toHaveBeenCalledWith('#permits-review/1');
 
     // Reset filter and resolve one item
-    fireEvent.click(screen.getByRole('button', { name: 'All Severities' }));
+    fireEvent.click(screen.getByRole('button', { name: 'All Severities (2)' }));
     expect(screen.getByText('Park Trail Grant Resolution')).toBeInTheDocument();
 
     const resolveButtons = screen.getAllByRole('button', { name: /^Resolve (?!All)/ });
@@ -103,7 +103,7 @@ describe('ActionItemsPage focus', () => {
   });
 
   it('puts the focus in the search box when the filters are cleared', async () => {
-    mockApi.mockResolvedValue({ items: [{ key: 'a:1', category: 'agendas', severity: 'normal', badge: 'Agenda', title: 'Trail grant', route: '#x' }], count: 1 });
+    mockApi.mockResolvedValue({ items: [{ key: 'a:1', category: 'agendas', severity: 'standard', badge: 'Agenda', title: 'Trail grant', route: '#x' }], count: 1 });
     render(<ToastProvider><ActionItemsPage me={{ id: 1 }} /></ToastProvider>);
     const search = await screen.findByRole('searchbox');
     fireEvent.change(search, { target: { value: 'zzz' } });
@@ -130,8 +130,8 @@ describe('ActionItemsPage Resolve All', () => {
     mockApi.mockReset();
   });
 
-  it('is a plain button after the items, and asks first', async () => {
-    const items = [{ key: 'a:1', category: 'agendas', severity: 'normal', badge: 'Agenda', title: 'Trail grant', route: '#x' }];
+  it('is a plain button after the items', async () => {
+    const items = [{ key: 'a:1', category: 'agendas', severity: 'standard', badge: 'Agenda', title: 'Trail grant', route: '#x' }];
     mockApi.mockImplementation((path) => Promise.resolve(path === '/api/notifications/pending' ? { items } : {}));
     render(<ToastProvider><ActionItemsPage me={{ id: 1, username: 'clerk' }} /></ToastProvider>);
 
@@ -139,10 +139,5 @@ describe('ActionItemsPage Resolve All', () => {
     const resolveAll = screen.getByRole('button', { name: 'Resolve All' });
     expect(resolveAll).not.toHaveClass('primary');
     expect(item.compareDocumentPosition(resolveAll)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    fireEvent.click(resolveAll);
-    // ToastProvider mounts the dialog that asks.
-    const dialog = await screen.findByRole('dialog', { name: 'Mark 1 action item(s) shown here as resolved?' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(mockApi).not.toHaveBeenCalledWith('/api/notifications/resolve-all', expect.anything());
   });
 });

@@ -19,6 +19,7 @@
 
 import type { ActiveNavMeta, Features, ModuleMenuData, Navigate, NavItem, OpenSubmenus, Setter } from '../componentTypes.js';
 import { ADVANCED_SECTIONS } from './constants.js';
+import { hasEveryWord } from '../searchWords.js';
 
 export interface ModuleMenuProps {
   mod: ModuleMenuData;
@@ -67,10 +68,7 @@ export function shownItems(mod: ModuleMenuData, { menuFilter, effectiveNavView, 
     ? mod.items.filter(it => !advanced.has(it.section) || it.section === activeNavMeta?.section)
     : mod.items;
   if (modeItems.length === 0) return null;
-  const modMatches = !q || mod.name.toLowerCase().includes(q);
-  const visibleItems = q
-    ? (modMatches ? modeItems : modeItems.filter(it => it.label.toLowerCase().includes(q)))
-    : modeItems;
+  const visibleItems = modeItems.filter(it => hasEveryWord(q, mod.name, it.label));
   if (visibleItems.length === 0) return null;
   return { q, modeItems, visibleItems };
 }
@@ -108,13 +106,8 @@ export function adminGroups({ isAdmin, canManageSettings, canCheckPdfs, canVerif
 
 /** The entries of one administration group that pass the Simple/Full setting and the menu filter. */
 export function shownAdminItems(grp: AdminGroupData, { menuFilter, uiMode, activeSection }: Pick<AdminMenuProps, 'menuFilter' | 'uiMode' | 'activeSection'>) {
-  const q = menuFilter.trim().toLowerCase();
-  const modeItems = (uiMode === 'simple' && !q)
+  const modeItems = (uiMode === 'simple' && !menuFilter.trim())
     ? grp.items.filter(it => !ADVANCED_SECTIONS.has(it.section) || it.section === activeSection)
     : grp.items;
-  let visibleItems = modeItems;
-  if (q && !(grp.label.toLowerCase().includes(q) || 'administration'.includes(q))) {
-    visibleItems = modeItems.filter(it => it.label.toLowerCase().includes(q));
-  }
-  return visibleItems;
+  return modeItems.filter(it => hasEveryWord(menuFilter, 'administration', grp.label, it.label));
 }

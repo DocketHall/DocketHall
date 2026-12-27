@@ -16,24 +16,33 @@
 """Facility reservations once they are made: looking one up, and what staff do with them."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 
+from ...told import was_told, who_is_told
+from ...ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today, is_federal_holiday
+from ...dates import in_words
 from ...db import pool
 from ...field_errors import field_error
-from ...payment_receipts import email_payment_receipt
+from ...lookup_guard import NumberGuard
+from ...payment_receipts import ask_to_settle, email_payment_receipt
 from ...money import parse_fee_cents, require_fee
-from ...rows import Conn, Cursor, Row, require_row
+from ...notification_items import ActionItem, Bell
+from ...rows import Conn, Row, require_row
 from ...writes import NOW
 from . import queries
 from .city_use import gathering_during, hours_overlap, unplaced_meetings, when_text
 from .models import ReservationPatch
 from .reservation_mail import tell_new_status
 from .reservation_rules import find_reservation_conflict
+from ...words import in_sentence
+
+_NUMBERS = NumberGuard("reservations", r"RES-[0-9]{4}-[0-9]{4,}-[0-9A-F]{8}")
 
 
 def reservation_dict(r: Row) -> dict:
@@ -59,16 +68,20 @@ def reservation_dict(r: Row) -> dict:
         "created_at": r["created_at"].isoformat() if r["created_at"] else None,
         "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
         "contact_verified": bool(r["contact_verified"]),
+        "approved_before_end": r["approved_before_end"],
     }
 
 
-def look_up(typed: str) -> dict:
-    """A reservation by its number, without names, contacts or notes."""
-    number = typed.strip().upper()
-    if not number:
-        raise HTTPException(status_code=400, detail="Reservation number is required")
+def _read(number: str) -> Row | None:
     with pool.connection() as conn:
-        row = queries.reservation_by_number(conn, number)
+        return queries.reservation_by_number(conn, number)
+
+
+def look_up(typed: str, request: Request) -> dict:
+    """A reservation by its number, without names, contacts or notes."""
+    if not typed.strip():
+        raise HTTPException(status_code=400, detail="Reservation number is required")
+    row = _NUMBERS.find(typed, request, _read)
     if not row:
         raise HTTPException(status_code=404, detail="Reservation not found")
     return {
@@ -103,11 +116,8 @@ def _warnings(conn: Conn, row: Row, today: date) -> dict:
 
 
 def other_requests(conn: Conn, row: Row, today: date) -> str:
-    """For staff: who else waits for this time, so they choose between them. Nothing once this one is approved or declined.
-
-    A cancelled one counts, because restoring it approves it.
-    """
-    if row["status"] not in ("unconfirmed", "pending", "cancelled") or row["event_date"] < today:
+    """For staff: who else waits for this time, so they choose between them. Nothing once this one is decided."""
+    if row["status"] not in ("unconfirmed", "pending") or row["event_date"] < today:
         return ""
     names = [
         f"{other['reservation_number']} (sent {'earlier' if other['id'] < row['id'] else 'later'})"
@@ -121,20 +131,25 @@ def other_requests(conn: Conn, row: Row, today: date) -> str:
     return f"{', '.join(names[:-1])} and {names[-1]} also ask for this time."
 
 
+def is_open(row: Row | dict, today: date) -> bool:
+    """Whether somebody still counts on it: it was neither declined nor cancelled, and its day has not passed."""
+    return row["status"] in ("unconfirmed", "pending", "approved") and row["event_date"] >= today
+
+
 def _holiday_note(row: Row, today: date) -> str:
     """Staff may still approve: a city may well rent on a holiday, though its offices are closed."""
     day = row["event_date"]
-    if row["status"] not in ("unconfirmed", "pending", "approved") or day < today or not is_federal_holiday(day):
+    if not is_open(row, today) or not is_federal_holiday(day):
         return ""
     return "That day is a federal holiday, when city offices may be closed."
 
 
-def _city_overlap(conn: Conn, row: Row, today: date) -> str:
+def _city_overlap(conn: Conn, row: Row | dict, today: date) -> str:
     """For staff: the meeting or event that a request or booking still to come collides with, as when it was added later.
 
     A meeting with no place set may be in this facility, so it is named for every request that day.
     """
-    if row["status"] not in ("unconfirmed", "pending", "approved") or row["event_date"] < today:
+    if not is_open(row, today):
         return ""
     name = queries.facility_name(conn, row["facility_id"])
     gathering = gathering_during(conn, name, row["event_date"], row["rental_mode"], row["start_time"], row["end_time"])
@@ -162,56 +177,104 @@ def _lock(conn: Conn, reservation_id: int, *, with_facility: bool) -> Row:
     return row
 
 
-# What staff may change each status to. A declined request goes back to pending first, so that it is looked at again.
+# What staff may change each status to.
 _NEXT_STATUSES = {
-    "unconfirmed": ("pending", "approved", "declined", "cancelled"),
+    "unconfirmed": ("approved", "declined", "cancelled"),
     "pending": ("approved", "declined", "cancelled"),
     "approved": ("cancelled",),
-    "declined": ("pending",),
-    "cancelled": ("approved",),
+    "declined": ("restored",),
+    "cancelled": ("restored",),
 }
 
 
-def _require_sensible_move(before: str, after: str) -> None:
-    if after == before or after in _NEXT_STATUSES[before]:
-        return
-    if before == "declined":
-        raise HTTPException(status_code=409, detail="This request was declined. Reopen it before you change its status.")
-    went_to = "sent back for review" if after == "pending" else after
-    raise HTTPException(status_code=409, detail=f"This reservation is {before}, so it cannot be {went_to}.")
+def _next_status(row: Row, chosen: str) -> str:
+    """The status to store for what staff chose, or a refusal."""
+    before = row["status"]
+    if chosen != before and chosen not in _NEXT_STATUSES[before]:
+        if before in ("declined", "cancelled"):
+            raise HTTPException(status_code=409, detail=f"This reservation was {before}. Restore it before you change its status.")
+        raise HTTPException(status_code=409, detail=f"This reservation is {before}, so it cannot be {chosen}.")
+    if chosen == "restored":
+        return "approved" if row["approved_before_end"] else "pending"
+    return chosen
 
 
-def _require_no_conflict(conn: Conn, row: Row) -> None:
+def _require_no_conflict(conn: Conn, row: Row, *, restoring: bool) -> None:
+    """While this one was off the calendar, someone else may have asked for the time, and that request holds it."""
     conflict = find_reservation_conflict(
-        conn, row["facility_id"], row["event_date"], row["rental_mode"], row["start_time"], row["end_time"], exclude_id=row["id"]
+        conn, row["facility_id"], row["event_date"], row["rental_mode"], row["start_time"], row["end_time"],
+        exclude_id=row["id"], include_pending=restoring,
     )
     if conflict:
-        raise HTTPException(status_code=409, detail=f"Cannot approve: {row['facility_name']} {conflict[1]}")
+        raise HTTPException(status_code=409, detail=f"Cannot {'restore' if restoring else 'approve'}: {row['facility_name']} {conflict[1]}")
+
+
+def _status_changes(before: str, after: str) -> dict:
+    # A decision by staff ends the emailed link.
+    changes: dict = {"status": after, "confirm_token_hash": "", "client_key": ""}
+    if after == "approved":
+        changes["contact_verified"] = True
+    if after != before:
+        changes["approved_before_end"] = before == "approved"  # Read only once it is cancelled.
+    return changes
 
 
 def _read_changes(body: ReservationPatch, username: str) -> dict:
     changes = {
         name: value.strip() if name in ("fee_amount", "staff_notes") else value
-        for name, value in body.model_dump(exclude_none=True).items()
+        for name, value in body.model_dump(exclude_none=True, exclude={"message_to_renter", "status"}).items()
     }
-    if body.status:
-        # A decision by staff ends the emailed link.
-        changes["confirm_token_hash"] = changes["client_key"] = ""
-    if body.status == "approved":
-        changes["contact_verified"] = True
     return {**changes, "reviewed_by": username, "updated_at": NOW}
+
+
+def _ask_before(conn: Conn, row: Row, status: str) -> str:
+    """Ask before a reservation ends, or takes a time that something else needs. Returns the reason for the second."""
+    number, today = row["reservation_number"], city_today(conn)
+    about = f"{row['facility_name']} on {in_words(row['event_date'])}, for {row['requester_name']}."
+    if status in ("declined", "cancelled") and status != row["status"]:
+        verb = "Decline" if status == "declined" else "Cancel"
+        paid = "The fee is marked paid, and this does not refund it." if row["payment_status"] == "paid" else ""
+        ask_first(
+            "end_reservation", f"{verb} reservation {number}?", button=f"{verb} Reservation", danger=True,
+            because=[about, who_is_told(conn, [row["requester_email"]], f"that it is {status}"), paid],
+        )
+    if status == "approved" != row["status"]:
+        as_approved = {**row, "status": "approved"}  # A cancelled one takes the time again too.
+        clashes = [note for note in (_city_overlap(conn, as_approved, today), other_requests(conn, row, today)) if note]
+        if clashes:
+            return ask_first(
+                "clash", f"Approve reservation {number} all the same?", because=[about, *clashes], button="Approve",
+                reason="Why it is approved all the same",
+            )
+    return ""
+
+
+def _tell_renter(conn: Conn, res: dict, message: str, *, moved: bool) -> str:
+    """Email a new status with the message staff wrote, or refuse a message that no email would carry. Says who was told."""
+    if message and not moved:
+        raise field_error("A message to the renter goes out with a new status. Change the status too.", "message_to_renter")
+    told = bool(moved and res["requester_email"]) and tell_new_status(res, message=message, conn=conn)
+    if message and not told:
+        raise field_error(
+            "Your message cannot be emailed: there is no email address, or outgoing email is not set up. Contact the renter yourself.",
+            "message_to_renter",
+        )
+    return was_told(res["requester_email"], told) if moved else ""
 
 
 def edit_reservation(res_id: int, body: ReservationPatch, user: dict) -> dict:
     """Change a facility reservation, and tell the requester of a new status."""
     require_not_demo_mode("Updating reservations")
     approving = body.status == "approved"
+    message = body.message_to_renter.strip()
     with pool.connection() as conn, conn.transaction():
-        before = _lock(conn, res_id, with_facility=approving)
+        before = _lock(conn, res_id, with_facility=body.status in ("approved", "restored"))
+        changes = _read_changes(body, user["username"])
         if body.status:
-            _require_sensible_move(before["status"], body.status)
-        if approving:
-            _require_no_conflict(conn, before)
+            changes |= _status_changes(before["status"], _next_status(before, body.status))
+        if body.status in ("approved", "restored"):
+            _require_no_conflict(conn, before, restoring=body.status == "restored")
+        why = _ask_before(conn, before, changes.get("status", ""))
         if body.fee_amount is not None and body.fee_amount.strip() != before["fee_amount"]:
             # "Paid" means this amount was received, so another amount may not take its place.
             if before["payment_status"] == "paid":
@@ -219,15 +282,19 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict) -> dict:
                     "This fee is marked paid. Mark it unpaid before you change the amount.", "fee_amount", status_code=409
                 )
             require_fee(body.fee_amount, "fee_amount")
-        saved = require_row(queries.update_reservation(conn, res_id, _read_changes(body, user["username"])))
+        saved = require_row(queries.update_reservation(conn, res_id, changes))
         updated = reservation_dict(saved)
+        ask_to_settle(
+            conn, f"reservation {updated['reservation_number']}", before["payment_status"], body.payment_status,
+            updated["fee_amount"], updated["requester_email"],
+        )
+        receipt_told = ""
         if body.payment_status == "paid" and before["payment_status"] != "paid":
-            email_payment_receipt(
+            receipt_told = email_payment_receipt(
                 conn, updated["requester_email"], f"reservation {updated['reservation_number']}",
                 parse_fee_cents(updated["fee_amount"]),
             )
-        if body.status and body.status != before["status"] and updated["requester_email"]:
-            tell_new_status(updated, conn=conn)
+        updated["told"] = _tell_renter(conn, updated, message, moved=updated["status"] != before["status"]) or receipt_told
         if approving:
             today = city_today(conn)
             # Read from before the approval: these are the requests that now lose the time.
@@ -235,34 +302,49 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict) -> dict:
     record_audit(
         user["username"],
         "calendar.reservation_update",
-        "reservation",
+        "facility_reservations",
         str(res_id),
-        f"Updated reservation {updated['reservation_number']} (status={updated['status']}, payment={updated['payment_status']})",
+        f"Updated reservation {updated['reservation_number']} ({in_sentence('reservation_status', updated['status'])}, {in_sentence('payment_status', updated['payment_status'])})"
+        + (f"; told the renter: {message}" if message else "")
+        + (f"; approved over a clash: {why}" if why else ""),
     )
     return updated
 
 
 def delete_reservation(reservation_id: int) -> str:
-    """Delete a reservation that is not paid. Returns its number."""
+    """Delete a reservation that is not paid, and tell whoever still counted on it. Returns its number."""
     with pool.connection() as conn, conn.transaction():
         row = _lock(conn, reservation_id, with_facility=False)
         if (row["payment_status"] or "").lower() == "paid":
             raise HTTPException(status_code=409, detail="Cannot delete a paid reservation")
+        number = row["reservation_number"]
+        open_still = is_open(row, city_today(conn))
+        ask_to_delete(f"reservation {number}", because=[
+            f"{row['facility_name']} on {in_words(row['event_date'])}, for {row['requester_name']}.",
+            who_is_told(conn, [row["requester_email"]], "that it is cancelled") if open_still else "",
+        ])
+        if open_still:
+            tell_cancelled(conn, [row])
         queries.delete_reservation(conn, reservation_id)
-    return row["reservation_number"]
+    return number
 
 
-def reservation_request_items(cur: Cursor) -> list[dict]:
+def tell_cancelled(conn: Conn, rows: Sequence[Row]) -> None:
+    """Tell the people whose reservations are deleted, before they are."""
+    for row in rows:
+        tell_new_status({**reservation_dict(row), "status": "cancelled"}, conn=conn)
+
+
+def reservation_request_items(bell: Bell) -> list[ActionItem]:
     """Facility reservations waiting for approval, for the notification bell."""
-    items: list[dict] = []
-    for r in queries.newest_requests(cur):
-        date_str = r["event_date"].isoformat() if r["event_date"] else ""
+    items: list[ActionItem] = []
+    for r in queries.newest_requests(bell):
         items.append({
             "key": f"reservation-{r['id']}",
             "category": "calendar",
             "badge": "Reservation",
-            "severity": "action",
-            "title": f"{r['reservation_number']} · {r['facility_name'] or 'Facility'} ({date_str})",
+            "severity": "standard",
+            "title": f"{r['reservation_number']} · {r['facility_name'] or 'Facility'} ({in_words(r['event_date'])})",
             "detail": f"Requested by {r['requester_name']}" + (f" for {r['event_title']}" if r["event_title"] else ""),
             "route": "#calendar-manage/reservations",
             "created_at": r["created_at"].isoformat() if r["created_at"] else "",

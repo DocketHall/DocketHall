@@ -18,8 +18,8 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from psycopg import sql
 from ..rows import Conn, Row
+from ..writes import NOW, update_row
 
 DEFAULT_THEME_COLORS = {
     "theme_primary": "#2563eb",
@@ -167,11 +167,7 @@ def save_preference_columns(conn: Conn, updates: dict) -> None:
     """Write only the named columns. Keys come from the request models, never from raw input."""
     conn.execute("INSERT INTO site_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
     if updates:
-        assignments = sql.SQL(", ").join(sql.SQL("{} = %s").format(sql.Identifier(col)) for col in updates)
-        conn.execute(
-            sql.SQL("UPDATE site_settings SET {}, updated_at = now() WHERE id = 1").format(assignments),
-            tuple(updates.values()),
-        )
+        update_row(conn, "site_settings", {**updates, "updated_at": NOW}, {"id": 1}, logged=("preferences", 1), shown=lambda _: load_site_settings(conn))
 
 
 def record_backup_time(conn: Conn) -> None:

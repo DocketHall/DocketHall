@@ -16,6 +16,9 @@
  */
 
 import React from 'react';
+import FilterChips from '../../core/FilterChips.jsx';
+import { rowsFor } from '../../core/filterChoices.js';
+import type { FilterChoice } from '../../core/filterChoices.js';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
 import { SERVICE_CATEGORIES, categoryOf } from './tabs.js';
 import type { SelectTab, ServiceCard } from '../types.js';
@@ -55,31 +58,27 @@ export default function ServiceDirectory({ visibleTabs, serviceCategory, setServ
   setServiceCategory: (category: string) => void;
   selectTab: SelectTab;
 }) {
+  const choices: FilterChoice<ServiceCard>[] = SERVICE_CATEGORIES.map(({ id, label }) => ({
+    id,
+    label: id === 'services' && !visibleTabs.some((v) => v.id === 'reserve') ? 'Permits & Services' : label,
+    test: id === 'all' ? undefined : (t) => categoryOf(t) === id,
+  }));
   return (
     <>
       <div className="between section-band wraps">
         <h2 className="card-title">City Services</h2>
-        <div className="category-chip-bar flush-bottom" role="group" aria-label="Filter city services by category">
-          {SERVICE_CATEGORIES.map((cat) => (
-            <button
-              key={cat.id}
-              type="button"
-              className={`category-chip${serviceCategory === cat.id ? ' active' : ''}`}
-              aria-pressed={serviceCategory === cat.id}
-              onClick={() => setServiceCategory(cat.id)}
-            >
-              <span>{cat.id === 'services' && !visibleTabs.some((v) => v.id === 'reserve') ? 'Permits & Services' : cat.label}</span>
-            </button>
-          ))}
-        </div>
+        <FilterChips
+          label="Filter city services by category"
+          className="category-chip-bar flush-bottom"
+          choices={choices}
+          value={serviceCategory}
+          onChange={setServiceCategory}
+        />
       </div>
       <div
         className="card-grid"
       >
-        {(serviceCategory !== 'all'
-          ? visibleTabs.filter((t) => categoryOf(t) === serviceCategory)
-          : visibleTabs
-        ).map((t) => (
+        {rowsFor(visibleTabs, choices, serviceCategory).map((t) => (
           <ServiceTile key={t.id} t={t} selectTab={selectTab} />
         ))}
       </div>

@@ -143,14 +143,27 @@ describe('public agendas', () => {
       return jsonResponse({ id: 9, author_name: sent.author_name, body: sent.body, created_at: '2026-03-01T00:00:00Z' }, 201);
     };
     render(<AgendasPublicTab initialItemId="1" me={{ id: 5, username: 'pat@example.com', first_name: 'Pat', last_name: 'Doe', role: 'applicant' }} />);
-    const name = await screen.findByLabelText('Name shown publicly');
+    const name = await screen.findByLabelText('Name shown publicly (required)');
     expect(name).toHaveValue('Pat Doe');
-    fireEvent.change(screen.getByLabelText('Public comment for the record'), { target: { value: 'Fix the road' } });
-    fireEvent.change(name, { target: { value: '' } });
-    expect(screen.getByRole('button', { name: 'Submit Public Comment' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Public comment for the record (required)'), { target: { value: 'Fix the road' } });
     fireEvent.change(name, { target: { value: 'P. Doe' } });
     fireEvent.click(screen.getByRole('button', { name: 'Submit Public Comment' }));
     await waitFor(() => expect(sent).toMatchObject({ author_name: 'P. Doe', body: 'Fix the road' }));
+  });
+
+  it('marks the name that the city refuses, and moves to it', async () => {
+    routes['/api/agendas/public/1'] = () => jsonResponse(row(1, 'March Meeting', { items: [], comments: [] }));
+    routes['/api/agendas/public/1/comments'] = () => jsonResponse({
+      detail: [{ loc: ['body', 'author_name'], msg: 'Please enter a name using letters only.', type: 'value_error' }],
+    }, 400);
+    render(<AgendasPublicTab initialItemId="1" me={{ id: 5, username: 'pat@example.com', first_name: 'Pat', last_name: 'Doe', role: 'applicant' }} />);
+    const name = await screen.findByLabelText('Name shown publicly (required)');
+    fireEvent.change(name, { target: { value: 'Pat 1' } });
+    fireEvent.change(screen.getByLabelText('Public comment for the record (required)'), { target: { value: 'Fix the road' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Public Comment' }));
+    await waitFor(() => expect(name).toHaveFocus());
+    expect(name).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('alert')).toHaveTextContent('Name shown publicly: Please enter a name using letters only.');
   });
 
   it('shows the calendar date of the meeting and ignores a late answer for another agenda', async () => {

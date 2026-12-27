@@ -16,9 +16,13 @@
 """What follows when a permit is taken back or refused."""
 from __future__ import annotations
 
+from .activity import log_activity
+from ...money import format_cents
 from ...audit import record_audit
 from ...payments.bill_queries import restore_revocation_waivers, waive_for_revocation
 from ...rows import Conn, Row
+from .renewal_bills import contractor_bill_start, license_bill_start
+from ...words import in_sentence
 
 
 def cancel_scheduled_inspections(conn: Conn, permit_id: int, *, actor: str, permit_status: str) -> None:
@@ -29,12 +33,8 @@ def cancel_scheduled_inspections(conn: Conn, permit_id: int, *, actor: str, perm
         (permit_id,),
     ).fetchall()
     for row in rows:
-        note = f"{row['inspection_type']} -> cancelled (permit {permit_status})"
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, 'Inspection Updated', %s, %s)",
-            (permit_id, actor, note),
-        )
+        note = f"{row['inspection_type']} -> cancelled (permit {in_sentence('permit_status', permit_status)})"
+        log_activity(conn, permit_id, "Inspection Updated", actor, note)
         record_audit(actor, "permits.inspection_updated", "permits", str(permit_id), note, conn=conn)
 
 
@@ -50,7 +50,7 @@ def follow_permit_status(conn: Conn, permit_id: int, status: str, *, actor: str)
 
 def _audit_waived(conn: Conn, bills: list[Row], *, actor: str, why: str) -> None:
     for bill in bills:
-        kept = f"; ${bill['paid_cents'] / 100:,.2f} already paid stays recorded" if bill["paid_cents"] else ""
+        kept = f"; {format_cents(bill['paid_cents'])} already paid stays recorded" if bill["paid_cents"] else ""
         record_audit(
             actor, "bill.waived", "municipal_bills", str(bill["id"]), f"{bill['reference_number']}: {why}{kept}", conn=conn
         )
@@ -61,7 +61,7 @@ def follow_contractor_status(conn: Conn, contractor_id: int, status: str, *, act
 
     Call it after each save of the status, whether or not it changed: doing it twice changes nothing.
     """
-    renewal_bills = f"REN-CTR-{contractor_id}-"
+    renewal_bills = contractor_bill_start(contractor_id)
     if status == "revoked":
         waived = waive_for_revocation(conn, renewal_bills)
         _audit_waived(conn, waived, actor=actor, why="waived, the contractor's registration is revoked")
@@ -83,10 +83,10 @@ def _waive_license_bills(conn: Conn, permit_id: int, *, actor: str) -> None:
 
     A revoked renewal is final, so that is also the license it renewed.
     """
-    own = waive_for_revocation(conn, f"REN-LIC-{permit_id}-")
+    own = waive_for_revocation(conn, license_bill_start(permit_id))
     _audit_waived(conn, own, actor=actor, why="waived, this license was revoked")
     # A permit that renewed none has None here, which no bill's reference holds.
-    renewed = waive_for_revocation(conn, f"REN-LIC-{_renewed_license(conn, permit_id)}-")
+    renewed = waive_for_revocation(conn, license_bill_start(_renewed_license(conn, permit_id)))
     _audit_waived(conn, renewed, actor=actor, why="waived, the renewal of this license was revoked")
 
 
@@ -102,7 +102,7 @@ def reopen_license_bills(conn: Conn, permit_id: int, *, actor: str) -> None:
         ).fetchone()
         if still_revoked:
             continue
-        for bill in restore_revocation_waivers(conn, f"REN-LIC-{license_id}-"):
+        for bill in restore_revocation_waivers(conn, license_bill_start(license_id)):
             record_audit(
                 actor, "bill.reopened", "municipal_bills", str(bill["id"]),
                 f"{bill['reference_number']}: open again, the permit was reinstated", conn=conn,

@@ -1,8 +1,7 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, serveApi } from '../../../test/api.js';
-import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import MyPermitsPage from '../MyPermitsPage.jsx';
 import { findRowAction } from '../../../test/rowMenu.js';
 
@@ -37,13 +36,11 @@ beforeEach(() => {
 });
 
 describe('MyPermitsPage', () => {
-  it('asks before deleting a draft', async () => {
+  it('deletes a draft', async () => {
     serve({ 'GET /api/permits/mine': [{ ...permit, status: 'draft' }] });
-    render(<><ConfirmDialogHost /><MyPermitsPage onNavigate={vi.fn()} /></>);
+    render(<MyPermitsPage onNavigate={vi.fn()} />);
     fireEvent.click(await findRowAction(/Delete draft permit/));
-    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
-    await act(async () => {});
-    expect(callsTo('/api/permits/42', 'DELETE')).toHaveLength(0);
+    await waitFor(() => expect(callsTo('/api/permits/42', 'DELETE')).toHaveLength(1));
   });
 
   it('shows a load failure instead of an empty list', async () => {
@@ -64,7 +61,7 @@ it.each([
   ['offers the applicant no renewal after a revoked one', [], false],
   ['still offers it to staff who manage permits', ['permits.manage'], true],
 ])('%s', async (_, permissions, offered) => {
-  serve({ 'GET /api/permits/mine': [{ ...permit, status: 'issued', permit_kind: 'annual_license', renewal_revoked: true }] });
+  serve({ 'GET /api/permits/mine': [{ ...permit, status: 'issued', permit_kind: 'annual_license', renewable: true, renewal_revoked: true }] });
   render(<MyPermitsPage onNavigate={vi.fn()} me={{ permissions }} />);
   await screen.findByRole('button', { name: 'Open permit PRM-2026-0042' });
   expect(screen.queryByText('To renew, contact City Hall.') === null).toBe(offered);
@@ -77,10 +74,10 @@ it.each([
 it.each([
   ['names what an open application lacks and owes', { status: 'submitted' }, true, 'Amount due: $65.00'],
   ['names no missing documents once issued, but still the money', { status: 'issued' }, false, 'Amount due: $65.00'],
-  ['asks no money of a draft', { status: 'draft' }, true, null],
+  ['asks no money where the server says that nothing is due', { status: 'draft', fee_summary: { balance_due_cents: 0, escrow_due_cents: 0 } }, true, null],
 ])('%s', async (_, change, documents, due) => {
-  serve({ 'GET /api/permits/mine': [{ ...permit, ...change, missing_documents: ['Design Plans', 'Site Sketch'],
-    fee_summary: { balance_due_cents: 4000, escrow_due_cents: 2500 } }] });
+  serve({ 'GET /api/permits/mine': [{ ...permit, fee_summary: { balance_due_cents: 4000, escrow_due_cents: 2500 }, ...change,
+    missing_documents: ['Design Plans', 'Site Sketch'] }] });
   render(<MyPermitsPage onNavigate={vi.fn()} />);
   await screen.findByRole('button', { name: 'PRM-2026-0042' });
   expect(screen.queryByText('Missing documents: Design Plans, Site Sketch') !== null).toBe(documents);

@@ -19,29 +19,38 @@ import re
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import Response
 
+from ...rows import Conn
+from ...ask_first import ask_to_delete, ask_to_replace
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...db import pool
 from ...registry import require_public_card_enabled
-from .helpers import (
-    is_council_finalized,
-    load_agenda,
-    get_staff_user,
-)
+from .finality import is_council_finalized
+from .helpers import load_agenda, get_staff_user
+from ...storage import CAPTIONS, read_upload_now
 
 router = APIRouter()
 
 
-_MAX_CAPTION_BYTES = 2 * 1024 * 1024
+
+
+def _captions_name(conn: Conn, agenda_id: int) -> str:
+    """The caption file the recording has now, or ""."""
+    row = conn.execute("SELECT media_captions_name FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,)).fetchone()
+    return row["media_captions_name"] if row else ""
+
+
+def ask_to_drop_captions(name: str) -> None:
+    """Asks nothing when the recording has no caption file."""
+    if name:
+        ask_to_delete(f"the caption file {name}", because=["Its times fit only the recording it was made for."])
 
 
 @router.post("/{agenda_id}/captions")
 def upload_media_captions(agenda_id: int, file: UploadFile = File(...), user: dict = Depends(get_staff_user)):
     """Attach a WebVTT caption file to the meeting recording."""
     require_not_demo_mode("Uploading caption files")
-    raw = file.file.read(_MAX_CAPTION_BYTES + 1)
-    if len(raw) > _MAX_CAPTION_BYTES:
-        raise HTTPException(status_code=413, detail="Caption files cannot exceed 2 MB")
+    raw = read_upload_now(file, CAPTIONS)
     try:
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
@@ -50,6 +59,7 @@ def upload_media_captions(agenda_id: int, file: UploadFile = File(...), user: di
         raise HTTPException(status_code=400, detail="Upload a WebVTT (.vtt) caption file with timed captions")
     name = os.path.basename(file.filename or "captions.vtt")[:200]
     with pool.connection() as conn, conn.transaction():
+        ask_to_replace(_captions_name(conn, agenda_id), name)
         # On an unpublished agenda the new file still has to be checked.
         row = conn.execute(
             "UPDATE agendas SET media_captions_vtt = %s, media_captions_name = %s, "
@@ -68,6 +78,7 @@ def upload_media_captions(agenda_id: int, file: UploadFile = File(...), user: di
 def delete_media_captions(agenda_id: int, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Removing caption files")
     with pool.connection() as conn, conn.transaction():
+        ask_to_drop_captions(_captions_name(conn, agenda_id))
         row = conn.execute(
             "UPDATE agendas SET media_captions_vtt = '', media_captions_name = '', "
             "media_captions_confirmed = media_captions_confirmed AND finalized_at IS NOT NULL, updated_at = now() "

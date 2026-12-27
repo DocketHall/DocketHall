@@ -28,9 +28,9 @@ Have the bill reference number, account number, name or address.
 
 - **Mark Paid**: records the remaining balance as paid by cash or check.
 - **Refund**: records money you gave back. Choose **Also cancel this bill (nothing more is owed)** for a full refund that should not be owed again.
-- **Waive**: cancels an unpaid balance. The customer is emailed, if they have an address on file and were already emailed the bill.
+- **Waive**: cancels what is unpaid of the bill's own charges. An earlier bill that rolled over into it is open again with what is owed on it, and the question names it. The customer is emailed, if they have an address on file and were already emailed the bill.
 - **Reopen**: makes a paid, waived or refunded bill owed again. A reason is required.
-- **Delete**: only for an unpaid bill with no payments.
+- **Delete**: only for an unpaid bill with no payments. Earlier bills that rolled over into it are open again.
 
 If a yellow box titled **Online Payments Needing Attention** appears, select **Resolve** on each payment. Apply it to a bill, or refund it in Stripe and record that here.
 
@@ -45,7 +45,7 @@ If a box titled **Disputed and Refunded Payments** appears, the payer disputed a
 - The status and the account balance update at once.
 - The ledger records who took the payment.
 - Recording a refund does not send money back. Return it yourself, or through your payment provider. For a card payment, refund it in Stripe.
-- A statement that comes to $0.00 shows as paid.
+- A statement that comes to $0.00 shows as paid. **Record Payment** still works on it once: you are asked first, and all of the payment becomes credit on the account.
 
 ## How to undo it
 

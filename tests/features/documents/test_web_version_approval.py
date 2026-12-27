@@ -79,7 +79,8 @@ def test_a_page_with_nothing_to_read_is_not_saved(admin_client, notice, content)
 
 def test_the_language_must_be_one_a_screen_reader_knows(admin_client, notice):  # noqa: F811
     for wrong in ("English", "e", "en US", "  "):
-        assert blamed(save(admin_client, notice, "<p>Rates.</p>", language=wrong)) == ["language"], wrong
+        refused = save(admin_client, notice, "<p>Rates.</p>", language=wrong)
+        assert (refused.status_code in (400, 422), refused.json()["detail"][0]["loc"]) == (True, ["body", "language"]), wrong
     assert ok(save(admin_client, notice, "<p>Rates.</p>", language="es_MX"))["language"] == "es-MX"
 
 

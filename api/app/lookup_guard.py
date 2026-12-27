@@ -27,6 +27,7 @@ from collections.abc import Callable
 from fastapi import HTTPException, Request
 
 from .rate_limit import LoginAttemptTracker, client_rate_key, get_client_ip
+from .words import counted
 
 _MINUTE = 60
 _HOUR = 60 * _MINUTE
@@ -49,7 +50,7 @@ def _refuse_for(seconds: int, what: str) -> None:
         minutes = math.ceil(seconds / 60)
         raise HTTPException(
             status_code=429,
-            detail=f"Too many wrong {what} were entered. Try again in {minutes} minute{'s' if minutes != 1 else ''}, or contact the city.",
+            detail=f"Too many wrong {what} were entered. Try again in {counted(minutes, 'minute')}, or contact the city.",
             headers={"Retry-After": str(seconds)},
         )
 

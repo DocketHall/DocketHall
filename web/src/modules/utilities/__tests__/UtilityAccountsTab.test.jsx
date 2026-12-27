@@ -18,6 +18,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { expectNumbersToMatchRows } from '../../../test/filters.js';
 import { sentBodies, serveApi } from '../../../test/api.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import UtilityAccountsTab from '../UtilityAccountsTab.jsx';
@@ -132,18 +133,28 @@ describe('inside or outside the city', () => {
     await waitFor(() => expect(sentBodies(mockApi, 'POST', '/api/utilities/accounts')).toEqual([expect.objectContaining({ outside_city: true })]));
   });
 
-  it('is shown, filtered, and changed after a confirmation', async () => {
+  it('is shown, filtered, and changed at once: the same button changes it back', async () => {
     render(<><ConfirmDialogHost /><UtilityAccountsTab outsideRatesMissing /></>);
     expect(within((await screen.findByText('U-2')).closest('tr')).getByText('Outside the city')).toBeInTheDocument();
     expect(screen.getByText(/no outside rates are entered/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Location Filter'), { target: { value: 'inside' } });
     expect(screen.queryByText('U-2')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Mark outside the city: utility account U-1' }));
-    const confirm = await screen.findByRole('dialog', { name: 'Mark U-1 outside the city?' });
-    expect(confirm).toHaveTextContent('cannot be billed from meter readings');
-    fireEvent.click(within(confirm).getByRole('button', { name: 'Mark outside the city' }));
-    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('U-1 is now outside the city', 'ok'));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith(
+      expect.stringMatching(/^U-1 is now outside the city\. .*cannot be billed from meter readings/), 'ok'));
     expect(sentBodies(mockApi, 'PATCH', '/api/utilities/accounts/1')).toEqual([{ outside_city: true }]);
     expect(screen.queryByText('U-1')).toBeNull(); // no longer inside
   });
+});
+
+it('lists as many accounts as each choice says', async () => {
+  const account = (id, status, outside_city = false) => ({ id, account_number: `U-${id}`, customer_name: `Customer ${id}`, status, outside_city });
+  serveApi(mockApi, { '/api/utilities/accounts': [account(1, 'active'), account(2, 'active', true), account(3, 'pending'), account(4, 'closed', true), account(5, '')] });
+  render(<UtilityAccountsTab />);
+  await screen.findByText('U-1');
+  const shown = () => screen.queryAllByText(/^U-\d$/).length;
+  await expectNumbersToMatchRows(screen.getByLabelText('Status Filter'), shown);
+  await expectNumbersToMatchRows(screen.getByLabelText('Location Filter'), shown);
+  fireEvent.change(screen.getByLabelText('Location Filter'), { target: { value: 'outside' } });
+  await expectNumbersToMatchRows(screen.getByLabelText('Status Filter'), shown);
 });

@@ -37,6 +37,7 @@ npx vitest run --sequence.shuffle     # random order, to find tests that depend 
 |---|---|
 | `fetch.js` | Build responses (`jsonResponse`, `reply`) and replace `fetch()` (`stubFetch`, `serveFetch`) |
 | `api.js` | Answer calls to a mocked `api()` (`serveApi`) and read what was sent (`apiCalls`, `sentBodies`) |
+| `filters.js` | Press each choice of a filter and compare its number with the rows shown (`expectNumbersToMatchRows`) |
 | `unhandled.js` | Show refusals that only `ToastProvider` reports (`browserRejections`) |
 | `sourceFiles.js` | Read source files for the checks in `rules/` |
 

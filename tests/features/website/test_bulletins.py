@@ -18,6 +18,7 @@
 import pytest
 
 from tests.support.payments import ok, sql
+from tests.support.questions import agree, question
 from tests.support.website import audits, outgoing_mail, staff_client, subscribe
 
 URL = "/api/subscriptions/bulletin"
@@ -42,9 +43,9 @@ def test_staff_write_only_to_followers_of_what_they_manage(admin_client, sent, t
     clerk = staff_client(admin_client, f"{topic}.manage")
     readers = {t: subscribe(t) for t in TOPICS}
     for other in [*TOPICS, "all"]:
-        res = clerk.post(URL, json=bulletin(other))
+        res = agree(clerk, "POST", URL, json=bulletin(other))
         assert res.status_code == (200 if other == topic else 403), f"{other}: {res.text}"
-    assert [m["to"] for m in sent if m["subject"] == "Update"] == [[readers[topic]]]  # not the new clerk's own mail
+    assert [m["to"] for m in sent if m["subject"] == "[DocketHall] Update"] == [[readers[topic]]]  # not the new clerk's own mail
 
 
 def test_a_bulletin_says_how_to_stop_them(admin_client, sent, monkeypatch):
@@ -53,10 +54,10 @@ def test_a_bulletin_says_how_to_stop_them(admin_client, sent, monkeypatch):
     subscribe("notices")
     sql("UPDATE site_settings SET office_phone = '555-0100'")
     monkeypatch.setattr(settings, "app_base_url", "")
-    ok(admin_client.post(URL, json=bulletin(link_path="https://city.example/map")))
-    ok(admin_client.post(URL, json=bulletin("all")))
+    ok(agree(admin_client, "POST", URL, json=bulletin(link_path="https://city.example/map")))
+    ok(agree(admin_client, "POST", URL, json=bulletin("all")))
     monkeypatch.setattr(settings, "app_base_url", "https://city.example")
-    ok(admin_client.post(URL, json=bulletin("all")))
+    ok(agree(admin_client, "POST", URL, json=bulletin("all")))
     ask = "You signed up for these emails. To stop getting them{}, contact City Hall (555-0100)."
     link = f"https://city.example/api/subscriptions/unsubscribe?token={sql('SELECT token FROM public_subscriptions')[0]}"
     assert [m["body"] for m in sent] == [
@@ -66,10 +67,20 @@ def test_a_bulletin_says_how_to_stop_them(admin_client, sent, monkeypatch):
     ]
 
 
+@pytest.mark.parametrize(("readers", "people"), [(1, "1 person"), (2, "2 people")])
+def test_a_bulletin_asks_first_and_says_how_many_people_get_it(admin_client, sent, readers, people):
+    for _ in range(readers):
+        subscribe("notices")
+    asked = question(admin_client.post(URL, json=bulletin()))
+    assert asked["title"] == f'Send the bulletin "Update" to {people}?'
+    assert asked["because"] == [f"It goes to everyone signed up for {NOTICES}. A sent email cannot be recalled."]
+    assert not sent
+
+
 def test_administrators_may_write_to_everyone_once_each(admin_client, sent):
     for topic in ("notices", "blog"):
         subscribe(topic, "both@example.com")
-    assert ok(admin_client.post(URL, json=bulletin("all")))["recipient_count"] == 1
+    assert ok(agree(admin_client, "POST", URL, json=bulletin("all")))["recipient_count"] == 1
     assert [m["to"] for m in sent] == [["both@example.com"]]
 
 
@@ -90,24 +101,24 @@ def test_unknown_topics_and_oversized_text_are_refused(admin_client, sent):
     assert admin_client.post(URL, json=bulletin(subject="S" * 201)).status_code == 422
     assert admin_client.post(URL, json=bulletin(body="B" * 10_001)).status_code == 422
     assert not sent
-    ok(admin_client.post(URL, json=bulletin(subject="S" * 200, body="B" * 10_000)))
+    ok(agree(admin_client, "POST", URL, json=bulletin(subject="S" * 200, body="B" * 10_000)))
 
 
-def test_bulletins_are_limited_to_five_in_five_minutes(admin_client, sent, monkeypatch):
+def test_five_bulletins_with_their_questions_may_go_out_in_five_minutes(admin_client, sent, monkeypatch):
     from app import rate_limit
 
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
     rate_limit.rate_limiter.reset()
     subscribe("notices")
     try:
-        assert [admin_client.post(URL, json=bulletin()).status_code for _ in range(6)] == [200] * 5 + [429]
+        assert [agree(admin_client, "POST", URL, json=bulletin()).status_code for _ in range(6)] == [200] * 5 + [429]
     finally:
         rate_limit.rate_limiter.reset()
 
 
 def test_a_bulletin_is_audited(admin_client, sent):
     subscribe("notices")
-    ok(admin_client.post(URL, json=bulletin()))
+    ok(agree(admin_client, "POST", URL, json=bulletin()))
     assert audits("subscription.") == [("admin", "subscription.bulletin_sent", "public_subscriptions", "notices")]
 
 

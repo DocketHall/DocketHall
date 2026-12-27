@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import { counted } from '../words.js';
 import type { AccountData, AccountPart, Navigate } from '../componentTypes.js';
 
 /** The count tiles, each opening the list it counts. */
@@ -33,7 +34,7 @@ export default function ActivityTiles({ parts, data, onNavigate, setTab }: Activ
   const tiles: ReturnType<NonNullable<AccountPart['tiles']>> = [
     ...parts.flatMap((part) => part.tiles?.(data) || []),
     { label: 'Bills & Citations', value: counts.bills, detail: 'By account email', tab: 'bills' },
-    { label: 'Forms & Alerts', value: forms + alerts, detail: `${forms} forms · ${alerts} alerts`, tab: 'forms' },
+    { label: 'Forms & Alerts', value: forms + alerts, detail: `${counted(forms, 'form')} · ${counted(alerts, 'alert')}`, tab: 'forms' },
   ];
   return (
     <div

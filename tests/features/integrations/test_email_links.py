@@ -19,9 +19,11 @@ import json
 import pytest
 
 from tests.support.backup import make_chapter, make_section
+from tests.support.days import day
 from tests.support.mailbox import working_mail
 from tests.support.permits import PDF
-from tests.support.payments import days_ago, make_bill, ok, sql, uid
+from tests.support.payments import make_bill, ok, sql, uid
+from tests.support.questions import agree
 
 DESK = "desk@example.com"
 
@@ -61,20 +63,17 @@ def test_a_records_request(anon_client, body):
     assert leads_to(body(), f"/app#records-repo/foia?edit=request-{request_id}")
 
 
-def test_a_comment_that_waits_for_approval(admin_client, anon_client, body, monkeypatch):
-    from app.modules.communications.blog import public
-
-    monkeypatch.setattr(public, "_BLOG_COMMENT_NOTIFY_LAST", {})
+def test_a_comment_that_waits_for_approval(admin_client, anon_client, body):
     category = ok(admin_client.post("/api/blog/categories", json={"name": f"News {uid()}", "comment_policy": "moderated"}), 201)["id"]
-    post = ok(admin_client.post("/api/blog/posts", json={
+    post = ok(agree(admin_client, "POST", "/api/blog/posts", json={
         "category_id": category, "title": "Parks", "body": "Text", "is_published": True}), 201)["id"]
     ok(anon_client.post(f"/api/blog/public/posts/{post}/comments", json={"author_name": "Sam", "body": "Good news"}), 201)
     assert leads_to(body(), "/app#blog-manage/comments")
 
 
 def test_a_past_due_bill(admin_client, body):
-    ref = make_bill(admin_client, due_date=days_ago(60), payer_email="pat@example.com")["reference_number"]
-    ok(admin_client.post("/api/payments/bills/apply-late-fees", json={"bill_type": "citation", "send_emails": True, "flat_fee": "$5.00"}))
+    ref = make_bill(admin_client, due_date=day(-60), payer_email="pat@example.com")["reference_number"]
+    ok(agree(admin_client, "POST", "/api/payments/bills/apply-late-fees", json={"bill_type": "citation", "send_emails": True, "flat_fee": "$5.00"}))
     assert "is past due" in body("pat@example.com") and leads_to(body("pat@example.com"), f"/pay?ref={ref}")
 
 
@@ -85,7 +84,7 @@ def test_published_city_code_sections(admin_client, monkeypatch):
     monkeypatch.setattr(services, "notify_topic_subscribers", lambda *a, link_path, **k: links.append(link_path))
 
     def publish(*sections):
-        ok(admin_client.post("/api/codification/sections/bulk-action", json={"section_ids": sections, "action": "publish"}))
+        ok(agree(admin_client, "POST", "/api/codification/sections/bulk-action", json={"section_ids": sections, "action": "publish"}))
         return links.pop()
 
     prefix = f"T {uid()}"

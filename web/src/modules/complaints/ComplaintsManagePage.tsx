@@ -91,9 +91,9 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
   const [editingWo, setEditingWo] = useEditedOrder(woList);
 
   useCaseRefresh({ items, applyCase, loadAll, selectedIdRef });
-  const { codeSections, codeSectionsFailed } = useCodeSections();
+  const { codeSections, codeLoad } = useCodeSections();
 
-  const { openCase, closeCase, openById } = useCaseNavigation({
+  const { openCase, closeCase, openById, opened } = useCaseNavigation({
     selection, resetCaseDrafts, tab, setTab, queue, initialId, showToast, pushAppUrl,
   });
   const oral = useOralIntake({ openCase, loadAll, setError, showToast });
@@ -126,7 +126,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
 
       {tab === 'queue' && (
         <>
-          <QueueStats stats={stats} />
+          <QueueStats stats={stats} opened={opened} />
 
           <QueueFilters q={q} setQ={setQ} statusFilter={statusFilter} setStatusFilter={setStatusFilter} />
 
@@ -141,7 +141,7 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
                 documentActions={documentActions}
                 entryActions={entryActions}
                 codeSections={codeSections}
-                codeSectionsFailed={codeSectionsFailed}
+                codeLoad={codeLoad}
                 novOn={novOn}
                 workOrdersOn={makesOrders}
                 canDelete={canDelete}

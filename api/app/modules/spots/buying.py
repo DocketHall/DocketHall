@@ -29,24 +29,27 @@ import uuid
 from fastapi import HTTPException, Request
 from psycopg.errors import DeadlockDetected, ExclusionViolation
 
+from ...file_use import remove_unused_files
+from ...money import format_cents
 from ...dates import long_date
 from ... import residency, stripe_api
 from ...auth.sessions import current_user
 from ...civic_time import city_timezone, city_today
 from ...db import pool
 from ...env import settings as env_settings
-from ...field_errors import field_error
+from ...field_errors import REQUIRED, field_error, require_contact
 from ...mail import email_base_url, send_direct_email, send_notification_email
 from ...mail_server import get_smtp_config
 from ...payment_links import build_external_payment_url
 from ...public_limits import visitor_key
 from ...rate_limit import check_public_confirm_email_rate_limit
 from ...rows import Conn, Row
-from ...storage import get_storage_client, remove_storage_objects, staged_object
+from ...site_settings.contact import pay_at_city_hall
+from ...storage import get_storage_client, staged_object
 from ...tenancy import tenant_object_key
 from . import queries
 from .layout import load_map
-from .links import period_link_name
+from .links import unpaid_order_path
 from .models import HoldIn
 from .orders import UNPAID_STATES, expire_holds
 from .periods import get_period, is_on_sale, period_dict
@@ -114,8 +117,8 @@ def create_held_order(
     # The order number is the buyer's only credential, so it must not be guessable.
     number = f"SPT-{city_today(conn).year}-{secrets.token_hex(8).upper()}"
     order_id = queries.insert_order(conn, {
-        "order_number": number, "period_id": period["id"], "buyer_name": body.name.strip(),
-        "buyer_email": body.email.strip().lower(), "buyer_phone": body.phone.strip(),
+        "order_number": number, "period_id": period["id"], "buyer_name": body.name,
+        "buyer_email": body.email.lower(), "buyer_phone": body.phone,
         "total_cents": sum(s["price_cents"] for s in spots), "hold_expires_at": hold_until, "created_by": created_by,
         "client_key": client_key, "household_key": household_key,
     })
@@ -219,10 +222,7 @@ def _seconds_left(order: Row) -> int:
 
 def _payment_url(base_url: str, order: Row) -> str:
     """The city's payment page, with this order's amount and reference number where that page takes them."""
-    return build_external_payment_url(base_url, {
-        "permit_number": order["order_number"],
-        "fee_amount": f"${order['total_cents'] / 100:,.2f}",
-    })
+    return build_external_payment_url(base_url, order["order_number"], order["total_cents"])
 
 
 def _order_dict(conn: Conn, number: str) -> dict:
@@ -243,6 +243,7 @@ def _order_dict(conn: Conn, number: str) -> dict:
         "buyer_name": row["buyer_name"],
         "pay_by": row["hold_expires_at"].astimezone(tz).date().isoformat() if row["status"] == "awaiting_payment" and row["hold_expires_at"] else "",
         "payment_url": _payment_url(pay_page, row) if row["status"] == "awaiting_payment" else "",
+        "other_ways_to_pay": period["pay_later_instructions"] or pay_at_city_hall(conn, f"reference number {row['order_number']}"),
         "online_payment": bool(pay_page),
         "emails_payment_link": bool(pay_page and row["buyer_email"] and get_smtp_config(conn)),
         "needs_email_confirmation": row["status"] == "held" and bool(row["confirm_token_hash"]),
@@ -292,9 +293,8 @@ def _household_for(conn: Conn, period: Row, user: dict | None, wanted: int) -> s
 
 def hold_spots(body: HoldIn, request: Request) -> dict:
     card_payments = bool(stripe_api.get_active_stripe_secrets())
-    email = body.email.strip().lower()
-    if not email and not body.phone:
-        raise field_error("Enter an email address or a phone number, so that we can reach you", "email", "phone")
+    email = body.email.lower()
+    require_contact(email, body.phone, "email", "phone")
     wanted = len(set(body.spot_ids))
     if wanted > MAX_SPOTS_ONLINE:
         raise HTTPException(
@@ -354,7 +354,7 @@ def release(number: str) -> None:
             raise HTTPException(status_code=409, detail="Only an unpaid reservation can be released")
         queries.cancel_orders(conn, [row["id"]])
         files = queries.forget_attachments(conn, order_ids=[row["id"]])
-    remove_storage_objects(files)
+    remove_unused_files(files)
 
 
 def save_application(number: str, application: Application, attachment: Attachment | None) -> dict:
@@ -369,7 +369,7 @@ def save_application(number: str, application: Application, attachment: Attachme
         get_storage_client(), attachment_bucket(), key, io.BytesIO(raw), length=len(raw), content_type=attachment.content_type
     ):
         result, replaced = _save_application(number, application, key, attachment.filename)
-    remove_storage_objects([replaced])
+    remove_unused_files([replaced])
     return result
 
 
@@ -380,7 +380,7 @@ def _save_application(number: str, application: Application, key: str, filename:
         period = get_period(conn, order["period_id"])
         old_key = order["attachment_key"]
         if period["address_required"] and not application.address:
-            raise field_error("Address is required", "address")
+            raise field_error(REQUIRED, "address")
         if period["waiver_text"].strip() and not application.waiver_accepted:
             raise field_error("Please accept the agreement to continue", "waiver_accepted")
         if period["attachment_required"] and not key and not old_key:
@@ -439,7 +439,7 @@ def _ask_to_confirm(conn: Conn, order: Row, period: Row, link_base: str) -> bool
     queries.wait_for_link(conn, order["id"], _hash_token(token), CONFIRM_LINK_MINUTES)
     return bool(send_direct_email(
         [email],
-        f"[DocketHall] Confirm your reservation: {order['order_number']}",
+        f"Confirm your reservation: {order['order_number']}",
         f"Someone used this address to reserve spots for {period['name']} and pay later.\n\n"
         f"To keep the spots, open this link and press Keep My Spots: {link_base}{confirm_link(token)}\n\n"
         f"The link works for up to {CONFIRM_LINK_MINUTES} minutes, unless you ask for more time on the reservation page. After that the spots go back on sale. "
@@ -512,18 +512,19 @@ def _send_payment_reminder(
 ) -> None:
     """Tell staff to expect a payment, and the buyer when it is due."""
     spots = ", ".join(f"{b['map_name']} #{b['spot_label']}" for b in order["bookings"])
-    owed = f"${order['total_cents'] / 100:,.2f}"
+    owed = format_cents(order['total_cents'])
     send_notification_email(
         "calendar_reservation_requested",
-        f"[DocketHall] Spot reservation awaiting payment: {order['order_number']}",
+        f"Spot reservation awaiting payment: {order['order_number']}",
         f"{spots}\n{owed} is due by {due_day}.",
         link_path="/app#spots",
         conn=conn,
+        actor="",
     )
     if email and (confirmed or check_public_confirm_email_rate_limit(email, "spot")):
         send_direct_email(
             [email],
-            f"[DocketHall] Pay by {due_day} to keep your spot: {order['order_number']}",
+            f"Pay by {due_day} to keep your spot: {order['order_number']}",
             f"{spots}\nPlease pay {owed} by {due_day}, or the spot goes back on sale.\n\n"
             + (
                 f"PAY ONLINE NOW\nOpen this link. Check that the amount is {owed} and the reference number is "
@@ -531,7 +532,7 @@ def _send_payment_reminder(
                 f"{order['payment_url']}\n\nOr pay another way:\n"
                 if order["payment_url"] else ""
             )
-            + f"{period['pay_later_instructions']}\n\nReference number: {order['order_number']}",
-            link_path=f"/reserve/{period_link_name(period['link_name'], period['name'])}",
+            + f"{order['other_ways_to_pay']}\n\nReference number: {order['order_number']}",
+            link_path=unpaid_order_path(order["order_number"], period["link_name"], period["name"]),
             conn=conn,
         )

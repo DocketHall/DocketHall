@@ -16,13 +16,14 @@
  */
 
 import { useCallback, useEffect, useRef } from 'react';
+import { publicFetch } from '../../core/publicFetch.js';
 import { clockTime } from './saleDates.js';
-import { ApiError, formatApiError } from '../../core/api.js';
+import { ApiError,  } from '../../core/api.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { announce } from '../../core/announce.js';
 import { saveKnownContact } from '../../core/contactPrefill.js';
-import { publicJson, startCheckout } from '../../public/publicJson.js';
-import { publicRequest } from '../../core/publicRequest.js';
-import { HOLD_TOPIC, ORDERS_URL, carryAnswers, hasEnded, isUnpaid, orderUrl, post, store } from './spotReservationApi.js';
+import { startCheckout } from '../../public/startCheckout.js';
+import { HOLD_TOPIC, ORDERS_URL, carryAnswers, hasEnded, isUnpaid, orderUrl, store } from './spotReservationApi.js';
 import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import type { PickedSpot, PublicSpotOrder, PublicSpotPeriod, ShownSpotOrder, SpotBuyer, SpotDraft } from './types.js';
 
@@ -79,7 +80,7 @@ export function useSpotOrderActions({
   const lookAgain = useCallback(async ({ asked = false }: { asked?: boolean } = {}) => {
     let o: PublicSpotOrder;
     try {
-      o = await publicJson(orderUrl(order!.order_number));
+      o = await publicFetch(orderUrl(order!.order_number));
     } catch (err) {
       setProblem(`Your reservation could not be looked up: ${(err as Error).message}`);
       return false;
@@ -132,7 +133,7 @@ export function useSpotOrderActions({
     } catch (err) {
       // The requests here throw ApiError, which has the status.
       if (order && hasEnded(err as ApiError)) {
-        const o = await publicJson(orderUrl(order.order_number)).catch(() => null);
+        const o = await publicFetch(orderUrl(order.order_number)).catch(() => null);
         if (o && !isUnpaid(o)) {
           await lookAgain();
           return;
@@ -149,9 +150,8 @@ export function useSpotOrderActions({
     e.preventDefault();
     setNotice('');
     run(async () => {
-      const o = await publicJson(ORDERS_URL, {
-        method: 'POST',
-        body: JSON.stringify({ ...buyer, period_id: Number(periodId), spot_ids: [...picked.keys()] }),
+      const o = await publicFetch(ORDERS_URL, {
+        body: { ...buyer, period_id: Number(periodId), spot_ids: [...picked.keys()] },
       });
       saveKnownContact(buyer);
       store(o.order_number);
@@ -162,18 +162,26 @@ export function useSpotOrderActions({
     });
   }
 
-  const release = () => run(async () => {
-    try {
-      await publicJson(orderUrl(order!.order_number), { method: 'DELETE', headers: { 'X-Requested-With': 'fetch' } });
-    } catch (err) {
-      if (!hasEnded(err as ApiError)) throw err; // an expired hold is already released
-    }
-    setDraft((d) => ({ ...d, answers: {} }));
-    leaveOrder();
-  });
+  const release = async () => {
+    // A hold runs out by itself within the hour. A reservation to be paid later is the buyer's until they give it up.
+    if (order!.status === 'awaiting_payment' && !(await confirmAction({
+      title: `Cancel reservation ${order!.order_number}?`,
+      message: 'Anyone can then reserve the spots. This cannot be undone.',
+      confirmLabel: 'Cancel Reservation', cancelLabel: 'Keep It', danger: true,
+    }))) return;
+    await run(async () => {
+      try {
+        await publicFetch(orderUrl(order!.order_number), { method: 'DELETE' });
+      } catch (err) {
+        if (!hasEnded(err as ApiError)) throw err; // an expired hold is already released
+      }
+      setDraft((d) => ({ ...d, answers: {} }));
+      leaveOrder();
+    });
+  };
 
   const extend = () => run(async () => {
-    const o = await publicJson(orderUrl(order!.order_number, '/extend'), post);
+    const o = await publicFetch(orderUrl(order!.order_number, '/extend'), { method: 'POST' });
     showOrder(o);
     announce(`Your spots are now held until ${clockTime(Date.now() + o.hold_seconds_left * 1000)}.`, { topic: HOLD_TOPIC });
   });
@@ -185,9 +193,7 @@ export function useSpotOrderActions({
     body.append('payload', JSON.stringify({ address: draft.address, waiver_accepted: draft.accepted, answers }));
     const alreadySent = sentFile.current.number === number && sentFile.current.file === draft.file;
     if (draft.file && !alreadySent) body.append('file', draft.file);
-    const res = await publicRequest(orderUrl(number, '/details'), { method: 'POST', body });
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new ApiError(formatApiError(data, 'Your application could not be saved'), res.status, data?.detail);
+    const data = await publicFetch(orderUrl(number, '/details'), { body, fallback: 'Your application could not be saved' });
     sentFile.current = { number, file: draft.file };
     showOrder(data);
     goTo('check');
@@ -199,7 +205,7 @@ export function useSpotOrderActions({
   });
 
   const payLater = () => run(async () => {
-    showOrder(await publicJson(orderUrl(order!.order_number, '/pay-later'), post));
+    showOrder(await publicFetch(orderUrl(order!.order_number, '/pay-later'), { method: 'POST' }));
     goTo('');
   });
 

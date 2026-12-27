@@ -26,9 +26,8 @@ def _hit(label: str, title: str, subtitle: str, slug: str) -> dict:
     return {"module_id": "reservations", "module_label": label, "title": title, "subtitle": subtitle, "tab": "reserve", "slug": slug}
 
 
-def search(conn: Conn, like: str) -> list[dict]:
+def search(conn: Conn, words: str) -> list[dict]:
     """Where every word typed is in the name or the description."""
-    words = like[1:-1]
     results: list[dict] = []
     if is_feature_enabled("reservations", "reservations"):
         results += [

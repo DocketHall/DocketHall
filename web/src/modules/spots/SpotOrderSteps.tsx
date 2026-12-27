@@ -17,12 +17,14 @@
 
 import React from 'react';
 import { formatCents } from '../../core/money.js';
-import { span, wallDay } from './saleDates.js';
+import { span } from './saleDates.js';
+import { formatDateOnly } from '../../core/format.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import PayOnlineLink from './PayOnlineLink.jsx';
 import type { ReactNode, Ref } from 'react';
 import type { PublicSpotBooking, ShownSpotOrder } from './types.js';
+import { pluralOf } from '../../core/words.js';
 
 interface StepProps {
   order: ShownSpotOrder;
@@ -38,15 +40,14 @@ function SpotNames({ bookings }: { bookings: PublicSpotBooking[] }) {
 
 /** Reserved to be paid for later. */
 export function ReservedStep({ order, headingRef, error, busy, onReserveAnother, onRelease }: StepProps & { onReserveAnother: () => void }) {
-  const sale = order.period;
   return (
     <div className="form-stack">
-      <h3 ref={headingRef}>Reserved. Pay {formatCents(order.total_cents)} by {wallDay(order.pay_by)}</h3>
+      <h3 ref={headingRef}>Reserved. Pay {formatCents(order.total_cents)} by {formatDateOnly(order.pay_by)}</h3>
       <p>If you do not pay by then, the spot goes back on sale.</p>
       <SpotNames bookings={order.bookings} />
       <PayOnlineLink order={order} />
       {order.payment_url && <h4>Or pay another way</h4>}
-      {sale.pay_later_instructions && <p className="keep-lines">{sale.pay_later_instructions}</p>}
+      <p className="keep-lines">{order.other_ways_to_pay}</p>
       <p>Reference number: <strong>{order.order_number}</strong>. Keep it: it is how city hall finds your reservation.</p>
       <FormError error={error} />
       <div className="form-actions">
@@ -90,7 +91,7 @@ export function CheckAndPayStep({ order, headingRef, clock, stripeEnabled, error
       <h3 ref={headingRef}>Check your reservation and pay</h3>
       {clock}
       <dl className="spot-summary">
-        <dt>{order.bookings.length === 1 ? 'Spot' : 'Spots'}</dt>
+        <dt>{pluralOf(order.bookings.length, 'Spot')}</dt>
         <dd>{order.bookings.map((b) => <div key={b.id}>{b.map_name}, spot {b.spot_label} ({formatCents(b.price_cents)})</div>)}</dd>
         <dt>For</dt>
         <dd>{sale.name}: {span(sale)}</dd>

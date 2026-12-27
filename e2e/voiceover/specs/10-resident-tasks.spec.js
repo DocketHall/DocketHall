@@ -58,10 +58,10 @@ test.describe('resident tasks', evidenceFor('4.1.2', '4.1.3'), () => {
       if (text) await page.keyboard.type(text);
     };
     const submit = press(page, dialog.getByRole('button', { name: 'Submit Request' }));
-    await typeIn('Email', '', /Email/i, /Give an email address or a phone number/i);
-    await typeIn('Phone', '', /Phone/i, /Give an email address or a phone number/i);
+    await typeIn('Email', '', /Email/i, /Enter an email address or a phone number/i);
+    await typeIn('Phone', '', /Phone/i, /Enter an email address or a phone number/i);
     await typeIn(/^Format or accommodation/, 'Large print', /Format or accommodation details/i, /For example/i);
-    report(missing('4.1.3', await speech.during(submit, FOR_A_MESSAGE), /Give an email address or a phone number/i));
+    report(missing('4.1.3', await speech.during(submit, FOR_A_MESSAGE), /Enter an email address or a phone number/i));
     await expect(dialog.getByLabel('Email'), 'the first field to correct').toBeFocused();
     await page.keyboard.type('resident@example.com');
     report(missing('4.1.3', await speech.during(submit, FOR_A_MESSAGE), /request #?(number )?\d+ received/i, /We aim to answer by/i));

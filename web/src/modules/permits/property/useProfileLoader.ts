@@ -18,12 +18,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../../core/api.js';
 import type { Dispatch, SetStateAction } from 'react';
-import type { PropertyProfile, ShowToast } from '../detailTypes.js';
+import type { PropertyProfile } from '../detailTypes.js';
 
 /** Fetch the profile of whichever parcel was asked for last. */
-export function useProfileLoader(setProfile: Dispatch<SetStateAction<PropertyProfile | null>>, showToast: ShowToast) {
+export function useProfileLoader(setProfile: Dispatch<SetStateAction<PropertyProfile | null>>) {
   const [profileQuery, setProfileQuery] = useState<{ pid: string; addr: string } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [profileError, setProfileError] = useState('');
 
   const loadProfile = useCallback((pid: string, addr: string) => {
     if (pid.trim() || addr.trim()) setProfileQuery({ pid: pid.trim(), addr: addr.trim() });
@@ -33,15 +34,17 @@ export function useProfileLoader(setProfile: Dispatch<SetStateAction<PropertyPro
     if (!profileQuery) return undefined;
     let active = true;
     setLoading(true);
+    setProfileError('');
     const params = new URLSearchParams();
     if (profileQuery.pid) params.set('parcel_id', profileQuery.pid);
     if (profileQuery.addr) params.set('address', profileQuery.addr);
     api<PropertyProfile>(`/api/permits/parcels/profile?${params.toString()}`)
       .then((res) => { if (active) setProfile(res); })
-      .catch((err) => { if (active) showToast(err.message, 'error'); })
+      .catch((err) => { if (active) setProfileError(err.message || 'the city did not answer'); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [profileQuery, setProfile, showToast]);
+  }, [profileQuery, setProfile]);
 
-  return { loading, loadProfile };
+  // A new object asks again.
+  return { loading, loadProfile, profileError, retryProfile: () => setProfileQuery((q) => q && { ...q }) };
 }

@@ -48,7 +48,7 @@ def test_rows_that_would_stop_a_migration_are_listed_with_their_city(city, monke
     sql(f"INSERT INTO {city}.municipal_bills (reference_number, description) VALUES ('1', 'BAD')")
     assert upgrade_check.main() == upgrade_check.PROBLEMS_FOUND
     listed = capsys.readouterr().err
-    assert "City oakridge: 1 thing(s)" in listed and "City default" not in listed
+    assert "City oakridge: 1 thing" in listed and "City default" not in listed
     assert "description = 'BAD'" in listed
 
     sql(f"UPDATE {city}.municipal_bills SET description = ''")

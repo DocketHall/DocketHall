@@ -27,7 +27,7 @@ from datetime import date, timedelta
 import pytest
 from app import stripe_api
 from app.db import pool
-from tests.support.questions import agree
+from tests.support.questions import agree, question as asked
 from tests.support.payments import post_bill, sql
 
 
@@ -111,7 +111,7 @@ def test_partial_payments_refunds_transactions_and_auto_late_fees(admin_client):
     assert p1.json()["amount_paid"] == "$40.00"
 
     # 2. Automated late fees apply to overdue partial/unpaid bills
-    cfg = admin_client.put(
+    cfg = agree(admin_client, "PUT",
         "/api/payments/automation-settings",
         json={
             "auto_late_fees_enabled": True,
@@ -128,13 +128,13 @@ def test_partial_payments_refunds_transactions_and_auto_late_fees(admin_client):
     assert run_res["late_fees_applied"] >= 1
 
     # 3. Over-refund is rejected (400); valid partial refund updates status and ledger
-    bad_ref = admin_client.post(
+    bad_ref = agree(admin_client, "POST",
         f"/api/payments/bills/{bid}/refund",
         json={"refund_amount": "90.00", "refund_method": "check"},
     )
     assert bad_ref.status_code == 400
 
-    ok_ref = admin_client.post(
+    ok_ref = agree(admin_client, "POST",
         f"/api/payments/bills/{bid}/refund",
         json={"refund_amount": "40.00", "refund_method": "check", "refund_ref": "CHK-202", "reason": "Returned check"},
     )
@@ -162,10 +162,10 @@ def test_overpayment_needs_confirmation(admin_client):
 def test_mark_paid_is_a_real_payment_that_can_be_refunded(admin_client):
     bill = _create_bill(admin_client)
     admin_client.post(f"/api/payments/bills/{bill['id']}/record-payment", json={"payment_amount": "40"})
-    paid = admin_client.patch(f"/api/payments/bills/{bill['id']}", json={"payment_status": "paid"}).json()
+    paid = agree(admin_client, "PATCH", f"/api/payments/bills/{bill['id']}", json={"payment_status": "paid"}).json()
     assert paid["amount_paid"] == "$100.00"
     assert _transactions(admin_client, bill["id"]) == [("payment", 4000), ("payment", 6000)]
-    assert admin_client.post(f"/api/payments/bills/{bill['id']}/refund", json={"refund_amount": "60"}).status_code == 200
+    assert agree(admin_client, "POST", f"/api/payments/bills/{bill['id']}/refund", json={"refund_amount": "60"}).status_code == 200
 
 
 def test_reopen_undoes_mark_paid_and_waive(admin_client):
@@ -173,19 +173,21 @@ def test_reopen_undoes_mark_paid_and_waive(admin_client):
     _create_account(admin_client, number)
     bill = _create_bill(admin_client, bill_type="utility", account_number=number)
     url = f"/api/payments/bills/{bill['id']}"
-    assert admin_client.post(f"{url}/reopen", json={"reason": "x"}).status_code == 409  # not settled
+    assert agree(admin_client, "POST", f"{url}/reopen", reason="Paid by mistake").status_code == 409  # not settled
 
-    admin_client.patch(url, json={"payment_status": "paid"})
+    agree(admin_client, "PATCH", url, json={"payment_status": "paid"})
     assert _balance(number) == 0.0
-    assert admin_client.post(f"{url}/reopen", json={"reason": " "}).status_code == 422
-    reopened = admin_client.post(f"{url}/reopen", json={"reason": "Wrong bill"})
+    question = asked(admin_client.post(f"{url}/reopen"))
+    assert question["reason"] and question["because"] == [
+        "The payment of $100.00 recorded by staff will be voided.", "$100.00 will be owed again."]
+    reopened = agree(admin_client, "POST", f"{url}/reopen", reason="Wrong bill")
     assert reopened.status_code == 200, reopened.text
     assert (reopened.json()["payment_status"], reopened.json()["paid_at"]) == ("unpaid", None)
     assert _transactions(admin_client, bill["id"]) == [("payment", 10000), ("void", 10000)]
     assert _balance(number) == 100.0
 
-    admin_client.patch(url, json={"payment_status": "waived"})
-    assert admin_client.post(f"{url}/reopen", json={"reason": "Waived in error"}).json()["payment_status"] == "unpaid"
+    agree(admin_client, "PATCH", url, json={"payment_status": "waived"})
+    assert agree(admin_client, "POST", f"{url}/reopen", reason="Waived in error").json()["payment_status"] == "unpaid"
 
 
 def test_reopen_works_on_bills_marked_paid_without_a_ledger_entry_but_not_on_online_payments(
@@ -194,12 +196,12 @@ def test_reopen_works_on_bills_marked_paid_without_a_ledger_entry_but_not_on_onl
     legacy = _create_bill(admin_client)
     with pool.connection() as conn:
         conn.execute("UPDATE municipal_bills SET payment_status = 'paid', paid_at = now() WHERE id = %s", (legacy["id"],))
-    res = admin_client.post(f"/api/payments/bills/{legacy['id']}/reopen", json={"reason": "Mistake"})
+    res = agree(admin_client, "POST", f"/api/payments/bills/{legacy['id']}/reopen", reason="Paid by mistake")
     assert res.json()["payment_status"] == "unpaid"
 
     online = _create_bill(admin_client)
     _send_webhook(anon_client, "bill", online["id"], 10000)
-    assert admin_client.post(f"/api/payments/bills/{online['id']}/reopen", json={"reason": "Mistake"}).status_code == 409
+    assert agree(admin_client, "POST", f"/api/payments/bills/{online['id']}/reopen", reason="Paid by mistake").status_code == 409
     assert _get_bill(admin_client, online["id"])["payment_status"] == "paid"
 
 
@@ -209,14 +211,14 @@ def test_full_refund_reopens_the_debt_unless_staff_cancel_it(admin_client):
     bill = _create_bill(admin_client, bill_type="utility", account_number=number)
     url = f"/api/payments/bills/{bill['id']}"
     admin_client.post(f"{url}/record-payment", json={"payment_amount": "100"})
-    bounced = admin_client.post(f"{url}/refund", json={"refund_amount": "100", "reason": "Returned check"})
+    bounced = agree(admin_client, "POST", f"{url}/refund", json={"refund_amount": "100", "reason": "Returned check"})
     assert bounced.json()["payment_status"] == "unpaid"
     assert _balance(number) == 100.0
 
     admin_client.post(f"{url}/record-payment", json={"payment_amount": "100"})
-    partial = admin_client.post(f"{url}/refund", json={"refund_amount": "10", "cancel_debt": True})
+    partial = agree(admin_client, "POST", f"{url}/refund", json={"refund_amount": "10", "cancel_debt": True})
     assert partial.status_code == 400
-    cancelled = admin_client.post(f"{url}/refund", json={"refund_amount": "100", "cancel_debt": True})
+    cancelled = agree(admin_client, "POST", f"{url}/refund", json={"refund_amount": "100", "cancel_debt": True})
     assert cancelled.json()["payment_status"] == "refunded"
     assert _balance(number) == 0.0
 
@@ -224,7 +226,7 @@ def test_full_refund_reopens_the_debt_unless_staff_cancel_it(admin_client):
 def test_returning_an_overpayment_leaves_the_bill_paid(admin_client):
     url = f"/api/payments/bills/{_create_bill(admin_client)['id']}"
     agree(admin_client, "POST", f"{url}/record-payment", json={"payment_amount": "120"})
-    returned = admin_client.post(f"{url}/refund", json={"refund_amount": "20"}).json()
+    returned = agree(admin_client, "POST", f"{url}/refund", json={"refund_amount": "20"}).json()
     assert (returned["payment_status"], returned["amount_paid"]) == ("paid", "$100.00")
 
 
@@ -232,8 +234,8 @@ def test_reopening_a_waived_bill_keeps_what_was_paid_before(admin_client):
     bill = _create_bill(admin_client)
     url = f"/api/payments/bills/{bill['id']}"
     admin_client.post(f"{url}/record-payment", json={"payment_amount": "40"})
-    assert admin_client.patch(url, json={"payment_status": "waived"}).status_code == 200
-    reopened = admin_client.post(f"{url}/reopen", json={"reason": "Waived in error"}).json()
+    assert agree(admin_client, "PATCH", url, json={"payment_status": "waived"}).status_code == 200
+    reopened = agree(admin_client, "POST", f"{url}/reopen", reason="Waived in error").json()
     assert (reopened["payment_status"], reopened["amount_paid"]) == ("partial", "$40.00")
     assert _transactions(admin_client, bill["id"]) == [("payment", 4000)]
 
@@ -242,7 +244,7 @@ def test_reopening_acts_on_the_bill_named(admin_client):
     _create_bill(admin_client)  # an older bill that is not settled
     url = f"/api/payments/bills/{_create_bill(admin_client)['id']}"
     assert admin_client.post(f"{url}/record-payment", json={"payment_amount": "100"}).status_code == 200
-    reopened = admin_client.post(f"{url}/reopen", json={"reason": "Wrong bill"})
+    reopened = agree(admin_client, "POST", f"{url}/reopen", reason="Wrong bill")
     assert reopened.status_code == 200, reopened.text
     assert reopened.json()["payment_status"] == "unpaid"
 
@@ -251,14 +253,14 @@ def test_a_refund_leaves_every_other_bill_alone(admin_client):
     other, bill = _create_bill(admin_client), _create_bill(admin_client)
     for one in (other, bill):
         admin_client.post(f"/api/payments/bills/{one['id']}/record-payment", json={"payment_amount": "100"})
-    res = admin_client.post(f"/api/payments/bills/{bill['id']}/refund", json={"refund_amount": "100"})
+    res = agree(admin_client, "POST", f"/api/payments/bills/{bill['id']}/refund", json={"refund_amount": "100"})
     assert res.status_code == 200, res.text
     kept = _get_bill(admin_client, other["id"])
     assert (kept["payment_status"], kept["amount_paid"]) == ("paid", "$100.00")
 
 
 def test_a_refund_of_a_bill_that_does_not_exist_is_refused(admin_client):
-    res = admin_client.post("/api/payments/bills/999999/refund", json={"refund_amount": "10"})
+    res = agree(admin_client, "POST", "/api/payments/bills/999999/refund", json={"refund_amount": "10"})
     assert res.status_code == 404, res.text
 
 
@@ -266,8 +268,8 @@ def test_reopening_voids_the_last_payment_and_not_a_later_refund(admin_client):
     bill = _create_bill(admin_client)
     url = f"/api/payments/bills/{bill['id']}"
     agree(admin_client, "POST", f"{url}/record-payment", json={"payment_amount": "120"})
-    admin_client.post(f"{url}/refund", json={"refund_amount": "20"})
-    reopened = admin_client.post(f"{url}/reopen", json={"reason": "Wrong bill"})
+    agree(admin_client, "POST", f"{url}/refund", json={"refund_amount": "20"})
+    reopened = agree(admin_client, "POST", f"{url}/reopen", reason="Wrong bill")
     assert reopened.status_code == 200, reopened.text
     assert reopened.json()["payment_status"] == "unpaid"
     assert _transactions(admin_client, bill["id"]) == [("payment", 12000), ("refund", 2000), ("void", 10000)]
@@ -294,19 +296,19 @@ def _pay(client, bill, amount):
 
 
 def _reopen(client, bill):
-    return client.post(f"/api/payments/bills/{bill['id']}/reopen", json={"reason": "Wrong bill"})
+    return agree(client, "POST", f"/api/payments/bills/{bill['id']}/reopen", reason="Wrong bill")
 
 
 def test_a_bill_is_refunded_by_what_was_paid_on_it_and_not_on_an_older_one(admin_client):
     _create_bill(admin_client)  # older, nothing paid
     bill = _create_bill(admin_client)
     _pay(admin_client, bill, "100")
-    res = admin_client.post(f"/api/payments/bills/{bill['id']}/refund", json={"refund_amount": "100"})
+    res = agree(admin_client, "POST", f"/api/payments/bills/{bill['id']}/refund", json={"refund_amount": "100"})
     assert res.status_code == 200, res.text
 
 
 def test_a_refund_of_a_bill_with_nothing_paid_says_so(admin_client):
-    res = admin_client.post(f"/api/payments/bills/{_create_bill(admin_client)['id']}/refund", json={"refund_amount": "10"})
+    res = agree(admin_client, "POST", f"/api/payments/bills/{_create_bill(admin_client)['id']}/refund", json={"refund_amount": "10"})
     assert res.status_code == 400 and res.json()["detail"] == "No recorded payments to refund", res.text
 
 
@@ -338,9 +340,9 @@ def test_reopening_a_bill_paid_with_no_amount_on_record_writes_no_transaction(ad
 def test_a_bill_that_earlier_payments_still_cover_is_not_reopened(admin_client):
     bill = _create_bill(admin_client)
     _pay(admin_client, bill, "60")
-    res = admin_client.patch(f"/api/payments/bills/{bill['id']}", json={"amount_due": "50"})
-    assert res.status_code == 200, res.text
     _pay(admin_client, bill, "10")
+    # Once a bill could be lowered below what was paid on it.
+    sql("UPDATE municipal_bills SET amount_due_cents = 5000, payment_status = 'paid' WHERE id = %s", bill["id"])
     refused = _reopen(admin_client, bill)
     assert refused.status_code == 409 and "Earlier payments" in refused.json()["detail"], refused.text
 
@@ -348,7 +350,7 @@ def test_a_bill_that_earlier_payments_still_cover_is_not_reopened(admin_client):
 def _hold_payment(admin, anon) -> None:
     """A payment Stripe took for a bill that had been waived."""
     bill = _create_bill(admin)
-    assert admin.patch(f"/api/payments/bills/{bill['id']}", json={"payment_status": "waived"}).status_code == 200
+    assert agree(admin, "PATCH", f"/api/payments/bills/{bill['id']}", json={"payment_status": "waived"}).status_code == 200
     _send_webhook(anon, "bill", bill["id"], 10000)
 
 
@@ -359,7 +361,7 @@ def test_settling_one_held_payment_leaves_the_others_waiting(admin_client, anon_
     url = f"/api/payments/unapplied/{first['id']}/resolve"
     missing = admin_client.post(url, json={"action": "apply_to_bill", "reference_number": "NONE-1"})
     assert missing.status_code == 404, missing.text
-    assert admin_client.post(url, json={"action": "refunded"}).status_code == 200
+    assert agree(admin_client, "POST", url, json={"action": "refunded"}).status_code == 200
     assert [p["id"] for p in admin_client.get("/api/payments/unapplied").json()] == [second["id"]]
     bell = admin_client.get("/api/notifications/pending").json()["items"]
     assert [i["key"] for i in bell if i["key"].startswith("payment-unapplied")] == [f"payment-unapplied-{second['id']}"]

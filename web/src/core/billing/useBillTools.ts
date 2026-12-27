@@ -17,15 +17,11 @@
 
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { confirmAction } from '../ConfirmDialog.jsx';
-import { ApiError, api } from '../api.js';
-import { formatCents } from '../money.js';
+import { api } from '../api.js';
 import { useToast } from '../toast.jsx';
-import { BILL_TYPE_LABELS } from './constants.js';
 import type { Ledger } from './constants.js';
-import type { ImportChangesWaiting } from '../componentTypes.js';
 import type { JsonAnswer } from '../types.js';
-import { mailIsSetUp } from '../mailStatus.js';
+import { inWords, counted } from '../words.js';
 
 /** CSV import and late fees. Held by the page so that results survive a change of tab. */
 export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills: () => unknown }) {
@@ -42,8 +38,8 @@ export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills:
   const csvRef = useRef<HTMLInputElement>(null);
 
   const [importError, setImportError] = useState<unknown>(null);
-  const [importChanges, setImportChanges] = useState<ImportChangesWaiting | null>(null);
-  const importFile = async (confirm: string) => {
+  const handleImportCsv = async (e: FormEvent) => {
+    e.preventDefault();
     setImportError(null);
     const file = csvRef.current?.files?.[0];
     if (!file) return;
@@ -53,9 +49,7 @@ export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills:
       const fd = new FormData();
       fd.append('file', file);
       fd.append('send_emails', String(sendImportEmails));
-      if (confirm) fd.append('confirm', confirm);
       const res = await api('/api/payments/bills/import-csv', { method: 'POST', body: fd });
-      setImportChanges(null);
       const failed = res.errors || [];
       setImportErrors(failed);
       showToast(
@@ -65,21 +59,10 @@ export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills:
       if (csvRef.current) csvRef.current.value = '';
       await loadBills();
     } catch (err) {
-      const waiting = err instanceof ApiError && err.status === 409 ? err.detail as ImportChangesWaiting | null : null;
-      setImportChanges(waiting?.changes ? waiting : null);
-      if (!waiting?.changes) setImportError(err);
+      setImportError(err);
     } finally {
       setImporting(false);
     }
-  };
-  const handleImportCsv = (e: FormEvent) => {
-    e.preventDefault();
-    void importFile('');
-  };
-  const confirmImport = () => { void importFile(importChanges?.confirm ?? ''); };
-  const cancelImport = () => {
-    setImportChanges(null);
-    csvRef.current?.focus();
   };
 
   const [lateFeeError, setLateFeeError] = useState<unknown>(null);
@@ -88,28 +71,16 @@ export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills:
     setLateFeeError(null);
     setApplyingLateFees(true);
     try {
-      const post = (dry_run: boolean) => api('/api/payments/bills/apply-late-fees', {
+      const res = await api('/api/payments/bills/apply-late-fees', {
         method: 'POST',
-        body: JSON.stringify({ bill_type: lateFeeType, flat_fee: lateFeeFlat, send_emails: lateFeeEmails, dry_run }),
+        body: { bill_type: lateFeeType, flat_fee: lateFeeFlat, send_emails: lateFeeEmails },
       });
-      const preview = await post(true);
-      const mailOff = lateFeeEmails && (await mailIsSetUp()) === false;
-      const typeLabel = BILL_TYPE_LABELS[lateFeeType] || lateFeeType;
-      if (!preview.applied) {
-        showToast(`No overdue bills of type "${typeLabel}" need a late fee`, 'ok');
-        return;
-      }
-      const ok = await confirmAction({
-        title: 'Apply late fees?',
-        message: `Add late fees totaling ${formatCents(preview.fee_total_cents)} to ${preview.applied} overdue bill(s) of type "${typeLabel}"`
-          + `${lateFeeEmails && !mailOff ? ` and email ${preview.emails} payer(s)` : ''}?`
-          + `${mailOff ? ' Outgoing email is not set up, so no payer will be emailed.' : ''}`,
-        confirmLabel: 'Apply late fees',
-        danger: true,
-      });
-      if (!ok) return;
-      const res = await post(false);
-      showToast(`Applied late fees to ${res.applied} overdue bill(s) (${res.emailed} emailed)`, 'ok');
+      showToast(
+        res.applied
+          ? `Applied late fees to ${counted(res.applied, 'overdue bill')} (${res.emailed} emailed)`
+          : `No overdue bills of type "${inWords('bill_type', lateFeeType)}" need a late fee`,
+        'ok',
+      );
       await loadBills();
     } catch (err) {
       setLateFeeError(err);
@@ -120,7 +91,6 @@ export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills:
 
   return {
     csvRef, sendImportEmails, setSendImportEmails, importing, importErrors, importError, handleImportCsv,
-    importChanges, confirmImport, cancelImport,
     lateFeeType, setLateFeeType, lateFeeFlat, setLateFeeFlat, lateFeeEmails, setLateFeeEmails,
     applyingLateFees, lateFeeError, handleApplyLateFees,
   };

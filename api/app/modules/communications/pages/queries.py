@@ -16,6 +16,7 @@
 """The SQL behind city pages and quick links. The assistant uses it too. The rules are in ``pages``."""
 from __future__ import annotations
 
+from ....search_words import containing, each_word
 from ....writes import NOW, insert_row, insert_row_if_new, update_row
 from ....rows import Conn, Row, returned_row
 
@@ -34,9 +35,9 @@ def public_pages(conn: Conn, search: str, limit: int, offset: int) -> list[Row]:
     """The pages with this text in them; with none, every page."""
     return conn.execute(
         f"SELECT {PAGE_COLS} FROM city_pages "
-        "WHERE is_public = TRUE AND (title ILIKE %(q)s OR summary ILIKE %(q)s OR body ILIKE %(q)s OR category ILIKE %(q)s) "
+        "WHERE is_public = TRUE AND concat_ws(' ', title, summary, body, category) ILIKE ALL(%(q)s) "
         "ORDER BY sort_order ASC, title ASC, id ASC LIMIT %(limit)s OFFSET %(offset)s",
-        {"q": f"%{search}%", "limit": limit, "offset": offset},
+        {"q": each_word(search), "limit": limit, "offset": offset},
     ).fetchall()
 
 
@@ -49,8 +50,8 @@ def latest_pages(conn: Conn, *, public_only: bool, search: str = "", limit: int)
     return conn.execute(
         "SELECT id, slug, title, summary, is_public, updated_at FROM city_pages "
         "WHERE (is_public = TRUE OR NOT %(public_only)s) "
-        "AND (title ILIKE %(q)s OR summary ILIKE %(q)s OR slug ILIKE %(q)s) ORDER BY id DESC LIMIT %(limit)s",
-        {"public_only": public_only, "q": f"%{search}%", "limit": limit},
+        "AND concat_ws(' ', title, summary, slug) ILIKE ALL(%(q)s) ORDER BY id DESC LIMIT %(limit)s",
+        {"public_only": public_only, "q": each_word(search), "limit": limit},
     ).fetchall()
 
 
@@ -59,9 +60,9 @@ def pages_mentioning(conn: Conn, words: list[str], *, public_only: bool, limit: 
     return conn.execute(
         "SELECT slug, title, summary, body FROM city_pages "
         "WHERE (is_public = TRUE OR NOT %(public_only)s) "
-        "AND (title ILIKE ANY(%(words)s) OR summary ILIKE ANY(%(words)s) OR body ILIKE ANY(%(words)s)) "
+        "AND concat_ws(' ', title, summary, body) ILIKE ANY(%(words)s) "
         "ORDER BY sort_order ASC LIMIT %(limit)s",
-        {"public_only": public_only, "words": [f"%{word}%" for word in words], "limit": limit},
+        {"public_only": public_only, "words": [containing(word) for word in words], "limit": limit},
     ).fetchall()
 
 
@@ -71,6 +72,10 @@ def slug_is_taken(conn: Conn, slug: str) -> bool:
 
 def lock_page_by_slug(conn: Conn, slug: str) -> Row | None:
     return conn.execute("SELECT id, body FROM city_pages WHERE slug = %s FOR UPDATE", (slug,)).fetchone()
+
+
+def lock_page(conn: Conn, page_id: int) -> Row | None:
+    return conn.execute("SELECT is_public FROM city_pages WHERE id = %s FOR UPDATE", (page_id,)).fetchone()
 
 
 def insert_page(conn: Conn, values: dict, returning: str = "id, slug") -> Row:
@@ -88,7 +93,7 @@ def update_page(conn: Conn, page_id: int, changes: dict, username: str, returnin
 
 
 def delete_page(conn: Conn, page_id: int) -> Row | None:
-    return conn.execute("DELETE FROM city_pages WHERE id = %s RETURNING id, title", (page_id,)).fetchone()
+    return conn.execute("DELETE FROM city_pages WHERE id = %s RETURNING id, title, is_public", (page_id,)).fetchone()
 
 
 # ------------------------------------------------------------------ quick links

@@ -71,7 +71,7 @@ describe('the accessibility test results under the statement', () => {
     open(routes);
     expect(await screen.findByText(/test results could not be loaded: Busy/)).toBeInTheDocument();
     routes[RESULTS] = { tested_on: '24 Dec 2026', criteria };
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(await screen.findByRole('cell', { name: '1.1.1 Non-text Content' })).toBeInTheDocument();
   });
 });

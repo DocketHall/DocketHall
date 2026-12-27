@@ -22,17 +22,16 @@ import ProgramRegistrationFields from './ProgramRegistrationFields.jsx';
 import { shownFee } from '../../../core/money.js';
 import type { ChangeEvent, FormEvent } from 'react';
 import type { RegistrationDraft } from './ProgramRegistrationFields.jsx';
-import type { RegistrationNotice } from './RegistrationMessage.jsx';
 import type { Program } from '../types.js';
 
 export default function ProgramRegistrationForm({
-  program: selectedProg, single, regForm, setReg, regMsg, submitting, submitRegistration, onCancel,
+  program: selectedProg, single, regForm, setReg, error, submitting, submitRegistration, onCancel,
 }: {
   program: Program;
   single: boolean;
   regForm: RegistrationDraft;
   setReg: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
-  regMsg: RegistrationNotice | null;
+  error: unknown;
   submitting: boolean;
   submitRegistration: (e: FormEvent) => void;
   onCancel: () => void;
@@ -46,7 +45,7 @@ export default function ProgramRegistrationForm({
         {!single && <button type="button" className="btn sm" onClick={onCancel}>Cancel</button>}
       </div>
       <ProgramRegistrationFields regForm={regForm} setReg={setReg} />
-      <FormError error={regMsg?.field ? (regMsg.error || regMsg.text) : null} />
+      <FormError error={error} />
       <div className="form-actions">
         <BusyButton type="submit" className="btn primary" busy={submitting}>
           {submitting ? 'Submitting…' : (selectedProg.is_full ? 'Submit Waitlist Request' : 'Complete Registration')}

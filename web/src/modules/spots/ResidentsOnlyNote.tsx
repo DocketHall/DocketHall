@@ -18,6 +18,7 @@
 import React from 'react';
 import { isResident } from '../../core/savedAddresses.js';
 import type { SavedAddress } from '../../core/savedAddresses.js';
+import { counted } from '../../core/words.js';
 
 type Me = { addresses?: SavedAddress[] } | null | undefined;
 
@@ -37,7 +38,7 @@ export default function ResidentsOnlyNote({ me, limit }: { me?: Me; limit: numbe
         <strong>These spots are for residents only.</strong>{' '}
         {isResident(me) ? 'The city has verified your address.' : nextStep(me)}
       </p>
-      {limit > 0 && <p>Each household can have {limit} {limit === 1 ? 'spot' : 'spots'}, counting everyone at the same address.</p>}
+      {limit > 0 && <p>Each household can have {counted(limit, 'spot')}, counting everyone at the same address.</p>}
     </>
   );
 }

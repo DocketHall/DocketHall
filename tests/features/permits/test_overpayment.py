@@ -32,8 +32,13 @@ def test_paying_what_is_owed_is_not_an_overpayment(admin_client, applicant_clien
 
 def test_a_waiver_larger_than_the_fee_is_not_money_overpaid(admin_client, applicant_client):
     permit = make_permit(admin_client, applicant_client, fee="$50.00")
-    out = ok(admin_client.post(f"/api/permits/{permit['id']}/fees", json={
-        "entry_type": "waiver", "description": "Forgiven", "amount_dollars": 60}), 201)
+    url = f"/api/permits/{permit['id']}/fees"
+    for name, dollars in (("Review", 50), ("Copies", 10)):
+        copies = ok(agree(admin_client, "POST", url, json={"entry_type": "fee", "description": name, "amount_dollars": dollars}), 201)["fee_entries"][-1]
+    waiver = {"entry_type": "waiver", "description": "Forgiven"}
+    assert agree(admin_client, "POST", url, json={**waiver, "amount_dollars": 60.01}).status_code == 400
+    ok(agree(admin_client, "POST", url, json={**waiver, "amount_dollars": 60}), 201)
+    out = ok(agree(admin_client, "DELETE", f"{url}/{copies['id']}"))
     assert out["fee_summary"]["overpaid_cents"] == 0
 
 

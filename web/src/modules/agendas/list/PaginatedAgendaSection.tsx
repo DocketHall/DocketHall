@@ -16,15 +16,15 @@
  */
 
 import React, { useState } from 'react';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import { api, formatDate, formatTime, formatDateOnly } from '../../../core/api.js';
 import Pagination, { usePagination } from '../../../core/Pagination.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
 import ActionMenu from '../../../core/ActionMenu.jsx';
-import { useRentalWarning } from '../rentalWarning.js';
+import { useCloneAgenda } from '../rentalWarning.js';
 import type { AgendaCategory, AgendaSummary } from '../types.js';
 import type { ShowToast } from '../../../core/toast.jsx';
+import { counted } from '../../../core/words.js';
 
 interface PaginatedAgendaSectionProps {
   sec: { name: string; rows: AgendaSummary[] };
@@ -37,7 +37,7 @@ interface PaginatedAgendaSectionProps {
 
 export default function PaginatedAgendaSection({ sec, categories, onNavigate, onStatusChange, onReloadAll, showToast }: PaginatedAgendaSectionProps) {
   const pg = usePagination(sec.rows, 25);
-  const warnOfRental = useRentalWarning();
+  const clone = useCloneAgenda(onNavigate);
   const [busy, setBusy] = useState(false);
   const runOnce = async (action: () => Promise<void>) => {
     if (busy) return;
@@ -101,11 +101,7 @@ export default function PaginatedAgendaSection({ sec, categories, onNavigate, on
                               label: 'Clone',
                               ariaLabel: `Clone agenda ${a.title}`,
                               disabled: busy,
-                              onClick: () => runOnce(async () => {
-                                const cloned = await api(`/api/agendas/${a.id}/clone`, { method: 'POST' });
-                                warnOfRental(cloned);
-                                onNavigate(`#agendas/${cloned.id}`);
-                              }),
+                              onClick: () => runOnce(() => clone(a.id)),
                             },
                             {
                               label: 'Delete',
@@ -114,10 +110,9 @@ export default function PaginatedAgendaSection({ sec, categories, onNavigate, on
                               disabled: busy,
                               onClick: () => runOnce(async () => {
                                 const restore = holdFocus();
-                                if (!(await confirmAction(`Delete agenda "${a.title}"? Unique items will be moved to the Backlog; duplicate/template items will be deleted.`))) return;
                                 const res = await api(`/api/agendas/${a.id}`, { method: 'DELETE' });
                                 if (res?.moved_to_backlog > 0) {
-                                  showToast(`Removed agenda; moved ${res.moved_to_backlog} unique item(s) to Backlog folder "${res.folder}"`, 'ok');
+                                  showToast(`Removed agenda; moved ${counted(res.moved_to_backlog, 'unique item')} to Backlog folder "${res.folder}"`, 'ok');
                                 } else {
                                   showToast('Agenda removed', 'ok');
                                 }

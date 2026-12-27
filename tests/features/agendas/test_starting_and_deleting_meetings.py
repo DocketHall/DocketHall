@@ -18,9 +18,11 @@ import json
 
 import pytest
 
+from app.dates import in_words
 from tests.support.agendas import finalize, get_agenda, make_agenda, patch_agenda
 from tests.support.complaints import audits, staff, stored
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 
 def backlog(client):
@@ -40,11 +42,11 @@ def test_deleting_a_meeting_keeps_the_items_that_are_nowhere_else(admin_client):
     attach(admin_client, agenda, 1, b"of the only one")
     ok(admin_client.post("/api/agendas/backlog", json={"title": "Earlier"}), 201)
 
-    assert ok(admin_client.delete(f"/api/agendas/{agenda['id']}")) == {
-        "deleted": True, "id": agenda["id"], "moved_to_backlog": 4, "folder": "From: June (2027-03-01)"}
+    assert ok(agree(admin_client, "DELETE", f"/api/agendas/{agenda['id']}")) == {
+        "deleted": True, "id": agenda["id"], "moved_to_backlog": 4, "folder": f"From: June ({in_words(agenda['meeting_date'])})"}
     kept = {i["title"]: i for i in backlog(admin_client)}
     assert set(kept) == {"Call them", "Earlier", "Paving", "Followed up", "Parks", "Follow-up"}
-    assert kept["Paving"]["folder"] == "From: June (2027-03-01)"
+    assert kept["Paving"]["folder"] == f"From: June ({in_words(agenda['meeting_date'])})"
     assert (kept["Paving"]["target_body"], kept["Paving"]["todo_status"]) == ("City Council", "open")
     positions = dict(tuple(sql("SELECT json_object_agg(title, position) FROM agenda_items WHERE agenda_id IS NULL"))[0])
     assert positions["Earlier"] < positions["Paving"] < positions["Parks"]
@@ -60,7 +62,7 @@ def test_an_item_with_something_of_its_own_is_kept(admin_client, own):
         ok(admin_client.patch(f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}", json=own))
     else:
         attach(admin_client, agenda, 0, b"the only copy")
-    assert ok(admin_client.delete(f"/api/agendas/{agenda['id']}"))["moved_to_backlog"] == 1
+    assert ok(agree(admin_client, "DELETE", f"/api/agendas/{agenda['id']}"))["moved_to_backlog"] == 1
     assert [i["title"] for i in backlog(admin_client)] == ["Paving"]
     assert own or b"the only copy" in stored().values()
 
@@ -68,7 +70,7 @@ def test_an_item_with_something_of_its_own_is_kept(admin_client, own):
 def test_deleting_a_meeting_whose_items_are_all_elsewhere_moves_nothing(admin_client):
     agenda = make_agenda(admin_client, "Paving")
     ok(admin_client.post(f"/api/agendas/{agenda['id']}/clone"), 201)
-    result = ok(admin_client.delete(f"/api/agendas/{agenda['id']}"))
+    result = ok(agree(admin_client, "DELETE", f"/api/agendas/{agenda['id']}"))
     assert (result["moved_to_backlog"], result["folder"]) == (0, "")
     assert backlog(admin_client) == []
 
@@ -85,8 +87,8 @@ def test_a_new_meeting_needs_a_title_a_known_body_and_a_real_template(admin_clie
         res = admin_client.post("/api/agendas", json={"title": "June", "body": "City Council", "meeting_date": "2027-06-01", **fields})
         return res.status_code, res.json()["detail"]
 
-    assert refused(title=" ", body=" ") == (400, "Agenda title is required")
-    assert refused(body=" ") == (400, "Governing body is required")
+    status, problems = refused(title=" ", body=" ")
+    assert (status, [problem["loc"][-1] for problem in problems]) == (422, ["title", "body"])
     assert refused(body="Unknown", template_id=99999999) == (400, "Body must be one of the configured agenda bodies")
     assert refused(template_id=99999999) == (404, "Template not found")
     assert ok(admin_client.get("/api/agendas")) == []
@@ -150,7 +152,7 @@ def test_the_roster_has_council_accounts_and_earlier_voters_once(admin_client, a
     account = sql("SELECT username FROM users WHERE role = 'council_member'")[0]
     agenda = make_agenda(admin_client, "Budget")
     ok(admin_client.patch(f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}", json={"minutes_roll_call": [
-        {"member": f" {account.upper()} ", "vote": "aye"}, {"member": "Pat Lee", "vote": "aye"}, {"member": "", "vote": "nay"}]}))
+        {"member": f" {account.upper()} ", "vote": "aye"}, {"member": "Pat Lee", "vote": "aye"}]}))
     assert ok(admin_client.get("/api/agendas/council-members")) == {"members": ["Pat", "Pat Lee"]}, "the account is named Pat"
 
 
@@ -163,4 +165,21 @@ def test_the_passage_history_lists_ordinances_and_resolutions(admin_client):
     assert items[0] == {
         "item_id": agenda["items"][3]["id"], "ordinance_number": "ORD-9", "title": "Rental rules", "minutes_action": "",
         "minutes_motion_by": "", "minutes_second_by": "", "minutes_vote": "3-0", "minutes_roll_call": [],
-        "agenda_id": agenda["id"], "agenda_title": "June", "body": "City Council", "meeting_date": "2027-03-01"}
+        "agenda_id": agenda["id"], "agenda_title": "June", "body": "City Council", "meeting_date": agenda["meeting_date"]}
+
+
+def test_an_upgrade_writes_the_dates_of_older_folders_in_words(admin_client):
+    from app.db import pool
+    from app.modules.agendas import migrations
+
+    folders = {
+        "From: June (2027-03-05)": "From: June (5 Mar 2027)", "From: June (2027-13-45)": "From: June (2027-13-45)",
+        "From: June": "From: June", "Roads (2027-03-05)": "Roads (2027-03-05)", "From: June (5 Mar 2027)": "From: June (5 Mar 2027)",
+    }
+    items = make_agenda(admin_client, *folders)["items"]
+    for item, folder in zip(items, folders, strict=True):
+        sql("UPDATE agenda_items SET folder = %s WHERE id = %s", folder, item["id"])
+    with pool.connection() as conn:
+        migrations._write_folder_dates_in_words(conn)
+    now = {item["title"]: sql("SELECT folder FROM agenda_items WHERE id = %s", item["id"])[0] for item in items}
+    assert now == folders

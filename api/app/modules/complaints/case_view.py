@@ -18,10 +18,13 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
+from ...stand_ins import person, same_person
+from ...auth.roles import has_permission
 from ...money import format_cents
 from ...rows import Conn, Row
 from . import queries
 from .city_code import linked_section
+from .work_order_queries import orders_from_cases
 
 
 def iso_or_empty(v) -> str:
@@ -33,7 +36,7 @@ def iso_or_empty(v) -> str:
 
 def _uploader(name: str, staff: bool, own_uploader: str) -> str:
     """Staff see who uploaded a file; anyone else only sees their own name."""
-    return name if staff or (own_uploader and name == own_uploader) else ""
+    return name if staff or same_person(name, own_uploader) else ""
 
 
 def batch_fetch_docs(
@@ -41,7 +44,7 @@ def batch_fetch_docs(
     own_uploader: str = ""
 ) -> dict[int, list[dict]]:
     """Case documents. Resident uploads awaiting review are left out unless asked for:
-    only the filer and staff who may see who complained get those."""
+    only the filer and staff who may see who complained get those. `own_uploader` also gets every file they added."""
     if not complaint_ids:
         return {}
     out: dict[int, list[dict]] = {}
@@ -68,11 +71,21 @@ def fetch_docs(
     return batch_fetch_docs(conn, [complaint_id], include_confidential, include_pending, own_uploader).get(complaint_id, [])
 
 
-def restricted_doc_counts(conn: Conn, complaint_ids: list[int], can_view_private: bool) -> dict[int, int]:
+def may_handle_file(doc: Row, user: dict) -> bool:
+    """Whether staff may see, release and delete a file. What a resident sent can tell them who complained, until someone
+    has reviewed it. Whoever added a file may always handle it. `queries.document_rows` lists by the same rule."""
+    return (
+        not (doc["is_confidential"] or doc["pending_review"])
+        or same_person(doc["uploaded_by"], user["username"])
+        or has_permission(user, "complaints.view_private")
+    )
+
+
+def restricted_doc_counts(conn: Conn, complaint_ids: list[int], user: dict) -> dict[int, int]:
     """Confidential and unreviewed files hidden from this viewer, so staff know evidence exists."""
-    if can_view_private or not complaint_ids:
+    if not complaint_ids or has_permission(user, "complaints.view_private"):
         return {}
-    return queries.count_restricted_documents(conn, complaint_ids)
+    return queries.count_restricted_documents(conn, complaint_ids, user["username"])
 
 
 # ------------------------------------------------------------------ history
@@ -116,7 +129,7 @@ def _mask_activity_actor(
             return "Resident"
         if complainant_username and actor.lower() == complainant_username.lower():
             return "Resident"
-        if action == "submitted" and actor not in ("", "anonymous", "public"):
+        if action == "submitted" and person(actor):
             return "Resident"
     return actor
 
@@ -330,8 +343,9 @@ def serialize_private(
     return base
 
 
-def load_staff_case(conn: Conn, complaint_id: int, can_view_private: bool, row: Row | None = None) -> dict:
-    """Full case detail for the staff workspace; every staff action returns this shape."""
+def load_staff_case(conn: Conn, complaint_id: int, user: dict, row: Row | None = None) -> dict:
+    """Full case detail for the staff workspace, as `user` may see it; every staff action returns this shape."""
+    can_view_private = has_permission(user, "complaints.view_private")
     if row is None:
         row = queries.case_row(conn, complaint_id)
     if not row:
@@ -339,7 +353,7 @@ def load_staff_case(conn: Conn, complaint_id: int, can_view_private: bool, row: 
     username = row["complainant_username"] or ""
     out = serialize_private(
         row,
-        docs=fetch_docs(conn, complaint_id, include_confidential=can_view_private, include_pending=can_view_private),
+        docs=fetch_docs(conn, complaint_id, include_confidential=can_view_private, include_pending=can_view_private, own_uploader=user["username"]),
         activity=fetch_activity(
             conn, complaint_id, include_internal=True, include_complainant_private=can_view_private, complainant_username=username
         ),
@@ -351,5 +365,6 @@ def load_staff_case(conn: Conn, complaint_id: int, can_view_private: bool, row: 
         reinspections=batch_fetch_reinspections(conn, [complaint_id]).get(complaint_id, []),
         linked_code_section=linked_section(conn, row["code_section_id"]),
     )
-    out["restricted_document_count"] = restricted_doc_counts(conn, [complaint_id], can_view_private).get(complaint_id, 0)
+    out["restricted_document_count"] = restricted_doc_counts(conn, [complaint_id], user).get(complaint_id, 0)
+    out["work_orders"] = orders_from_cases(conn, [complaint_id]).get(complaint_id, [])
     return out

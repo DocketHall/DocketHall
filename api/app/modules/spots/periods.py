@@ -21,13 +21,15 @@ from datetime import datetime, UTC
 from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
+from ...dates import box_text, parse_optional_timestamp
 from ... import residency
+from ...ask_first import ask_to_delete
+from ...file_use import remove_unused_files
 from ...civic_time import city_timezone
 from ...db import pool
 from ...field_errors import field_error
 from ...reserve_links import is_link_name
 from ...rows import Conn, Row
-from ...storage import remove_storage_objects
 from . import queries
 from .links import new_link_name, period_link_name
 from .models import PeriodIn
@@ -35,15 +37,11 @@ from .orders import expire_holds
 
 
 def _local(value: str, tz, label: str, field: str) -> datetime:
-    try:
-        parsed = datetime.fromisoformat(value.strip())
-    except ValueError:
-        raise field_error(f"{label} must be a date and time", field) from None
-    return parsed.replace(tzinfo=tz) if parsed.tzinfo is None else parsed
-
-
-def _wall(value: datetime, tz) -> str:
-    return value.astimezone(tz).strftime("%Y-%m-%dT%H:%M")
+    message = f"{label} must be a date and time"
+    parsed = parse_optional_timestamp(value, message, zone=tz, field=field)
+    if parsed is None:
+        raise field_error(message, field)
+    return parsed
 
 
 def _sales_end(period: Row) -> datetime:
@@ -60,10 +58,10 @@ def period_dict(conn: Conn, row: Row, tz) -> dict:
     return {
         "id": row["id"],
         "name": row["name"],
-        "sales_open_at": _wall(row["sales_open_at"], tz),
-        "sales_close_at": _wall(row["sales_close_at"], tz) if row["sales_close_at"] else "",
-        "starts_at": _wall(row["starts_at"], tz),
-        "ends_at": _wall(row["ends_at"], tz),
+        "sales_open_at": box_text(row["sales_open_at"], tz),
+        "sales_close_at": box_text(row["sales_close_at"], tz) if row["sales_close_at"] else "",
+        "starts_at": box_text(row["starts_at"], tz),
+        "ends_at": box_text(row["ends_at"], tz),
         "price_cents": row["price_cents"],
         "hold_minutes": row["hold_minutes"],
         "fields": row["fields"] or [],
@@ -80,6 +78,7 @@ def period_dict(conn: Conn, row: Row, tz) -> dict:
         "on_sale": is_on_sale(row, now),
         "sales_closed": now >= _sales_end(row),
         "map_ids": queries.maps_of_period(conn, row["id"]),
+        "has_shown_map": queries.shows_a_map(conn, row["id"]),
     }
 
 
@@ -131,7 +130,7 @@ def _write(conn: Conn, body: PeriodIn, current: Row | None) -> int:
         raise HTTPException(status_code=400, detail="Map not found")
     values = {
         **body.model_dump(exclude={"map_ids"}),
-        "name": body.name.strip(),
+        "name": body.name,
         "sales_open_at": opens,
         "sales_close_at": closes,
         "starts_at": starts,
@@ -148,7 +147,7 @@ def _write(conn: Conn, body: PeriodIn, current: Row | None) -> int:
         moved = current["starts_at"] != starts or current["ends_at"] != ends
         if moved and queries.period_has_live_orders(conn, period_id):
             raise HTTPException(status_code=409, detail="Dates cannot change once spots are reserved")
-        queries.update_period(conn, period_id, values)
+        queries.update_period(conn, period_id, values, shown=lambda _: _load(conn, period_id))
     queries.set_period_maps(conn, period_id, map_ids)
     return period_id
 
@@ -201,6 +200,7 @@ def delete_period(period_id: int) -> str:
         files = queries.delete_abandoned_orders(conn, period_id)
         if queries.period_has_orders(conn, period_id):
             raise HTTPException(status_code=409, detail="This period has reservations. Turn it off instead.")
+        ask_to_delete(f'"{name}"')
         queries.delete_period(conn, period_id)
-    remove_storage_objects(files)
+    remove_unused_files(files)
     return name

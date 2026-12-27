@@ -29,6 +29,7 @@ from app import stripe_api
 from tests.support.assistant import sql
 from tests.support.mailbox import working_mail
 from tests.support.pdf_files import small_pdf
+from tests.support.questions import agree
 
 
 def _setup(admin_client, **period_overrides):
@@ -144,7 +145,7 @@ def test_staff_routes_require_the_calendar_permission(applicant_client, anon_cli
         assert anon_client.get(path).status_code == 401
         assert applicant_client.get(path).status_code == 403
     assert applicant_client.get("/api/calendar/spots/orders/1/attachment").status_code == 403
-    assert applicant_client.post("/api/calendar/spots/bookings/1/cancel", json={}).status_code == 403
+    assert agree(applicant_client, "POST", "/api/calendar/spots/bookings/1/cancel", json={}).status_code == 403
 
 
 def test_a_map_keeps_how_it_is_drawn(admin_client, anon_client):
@@ -197,6 +198,10 @@ def test_hold_pay_and_permit_that_expires_with_the_season(admin_client, anon_cli
     assert _pay(anon_client, order, session_id=session_id).status_code == 200
     [saved] = _staff_orders(admin_client, period_id)
     assert (saved["status"], saved["payment_status"], saved["has_attachment"]) == ("confirmed", "paid", True)
+    name, email, label = saved["buyer_name"], saved["buyer_email"], saved["bookings"][0]["spot_label"]
+    for words, found in ((f"{email} {' '.join(reversed(name.split()))}", 1), (label, 1), (f"{name} nobody", 0), ("", 1)):
+        listed = admin_client.get("/api/calendar/spots/orders", params={"period_id": period_id, "q": words}).json()
+        assert len(listed) == found, words
     permit_ids = [b["permit_id"] for b in saved["bookings"]]
     assert all(permit_ids) and len(set(permit_ids)) == 2
     permit = admin_client.get(f"/api/permits/{permit_ids[0]}").json()
@@ -346,25 +351,25 @@ def test_counter_sale_then_cancel_with_refund(admin_client, anon_client):
 
     tagged = admin_client.patch(f"/api/calendar/spots/bookings/{booking['id']}", json={"tag_number": "S-77"})
     assert tagged.status_code == 200
-    assert admin_client.delete(f"/api/calendar/spots/maps/{map_id}").status_code == 409
+    assert agree(admin_client, "DELETE", f"/api/calendar/spots/maps/{map_id}").status_code == 409
 
     permit_url = f"/api/permits/{booking['permit_id']}"
     assert admin_client.get(permit_url).json()["purchased"] is True
-    by_hand = admin_client.post(f"{permit_url}/revoke", json={"reason": "No longer wanted."})
+    by_hand = admin_client.post(f"{permit_url}/revoke")
     assert by_hand.status_code == 409 and "Cancel the purchase" in by_hand.text
 
     url = f"/api/calendar/spots/bookings/{booking['id']}/cancel"
-    assert admin_client.post(url, json={"refund": True}).status_code == 400
-    cancelled = admin_client.post(url, json={"refund": True, "refund_ref": "2001"})
+    assert agree(admin_client, "POST", url, json={"refund": True}).status_code == 400
+    cancelled = agree(admin_client, "POST", url, json={"refund": True, "refund_ref": "2001"})
     assert cancelled.status_code == 200, cancelled.text
     assert cancelled.json()["payment_status"] == "refunded"
     assert _states(anon_client, period_id, map_id)["4"] == "open"
     revoked = admin_client.get(permit_url).json()
     assert (revoked["status"], revoked["payment_status"]) == ("revoked", "refunded")
     assert (revoked["revocation_reason"], revoked["revoked_from_status"]) == ("The spot reservation was cancelled.", "")
-    back = admin_client.post(f"{permit_url}/reinstate", json={"reason": "Cancelled by mistake."})
+    back = admin_client.post(f"{permit_url}/reinstate")
     assert back.status_code == 409
-    assert admin_client.post(url, json={}).status_code == 409
+    assert agree(admin_client, "POST", url, json={}).status_code == 409
 
 
 def test_card_refund_goes_to_stripe_once(admin_client, anon_client, stripe_calls):
@@ -374,7 +379,7 @@ def test_card_refund_goes_to_stripe_once(admin_client, anon_client, stripe_calls
     _pay(anon_client, order)
     [saved] = _staff_orders(admin_client, period_id)
     booking = saved["bookings"][0]
-    done = admin_client.post(f"/api/calendar/spots/bookings/{booking['id']}/cancel", json={"refund": True})
+    done = agree(admin_client, "POST", f"/api/calendar/spots/bookings/{booking['id']}/cancel", json={"refund": True})
     assert done.status_code == 200, done.text
     assert (done.json()["status"], done.json()["payment_status"]) == ("confirmed", "partial_refund")
     refunds = [c for c in stripe_calls if c[1] == "/v1/refunds"]
@@ -398,7 +403,7 @@ def test_a_card_refund_that_stripe_did_not_make_cancels_nothing(admin_client, an
         return {**answer, "status": status} if path == "/v1/refunds" else answer
 
     monkeypatch.setattr(stripe_api, "stripe_request", refused)
-    res = admin_client.post(f"/api/calendar/spots/bookings/{booking['id']}/cancel", json={"refund": True})
+    res = agree(admin_client, "POST", f"/api/calendar/spots/bookings/{booking['id']}/cancel", json={"refund": True})
     assert res.status_code == 409, res.text
     assert "Stripe could not refund the card" in res.json()["detail"]
     [kept] = _staff_orders(admin_client, period_id)
@@ -420,10 +425,10 @@ def test_abandoned_holds_do_not_block_deletion(admin_client, anon_client, stripe
     held = _hold(anon_client, period_id, [next(iter(spots.values()))])
     assert held.status_code == 201, held.text
     order = held.json()
-    assert admin_client.delete(f"/api/calendar/spots/maps/{map_id}").status_code == 409
+    assert agree(admin_client, "DELETE", f"/api/calendar/spots/maps/{map_id}").status_code == 409
     anon_client.delete(f"/api/calendar/spots/public/orders/{order['order_number']}")
-    assert admin_client.delete(f"/api/calendar/spots/periods/{period_id}").status_code == 200
-    assert admin_client.delete(f"/api/calendar/spots/maps/{map_id}").status_code == 200
+    assert agree(admin_client, "DELETE", f"/api/calendar/spots/periods/{period_id}").status_code == 200
+    assert agree(admin_client, "DELETE", f"/api/calendar/spots/maps/{map_id}").status_code == 200
 
 
 def test_promise_to_pay_holds_the_spot_until_staff_record_the_check(admin_client, anon_client):
@@ -437,6 +442,7 @@ def test_promise_to_pay_holds_the_spot_until_staff_record_the_check(admin_client
     promised = anon_client.post(url)
     assert promised.status_code == 200, promised.text
     assert promised.json()["status"] == "awaiting_payment" and promised.json()["pay_by"]
+    assert promised.json()["other_ways_to_pay"] == "Use the drop box."
     assert _states(anon_client, period_id, map_id)["1"] == "taken"
     [waiting] = _staff_orders(admin_client, period_id)
     assert waiting["bookings"][0]["permit_id"] is None, "no permit until the money arrives"
@@ -463,7 +469,7 @@ def test_an_unkept_promise_frees_the_spot_and_staff_can_release_one(admin_client
     with pool.connection() as conn:
         conn.execute("UPDATE spot_orders SET hold_expires_at = now() - interval '1 minute' WHERE id = %s", (orders[0]["id"],))
     assert _states(anon_client, period_id, map_id)["1"] == "open"
-    assert admin_client.post(f"/api/calendar/spots/orders/{orders[1]['id']}/release").status_code == 200
+    assert agree(admin_client, "POST", f"/api/calendar/spots/orders/{orders[1]['id']}/release").status_code == 200
     assert _states(anon_client, period_id, map_id)["2"] == "open"
 
 
@@ -488,7 +494,7 @@ def test_a_spot_permit_cannot_be_applied_for_or_renewed_without_a_spot(admin_cli
         "application_received": True, "answers": {str(spots["1"]): {"color": "blue"}},
     })
     permit_id = sold.json()["bookings"][0]["permit_id"]
-    assert admin_client.post(f"/api/permits/{permit_id}/renew").status_code == 409
+    assert agree(admin_client, "POST", f"/api/permits/{permit_id}/renew").status_code == 409
 
     # Turning the map off gives the ordinary application back.
     assert admin_client.patch(f"/api/calendar/spots/maps/{map_id}", json={"is_active": False}).status_code == 200
@@ -547,8 +553,7 @@ def test_the_buyer_is_emailed_when_staff_cancel_a_spot(admin_client, monkeypatch
     assert sold.status_code == 201, sold.text
     [booking] = sold.json()["bookings"]
     before = len(waiting())
-    res = admin_client.post(
-        f"/api/calendar/spots/bookings/{booking['id']}/cancel", json={"refund": refund, "refund_ref": "2001" if refund else ""})
+    res = agree(admin_client, "POST", f"/api/calendar/spots/bookings/{booking['id']}/cancel", json={"refund": refund, "refund_ref": "2001" if refund else ""})
     assert res.status_code == 200, res.text
     [(to, subject, body)] = [m for m in waiting()[before:] if "Reservation cancelled" in m[1]]
     assert (to, subject) == ("walk@example.com", f"[DocketHall] Reservation cancelled: {sold.json()['order_number']}")
@@ -564,7 +569,7 @@ def test_a_refund_marks_only_the_cancelled_spots_permit(admin_client):
         "payment_ref": "1042", "application_received": True, "answers": {str(spots[label]): {"color": "blue"}},
     }) for label in ("1", "2")]
     [first, second] = [r.json()["bookings"][0] for r in sold]
-    res = admin_client.post(f"/api/calendar/spots/bookings/{first['id']}/cancel", json={"refund": True, "refund_ref": "2001"})
+    res = agree(admin_client, "POST", f"/api/calendar/spots/bookings/{first['id']}/cancel", json={"refund": True, "refund_ref": "2001"})
     assert res.status_code == 200, res.text
     paid = dict(sql("SELECT json_object_agg(b.id, p.payment_status) FROM spot_bookings b JOIN permits p ON p.id = b.permit_id")[0])
     assert (paid[str(first["id"])], paid[str(second["id"])]) == ("refunded", "paid")

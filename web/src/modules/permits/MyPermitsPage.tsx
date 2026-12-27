@@ -16,16 +16,18 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import LoadError from '../../core/LoadError.jsx';
+import Tag from '../../core/Tag.jsx';
 import { api, formatMoney, formatDateOnly } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import PermitDetailWorkspace from './PermitDetailWorkspace.jsx';
-import { buildPermitPaymentUrl, payableAmount } from '../../core/paymentUrl.js';
-import { UNPAYABLE_STATUSES } from './statuses.js';
+import { buildPaymentUrl } from '../../core/paymentUrl.js';
+import { owedCents } from './permitFees.js';
+import { NOT_ISSUED_STATUSES } from './statuses.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
@@ -36,6 +38,8 @@ import { guardNavigation } from '../../core/unsavedChanges.js';
 import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
 import { hasPermission } from '../../core/roles.js';
 import type { Me, PermitDetail, PortalSettings, ShowToast } from './detailTypes.js';
+import { todayIso } from '../../core/cityTime.js';
+import NotFoundNote from '../../core/NotFoundNote.jsx';
 
 interface MyPermitsPageProps {
   modulesMeta?: { id: string; features?: { inspections?: boolean } | null }[];
@@ -46,14 +50,11 @@ interface MyPermitsPageProps {
 
 export function permitExpiryInfo(expiresAt: string | null | undefined) {
   if (!expiresAt) return null;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const exp = new Date(`${expiresAt}T00:00:00`);
-  if (Number.isNaN(exp.getTime())) return null;
-  const diffDays = Math.ceil((exp.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-  if (diffDays < 0) return { label: `Expired (${formatDateOnly(expiresAt)})`, cls: 'badge disabled' };
-  if (diffDays <= 30) return { label: `Expires in ${diffDays}d (${formatDateOnly(expiresAt)})`, cls: 'badge draft' };
-  return { label: `Expires ${formatDateOnly(expiresAt)}`, cls: 'muted' };
+  const diffDays = (Date.parse(expiresAt) - Date.parse(todayIso())) / 86400000;
+  if (Number.isNaN(diffDays)) return null;
+  if (diffDays < 0) return { label: `Expired (${formatDateOnly(expiresAt)})`, tone: 'danger' as const };
+  if (diffDays <= 30) return { label: `Expires in ${diffDays}d (${formatDateOnly(expiresAt)})`, tone: 'warn' as const };
+  return { label: `Expires ${formatDateOnly(expiresAt)}`, tone: null };
 }
 
 interface PaymentInfo { instructions: string; url: string }
@@ -88,8 +89,6 @@ interface RowContext {
   me?: Me | null;
 }
 
-const isRenewable = (p: PermitDetail) => Boolean(p.permit_kind === 'annual_license' || p.expires_at) && (p.status === 'issued' || p.status === 'closed');
-
 /** After a revoked renewal the server refuses the applicant, so only staff are offered another one. */
 const renewalBlocked = (p: PermitDetail, me?: Me | null) => Boolean(p.renewal_revoked) && !hasPermission(me, 'permits.manage');
 
@@ -121,7 +120,6 @@ function draftActions(p: PermitDetail, { openPermit, onNavigate, showToast, load
         className="btn sm danger"
         aria-label={`Delete draft permit ${p.permit_number}`}
         onClick={async () => {
-          if (!(await confirmAction({ message: `Delete draft ${p.permit_number}? Its answers and documents are deleted permanently.`, confirmLabel: 'Delete', danger: true }))) return;
           await api(`/api/permits/${p.id}`, { method: 'DELETE' });
           showToast(`Draft ${p.permit_number} deleted`, 'ok');
           await loadPermits();
@@ -138,18 +136,18 @@ function submittedActions(p: PermitDetail, { paymentUrl, renewingId, setRenewing
     <>
       <button type="button" className="btn sm primary" aria-label={`Open permit ${p.permit_number}`} onClick={() => openPermit(p.id)}>Open</button>
       <a className="btn sm" aria-label={`PDF for permit ${p.permit_number} (opens in new tab)`} href={`/api/permits/${p.id}/pdf`} target="_blank" rel="noreferrer">PDF<span className="sr-only"> (opens in new tab)</span></a>
-      {safeHttpUrl(paymentUrl) && !UNPAYABLE_STATUSES.includes(p.status) && payableAmount(p) && (
+      {safeHttpUrl(paymentUrl) && owedCents(p) > 0 && (
         <a
           className="btn sm"
           aria-label={`Pay for permit ${p.permit_number} (opens in new tab)`}
-          href={buildPermitPaymentUrl(paymentUrl, p)}
+          href={buildPaymentUrl(paymentUrl, p.permit_number, owedCents(p))}
           target="_blank"
           rel="noreferrer"
         >
           Pay
         <span className="sr-only"> (opens in new tab)</span></a>
       )}
-      {isRenewable(p) && !renewalBlocked(p, me) && (
+      {p.renewable && !renewalBlocked(p, me) && (
         <BusyButton
           type="button"
           className="btn sm"
@@ -174,15 +172,10 @@ function submittedActions(p: PermitDetail, { paymentUrl, renewingId, setRenewing
   );
 }
 
-/** Statuses in which a missing document still holds the application. */
-const AWAITING_DOCUMENTS = ['draft', 'submitted', 'under_review', 'needs_info', 'approved'];
-
 /** What the applicant still owes the city, in documents and money. */
 function Outstanding({ p }: { p: PermitDetail }) {
-  const missing = AWAITING_DOCUMENTS.includes(p.status) ? p.missing_documents || [] : [];
-  const cents = UNPAYABLE_STATUSES.includes(p.status)
-    ? 0
-    : Number(p.fee_summary?.balance_due_cents || 0) + Number(p.fee_summary?.escrow_due_cents || 0);
+  const missing = NOT_ISSUED_STATUSES.includes(p.status) ? p.missing_documents || [] : [];
+  const cents = owedCents(p) + Number(p.fee_summary?.escrow_due_cents || 0);
   return (
     <>
       {missing.length > 0 && <div className="gap-above-sm small-text">Missing documents: {missing.join(', ')}</div>}
@@ -206,15 +199,15 @@ function PermitRow({ p, me, context }: { p: PermitDetail; me: Me | null; context
       <td>{p.permit_type_name}</td>
       <td>{p.permit_use_name}</td>
       <td>
-        <StatusBadge status={p.status} />
+        <StatusBadge kind="permit_status" status={p.status} />
         {(() => {
           const exp = permitExpiryInfo(p.expires_at);
-          return exp && exp.cls !== 'muted'
-            ? <div className="gap-above-sm"><span className={exp.cls}>{exp.label}</span></div>
+          return exp?.tone
+            ? <div className="gap-above-sm"><Tag tone={exp.tone}>{exp.label}</Tag></div>
             : null;
         })()}
         <Outstanding p={p} />
-        {isRenewable(p) && renewalBlocked(p, me) && <div className="gap-above-sm muted small-text">To renew, contact City Hall.</div>}
+        {p.renewable && renewalBlocked(p, me) && <div className="gap-above-sm muted small-text">To renew, contact City Hall.</div>}
       </td>
       <td>
         <RowActions label={`More actions for permit ${p.permit_number}`}>
@@ -304,12 +297,11 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
         </button>
       </div>
 
+      {loaded && !loadError && Boolean(selectedId) && <NotFoundNote what="permit" />}
       {paymentInfo.instructions && <PaymentNotice paymentInfo={paymentInfo} />}
 
       {loadError && (
-        <div className="card error-msg" role="alert">
-          {loadError} <button type="button" className="btn sm" onClick={refresh}>Try Again</button>
-        </div>
+        <LoadError message={loadError} onRetry={refresh} />
       )}
       {!loaded ? (
         <div className="card muted" role="status">Loading your permits…</div>

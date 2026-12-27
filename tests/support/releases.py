@@ -201,4 +201,4 @@ def restore_backup(folder: Path, tmp_path: Path) -> dict:
     sealed = Path(shutil.copy(folder / releases.BACKUP, tmp_path))
     assert encrypted.is_encrypted(str(sealed)), "The backup is no longer recognized as encrypted"
     readable = encrypted.decrypt_file(str(sealed), ARCHIVE_PASSWORD)
-    return restore.restore_archive(readable, {"username": "admin", "role": "admin"})
+    return restore.restore_archive(readable, {"username": "admin", "role": "admin"}, lambda: None)

@@ -24,6 +24,7 @@ import pytest
 from tests.support.modules import leave_out, switch_off
 from tests.support.payments import ok, sql, uid
 from tests.support.permits import catch_mail, sign_up
+from tests.support.questions import agree
 
 
 @pytest.mark.parametrize(("take_away", "permissions", "sees_it"), [
@@ -45,11 +46,11 @@ def test_code_cases_in_permit_screens(admin_client, api_app, monkeypatch, take_a
 
     parcel, = [p for p in ok(get("parcels/map")) if p["address"] == address]
     rows = list(csv.reader(io.StringIO(get("reports/summary.csv").text)))
-    ok(staff.post("/api/permits/reports/send-daily-digest"))
+    ok(agree(staff, "POST", "/api/permits/reports/send-daily-digest"))
     assert {
         "profile": len(ok(get("parcels/profile", address=address))["code_enforcement"]),
         "map": parcel["open_code_cases"],
         "summary": ok(get("reports/summary"))["code_enforcement"]["open"],
         "csv": sum(int(r[2]) for r in rows if r and r[0] == "Code Enforcement" and "Open" in r[1]),
-        "digest": sum("Code Enforcement" in body for _, _, body in mail),
+        "digest": len({body for _, _, body in mail if "Code Enforcement" in body}),
     } == dict.fromkeys(("profile", "map", "summary", "csv", "digest"), int(sees_it))

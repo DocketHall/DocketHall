@@ -16,7 +16,8 @@
  */
 
 import React from 'react';
-import { handleTabListKeyDown, tabAttrs } from '../../core/a11y.js';
+import TabList from '../../core/TabList.jsx';
+import Tag from '../../core/Tag.jsx';
 import type { SlaRule, SlaSummary } from './types.js';
 
 interface SlaTabsProps {
@@ -28,22 +29,15 @@ interface SlaTabsProps {
 
 export default function SlaTabs({ tab, setTab, summary, rules }: SlaTabsProps) {
   return (
-    <div className="tabs" role="tablist" aria-label="SLA and escalation sections" onKeyDown={handleTabListKeyDown}>
-      <button role="tab" aria-selected={tab === 'alerts'} {...tabAttrs('sla', 'alerts', tab)} tabIndex={tab === 'alerts' ? 0 : -1}
-        type="button"
-        className={`btn sm${tab === 'alerts' ? ' active' : ''}`}
-        onClick={() => setTab('alerts')}
-      >
-        <span>Active Alerts</span>
-        {summary.total > 0 && (
-          <span className="badge" style={{ background: summary.overdue > 0 ? 'var(--cd-red-100)' : 'var(--cd-amber-100)', color: summary.overdue > 0 ? 'var(--cd-red-800)' : 'var(--cd-amber-800)' }}>
-            {summary.total}
-          </span>
-        )}
-      </button>
-      <button role="tab" aria-selected={tab === 'rules'} {...tabAttrs('sla', 'rules', tab)} tabIndex={tab === 'rules' ? 0 : -1} type="button" className={`btn sm${tab === 'rules' ? ' active' : ''}`} onClick={() => setTab('rules')}>
-        SLA Rules ({rules.length})
-      </button>
-    </div>
+    <TabList
+      label="SLA and escalation sections"
+      prefix="sla"
+      tab={tab}
+      onTab={setTab}
+      tabs={[
+        ['alerts', <><span>Active Alerts</span>{summary.total > 0 && (<Tag tone={summary.overdue > 0 ? 'danger' : 'warn'}>{summary.total}</Tag>)}</>],
+        ['rules', `SLA Rules (${rules.length})`],
+      ]}
+    />
   );
 }

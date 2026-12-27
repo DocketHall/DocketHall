@@ -23,6 +23,7 @@ import pytest
 from app.dates import long_date
 from app.modules.permits.contractors import row_to_contractor
 from tests.support.pdf_files import small_pdf
+from tests.support.questions import agree
 
 _TODAY = date(2026, 6, 15)
 
@@ -116,6 +117,6 @@ def test_contractor_registration_coi_upload_link_and_download(admin_client, appl
     assert rest.json()["coi_on_file"] is True
     assert rest.json()["coi_filename"] == "north_shore_coi_v1.pdf"
 
-    rm = admin_client.delete(f"/api/permits/contractors/{cid}/documents/{doc1_id}")
+    rm = agree(admin_client, "DELETE", f"/api/permits/contractors/{cid}/documents/{doc1_id}")
     assert rm.status_code == 200
     assert rm.json()["coi_on_file"] is False

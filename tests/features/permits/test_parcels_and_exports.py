@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import uuid
+from tests.support.questions import agree
 
 
 
@@ -53,7 +54,7 @@ def test_missing_s3_permit_document_returns_404_not_500(admin_client):
         dl = admin_client.get(f"/api/permits/{pid}/documents/{did}/download")
         assert dl.status_code == 404
     finally:
-        admin_client.delete(f"/api/permits/{pid}")
+        agree(admin_client, "DELETE", f"/api/permits/{pid}")
 
 
 def test_permits_public_and_admin_reads_and_exports(anon_client, applicant_client, admin_client):
@@ -96,4 +97,4 @@ def test_parcel_crud_and_property_profile(admin_client):
     assert profile.status_code == 200
     assert profile.json().get("parcel", {}).get("parcel_id") == pid
 
-    assert admin_client.delete(f"/api/permits/parcels/{parcel_pk}").status_code in (200, 204)
+    assert agree(admin_client, "DELETE", f"/api/permits/parcels/{parcel_pk}").status_code in (200, 204)

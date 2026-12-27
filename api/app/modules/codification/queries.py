@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from psycopg import sql
 
+from ...search_words import containing
 from ...offers import CitedSection, CodeCitations
 from ...rows import Conn, Row, returned_row
 from ...writes import NOW, insert_row, update_row
@@ -69,6 +70,16 @@ def update_chapter(conn: Conn, chapter_id: int, changes: dict) -> Row | None:
 
 def lock_chapter(conn: Conn, chapter_id: int) -> bool:
     return conn.execute("SELECT id FROM code_chapters WHERE id = %s FOR UPDATE", (chapter_id,)).fetchone() is not None
+
+
+def lock_hidden_chapter(conn: Conn, chapter_id: int) -> bool:
+    """Lock a chapter, and say whether residents cannot read it."""
+    row = conn.execute("SELECT is_published FROM code_chapters WHERE id = %s FOR UPDATE", (chapter_id,)).fetchone()
+    return row is not None and not row["is_published"]
+
+
+def section_ids(conn: Conn, chapter_id: int) -> list[int]:
+    return [r["id"] for r in conn.execute("SELECT id FROM code_sections WHERE chapter_id = %s", (chapter_id,)).fetchall()]
 
 
 def lock_chapter_of(conn: Conn, section_id: int) -> None:
@@ -199,7 +210,7 @@ def _any_term(terms: list[str]) -> tuple[sql.Composable, list[str]]:
     one = sql.SQL(
         "(REPLACE(s.section_number, '-', '') ILIKE %s OR REPLACE(s.title, '-', '') ILIKE %s OR REPLACE(s.body, '-', '') ILIKE %s)"
     )
-    return sql.SQL(" OR ").join([one] * len(terms)), [like for t in terms for like in [f"%{t.replace('-', '')}%"] * 3]
+    return sql.SQL(" OR ").join([one] * len(terms)), [like for t in terms for like in [containing(t.replace("-", ""))] * 3]
 
 
 def first_sections(conn: Conn, *, include_drafts: bool, limit: int) -> list[Row]:
@@ -246,7 +257,7 @@ def section_by_number(conn: Conn, number: str, *, include_drafts: bool) -> Row |
     parts = (before, _FOUND, _FOUND_FROM)
     exact = conn.execute(find.format(*parts, sql.SQL("= %s"), visible, sql.SQL("")), (number,)).fetchone()
     return exact or conn.execute(
-        find.format(*parts, sql.SQL("ILIKE %s"), visible, sql.SQL(" ORDER BY s.id ASC LIMIT 1")), (f"%{number}%",)
+        find.format(*parts, sql.SQL("ILIKE %s"), visible, sql.SQL(" ORDER BY s.id ASC LIMIT 1")), (containing(number),)
     ).fetchone()
 
 
@@ -263,6 +274,16 @@ def update_section(conn: Conn, section_id: int, changes: dict) -> None:
 
 def insert_revision(conn: Conn, values: dict) -> None:
     insert_row(conn, "code_revisions", values)
+
+
+def insert_publishing_revisions(conn: Conn, section_ids: list[int], *, publish: bool, by: str) -> None:
+    """Call it before the change: only the sections that will change get a line in their history."""
+    conn.execute(
+        "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, edited_by) "
+        "SELECT id, ordinance_ref, effective_date, %s, %s FROM code_sections "
+        "WHERE id = ANY(%s) AND is_published IS DISTINCT FROM %s",
+        ("Published" if publish else "Unpublished", by, section_ids, publish),
+    )
 
 
 def lock_section(conn: Conn, section_id: int) -> int | None:

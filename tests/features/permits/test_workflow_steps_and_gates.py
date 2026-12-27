@@ -19,9 +19,14 @@ from __future__ import annotations
 
 import pytest
 
+from tests.support.questions import agree
+
 
 def test_permit_configurable_workflow_and_revision_loop(admin_client, applicant_client):
     """Permit types support configurable workflows with automatic handoffs and applicant revision loops."""
+    for name in ("zoning_tech", "city_engineer", "permit_clerk"):
+        made = admin_client.post("/api/users", json={"username": name, "role": "admin_staff", "email": f"{name}@example.com"})
+        assert made.status_code == 201, made.text
     t_res = admin_client.post(
         "/api/permits/admin/types",
         json={
@@ -96,7 +101,7 @@ def test_user_title_and_send_permit_for_review(admin_client, applicant_client, m
     """Creating a staff user with a title and sending a permit for review logs message, workflow step, and emails link."""
     sent_emails = []
     monkeypatch.setattr(
-        "app.modules.permits.workflow_routes.send_direct_email",
+        "app.modules.permits.reviewers.send_direct_email",
         lambda to, subject, body, link_path="", request=None, conn=None: sent_emails.append(
             {"to": to, "subject": subject, "body": body, "link_path": link_path}
         ),
@@ -106,7 +111,7 @@ def test_user_title_and_send_permit_for_review(admin_client, applicant_client, m
         "/api/users",
         json={
             "username": "eng_rev_test",
-            "role": "non_admin_staff",
+            "role": "admin_staff",
             "email": "eng_rev_test@city.gov",
             "title": "City Engineer",
         },
@@ -119,7 +124,7 @@ def test_user_title_and_send_permit_for_review(admin_client, applicant_client, m
         "/api/users",
         json={
             "username": "plan_rev_test",
-            "role": "non_admin_staff",
+            "role": "admin_staff",
             "email": "plan_rev_test@city.gov",
             "title": "City Planner",
         },
@@ -131,7 +136,6 @@ def test_user_title_and_send_permit_for_review(admin_client, applicant_client, m
     assert staff_res.status_code == 200, staff_res.text
     eng_entry = next(u for u in staff_res.json() if u["username"] == "eng_rev_test")
     assert eng_entry["title"] == "City Engineer"
-    assert eng_entry["can_manage_permits"] is False
 
     cat = admin_client.get("/api/permits/catalog").json()
     ptype_id = cat["types"][0]["id"]
@@ -214,12 +218,9 @@ def test_issuance_blocked_by_unmet_prerequisite_unless_overridden(admin_client, 
     child_id = child.json()["id"]
 
     blocked = admin_client.patch(f"/api/permits/{child_id}", json={"status": "issued"})
-    assert blocked.status_code == 400
-    assert "Prerequisite" in blocked.json()["detail"]
+    assert blocked.status_code == 409
+    assert "A permit that must come first is not approved" in blocked.json()["detail"]
 
-    overridden = admin_client.patch(
-        f"/api/permits/{child_id}",
-        json={"status": "issued", "override_gates": True, "override_reason": "Variance heard last week"},
-    )
+    overridden = agree(admin_client, "PATCH", f"/api/permits/{child_id}", json={"status": "issued"}, reason="Variance heard last week")
     assert overridden.status_code == 200
     assert overridden.json()["status"] == "issued"

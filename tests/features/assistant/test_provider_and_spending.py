@@ -84,7 +84,6 @@ class ProviderAndSpendingTests(unittest.TestCase):
         from app.modules.complaints.models import PublicWorkOrderIn
         from app.modules.communications.notices import NoticeResponseIn
         from app.modules.citations.routes import ContestCitationIn
-        from app.payments.bills import validate_bill_amount
         from app.modules.records.models import FoiaRequestIn
         from app.webhooks import _validate_webhook_events
         from fastapi import HTTPException
@@ -102,17 +101,11 @@ class ProviderAndSpendingTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             FoiaRequestIn(requester_name="Jane", subject="S" * 301)
         with self.assertRaises(ValidationError):
-            ContestCitationIn(reference_number="CIT-1", reason="R" * 2001)
+            ContestCitationIn(reference_number="CIT-1", reason="A test run" * 2001)
         with self.assertRaises(ValidationError):
             PublicWorkOrderIn(description="Pothole", latitude=91.0)
         with self.assertRaises(ValidationError):
             PublicWorkOrderIn(description="Pothole", longitude=float("nan"))
-
-        self.assertEqual(validate_bill_amount("$45.00", field_name="amount_due"), "$45.00")
-        with self.assertRaises(HTTPException):
-            validate_bill_amount("-10.00", field_name="amount_due")
-        with self.assertRaises(HTTPException):
-            validate_bill_amount("not-a-number", field_name="amount_due")
 
         self.assertEqual(_validate_webhook_events(["permit.created"]), ["permit.created"])
         with self.assertRaises(HTTPException):

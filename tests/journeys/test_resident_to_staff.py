@@ -24,6 +24,7 @@ from datetime import date, timedelta
 
 from app.civic_time import city_today, is_business_day
 from tests.support.pdf_files import small_pdf
+from tests.support.questions import agree
 
 
 def _working_day(day: date) -> str:
@@ -50,8 +51,7 @@ def test_utility_account_bill_generation_and_pdf(admin_client):
     assert acct.status_code == 201, acct.text
     aid = acct.json()["id"]
 
-    bill = admin_client.post(
-        "/api/utilities/generate-bill",
+    bill = agree(admin_client, "POST", "/api/utilities/generate-bill",
         json={
             "account_id": aid,
             "billing_date": date.today().isoformat(),
@@ -132,18 +132,12 @@ def test_utility_print_mail_api_batch_and_webhook(admin_client, anon_client, mon
         f"{a1},Mailable Resident,1000,5000,4000\n"
         f"{a2},Paperless Resident,2000,5000,3000\n"
     )
-    imp = admin_client.post(
-        "/api/utilities/import-csv",
+    imp = agree(admin_client, "POST", "/api/utilities/import-csv",
         files={"file": ("reads.csv", csv_body.encode("utf-8"), "text/csv")},
     )
     assert imp.status_code == 201, imp.text
     assert imp.json()["created_count"] == 2, imp.json()
     batch_id = imp.json()["batch_id"]
-
-    # 4. Mail preview: 1 mailable, 1 paperless
-    prev = admin_client.get(f"/api/utilities/batches/{batch_id}/mail-preview")
-    assert prev.status_code == 200, prev.text
-    assert (prev.json()["mailable_count"], prev.json()["skipped_paperless"]) == (1, 1)
 
     # 5. Dispatch mail batch (mock external HTTP call)
     sent_calls = []
@@ -153,7 +147,7 @@ def test_utility_print_mail_api_batch_and_webhook(admin_client, anon_client, mon
         return "ltr_test_999"
 
     monkeypatch.setattr(utility_mailing, "_send_letter_to_print_mail_api", _fake_send)
-    mail_res = admin_client.post(f"/api/utilities/batches/{batch_id}/mail")
+    mail_res = agree(admin_client, "POST", f"/api/utilities/batches/{batch_id}/mail")
     assert mail_res.status_code == 200, mail_res.text
     assert mail_res.json()["sent_count"] == 1
     assert mail_res.json()["skipped_count"] == 1
@@ -161,10 +155,9 @@ def test_utility_print_mail_api_batch_and_webhook(admin_client, anon_client, mon
     assert sent_calls[0][0] == "lob"
     assert sent_calls[0][3] == b"%PDF-"
 
-    # Second preview skips the already-mailed bill
-    prev2 = admin_client.get(f"/api/utilities/batches/{batch_id}/mail-preview")
-    assert prev2.json()["mailable_count"] == 0
-    assert prev2.json()["skipped_already_mailed"] == 1
+    # A second request has nothing left to mail
+    again = admin_client.post(f"/api/utilities/batches/{batch_id}/mail")
+    assert again.status_code == 409 and "1 already mailed" in again.json()["detail"], again.text
 
     # 6. Webhook delivery update -> delivered (requires timestamped Lob HMAC-SHA256 signature)
     import hashlib
@@ -204,7 +197,7 @@ def test_utility_print_mail_api_batch_and_webhook(admin_client, anon_client, mon
 def test_custom_form_submission_export_and_close_lifecycle(admin_client, anon_client):
     """Staff creates form -> resident submits -> staff exports CSV -> closing form blocks new submissions."""
     slug = f"park-feedback-{uuid.uuid4().hex[:6]}"
-    form = admin_client.post(
+    form = agree(admin_client, "POST",
         "/api/forms",
         json={
             "title": "Park Improvement Survey",
@@ -284,7 +277,7 @@ def test_agenda_amend_and_contractor_compliance_workflows(admin_client):
     )
     assert ag.status_code == 201
     aid = ag.json()["id"]
-    admin_client.patch(f"/api/agendas/{aid}", json={"status": "Finalized Agendas"})
+    agree(admin_client, "PATCH", f"/api/agendas/{aid}", json={"status": "Finalized Agendas"})
 
     # Finalized agendas reject new items directly
     blocked = admin_client.post(
@@ -376,7 +369,7 @@ def test_cross_user_isolation_and_rbac_boundaries(admin_client, applicant_client
     # Applicant cannot view or modify someone else's permit
     assert applicant_client.get(f"/api/permits/{other_pid}").status_code == 403
     assert applicant_client.patch(f"/api/permits/{other_pid}", json={"status": "issued"}).status_code == 403
-    assert applicant_client.delete(f"/api/permits/{other_pid}").status_code == 403
+    assert agree(applicant_client, "DELETE", f"/api/permits/{other_pid}").status_code == 403
 
     # Anonymous & applicant cannot access staff-only utility/forms/subscriptions admin endpoints
     for client in (anon_client, applicant_client):
@@ -478,8 +471,8 @@ def test_permit_full_lifecycle_resident_to_co(admin_client, applicant_client, an
     assert reinsp_res.status_code == 201
     reinsp_id = reinsp_res.json()["inspections"][-1]["id"]
 
-    pass_res = admin_client.patch(
-        f"/api/permits/{pid}/inspections/{reinsp_id}",
+    pass_res = agree(
+        admin_client, "PATCH", f"/api/permits/{pid}/inspections/{reinsp_id}",
         json={"scheduled_date": "", "result": "passed", "inspector": "inspector_bob", "notes": "Ties installed, passed"},
     )
     assert pass_res.status_code == 200
@@ -489,7 +482,7 @@ def test_permit_full_lifecycle_resident_to_co(admin_client, applicant_client, an
     quoted = admin_client.patch(f"/api/permits/{pid}", json={"fee_amount": "$75.00"})
     assert quoted.status_code == 200, quoted.text
     unpaid_close = admin_client.patch(f"/api/permits/{pid}", json={"status": "closed"})
-    assert unpaid_close.status_code == 400
+    assert unpaid_close.status_code == 409
     assert "balance" in unpaid_close.json()["detail"].lower()
     balance = admin_client.get(f"/api/permits/{pid}").json()["fee_summary"]["balance_due_cents"]
     paid = admin_client.post(
@@ -499,7 +492,7 @@ def test_permit_full_lifecycle_resident_to_co(admin_client, applicant_client, an
     assert paid.status_code == 201, paid.text
 
     no_final = admin_client.patch(f"/api/permits/{pid}", json={"status": "closed"})
-    assert no_final.status_code == 400
+    assert no_final.status_code == 409
     assert "No final inspection is recorded." in no_final.json()["detail"]
     final = admin_client.post(f"/api/permits/{pid}/inspections", json={"inspection_type": "Final", "result": "passed"})
     assert final.status_code == 201, final.text
@@ -545,7 +538,7 @@ def test_permit_renewal_workflow(admin_client, applicant_client):
     orig_id = created.json()["id"]
     admin_client.patch(f"/api/permits/{orig_id}", json={"status": "issued"})
 
-    renewed = applicant_client.post(f"/api/permits/{orig_id}/renew")
+    renewed = agree(applicant_client, "POST", f"/api/permits/{orig_id}/renew")
     assert renewed.status_code == 201, renewed.text
     r_data = renewed.json()
     assert r_data["id"] != orig_id
@@ -592,8 +585,8 @@ def test_foia_public_records_full_lifecycle(admin_client, anon_client):
     assert upd.json()["status"] == "in_review"
 
     sample_pdf = small_pdf()
-    up_file = admin_client.post(
-        f"/api/records/requests/{rid}/fulfillment-file",
+    up_file = agree(
+        admin_client, "POST", f"/api/records/requests/{rid}/fulfillment-file",
         files={"file": ("paving_bids.pdf", sample_pdf, "application/pdf")},
     )
     assert up_file.status_code == 200, up_file.text
@@ -654,7 +647,7 @@ def test_complaint_nov_reinspection_resolution_lifecycle(admin_client, anon_clie
     assert inv.json()["status"] == "investigating"
 
     dl_date = (date.today() + timedelta(days=14)).isoformat()
-    nov = admin_client.post(
+    nov = agree(admin_client, "POST",
         f"/api/complaints/{cid}/nov",
         json={
             "issuing_official": "Officer Smith",
@@ -761,8 +754,7 @@ def test_facility_reservation_conflict_and_approval_lifecycle(admin_client, anon
     r2_id = res2.json()["id"]
 
     # 4. Staff approves reservation 1 and marks paid
-    app1 = admin_client.patch(
-        f"/api/calendar/reservations/{r1_id}",
+    app1 = agree(admin_client, "PATCH", f"/api/calendar/reservations/{r1_id}",
         json={"status": "approved", "payment_status": "paid", "staff_notes": "Confirmed"},
     )
     assert app1.status_code == 200
@@ -770,8 +762,8 @@ def test_facility_reservation_conflict_and_approval_lifecycle(admin_client, anon
     assert app1.json()["payment_status"] == "paid"
 
     # Declining reservation 2 frees the 14:00 - 16:00 slot for another resident
-    deny2 = admin_client.patch(
-        f"/api/calendar/reservations/{r2_id}",
+    deny2 = agree(
+        admin_client, "PATCH", f"/api/calendar/reservations/{r2_id}",
         json={"status": "declined", "staff_notes": "Event cancelled"},
     )
     assert deny2.status_code == 200
@@ -816,7 +808,7 @@ def test_agenda_live_meeting_minutes_and_premade_override_lifecycle(admin_client
     iid = it.json()["items"][-1]["id"]
 
     # Finalize agenda
-    fin = admin_client.patch(f"/api/agendas/{aid}", json={"status": "Finalized Agendas"})
+    fin = agree(admin_client, "PATCH", f"/api/agendas/{aid}", json={"status": "Finalized Agendas"})
     assert fin.status_code == 200
 
     # Record attendance, motion, roll-call vote, and auto-generate draft minutes
@@ -848,7 +840,7 @@ def test_agenda_live_meeting_minutes_and_premade_override_lifecycle(admin_client
     assert draft.json()["minutes_status"] == "draft"
 
     # Approve minutes
-    appr = admin_client.patch(f"/api/agendas/{aid}", json={"minutes_status": "approved"})
+    appr = agree(admin_client, "PATCH", f"/api/agendas/{aid}", json={"minutes_status": "approved"})
     assert appr.status_code == 200
     assert appr.json()["minutes_status"] == "approved"
 
@@ -866,10 +858,11 @@ def test_agenda_live_meeting_minutes_and_premade_override_lifecycle(admin_client
     _w.add_blank_page(width=612, height=792)
     _w.write(_buf)
     premade = _buf.getvalue()
-    up = admin_client.post(
+    up = agree(
+        admin_client, "POST",
         f"/api/agendas/{aid}/minutes-pdf",
         files={"file": ("signed_minutes.pdf", premade, "application/pdf")},
-        data={"override_reason": "Test fixture pre-made minutes PDF"},
+        reason="Test fixture pre-made minutes PDF",
     )
     assert up.status_code == 200
     assert up.json()["has_uploaded_minutes"] is True
@@ -878,6 +871,6 @@ def test_agenda_live_meeting_minutes_and_premade_override_lifecycle(admin_client
     assert pub_pre.status_code == 200
     assert pub_pre.content == premade
 
-    rev = admin_client.delete(f"/api/agendas/{aid}/minutes-pdf")
+    rev = agree(admin_client, "DELETE", f"/api/agendas/{aid}/minutes-pdf")
     assert rev.status_code == 200
     assert rev.json()["has_uploaded_minutes"] is False

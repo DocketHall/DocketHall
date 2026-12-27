@@ -40,22 +40,7 @@ DEFAULT_CATEGORIES = [
     {"name": "Finalized Agendas", "warn_on_leave": True},
 ]
 
-ALLOWED_DOCS = {
-    ".pdf": "application/pdf",
-    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-    ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-    ".csv": "text/csv",
-    ".txt": "text/plain; charset=utf-8",
-    ".md": "text/markdown; charset=utf-8",
-    ".png": "image/png",
-    ".jpg": "image/jpeg",
-    ".jpeg": "image/jpeg",
-}
-_ZIP_EXTS = {".docx", ".xlsx", ".pptx"}
-_TEXT_EXTS = {".csv", ".txt", ".md"}
 _SAFE_NAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
-MAX_DOC_BYTES = 100 * 1024 * 1024
 
 TABLES = """
 CREATE TABLE agendas (

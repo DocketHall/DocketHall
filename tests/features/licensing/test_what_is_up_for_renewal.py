@@ -22,6 +22,7 @@ import pytest
 
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import catch_mail, make_contractor, make_expiring_license
+from tests.support.questions import agree
 
 URL = "/api/permits/renewals"
 SOON = (date.today() + timedelta(days=10)).isoformat()
@@ -67,7 +68,7 @@ def test_a_program_that_is_not_active_is_not_listed(admin_client, status):
 def test_bills_can_be_made_without_mailing_anyone(admin_client, monkeypatch):
     make_contractor(admin_client, license_expires_at=SOON, email="oak@example.com")
     mail = catch_mail(monkeypatch)
-    made = ok(admin_client.post(f"{URL}/generate", json={"send_emails": False}))
+    made = ok(agree(admin_client, "POST", f"{URL}/generate", json={"send_emails": False}))
     assert (made["created_bills"], made["emailed"], mail) == (1, 0, [])
 
 
@@ -85,5 +86,5 @@ def test_the_scheduled_run_bills_nothing_in_the_demo(admin_client, monkeypatch):
 def test_a_fee_that_is_not_a_plain_dollar_amount_is_refused(fee):
     from app.modules.permits.renewals import RenewalsGenerateIn
 
-    with pytest.raises(ValueError, match="Fee must be a positive dollar amount"):
+    with pytest.raises(ValueError, match="Enter a dollar amount, such as"):
         RenewalsGenerateIn(default_contractor_fee=fee)

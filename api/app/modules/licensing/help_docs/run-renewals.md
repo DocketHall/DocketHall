@@ -18,7 +18,7 @@ You need two permissions: **Manage Contractors, Compliance Programs & Renewals**
 
 Records need expiration or next inspection dates. Email must be set up if notices should go out.
 
-The server also does this by itself once a day, looking 60 days ahead, with email on and default fees of $100 for licenses and contractors and $75 for inspections. An annual license uses the fee on the permit. Keep your records right even if you never use the button.
+The server also does this by itself once a day, looking 60 days ahead, with email on and default fees of $100 for licenses and contractors and $75 for inspections. An annual license is billed what the permit catalog charges for it today, not what the old permit cost. The default is used only when the catalog names no amount. Keep your records right even if you never use the button.
 
 ## Steps
 
@@ -26,14 +26,15 @@ The server also does this by itself once a day, looking 60 days ahead, with emai
 2. Choose the **Lookahead Window**. Items that expired in the last 90 days are included.
 3. Set **Default License Fee ($)**, **Default Inspection Fee ($)** and **Default Contractor Fee ($)**.
 4. Leave **Send Email Notices** checked to email each payer who has an address.
-5. Read the list, then select **Generate Renewal Bills & Notices** and confirm.
+5. Read the list, then select **Generate Renewal Bills & Notices**. You are told how many bills there are, what they add up to and how many people are emailed. Nothing is made until you confirm.
 
 ## What happens next
 
 - A bill is created once per item per year. Items that already have one are skipped.
+- A renewal is charged once. If the holder has already sent in a renewal, no bill is made. If the bill came first, the renewal shows a fee of $0.00 and names the bill, with what is unpaid of it. An unpaid bill does not keep you from issuing the renewal. When the bill is paid, a license whose type is issued on payment is issued by itself.
 - Bills appear under [**License & Other Fees**](/app/license-fees).
 - A revoked renewal is final. The license it renewed gets no reminder and no new bill, its open renewal bill is waived, and money already paid stays recorded. The holder cannot renew it online. To let them renew, select **Renew** yourself in the [**Permit Review Queue**](/app/permits-review). A renewal that was denied, withdrawn or cancelled leaves the license due as before.
-- Paying a bill does not change an expiration date. Update the license, program or permit yourself. For an annual license permit, select **Renew** in the [**Permit Review Queue**](/app/permits-review).
+- Paying a bill does not change the expiration date of the old record. Update the license, program or permit yourself. For an annual license permit, select **Renew** in the [**Permit Review Queue**](/app/permits-review).
 
 ## How to undo it
 

@@ -106,6 +106,8 @@
 .list-grid { display: grid; gap: .5rem; }
 .media-row { display: flex; align-items: center; gap: .5rem; min-width: 0; }
 .min-lg { min-width: 210px; }
+/* A list with long choices would else push the rest of its table row out of sight. */
+.max-lg { max-width: 210px; }
 .min-sm { min-width: 170px; }
 .min-xs { min-width: 110px; }
 .modal-medium { width: 94vw; max-width: 520px; }

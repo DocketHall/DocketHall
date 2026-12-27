@@ -18,6 +18,7 @@
 
 import { api } from '../../../core/api.js';
 import type { ImportFailure, ImportPreview, ImportSummary, PreviewChapter, PreviewNode } from '../types.js';
+import { counted } from '../../../core/words.js';
 
 // A batch is one request, and the web server refuses bodies over 100 MB
 const MAX_BATCH_FILES = 3;
@@ -41,7 +42,7 @@ export function addToSummary(summary: ImportSummary, res: Partial<ImportSummary>
 }
 
 export function summaryText(summary: ImportSummary) {
-  return `${summary.chapters_created} chapter(s), ${summary.sections_created + summary.children_created} created, `
+  return `${counted(summary.chapters_created, 'chapter')} and ${counted(summary.sections_created + summary.children_created, 'section')} created, `
     + `${summary.sections_updated + summary.children_updated} updated${summary.failed.length ? `, ${summary.failed.length} failed` : ''}`;
 }
 
@@ -65,13 +66,14 @@ interface SaveByBatchOptions {
 }
 
 export async function saveByBatch({ batches, chapters, uploadForm, onStart, onSaved }: SaveByBatchOptions) {
+  const answers = {};
   for (const [i, files] of batches.entries()) {
     const part = chaptersFromBatch(chapters, i);
     if (!part.length) continue;
     onStart(i);
     const fd = uploadForm(files, true);
     fd.append('override_tree', new Blob([JSON.stringify(part)], { type: 'application/json' }), 'tree.json');
-    onSaved(i, await api('/api/codification/import-pdfs', { method: 'POST', body: fd }));
+    onSaved(i, await api('/api/codification/import-pdfs', { method: 'POST', body: fd, answers }));
   }
 }
 

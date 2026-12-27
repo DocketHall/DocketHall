@@ -318,14 +318,14 @@ const SECTION_GUIDES: Record<string, Guide> = {
 interface GettingStartedCardProps {
   section: string;
   onNavigate?: Navigate;
-  userRole?: string;
+  isAdmin?: boolean;
   setupDone?: boolean;
 }
 
-export default function GettingStartedCard({ section: page, onNavigate, userRole = '', setupDone = false }: GettingStartedCardProps) {
+export default function GettingStartedCard({ section: page, onNavigate, isAdmin = false, setupDone = false }: GettingStartedCardProps) {
   // One guide covers every tab of a page.
   const section = SECTION_GUIDES[page] ? page : String(page || '').split('/')[0];
-  const canUseSetupWizard = userRole === 'admin' && section !== 'my-account' && (!setupDone || section === 'preferences-general');
+  const canUseSetupWizard = isAdmin && section !== 'my-account' && (!setupDone || section === 'preferences-general');
   const [open, setOpen] = useState(false);
   const bodyId = useId();
   const guide = SECTION_GUIDES[section];
@@ -415,9 +415,7 @@ export default function GettingStartedCard({ section: page, onNavigate, userRole
       </p>
       </div>
       )}
-      {canUseSetupWizard && (
-        <SetupWizardModal open={wizardOpen} onClose={() => setWizardOpen(false)} onNavigate={onNavigate} />
-      )}
+      {wizardOpen && <SetupWizardModal onClose={() => setWizardOpen(false)} onNavigate={onNavigate} />}
     </div>
   );
 }

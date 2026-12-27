@@ -17,8 +17,9 @@
 
 
 import React from 'react';
-import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
+import { NOT_ISSUED_STATUSES } from '../statuses.js';
 import type { PermitDetail } from '../detailTypes.js';
+import { inWords } from '../../../core/words.js';
 
 /** Why it was revoked, documents still owed, and permits that must be approved first. */
 export default function PermitAlerts({ permit, tab, setTab }: { permit: PermitDetail; tab: string; setTab: (tab: string) => void }) {
@@ -31,7 +32,7 @@ export default function PermitAlerts({ permit, tab, setTab }: { permit: PermitDe
         </div>
       )}
 
-      {(permit.missing_documents || []).length > 0 && ['draft', 'submitted', 'under_review', 'needs_info', 'approved'].includes(permit.status) && (
+      {(permit.missing_documents || []).length > 0 && NOT_ISSUED_STATUSES.includes(permit.status) && (
         <div className="between notice warning">
           <span><strong>Missing documents:</strong> {permit.missing_documents.join(', ')}
             {permit.payment_status === 'paid' && permit.status !== 'draft' && '. The payment was received, but the permit is not issued until city staff have these.'}
@@ -46,7 +47,7 @@ export default function PermitAlerts({ permit, tab, setTab }: { permit: PermitDe
           className="notice warning"
         >
           <strong>Prerequisite Permit Pending:</strong>{' '}
-          {permit.unmet_prerequisites.map((p) => `${p.permit_number} (${p.permit_type_name} — ${formatStatusLabel(p.status)})`).join(', ')}.
+          {permit.unmet_prerequisites.map((p) => `${p.permit_number} (${p.permit_type_name} — ${inWords('permit_status', p.status)})`).join(', ')}.
           {' '}This permit depends on prerequisite approval before final issuance.
         </div>
       )}

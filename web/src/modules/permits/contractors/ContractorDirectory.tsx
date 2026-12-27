@@ -16,12 +16,15 @@
  */
 
 import DataTable from '../../../core/DataTable.jsx';
+import LoadError from '../../../core/LoadError.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import ContractorRow from './ContractorRow.jsx';
 import type { Contractors } from './useContractors.js';
+import WordOptions from '../../../core/WordOptions.jsx';
+import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
 export default function ContractorDirectory({ vm }: { vm: Contractors }) {
-  const { items, q, setQ, statusFilter, setStatusFilter, loadError, load, setLoadError, loaded } = vm;
+  const { items, filter, setFilter, loadError, reload, loading } = vm;
   return (
     <div className="card">
       <div className="between wraps-head">
@@ -29,28 +32,21 @@ export default function ContractorDirectory({ vm }: { vm: Contractors }) {
         <div className="cluster">
           <label className="labelled-field">
             <span>Search license #, business, contact</span>
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)}  />
+            <input maxLength={SEARCH_LENGTH} type="search" value={filter('q')} onChange={(e) => setFilter('q', e.target.value)} />
           </label>
           <label className="labelled-field">
             <span>Status Filter</span>
-          <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+          <select value={filter('status')} onChange={(e) => setFilter('status', e.target.value)}>
             <option value="">All Statuses</option>
-            <option value="active">Active</option>
-            <option value="pending">Pending</option>
-            <option value="suspended">Suspended</option>
-            <option value="expired">Expired</option>
-            <option value="revoked">Revoked</option>
+            <WordOptions kind="contractor_status" />
           </select>
           </label>
         </div>
       </div>
 
       {loadError ? (
-        <div className="error-msg" role="alert">
-          {loadError}{' '}
-          <button type="button" className="btn sm" onClick={() => load().then(() => setLoadError('')).catch((e) => setLoadError(e.message))}>Try Again</button>
-        </div>
-      ) : !loaded ? (
+        <LoadError message={loadError} onRetry={reload} />
+      ) : loading ? (
         <p role="status" className="muted">Loading…</p>
       ) : items.length === 0 ? (
         <EmptyState>No contractor or business licenses match your filter.</EmptyState>

@@ -26,6 +26,7 @@ from app.modules.utilities.queries import search_statements
 from app.payments import bill_checkout
 from app.payments.bill_kinds import bill_kinds, find_bill_kind, public_bill_types
 from app.payments.bills import ALL_BILL_TYPES, bill_ledger_route, bill_types_allowed_for, lookup_hint
+from tests.support.assistant import act
 from tests.support.payments import make_bill, ok, turn_off, upload
 from tests.support.rows import row
 
@@ -133,19 +134,19 @@ def _clerk(permission):
 ])
 def test_the_assistant_records_payments_for_the_same_people_as_the_screen(monkeypatch, bill_type, permissions):
     from app.ai_assistant.catalog import check_tool_access
-    from app.ai_assistant.executor import run_table_tool
+    from app.ai_assistant import billing_tools
     from app.payments.bills import bill_types_allowed_for
 
     monkeypatch.setattr(registry, "is_module_enabled", lambda _module: True)
-    conn = MagicMock()
+    monkeypatch.setattr(billing_tools, "pool", MagicMock())
+    conn = billing_tools.pool.connection.return_value.__enter__.return_value
     conn.execute.return_value.fetchone.return_value = row(id=1, bill_type=bill_type)
 
     def reaches_the_amount(permission):
         user = _clerk(permission)
         if check_tool_access("record_bill_payment", user) or check_tool_access("update_bill", user):
             return False
-        answer = run_table_tool(conn, "record_bill_payment", {"reference_number": "R-1", "amount_paid": "none"}, user, "clerk")[0]
-        return "amount_paid" in answer["error"]
+        return "amount_paid" in act("record_bill_payment", {"reference_number": "R-1", "amount_paid": "none"}, user)[0]["error"]
 
     asked = ("utilities.manage", "citations.manage", "licensing.manage", "billing.manage", "settings.manage")
     assert {p for p in asked if reaches_the_amount(p)} == permissions
@@ -153,13 +154,14 @@ def test_the_assistant_records_payments_for_the_same_people_as_the_screen(monkey
 
 
 def test_the_assistant_leaves_bills_alone_when_no_module_handles_them(without_citations, monkeypatch):
-    from app.ai_assistant.executor import run_table_tool
+    from app.ai_assistant import billing_tools
 
     monkeypatch.setattr(registry, "get_enabled_module_ids", lambda: list(registry._REGISTERED))
-    conn = MagicMock()
+    monkeypatch.setattr(billing_tools, "pool", MagicMock())
+    conn = billing_tools.pool.connection.return_value.__enter__.return_value
     conn.execute.return_value.fetchone.return_value = row(id=1, bill_type="citation")
     user = {"id": 1, "username": "admin", "role": "admin", "permissions": ["*"]}
-    answer = run_table_tool(conn, "record_bill_payment", {"reference_number": "R-1", "amount_paid": "5"}, user, "admin")[0]
+    answer = act("record_bill_payment", {"reference_number": "R-1", "amount_paid": "5"}, user)[0]
     assert "not installed" in answer["error"]
 
 

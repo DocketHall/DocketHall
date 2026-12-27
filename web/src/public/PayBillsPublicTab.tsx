@@ -17,26 +17,26 @@
 
 
 import React, { useRef, useState } from 'react';
+import { publicFetch } from '../core/publicFetch.js';
 import type { FormEvent } from 'react';
 import { announce } from '../core/announce.js';
 import BusyButton from '../core/BusyButton.jsx';
 import Field from '../core/Field.jsx';
 import FormError from '../core/FormError.jsx';
 import { countFound } from './useResultAnnouncement.js';
-import { ApiError, formatApiError } from '../core/api.js';
-import { confirmPayment, remainingCents } from '../core/billPayments.js';
-import { formatCents } from '../core/money.js';
 import { safeHttpUrl } from '../core/safeUrl.js';
 import { validationError } from '../core/http.js';
-import { publicRequest } from '../core/publicRequest.js';
 import { useViewFocus } from '../core/useViewFocus.js';
 import type { UserPayload } from '../core/types.js';
 import BillResults from './payBills/BillResults.jsx';
 import ContestCitation from './payBills/ContestCitation.jsx';
 import { keepProofForReturn, takeProofForReturn } from './payBills/payReturn.js';
+import PaymentConfigError from './PaymentConfigError.jsx';
+import { usePaymentConfig } from './usePaymentConfig.js';
 import { useOpenedAddress } from './payBills/useOpenedAddress.js';
 import type { PublicBill } from './payBills/types.js';
 import type { PublicFeatures } from './types.js';
+import SentConfirmation from '../core/SentConfirmation.jsx';
 import { receiptNote } from '../core/receiptNote.js';
 
 const BILL_WORDS = {
@@ -69,7 +69,7 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
   const [payMsg, setPayMsg] = useState('');
   const [payErr, setPayErr] = useState('');
   const [contestBill, setContestBill] = useState<PublicBill | null>(null);
-  const payMsgRef = useRef<HTMLDivElement>(null);
+  const [contested, setContested] = useState<PublicBill | null>(null);
   const lookups = useRef(0);
   useViewFocus(contestBill?.id);
 
@@ -78,10 +78,9 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
     const seq = ++lookups.current;
     const params = new URLSearchParams({ q: term });
     if (detail) params.set('verify', detail);
-    const r = await publicRequest(`/api/payments/bills/public-lookup?${params}`);
-    const data = await r.json().catch(() => (r.ok ? [] : {}));
+    const data = await publicFetch(`/api/payments/bills/public-lookup?${params}`, { fallback: 'Lookup failed' })
+      .catch((err) => { if (seq === lookups.current) throw err; });
     if (seq !== lookups.current) return null;
-    if (!r.ok) throw new ApiError(formatApiError(data, 'Lookup failed'), r.status, data?.detail);
     const list: PublicBill[] = Array.isArray(data) ? data : [];
     return billType ? list.filter((b) => b.bill_type === billType) : list;
   };
@@ -109,7 +108,8 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
     showBills(found, ref, detail);
   };
 
-  const { paymentsEnabled, externalPaymentUrl } = useOpenedAddress({ openNamedBill, setPayMsg, setPayErr });
+  useOpenedAddress({ openNamedBill, setPayMsg, setPayErr });
+  const config = usePaymentConfig();
 
   const lookup = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -140,20 +140,15 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
   );
 
   const startPay = async (bill: PublicBill) => {
-    const amount = `${formatCents(remainingCents(bill))}`;
-    if (!(await confirmPayment(`${bill.bill_type === 'citation' ? 'citation' : 'bill'} ${bill.reference_number}`, amount))) return;
     setPayingId(bill.id);
     setErr(null);
     try {
-      const r = await publicRequest('/api/payments/checkout', {
-        method: 'POST',
-        json: { item_type: 'bill', item_id: bill.id, reference_number: bill.reference_number || '', verify: proofFor(bill) },
+      const d = await publicFetch('/api/payments/checkout', {
+        body: { item_type: 'bill', item_id: bill.id, reference_number: bill.reference_number || '', verify: proofFor(bill) },
+        fallback: 'Unable to start online checkout',
       });
-      const d = await r.json().catch(() => ({}));
       const safeUrl = safeHttpUrl(d?.checkout_url);
-      if (!r.ok || !safeUrl) {
-        throw new ApiError(formatApiError(d, 'Unable to start online checkout'), r.status, d?.detail);
-      }
+      if (!safeUrl) throw new Error('Unable to start online checkout');
       keepProofForReturn(bill.reference_number, proofFor(bill));
       window.location.assign(safeUrl);
     } catch (ex) {
@@ -172,10 +167,8 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
           onClose={() => setContestBill(null)}
           onContested={(updated) => {
             setResults((prev) => (prev || []).map((x) => (x.id === contestBill.id ? updated : x)));
-            setPayMsg(`Hearing/contest request sent for ${contestBill.reference_number}. The city will reply to the contact details you gave. ${receiptNote(updated.receipt_held_back)}`.trim());
+            setContested(updated);
             setContestBill(null);
-            // The Contest button that opened the form no longer exists.
-            setTimeout(() => payMsgRef.current?.focus(), 0);
           }}
         />
       </div>
@@ -187,9 +180,15 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
       <p className="muted flush-top">
         {words.intro}
       </p>
-      {payMsg && <div ref={payMsgRef} tabIndex={-1} className="ok-msg gap-below" role="status">{payMsg}</div>}
+      {payMsg && <div className="ok-msg gap-below" role="status">{payMsg}</div>}
+      {contested && (
+        <SentConfirmation key={contested.id} heading={<>Hearing/contest request sent for <span className="reference">{contested.reference_number}</span></>}>
+          <p>The city will reply to the contact details you gave. {receiptNote(contested.receipt_held_back)}</p>
+        </SentConfirmation>
+      )}
       {payErr && <div className="error-msg gap-below" role="alert">{payErr}</div>}
-      <form onSubmit={lookup} className="form-stack gap-below">
+      <PaymentConfigError config={config} />
+      <form data-no-unsaved onSubmit={lookup} className="form-stack gap-below">
         <div className="field-row">
           <Field label="Account # or Reference / Citation #" hint="Printed on your bill or citation." required>
             <input name="q" maxLength={64} value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -216,8 +215,8 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
           proofFor={proofFor}
           me={me}
           canContest={canContest}
-          paymentsEnabled={paymentsEnabled}
-          externalPaymentUrl={externalPaymentUrl}
+          paymentsEnabled={config.paymentsEnabled}
+          externalPaymentUrl={config.externalPaymentUrl}
           payingId={payingId}
           onPay={startPay}
           onContest={setContestBill}

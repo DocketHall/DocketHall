@@ -15,40 +15,36 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import LateFeesPage from '../LateFeesPage.jsx';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
 
-const URL = '/api/payments/automation-settings';
 const SAVED = { auto_late_fees_enabled: false, grace_days: 5, flat_fee: '$1,015.00', percent_fee: 0, delinquency_notice_days: 15, send_emails: true };
 let saved;
-let next;
 let refusal;
 const button = (name) => screen.getByRole('button', { name });
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const sent = (method) => mockApi.mock.calls.filter(([, o]) => o?.method === method).map(([, o]) => JSON.parse(o.body));
 const show = async () => {
-  render(<main><ConfirmDialogHost /><LateFeesPage /></main>);
+  render(<main><LateFeesPage /></main>);
   return screen.findByLabelText('Charge late fees automatically every day');
 };
 
 beforeEach(() => {
   saved = SAVED;
-  next = { applied: 0, fee_total_cents: 0, emails: 0 };
   refusal = null;
   mockApi.mockReset();
-  mockApi.mockImplementation(async (path, options) => {
+  mockApi.mockImplementation(async (_path, options) => {
     if (options?.method === 'PUT' && refusal) throw refusal;
     if (options?.method === 'PUT') return { ...JSON.parse(options.body), flat_fee: '$15.00' };
-    return path === `${URL}/preview` ? next : saved;
+    return saved;
   });
 });
 
-it('saves without asking when nobody would be charged', async () => {
+it('saves what was typed, in one request', async () => {
   fireEvent.click(await show());
   expect(screen.getByLabelText(/^Late Fee \(\$\)/)).toHaveValue('1015.00');
   type(/^Late Fee \(\$\)/, '15');
@@ -57,28 +53,24 @@ it('saves without asking when nobody would be charged', async () => {
   fireEvent.click(button('Save Late Fees'));
   const body = { ...SAVED, auto_late_fees_enabled: true, flat_fee: '15', grace_days: 10, delinquency_notice_days: 20 };
   await waitFor(() => expect(sent('PUT')).toEqual([body]));
-  expect(sent('POST')).toEqual([body]);
+  expect(sent('POST')).toEqual([]);
 });
 
-it('says who would be charged first, and saves nothing until that is confirmed', async () => {
-  next = { applied: 3, fee_total_cents: 4500, emails: 2 };
-  fireEvent.click(await show());
+it('says what the settings were, and after a save what was saved', async () => {
+  const opened = () => mockApi.mock.calls.filter(([, o]) => o?.method === 'PUT').map(([, o]) => o.opened);
+  await show();
+  type(/^Late Fee \(\$\)/, '15');
   fireEvent.click(button('Save Late Fees'));
-  let dialog = await screen.findByRole('dialog', { name: 'Charge late fees automatically?' });
-  expect(dialog).toHaveTextContent('totaling $45.00 to 3 bill(s) that are already overdue and email 2 payer(s)');
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  expect(sent('PUT')).toEqual([]);
-
-  fireEvent.click(await screen.findByRole('button', { name: 'Save Late Fees' }));
-  dialog = await screen.findByRole('dialog', { name: 'Charge late fees automatically?' });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Save and charge late fees' }));
-  await waitFor(() => expect(sent('PUT')).toHaveLength(1));
+  await waitFor(() => expect(screen.getByLabelText(/^Late Fee \(\$\)/)).toHaveValue('15.00'));
+  expect(opened()).toEqual([SAVED]);
+  await waitFor(() => expect(button('Save Late Fees')).toBeEnabled());
+  fireEvent.click(button('Save Late Fees'));
+  await waitFor(() => expect(opened()).toHaveLength(2));
+  expect(opened()[1].flat_fee).toBe('$15.00');
 });
 
-it('turns automatic fees off without asking', async () => {
+it('turns automatic fees off', async () => {
   saved = { ...SAVED, auto_late_fees_enabled: true };
-  next = { applied: 3, fee_total_cents: 4500, emails: 2 };
   fireEvent.click(await show());
   fireEvent.click(button('Save Late Fees'));
   await waitFor(() => expect(sent('PUT')[0].auto_late_fees_enabled).toBe(false));

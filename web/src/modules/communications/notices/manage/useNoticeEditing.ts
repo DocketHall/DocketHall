@@ -15,14 +15,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { api } from '../../../../core/api.js';
+import { api, NotConfirmed } from '../../../../core/api.js';
 import { checkPdfFileBeforeUpload } from '../../../../core/a11y.js';
 import { isOfficeFile } from '../../../../core/fileProblems.js';
 import { officeWarning } from '../../../../core/warnPdf.js';
 import { pushAppUrl } from '../../../../core/useUrlTab.js';
 import { editedFields } from '../../../../core/recordForm.js';
 import { holdFocus } from '../../../../core/holdFocus.js';
-import { confirmEmailing } from '../../confirmEmailing.js';
 import { EMPTY_FORM, noticeToForm, markDescriptionError } from './constants.js';
 import type { ChangeEvent, FormEvent } from 'react';
 import type { useNoticesList } from './useNoticesList.js';
@@ -75,28 +74,11 @@ export function useNoticeEditing(state: Listed) {
     clearAttachment();
   }
 
-  /** What to send about emailing subscribers, or null when staff go back or the number is not known. */
-  async function agreeToEmailing(): Promise<{ confirmed_recipients?: number } | null> {
-    if (!form.is_published || !form.notify_subscribers || (editingId && baseForm.is_published)) return {};
-    try {
-      const people = await confirmEmailing('notices');
-      return people === null ? null : { confirmed_recipients: people };
-    } catch (err) {
-      setSaveErr(err);
-      return null;
-    }
-  }
-
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (saving || !form.title.trim()) return;
+    if (saving) return;
     setSaving(true);
     setSaveErr(null);
-    const agreed = await agreeToEmailing();
-    if (!agreed) {
-      setSaving(false);
-      return;
-    }
     // The form is left on success, taking the pressed button with it.
     const restore = editingId ? null : holdFocus();
     const payload = Object.fromEntries(
@@ -109,7 +91,7 @@ export function useNoticeEditing(state: Listed) {
         // With a file to attach, the post stays a draft until the file is accepted.
         const created = await api('/api/notices', {
           method: 'POST',
-          body: JSON.stringify(attachFile ? { ...payload, is_published: false } : { ...payload, ...agreed }),
+          body: JSON.stringify(attachFile ? { ...payload, is_published: false } : payload),
         });
         if (attachFile) {
           id = created.id;
@@ -132,7 +114,7 @@ export function useNoticeEditing(state: Listed) {
       if (id) {
         const changes = editedFields(base, payload);
         if (Object.keys(changes).length) {
-          await api(`/api/notices/${id}`, { method: 'PATCH', body: JSON.stringify({ ...changes, ...agreed }) });
+          await api(`/api/notices/${id}`, { method: 'PATCH', body: JSON.stringify(changes), opened: base });
         }
       }
       showToast(editingId ? 'Post updated' : 'Post created', 'ok');
@@ -142,7 +124,7 @@ export function useNoticeEditing(state: Listed) {
     } catch (err) {
       const shown = markDescriptionError(err);
       setSaveErr(id && !editingId
-        ? Object.assign(new Error(`Saved as a draft, not published. ${shown.message}`), { detail: shown.detail })
+        ? Object.assign(new Error(`Saved as a draft, not published.${err instanceof NotConfirmed ? '' : ` ${shown.message}`}`), { detail: shown.detail })
         : shown);
     } finally {
       setSaving(false);

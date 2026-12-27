@@ -70,7 +70,7 @@ describe('purging', () => {
         });
       }
       if (url === '/api/backup/storage/purge-orphans') {
-        return jsonResponse({ dry_run: true, count: 1, total_bytes: 120, deleted_count: 1, freed_bytes: 120 });
+        return jsonResponse({ deleted_count: 1, freed_bytes: 120, failed_count: 0 });
       }
       return jsonResponse({});
     });
@@ -83,7 +83,7 @@ describe('purging', () => {
       const postCalls = fetchSpy.mock.calls.filter(([u]) => u === '/api/backup/storage/purge-orphans');
       expect(postCalls.length).toBeGreaterThanOrEqual(1);
       expect(typeof postCalls[0][1].body).toBe('string');
-      expect(JSON.parse(postCalls[0][1].body)).toMatchObject({ dry_run: true });
+      expect(JSON.parse(postCalls[0][1].body)).toEqual({ grace_hours: 24 });
     });
   });
 });
@@ -94,11 +94,9 @@ describe('purge results', () => {
   afterEach(() => vi.restoreAllMocks());
 
   async function purge(failed) {
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, opts = {}) => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
       if (String(url).startsWith('/api/backup/storage?')) return jsonResponse({ summary: { orphaned_count: 3 }, items: [] });
-      return JSON.parse(opts.body).dry_run
-        ? jsonResponse({ dry_run: true, count: 3, total_bytes: 360, keys: [] })
-        : jsonResponse({ dry_run: false, deleted_count: 3 - failed, freed_bytes: 120 * (3 - failed), failed_count: failed });
+      return jsonResponse({ deleted_count: 3 - failed, freed_bytes: 120 * (3 - failed), failed_count: failed });
     });
     render(<StorageFilesPanel />);
     fireEvent.click(await screen.findByRole('button', { name: /Purge Orphaned \(3\)/i }));
@@ -107,7 +105,7 @@ describe('purge results', () => {
 
   it('says how many files could not be deleted and what to do', async () => {
     await purge(2);
-    expect(mockToast).toHaveBeenCalledWith(expect.stringMatching(/^Purged 1 .* 2 file\(s\) could not be deleted.*try again/), 'error');
+    expect(mockToast).toHaveBeenCalledWith(expect.stringMatching(/^Purged 1 .* Not deleted, and still in storage: 2 files.*try again/), 'error');
   });
 
   it('reports plain success when every file was deleted', async () => {

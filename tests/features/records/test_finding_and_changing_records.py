@@ -20,11 +20,12 @@ from datetime import date, timedelta
 import pytest
 
 from tests.support.payments import ok, sql
+from tests.support.questions import agree, question
 from tests.support.website import audits, read_stored, stored
 
 
 def make(admin, title, **over) -> int:
-    return ok(admin.post("/api/records", json={"title": title, **over}), 201)["id"]
+    return ok(agree(admin, "POST", "/api/records", json={"title": title, **over}), 201)["id"]
 
 
 @pytest.fixture()
@@ -97,7 +98,7 @@ def test_an_edit_changes_only_what_was_sent(admin_client):
     before = ok(admin_client.get(f"/api/records/{record}"))
     # A title cannot be emptied, and saying so is better than keeping the old one without a word.
     res = admin_client.patch(f"/api/records/{record}", json={"title": " ", "counterparty": "Other"})
-    assert (res.status_code, res.json()["detail"][0]["loc"]) == (400, ["body", "title"])
+    assert (res.status_code, res.json()["detail"][0]["loc"]) == (422, ["body", "title"])
     assert ok(admin_client.get(f"/api/records/{record}")) == before
     # Nor can a number or a category; the other texts can.
     sent = {"category": "", "doc_number": "", "counterparty": " ", "is_public": False, "renewal_notice_days": 0}
@@ -112,7 +113,9 @@ def test_a_deleted_record_takes_its_files_with_it(admin_client):
     record, before = make(admin_client, "Lease"), stored()
     ok(admin_client.post(f"/api/records/{record}/files", files={"file": ("p.txt", b"text", "text/plain")}), 201)
     assert len(stored() - before) == 1
-    assert ok(admin_client.delete(f"/api/records/{record}")) == {"deleted": True, "id": record}
+    for number, title in ((make(admin_client, "Deed"), "Deed"), (record, "Lease")):
+        assert title in question(admin_client.delete(f"/api/records/{number}"))["title"]
+    assert ok(agree(admin_client, "DELETE", f"/api/records/{record}")) == {"deleted": True, "id": record}
     assert stored() == before
     assert audits("records.deleted") == [("admin", "records.deleted", "repository_documents", str(record))]
     assert admin_client.delete(f"/api/records/{record}").status_code == 404
@@ -123,9 +126,16 @@ def test_a_deleted_request_takes_its_packet_with_it(admin_client, anon_client):
     number, before = ok(admin_client.get("/api/records/requests"))[0]["id"], stored()
     url = f"/api/records/requests/{number}"
     for name in ("one.txt", "two.txt"):  # the second replaces the first
-        ok(admin_client.post(f"{url}/fulfillment-file", files={"file": (name, b"text", "text/plain")}))
+        ok(agree(admin_client, "POST", f"{url}/fulfillment-file", files={"file": (name, b"text", "text/plain")}))
         assert len(stored() - before) == 1
-    assert ok(admin_client.delete(url)) == {"deleted": True, "id": number}
+    ok(anon_client.post("/api/records/requests/public", json={"requester_name": "Kim", "subject": "Minutes"}), 201)
+    other = f"/api/records/requests/{ok(admin_client.get('/api/records/requests'))[0]['id']}/fulfillment-file"
+    ok(admin_client.post(other, files={"file": ("other.txt", b"text", "text/plain")}))  # a first file replaces nothing
+    for address, name in ((other, "other.txt"), (f"{url}/fulfillment-file", "two.txt")):
+        again = admin_client.post(address, files={"file": ("new.txt", b"text", "text/plain")})
+        assert question(again)["title"] == f"Replace {name} with new.txt?"
+    ok(agree(admin_client, "DELETE", other.removesuffix("/fulfillment-file")))
+    assert ok(agree(admin_client, "DELETE", url)) == {"deleted": True, "id": number}
     assert stored() == before
     assert admin_client.delete(url).status_code == 404
 
@@ -190,10 +200,10 @@ def test_each_record_and_its_files_stand_alone(admin_client):
     assert ok(admin_client.get(f"/api/records/{deed}"))["title"] == "Deed"
 
     assert admin_client.delete(f"/api/records/{lease}/files/{deed_file}").status_code == 404
-    ok(admin_client.delete(f"/api/records/{deed}/files/{deed_file}"))
+    ok(agree(admin_client, "DELETE", f"/api/records/{deed}/files/{deed_file}"))
     assert files_of(admin_client, deed) == [second]
 
-    ok(admin_client.delete(f"/api/records/{deed}"))
+    ok(agree(admin_client, "DELETE", f"/api/records/{deed}"))
     assert files_of(admin_client, lease) == [lease_file]
     assert [read_stored(key) for key in stored()] == [b"lease"]
 
@@ -219,7 +229,7 @@ def test_work_on_one_request_leaves_the_others_alone(admin_client, anon_client):
         made[name] = (sql("SELECT id FROM public_records_requests WHERE subject = %s", name)[0], number)
 
     def upload(name, text):
-        ok(admin_client.post(f"{url}/{made[name][0]}/fulfillment-file", files={"file": ("p.txt", text, "text/plain")}))
+        ok(agree(admin_client, "POST", f"{url}/{made[name][0]}/fulfillment-file", files={"file": ("p.txt", text, "text/plain")}))
 
     def packet(name):
         return admin_client.get(f"{url}/{made[name][0]}/fulfillment-file").content
@@ -233,7 +243,7 @@ def test_work_on_one_request_leaves_the_others_alone(admin_client, anon_client):
     upload("second", b"replacement")
     assert (packet("first"), packet("second")) == (b"first", b"replacement")
 
-    ok(admin_client.delete(f"{url}/{made['second'][0]}"))
+    ok(agree(admin_client, "DELETE", f"{url}/{made['second'][0]}"))
     assert [r["subject"] for r in ok(admin_client.get(url))] == ["first"]
     assert packet("first") == b"first"
 
@@ -243,3 +253,15 @@ def test_the_staff_list_names_every_category_in_use(admin_client, shelf):
     make(admin_client, "Hearing", category="Public Notice")
     in_use = ok(admin_client.get("/api/records", params={"category": "Policy"}))["categories"]
     assert in_use == ["Contract", "newsletter", "Policy", "Public Notice"]
+
+
+@pytest.mark.parametrize(("files", "public", "said"), [
+    (0, False, []), (1, False, ["Its file is deleted too."]),
+    (2, True, ["Its 2 files are deleted too.", "It is public now, and links to it stop working."])])
+def test_deleting_a_record_says_what_goes_with_it(admin_client, files, public, said):
+    record = make(admin_client, "Lease")
+    for n in range(files):
+        ok(admin_client.post(f"/api/records/{record}/files", files={"file": (f"{n}.txt", b"text", "text/plain")}), 201)
+    sql("UPDATE repository_documents SET is_public = %s WHERE id = %s", public, record)
+    asked = question(admin_client.delete(f"/api/records/{record}"))
+    assert (asked["title"], asked["because"]) == ("Delete the record “Lease”?", [*said, "This cannot be undone."])

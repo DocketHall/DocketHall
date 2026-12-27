@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from psycopg import sql
 
+from ...search_words import each_word
 from ...civic_time import CITY_TODAY_SQL
 from ...rows import Conn, Row, returned_row
 from ...writes import insert_row, update_row
@@ -47,6 +48,19 @@ def complaint_exists(conn: Conn, complaint_id: int) -> bool:
     return conn.execute("SELECT 1 FROM complaints WHERE id = %s", (complaint_id,)).fetchone() is not None
 
 
+def orders_from_cases(conn: Conn, complaint_ids: list[int]) -> dict[int, list[dict]]:
+    """The work orders made from each of these complaints, oldest first."""
+    found: dict[int, list[dict]] = {}
+    # harmless: those of other complaints would be under their own number, where nobody looks
+    for row in conn.execute(
+        "SELECT id, work_order_number, status, source_complaint_id FROM public_works_orders WHERE source_complaint_id = ANY(%s) ORDER BY id",
+        (complaint_ids,),
+    ).fetchall():
+        order = {"id": row["id"], "work_order_number": row["work_order_number"], "status": row["status"]}
+        found.setdefault(row["source_complaint_id"], []).append(order)
+    return found
+
+
 def insert_order(conn: Conn, values: dict) -> int:
     return insert_row(conn, "public_works_orders", values)["id"]
 
@@ -59,12 +73,11 @@ def set_order_number(conn: Conn, order_id: int, number: str) -> Row:
 
 def find_orders(conn: Conn, status: str, text: str, limit: int, offset: int) -> list[Row]:
     """Work orders with this status and text, newest first. Either may be empty."""
-    like = f"%{text}%"
     return conn.execute(
         f"SELECT {_ORDER_COLS} FROM public_works_orders WHERE (%s = '' OR status = %s) "
-        "AND (%s = '' OR work_order_number ILIKE %s OR location ILIKE %s OR description ILIKE %s OR category ILIKE %s) "
+        "AND concat_ws(' ', work_order_number, location, description, category) ILIKE ALL(%s) "
         "ORDER BY id DESC LIMIT %s OFFSET %s",
-        (status, status, text, like, like, like, like, limit, offset),
+        (status, status, each_word(text), limit, offset),
     ).fetchall()
 
 
@@ -84,6 +97,10 @@ def reported_by(conn: Conn, email: str, limit: int) -> list[Row]:
         "WHERE LOWER(TRIM(reporter_email)) = LOWER(%s) ORDER BY id DESC LIMIT %s",
         (email, limit),
     ).fetchall()
+
+
+def lock_order(conn: Conn, order_id: int) -> Row | None:
+    return conn.execute(f"SELECT {_ORDER_COLS} FROM public_works_orders WHERE id = %s FOR UPDATE", (order_id,)).fetchone()
 
 
 def update_order(conn: Conn, order_id: int, changes: dict) -> Row | None:
@@ -130,10 +147,9 @@ def asset_tag(conn: Conn, asset_id: int) -> str | None:
 
 
 def asset_by_tag(conn: Conn, tag: str) -> Row | None:
-    """The asset with this tag, in capitals or not. Two tags may differ only in that, so the exact one comes first."""
     return conn.execute(
-        "SELECT id, asset_tag FROM municipal_assets WHERE LOWER(asset_tag) = LOWER(%s) ORDER BY asset_tag = %s DESC, id LIMIT 1",
-        (tag, tag),
+        "SELECT id, asset_tag FROM municipal_assets WHERE LOWER(asset_tag) = LOWER(%s)",
+        (tag,),
     ).fetchone()
 
 

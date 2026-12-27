@@ -15,50 +15,24 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useState } from 'react';
-import { confirmPayment } from '../../../core/billPayments.js';
-import { feeWithTotal } from '../../../core/money.js';
-import { publicJson, startCheckout } from '../../../public/publicJson.js';
-import type { FormEvent } from 'react';
+import { startCheckout } from '../../../public/startCheckout.js';
+import { useStatusLookup } from '../../../core/useStatusLookup.js';
 import type { ReservationLookup } from '../types.js';
 
 /** Looking up a reservation by number, and paying its fee. `busy` is shared with the request form. */
 export function useReservationLookup(setBusy: (busy: boolean) => void) {
-  const [resLookupNum, setResLookupNum] = useState('');
-  const [resLookupRes, setResLookupRes] = useState<ReservationLookup | null>(null);
-  const [resLookupErr, setResLookupErr] = useState('');
-  const [resLookupBusy, setResLookupBusy] = useState(false);
+  const lookup = useStatusLookup<ReservationLookup>('/api/calendar/reservations/public-lookup', 'reservation_number');
 
-  async function lookUp(e: FormEvent) {
-    e.preventDefault();
-    setResLookupErr('');
-    setResLookupRes(null);
-    setResLookupBusy(true);
-    try {
-      setResLookupRes(await publicJson(
-        `/api/calendar/reservations/public-lookup?reservation_number=${encodeURIComponent(resLookupNum.trim())}`,
-        {},
-        'Reservation not found',
-      ));
-    } catch (ex) {
-      setResLookupErr((ex as Error).message);
-    } finally {
-      setResLookupBusy(false);
-    }
-  }
-
-  async function payFee() {
-    const found = resLookupRes!; // the button is under what was looked up
-    if (!(await confirmPayment(`reservation ${found.reservation_number}`, feeWithTotal(found.fee_amount)))) return;
+  async function payFee(found: ReservationLookup) {
     setBusy(true);
-    setResLookupErr('');
+    lookup.setError(null);
     try {
       await startCheckout('reservation', found.id, found.reservation_number);
     } catch (err) {
-      setResLookupErr((err as Error).message);
+      lookup.setError(err);
       setBusy(false);
     }
   }
 
-  return { resLookupNum, setResLookupNum, resLookupRes, resLookupErr, resLookupBusy, lookUp, payFee };
+  return { ...lookup, payFee };
 }

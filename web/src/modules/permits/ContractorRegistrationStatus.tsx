@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import StatusBadge from '../../core/StatusBadge.jsx';
 import type { ContractorRegistration } from './types.js';
 
 /** The heading of a contractor's registration, with where it stands and what is missing. */
@@ -32,9 +33,7 @@ export default function ContractorRegistrationStatus({ contractor }: { contracto
           </p>
         </div>
         {contractor && (
-          <span className={`badge ${contractor.status === 'active' ? 'active' : contractor.status === 'pending' ? 'draft' : 'disabled'}`}>
-            {contractor.status}
-          </span>
+          <StatusBadge kind="contractor_status" status={contractor.status} />
         )}
       </div>
 

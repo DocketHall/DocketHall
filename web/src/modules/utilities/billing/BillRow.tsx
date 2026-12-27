@@ -8,9 +8,12 @@
  */
 
 import { formatDateOnly } from '../../../core/api.js';
-import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, centsToAmount, remainingCents, billPdfLabel } from '../../../core/billPayments.js';
+import StatusBadge from '../../../core/StatusBadge.jsx';
+import { OPEN_BILL_STATUSES, remainingCents, billPdfLabel, takesPayment } from '../../../core/billPayments.js';
+import { centsToAmount } from '../../../core/money.js';
 import RowActions from '../../../core/RowActions.jsx';
 import type { UtilityBill } from '../types.js';
+import { inWords } from '../../../core/words.js';
 
 export default function BillRow({ b, stripeEnabled, setPaymentBill, setPayAmount, handlePayOnline, handleEmailBill }: {
   b: UtilityBill;
@@ -32,29 +35,25 @@ export default function BillRow({ b, stripeEnabled, setPaymentBill, setPayAmount
         {b.amount_paid && <div className="muted small-text">Paid: {b.amount_paid}</div>}
       </td>
       <td>{/* A status with no label of its own is shown as it is. */}
-        {(BILL_STATUS_LABELS as Record<string, string>)[b.payment_status] || b.payment_status}</td>
-      <td>
-        {b.mail_status ? (
-          <span className={`badge ${b.mail_status === 'delivered' ? 'ok' : (['failed', 'returned', 'canceled'].includes(b.mail_status) ? 'danger' : 'review')}`}>
-            {b.mail_status}
-          </span>
-        ) : '—'}
-      </td>
+        {inWords('bill_status', b.payment_status)}</td>
+      <td>{b.mail_status ? <StatusBadge kind="mail_status" status={b.mail_status} /> : '—'}</td>
       <td>
         <RowActions label={`More actions for bill ${b.reference_number}`}>
+        {takesPayment(b) && (
+          <button
+            type="button"
+            className="btn sm primary"
+            aria-label={`Record Payment for bill ${b.reference_number}`}
+            onClick={() => {
+              setPaymentBill(b);
+              setPayAmount(centsToAmount(remainingCents(b)));
+            }}
+          >
+            Record Payment
+          </button>
+        )}
         {OPEN_BILL_STATUSES.includes(b.payment_status) && (
           <>
-            <button
-              type="button"
-              className="btn sm primary"
-              aria-label={`Record Payment for bill ${b.reference_number}`}
-              onClick={() => {
-                setPaymentBill(b);
-                setPayAmount(centsToAmount(remainingCents(b)));
-              }}
-            >
-              Record Payment
-            </button>
             {stripeEnabled && (
               <button
                 type="button"

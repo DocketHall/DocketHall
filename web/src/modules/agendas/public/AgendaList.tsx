@@ -16,6 +16,7 @@
  */
 
 import { useNextMeeting } from './useNextMeeting.js';
+import LoadError from '../../../core/LoadError.jsx';
 import type { CalendarMeeting } from './useNextMeeting.js';
 import React, { useState } from 'react';
 import { formatDateOnly, formatTime } from '../../../core/api.js';
@@ -29,6 +30,7 @@ import type { AgendaSummary } from '../types.js';
 import type { usePagination } from '../../../core/Pagination.jsx';
 import type { useAgendaList } from './useAgendaList.js';
 import type { AgendaView } from './AgendaRow.jsx';
+import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
 interface AgendaFiltersProps {
   list: ReturnType<typeof useAgendaList>;
@@ -53,6 +55,7 @@ function AgendaFilters({ list, headingRef: listHeadingRef }: AgendaFiltersProps)
           {yearOptions.map((y) => <option key={y} value={y}>{y}</option>)}
         </select>
         <input
+          maxLength={SEARCH_LENGTH}
           aria-label="Search meetings"
           className="excerpt"
           placeholder="Search meetings…"
@@ -133,10 +136,7 @@ export default function AgendaList({ list, pg, view, headingRef }: AgendaListPro
       {loading ? (
         <LoadingSkeleton variant="table" label="Loading agendas…" />
       ) : loadErr ? (
-        <div role="alert">
-          <p className="text-error flush-top gap-below-sm">{loadErr}</p>
-          <button type="button" className="btn sm" onClick={loadAgendas}>Try Again</button>
-        </div>
+        <LoadError message={loadErr} onRetry={loadAgendas} />
       ) : !filtered.length ? (
         <EmptyState role="status">
           {searching ? 'No published agendas match your search.' : 'No finalized agendas are currently published.'}

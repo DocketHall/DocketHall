@@ -21,23 +21,31 @@ import hmac
 import io
 import os
 import secrets
+from collections.abc import Callable
 from typing import NamedTuple
 
 from fastapi import HTTPException, Request
 
+from ...stand_ins import ANONYMOUS, PUBLIC, RESIDENT
+from ...file_use import remove_unused_files
 from ...env import constant_time_equal
+from ...ask_first import ask_first
+from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...db import pool
 from ...document_privacy import PICTURES, without_private_details
+from ...pdf_accessibility.file_problems import file_problems, stored_file_problems
 from ...registry import is_public_card_enabled
 from ...rows import Conn, Row, require_row
+from ...field_errors import field_error
 from ...storage import (
+    COMPLAINT_EVIDENCE,
+    COMPLAINT_FILE,
     StoredFile,
     document_bucket,
     document_storage,
     open_stored_file,
-    remove_storage_objects,
     safe_inline_media_type,
     staged_object,
     validate_document_upload,
@@ -45,10 +53,11 @@ from ...storage import (
 from ...tenancy import tenant_object_key
 from . import queries
 from .answers import FiledComplaintOut, PublicComplaintOut
-from .case_view import fetch_activity, fetch_docs, load_staff_case, serialize_private, serialize_public
+from .case_view import fetch_activity, fetch_docs, load_staff_case, may_handle_file, serialize_private, serialize_public
 from .filing import hash_upload_token
 from .numbers import CASE_NUMBERS
-from .schema import _SAFE_FILENAME_RE, MAX_COMPLAINT_DOC_BYTES, VALID_DOC_CATEGORIES
+from .schema import _SAFE_FILENAME_RE, VALID_DOC_CATEGORIES
+from ...words import in_sentence
 
 MAX_PUBLIC_COMPLAINT_DOCS = 10
 _NEEDS_PRIVATE = "Confidential document requires complaints.view_private"
@@ -72,7 +81,7 @@ class Sender(NamedTuple):
         if self.user and (self.is_staff or self.is_owner):
             return self.user["username"]
         # Someone who filed signed out and has since signed in still filed anonymously.
-        return "resident" if self.user else "public"
+        return RESIDENT if self.user else PUBLIC
 
 
 def safe_filename(name: str | None) -> str:
@@ -122,8 +131,8 @@ def _as_others_see_it(row: Row, docs: list[dict], activity: list[dict], is_owner
 def _case_for(conn: Conn, complaint_id: int, sender: Sender) -> dict:
     user, is_owner = sender.user, sender.is_owner
     private = bool(user and has_permission(user, "complaints.view_private"))
-    if sender.is_staff:
-        return load_staff_case(conn, complaint_id, private)
+    if user and sender.is_staff:
+        return load_staff_case(conn, complaint_id, user)
     row = require_row(queries.case_row(conn, complaint_id))
     docs = fetch_docs(
         conn, complaint_id, include_confidential=private, include_pending=private or is_owner,
@@ -136,6 +145,21 @@ def _case_for(conn: Conn, complaint_id: int, sender: Sender) -> dict:
     return _as_others_see_it(row, docs, activity, is_owner)
 
 
+def _ask_to_publish(filename: str, problems: Callable[[], list[str]]) -> None:
+    """The one question before a file on a case becomes public, on upload or later. `problems` says who could not read it."""
+    try:
+        found = problems()
+    except HTTPException:
+        found = ["It could not be checked."]
+    ask_first(
+        "publish-file", f"Show {filename} in the public Complaint Log Book?", button="Make Public", danger=True,
+        because=[
+            "Anyone will be able to download it. Check first that it does not identify the complainant.",
+            f"Accessibility warning: {' '.join(found)}" if found else "",
+        ],
+    )
+
+
 def _record(complaint_id: int, sender: Sender, document: dict) -> dict:
     """Save the document's row and history, unless the case is gone or has filled up meanwhile."""
     name, category, is_confidential = document["filename"], document["doc_category"], document["is_confidential"]
@@ -144,39 +168,47 @@ def _record(complaint_id: int, sender: Sender, document: dict) -> dict:
             raise HTTPException(status_code=404, detail="Complaint not found")
         # Files sent at the same moment all passed the first check.
         _check_room(conn, complaint_id, sender)
-        uploader = "anonymous" if sender.is_filer and queries.is_anonymous(conn, complaint_id) else sender.shown_name
+        uploader = ANONYMOUS if sender.is_filer and queries.is_anonymous(conn, complaint_id) else sender.shown_name
         queries.insert_document(conn, {
             **document, "complaint_id": complaint_id, "pending_review": sender.needs_review, "uploaded_by": uploader,
         })
         queries.touch_case(conn, complaint_id)
         queries.add_activity(
-            conn, complaint_id, "document_uploaded", uploader, f"Uploaded {category}: {name}",
+            conn, complaint_id, "document_uploaded", uploader, f"Uploaded {in_sentence('complaint_document', category)}: {name}",
             is_internal=is_confidential or sender.needs_review,
         )
         record_audit(
             uploader,
-            "complaint.document_uploaded",
+            "complaints.document_uploaded",
             "complaints",
             str(complaint_id),
-            f"Uploaded {category} document '{name}' (confidential={is_confidential})",
+            f"Uploaded {in_sentence('complaint_document', category)} '{name}' (confidential={is_confidential})",
             conn=conn,
         )
         return _case_for(conn, complaint_id, sender)
 
 
 def add_document(
-    complaint_id: int, sender: Sender, raw: bytes, *, filename: str | None, category: str, title: str, is_confidential: bool
+    complaint_id: int, sender: Sender, raw: bytes, *, filename: str | None, category: str, title: str, is_confidential: bool | None
 ) -> dict:
-    """Store the file and record it. Returns the case as the sender may see it."""
+    """Store the file and record it. Returns the case as the sender may see it.
+
+    A file staff add is confidential unless they say otherwise. What a resident adds waits for review.
+    """
+    if is_confidential is None:
+        is_confidential = not sender.needs_review
     category = category.strip().lower()
     name = safe_filename(os.path.basename(filename or "attachment"))
-    content_type = validate_document_upload(name, raw)
+    kind = COMPLAINT_EVIDENCE if sender.needs_review else COMPLAINT_FILE
+    content_type = validate_document_upload(name, raw, kind=kind)
     is_picture = os.path.splitext(name)[1].lower() in PICTURES
     # Staff also add what a resident handed them, as evidence. Their own notices keep their author and signature.
     if is_picture or sender.needs_review or category == "evidence":
         raw = without_private_details(name, raw)
-        if len(raw) > MAX_COMPLAINT_DOC_BYTES:
-            raise HTTPException(status_code=413, detail="File exceeds 25 MB limit")
+        if len(raw) > kind.max_bytes:
+            raise field_error(kind.too_large, "file", status_code=413)
+    if not is_confidential and not sender.needs_review:
+        _ask_to_publish(name, lambda: file_problems(name, lambda: raw))
     object_key = tenant_object_key(f"complaints/{complaint_id}/{secrets.token_hex(8)}_{name}")
     document = {
         "doc_category": category if category in VALID_DOC_CATEGORIES else "other",
@@ -207,15 +239,14 @@ def _check_reader(doc: Row, user: dict | None, complaint_number: str, request: R
             raise HTTPException(status_code=403, detail="Complaint number or authorization required")
         if doc["pending_review"]:
             raise HTTPException(status_code=404, detail="Document not found")
-    if doc["is_confidential"] and not (private or (is_owner and user and doc["uploaded_by"] == user["username"])):
-        raise HTTPException(status_code=403, detail=_NEEDS_PRIVATE)
-    if doc["pending_review"] and not (private or is_owner):
+    waits_for_review_of_own_case = is_owner and doc["pending_review"] and not doc["is_confidential"]
+    hidden = doc["is_confidential"] or doc["pending_review"]
+    if hidden and not (waits_for_review_of_own_case or ((is_staff or is_owner) and user and may_handle_file(doc, user))):
         raise HTTPException(status_code=403, detail=_NEEDS_PRIVATE)
 
 
 def _require_may_handle(doc: Row, user: dict) -> None:
-    """Refuse staff who may not see who complained. What a resident sent can tell them, until someone has reviewed it."""
-    if (doc["is_confidential"] or doc["pending_review"]) and not has_permission(user, "complaints.view_private"):
+    if not may_handle_file(doc, user):
         raise HTTPException(status_code=403, detail=_NEEDS_PRIVATE)
 
 
@@ -228,7 +259,7 @@ def open_document(doc_id: int, user: dict | None, complaint_number: str, request
     _check_reader(doc, user, complaint_number, request)
 
     stored = open_stored_file(
-        doc["object_key"], MAX_COMPLAINT_DOC_BYTES,
+        doc["object_key"], COMPLAINT_FILE.max_bytes,
         missing="Document file not found in storage", too_large="Stored document exceeds size limit",
     )
     media_type, disposition = safe_inline_media_type(stored.head, doc["content_type"])
@@ -255,33 +286,38 @@ def _lock_document(conn: Conn, complaint_id: int, doc_id: int, user: dict) -> Ro
 
 def set_visibility(complaint_id: int, doc_id: int, is_confidential: bool, user: dict) -> dict:
     """Make a document public or confidential; either decision completes its review."""
+    if not is_confidential:
+        doc = stored_document(doc_id, user)
+        if doc["is_confidential"] or doc["pending_review"]:
+            _ask_to_publish(doc["filename"], lambda: stored_file_problems(doc["object_key"], doc["filename"])["problems"])
     with pool.connection() as conn, conn.transaction():
         doc = _lock_document(conn, complaint_id, doc_id, user)
         if doc["pending_review"] or doc["is_confidential"] != is_confidential:
             queries.review_document(conn, doc_id, is_confidential)
             record_audit(
                 user["username"],
-                "complaint.document_visibility",
+                "complaints.document_visibility",
                 "complaints",
                 str(complaint_id),
                 f"Marked '{doc['filename']}' {'confidential' if is_confidential else 'public'}",
                 conn=conn,
             )
-        return load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
+        return load_staff_case(conn, complaint_id, user)
 
 
 def delete_document(complaint_id: int, doc_id: int, user: dict) -> dict:
     with pool.connection() as conn, conn.transaction():
         doc = _lock_document(conn, complaint_id, doc_id, user)
+        ask_to_delete(f"the file {doc['filename']}")
         queries.delete_document(conn, doc_id)
         record_audit(
             user["username"],
-            "complaint.document_deleted",
+            "complaints.document_deleted",
             "complaints",
             str(complaint_id),
             f"Deleted document '{doc['filename']}'",
             conn=conn,
         )
-        case = load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
-    remove_storage_objects([doc["object_key"]])
+        case = load_staff_case(conn, complaint_id, user)
+    remove_unused_files([doc["object_key"]])
     return case

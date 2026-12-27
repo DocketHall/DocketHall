@@ -22,6 +22,7 @@ from tests.support.agendas import make_agenda
 from tests.support.backup import make_chapter, make_section
 from tests.support.modules import leave_out, switch_off
 from tests.support.payments import ok, sql, uid
+from tests.support.questions import agree, question
 
 
 @pytest.mark.parametrize("take_away", [switch_off, leave_out])
@@ -37,7 +38,7 @@ def test_nothing_is_adopted_into_a_city_code_that_is_off_or_gone(admin_client, m
     assert (res.status_code, res.json()["detail"]) == (404, 'Module "codification" is disabled')
     assert sql("SELECT count(*) FROM code_sections WHERE chapter_id = %s", chapter) == (0,)
     sql("UPDATE core_modules SET enabled = TRUE WHERE module_id = 'codification'")
-    assert ok(admin_client.post(url, json=body))["action"] == "created"
+    assert ok(agree(admin_client, "POST", url, json=body))["action"] == "created"
 
 
 def ordinance(admin, **outcome):
@@ -80,7 +81,7 @@ def test_nothing_reaches_the_code_before_a_passing_vote(admin_client, outcome):
 ])
 def test_a_recorded_passing_vote_lets_it_be_adopted(admin_client, outcome):
     chapter = make_chapter(admin_client)
-    assert ok(admin_client.post(ordinance(admin_client, **outcome), json=body_for(chapter)))["action"] == "created"
+    assert ok(agree(admin_client, "POST", ordinance(admin_client, **outcome), json=body_for(chapter)))["action"] == "created"
 
 
 @pytest.mark.parametrize(("outcome", "why"), [
@@ -105,8 +106,8 @@ def notices(monkeypatch):
 def test_subscribers_are_told_when_an_ordinance_is_adopted_into_the_code(admin_client, notices):
     chapter, number = make_chapter(admin_client), uid()
     url = ordinance(admin_client, minutes_action="Passed")
-    ok(admin_client.post(url, json=body_for(chapter, number)))
-    ok(admin_client.post(url, json=body_for(chapter, number, body="Leash and tag dogs.")))
+    ok(agree(admin_client, "POST", url, json=body_for(chapter, number)))
+    ok(agree(admin_client, "POST", url, json=body_for(chapter, number, body="Leash and tag dogs.")))
     assert [s.split("City Code ")[1].split(":")[0] for s in notices] == ["Added", "Updated"]
 
 
@@ -115,7 +116,7 @@ def test_adopting_a_section_that_stays_hidden_tells_nobody_until_it_is_published
     url = ordinance(admin_client, minutes_action="Passed")
     ok(admin_client.post(url, json=body_for(chapter, number, is_published=False)))
     assert notices == []
-    ok(admin_client.post(url, json=body_for(chapter, number, is_published=True)))
+    ok(agree(admin_client, "POST", url, json=body_for(chapter, number, is_published=True)))
     assert ["City Code Added" in s for s in notices] == [True]
 
 
@@ -125,3 +126,25 @@ def test_adopting_cannot_repeat_a_section_number_of_another_chapter(admin_client
     res = admin_client.post(ordinance(admin_client, minutes_action="Passed"), json=body_for(second, number))
     assert res.status_code == 409
     assert "already exists in chapter A" in res.json()["detail"]
+
+
+def test_adopting_asks_when_it_replaces_text_or_shows_residents_something(admin_client, notices):
+    chapter, number = make_chapter(admin_client), uid()
+    url = ordinance(admin_client, minutes_action="Passed")
+    title, emails = f"Adopt this into City Code § {number}?", "This emails nobody now: no one is signed up for City Code Updates, or outgoing email is off."
+    replaced = "The text you entered replaces the section's text. The old text stays in its revisions."
+
+    # Hidden and new, or with its own text again: nobody sees a difference, so nothing is asked.
+    ok(admin_client.post(url, json=body_for(chapter, number, is_published=False)))
+    ok(admin_client.post(url, json=body_for(chapter, number)))
+    asked = question(admin_client.post(url, json=body_for(chapter, number, body="Leash and tag dogs.")))
+    assert (asked["title"], asked["because"]) == (title, [replaced])
+    ok(agree(admin_client, "POST", url, json=body_for(chapter, number, body="Leash and tag dogs.")))
+
+    shown = body_for(chapter, number, body="Leash dogs.", is_published=True)
+    seen = "The section is public, so residents see this at once."
+    assert question(admin_client.post(url, json=shown))["because"] == [replaced, seen, emails]
+    assert sql("SELECT body, is_published FROM code_sections WHERE section_number = %s", number) == ("Leash and tag dogs.", False)
+    assert question(admin_client.post(url, json=body_for(chapter, number + "a")))["because"] == [
+        "The new section is public, so residents see this at once.", emails]
+    assert notices == []

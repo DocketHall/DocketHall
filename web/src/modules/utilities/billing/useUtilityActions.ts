@@ -8,10 +8,9 @@
  */
 
 import { useState } from 'react';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
+import { withTold } from '../../../core/mailStatus.js';
+import type { StaffBill } from '../../../core/types.js';
 import { api } from '../../../core/api.js';
-import { confirmPayment, remainingCents } from '../../../core/billPayments.js';
-import { formatCents } from '../../../core/money.js';
 import { validationError } from '../../../core/http.js';
 import { changedFields } from '../../../core/formFields.js';
 import { safeHttpUrl } from '../../../core/safeUrl.js';
@@ -19,15 +18,7 @@ import { EMPTY_SETTINGS, outsideRateErrors, settingsPayload } from './constants.
 import type { FormEvent } from 'react';
 import type { useUtilityData } from './useUtilityData.js';
 import type { CsvBatchResult, StatementBatch, Thrown, UtilityBill, UtilitySettings } from '../types.js';
-
-interface MailPreview {
-  configured?: boolean;
-  mailable_count: number;
-  skipped_already_mailed: number;
-  skipped_paperless: number;
-  skipped_missing_address: number;
-  vendor?: string;
-}
+import { counted } from '../../../core/words.js';
 
 export type UtilityViewModel = ReturnType<typeof useUtilityData> & ReturnType<typeof useUtilityActions>;
 
@@ -39,9 +30,11 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
     setSettingsSaveError(null);
     setSavingSettings(true);
     try {
+      const opened = savedSettings!;
       const saved = await api<Partial<UtilitySettings>>('/api/utilities/settings', {
         method: 'PUT',
-        body: JSON.stringify(changedFields(settingsPayload(settings), settingsPayload(savedSettings!))),
+        body: JSON.stringify(changedFields(settingsPayload(settings), settingsPayload(opened))),
+        opened,
       });
       const loaded = { ...EMPTY_SETTINGS, ...saved };
       setSettings(loaded);
@@ -76,7 +69,7 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
       const failed = data.errors?.length || 0;
       const created = data.new_accounts?.length || 0;
       showToast(
-        `Generated ${data.created_count} utility statements (${data.batch_id})${failed ? `; ${failed} row(s) not billed` : ''}${created ? `; ${created} new account(s) created` : ''}`,
+        `Generated ${counted(data.created_count, 'utility statement')} (${data.batch_id})${failed ? `; ${counted(failed, 'row')} not billed` : ''}${created ? `; ${counted(created, 'new account')} created` : ''}`,
         failed ? 'error' : 'ok',
       );
       if (csvInputRef.current) csvInputRef.current.value = '';
@@ -94,41 +87,27 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
   const handleMailBatch = async (batchId: string) => {
     setMailingBatchId(batchId);
     try {
-      const prev = await api<MailPreview>(`/api/utilities/batches/${encodeURIComponent(batchId)}/mail-preview`);
-      if (!prev.configured) {
-        showToast('Print & Mail is not configured. Configure it under Admin -> Integrations -> Print & Mail.', 'error');
-        return;
-      }
-      if (!prev.mailable_count) {
-        showToast(`No mailable statements in batch ${batchId} (${prev.skipped_already_mailed} already mailed, ${prev.skipped_paperless} paperless, ${prev.skipped_missing_address} missing address).`, 'error');
-        return;
-      }
-      const ok = await confirmAction(
-        `Send ${prev.mailable_count} utility statement(s) from batch ${batchId} via ${prev.vendor}?\n`
-        + `(Skipped: ${prev.skipped_already_mailed} already mailed, ${prev.skipped_paperless} paperless, ${prev.skipped_missing_address} missing address)`,
-      );
-      if (!ok) return;
-      // The server mails a limited number per request and reports how many are left.
+      // The server asks once, mails a limited number per request and reports how many are left. Sending that number back goes on without a new question.
       let sent = 0;
       let failed = 0;
-      let remaining = prev.mailable_count;
+      let remaining = 0;
       try {
-        while (remaining > 0) {
-          setMailProgress(`Mailing batch ${batchId}: ${sent} of ${prev.mailable_count} sent…`);
-          const res = await api<{ sent_count?: number; failed_count?: number; remaining_count?: number }>(`/api/utilities/batches/${encodeURIComponent(batchId)}/mail`, { method: 'POST' });
+        do {
+          setMailProgress(sent ? `Mailing batch ${batchId}: ${sent} sent, ${remaining} to go…` : `Mailing batch ${batchId}…`);
+          const res = await api<{ sent_count?: number; failed_count?: number; remaining_count?: number }>(`/api/utilities/batches/${encodeURIComponent(batchId)}/mail${remaining ? `?remaining=${remaining}` : ''}`, { method: 'POST' });
           sent += res.sent_count || 0;
           failed += res.failed_count || 0;
           remaining = res.remaining_count || 0;
           if (res.failed_count || !res.sent_count) break;
-        }
+        } while (remaining > 0);
       } catch (err) {
-        throw new Error(`${(err as Thrown).message || 'Mail dispatch failed'}${sent ? ` (${sent} statement(s) were mailed first)` : ''}`);
+        throw new Error(`${(err as Thrown).message || 'Mail dispatch failed'}${sent ? ` (${counted(sent, 'statement was', 'statements were')} mailed first)` : ''}`);
       } finally {
         setMailProgress('');
         await loadBatchesAndBills();
       }
       showToast(
-        `Mailed ${sent} statement(s) via ${prev.vendor}${failed ? ` (${failed} failed)` : ''}${remaining ? `; ${remaining} not sent yet. Send again to continue.` : ''}`,
+        `Mailed ${counted(sent, 'statement')}${failed ? ` (${failed} failed)` : ''}${remaining ? `; ${remaining} not sent yet. Send again to continue.` : ''}`,
         failed || remaining ? 'error' : 'ok',
       );
     } catch (err) {
@@ -139,11 +118,10 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
   };
 
   const [emailingBatchId, setEmailingBatchId] = useState('');
-  const sendEmails = async (url: string, question: string) => {
-    if (!(await confirmAction(question))) return;
+  const sendEmails = async (url: string) => {
     try {
       const { emailed } = await api<{ emailed: number }>(url, { method: 'POST' });
-      showToast(`Emailed ${emailed} statement(s)`, 'ok');
+      showToast(`Emailed ${counted(emailed, 'statement')}`, 'ok');
     } catch (err) {
       showToast((err as Thrown).message || 'The statements were not emailed', 'error');
     }
@@ -151,16 +129,10 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
   };
   const handleEmailBatch = async (batch: StatementBatch) => {
     setEmailingBatchId(batch.batch_id);
-    await sendEmails(
-      `/api/utilities/batches/${encodeURIComponent(batch.batch_id)}/email`,
-      `Email ${batch.held_count} resident(s) that their statement in batch ${batch.batch_id} is ready? An email cannot be taken back.`,
-    );
+    await sendEmails(`/api/utilities/batches/${encodeURIComponent(batch.batch_id)}/email`);
     setEmailingBatchId('');
   };
-  const handleEmailBill = (bill: UtilityBill) => sendEmails(
-    `/api/utilities/bills/${bill.id}/email`,
-    `Email ${bill.payer_email} that bill ${bill.reference_number} for ${bill.amount_due} is ready? An email cannot be taken back.`,
-  );
+  const handleEmailBill = (bill: UtilityBill) => sendEmails(`/api/utilities/bills/${bill.id}/email`);
 
   const [recordError, setRecordError] = useState<unknown>(null);
   const handleRecordPayment = async (e: FormEvent<HTMLFormElement>) => {
@@ -169,11 +141,11 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
     if (!paymentBill) return;
     setRecordingPayment(true);
     try {
-      await api(`/api/payments/bills/${paymentBill.id}/record-payment`, {
+      const saved = await api<StaffBill>(`/api/payments/bills/${paymentBill.id}/record-payment`, {
         method: 'POST',
         body: { payment_amount: payAmount.trim(), payment_method: payMethod, payment_ref: payRef },
       });
-      showToast(`Recorded payment on ${paymentBill.reference_number}`, 'ok');
+      showToast(withTold(`Recorded payment on ${paymentBill.reference_number}`, saved), 'ok');
       setPaymentBill(null);
       setPayAmount('');
       setPayRef('');
@@ -186,7 +158,6 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
   };
 
   const handlePayOnline = async (bill: UtilityBill) => {
-    if (!(await confirmPayment(`bill ${bill.reference_number}`, `${formatCents(remainingCents(bill))}`))) return;
     try {
       const res = await api<{ checkout_url?: string }>('/api/payments/checkout', {
         method: 'POST',

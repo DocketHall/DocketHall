@@ -16,6 +16,7 @@
  */
 
 import { addAnnouncer } from './announce.js';
+import { publicFetch } from './publicFetch.js';
 
 export function scrollBehavior() {
   if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
@@ -83,14 +84,7 @@ export async function checkPdfFileBeforeUpload(file: File | null | undefined) {
   try {
     const fd = new FormData();
     fd.append('file', file);
-    const r = await fetch('/api/pdf/check', {
-      method: 'POST',
-      credentials: 'same-origin',
-      headers: { 'X-Requested-With': 'fetch' },
-      body: fd,
-    });
-    if (!r.ok) return null;
-    return await r.json();
+    return await publicFetch('/api/pdf/check', { body: fd, saves: false });
   } catch {
     return null;
   }
@@ -114,6 +108,22 @@ function firstStop(focusables: HTMLElement[]) {
     || focusables[0];
 }
 
+const focusableIn = (container: HTMLElement) => Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+  (el): el is HTMLElement => el instanceof HTMLElement && el.offsetParent !== null && !el.hasAttribute('hidden'),
+);
+
+/** Move the focus into a dialog, unless it is there. */
+function focusWithin(container: HTMLElement) {
+  if (container.contains(document.activeElement)) return;
+  const focusables = focusableIn(container);
+  if (focusables.length > 0) {
+    firstStop(focusables).focus();
+  } else {
+    if (!container.hasAttribute('tabindex')) container.setAttribute('tabindex', '-1');
+    container.focus();
+  }
+}
+
 /**
  * Attach WCAG 2.1/2.2 modal dialog keyboard behavior (focus entry, Tab trapping,
  * Escape-to-close, and focus restoration on unmount/close) to a dialog container.
@@ -128,21 +138,7 @@ export function attachDialogA11y(container: HTMLElement | null | undefined, onCl
   _dialogStack.push(entry);
   addAnnouncer(container);
 
-  const getFocusable = () =>
-    Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
-      (el): el is HTMLElement => el instanceof HTMLElement && el.offsetParent !== null && !el.hasAttribute('hidden'),
-    );
-
-  // Move focus into the dialog if focus is not already inside it.
-  if (!container.contains(document.activeElement)) {
-    const focusables = getFocusable();
-    if (focusables.length > 0) {
-      firstStop(focusables).focus();
-    } else {
-      if (!container.hasAttribute('tabindex')) container.setAttribute('tabindex', '-1');
-      container.focus();
-    }
-  }
+  focusWithin(container);
 
   const handleKeyDown = (e: KeyboardEvent) => {
     if (_dialogStack[_dialogStack.length - 1] !== entry) return;
@@ -158,7 +154,7 @@ export function attachDialogA11y(container: HTMLElement | null | undefined, onCl
       return;
     }
     if (e.key !== 'Tab') return;
-    const focusables = getFocusable();
+    const focusables = focusableIn(container);
     if (focusables.length === 0) {
       e.preventDefault();
       return;
@@ -181,9 +177,9 @@ export function attachDialogA11y(container: HTMLElement | null | undefined, onCl
     const idx = _dialogStack.lastIndexOf(entry);
     if (idx !== -1) _dialogStack.splice(idx, 1);
     document.removeEventListener('keydown', handleKeyDown, true);
-    if (previouslyFocused && previouslyFocused.isConnected && typeof previouslyFocused.focus === 'function') {
-      previouslyFocused.focus();
-    }
+    if (previouslyFocused?.isConnected && previouslyFocused !== document.body) previouslyFocused.focus();
+    // Pressing on plain text puts the focus nowhere. The dialog under this one still needs it.
+    else if (_dialogStack.length) focusWithin(_dialogStack[_dialogStack.length - 1].container);
   };
 }
 

@@ -16,9 +16,11 @@
  */
 
 import React, { type FormEventHandler } from 'react';
+import Field from '../../../../core/Field.jsx';
 import type { BlogCategory, ModalSetter, PostModalForm } from '../types.js';
 import BusyButton from '../../../../core/BusyButton.jsx';
 import ModalDialog from '../../../../core/ModalDialog.jsx';
+import CloseDialogButton from '../../../../core/CloseDialogButton.jsx';
 import ModalHeader from '../../../../core/ModalHeader.jsx';
 import RichTextEditor from '../../../../core/RichTextEditor.jsx';
 
@@ -43,25 +45,21 @@ export default function PostModal({
     <ModalDialog
       ariaLabelledBy="blog-post-modal-title"
       onClose={() => setPostModal(null)}
+      busy={modalBusy}
       className="modal-backdrop"
     >
       <div className="modal-card lg">
-        <ModalHeader id="blog-post-modal-title" onClose={() => setPostModal(null)}>{postModal.id ? 'Live Edit: Blog Post' : 'Live Edit: New Blog Post'}</ModalHeader>
+        <ModalHeader id="blog-post-modal-title">{postModal.id ? 'Live Edit: Blog Post' : 'Live Edit: New Blog Post'}</ModalHeader>
         <form onSubmit={savePostModal}>
           <div className="row gap-below">
-            <div className="field field-main">
-              <label htmlFor="live-post-title">Post Title *</label>
+            <Field label="Post Title" className="field-main" required>
               <input
-                id="live-post-title"
-                required
-                value={postModal.title}
+                id="live-post-title" value={postModal.title}
                 onChange={(e) => { const { value } = e.target; setPostModal((m) => ({ ...m, title: value })); }}
               />
-            </div>
-            <div className="field field-sm">
-              <label htmlFor="live-post-cat">Category *</label>
-              <select aria-required="true"
-                id="live-post-cat"
+            </Field>
+            <Field label="Category" className="field-sm" required>
+              <select id="live-post-cat"
                 value={postModal.category_id}
                 onChange={(e) => { const { value } = e.target; setPostModal((m) => ({ ...m, category_id: value })); }}
               >
@@ -69,7 +67,7 @@ export default function PostModal({
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
               </select>
-            </div>
+            </Field>
           </div>
           <div className="row gap-below">
             <div className="field field-md">
@@ -135,7 +133,7 @@ export default function PostModal({
               />
               <span>Include in RSS</span>
             </label>
-            <label className="check-option">
+            {!postModal.original?.is_published && <label className="check-option">
               <input
                 type="checkbox"
                 className="keep-size"
@@ -144,14 +142,14 @@ export default function PostModal({
                 onChange={(e) => { const { checked } = e.target; setPostModal((m) => ({ ...m, notify_subscribers: checked })); }}
               />
               <span>Notify Subscribers</span>
-            </label>
+            </label>}
           </div>
           {modalErr && <div className="error-msg gap-below" role="alert">{modalErr}</div>}
           <div className="actions">
             <BusyButton type="submit" className="btn primary" busy={modalBusy}>
               {modalBusy ? 'Saving…' : 'Save Post'}
             </BusyButton>
-            <button type="button" className="btn" onClick={() => setPostModal(null)}>Cancel</button>
+            <CloseDialogButton />
           </div>
         </form>
       </div>

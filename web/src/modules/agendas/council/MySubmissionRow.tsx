@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import RowActions from '../../../core/RowActions.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
@@ -23,6 +24,8 @@ import SubmissionFileLink from '../list/SubmissionFileLink.jsx';
 import type { Submission, SubmissionDoc } from '../types.js';
 import type { ShowToast } from '../../../core/toast.jsx';
 import { formatDateOnly } from '../../../core/format.js';
+import FileInput from '../../../core/FileInput.jsx';
+import { useFileCheck } from '../../../core/uploadKinds.js';
 
 /** Staff may have declined the proposal, or removed the agenda item made from it. */
 const takesFiles = (s: Submission) => s.status !== 'declined' && !s.item_removed;
@@ -37,7 +40,7 @@ interface MySubmissionRowProps {
   submission: Submission;
   dragging: boolean;
   setDragRowId: (id: number | null) => void;
-  uploadSubmissionFiles: (subId: number, files: FileList | null) => Promise<void>;
+  uploadSubmissionFiles: (subId: number, files: FileList | File[] | null) => Promise<void>;
   showToast: ShowToast;
   removeFile: (submission: Submission, doc: SubmissionDoc, restore: () => void) => void;
   onEdit: (submission: Submission) => void;
@@ -47,6 +50,7 @@ interface MySubmissionRowProps {
 export default function MySubmissionRow({
   submission: s, dragging, setDragRowId, uploadSubmissionFiles, showToast, removeFile, onEdit, onDelete,
 }: MySubmissionRowProps) {
+  const fitFiles = useFileCheck('agenda_file');
   const reqText = s.target_agenda_title || formatDateOnly(s.target_date) || s.target_note || 'Any upcoming agenda';
   const docs = Array.isArray(s.documents) ? s.documents : [];
   return (
@@ -64,7 +68,7 @@ export default function MySubmissionRow({
           e.preventDefault();
           setDragRowId(null);
           try {
-            await uploadSubmissionFiles(s.id, e.dataTransfer.files);
+            await uploadSubmissionFiles(s.id, fitFiles(e.dataTransfer.files));
           } catch (err) {
             // What a failed request or upload throws is an Error.
             showToast((err as Error).message, 'error');
@@ -74,7 +78,7 @@ export default function MySubmissionRow({
     >
       <td>{s.title}</td>
       <td>{reqText}</td>
-      <td>{s.item_removed ? <span className="badge disabled">Item removed</span> : <StatusBadge status={s.status} />}</td>
+      <td>{s.item_removed ? <Tag tone="danger">Item removed</Tag> : <StatusBadge kind="council_submission_status" status={s.status} />}</td>
       <td>
         <div className="muted" style={{ fontSize: '.85rem', marginBottom: docs.length ? '.35rem' : 0 }}>
           {decisionText(s)}
@@ -87,9 +91,9 @@ export default function MySubmissionRow({
                 {' '}
                 {/* Until the proposal is decided, none of its files has been. */}
                 {!(s.status === 'pending' && d.approval_status === 'approved') && (
-                  <span className={d.approval_status === 'approved' ? 'badge active' : (d.approval_status === 'declined' ? 'badge disabled' : 'badge draft')}>
+                  <Tag tone={d.approval_status === 'approved' ? 'ok' : (d.approval_status === 'declined' ? 'danger' : 'warn')}>
                     {d.approval_status === 'pending' ? 'Pending staff approval' : d.approval_status}
-                  </span>
+                  </Tag>
                 )}
                 {d.approval_status === 'declined' && d.review_note && ` Reason: ${d.review_note}`}
                 {s.status === 'pending' && (
@@ -111,9 +115,9 @@ export default function MySubmissionRow({
           </ul>
         )}
         {takesFiles(s) && (
-              <input
+              <FileInput
                 id={`sub-file-inp-${s.id}`}
-                type="file"
+                kind="agenda_file"
                 multiple
                 hidden
                 onChange={async (e) => {

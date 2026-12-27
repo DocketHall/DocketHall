@@ -15,34 +15,35 @@
 
 """Staff agenda management and supporting document object storage."""
 """Pydantic request and response models for the agendas module."""
+import re
 from datetime import date
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from ...bounded_types import validate_jsonb_payload
+from ...bounded_types import RequiredText, validate_jsonb_payload
 from .schema import DEFAULT_BODIES, DEFAULT_CATEGORIES, DEFAULT_SECTIONS
 
 
 class AgendaIn(BaseModel):
-    title: str = Field(..., max_length=500)
-    body: str = Field(..., max_length=200000)
+    title: RequiredText = Field(..., max_length=500)
+    body: RequiredText = Field(..., max_length=200000)
     meeting_date: date
     meeting_time: str | None = Field(default=None, max_length=64)
     template_id: int | None = None
-    media_url: str | None = Field(default=None, max_length=2000)
+    media_url: str | None = Field(default=None, max_length=500)
     media_type: Literal["", "video", "audio"] | None = None
 
 
 class AgendaPatch(BaseModel):
-    title: str | None = Field(default=None, max_length=500)
+    title: RequiredText | None = Field(default=None, max_length=500)
     body: str | None = Field(default=None, max_length=200000)
     meeting_date: date | None = None
     meeting_time: str | None = Field(default=None, max_length=64)
     status: str | None = Field(default=None, max_length=120)
     minutes_attendance: str | None = Field(default=None, max_length=20000)
     minutes_notes: str | None = Field(default=None, max_length=200000)
-    media_url: str | None = Field(default=None, max_length=2000)
+    media_url: str | None = Field(default=None, max_length=500)
     media_type: Literal["", "video", "audio"] | None = None
     minutes_status: Literal["draft", "approved"] | None = None
     media_transcript: str | None = Field(default=None, max_length=500000)
@@ -51,7 +52,7 @@ class AgendaPatch(BaseModel):
 
 
 class ItemIn(BaseModel):
-    title: str = Field(..., max_length=500)
+    title: RequiredText = Field(..., max_length=500)
     description: str = Field(default="", max_length=20000)
     section: str = Field(default="", max_length=120)
     presenter: str = Field(default="", max_length=500)
@@ -84,7 +85,7 @@ class BacklogItemIn(ItemIn):
 
 
 class BacklogItemPatch(BaseModel):
-    title: str | None = Field(default=None, max_length=500)
+    title: RequiredText | None = Field(default=None, max_length=500)
     description: str | None = Field(default=None, max_length=20000)
     section: str | None = Field(default=None, max_length=120)
     presenter: str | None = Field(default=None, max_length=500)
@@ -109,7 +110,7 @@ class MoveItemIn(BaseModel):
 
 
 class MoveSectionIn(BaseModel):
-    section: str = Field(..., max_length=120)
+    section: RequiredText = Field(..., max_length=120)
     target_agenda_id: int
     # Sent as "copy", which as a field name would hide BaseModel.copy.
     make_copy: bool = Field(default=False, alias="copy")
@@ -120,19 +121,12 @@ class MoveToBacklogIn(BaseModel):
     target_date: date | None = None
 
 
-class ItemBasis(BaseModel):
-    """The recorded outcome as a form showed it before the person changed it."""
-    minutes_action: str | None = Field(default=None, max_length=1000)
-    minutes_motion_by: str | None = Field(default=None, max_length=20000)
-    minutes_second_by: str | None = Field(default=None, max_length=1000)
-    minutes_vote: str | None = Field(default=None, max_length=1000)
-    minutes_notes: str | None = Field(default=None, max_length=200000)
-    minutes_roll_call: list[dict[str, str]] | None = Field(default=None, max_length=100)
-    ordinance_number: str | None = Field(default=None, max_length=500)
+# What a member can have done in a roll call, and its name in the minutes.
+VOTES = {"aye": "Aye", "nay": "Nay", "abstain": "Abstain", "absent": "Absent"}
 
 
 class ItemPatch(BaseModel):
-    title: str | None = Field(default=None, max_length=500)
+    title: RequiredText | None = Field(default=None, max_length=500)
     description: str | None = Field(default=None, max_length=20000)
     section: str | None = Field(default=None, max_length=120)
     presenter: str | None = Field(default=None, max_length=500)
@@ -144,22 +138,39 @@ class ItemPatch(BaseModel):
     minutes_second_by: str | None = Field(default=None, max_length=1000)
     minutes_vote: str | None = Field(default=None, max_length=1000)
     minutes_notes: str | None = Field(default=None, max_length=200000)
+    # What the public page can jump to: "12:30", "1:02:30", or seconds.
     video_timestamp: str | None = Field(default=None, max_length=64)
     minutes_roll_call: list[dict[str, str]] | None = Field(default=None, max_length=100)
     ordinance_number: str | None = Field(default=None, max_length=500)
     direction: str | None = Field(default=None, max_length=64)
     position: int | None = None
-    # A change to the outcome is refused when someone else has saved another one since.
-    based_on: ItemBasis | None = None
+
+    @field_validator("video_timestamp")
+    @classmethod
+    def _is_a_time_in_the_video(cls, value: str | None) -> str | None:
+        if value is None or re.fullmatch(r"([0-9]+(:[0-5]?[0-9]){0,2})?", value.strip()):
+            return value
+        raise ValueError("Enter a time in the video, such as 12:30 or 1:02:30")
 
     @field_validator("minutes_roll_call")
     @classmethod
-    def _bound_roll_call(cls, v: Any) -> Any:
-        return validate_jsonb_payload(v, max_bytes=32 * 1024)
+    def _read_roll_call(cls, v: list[dict[str, str]] | None) -> list[dict[str, str]] | None:
+        """The votes as they are stored. A member without a vote is left out."""
+        validate_jsonb_payload(v, max_bytes=32 * 1024)
+        if v is None:
+            return None
+        entries = [{key: str(entry.get(key) or "").strip() for key in ("member", "vote")} for entry in v]
+        cast = [{**entry, "vote": entry["vote"].lower()} for entry in entries if entry["vote"]]
+        for entry in cast:
+            if entry["vote"] not in VOTES:
+                raise ValueError(f"“{entry['vote']}” is not a vote. Choose aye, nay, abstain or absent.")
+            if not entry["member"]:
+                raise ValueError("Enter the name of the member who voted")
+        return cast
 
 
 class SaveTemplateIn(BaseModel):
-    name: str = Field(..., max_length=500)
+    name: RequiredText = Field(..., max_length=500)
 
 
 class ReorderItemsIn(BaseModel):
@@ -167,29 +178,29 @@ class ReorderItemsIn(BaseModel):
 
 
 class TextDocIn(BaseModel):
-    title: str = Field(..., max_length=500)
-    content: str = Field(..., max_length=200000)
+    title: RequiredText = Field(..., max_length=500)
+    content: RequiredText = Field(..., max_length=200000)
 
 
 class DocTemplateIn(BaseModel):
-    name: str = Field(..., max_length=500)
+    name: RequiredText = Field(..., max_length=500)
     doc_kind: Literal["resolution", "ordinance", "proclamation", "memo"] = "resolution"
     description: str = Field(default="", max_length=20000)
-    body_template: str = Field(..., max_length=200000)
+    body_template: RequiredText = Field(..., max_length=200000)
 
 
 class DocTemplatePatch(BaseModel):
-    name: str | None = Field(default=None, max_length=500)
+    name: RequiredText | None = Field(default=None, max_length=500)
     doc_kind: Literal["resolution", "ordinance", "proclamation", "memo"] | None = None
     description: str | None = Field(default=None, max_length=20000)
-    body_template: str | None = Field(default=None, max_length=200000)
+    body_template: RequiredText | None = Field(default=None, max_length=200000)
 
 
 class GenerateDocIn(BaseModel):
     doc_kind: Literal["resolution", "ordinance", "proclamation", "memo"] = "resolution"
     doc_number: str = Field(default="", max_length=500)
-    title: str = Field(..., max_length=500)
-    body: str = Field(..., max_length=200000)
+    title: RequiredText = Field(..., max_length=500)
+    body: RequiredText = Field(..., max_length=200000)
     effective_date: str = Field(default="", max_length=64)
     signatory_primary: str = Field(default="Mayor", max_length=500)
     signatory_secondary: str = Field(default="City Clerk", max_length=500)
@@ -197,7 +208,7 @@ class GenerateDocIn(BaseModel):
 
 class AdoptToCodeIn(BaseModel):
     chapter_id: int
-    section_number: str = Field(..., max_length=500)
+    section_number: RequiredText = Field(..., max_length=500)
     section_title: str = Field(default="", max_length=500)
     body: str = Field(default="", max_length=200000)
     ordinance_number: str = Field(default="", max_length=500)
@@ -207,8 +218,8 @@ class AdoptToCodeIn(BaseModel):
 
 
 class DocPatch(BaseModel):
-    title: str | None = Field(default=None, max_length=500)
-    content: str | None = Field(default=None, max_length=200000)
+    title: RequiredText | None = Field(default=None, max_length=500)
+    content: RequiredText | None = Field(default=None, max_length=200000)
     alt_text: str | None = Field(default=None, max_length=2000)
     position: int | None = None
     target_item_id: int | None = None
@@ -230,5 +241,5 @@ class AgendaPreferencesIn(BaseModel):
     bodies: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=lambda: list(list(DEFAULT_BODIES)), max_length=200)
     sections: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=lambda: list(list(DEFAULT_SECTIONS)), max_length=200)
     categories: list[AgendaCategoryIn] = Field(default_factory=lambda: [AgendaCategoryIn.model_validate(c) for c in DEFAULT_CATEGORIES], max_length=100)
-    posting_notice_hours: int = 72
+    posting_notice_hours: int = Field(default=72, ge=0, le=720)
 

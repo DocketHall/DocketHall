@@ -15,11 +15,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useState } from 'react';
-import { api, todayIso, toTimeInputValue } from '../../../core/api.js';
+import { useCallback, useState } from 'react';
+import { useAssistantChanges } from '../../../core/assistantChanges.js';
+import { useLoad } from '../../../core/useLoad.js';
+import { api, toTimeInputValue } from '../../../core/api.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import { dueCount } from '../backlog/dueCount.js';
-import type { AgendaCategory, AgendaSummary, BacklogItem, MeetingTemplate, Submission } from '../types.js';
+import type { AgendaCategory, AgendaSummary, MeetingTemplate, Submission } from '../types.js';
 import type { Dispatch, SetStateAction } from 'react';
 
 interface ListSource {
@@ -42,9 +44,7 @@ export default function useAgendaListData({ backlogOn, proposalsOn, onBadge, set
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [dueBacklogCount, setDueBacklogCount] = useState(0);
   const [loaded, setLoaded] = useState(false);
-  const [loadErr, setLoadErr] = useState('');
   const [subsErr, setSubsErr] = useState('');
-  const [notice, setNotice] = useState({ hours: 72, time: '' });
 
   const loadSubs = useCallback(async () => {
     if (!proposalsOn) return;
@@ -77,37 +77,26 @@ export default function useAgendaListData({ backlogOn, proposalsOn, onBadge, set
           { name: 'Finalized Agendas', warn_on_leave: true },
         ];
     setCategories(cats);
-    setNotice({ hours: Number(prefs.posting_notice_hours ?? 72), time: prefs.meeting_time || '' });
     if (prefs.meeting_time) {
       setMeetingTime(prev => prev || toTimeInputValue(prefs.meeting_time));
     }
     setTemplates(Array.isArray(tpls) ? tpls : []);
 
     const bl = Array.isArray(backlog) ? backlog : [];
-    onBadge?.('backlog', dueCount(bl));
-    const today = todayIso();
-    setDueBacklogCount(bl.filter((b: BacklogItem) => b.todo_status !== 'done' && b.target_date && b.target_date <= today).length);
+    const due = dueCount(bl);
+    onBadge?.('backlog', due);
+    setDueBacklogCount(due);
 
     setLoaded(true);
-    setLoadErr('');
 
     await loadSubs();
   }, [loadSubs, backlogOn, onBadge, setBody, setMeetingTime]);
 
-  const loadFirst = useCallback(() => loadAll().catch((e) => setLoadErr(e.message || 'Agendas could not be loaded.')), [loadAll]);
-
-  useEffect(() => {
-    loadFirst();
-  }, [loadFirst]);
-
-  useEffect(() => {
-    const onAiAction = () => loadAll().catch(() => {}); // a background refresh: what is on screen stays
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadAll]);
+  const { loading, loadError, reload } = useLoad(loadAll, 'Agendas could not be loaded.');
+  useAssistantChanges(loadAll);
 
   return {
-    agendas, bodies, categories, templates, submissions, dueBacklogCount, loaded, loadErr, setLoadErr,
-    subsErr, notice, loadSubs, loadAll, loadFirst,
+    agendas, bodies, categories, templates, submissions, dueBacklogCount, loaded, loading, loadError, reload,
+    subsErr, loadSubs, loadAll,
   };
 }

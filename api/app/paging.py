@@ -31,6 +31,9 @@ PAGE_SIZE = 500
 
 Limit = Annotated[int, Query(ge=1, le=PAGE_SIZE)]
 Offset = Annotated[int, Query(ge=0)]
+# What is typed into any search box. The boxes stop at the same length: web/src/core/searchWords.ts.
+SEARCH_LENGTH = 200
+Search = Annotated[str, Query(max_length=SEARCH_LENGTH)]
 
 
 def cut_page[T](response: Response, rows: list[T], limit: int, offset: int) -> list[T]:

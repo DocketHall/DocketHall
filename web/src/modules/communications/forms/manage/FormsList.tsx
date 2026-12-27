@@ -15,8 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction } from '../../../../core/ConfirmDialog.jsx';
 import DataTable from '../../../../core/DataTable.jsx';
+import LoadError from '../../../../core/LoadError.jsx';
+import Tag from '../../../../core/Tag.jsx';
 import { api } from '../../../../core/api.js';
 import { scrollBehavior } from '../../../../core/a11y.js';
 import { pushAppUrl } from '../../../../core/useUrlTab.js';
@@ -42,10 +43,7 @@ export default function FormsList({ vm, openedRef, loadSubmissions }: FormsListP
     <div className="card">
       <h2>Configured Forms &amp; Polls ({forms.length})</h2>
       {formsError && (
-        <div role="alert" className="error-msg">
-          Forms could not be loaded: {formsError}{' '}
-          <button type="button" className="btn sm" onClick={loadForms}>Try Again</button>
-        </div>
+        <LoadError what="Forms" message={formsError} onRetry={loadForms} />
       )}
       <div role="region" tabIndex={0} aria-label="Configured Forms & Polls" className="scroll-x">
       <DataTable aria-label="Configured Forms & Polls">
@@ -59,9 +57,9 @@ export default function FormsList({ vm, openedRef, loadSubmissions }: FormsListP
                 <strong>{frm.title}</strong>
                 {frm.description && <div className="muted small-text">{frm.description}</div>}
               </td>
-              <td><span className="badge neutral">{frm.form_kind === 'poll' ? 'Opinion Poll' : 'Form'}</span></td>
+              <td><Tag>{frm.form_kind === 'poll' ? 'Opinion Poll' : 'Form'}</Tag></td>
               <td>{frm.submission_count || 0}</td>
-              <td><span className={`badge ${frm.is_public && !frm.is_closed ? 'active' : 'disabled'}`}>{statusOf(frm)}</span></td>
+              <td><Tag tone={frm.is_public && !frm.is_closed ? 'ok' : 'danger'}>{statusOf(frm)}</Tag></td>
               <td>
                 <RowActions label={`More actions for form ${frm.title}`}>
                   <button type="button" className="btn sm primary" aria-label={`Responses for ${frm.title}`} onClick={() => loadSubmissions(frm)}>Responses</button>
@@ -85,7 +83,6 @@ export default function FormsList({ vm, openedRef, loadSubmissions }: FormsListP
                     className="btn sm danger"
                     aria-label={`Delete form ${frm.title}`}
                     onClick={async () => {
-                      if (!(await confirmAction(`Delete "${frm.title}" and all its submissions?`))) return;
                       await api(`/api/forms/${frm.id}`, { method: 'DELETE' });
                       if (selectedForm?.id === frm.id) setSelectedForm(null);
                       await loadForms();

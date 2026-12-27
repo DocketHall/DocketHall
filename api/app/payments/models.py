@@ -41,6 +41,7 @@ class BillOut(Answer):
     created_at: str | None
     line_items: list[Any]
     amount_paid: str
+    balance_due: str
     late_fee_applied: bool
     dispute_status: str
     gl_account_code: str
@@ -60,6 +61,8 @@ class BillOut(Answer):
     dispute_notes: str | None = None
     dispute_contact_email: str | None = None
     dispute_contact_phone: str | None = None
+    # Only in the answer to a change: whether the payer was emailed about it, in the words of told.py.
+    told: str | None = None
 
 
 class BillLineOut(PublicAnswer):
@@ -102,6 +105,7 @@ class PublicBillOut(PublicAnswer):
     created_at: str | None
     line_items: list[BillLineOut]
     amount_paid: str
+    balance_due: str
     late_fee_applied: bool
     dispute_status: str
     statement_meta: PublicStatementMetaOut
@@ -145,13 +149,8 @@ class PaymentReversalOut(Answer):
 
 
 class LateFeesOut(Answer):
-    """A preview has ``dry_run``, ``fee_total_cents`` and ``emails``; a real run has ``emailed``."""
-
     applied: int
-    dry_run: bool | None = None
-    fee_total_cents: int | None = None
-    emails: int | None = None
-    emailed: int | None = None
+    emailed: int
 
 
 class BillingAutomationOut(Answer):

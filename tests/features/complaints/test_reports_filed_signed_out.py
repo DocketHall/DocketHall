@@ -94,7 +94,8 @@ def test_311_requests_are_listed_on_the_account_with_the_verified_address(anon_c
     assert listed() == []
     sql("UPDATE users SET email_verified = TRUE WHERE id = %s", user["id"])
     assert listed() == [
-        {"title": f"311 request {number}", "detail": "Streetlight · 4 Birch Rd", "status": "open", "href": ""}
+        {"title": f"311 request {number}", "detail": "Streetlight · 4 Birch Rd", "status": "open", "href": "",
+         "status_kind": "work_order_status"}
     ]
 
 

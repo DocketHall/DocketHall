@@ -21,6 +21,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { reply, serveFetch } from '../../../../test/fetch.js';
 import NoticeResponseForm from '../public/NoticeResponseForm.jsx';
 import { useNoticeResponse } from '../public/useNoticeResponse.js';
+import { refuseWithoutContact } from '../../../../test/contact.js';
+import { CONTACT_NEEDED } from '../../../../core/contactLimits.js';
 
 const JOB = { id: 4, category: 'job' };
 const SEND = 'POST /api/notices/public/4/respond';
@@ -32,17 +34,18 @@ function Page() {
 beforeEach(() => sessionStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
 
-it('asks for an email address or a phone number before it sends an application', async () => {
-  const calls = serveFetch({ [SEND]: () => reply({ id: 1 }, 201) });
+it('marks both fields when the city has no way to reply', async () => {
+  serveFetch({ [SEND]: () => reply({ id: 1 }, 201) });
   render(<Page />);
   fireEvent.change(screen.getByLabelText(/^Full Name/), { target: { value: 'Sam Roe' } });
+  refuseWithoutContact('applicant_email', 'applicant_phone');
   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Enter an email address or a phone number');
+  expect(await screen.findByRole('alert')).toHaveTextContent(CONTACT_NEEDED);
   expect(screen.getByLabelText('Email')).toBeInvalid();
   expect(screen.getByLabelText('Phone')).toBeInvalid();
-  expect(calls.filter((c) => c.key === SEND)).toHaveLength(0);
 
   fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '555-010-0100' } });
   fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
-  expect(await screen.findByText('Application submitted!')).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'Your application was received. Its number is #1' })).toHaveFocus();
+  expect(screen.queryByRole('button', { name: 'Submit' })).toBeNull();
 });

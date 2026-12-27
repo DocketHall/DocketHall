@@ -20,7 +20,7 @@ import json
 
 import pytest
 
-from tests.support.assistant import done, refused, sql
+from tests.support.assistant import agreed, done, refused, sql
 
 pytestmark = pytest.mark.usefixtures("admin_client")
 
@@ -45,7 +45,7 @@ def test_calendar_events_can_be_changed_and_deleted():
     assert "No fields" in refused("update_calendar_event", event_id=event)
     assert [e["title"] for e in done("list_calendar_events", query="parade", from_date="2027-07-05")["events"]] == ["Big parade"]
     assert done("list_calendar_events", from_date="2027-07-06")["events"] == []
-    done("delete_calendar_event", event_id=event)
+    agreed("delete_calendar_event", event_id=event)
     assert audited("calendar.event_deleted") == [(str(event),)]
     assert "not found" in refused("delete_calendar_event", event_id=event)
     assert "not found" in refused("update_calendar_event", event_id=event, title="x")
@@ -54,7 +54,7 @@ def test_calendar_events_can_be_changed_and_deleted():
 def test_contacts_can_be_changed_by_name(contact):
     assert done("update_directory_entry", name_match="pat clerk", phone="555-0100", is_public=True)["entry_id"] == contact
     assert sql("SELECT phone, email, is_public FROM city_directory_entries WHERE id = %s", contact) == [("555-0100", "pat@example.com", True)]
-    assert audited("directory.updated") == [(str(contact),)]
+    assert audited("directory.contact_update") == [(str(contact),)]
     assert "No fields" in refused("update_directory_entry", entry_id=contact)
     assert "not found" in refused("update_directory_entry", name_match="Nobody", phone="911")
 
@@ -68,21 +68,21 @@ def test_contacts_need_a_valid_email(contact, email):
 
 def test_faqs_can_be_changed_and_searched():
     faq = done("create_faq", question="When is pickup?", answer="Monday")["faq_id"]
-    assert (str(faq),) in audited("ai.create_faq")
-    done("update_faq", faq_id=faq, answer="Tuesday", is_public=True)
-    assert audited("faq.updated") == [(str(faq),)]
+    assert audited("directory.faq_create") == [(str(faq),)]
+    agreed("update_faq", faq_id=faq, answer="Tuesday", is_public=True)
+    assert audited("directory.faq_update") == [(str(faq),)]
     assert [(f["answer"], f["is_public"]) for f in done("list_faqs", search="pickup")["faqs"]] == [("Tuesday", True)]
     assert "not found" in refused("update_faq", faq_id=999999, answer="x")
 
 
 def test_forms_can_be_changed(form):
-    done("update_form", slug="pool", title="Pool passes", closes_at="2027-09-01", is_public=True,
+    agreed("update_form", slug="pool", title="Pool passes", closes_at="2027-09-01", is_public=True,
          forward_emails="clerk@example.com", fields=[{"key": "name", "label": "Name", "type": "text"}])
     title, closes, public, forward, fields = sql(
         "SELECT title, closes_at::text, is_public, forward_emails, fields FROM city_forms WHERE id = %s", form)[0]
     assert (title, closes, public, forward) == ("Pool passes", "2027-09-01", True, "clerk@example.com")
     assert [f["label"] for f in fields] == ["Name"]
-    assert audited("form.updated") == [(str(form),)]
+    assert audited("form.update") == [(str(form),)]
 
 
 @pytest.mark.parametrize("change", [{"forward_emails": "not-an-email"}, {"closes_at": "next week"}])
@@ -107,7 +107,7 @@ def test_a_code_section_number_used_twice_needs_the_id():
 
 
 def test_switching_a_module_is_checked_and_audited():
-    assert "Unknown module" in refused("toggle_module", module_id="casino", enabled=True)
+    assert "Module not found" in refused("toggle_module", module_id="casino", enabled=True)
     assert sql("SELECT 1 FROM core_modules WHERE module_id = 'casino'") == []
     done("toggle_module", module_id="gallery", enabled=False)
     done("toggle_module", module_id="gallery")
@@ -120,7 +120,7 @@ def test_branding_and_alert_reach_the_public_site(anon_client):
     done("update_urgent_alert", enabled=True, message="Boil water")
     shown = json.dumps(anon_client.get("/api/branding").json())
     assert "City of Oakridge" in shown and "Boil water" in shown
-    assert refused("update_urgent_alert", enabled=True, message=" ") == "An urgent alert needs a message"
+    assert refused("update_urgent_alert", enabled=True, message=" ") .startswith("Write an alert message")
     done("update_urgent_alert", enabled=False, message="Boil water")
     assert "Boil water" not in json.dumps(anon_client.get("/api/branding").json())
 

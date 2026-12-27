@@ -16,6 +16,7 @@
  */
 
 import React, { useState } from 'react';
+import Field from '../../../core/Field.jsx';
 import { api } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -82,10 +83,9 @@ export default function AddItemCard({ agenda, onAgendaUpdated, onOpenImportDialo
             <label htmlFor="item-section">Section</label>
             <input id="item-section" list="agenda-sections-datalist" placeholder="e.g. Consent" value={section} onChange={(e) => setSection(e.target.value)} />
           </div>
-          <div className="field field-main">
-            <label htmlFor="item-title">Item Title (required)</label>
-            <input id="item-title" required placeholder="e.g. Approval of Minutes" value={title} onChange={(e) => setTitle(e.target.value)} />
-          </div>
+          <Field label="Item Title" className="field-main" required>
+            <input id="item-title" placeholder="e.g. Approval of Minutes" value={title} onChange={(e) => setTitle(e.target.value)} />
+          </Field>
           <div className="field field-main">
             <label htmlFor="item-desc">Summary / Notes (optional)</label>
             <input id="item-desc" placeholder="Brief summary or notes" value={desc} onChange={(e) => setDesc(e.target.value)} />

@@ -19,6 +19,8 @@ import pytest
 
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.permits import PDF, attach, catch_mail, make_contractor, permit_with_status, set_status, sign_up
+from tests.support.questions import agree
+from tests.support.uploads import EMPTY, refusal
 
 
 def call(function, *args):
@@ -41,16 +43,16 @@ def test_an_applicant_removes_a_file_only_while_their_own_permit_is_open(admin_c
     for permit in (approved, waiting):
         ok(attach(applicant_client, permit), 201)
     set_status(approved, "approved")
-    assert applicant_client.delete(f"/api/permits/{approved['id']}/documents/{documents_of(approved)[0]}").status_code == 400
-    assert applicant_client.delete(f"/api/permits/{waiting['id']}/documents/999999").status_code == 404
-    ok(applicant_client.delete(f"/api/permits/{waiting['id']}/documents/{documents_of(waiting)[0]}"))
+    assert agree(applicant_client, "DELETE", f"/api/permits/{approved['id']}/documents/{documents_of(approved)[0]}").status_code == 400
+    assert agree(applicant_client, "DELETE", f"/api/permits/{waiting['id']}/documents/999999").status_code == 404
+    ok(agree(applicant_client, "DELETE", f"/api/permits/{waiting['id']}/documents/{documents_of(waiting)[0]}"))
 
 
 def test_staff_remove_a_file_only_through_its_own_permit(admin_client, applicant_client):
     mine, other = two_permits(admin_client, applicant_client)
     ok(attach(admin_client, mine), 201)
     number = documents_of(mine)[0]
-    assert admin_client.delete(f"/api/permits/{other['id']}/documents/{number}").status_code == 404
+    assert agree(admin_client, "DELETE", f"/api/permits/{other['id']}/documents/{number}").status_code == 404
     assert documents_of(mine) == [number]
 
 
@@ -124,7 +126,7 @@ def test_an_applicant_is_emailed_only_about_what_staff_send_them(admin_client, a
     def emailed(client, about, **message):
         sent.clear()
         ok(client.post(f"/api/permits/{about['id']}/messages", json={"body": "Hello", **message}), 201)
-        return [to for to, subject, _ in sent if subject.startswith("[DocketHall] New Message on Permit")]
+        return [to for to, subject, _ in sent if subject.startswith("New Message on Permit")]
 
     assert len(emailed(admin_client, permit)) == 1
     assert emailed(admin_client, permit, is_internal=True) == []
@@ -144,7 +146,25 @@ def test_only_working_staff_watch_a_permit(admin_client, applicant_client, api_a
     assert [w["username"] for w in watching] == [here.user["username"]]
 
 
-def test_reviewers_are_the_working_staff_named_on_a_step_in_progress(admin_client, applicant_client, api_app):
+def test_choosing_who_watches_a_permit_leaves_the_others_as_they_are(admin_client, applicant_client):
+    mine, other = two_permits(admin_client, applicant_client)
+    me = {"user_ids": [sql("SELECT id FROM users WHERE username = 'admin'")[0]]}
+    for permit in (mine, other):
+        ok(admin_client.put(f"/api/permits/{permit['id']}/watchers", json=me))
+    ok(admin_client.put(f"/api/permits/{mine['id']}/watchers", json={"user_ids": []}))
+    left = [ok(admin_client.get(f"/api/permits/{permit['id']}"))["watchers"] for permit in (mine, other)]
+    assert [len(watchers) for watchers in left] == [0, 1]
+
+
+def test_only_a_closed_permit_has_a_closing_date(admin_client, applicant_client):
+    permit = make_permit(admin_client, applicant_client)
+    url = f"/api/permits/{permit['id']}"
+    for status in ("under_review", "issued", "closed"):
+        ok(agree(admin_client, "PATCH", url, json={"status": status}, reason="Agreed at the counter"))
+        assert bool(ok(admin_client.get(url))["closed_at"]) == (status == "closed")
+
+
+def test_reviewers_are_named_on_a_step_in_progress(admin_client, applicant_client):
     from app.modules.permits import application_queries as queries
 
     permit = make_permit(admin_client, applicant_client)
@@ -153,9 +173,6 @@ def test_reviewers_are_the_working_staff_named_on_a_step_in_progress(admin_clien
         sql("INSERT INTO permit_workflow_steps (permit_id, step_name, assigned_to, status) VALUES (%s, %s, %s, %s)",
             permit["id"], name, who, status)
     assert [s["step_name"] for s in call(queries.assigned_steps_in_progress, permit["id"])] == ["Now"]
-    worker = sign_up(api_app, "non_admin_staff")
-    assert call(queries.active_staff_member, worker.user["username"])["email"] == worker.user["email"]
-    assert call(queries.active_staff_member, applicant_client.get("/api/me").json()["username"]) is None
 
 
 def test_a_quoted_fee_does_not_replace_what_the_ledger_already_charges(admin_client, applicant_client):
@@ -177,7 +194,7 @@ def test_removing_one_contractor_file_keeps_the_others(admin_client):
     contractor = make_contractor(admin_client)["id"]
     contractor_file(contractor, "bond.pdf")
     second = contractor_file(contractor, "license.pdf")
-    ok(admin_client.delete(f"/api/permits/contractors/{contractor}/documents/{second}"))
+    ok(agree(admin_client, "DELETE", f"/api/permits/contractors/{contractor}/documents/{second}"))
     assert sql("SELECT array_agg(filename) FROM contractor_documents")[0] == ["bond.pdf"]
 
 
@@ -191,7 +208,7 @@ def test_a_new_insurance_certificate_replaces_only_that_contractors(admin_client
 def test_an_empty_insurance_certificate_is_refused(admin_client):
     contractor = make_contractor(admin_client)["id"]
     res = admin_client.post(f"/api/permits/contractors/{contractor}/coi", files={"file": ("coi.pdf", b"", "application/pdf")})
-    assert (res.status_code, res.json()["detail"]) == (400, "Empty file")
+    assert refusal(res) == EMPTY
 
 
 def test_a_contractor_registers_a_license_number_that_is_not_taken(admin_client, applicant_client):
@@ -212,7 +229,7 @@ def test_only_a_changed_license_or_insurance_detail_needs_approval_again(admin_c
     sql(f"UPDATE contractor_licenses SET status = 'active', user_id = %s, {field} = %s WHERE id = %s", user_id, stored, contractor)
 
     def save(value):
-        answer = ok(applicant_client.patch("/api/permits/contractors/mine", json={field: value}))["contractor"]
+        answer = ok(agree(applicant_client, "PATCH", "/api/permits/contractors/mine", json={field: value}))["contractor"]
         return answer["status"], answer[field]
 
     assert save(stored) == ("active", stored)
@@ -230,6 +247,11 @@ def test_a_permit_finds_its_parcel_by_number_or_address_alone(admin_client):
     second = make_parcel(admin_client, "B-2", "2 Second Rd")
     assert call(find, {"property_address": "2 SECOND RD"}) == second
     assert call(find, {"parcel_id": "b-2"}) == second
+    profile = ok(admin_client.get("/api/permits/parcels/profile", params={"parcel_id": "b-2"}))
+    assert profile["parcel"]["parcel_id"] == "B-2"
+    # The ID made for a permit without one is taken by a parcel at another address.
+    made = make_parcel(admin_client, "addr-7", "7 Third Rd")
+    assert call(lambda conn: find(conn, {"id": 7, "property_address": "8 Fourth Rd"}, allow_create=True)) == made
     assert call(find, {}) is None
 
 
@@ -246,7 +268,7 @@ def test_only_the_permits_own_survey_files_go_on_its_parcel(admin_client, applic
 def test_an_empty_historical_survey_is_refused(admin_client):
     parcel = make_parcel(admin_client, "A-1", "1 First Rd")
     res = admin_client.post(f"/api/permits/parcels/{parcel}/surveys", files={"file": ("old.pdf", b"", "application/pdf")})
-    assert (res.status_code, res.json()["detail"]) == (400, "File is empty or exceeds max size")
+    assert refusal(res) == EMPTY
 
 
 def test_a_property_is_asked_for_by_number_or_address(admin_client):

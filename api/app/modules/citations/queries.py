@@ -17,7 +17,8 @@
 from __future__ import annotations
 
 from ...payments.bill_queries import find_bills
-from ...rows import Conn, Cursor, Row
+from ...notification_items import Bell
+from ...rows import Conn, Row
 
 
 def search_citations(conn: Conn, text: str, payment_status: str, limit: int) -> list[Row]:
@@ -42,9 +43,9 @@ def was_contested(conn: Conn, reference_number: str) -> bool:
     ).fetchone() is not None
 
 
-def waiting_for_a_hearing(cur: Cursor) -> list[Row]:
+def waiting_for_a_hearing(bell: Bell) -> list[Row]:
     """Unpaid citations that were contested."""
-    cur.execute(
+    return bell.rows_waiting(
         """
         SELECT id, reference_number, description, dispute_notes, updated_at
         FROM municipal_bills
@@ -52,7 +53,5 @@ def waiting_for_a_hearing(cur: Cursor) -> list[Row]:
           AND dispute_status = 'contested'
           AND payment_status = 'unpaid'
         ORDER BY updated_at DESC
-        LIMIT 20
         """
     )
-    return cur.fetchall()

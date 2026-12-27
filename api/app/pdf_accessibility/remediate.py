@@ -23,7 +23,7 @@ import io
 import logging
 import os
 import re
-from typing import Any, NamedTuple
+from typing import Annotated, Any, NamedTuple
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
@@ -35,20 +35,24 @@ from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
 from ..db import pool
 from ..module_parts import StoredPdfKind
-from ..storage import StoredFileResponse, document_bucket, document_storage, open_stored_file, staged_object
+from ..storage import (
+    PDF_TO_CHECK, document_bucket, document_storage, open_stored_file, read_upload, staged_object, StoredFileResponse,
+)
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix, tenant_object_key
 from ..pdf import check as pdf_check
 from ..pdf.access import require_document_staff
-from ..pdf.check_report import format_page_list, is_placeholder_title
+from ..pdf.check_report import is_placeholder_title, named_pages
 from ..pdf.ocr import extract_pdf_document
 from ..pdf.limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
 from ..separate_process import PdfJobError, UnreadablePdfError, run_job
+from .language_tag import LanguageTag
 from ..rows import Conn
 from . import stored_files
 from .stored_audit import _audit_report, _check_slot, _load_audit_context, _scan_audit_targets
 from .stored_files import is_key_in_current_tenant, original_bytes, repaired_from, resolve_single_target, stored_pdf_kind
 from .web_versions import remember_conversion, unsure_word_warnings
 from .status import mark_companion_stale_if_changed, require_source_permission, source_types_for, what_a_change_withdraws
+from ..ask_first import ask_first
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -110,12 +114,12 @@ def _apply_ocr_text_layer(
     words_by_page = {idx: words for idx, words in words_by_page.items() if idx + 1 not in labels}
     if warnings is not None and labels:
         warnings.append(
-            f"The picture on page(s) {format_page_list(sorted(labels))} has a few words that were not added, because they would be "
+            f"The picture on {named_pages(sorted(labels))} has a few words that were not added, because they would be "
             "outside the document's tags. Check that the description of the picture gives them."
         )
     if warnings is not None and extracted.get("low_confidence_pages"):
         warnings.append(
-            f"OCR was not sure of the text on page(s) {format_page_list(extracted['low_confidence_pages'])}. "
+            f"OCR was not sure of the text on {named_pages(extracted['low_confidence_pages'])}. "
             "Compare them with the original."
         )
     if warnings is not None:
@@ -166,12 +170,12 @@ def remediate_pdf_bytes(
             if ocr_pages:
                 text_added = True
                 actions.append(
-                    f"Added searchable OCR text layer to page(s) {format_page_list(ocr_pages)}. "
-                    "This makes them searchable, not accessible."
+                    f"Added searchable OCR text layer to {named_pages(ocr_pages)}. "
+                    "The text can then be searched, but that does not make it accessible."
                     + (" The text is outside the document's tags, so a screen reader may skip it." if before.get("is_tagged") else "")
                 )
             if missing_pages:
-                actions.append(f"Page(s) {format_page_list(missing_pages)} still have no readable text and need manual work")
+                actions.append(f"{named_pages(missing_pages, 'still has', 'still have', word='Page')} no readable text, which needs manual work")
         except Exception:
             logger.warning("OCR text-layer remediation failed", exc_info=True)
             actions.append("OCR could not be completed, so scanned pages still have no searchable text")
@@ -181,8 +185,8 @@ def remediate_pdf_bytes(
     )
     if not text_added and not done["actions"]:
         return pdf_bytes, before, before, actions
-    if len(remediated_bytes) > stored_files.MAX_PDF_BYTES:
-        raise HTTPException(status_code=413, detail="The repaired file would be over 50 MB, so the file was not changed")
+    if len(remediated_bytes) > PDF_TO_CHECK.max_bytes:
+        raise HTTPException(status_code=413, detail=f"The repaired file would not be {PDF_TO_CHECK.size}, so the file was not changed")
     actions.extend(done["actions"])
     after = pdf_check.check_pdf_compliance(remediated_bytes, filename=done["title"])
     if not after.get("is_tagged"):
@@ -300,16 +304,14 @@ def _ocr_slot(work: str) -> Iterator[None]:
 async def remediate_uploaded_pdf(
     file: UploadFile = File(...),
     title: str = Form("", max_length=240),
-    language: str = Form("", max_length=24),
+    language: Annotated[LanguageTag, Form()] = "",
     run_ocr: bool = Form(True),
     _: dict = Depends(require_document_staff),
 ):
     """Remediate an uploaded PDF and return before/after compliance reports + remediated PDF."""
     # audit-exempt: stateless uploaded-PDF remediation
     require_not_demo_mode("Remediating PDFs")
-    data = await file.read(stored_files.MAX_PDF_BYTES + 1)
-    if len(data) > stored_files.MAX_PDF_BYTES:
-        raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
+    data = await read_upload(file, PDF_TO_CHECK)
 
     with _ocr_slot("remediation"):
         base_name = os.path.splitext(os.path.basename(file.filename or "document.pdf"))[0]
@@ -343,9 +345,7 @@ async def convert_uploaded_pdf_to_html(
     """Convert an uploaded PDF (with OCR fallback) into clean semantic HTML."""
     # audit-exempt: stateless uploaded-PDF HTML conversion
     require_not_demo_mode("Converting PDFs to web pages")
-    data = await file.read(stored_files.MAX_PDF_BYTES + 1)
-    if len(data) > stored_files.MAX_PDF_BYTES:
-        raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
+    data = await read_upload(file, PDF_TO_CHECK)
     with _ocr_slot("conversion"):
         base_name = os.path.splitext(os.path.basename(file.filename or "document.pdf"))[0]
         return await run_in_threadpool(pdf_to_accessible_html, data, title=title, fallback_title=base_name)
@@ -383,23 +383,21 @@ class AuditRemediateIn(BaseModel):
     source_type: str = Field(..., max_length=1000)
     source_id: int
     title: str = Field("", max_length=240)
-    language: str = Field("", max_length=24)
+    language: LanguageTag = ""
     run_ocr: bool = True
-    # Go ahead although it takes down an approved web version or ends an exemption
-    confirm_withdrawal: bool = False
 
 
-def _require_withdrawal_confirmed(conn: Conn, body: AuditRemediateIn) -> tuple[bool, bool]:
-    """Refuse to undo an approval or exemption that the person was not asked about. Answers what will be undone."""
+def _ask_to_change(conn: Conn, body: AuditRemediateIn, name: str) -> tuple[bool, bool]:
+    """Ask before a stored file is replaced. Answers whether that ends an approval, and an exemption."""
     approved, exempt = what_a_change_withdraws(conn, body.source_type, body.source_id)
-    if (approved or exempt) and not body.confirm_withdrawal:
-        lost = [
-            text for applies, text in (
-                (approved, "The approved web version goes offline, and the PDF is public, until somebody approves the web version again."),
-                (exempt, "The exemption is removed, because it covers only the unchanged file."),
-            ) if applies
-        ]
-        raise HTTPException(status_code=409, detail=f"Fixing this PDF changes the file. {' '.join(lost)}")
+    ask_first(
+        "repair_pdf", f"Fix the stored file of “{name}”?", button="Fix the File", danger=True,
+        because=[
+            "The fixed file takes its place. The server keeps a copy of the file as it is now, but it cannot be put back from here.",
+            "The approved web version goes offline, and the PDF is public, until somebody approves the web version again." if approved else "",
+            "The exemption is removed, because it covers only the unchanged file." if exempt else "",
+        ],
+    )
     return approved, exempt
 
 
@@ -431,7 +429,7 @@ def _replace_stored_file(
     if old_key != repair.target["object_key"]:
         raise HTTPException(status_code=409, detail="This PDF was replaced while it was being fixed. Run the fix again on the new file.")
     kind.require_unlocked(conn, body.source_id)
-    web_version_withdrawn, exemption_revoked = _require_withdrawal_confirmed(conn, body)
+    web_version_withdrawn, exemption_revoked = _ask_to_change(conn, body, repair.target["default_title"])
     kind.stored_in.replace(conn, body.source_id, repair.new_key, len(repair.remediated), repair.new_digest)
     # The file as it was received is kept: it may be the record copy
     conn.execute(
@@ -487,9 +485,6 @@ def remediate_stored_pdf(
             **result, "object_key": target["object_key"], "changed": False, "original_kept": False,
             "web_version_withdrawn": False, "exemption_revoked": False,
         }
-    with pool.connection() as conn:
-        _require_withdrawal_confirmed(conn, body)
-
     new_digest = hashlib.sha256(remediated_bytes).hexdigest()
     new_key = _new_object_key(target["object_key"])
     repair = _Repair(target=target, raw=raw, remediated=remediated_bytes, new_key=new_key, new_digest=new_digest)
@@ -528,7 +523,7 @@ def remediate_stored_pdf(
 def _staff_pdf_response(object_key: str, filename: str) -> StoredFileResponse:
     """In pieces, so that slow downloads of large files do not fill the memory."""
     stored = open_stored_file(
-        object_key, stored_files.MAX_PDF_BYTES, missing="Stored PDF not found", too_large="Stored PDF exceeds 50 MB limit"
+        object_key, PDF_TO_CHECK.max_bytes, missing="Stored PDF not found", too_large="Stored PDF exceeds 50 MB limit"
     )
     safe = re.sub(r"[^A-Za-z0-9._-]+", "_", filename).strip("._") or "document.pdf"
     return StoredFileResponse(

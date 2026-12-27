@@ -58,6 +58,8 @@ export interface PublicSpotPeriod extends SpotPeriod {
 /** A period as staff see it. */
 export interface StaffSpotPeriod extends SpotPeriod {
   map_ids: number[];
+  /** Whether residents see any of its maps. */
+  has_shown_map: boolean;
 }
 
 /** What every diagram needs of a spot and of a group, whoever is looking. */
@@ -139,6 +141,7 @@ export interface PublicSpotOrder {
   buyer_name: string;
   pay_by: string;
   payment_url: string;
+  other_ways_to_pay: string;
   online_payment: boolean;
   emails_payment_link: boolean;
   needs_email_confirmation: boolean;

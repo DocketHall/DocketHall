@@ -16,8 +16,8 @@
  */
 
 import { api } from '../../core/api.js';
+import LoadError from '../../core/LoadError.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
-import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { usePermitReports } from './reports/usePermitReports.js';
 import SummaryCards from './reports/SummaryCards.jsx';
@@ -35,9 +35,7 @@ export default function PermitsReportsPage({ onNavigate }: { onNavigate: (sectio
   if (loadError) {
     return (
       <section ref={keepRef} id="section-permits-reports">
-        <div className="card error-msg" role="alert">
-          {loadError} <BusyButton type="button" className="btn sm" onClick={load} busy={loading}>Try Again</BusyButton>
-        </div>
+        <LoadError message={loadError} onRetry={load} busy={loading} />
       </section>
     );
   }

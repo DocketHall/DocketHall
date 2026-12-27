@@ -16,9 +16,11 @@
  */
 
 import BusyButton from '../../core/BusyButton.jsx';
+import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import type { FormEvent } from 'react';
 import type { PhotoEditor } from './useGalleryState.js';
+import FileInput from '../../core/FileInput.jsx';
 
 interface PhotoUploadFormProps {
   editor: PhotoEditor;
@@ -34,16 +36,13 @@ export default function PhotoUploadForm({ editor, uploadError, busy, uploadPhoto
       <FormError error={uploadError} fields={{ title: 'gal-photo-title', alt_text: 'gal-photo-alt', caption: 'gal-photo-caption', credit: 'gal-photo-credit', publish_at: 'gal-photo-start', expires_at: 'gal-photo-stop', file: 'gal-photo-file' }} />
       <h3 className="panel-title">Upload Picture</h3>
       <div className="row">
-        <div className="field field-lg">
-          <label htmlFor="gal-photo-file">Image File (PNG, JPEG, GIF, WebP) *</label>
-          <input aria-required="true"
-            key={photoInputKey}
+        <Field label="Image File" className="field-lg" required>
+          <FileInput key={photoInputKey}
             id="gal-photo-file"
-            type="file"
-            accept="image/png,image/jpeg,image/gif,image/webp"
+            kind="web_picture"
             onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
           />
-        </div>
+        </Field>
         <div className="field field-md">
           <label htmlFor="gal-photo-title">Photo Name / Title</label>
           <input
@@ -54,16 +53,13 @@ export default function PhotoUploadForm({ editor, uploadError, busy, uploadPhoto
           />
         </div>
       </div>
-      <div className="field">
-        <label htmlFor="gal-photo-alt">Alternative (Alt) Text * (Required for screen readers &amp; WCAG 2.1 AA) (required)</label>
+      <Field label="Alternative (Alt) Text" required>
         <input
-          id="gal-photo-alt"
-          required
-          placeholder="Describe what is visible in the photo, e.g. Mayor and residents cutting a red ribbon at the park pavilion"
+          id="gal-photo-alt" placeholder="Describe what is visible in the photo, e.g. Mayor and residents cutting a red ribbon at the park pavilion"
           value={photoForm.alt_text}
           onChange={(e) => { const { value } = e.target; setPhotoForm((f) => ({ ...f, alt_text: value })); }}
         />
-      </div>
+      </Field>
       <div className="row">
         <div className="field field-main">
           <label htmlFor="gal-photo-caption">Caption (optional)</label>

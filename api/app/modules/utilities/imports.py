@@ -15,37 +15,38 @@
 
 """Bulk import of meter readings and balances from CSV."""
 
-import csv
-import io
 import math
 import re
 import uuid
-from itertools import islice
+from decimal import Decimal
 from typing import NamedTuple
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import Response
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
+from ...dates import iso_date
+from ...ask_first import ask_first
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...email_addresses import checked_email
-from ...csv_utils import safe_csv_writer
+from ...csv_utils import csv_download, read_csv_upload
+from ...storage import SPREADSHEET, read_upload
 from ...db import pool
 from ...payments import _BILL_COLS, row_to_bill
 from ...payments.bill_emails import waits_for_release
-from ...payments.bill_queries import insert_bill, roll_over_earlier_statements
+from ...payments.bill_queries import insert_bill
+from ...payments.carried_debt import roll_over_earlier_statements
 from ...payments.mailing_addresses import split_city_line
-from ...payments.schema import normalize_date
-from .balances import BACKWARDS_READING, dropped_debt_message, drops_debt, lock_utility_accounts
-from .billed_periods import BilledUsage, Usage, usage_of_row
-from .common import INSIDE, OUTSIDE, _BAD_EMAIL, _SETTINGS_COLS, require_utilities_staff, row_to_settings
+from .balances import BACKWARDS_READING, dropped_balance_message, drops_balance, lock_utility_accounts
+from .billed_periods import BilledUsage, Usage, service_period, statement_description, usage_of_row
+from .common import INSIDE, OUTSIDE, _SETTINGS_COLS, require_utilities_staff, row_to_settings, to_decimal
 from .queries import is_outside_city
-from .rates import OutsideRatesMissing, ZeroRate, late_fee_label, calculate_utility_charges, rates_note
-from ...money import read_cents
+from .rates import OutsideRatesMissing, ZeroRate, late_fee_label, calculate_utility_charges, credit_note, off_typed, rates_note
+from ...money import format_cents, format_dollars, read_cents, read_signed_cents
 from ...rows import Conn, returned_row
+from ...words import counted
 
 
 router = APIRouter()
@@ -80,32 +81,34 @@ _CSV_HEADERS = [
 
 @router.get("/csv-template")
 def download_utility_csv_template(_: dict = Depends(require_utilities_staff)):
-    buf = io.StringIO()
-    writer = safe_csv_writer(buf)
-    writer.writerow(_CSV_HEADERS)
-    writer.writerow([
+    lines: list[list] = [_CSV_HEADERS]
+    lines.append([
         "1001-01", "JANE DOE", "jane.doe@example.com", "123 MAPLE AVE", "", "OAKDALE", "MN", "55000",
         "123 MAPLE AVE", "1", "2026-11-19", "2027-01-05", "2026-08-16", "2026-11-16",
         "", "0.00", "0.00", "10000001", "2026-08-16", "2026-11-16", "100000", "105400", "5400", "",
     ])
-    writer.writerow([
+    lines.append([
         "1001-02", "JOHN SMITH", "john.smith@example.com", "456 OAK ST", "APT 4", "OAKDALE", "MN", "55000",
         "456 OAK ST", "1", "2026-11-19", "2027-01-05", "2026-08-16", "2026-11-16",
         "", "0.00", "0.00", "10000002", "2026-08-16", "2026-11-16", "50200", "54100", "", "",
     ])
-    return Response(
-        content=buf.getvalue(),
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": 'attachment; filename="utility_billing_template.csv"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
-    )
+    return csv_download("utility_billing_template.csv", lines, log=None)
+
+
+def _amount_field(row: dict, key: str) -> float:
+    """A dollar amount, or a credit such as -5.00. Blank is nothing."""
+    raw = str(row.get(key) or "").strip()
+    try:
+        cents = read_signed_cents(raw) or 0
+    except ValueError:
+        raise ValueError(f'Invalid {key} "{raw[:40]}"; expected an amount, such as 1,234.50') from None
+    if abs(cents) > 100_000_000_000:
+        raise ValueError(f"{key} is too large")
+    return cents / 100
 
 
 def _num_field(row: dict, key: str, default: float = 0.0) -> float:
-    raw = str(row.get(key) or "").strip().replace(",", "").replace("$", "")
+    raw = str(row.get(key) or "").strip().replace(",", "")
     if not raw:
         return default
     try:
@@ -115,26 +118,6 @@ def _num_field(row: dict, key: str, default: float = 0.0) -> float:
     if not math.isfinite(val) or abs(val) > 1_000_000_000:
         raise ValueError(f"Invalid numeric value for {key}")
     return val
-
-
-MAX_UTILITY_CSV_ROWS = 5000
-
-
-def _read_utility_csv(raw_bytes: bytes) -> tuple[csv.DictReader, list]:
-    """The rows of an uploaded file, and the account numbers it names (to lock them first)."""
-    try:
-        text = raw_bytes.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        text = raw_bytes.decode("latin-1")
-
-    reader = csv.DictReader(io.StringIO(text))
-    if not reader.fieldnames:
-        raise HTTPException(status_code=400, detail="CSV file is empty or missing headers")
-    account_column = next((h for h in reader.fieldnames if (h or "").strip().lower() == "account_number"), None)
-    account_numbers = [
-        r.get(account_column) for r in islice(csv.DictReader(io.StringIO(text)), MAX_UTILITY_CSV_ROWS)
-    ] if account_column else []
-    return reader, account_numbers
 
 
 _YES = {"yes", "y", "true", "1", OUTSIDE.lower(), "outside"}
@@ -151,19 +134,25 @@ def _imported_side(row: dict, stored: bool) -> bool:
     return typed in _YES
 
 
-def _imported_previous_balance(conn: Conn, row: dict, account_number: str) -> float:
-    """The balance in the file, or else the one on the account. A lower figure in the file would drop debt."""
+def _imported_previous_balance(conn: Conn, row: dict, account_number: str) -> tuple[float, float, str]:
+    """The balance in the file, or else the one on the account; what the account owed, for a new one what the file says; what to say.
+
+    A figure that would drop debt or credit is refused. A zero is what many programs write for "not known", so it keeps a credit.
+    """
     ex_acct = conn.execute(
         "SELECT previous_balance FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)",
         (account_number,),
     ).fetchone()
     owed = float(ex_acct[0] or 0) if ex_acct else 0.0
     if not str(row.get("previous_balance", "") or "").strip():
-        return owed
-    typed = _num_field(row, "previous_balance", 0.0)
-    if drops_debt(typed, owed):
-        raise _RowProblem(dropped_debt_message(typed, owed))
-    return typed
+        return owed, owed, ""
+    typed = _amount_field(row, "previous_balance")
+    if typed == 0 and owed < 0:
+        credit = format_dollars(Decimal(str(-owed)))
+        return owed, owed, f"The file says 0.00 as the previous balance, but the account has a credit of {credit}. The credit was used."
+    if drops_balance(typed, owed):
+        raise _RowProblem(dropped_balance_message(typed, owed))
+    return typed, owed if ex_acct else typed, ""
 
 
 class _RowProblem(ValueError):
@@ -206,6 +195,9 @@ class _ImportRow(NamedTuple):
     usage: Usage
     address: dict
     moved: bool  # to the other side of the city limits, or added outside them
+    note: str  # what staff should know, though the row was billed
+    owed_before: Decimal
+    off: Decimal  # typed in the file to take off the statement
 
 
 def _check_utility_row(conn: Conn, row: dict, settings: dict, billed: BilledUsage) -> _ImportRow:
@@ -215,11 +207,11 @@ def _check_utility_row(conn: Conn, row: dict, settings: dict, billed: BilledUsag
     if not account_number or not customer_name:
         raise _RowProblem("Missing account_number or customer_name")
     try:
-        customer_email = checked_email(row.get("customer_email", ""), _BAD_EMAIL)
+        customer_email = checked_email(row.get("customer_email", ""))
     except HTTPException:
         raise _RowProblem("Invalid customer_email") from None
     try:
-        due_date = normalize_date(row.get("due_date", ""))
+        due_date = iso_date(row.get("due_date", ""))
     except ValueError:
         raise _RowProblem("Invalid due_date; expected YYYY-MM-DD or MM/DD/YYYY") from None
 
@@ -234,9 +226,9 @@ def _check_utility_row(conn: Conn, row: dict, settings: dict, billed: BilledUsag
         total_cons = _num_field(row, "total_consumption", meter_cons) if total_cons_raw else meter_cons
         usage = usage_of_row(row, (prev_read, cur_read), total_cons)
         billed.refuse_second_bill(account_number, usage)
-        prev_bal = _imported_previous_balance(conn, row, account_number)
-        pmt = _num_field(row, "payments", 0.0)
-        adj = _num_field(row, "adjustments", 0.0)
+        prev_bal, owed_before, note = _imported_previous_balance(conn, row, account_number)
+        pmt = _amount_field(row, "payments")
+        adj = _amount_field(row, "adjustments")
     except ValueError as exc:
         raise _RowProblem(str(exc)) from None
 
@@ -257,7 +249,8 @@ def _check_utility_row(conn: Conn, row: dict, settings: dict, billed: BilledUsag
         raise _RowProblem("Calculated total due cannot be negative")
     return _ImportRow(
         account_number, customer_name, customer_email, due_date, prev_read, cur_read, meter_cons, total_cons, calc,
-        usage, address, moved=outside_city != stored,
+        usage, address, moved=outside_city != stored, note=note,
+        owed_before=to_decimal(owed_before), off=off_typed(pmt, adj),
     )
 
 
@@ -320,23 +313,21 @@ def _imported_statement_meta(row: dict, checked: _ImportRow, settings: dict, bat
         "meter_readings": _imported_meter_rows(row, checked),
         "total_consumption_display": total_cons_display,
         "after_due_date_amount": calc["after_due_date_amount"],
+        **credit_note(to_decimal(calc["credit_left"])),
         **({"undated_usage": checked.usage.undated} if checked.usage.undated else {}),
         **rates_note(calc),
     }
 
 
-def _save_imported_bill(conn: Conn, row: dict, checked: _ImportRow, settings: dict, batch_id: str, username: str) -> dict:
+def _save_imported_bill(conn: Conn, row: dict, checked: _ImportRow, settings: dict, batch_id: str, username: str) -> tuple[dict, int]:
     """Add the statement and roll the account's earlier unpaid ones into it. Staff release its email later."""
     calc, account_number, due_date = checked.calc, checked.account_number, checked.due_date
     customer_name, customer_email = checked.customer_name, checked.customer_email
-    sp_from = row.get("service_period_from", "")
-    sp_to = row.get("service_period_to", "")
-    service_period = f"From: {sp_from} To: {sp_to}".strip() if (sp_from or sp_to) else ""
+    period = service_period(row.get("service_period_from"), row.get("service_period_to"))
     service_addr = row.get("service_address") or row.get("mailing_address_line1", "")
-    statement_meta = _imported_statement_meta(row, checked, settings, batch_id, service_period)
+    statement_meta = _imported_statement_meta(row, checked, settings, batch_id, period)
 
     ref = f"UTIL-{uuid.uuid4().hex[:8].upper()}"
-    desc = f"Utility Statement ({service_period})" if service_period else "Utility Statement"
     br = insert_bill(
         conn,
         {
@@ -346,7 +337,7 @@ def _save_imported_bill(conn: Conn, row: dict, checked: _ImportRow, settings: di
             "payer_name": customer_name,
             "payer_email": customer_email,
             "service_address": service_addr,
-            "description": desc,
+            "description": statement_description(period),
             "amount_due_cents": read_cents(calc["total_due_display"]),
             "due_date": due_date,
             "line_items": Jsonb(calc["line_items"]),
@@ -357,9 +348,10 @@ def _save_imported_bill(conn: Conn, row: dict, checked: _ImportRow, settings: di
         },
         _BILL_COLS,
     )
-    bill = row_to_bill(br, include_private=True)
-    roll_over_earlier_statements(conn, account_number, br["id"])
-    return bill
+    replaced = roll_over_earlier_statements(
+        conn, br, balance=checked.owed_before, credit_left=to_decimal(calc["credit_left"]), off=checked.off
+    )
+    return row_to_bill(br, include_private=True), len(replaced)
 
 
 def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings: dict) -> bool:
@@ -399,7 +391,7 @@ def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings:
             meter_id,
             cur_date,
             cur_read,
-            calc["total_due"],
+            to_decimal(calc["total_due"]) - to_decimal(calc["credit_left"]),
             settings["gl_account_code"],
             calc["outside_city"],
         ),
@@ -407,16 +399,37 @@ def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings:
     return bool(saved["created"])
 
 
+def _ask_before_billing(bills: list[dict], new_accounts: int, rolled_over: int) -> None:
+    """Statements made from a file can only be deleted one by one, and those that they replace stay closed."""
+    if not bills:
+        return
+    total = sum(read_cents(bill["amount_due"]) or 0 for bill in bills)
+    ask_first(
+        "import_statements",
+        f"Create {counted(len(bills), 'statement')} from this file?",
+        because=[
+            f"{'It is' if len(bills) == 1 else 'They add up to'} {format_cents(total)}.",
+            f"{counted(new_accounts, 'new account')} will be added." if new_accounts else "",
+            f"{counted(rolled_over, 'earlier statement')} not paid in full will be closed, and what is owed carried over." if rolled_over else "",
+            "This cannot be undone as a whole. Nobody is emailed yet.",
+        ],
+        button="Create statements",
+    )
+
+
 def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
     """Import every acceptable row in one transaction. The others are reported back.
 
     A rate of $0 for something used is wrong for the whole file, so then nothing is imported.
     """
-    reader, account_numbers = _read_utility_csv(raw_bytes)
+    rows = read_csv_upload(raw_bytes)
+    account_numbers = [row.get("account_number") for row in rows]
     batch_id = f"BATCH-{uuid.uuid4().hex[:8].upper()}"
     created_bills: list[dict] = []
     new_accounts: list[str] = []
     errors: list[dict] = []
+    notes: list[dict] = []
+    rolled_over = 0
 
     with pool.connection() as conn:
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
@@ -427,13 +440,7 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
             conn.execute("SELECT pg_advisory_xact_lock(hashtext(current_schema() || ':utility_import'))")
             lock_utility_accounts(conn, account_numbers)
             billed = BilledUsage(conn, account_numbers)
-            for row_num, raw_row in enumerate(reader, start=2):
-                if row_num - 1 > MAX_UTILITY_CSV_ROWS:
-                    raise HTTPException(
-                        status_code=400,
-                        detail=f"CSV import exceeds maximum of {MAX_UTILITY_CSV_ROWS} rows",
-                    )
-                row = {(k or "").strip().lower(): (v or "").strip() for k, v in raw_row.items() if k}
+            for row_num, row in enumerate(rows, start=2):
                 try:
                     checked = _check_utility_row(conn, row, settings, billed)
                 except _RowProblem as problem:
@@ -442,23 +449,28 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
                     continue
                 except ZeroRate as exc:
                     raise HTTPException(status_code=400, detail=f"Nothing was billed. {exc} Then upload the file again.") from None
-                bill = _save_imported_bill(conn, row, checked, settings, batch_id, username)
+                bill, replaced = _save_imported_bill(conn, row, checked, settings, batch_id, username)
+                rolled_over += replaced
                 created_bills.append(bill)
+                if checked.note:
+                    notes.append({"row": row_num, "account_number": checked.account_number, "error": checked.note})
                 billed.add(checked.account_number, bill["reference_number"], checked.usage)
                 if _save_imported_account(conn, row, checked, settings):
                     new_accounts.append(checked.account_number)
                 if checked.moved:
                     side = (OUTSIDE if checked.calc["outside_city"] else INSIDE).lower()
                     record_audit(
-                        username, "utilities.update_account", "utility_account", checked.account_number,
+                        username, "utilities.update_account", "utility_accounts", checked.account_number,
                         f"Import {batch_id}: utility account {checked.account_number} is now {side}", conn=conn,
                     )
+            _ask_before_billing(created_bills, len(new_accounts), rolled_over)
 
     return {
         "batch_id": batch_id,
         "created_count": len(created_bills),
         "new_accounts": new_accounts,
         "errors": errors,
+        "notes": notes,
         "bills": created_bills,
         "pdf_url": f"/api/utilities/batches/{batch_id}/statements.pdf",
     }
@@ -470,9 +482,7 @@ async def import_utility_csv(
     user: dict = Depends(require_utilities_staff),
 ):
     require_not_demo_mode("Importing utility billing CSV")
-    raw_bytes = await file.read(5 * 1024 * 1024 + 1)
-    if len(raw_bytes) > 5 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="CSV file exceeds 5 MB limit")
+    raw_bytes = await read_upload(file, SPREADSHEET)
 
     def _import_and_audit() -> dict:
         result = _save_utility_import(raw_bytes, user["username"])
@@ -482,7 +492,7 @@ async def import_utility_csv(
             "utility_batch",
             result["batch_id"],
             f"Imported {result['created_count']} utility statements in {result['batch_id']}"
-            + (f"; created {len(result['new_accounts'])} new account(s)" if result["new_accounts"] else ""),
+            + (f"; created {counted(len(result['new_accounts']), 'new account')}" if result["new_accounts"] else ""),
         )
         return result
 

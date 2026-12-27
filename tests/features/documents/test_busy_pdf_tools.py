@@ -24,6 +24,7 @@ from pypdf import PdfWriter
 from tests.support.agendas import make_agenda
 from tests.support.integrations import all_taken, places_left
 from tests.support.payments import ok
+from tests.support.questions import agree
 
 
 def _blank_pdf():
@@ -44,14 +45,14 @@ def agenda_with_text(admin):
 
 
 def notice(admin):
-    number = ok(admin.post("/api/notices", json={"title": "Hearing", "body": "Text"}), 201)["id"]
-    ok(admin.post(f"/api/notices/{number}/attachment", files={"file": ("a.pdf", PDF, "application/pdf")}, data={"override_reason": "A test"}))
+    number = ok(agree(admin, "POST", "/api/notices", json={"title": "Hearing", "body": "Text"}), 201)["id"]
+    ok(agree(admin, "POST", f"/api/notices/{number}/attachment", files={"file": ("a.pdf", PDF, "application/pdf")}, reason="A test run"))
     return number
 
 
 def record_file(admin):
-    record = ok(admin.post("/api/records", json={"title": "Lease"}), 201)["id"]
-    made = ok(admin.post(f"/api/records/{record}/files", files={"file": ("a.pdf", PDF, "application/pdf")}, data={"override_reason": "A test"}), 201)
+    record = ok(agree(admin, "POST", "/api/records", json={"title": "Lease"}), 201)["id"]
+    made = ok(agree(admin, "POST", f"/api/records/{record}/files", files={"file": ("a.pdf", PDF, "application/pdf")}, reason="A test run"), 201)
     return made["files"][0]["id"]
 
 
@@ -98,7 +99,7 @@ def test_a_job_is_refused_while_every_place_is_taken(admin_client, name, whose):
         assert 1 <= count <= 4
         refused = admin_client.request(method, url, **sent)
         assert refused.status_code in (429, 503) and "retry shortly" in refused.json()["detail"]
-    ok(admin_client.request(method, url, **sent))
+    ok(agree(admin_client, method, url, **sent))
 
 
 @pytest.mark.parametrize("fails", [False, True])
@@ -120,9 +121,9 @@ def test_a_job_gives_its_places_back(admin_client, monkeypatch, name, fails):
         monkeypatch.setattr(pdf_remediate, "remediate_pdf_bytes", fail)
         monkeypatch.setattr(pdf_remediate, "pdf_to_accessible_html", fail)
         with pytest.raises(RuntimeError, match="worker lost"):
-            admin_client.request(method, url, **sent)
+            agree(admin_client, method, url, **sent)
     else:
-        ok(admin_client.request(method, url, **sent))
+        ok(agree(admin_client, method, url, **sent))
     assert [places_left(*p) for p in places(name).values()] == before
 
 
@@ -145,5 +146,5 @@ def test_repairs_do_not_hold_up_other_requests(admin_client, monkeypatch, name):
     for work in ("remediate_pdf_bytes", "pdf_to_accessible_html"):
         monkeypatch.setattr(pdf_remediate, work, note(getattr(pdf_remediate, work)))
     method, url, sent = JOBS[name](admin_client)
-    ok(admin_client.request(method, url, **sent))
-    assert ran_beside_the_server == [True]
+    ok(agree(admin_client, method, url, **sent))
+    assert ran_beside_the_server and all(ran_beside_the_server)

@@ -15,11 +15,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 import React, { useEffect, useState } from 'react';
+import { publicFetch } from '../../../core/publicFetch.js';
+import Tag from '../../../core/Tag.jsx';
+import type { Tone } from '../../../core/Tag.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import LoadError from '../../../core/LoadError.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
-import { publicJson } from '../../../public/publicJson.js';
 import { formatDateOnly } from '../../../core/format.js';
+import { counted } from '../../../core/words.js';
 
 interface PdfCriterion {
   id: string;
@@ -48,9 +51,9 @@ interface Results {
 }
 
 const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
-const TONES: Record<string, string> = { Passed: 'ok', 'Did not pass': 'danger', 'Not tested': 'warn' };
+const TONES: Partial<Record<string, Tone>> = { Passed: 'ok', 'Did not pass': 'danger', 'Not tested': 'warn' };
 
-const Badge = ({ result }: { result: string }) => <span className={`badge nowrap ${TONES[result] || 'neutral'}`}>{result}</span>;
+const Badge = ({ result }: { result: string }) => <Tag tone={TONES[result]} className="nowrap">{result}</Tag>;
 
 /** The PDFs that DocketHall makes are tested apart from its screens, so they have their own table. */
 function PdfResults({ pdf }: { pdf: PdfTestResults }) {
@@ -94,7 +97,7 @@ export default function AccessibilityResults() {
   useEffect(() => {
     const ctrl = new AbortController();
     setError('');
-    publicJson('/api/pages/public/accessibility-results', { signal: ctrl.signal })
+    publicFetch('/api/pages/public/accessibility-results', { signal: ctrl.signal })
       .then((found) => { if (!ctrl.signal.aborted) setResults(found); })
       .catch((err) => { if (!ctrl.signal.aborted) setError(err.message); });
     return () => ctrl.abort();
@@ -123,7 +126,7 @@ export default function AccessibilityResults() {
                   <td>{c.level}</td>
                   <td><Badge result={c.result} /></td>
                   <td>
-                    {c.tested.length > 0 && `${sentence(c.tested.join(', '))}, on ${c.places} ${c.places === 1 ? 'page or task' : 'pages and tasks'}. `}
+                    {c.tested.length > 0 && `${sentence(c.tested.join(', '))}, on ${counted(c.places, 'page or task', 'pages and tasks')}. `}
                     {c.note}
                   </td>
                 </tr>

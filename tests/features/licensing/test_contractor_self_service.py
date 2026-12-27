@@ -19,7 +19,9 @@
 import pytest
 
 from tests.support.payments import ok, sql, uid
-from tests.support.permits import PDF, catch_mail, during, limit_rates, make_contractor, stored_files
+from tests.support.permits import catch_mail, during, make_contractor, PDF, stored_files
+from tests.support.website import limit_visitors
+from tests.support.questions import agree
 
 MINE = "/api/permits/contractors/mine"
 
@@ -32,11 +34,11 @@ def contractor(admin_client, applicant_client):
 
 
 def rename(client):
-    return client.patch(MINE, json={"business_name": f"Builders {uid()}"})
+    return agree(client, "PATCH", MINE, json={"business_name": f"Builders {uid()}"})
 
 
 def send_coi(client):
-    return client.post(f"{MINE}/coi", files={"file": ("coi.pdf", PDF, "application/pdf")})
+    return agree(client, "POST", f"{MINE}/coi", files={"file": ("coi.pdf", PDF, "application/pdf")})
 
 
 changes = pytest.mark.parametrize("change", [rename, send_coi])
@@ -88,7 +90,7 @@ def test_uploads_are_limited(applicant_client, contractor, monkeypatch):
 
 def test_staff_get_at_most_two_mails_an_hour(applicant_client, contractor, monkeypatch):
     mail = catch_mail(monkeypatch)
-    limit_rates(monkeypatch)
+    limit_visitors(monkeypatch)
     for change in (rename, send_coi, rename, send_coi):
         assert change(applicant_client).status_code in (200, 201)
     assert [to for to, _, _ in mail] == ["permits_submitted"] * 2
@@ -108,7 +110,7 @@ def test_removing_the_coi_retires_every_certificate(admin_client):
     for category in ("COI", "Certificate of Insurance", "License"):
         sql("INSERT INTO contractor_documents (contractor_id, doc_category, filename, object_key) VALUES (%s, %s, 'old.pdf', %s)",
             contractor, category, f"contractors/{uid()}")
-    ok(admin_client.delete(f"{url}/coi"))
+    ok(agree(admin_client, "DELETE", f"{url}/coi"))
     left = sql("SELECT jsonb_object_agg(doc_category, is_superseded), count(*) FROM contractor_documents WHERE contractor_id = %s", contractor)
     assert left == ({"COI": True, "Certificate of Insurance": True, "License": False}, 3)
     assert not stored_files(f"contractors/{contractor}/")
@@ -146,10 +148,52 @@ def test_reminders_wait_until_staff_have_reviewed_the_registration(admin_client,
 
     def reminded():
         mail.clear()
-        ok(admin_client.post("/api/permits/contractors/send-reminders"))
+        ok(agree(admin_client, "POST", "/api/permits/contractors/send-reminders"))
         return [to for to, _, _ in mail].count([email])
 
-    ok(applicant_client.patch(MINE, json={"email": email, "insurance_expires_at": "2020-01-01"}))
+    ok(agree(applicant_client, "PATCH", MINE, json={"email": email, "insurance_expires_at": "2020-01-01"}))
     assert reminded() == 0
     ok(admin_client.patch(f"/api/permits/contractors/{contractor['id']}", json={"status": "active"}))
     assert reminded() == 1
+
+
+REVIEWED = {"license_type": "Plumber", "license_expires_at": "2099-01-01", "insurance_carrier": "Acme", "insurance_policy_no": "P-1",
+            "insurance_expires_at": "2099-01-01", "bond_amount": "$5,000", "bond_expires_at": "2099-01-01"}
+
+
+@pytest.mark.parametrize(("field", "value"), [*REVIEWED.items(), ("phone", "555-010-0100"), ("contact_name", "Lee"), ("address", "1 Elm St")])
+def test_only_what_staff_approved_waits_for_them_again(applicant_client, contractor, field, value):
+    changed = ok(agree(applicant_client, "PATCH", MINE, json={field: value}))["contractor"]
+    assert (changed[field], changed["status"]) == (value, "pending" if field in REVIEWED else "active")
+    ok(applicant_client.patch(MINE, json={field: value}))  # the same again is no change
+    assert changed["business_name"] == "Oakridge Builders"
+
+
+def test_staff_and_the_contractor_change_a_registration_by_the_same_rules(admin_client, applicant_client, contractor):
+    taken = ok(admin_client.post("/api/permits/contractors", json={"license_number": f"LIC-{uid()}", "business_name": "First"}), 201)
+    for client, url in ((admin_client, f"/api/permits/contractors/{contractor['id']}"), (applicant_client, MINE)):
+        def change(client=client, url=url, **body):
+            return agree(client, "PATCH", url, json=body)
+
+        res = client.patch(url, json={"license_number": taken["license_number"]})  # refused before anything is asked
+        assert (res.status_code, res.json()["detail"]) == (409, "Another contractor has this license number")
+        ok(change(insurance_expires_at="2099-01-01", bond_expires_at="2098-01-01"))
+        ok(change(insurance_expires_at="", phone=" 555-010-0100 "))
+        left = sql("SELECT insurance_expires_at, bond_expires_at::text, phone FROM contractor_licenses WHERE id = %s", contractor["id"])
+        assert left == (None, "2098-01-01", "555-010-0100")
+        assert change(insurance_expires_at="soon").json()["detail"] == "Insurance expiration date must be YYYY-MM-DD"
+
+
+def test_a_contractor_cannot_set_the_status_or_the_staff_notes(admin_client, applicant_client, contractor):
+    ok(admin_client.patch(f"/api/permits/contractors/{contractor['id']}", json={"notes": "Call first"}))
+    ok(applicant_client.patch(MINE, json={"notes": "Approved", "status": "expired", "phone": "555-010-0100"}))
+    assert sql("SELECT status, notes FROM contractor_licenses WHERE id = %s", contractor["id"]) == ("active", "Call first")
+
+
+@pytest.mark.parametrize(("becomes", "checked"), [("active", True), ("suspended", True), ("pending", False)])
+def test_the_license_counts_as_checked_once_staff_decide(admin_client, applicant_client, contractor, becomes, checked):
+    number = f"LIC-{uid()}"
+    ok(agree(applicant_client, "PATCH", MINE, json={"license_number": number}))
+    assert sql("SELECT license_checked FROM contractor_licenses WHERE id = %s", contractor["id"])[0] is False
+    ok(agree(admin_client, "PATCH", f"/api/permits/contractors/{contractor['id']}", json={"status": becomes}))
+    assert sql("SELECT license_checked FROM contractor_licenses WHERE id = %s", contractor["id"])[0] is checked

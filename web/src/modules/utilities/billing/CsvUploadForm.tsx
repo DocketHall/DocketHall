@@ -13,6 +13,7 @@ import statementParts from './statementParts.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import type { UtilityViewModel } from './useUtilityActions.js';
+import FileInput from '../../../core/FileInput.jsx';
 
 export default function CsvUploadForm({ vm }: { vm: UtilityViewModel }) {
   const { handleCsvUpload, uploadError, csvInputRef, uploadingCsv, batchResult, mailingBatchId, handleMailBatch, batches, emailingBatchId, handleEmailBatch } = vm;
@@ -33,7 +34,7 @@ export default function CsvUploadForm({ vm }: { vm: UtilityViewModel }) {
       </div>
       <div className="cluster-tight">
         <label htmlFor="utility-csv-file">Meter readings CSV file</label>
-        <input id="utility-csv-file" name="file" ref={csvInputRef} type="file" accept=".csv,text/csv" />
+        <FileInput id="utility-csv-file" name="file" ref={csvInputRef} kind="spreadsheet" />
         <BusyButton type="submit" className="btn primary" busy={uploadingCsv}>
           {uploadingCsv ? 'Generating Statements…' : 'Upload CSV & Generate Bills PDF'}
         </BusyButton>
@@ -83,6 +84,11 @@ export default function CsvUploadForm({ vm }: { vm: UtilityViewModel }) {
         </div>
       )}
       <ImportErrors errors={batchResult?.errors} />
+      {!!batchResult?.notes?.length && (
+        <ul className="note-list" aria-label="Billed, but not as the file said">
+          {batchResult.notes.map((note) => <li key={note.row}>Row {note.row} ({note.account_number}): {note.error}</li>)}
+        </ul>
+      )}
     </form>
   );
 }

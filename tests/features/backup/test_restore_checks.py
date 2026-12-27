@@ -19,6 +19,7 @@ import pytest
 
 from tests.support.backup import download_archive, rebuild, restore, rows
 from tests.support.payments import sql
+from tests.support.uploads import limit_size
 
 
 @pytest.fixture()
@@ -96,7 +97,7 @@ def test_an_archive_that_would_lock_everyone_out_is_refused(admin_client, refuse
 
 
 @pytest.mark.parametrize("limit", [
-    "MAX_IMPORT_UPLOAD_BYTES", "MAX_IMPORT_DECOMPRESSED_BYTES", "MAX_IMPORT_MANIFEST_BYTES", "MAX_IMPORT_TABLE_JSON_BYTES",
+    "MAX_IMPORT_DECOMPRESSED_BYTES", "MAX_IMPORT_MANIFEST_BYTES", "MAX_IMPORT_TABLE_JSON_BYTES",
 ])
 def test_an_archive_over_a_size_limit_is_refused(admin_client, refused, monkeypatch, limit):
     from app.backup import zip_reading
@@ -104,6 +105,14 @@ def test_an_archive_over_a_size_limit_is_refused(admin_client, refused, monkeypa
     data = download_archive(admin_client)
     monkeypatch.setattr(zip_reading, limit, 100)
     refused(data, 413, "exceeds maximum")
+
+
+def test_an_archive_larger_than_a_restore_takes_is_refused(admin_client, refused, monkeypatch):
+    data = download_archive(admin_client)
+    limit_size(monkeypatch, "BACKUP_ARCHIVE", len(data) - 1)
+    refused(data, 413, "The file must be")
+    limit_size(monkeypatch, "BACKUP_ARCHIVE", len(data))
+    assert restore(admin_client, data).status_code == 200
 
 
 def test_only_one_table_at_a_time_is_held_in_memory(admin_client, monkeypatch):

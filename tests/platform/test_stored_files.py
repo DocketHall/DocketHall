@@ -34,10 +34,10 @@ from tests.support.platform import (
     unstore,
     while_changing,
 )
+from tests.support.questions import agree
 from tests.support.website import read_stored
 
 PAGE = b"<html><script>alert(1)</script></html>"
-WAIVED = {"override_reason": "Stand-in file for this test"}
 
 
 class Kind:
@@ -48,8 +48,8 @@ class Kind:
         self.read, self.key, self.name, self.public = read, key, name, public
 
     def send(self, client, number, raw=PDF, name="plan.pdf"):
-        return client.post(self.upload.format(number), files={"file": (name, raw, "application/pdf")},
-                           data={**WAIVED, "auto_extract": "false", "supersede_existing": "false"})
+        return agree(client, "POST", self.upload.format(number), reason="Stand-in file for this test", files={"file": (name, raw, "application/pdf")},
+                           data={"auto_extract": "false", "supersede_existing": "false"})
 
     def newest(self, column):
         return sql(f"SELECT {column} FROM {self.table} ORDER BY id DESC LIMIT 1")[0]
@@ -66,7 +66,7 @@ def _backlog_item(admin):
 
 
 def _row(path, body, status=201):
-    return lambda admin: ok(admin.post(path, json=body() if callable(body) else body), status)["id"]
+    return lambda admin: ok(agree(admin, "POST", path, json=body() if callable(body) else body), status)["id"]
 
 
 def _foia(admin):
@@ -81,7 +81,7 @@ def _complaint(admin):
 
 def _section(admin):
     chapter = ok(admin.post("/api/codification/chapters", json={"code_prefix": uid(), "title": "Zoning", "is_published": True}), 201)["id"]
-    return ok(admin.post("/api/codification/sections", json={
+    return ok(agree(admin, "POST", "/api/codification/sections", json={
         "chapter_id": chapter, "section_number": uid(), "title": "Setbacks", "body": "Text", "is_published": True}), 201)["id"]
 
 
@@ -234,7 +234,7 @@ def test_a_file_that_cannot_be_recorded_is_not_kept(kind, admin_client):
 
 
 def _image_of(path, body):
-    return lambda admin: f"{path}/{ok(admin.post(path, json=body(admin)), 201)['id']}/image"
+    return lambda admin: f"{path}/{ok(agree(admin, "POST", path, json=body(admin)), 201)['id']}/image"
 
 
 def _category(admin):
@@ -267,7 +267,8 @@ def slot(request, admin_client):
 
 
 def _upload_picture(client, url):
-    return client.post(url, files={"file": ("p.png", picture(), "image/png")}, data={"alt_text": "A park"}).status_code
+    """The second of two at once is asked whether it may replace the first."""
+    return agree(client, "POST", url, files={"file": ("p.png", picture(), "image/png")}, data={"alt_text": "A park"}).status_code
 
 
 def test_replacing_a_file_twice_at_once_leaves_one_file(slot, admin_client):
@@ -291,7 +292,7 @@ def test_deleting_a_record_removes_a_file_added_at_the_same_moment(admin_client)
     record = KINDS["record"].parent(admin_client)
     store("records/late.pdf", PDF)
     res, = while_changing("INSERT INTO repository_files (document_id, filename, object_key) VALUES (%s, 'late.pdf', 'records/late.pdf')",
-                          (record,), lambda: admin_client.delete(f"/api/records/{record}"))
+                          (record,), lambda: agree(admin_client, "DELETE", f"/api/records/{record}"))
     assert res.status_code == 200
     assert "records/late.pdf" not in stored()
 
@@ -300,7 +301,7 @@ def test_deleting_a_blog_category_removes_a_picture_added_at_the_same_moment(adm
     category = ok(admin_client.post("/api/blog/categories", json=_category(admin_client)), 201)["id"]
     store("blog/late.png", picture())
     res, = while_changing("UPDATE blog_categories SET image_key = 'blog/late.png' WHERE id = %s",
-                          (category,), lambda: admin_client.delete(f"/api/blog/categories/{category}"))
+                          (category,), lambda: agree(admin_client, "DELETE", f"/api/blog/categories/{category}"))
     assert res.status_code == 200
     assert "blog/late.png" not in stored()
 
@@ -310,7 +311,7 @@ def test_a_deletion_that_fails_keeps_the_files(admin_client):
     assert KINDS["record"].send(admin_client, record).status_code == 201
     fail_writes_to("repository_documents")
     with pytest.raises(RaiseException, match="disk full"):
-        admin_client.delete(f"/api/records/{record}")
+        agree(admin_client, "DELETE", f"/api/records/{record}")
     assert KINDS["record"].newest("object_key") in stored()
 
 
@@ -408,9 +409,9 @@ def test_a_picture_opens_in_the_browser_only_as_what_it_is(declared, data, inlin
 
 @pytest.mark.parametrize("data", [b"not a picture at all", b"RIFF0000WAVEfmt ", b"0000 000WEBPfmt "])
 def test_a_file_that_is_not_webp_is_refused_as_one(data):
-    from app.storage.file_types import validate_document_upload
+    from app.storage.file_types import COMPLAINT_FILE, validate_document_upload
     from fastapi import HTTPException
 
     with pytest.raises(HTTPException):
-        validate_document_upload("photo.webp", data)
-    assert validate_document_upload("photo.webp", picture_of("WEBP")) == "image/webp"
+        validate_document_upload("photo.webp", data, kind=COMPLAINT_FILE)
+    assert validate_document_upload("photo.webp", picture_of("WEBP"), kind=COMPLAINT_FILE) == "image/webp"

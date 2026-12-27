@@ -18,6 +18,7 @@ import json
 import pytest
 
 from tests.support.payments import account, clerk, make_account, make_bill, meanwhile, ok, sql
+from tests.support.questions import agree
 
 ACCOUNTS = "/api/utilities/accounts"
 APPLY = f"{ACCOUNTS}/apply"
@@ -36,7 +37,7 @@ def approve(admin, made, **params):
 
 
 def transfer(admin, made, **over):
-    return admin.post(f"{ACCOUNTS}/{made['id']}/transfer", json={"new_customer_name": "New Owner", **over})
+    return agree(admin, "POST", f"{ACCOUNTS}/{made['id']}/transfer", json={"new_customer_name": "New Owner", **over})
 
 
 def test_one_person_can_have_three_applications_waiting_for_an_address(admin_client, applicant_client):
@@ -67,7 +68,7 @@ def test_what_others_typed_does_not_hold_up_an_application(applicant_client):
 
 def test_a_reviewed_application_no_longer_counts(admin_client, applicant_client):
     made = [ok(apply(applicant_client), 201) for _ in range(3)]
-    ok(approve(admin_client, made[0]))
+    ok(agree(admin_client, "POST", f"{ACCOUNTS}/{made[0]['id']}/approve"))
     ok(apply(applicant_client), 201)
 
 
@@ -109,9 +110,12 @@ def test_every_form_checks_the_email_address(admin_client, applicant_client):
         transfer(admin_client, made, new_customer_email="not-an-address"),
         admin_client.patch(f"{ACCOUNTS}/{made['id']}", json={"customer_email": "not-an-address"}),
         admin_client.post(ACCOUNTS, json={"account_number": "X-1", "customer_name": "Pat", "customer_email": "not-an-address"}),
-        admin_client.post("/api/utilities/generate-bill", json={"account_id": made["id"], "customer_email": "not-an-address"}),
+        agree(admin_client, "POST", "/api/utilities/generate-bill", json={"account_id": made["id"], "customer_email": "not-an-address"}),
     ]
-    assert [(r.status_code, r.json().get("detail")) for r in answers] == [(400, "Please enter a valid email address")] * 5
+    assert [r.status_code for r in answers] == [422] * 5
+    said = [(problem["loc"][-1], problem["msg"]) for r in answers for problem in r.json()["detail"]]
+    words = "Value error, Please enter a valid email address"
+    assert said == [(name, words) for name in ("customer_email", "new_customer_email", *["customer_email"] * 3)]
     assert account(made["id"])["status"] == "active"
 
 
@@ -177,7 +181,7 @@ def test_an_account_that_owes_money_cannot_be_deleted(admin_client, status):
     url = f"{ACCOUNTS}/{made['id']}"
     assert admin_client.delete(url).status_code == 409
     sql("UPDATE municipal_bills SET payment_status = 'paid' WHERE id = %s", bill["id"])
-    ok(admin_client.delete(url))
+    ok(agree(admin_client, "DELETE", url))
 
 
 def test_an_account_certified_to_taxes_cannot_be_deleted(admin_client):

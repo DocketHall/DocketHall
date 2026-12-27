@@ -15,22 +15,26 @@
 
 """One action on many selected City Code sections: publish, delete, move, or read their text again."""
 import logging
+from typing import cast
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
+from ...file_use import remove_unused_files
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
 from ...rows import Conn, Row
-from ...storage import remove_storage_objects
+from .queries import insert_publishing_revisions
 from .bulk_workers import _reextract_single_section, _split_or_reformat_row
 from .pictures import collect_section_image_keys
-from .published import publicly_visible_ids
+from .published import note_visible, publicly_visible_ids, with_all_below
 from .queries import sections_without_text
 from .services import announce_published_sections
+from .questions import ask_to_change_many
+from ...words import counted
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -57,45 +61,32 @@ def _outcome(action: str, affected: int = 0, skipped: int = 0, failed: list[dict
     }
 
 
-def _with_descendants(conn: Conn, raw_ids: list[int]) -> list[int]:
-    return [
-        r[0]
-        for r in conn.execute(
-            "WITH RECURSIVE sub AS ("
-            "  SELECT id FROM code_sections WHERE id = ANY(%s) "
-            "  UNION "
-            "  SELECT cs.id FROM code_sections cs JOIN sub ON cs.parent_id = sub.id"
-            ") SELECT id FROM sub",
-            (raw_ids,),
-        ).fetchall()
-    ]
-
-
-def _set_published(conn: Conn, action: str, raw_ids: list[int], target_ids: list[int], user: dict) -> dict:
+def _set_published(conn: Conn, action: str, raw_ids: list[int], target_ids: list[int], user: dict, *, nested: bool) -> dict:
     pub_val = action == "publish"
     empty = sections_without_text(conn, target_ids) if pub_val else []
     target_ids = sorted(set(target_ids) - {r["id"] for r in empty})
-    visible_before = publicly_visible_ids(conn, target_ids) if pub_val else set()
+    family = with_all_below(conn, target_ids) if pub_val else []
+    visible_before = publicly_visible_ids(conn, family)
+    if not pub_val:
+        note_visible(conn, with_all_below(conn, target_ids))
     # The history of each section that changes says when, and by whom.
-    conn.execute(
-        "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, edited_by) "
-        "SELECT id, ordinance_ref, effective_date, %s, %s FROM code_sections "
-        "WHERE id = ANY(%s) AND is_published IS DISTINCT FROM %s",
-        ("Published" if pub_val else "Unpublished", user["username"], target_ids, pub_val),
-    )
+    insert_publishing_revisions(conn, target_ids, publish=pub_val, by=user["username"])
     res = conn.execute(
         "UPDATE code_sections SET is_published = %s, updated_at = now() WHERE id = ANY(%s)",
         (pub_val, target_ids),
     )
     affected = res.rowcount or 0
     if pub_val:
-        announce_published_sections(conn, publicly_visible_ids(conn, target_ids) - visible_before)
+        shown = publicly_visible_ids(conn, family) - visible_before
+        # The change is made first, so that it can be counted. The question takes it back.
+        ask_to_change_many(conn, action, raw_ids, nested=nested, published=shown & set(target_ids), also_shown=len(shown - set(target_ids)))
+        announce_published_sections(conn, shown & set(target_ids))
     record_audit(
         user["username"],
         f"codification.bulk_{action}",
         "code_sections",
         f"{len(raw_ids)}_selected",
-        f"Bulk {action}: {affected} section(s) affected",
+        f"Bulk {action}: {counted(affected, 'section')} affected",
         conn=conn,
     )
     return _outcome(action, affected, failed=[
@@ -126,7 +117,7 @@ def _delete_sections(conn: Conn, raw_ids: list[int], user: dict) -> tuple[int, l
         "codification.bulk_delete",
         "code_sections",
         f"{len(raw_ids)}_selected",
-        f"Bulk delete: {deleted_count} root section(s) deleted ({len(obj_keys_to_remove)} stored object(s))",
+        f"Bulk delete: {counted(deleted_count, 'root section')} deleted ({counted(len(obj_keys_to_remove), 'stored object')})",
         conn=conn,
     )
     return deleted_count, obj_keys_to_remove
@@ -145,12 +136,7 @@ def _move_subtree(conn: Conn, root: Row, subtree_ids: list[int], target_chapter_
     return res.rowcount or 0
 
 
-def _move_to_chapter(conn: Conn, action: str, target_chapter_id: int | None, raw_ids: list[int], user: dict) -> dict:
-    if target_chapter_id is None:
-        raise ValueError("target_chapter_id is required for move_chapter")
-    crow = conn.execute("SELECT id FROM code_chapters WHERE id = %s", (target_chapter_id,)).fetchone()
-    if not crow:
-        raise ValueError("Target chapter not found")
+def _move_to_chapter(conn: Conn, action: str, target_chapter_id: int, raw_ids: list[int], user: dict) -> dict:
     sel_set = set(raw_ids)
     sel_rows = conn.execute(
         "SELECT id, chapter_id, parent_id, section_number FROM code_sections WHERE id = ANY(%s) ORDER BY sort_order ASC, id ASC",
@@ -166,7 +152,8 @@ def _move_to_chapter(conn: Conn, action: str, target_chapter_id: int | None, raw
         if root["chapter_id"] == target_chapter_id:
             skipped += 1
             continue
-        subtree_ids = _with_descendants(conn, [sid])
+        subtree_ids = with_all_below(conn, [sid])
+        note_visible(conn, subtree_ids)
         try:
             affected += _move_subtree(conn, root, subtree_ids, target_chapter_id)
         except Exception:
@@ -177,7 +164,7 @@ def _move_to_chapter(conn: Conn, action: str, target_chapter_id: int | None, raw
         "codification.bulk_move_chapter",
         "code_chapters",
         target_chapter_id,
-        f"Bulk move_chapter to chapter #{target_chapter_id}: {affected} section(s) moved, {skipped} skipped, {len(failed)} failed",
+        f"Bulk move_chapter to chapter #{target_chapter_id}: {counted(affected, 'section')} moved, {skipped} skipped, {len(failed)} failed",
         conn=conn,
     )
     return _outcome(action, affected, skipped, failed)
@@ -238,11 +225,6 @@ def _rewrite_sections(
     body: BulkSectionActionIn, action: str, raw_ids: list[int], rows: list[Row], user: dict
 ) -> dict:
     """Reextract, split or reformat each section in turn, so one that fails does not stop the others."""
-    if action == "reextract" and sum(1 for r in rows if _has_pdf(r)) > MAX_BULK_REEXTRACT_SECTIONS:
-        raise ValueError(
-            f"Bulk reextract is limited to at most {MAX_BULK_REEXTRACT_SECTIONS} PDF sections per request"
-        )
-
     affected = 0
     skipped = 0
     ocr_used_count = 0
@@ -284,6 +266,17 @@ def _rewrite_sections(
     }
 
 
+def _refuse_impossible(conn: Conn, action: str, target_ids: list[int], target_chapter_id: int | None) -> None:
+    """Refuse the whole request before anybody is asked about it."""
+    if action == "reextract" and sum(1 for r in _section_rows(conn, target_ids) if _has_pdf(r)) > MAX_BULK_REEXTRACT_SECTIONS:
+        raise ValueError(f"Bulk reextract is limited to at most {MAX_BULK_REEXTRACT_SECTIONS} PDF sections per request")
+    if action == "move_chapter":
+        if target_chapter_id is None:
+            raise ValueError("target_chapter_id is required for move_chapter")
+        if not conn.execute("SELECT id FROM code_chapters WHERE id = %s", (target_chapter_id,)).fetchone():
+            raise ValueError("Target chapter not found")
+
+
 def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict:
     action = (body.action or "").strip().lower()
     raw_ids = sorted({int(x) for x in body.section_ids if int(x) > 0})
@@ -293,13 +286,16 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict:
     obj_keys_to_remove: list[str] = []
     deleted_count = 0
     with pool.connection() as conn:
-        target_ids = _with_descendants(conn, raw_ids) if body.include_descendants else raw_ids
+        target_ids = with_all_below(conn, raw_ids) if body.include_descendants else raw_ids
         if not target_ids:
             return _outcome(action)
+        _refuse_impossible(conn, action, target_ids, body.target_chapter_id)
+        if action != "publish":
+            ask_to_change_many(conn, action, raw_ids, nested=body.include_descendants, target_chapter_id=body.target_chapter_id)
         if action in ("publish", "unpublish"):
-            return _set_published(conn, action, raw_ids, target_ids, user)
+            return _set_published(conn, action, raw_ids, target_ids, user, nested=body.include_descendants)
         if action == "move_chapter":
-            return _move_to_chapter(conn, action, body.target_chapter_id, raw_ids, user)
+            return _move_to_chapter(conn, action, cast(int, body.target_chapter_id), raw_ids, user)
         if action == "delete":
             deleted_count, obj_keys_to_remove = _delete_sections(conn, raw_ids, user)
         else:
@@ -307,7 +303,7 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict:
 
     if action == "delete":
         if obj_keys_to_remove:
-            remove_storage_objects(obj_keys_to_remove)
+            remove_unused_files(obj_keys_to_remove)
         return _outcome(action, deleted_count)
     return _rewrite_sections(body, action, raw_ids, rows, user)
 

@@ -16,14 +16,12 @@
  */
 
 
-import { moneyText } from '../../../core/money.js';
+import { formatCents, moneyText } from '../../../core/money.js';
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
-import { buildPermitPaymentUrl } from '../../../core/paymentUrl.js';
-import { UNPAYABLE_STATUSES } from '../statuses.js';
+import { buildPaymentUrl } from '../../../core/paymentUrl.js';
+import { owedCents } from '../permitFees.js';
 import type { FeeSummary, PermitDetail } from '../detailTypes.js';
-
-const fmtUsd = (c: number | undefined) => `$${(c! / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** The balance, as whatever paying it takes: checkout, the city's payment site, or the fees tab. */
 interface Payment {
@@ -36,8 +34,7 @@ interface Payment {
 }
 
 function BalanceDue({ permit, balance, paymentsEnabled, externalPayUrl, busy, startPermitCheckout, setTab }: Payment & { balance: number }) {
-  const online = !UNPAYABLE_STATUSES.includes(permit.status);
-  if (balance > 0 && online && paymentsEnabled) {
+  if (balance > 0 && paymentsEnabled) {
     return (
       <BusyButton
         type="button"
@@ -46,23 +43,23 @@ function BalanceDue({ permit, balance, paymentsEnabled, externalPayUrl, busy, st
         className="box-warn box-pad-sm small-text clickable"
       >
         <span className="muted">Balance Due: </span>
-        <strong>{fmtUsd(balance)}</strong>
+        <strong>{formatCents(balance)}</strong>
         <span className="strong gap-left">
           {busy ? 'Redirecting…' : '· Pay Now →'}
         </span>
       </BusyButton>
     );
   }
-  if (balance > 0 && online && externalPayUrl) {
+  if (balance > 0 && externalPayUrl) {
     return (
       <a
-        href={buildPermitPaymentUrl(externalPayUrl, permit)}
+        href={buildPaymentUrl(externalPayUrl, permit.permit_number, owedCents(permit))}
         target="_blank"
         rel="noreferrer"
         className="box-warn box-pad-sm small-text clickable"
       >
           <span className="muted">Balance Due: </span>
-          <strong>{fmtUsd(balance)}</strong>
+          <strong>{formatCents(balance)}</strong>
           <span className="strong gap-left">· Pay Online →</span>
         <span className="sr-only"> (opens in new tab)</span></a>
     );
@@ -75,7 +72,7 @@ function BalanceDue({ permit, balance, paymentsEnabled, externalPayUrl, busy, st
         className="box-warn box-pad-sm small-text clickable"
       >
         <span className="muted">Balance Due: </span>
-        <strong>{fmtUsd(balance)}</strong>
+        <strong>{formatCents(balance)}</strong>
         <span className="strong gap-left">· View Fees →</span>
       </button>
     );
@@ -83,7 +80,7 @@ function BalanceDue({ permit, balance, paymentsEnabled, externalPayUrl, busy, st
   return (
     <div className="box-success box-pad-sm small-text">
       <span className="muted">Balance Due: </span>
-      <strong>{fmtUsd(balance)}</strong>
+      <strong>{formatCents(balance)}</strong>
     </div>
   );
 }
@@ -94,7 +91,7 @@ function OtherAmount({ label, cents }: { label: string; cents?: number }) {
   return (
     <div className="surface box-pad-sm small-text">
       <span className="muted">{label}: </span>
-      <strong>{fmtUsd(cents)}</strong>
+      <strong>{formatCents(cents)}</strong>
     </div>
   );
 }
@@ -108,18 +105,18 @@ export default function FeeStrip({ permit, ...pay }: Payment) {
     <div className="cluster gap-below">
       <div className="surface box-pad-sm small-text">
         <span className="muted">Total Assessed: </span>
-        <strong>{assessed > 0 ? fmtUsd(assessed) : (moneyText(permit.fee_amount) || '$0.00')}</strong>
+        <strong>{assessed > 0 ? formatCents(assessed) : (moneyText(permit.fee_amount) || '$0.00')}</strong>
       </div>
       <div className="surface box-pad-sm small-text">
         <span className="muted">Total Paid: </span>
-        <strong>{fmtUsd(paid)}</strong>
+        <strong>{formatCents(paid)}</strong>
       </div>
       <OtherAmount label="Waived" cents={fs.waivers_cents} />
       <OtherAmount label="Not Collected" cents={fs.not_collected_cents} />
       {Number(fs.escrow_due_cents || 0) > 0 && (
         <div className="box-warn box-pad-sm small-text">
           <span className="muted">Refundable Escrow Due: </span>
-          <strong>{fmtUsd(fs.escrow_due_cents)}</strong>
+          <strong>{formatCents(fs.escrow_due_cents)}</strong>
         </div>
       )}
       <BalanceDue permit={permit} balance={balance} {...pay} />

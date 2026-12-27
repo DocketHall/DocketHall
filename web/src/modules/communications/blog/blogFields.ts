@@ -15,9 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { toDatetimeLocalValue } from '../../../core/formFields.js';
-import type { CSSProperties } from 'react';
 import type { BlogCategory, BlogPost, CategoryForm, PostForm } from './types.js';
+import { cityMoment, toCityInput } from '../../../core/cityTime.js';
 export const BLOG_TABS = ['posts', 'categories', 'comments', 'settings'];
 
 export const COMMENT_POLICY_OPTIONS = [
@@ -40,16 +39,6 @@ export const POLICY_LABELS: Record<string, string> = {
   include: 'Included',
   exclude: 'Excluded',
   inherit: 'Inherit category default',
-};
-
-export const STATUS_BADGE: Record<string, { cls: string; label: string; style?: CSSProperties }> = {
-  published: { cls: 'active', label: 'Published' },
-  draft: { cls: 'draft', label: 'Draft' },
-  scheduled: { cls: '', style: { background: 'var(--cd-blue-50)', color: 'var(--cd-blue-700)' }, label: 'Scheduled' },
-  expired: { cls: 'disabled', label: 'Expired' },
-  pending: { cls: '', style: { background: 'var(--cd-amber-100)', color: 'var(--cd-amber-800)' }, label: 'Pending' },
-  approved: { cls: 'active', label: 'Approved' },
-  rejected: { cls: 'disabled', label: 'Rejected' },
 };
 
 export const EMPTY_CATEGORY: CategoryForm = {
@@ -103,13 +92,13 @@ export function postToForm(p: BlogPost): PostForm {
     lead_in: p.lead_in || '',
     body: p.body || '',
     tags_text: Array.isArray(p.tags) ? p.tags.join(', ') : '',
-    publish_at: toDatetimeLocalValue(p.publish_at),
+    publish_at: toCityInput(p.publish_at),
     expires_at: p.expires_at || '',
     is_featured: Boolean(p.is_featured),
     is_published: Boolean(p.is_published),
     include_in_rss: Boolean(p.include_in_rss),
     comment_policy_override: p.comment_policy_override || 'inherit',
-    // A draft starts ticked, as a new post does. Once published, ticking it would send the email again.
+    // A draft starts ticked, as a new post does. Once published, it has been decided.
     notify_subscribers: p.is_published ? Boolean(p.notify_on_publish) : true,
     image_mode: p.image_decorative ? 'decorative' : (p.image_alt ? 'describe' : ''),
     image_alt: p.image_alt || '',
@@ -126,7 +115,7 @@ export function postPayload(form: PostForm) {
     lead_in: form.lead_in.trim(),
     body: form.body.trim(),
     tags: form.tags_text,
-    publish_at: form.publish_at ? new Date(form.publish_at).toISOString() : null,
+    publish_at: form.publish_at ? cityMoment(form.publish_at).toISOString() : null,
     expires_at: form.expires_at || null,
     is_featured: Boolean(form.is_featured),
     is_published: Boolean(form.is_published),
@@ -134,14 +123,6 @@ export function postPayload(form: PostForm) {
     comment_policy_override: form.comment_policy_override || 'inherit',
     notify_subscribers: Boolean(form.notify_subscribers && form.is_published),
   };
-}
-
-/** Whether saving emails the blog's subscribers, or sets it up for later, when that was not already so. */
-export function startsEmailing(form: PostForm, category: BlogCategory | undefined, original: BlogPost | null) {
-  const { is_published, notify_subscribers, publish_at } = postPayload(form);
-  if (!is_published || !notify_subscribers || !category?.allow_subscriptions || !category.is_public) return false;
-  if (!original?.is_published || !original.notify_on_publish) return true;
-  return publish_at !== postPayload(postToForm(original)).publish_at;
 }
 
 export function categoryToForm(c: BlogCategory): CategoryForm {

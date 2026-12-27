@@ -19,6 +19,7 @@ import pytest
 
 from tests.support.agendas import finalize, get_agenda, make_agenda
 from tests.support.assistant import ADMIN, PUBLIC, done, plain, refused, staff
+from tests.support.days import day
 from tests.support.payments import sql
 
 
@@ -47,10 +48,10 @@ def test_an_agenda_in_a_final_category_named_by_the_city_cannot_be_changed(admin
     item = agenda["items"][0]["id"]
     sql("UPDATE agenda_preferences SET categories = %s::jsonb", f'[{{"name": "Adopted", "{mark}": true}}]')
     sql("UPDATE agendas SET status = 'Adopted', finalized_at = NULL WHERE id = %s", agenda["id"])
-    for tool, args in (("add_agenda_item", {"title": "Late item"}), ("update_agenda_item", {"item_id": item, "title": "New title"})):
+    for tool, args in (("add_agenda_item", {"title": "Late item"}), ("update_agenda_item", {"item_id": item, "section_name": "Consent Agenda"})):
         res = _tool(tool, agenda_id=agenda["id"], **args)
-        assert "is finalized and cannot be modified" in res["error"], (tool, res)
-    assert [i["title"] for i in get_agenda(admin_client, agenda["id"])["items"]] == ["Budget"]
+        assert res["error"].startswith("This agenda is finalized"), (tool, res)
+    assert get_agenda(admin_client, agenda["id"])["items"] == agenda["items"]
 
 
 READERS = [staff("agendas.view"), PUBLIC]
@@ -59,7 +60,7 @@ READERS = [staff("agendas.view"), PUBLIC]
 @pytest.mark.parametrize("reader", READERS, ids=["council", "resident"])
 def test_others_list_and_open_the_agendas_on_the_public_page(admin_client, anon_client, reader):
     draft = make_agenda(admin_client, "Secret land deal", title="Draft")["id"]
-    finalize(admin_client, make_agenda(admin_client, title="Older", meeting_date="2027-02-01")["id"])
+    finalize(admin_client, make_agenda(admin_client, title="Older", meeting_date=day(30))["id"])
     newer = finalize(admin_client, make_agenda(admin_client, "Budget", title="Newer")["id"])["id"]
     public_page = [a["id"] for a in anon_client.get("/api/agendas/public").json()["items"]]
     assert [a["id"] for a in done("list_agendas", reader)["agendas"]] == public_page
@@ -73,7 +74,7 @@ def test_others_list_and_open_the_agendas_on_the_public_page(admin_client, anon_
 
 
 def test_managers_list_and_open_drafts(admin_client):
-    draft = make_agenda(admin_client, "Secret land deal", title="Draft", meeting_date="2027-04-01")["id"]
+    draft = make_agenda(admin_client, "Secret land deal", title="Draft", meeting_date=day(90))["id"]
     final = finalize(admin_client, make_agenda(admin_client)["id"])["id"]
     assert [a["id"] for a in done("list_agendas")["agendas"]] == [draft, final]
     assert [plain(i["title"]) for i in done("get_agenda_details", agenda_id=draft)["agenda"]["items"]] == ["Secret land deal"]

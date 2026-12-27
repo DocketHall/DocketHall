@@ -16,14 +16,13 @@
 """What staff and residents send."""
 from pydantic import BaseModel, Field, field_validator
 
-from ...email_addresses import validate_email_field
-from ...phone_numbers import validate_phone_field
+from ...bounded_types import Email, Phone, RequiredText
 
 
 class RecordCreateIn(BaseModel):
     doc_number: str = Field(default="", max_length=120)
     category: str = Field(default="Resolution", max_length=120)
-    title: str = Field(..., max_length=300)
+    title: RequiredText = Field(..., max_length=300)
     counterparty: str = Field(default="", max_length=300)
     effective_date: str = Field(default="", max_length=64)
     expiration_date: str = Field(default="", max_length=64)
@@ -38,7 +37,7 @@ class RecordCreateIn(BaseModel):
 class RecordPatchIn(BaseModel):
     doc_number: str | None = Field(default=None, max_length=120)
     category: str | None = Field(default=None, max_length=120)
-    title: str | None = Field(default=None, max_length=300)
+    title: RequiredText | None = Field(default=None, max_length=300)
     counterparty: str | None = Field(default=None, max_length=300)
     effective_date: str | None = Field(default=None, max_length=64)
     expiration_date: str | None = Field(default=None, max_length=64)
@@ -53,14 +52,12 @@ class RecordPatchIn(BaseModel):
 class FoiaRequestIn(BaseModel):
     # Every contact detail is optional: a city may not be allowed to ask who wants a record.
     requester_name: str = Field(default="", max_length=200)
-    requester_email: str = Field(default="", max_length=254)
-    requester_phone: str = Field(default="", max_length=40)
-    subject: str = Field(..., max_length=300)
+    requester_email: Email = ""
+    requester_phone: Phone = ""
+    subject: RequiredText = Field(..., max_length=300)
     description: str = Field(default="", max_length=5000)
     department: str = Field(default="City Clerk", max_length=120)
 
-    _validate_email = field_validator("requester_email")(validate_email_field)
-    _validate_phone = field_validator("requester_phone")(validate_phone_field)
 
     @field_validator("requester_name", "subject", "department")
     @classmethod

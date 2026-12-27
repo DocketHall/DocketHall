@@ -80,7 +80,7 @@ def test_merging_needs_both_items(admin_client, agenda, missing):
 def test_an_item_is_archived_only_from_its_own_agenda(admin_client, agenda):
     other = make_agenda(admin_client)["id"]
     item = agenda["items"][0]["id"]
-    assert refused("archive_item_to_records", agenda_id=other, item_id=item) == f"Item #{item} not found on agenda #{other}"
+    assert refused("archive_item_to_records", agenda_id=other, item_id=item) == "Agenda item not found"
     assert sql("SELECT count(*) FROM repository_documents WHERE title = 'One'") == [(0,)]
 
 

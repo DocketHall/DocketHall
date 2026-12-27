@@ -37,6 +37,7 @@ export default {
   tabs: [
     {
       id: 'codification',
+      opensItems: true,
       order: 30,
       label: 'City Code',
       description: 'Search municipal code chapters, read ordinances, and download official section PDFs.',

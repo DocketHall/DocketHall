@@ -291,7 +291,7 @@ def issue_email_verification_token(
     first_name = _first_name(conn, user_id)
     return (
         [clean_email],
-        "[DocketHall] Verify Your Email Address",
+        "Verify Your Email Address",
         (
             f"Hello{' ' + first_name if first_name else ''},\n\n"
             "Please confirm this email address for your account.\n"

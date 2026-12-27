@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from psycopg import sql
 from pydantic import BaseModel, Field
 
+from .stand_ins import PLATFORM_ADMIN
 from .rows import Conn
 from .audit import record_audit
 from .db import pool, raw_connection
@@ -306,7 +307,7 @@ class TenantUpdateIn(BaseModel):
 def _record_in_city(slug: str, action: str, summary: str) -> None:
     """Record a change to a city in its own audit log. These routes run as the first city, whose staff would read it."""
     with tenant_context(slug, schema_for_slug(slug)):
-        record_audit("platform_admin", action, "tenant", slug, summary)
+        record_audit(PLATFORM_ADMIN, action, "tenant", slug, summary)
 
 
 @router.get("")

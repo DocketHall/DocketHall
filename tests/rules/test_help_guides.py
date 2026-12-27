@@ -53,7 +53,8 @@ def _ui_text() -> str:
     ]
     files += (ROOT / "api/app/modules").rglob("*.py")
     # Shared code words the questions the server asks before it goes on.
-    files += (path for path in (ROOT / "api/app").glob("*.py") if "ask_first(" in path.read_text(encoding="utf-8"))
+    files += (path for path in (ROOT / "api/app").rglob("*.py") if "ask_first(" in path.read_text(encoding="utf-8"))
+    files.append(ROOT / "web/src/core/words.json")
     text = "\n".join(path.read_text(encoding="utf-8") for path in files)
     return text.replace("&amp;", "&").replace("&rsquo;", "’")
 

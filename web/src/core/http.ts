@@ -15,16 +15,30 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { openedHeader } from './openedText.js';
 import { clearClientSessionCaches } from './session.js';
 import type { JsonAnswer } from './types.js';
 
 /** fetch's options, where a plain object `body` is sent as JSON. */
-export type ApiOptions = Omit<RequestInit, 'body'> & { body?: unknown; skipAuthRedirect?: boolean; skipReauth?: boolean };
+export type ApiOptions = Omit<RequestInit, 'body'> & {
+  body?: unknown;
+  skipAuthRedirect?: boolean;
+  skipReauth?: boolean;
+  /** The answers given so far. Requests that are parts of one action share it, so that a question is asked once. */
+  answers?: Answers;
+  /** For a change to a saved record: the record as the form was opened with it. See `openedText.ts`. */
+  opened?: object | null;
+};
+
+/** What the person answered to the server's questions, by the key of the question. */
+export type Answers = Record<string, { seen: string; reason: string }>;
 
 /** Error raised for a failed API response; `message` is always safe to show. */
 export class ApiError extends Error {
   status: number;
   detail: unknown;
+  /** The server wants the code from the person's authenticator app as well. */
+  needsCode = false;
 
   constructor(message: string, status = 0, detail: unknown = undefined) {
     super(message);
@@ -63,12 +77,20 @@ export function plainValidationMessage(msg: string): { text: string; stock: bool
   return { text, stock: false };
 }
 
-/** The field a validation error is about, from its `loc` path: `['body', 'date_observed']` gives "Date observed". */
+/**
+ * The key of the field a validation error is about, from its `loc` path, or "". The path starts with where the value
+ * was sent, so in `['body', 'body']` the second is a field, such as the text of a message.
+ */
+export function fieldFromLoc(loc: unknown): string {
+  const parts = (Array.isArray(loc) ? loc : []).filter((part): part is string => typeof part === 'string');
+  const named = parts[0] === 'body' || parts[0] === 'query' ? parts.slice(1) : parts;
+  return named[named.length - 1] || '';
+}
+
+/** That field in words: `['body', 'date_observed']` gives "Date observed". */
 export function fieldNameFromLoc(loc: unknown) {
-  const parts = (Array.isArray(loc) ? loc : [])
-    .filter((part): part is string => typeof part === 'string' && part !== 'body' && part !== 'query');
-  const last = parts[parts.length - 1] || '';
-  const words = last.replace(/_/g, ' ').trim();
+  const last = fieldFromLoc(loc);
+  const words = last.replace(/_/g, ' ').replace(/\bpct\b/, 'percent').trim();
   return words ? words[0].toUpperCase() + words.slice(1) : '';
 }
 
@@ -91,25 +113,33 @@ export function formatApiError(data: unknown, fallback = 'Request failed'): stri
   return text || fallback;
 }
 
-/**
- * An error for checks a form makes itself, in the shape the server uses, so FormError shows
- * and marks them the same way: `validationError([{ loc: ['body', 'latitude'], msg: '…' }])`.
- */
 /** What to say when a refusal has no words of its own, as when the web server turns an upload away before the app sees it. */
 export function refusalFallback(status: number) {
   return status === 413 ? 'The file is too large.' : undefined;
 }
 
+/**
+ * An error for checks a form makes itself, in the shape the server uses, so FormError shows
+ * and marks them the same way: `validationError([{ loc: ['body', 'latitude'], msg: '…' }])`.
+ */
 export function validationError(detail: { loc: string[]; msg: string }[]) {
   return new ApiError(formatApiError({ detail }), 0, detail);
 }
 
+/** What the server says when a field is empty, for what is only added to a form and not sent yet. */
+export const missingError = (field: string) => validationError([{ loc: ['body', field], msg: 'This is required' }]);
+
 const REAUTH_DETAIL = /^Recent password confirmation required/i;
 let _afterWrite: (() => unknown) | null = null;
 
-/** Call `fn` after every write the server accepts (see unsavedChanges.js). */
+/** Call `fn` after every write the server accepts (see useUnsavedWarning). */
 export function setAfterWrite(fn: (() => unknown) | null) {
   _afterWrite = fn;
+}
+
+/** For whatever sends requests: what was typed is saved once a write is accepted. */
+export function noteWrite(answer: Response, method = 'GET') {
+  if (answer.ok && !['GET', 'HEAD'].includes(method.toUpperCase())) _afterWrite?.();
 }
 
 let _reauthHandler: (() => unknown) | null = null;
@@ -200,10 +230,13 @@ export function setQuestionHandler(handler: QuestionHandler) {
   };
 }
 
+/** What a request that nobody agreed to says. Error boxes and toasts leave it out: the person has just chosen it. */
+export const NOT_CONFIRMED = 'Cancelled. Nothing was changed.';
+
 /** The person was asked and chose not to go on. Nothing was saved, and there is nothing to report. */
 export class NotConfirmed extends ApiError {
   constructor() {
-    super('Cancelled. Nothing was changed.', 409);
+    super(NOT_CONFIRMED);  // no status: screens take a 409 to mean that somebody else changed the record
     this.name = 'NotConfirmed';
   }
 }
@@ -218,16 +251,16 @@ async function _questionIn(r: Response): Promise<ServerQuestion | null> {
 const MAX_QUESTIONS = 5;
 
 /** Send, and as long as the server has a question, ask it and send again with every answer so far. */
-async function _sendWithAnswers(send: (extra: HeadersInit) => Promise<Response>): Promise<Response> {
-  const answers: Record<string, { seen: string; reason: string }> = {};
-  let r = await send({});
+async function _sendWithAnswers(send: (extra: HeadersInit) => Promise<Response>, answers: Answers): Promise<Response> {
+  const given = (): HeadersInit => (Object.keys(answers).length ? { 'X-Confirmed': encodeURIComponent(JSON.stringify(answers)) } : {});
+  let r = await send(given());
   for (let asked = 0; asked < MAX_QUESTIONS; asked += 1) {
     const question = await _questionIn(r);
     if (!question) return r;
     const reason = await _questionHandler!(question);  // _questionIn found it
     if (reason === null) throw new NotConfirmed();
     answers[question.key] = { seen: question.seen, reason };
-    r = await send({ 'X-Confirmed': encodeURIComponent(JSON.stringify(answers)) });
+    r = await send(given());
   }
   return r;
 }
@@ -238,18 +271,17 @@ async function _sendWithAnswers(send: (extra: HeadersInit) => Promise<Response>)
  * Throws `NotConfirmed` when the person decides not to go on.
  */
 export async function apiFetch(path: string, opts: ApiOptions = {}): Promise<Response> {
-  const { headers: optHeaders, skipAuthRedirect, skipReauth, ...restOpts } = opts;
-  const { headers, body } = _encodeRequest(restOpts.body, optHeaders);
+  const { headers: optHeaders, skipAuthRedirect, skipReauth, answers = {}, opened, ...restOpts } = opts;
+  const { headers, body } = _encodeRequest(restOpts.body, { ...optHeaders, ...openedHeader(opened ?? {}) });
   const sendOnce = (extra: HeadersInit) => fetch(path, { credentials: 'same-origin', ...restOpts, headers: { ...headers, ...extra }, body });
   const r = await _sendWithAnswers(async (extra) => {
     const first = await sendOnce(extra);
     return !skipReauth && await _needsReauth(first) && await _requestReauth() ? sendOnce(extra) : first;
-  });
+  }, answers);
   if (r.status === 401 && !skipAuthRedirect && !_signInHolds) {
     _leaveForSignIn();
   }
-  const method = String(restOpts.method || 'GET').toUpperCase();
-  if (r.ok && method !== 'GET' && method !== 'HEAD') _afterWrite?.();
+  noteWrite(r, restOpts.method);
   return r;
 }
 

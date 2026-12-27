@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import AuditFilters from './AuditFilters.jsx';
 import AuditResults from './AuditResults.jsx';
@@ -25,7 +26,7 @@ import RepairResult from './RepairResult.jsx';
 import type { AuditView } from './useAuditActions.js';
 
 export default function AuditTab(props: AuditView) {
-  const { loadAudit, loadingAudit, auditErr, auditSummary, auditItems } = props;
+  const { loadAudit, loadingAudit, waitingForScan, auditErr, auditSummary, auditItems } = props;
   return (
     <div className="card">
       <div className="between gap-below">
@@ -49,7 +50,12 @@ export default function AuditTab(props: AuditView) {
 
       <AuditFilters {...props} />
 
-      {auditErr && <div role="alert" className="text-error gap-below">{auditErr}</div>}
+      {waitingForScan && (
+        <p role="status" className="muted">
+          Another scan is running, perhaps from a page that you closed. This one starts by itself when there is room.
+        </p>
+      )}
+      {auditErr && <LoadError what="Stored files" message={auditErr} busy={loadingAudit} onRetry={() => loadAudit()} />}
 
       {!loadingAudit && !!auditSummary?.total_available && auditSummary.total_available > 0 && (
         <div className="between gap-below small-text" role="status">

@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { changedFields } from '../../core/formFields.js';
 import React, { useCallback, useState } from 'react';
 import { tabPanelAttrs } from '../../core/a11y.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
@@ -34,6 +35,7 @@ import SlaTabs from './SlaTabs.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import SlaAlertsCard from './SlaAlertsCard.jsx';
 import type { DigestRun, SlaAlerts, SlaRule } from './types.js';
+import { counted } from '../../core/words.js';
 
 const SLA_TABS = ['alerts', 'rules'];
 const SLA_EVENTS = [
@@ -46,6 +48,14 @@ const SLA_EVENTS = [
 
 const RULE_FIELDS: (keyof SlaRule)[] = ['target_days', 'warning_days', 'escalation_email', 'auto_escalate', 'enabled'];
 const sameRule = (a: SlaRule, b: Partial<SlaRule>) => RULE_FIELDS.every((k) => String(a[k] ?? '').trim() === String(b[k] ?? '').trim());
+
+const rulePayload = (rule: SlaRule) => ({
+  target_days: Number(rule.target_days),
+  warning_days: Number(rule.warning_days),
+  escalation_email: rule.escalation_email || '',
+  auto_escalate: !!rule.auto_escalate,
+  enabled: !!rule.enabled,
+});
 
 /** `Number('')` is 0, which for the warning window is a value the server accepts. */
 function blankDays(rule: SlaRule) {
@@ -102,15 +112,11 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }: SlaEs
     if (problem) return;
     setSavingKey(rule.rule_key);
     try {
+      const opened = savedRules.find((r) => r.rule_key === rule.rule_key) ?? rule;
       const updated = await api<SlaRule>(`/api/sla/rules/${rule.rule_key}`, {
         method: 'PATCH',
-        body: JSON.stringify({
-          target_days: Number(rule.target_days),
-          warning_days: Number(rule.warning_days),
-          escalation_email: rule.escalation_email || '',
-          auto_escalate: !!rule.auto_escalate,
-          enabled: !!rule.enabled,
-        }),
+        body: JSON.stringify(changedFields(rulePayload(rule), rulePayload(opened))),
+        opened,
       });
       updateLocalRule(rule.rule_key, updated);
       setSavedRules((prev) => prev.map((r) => (r.rule_key === rule.rule_key ? { ...r, ...updated } : r)));
@@ -133,7 +139,7 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }: SlaEs
     try {
       const res = await api<DigestRun>('/api/sla/run-digest', { method: 'POST' });
       if (res.sent) {
-        toast(`Escalation digest queued for ${res.recipient_count} recipient(s) (${res.overdue_count} overdue, ${res.warning_count} approaching)`);
+        toast(`Escalation digest queued for ${counted(res.recipient_count, 'recipient')} (${res.overdue_count} overdue, ${res.warning_count} approaching)`);
       } else if (res.overdue_count || res.warning_count) {
         toast(await mailIsSetUp() === false
           ? 'No email was sent, because outgoing email is not set up.'
@@ -149,9 +155,6 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }: SlaEs
   }
 
   const summary = alertsData.summary || { total: 0, overdue: 0, warning: 0 };
-  const filteredAlerts = (alertsData.alerts || []).filter((a) => (
-    filterSeverity === 'all' ? true : a.severity === filterSeverity
-  ));
 
   return (
     <section id="section-sla-rules">
@@ -207,10 +210,9 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }: SlaEs
 
       {tab === 'alerts' && (
       <SlaAlertsCard
-        filteredAlerts={filteredAlerts}
+        alerts={alertsData.alerts || []}
         filterSeverity={filterSeverity}
         setFilterSeverity={setFilterSeverity}
-        summary={summary}
         loadError={loadError}
         onNavigate={onNavigate}
       />

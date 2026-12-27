@@ -22,19 +22,25 @@ from __future__ import annotations
 import hashlib
 import secrets
 
+from ...stand_ins import SYSTEM
 from ...audit import record_audit
 from ...civic_time import city_today
 from ...db import pool
 from ...money import parse_fee_cents
 from ...rows import Conn, Row
 from . import program_queries as queries
-from .program_mail import Promotion, email_promotions
+from .program_mail import Promotion, email_new_status, email_promotions
 
 # How long an unpaid or unconfirmed spot is held, and how long for a free spot confirmed by email.
 HOLD_DAYS = 7
 EMAIL_CONFIRM_DAYS = 3
 # How long a place, or a turn on the waitlist, is kept for somebody who has not yet opened the emailed link.
 UNCONFIRMED_DAYS = 1
+
+
+def is_current(conn: Conn, program: Row) -> bool:
+    """Whether a place in it still means something: it was not cancelled, and is not over."""
+    return program["status"] != "cancelled" and (program["end_date"] or program["start_date"]) >= city_today(conn)
 
 
 def new_token() -> str:
@@ -59,10 +65,24 @@ def release_expired_holds(conn: Conn, program: Row) -> list[Promotion]:
     expired = queries.cancel_expired_holds(conn, program["id"])
     for r in expired:
         record_audit(
-            "system", "calendar.registration_expire", "program_registrations", str(r["id"]),
+            SYSTEM, "calendar.registration_expire", "program_registrations", str(r["id"]),
             f"Released unconfirmed registration {r['registration_number']}", conn=conn,
         )
+        if r["contact_verified"]:  # An address that nobody confirmed gets no more email.
+            email_new_status(conn, r, program, why="It was not paid or confirmed in time.")
     return promote_waitlist(conn, program) if expired else []
+
+
+def reopen(conn: Conn, program: Row) -> tuple[list[Promotion], list[Row]]:
+    """Fill the places of a program that was cancelled, now that it runs after all. Nobody moved up in the meantime.
+
+    Nobody could pay or was to pay while it was cancelled, so held places get their whole time again.
+    Returns the promotions to email, and the others who have a place or a turn on the waitlist.
+    """
+    queries.renew_holds(conn, program["id"], HOLD_DAYS)
+    promoted = release_expired_holds(conn, program) + promote_waitlist(conn, program)
+    numbers = {p.number for p in promoted}
+    return promoted, [r for r in queries.active_registrants(conn, program["id"]) if r["registration_number"] not in numbers]
 
 
 def sweep_expired_holds() -> None:
@@ -109,4 +129,4 @@ def _promote(conn: Conn, registration: Row) -> Promotion:
     )
     # What was typed is only repeated to an address whose owner has confirmed it.
     participant = registration["participant_name"] if registration["contact_verified"] else ""
-    return Promotion(registration["registration_number"], participant, email, registration["fee_amount"], hold_days, token)
+    return Promotion(registration["registration_number"], participant, email, registration["fee_amount"], registration["payment_status"], hold_days, token)

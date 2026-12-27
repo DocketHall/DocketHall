@@ -20,7 +20,7 @@ from fastapi import HTTPException
 from psycopg import sql
 from typing import Any
 
-from ...env import settings as env_settings
+from ...dates import date_text
 from ...auth.roles import has_permission
 from ...rows import Conn, Row
 from ...civic_time import city_today
@@ -28,13 +28,16 @@ from ...money import parse_fee_cents
 from . import related_records as related
 from .certificate_rule import certificate_state
 from .contractors import contractors_with_insurance
-from .fees import asked_for, normalize_valuation_brackets, with_quoted_fee, compute_permit_ledger_cents, owed_on_fee_line
-from .schema import _DEFAULT_PORTAL_SETTINGS, FINISHED_PERMIT_STATUSES, UNCOLLECTED_PERMIT_STATUSES
+from .fees import listed_fee_words, normalize_valuation_brackets, owed_on_fee_line, permit_fee_totals, quoted_fee_cents, payment_text
+from .renewal_bills import fees_on_bills
+from .schema import _DEFAULT_PORTAL_SETTINGS, FINISHED_PERMIT_STATUSES, GRANTED_PERMIT_STATUSES, RENEWABLE_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
 from .visit_rules import closing_issues
+from .whose_permit import entered_for_others
+from .reviewers import as_built_deciders, reviewers
+from ...words import words_for
 from .workflow import effective_workflow_template
 from ...registry import is_feature_enabled, permit_types_sold_by_modules, permits_sold_by_modules
 
-MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
@@ -59,6 +62,47 @@ def load_settings(conn: Conn) -> dict:
     }
 
 
+def permit_type_dict(r: Row) -> dict:
+    """A category of the catalog, as every screen gets it."""
+    return {
+        "id": r["id"],
+        "name": r["name"],
+        "description": r["description"],
+        "sort_order": r["sort_order"],
+        "is_active": bool(r["is_active"]),
+        "kind": r["kind"] or "construction",
+        "expiration_rule": r["expiration_rule"] or "none",
+        "required_fields": list(r["required_fields"]) if isinstance(r["required_fields"], list) else ["property_address"],
+        "custom_fields": list(r["custom_fields"]) if isinstance(r["custom_fields"], list) else [],
+        "workflow_template": effective_workflow_template(r["workflow_template"]),
+        "pricing_mode": r["pricing_mode"] or "quote_required",
+        "base_fee_cents": r["base_fee_cents"],
+        "state_surcharge_cents": int(r["state_surcharge_cents"] or 0),
+        "auto_issue_on_payment": bool(r["auto_issue_on_payment"]),
+        "requires_as_built": bool(r["requires_as_built"]),
+        "as_built_requirements_text": r["as_built_requirements_text"] or "",
+        "as_built_approver_role": r["as_built_approver_role"] or "city_engineer",
+    }
+
+
+ITEM_COLUMNS = sql.SQL(
+    "id, permit_type_id, name, description, fee_amount, fee_note, requires_plans, requires_coi, requires_survey, "
+    "gives_occupancy, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents"
+)
+
+
+def catalog_item(row: Row) -> dict:
+    """A permit item as every screen gets it."""
+    return {
+        **{name: row[name] for name in (
+            "id", "permit_type_id", "name", "description", "fee_amount", "fee_note", "sort_order", "gl_account_code",
+            "upfront_fee_cents", "extra_documents", "requires_plans", "requires_coi", "requires_survey", "gives_occupancy", "is_active",
+        )},
+        "fee_text": listed_fee_words(row["fee_amount"], row["fee_note"]),
+        "escrow_cents": int(row["escrow_cents"] or 0),
+    }
+
+
 def load_catalog(conn: Conn, active_only: bool) -> dict:
     where = sql.SQL("WHERE is_active = TRUE ") if active_only else sql.SQL("")
     t_rows = conn.execute(
@@ -72,62 +116,15 @@ def load_catalog(conn: Conn, active_only: bool) -> dict:
     ).fetchall()
     u_rows = conn.execute(
         sql.SQL(
-            "SELECT id, permit_type_id, name, description, fee_amount, "
-            "       requires_plans, requires_coi, requires_survey, gives_occupancy, sort_order, is_active, gl_account_code, "
-            "       upfront_fee_cents, escrow_cents, extra_documents "
-            "FROM permit_uses {}ORDER BY sort_order ASC, name ASC"
-        ).format(where)
+            "SELECT {} FROM permit_uses {}ORDER BY sort_order ASC, name ASC"
+        ).format(ITEM_COLUMNS, where)
     ).fetchall()
-    types = [
-        {
-            "id": r["id"],
-            "name": r["name"],
-            "description": r["description"],
-            "sort_order": r["sort_order"],
-            "is_active": bool(r["is_active"]),
-            "kind": r["kind"] or "construction",
-            "expiration_rule": r["expiration_rule"] or "none",
-            "required_fields": list(r["required_fields"]) if isinstance(r["required_fields"], list) else ["property_address"],
-            "custom_fields": list(r["custom_fields"]) if isinstance(r["custom_fields"], list) else [],
-            "workflow_template": effective_workflow_template(r["workflow_template"], r["kind"] or "construction"),
-            "pricing_mode": r["pricing_mode"] or "quote_required",
-            "base_fee_cents": r["base_fee_cents"],
-            "state_surcharge_cents": int(r["state_surcharge_cents"] or 0),
-            "auto_issue_on_payment": bool(r["auto_issue_on_payment"]),
-            "requires_as_built": bool(r["requires_as_built"]),
-            "as_built_requirements_text": r["as_built_requirements_text"] or "",
-            "as_built_approver_role": r["as_built_approver_role"] or "city_engineer",
-        }
-        for r in t_rows
-    ]
+    types = [permit_type_dict(r) for r in t_rows]
 
     comes_with_purchase = permit_types_sold_by_modules(conn)
     for t in types:
         t["comes_with_purchase"] = t["id"] in comes_with_purchase
-    uses = [
-        {
-            "id": r["id"],
-            "permit_type_id": r["permit_type_id"],
-            "name": r["name"],
-            "description": r["description"],
-            "fee_amount": r["fee_amount"],
-            "requires_plans": bool(r["requires_plans"]),
-            "requires_coi": bool(r["requires_coi"]),
-            "requires_survey": bool(r["requires_survey"]),
-            "gives_occupancy": bool(r["gives_occupancy"]),
-            "extra_documents": r["extra_documents"],
-            "sort_order": r["sort_order"],
-            "is_active": bool(r["is_active"]),
-            "gl_account_code": r["gl_account_code"] or "",
-            "upfront_fee_cents": r["upfront_fee_cents"],
-            "escrow_cents": int(r["escrow_cents"] or 0),
-        }
-        for r in u_rows
-    ]
-    return {"settings": load_settings(conn), "types": types, "uses": uses}
-
-
-_SATISFIED_PREREQ_STATUSES = {"approved", "issued", "completed"}
+    return {"settings": load_settings(conn), "types": types, "uses": [catalog_item(r) for r in u_rows]}
 
 
 def _document_checklist(r: Row, documents: list[dict], wanted: list[dict], insured: set) -> list[dict]:
@@ -152,26 +149,23 @@ def _document_checklist(r: Row, documents: list[dict], wanted: list[dict], insur
 
 def _fee_summary(r: Row, f_entries: list[dict]) -> dict:
     """Ledger totals, including what is still owed into escrow."""
-    totals = compute_permit_ledger_cents(
-        f_entries if r["status"] == "draft" else with_quoted_fee(f_entries, r["fee_amount"], r["payment_status"])
-    )
-    fee_summary = asked_for(totals, r["status"])
+    fee_summary = permit_fee_totals(r, f_entries)
     escrow_required = int(r["escrow_required_cents"] or 0)
     fee_summary["escrow_required_cents"] = escrow_required
     # Counts deposits, not the balance held, so releasing escrow does not ask for it again.
     escrow_due = max(0, escrow_required - fee_summary["escrow_deposited_cents"])
-    fee_summary["escrow_due_cents"] = 0 if r["status"] in UNCOLLECTED_PERMIT_STATUSES else escrow_due
+    fee_summary["escrow_due_cents"] = 0 if r["status"] in UNPAYABLE_PERMIT_STATUSES else escrow_due
     return fee_summary
 
 
-def _unassessed_fee(r: Row, f_entries: list[dict], listed_fees: dict[int, str]) -> str:
-    """The fee the item lists, when the permit has been charged nothing: staff may still have to assess it."""
-    if r["status"] in ("draft", *FINISHED_PERMIT_STATUSES) or r["payment_status"] == "waived":
+def _unassessed_fee(r: Row, f_entries: list[dict], listed_fees: dict[int, str], fee_on_bill: dict | None) -> str:
+    """The fee the item lists, when it has been charged nowhere: staff may still have to assess it."""
+    if fee_on_bill or r["status"] in ("draft", *FINISHED_PERMIT_STATUSES) or r["payment_status"] == "waived":
         return ""
-    if any(e["entry_type"] == "fee" for e in f_entries) or parse_fee_cents(r["fee_amount"]):
+    if any(e["entry_type"] == "fee" for e in f_entries) or quoted_fee_cents(r["fee_amount"]):
         return ""
-    cents = parse_fee_cents(listed_fees.get(r["permit_use_id"]))
-    return f"${cents / 100:,.2f}" if cents else ""
+    listed = listed_fees.get(r["permit_use_id"]) or ""
+    return listed if parse_fee_cents(listed) else ""
 
 
 def _permit_fields(r: Row, include_internal: bool, type_info: dict, today: date) -> dict:
@@ -205,12 +199,15 @@ def _permit_fields(r: Row, include_internal: bool, type_info: dict, today: date)
         "reviewed_by": r["reviewed_by"] if include_internal else "",
         "assigned_to": r["assigned_to"] if include_internal else "",
         "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "submitted_at": r["submitted_at"].isoformat() if r["submitted_at"] else None,
         "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
         "issued_at": r["issued_at"].isoformat() if r["issued_at"] else None,
         "closed_at": r["closed_at"].isoformat() if r["closed_at"] else None,
         "expires_at": r["expires_at"].isoformat() if r["expires_at"] else None,
         "permit_kind": r["permit_kind"] or "construction",
         "renewed_from_id": r["renewed_from_id"],
+        # A construction permit is offered a renewal only when it runs out.
+        "renewable": r["status"] in RENEWABLE_PERMIT_STATUSES and (r["permit_kind"] == "annual_license" or bool(r["expires_at"])),
         "revocation_reason": r["revocation_reason"],
         "revoked_from_status": r["revoked_from_status"] if include_internal else "",
         "project_name": r["project_name"] or "",
@@ -225,6 +222,7 @@ def _permit_fields(r: Row, include_internal: bool, type_info: dict, today: date)
         "requires_as_built": bool(type_info.get("requires_as_built", False)),
         "as_built_requirements_text": type_info.get("as_built_requirements_text", ""),
         "as_built_approver_role": type_info.get("as_built_approver_role", "city_engineer"),
+        "as_built_approver_job": words_for("as_built_approver", type_info.get("as_built_approver_role") or "city_engineer"),
         "certificate_override_at": r["certificate_override_at"].isoformat() if r["certificate_override_at"] else None,
         "statutory_clock": compute_statutory_clock(r["planning_data"], r["status"], today),
     }
@@ -247,9 +245,11 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
     type_meta = related.type_settings_by_id(conn, list({r["permit_type_id"] for r in rows if r["permit_type_id"] is not None}))
     checklists = related.checklists_by_use(conn, sorted({r["permit_use_id"] for r in rows if r["permit_use_id"]}))
     listed_fees = related.listed_fees_by_use(conn, [r["permit_use_id"] for r in rows]) if include_internal else {}
+    on_bills = fees_on_bills(conn, rows)
     renewal_revoked = related.revoked_renewals(conn, ids)
     purchased = permits_sold_by_modules(conn) if include_internal else set()
-    entered = related.entered_for_others(conn, rows) if include_internal else set()
+    staff = reviewers(conn) if include_internal else []
+    entered = entered_for_others(conn, ids) if include_internal else set()
     occupancy = related.occupancy_uses(conn, sorted({r["permit_use_id"] for r in rows if r["permit_use_id"]}))
     insured = contractors_with_insurance(conn, sorted({r["contractor_id"] for r in rows if r["contractor_id"]}))
 
@@ -261,9 +261,10 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
         permit_links = links.get(r["id"], [])
         unmet_prereqs = [
             lp for lp in permit_links
-            if lp["direction"] == "prerequisite" and lp["status"] not in _SATISFIED_PREREQ_STATUSES
+            if lp["direction"] == "prerequisite" and lp["status"] not in GRANTED_PERMIT_STATUSES
         ]
         f_entries = fees.get(r["id"], [])
+        fee_on_bill = on_bills.get(r["id"])
         fee_summary = _fee_summary(r, f_entries)
         unpaid_cents = fee_summary["balance_due_cents"] + fee_summary["not_collected_cents"]
         for entry in f_entries:
@@ -290,10 +291,15 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
             "certificate_name": f"Certificate of {'Occupancy' if r['permit_use_id'] in occupancy else 'Completion'}",
             "messages": msgs_by_permit.get(r["id"], []),
             "activity_log": logs_by_permit.get(r["id"], []) if include_internal else [],
+            "as_built_deciders": [
+                u["username"] for u in as_built_deciders(staff, type_meta.get(r["permit_type_id"], {}).get("as_built_approver_role", ""))
+            ],
             "as_built_note": _revision_note(r["as_built_status"], logs_by_permit.get(r["id"], [])),
             "fee_entries": f_entries,
             "fee_summary": fee_summary,
-            "unassessed_listed_fee": _unassessed_fee(r, f_entries, listed_fees),
+            "payment_text": payment_text(r, fee_summary, fee_on_bill),
+            "fee_on_bill": fee_on_bill,
+            "unassessed_listed_fee": _unassessed_fee(r, f_entries, listed_fees, fee_on_bill),
             "watchers": watchers.get(r["id"], []) if include_internal else [],
         })
     return out
@@ -361,10 +367,7 @@ def _planning_text(raw: dict[str, Any], key: str) -> str:
     """One text value of the planning data, cut to length. A date or a time must be written as one."""
     v = str(raw.get(key) or "").strip()[:_PLANNING_TEXT_LIMITS.get(key, 200)]
     if key.endswith("_date") and v:
-        try:
-            date.fromisoformat(v)
-        except ValueError:
-            raise HTTPException(status_code=400, detail=f"{key.replace('_', ' ').title()} must be YYYY-MM-DD") from None
+        return date_text(v, f"{key.replace('_', ' ').title()} must be YYYY-MM-DD")
     if key == "hearing_time" and v and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v):
         raise HTTPException(status_code=400, detail="Hearing Time must be a time such as 18:30")
     return v
@@ -398,6 +401,12 @@ def clean_planning_data(raw: dict[str, Any] | None) -> dict[str, Any]:
     return out
 
 
+# When the application was sent in: nothing for a draft. One entered without that step counts from when it was made.
+SUBMITTED_AT = (
+    "CASE WHEN permits.status <> 'draft' THEN COALESCE((SELECT MIN(a.created_at) FROM permit_activity_log a "
+    "WHERE a.permit_id = permits.id AND a.action = 'Submitted'), permits.created_at) END AS submitted_at"
+)
+
 _PERMIT_COLS = (
     "id, permit_number, applicant_user_id, applicant_username, "
     "permit_type_id, permit_use_id, permit_type_name, permit_use_name, "
@@ -408,7 +417,7 @@ _PERMIT_COLS = (
     "assigned_to, created_at, updated_at, issued_at, closed_at, expires_at, "
     "permit_kind, renewed_from_id, project_name, custom_data, planning_data, contractor_id, "
     "as_built_status, as_built_approved_by, as_built_approved_at, parcel_verified_by, "
-    "assessment_final_date, escrow_required_cents, certificate_override_at, revocation_reason, revoked_from_status"
+    "assessment_final_date, escrow_required_cents, certificate_override_at, revocation_reason, revoked_from_status, " + SUBMITTED_AT
 )
 
 
@@ -422,30 +431,7 @@ def get_permit_or_404(conn: Conn, permit_id: int, include_internal: bool = True)
     return hydrate_permits(conn, [row], include_internal=include_internal)[0]
 
 
-def check_permit_access(permit: dict, user: dict) -> None:
-    if has_permission(user, "permits.manage"):
-        return
-    if permit["applicant_user_id"] == user["id"]:
-        return
-    raise HTTPException(status_code=403, detail="Access denied")
-
-
-def link_counter_applications(conn: Conn, *, permit_id: int | None = None, user_id: int | None = None) -> None:
-    """Give a resident the permits staff entered for them at the counter.
-
-    Only an address the resident has verified counts, and only when staff typed it on a permit that a staff
-    account owns, so nobody can reach a permit by claiming an address or by editing one.
-    Pass a permit after staff save it, or a user after they verify their address.
-    """
-    conn.execute(
-        "UPDATE permits p SET applicant_user_id = u.id, applicant_username = u.username "
-        "FROM users u, users owner "
-        "WHERE owner.id = p.applicant_user_id AND owner.role NOT IN ('applicant', 'read_only') "
-        "AND p.applicant_email_set_by <> '' AND TRIM(p.applicant_email) <> '' AND p.status <> 'draft' "
-        "AND LOWER(TRIM(u.email)) = LOWER(TRIM(p.applicant_email)) "
-        "AND u.role = 'applicant' AND u.is_active = TRUE AND u.email_verified = TRUE "
-        "AND (SELECT COUNT(*) FROM users o WHERE LOWER(TRIM(o.email)) = LOWER(TRIM(u.email)) "
-        "     AND o.is_active = TRUE AND o.email_verified = TRUE) = 1 "
-        "AND (%s::bigint IS NULL OR p.id = %s) AND (%s::bigint IS NULL OR u.id = %s)",
-        (permit_id, permit_id, user_id, user_id),
-    )
+def check_permit_access(permit: dict | Row, user: dict, refusal: str = "Access denied") -> None:
+    """Refuse, in these words, everybody but the applicant and the staff who handle permits."""
+    if permit["applicant_user_id"] != user["id"] and not has_permission(user, "permits.manage"):
+        raise HTTPException(status_code=403, detail=refusal)

@@ -36,9 +36,10 @@ You cannot edit or withdraw a form. Contact City Hall.
 
 ## If something goes wrong
 
-- "Enter an email or a phone number, so the city can reply to you": fill in one of the two.
+- "Enter an email address or a phone number, so that the city can reply to you": fill in one of the two.
 - One date "cannot be before" another: correct either date.
 - "Too many requests": many responses came from your internet connection. Try again in an hour.
+- The page says that the form is closed, and until when it took answers: contact City Hall.
 - "Form or poll not found or closed": it is no longer accepting answers.
 
 ## Related

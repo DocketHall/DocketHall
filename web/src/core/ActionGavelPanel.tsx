@@ -18,22 +18,26 @@
 /* What is inside the header gavel's popover: its buttons, category chips and pending items. */
 
 import React from 'react';
+import Tag from './Tag.jsx';
 import type { ActionItem } from './componentTypes.js';
 import { readableDates } from './api.js';
-import { CATEGORY_LABELS, formatRelativeTime } from './actionItemsUtils.js';
+import { isUrgent } from './actionItems.js';
+import { formatRelativeTime } from './actionItemsUtils.js';
+import FilterChips from './FilterChips.jsx';
+import type { FilterChoice } from './filterChoices.js';
 import BusyButton from './BusyButton.jsx';
 
 interface ActionGavelItemProps {
   item: ActionItem;
   busyKey: string;
   onOpenRoute: (route: string) => void;
-  onResolve: (key: string, title: string, button: HTMLButtonElement) => void;
+  onResolve: (item: ActionItem, button: HTMLButtonElement) => void;
 }
 
 interface ActionGavelPanelProps {
   items: ActionItem[];
   visibleItems: ActionItem[];
-  categories: string[];
+  categories: FilterChoice<ActionItem>[];
   filter: string;
   onFilter: (category: string) => void;
   loading: boolean;
@@ -50,16 +54,7 @@ function ActionGavelItem({ item: it, busyKey, onOpenRoute, onResolve }: ActionGa
       className="surface box-pad anchor"
     >
       <div className="between label-line">
-        <span
-          className="badge"
-          style={
-            it.severity === 'urgent'
-              ? { background: 'var(--cd-red-100)', color: 'var(--cd-red-800)' }
-              : { background: 'var(--cd-blue-50)', color: 'var(--cd-blue-700)' }
-          }
-        >
-          {it.badge}
-        </span>
+        <Tag tone={isUrgent(it) ? 'danger' : 'info'}>{it.badge}</Tag>
         {it.created_at && (
           <span className="muted small-text">
             {formatRelativeTime(it.created_at)}
@@ -96,7 +91,7 @@ function ActionGavelItem({ item: it, busyKey, onOpenRoute, onResolve }: ActionGa
           busy={busyKey === it.key}
           onClick={(e) => {
             e.stopPropagation();
-            onResolve(it.key, it.title, e.currentTarget);
+            onResolve(it, e.currentTarget);
           }}
         >
           {busyKey === it.key ? 'Resolving…' : '✓ Resolve'}
@@ -147,24 +142,8 @@ export default function ActionGavelPanel({
         </div>
       </div>
 
-      {categories.length > 1 && (
-        <div
-          className="cluster gap-below-sm"
-        >
-          <button type="button" className={`category-chip${filter === 'all' ? ' active' : ''}`} aria-pressed={filter === 'all'} onClick={() => onFilter('all')}>
-            All ({items.length})
-          </button>
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              className={`category-chip${filter === cat ? ' active' : ''}`} aria-pressed={filter === cat}
-              onClick={() => onFilter(cat)}
-            >
-              {(CATEGORY_LABELS as Record<string, string>)[cat] || cat}
-            </button>
-          ))}
-        </div>
+      {categories.length > 2 && (
+        <FilterChips label="Category" className="cluster gap-below-sm" choices={categories} rows={items} value={filter} onChange={onFilter} />
       )}
 
       <div className="stack-md">

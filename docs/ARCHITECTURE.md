@@ -167,7 +167,7 @@ Each module or package directly under `api/app/` is in one layer, and may import
 
 Only some features have a separate service or query layer (files named `queries.py`, `*_queries.py` or `services.py`; `writes.py` builds their one-row statements). Most route files check the request, apply the rules and run SQL in the same function. In new and refactored code, keep routes (request and permission), rules and SQL apart, as `modules/spots/` does; see Phase 4 of the [engineering checklist](ENGINEERING_CHECKLIST.md).
 
-What the AI assistant can do is listed by each module in its `tools.py`, or in `ai_assistant/shared_tools.py` for what belongs to none. The work is beside it, in `handlers.py` if it is long. `tool_helpers.py` has what they share. The tool also says what is filled in, which record it changes and who will see the result, so the assistant itself knows nothing about any one tool. It can change data. Its actions call the functions the screens' routes call, and run no `INSERT`, `UPDATE` or `DELETE` of their own. New ones should do the same. A route cannot be imported by another feature: put its work in a function beside it, as `create_notice` does with `add_notice` in `modules/communications/notices/editing.py` (`tests/rules/test_import_boundaries.py` checks it).
+What the AI assistant can do is listed by each module in its `tools.py`, or in `ai_assistant/shared_tools.py` for what belongs to none. The work is beside it, in `handlers.py` if it is long. `tool_helpers.py` has what they share. The tool also says what is filled in, which record it changes and who will see the result, so the assistant itself knows nothing about any one tool. A tool that only reads has a `handler`. One that changes data has an `action`, made with `rest_action`, which calls the function the screen's route calls and runs no `INSERT`, `UPDATE` or `DELETE` of its own (`tests/rules/test_assistant_writes.py` checks it). A route cannot be imported by another feature: put its work in a function beside it, as `create_notice` does with `add_notice` in `modules/communications/notices/editing.py` (`tests/rules/test_import_boundaries.py` checks it).
 
 ## Database changes
 
@@ -177,7 +177,7 @@ A module that is added to the app later gets its tables, and the rows it starts 
 
 A table cannot be made with a foreign key to another module's table, since either module may be missing. The module lists it in `table_links` instead, and it is added once both tables are there. The column is emptied when the other row is deleted.
 
-Add a new table or column to the backup tables too (`tests/rules/test_database.py` checks this). When an older backup is restored, a column it does not have takes its default. A migration that changes data can set `repeat_on_restore`, to run again on what was restored. If a column is renamed or converted, convert it when an older archive is restored.
+Add a new table or column to the backup tables too (`tests/rules/test_database.py` checks this). When an older backup is restored, a column it does not have takes its default. A migration that changes data can set `repeat_on_restore`, to run again on what was restored. If it also makes an index that older rows may break, it takes the index away first in `make_way`, as `OneOfEach` in `unique_names.py` does. If a column is renamed or converted, convert it when an older archive is restored.
 
 The database itself refuses unknown statuses and types, negative amounts and references to missing rows. A new status or type needs a migration that widens its rule before any code writes it.
 

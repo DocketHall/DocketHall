@@ -23,8 +23,11 @@ import unittest
 import pytest
 from security_guard import read_nginx_config
 
+from app.storage import file_types
+
 from tests.support.paths import REPO
 from tests.support.platform import operations
+from tests.support.uploads import ROUTES
 
 ROOT = REPO
 
@@ -58,13 +61,6 @@ class UploadLimitsTests(unittest.TestCase):
 MIB = 1024 * 1024
 # Bodies that are not files but can pass 1 MiB: a whole City Code, and a document rewritten as a web page.
 LARGE_JSON = ("/api/codification/import-tree", "/api/pdf/companions/records/1")
-# The largest file each of these takes; the other uploads take no more than 50 MB.
-LARGEST_FILE = {
-    "/api/backup/import": 512, "/api/branding/logo": 5, "/api/branding/hero": 10, "/api/payments/bills/import-csv": 5,
-    "/api/utilities/import-csv": 5, "/api/complaints/1/documents": 25, "/api/calendar/spots/public/orders/1/details": 8,
-    "/api/my-account/addresses/1/verification": 8,
-    "/api/complaints/work-orders/public/photo": 8,
-}
 
 
 def _location(conf: str, path: str) -> str:
@@ -80,18 +76,23 @@ def _size(text: str) -> int | None:
     return int(found[1]) * (MIB if found[2] == "m" else 1024) if found else None
 
 
-def _file_uploads(app) -> list[str]:
-    return [re.sub(r"\{[^}]+\}", "1", op.path) for op in operations(app, "POST", "PUT", "PATCH")
-            if "multipart/form-data" in op.spec.get("requestBody", {}).get("content", {})]
+def _file_uploads(app) -> dict[str, int]:
+    """The address of each, and the largest file that it takes."""
+    kinds = {f"{route}_api_": getattr(file_types, kind).max_bytes for route, kind in ROUTES.items()}
+    return {
+        re.sub(r"\{[^}]+\}", "1", op.path): next((size for name, size in kinds.items() if op.spec["operationId"].startswith(name)), 0)
+        for op in operations(app, "POST", "PUT", "PATCH")
+        if "multipart/form-data" in op.spec.get("requestBody", {}).get("content", {})
+    }
 
 
 def test_every_upload_passes_the_web_server_and_is_not_held_there(api_app):
     conf = read_nginx_config("web/nginx.conf")
     uploads = _file_uploads(api_app)
-    assert set(LARGEST_FILE) <= set(uploads)
-    for path in (*uploads, *LARGE_JSON):
+    assert sum(1 for size in uploads.values() if size) == len(ROUTES)
+    for path, size in {**uploads, **dict.fromkeys(LARGE_JSON, 50 * MIB)}.items():
         location = _location(conf, path)
-        assert (_size(location) or 0) > LARGEST_FILE.get(path, 50) * MIB, path
+        assert (_size(location) or 0) > size, path
         assert "proxy_request_buffering off;" in location, path
 
 

@@ -16,6 +16,7 @@
  */
 
 import { formatDateOnly } from '../../../core/api.js';
+import VisitBadge from '../VisitBadge.jsx';
 import FormError from '../../../core/FormError.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import SignaturePad from './SignaturePad.jsx';
@@ -23,9 +24,10 @@ import ChecklistItems from './ChecklistItems.jsx';
 import FieldPhotos from './FieldPhotos.jsx';
 import type { QueuedInspection } from './storage.js';
 import type { InspectorView } from './useInspectionActions.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 export default function InspectionDetail({ vm }: { vm: InspectorView }) {
-  const { setSelectedId, headingRef, activeIns, checklist, setChecklistStatus, busy, handlePhotoCapture, activePhotos, removePhoto, notes, setNotes, signedBy, setSignedBy, signatureData, setSignatureData, formError, result, setResult, saveOfflineDraft, submitInspection } = vm as InspectorView & { activeIns: QueuedInspection }; // the page draws this only with one open
+  const { setSelectedId, headingRef, activeIns, checklist, setChecklistStatus, busy, handlePhotoCapture, activePhotos, removePhoto, notes, setNotes, signedBy, setSignedBy, signatureData, setSignatureData, formError, result, setResult, keepOnDevice, submitInspection } = vm as InspectorView & { activeIns: QueuedInspection }; // the page draws this only with one open
   return (
     <div className="card single-column" data-no-unsaved>
       <div className="between wraps">
@@ -38,7 +40,7 @@ export default function InspectionDetail({ vm }: { vm: InspectorView }) {
             {activeIns.property_address} · Permit {activeIns.permit_number} · {formatDateOnly(activeIns.scheduled_date, 'Unscheduled')}
           </div>
         </div>
-        <span className="badge">{activeIns.result}</span>
+        <VisitBadge ins={activeIns} />
       </div>
 
           <ChecklistItems checklist={checklist} setChecklistStatus={setChecklistStatus} />
@@ -87,15 +89,13 @@ export default function InspectionDetail({ vm }: { vm: InspectorView }) {
             className="keep-size"
           >
             <option value="scheduled">Not finished yet</option>
-            <option value="passed">Passed</option>
-            <option value="partial">Partial Pass</option>
-            <option value="failed">Failed</option>
+            <WordOptions kind="inspection_result" only={['passed', 'partial', 'failed']} />
           </select>
         </div>
         <BusyButton type="button" className="btn primary" busy={busy} onClick={() => submitInspection()}>
           Submit Result
         </BusyButton>
-        <button type="button" className="btn" onClick={() => saveOfflineDraft(result)}>
+        <button type="button" className="btn" onClick={() => keepOnDevice(false)}>
           Save Offline Draft
         </button>
       </div>

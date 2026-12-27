@@ -18,11 +18,31 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Any, Literal, TypedDict
 
-from .rows import Cursor
+from .rows import Cursor, Row
+
+# Something is urgent or it is not: every screen asks only that. A deadline alert (sla.py) has its own words.
+Severity = Literal["urgent", "standard"]
+
+# How many of one kind are read. Past it, the count is said to be "at least".
+MOST_OF_A_KIND = 500  # harmless: any large number will do, and the tests set a small one
 
 
-@dataclass(frozen=True)
+class ActionItem(TypedDict):
+    """One thing that waits for a person. ``key`` names it for good, so that a resolved item stays away."""
+
+    key: str
+    category: str
+    badge: str
+    severity: Severity
+    title: str
+    detail: str
+    route: str
+    created_at: str
+
+
+@dataclass
 class Bell:
     """Who is looking at the bell, for ``BellItems`` (module_parts.py)."""
 
@@ -32,6 +52,19 @@ class Bell:
     is_resident: bool
     # Given an event and a permission: whether this person has it and the city's alert settings show them the event.
     shows: Callable[[str, str], bool]
+    # Whether there is more waiting than was read.
+    cut_short: bool = False
+
+    def rows_waiting(self, query: str, params: tuple[Any, ...] = ()) -> list[Row]:
+        """The rows of a query for one kind of item, which sets no limit of its own."""
+        self.cur.execute(f"{query} LIMIT %s", (*params, MOST_OF_A_KIND + 1))
+        return self.no_more_than_most(self.cur.fetchall())
+
+    def no_more_than_most(self, rows: list[Row]) -> list[Row]:
+        """These rows without what goes past the most of a kind, noting that there was more."""
+        if len(rows) > MOST_OF_A_KIND:
+            self.cut_short = True
+        return rows[:MOST_OF_A_KIND]
 
     @property
     def uid(self) -> int:

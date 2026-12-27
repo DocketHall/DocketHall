@@ -39,7 +39,7 @@ Detects recurring vulnerability classes audited across security hardening rounds
  18. Unbounded `str` query parameters on `/public` route handlers missing `Query(..., max_length=...)`.
  19. Production & demo Nginx parity for `heavy_pdf` agenda PDFs and SSE `/api/ai/public/command/stream`.
  20. Raw `.put_object(` calls in transactional upload handlers instead of `staged_object(...)`.
- 21. Legacy `_EMAIL_RE` regexes in `api/app/` (must use canonical `EmailStr` / `validate_optional_email`).
+ 21. Legacy `_EMAIL_RE` regexes in `api/app/` (must use `Email` in bounded_types.py / `validate_optional_email`).
  22. `Depends(require_not_demo_mode)` dependency usage (must call `require_not_demo_mode()` or use middleware).
  23. Structural Demo-Mode invariants in `main.py`.
  24. Public AI command audit-log suppression (`if not public_mode: record_audit(...)`).
@@ -70,7 +70,9 @@ BOUNDED_TYPE_NAMES = {
     "NameStr",
     "TitleStr",
     "UrlStr",
-    "EmailStr",
+    "Email",
+    "Phone",
+    "ListedPhone",
     "TextStr",
     "LongTextStr",
     "BoundedStrList",
@@ -114,6 +116,10 @@ BACKUP_NO_DEMO_ROUTES = {
 }
 
 
+# RequiredText says that something must be there, not how long it may be.
+_UNLIMITED_TEXT = {"str", "RequiredText"}
+
+
 def _rel(path: Path) -> str:
     return path.relative_to(API_APP).as_posix()
 
@@ -125,14 +131,14 @@ def _is_str_annotation(ann: ast.AST | None) -> bool:
     if isinstance(ann, ast.Name):
         if ann.id in BOUNDED_TYPE_NAMES:
             return False
-        return ann.id == "str"
+        return ann.id in _UNLIMITED_TEXT
     if isinstance(ann, ast.BinOp) and isinstance(ann.op, ast.BitOr):
         sides = [ann.left, ann.right]
-        has_str = any(isinstance(s, ast.Name) and s.id == "str" for s in sides)
+        has_str = any(isinstance(s, ast.Name) and s.id in _UNLIMITED_TEXT for s in sides)
         has_none = any(isinstance(s, ast.Constant) and s.value is None for s in sides)
         return has_str and has_none
     if isinstance(ann, ast.Subscript) and isinstance(ann.value, ast.Name) and ann.value.id == "Optional":
-        return isinstance(ann.slice, ast.Name) and ann.slice.id == "str"
+        return isinstance(ann.slice, ast.Name) and ann.slice.id in _UNLIMITED_TEXT
     return False
 
 
@@ -250,7 +256,7 @@ class Source(NamedTuple):
     tree: ast.Module
 
 
-def _functions(tree: ast.AST) -> Iterator[ast.FunctionDef | ast.AsyncFunctionDef]:
+def functions(tree: ast.AST) -> Iterator[ast.FunctionDef | ast.AsyncFunctionDef]:
     return (n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)))
 
 
@@ -267,7 +273,7 @@ def check_backup_route_guards(source: Source) -> list[str]:
     findings: list[str] = []
     infra_funcs = BACKUP_INFRA_ROUTES.get(source.rel, set())
     no_demo_funcs = BACKUP_NO_DEMO_ROUTES.get(source.rel, set())
-    for node in _functions(source.tree):
+    for node in functions(source.tree):
         if node.name in infra_funcs and "Depends(require_infra_admin)" not in _segment(source, node):
             findings.append(f"{source.rel}:{node.lineno}: {node.name} must require Depends(require_infra_admin)")
         if node.name in no_demo_funcs and "require_not_demo_mode(" not in _segment(source, node):
@@ -278,7 +284,7 @@ def check_backup_route_guards(source: Source) -> list[str]:
 # 3. Weak URL validators
 def check_weak_url_validators(source: Source) -> list[str]:
     findings: list[str] = []
-    for node in _functions(source.tree):
+    for node in functions(source.tree):
         name = node.name.lower()
         if "url" not in name or not any(tok in name for tok in ("clean", "valid", "check", "safe")):
             continue
@@ -387,7 +393,7 @@ def check_email_list_splitting(source: Source) -> list[str]:
     return findings
 
 
-def _model_fields(source: Source) -> Iterator[tuple[str, int, ast.AnnAssign]]:
+def model_fields(source: Source) -> Iterator[tuple[str, int, ast.AnnAssign]]:
     """(class.field, line, statement) for each field of a BaseModel, or of a subclass in the same file."""
     pydantic_classes: set[str] = {"BaseModel"}
     changed = True
@@ -414,7 +420,7 @@ def _model_fields(source: Source) -> Iterator[tuple[str, int, ast.AnnAssign]]:
 def check_model_str_fields(source: Source) -> list[str]:
     return [
         f"{source.rel}:{line}: {field} is an unbounded str field; add Field(..., max_length=...)"
-        for field, line, stmt in _model_fields(source)
+        for field, line, stmt in model_fields(source)
         if _is_str_annotation(stmt.annotation) and not _has_field_max_length(stmt.value)
     ]
 
@@ -423,7 +429,7 @@ def check_model_str_fields(source: Source) -> list[str]:
 def check_model_str_lists(source: Source) -> list[str]:
     return [
         f"{source.rel}:{line}: {field} uses unbounded list[str]; use list[Annotated[str, Field(max_length=...)]]"
-        for field, line, stmt in _model_fields(source)
+        for field, line, stmt in model_fields(source)
         if _is_unbounded_list_str_annotation(stmt.annotation)
     ]
 
@@ -432,7 +438,7 @@ def check_model_str_lists(source: Source) -> list[str]:
 def check_model_collections(source: Source) -> list[str]:
     return [
         f"{source.rel}:{line}: {field} is an unbounded dict/list field; add Field(..., max_length=...)"
-        for field, line, stmt in _model_fields(source)
+        for field, line, stmt in model_fields(source)
         if _is_complex_collection_annotation(stmt.annotation)
         and not _is_unbounded_list_str_annotation(stmt.annotation)
         and not _has_field_max_length(stmt.value)
@@ -443,12 +449,12 @@ def check_model_collections(source: Source) -> list[str]:
 def check_model_floats(source: Source) -> list[str]:
     return [
         f"{source.rel}:{line}: {field} is a float field missing allow_inf_nan=False; add Field(..., allow_inf_nan=False)"
-        for field, line, stmt in _model_fields(source)
+        for field, line, stmt in model_fields(source)
         if _is_float_annotation(stmt.annotation) and not _has_field_allow_inf_nan_false(stmt.value)
     ]
 
 
-def _parameters(node: ast.FunctionDef | ast.AsyncFunctionDef) -> list[tuple[ast.arg, ast.AST | None]]:
+def parameters(node: ast.FunctionDef | ast.AsyncFunctionDef) -> list[tuple[ast.arg, ast.AST | None]]:
     """Positional and keyword-only parameters with their defaults (None when there is none)."""
     args = node.args.args
     defaults = node.args.defaults
@@ -475,8 +481,8 @@ def _annotated_form_is_unbounded(ann: ast.AST | None) -> bool:
 # 8. Unbounded Form(...) string parameters (positional, kwonly, Annotated)
 def check_form_strings(source: Source) -> list[str]:
     findings: list[str] = []
-    for node in _functions(source.tree):
-        for arg, default in _parameters(node):
+    for node in functions(source.tree):
+        for arg, default in parameters(node):
             if isinstance(default, ast.Call) and _call_name(default) == "Form":
                 if _is_str_annotation(arg.annotation) and not _has_field_max_length(default, "Form"):
                     findings.append(
@@ -519,12 +525,12 @@ def _public_paths(node: ast.FunctionDef | ast.AsyncFunctionDef, prefixes: dict[s
 def check_public_query_strings(source: Source) -> list[str]:
     findings: list[str] = []
     prefixes = _router_prefixes(source.tree)
-    for node in _functions(source.tree):
+    for node in functions(source.tree):
         public_paths = _public_paths(node, prefixes)
         if not public_paths:
             continue
         path_params = {name for p in public_paths for name in re.findall(r"\{([^}:]+)", p)}
-        for a, d in _parameters(node):
+        for a, d in parameters(node):
             if a.arg in path_params or not _is_str_annotation(a.annotation):
                 continue
             default = _call_name(d) if isinstance(d, ast.Call) else ""
@@ -648,7 +654,7 @@ def check_raw_put_object(source: Source) -> list[str]:
         return []
     return [
         f"{source.rel}:{sub.lineno}: raw .put_object() in {node.name}(); use staged_object() from app.storage"
-        for node in _functions(source.tree)
+        for node in functions(source.tree)
         if (source.rel, node.name) not in _PUT_OBJECT_ALLOWLIST
         for sub in _iter_same_scope_calls(node)
         if isinstance(sub.func, ast.Attribute) and sub.func.attr == "put_object"
@@ -659,7 +665,7 @@ def check_raw_put_object(source: Source) -> list[str]:
 def check_legacy_email_regex(source: Source) -> list[str]:
     if not re.search(r"(?<![A-Z0-9_])_EMAIL_RE\b", source.text):
         return []
-    return [f"{source.rel}: legacy _EMAIL_RE found; use canonical EmailStr / validate_optional_email from app.models"]
+    return [f"{source.rel}: legacy _EMAIL_RE found; use Email from app.bounded_types, or validate_optional_email"]
 
 
 # 22. Depends(require_not_demo_mode) leaks `action` query param into OpenAPI
@@ -718,7 +724,7 @@ def _returned_function(source: Source, route: ast.FunctionDef | ast.AsyncFunctio
 
 def check_audited_mutations(source: Source) -> list[str]:
     findings: list[str] = []
-    for node in _functions(source.tree):
+    for node in functions(source.tree):
         decs = [ast.unparse(d) for d in node.decorator_list]
         is_del = any(".delete(" in d for d in decs)
         is_post_patch = any(m in d for d in decs for m in (".post(", ".patch(", ".put("))
@@ -932,7 +938,7 @@ def _app_source(rel_path: str) -> str:
 
 
 def _find_function(src: str, fn_name: str) -> str | None:
-    node = next((n for n in _functions(ast.parse(src)) if n.name == fn_name), None)
+    node = next((n for n in functions(ast.parse(src)) if n.name == fn_name), None)
     return None if node is None else ast.get_source_segment(src, node) or ""
 
 
@@ -1014,7 +1020,7 @@ _ROW_LOCK_CHECKS = (
 
 # A lock taken by a helper protects nothing unless the change still calls it.
 _ROW_LOCK_CALLERS = (
-    ("users.py", "update_user", "_lock_account_to_change("),
+    ("users.py", "change_account", "_lock_account_to_change("),
 )
 
 
@@ -1072,7 +1078,7 @@ def check_missing_files() -> list[str]:
             path = API_APP / rel
             if not path.is_file():
                 continue
-            defined = {n.name for n in _functions(ast.parse(path.read_text(encoding="utf-8")))}
+            defined = {n.name for n in functions(ast.parse(path.read_text(encoding="utf-8")))}
             findings.extend(f"api/app/{rel}: missing guarded route {name}()" for name in sorted(names - defined))
     return findings
 

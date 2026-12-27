@@ -16,12 +16,12 @@
  */
 
 import React from 'react';
+import CsvLink from '../CsvLink.jsx';
 import type { Ledger, Reconciliation } from '../componentTypes.js';
 import DataTable from '../DataTable.jsx';
 import EmptyState from '../EmptyState.jsx';
-import { BILL_STATUS_LABELS } from '../billPayments.js';
-import { BILL_TYPE_LABELS } from './constants.js';
 import LoadError from '../LoadError.jsx';
+import WordOptions from '../WordOptions.jsx';
 
 export default function ReconciliationTab({ ledger, rec }: { ledger: Ledger; rec: Reconciliation }) {
   const allTypes = ledger.types.join(',');
@@ -42,7 +42,7 @@ export default function ReconciliationTab({ ledger, rec }: { ledger: Ledger; rec
             {hasTypeChoice && (
               <label className="cluster-center">Bill type <select value={recType} onChange={e => setRecType(e.target.value)}>
                 <option value={allTypes}>All Types</option>
-                {ledger.types.map((k) => <option key={k} value={k}>{(BILL_TYPE_LABELS as Record<string, string>)[k]}</option>)}
+                <WordOptions kind="bill_type" only={ledger.types} />
                 <option value="permit">Permit Fee</option>
                 <option value="reservation">Rental &amp; Program Fee</option>
                 <option value="spot">Spot Reservation</option>
@@ -51,17 +51,13 @@ export default function ReconciliationTab({ ledger, rec }: { ledger: Ledger; rec
             )}
             <label className="cluster-center">Payment status <select value={recStatus} onChange={e => setRecStatus(e.target.value)}>
               <option value="">All Statuses</option>
-              {Object.entries(BILL_STATUS_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              <WordOptions kind="bill_status" />
             </select></label>
             <label className="cluster-center">From date <input type="date" value={recFrom} onChange={e => setRecFrom(e.target.value)} /></label>
             <label className="cluster-center">To date <input type="date" value={recTo} onChange={e => setRecTo(e.target.value)} /></label>
-            <a
-              className="btn sm primary"
-              href={`/api/payments/reconciliation.csv?${recParams}`}
-              download="dockethall-gl-reconciliation.csv"
-            >
+            <CsvLink className="btn sm primary" href={`/api/payments/reconciliation.csv?${recParams}`}>
               Export Reconciliation CSV
-            </a>
+            </CsvLink>
           </div>
         </div>
       <ReconciliationSummary rec={rec} />

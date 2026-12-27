@@ -17,26 +17,26 @@
 """Staff who are chosen for a notice do not get it about something they did themselves. The others still do."""
 
 import json
+from datetime import timedelta
 
 import pytest
 
+from tests.support.assistant import done
 from tests.support.agendas import COMING, finalize, make_agenda
 from tests.support.mail import collect, to
+from tests.support.pdf_files import small_pdf
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.permits import sign_up
+from tests.support.questions import agree
 
 EVENTS = ("agendas_public_comment", "agendas_council_submission", "agendas_finalized", "notices_published", "blog_published",
-          "blog_comment_pending", "complaints_submitted", "complaints_escalated", "permits_submitted")
+          "blog_comment_pending", "complaints_submitted", "complaints_escalated", "permits_submitted", "permits_documents",
+          "permits_activity", "complaints_work_order", "records_foia", "calendar_reservation_requested", "calendar_program_registration")
 
 
 @pytest.fixture()
 def pair(api_app, monkeypatch):
     """Two administrators who are both chosen for every notice, and the mail that is sent."""
-    from app.modules.agendas import comments
-    from app.modules.communications.blog import public
-
-    monkeypatch.setattr(comments, "_COMMENT_NOTIFY_LAST", {})
-    monkeypatch.setattr(public, "_BLOG_COMMENT_NOTIFY_LAST", {})
     acting, other = (sign_up(api_app, "admin") for _ in range(2))
     rule = {"user_ids": [acting.user["id"], other.user["id"]]}
     sql("INSERT INTO core_integrations (provider, enabled, config) VALUES ('email_routing', TRUE, %s::jsonb) "
@@ -62,13 +62,13 @@ def finalize_an_agenda(client, admin, resident):
 
 
 def publish_a_notice(client, admin, resident):
-    ok(client.post("/api/notices", json={"title": "Paving", "category": "news"}), 201)
+    ok(agree(client, "POST", "/api/notices", json={"title": "Paving", "category": "news"}), 201)
     return "Paving"
 
 
 def publish_a_draft_notice(client, admin, resident):
     draft = ok(admin.post("/api/notices", json={"title": "Mowing", "category": "news", "is_published": False}), 201)["id"]
-    ok(client.patch(f"/api/notices/{draft}", json={"is_published": True}))
+    ok(agree(client, "PATCH", f"/api/notices/{draft}", json={"is_published": True}))
     return "Mowing"
 
 
@@ -77,18 +77,18 @@ def _category(admin, policy="open"):
 
 
 def publish_a_post(client, admin, resident):
-    ok(client.post("/api/blog/posts", json={"category_id": _category(admin), "title": "Parks", "body": "Text", "is_published": True}), 201)
+    ok(agree(client, "POST", "/api/blog/posts", json={"category_id": _category(admin), "title": "Parks", "body": "Text", "is_published": True}), 201)
     return "New Blog Post"
 
 
 def publish_a_draft_post(client, admin, resident):
     draft = ok(admin.post("/api/blog/posts", json={"category_id": _category(admin), "title": "Trails", "body": "Text", "is_published": False}), 201)
-    ok(client.patch(f"/api/blog/posts/{draft['id']}", json={"is_published": True}))
+    ok(agree(client, "PATCH", f"/api/blog/posts/{draft['id']}", json={"is_published": True}))
     return "New Blog Post"
 
 
 def comment_on_a_post(client, admin, resident):
-    post = ok(admin.post("/api/blog/posts", json={
+    post = ok(agree(admin, "POST", "/api/blog/posts", json={
         "category_id": _category(admin, "moderated"), "title": "Parks", "body": "Text", "is_published": True}), 201)["id"]
     ok(client.post(f"/api/blog/public/posts/{post}/comments", json={"author_name": "Sam", "body": "Good news"}), 201)
     return "Awaiting Moderation"
@@ -106,7 +106,7 @@ def issue_a_notice_of_violation(client, admin, resident):
 
     case = ok(admin.post("/api/complaints", json={
         "subject_property_address": "12 Elm St", "ordinance_section": "Sec. 4-2", "conduct_description": "Debris"}))["id"]
-    ok(client.post(f"/api/complaints/{case}/nov", json={
+    ok(agree(client, "POST", f"/api/complaints/{case}/nov", json={
         "issuing_official": "Code Officer", "required_action": "Remove it", "observed_violation": "Boards", "violation_datetime": "2026-01-05",
         "compliance_deadline": (city_today() + timedelta(days=14)).isoformat()}))
     return "Notice of Violation Issued"
@@ -130,14 +130,59 @@ def change_a_registration(client, admin, resident):
 def renew_a_permit(client, admin, resident):
     permit = make_permit(admin, resident)["id"]
     sql("UPDATE permits SET status = 'approved' WHERE id = %s", permit)
-    ok(client.post(f"/api/permits/{permit}/renew"), 201)
+    ok(agree(client, "POST", f"/api/permits/{permit}/renew"), 201)
     return "Renewal Application"
+
+
+def upload_an_insurance_certificate(client, admin, resident):
+    _register(client)
+    ok(agree(client, "POST", "/api/permits/contractors/mine/coi", files={"file": ("coi.pdf", small_pdf(), "application/pdf")}), 201)
+    return "Contractor COI Uploaded"
+
+
+def report_a_pothole(client, admin, resident):
+    ok(client.post("/api/complaints/work-orders/public", json={"category": "Pothole", "description": "Please fix it"}), 201)
+    return "New 311 Request"
+
+
+def ask_for_records(client, admin, resident):
+    ok(client.post("/api/records/requests/public", json={
+        "subject": "Budget", "requester_name": "Sam", "requester_email": "sam@example.com"}), 201)
+    return "New FOIA Request"
+
+
+def ask_for_a_hall(client, admin, resident):
+    from app.civic_time import city_today
+
+    hall = sql("INSERT INTO reservable_facilities (name) VALUES (%s) RETURNING id", f"Hall {uid()}")[0]
+    ok(client.post("/api/calendar/reservations/public", json={
+        "facility_id": hall, "event_date": (city_today() + timedelta(days=30)).isoformat(), "requester_name": "Sam", "requester_phone": "555-0100", "event_title": "Party",
+        "accepted_terms": True}), 201)
+    return "New Facility Reservation Request"
+
+
+def enter_a_reservation_through_the_assistant(client, admin, resident):
+    from app.civic_time import city_today
+
+    hall = f"Hall {uid()}"
+    sql("INSERT INTO reservable_facilities (name) VALUES (%s)", hall)
+    done("create_facility_reservation", {**client.user, "role": "admin", "permissions": ["*"]}, facility_name=hall, requester_name="Sam",
+        requester_phone="555-0100", event_date=(city_today() + timedelta(days=30)).isoformat())
+    ok(client.get("/api/me"))  # queued mail goes out after a request
+    return "New Facility Reservation Request"
+
+
+def register_a_child(client, admin, resident):
+    program = ok(admin.post("/api/calendar/programs", json={"title": f"Camp {uid()}", "start_date": "2099-06-01", "capacity": 5}), 201)["id"]
+    ok(client.post(f"/api/calendar/programs/{program}/register", json={"participant_name": "Kid", "contact_phone": "555-0100"}), 201)
+    return "New Program Registration"
 
 
 @pytest.mark.parametrize("act", [
     comment_on_an_agenda, propose_an_item, finalize_an_agenda, publish_a_notice, publish_a_draft_notice, publish_a_post,
     publish_a_draft_post, comment_on_a_post, file_a_complaint, issue_a_notice_of_violation, register_as_a_contractor,
-    change_a_registration, renew_a_permit])
+    change_a_registration, renew_a_permit, upload_an_insurance_certificate, report_a_pothole, ask_for_records, ask_for_a_hall,
+    enter_a_reservation_through_the_assistant, register_a_child])
 def test_only_the_others_are_told(pair, admin_client, applicant_client, act):
     acting, other, sent = pair
     subject = act(acting, admin_client, applicant_client)
@@ -150,7 +195,7 @@ def test_only_the_others_are_told(pair, admin_client, applicant_client, act):
 
 def test_a_visitor_comment_is_told_to_everyone_chosen(pair, admin_client, anon_client):
     acting, other, sent = pair
-    post = ok(admin_client.post("/api/blog/posts", json={
+    post = ok(agree(admin_client, "POST", "/api/blog/posts", json={
         "category_id": _category(admin_client, "moderated"), "title": "Parks", "body": "Text", "is_published": True}), 201)["id"]
     ok(anon_client.post(f"/api/blog/public/posts/{post}/comments", json={"author_name": "Sam", "body": "Good news"}), 201)
     assert [sum("Awaiting Moderation" in m["subject"] for m in to(sent, p.user["email"])) for p in (acting, other)] == [1, 1]
@@ -168,3 +213,41 @@ def test_a_file_added_to_an_accepted_proposal_is_not_told_to_the_member_who_adde
     ok(member.post(f"{url}/{proposal}/documents", files={"file": ("map.txt", b"Map")}), 201)
     assert to(sent, member.user["email"]) == []
     assert [m["subject"] for m in to(sent, other.user["email"])] == ["[DocketHall] File Waiting for Approval: Crosswalk"]
+
+
+def add_a_step(admin, permit, person):
+    ok(admin.post(f"/api/permits/{permit['id']}/workflow", json={
+        "step_name": "Plan check", "status": "in_progress", "assigned_to": person.user["username"]}), 201)
+    return "Review Requested"
+
+
+def start_a_step(admin, permit, person):
+    step = sql("INSERT INTO permit_workflow_steps (permit_id, step_name, assigned_to, status) VALUES (%s, 'Plan check', %s, 'pending') RETURNING id",
+               permit["id"], person.user["username"])[0]
+    ok(admin.patch(f"/api/permits/{permit['id']}/workflow/{step}", json={"status": "in_progress"}))
+    return "Review Requested"
+
+
+def upload_an_as_built_drawing(admin, permit, person):
+    sql("UPDATE permit_types SET requires_as_built = TRUE, as_built_approver_role = 'city_engineer' WHERE id = %s", permit["permit_type_id"])
+    sql("UPDATE permits SET status = 'issued', as_built_status = 'pending_submission' WHERE id = %s", permit["id"])
+    sql("UPDATE users SET title = 'City Engineer' WHERE id = %s", person.user["id"])
+    ok(admin.post(f"/api/permits/{permit['id']}/documents", data={"doc_category": "As-Built"},
+                  files={"file": ("plan.pdf", small_pdf(), "application/pdf")}), 201)
+    return "As-Built Drawing Submitted"
+
+
+@pytest.mark.parametrize("watches", [False, True])
+@pytest.mark.parametrize("act", [add_a_step, start_a_step, upload_an_as_built_drawing])
+def test_one_person_gets_one_message_about_one_event(pair, admin_client, applicant_client, act, watches):
+    """Whoever is asked to look at something was also told, as one of the group or a watcher, that it had changed."""
+    acting, other, sent = pair
+    permit = make_permit(admin_client, applicant_client)
+    if watches:
+        sql("DELETE FROM core_integrations WHERE provider = 'email_routing'")
+        ok(admin_client.put(f"/api/permits/{permit['id']}/watchers", json={"user_ids": [other.user["id"]]}))
+    sent.clear()
+    subject = act(acting, permit, other)
+    (message,) = to(sent, other.user["email"])
+    assert subject in message["subject"]
+    assert to(sent, acting.user["email"]) == []

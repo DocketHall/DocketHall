@@ -20,9 +20,11 @@ import re
 from fastapi import HTTPException
 from typing import Any
 
-from ...money import exact, parse_fee_cents, round_dollars
-from .schema import DEFAULT_VALUATION_BRACKETS, FINISHED_PERMIT_STATUSES, UNCOLLECTED_PERMIT_STATUSES
-from ...rows import Conn
+from ...money import exact, format_cents, money_text, parse_plain_cents, require_plain_amount, round_dollars
+from .activity import log_activity
+from .schema import DEFAULT_VALUATION_BRACKETS, FINISHED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
+from ...rows import Conn, Row
+from ...words import in_sentence, words_for
 
 def normalize_valuation_brackets(raw: Any) -> list[dict]:
     """Normalize and sort configurable valuation fee brackets, falling back to defaults when empty."""
@@ -119,16 +121,6 @@ def remove_quoted_fee_entry(conn: Conn, permit_id: int) -> None:
     )
 
 
-def has_payable_fee(permit: dict) -> bool:
-    """Return True when the permit is unpaid and has a positive dollar balance."""
-    if (permit.get("payment_status") or "unpaid") != "unpaid":
-        return False
-    summary = permit.get("fee_summary") or {}
-    if summary.get("fees_assessed_cents"):
-        return int(summary.get("balance_due_cents") or 0) > 0
-    return parse_fee_cents(permit.get("fee_amount") or "") > 0
-
-
 def _sum_ledger(entries) -> Counter[str]:
     """Cents by entry type. A waived fee line also counts as a waiver."""
     totals: Counter[str] = Counter()
@@ -145,6 +137,11 @@ def owed_on_fee_line(entries, line, balance_cents: int) -> int:
     """Cents still owed on one fee line: what was not paid toward it, and never more than the permit's balance."""
     paid = sum(int(e["amount_cents"] or 0) for e in entries if e["paid_fee_id"] == line["id"])
     return max(0, min(balance_cents, int(line["amount_cents"]) - paid))
+
+
+def set_status_without_ledger(conn: Conn, permit_id: int, status: str) -> None:
+    """Write the payment status of a permit that has no fee lines. With any, `sync_permit_fee_totals` reads it from them."""
+    conn.execute("UPDATE permits SET payment_status = %s, updated_at = now() WHERE id = %s", (status, permit_id))
 
 
 def reopen_paid_fees(conn: Conn, permit_id: int) -> None:
@@ -167,10 +164,11 @@ def compute_permit_ledger_cents(entries) -> dict[str, int]:
     only what payment entries record.
     """
     totals = _sum_ledger(entries)
-    waivers, refunds = totals["waiver"], totals["refund"]
+    refunds = totals["refund"]
     escrow_dep, escrow_ref = totals["escrow_deposit"], totals["escrow_refund"]
 
     fees_assessed = max(0, totals["fee"] + totals["adjustment"])
+    waivers = min(totals["waiver"], fees_assessed)  # a fee lowered since cannot have more than all of it waived
     net_payments = max(0, totals["payment"] - refunds)
     balance_due = max(0, fees_assessed - waivers - net_payments)
     return {
@@ -179,7 +177,7 @@ def compute_permit_ledger_cents(entries) -> dict[str, int]:
         "payments_cents": net_payments,
         "refunds_cents": refunds,
         "balance_due_cents": balance_due,
-        "overpaid_cents": max(0, net_payments - max(0, fees_assessed - waivers)),
+        "overpaid_cents": max(0, net_payments - (fees_assessed - waivers)),
         "escrow_deposited_cents": escrow_dep,
         "escrow_refunded_cents": escrow_ref,
         "escrow_held_cents": max(0, escrow_dep - escrow_ref),
@@ -187,33 +185,92 @@ def compute_permit_ledger_cents(entries) -> dict[str, int]:
 
 
 def asked_for(summary: dict[str, int], status: str) -> dict[str, int]:
-    """The totals of a permit with this status. What a denied or revoked permit left unpaid is not collected, so not due."""
-    dropped = summary["balance_due_cents"] if status in UNCOLLECTED_PERMIT_STATUSES else 0
+    """The totals of a permit with this status. What is left on a draft or on a denied or revoked permit is not asked for."""
+    dropped = summary["balance_due_cents"] if status in UNPAYABLE_PERMIT_STATUSES else 0
     return {**summary, "balance_due_cents": summary["balance_due_cents"] - dropped, "not_collected_cents": dropped}
 
 
-def with_quoted_fee(entries: list[dict], fee_amount: str, payment_status: str) -> list[dict]:
+def with_quoted_fee(entries: list, fee_amount: str, payment_status: str) -> list:
     """Add the fee held only in `permits.fee_amount` when the ledger has no fee entry yet."""
-    if any((e.get("entry_type") or "") == "fee" for e in entries):
+    if any(e["entry_type"] == "fee" for e in entries):
         return entries
-    cents = parse_fee_cents(fee_amount or "")
+    cents = quoted_fee_cents(fee_amount)
     if cents <= 0:
         return entries
     status = "waived" if payment_status == "waived" else "unpaid"
     return [*entries, {"entry_type": "fee", "amount_cents": cents, "status": status}]
 
 
-_PLAIN_FEE_RE = re.compile(r"\s*\$?\s*\d[\d,]*(\.\d{1,2})?\s*(/\s*(yr|year)|per year|annually)?\s*", re.IGNORECASE)
+def permit_fee_totals(permit: Row | dict, entries: list) -> dict[str, int]:
+    """What a permit charges, received and still asks for. Every screen, report and email uses this.
+
+    `permit` has its status, fee_amount and payment_status, and `entries` its ledger. A draft is not charged anything yet.
+    So whoever has a balance here can pay it: a permit that takes no payment has none.
+    """
+    is_draft = permit["status"] == "draft"
+    charged = entries if is_draft else with_quoted_fee(entries, permit["fee_amount"], permit["payment_status"])
+    return asked_for(compute_permit_ledger_cents(charged), permit["status"])
+
+
+def payment_text(permit: Row | dict, summary: dict[str, int], fee_on_bill: dict | None = None) -> str:
+    """Whether the permit is paid, in the words of every page and paper. `payment_status` stays "unpaid" until nothing is owed.
+
+    A renewal that is charged on a bill of its own (`renewal_bills.py`) is as that bill says, unless it has fees itself.
+    """
+    if fee_on_bill and not summary["fees_assessed_cents"]:
+        return f"{words_for('bill_status', fee_on_bill['payment_status'])}, on a bill"
+    if permit["payment_status"] == "refunded":
+        return "Refunded"
+    received = summary["payments_cents"] + summary["escrow_deposited_cents"] > 0
+    if summary["balance_due_cents"] + summary["escrow_due_cents"] > 0:
+        return words_for("bill_status", "partial" if received else "unpaid")
+    if permit["status"] == "draft" and not received:
+        return "Nothing is due before you apply"
+    if summary["not_collected_cents"]:
+        return f"{words_for('bill_status', 'partial')}, the rest is not collected" if received else "Not collected"
+    if received or permit["payment_status"] == "paid":
+        return "Paid"
+    if summary["waivers_cents"] or permit["payment_status"] == "waived":
+        return "Waived"
+    return "Nothing due" if permit["fee_amount"].strip() else "No fee recorded"
+
+
+def fee_totals_by_permit(conn: Conn, permits: list[Row]) -> dict[int, dict[str, int]]:
+    """`permit_fee_totals` of each of these permits, by ID."""
+    entries: dict[int, list] = {p["id"]: [] for p in permits}
+    for entry in conn.execute(
+        "SELECT permit_id, entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = ANY(%s)",
+        (list(entries),),
+    ).fetchall():
+        entries[entry["permit_id"]].append(entry)
+    return {p["id"]: permit_fee_totals(p, entries[p["id"]]) for p in permits}
+
+
+_PER_YEAR_RE = re.compile(r"\s*(/\s*(yr|year)|per year|annually)$", re.IGNORECASE)
 
 
 def quoted_fee_for_submission(listed_fee: str) -> str:
-    """The listed fee when it is one plain amount, or "" when staff must work the fee out.
+    """The listed fee, or "" when staff must work the fee out."""
+    return "" if _listed_cents(listed_fee) is None else (listed_fee or "").strip()
 
-    Listings such as "$150 + $100/hr" or "Valuation-based: $29.50 to $5,608.75" describe a fee; they are
-    not an amount an applicant can be asked to pay.
-    """
-    text = (listed_fee or "").strip()
-    return text if _PLAIN_FEE_RE.fullmatch(text) else ""
+
+def require_listed_fee(text: str, field: str) -> None:
+    """Refuse a fee for a permit item that is not one amount, once or each year. The item's fee note takes words."""
+    require_plain_amount(_PER_YEAR_RE.sub("", text.strip()), field)
+
+
+def listed_fee_words(fee: str, note: str) -> str:
+    """What the public reads about the price of a permit item."""
+    return " · ".join(part for part in (money_text(fee), note.strip()) if part)
+
+
+def _listed_cents(text: str | None) -> int | None:
+    return parse_plain_cents(_PER_YEAR_RE.sub("", (text or "").strip()))
+
+
+def quoted_fee_cents(text: str | None) -> int:
+    """The cents of a fee quoted on a permit; 0 when the text describes a fee instead of naming one amount."""
+    return _listed_cents(text) or 0
 
 
 QUOTED_FEE_DESCRIPTION = "Assessed permit fee"
@@ -232,7 +289,7 @@ def ensure_quoted_fee_entry(conn: Conn, permit_id: int, recorded_by: str) -> boo
     ).fetchone()
     if not row or row["has_fee_entry"]:
         return False
-    cents = parse_fee_cents(row["fee_amount"] or "")
+    cents = quoted_fee_cents(row["fee_amount"])
     if cents <= 0:
         return False
     status = "waived" if row["payment_status"] == "waived" else "unpaid"
@@ -257,16 +314,16 @@ def override_assessed_fee(conn: Conn, permit_id: int, status: str, new_fee: str,
     ).fetchall()
     if not any(r["entry_type"] == "fee" for r in rows):
         return False
-    target = parse_fee_cents(new_fee)
+    target = quoted_fee_cents(new_fee)
     assessed = compute_permit_ledger_cents(rows)["fees_assessed_cents"]
     if target == assessed:
         return True
     if (status or "").strip().lower() in FINISHED_PERMIT_STATUSES:
-        raise HTTPException(status_code=409, detail=f"Cannot change the fee on a {status} permit")
+        raise HTTPException(status_code=409, detail=f"Cannot change the fee on a {in_sentence('permit_status', status)} permit")
     # The state surcharge and plan check fees are reported separately, so the city's share cannot go below zero.
     fixed = sum(int(r["amount_cents"] or 0) for r in rows if r["entry_type"] == "fee" and r["category"] in ("state_surcharge", "plan_check"))
     if target <= 0 or target < fixed:
-        least = f" of at least ${fixed / 100:,.2f}" if fixed else ""
+        least = f" of at least {format_cents(fixed)}" if fixed else ""
         raise HTTPException(
             status_code=400,
             detail=f"Enter a fee amount{least}. To charge nothing, waive the fees under Fees & Escrow.",
@@ -274,7 +331,7 @@ def override_assessed_fee(conn: Conn, permit_id: int, status: str, new_fee: str,
     conn.execute(
         "INSERT INTO permit_fee_entries (permit_id, entry_type, category, description, amount_cents, recorded_by) "
         "VALUES (%s, 'adjustment', 'other', %s, %s, %s)",
-        (permit_id, f"Assessed fee changed from ${assessed / 100:,.2f} to ${target / 100:,.2f}", target - assessed, username),
+        (permit_id, f"Assessed fee changed from {format_cents(assessed)} to {format_cents(target)}", target - assessed, username),
     )
     sync_permit_fee_totals(conn, permit_id)
     return True
@@ -306,7 +363,7 @@ def sync_permit_fee_totals(conn: Conn, permit_id: int) -> None:
             )
         conn.execute(
             "UPDATE permits SET fee_amount = %s, payment_status = %s, updated_at = now() WHERE id = %s",
-            (f"${fees / 100:,.2f}", pay_status, permit_id),
+            (format_cents(fees), pay_status, permit_id),
         )
     else:
         conn.execute(
@@ -315,8 +372,8 @@ def sync_permit_fee_totals(conn: Conn, permit_id: int) -> None:
         )
 
 
-def remove_superseded_fees(conn: Conn, permit_id: int, username: str) -> None:
-    """Remove the fee lines a new calculation stands in for: the upfront base fee and earlier calculations.
+def remove_superseded_fees(conn: Conn, permit_id: int, username: str) -> list[Row]:
+    """Remove, and give back, the fee lines a new calculation stands in for: the upfront base fee and earlier calculations.
 
     Waived lines, the state surcharge, and fees staff entered by hand are kept. Money already received
     stays in the ledger as payments, so only the difference is billed.
@@ -329,10 +386,9 @@ def remove_superseded_fees(conn: Conn, permit_id: int, username: str) -> None:
         "RETURNING e.description, e.amount_cents",
         (permit_id, QUOTED_FEE_DESCRIPTION),
     ).fetchall()
-    if not removed:
-        return
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-        "VALUES (%s, 'Fees Replaced', %s, %s)",
-        (permit_id, username, "; ".join(f"{r['description']} (${r['amount_cents'] / 100:,.2f})" for r in removed)),
-    )
+    if removed:
+        log_activity(
+            conn, permit_id, "Fees Replaced", username,
+            "; ".join(f"{r['description']} ({format_cents(r['amount_cents'])})" for r in removed),
+        )
+    return removed

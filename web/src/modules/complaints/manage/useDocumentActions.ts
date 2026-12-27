@@ -17,13 +17,13 @@
 
 import { useState } from 'react';
 import { api } from '../../../core/api.js';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
-import { fileProblems, isCheckedFile } from '../../../core/fileProblems.js';
+import { nameFailed, sendEach } from '../../../core/sendEach.js';
+import { counted } from '../../../core/words.js';
 import type { useToast } from '../../../core/toast.jsx';
 import type { useCaseDrafts } from './useCaseDrafts.js';
 import type { useCaseSelection } from './useCaseSelection.js';
-import type { Complaint, ComplaintDocument, Thrown } from '../types.js';
+import type { Complaint, ComplaintDocument } from '../types.js';
 
 /** Upload, publish and delete attachments on the open case. */
 export function useDocumentActions({ selection, drafts, loadAll, showToast }: {
@@ -37,10 +37,11 @@ export function useDocumentActions({ selection, drafts, loadAll, showToast }: {
   const [uploading, setUploading] = useState(false);
 
   async function handleUploadDoc(fileList: FileList | null) {
-    if (!selected || uploading || !fileList || fileList.length === 0) return;
+    const files = Array.from(fileList || []); // the box is emptied while they are sent
+    if (!selected || uploading || !files.length) return;
     setUploading(true);
     try {
-      for (const f of Array.from(fileList)) {
+      const failed = await sendEach(files, async (f) => {
         const fd = new FormData();
         fd.append('file', f);
         fd.append('doc_category', docCategory);
@@ -50,11 +51,11 @@ export function useDocumentActions({ selection, drafts, loadAll, showToast }: {
           method: 'POST',
           body: fd,
         }));
-      }
-      showToast('Document uploaded', 'ok');
-      await loadAll();
-    } catch (err) {
-      showToast((err as Thrown).message || 'Failed to upload document', 'error');
+      });
+      const sent = files.length - failed.length;
+      if (sent) showToast(`${counted(sent, 'document')} uploaded`, 'ok');
+      if (failed.length) showToast(`Not uploaded: ${nameFailed(failed)}`, 'error');
+      if (sent) await loadAll();
     } finally {
       setUploading(false);
     }
@@ -62,16 +63,6 @@ export function useDocumentActions({ selection, drafts, loadAll, showToast }: {
 
   async function handleDocVisibility(d: ComplaintDocument, confidential: boolean) {
     const restore = holdFocus();
-    // Staff are warned about a file that is hard to read, and may still publish it.
-    const problems = !confidential && isCheckedFile(d.filename)
-      ? await fileProblems(`/api/complaints/documents/${d.id}/accessibility`, d.filename).catch(() => ['It could not be checked for accessibility.'])
-      : [];
-    const warning = problems.length ? ` Accessibility warning: ${problems.join(' ')}` : '';
-    if (!confidential && !(await confirmAction({
-      message: `Show ${d.filename} in the public Complaint Log Book? Anyone will be able to download it. Check first that it does not identify the complainant.${warning}`,
-      confirmLabel: 'Make Public',
-      danger: true,
-    }))) return;
     applyCase(await api<Complaint>(`/api/complaints/${selected!.id}/documents/${d.id}`, {
       method: 'PATCH',
       body: JSON.stringify({ is_confidential: confidential }),
@@ -83,7 +74,6 @@ export function useDocumentActions({ selection, drafts, loadAll, showToast }: {
 
   async function handleDeleteDoc(d: ComplaintDocument) {
     const restore = holdFocus();
-    if (!(await confirmAction({ message: `Delete ${d.filename}? The file cannot be recovered.`, confirmLabel: 'Delete', danger: true }))) return;
     applyCase(await api<Complaint>(`/api/complaints/${selected!.id}/documents/${d.id}`, { method: 'DELETE' }));
     showToast('Document deleted', 'ok');
     await loadAll();

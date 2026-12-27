@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '../../../test/fetch.js';
 import { ToastProvider } from '../../../core/toast.jsx';
@@ -53,19 +53,20 @@ describe('rosters and registration', () => {
     expect(await screen.findByText('Carries an inhaler')).toBeInTheDocument();
   });
 
-  it('changes a status only once it is agreed to, saying who gets the place', async () => {
+  it('opens the roster that the address names', async () => {
+    cleanup();
+    window.history.replaceState(null, '', '/app/calendar-manage/programs?edit=roster-1');
+    render(<ToastProvider><ProgramsManageTab /></ToastProvider>);
+    expect(await screen.findByText('Carries an inhaler')).toBeInTheDocument();
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('says what the server answered about a new status and who was emailed', async () => {
+    patchResult = { told: 'sam@example.com was emailed.', promoted_registration_number: 'REG-6' };
     fireEvent.click(await screen.findByRole('button', { name: /^Roster .*Program 1$/ }));
-    const status = await screen.findByLabelText('Status for First participant');
-    fireEvent.change(status, { target: { value: 'cancelled' } });
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent(/REG-5, Program 1\. .*next person on the waitlist/);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Go Back' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(status).toHaveValue('confirmed');
-    expect(patches()).toEqual([]);
-    fireEvent.change(status, { target: { value: 'cancelled' } });
-    fireEvent.click(await screen.findByRole('button', { name: 'Change Status' }));
-    await waitFor(() => expect(patches()).toEqual([{ status: 'cancelled' }]));
+    fireEvent.change(await screen.findByLabelText('Status for First participant'), { target: { value: 'cancelled' } });
+    expect(await screen.findByText('Registration updated. sam@example.com was emailed. REG-6 got the place from the waitlist.')).toBeInTheDocument();
+    expect(patches()).toEqual([{ status: 'cancelled' }]);
   });
 
   it('never shows one roster under another program', async () => {
@@ -79,7 +80,7 @@ describe('rosters and registration', () => {
 
   it('opens unlimited registration only when that is chosen', async () => {
     fireEvent.click(await findRowAction('Edit program Program 1'));
-    fireEvent.change(screen.getByLabelText('Capacity (required unless no limit)'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Capacity (required)'), { target: { value: '' } });
     fireEvent.submit(screen.getByRole('button', { name: 'Save Changes' }).closest('form'));
     expect(await screen.findByText(/Enter a capacity of at least 1/)).toBeInTheDocument();
     expect(patches()).toEqual([]);
@@ -88,25 +89,10 @@ describe('rosters and registration', () => {
     await waitFor(() => expect(patches()).toEqual([{ capacity: 0 }]));
   });
 
-  it('says who is told before a program with registrations is cancelled', async () => {
-    fireEvent.click(await findRowAction('Edit program Program 1'));
-    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'cancelled' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent('1 registration is on its roster.');
-    expect(dialog).toHaveTextContent('tell them yourself');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Go Back' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(patches()).toEqual([]);
-    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Cancel Program' }));
-    await waitFor(() => expect(patches()).toEqual([{ status: 'cancelled' }]));
-  });
-
   it('names the people confirmed from the waitlist when capacity goes up', async () => {
     patchResult = { promoted_registration_numbers: ['REG-8', 'REG-9'] };
     fireEvent.click(await findRowAction('Edit program Program 1'));
-    fireEvent.change(screen.getByLabelText('Capacity (required unless no limit)'), { target: { value: '12' } });
+    fireEvent.change(screen.getByLabelText('Capacity (required)'), { target: { value: '12' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
     expect(await screen.findByText(/REG-8, REG-9/)).toBeInTheDocument();
     expect(patches()).toEqual([{ capacity: 12 }]);

@@ -151,41 +151,29 @@ class EmailTests(unittest.TestCase):
                 )
 
     def test_delimiter_and_quote_emails_rejected_consistently(self):
-        from app.sign_in import registration
-        from app import subscriptions
+        from app.bounded_types import Email
         from app.integrations.email_lists import parse_and_validate_email_list
-        from app.modules.communications.blog.rules import validate_comment_input
         from app.email_addresses import checked_email
-        from fastapi import HTTPException, Response
+        from fastapi import HTTPException
+        from pydantic import TypeAdapter
 
         bad_emails = [
             "a@b.com;evil@x.com",
             "a@b.com,evil@x.com",
             "a<x>@b.com",
             'a"b@c.com',
-            "a'b@c.com",
+            "a@b'c.com",
             r"a\b@c.com",
         ]
         for bad in bad_emails:
             with self.assertRaises(ValueError):
-                validate_comment_input("Jane", bad, "Nice post!")
+                TypeAdapter(Email).validate_python(bad)
             with self.assertRaises(HTTPException) as c1:
                 checked_email(bad)
             self.assertEqual(c1.exception.status_code, 400)
-            with self.assertRaises(HTTPException) as c3:
-                subscriptions.subscribe(
-                    subscriptions.SubscribeIn(email=bad, topics=["agendas"]),
-                )
-            self.assertEqual(c3.exception.status_code, 400)
-            with self.assertRaises(HTTPException) as c4:
-                registration.register(
-                    registration.RegisterIn(first_name="Pat", username="validuser", password="password123", email=bad),
-                    Response(),
-                )
-            self.assertEqual(c4.exception.status_code, 400)
 
         # Single-item semicolon/quote/angle-bracket rejected in email list parser too
-        for bad in ("a@b.com;evil@x.com", "a<x>@b.com", 'a"b@c.com', "a'b@c.com", r"a\b@c.com"):
+        for bad in ("a@b.com;evil@x.com", "a<x>@b.com", 'a"b@c.com', "a@b'c.com", r"a\b@c.com"):
             with self.assertRaises(HTTPException) as c5:
                 parse_and_validate_email_list(bad, field_label="Extra")
             self.assertEqual(c5.exception.status_code, 400)

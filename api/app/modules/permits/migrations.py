@@ -16,9 +16,14 @@
 """Changes to the permit tables since they were first released."""
 from __future__ import annotations
 
+from psycopg import sql
+
+from ...stand_ins import SYSTEM
+from ...audit import record_audit
 from ...migrations import Migration
-from ...rows import Conn
-from .fees import compute_permit_ledger_cents, with_quoted_fee
+from ...rows import Conn, returned_row
+from ...unique_names import Name, OneOfEach
+from .fees import compute_permit_ledger_cents, quoted_fee_for_submission, with_quoted_fee
 
 
 def _paid_only_when_the_ledger_says_so(conn: Conn) -> None:
@@ -30,6 +35,49 @@ def _paid_only_when_the_ledger_says_so(conn: Conn) -> None:
         ledger = with_quoted_fee([dict(e) for e in entries], permit["fee_amount"], "paid")
         if compute_permit_ledger_cents(ledger)["balance_due_cents"] > 0:
             conn.execute("UPDATE permits SET payment_status = 'unpaid' WHERE id = %s", (permit["id"],))
+
+
+def _one_amount_for_each_item(conn: Conn) -> None:
+    """The fee of a permit item was any text. What is not one amount, such as "$150 + $100/hr", becomes its note."""
+    conn.execute("ALTER TABLE permit_uses ADD COLUMN IF NOT EXISTS fee_note TEXT NOT NULL DEFAULT ''")
+    for item in conn.execute("SELECT id, fee_amount FROM permit_uses WHERE fee_amount <> ''").fetchall():
+        if quoted_fee_for_submission(item["fee_amount"]):
+            continue
+        # "-50" and "1,23" say nothing that a note could keep.
+        words = item["fee_amount"].strip() if any(c.isalpha() for c in item["fee_amount"]) else ""
+        conn.execute("UPDATE permit_uses SET fee_amount = '', fee_note = %s WHERE id = %s", (words, item["id"]))
+
+
+_PARCEL_TEXTS = ("address", "building_name", "suite_name", "owner_name", "lot", "block", "section", "notes", "zoning_district")
+
+
+def _merge_parcels(conn: Conn) -> None:
+    """Join parcels whose IDs differ only in capitals: the oldest stays, and takes what it lacks from the others."""
+    for ids in conn.execute(
+        "SELECT array_agg(id ORDER BY id) AS ids FROM permit_parcels GROUP BY LOWER(parcel_id)"
+    ).fetchall():
+        kept, *others = ids["ids"]
+        for other in others:
+            conn.execute(
+                sql.SQL(
+                    "UPDATE permit_parcels k SET {}, latitude = COALESCE(k.latitude, o.latitude), longitude = COALESCE(k.longitude, o.longitude) "
+                    "FROM permit_parcels o WHERE k.id = %s AND o.id = %s"
+                ).format(sql.SQL(", ").join(
+                    sql.SQL("{0} = CASE WHEN k.{0} = '' THEN o.{0} ELSE k.{0} END").format(sql.Identifier(text)) for text in _PARCEL_TEXTS
+                )),
+                (kept, other),
+            )
+            conn.execute("UPDATE property_surveys SET property_id = %s WHERE property_id = %s", (kept, other))
+            gone = returned_row(conn.execute("DELETE FROM permit_parcels WHERE id = %s RETURNING *", (other,)))
+            left = "; ".join(f"{text.replace('_', ' ')}: {gone[text]}" for text in _PARCEL_TEXTS if gone[text])
+            record_audit(
+                SYSTEM, "permits.parcel_merged", "permit_parcels", kept, f"Joined parcel {gone['parcel_id']} into this one. It had {left or 'no details'}",
+                conn=conn,
+            )
+
+
+def _drop_first_license_index(conn: Conn) -> None:
+    conn.execute("DROP INDEX IF EXISTS contractor_licenses_number_any_case_uniq")
 
 
 MIGRATIONS = (
@@ -82,10 +130,8 @@ MIGRATIONS = (
     Migration(
         "0005",
         "license_number_any_case",
-        # Licenses are looked up whatever the letter case, so no two may differ only in that.
-        """
-        CREATE UNIQUE INDEX contractor_licenses_number_any_case_uniq ON contractor_licenses (LOWER(license_number));
-        """,
+        # This made an index that stopped at two numbers that differ only in capitals. 0012 makes it and numbers them.
+        "",
     ),
     Migration(
         "0006",
@@ -131,4 +177,11 @@ MIGRATIONS = (
         """,
     ),
     Migration("0010", "paid_only_when_the_ledger_says_so", _paid_only_when_the_ledger_says_so, repeat_on_restore=True),
+    # Parcels are looked up whatever the capitals of their ID.
+    OneOfEach("0011", "one_parcel_and_permit_type_of_each", names=(
+        Name("permit_parcels", "parcel_id"), Name("permit_types", "name"), Name("permit_uses", "name", within="permit_type_id"),
+    ), first=_merge_parcels),
+    # Licenses are looked up whatever the capitals. A city may have the index that 0005 used to make.
+    OneOfEach("0012", "one_license_of_each_number", names=(Name("contractor_licenses", "license_number"),), first=_drop_first_license_index),
+    Migration("0013", "one_amount_for_each_permit_item", _one_amount_for_each_item, repeat_on_restore=True),
 )

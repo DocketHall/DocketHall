@@ -22,14 +22,13 @@ from psycopg import sql
 from ...auth.sessions import current_user, db_user_id
 from ...auth.roles import has_permission
 from ...images import detect_safe_image_type
-from ...civic_time import CITY_TODAY_SQL
 from ...db import pool
 from ...public_limits import within_limit
 from ...rate_limit import get_client_ip
 from ...registry import is_public_card_enabled, require_public_card_enabled
-from ...storage import StoredFileResponse, open_stored_file
+from ...storage import WEB_PICTURE, open_stored_file, StoredFileResponse
 from .answers import PhotoLikesOut, PublicAlbumOut, PublicAlbumPageOut
-from .records import ALBUM_COLS_A, MAX_IMAGE_BYTES, PHOTO_COLS, SAFE_FILE_RE, album_dict, photo_dict
+from .records import ALBUM_COLS_A, PHOTO_COLS, PHOTO_ON_SHOW, SAFE_FILE_RE, album_dict, photo_dict
 
 router = APIRouter(prefix="/api/gallery", tags=["gallery"])
 
@@ -46,8 +45,7 @@ def list_public_albums():
                 "SELECT {}, COUNT(p.id) AS photo_count, COALESCE(MAX(p.id) FILTER (WHERE p.id = a.cover_photo_id), MIN(p.id)) AS first_photo_id "
                 "FROM photo_albums a "
                 "LEFT JOIN photo_items p ON p.album_id = a.id "
-                "AND p.is_published = TRUE AND p.publish_at <= now() "
-                f"AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL}) "
+                f"AND {PHOTO_ON_SHOW} "
                 "WHERE a.is_public = TRUE "
                 "GROUP BY a.id "
                 "ORDER BY a.sort_order ASC, a.id DESC"
@@ -64,38 +62,23 @@ def list_public_albums():
 def get_public_album(album_ref: str, offset: int = Query(0, ge=0)):
     ref = album_ref.strip()
     with pool.connection() as conn:
-        if ref.isdigit():
-            row = conn.execute(
-                sql.SQL(
-                    "SELECT {}, COUNT(p.id) AS photo_count, COALESCE(MAX(p.id) FILTER (WHERE p.id = a.cover_photo_id), MIN(p.id)) AS first_photo_id "
-                    "FROM photo_albums a "
-                    "LEFT JOIN photo_items p ON p.album_id = a.id "
-                    "AND p.is_published = TRUE AND p.publish_at <= now() "
-                    f"AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL}) "
-                    "WHERE a.id = %s AND a.is_public = TRUE GROUP BY a.id"
-                ).format(sql.SQL(ALBUM_COLS_A)),
-                (int(ref),),
-            ).fetchone()
-        else:
-            row = conn.execute(
-                sql.SQL(
-                    "SELECT {}, COUNT(p.id) AS photo_count, COALESCE(MAX(p.id) FILTER (WHERE p.id = a.cover_photo_id), MIN(p.id)) AS first_photo_id "
-                    "FROM photo_albums a "
-                    "LEFT JOIN photo_items p ON p.album_id = a.id "
-                    "AND p.is_published = TRUE AND p.publish_at <= now() "
-                    f"AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL}) "
-                    "WHERE a.slug = %s AND a.is_public = TRUE GROUP BY a.id"
-                ).format(sql.SQL(ALBUM_COLS_A)),
-                (ref,),
-            ).fetchone()
+        row = conn.execute(
+            sql.SQL(
+                "SELECT {}, COUNT(p.id) AS photo_count, COALESCE(MAX(p.id) FILTER (WHERE p.id = a.cover_photo_id), MIN(p.id)) AS first_photo_id "
+                "FROM photo_albums a "
+                "LEFT JOIN photo_items p ON p.album_id = a.id "
+                f"AND {PHOTO_ON_SHOW} "
+                "WHERE {} = %s AND a.is_public = TRUE GROUP BY a.id"
+            ).format(sql.SQL(ALBUM_COLS_A), sql.SQL("a.id" if ref.isdigit() else "a.slug")),
+            (int(ref) if ref.isdigit() else ref,),
+        ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Photo album not found")
         album = album_dict(conn, row, public_only=True)
         photos = conn.execute(
             sql.SQL(
-                "SELECT {} FROM photo_items "
-                "WHERE album_id = %s AND is_published = TRUE AND publish_at <= now() "
-                f"AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL}) "
+                "SELECT {} FROM photo_items p "
+                f"WHERE album_id = %s AND {PHOTO_ON_SHOW} "
                 "ORDER BY sort_order ASC, id ASC LIMIT 500 OFFSET %s"
             ).format(sql.SQL(PHOTO_COLS)),
             (row["id"], offset),
@@ -112,29 +95,18 @@ def get_photo_image(photo_id: int, request: Request):
     if not is_mgr and not card_public:
         raise HTTPException(status_code=404, detail="Photo not found")
     with pool.connection() as conn:
-        if is_mgr:
-            row = conn.execute(
-                "SELECT p.object_key, p.content_type, p.filename, "
-                "       (a.is_public AND p.is_published "
-                "        AND (p.publish_at IS NULL OR p.publish_at <= now()) "
-                f"        AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL})) AS is_public_now "
-                "FROM photo_items p JOIN photo_albums a ON a.id = p.album_id "
-                "WHERE p.id = %s",
-                (photo_id,),
-            ).fetchone()
-        else:
-            row = conn.execute(
-                "SELECT p.object_key, p.content_type, p.filename, TRUE AS is_public_now "
-                "FROM photo_items p JOIN photo_albums a ON a.id = p.album_id "
-                "WHERE p.id = %s AND a.is_public = TRUE AND p.is_published = TRUE "
-                "  AND (p.publish_at IS NULL OR p.publish_at <= now()) "
-                f"  AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL})",
-                (photo_id,),
-            ).fetchone()
+        row = conn.execute(
+            f"SELECT p.object_key, p.content_type, p.filename, (a.is_public AND {PHOTO_ON_SHOW}) AS is_public_now "
+            "FROM photo_items p JOIN photo_albums a ON a.id = p.album_id "
+            "WHERE p.id = %s",
+            (photo_id,),
+        ).fetchone()
+    if row and not (is_mgr or row["is_public_now"]):
+        raise HTTPException(status_code=404, detail="Photo not found")
     if not row or not row["object_key"]:
         raise HTTPException(status_code=404, detail="Photo not found")
     stored = open_stored_file(
-        row["object_key"], MAX_IMAGE_BYTES,
+        row["object_key"], WEB_PICTURE.max_bytes,
         missing="Photo file not found in storage", too_large="Photo exceeds size limit",
     )
     safe_fn = SAFE_FILE_RE.sub("_", row["filename"] or f"photo-{photo_id}.jpg").strip("._") or f"photo-{photo_id}.jpg"
@@ -170,8 +142,7 @@ def like_public_photo(photo_id: int, request: Request):
             "UPDATE photo_items p SET likes_count = p.likes_count + %s "
             "FROM photo_albums a "
             "WHERE p.id = %s AND p.album_id = a.id AND a.is_public = TRUE AND a.allow_likes = TRUE "
-            "AND p.is_published = TRUE AND p.publish_at <= now() "
-            f"AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL}) "
+            f"AND {PHOTO_ON_SHOW} "
             "RETURNING p.id, p.likes_count",
             (1 if counted else 0, photo_id),
         ).fetchone()

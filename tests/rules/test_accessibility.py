@@ -74,7 +74,7 @@ class AccessibilityTests(unittest.TestCase):
                 a or b
                 for a, b in re.findall(r'htmlFor\s*=\s*(?:["\']([^"\']+)["\']|\{([^}]+)\})', src)
             }
-            for m in re.finditer(r"<(input|select|textarea)\b", src):
+            for m in re.finditer(r"<(input|select|textarea|FileInput)\b", src):
                 attrs = self._extract_tag_attrs(src, m.end())
                 if re.search(r'type\s*=\s*["\'](hidden|submit|button|reset)["\']', attrs):
                     continue
@@ -90,7 +90,7 @@ class AccessibilityTests(unittest.TestCase):
                 if window_before.rfind("<label") > window_before.rfind("</label>"):
                     continue
                 # core/Field.jsx gives its one child a <label> and an id.
-                if window_before.rfind("<Field label=") > window_before.rfind("</Field>"):
+                if re.search(r"<Field\s+label=(?!.*</Field>)", window_before, re.DOTALL):
                     continue
                 line = lines[line_no - 1]
                 col = m.start() - src.rfind("\n", 0, m.start()) - 1
@@ -126,7 +126,7 @@ class AccessibilityTests(unittest.TestCase):
 
     def test_core_and_module_form_controls_have_accessible_labels(self):
         """Every <input>, <select>, and <textarea> in web/src/core/, admin/ and modules/ must be labeled."""
-        wrappers = ("InlineEditable", "ParcelAutocompleteInput", "TimezoneSelect")  # labeled where they are used
+        wrappers = ("FileInput", "InlineEditable", "ParcelAutocompleteInput", "TimezoneSelect")  # labeled where they are used
         unlabeled = (
             self._find_unlabeled_form_controls(SRC_DIR / "core", allow_prop_wrappers=wrappers)
             + self._find_unlabeled_form_controls(SRC_DIR / "admin", allow_prop_wrappers=wrappers)

@@ -15,6 +15,8 @@
 
 """Sends the messages that are waiting, as the background dispatcher would."""
 
+import json
+
 from fastapi.testclient import TestClient
 
 from tests.support.payments import sql
@@ -38,6 +40,17 @@ def deliver() -> int:
 
     with tenant_context("default", "public"):
         return outbox.dispatch_due()
+
+
+def waiting_mail() -> list[tuple[str, str, str]]:
+    """The (address, subject, body) of every email that waits to be sent, oldest first."""
+    from app.crypto import decrypt_secret
+
+    from app.db import pool
+
+    with pool.connection() as conn:
+        found = conn.execute("SELECT payload FROM core_outbox WHERE kind = 'email' ORDER BY id").fetchall()
+    return [(m["to"][0], m["subject"], m["body"]) for m in (json.loads(decrypt_secret(r["payload"])) for r in found)]
 
 
 def make_due() -> None:

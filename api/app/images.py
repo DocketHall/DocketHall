@@ -18,6 +18,10 @@ from __future__ import annotations
 
 import io
 
+from fastapi import HTTPException
+
+from .storage.file_types import WEB_PICTURE
+
 
 def detect_safe_image_type(data: bytes) -> tuple[str, str] | None:
     """Inspect binary header bytes and allow only PNG, JPEG, GIF, or WEBP images."""
@@ -105,3 +109,15 @@ def strip_image_metadata(raw: bytes, ext: str, *, strict: bool = False) -> bytes
         if strict:
             raise ValueError("Invalid or unsupported image file") from exc
         return raw
+
+
+def clean_picture(raw: bytes) -> tuple[str, str, bytes]:
+    """The extension, media type and content of an uploaded picture, without its private details."""
+    detected = detect_safe_image_type(raw)
+    if not detected:
+        raise HTTPException(status_code=400, detail=WEB_PICTURE.refusal)
+    ext, media_type = detected
+    try:
+        return ext, media_type, strip_image_metadata(raw, ext, strict=True)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc

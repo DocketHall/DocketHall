@@ -23,6 +23,7 @@ import pytest
 from app.civic_time import city_today
 from tests.support.complaints import audits, during
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 URL = "/api/complaints/assets"
 
@@ -34,7 +35,7 @@ def make_asset(admin, **fields):
 def test_changes_are_recorded(admin_client):
     number = make_asset(admin_client)["id"]
     ok(admin_client.patch(f"{URL}/{number}", json={"name": "Old hydrant"}))
-    ok(admin_client.delete(f"{URL}/{number}"))
+    ok(agree(admin_client, "DELETE", f"{URL}/{number}"))
     assert audits("complaints.asset") == [
         ("admin", f"complaints.asset_{what}", "municipal_assets", str(number)) for what in ("create", "update", "delete")]
 
@@ -49,7 +50,7 @@ def test_an_asset_is_not_deleted_without_a_record_of_it(admin_client, monkeypatc
 
     monkeypatch.setattr(asset_inventory, "record_audit", fail)
     with pytest.raises(RuntimeError):
-        admin_client.delete(f"{URL}/{number}")
+        agree(admin_client, "DELETE", f"{URL}/{number}")
     assert sql("SELECT count(*) FROM municipal_assets WHERE id = %s", number) == (1,)
 
 

@@ -22,8 +22,9 @@ import io
 import unittest
 import uuid
 from contextlib import contextmanager
-from datetime import date, datetime, timedelta, UTC
+from datetime import datetime, timedelta, UTC
 from unittest.mock import MagicMock, patch
+from zoneinfo import ZoneInfo
 
 import pytest
 from app.modules.records import document_routes, files, request_routes
@@ -31,7 +32,9 @@ from app.modules.records import documents, models, requests
 from fastapi import HTTPException
 from pydantic import ValidationError
 
+from tests.support.payments import sql
 from tests.support.pdf_files import small_pdf
+from tests.support.questions import agree
 from tests.support.rows import row
 
 
@@ -67,7 +70,7 @@ def _foia(anon_client):
     return res.json()["request_number"]
 
 def _notice(admin_client, **extra):
-    res = admin_client.post("/api/notices", json={"title": f"Bid {uuid.uuid4().hex[:6]}", "category": "bid", **extra})
+    res = agree(admin_client, "POST", "/api/notices", json={"title": f"Bid {uuid.uuid4().hex[:6]}", "category": "bid", **extra})
     assert res.status_code == 201, res.text
     return res.json()
 
@@ -127,7 +130,7 @@ def test_foia_created_at_and_whitespace_fulfilled(admin_client):
         assert upd.json()["status"] == "fulfilled"
         assert upd.json()["fulfilled_at"] is not None
     finally:
-        admin_client.delete(f"/api/records/requests/{req_id}")
+        agree(admin_client, "DELETE", f"/api/records/requests/{req_id}")
 
 
 def test_scheduled_notice_and_agenda_auto_publishing(admin_client):
@@ -138,7 +141,7 @@ def test_scheduled_notice_and_agenda_auto_publishing(admin_client):
     past_iso = (datetime.now(UTC) - timedelta(minutes=5)).isoformat()
 
     # 1. Draft notice with past publish_at
-    n = admin_client.post(
+    n = agree(admin_client, "POST",
         "/api/notices",
         json={
             "title": "Scheduled Water Main Notice",
@@ -164,7 +167,7 @@ def test_scheduled_notice_and_agenda_auto_publishing(admin_client):
     )
     assert ag.status_code == 201
     aid = ag.json()["id"]
-    upd = admin_client.patch(f"/api/agendas/{aid}", json={"scheduled_publish_at": past_iso})
+    upd = agree(admin_client, "PATCH", f"/api/agendas/{aid}", json={"scheduled_publish_at": past_iso})
     assert upd.status_code == 200
 
     pub_a = publishing.run_scheduled_publishing()
@@ -175,7 +178,7 @@ def test_scheduled_notice_and_agenda_auto_publishing(admin_client):
 
 def test_record_notes_reach_the_editor_and_survive_other_edits(admin_client, anon_client, api_app):
     title = f"Lease {uuid.uuid4().hex[:8]}"
-    rec = admin_client.post("/api/records", json={"title": title, "notes": "Internal only", "is_public": True}).json()
+    rec = agree(admin_client, "POST", "/api/records", json={"title": title, "notes": "Internal only", "is_public": True}).json()
     listed = admin_client.get("/api/records", params={"q": title}).json()["items"][0]
     assert listed["notes"] == "Internal only"
     assert admin_client.get(f"/api/records/{rec['id']}").json()["notes"] == "Internal only"
@@ -198,7 +201,7 @@ def test_requester_is_emailed_once_when_the_packet_is_ready(admin_client, anon_c
     rid = admin_client.get("/api/records/requests", params={"q": number}).json()[0]["id"]
     sent_emails.clear()  # the note that the request arrived is not what is counted here
     for _ in range(2):
-        res = admin_client.post(
+        res = agree(admin_client, "POST",
             f"/api/records/requests/{rid}/fulfillment-file", files={"file": ("packet.txt", b"records", "text/plain")}
         )
         assert res.status_code == 200, res.text
@@ -251,29 +254,41 @@ def test_removing_an_attachment_stops_serving_the_file(admin_client, anon_client
     admin_client.patch(f"/api/notices/{n['id']}", json={"title": "Renamed"})
     admin_client.patch(f"/api/notices/{n['id']}", json={"attachment_url": up.json()["attachment_url"]})
     assert anon_client.get(public).status_code == 200
-    assert admin_client.patch(f"/api/notices/{n['id']}", json={"attachment_url": new_url}).status_code == 200
+    assert agree(admin_client, "PATCH", f"/api/notices/{n['id']}", json={"attachment_url": new_url}).status_code == 200
     assert anon_client.get(public).status_code == 404
     with pool.connection() as conn:
         assert conn.execute("SELECT attachment_key FROM city_notices WHERE id = %s", (n["id"],)).fetchone()[0] == ""
 
 
-def test_deadline_day_follows_the_city_clock(admin_client, anon_client, monkeypatch):
+# At any moment it is a later day in the second than in the first.
+WEST, EAST = "Etc/GMT+12", "Pacific/Kiritimati"
+
+
+def _city_in(zone):
+    sql("UPDATE site_settings SET city_timezone = %s WHERE id = 1", zone)
+
+
+@pytest.fixture()
+def today_in_the_west():
+    before = sql("SELECT city_timezone FROM site_settings WHERE id = 1")[0]
+    _city_in(WEST)
+    yield datetime.now(ZoneInfo(WEST)).date()
+    _city_in(before)
+
+
+def test_deadline_day_follows_the_city_clock(admin_client, anon_client, today_in_the_west):
     """At 7 PM Central the UTC date is already tomorrow; a bid due today is still open."""
-    due = date.today()
-    n = _notice(admin_client, deadline_at=due.isoformat(), expires_at=due.isoformat())
+    due = today_in_the_west.isoformat()
+    n = _notice(admin_client, deadline_at=due, expires_at=due)
     respond = f"/api/notices/public/{n['id']}/respond"
     vendor = {"applicant_name": "Vendor", "applicant_phone": "555-010-0100"}
-
-    def set_city_day(day):
-        monkeypatch.setattr("app.modules.communications.notices.queries.city_today", lambda conn=None: day)
 
     def listed():
         return n["id"] in [x["id"] for x in anon_client.get("/api/notices/public").json()]
 
-    set_city_day(due - timedelta(days=1))
     assert anon_client.post(respond, json=vendor).status_code == 201
     assert listed()
-    set_city_day(due + timedelta(days=1))
+    _city_in(EAST)
     assert anon_client.post(respond, json=vendor).status_code == 404
     assert not listed()
     admin_client.patch(f"/api/notices/{n['id']}", json={"expires_at": ""})
@@ -314,20 +329,21 @@ def test_replacing_a_notice_pdf_retires_its_accessible_copy(admin_client, anon_c
             z.writestr("[Content_Types].xml", "<Types/>")
             z.writestr("word/document.xml", "<w:document/>")
         data = buf.getvalue()
-    up = admin_client.post(
+    up = agree(
+        admin_client, "POST",
         f"/api/notices/{n['id']}/attachment",
         files={"file": (name, data, "application/octet-stream")},
-        data={"override_reason": "Stand-in file for this test"},
+        reason="Stand-in file for this test",
     )
     assert up.status_code == 200, up.text
     assert anon_client.get(public).status_code == 404
 
 
-def test_record_expiry_follows_the_city_clock(admin_client, anon_client, monkeypatch):
-    day = date.today()
+def test_record_expiry_follows_the_city_clock(admin_client, anon_client, today_in_the_west):
+    day = today_in_the_west
     title = f"Permit {uuid.uuid4().hex[:8]}"
-    rec = admin_client.post(
-        "/api/records",
+    rec = agree(
+        admin_client, "POST", "/api/records",
         json={
             "title": title, "is_public": True, "auto_unpublish_on_expire": True,
             "expiration_date": day.isoformat(), "renewal_notice_days": 0,
@@ -336,8 +352,7 @@ def test_record_expiry_follows_the_city_clock(admin_client, anon_client, monkeyp
     up = admin_client.post(f"/api/records/{rec['id']}/files", files={"file": ("p.txt", b"text", "text/plain")})
     download = f"/api/records/public/files/{up.json()['files'][0]['id']}/download"
 
-    def view(city_day):
-        monkeypatch.setattr("app.modules.records.documents.city_today", lambda conn=None: city_day)
+    def view():
         expiring = admin_client.get("/api/records", params={"q": title, "expiring_only": True}).json()["items"]
         return (
             title in anon_client.get("/api/records/public", params={"q": title}).text,
@@ -346,13 +361,16 @@ def test_record_expiry_follows_the_city_clock(admin_client, anon_client, monkeyp
             len(expiring),
         )
 
-    assert view(day - timedelta(days=1)) == (True, 200, "", 0)
-    assert view(day) == (True, 200, "expiring_soon", 1)
-    assert view(day + timedelta(days=1)) == (False, 404, "expired", 1)
+    assert view() == (True, 200, "expiring_soon", 1)
+    _city_in(EAST)
+    assert view() == (False, 404, "expired", 1)
+    _city_in(WEST)
+    sql("UPDATE repository_documents SET expiration_date = %s WHERE id = %s", (day + timedelta(days=1)).isoformat(), rec["id"])
+    assert view() == (True, 200, "", 0)
 
 
 def test_notice_pdf_upload_rejects_invalid_magic_bytes(admin_client):
-    created = admin_client.post(
+    created = agree(admin_client, "POST",
         "/api/notices",
         json={"title": f"Notice {uuid.uuid4().hex[:6]}", "category": "news", "is_published": True},
     )
@@ -366,7 +384,7 @@ def test_notice_pdf_upload_rejects_invalid_magic_bytes(admin_client):
     )
     assert bad.status_code == 400, bad.text
 
-    # Valid PDF succeeds with admin override_reason (strict policy is default)
+    # Valid PDF succeeds with an administrator's reason (strict policy is default)
     import io
 
     from pypdf import PdfWriter
@@ -375,10 +393,11 @@ def test_notice_pdf_upload_rejects_invalid_magic_bytes(admin_client):
     w = PdfWriter()
     w.add_blank_page(width=612, height=792)
     w.write(buf)
-    good = admin_client.post(
+    good = agree(
+        admin_client, "POST",
         f"/api/notices/{notice_id}/attachment",
         files={"file": ("real.pdf", buf.getvalue(), "application/pdf")},
-        data={"override_reason": "Magic-bytes test fixture upload"},
+        reason="Magic-bytes test fixture upload",
     )
     assert good.status_code == 200, good.text
 
@@ -386,20 +405,20 @@ def test_notice_pdf_upload_rejects_invalid_magic_bytes(admin_client):
 class RecordsAndNoticesTests(unittest.TestCase):
     def test_records_document_validation_allows_valid_zip_and_rejects_spoofs(self) -> None:
         from app.storage import (
-            ALLOWED_DOCUMENT_EXTS,
-            ALLOWED_RECORDS_DOCUMENT_EXTS,
+            COMPLAINT_FILE,
+            RECORD_FILE,
             validate_document_upload,
         )
 
         self.assertEqual(
             validate_document_upload(
-                "foia_bundle.zip", b"PK\x03\x04\x14\x00\x00\x00", allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS
+                "foia_bundle.zip", b"PK\x03\x04\x14\x00\x00\x00", kind=RECORD_FILE
             ),
             "application/zip",
         )
         self.assertEqual(
             validate_document_upload(
-                "empty.zip", b"PK\x05\x06" + b"\x00" * 18, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS
+                "empty.zip", b"PK\x05\x06" + b"\x00" * 18, kind=RECORD_FILE
             ),
             "application/zip",
         )
@@ -407,7 +426,7 @@ class RecordsAndNoticesTests(unittest.TestCase):
         # ZIP is rejected for default document set (e.g. contractor COI uploads)
         with self.assertRaises(HTTPException) as ctx_zip_default:
             validate_document_upload(
-                "coi.zip", b"PK\x03\x04\x14\x00\x00\x00", allowed_exts=ALLOWED_DOCUMENT_EXTS
+                "coi.zip", b"PK\x03\x04\x14\x00\x00\x00", kind=COMPLAINT_FILE
             )
         self.assertEqual(ctx_zip_default.exception.status_code, 400)
 
@@ -421,21 +440,9 @@ class RecordsAndNoticesTests(unittest.TestCase):
         ):
             with self.assertRaises(HTTPException) as ctx:
                 validate_document_upload(
-                    bad_name, payload, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS
+                    bad_name, payload, kind=RECORD_FILE
                 )
             self.assertEqual(ctx.exception.status_code, 400, f"Expected 400 for {bad_name}")
-
-    def test_is_publicly_visible_fails_closed_on_malformed_expiration(self):
-        from fastapi import HTTPException
-
-        self.assertFalse(
-            documents.is_publicly_visible(
-                {"is_public": True, "auto_unpublish_on_expire": True, "expiration_date": "12/01/2025"}
-            )
-        )
-        with self.assertRaises(HTTPException) as ctx:
-            documents.optional_iso_date("12/01/2025", "expiration_date")
-        self.assertEqual(ctx.exception.status_code, 400)
 
     def test_upload_record_file_cleans_up_storage_when_db_insert_fails(self):
         import asyncio

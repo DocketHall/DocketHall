@@ -17,13 +17,14 @@
 
 import React from 'react';
 import type { ImportError } from './componentTypes.js';
+import { counted } from './words.js';
 
 /** The rows of a CSV upload that were not imported, and why. */
 export default function ImportErrors({ errors }: { errors?: ImportError[] | null }) {
   if (!errors?.length) return null;
   return (
     <div role="alert">
-      <strong>{errors.length} row{errors.length === 1 ? ' was' : 's were'} not imported.</strong> Correct them and upload only those rows.
+      <strong>{counted(errors.length, 'row was', 'rows were')} not imported.</strong> Correct them and upload only those rows.
       <ul className="note-list scroll-y">
         {errors.map((e) => (
           <li key={`${e.row}-${e.error}`}>

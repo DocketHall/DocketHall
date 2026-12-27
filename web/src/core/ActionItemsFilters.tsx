@@ -19,87 +19,65 @@
 
 import React from 'react';
 import type { Ref } from 'react';
-
-interface ActionItemsFiltersProps {
-  total: number;
-  urgentCount: number;
-  categories: string[];
-  categoryCounts: Record<string, number>;
-  search: string;
-  onSearch: (search: string) => void;
-  severityFilter: string;
-  onSeverityFilter: (severity: string) => void;
-  categoryFilter: string;
-  onCategoryFilter: (category: string) => void;
-  searchRef?: Ref<HTMLInputElement>;
-}
+import { isUrgent } from './actionItems.js';
 import { CATEGORY_LABELS } from './actionItemsUtils.js';
+import type { ActionItem } from './componentTypes.js';
+import FilterChips from './FilterChips.jsx';
+import { rowsFor } from './filterChoices.js';
+import type { FilterChoice } from './filterChoices.js';
+import { SEARCH_LENGTH, hasEveryWord } from './searchWords.js';
 
-export default function ActionItemsFilters({
-  total,
-  urgentCount,
-  categories,
-  categoryCounts,
-  search,
-  onSearch,
-  severityFilter,
-  onSeverityFilter,
-  categoryFilter,
-  onCategoryFilter,
-  searchRef,
-}: ActionItemsFiltersProps) {
+const SEVERITIES: FilterChoice<ActionItem>[] = [
+  { id: 'all', label: 'All Severities' },
+  { id: 'urgent', label: 'Urgent', test: isUrgent },
+  { id: 'standard', label: 'Standard', test: (it) => !isUrgent(it) },
+];
+
+export const categoryName = (it: ActionItem) => CATEGORY_LABELS[it.category] || it.category;
+
+/** The categories that the items have, as the page and the header filter by them. */
+export function categoryChoices(items: ActionItem[], all: string): FilterChoice<ActionItem>[] {
+  const first = new Map(items.map((it) => [it.category, it]));
+  return [
+    { id: 'all', label: all },
+    ...[...first.values()].map((it) => ({ id: it.category, label: categoryName(it), test: (other: ActionItem) => other.category === it.category })),
+  ];
+}
+
+export const NO_FILTER = { search: '', severity: 'all', category: 'all' };
+
+/** The items each filter leaves for the others, and those that all of them leave. */
+export function filterItems(items: ActionItem[], { search, severity, category }: typeof NO_FILTER) {
+  const categories = categoryChoices(items, 'All Categories');
+  const found = items.filter((it) => hasEveryWord(search, it.title, it.detail, it.badge, categoryName(it)));
+  const forSeverity = rowsFor(found, categories, category);
+  return { categories, forSeverity, forCategory: rowsFor(found, SEVERITIES, severity), shown: rowsFor(forSeverity, SEVERITIES, severity) };
+}
+
+export default function ActionItemsFilters({ items, filters, onChange, searchRef }: {
+  items: ActionItem[];
+  filters: typeof NO_FILTER;
+  onChange: (filters: typeof NO_FILTER) => void;
+  searchRef?: Ref<HTMLInputElement>;
+}) {
+  const { categories, forSeverity, forCategory } = filterItems(items, filters);
   return (
-    <div
-      className="stack surface box-pad gap-below"
-    >
+    <div className="stack surface box-pad gap-below">
       <div className="between gap-lg">
         <input
           ref={searchRef}
+          maxLength={SEARCH_LENGTH}
           type="search"
           aria-label="Filter action items"
           placeholder="Search action items…"
-          value={search}
-          onChange={(e) => onSearch(e.target.value)}
+          value={filters.search}
+          onChange={(e) => onChange({ ...filters, search: e.target.value })}
           className="field-lg"
         />
-        <div className="actions">
-          {[
-            { id: 'all', label: 'All Severities' },
-            { id: 'urgent', label: `Urgent (${urgentCount})` },
-            { id: 'normal', label: `Standard (${total - urgentCount})` },
-          ].map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              className={`category-chip${severityFilter === opt.id ? ' active' : ''}`} aria-pressed={severityFilter === opt.id}
-              onClick={() => onSeverityFilter(opt.id)}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
+        <FilterChips label="Severity" choices={SEVERITIES} rows={forSeverity} value={filters.severity} onChange={(severity) => onChange({ ...filters, severity })} />
       </div>
-
-      {categories.length > 1 && (
-        <div className="actions">
-          <button
-            type="button"
-            className={`category-chip${categoryFilter === 'all' ? ' active' : ''}`} aria-pressed={categoryFilter === 'all'}
-            onClick={() => onCategoryFilter('all')}
-          >
-            All Categories ({total})
-          </button>
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              className={`category-chip${categoryFilter === cat ? ' active' : ''}`} aria-pressed={categoryFilter === cat}
-              onClick={() => onCategoryFilter(cat)}
-            >
-              {(CATEGORY_LABELS as Record<string, string>)[cat] || cat} ({categoryCounts[cat]})
-            </button>
-          ))}
-        </div>
+      {categories.length > 2 && (
+        <FilterChips label="Category" choices={categories} rows={forCategory} value={filters.category} onChange={(category) => onChange({ ...filters, category })} />
       )}
     </div>
   );

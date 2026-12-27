@@ -6,8 +6,10 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { stubFetch } from '../../test/fetch.js';
 import { ConfirmDialogHost } from '../ConfirmDialog.jsx';
-import { discardUnsavedChanges, guardNavigation, hasUnsavedChanges, markSaved, useUnsavedChanges, watchUnsavedChanges } from '../unsavedChanges.js';
+import { publicFetch } from '../publicFetch.js';
+import { discardUnsavedChanges, guardNavigation, hasUnsavedChanges, markSaved, useUnsavedChanges, useUnsavedWarning, watchUnsavedChanges } from '../unsavedChanges.js';
 
 let stop;
 
@@ -135,4 +137,16 @@ describe('changes a screen declares', () => {
     rerender(<Screen dirty discard={discard} />);
     expect(hasUnsavedChanges()).toBe(true);
   });
+});
+
+it('asks nothing on the public site once the form was sent', async () => {
+  stubFetch({ '/api/x': {} });
+  const Site = () => { useUnsavedWarning(); return page; };
+  render(<Site />);
+  type('Title', 'New');
+  expect(hasUnsavedChanges()).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await publicFetch('/api/x', { body: {} });
+  expect(hasUnsavedChanges()).toBe(false);
+  vi.unstubAllGlobals();
 });

@@ -94,7 +94,12 @@ export default function BlogPostForm({ post, categories, loadPosts, saving, show
             </div>
           </div>
 
-          <BlogPostOptions postForm={postForm} setPostForm={setPostForm} selectedCategory={selectedCategory} />
+          <BlogPostOptions
+            postForm={postForm}
+            setPostForm={setPostForm}
+            selectedCategory={selectedCategory}
+            decided={Boolean(editingPostObj?.is_published) && editingPostObj?.computed_status !== 'scheduled'}
+          />
 
 
           <div className="actions">

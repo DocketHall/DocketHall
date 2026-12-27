@@ -26,6 +26,7 @@ import re
 
 from .civic_time import city_today
 from .rows import Conn, Row
+from .search_words import each_word
 from .writes import NOW, insert_row, update_row, upsert_row
 
 PROOF_KINDS = {
@@ -208,9 +209,9 @@ def verified_people(conn: Conn, search: str, limit: int, offset: int) -> list[Ro
     return conn.execute(
         f"SELECT {_FOR_STAFF} FROM address_verifications v JOIN users u ON u.id = v.user_id "
         "WHERE v.status = 'approved' AND v.expires_on >= %s "
-        "AND strpos(lower(concat_ws(' ', u.first_name, u.last_name, u.username, u.email, v.address_text)), lower(%s)) > 0 "
+        "AND concat_ws(' ', u.first_name, u.last_name, u.username, u.email, v.address_text) ILIKE ALL(%s) "
         "ORDER BY v.address_text, v.id LIMIT %s OFFSET %s",
-        (city_today(conn), search.strip(), limit, offset),
+        (city_today(conn), each_word(search), limit, offset),
     ).fetchall()
 
 

@@ -16,9 +16,9 @@
  */
 
 import { useCallback, useRef } from 'react';
+import TabList from '../../../core/TabList.jsx';
 import type { CityForm } from '../types.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
-import { handleTabListKeyDown } from '../../../core/a11y.js';
 import ModuleNotificationsCard from '../../../core/ModuleNotificationsCard.jsx';
 import { pushAppUrl } from '../../../core/useUrlTab.js';
 import { useKeepFocus } from '../../../core/useKeepFocus.js';
@@ -27,6 +27,9 @@ import { useFormsData } from './manage/useFormsData.js';
 import { useFormsEditor } from './manage/useFormsEditor.js';
 import FormEditor from './manage/FormEditor.jsx';
 import FormsList from './manage/FormsList.jsx';
+import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
+import OpenProblem from '../../../core/OpenProblem.jsx';
+import type { OpenedByAddress } from '../../../core/useDetailFromUrl.js';
 import FormResponses, { type OpenFormVm } from './manage/FormResponses.jsx';
 
 interface FormsManagePageProps {
@@ -67,6 +70,13 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
 
   const vm = { ...state, ...useFormsEditor(state, loadSubmissions, openedRef, initialFormId, initialView) };
   const { forms, tab, setTab, selectedForm, openNewForm } = vm;
+  // The form in the address, until it is open: an empty form in its place would look like the saved one.
+  const notOpen: OpenedByAddress | null = initialFormId && vm.editingId !== initialFormId ? {
+    missing: !vm.formsLoading && !vm.formsError && !forms.some((f) => f.id === initialFormId),
+    failed: vm.formsLoading ? '' : vm.formsError,
+    opening: vm.formsLoading,
+    retry: vm.loadForms,
+  } : null;
 
   return (
     <section ref={keepRef} id="section-forms-manage">
@@ -82,15 +92,17 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
         </div>
       </div>
 
-      <div className="tabs" role="tablist" aria-label="Forms management sections" onKeyDown={handleTabListKeyDown}>
-        <button role="tab" aria-selected={tab !== 'notifications'} tabIndex={tab !== 'notifications' ? 0 : -1} type="button" className={`btn sm${tab !== 'notifications' ? ' active' : ''}`} onClick={() => { setSelectedForm(null); setTab('list'); }}>
-          Forms &amp; Polls ({forms.length})
-        </button>
-        <button role="tab" aria-selected={tab === 'notifications'} tabIndex={tab === 'notifications' ? 0 : -1} type="button" className={`btn sm${tab === 'notifications' ? ' active' : ''}`} onClick={() => setTab('notifications')}>
-          Email Notifications
-        </button>
-      </div>
-      {tab === 'create' && <FormEditor vm={vm} />}
+      <TabList
+        label="Forms management sections"
+        tab={tab === 'notifications' ? tab : 'list'}
+        onTab={(next) => { if (next === 'list') setSelectedForm(null); setTab(next); }}
+        tabs={[
+          ['list', `Forms & Polls (${forms.length})`],
+          ['notifications', 'Email Notifications'],
+        ]}
+      />
+      {tab === 'create' && (notOpen ? <OpenProblem opened={notOpen} what="form" /> : <FormEditor vm={vm} />)}
+      {tab === 'create' && notOpen?.opening && <LoadingSkeleton label="Loading the form…" />}
 
       {tab === 'list' && (
       <>

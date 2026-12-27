@@ -79,8 +79,7 @@ def test_manual_utility_charge_is_carried_into_the_next_statement(admin_client):
     acct = _create_account(admin_client, number, previous_balance=75.0)
     _create_bill(admin_client, bill_type="utility", account_number=number.lower(), amount_due="$25.00")
     assert _balance(number) == 100.0  # the opening balance is kept
-    nxt = admin_client.post(
-        "/api/utilities/generate-bill",
+    nxt = agree(admin_client, "POST", "/api/utilities/generate-bill",
         json={"account_id": acct["id"], "line_items_override": [{"label": "Water", "amount": "50.00"}]},
     )
     assert nxt.json()["amount_due"] == "$150.00"
@@ -102,7 +101,7 @@ def test_a_bill_can_be_paid_without_the_module_that_keeps_its_account(admin_clie
     before = _balance(number)
     monkeypatch.delitem(registry._REGISTERED, "utilities")
     with pool.connection() as conn, conn.transaction():
-        paid = bills_mod.apply_bill_payment(conn, bill["id"], 10000, "check", "", "admin")
+        paid, _ = bills_mod.apply_bill_payment(conn, bill["id"], 10000, "check", "", "admin")
     assert paid["payment_status"] == "paid"
     assert _balance(number) == before == 100.0  # payments leaves the module's table alone
 
@@ -135,7 +134,7 @@ def test_certified_roll_can_still_be_exported(admin_client):
     year = 2031
     try:
         assert number in admin_client.get(f"/api/utilities/tax-certification.csv?year={year}").text
-        assert admin_client.post(f"/api/utilities/tax-certification/certify?year={year}").status_code == 200
+        assert agree(admin_client, "POST", f"/api/utilities/tax-certification/certify?year={year}").status_code == 200
         # The certified amounts do not move when the fee setting changes later.
         admin_client.put("/api/utilities/settings", json={"tax_cert_admin_fee": 99})
 
@@ -194,8 +193,7 @@ def test_utility_account_transfer_and_application_flow(admin_client, applicant_c
     assert a1["parcel_id"] == "PAR-10-ELM"
 
     # 2. Transfer account when house changes hands
-    tr = admin_client.post(
-        f"/api/utilities/accounts/{a1['id']}/transfer",
+    tr = agree(admin_client, "POST", f"/api/utilities/accounts/{a1['id']}/transfer",
         json={
             "new_customer_name": "Bob Buyer",
             "new_customer_email": "bob@example.com",
@@ -266,8 +264,7 @@ def test_utility_partial_payment_late_fee_carryover_and_tax_certification(admin_
     acct_id = acct_r.json()["id"]
 
     # Generate past-due bill ($100.00 water for 10,000 gal)
-    b1 = admin_client.post(
-        "/api/utilities/generate-bill",
+    b1 = agree(admin_client, "POST", "/api/utilities/generate-bill",
         json={
             "account_id": acct_id,
             "due_date": "2025-01-15",
@@ -279,8 +276,7 @@ def test_utility_partial_payment_late_fee_carryover_and_tax_certification(admin_
     assert bill["amount_due"] == "$100.00"
 
     # Partial payment of $40.00 -> balance drops to $60.00
-    pay = admin_client.post(
-        f"/api/payments/bills/{bill['id']}/record-payment",
+    pay = agree(admin_client, "POST", f"/api/payments/bills/{bill['id']}/record-payment",
         json={"payment_amount": "40.00", "payment_method": "check", "payment_ref": "CHK-101"},
     )
     assert pay.status_code == 200, pay.text
@@ -291,7 +287,7 @@ def test_utility_partial_payment_late_fee_carryover_and_tax_certification(admin_
     assert u_tax["previous_balance"] == 60.0
 
     # Apply 10% late fee on remaining $60.00 -> +$6.00 => $66.00 balance
-    lf = admin_client.post("/api/utilities/apply-late-fees?send_emails=false")
+    lf = agree(admin_client, "POST", "/api/utilities/apply-late-fees?send_emails=false")
     assert lf.status_code == 200, lf.text
     assert lf.json()["applied"] >= 1
 
@@ -300,8 +296,7 @@ def test_utility_partial_payment_late_fee_carryover_and_tax_certification(admin_
     assert u_tax2["previous_balance"] == 66.0
 
     # Generate next bill -> carries forward $66.00 + $50.00 new charges = $116.00
-    b2 = admin_client.post(
-        "/api/utilities/generate-bill",
+    b2 = agree(admin_client, "POST", "/api/utilities/generate-bill",
         json={
             "account_id": acct_id,
             "due_date": "2025-12-31",
@@ -327,7 +322,7 @@ def test_utility_partial_payment_late_fee_carryover_and_tax_certification(admin_
     assert pdf_r.status_code == 200
     assert pdf_r.content.startswith(b"%PDF-")
 
-    cert = admin_client.post("/api/utilities/tax-certification/certify?year=2026")
+    cert = agree(admin_client, "POST", "/api/utilities/tax-certification/certify?year=2026")
     assert cert.status_code == 200
     assert cert.json()["certified_count"] >= 1
 
@@ -395,7 +390,7 @@ class UtilityAccountsTests(unittest.TestCase):
                     columns = dict.fromkeys(_BILL_COLS.split(", "))
                     res.fetchall.return_value = [row(**{
                         **columns, "id": 10, "reference_number": "UTIL-1", "bill_type": "utility",
-                        "account_number": "1001", "payer_name": "Jane", "amount_due": "$50.00",
+                        "account_number": "1001", "payer_name": "Jane", "amount_due": "$50.00", "payment_status": "unpaid",
                         "statement_meta": {
                             "mailing_address_line1": "1 Main", "mailing_city": "Oak",
                             "mailing_state": "MN", "mailing_zip": "55000",
@@ -415,6 +410,7 @@ class UtilityAccountsTests(unittest.TestCase):
             patch.object(utility_mailing, "pool", fake_pool2),
             patch.object(utility_mailing, "_send_letter_to_print_mail_api", send_mock),
             patch.object(utility_mailing, "record_audit"),
+            patch.object(utility_mailing, "ask_first"),
         ):
             out = utility_mailing.mail_utility_batch("BATCH-1", user=staff)
             self.assertEqual(out["sent_count"], 0)

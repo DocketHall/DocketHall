@@ -20,7 +20,9 @@ from datetime import date, timedelta
 
 from psycopg import sql
 
-from ....rows import Conn, Cursor, Row, returned_row
+from ....notification_items import Bell
+from ....search_words import each_word
+from ....rows import Conn, Row, returned_row
 from ....writes import NOW, insert_row, insert_row_if_new, update_row
 
 FORM_COLS = (
@@ -45,6 +47,13 @@ def open_forms(conn: Conn, today: date) -> list[Row]:
     ).fetchall()
 
 
+def closed_form(conn: Conn, form_id: int, today: date) -> Row | None:
+    """A public form that took answers until a day that has passed."""
+    return conn.execute(
+        "SELECT title, closes_at FROM city_forms WHERE id = %s AND is_public AND closes_at < %s", (form_id, today)
+    ).fetchone()
+
+
 def lock_open_form(conn: Conn, form_id: int, today: date) -> Row | None:
     return conn.execute(
         sql.SQL("SELECT {} FROM city_forms WHERE id = %s AND {} FOR UPDATE").format(sql.SQL(FORM_COLS), sql.SQL(_IS_OPEN)),
@@ -62,9 +71,9 @@ def find_forms(conn: Conn, search: str, *, open_on: date | None, limit: int) -> 
     """Forms with this text in the title or description, for the assistant. With `open_on`, only those the public may answer that day."""
     is_open = f"AND {_IS_OPEN}" if open_on is not None else ""
     return conn.execute(
-        f"SELECT {FORM_COLS} FROM city_forms WHERE (title ILIKE %s OR description ILIKE %s) {is_open} "
+        f"SELECT {FORM_COLS} FROM city_forms WHERE concat_ws(' ', title, description) ILIKE ALL(%s) {is_open} "
         "ORDER BY sort_order ASC, id ASC LIMIT %s",
-        (*[f"%{search}%"] * 2, *([] if open_on is None else [open_on]), limit),
+        (each_word(search), *([] if open_on is None else [open_on]), limit),
     ).fetchall()
 
 
@@ -74,6 +83,10 @@ def title_and_fields(conn: Conn, form_id: int) -> Row | None:
 
 def slug_is_taken(conn: Conn, slug: str) -> bool:
     return conn.execute("SELECT 1 FROM city_forms WHERE slug = %s", (slug,)).fetchone() is not None
+
+
+def lock_form(conn: Conn, form_id: int) -> Row | None:
+    return conn.execute("SELECT is_public FROM city_forms WHERE id = %s FOR UPDATE", (form_id,)).fetchone()
 
 
 def insert_form(conn: Conn, values: dict, returning: str = "id") -> Row:
@@ -144,11 +157,11 @@ def submissions_page(conn: Conn, form_id: int, limit: int, offset: int) -> list[
     ).fetchall()
 
 
-def submissions_to_export(conn: Conn, form_id: int) -> list[Row]:
+def submissions_to_export(conn: Conn, form_id: int, limit: int) -> list[Row]:
     return conn.execute(
-        "SELECT id, submitter_name, submitter_email, submitter_phone, responses, status, created_at "
-        "FROM city_form_submissions WHERE form_id = %s ORDER BY id DESC LIMIT 10000",
-        (form_id,),
+        "SELECT id, submitter_name, submitter_email, submitter_phone, responses, status, staff_notes, created_at "
+        "FROM city_form_submissions WHERE form_id = %s ORDER BY id DESC LIMIT %s",
+        (form_id, limit),
     ).fetchall()
 
 
@@ -163,13 +176,8 @@ def submission_with_form(conn: Conn, sub_id: int) -> Row | None:
 
 def update_submission(conn: Conn, sub_id: int, status: str | None, staff_notes: str | None) -> Row | None:
     """Change what is given; None leaves a column as it is."""
-    return conn.execute(
-        "UPDATE city_form_submissions SET "
-        "status = COALESCE(%s, status), "
-        "staff_notes = COALESCE(%s, staff_notes) "
-        "WHERE id = %s RETURNING id, status, staff_notes",
-        (status, staff_notes, sub_id),
-    ).fetchone()
+    given = {name: value for name, value in (("status", status), ("staff_notes", staff_notes)) if value is not None}
+    return update_row(conn, "city_form_submissions", given, {"id": sub_id}, "id, status, staff_notes")
 
 
 def set_forward_status(conn: Conn, sub_ids: list[int], status: str) -> None:
@@ -206,15 +214,14 @@ def lock_waiting_submissions(conn: Conn, form_id: int, limit: int) -> list[Row]:
     ).fetchall()
 
 
-def new_submissions(cur: Cursor) -> list[Row]:
+def new_submissions(bell: Bell) -> list[Row]:
     """The latest answers nobody has reviewed."""
-    return cur.execute(
+    return bell.rows_waiting(
         """
         SELECT s.id, s.form_id, f.title, s.submitter_name, s.submitter_email, s.created_at
         FROM city_form_submissions s
         JOIN city_forms f ON f.id = s.form_id
         WHERE s.status = 'new'
         ORDER BY s.id DESC
-        LIMIT 20
         """
-    ).fetchall()
+    )

@@ -16,6 +16,8 @@
  */
 
 import RichTextEditor from '../../../core/RichTextEditor.jsx';
+import Field from '../../../core/Field.jsx';
+import Tag from '../../../core/Tag.jsx';
 import type { Dispatch, SetStateAction } from 'react';
 import type { BlogCategory, PostForm } from './types.js';
 
@@ -31,20 +33,15 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
   return (
     <>
       <div className="row gap-below">
-        <div className="field field-main">
-          <label htmlFor="blog-post-title">Post Title (required)</label>
+        <Field label="Post Title" className="field-main" required>
           <input
-            id="blog-post-title"
-            required
-            placeholder="e.g. Spring Parks Improvement Schedule & Trail Updates"
+            id="blog-post-title" placeholder="e.g. Spring Parks Improvement Schedule & Trail Updates"
             value={postForm.title}
             onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, title: value })); }}
           />
-        </div>
-        <div className="field field-md">
-          <label htmlFor="blog-post-cat">Blog Category *</label>
-          <select aria-required="true"
-            id="blog-post-cat"
+        </Field>
+        <Field label="Blog Category" className="field-md" required>
+          <select id="blog-post-cat"
             value={postForm.category_id}
             onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, category_id: value })); }}
           >
@@ -52,7 +49,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </select>
-        </div>
+        </Field>
         <div className="field field-sm">
           <label htmlFor="blog-post-author">Author / Department Byline</label>
           <input
@@ -101,7 +98,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
           {parsedTagsPreview.length > 0 && (
             <div className="cluster gap-above-sm">
               {parsedTagsPreview.map((t, idx) => (
-                <span key={`${t}-${idx}`} className="badge neutral">{t}</span>
+                <Tag key={`${t}-${idx}`} >{t}</Tag>
               ))}
             </div>
           )}

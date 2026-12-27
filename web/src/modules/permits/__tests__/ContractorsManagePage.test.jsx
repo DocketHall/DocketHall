@@ -74,7 +74,6 @@ const message = (text) => waitFor(() => expect(document.getElementById('toast-co
 const rowOf = async (name) => (await screen.findByText(name, { selector: 'strong' })).closest('tr');
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const click = (name) => fireEvent.click(rowAction(name));
-const answer = async (name) => fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
 
 beforeEach(() => {
   mockApi.mockReset();
@@ -98,7 +97,7 @@ describe('the contractor directory', () => {
     expect(screen.getByText('Compliant: 1')).toBeInTheDocument();
     expect(screen.getByText('Expiring ≤ 30d: 1')).toBeInTheDocument();
     expect(screen.getByText('Blocked / Non-Compliant: 2')).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Registered Directory (3)' })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Registered Directory' })).toBeInTheDocument();
   });
 
   it('asks the server for the search and the status together', async () => {
@@ -183,19 +182,12 @@ describe('the contractor directory', () => {
     expect(await screen.findByText('No permits linked to this contractor registration yet.')).toBeInTheDocument();
   });
 
-  it('deletes a license only after confirmation', async () => {
+  it('deletes a license', async () => {
     let rows = [oakridge, sams];
     serve({ [LIST]: () => rows, [`DELETE ${LIST}/2`]: () => { rows = [oakridge]; return { deleted: true, id: 2 }; } });
     show();
     await rowOf('Sam Electric');
     click('Delete contractor Sam Electric');
-    expect(await screen.findByRole('dialog', { name: 'Delete license "EL-200"?' })).toBeInTheDocument();
-    await answer('Cancel');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(apiCalls(mockApi, 'DELETE', `${LIST}/2`)).toHaveLength(0);
-
-    click('Delete contractor Sam Electric');
-    await answer('Delete');
     await waitFor(() => expect(screen.queryByText('Sam Electric')).toBeNull());
     expect(apiCalls(mockApi, 'DELETE', `${LIST}/2`)).toHaveLength(1);
     expect(screen.getByText('Oakridge Builders')).toBeInTheDocument();
@@ -220,42 +212,25 @@ describe('a revoked registration', () => {
 });
 
 describe('renewal reminders', () => {
-  const due = { [`GET ${LIST}/reminders-due`]: { to_email: 3, without_email: 2 } };
-
-  it('says how many people will be emailed, and sends nothing until that is confirmed', async () => {
-    serve(due);
-    show();
-    await rowOf('Oakridge Builders');
-    click('Send 30-Day Renewal Reminders');
-    const dialog = await screen.findByRole('dialog', { name: 'Send reminders now?' });
-    expect(dialog).toHaveTextContent('This sends 3 reminder emails at once. 2 more are due but have no email address.');
-    await answer('Cancel');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(apiCalls(mockApi, 'POST', `${LIST}/send-reminders`)).toHaveLength(0);
-  });
-
   it('says that there is nobody to email', async () => {
-    serve({ [`GET ${LIST}/reminders-due`]: { to_email: 0, without_email: 1 } });
+    serve({ [`POST ${LIST}/send-reminders`]: { sent_count: 0, skipped_count: 1, unsent_count: 0, recipients: [] } });
     show();
     await rowOf('Oakridge Builders');
     click('Send 30-Day Renewal Reminders');
-    await message('There is nobody to email. 1 more is due but has no email address.');
-    expect(apiCalls(mockApi, 'POST', `${LIST}/send-reminders`)).toHaveLength(0);
+    await message('There is nobody to email. Due, but without an email address: 1.');
   });
 
   it('reports how many were sent and how many contractors have no email', async () => {
-    serve({ ...due, [`POST ${LIST}/send-reminders`]: { sent_count: 3, skipped_count: 2, recipients: [] } });
+    serve({ [`POST ${LIST}/send-reminders`]: { sent_count: 3, skipped_count: 2, recipients: [] } });
     show();
     await rowOf('Oakridge Builders');
     click('Send 30-Day Renewal Reminders');
-    await answer('Send Reminders');
-    await message('Sent 3 reminder(s) (2 missing email)');
+    await message('Sent 3 reminders (2 missing email)');
     expect(apiCalls(mockApi, 'POST', `${LIST}/send-reminders`)).toHaveLength(1);
   });
 
   it('says beforehand that email is off, and what was not sent', async () => {
     serve({
-      ...due,
       '/api/notifications/mail-status': { configured: false },
       [`POST ${LIST}/send-reminders`]: { sent_count: 0, skipped_count: 0, unsent_count: 2, recipients: [] },
     });
@@ -263,16 +238,14 @@ describe('renewal reminders', () => {
     await rowOf('Oakridge Builders');
     expect(await screen.findByText('Outgoing email is not set up, so no renewal reminders can be sent.')).toBeInTheDocument();
     click('Send 30-Day Renewal Reminders');
-    await answer('Send Reminders');
-    await message('Sent 0 reminder(s) (2 not sent: check outgoing email)');
+    await message('Sent 0 reminders (2 not sent: check outgoing email)');
   });
 
   it('shows why they were not sent', async () => {
-    serve({ ...due, [`POST ${LIST}/send-reminders`]: new Error('Contractor renewal reminders were recently sent.') });
+    serve({ [`POST ${LIST}/send-reminders`]: new Error('Contractor renewal reminders were recently sent.') });
     show();
     await rowOf('Oakridge Builders');
     click('Send 30-Day Renewal Reminders');
-    await answer('Send Reminders');
     expect(await screen.findByRole('alert')).toHaveTextContent('Contractor renewal reminders were recently sent.');
   });
 });
@@ -280,7 +253,7 @@ describe('renewal reminders', () => {
 describe('registering a contractor', () => {
   const openForm = async () => {
     show();
-    await screen.findByRole('tab', { name: 'Registered Directory (2)' });
+    await screen.findByRole('tab', { name: 'Registered Directory' });
     fireEvent.click(screen.getByRole('tab', { name: '+ Register Contractor' }));
   };
 
@@ -345,6 +318,14 @@ describe('registering a contractor', () => {
     type('Business / Contractor Name (required)', '   ');
     click('Add Contractor License');
     await act(async () => {});
+    expect(apiCalls(mockApi, 'POST', LIST)).toHaveLength(0);
+    expect(screen.getByText('Enter the business name')).toBeInTheDocument();
+    expect(screen.queryByText('Enter the license number')).not.toBeInTheDocument();
+    type('License Number (required)', ' ');
+    type('Business / Contractor Name (required)', 'Sam Electric');
+    click('Add Contractor License');
+    expect(await screen.findByText('Enter the license number')).toBeInTheDocument();
+    expect(screen.queryByText('Enter the business name')).not.toBeInTheDocument();
     expect(apiCalls(mockApi, 'POST', LIST)).toHaveLength(0);
   });
 
@@ -485,7 +466,7 @@ describe('contractor documents', () => {
     expect(apiCalls(mockApi, 'PATCH', `${LIST}/1/documents/11/supersede`)).toHaveLength(2);
   });
 
-  it('removes a document only after confirmation', async () => {
+  it('removes a document', async () => {
     let documents = [certificate];
     serve({
       [LIST]: () => [{ ...oakridge, documents }],
@@ -494,14 +475,6 @@ describe('contractor documents', () => {
     show();
     await rowOf('Oakridge Builders');
     click('Remove document coi.pdf');
-    const dialog = await screen.findByRole('dialog', { name: 'Remove "coi.pdf" from Oakridge Builders?' });
-    expect(dialog).toHaveTextContent('The file is deleted permanently.');
-    await answer('Cancel');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(apiCalls(mockApi, 'DELETE', `${LIST}/1/documents/11`)).toHaveLength(0);
-
-    click('Remove document coi.pdf');
-    await answer('Remove');
     await waitFor(() => expect(screen.queryByRole('link', { name: /coi\.pdf/ })).toBeNull());
     expect(apiCalls(mockApi, 'DELETE', `${LIST}/1/documents/11`)).toHaveLength(1);
     await message('Document removed');
@@ -511,18 +484,15 @@ describe('contractor documents', () => {
 describe('a registration waiting for approval', () => {
   const waiting = { ...oakridge, status: 'pending' };
 
-  it('is approved from its row once confirmed', async () => {
+  it('is approved from its row, which says that the contractor is emailed', async () => {
     let current = waiting;
-    serve({ [LIST]: () => [current], [`PATCH ${LIST}/1`]: () => { current = oakridge; return oakridge; } });
+    serve({ [LIST]: () => [current], [`PATCH ${LIST}/1`]: () => { current = oakridge; return { ...oakridge, told: 'oak@example.com was emailed.' }; } });
     show();
     expect(await rowOf('Oakridge Builders')).toHaveTextContent('Pending approval');
-    fireEvent.click(screen.getByRole('button', { name: 'Approve Oakridge Builders' }));
-    await answer('Cancel');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(sentBodies(mockApi, 'PATCH', `${LIST}/1`)).toEqual([]);
-    fireEvent.click(screen.getByRole('button', { name: 'Approve Oakridge Builders' }));
-    await answer('Approve');
-    await message('Oakridge Builders approved');
+    const approve = screen.getByRole('button', { name: 'Approve Oakridge Builders' });
+    expect(approve).toHaveAccessibleDescription(/Approving emails the contractor/);
+    fireEvent.click(approve);
+    await message('Oakridge Builders approved. oak@example.com was emailed.');
     expect(sentBodies(mockApi, 'PATCH', `${LIST}/1`)).toEqual([{ status: 'active' }]);
     await waitFor(() => expect(screen.queryByText('Pending approval')).toBeNull());
   });
@@ -531,7 +501,6 @@ describe('a registration waiting for approval', () => {
     serve({ [LIST]: [waiting], [`PATCH ${LIST}/1`]: () => { throw new Error('License number missing'); } });
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Approve Oakridge Builders' }));
-    await answer('Approve');
     await message('License number missing');
   });
 

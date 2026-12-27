@@ -19,9 +19,9 @@ import React from 'react';
 import type { Ref } from 'react';
 import type { Complaint } from '../types.js';
 import { formatDate } from '../../../core/api.js';
-import { ComplaintStatusBadge } from '../constants.jsx';
 import { isPdf } from '../../../core/isPdf.js';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
+import StatusBadge from '../../../core/StatusBadge.jsx';
 
 interface ComplaintDetailProps {
   complaint: Complaint;
@@ -36,7 +36,7 @@ export default function ComplaintDetail({ complaint: selected, headingRef: detai
         <h2 ref={detailHeadingRef} tabIndex={-1} className="card-title">{selected.complaint_number}</h2>
         <button type="button" className="btn sm" onClick={onClose}>Close</button>
       </div>
-      <div><ComplaintStatusBadge status={selected.status} /></div>
+      <div><StatusBadge kind="complaint_status" status={selected.status} /></div>
       <div><strong>Property:</strong> {selected.subject_property_address || '—'}</div>
       <div><strong>Ordinance:</strong> {selected.ordinance_section || '—'}</div>
       <div><strong>Conduct:</strong> {selected.conduct_description}</div>

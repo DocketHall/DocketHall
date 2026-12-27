@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import { api, formatDateOnly } from '../../../core/api.js';
 import { InlineEditable } from '../../../core/InlineEditable.jsx';
 import { recurrenceLabel } from './agendaRules.js';
@@ -38,31 +39,31 @@ export default function BacklogItemHeading({ it, isDone, isDue, loadAll, onAgend
           required
           style={{ fontWeight: 700, fontSize: '1rem', textDecoration: isDone ? 'line-through' : 'none' }}
           title={`Click to edit title of ${it.title}`}
-          onSave={async (next: string) => {
-            await api(`/api/agendas/backlog/${it.id}`, { method: 'PATCH', body: JSON.stringify({ title: next }) });
+          onSave={async (next, was) => {
+            await api(`/api/agendas/backlog/${it.id}`, { method: 'PATCH', body: JSON.stringify({ title: next }), opened: { title: was } });
             await loadAll();
           }}
         />
       </h2>
       <div className="cluster-center gap-above-sm">
-        <span className={`badge ${isDone ? 'active' : (isDue ? 'disabled' : 'draft')}`}>
+        <Tag tone={isDone ? 'ok' : (isDue ? 'danger' : 'warn')}>
           {isDone ? 'Done' : (isDue ? 'Due' : 'Open')}
-        </span>
-        <span className="badge neutral">{recurrenceLabel(it)}</span>
-        {it.target_body && <span className="badge text">{it.target_body}</span>}
-        <span className="badge tone-neutral icon-label">
+        </Tag>
+        <Tag>{recurrenceLabel(it)}</Tag>
+        {it.target_body && <Tag tone="info">{it.target_body}</Tag>}
+        <Tag className="icon-label">
           <span>Folder:</span>
           <InlineEditable
             value={it.folder || ''}
             placeholder="Unfiled"
             title={`Click to edit folder of ${it.title}`}
-            onSave={async (next: string) => {
-              await api(`/api/agendas/backlog/${it.id}`, { method: 'PATCH', body: JSON.stringify({ folder: next }) });
+            onSave={async (next, was) => {
+              await api(`/api/agendas/backlog/${it.id}`, { method: 'PATCH', body: JSON.stringify({ folder: next }), opened: { folder: was } });
               await loadAll();
             onAgendasChanged?.();
             }}
           />
-        </span>
+        </Tag>
         {it.target_date && <span className="muted small-text">Due: {formatDateOnly(it.target_date)}</span>}
         {it.assigned_to && <span className="muted small-text">Assigned: {it.assigned_to}</span>}
         {it.section && <span className="muted small-text">Section: {it.section}</span>}

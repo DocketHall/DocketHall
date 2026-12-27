@@ -16,12 +16,12 @@
  */
 
 import { useEffect, useRef, useState } from 'react';
-import type React from 'react';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { useSubmit } from '../../core/useSubmit.js';
 import { api, holdSignInRedirect } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import type { SetFormError, RestoreResult } from './types.js';
+import { counted } from '../../core/words.js';
 
 /** The reminder interval and restoring from an archive. */
 export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestored, setFormError }: {
@@ -43,8 +43,7 @@ export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestore
     setDays(String(reminderDays ?? 0));
   }, [reminderDays]);
 
-  const handleReminderSave = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const [savingReminder, handleReminderSave] = useSubmit(async () => {
     const num = Number(days || 0);
     setFormError('reminder', null);
     try {
@@ -53,22 +52,15 @@ export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestore
         body: JSON.stringify({ reminder_days: num }),
       });
       await onRefreshBackupBanner?.();
-      showToast(num > 0 ? `Backup reminder set to every ${num} day(s)` : 'Backup reminder disabled', 'ok');
+      showToast(num > 0 ? `Backup reminder set to every ${counted(num, 'day')}` : 'Backup reminder disabled', 'ok');
     } catch (err) {
       setFormError('reminder', err);
     }
-  };
+  });
 
-  const handleRestore = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const [restoring, handleRestore] = useSubmit(async () => {
     const file = fileRef.current?.files?.[0];
     if (!file) return;
-    if (!(await confirmAction({
-      title: 'Replace everything with this archive?',
-      message: 'All current data in every module is replaced: agendas, permits, complaints, records, billing, pages, settings, user accounts, and uploaded files. Anything added since the archive was made is lost, and everyone is signed out. Archives hold no passwords, keys or two-factor settings: this server keeps the ones it has where they still match, and the rest must be entered again. Download a backup first if you may need the current data.',
-      confirmLabel: 'Replace everything',
-      danger: true,
-    }))) return;
     setFormError('restore', null);
     setMissing([]);
     setReenter([]);
@@ -97,9 +89,9 @@ export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestore
     } finally {
       release();
     }
-  };
+  });
 
-  return { days, setDays, msg, missing, reenter, fileRef, passwordRef, handleReminderSave, handleRestore };
+  return { days, setDays, msg, missing, reenter, fileRef, passwordRef, savingReminder, handleReminderSave, restoring, handleRestore };
 }
 
 export type ArchiveForms = ReturnType<typeof useArchiveForms>;

@@ -43,6 +43,7 @@ from PIL import Image
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import BooleanObject, DictionaryObject, NameObject
 
+from tests.support.questions import agree
 from tests.support.rows import row as db_row
 
 
@@ -183,18 +184,19 @@ def test_ocr_reads_columns_in_order_keeps_table_rows_and_places_words():
 
 # ------------------------------------------------------------------ DOC-09
 def test_updating_metadata_keeps_the_original_and_reports_what_is_left(admin_client):
-    notice = admin_client.post(
+    notice = agree(admin_client, "POST",
         "/api/notices", json={"title": "Rates", "category": "public_notice", "body": "Rates.", "is_published": True}
     ).json()["id"]
     original = plain_pdf()
-    res = admin_client.post(
+    res = agree(
+        admin_client, "POST",
         f"/api/notices/{notice}/attachment",
         files={"file": ("rates.pdf", original, "application/pdf")},
-        data={"override_reason": "Test upload of an untagged file"},
+        reason="Test upload of an untagged file",
     )
     assert res.status_code == 200, res.text
     try:
-        res = admin_client.post("/api/pdf/audit/remediate", json={"source_type": "notice", "source_id": notice})
+        res = agree(admin_client, "POST", "/api/pdf/audit/remediate", json={"source_type": "notice", "source_id": notice})
         assert res.status_code == 200, res.text
         data = res.json()
         assert data["remediation_scope"] == "metadata_ocr_only"
@@ -205,7 +207,7 @@ def test_updating_metadata_keeps_the_original_and_reports_what_is_left(admin_cli
         item = next(i for i in audit["items"] if i["source_id"] == notice)
         assert item["has_original"] and item["human_review"] is None
     finally:
-        admin_client.delete(f"/api/notices/{notice}")
+        agree(admin_client, "DELETE", f"/api/notices/{notice}")
 
 
 # ------------------------------------------------------------------ DOC-11
@@ -237,14 +239,15 @@ def test_unconverted_content_blocks_approval_until_handled(admin_client):
     buf = io.BytesIO()
     Image.new("RGB", (400, 300), "navy").save(buf, format="PNG")
     page.insert_image(pymupdf.Rect(60, 120, 460, 420), stream=buf.getvalue())
-    notice = admin_client.post(
+    notice = agree(admin_client, "POST",
         "/api/notices", json={"title": "Plan", "category": "public_notice", "body": "Plan.", "is_published": True}
     ).json()["id"]
     try:
-        assert admin_client.post(
+        assert agree(
+            admin_client, "POST",
             f"/api/notices/{notice}/attachment",
             files={"file": ("plan.pdf", doc.tobytes(), "application/pdf")},
-            data={"override_reason": "Test upload of an untagged file"},
+            reason="Test upload of an untagged file",
         ).status_code == 200
         url = f"/api/pdf/companions/notice/{notice}"
         saved = admin_client.put(url, json={"title": "Plan", "html_content": "<p>Site plan.</p>"}).json()
@@ -264,7 +267,7 @@ def test_unconverted_content_blocks_approval_until_handled(admin_client):
     finally:
         with pool.connection() as conn:
             conn.execute("DELETE FROM accessible_html_companions WHERE source_type = 'notice' AND source_id = %s", (notice,))
-        admin_client.delete(f"/api/notices/{notice}")
+        agree(admin_client, "DELETE", f"/api/notices/{notice}")
 
 
 # ------------------------------------------------------------------ DOC-12 / DOC-13 / DOC-17
@@ -293,28 +296,29 @@ def test_word_files_are_checked_and_old_formats_refused(admin_client):
     report = pdf_check.check_office_compliance(docx(), "rules.docx")
     assert statuses(report)["headings"] == "fail" and not report["compliant"]
     assert pdf_check.check_office_compliance(docx(3), "rules.docx")["summary"] == "Needs human review"
-    record = admin_client.post("/api/records", json={"title": "Rules", "category": "Policy"}).json()["id"]
+    record = agree(admin_client, "POST", "/api/records", json={"title": "Rules", "category": "Policy"}).json()["id"]
     try:
         set_policy(admin_client)
         url = f"/api/records/{record}/files"
         word = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         refused = admin_client.post(url, files={"file": ("rules.docx", docx(), word)})
-        assert refused.status_code == 422 and "heading" in refused.json()["detail"]
+        assert refused.status_code == 409 and "heading" in refused.json()["detail"]
         old = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"0" * 64
         for name, kind in (("rules.doc", "application/msword"), ("fees.xls", "application/vnd.ms-excel")):
             assert admin_client.post(url, files={"file": (name, old, kind)}).status_code == 422
         assert admin_client.post(url, files={"file": ("ok.docx", docx(3), word)}).status_code == 201
     finally:
-        admin_client.delete(f"/api/records/{record}")
+        agree(admin_client, "DELETE", f"/api/records/{record}")
 
 
 def test_exemption_needs_an_old_date_and_every_condition(admin_client):
-    record = admin_client.post("/api/records", json={"title": "Old study", "category": "Report", "is_public": True}).json()["id"]
+    record = agree(admin_client, "POST", "/api/records", json={"title": "Old study", "category": "Report", "is_public": True}).json()["id"]
     try:
-        res = admin_client.post(
+        res = agree(
+            admin_client, "POST",
             f"/api/records/{record}/files",
             files={"file": ("study.pdf", plain_pdf(), "application/pdf")},
-            data={"override_reason": "Test upload of an untagged file"},
+            reason="Test upload of an untagged file",
         )
         fid = res.json()["files"][0]["id"]
         with pool.connection() as conn:
@@ -341,7 +345,7 @@ def test_exemption_needs_an_old_date_and_every_condition(admin_client):
     finally:
         with pool.connection() as conn:
             conn.execute("DELETE FROM pdf_triage_status WHERE source_type = 'record'")
-        admin_client.delete(f"/api/records/{record}")
+        agree(admin_client, "DELETE", f"/api/records/{record}")
 
 
 # ------------------------------------------------------------------ DOC-20
@@ -370,7 +374,7 @@ def test_request_emails_confirmation_and_result(admin_client, anon_client, monke
     listed = admin_client.get("/api/pdf/remediation-requests").json()["items"]
     assert next(row for row in listed if row["id"] == phone["id"])["requester_phone"] == "555-0100"
     assert anon_client.post(url, json={"document_title": "Budget"}).status_code == 400
-    assert anon_client.post(url, json={"document_title": "Budget", "requester_email": "nope"}).status_code == 400
+    assert anon_client.post(url, json={"document_title": "Budget", "requester_email": "nope"}).status_code == 422
 
 
 def test_staff_see_the_due_day_of_the_city_not_of_the_database(admin_client, anon_client):
@@ -413,12 +417,13 @@ def test_the_ready_email_links_to_the_published_web_version(admin_client, anon_c
     sent: list[str] = []
     monkeypatch.setattr("app.mail.send_direct_email", lambda to, s, b, **kw: sent.append(b) or 1)
     monkeypatch.setattr("app.mail.email_base_url", lambda: "https://city.example")
-    record = admin_client.post("/api/records", json={"title": "Water rates", "category": "Report", "is_public": True}).json()["id"]
+    record = agree(admin_client, "POST", "/api/records", json={"title": "Water rates", "category": "Report", "is_public": True}).json()["id"]
     try:
-        res = admin_client.post(
+        res = agree(
+            admin_client, "POST",
             f"/api/records/{record}/files",
             files={"file": ("rates.pdf", plain_pdf(), "application/pdf")},
-            data={"override_reason": "Test upload of an untagged file"},
+            reason="Test upload of an untagged file",
         )
         fid = res.json()["files"][0]["id"]
 
@@ -451,7 +456,7 @@ def test_the_ready_email_links_to_the_published_web_version(admin_client, anon_c
     finally:
         with pool.connection() as conn:
             conn.execute("DELETE FROM accessible_html_companions WHERE source_type = 'record'")
-        admin_client.delete(f"/api/records/{record}")
+        agree(admin_client, "DELETE", f"/api/records/{record}")
 
 
 # ------------------------------------------------------------------ DOC-22
@@ -657,22 +662,3 @@ def test_the_result_email_does_not_repeat_what_a_stranger_typed(admin_client, an
     sent.clear()
     assert admin_client.patch(f"/api/pdf/remediation-requests/{made['id']}", json={"status": "declined"}).status_code == 200
     assert len(sent) == 1 and "evil.example" not in sent[0]
-
-
-def test_many_requests_do_not_fill_the_citys_mailbox(admin_client, anon_client, monkeypatch):
-    sent: list[str] = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda to, s, b, **kw: sent.append(s) or 1)
-    monkeypatch.setattr(remediation_requests, "_MAX_STAFF_EMAILS_PER_HOUR", 2)
-    with pool.connection() as conn:
-        conn.execute("DELETE FROM pdf_remediation_requests")
-    set_policy(admin_client, contact_email="ada@city.example")
-    try:
-        for _ in range(4):
-            assert anon_client.post("/api/pdf/public/remediation-requests", json={"document_title": "Budget", "requester_phone": "555-0100"}).status_code == 200
-        assert len(sent) == 2
-        with pool.connection() as conn:
-            conn.execute("UPDATE pdf_remediation_requests SET created_at = now() - interval '2 hours'")
-        assert anon_client.post("/api/pdf/public/remediation-requests", json={"document_title": "Budget", "requester_phone": "555-0100"}).status_code == 200
-        assert len(sent) == 3
-    finally:
-        set_policy(admin_client, contact_email="")

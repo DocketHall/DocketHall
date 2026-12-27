@@ -18,6 +18,7 @@
 /* One event's routing in the notifications card: its channels, staff users and extra addresses. */
 
 import React from 'react';
+import Tag from './Tag.jsx';
 import type { NotificationEvent, NotificationRule, NotificationUser } from './componentTypes.js';
 
 export const EMPTY_RULE: NotificationRule = { user_ids: [], extra_emails: '', email_enabled: true, gavel_enabled: true };
@@ -60,9 +61,7 @@ export default function NotificationEventRule({ moduleId, event: ev, rule, users
             </div>
           )}
         </div>
-        <span className="badge" style={{ background: gavelOn || emailOn ? 'var(--cd-blue-50)' : 'var(--cd-slate-100)', color: gavelOn || emailOn ? 'var(--cd-blue-700)' : 'var(--cd-slate-500)' }}>
-          {channelSummary}
-        </span>
+        <Tag tone={gavelOn || emailOn ? 'info' : 'neutral'}>{channelSummary}</Tag>
       </div>
 
       <div className="cluster">

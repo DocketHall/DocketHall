@@ -30,9 +30,9 @@ For a complaint on your account:
 For any complaint, including an anonymous one:
 
 1. Go to [Report an Issue](/complaints) and select **Complaint Log Book**.
-2. Enter the number under **Track complaint by number** and select **Look Up**.
+2. Enter the number under **Track complaint by number** and select **Check Status**.
 
-For a service request (number starting with WO), select **Request a City Service (311)**, enter the number and select **Check 311 Status**.
+For a service request (number starting with WO), select **Request a City Service (311)**, enter the number and select **Check Status**.
 
 ## What happens next
 

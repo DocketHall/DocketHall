@@ -16,6 +16,7 @@
 """A speaker sign-up is confirmed by email, and can be taken back."""
 
 import re
+from app.dates import in_words
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -52,7 +53,7 @@ def status():
 def test_the_email_has_a_link_that_cancels(anon_client, agenda, sent):
     made = sign_up(anon_client, agenda, organization="Buy cheap watches", topic_note="http://spam.example")
     (mail,) = to(sent, "robin@example.com")
-    assert agenda["title"] in mail["body"] and "1 Mar 2027" in mail["body"]
+    assert agenda["title"] in mail["body"] and in_words(agenda["meeting_date"]) in mail["body"]
     for typed in ("Robin", "watches", "spam.example"):
         assert typed not in mail["subject"] + mail["body"]
     link = re.search(rf"{SITE}({CANCEL}\?token=\S+)", mail["body"]).group(1)

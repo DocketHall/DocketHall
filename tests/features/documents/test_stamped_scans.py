@@ -127,7 +127,7 @@ def test_strict_refuses_a_stamped_scan_and_says_what_to_do(policy, turn):
     assert refused.value.status_code == 422
     assert "cannot read the words in the picture" in refused.value.detail and "See page 1." in refused.value.detail
     assert "publish the content as a web page" in refused.value.detail and "accessibility checks" in refused.value.detail
-    assert upload(raw, role="admin", override_reason="Needed for tonight")["reason"] == "admin_override"
+    assert upload(raw, role="admin", reason="Needed for tonight")["reason"] == "admin_override"
 
 
 @needs_tesseract

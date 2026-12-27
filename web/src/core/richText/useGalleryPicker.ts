@@ -39,6 +39,8 @@ export function useGalleryPicker(insertImageMarkdown: (url: string, alt?: string
 
   const openPhotoPicker = async () => {
     setPickerOpen(true);
+    setQuickUploadFile(null);
+    setQuickAlt('');
     setPickerLoading(true);
     setQuickErr('');
     setGalleryUnavailable(false);
@@ -81,8 +83,6 @@ export function useGalleryPicker(insertImageMarkdown: (url: string, alt?: string
       });
       if (created?.image_url) {
         insertImageMarkdown(created.image_url, created.alt_text, created.caption);
-        setQuickUploadFile(null);
-        setQuickAlt('');
         setPickerOpen(false);
       }
     } catch (err) {

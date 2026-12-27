@@ -22,6 +22,7 @@ from fastapi import HTTPException
 
 from app import stripe_api
 from tests.support.payments import clerk, deliver, event, make_bill, make_permit, ok, sql
+from tests.support.questions import agree
 
 REVERSALS = "/api/payments/reversals"
 INTENT = "pi_test_1"
@@ -140,7 +141,7 @@ def test_a_listed_refund_that_then_fails_is_reopened_as_failed(admin_client, ano
     stripe.refunds = [refund()]
     ok(deliver(anon_client, REFUNDED))
     [row] = ok(admin_client.get(REVERSALS))
-    ok(admin_client.post(f"{REVERSALS}/{row['id']}/resolve", json={"note": "Recorded the refund"}))
+    ok(agree(admin_client, "POST", f"{REVERSALS}/{row['id']}/resolve", json={"note": "Recorded the refund"}))
     ok(deliver(anon_client, failed_refund()))
     assert [kind for kind, *_ in listed(admin_client)] == ["refund_failed"]
 
@@ -168,7 +169,7 @@ def test_a_held_payment_applied_to_a_bill_counts_for_that_bill(admin_client, ano
     sql("UPDATE municipal_bills SET payment_status = 'waived' WHERE id = %s", waived["id"])
     pay("bill", waived["id"])
     [held] = ok(admin_client.get("/api/payments/unapplied"))
-    ok(admin_client.post(f"/api/payments/unapplied/{held['id']}/resolve",
+    ok(agree(admin_client, "POST", f"/api/payments/unapplied/{held['id']}/resolve",
                          json={"action": "apply_to_bill", "reference_number": owed["reference_number"]}))
     ok(deliver(anon_client, dispute()))
     assert listed(admin_client)[0][1] == owed["reference_number"]
@@ -210,8 +211,8 @@ def test_only_the_department_sees_and_settles_a_dispute(admin_client, anon_clien
     url = f"{REVERSALS}/{row['id']}/resolve"
     assert listed(citations) == []
     assert citations.post(url, json={"note": "Done"}).status_code == 404
-    assert utilities.post(url, json={"note": " "}).status_code == 400
-    ok(utilities.post(url, json={"note": "Sent our evidence"}))
+    assert utilities.post(url, json={"note": " "}).status_code == 422
+    ok(agree(utilities, "POST", url, json={"note": "Sent our evidence"}))
     assert utilities.post(url, json={"note": "Again"}).status_code == 409
     assert listed(utilities) == []
 
@@ -229,7 +230,7 @@ def test_a_refund_adds_nothing_to_a_held_payment_that_staff_have_handled(admin_c
     sql("UPDATE municipal_bills SET payment_status = 'waived' WHERE id = %s", bill["id"])
     pay("bill", bill["id"])
     [held] = ok(admin_client.get("/api/payments/unapplied"))
-    ok(admin_client.post(f"/api/payments/unapplied/{held['id']}/resolve", json={"action": "refunded"}))
+    ok(agree(admin_client, "POST", f"/api/payments/unapplied/{held['id']}/resolve", json={"action": "refunded"}))
     stripe.refunds = [refund(cents=10000)]
     ok(deliver(anon_client, REFUNDED))
     assert sql("SELECT reason FROM unapplied_payments WHERE id = %s", held["id"]) == (held["reason"],)
@@ -285,8 +286,8 @@ def test_settling_one_reversal_leaves_the_others_waiting(admin_client, anon_clie
     for dispute_id in ("dp_1", "dp_2"):
         ok(deliver(anon_client, dispute(id=dispute_id)))
     first, second = ok(admin_client.get(REVERSALS))
-    ok(admin_client.post(f"{REVERSALS}/{first['id']}/resolve", json={"note": "Done"}))
+    ok(agree(admin_client, "POST", f"{REVERSALS}/{first['id']}/resolve", json={"note": "Done"}))
     assert [r["id"] for r in ok(admin_client.get(REVERSALS))] == [second["id"]]
     bell = [i["key"] for i in ok(admin_client.get("/api/notifications/pending"))["items"]]
     assert [key for key in bell if key.startswith("payment-reversal")] == [f"payment-reversal-{second['id']}"]
-    ok(admin_client.post(f"{REVERSALS}/{second['id']}/resolve", json={"note": "Done"}))
+    ok(agree(admin_client, "POST", f"{REVERSALS}/{second['id']}/resolve", json={"note": "Done"}))

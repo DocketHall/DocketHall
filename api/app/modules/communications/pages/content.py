@@ -17,6 +17,8 @@
 from fastapi import HTTPException, Response
 from psycopg.errors import UniqueViolation
 
+from ....announcements import STILL_PUBLIC, ask_to_make_public
+from ....ask_first import ask_to_delete
 from .links import shown_link
 from .models import PageIn, PagePatch
 from .statement import fill_statement_tokens
@@ -82,9 +84,7 @@ def _empty_page() -> HTTPException:
 
 
 def add_page(body: PageIn, username: str) -> dict:
-    title = body.title.strip()
-    if not title:
-        raise HTTPException(status_code=400, detail="Page title is required")
+    title = body.title
     if body.is_public and not body.body.strip():
         raise _empty_page()
     base_slug = slugify(body.slug or title, "page", 60)
@@ -102,6 +102,8 @@ def add_page(body: PageIn, username: str) -> dict:
             try:
                 with conn.transaction():
                     row = queries.insert_page(conn, {"slug": _free_slug(conn, base_slug), **values}, queries.PAGE_COLS)
+                    if body.is_public:  # asked last, about what can be saved
+                        ask_to_make_public(f"the page “{title}”")
                 return shown_page(row)
             except UniqueViolation:  # someone took it meanwhile
                 continue
@@ -110,14 +112,15 @@ def add_page(body: PageIn, username: str) -> dict:
 
 def change_page(page_id: int, body: PagePatch, username: str) -> dict:
     changes = {field: value.strip() if isinstance(value, str) else value for field, value in body if value is not None}
-    if changes.get("title") == "":
-        raise HTTPException(status_code=400, detail="Page title cannot be empty")
     with pool.connection() as conn:
+        stored = queries.lock_page(conn, page_id)
         row = queries.update_page(conn, page_id, changes, username, queries.PAGE_COLS)
         if not row:
             raise HTTPException(status_code=404, detail="Page not found")
         if row["is_public"] and not row["body"] and {"is_public", "body"} & changes.keys():
             raise _empty_page()  # rolls the change back
+        if row["is_public"] and stored and not stored["is_public"]:
+            ask_to_make_public(f"the page “{row['title']}”")
     return shown_page(row)
 
 
@@ -127,4 +130,5 @@ def remove_page(page_id: int) -> str:
         row = queries.delete_page(conn, page_id)
         if not row:
             raise HTTPException(status_code=404, detail="Page not found")
+        ask_to_delete(f"the page “{row['title']}”", because=[STILL_PUBLIC if row["is_public"] else ""])
     return row["title"]

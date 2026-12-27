@@ -33,6 +33,7 @@ import { useCopyPostLink } from './public/useCopyPostLink.js';
 import { useLiveEditModals } from './public/useLiveEditModals.js';
 import { usePostFocus } from './public/usePostFocus.js';
 import { useSubscribe } from './public/useSubscribe.js';
+import { hasPermission } from '../../../core/roles.js';
 
 interface BlogPublicTabProps {
   me?: UserPayload | null;
@@ -41,9 +42,7 @@ interface BlogPublicTabProps {
 }
 
 export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }: BlogPublicTabProps) {
-  const canManage = Boolean(
-    me && Array.isArray(me.permissions) && (me.permissions.includes('*') || me.permissions.includes('blog.manage'))
-  );
+  const canManage = hasPermission(me, 'blog.manage');
 
   const [liveEdit, setLiveEdit] = useState(false);
 
@@ -96,7 +95,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
         setQ={setQ}
         subscribe={subscribe}
         filters={{
-          categories, tags, liveEdit, selectedCat, setSelectedCat, selectedTag, setSelectedTag, selectPostSlug,
+          categories, tags, selectedCat, setSelectedCat, selectedTag, setSelectedTag, selectPostSlug,
         }}
       />
 

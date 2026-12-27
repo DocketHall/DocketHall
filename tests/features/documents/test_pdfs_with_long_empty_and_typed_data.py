@@ -224,8 +224,7 @@ def test_a_report_with_very_long_text_or_too_many_permits_says_so(monkeypatch):
     from app.modules.permits import report_pdf
 
     monkeypatch.setattr(report_pdf, "_MAX_PDF_REPORT_CHARS", 100)
-    monkeypatch.setattr(report_pdf, "_MOST_PERMITS_READ", 3)
-    said = _words(_report([["BP-1"] * 14, ["BP-2"] * 14, ["BP-3"] * 14]))
+    said = _words(_report([["BP-1"] * 14, ["BP-2"] * 14, ["BP-3"] * 14], read_limit_reached=True))
     assert "Only the first 1 of 3 permits are listed here" in said
     assert "it reached that limit" in said
 
@@ -275,9 +274,8 @@ def test_a_wide_word_table_is_printed_in_parts_that_each_name_their_rows():
 
 
 def test_the_inspection_summary_says_when_the_read_limit_cut_it_short(admin_client, applicant_client, monkeypatch):
-    from app.modules.permits import inspector_reports
-
-    permit_with_status(admin_client, applicant_client, "issued")
-    monkeypatch.setattr(inspector_reports, "_MOST_INSPECTION_PERMITS", 1)
+    for _ in range(2):
+        permit_with_status(admin_client, applicant_client, "issued")
+    monkeypatch.setattr("app.csv_utils.MOST_ROWS", 1)
     res = admin_client.get("/api/permits/reports/inspector.pdf?inspector=nobody-by-this-name")
     assert "it reached that limit" in _words(res.content)

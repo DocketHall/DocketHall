@@ -21,10 +21,11 @@ import re
 import pytest
 
 from tests.support.assistant import ADMIN, done, refused, sql, staff, while_uncommitted
+from tests.support.days import day
 
 pytestmark = pytest.mark.usefixtures("admin_client")
 
-BILLS = [("create_utility_bill", "UTL"), ("create_citation", "CIT")]
+BILLS = [("create_utility_bill", "UTIL"), ("create_citation", "CIT")]
 
 
 @pytest.fixture()
@@ -36,10 +37,10 @@ def saved(ref):
     return sql("SELECT amount_due_cents, amount_paid_cents, payment_status, due_date FROM municipal_bills WHERE reference_number = %s", ref)[0]
 
 
-@pytest.mark.parametrize("amount", ["0", "-5", "nan", "inf", "1000000.01", "ten", ""])
+@pytest.mark.parametrize("amount", ["0", "-5", "nan", "inf", "-inf", "$0", "1000000.01", "ten", ""])
 def test_amounts_must_be_real_and_reasonable(bill, amount):
     for tool, _ in BILLS:
-        assert "amount_due must be" in refused(tool, payer_name="Pat", amount_due=amount)
+        assert "amount_due" in refused(tool, payer_name="Pat", amount_due=amount)
     assert "amount_paid" in refused("record_bill_payment", reference_number=bill, amount_paid=amount)
     assert sql("SELECT count(*) FROM municipal_bills") == [(1,)]
     assert saved(bill)[:3] == (5000, None, "unpaid")
@@ -53,13 +54,14 @@ def test_a_bill_cannot_be_changed_to_an_impossible_amount(bill, amount):
 
 @pytest.mark.parametrize("tool,prefix", BILLS)
 def test_a_new_bill_is_saved_with_a_clean_amount_and_a_number_nobody_can_guess(tool, prefix):
-    refs = [done(tool, payer_name="Pat", description="Parking", amount_due="$1,234.5", due_date="2027-05-01")["reference_number"] for _ in range(2)]
-    assert all(re.fullmatch(rf"{prefix}-\d{{4}}-\d{{4,}}-[0-9A-F]{{8}}", r) for r in refs), refs
+    due = day(60)
+    refs = [done(tool, payer_name="Pat", description="Parking", amount_due="$1,234.5", due_date=due)["reference_number"] for _ in range(2)]
+    assert all(re.fullmatch(rf"{prefix}-\d{{5,}}-[0-9A-F]{{8}}", r) for r in refs), refs
     assert refs[0][-8:] != refs[1][-8:]
-    assert saved(refs[0]) == (123450, None, "unpaid", "2027-05-01")
+    assert saved(refs[0]) == (123450, None, "unpaid", due)
 
 
-@pytest.mark.parametrize("due", ["05/01/2027", "2027-02-30", "soon"])
+@pytest.mark.parametrize("due", ["02/30/2027", "2027-02-30", "soon"])
 def test_due_dates_must_be_real_dates(bill, due):
     for tool, _ in BILLS:
         assert "due_date: Enter a valid date, such as 2026-12-31" in refused(tool, payer_name="Pat", amount_due="5", due_date=due)
@@ -112,3 +114,17 @@ def test_bill_lists_are_separate_and_can_be_searched(bill):
     assert [b["reference_number"] for b in done("list_utility_bills", query="pat")["utility_bills"]] == [bill]
     assert [c["reference_number"] for c in done("list_citations", payment_status="UNPAID")["citations"]] == [citation]
     assert done("list_citations", query="Pat Payer")["citations"] == []
+
+
+def test_the_answer_says_whether_the_payer_was_told():
+    """The person who confirms sees only the summary."""
+    from app.ai_assistant import execute_tool
+
+    made, issued = execute_tool("create_citation", {"payer_name": "Pat", "description": "Parking", "amount_due": "50"}, ADMIN)
+    ref = made["reference_number"]
+    nobody = "No email address was given, so tell them yourself."
+    assert issued["summary"] == f"Issued citation {ref} ($50.00) to Pat. {nobody}"
+    changed = execute_tool("update_bill", {"reference_number": ref, "notes": "Called"}, ADMIN)[1]
+    assert changed["summary"] == f"Updated {ref}"
+    paid = execute_tool("record_bill_payment", {"reference_number": ref, "amount_paid": "50"}, ADMIN)[1]
+    assert paid["summary"] == f"Recorded $50.00 payment on {ref} (Pat). {nobody}"

@@ -17,15 +17,43 @@
 
 from fastapi import HTTPException
 
+from ...ask_first import ask_first
 from ...field_errors import field_error
+from ...rows import Row
 from .certificate_rule import latest_inspections
 from .inspection_checklists import inspects_permitted_work
+from ...words import in_sentence, counted
 
 # Put before what an applicant wrote, so that it is never taken for an inspector's words.
 APPLICANT_NOTE = "From the applicant: "
 
 # A permit revoked, closed or expired since may still get the result of a visit made while it was in force.
 _ONCE_ISSUED = ("issued", "closed", "expired", "revoked")
+
+
+def visits_cancelled(permit: dict) -> str:
+    """The line of a question before a change that cancels every visit still to come, or ""."""
+    visits = sum(1 for visit in permit["inspections"] if visit["result"] == "scheduled")
+    return f"{counted(visits, 'inspection')} still to come will be cancelled." if visits else ""
+
+
+def visit_state(visit: Row | dict) -> str:
+    """What an inspection is now, in one word. Scheduled means that the city has agreed to a day."""
+    if visit["result"] != "scheduled":
+        return visit["result"]
+    if visit["awaiting_confirmation"]:
+        return "requested"
+    return "scheduled" if visit["scheduled_date"] else "planned"
+
+
+def state_words(visit: Row | dict) -> str:
+    """The same, as lists and papers say it."""
+    state = visit_state(visit)
+    return {"requested": "requested, not confirmed", "planned": "planned, no date yet"}.get(state) or in_sentence("inspection_result", state)
+
+
+# Visits still to be made, by `visit_state`.
+STATES_TO_COME = ("requested", "planned", "scheduled")
 
 
 def inspector_words(notes: str) -> str:
@@ -39,6 +67,23 @@ def require_reason(result: str, checklist: list[dict], notes: str) -> None:
         return
     if not any(c.get("status") == "fail" for c in checklist):
         raise field_error("Write in the notes what must be corrected, or mark the checklist items that failed.", "notes")
+
+
+def ask_about_open_items(inspection_type: str, result: str, checklist: list[dict]) -> None:
+    """A visit passes with items nobody marked Pass or N/A only when the person says so."""
+    if result != "passed" or not (unmarked := open_items(checklist)):
+        return
+    ask_first(
+        "permits.open_items",
+        f"Pass {inspection_type} with checklist items open?",
+        because=f"{unmarked} of {len(checklist)} checklist items are not marked Pass or N/A.",
+        button="Mark Passed Anyway",
+        danger=True,
+    )
+
+
+def open_items(checklist: list[dict]) -> int:
+    return sum(1 for c in checklist if c.get("status") not in ("pass", "na"))
 
 
 def require_issued_for_pass(permit: dict, inspection_type: str, result: str) -> None:

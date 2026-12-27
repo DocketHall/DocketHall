@@ -18,38 +18,39 @@
 import pytest
 
 from tests.support.payments import ok, sql, uid
+from tests.support.questions import agree
 
 WORD = "Zebrafish"
 
 
 def make_notice(admin):
-    return f"/notices/{ok(admin.post('/api/notices', json={'title': WORD, 'category': 'bid'}), 201)['id']}"
+    return f"/notices/{ok(agree(admin, "POST", '/api/notices', json={'title': WORD, 'category': 'bid'}), 201)['id']}"
 
 
 def make_post(admin):
     category = ok(admin.post("/api/blog/categories", json={"name": f"News {uid()}"}), 201)["id"]
-    post = ok(admin.post("/api/blog/posts", json={
+    post = ok(agree(admin, "POST", "/api/blog/posts", json={
         "category_id": category, "title": WORD, "body": "Text", "is_published": True}), 201)
     return f"/blog/{post['slug']}"
 
 
 def make_page(admin):
-    return f"/pages/{ok(admin.post('/api/pages', json={'title': WORD, 'body': 'Text'}), 201)['slug']}"
+    return f"/pages/{ok(agree(admin, "POST", '/api/pages', json={'title': WORD, 'body': 'Text'}), 201)['slug']}"
 
 
 def make_form(admin):
-    return f"/forms/{ok(admin.post('/api/forms', json={'title': WORD, 'fields': [{'label': 'Note'}]}), 201)['id']}"
+    return f"/forms/{ok(agree(admin, "POST", '/api/forms', json={'title': WORD, 'fields': [{'label': 'Note'}]}), 201)['id']}"
 
 
 def make_record(admin):
-    ok(admin.post("/api/records", json={"title": WORD, "is_public": True}), 201)
+    ok(agree(admin, "POST", "/api/records", json={"title": WORD, "is_public": True}), 201)
 
 
 def make_code(admin):
     chapter = ok(admin.post("/api/codification/chapters", json={"code_prefix": uid(), "title": "Animals", "is_published": True}), 201)["id"]
     parent = None
     for title in ("Article", "Part", WORD):
-        parent = ok(admin.post("/api/codification/sections", json={
+        parent = ok(agree(admin, "POST", "/api/codification/sections", json={
             "chapter_id": chapter, "parent_id": parent, "section_number": uid(), "title": title, "body": "Text", "is_published": True}), 201)["id"]
 
 
@@ -86,6 +87,27 @@ def test_hidden_content_is_not_found_or_previewed(admin_client, anon_client, mak
     assert seen() == (True, True)
     sql(hide)
     assert seen() == (False, False)
+
+
+def test_a_search_result_opens_the_part_it_was_found_in(admin_client, anon_client):
+    make_record(admin_client)
+    ok(agree(admin_client, "POST", "/api/directory/faqs", json={"question": f"{WORD}?", "answer": "Yes"}), 201)
+    ok(admin_client.post("/api/directory/contacts", json={"name": f"{WORD} Keeper"}), 201)
+    number = sql("SELECT doc_number FROM repository_documents WHERE title = %s", WORD)[0]
+    found = {r["title"]: r["slug"] for r in ok(anon_client.get("/api/public/search", params={"q": WORD}))["results"]}
+    assert found == {WORD: number, f"{WORD}?": "faqs", f"{WORD} Keeper": "contacts"}
+
+
+@pytest.mark.parametrize(("make", "table"), [
+    (make_notice, "city_notices"), (make_post, "blog_posts"), (make_page, "city_pages"), (make_form, "city_forms"),
+])
+def test_a_preview_is_of_the_one_in_the_link(admin_client, anon_client, make, table):
+    first = make(admin_client)
+    sql(f"UPDATE {table} SET title = 'Okapi' WHERE title = %s", WORD)
+    second = make(admin_client)
+    for link, title, other in ((first, "Okapi", WORD), (second, WORD, "Okapi")):
+        page = anon_client.get("/api/public/share-card", params={"path": link}).text
+        assert title in page and other not in page
 
 
 @pytest.mark.parametrize(("make", "hide", "label"), [

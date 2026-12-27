@@ -23,6 +23,7 @@ from app.civic_time import city_today
 
 from tests.support.complaints import attach, audits, file_complaint, say, staff
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 ORDERS = "/api/complaints/work-orders"
 ASSETS = "/api/complaints/assets"
@@ -59,7 +60,7 @@ def test_a_file_is_changed_only_through_its_own_complaint(admin_client, applican
     ok(attach(admin_client, mine))
     number = sql("SELECT id FROM complaint_documents")[0]
     assert admin_client.delete(f"/api/complaints/{other['id']}/documents/{number}").status_code == 404
-    ok(admin_client.delete(f"/api/complaints/{mine['id']}/documents/{number}"))
+    ok(agree(admin_client, "DELETE", f"/api/complaints/{mine['id']}/documents/{number}"))
 
 
 def test_each_complaint_has_its_own_message_limit(applicant_client):
@@ -91,8 +92,9 @@ def test_only_a_visit_that_was_there_is_logged_as_deleted(admin_client, anon_cli
     number = visit(admin_client, complaint, inspect_date="2099-01-01")["reinspections"][0]["id"]
     url = f"/api/complaints/{complaint['id']}/reinspections"
     ok(admin_client.delete(f"{url}/999999"))
+    ok(admin_client.delete(f"/api/complaints/{file_complaint(anon_client)['id']}/reinspections/{number}"))  # not that case's
     assert audits("complaints.reinspection_deleted") == []
-    assert ok(admin_client.delete(f"{url}/{number}"))["reinspections"] == []
+    assert ok(agree(admin_client, "DELETE", f"{url}/{number}"))["reinspections"] == []
     assert len(audits("complaints.reinspection_deleted")) == 1
 
 

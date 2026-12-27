@@ -4,8 +4,8 @@
  */
 
 import { useEffect, useState } from 'react';
-import { publicJson } from './publicJson.js';
-import { publicData } from '../core/publicRequest.js';
+import { publicFetch } from '../core/publicFetch.js';
+import { usePaymentConfig } from './usePaymentConfig.js';
 import { replaceUrl } from '../core/router.js';
 import { PAYMENT_NOT_APPLIED } from '../core/paymentMessages.js';
 
@@ -14,14 +14,11 @@ import { PAYMENT_NOT_APPLIED } from '../core/paymentMessages.js';
  * @param verify false where an enclosing page already looks the payment up
  */
 export function useCheckoutReturn(verify = true) {
-  const [paymentsEnabled, setPaymentsEnabled] = useState(false);
+  const config = usePaymentConfig();
   const [paymentChecks, setPaymentChecks] = useState(0);
   const [payMsg, setPayMsg] = useState({ text: '', isError: false });
 
   useEffect(() => {
-    publicData('/api/payments/config', {})
-      .then((d) => setPaymentsEnabled(Boolean(d?.enabled)))
-      .catch(() => {});
     const params = new URLSearchParams(window.location.search);
     const sid = params.get('session_id');
     if (verify && params.get('payment') === 'cancelled') {
@@ -29,7 +26,7 @@ export function useCheckoutReturn(verify = true) {
       replaceUrl(window.location.pathname + window.location.hash, {});
     }
     if (verify && params.get('payment') === 'success' && sid) {
-      publicJson('/api/payments/verify-session', { method: 'POST', body: JSON.stringify({ session_id: sid }) })
+      publicFetch('/api/payments/verify-session', { body: { session_id: sid }, saves: false })
         .then((res) => {
           if (res?.paid && res.credited === false) setPayMsg({ text: PAYMENT_NOT_APPLIED, isError: true });
           else {
@@ -47,5 +44,5 @@ export function useCheckoutReturn(verify = true) {
     }
   }, [verify]);
 
-  return { paymentsEnabled, paymentChecks, payMsg };
+  return { config, paymentsEnabled: config.paymentsEnabled, paymentChecks, payMsg };
 }

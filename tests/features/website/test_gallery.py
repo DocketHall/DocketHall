@@ -44,7 +44,7 @@ def test_gallery_album_photo_lifecycle_and_public_slideshow(admin_client, anon_c
         data={"title": "Missing Alt", "alt_text": ""},
         files={"file": ("park.png", _PNG_1X1, "image/png")},
     )
-    assert bad_alt.status_code == 400
+    assert bad_alt.status_code == 422
 
     # 3. Non-image (e.g. SVG/HTML) must be rejected
     bad_img = admin_client.post(
@@ -96,7 +96,7 @@ def test_gallery_album_photo_lifecycle_and_public_slideshow(admin_client, anon_c
     assert like_res.json()["likes_count"] == 1
 
     # 7. Expired stop-display date hides photo from public album
-    patch_res = admin_client.patch(f"/api/gallery/photos/{pid}", json={"expires_at": "2020-01-01"})
+    patch_res = admin_client.patch(f"/api/gallery/photos/{pid}", json={"publish_at": "2019-12-01T12:00", "expires_at": "2020-01-01"})
     assert patch_res.status_code == 200
     pub_after = anon_client.get(f"/api/gallery/public/albums/{aid}")
     assert pub_after.status_code == 200

@@ -21,9 +21,9 @@ import pytest
 from tests.support.payments import make_permit, ok, sql, uid
 
 
-@pytest.mark.parametrize(("role", "is_staff"), [("admin_staff", True), ("applicant", False), ("read_only", False)])
+@pytest.mark.parametrize(("role", "is_staff"), [("admin_staff", True), ("applicant", False), ("read_only", False), ("non_admin_staff", False)])
 def test_only_staff_are_asked_to_review_a_new_permit(admin_client, applicant_client, monkeypatch, role, is_staff):
-    from app.modules.permits import applications
+    from app.modules.permits import reviewers
 
     name = f"reviewer_{uid().lower()}"
     sql("INSERT INTO users (username, password_hash, role, email, is_active) VALUES (%s, 'x', %s, %s, TRUE)",
@@ -33,6 +33,9 @@ def test_only_staff_are_asked_to_review_a_new_permit(admin_client, applicant_cli
     sql("UPDATE permit_types SET workflow_template = %s::jsonb",
         f'[{{"step_name": "Check", "department": "Planning", "assigned_to": "{name}"}}]')
     mailed = []
-    monkeypatch.setattr(applications, "send_direct_email", lambda to, subject, body, **_: mailed.extend(to))
+    monkeypatch.setattr(reviewers, "send_direct_email", lambda to, subject, body, **_: mailed.extend(to) or 1)
     ok(applicant_client.post(f"/api/permits/{draft['id']}/submit", json={"accepted_terms": True}))
     assert (f"{name}@example.com" in mailed) is is_staff
+    # Nobody waits for a person who cannot open the permit.
+    assert sql("SELECT assigned_to FROM permits WHERE id = %s", draft["id"])[0] == (name if is_staff else "")
+    assert sql("SELECT assigned_to FROM permit_workflow_steps WHERE permit_id = %s", draft["id"])[0] == (name if is_staff else "")

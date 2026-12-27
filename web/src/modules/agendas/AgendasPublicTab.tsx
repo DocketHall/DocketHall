@@ -33,6 +33,7 @@ import type { PublicAgenda } from './types.js';
 import type { RefObject } from 'react';
 import type { Media } from './public/MeetingRecording.jsx';
 import type { RequireAuth } from './public/useCommentDraft.js';
+import NotFoundNote from '../../core/NotFoundNote.jsx';
 
 interface AgendasPublicTabProps {
   me?: UserPayload | null;
@@ -73,6 +74,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
 
   return (
     <div className="card">
+      {detail.missing && <NotFoundNote what="meeting" />}
       {!selectedAgendaId && <AgendaList list={list} pg={pg} view={view} headingRef={listHeadingRef} />}
 
       {activeMedia && (
@@ -95,7 +97,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
           onSubmit={(e) => draft.submitPublicComment(e, { onRequireAuth, selectedAgendaId, setAgendaDetail })}
         />
       )}
-      <LiveVotingBoardModal agendaId={selectedAgendaId} open={liveBoardOpen} onClose={() => setLiveBoardOpen(false)} />
+      {liveBoardOpen && <LiveVotingBoardModal agendaId={selectedAgendaId} onClose={() => setLiveBoardOpen(false)} />}
     </div>
   );
 }

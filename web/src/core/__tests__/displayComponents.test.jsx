@@ -22,12 +22,14 @@ import Breadcrumb from '../Breadcrumb.jsx';
 import EmptyState from '../EmptyState.jsx';
 import LoadingSkeleton from '../LoadingSkeleton.jsx';
 import StatusBadge from '../StatusBadge.jsx';
+import Tag from '../Tag.jsx';
+import RequiredMark from '../RequiredMark.jsx';
 
 describe('badges, breadcrumbs, loading and empty states', () => {
   it('Shared UI primitives render accessible semantics', () => {
     render(
       <div>
-        <StatusBadge status="under_review" />
+        <StatusBadge kind="permit_status" status="under_review" />
         <Breadcrumb items={[{ label: 'Home', href: '/' }, { label: 'Permits' }]} />
         <LoadingSkeleton variant="table" label="Loading permits" />
         <EmptyState title="No items" description="Try changing filters." />
@@ -37,5 +39,21 @@ describe('badges, breadcrumbs, loading and empty states', () => {
     expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Loading permits');
     expect(screen.getByText('No items')).toBeInTheDocument();
+  });
+
+  it('shows a status that is not on record as unknown, and a document type in its own color', () => {
+    render(<><StatusBadge kind="permit_status" status="" wrap /><StatusBadge kind="payment_status" status="unpaid" className="gap-left" /><Tag fileType="PDF">PDF</Tag><Tag fileType={null}>?</Tag><Tag tone="warn" title="Why">Late</Tag></>);
+    expect(screen.getByText('Unknown')).toHaveAttribute('class', 'badge neutral');
+    expect(screen.getByText('Unpaid')).toHaveAttribute('class', 'badge danger one-line gap-left');
+    expect(screen.getByText('PDF')).toHaveAttribute('class', 'badge pdf');
+    expect(screen.getByText('?')).toHaveAttribute('class', 'badge neutral');
+    expect(screen.getByTitle('Why')).toHaveAttribute('class', 'badge warn');
+  });
+
+  it('reads out that an answer is required only where the control cannot say it', () => {
+    const { rerender } = render(<fieldset><legend>Topics<RequiredMark /></legend></fieldset>);
+    expect(screen.getByRole('group', { name: 'Topics' })).toHaveTextContent('Topics (required)');
+    rerender(<fieldset><legend>Topics<RequiredMark spoken /></legend></fieldset>);
+    expect(screen.getByRole('group', { name: /Topics.*\(required\)/ })).toBeInTheDocument();
   });
 });

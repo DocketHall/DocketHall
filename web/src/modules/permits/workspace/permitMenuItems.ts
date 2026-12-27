@@ -16,27 +16,31 @@
  */
 
 
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
+import { withTold } from '../../../core/mailStatus.js';
 import { api, PERMIT_PREFILL_STORAGE_KEY } from '../../../core/api.js';
 import { pushAppUrl } from '../../../core/useUrlTab.js';
-import { openAtCertificate } from './issuanceIssues.js';
-import type { RevocationAction } from './RevocationDialog.jsx';
+import { REVOCABLE_STATUSES } from '../statuses.js';
 import type { PermitDetail, ShowToast } from '../detailTypes.js';
 
-/** The server's REVOCABLE_PERMIT_STATUSES. */
-const REVOCABLE_STATUSES: string[] = ['approved', 'issued'];
-
 /** The entries of "More permit actions". */
-export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, askConfirm, onUpdated, onDeleted, onRevocation, showToast }: {
+export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, onUpdated, onDeleted, showToast }: {
   permit: PermitDetail;
   inspectionsEnabled?: boolean;
   isManager?: boolean;
-  askConfirm: (options: { title: string; message: string; promptLabel: string; confirmLabel: string; danger: boolean }) => Promise<unknown>;
   onUpdated: (permit: PermitDetail) => void;
   onDeleted?: (permit: PermitDetail) => void;
-  onRevocation: (action: RevocationAction) => void;
   showToast: ShowToast;
 }) {
+  /** The server asks for the reason. */
+  const change = async (action: 'revoke' | 'reinstate', done: string) => {
+    try {
+      const updated = await api<PermitDetail>(`/api/permits/${permit.id}/${action}`, { method: 'POST' });
+      showToast(withTold(`${done} ${permit.permit_number}`, updated), 'ok');
+      onUpdated(updated);
+    } catch (err) {
+      showToast((err as Error).message, 'error');
+    }
+  };
   return [
     {
       key: 'followup',
@@ -68,30 +72,13 @@ export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, 
       // Without a pass or a reason given, only a manager can get it, by giving the reason.
       hidden: !inspectionsEnabled || !permit.certificate_of_occupancy || (!isManager && permit.certificate_of_occupancy === 'needs_reason'),
       onClick: async () => {
-        const open = isManager ? openAtCertificate(permit) : '';
         if (permit.certificate_of_occupancy === 'needs_reason') {
-          const reason = await askConfirm({
-            title: 'Issue the certificate anyway?',
-            message: `Not every inspection on this permit has passed. The certificate will say so, and your name and reason are kept in the audit log.${open ? ` ${open}` : ''}`,
-            promptLabel: 'Reason for issuing it',
-            confirmLabel: 'Issue Certificate',
-            danger: true,
-          });
-          if (typeof reason !== 'string') return;
-          if (!reason.trim()) {
-            showToast('Enter a reason to issue the certificate.', 'error');
-            return;
-          }
           try {
-            onUpdated(await api<PermitDetail>(`/api/permits/${permit.id}/certificate-of-occupancy`, {
-              method: 'POST', body: JSON.stringify({ reason: reason.trim() }),
-            }));
+            onUpdated(await api<PermitDetail>(`/api/permits/${permit.id}/certificate-of-occupancy`, { method: 'POST' }));
           } catch (err) {
             showToast((err as Error).message, 'error');
             return;
           }
-        } else if (open && !(await confirmAction({ message: `Open the certificate? ${open}`, confirmLabel: 'Open Certificate' }))) {
-          return;
         }
         window.open(`/api/permits/${permit.id}/certificate-of-occupancy`, '_blank', 'noopener,noreferrer');
       },
@@ -100,24 +87,19 @@ export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, 
       key: 'revoke',
       label: 'Revoke Permit',
       hidden: !isManager || permit.purchased || !REVOCABLE_STATUSES.includes(permit.status),
-      onClick: () => onRevocation('revoke'),
+      onClick: () => change('revoke', 'Revoked'),
     },
     {
       key: 'reinstate',
       label: 'Reinstate Permit',
       hidden: !isManager || permit.status !== 'revoked' || !permit.revoked_from_status,
-      onClick: () => onRevocation('reinstate'),
+      onClick: () => change('reinstate', 'Reinstated'),
     },
     {
       key: 'delete',
       label: 'Delete Permit',
       hidden: !isManager || !onDeleted,
       onClick: async () => {
-        if (!(await confirmAction({
-          message: `Delete permit ${permit.permit_number}? Its documents, fees and history are deleted permanently. To keep the record, set its status to Withdrawn or Closed instead. A permit with money on record cannot be deleted.`,
-          confirmLabel: 'Delete',
-          danger: true,
-        }))) return;
         try {
           await api(`/api/permits/${permit.id}`, { method: 'DELETE' });
           showToast(`Deleted ${permit.permit_number}`, 'ok');

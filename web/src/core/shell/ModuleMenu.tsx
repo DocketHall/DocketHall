@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../Tag.jsx';
 import type { NavItem } from '../componentTypes.js';
 import ServiceIcon from '../ServiceIcon.jsx';
 import { isFeatureOn } from '../features.js';
@@ -32,7 +33,7 @@ function SubmenuItem({ it, mod, hash, activeSection, navigate, badges, features 
       {<ServiceIcon id={it.icon || it.section} size={13} />}
       <span className="wrap-anywhere">{it.label}</span>
       {badges[it.badge!] > 0 && isFeatureOn(features, mod.id, it.badge!) && ( /* an item with no badge finds no count */
-        <> <span className="badge draft">{badges[it.badge!]}</span></>
+        <> <Tag tone="warn">{badges[it.badge!]}</Tag></>
       )}
     </NavLink>
   );

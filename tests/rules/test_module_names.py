@@ -34,8 +34,7 @@ NOT_SHARED = {"modules", *LAYERS["features"].split()} - {"sla"}
 # The same word with another meaning: tables named in the audit log,
 # the default storage bucket, and a job title.
 NOT_THE_MODULE = {
-    ("ai_assistant/executor.py", "agendas"), ("ai_assistant/executor.py", "complaints"),
-    ("ai_assistant/executor.py", "permits"), ("ai_assistant/executor.py", "records"),
+    ("audit_names.py", "permits"), ("audit_names.py", "records"),
     ("storage/paths.py", "records"), ("positions.py", "communications"),
 }
 

@@ -26,6 +26,7 @@ from unittest.mock import MagicMock, patch
 from tests.support.paths import REPO
 from tests.support.payments import make_permit, sql
 from tests.support.rows import row
+from tests.support.questions import agree
 
 REPO_ROOT = REPO
 
@@ -89,7 +90,7 @@ def test_configurable_valuation_brackets(admin_client):
     assert len(saved.json()["valuation_brackets"]) == 4
 
     # $1,250 -> $23.50 + ceil(750/100) * $3.05 = $23.50 + 8 * $3.05 = $47.90
-    calc_1 = admin_client.post(f"/api/permits/{permit_id}/fees/calculate", json={
+    calc_1 = agree(admin_client, "POST", f"/api/permits/{permit_id}/fees/calculate", json={
         "valuation_dollars": 1250,
         "plan_review_pct": 0,
         "add_to_ledger": False,
@@ -98,7 +99,7 @@ def test_configurable_valuation_brackets(admin_client):
     assert calc_1.json()["base_fee_dollars"] == 47.90
 
     # $10,000 -> $69.25 + 8 * $14.00 = $181.25
-    calc_2 = admin_client.post(f"/api/permits/{permit_id}/fees/calculate", json={
+    calc_2 = agree(admin_client, "POST", f"/api/permits/{permit_id}/fees/calculate", json={
         "valuation_dollars": 10000,
         "plan_review_pct": 0,
         "add_to_ledger": False,
@@ -165,7 +166,7 @@ class FeesTests(unittest.TestCase):
             "email": "acme@example.com",
             "address": "1 Main",
             "description": "Renewal",
-            "suggested_fee": "100.00",
+            "fee_cents": 10000,
             "expires_at": "2026-12-31",
             "days_remaining": 10,
             "bill_exists": False,
@@ -209,12 +210,12 @@ def test_calculator_replaces_the_base_fee_and_earlier_calculations(admin_client)
     base_name = f"{permit['permit_type_name']} Base Fee"
     assert base_name in _fee_lines(permit)
     hand_entered = {"entry_type": "fee", "description": "Consultant review", "amount_dollars": 40}
-    assert admin_client.post(f"/api/permits/{pid}/fees", json=hand_entered).status_code == 201
+    assert agree(admin_client, "POST", f"/api/permits/{pid}/fees", json=hand_entered).status_code == 201
     paid = {"entry_type": "payment", "description": "Check", "amount_dollars": permit["fee_entries"][0]["amount_cents"] / 100}
-    assert admin_client.post(f"/api/permits/{pid}/fees", json=paid).status_code == 201
+    assert agree(admin_client, "POST", f"/api/permits/{pid}/fees", json=paid).status_code == 201
 
     for valuation in (20000, 8000):
-        res = admin_client.post(f"/api/permits/{pid}/fees/calculate", json={
+        res = agree(admin_client, "POST", f"/api/permits/{pid}/fees/calculate", json={
             "valuation_dollars": valuation, "plan_review_pct": 65, "add_to_ledger": True,
         })
         assert res.status_code == 200, res.text
@@ -263,13 +264,6 @@ def test_brackets_that_are_not_brackets_give_the_default_ones():
     from app.modules.permits.fees import DEFAULT_VALUATION_BRACKETS, normalize_valuation_brackets
 
     assert normalize_valuation_brackets(["nonsense"]) == DEFAULT_VALUATION_BRACKETS
-
-
-def test_a_permit_with_nothing_left_on_its_ledger_has_nothing_to_pay():
-    from app.modules.permits.fees import has_payable_fee
-
-    settled = {"fees_assessed_cents": 10000, "balance_due_cents": 0}
-    assert not has_payable_fee({"payment_status": "unpaid", "fee_amount": "$100.00", "fee_summary": settled})
 
 
 @pytest.mark.parametrize(("permit_status", "entry_status"), [("paid", "unpaid"), ("waived", "waived"), ("unpaid", "unpaid"), ("odd", "unpaid")])

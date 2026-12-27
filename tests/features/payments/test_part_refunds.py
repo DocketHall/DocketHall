@@ -17,6 +17,7 @@
 import pytest
 
 from tests.support.payments import account, make_account, make_bill, ok, sql
+from tests.support.questions import agree
 
 
 def pay(admin, bill, amount):
@@ -24,7 +25,7 @@ def pay(admin, bill, amount):
 
 
 def refund(admin, bill, amount, **over):
-    return admin.post(f"/api/payments/bills/{bill['id']}/refund", json={"refund_amount": amount, "refund_method": "check", **over})
+    return agree(admin, "POST", f"/api/payments/bills/{bill['id']}/refund", json={"refund_amount": amount, "refund_method": "check", **over})
 
 
 def test_parts_can_be_refunded_until_nothing_is_left(admin_client):

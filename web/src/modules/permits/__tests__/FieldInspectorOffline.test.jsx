@@ -2,6 +2,7 @@ import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import FieldInspectorPage from '../FieldInspectorPage.jsx';
+import { NotConfirmed } from '../../../core/http.js';
 
 const mockApi = vi.fn();
 const stored = vi.hoisted(() => new Map());
@@ -109,6 +110,23 @@ describe('Field Inspector drafts and photos', () => {
     await waitFor(() => expect(readDrafts()['101']?.result).toBe('passed'));
   });
 
+  it('says days later what the inspection held when the visit was written down', async () => {
+    answers[PATCH] = () => { throw offline; };
+    await open();
+    submit('passed');
+    await waitFor(() => expect(readDrafts()['101']?.result).toBe('passed'));
+    cleanup();
+
+    delete answers[PATCH];
+    const theirs = { ...inspection, notes: 'Another inspector was here' };
+    mockApi.mockImplementation(async (path, opts) => (opts ? {} : path.includes('/queue') ? [theirs] : []));
+    await open(); // filling the form again does not count as having seen the other notes
+    fireEvent.click(screen.getByRole('button', { name: 'Pass: Hurricane ties' }));
+    submit();
+    await waitFor(() => expect(sentTo(PATCH)).toHaveLength(2));
+    expect(sentTo(PATCH)[1][1].opened).toEqual({ result: 'scheduled', checklist: inspection.checklist });
+  });
+
   it('keeps a captured photo across a reload until it is uploaded', async () => {
     answers[DOCS] = () => { throw offline; };
     await open();
@@ -119,8 +137,8 @@ describe('Field Inspector drafts and photos', () => {
 
     delete answers[DOCS];
     await open();
-    expect(await screen.findByText(/1 photo\(s\) on this device/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Sync 1 Draft(s)' }));
+    expect(await screen.findByText(/1 photo on this device/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sync 1 Saved Visit' }));
     await waitFor(() => expect(stored.size).toBe(0));
     expect(sentTo(DOCS)).toHaveLength(2);
   });
@@ -131,14 +149,14 @@ describe('Field Inspector drafts and photos', () => {
     addPhotos('a.jpg', 'b.jpg');
     await waitFor(() => expect([...stored.values()].map((p) => p.name)).toEqual(['b.jpg']));
     delete answers[DOCS];
-    const sync = await screen.findByRole('button', { name: 'Sync 1 Draft(s)' });
+    const sync = await screen.findByRole('button', { name: 'Sync 1 Saved Visit' });
     fireEvent.click(sync);
     await waitFor(() => expect(stored.size).toBe(0));
     expect(sentTo(DOCS).map(([, o]) => o.body.get('title'))).toEqual(['a.jpg', 'b.jpg', 'b.jpg']);
   });
 
   it('keeps a newer draft saved while an older one is syncing', async () => {
-    localStorage.setItem(draftsKey, JSON.stringify({ 101: { owner_user_id: 5, permit_id: 55, result: 'failed', saved_at: 'old' } }));
+    localStorage.setItem(draftsKey, JSON.stringify({ 101: { owner_user_id: 5, permit_id: 55, result: 'failed', finished: true, saved_at: 'old' } }));
     let finish;
     answers[PATCH] = () => new Promise((resolve) => { finish = () => resolve({}); });
     await open();
@@ -150,11 +168,55 @@ describe('Field Inspector drafts and photos', () => {
   });
 
   it('lists drafts the server refused and keeps them', async () => {
-    localStorage.setItem(draftsKey, JSON.stringify({ 101: { owner_user_id: 5, permit_id: 55, result: 'failed', saved_at: 'old' } }));
+    localStorage.setItem(draftsKey, JSON.stringify({ 101: { owner_user_id: 5, permit_id: 55, result: 'failed', finished: true, saved_at: 'old' } }));
     answers[PATCH] = () => { throw rejected; };
     render(<FieldInspectorPage me={me} initialTab="scheduled" />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Inspection is locked');
     expect(readDrafts()['101'].result).toBe('failed');
+  });
+
+  it('never sends a draft, and sends the visit once it is submitted', async () => {
+    await open();
+    fireEvent.change(screen.getByLabelText('Inspection Result'), { target: { value: 'failed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Offline Draft' }));
+    expect(readDrafts()['101']).toMatchObject({ result: 'failed', finished: false });
+    cleanup();
+
+    render(<FieldInspectorPage me={me} initialTab="scheduled" />);
+    expect(await screen.findByText('Offline Draft')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Sync/ })).toBeNull();
+    fireEvent(window, new Event('offline'));
+    fireEvent(window, new Event('online'));
+    await act(async () => {});
+    expect(sentTo(PATCH)).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Inspect Framing for 1 Elm' }));
+    submit();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Write in the notes what must be corrected');
+    fireEvent.change(screen.getByLabelText(/^Field Notes/), { target: { value: 'Ties missing' } });
+    submit();
+    await waitFor(() => expect(sentTo(PATCH)).toHaveLength(1));
+    await waitFor(() => expect(readDrafts()).toEqual({}));
+  });
+
+  it('sends a visit submitted offline once the connection is back', async () => {
+    await open();
+    fireEvent(window, new Event('offline'));
+    submit('passed');
+    await waitFor(() => expect(readDrafts()['101']).toMatchObject({ result: 'passed', finished: true }));
+    expect(sentTo(PATCH)).toHaveLength(0);
+    fireEvent(window, new Event('online'));
+    await waitFor(() => expect(sentTo(PATCH)).toHaveLength(1));
+    await waitFor(() => expect(readDrafts()).toEqual({}));
+  });
+
+  it('makes a visit a draft again when the inspector decides not to pass it', async () => {
+    localStorage.setItem(draftsKey, JSON.stringify({ 101: { owner_user_id: 5, permit_id: 55, result: 'passed', finished: true, saved_at: 'old' } }));
+    answers[PATCH] = () => { throw new NotConfirmed(); };
+    render(<FieldInspectorPage me={me} initialTab="scheduled" />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('kept as a draft');
+    expect(readDrafts()['101']).toMatchObject({ result: 'passed', finished: false });
+    expect(screen.queryByRole('button', { name: /^Sync/ })).toBeNull();
   });
 
   it('says when the list could not be refreshed', async () => {

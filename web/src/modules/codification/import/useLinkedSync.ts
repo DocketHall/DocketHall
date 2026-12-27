@@ -49,6 +49,7 @@ export function useLinkedSync({ chapters, run, options, showToast, onRefresh }: 
     setImportError(null);
     setBulkResult(null);
     const agg = emptySyncResult();
+    const answers = {};
     try {
       for (let i = 0; i < targets.length; i += 1) {
         const ch = targets[i];
@@ -65,7 +66,7 @@ export function useLinkedSync({ chapters, run, options, showToast, onRefresh }: 
           split_children: importSplitChildren,
           enable_ocr: importEnableOcr,
           split_existing_monoliths: importSplitChildren,
-        }, agg, showProgress);
+        }, agg, showProgress, answers);
       }
       const failNote = agg.failed.length ? `, ${agg.failed.length} failed` : '';
       showToast(`Imported ${agg.imported}, created ${agg.children_created} sub-sections (OCR on ${agg.ocr_used_count} files)${failNote}`, agg.failed.length ? 'error' : 'ok');

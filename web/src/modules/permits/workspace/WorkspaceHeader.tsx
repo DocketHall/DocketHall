@@ -16,15 +16,13 @@
  */
 
 
-import React, { useState } from 'react';
+import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import { FINISHED_STATUSES } from '../statuses.js';
 import ActionMenu from '../../../core/ActionMenu.jsx';
-import { useConfirmDialog } from '../../../core/ConfirmDialog.jsx';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import { permitMenuItems } from './permitMenuItems.js';
-import RevocationDialog from './RevocationDialog.jsx';
-import type { RevocationAction } from './RevocationDialog.jsx';
 import type { Dispatch, Ref, SetStateAction } from 'react';
 import type { Me, PermitDetail, ShowToast } from '../detailTypes.js';
 import type { outstandingReviewTags } from '../tabs/PermitWorkflowTab.jsx';
@@ -60,22 +58,20 @@ function permitPapers(permit: PermitDetail, inspectionsEnabled: boolean | undefi
 export default function WorkspaceHeader({
   permit, me = null, inspectionsEnabled, isManager, outstandingTags, headingRef, sendReviewOpen, setSendReviewOpen, onBack, onUpdated, onDeleted, showToast,
 }: WorkspaceHeaderProps) {
-  const { askConfirm, confirmDialog } = useConfirmDialog();
-  const [revocation, setRevocation] = useState<RevocationAction | null>(null);
   return (
     <div className="between gap-below">
       <div className="cluster-center">
         <button type="button" className="btn sm" onClick={onBack}><span aria-hidden="true">←</span> Back to Permits</button>
         <h1 className="flush large-text" ref={headingRef} tabIndex={-1}>{permit.permit_number} — {permit.permit_type_name}: {permit.permit_use_name}{permit.property_address ? ` at ${permit.property_address}` : ''}</h1>
-        <StatusBadge status={permit.status} />
+        <StatusBadge kind="permit_status" status={permit.status} />
         {outstandingTags.map((t) => (
-          <span
+          <Tag
             key={t.id}
-            className="badge review-tag"
+            tone="info"
             title={t.stepName}
           >
             {t.label}
-          </span>
+          </Tag>
         ))}
       </div>
       <div className="actions">
@@ -95,13 +91,9 @@ export default function WorkspaceHeader({
         )}
         <ActionMenu
           label="More permit actions"
-          items={permitMenuItems({ permit, inspectionsEnabled, isManager, askConfirm, onUpdated, onDeleted, onRevocation: setRevocation, showToast })}
+          items={permitMenuItems({ permit, inspectionsEnabled, isManager, onUpdated, onDeleted, showToast })}
         />
       </div>
-      {confirmDialog}
-      {revocation && (
-        <RevocationDialog action={revocation} permit={permit} onClose={() => setRevocation(null)} onUpdated={onUpdated} showToast={showToast} />
-      )}
     </div>
   );
 }

@@ -18,8 +18,8 @@
 /* The other ways to sign in: one click as a demo role, or with a Microsoft account. */
 
 import React from 'react';
-import { clearClientSessionCaches, formatApiError } from '../core/api.js';
-import { publicRequest } from '../core/publicRequest.js';
+import { publicFetch } from '../core/publicFetch.js';
+import { clearClientSessionCaches,  } from '../core/api.js';
 
 const DEMO_ROLES = [
   ['clerk', 'Try as City Clerk'],
@@ -51,21 +51,12 @@ export function DemoSignIn({ busy, setBusy, setError, setInfo, nextUrl, safeNext
     setInfo('');
     setBusy(true);
     try {
-      const r = await publicRequest('/api/demo-login', {
-        method: 'POST',
-        credentials: 'same-origin',
-        json: { role },
-      });
-      if (r.ok) {
-        clearClientSessionCaches();
-        const dest = demoLanding(role, nextUrl, safeNext);
-        location.replace(dest);
-        return;
-      }
-      const data = await r.json().catch(() => ({}));
-      setError(formatApiError(data, 'Demo sign in failed.'));
-    } catch {
-      setError('Unable to reach the server.');
+      await publicFetch('/api/demo-login', { body: { role }, fallback: 'Demo sign in failed.' });
+      clearClientSessionCaches();
+      const dest = demoLanding(role, nextUrl, safeNext);
+      location.replace(dest);
+    } catch (err) {
+      setError((err as Error /* publicFetch throws nothing else */).message);
     } finally {
       setBusy(false);
     }

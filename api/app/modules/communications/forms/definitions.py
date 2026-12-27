@@ -20,6 +20,8 @@ from datetime import date
 from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
+from ....announcements import ask_to_make_public
+from ....ask_first import ask_to_delete, goes_too
 from . import queries
 from ....civic_time import city_today
 from ....dates import parse_optional_date
@@ -67,6 +69,15 @@ def public_forms() -> list[dict]:
         return [_form_dict(r, results=shown_results(conn, r)) for r in queries.open_forms(conn, city_today(conn))]
 
 
+def closed_form(form_id: int) -> dict:
+    """What to say to somebody who opens the link of a form or poll that has ended."""
+    with pool.connection() as conn:
+        form = queries.closed_form(conn, form_id, city_today(conn))
+    if not form:
+        raise HTTPException(status_code=404, detail="Form or poll not found")
+    return {"title": form["title"], "closed_on": form["closes_at"].isoformat()}
+
+
 def lock_open_form(conn: Conn, form_id: int) -> Row:
     """The form, locked until the answer is saved, while the public may answer it."""
     form = queries.lock_open_form(conn, form_id, city_today(conn))
@@ -107,9 +118,7 @@ def _free_slug(conn: Conn, base: str) -> str:
 
 
 def create(body: FormIn, username: str) -> dict:
-    title = body.title.strip()
-    if not title:
-        raise HTTPException(status_code=400, detail="Title is required")
+    title = body.title
     base_slug = slugify(body.slug or title, "form", 60)
     fields = clean_fields(body.fields)
     if body.is_public:
@@ -121,7 +130,7 @@ def create(body: FormIn, username: str) -> dict:
         "fields": json.dumps(fields),
         "allow_anonymous": body.allow_anonymous,
         "show_poll_results": body.show_poll_results,
-        "closes_at": parse_optional_date(body.closes_at),
+        "closes_at": parse_optional_date(body.closes_at, field="closes_at"),
         "is_public": body.is_public,
         "sort_order": body.sort_order,
         "created_by": username,
@@ -132,6 +141,8 @@ def create(body: FormIn, username: str) -> dict:
             try:
                 with conn.transaction():
                     row = queries.insert_form(conn, {"slug": _free_slug(conn, base_slug), **values}, queries.FORM_COLS)
+                    if body.is_public:  # asked last, about what can be saved
+                        ask_to_make_public(f"the form “{title}”")
                 return _form_dict(row, include_staff=True)
             except UniqueViolation:  # someone took it meanwhile
                 continue
@@ -141,11 +152,9 @@ def create(body: FormIn, username: str) -> dict:
 def _changes(body: FormPatch) -> dict[str, object]:
     """The columns to write: those that were sent. Only the closing date can be cleared."""
     fields = clean_fields(body.fields) if body.fields is not None else None
-    if body.title is not None and not body.title.strip():
-        raise HTTPException(status_code=400, detail="Form title cannot be empty")
-    closes: date | None = parse_optional_date(body.closes_at)
+    closes: date | None = parse_optional_date(body.closes_at, field="closes_at")
     sent = {
-        "title": body.title.strip() if body.title is not None else None,
+        "title": body.title,
         "form_kind": body.form_kind,
         "description": body.description.strip() if body.description is not None else None,
         "fields": json.dumps(fields) if fields is not None else None,
@@ -164,19 +173,24 @@ def _changes(body: FormPatch) -> dict[str, object]:
 def update(form_id: int, body: FormPatch) -> dict:
     changes = _changes(body)
     with pool.connection() as conn:
+        stored = queries.lock_form(conn, form_id)
         row = queries.update_form(conn, {"id": form_id}, changes, queries.FORM_COLS)
         if not row:
             raise HTTPException(status_code=404, detail="Form not found")
         # Checked as it would be saved; refusing here undoes the change.
         if row["is_public"]:
             require_usable(questions_on(row))
+            if stored and not stored["is_public"]:
+                ask_to_make_public(f"the form “{row['title']}”")
     return _form_dict(row, include_staff=True)
 
 
 def delete(form_id: int) -> str:
     """Delete the form with its answers. Returns its title."""
     with pool.connection() as conn:
+        sent = queries.count_submissions(conn, form_id)
         title = queries.delete_form(conn, form_id)
         if title is None:
             raise HTTPException(status_code=404, detail="Form not found")
+        ask_to_delete(f"the form “{title}”", because=[goes_too((sent, "submission"))])
     return title

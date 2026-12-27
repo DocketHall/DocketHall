@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '../../test/fetch.js';
-import { forgetOtherUsers, loadSignedInUser } from '../session.js';
+import { forgetOtherUsers } from '../session.js';
+import { loadSignedInUser } from '../signedIn.js';
 
 const queue = (id) => `dockethall_inspector_queue_cache_v2_${location.host}_${id}`;
 const parcels = (id) => `dockethall_inspector_parcels_v2_${location.host}_${id}`;

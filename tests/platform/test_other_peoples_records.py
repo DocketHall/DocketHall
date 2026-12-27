@@ -32,12 +32,15 @@ from tests.support.one_of_each import PDF_SOURCES, add, kinds_named, one_of_each
 from tests.support.payments import ok, sql
 from tests.support.platform import MISSING_ID, another_city, browser, operations, sign_up, stored
 from tests.support.platform import outside_calls_blocked  # noqa: F401
+from tests.support.questions import agree
 
 # These name a setting that every city has, or a city itself, and not a record that belongs to someone.
 NOT_RECORDS = {
     "GET /api/integrations/notifications/{module_id}", "PUT /api/integrations/notifications/{module_id}",
     "PATCH /api/modules/admin/{module_id}", "PATCH /api/sla/rules/{rule_key}", "PATCH /api/platform/tenants/{slug}",
 }
+# Answers only about a form that has closed, and the one made here is open: see test_answering_forms.py.
+ONLY_CLOSED = {"GET /api/forms/public/{form_id}/closed"}
 # Whoever has one of these numbers may use it, signed in or not. Guessing them is limited: see test_lookup_limits.py.
 KNOWN_BY_NUMBER = {"order_number", "reference_number", "request_number"}
 # Asked before the other changes, because one of those settles what these need to be still open.
@@ -53,7 +56,7 @@ ANY_SOURCE = {"source_type": "agenda_document", "source_id": 1}
 @pytest.fixture()
 def routes(api_app, monkeypatch):
     monkeypatch.setenv("APP_BASE_URL", "https://city.example.com")
-    return [op for op in operations(api_app, "GET", "POST", "PUT", "PATCH", "DELETE") if op.names and op.name not in NOT_RECORDS]
+    return [op for op in operations(api_app, "GET", "POST", "PUT", "PATCH", "DELETE") if op.names and op.name not in NOT_RECORDS | ONLY_CLOSED]
 
 
 class Request:
@@ -198,6 +201,7 @@ def test_a_person_reaches_no_record_of_another(api_client, routes, outside_calls
     city = City("default", "public", 50_000)
     neighbor, colleague = city.person(), city.person("council_member")
     clerks = {permissions: city.person("read_only", *permissions) for permissions in {_clerk_permissions(op) for op in routes}}
+    sql("UPDATE permit_uses SET is_active = FALSE")  # an item that is offered is for everyone; publish() offers it
     before, files = _contents(), stored()
     refusals = _refused_by_all(
         (request, person) for request in _requests(routes, city.made)
@@ -310,8 +314,8 @@ def test_a_council_member_changes_only_their_own_proposal(api_app):
     held = ok(mine.post(f"{url}/documents", **paper), 201)["id"]
     assert colleague.patch(url, json={"title": "Bench"}).status_code == 403
     assert colleague.post(f"{url}/documents", **paper).status_code == 403
-    assert colleague.delete(f"{url}/documents/{held}").status_code == 403
-    assert colleague.delete(url).status_code == 403
+    assert agree(colleague, "DELETE", f"{url}/documents/{held}").status_code == 403
+    assert agree(colleague, "DELETE", url).status_code == 403
     assert proposal not in [p["id"] for p in ok(colleague.get("/api/agendas/council/submissions"))]
     assert sql("SELECT title, (SELECT count(*) FROM council_submission_documents WHERE submission_id = s.id) "
                "FROM council_submissions s WHERE id = %s", proposal) == ("Crosswalk", 1)

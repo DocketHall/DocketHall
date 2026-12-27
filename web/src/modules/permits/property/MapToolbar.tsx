@@ -16,9 +16,10 @@
  */
 
 import React from 'react';
-import { handleTabListKeyDown } from '../../../core/a11y.js';
+import TabList from '../../../core/TabList.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import type { GeoFeature } from './mapData.js';
+import { counted } from '../../../core/words.js';
 
 export default function MapToolbar({ mapView, setMapView, mapRegion, setMapRegion, googleOpenUrl, setGeojsonFeatures }: {
   mapView: string; setMapView: (view: string) => void; mapRegion: string; setMapRegion: (region: string) => void;
@@ -29,14 +30,16 @@ export default function MapToolbar({ mapView, setMapView, mapRegion, setMapRegio
     <div className="between wraps-head">
       <div className="cluster-center">
         <h2 className="flush">Interactive Parcel &amp; GIS Map</h2>
-        <div className="tabs flush" role="tablist" aria-label="Property profile sections" onKeyDown={handleTabListKeyDown}>
-          <button role="tab" aria-selected={mapView === 'map'} tabIndex={mapView === 'map' ? 0 : -1} type="button" className={`btn sm${mapView === 'map' ? ' active' : ''}`} onClick={() => setMapView('map')}>
-            Interactive Map
-          </button>
-          <button role="tab" aria-selected={mapView === 'geojson'} tabIndex={mapView === 'geojson' ? 0 : -1} type="button" className={`btn sm${mapView === 'geojson' ? ' active' : ''}`} onClick={() => setMapView('geojson')}>
-            GeoJSON / Offline
-          </button>
-        </div>
+        <TabList
+          label="Property profile sections"
+          className="flush"
+          tab={mapView}
+          onTab={setMapView}
+          tabs={[
+            ['map', 'Interactive Map'],
+            ['geojson', 'GeoJSON / Offline'],
+          ]}
+        />
       </div>
       <div className="actions">
         {mapView === 'map' && (
@@ -62,7 +65,7 @@ export default function MapToolbar({ mapView, setMapView, mapRegion, setMapRegio
             Load GeoJSON Layer (.geojson / .json)
             <input
               type="file"
-              accept=".geojson,.json,application/geo+json,application/json"
+              accept=".geojson,.json"
               className="sr-only"
               onChange={async (e) => {
                 const file = e.target.files?.[0];
@@ -70,7 +73,7 @@ export default function MapToolbar({ mapView, setMapView, mapRegion, setMapRegio
                 try {
                   const parsed = JSON.parse(await file.text());
                   setGeojsonFeatures(Array.isArray(parsed.features) ? parsed.features : []);
-                  showToast(`Loaded ${(parsed.features || []).length} GeoJSON parcel feature(s)`, 'ok');
+                  showToast(`Loaded ${counted((parsed.features || []).length, 'GeoJSON parcel feature')}`, 'ok');
                 } catch {
                   showToast('Invalid GeoJSON file', 'error');
                 }

@@ -19,7 +19,6 @@ import { useCallback, useEffect, useRef } from 'react';
 import { api } from '../../core/api.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import { useLoad } from '../../core/useLoad.js';
-import type { Album } from './types.js';
 import type { AlbumSelection, PhotoList } from './useGalleryState.js';
 
 /** Load the albums, and the photos of whichever album is open. */
@@ -30,17 +29,13 @@ interface GalleryDataOptions {
 }
 
 export function useGalleryData({ selection, photoList, setEditingPhoto }: GalleryDataOptions) {
-  const { setAlbums, selectedAlbumId, setSelectedAlbumId } = selection;
+  const { setAlbums, selectedAlbumId } = selection;
   const { setPhotos, setPhotosError } = photoList;
 
   const fetchAlbums = useCallback(async () => {
     const list = await api('/api/gallery/albums');
-    const arr = Array.isArray(list) ? list : [];
-    setAlbums(arr);
-    if (selectedAlbumId && !arr.some((a: Album) => a.id === selectedAlbumId)) {
-      setSelectedAlbumId(null);
-    }
-  }, [selectedAlbumId, setSelectedAlbumId, setAlbums]);
+    setAlbums(Array.isArray(list) ? list : []);
+  }, [setAlbums]);
   const { loading, loadError: albumsError, reload: loadAlbums } = useLoad(fetchAlbums, 'Request failed');
 
   const photosSeqRef = useRef(0);

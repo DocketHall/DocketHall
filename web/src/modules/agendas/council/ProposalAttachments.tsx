@@ -16,9 +16,12 @@
  */
 
 import React, { useRef, useState } from 'react';
+import Tag from '../../../core/Tag.jsx';
 import { formatSize } from '../../../core/api.js';
 import { holdFocus } from '../../../core/holdFocus.js';
+import FileInput from '../../../core/FileInput.jsx';
 import type { Dispatch, SetStateAction } from 'react';
+import { useFileCheck } from '../../../core/uploadKinds.js';
 
 interface ProposalAttachmentsProps {
   queuedFiles: File[];
@@ -29,9 +32,10 @@ interface ProposalAttachmentsProps {
 export default function ProposalAttachments({ queuedFiles, setQueuedFiles }: ProposalAttachmentsProps) {
   const [dropActive, setDropActive] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const fitFiles = useFileCheck('agenda_file');
   return (
     <div className="field gap-below">
-      <label id="cs-files-label" htmlFor="cs-files">Attachments (optional &mdash; PDF, Word, Excel, PowerPoint, Image, Text)</label>
+      <label id="cs-files-label" htmlFor="cs-files">Attachments (optional)</label>
       <div
         id="cs-drop-zone"
         className={`drop-zone${dropActive ? ' file-drag-over' : ''}`}
@@ -45,16 +49,16 @@ export default function ProposalAttachments({ queuedFiles, setQueuedFiles }: Pro
         onDrop={(e) => {
           e.preventDefault();
           setDropActive(false);
-          const files = Array.from(e.dataTransfer?.files || []);
+          const files = fitFiles(e.dataTransfer?.files);
           if (files.length) setQueuedFiles(prev => [...prev, ...files]);
         }}
       >
         Drag &amp; drop files here, or click to select attachments
       </div>
-      <input
+      <FileInput
         id="cs-files"
         ref={fileInputRef}
-        type="file"
+        kind="agenda_file"
         multiple
         className="sr-only"
         tabIndex={-1}
@@ -67,7 +71,7 @@ export default function ProposalAttachments({ queuedFiles, setQueuedFiles }: Pro
       {queuedFiles.length > 0 && (
         <div id="cs-file-list" className="cluster gap-above-sm">
           {queuedFiles.map((f, idx) => (
-            <span key={`${f.name}-${idx}`} className="badge neutral icon-label">
+            <Tag key={`${f.name}-${idx}`} className="icon-label">
               <span>{f.name} ({formatSize(f.size)})</span>
               <button
                 type="button"
@@ -82,7 +86,7 @@ export default function ProposalAttachments({ queuedFiles, setQueuedFiles }: Pro
               >
                 &times;
               </button>
-            </span>
+            </Tag>
           ))}
         </div>
       )}

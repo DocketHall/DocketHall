@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useState } from 'react';
+import Field from './Field.jsx';
 import type { FormEvent } from 'react';
 import { api, formatDate } from './api.js';
 import DataTable from './DataTable.jsx';
@@ -117,7 +118,7 @@ export default function UnappliedPaymentsCard({ onResolved }: { onResolved?: () 
                   <button
                     type="button"
                     className="btn sm"
-                    aria-label={`Resolve payment of ${p.amount} for ${p.reference_number || p.item_type}`}
+                    aria-label={`Resolve payment of ${p.amount} for ${paidItemLabel(p)}`}
                     onClick={() => {
                       setResolving(p);
                       setForm({ action: 'apply_to_bill', reference_number: '', note: '' });
@@ -145,10 +146,9 @@ export default function UnappliedPaymentsCard({ onResolved }: { onResolved?: () 
             </select>
           </div>
           {form.action === 'apply_to_bill' && (
-            <div className="field">
-              <label htmlFor="unapplied-ref">Bill reference #<RequiredMark /></label>
-              <input id="unapplied-ref" required value={form.reference_number} onChange={(e) => setForm({ ...form, reference_number: e.target.value })} />
-            </div>
+            <Field label="Bill reference #" required>
+              <input id="unapplied-ref" value={form.reference_number} onChange={(e) => setForm({ ...form, reference_number: e.target.value })} />
+            </Field>
           )}
           <div className="field">
             <label htmlFor="unapplied-note">Note {form.action === 'other' ? <RequiredMark /> : '(optional)'}</label>

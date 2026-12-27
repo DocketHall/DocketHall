@@ -16,6 +16,8 @@
 """Matching and ordering for the public search: everyday synonyms, word by word matching, and which hit comes first."""
 from __future__ import annotations
 
+import re
+
 # Words residents use for the same city service. A search for one also looks for the others.
 SYNONYMS: tuple[tuple[str, ...], ...] = (
     ("trash", "garbage", "rubbish", "refuse"),
@@ -49,9 +51,17 @@ def has_every_word(text: str, words: str) -> bool:
     return all(word in low or (len(word) > 3 and word.endswith("s") and word[:-1] in low) for word in words.lower().split())
 
 
-def each_word(like: str) -> list[str]:
-    """For ``ILIKE ALL``: a pattern for each word of the pattern ``like``. A plural also finds the singular."""
-    return [f"%{word[:-1] if len(word) > 3 and word.lower().endswith('s') else word}%" for word in like[1:-1].split()]
+def containing(text: str) -> str:
+    """For ``LIKE`` and ``ILIKE``: a pattern for what has ``text`` in it. A typed % or _ stands for itself."""
+    return f"%{re.sub(r'([%_\\])', r'\\\1', text)}%"
+
+
+def each_word(typed: str) -> list[str]:
+    """For ``concat_ws(' ', <columns>) ILIKE ALL(%s)``, which every search uses: each typed word is in one of the columns.
+
+    A plural also finds the singular. With nothing typed, everything matches.
+    """
+    return [containing(word[:-1] if len(word) > 3 and word.lower().endswith("s") else word) for word in typed.split()]
 
 
 def relevance(hit: dict, searches: list[str]) -> int:

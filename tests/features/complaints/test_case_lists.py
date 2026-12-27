@@ -18,7 +18,7 @@
 
 import pytest
 
-from tests.support.complaints import attach, count_queries, file_complaint, say, start_work
+from tests.support.complaints import attach, count_queries, file_complaint, say, staff, start_work
 from tests.support.payments import ok, sql
 
 URL = "/api/complaints"
@@ -28,7 +28,7 @@ def busy_case(admin, resident):
     """A complaint with a message, a file and an inspection of its own."""
     made = file_complaint(resident)
     ok(say(admin, made, f"About {made['complaint_number']}"), 201)
-    ok(attach(admin, made, name=f"{made['id']}.txt"))
+    ok(attach(admin, made, name=f"{made['id']}.txt", is_confidential="false"))
     start_work()
     ok(admin.post(f"{URL}/{made['id']}/reinspections", json={"outcome": "scheduled", "notes": f"Visit {made['id']}"}), 201)
     return made
@@ -89,10 +89,18 @@ def test_the_public_log_comes_in_pages(anon_client):
 
 def test_the_public_log_leaves_out_confidential_files_and_staff_notes(admin_client, anon_client):
     made = file_complaint(anon_client)
-    ok(attach(admin_client, made, name="open.txt"))
+    ok(attach(admin_client, made, name="open.txt", is_confidential="false"))
     ok(attach(admin_client, made, name="closed.txt", is_confidential="true"))
     ok(say(admin_client, made, "Between us", is_internal=True), 201)
     start_work()
     (item,) = ok(anon_client.get(f"{URL}/public-log"))["items"]
     assert [d["filename"] for d in item["documents"]] == ["open.txt"]
     assert [a["action"] for a in item["activity"]] == ["document_uploaded", "submitted"]
+
+
+def test_staff_find_a_case_by_the_complainants_email_or_phone(api_app, admin_client, anon_client):
+    made = file_complaint(anon_client, complainant_email="heron@example.org", complainant_phone="555-010-7788")
+    without = staff(api_app, "complaints.manage")
+    for text in ("heron@example.org", "7788"):
+        assert [c["id"] for c in ok(admin_client.get(URL, params={"q": text}))["items"]] == [made["id"]]
+        assert ok(without.get(URL, params={"q": text}))["items"] == []

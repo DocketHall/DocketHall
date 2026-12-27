@@ -35,6 +35,12 @@ export function useBrandingImages({ cityTitle, setMsg, onBrandingChange }: {
 
   const uploadLogoFile = async (file: File | undefined) => {
     if (!file) return;
+    if (hasLogo && !(await confirmAction({
+      title: 'Replace the city logo?',
+      message: 'The picture that is there now is deleted. To go back to it, you need to upload it again.',
+      confirmLabel: 'Replace',
+      danger: true,
+    }))) return;
     setMsg({ text: 'Uploading logo...', isError: false });
     try {
       const fd = new FormData();
@@ -53,6 +59,12 @@ export function useBrandingImages({ cityTitle, setMsg, onBrandingChange }: {
 
   const uploadHeroFile = async (file: File | undefined) => {
     if (!file) return;
+    if (hasHero && !(await confirmAction({
+      title: 'Replace the hero banner image?',
+      message: 'The picture that is there now is deleted. To go back to it, you need to upload it again.',
+      confirmLabel: 'Replace',
+      danger: true,
+    }))) return;
     setMsg({ text: 'Uploading hero banner...', isError: false });
     try {
       const fd = new FormData();
@@ -69,7 +81,7 @@ export function useBrandingImages({ cityTitle, setMsg, onBrandingChange }: {
   };
 
   const handleRemoveHero = async () => {
-    if (!(await confirmAction({ message: 'Remove the hero banner image? You will need to upload it again to restore it.', confirmLabel: 'Remove', danger: true }))) return;
+    if (!(await confirmAction({ title: 'Remove the hero banner image?', message: 'You will need to upload it again to restore it.', confirmLabel: 'Remove', danger: true }))) return;
     setMsg({ text: '', isError: false });
     try {
       const saved = await api<StoredSiteSettings>('/api/branding/hero', { method: 'DELETE' });
@@ -83,7 +95,7 @@ export function useBrandingImages({ cityTitle, setMsg, onBrandingChange }: {
   };
 
   const handleRemoveLogo = async () => {
-    if (!(await confirmAction({ message: 'Remove the city logo? You will need to upload it again to restore it.', confirmLabel: 'Remove', danger: true }))) return;
+    if (!(await confirmAction({ title: 'Remove the city logo?', message: 'You will need to upload it again to restore it.', confirmLabel: 'Remove', danger: true }))) return;
     setMsg({ text: '', isError: false });
     try {
       const saved = await api<StoredSiteSettings>('/api/branding/logo', { method: 'DELETE' });

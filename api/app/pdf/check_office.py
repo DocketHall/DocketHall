@@ -28,7 +28,9 @@ import zipfile
 
 from defusedxml.ElementTree import fromstring as safe_fromstring
 
+from ..words import counted
 from .check_report import check_result, is_placeholder_alt, is_placeholder_title, score_report
+from .languages import is_language_tag
 
 logger = logging.getLogger("pdf_check_worker")
 
@@ -120,9 +122,10 @@ def _office_language(meta: dict[str, str], styles, body, slides: list) -> str:
 
 def _office_language_check(ext: str, language: str) -> dict[str, str]:
     label = "Document Language (WCAG 3.1.1)"
-    if language:
+    if language and is_language_tag(language):
         return check_result("language", label, "pass", f'Language is set ("{language}").')
-    return check_result("language", label, "warn" if ext == ".xlsx" else "fail", "No language is set for the document.")
+    problem = f'"{language[:80]}" is not a language code. Screen readers need one such as en-US.' if language else "No language is set for the document."
+    return check_result("language", label, "warn" if ext == ".xlsx" else "fail", problem)
 
 
 def _picture_descriptions(ext: str, picture_parts: list) -> list[str]:
@@ -148,8 +151,8 @@ def _office_alt_text_checks(described: list[str]) -> list[dict[str, str]]:
     label = "Image Descriptions (WCAG 1.1.1)"
     missing = [d for d in described if is_placeholder_alt(d)]
     if missing:
-        return [check_result("alt_text", label, "fail", f"{len(missing)} of {len(described)} image(s) have no description.")]
-    return [check_result("alt_text", label, "pass", f"All {len(described)} image(s) have a description.")] if described else []
+        return [check_result("alt_text", label, "fail", f"{len(missing)} of {counted(len(described), 'image has', 'images have')} no description.")]
+    return [check_result("alt_text", label, "pass", f"Every image has a description. Images: {len(described)}.")] if described else []
 
 
 def _word_heading_check(styles, body) -> dict[str, str]:
@@ -169,7 +172,7 @@ def _word_heading_check(styles, body) -> dict[str, str]:
     title = "Headings (WCAG 1.3.1)"
     if len(paragraphs) > 15 and not headings:
         return check_result("headings", title, "fail", f"{len(paragraphs)} paragraphs and none uses a heading style.")
-    return check_result("headings", title, "pass", f"{headings} heading(s).")
+    return check_result("headings", title, "pass", f"{counted(headings, 'heading')}.")
 
 
 def _word_table_checks(body) -> list[dict[str, str]]:
@@ -182,7 +185,7 @@ def _word_table_checks(body) -> list[dict[str, str]]:
     if not headless:
         return []
     return [check_result("table_headers", "Table Header Rows (WCAG 1.3.1)", "fail",
-                   f'{headless} table(s) have no row marked "Repeat as header row".')]
+                   f'{counted(headless, "table has", "tables have")} no row marked "Repeat as header row".')]
 
 
 def _slide_checks(slides: list) -> list[dict[str, str]]:
@@ -192,14 +195,14 @@ def _slide_checks(slides: list) -> list[dict[str, str]]:
         if not any(ph.get("type") in ("title", "ctrTitle") for ph in slide.iter(f"{_P}ph")):
             untitled += 1
     if untitled:
-        checks.append(check_result("headings", "Slide Titles (WCAG 1.3.1)", "fail", f"{untitled} slide(s) have no title."))
+        checks.append(check_result("headings", "Slide Titles (WCAG 1.3.1)", "fail", f"{counted(untitled, 'slide has', 'slides have')} no title."))
     headless = sum(
         1 for slide in slides for tbl in slide.iter(f"{_A}tbl")
         if len(tbl.findall(f"{_A}tr")) >= 2
         and (tbl.find(f"{_A}tblPr") is None or tbl.find(f"{_A}tblPr").get("firstRow") != "1")
     )
     if headless:
-        checks.append(check_result("table_headers", "Table Header Rows (WCAG 1.3.1)", "fail", f"{headless} table(s) have no header row."))
+        checks.append(check_result("table_headers", "Table Header Rows (WCAG 1.3.1)", "fail", f"{counted(headless, 'table has', 'tables have')} no header row."))
     return checks
 
 

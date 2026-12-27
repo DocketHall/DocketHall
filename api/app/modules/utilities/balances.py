@@ -23,12 +23,18 @@ from ...rows import Conn
 BACKWARDS_READING = "The current reading is lower than the previous reading. Check both readings."
 
 
-def drops_debt(typed: float, owed: float) -> bool:
-    """Whether a typed previous balance would leave out part of what the account owes."""
-    return owed > 0 and round(typed * 100) < round(owed * 100)
+def drops_balance(typed: float, owed: float) -> bool:
+    """Whether a typed previous balance would leave out part of what the account owes, or of its credit (below zero)."""
+    typed_cents, owed_cents = round(typed * 100), round(owed * 100)
+    return typed_cents < owed_cents if owed_cents > 0 else owed_cents < 0 and typed_cents > owed_cents
 
 
-def dropped_debt_message(typed: float, owed: float) -> str:
+def dropped_balance_message(typed: float, owed: float) -> str:
+    if owed < 0:  # harmless: with nothing owed and no credit, no balance is dropped
+        return (
+            f"This account has a credit of {format_dollars(Decimal(str(-owed)))}, but the previous balance given is "
+            f"{format_dollars(Decimal(str(typed)))}. Leave it blank to use the credit. To lower the credit, enter an adjustment."
+        )
     return (
         f"This account owes {format_dollars(Decimal(str(owed)))}, but the previous balance given is "
         f"{format_dollars(Decimal(str(typed)))}. Leave it blank to carry over what is owed. "
@@ -57,13 +63,21 @@ def lock_utility_accounts(conn: Conn, account_numbers=(), *, bill_id: int | None
         )
 
 
-def carry_charge_forward(conn: Conn, account_number: str, amount: Decimal) -> None:
+def carry_charge_forward(conn: Conn, account_number: str, amount: Decimal) -> bool:
     """Add an amount to the account's balance, so the next statement carries it. A payment is below zero.
 
-    Added rather than recomputed, so that an opening balance with no bill behind it is kept.
+    Added rather than recomputed, so that an opening balance with no bill behind it is kept. False if there is no such account.
     """
-    conn.execute(
+    return conn.execute(
         "UPDATE utility_accounts SET previous_balance = previous_balance + %s, updated_at = now() "
         "WHERE UPPER(account_number) = UPPER(%s)",
         (amount, account_number),
-    )
+    ).rowcount == 1
+
+
+def balance_cents(conn: Conn, account_number: str) -> int | None:
+    """What the account owes, below zero for a credit. None when there is no such account."""
+    row = conn.execute(
+        "SELECT previous_balance FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)", (account_number,)
+    ).fetchone()
+    return int((row["previous_balance"] or 0) * 100) if row else None

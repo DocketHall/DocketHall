@@ -75,6 +75,38 @@ describe('item names, order and errors', () => {
   });
 });
 
+describe('an agenda that is final', () => {
+  const show = (change) => render(
+    <ToastProvider>
+      <AgendaItemsTab
+        agenda={{ ...initial, items: [{ ...item(1, 1, 'Minutes'), section: 'Consent' }], ...change }}
+        agendasList={[{ id: 8, title: 'July Meeting', meeting_date: null, status: 'Drafts', finalized_at: null }]}
+        configuredBodies={[]} configuredSections={[]} onAgendaUpdated={() => {}}
+      />
+    </ToastProvider>,
+  );
+  const MOVING = ['Remove Item: Minutes', 'To Backlog: Minutes', 'Move item "Minutes" up', 'Move section "Consent" down'];
+  const names = () => screen.getAllByRole('button').map((b) => b.getAttribute('aria-label') || b.textContent);
+  const transfers = () => [...document.querySelectorAll('.item-move-select optgroup')].map((g) => g.label);
+
+  it('offers wording and copying, but nothing that adds, removes or moves an item', () => {
+    show({ finalized_at: '2026-05-01T00:00:00Z' });
+    expect(names().filter((n) => MOVING.includes(n))).toEqual([]);
+    expect(screen.queryByLabelText('Item Title (required)')).toBeNull();
+    expect(screen.getByText(/items cannot be added, removed or put in another order/)).toBeTruthy();
+    expect(names()).toContain('Create Todo: Minutes');
+    expect(transfers()).toEqual(['Copy to…']);
+    expect(document.querySelectorAll('.drag-handle')).toHaveLength(document.querySelectorAll('.doc-row .drag-handle').length);
+  });
+
+  it('offers them all on a draft', () => {
+    show({ finalized_at: null, status: 'Drafts' });
+    expect(names().filter((n) => MOVING.includes(n))).toHaveLength(MOVING.length);
+    expect(screen.getByLabelText('Item Title (required)')).toBeTruthy();
+    expect(transfers()).toEqual(['Move to…', 'Copy to…']);
+  });
+});
+
 describe('working on the items of an agenda', () => {
   const ITEMS = '/api/agendas/7/items';
   const memo = { id: 40, position: 1, title: 'Memo', filename: 'memo.txt', doc_type: 'TXT', size_bytes: 10, alt_text: '' };
@@ -119,10 +151,6 @@ describe('working on the items of an agenda', () => {
   const button = (name) => screen.getByRole('button', { name });
   const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
   const itemTitles = () => screen.queryAllByRole('button', { name: /Click to edit item title/ }).map((el) => el.textContent);
-  const answer = async (name) => {
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  };
   const cardOf = (title) => button(`Remove Item: ${title}`).closest('.item-card');
 
   it('groups items under their sections and shows the details of each', () => {
@@ -130,7 +158,9 @@ describe('working on the items of an agenda', () => {
     expect(itemTitles()).toEqual(['Minutes', 'Payroll', 'Elm St paving']);
     expect(screen.getByText('(2 items)')).toBeInTheDocument();
     expect(screen.getByText('(1 item)')).toBeInTheDocument();
-    expect(screen.getByText('Presenter: Pat · Motion: Move to approve · Fiscal: $100')).toBeInTheDocument();
+    for (const [detail, text] of [['presenter', 'Pat'], ['recommended motion', 'Move to approve'], ['fiscal impact', '$100']]) {
+      expect(screen.getAllByTitle(new RegExp(`^Click to edit ${detail} for`)).map((el) => el.textContent)).toContain(text);
+    }
     expect(screen.getByRole('link', { name: 'View PDF: Memo (opens in new tab)' })).toHaveAttribute('href', '/api/agendas/7/documents/40/pdf');
     expect(screen.getByRole('link', { name: 'Original: Memo (opens in new tab)' })).toHaveAttribute('href', '/api/agendas/7/documents/40/download');
   });
@@ -265,30 +295,25 @@ describe('working on the items of an agenda', () => {
 
   describe('taking an item off the agenda', () => {
     it.each([
-      ['Remove Item: Minutes', 'Remove', 'DELETE', `${ITEMS}/1`],
-      ['To Backlog: Minutes', 'Confirm', 'POST', `${ITEMS}/1/move-to-backlog`],
-    ])('asks before "%s"', async (name, confirm, method, path) => {
+      ['Remove Item: Minutes', 'DELETE', `${ITEMS}/1`],
+      ['To Backlog: Minutes', 'POST', `${ITEMS}/1/move-to-backlog`],
+    ])('does "%s" and shows the items that are left', async (name, method, path) => {
       routes[`${method} ${path}`] = after((items) => items.slice(1));
       render(<Page />);
       fireEvent.click(button(name));
-      await answer('Cancel');
-      expect(apiCalls(mockApi, method, path)).toHaveLength(0);
-      fireEvent.click(button(name));
-      await answer(confirm);
       await waitFor(() => expect(itemTitles()).toEqual(['Payroll', 'Elm St paving']));
       expect(apiCalls(mockApi, method, path)).toHaveLength(1);
     });
 
     it.each([
-      ['Remove Item: Minutes', 'Remove', 'DELETE', `${ITEMS}/1`],
-      ['To Backlog: Minutes', 'Confirm', 'POST', `${ITEMS}/1/move-to-backlog`],
-      ['Remove document Memo', 'Remove', 'DELETE', `${ITEMS}/1/documents/40`],
-      ['Move section "New Business" up', null, 'POST', `${ITEMS}/reorder`],
-    ])('shows the refusal of a finalized agenda and changes nothing: %s', async (name, confirm, method, path) => {
+      ['Remove Item: Minutes', 'DELETE', `${ITEMS}/1`],
+      ['To Backlog: Minutes', 'POST', `${ITEMS}/1/move-to-backlog`],
+      ['Remove document Memo', 'DELETE', `${ITEMS}/1/documents/40`],
+      ['Move section "New Business" up', 'POST', `${ITEMS}/reorder`],
+    ])('shows the refusal of a finalized agenda and changes nothing: %s', async (name, method, path) => {
       routes[`${method} ${path}`] = new ApiError(FINAL, 400);
       render(<Page />);
       fireEvent.click(button(name));
-      if (confirm) await answer(confirm);
       expect(await screen.findByRole('alert')).toHaveTextContent(FINAL);
       expect(itemTitles()).toEqual(['Minutes', 'Payroll', 'Elm St paving']);
       expect(button('Remove document Memo')).toBeInTheDocument();
@@ -299,6 +324,11 @@ describe('working on the items of an agenda', () => {
     const itemSelect = 'Move or copy item to another agenda: Minutes';
     const sectionSelect = 'Move or copy section to another agenda: Consent';
 
+    const choose = (label, choice) => {
+      fill(label, choice);
+      fireEvent.click(button(`Move or Copy: ${label}`));
+    };
+
     it('offers other agendas that are not finalized', () => {
       render(<Page />);
       const values = within(screen.getByLabelText(itemSelect)).getAllByRole('option').map((o) => o.value);
@@ -308,17 +338,12 @@ describe('working on the items of an agenda', () => {
     it.each([
       [itemSelect, 'move:8', `${ITEMS}/1/move`, { target_agenda_id: 8, copy: false }, 'Moved "Minutes" to "July Meeting"'],
       [itemSelect, 'copy:8', `${ITEMS}/1/move`, { target_agenda_id: 8, copy: true }, 'Copied "Minutes" to "July Meeting"'],
-      [sectionSelect, 'move:8', '/api/agendas/7/sections/move', { section: 'Consent', target_agenda_id: 8, copy: false }, 'Moved section "Consent" (2 item(s)) to "July Meeting"'],
-      [sectionSelect, 'copy:8', '/api/agendas/7/sections/move', { section: 'Consent', target_agenda_id: 8, copy: true }, 'Copied section "Consent" (2 item(s)) to "July Meeting"'],
-    ])('asks first, then sends: %s, %s', async (label, choice, path, body, done) => {
+      [sectionSelect, 'move:8', '/api/agendas/7/sections/move', { section: 'Consent', target_agenda_id: 8, copy: false }, 'Moved section "Consent" (2 items) to "July Meeting"'],
+      [sectionSelect, 'copy:8', '/api/agendas/7/sections/move', { section: 'Consent', target_agenda_id: 8, copy: true }, 'Copied section "Consent" (2 items) to "July Meeting"'],
+    ])('sends the choice once its button is pressed: %s, %s', async (label, choice, path, body, done) => {
       routes[`POST ${path}`] = start;
       render(<Page />);
-      fill(label, choice);
-      await answer('Cancel');
-      expect(apiCalls(mockApi, 'POST', path)).toHaveLength(0);
-      expect(screen.getByLabelText(label)).toHaveValue('');
-      fill(label, choice);
-      await answer('Confirm');
+      choose(label, choice);
       expect(await screen.findByText(done)).toBeInTheDocument();
       expect(sentBodies(mockApi, 'POST', path)).toEqual([body]);
       fireEvent.click(button('Open'));
@@ -330,8 +355,8 @@ describe('working on the items of an agenda', () => {
       try {
         render(<Page />);
         fireEvent.change(screen.getAllByLabelText(sectionSelect)[1], { target: { value: 'move:8' } });
-        expect(await screen.findByRole('dialog')).toHaveTextContent('Move section "Consent" (3 item(s)) to "July Meeting"?');
-        await answer('Cancel');
+        fireEvent.click(button(`Move or Copy: ${sectionSelect}`));
+        expect(await screen.findByText('Moved section "Consent" (3 items) to "July Meeting"')).toBeInTheDocument();
       } finally {
         start.items.pop();
       }
@@ -340,8 +365,7 @@ describe('working on the items of an agenda', () => {
     it('shows why the other agenda refused the item', async () => {
       routes[`POST ${ITEMS}/1/move`] = new ApiError(FINAL, 400);
       render(<Page />);
-      fill(itemSelect, 'move:8');
-      await answer('Confirm');
+      choose(itemSelect, 'move:8');
       expect(await screen.findByRole('alert')).toHaveTextContent(FINAL);
       expect(itemTitles()).toContain('Minutes');
     });
@@ -380,23 +404,6 @@ describe('working on the items of an agenda', () => {
       expect(uploads()).toHaveLength(1);
       expect(files).not.toHaveBeenCalled();
       files.mockRestore();
-    });
-
-    it('lets an administrator attach a refused file with a reason', async () => {
-      props.me = { role: 'admin' };
-      routes[`POST ${DOCS}`] = ({ body }) => {
-        if (!body.get('override_reason')) throw Object.assign(new Error('This file was not accepted, because it did not pass the accessibility checks. The file has no title in its properties.'), { status: 422 });
-        return start;
-      };
-      render(<Page />);
-      upload(choose('plan.pdf'));
-      const dialog = await screen.findByRole('dialog');
-      expect(dialog).toHaveTextContent('The file has no title in its properties.');
-      fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Needed tonight' } });
-      await answer('Publish anyway');
-      await waitFor(() => expect(apiCalls(mockApi, 'POST', DOCS)).toHaveLength(2));
-      expect(apiCalls(mockApi, 'POST', DOCS)[1][1].body.get('override_reason')).toBe('Needed tonight');
-      expect(screen.queryByRole('alert')).toBeNull();
     });
 
     it('keeps the typed title when the upload is refused', async () => {
@@ -442,28 +449,21 @@ describe('working on the items of an agenda', () => {
       expect(sentBodies(mockApi, 'PATCH', `${DOCS}/${id}`)).toEqual([{ position }]);
     });
 
-    it('moves a document to another item only after confirmation', async () => {
+    it('moves a document to another item', async () => {
       const label = 'Move document "Memo" to another agenda item';
       routes[`PATCH ${DOCS}/40`] = after(([a, b, c]) => [{ ...a, documents: [map] }, { ...b, documents: [memo] }, c]);
       render(<Page />);
       fill(label, '2');
-      await answer('Cancel');
       expect(apiCalls(mockApi, 'PATCH', `${DOCS}/40`)).toHaveLength(0);
-      expect(screen.getByLabelText(label)).toHaveValue('');
-      fill(label, '2');
-      await answer('Move Document');
+      fireEvent.click(button(`Move: ${label}`));
       await waitFor(() => expect(within(cardOf('Payroll')).getByRole('button', { name: 'Remove document Memo' })).toBeInTheDocument());
       expect(sentBodies(mockApi, 'PATCH', `${DOCS}/40`)).toEqual([{ target_item_id: 2, position: 1 }]);
     });
 
-    it('removes a document only after confirmation', async () => {
+    it('removes a document', async () => {
       routes[`DELETE ${DOCS}/40`] = after((items) => items.map((i) => ({ ...i, documents: [] })));
       render(<Page />);
       fireEvent.click(button('Remove document Memo'));
-      await answer('Cancel');
-      expect(apiCalls(mockApi, 'DELETE', `${DOCS}/40`)).toHaveLength(0);
-      fireEvent.click(button('Remove document Memo'));
-      await answer('Remove');
       await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove document Memo' })).not.toBeInTheDocument());
       expect(apiCalls(mockApi, 'DELETE', `${DOCS}/40`)).toHaveLength(1);
     });
@@ -476,7 +476,7 @@ describe('working on the items of an agenda', () => {
     expect(props.onOpenImportDialog).toHaveBeenCalled();
     fireEvent.click(button('Create Todo: Elm St paving'));
     const dialog = within(await screen.findByRole('dialog', { name: 'Create Todo from Item' }));
-    expect(dialog.getByLabelText('Todo Title (required)')).toHaveValue('Elm St paving');
+    expect(dialog.getByLabelText('Title (required)')).toHaveValue('Elm St paving');
     fireEvent.click(dialog.getByRole('button', { name: 'Create Todo' }));
     await waitFor(() => expect(props.onRefreshAgenda).toHaveBeenCalled());
     expect(sentBodies(mockApi, 'POST', '/api/agendas/backlog')[0]).toMatchObject({ source_agenda_id: 7, source_item_id: 3, target_body: 'Town Council' });

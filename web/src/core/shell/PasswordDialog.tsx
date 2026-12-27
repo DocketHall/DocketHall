@@ -16,13 +16,16 @@
  */
 
 import React, { useState } from 'react';
-import type { FormEvent } from 'react';
+import Field from '../Field.jsx';
+import { useSubmit } from '../useSubmit.js';
+import BusyButton from '../BusyButton.jsx';
 import type { SessionUser, Setter } from '../componentTypes.js';
 import ModalDialog from '../ModalDialog.jsx';
+import ModalHeader from '../ModalHeader.jsx';
+import CloseDialogButton from '../CloseDialogButton.jsx';
 import RequiredMark from '../RequiredMark.jsx';
 import { api } from '../api.js';
 import { signOutWithFieldWork } from '../fieldWork.js';
-import { PRIVILEGED_ROLES } from './constants.js';
 
 /** The change-password dialog's fields. Opening it clears them. */
 export function usePasswordDialog() {
@@ -54,18 +57,16 @@ type PasswordFieldsProps = Pick<PasswordDialogProps,
 function PasswordFields({ me, curPw, setCurPw, newPw, setNewPw, confirmPw, setConfirmPw, pwMsg }: PasswordFieldsProps) {
   return (
     <>
+      <Field label="Current password" required>
+        <input id="cur-pw" type="password" autoComplete="current-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={curPw} onChange={(e) => setCurPw(e.target.value)} />
+      </Field>
       <div className="field">
-        <label htmlFor="cur-pw">Current password<RequiredMark /></label>
-        <input id="cur-pw" type="password" required autoComplete="current-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={curPw} onChange={(e) => setCurPw(e.target.value)} />
+        <label htmlFor="new-pw">New password (at least {me?.min_password_length ?? 8} characters)<RequiredMark /></label>
+        <input id="new-pw" type="password" required minLength={me?.min_password_length ?? 8} autoComplete="new-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={newPw} onChange={(e) => setNewPw(e.target.value)} />
       </div>
-      <div className="field">
-        <label htmlFor="new-pw">New password (at least {PRIVILEGED_ROLES.has(me?.role ?? '') ? 12 : 8} characters)<RequiredMark /></label>
-        <input id="new-pw" type="password" required minLength={PRIVILEGED_ROLES.has(me?.role ?? '') ? 12 : 8} autoComplete="new-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={newPw} onChange={(e) => setNewPw(e.target.value)} />
-      </div>
-      <div className="field">
-        <label htmlFor="confirm-pw">Confirm new password<RequiredMark /></label>
-        <input id="confirm-pw" type="password" required autoComplete="new-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} />
-      </div>
+      <Field label="Confirm new password" required>
+        <input id="confirm-pw" type="password" autoComplete="new-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={confirmPw} onChange={(e) => setConfirmPw(e.target.value)} />
+      </Field>
     </>
   );
 }
@@ -74,8 +75,7 @@ function PasswordFields({ me, curPw, setCurPw, newPw, setNewPw, confirmPw, setCo
 export default function PasswordDialog(props: PasswordDialogProps) {
   const { me, onFirstChange, setMe, setPwOpen, curPw, setCurPw, newPw, setNewPw, confirmPw, setConfirmPw, pwMsg, setPwMsg } = props;
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const [updating, submit] = useSubmit(async () => {
     setPwMsg({ text: '', isError: true });
     if (newPw !== confirmPw) {
       setPwMsg({ text: 'New passwords do not match.', isError: true });
@@ -93,7 +93,7 @@ export default function PasswordDialog(props: PasswordDialogProps) {
     } catch (err) {
       setPwMsg({ text: (err as Error).message, isError: true }); // api() throws errors
     }
-  };
+  });
 
   const close = onFirstChange ? undefined : () => setPwOpen(false);
   const signOut = async () => {
@@ -105,19 +105,15 @@ export default function PasswordDialog(props: PasswordDialogProps) {
   return (
     <ModalDialog className="modal-backdrop" ariaLabelledBy="pw-dialog-title" onClose={close}>
       <div className="modal-card sm">
-      <div className="modal-header">
-        <h2 id="pw-dialog-title">{onFirstChange ? 'Choose Your Own Password' : 'Change Password'}</h2>
-        {close && <button type="button" className="btn sm" aria-label="Close dialog" onClick={close}><span aria-hidden="true">✕</span></button>}
-      </div>
+      <ModalHeader id="pw-dialog-title">{onFirstChange ? 'Choose Your Own Password' : 'Change Password'}</ModalHeader>
       {onFirstChange && <p>The password you signed in with is temporary. Choose your own to continue.</p>}
       <form onSubmit={submit}>
         <PasswordFields {...props} />
         {pwMsg.text && <div id="pw-dialog-msg" className={pwMsg.isError ? 'error-msg' : 'ok-msg'} role={pwMsg.isError ? 'alert' : 'status'}>{pwMsg.text}</div>}
         <div className="modal-footer">
-          {close
-            ? <button type="button" className="btn" onClick={close}>Cancel</button>
-            : <button type="button" className="btn" onClick={signOut}>Sign Out</button>}
-          <button type="submit" className="btn primary">Update Password</button>
+          <CloseDialogButton />
+          {onFirstChange && <button type="button" className="btn" onClick={signOut}>Sign Out</button>}
+          <BusyButton type="submit" className="btn primary" busy={updating}>{updating ? 'Updating…' : 'Update Password'}</BusyButton>
         </div>
       </form>
       </div>

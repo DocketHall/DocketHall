@@ -201,4 +201,19 @@ def test_nobody_is_given_every_permission_by_name(admin_client):
     """"*" stands for everything an administrator may do, and is no permission to hand out."""
     user = make_user("admin_staff")
     for res in (new_account(admin_client, permissions=["*"]), edit(admin_client, user, permissions=["*"])):
-        assert res.status_code == 400 and "Invalid permission" in res.json()["detail"]
+        assert res.status_code == 400 and "Not a permission" in res.json()["detail"]
+
+
+@pytest.mark.parametrize("how", ["staff", "themselves"])
+@pytest.mark.parametrize(("confirmed", "email", "told"), [
+    (True, "new.home@example.com", True), (False, "new.home@example.com", False), (True, "same", False),
+])
+def test_the_address_an_account_had_is_warned(admin_client, sent_emails, how, confirmed, email, told):
+    user = make_user(email_verified=confirmed)
+    sent = {"email": user["email"].upper() if email == "same" else email}
+    if how == "staff":
+        ok(edit(admin_client, user, title="Clerk", **sent))
+    else:
+        ok(sign_in(user["username"]).put("/api/my-account/profile", json={"title": "Clerk", **sent}))
+    warned = [to for to, subject, _ in sent_emails if subject == "Your account's email address was changed"]
+    assert warned == ([[user["email"]]] if told else [])

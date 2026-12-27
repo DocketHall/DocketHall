@@ -18,6 +18,7 @@
 import pytest
 
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 EVENTS = "/api/calendar/events"
 SEATS = "/api/directory/boards"
@@ -29,7 +30,7 @@ def event(admin, start, end):
 
 @pytest.mark.parametrize(("start", "end", "status"), [
     ("5:00 PM", "9:00 AM", 400), ("6:00 PM", "5:00 PM", 400), ("10:00 PM", "1:00 AM", 201),
-    ("6:00 PM", "6:00 AM", 201), ("9:00 AM", "9:00 AM", 201), ("noon", "9:00 AM", 201), ("", "", 201),
+    ("6:00 PM", "6:00 AM", 201), ("9:00 AM", "9:00 AM", 201), ("noon", "9:00 AM", 201), ("", "", 201), ("9:00 AM", "", 201), ("", "9:00 AM", 400), (" ", "9:00 AM", 400),
 ])
 def test_an_event_may_end_early_only_after_an_evening(admin_client, start, end, status):
     assert event(admin_client, start, end).status_code == status
@@ -44,6 +45,13 @@ def test_a_change_that_ends_an_event_before_it_starts_is_not_kept(admin_client):
     ok(admin_client.patch(f"{EVENTS}/{made['id']}", json={"title": "Old Fair"}))
 
 
+def test_an_event_that_ends_also_starts(admin_client):
+    made = ok(event(admin_client, "9:00 AM", "11:00 AM"), 201)
+    res = admin_client.patch(f"{EVENTS}/{made['id']}", json={"start_time": ""})
+    assert res.status_code == 400 and res.json()["detail"][0]["loc"][-1] == "start_time"
+    ok(admin_client.patch(f"{EVENTS}/{made['id']}", json={"start_time": "", "end_time": ""}))
+
+
 def test_a_board_term_cannot_end_before_it_starts(admin_client):
     seat = {"board_name": "Parks", "member_name": "Pat Lee", "term_start": "2030-01-01", "term_end": "2029-12-31"}
     assert admin_client.post(SEATS, json=seat).status_code == 400
@@ -56,12 +64,12 @@ def test_a_board_term_cannot_end_before_it_starts(admin_client):
 def test_a_post_cannot_stop_before_it_is_published(admin_client):
     category = ok(admin_client.post("/api/blog/categories", json={"name": "Dates in order"}), 201)["id"]
     post = {"title": "Order", "category_id": category, "publish_at": "2099-06-10", "expires_at": "2099-06-01"}
-    res = admin_client.post("/api/blog/posts", json=post)
+    res = agree(admin_client, "POST", "/api/blog/posts", json=post)
     assert res.status_code == 400 and res.json()["detail"][0]["loc"][-1] == "expires_at"
     noon = {"title": "One day", "publish_at": "2099-06-10T18:00:00Z", "expires_at": "2099-06-10"}  # the same day in the city
-    ok(admin_client.post("/api/blog/posts", json={**post, **noon}), 201)
-    made = ok(admin_client.post("/api/blog/posts", json={**post, "expires_at": "2099-06-20"}), 201)
+    ok(agree(admin_client, "POST", "/api/blog/posts", json={**post, **noon}), 201)
+    made = ok(agree(admin_client, "POST", "/api/blog/posts", json={**post, "expires_at": "2099-06-20"}), 201)
     assert admin_client.patch(f"/api/blog/posts/{made['id']}", json={"expires_at": "2099-06-01"}).status_code == 400
     assert sql("SELECT expires_at::text FROM blog_posts WHERE id = %s", made["id"]) == ("2099-06-20",)
     # A stop date in the past, with no start date typed, files an old post away.
-    ok(admin_client.post("/api/blog/posts", json={"title": "Old", "category_id": category, "expires_at": "2020-01-01"}), 201)
+    ok(agree(admin_client, "POST", "/api/blog/posts", json={"title": "Old", "category_id": category, "expires_at": "2020-01-01"}), 201)

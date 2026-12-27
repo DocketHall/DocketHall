@@ -129,7 +129,6 @@ describe('editing and comments', () => {
     mockApi.mockReset();
     mockApi.mockImplementation(async (path, opts) => handle(path, opts));
     routes = {};
-    window.confirm = vi.fn(() => true);
     agenda = {
       id: 10, title: 'Regular Meeting', body: 'City Council', meeting_date: '2099-01-05', meeting_time: '18:00',
       status: 'In-Progress Agendas', minutes_attendance: '', minutes_notes: '', minutes_status: 'draft',
@@ -156,15 +155,10 @@ describe('editing and comments', () => {
     expect(await screen.findByText(badge)).toBeInTheDocument();
   });
 
-  it('lists public comments and asks before deleting one', async () => {
+  it('lists public comments and deletes one', async () => {
     routes['GET /api/agendas/10/comments'] = () => [{ id: 5, author_name: 'Resident A', body: 'Please fix it', status: 'approved' }];
     await open();
     expect(await screen.findByText('Please fix it')).toBeInTheDocument();
-    window.confirm.mockReturnValue(false);
-    fireEvent.click(screen.getByRole('button', { name: /Delete comment by/ }));
-    await waitFor(() => expect(window.confirm).toHaveBeenCalled());
-    expect(sent('DELETE')).toEqual([]);
-    window.confirm.mockReturnValue(true);
     fireEvent.click(screen.getByRole('button', { name: /Delete comment by/ }));
     await waitFor(() => expect(sent('DELETE')[0][0]).toBe('/api/agendas/10/comments/5'));
   });
@@ -174,7 +168,7 @@ describe('editing and comments', () => {
     await open();
     const alert = (await screen.findByText('Comments offline')).closest('[role="alert"]');
     delete routes['GET /api/agendas/10/comments'];
-    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try Again' }));
     expect(await screen.findByText(/No online public comments/)).toBeInTheDocument();
   });
 
@@ -187,6 +181,15 @@ describe('editing and comments', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save Details' }));
     await screen.findByText('Saved.');
     expect(sent('PATCH')).toEqual([['/api/agendas/10', { meeting_date: '2099-02-01' }]]);
+  });
+
+  it('says that the time was as it is saved, which the time box writes in another way', async () => {
+    agenda.meeting_time = '7:00 PM';
+    await open();
+    fill('Meeting Time', '20:00');
+    fireEvent.click(screen.getByRole('button', { name: 'Save Details' }));
+    await screen.findByText('Saved.');
+    expect(mockApi.mock.calls.find(([, o]) => o?.method === 'PATCH')[1].opened).toEqual({ meeting_time: '7:00 PM' });
   });
 
   it('keeps unsaved details when something else on the agenda is saved', async () => {
@@ -295,7 +298,7 @@ describe('running an agenda from its page', () => {
     fireEvent.click(button(/Back to Agendas/));
     expect(onNavigate).toHaveBeenCalledWith('#agendas');
     routes[PAGE] = agenda;
-    fireEvent.click(button('Try again'));
+    fireEvent.click(button('Try Again'));
     expect(await screen.findByLabelText('Agenda Category')).toBeInTheDocument();
   });
 
@@ -312,18 +315,11 @@ describe('running an agenda from its page', () => {
   });
 
   describe('category', () => {
-    it('publishes only after confirmation', async () => {
+    it('publishes, and leaves the question to the server', async () => {
       acceptChanges();
       await open();
       fill('Agenda Category', 'Finalized Agendas');
       fireEvent.click(button('Save: Agenda Category'));
-      expect(await screen.findByText(/publishes the packet and notifies subscribers/)).toBeInTheDocument();
-      await answer('Cancel');
-      expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([]);
-      expect(screen.getByLabelText('Agenda Category')).toHaveValue('In-Progress Agendas');
-      fill('Agenda Category', 'Finalized Agendas');
-      fireEvent.click(button('Save: Agenda Category'));
-      await answer('Finalize');
       await waitFor(() => expect(screen.getByLabelText('Agenda Category')).toHaveValue('Finalized Agendas'));
       expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([{ status: 'Finalized Agendas' }]);
     });
@@ -333,37 +329,16 @@ describe('running an agenda from its page', () => {
       await open();
       fill('Agenda Category', 'Finalized Agendas');
       fireEvent.click(button('Save: Agenda Category'));
-      await answer('Finalize');
       expect(await screen.findByRole('alert')).toHaveTextContent('Add an image description before publishing');
       expect(screen.getByLabelText('Agenda Category')).toHaveValue('In-Progress Agendas');
     });
 
-    it.each([
-      ['a coming meeting', '2090-06-20', true],
-      ['a past meeting', '2020-06-20', false],
-    ])('says whether subscribers are emailed when the agenda of %s is withdrawn', async (_, meeting_date, emailed) => {
-      finalize();
-      agenda.meeting_date = meeting_date;
-      await open();
-      fill('Agenda Category', 'In-Progress Agendas');
-      fireEvent.click(button('Save: Agenda Category'));
-      const dialog = await screen.findByRole('dialog');
-      expect(dialog.textContent.includes('Subscribers are emailed that the agenda has been withdrawn.')).toBe(emailed);
-      await answer('Cancel');
-    });
-
-    it('warns before a finalized agenda is reopened and shows a refusal', async () => {
+    it('shows why a finalized agenda was not reopened', async () => {
       finalize();
       routes[`PATCH ${PAGE}`] = new ApiError('Only an administrator can un-finalize a finalized agenda', 403);
       await open();
       fill('Agenda Category', 'In-Progress Agendas');
       fireEvent.click(button('Save: Agenda Category'));
-      expect(await screen.findByRole('dialog')).toHaveTextContent(/may affect published\/distributed materials/);
-      await answer('Cancel');
-      expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([]);
-      fill('Agenda Category', 'In-Progress Agendas');
-      fireEvent.click(button('Save: Agenda Category'));
-      fireEvent.submit((await screen.findByRole('dialog')).querySelector('form'));
       expect(await screen.findByRole('alert')).toHaveTextContent('Only an administrator can un-finalize');
       expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([{ status: 'In-Progress Agendas' }]);
       expect(screen.getByLabelText('Agenda Category')).toHaveValue('Finalized Agendas');
@@ -385,11 +360,11 @@ describe('running an agenda from its page', () => {
     it('shows that it was amended and who did what', async () => {
       finalize();
       agenda.amended_at = '2090-06-11T12:00:00Z';
-      agenda.activity_log = [{ id: 1, action: 'finalized', actor: 'pat', note: 'Posted at the hall', created_at: null }];
+      agenda.activity_log = [{ id: 1, action: 'item_amended', actor: 'pat', note: 'Posted at the hall', created_at: null }];
       await open();
       expect(screen.getByText('Amended')).toBeInTheDocument();
       fireEvent.click(screen.getByText('Status Log (1)'));
-      expect(screen.getByText(/finalized by pat \(Posted at the hall\)/)).toBeInTheDocument();
+      expect(screen.getByText(/Item changed after publishing by pat \(Posted at the hall\)/)).toBeInTheDocument();
     });
   });
 
@@ -404,8 +379,8 @@ describe('running an agenda from its page', () => {
 
     it('lists what is due and never offers to copy a repeating item', async () => {
       await open();
-      expect(screen.getByText('2 scheduled / backlog item(s) ready for this agenda')).toBeInTheDocument();
-      expect(screen.getByText(/Due: .*2090 · Assigned: Pat · New Business · 1 doc\(s\)/)).toBeInTheDocument();
+      expect(screen.getByText('2 scheduled / backlog items ready for this agenda')).toBeInTheDocument();
+      expect(screen.getByText(/Due: .*2090 · Assigned: Pat · New Business · 1 doc/)).toBeInTheDocument();
       expect(button('Copy: Repair the bridge')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Copy: Approve minutes' })).not.toBeInTheDocument();
     });
@@ -474,6 +449,13 @@ describe('running an agenda from its page', () => {
       expect(screen.queryByRole('region', { name: 'More agenda actions' })).not.toBeInTheDocument();
     });
 
+    it('says that files stay with the original', async () => {
+      routes[`POST ${PAGE}/clone`] = { id: 11, files_left: 1 };
+      await open();
+      fireEvent.click(more('Clone Agenda'));
+      expect(await screen.findByText('The items were copied without their files. 1 file stayed with the original agenda.')).toBeInTheDocument();
+    });
+
     it('stays on the agenda when cloning is refused', async () => {
       routes[`POST ${PAGE}/clone`] = new ApiError('Agenda not found', 404);
       await open();
@@ -528,20 +510,15 @@ describe('running an agenda from its page', () => {
     it.each([
       ['Revert to Assembled Agenda (june.pdf)', 'packet-pdf', { has_uploaded_packet: true, uploaded_packet_name: 'june.pdf' }, 'Reverted to assembled agenda packet.'],
       ['Revert to Generated Minutes (june.pdf)', 'minutes-pdf', { has_uploaded_minutes: true, uploaded_minutes_name: 'june.pdf' }, 'Reverted to generated minutes PDF.'],
-    ])('removes the uploaded file only after confirmation: %s', async (name, path, fields, done) => {
+    ])('removes the uploaded file: %s', async (name, path, fields, done) => {
       Object.assign(agenda, fields);
       routes[`DELETE ${PAGE}/${path}`] = new ApiError('Only an administrator can do this', 409);
       await open();
       fireEvent.click(more(name));
-      await answer('Cancel');
-      expect(apiCalls(mockApi, 'DELETE', `${PAGE}/${path}`)).toHaveLength(0);
-      fireEvent.click(more(name));
-      await answer('Remove');
       expect(await screen.findByRole('alert')).toHaveTextContent('Only an administrator can do this');
       expect(screen.queryByText(done)).not.toBeInTheDocument();
       routes[`DELETE ${PAGE}/${path}`] = {};
       fireEvent.click(more(name));
-      await answer('Remove');
       expect(await screen.findByText(done)).toBeInTheDocument();
     });
 
@@ -612,9 +589,9 @@ describe('running an agenda from its page', () => {
       Object.assign(agenda, { media_url: 'https://example.org/june', media_type: 'video' });
       acceptChanges();
       await open();
-      expect(screen.getByLabelText('Caption file (WebVTT, .vtt)')).toBeInTheDocument();
+      expect(screen.getByLabelText('Caption file (WebVTT)')).toBeInTheDocument();
       fill('Media Type', 'audio');
-      expect(screen.queryByLabelText('Caption file (WebVTT, .vtt)')).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Caption file (WebVTT)')).not.toBeInTheDocument();
       fill('Transcript (required to publish)', 'Call to order.');
       fireEvent.click(button('Save Details'));
       await screen.findByText('Saved.');
@@ -637,14 +614,10 @@ describe('running an agenda from its page', () => {
       routes[`POST ${PAGE}/captions`] = ({ body }) => { agenda = { ...agenda, media_captions_name: body.get('file').name }; return agenda; };
       routes[`DELETE ${PAGE}/captions`] = () => { agenda = { ...agenda, media_captions_name: '' }; return agenda; };
       await open();
-      fireEvent.change(screen.getByLabelText('Caption file (WebVTT, .vtt)'), { target: { files: [new File(['WEBVTT'], 'june.vtt')] } });
+      fireEvent.change(screen.getByLabelText('Caption file (WebVTT)'), { target: { files: [new File(['WEBVTT'], 'june.vtt')] } });
       expect(await screen.findByText('Caption file uploaded.')).toBeInTheDocument();
       expect(screen.getByText(/Current file: june\.vtt/)).toBeInTheDocument();
       fireEvent.click(button('Remove caption file'));
-      await answer('Cancel');
-      expect(apiCalls(mockApi, 'DELETE', `${PAGE}/captions`)).toHaveLength(0);
-      fireEvent.click(button('Remove caption file'));
-      await answer('Remove Caption File');
       expect(await screen.findByText('Caption file removed.')).toBeInTheDocument();
       expect(screen.queryByText(/Current file/)).not.toBeInTheDocument();
     });
@@ -653,7 +626,7 @@ describe('running an agenda from its page', () => {
       Object.assign(agenda, { media_url: 'https://example.org/june.mp4', media_type: 'video' });
       routes[`POST ${PAGE}/captions`] = new ApiError('Caption files must be UTF-8 text', 400);
       await open();
-      fireEvent.change(screen.getByLabelText('Caption file (WebVTT, .vtt)'), { target: { files: [new File(['x'], 'june.vtt')] } });
+      fireEvent.change(screen.getByLabelText('Caption file (WebVTT)'), { target: { files: [new File(['x'], 'june.vtt')] } });
       expect(await screen.findByRole('alert')).toHaveTextContent('Caption files must be UTF-8 text');
     });
   });
@@ -682,7 +655,6 @@ describe('running an agenda from its page', () => {
       fireEvent.click(await screen.findByRole('button', { name: 'Hide comment by Sam' }));
       expect(await screen.findByText('Comment not found')).toBeInTheDocument();
       fireEvent.click(button('Delete comment by Sam'));
-      await answer('Delete Comment');
       expect(await screen.findByText('Not available in the demo')).toBeInTheDocument();
       expect(screen.getByText('Please pave it')).toBeInTheDocument();
     });

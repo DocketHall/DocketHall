@@ -46,7 +46,6 @@ PATCH /api/blog/categories/{category_id}
 DELETE /api/blog/categories/{category_id}
 POST /api/blog/categories/{category_id}/image
 DELETE /api/blog/categories/{category_id}/image
-GET /api/blog/recipients
 GET /api/blog/posts
 POST /api/blog/posts
 PATCH /api/blog/posts/{post_id}
@@ -85,7 +84,6 @@ DELETE /api/permits/compliance-programs/{prog_id}
 POST /api/permits/compliance-programs/{prog_id}/record-inspection
 GET /api/permits/compliance-programs/{prog_id}/certificate
 POST /api/permits/compliance-programs/{prog_id}/certificate
-GET /api/permits/compliance-programs/reminders-due
 POST /api/permits/compliance-programs/send-reminders
 
 [licensing.contractors]
@@ -110,7 +108,6 @@ GET /api/permits/contractors/{contractor_id}/documents/{doc_id}/download
 PATCH /api/permits/contractors/{contractor_id}/documents/{doc_id}/supersede
 DELETE /api/permits/contractors/{contractor_id}/documents/{doc_id}
 GET /api/permits/contractors/{contractor_id}/coi/download
-GET /api/permits/contractors/reminders-due
 POST /api/permits/contractors/send-reminders
 
 [permits.inspections]
@@ -142,11 +139,11 @@ GET /api/permits/reports/inspector.pdf
 [records.foia_requests]
 POST /api/records/requests/public
 GET /api/records/requests/public-lookup
-POST /api/records/requests/fulfillment-file/check
 POST /api/records/requests/{req_id}/fulfillment-file
 GET /api/records/requests/{req_id}/fulfillment-file
 GET /api/records/requests/public-download/{request_number}
 GET /api/records/requests
+GET /api/records/requests/export.csv
 PATCH /api/records/requests/{req_id}
 DELETE /api/records/requests/{req_id}
 

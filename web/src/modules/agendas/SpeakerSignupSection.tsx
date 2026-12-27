@@ -16,24 +16,23 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { formatApiError, ApiError } from '../../core/api.js';
+import { publicFetch } from '../../core/publicFetch.js';
+import LoadError from '../../core/LoadError.jsx';
+import Tag from '../../core/Tag.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
-import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
-import { validationError } from '../../core/http.js';
-import { publicRequest } from '../../core/publicRequest.js';
+import { loadKnownContact, useLateContact, saveKnownContact } from '../../core/contactPrefill.js';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../core/types.js';
 import type { AgendaItem, Speaker } from './types.js';
+import SentConfirmation from '../../core/SentConfirmation.jsx';
 import { receiptNote } from '../../core/receiptNote.js';
-
-const STANCE_LABELS = {
-  in_favor: 'In Favor',
-  opposed: 'Opposed',
-  neutral: 'Neutral / Info',
-};
+import { inWords } from '../../core/words.js';
+import WordOptions from '../../core/WordOptions.jsx';
+import ContactHint from '../../core/ContactHint.jsx';
+import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
 
 interface SpeakerSignupSectionProps {
   agendaId: number;
@@ -54,7 +53,8 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
   const [stance, setStance] = useState('neutral');
   const [topicNote, setTopicNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [msg, setMsg] = useState('');
+  /** What was just done here, and what else to say about it. */
+  const [done, setDone] = useState<{ heading: string; note: string } | null>(null);
   const [cancelToken, setCancelToken] = useState('');
   const [err, setErr] = useState<string | Error>('');
   const [loadErr, setLoadErr] = useState(false);
@@ -62,9 +62,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
   const loadSpeakers = useCallback(async (fresh = false) => {
     if (!agendaId) return;
     try {
-      const r = await publicRequest(`/api/agendas/public/${agendaId}/speakers`, fresh ? { cache: 'reload' } : {});
-      if (!r.ok) throw new Error('Speaker list unavailable');
-      const d = await r.json();
+      const d = await publicFetch(`/api/agendas/public/${agendaId}/speakers`, fresh ? { cache: 'reload' } : {});
       setSpeakers(Array.isArray(d) ? d : []);
       setLoadErr(false);
     } catch {
@@ -76,32 +74,22 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
     loadSpeakers();
   }, [loadSpeakers]);
 
-  // Who is signed in can be known only after the form is shown. What was typed stays.
-  useEffect(() => {
-    if (!me) return;
-    const known = loadKnownContact(me);
+  useLateContact(me, (known) => {
     setSpeakerName((typed) => typed || known.name);
+    setOrganization((typed) => typed || known.organization);
     setEmail((typed) => typed || known.email);
-  }, [me]);
+    setPhone((typed) => typed || known.phone);
+  });
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (submitting || !speakerName.trim()) return;
-    if (!email.trim() && !phone.trim()) {
-      setMsg('');
-      setErr(validationError([
-        { loc: ['body', 'email'], msg: 'Give an email address or a phone number, so that the city can reach you.' },
-        { loc: ['body', 'phone'], msg: '' },
-      ]));
-      return;
-    }
+    if (submitting) return;
     setSubmitting(true);
     setErr('');
-    setMsg('');
+    setDone(null);
     try {
-      const r = await publicRequest(`/api/agendas/public/${agendaId}/speakers`, {
-        method: 'POST',
-        json: {
+      const d = await publicFetch(`/api/agendas/public/${agendaId}/speakers`, {
+        body: {
           agenda_item_id: itemId ? Number(itemId) : null,
           speaker_name: speakerName.trim(),
           organization: organization.trim(),
@@ -110,12 +98,11 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
           stance,
           topic_note: topicNote.trim(),
         },
+        fallback: 'Could not submit speaker sign-up',
       });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new ApiError(formatApiError(d, 'Could not submit speaker sign-up'), r.status, d?.detail);
       saveKnownContact({ name: speakerName, email, phone, organization });
       setCancelToken(d.cancel_token || '');
-      setMsg(`Signed up! You are #${d.queue_place} in the speaker queue. ${receiptNote(d.receipt_held_back, email)}`.trim());
+      setDone({ heading: `Signed up! You are #${d.queue_place} in the speaker queue.`, note: receiptNote(d.receipt_held_back, email) });
       setTopicNote('');
       await loadSpeakers(true); // the browser may have kept the list from before the change
     } catch (ex) {
@@ -129,10 +116,11 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
   async function cancelSignup() {
     setErr('');
     try {
-      const r = await publicRequest(`/api/agendas/public/speaker-signups/cancel?token=${encodeURIComponent(cancelToken)}`, { method: 'POST' });
-      if (!r.ok) throw new Error('Your sign-up could not be cancelled. Contact the clerk.');
+      await publicFetch(`/api/agendas/public/speaker-signups/cancel?token=${encodeURIComponent(cancelToken)}`, {
+        method: 'POST', fallback: 'Your sign-up could not be cancelled. Contact the clerk.',
+      });
       setCancelToken('');
-      setMsg('Your sign-up is cancelled.');
+      setDone({ heading: 'Your sign-up is cancelled.', note: '' });
       await loadSpeakers(true); // the browser may have kept the list from before the change
     } catch (ex) {
       setErr(ex as Error);
@@ -143,10 +131,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
     <div className="divided">
       <h3 className="panel-title">Public Speaker Sign-Up ({speakers.length})</h3>
       {loadErr && (
-        <p role="alert" className="text-error small-text flush-top gap-below-sm">
-          The speaker list could not be loaded.{' '}
-          <button type="button" className="btn sm" onClick={() => loadSpeakers()}>Try Again</button>
-        </p>
+        <LoadError what="The speaker list" onRetry={() => loadSpeakers()} />
       )}
       {speakers.length > 0 && (
         <div className="stack-sm gap-below">
@@ -171,8 +156,8 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
                 {s.item_title ? ` · ${s.item_title}` : ' · General Public Comment'}
               </span>
               <span>
-                <span className="badge">{STANCE_LABELS[s.stance as keyof typeof STANCE_LABELS] /* any other stance finds no label */ || s.stance}</span>{' '}
-                <StatusBadge status={s.status} />
+                <Tag>{inWords('speaker_stance', s.stance)}</Tag>{' '}
+                <StatusBadge kind="speaker_status" status={s.status} />
               </span>
             </div>
           ))}
@@ -190,13 +175,13 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
               <input name="organization" autoComplete="organization" maxLength={160} value={organization} onChange={(e) => setOrganization(e.target.value)} />
             </Field>
           </div>
-          <p className="field-hint">Give an email address or a phone number, or both, so that the city can reach you.</p>
+          <ContactHint />
           <div className="field-row">
             <Field label="Email">
-              <input name="email" type="email" autoComplete="email" maxLength={200} value={email} onChange={(e) => setEmail(e.target.value)} />
+              <input name="email" type="email" autoComplete="email" maxLength={EMAIL_LENGTH} value={email} onChange={(e) => setEmail(e.target.value)} />
             </Field>
             <Field label="Phone">
-              <input name="phone" type="tel" autoComplete="tel" maxLength={60} value={phone} onChange={(e) => setPhone(e.target.value)} />
+              <input name="phone" type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} value={phone} onChange={(e) => setPhone(e.target.value)} />
             </Field>
           </div>
           <div className="field-row">
@@ -210,9 +195,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
             </Field>
             <Field label="Your stance">
               <select name="stance" value={stance} onChange={(e) => setStance(e.target.value)}>
-                <option value="neutral">Neutral / Informational</option>
-                <option value="in_favor">In Favor</option>
-                <option value="opposed">Opposed</option>
+                <WordOptions kind="speaker_stance" />
               </select>
             </Field>
           </div>
@@ -224,11 +207,11 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
             Only city staff see your email, phone and topic.
           </p>
           <FormError error={err} />
-          {msg && <div role="status" className="text-success small-text">{msg}</div>}
-          {cancelToken && (
-            <div className="form-actions">
-              <button type="button" className="btn sm" onClick={cancelSignup}>Cancel My Sign-Up</button>
-            </div>
+          {done && (
+            <SentConfirmation key={done.heading} heading={done.heading}>
+              {done.note && <p>{done.note}</p>}
+              {cancelToken && <button type="button" className="btn sm" onClick={cancelSignup}>Cancel My Sign-Up</button>}
+            </SentConfirmation>
           )}
           <div className="form-actions">
             <BusyButton type="submit" className="btn primary" busy={submitting}>

@@ -133,7 +133,7 @@ describe('public City Code reader', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded');
     expect(screen.queryByText(/No published code chapters/)).toBeNull();
     codeOk = true;
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect((await screen.findAllByRole('button', { name: /General/ })).length).toBeGreaterThan(0);
   });

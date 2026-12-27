@@ -20,11 +20,15 @@ from psycopg.types.json import Jsonb
 
 from ..crypto import encrypt_secret
 from ..db import pool
-from ..integration_queries import delete_provider, forget_provider_key, lock_providers, save_provider
+from ..integration_queries import delete_provider, forget_provider_key, lock_providers, save_provider, saved_key
 from ..locks import AdvisoryLock
 from ..rows import Conn
+from ..saved_secrets import ask_to_replace_secrets
 from ..writes import NOW
 from .providers import DEFAULT_MUSE_MODEL
+
+
+GEMINI_KEY, META_KEY = "Gemini API key", "Meta AI API key"
 
 
 def use_confirmations(confirmed: list[tuple[int, str]]) -> None:
@@ -42,6 +46,12 @@ def use_confirmations(confirmed: list[tuple[int, str]]) -> None:
                     status_code=409,
                     detail="Confirmation token has already been used. Please re-run the AI command to confirm again.",
                 )
+
+
+def release_confirmation(jti: str) -> None:
+    """Nothing was done with this confirmation, so it can be used again."""
+    with pool.connection() as conn:
+        conn.execute("DELETE FROM ai_consumed_confirm_tokens WHERE jti = %s", (jti,))
 
 
 def _lock_settings(conn: Conn) -> None:
@@ -67,6 +77,10 @@ def save_settings(gemini_key: str, meta_key: str, config: dict, username: str) -
 def remove_keys(*, gemini: bool, meta: bool) -> None:
     with pool.connection() as conn, conn.transaction():
         _lock_settings(conn)
+        ask_to_replace_secrets(
+            (GEMINI_KEY, saved_key(conn, "gemini_ai") if gemini else "", ""), (META_KEY, saved_key(conn, "meta_ai") if meta else "", ""),
+            also="The model, the spend cap and the external websites are kept.",
+        )
         # The gemini_ai row also holds the model, spend cap and external websites, which stay.
         if meta:
             delete_provider(conn, "meta_ai")

@@ -16,15 +16,18 @@
  */
 
 import React, { useId, useState } from 'react';
+import Tag from './Tag.jsx';
 import type { CSSProperties } from 'react';
 import { api } from './api.js';
 import type { loadKnownContact } from './contactPrefill.js';
 import BusyButton from './BusyButton.jsx';
 import ModalDialog from './ModalDialog.jsx';
+import CloseDialogButton from './CloseDialogButton.jsx';
 import PdfExportChecklist from './PdfExportChecklist.jsx';
 import PersonChecks from './PersonChecks.jsx';
 import RequestAccessibleVersionButton from './RequestAccessibleVersionButton.jsx';
 import { useToast } from './toast.jsx';
+import { counted } from './words.js';
 
 /** The answer of an accessibility check (api/app/pdf_accessibility/). */
 interface PdfReport {
@@ -44,9 +47,9 @@ interface PdfComplianceButtonProps {
 }
 
 function statusBadge(status: string) {
-  if (status === 'pass') return <span className="badge active">PASS</span>;
-  if (status === 'warn') return <span className="badge draft">WARN</span>;
-  return <span className="badge disabled">FAIL</span>;
+  if (status === 'pass') return <Tag tone="ok">PASS</Tag>;
+  if (status === 'warn') return <Tag tone="warn">WARN</Tag>;
+  return <Tag tone="danger">FAIL</Tag>;
 }
 
 /** The address of the document itself, given the address of its accessibility check. */
@@ -104,12 +107,12 @@ export default function PdfComplianceButton({
           <div className="modal-card md">
             <div className="between gap-below">
               <h2 id={titleId} className="flush">PDF Accessibility Check</h2>
-              <span className={`badge ${result.summary === 'Non-Compliant' ? 'disabled' : 'draft'}`}>
+              <Tag tone={result.summary === 'Non-Compliant' ? 'danger' : 'warn'}>
                 {result.summary}
-              </span>
+              </Tag>
             </div>
             <div className="muted small-text gap-below">
-              <strong>{result.filename || title}</strong> &middot; {result.page_count} {result.page_count === 1 ? 'page' : 'pages'}
+              <strong>{result.filename || title}</strong> &middot; {counted(result.page_count, 'page')}
             </div>
             <p className="small-text gap-below-sm flush-top">
               Automatic checks cannot prove a document is accessible. A person still has to review it.
@@ -144,9 +147,7 @@ export default function PdfComplianceButton({
             </div>
             <div className="modal-footer justify-between">
               <RequestAccessibleVersionButton documentTitle={result.filename || title} documentUrl={documentUrlFor(url)} me={me} />
-              <button type="button" className="btn primary" onClick={() => setResult(null)}>
-                Close
-              </button>
+              <CloseDialogButton className="btn primary">Close</CloseDialogButton>
             </div>
           </div>
         </ModalDialog>

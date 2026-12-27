@@ -47,8 +47,8 @@ const building = {
   requires_as_built: false, as_built_requirements_text: '', as_built_approver_role: 'city_engineer',
 };
 const golfCart = { ...building, id: 2, name: 'Golf Cart', description: '', kind: 'annual_license', expiration_rule: 'calendar_year', pricing_mode: 'fixed_instant', base_fee_cents: 2500, requires_as_built: true };
-const deck = { id: 7, permit_type_id: 1, name: 'Deck', fee_amount: '$75', gl_account_code: '100-32100', requires_coi: true, requires_plans: true, requires_survey: false, sort_order: 1 };
-const garage = { ...deck, id: 8, name: 'Garage', fee_amount: '', gl_account_code: '', requires_coi: false, requires_plans: false };
+const deck = { id: 7, permit_type_id: 1, name: 'Deck', fee_amount: '$75', fee_note: '', fee_text: '$75.00', gl_account_code: '100-32100', requires_coi: true, requires_plans: true, requires_survey: false, sort_order: 1 };
+const garage = { ...deck, id: 8, name: 'Garage', fee_amount: '', fee_text: '', gl_account_code: '', requires_coi: false, requires_plans: false };
 const tier = { max_valuation: 5000, base_fee: 50, excess_over: 0, rate_per_unit: 0, unit_size: 1000, round_up_fraction: false };
 const portal = {
   general_instructions: 'Apply before you build.', required_documents_note: 'Site plan', fee_schedule_url: '', fee_schedule_label: 'Fees',
@@ -133,15 +133,10 @@ describe('permit categories', () => {
     expect(screen.getByLabelText('New Permit Category')).toHaveValue('Dock');
   });
 
-  it('removes a category only after confirmation', async () => {
+  it('removes a category', async () => {
     const catalog = serveCatalog({}, { [`DELETE ${TYPE}`]: () => { catalog.types = [golfCart]; return { deleted: true, id: 1 }; } });
     await show();
     click('Remove Category Building');
-    expect(await screen.findByRole('dialog', { name: 'Remove category "Building" and its items?' })).toBeInTheDocument();
-    await cancelled();
-    expect(callsTo(TYPE, 'DELETE')).toHaveLength(0);
-    click('Remove Category Building');
-    await answer('Remove');
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Expand Building' })).toBeNull());
     expect(callsTo(TYPE, 'DELETE')).toHaveLength(1);
   });
@@ -150,7 +145,6 @@ describe('permit categories', () => {
     serveCatalog({}, { [`DELETE ${TYPE}`]: new Error('Deleting permit types is off in the demo') });
     await show();
     click('Remove Category Building');
-    await answer('Remove');
     await message('Deleting permit types is off in the demo');
     expect(screen.getByRole('button', { name: 'Expand Building' })).toBeInTheDocument();
   });
@@ -172,8 +166,8 @@ describe('category settings', () => {
   it('starts from the saved settings and sends fees in cents', async () => {
     serveCatalog();
     await openEditor();
-    expect(screen.getByLabelText('Base Fee ($)')).toHaveValue(150);
-    expect(screen.getByLabelText('State Surcharge ($)')).toHaveValue(1.5);
+    expect(screen.getByLabelText('Base Fee ($)')).toHaveValue('150.00');
+    expect(screen.getByLabelText('State Surcharge ($)')).toHaveValue('1.50');
     expect(screen.getByRole('checkbox', { name: 'Owner' })).toBeChecked();
     type('Category Name (required)', ' Building Permit ');
     const form = within(screen.getByLabelText('Category Name (required)').closest('form'));
@@ -209,6 +203,16 @@ describe('category settings', () => {
     await message('Saved "Building"');
   });
 
+  it('does not guess at a fee, and marks the field', async () => {
+    serveCatalog();
+    await openEditor();
+    type('Base Fee ($)', '1,23');
+    click('Save Category Settings');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter one amount');
+    expect(screen.getByLabelText('Base Fee ($)')).toHaveAttribute('aria-invalid', 'true');
+    expect(callsTo(TYPE, 'PATCH')).toHaveLength(0);
+  });
+
   it('shows why saving was refused and keeps the changes', async () => {
     serveCatalog({}, { [`PATCH ${TYPE}`]: new Error('Permit type not found') });
     await openEditor();
@@ -224,7 +228,7 @@ describe('category settings', () => {
     type('Base Fee ($)', '1');
     click('Cancel');
     click('Edit Category & Form for Building');
-    expect(screen.getByLabelText('Base Fee ($)')).toHaveValue(150);
+    expect(screen.getByLabelText('Base Fee ($)')).toHaveValue('150.00');
     expect(callsTo(TYPE, 'PATCH')).toHaveLength(0);
   });
 });
@@ -263,6 +267,22 @@ describe('form questions', () => {
     expect(questions()).toEqual([[{ ...lot, label: 'Lot area', section: 'Site', type: 'text', required: false }, depth]]);
   });
 
+  it('says what the edited question was when the person began, also after the list was loaded again', async () => {
+    serveCatalog({ types: [{ ...building, custom_fields: [lot, depth] }] });
+    await openEditor();
+    click('Edit custom field Lot size');
+    fireEvent.change(screen.getAllByLabelText('Question / Field Label')[0], { target: { value: 'Lot area' } });
+    const theirs = { ...building, custom_fields: [{ ...lot, label: 'Their label' }, depth] };
+    serveCatalog({ types: [theirs] }, { [`PATCH ${TYPE}`]: theirs });
+    fireEvent.change(screen.getAllByLabelText('Question / Field Label')[1], { target: { value: 'Roof' } });
+    click('+ Add Question');
+    await waitFor(() => expect(questions()).toHaveLength(1));
+    await act(async () => {});
+    click('Save');
+    await waitFor(() => expect(questions()).toHaveLength(2));
+    expect(apiCalls(mockApi, 'PATCH', TYPE)[1][1].opened.custom_fields[0]).toEqual(lot);
+  });
+
   it('removes a question only after confirmation', async () => {
     serveCatalog({ types: [{ ...building, custom_fields: [lot, depth] }] });
     await openEditor();
@@ -280,7 +300,7 @@ describe('form questions', () => {
     serveCatalog({ types: [{ ...building, custom_fields: [lot] }] });
     await openEditor();
     click('Load Variance Template');
-    expect(await screen.findByRole('dialog', { name: /Replace the 1 question\(s\)/ })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: /Replace the 1 question/ })).toBeInTheDocument();
     await cancelled();
     expect(questions()).toEqual([]);
     click('Load Variance Template');
@@ -346,7 +366,7 @@ describe('review workflow template', () => {
   it('asks before the default steps replace the others', async () => {
     await open();
     click('Reset to Default');
-    expect(await screen.findByRole('dialog', { name: /Replace the 3 step\(s\)/ })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: /Replace the 3 steps/ })).toBeInTheDocument();
     await cancelled();
     expect(saved()).toEqual([]);
     click('Reset to Default');
@@ -372,18 +392,16 @@ describe('permit items', () => {
   it('adds an item to its category', async () => {
     const catalog = serveCatalog({}, { [`POST ${USES}`]: () => { catalog.uses = [...catalog.uses, { ...garage, id: 9, name: 'Shed' }]; return catalog.uses[2]; } });
     await open();
-    click('Add Item');
-    await act(async () => {});
-    expect(callsTo(USES, 'POST')).toHaveLength(0);
     type('New Item Name', ' Shed ');
     type('Fee', ' $40 ');
+    type('Fee note (optional)', ' Varies by size ');
     type('GL Code (optional)', ' 100-1 ');
     check('COI');
     check('Survey');
     click('Add Item');
     expect(await screen.findByRole('button', { name: 'Edit permit type Shed' })).toBeInTheDocument();
     expect(sentBodies(mockApi, 'POST', USES)).toEqual([{
-      permit_type_id: 1, name: 'Shed', fee_amount: '$40', gl_account_code: '100-1', requires_coi: false, requires_plans: false, requires_survey: true, sort_order: 3,
+      permit_type_id: 1, name: 'Shed', fee_amount: '$40', fee_note: 'Varies by size', gl_account_code: '100-1', requires_coi: false, requires_plans: false, requires_survey: true, sort_order: 3,
     }]);
     expect(screen.getByLabelText('New Item Name')).toHaveValue('');
   });
@@ -400,20 +418,21 @@ describe('permit items', () => {
   });
 
   it('changes an item in its row', async () => {
-    const catalog = serveCatalog({}, { [`PATCH ${USES}/7`]: (o) => { catalog.uses = [{ ...deck, ...JSON.parse(o.body) }, garage]; return catalog.uses[0]; } });
+    const catalog = serveCatalog({}, { [`PATCH ${USES}/7`]: (o) => { catalog.uses = [{ ...deck, ...JSON.parse(o.body), fee_text: '$80.00 · Varies by size' }, garage]; return catalog.uses[0]; } });
     await open();
     click('Edit permit type Deck');
     type('Item name', 'Deck or porch');
     fireEvent.change(within(rows()[0]).getByLabelText('Fee'), { target: { value: '$80' } });
+    type('Fee note', ' Varies by size ');
     type('GL Code', '');
     fireEvent.click(within(rows()[0]).getByRole('checkbox', { name: 'Plans' }));
     fireEvent.click(within(rows()[0]).getByRole('checkbox', { name: 'Survey' }));
     click('Save permit item Deck');
     expect(await screen.findByRole('button', { name: 'Edit permit type Deck or porch' })).toBeInTheDocument();
     expect(sentBodies(mockApi, 'PATCH', `${USES}/7`)).toEqual([{
-      name: 'Deck or porch', fee_amount: '$80', upfront_fee_cents: null, escrow_cents: 0, gl_account_code: '', requires_coi: true, requires_plans: false, requires_survey: true, gives_occupancy: false, extra_documents: [],
+      name: 'Deck or porch', fee_amount: '$80', fee_note: 'Varies by size', upfront_fee_cents: null, escrow_cents: 0, gl_account_code: '', requires_coi: true, requires_plans: false, requires_survey: true, gives_occupancy: false, extra_documents: [],
     }]);
-    expect(cells(rows()[0]).slice(0, 4)).toEqual(['Deck or porch', '$80.00Charged on submission: $150.00', '—', 'COI, Survey']);
+    expect(cells(rows()[0]).slice(0, 4)).toEqual(['Deck or porch', '$80.00 · Varies by sizeCharged on submission: $150.00', '—', 'COI, Survey']);
     await message('Permit item updated');
   });
 
@@ -435,15 +454,10 @@ describe('permit items', () => {
     expect(cells(rows()[0])[1]).toBe('$75.00Charged on submission: $150.00');
   });
 
-  it('deletes an item only after confirmation', async () => {
+  it('deletes an item', async () => {
     const catalog = serveCatalog({}, { [`DELETE ${USES}/7`]: () => { catalog.uses = [garage]; return { deleted: true, id: 7 }; } });
     await open();
     click('Delete permit type Deck');
-    expect(await screen.findByRole('dialog', { name: 'Delete "Deck" from the catalog?' })).toBeInTheDocument();
-    await cancelled();
-    expect(callsTo(`${USES}/7`, 'DELETE')).toHaveLength(0);
-    click('Delete permit type Deck');
-    await answer('Delete');
     await waitFor(() => expect(screen.queryByText('Deck')).toBeNull());
     expect(callsTo(`${USES}/7`, 'DELETE')).toHaveLength(1);
   });
@@ -483,15 +497,10 @@ describe('valuation fee brackets', () => {
     expect([1, 2, 3].map((n) => screen.getByLabelText(`Bracket ${n} base fee`).value)).toEqual([String(tier.base_fee), '0', '77']);
   });
 
-  it('asks before the standard preset replaces them, and does not save by itself', async () => {
+  it('puts the standard preset in the form without saving it', async () => {
     serveCatalog();
     await show();
     click('Load Standard Tiered Preset');
-    expect(await screen.findByRole('dialog', { name: /Replace the 1 bracket\(s\)/ })).toBeInTheDocument();
-    await cancelled();
-    expect(screen.getByLabelText('Bracket 1 base fee')).toHaveValue(50);
-    click('Load Standard Tiered Preset');
-    await answer('Replace Brackets');
     expect(await screen.findByLabelText('Bracket 8 max valuation')).toHaveValue(null);
     expect(brackets()).toEqual([]);
   });
@@ -502,7 +511,6 @@ describe('valuation fee brackets', () => {
     type('Bracket 1 base fee', '60');
     click('Expand Building');
     click('Delete permit type Deck');
-    await answer('Delete');
     await waitFor(() => expect(callsTo(CATALOG, 'GET')).toHaveLength(2));
     await act(async () => {});
     expect(screen.getByLabelText('Bracket 1 base fee')).toHaveValue(60);
@@ -538,11 +546,11 @@ describe('portal settings', () => {
   });
 
   it('shows why saving was refused and keeps what was typed', async () => {
-    serveCatalog({}, { [`PUT ${SETTINGS}`]: new Error('Payment URL must start with http:// or https://') });
+    serveCatalog({}, { [`PUT ${SETTINGS}`]: new Error('Enter a web address that starts with https:// or http://') });
     await show({ initialTab: 'portal' });
     type('External Payment URL (optional)', 'pay.example.com');
     click('Save Portal Settings');
-    expect((await screen.findAllByRole('alert'))[0]).toHaveTextContent('Payment URL must start with http:// or https://');
+    expect((await screen.findAllByRole('alert'))[0]).toHaveTextContent('Enter a web address that starts with https:// or http://');
     expect(screen.getByLabelText('External Payment URL (optional)')).toHaveValue('pay.example.com');
   });
 });
@@ -562,11 +570,11 @@ describe('staff suggestions', () => {
   it('says to type the username when the staff list cannot be loaded', async () => {
     serveCatalog({}, { '/api/permits/staff-users': new Error('Server error') });
     await openEditor();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Staff names could not be suggested: Server error Type the username instead.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Staff names could not be loaded: Server error You can also type the username.');
   });
 });
 
-describe('an escrow written only in the fee text', () => {
+describe('an escrow written only in the fee note', () => {
   const warning = /No escrow is collected/;
 
   it.each([
@@ -574,8 +582,8 @@ describe('an escrow written only in the fee text', () => {
     ['$120 + $3,500 refundable escrow', 350000, false],
     ['$0.00 (Unused escrow refund)', 0, false],
     ['$75', 0, false],
-  ])('warns for "%s" with %s cents set: %s', async (fee_amount, escrow_cents, warned) => {
-    serveCatalog({ uses: [{ ...deck, fee_amount, escrow_cents }] });
+  ])('warns for "%s" with %s cents set: %s', async (fee_note, escrow_cents, warned) => {
+    serveCatalog({ uses: [{ ...deck, fee_note, escrow_cents }] });
     await show();
     click('Expand Building');
     expect(Boolean(screen.queryByText(warning))).toBe(warned);

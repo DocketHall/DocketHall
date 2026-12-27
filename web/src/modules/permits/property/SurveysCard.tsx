@@ -16,14 +16,15 @@
  */
 
 import { formatDateOnly } from '../../../core/api.js';
+import Tag from '../../../core/Tag.jsx';
 import React from 'react';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
-import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 import SurveyForm from './SurveyForm.jsx';
 import FileCheckNote from '../../../core/FileCheckNote.jsx';
 import type { PropertyProfile } from '../detailTypes.js';
 import type { SurveyUpload } from './useSurveyUpload.js';
+import { inWords } from '../../../core/words.js';
 
 export default function SurveysCard({ profile, survey }: { profile: PropertyProfile; survey: SurveyUpload }) {
   const { showSurveyForm, setShowSurveyForm } = survey;
@@ -49,19 +50,21 @@ export default function SurveysCard({ profile, survey }: { profile: PropertyProf
         <div role="region" tabIndex={0} aria-label="Surveys on file" className="scroll-x">
         <DataTable aria-label="Surveys on file">
           <thead>
-            <tr><th scope="col">Survey Date</th><th scope="col">Type</th><th scope="col">Surveyor</th><th scope="col">Source Permit #</th><th scope="col">Download</th></tr>
+            <tr><th scope="col">Survey Date</th><th scope="col">Type</th><th scope="col">Surveyor</th><th scope="col">Source Permit #</th><th scope="col">Actions</th></tr>
           </thead>
           <tbody>
             {profile.surveys!.map((s) => ( // not empty, so there
               <tr key={s.id}>
                 <td>{formatDateOnly(s.survey_date, 'Not given')}</td>
-                <td><span className="badge neutral">{formatStatusLabel(s.survey_type || 'other')}</span></td>
+                <td><Tag>{inWords('survey_type', s.survey_type || 'other')}</Tag></td>
                 <td>{s.surveyor_name || '—'}</td>
                 <td>{s.permit_number || 'Historical Upload'}</td>
                 <td>
                   <a className="btn sm" href={`/api/permits/surveys/${s.id}/download`} target="_blank" rel="noreferrer">
                     Download PDF
                   <span className="sr-only"> (opens in new tab)</span></a>
+                  {' '}
+                  <button type="button" className="btn sm danger" aria-label={`Delete survey ${s.filename}`} onClick={() => survey.removeSurvey(s.id, s.filename)}>Delete</button>
                   <FileCheckNote url={`/api/permits/surveys/${s.id}/accessibility`} name={s.filename} />
                 </td>
               </tr>

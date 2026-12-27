@@ -2,7 +2,7 @@
  * Checks that need a whole task, or several pages. `run` returns the problems found.
  * Each entry in `faults` breaks the real page on purpose, and `run` must then find that problem.
  */
-import { API_CSRF_HEADERS } from '../fixtures/auth.js';
+import { agree } from '../fixtures/staffTasks.js';
 import { STATES } from './states.js';
 
 const json = (route, body, status = 200) => route.fulfill({ status, json: body });
@@ -58,7 +58,9 @@ async function signIn(page) {
   await check(dialog.getByLabel(/^Password/), 'Password', ['current-password']);
   if (await dialog.locator('canvas, img:not([alt=""]), iframe[title*=captcha i], [class*=captcha i]').count()) add('there is a puzzle to solve');
 
-  await page.route('**/api/login', (route) => json(route, { detail: 'TOTP verification code required' }, 401));
+  await page.route('**/api/login', (route) => route.fulfill({
+    status: 401, headers: { 'X-TOTP-Required': 'true' }, json: { detail: 'TOTP verification code required' },
+  }));
   await dialog.getByLabel(/Email or Username/).fill('someone');
   await dialog.getByLabel(/^Password/).fill('secret');
   await page.keyboard.press('Enter');
@@ -72,7 +74,7 @@ async function signIn(page) {
 async function recordings(page) {
   const problems = [];
   const add = (criterion, what) => problems.push({ criterion, what });
-  const api = (method, path, data) => page.request[method](path, { headers: API_CSRF_HEADERS, ...data });
+  const api = (method, path, options) => agree(page, method, path, options);
   const preferences = await (await api('get', '/api/agendas/preferences')).json();
   const bodies = preferences.bodies?.length ? preferences.bodies : ['City Council'];
   const made = [];
@@ -254,7 +256,7 @@ export function comparePages(pages, more = []) {
 /** Items on an agenda change places with a press of a button, not only by dragging. */
 async function reordering(page) {
   const problems = [];
-  const api = (method, path, data) => page.request[method](path, { headers: API_CSRF_HEADERS, ...data });
+  const api = (method, path, options) => agree(page, method, path, options);
   const bodies = (await (await api('get', '/api/agendas/preferences')).json()).bodies || ['City Council'];
   const agenda = await (await api('post', '/api/agendas', { data: { title: 'Order of items', body: bodies[0], meeting_date: '2026-12-15' } })).json();
   try {

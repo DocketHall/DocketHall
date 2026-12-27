@@ -22,7 +22,10 @@ from ..money import format_cents
 from ..rows import Conn, Row
 from ..registry import is_feature_enabled, is_public_card_enabled
 from ..site_settings.contact import city_hall
+from ..told import was_told
 from .bill_access import lookup_hint, pay_link
+from ..words import words_for
+from .bill_status import unpaid_cents
 
 
 def waits_for_release(email: str, amount_cents: int | None) -> bool:
@@ -30,7 +33,6 @@ def waits_for_release(email: str, amount_cents: int | None) -> bool:
     return bool(email) and (amount_cents or 0) > 0
 
 
-_SUBJECTS = {"citation": "Citation", "utility": "Utility Bill", "license": "License Bill", "misc": "Bill"}
 
 
 def citations_site() -> str:
@@ -59,8 +61,9 @@ def email_new_bill(
     amount_cents: int,
     description: str,
     due_date: str,
+    changed: bool = False,
 ) -> bool:
-    """Queue the notice of a new bill. Nothing is sent without an address or with nothing to pay."""
+    """Queue the notice of a new or `changed` bill. Nothing is sent without an address or with nothing to pay."""
     if not email or amount_cents <= 0:
         return False
     citation = bill_type == "citation"
@@ -69,7 +72,7 @@ def email_new_bill(
     overdue = " That date has passed, so it is past due now." if due_date and due_date < city_today(conn).isoformat() else ""
     paragraphs = [
         f"Hello {name or 'Resident'},",
-        f"The city has issued {'citation' if citation else 'bill'} {reference_number}{about}. "
+        f"The city has {'changed' if changed else 'issued'} {'citation' if citation else 'bill'} {reference_number}{about}. "
         f"Amount due: {format_cents(amount_cents)}. Due date: {shown_date(due_date) or 'Upon receipt'}.{overdue}",
         f"{lookup_hint(bill_type, reference_number)} Or contact City Hall to pay.",
     ]
@@ -77,26 +80,35 @@ def email_new_bill(
         paragraphs.append(_how_to_contest(conn, reference_number))
     return bool(mail.send_direct_email(
         [email],
-        f"[DocketHall] New {_SUBJECTS[bill_type]} — {reference_number}",
+        f"{'Changed' if changed else 'New'} {words_for('bill_type', bill_type)} — {reference_number}",
         "\n\n".join(paragraphs),
         link_path=pay_link(reference_number),
         conn=conn,
     ))
 
 
-def email_waived(conn: Conn, bill: Row) -> None:
-    """Tell the payer that they no longer owe a bill. Nothing is sent about one they were never told of."""
-    owed = (bill["amount_due_cents"] or 0) - (bill["amount_paid_cents"] or 0)
-    if not bill["payer_email"] or bill["notice_held"] or owed <= 0:
-        return
+def told_when_waived(bill: Row) -> list[str]:
+    """The payer's address, "" when it is missing. Nobody while the customer has not been told of the bill at all."""
+    return [] if bill["notice_held"] else [bill["payer_email"] or ""]
+
+
+def email_waived(conn: Conn, bill: Row, but: str = "") -> str:
+    """Tell the payer that they no longer owe a bill, and answer whether they were told. "" when nobody has to hear of it.
+
+    `but` is what they owe all the same.
+    """
+    owed = unpaid_cents(bill)
+    if bill["notice_held"] or owed <= 0:
+        return ""
+    [email] = told_when_waived(bill)
     ref, about = bill["reference_number"], f" for {bill['description']}" if bill["description"] else ""
     citation = bill["bill_type"] == "citation"
-    mail.send_direct_email(
-        [bill["payer_email"]],
-        f"[DocketHall] {_SUBJECTS[bill['bill_type']]} waived — {ref}",
+    return was_told(email, mail.send_direct_email(
+        [email],
+        f"{words_for('bill_type', bill['bill_type'])} waived — {ref}",
         f"Hello {bill['payer_name'] or 'Resident'},\n\n"
         f"The city has waived {'citation' if citation else 'bill'} {ref}{about}. "
-        f"You no longer owe the {format_cents(owed)} that was left to pay.\n\n"
+        f"You no longer owe the {format_cents(owed)} that was left to pay.{f' {but}' if but else ''}\n\n"
         f"Questions? Contact {city_hall(conn)}.",
         conn=conn,
-    )
+    ))

@@ -22,9 +22,10 @@ import urllib.parse
 import uuid
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from pydantic import BaseModel, Field
 
+from .bounded_types import RequiredText
 from .dates import long_date
 from . import residency, saved_contact, tenancy
 from .audit import record_audit
@@ -35,20 +36,19 @@ from .db import pool
 from .field_errors import field_error
 from .mail import send_direct_email
 from .offers import AddressRecord, AddressRecords
-from .paging import Limit, Offset, cut_pages
+from .paging import Limit, Offset, Search, cut_pages
 from .rate_limit import rate_limiter
 from .registry import find_offers
 from .rows import Conn, Row
 from .storage import (
-    document_bucket, get_storage_client, open_stored_file, remove_storage_objects, staged_object, StoredFileResponse,
+    ADDRESS_PROOF, document_bucket, get_storage_client, open_stored_file, read_upload_now, remove_storage_objects, staged_object, StoredFileResponse,
     validate_document_upload,
 )
+from .ask_first import ask_first
 
 my_router = APIRouter(prefix="/api/my-account/addresses", tags=["my-account"])
 router = APIRouter(prefix="/api/residency", tags=["residency"])
 
-MAX_PROOF_BYTES = 8 * 1024 * 1024
-PROOF_EXTS = frozenset({".pdf", ".png", ".jpg", ".jpeg", ".webp", ".heic"})
 REQUESTS_PER_DAY = 10
 
 ProofKind = Literal["utility_bill", "lease", "tax_statement", "photo_id", "other"]
@@ -68,17 +68,11 @@ def _read_proof(file: UploadFile | None) -> tuple[str, bytes, str] | None:
     """The name, content and type of the file, if one was sent."""
     if file is None or not file.filename:
         return None
-    raw = file.file.read(MAX_PROOF_BYTES + 1)
-    if len(raw) > MAX_PROOF_BYTES:
-        raise field_error("The file must be 8 MB or smaller", "file", status_code=413)
+    raw = read_upload_now(file, ADDRESS_PROOF)
     name = os.path.basename(file.filename)[:200]
-    wrong_kind = "Send a PDF or a photo (JPG, PNG, WebP or HEIC)"
-    if os.path.splitext(name)[1].lower() not in PROOF_EXTS:
-        raise field_error(wrong_kind, "file")
     try:
-        return name, raw, validate_document_upload(name, raw, allowed_exts=PROOF_EXTS)
+        return name, raw, validate_document_upload(name, raw, kind=ADDRESS_PROOF)
     except HTTPException as exc:
-        # The kind is one that is taken, so say what is wrong with this file.
         raise field_error(str(exc.detail), "file", status_code=exc.status_code) from None
 
 
@@ -168,7 +162,7 @@ class ApproveIn(BaseModel):
 
 
 class ReasonIn(BaseModel):
-    reason: str = Field(..., min_length=1, max_length=500)
+    reason: RequiredText = Field(..., max_length=500)
 
 
 def _name(row: Row) -> str:
@@ -236,7 +230,7 @@ def list_requests(
 
 @router.get("/verified")
 def list_verified(
-    response: Response, search: str = Query("", max_length=200), limit: Limit = 50, offset: Offset = 0,
+    response: Response, search: Search = "", limit: Limit = 50, offset: Offset = 0,
     _: dict = Depends(require_permission("residents.verify")),
 ):
     with pool.connection() as conn:
@@ -252,7 +246,7 @@ def read_proof(request_id: int, _: dict = Depends(require_permission("residents.
     if not row or not row["proof_file_key"]:
         raise HTTPException(status_code=404, detail="There is no file. It is deleted once a request is decided.")
     return StoredFileResponse(
-        open_stored_file(row["proof_file_key"], MAX_PROOF_BYTES),
+        open_stored_file(row["proof_file_key"], ADDRESS_PROOF.max_bytes),
         media_type="application/octet-stream",
         headers={
             "Content-Disposition": f"attachment; filename*=UTF-8''{urllib.parse.quote(row['proof_file_name'] or 'proof')}",
@@ -264,7 +258,7 @@ def read_proof(request_id: int, _: dict = Depends(require_permission("residents.
 
 def _tell(conn: Conn, row: Row, subject: str, text: str) -> None:
     if row["email"]:
-        send_direct_email([row["email"]], f"[DocketHall] {subject}", text, link_path="/app/my-account", conn=conn)
+        send_direct_email([row["email"]], f"{subject}", text, link_path="/app/my-account", conn=conn)
 
 
 def _locked(conn: Conn, request_id: int, status: str, gone: str) -> Row:
@@ -285,6 +279,14 @@ def approve(request_id: int, body: ApproveIn, user: dict = Depends(require_permi
     with pool.connection() as conn, conn.transaction():
         row = _locked(conn, request_id, "waiting", _ANSWERED)
         until = residency.last_day(conn, row["connection"])
+        if row["proof_file_key"]:
+            ask_first(
+                "approve_address", f"Verify the address of {row['username']}?", button="Verify Address",
+                because=[
+                    f"{row['address_text']}, until {long_date(until)}.",
+                    "The file they sent as proof is deleted. That cannot be undone, so look at it first.",
+                ],
+            )
         files = residency.decide(
             conn, row, "approved", decided_by=user["username"], proof_kind=body.proof_kind, expires_on=until,
         )
@@ -304,7 +306,7 @@ def approve(request_id: int, body: ApproveIn, user: dict = Depends(require_permi
 @router.post("/requests/{request_id}/decline")
 def decline(request_id: int, body: ReasonIn, user: dict = Depends(require_permission("residents.verify"))):
     require_not_demo_mode("Verifying an address")
-    reason = _reason(body)
+    reason = body.reason
     with pool.connection() as conn, conn.transaction():
         row = _locked(conn, request_id, "waiting", _ANSWERED)
         files = residency.decide(conn, row, "declined", decided_by=user["username"], reason=reason)
@@ -321,18 +323,11 @@ def decline(request_id: int, body: ReasonIn, user: dict = Depends(require_permis
     return {"declined": True}
 
 
-def _reason(body: ReasonIn) -> str:
-    reason = body.reason.strip()
-    if not reason:
-        raise field_error("Enter a reason. The resident sees it.", "reason")
-    return reason
-
-
 @router.post("/verified/{request_id}/end")
 def end_verification(request_id: int, body: ReasonIn, user: dict = Depends(require_permission("residents.verify"))):
     """For someone who moved away, or was approved by mistake."""
     require_not_demo_mode("Verifying an address")
-    reason = _reason(body)
+    reason = body.reason
     with pool.connection() as conn, conn.transaction():
         row = _locked(conn, request_id, "approved", "This address is no longer verified")
         residency.decide(conn, row, "ended", decided_by=user["username"], reason=reason)

@@ -15,7 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useAssistantChanges } from '../../../core/assistantChanges.js';
+import { useLoad } from '../../../core/useLoad.js';
 import { api } from '../../../core/api.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import { isAgendaFinalized } from './agendaRules.js';
@@ -29,7 +31,6 @@ export default function useBacklogData(onBadge?: (name: string, count: number) =
   const [bodies, setBodies] = useState<string[]>([]);
   const [sections, setSections] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [loadErr, setLoadErr] = useState('');
 
   const loadAll = useCallback(async () => {
     const [bl, ags, prefs] = await Promise.all([
@@ -45,20 +46,10 @@ export default function useBacklogData(onBadge?: (name: string, count: number) =
     setBodies(Array.isArray(prefs.bodies) ? prefs.bodies : []);
     setSections(Array.isArray(prefs.sections) ? prefs.sections : []);
     setLoaded(true);
-    setLoadErr('');
   }, [onBadge]);
 
-  const loadFirst = useCallback(() => loadAll().catch((e) => setLoadErr(e.message || 'The backlog could not be loaded.')), [loadAll]);
+  const { loading, loadError, reload } = useLoad(loadAll, 'The backlog could not be loaded.');
+  useAssistantChanges(loadAll);
 
-  useEffect(() => {
-    loadFirst();
-  }, [loadFirst]);
-
-  useEffect(() => {
-    const onAiAction = () => loadAll().catch(() => {}); // a background refresh: what is on screen stays
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadAll]);
-
-  return { items, agendas, bodies, sections, loaded, loadErr, setLoadErr, loadAll, loadFirst };
+  return { items, agendas, bodies, sections, loaded, loading, loadError, reload, loadAll };
 }

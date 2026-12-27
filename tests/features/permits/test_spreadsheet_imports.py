@@ -18,8 +18,10 @@
 
 import pytest
 
+from tests.support.days import day
 from tests.support.payments import ok, sql
 from tests.support.permits import make_contractor
+from tests.support.questions import agree
 
 IMPORTS = {
     "parcels/import-csv": ("permit_parcels", "parcel_id,address", "{n},{n} Elm St"),
@@ -31,14 +33,12 @@ IMPORTS = {
 def _import(admin, path, *emails):
     _, header, row = IMPORTS[path]
     lines = [header, *(row.format(n=n, email=f'"{email}"') for n, email in enumerate(emails, 1))]
-    return admin.post(f"/api/permits/{path}", files={"file": ("a.csv", "\n".join(lines), "text/csv")})
+    return agree(admin, "POST", f"/api/permits/{path}", files={"file": ("a.csv", "\n".join(lines), "text/csv")})
 
 
 @pytest.mark.parametrize("path", IMPORTS)
 def test_a_spreadsheet_with_too_many_rows_saves_nothing(admin_client, monkeypatch, path):
-    from app.modules.permits import spreadsheet_imports
-
-    monkeypatch.setattr(spreadsheet_imports, "MAX_PERMIT_CSV_ROWS", 2)
+    monkeypatch.setattr("app.csv_utils.MAX_UPLOAD_ROWS", 2)
     before = sql(f"SELECT count(*) FROM {IMPORTS[path][0]}")[0]
     refused = _import(admin_client, path, "", "", "")
     assert refused.status_code == 400
@@ -58,7 +58,7 @@ def test_a_row_with_a_bad_email_address_is_reported_and_left_out(admin_client, p
 
 def _import_contractors(admin, header, *rows):
     text = "\n".join([header, *rows])
-    return ok(admin.post("/api/permits/contractors/import-csv", files={"file": ("a.csv", text, "text/csv")}))
+    return ok(agree(admin, "POST", "/api/permits/contractors/import-csv", files={"file": ("a.csv", text, "text/csv")}))
 
 
 def _insured_until(license_number):
@@ -83,10 +83,10 @@ def test_a_contractor_spreadsheet_records_the_insurance_date_and_a_blank_keeps_i
 def test_a_bad_insurance_date_is_reported_and_the_row_left_out(admin_client):
     answer = _import_contractors(
         admin_client, "license_number,business_name,insurance_expires_at",
-        "L-1,Oakridge Builders,12/31/2099", "L-2,Pat Homes,2099-12-31",
+        "L-1,Oakridge Builders,31/12/2099", "L-2,Pat Homes,2099-12-31",
     )
     assert (answer["imported"], answer["skipped"]) == (1, 1)
-    assert answer["errors"] == ["Row 2: invalid insurance_expires_at '12/31/2099', expected YYYY-MM-DD"]
+    assert answer["errors"] == ["Row 2: invalid insurance_expires_at '31/12/2099', expected YYYY-MM-DD"]
     assert sql("SELECT array_agg(license_number) FROM contractor_licenses")[0] == ["L-2"]
 
 
@@ -130,8 +130,8 @@ def test_an_unknown_status_is_reported_and_the_row_changes_nothing(admin_client)
 
 def test_the_contractor_template_imports_an_insured_contractor(admin_client):
     template = admin_client.get("/api/permits/contractors/import-template.csv").text
-    assert ok(admin_client.post("/api/permits/contractors/import-csv", files={"file": ("t.csv", template, "text/csv")}))["imported"] == 1
-    assert _insured_until("BC-10421") == "2027-06-30"
+    assert ok(agree(admin_client, "POST", "/api/permits/contractors/import-csv", files={"file": ("t.csv", template, "text/csv")}))["imported"] == 1
+    assert _insured_until("BC-10421") == day(365)
 
 
 def _history(license_number):
@@ -168,7 +168,7 @@ def test_an_import_is_recorded_in_each_contractors_history(admin_client):
 def test_a_status_changed_on_screen_is_named_in_the_history(admin_client):
     contractor = make_contractor(admin_client, license_number="L-9")
     url = f"/api/permits/contractors/{contractor['id']}"
-    ok(admin_client.patch(url, json={"status": "suspended"}))
+    ok(agree(admin_client, "PATCH", url, json={"status": "suspended"}))
     ok(admin_client.patch(url, json={"phone": "555-0100"}))
     assert _history("L-9")[1:] == [
         f"permits.contractor_update: Updated contractor #{contractor['id']}: status active -> suspended",
@@ -178,7 +178,7 @@ def test_a_status_changed_on_screen_is_named_in_the_history(admin_client):
 
 def _import_permits(admin, *rows):
     text = "\n".join(["permit_number,applicant_name,status,payment_status,permit_kind,revocation_reason", *rows])
-    return ok(admin.post("/api/permits/import-csv", files={"file": ("a.csv", text, "text/csv")}))
+    return ok(agree(admin, "POST", "/api/permits/import-csv", files={"file": ("a.csv", text, "text/csv")}))
 
 
 def _old_permit(number):
@@ -196,6 +196,13 @@ def test_a_past_permit_keeps_the_status_in_the_spreadsheet(admin_client, status)
     assert _import_permits(admin_client, f"OLD-1,Pat,{status.upper()},refunded,annual_license,{why}")["imported"] == 1
     # Only an issued or closed permit is given an issue date.
     assert _old_permit("OLD-1") == (status, "refunded", "annual_license", status in ("issued", "closed"))
+
+
+@pytest.mark.parametrize(("status", "steps"), [
+    ("needs_info", ["revisions_required"]), ("submitted", ["in_progress"]), ("under_review", ["in_progress"]), ("closed", None)])
+def test_an_undecided_past_permit_starts_with_the_step_that_fits_its_status(admin_client, status, steps):
+    assert _import_permits(admin_client, f"OLD-1,Pat,{status},unpaid,construction,") == {"imported": 1, "skipped": 0, "errors": []}
+    assert sql("SELECT array_agg(status) FROM permit_workflow_steps") == (steps,)
 
 
 def test_a_past_revoked_permit_says_why(admin_client):
@@ -231,7 +238,7 @@ def test_blank_cells_in_a_past_permit_have_defaults(admin_client):
 
 def _import_fees(admin, *rows):
     text = "\n".join(["permit_number,applicant_name,fee_amount,payment_status", *rows])
-    return ok(admin.post("/api/permits/import-csv", files={"file": ("a.csv", text, "text/csv")}))
+    return ok(agree(admin, "POST", "/api/permits/import-csv", files={"file": ("a.csv", text, "text/csv")}))
 
 
 def _money(number):

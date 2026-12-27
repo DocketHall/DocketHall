@@ -32,13 +32,12 @@ To create an account:
 
 To change whether an account is inside or outside the city:
 
-1. Select **Mark outside the city** or **Mark inside the city** on the account.
-2. Read the message and confirm.
+Select **Mark outside the city** or **Mark inside the city** on the account. It counts from the next statement. Select the button again to change it back.
 
 To approve an application:
 
 1. In the status list, choose **Pending Applications**.
-2. Check the address and meter ID, then select **Approve**.
+2. Check the address and meter ID, then select **Approve** and confirm.
 3. If an active account already uses that meter or address, read the message. Select **Close it and approve** only if the earlier customer has left.
 
 To transfer service to a new resident:
@@ -46,7 +45,7 @@ To transfer service to a new resident:
 1. Select **Transfer** on the active account.
 2. Enter **New Resident Name**, and **New Resident Email** if you have it. Leave **New Account # (optional)** blank to have one made.
 3. Enter **Final Meter Read**, **Final Read Date** and any **Transfer Notes**. A reading below the last one is refused, unless you check that the meter was replaced or started again from zero.
-4. Select **Complete Account Transfer**.
+4. Select **Complete Account Transfer**. Read which account closes and what stays owed on it, then select **Transfer account**. This cannot be undone.
 
 ## What happens next
 

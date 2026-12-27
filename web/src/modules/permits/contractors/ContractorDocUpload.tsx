@@ -20,6 +20,7 @@ import FormError from '../../../core/FormError.jsx';
 import { api } from '../../../core/api.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { Contractor, ShowToast } from '../detailTypes.js';
+import FileInput from '../../../core/FileInput.jsx';
 
 export default function ContractorDocUpload({ c, inputPrefix, docCategory, setDocCategory, load, showToast }: {
   c: Contractor; inputPrefix: string; docCategory: string; setDocCategory: Dispatch<SetStateAction<string>>;
@@ -44,9 +45,9 @@ export default function ContractorDocUpload({ c, inputPrefix, docCategory, setDo
         <option value="W-9 / Application">W-9 / Application</option>
         <option value="Other">Other</option>
       </select>
-      <input
+      <FileInput
         id={`${inputPrefix}-${c.id}`}
-        type="file"
+        kind="contractor_insurance"
         hidden
         onChange={async (e) => {
           const file = e.target.files?.[0];

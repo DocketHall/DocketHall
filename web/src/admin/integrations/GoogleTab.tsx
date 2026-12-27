@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import { formatDate } from '../../core/api.js';
 import LiveStatus from '../../core/LiveStatus.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -49,9 +50,9 @@ export default function GoogleTab({ google }: { google: GoogleSettings }) {
           </p>
         </div>
         {cfg && (
-          <span className={`badge ${cfg.has_api_key && cfg.enabled ? 'active' : 'disabled'}`}>
+          <Tag tone={cfg.has_api_key && cfg.enabled ? 'ok' : 'danger'}>
             {cfg.has_api_key ? (cfg.enabled ? 'Linked & Enabled' : 'Linked (Disabled)') : 'Not Linked'}
-          </span>
+          </Tag>
         )}
       </div>
 

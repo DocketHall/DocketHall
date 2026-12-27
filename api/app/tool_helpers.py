@@ -18,24 +18,28 @@ from __future__ import annotations
 
 import io
 import zipfile
-from datetime import date
 
 from defusedxml import ElementTree as ET
 from fastapi import HTTPException
 from psycopg import sql
 from pydantic import BaseModel, ValidationError
 
+from .dates import date_text
+from .ask_first import AskFirst
 from .audit import record_audit
 from .auth.roles import has_permission
 from .db import pool
-from .field_errors import error_text
+from .field_errors import REQUIRED_IN_WORDS, error_text, first_problem
 from .module_parts import PublicSection
+from .money import cents_above_zero, format_cents
 from .separate_process import WORKER, run_job
 from .registry import is_public_card_enabled
 from .rows import Conn, Row
 from .slugs import slugify
 from .tool_call import ToolAction, ToolResult
 from .untrusted_text import storable_text
+
+MAX_ASSISTANT_CENTS = 100_000_000  # $1,000,000: more is a slip, not an amount to charge from a chat
 
 # What the assistant may call the result of an inspection.
 INSPECTION_RESULT_ALIASES = {"pass": "passed", "fail": "failed"}
@@ -51,15 +55,7 @@ def require_screen_limits(model: type[BaseModel], **values) -> None:
     try:
         model(**values)
     except ValidationError as exc:
-        error = exc.errors()[0]
-        field = ".".join(str(part) for part in error["loc"])
-        raise HTTPException(status_code=400, detail=f"{field}: {error['msg']}") from None
-
-
-def require_text(value: str, detail: str) -> None:
-    """The screens' refusal of a blank title, name or question."""
-    if not value:
-        raise HTTPException(status_code=400, detail=detail)
+        raise HTTPException(status_code=400, detail=first_problem(exc)) from None
 
 
 def find_cms_record(conn: Conn, table: str, rec_id, title_match: str, *, has_slug: bool = True) -> Row | None:
@@ -166,14 +162,23 @@ def sent_args(args: dict, *keys: str) -> dict[str, str]:
     return {k: str(args[k]).strip() for k in keys if args.get(k) is not None}
 
 
+def sent_flags(args: dict, *keys: str) -> dict[str, bool]:
+    return {k: bool(args[k]) for k in keys if args.get(k) is not None}
+
+
 def date_arg(args: dict, key: str) -> str:
-    raw = text_arg(args, key)
-    if raw:
-        try:
-            date.fromisoformat(raw)
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=f"{key} must be a valid YYYY-MM-DD date") from exc
-    return raw
+    return date_text(text_arg(args, key), f"{key} must be a valid YYYY-MM-DD date")
+
+
+def cents_arg(args: dict, key: str) -> int:
+    """The cents of an amount the assistant must give, as its user would type it."""
+    try:
+        cents = cents_above_zero(args.get(key))
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"{key}: {exc}") from None
+    if cents > MAX_ASSISTANT_CENTS:
+        raise HTTPException(status_code=400, detail=f"{key} must be at most {format_cents(MAX_ASSISTANT_CENTS)}")
+    return cents
 
 
 def id_by_number(table: str, column: str, number: str, label: str) -> int:
@@ -190,7 +195,7 @@ def id_by_number(table: str, column: str, number: str, label: str) -> int:
 def require_new_title(table: str, title: str, kind: str, update_tool: str, *, has_slug: bool) -> None:
     """Creating never edits or publishes something that is already there."""
     if not title:
-        raise HTTPException(status_code=400, detail=f"A title is required for the {kind}")
+        raise HTTPException(status_code=400, detail=f"title: {REQUIRED_IN_WORDS}")
     with pool.connection() as conn:
         found = find_cms_record(conn, table, None, title, has_slug=has_slug)
     if found:
@@ -220,12 +225,12 @@ def rest_action(name: str, work: ToolAction) -> ToolAction:
     def run(args: dict, user: dict) -> ToolResult:
         try:
             result, card = work(args, user)
+        except AskFirst:
+            raise  # not refused: the person who confirms the action answers the question
         except HTTPException as exc:
             return {"ok": False, "error": error_text(exc)}, None
         except ValidationError as exc:
-            first = exc.errors()[0]
-            field = ".".join(str(p) for p in first.get("loc", ()))
-            return {"ok": False, "error": f"{field}: {first.get('msg', 'invalid value')}"}, None
+            return {"ok": False, "error": first_problem(exc)}, None
         if card:
             card = {"tool": name, **card}
             record_audit(user["username"], f"ai.{name}", "ai_tool", "", card["summary"])

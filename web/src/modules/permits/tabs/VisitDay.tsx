@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import RowTextBox from '../../../core/RowTextBox.jsx';
 import type { Inspection, InspectionChanges } from '../detailTypes.js';
 
 const WINDOWS = ['AM (8am–12pm)', 'PM (12pm–4pm)'];
@@ -26,12 +27,9 @@ export default function VisitDay({ ins, patchInspection }: {
   const window = ins.requested_window || '';
   return (
     <>
-      <input type="date" className="inline-select" aria-label={`Date of ${ins.inspection_type}`} aria-describedby="inspection-autosave-hint"
-        key={ins.scheduled_date}
-        defaultValue={ins.scheduled_date || ''}
-        onBlur={(e) => {
-          if (e.target.value !== (ins.scheduled_date || '')) patchInspection(ins, { scheduled_date: e.target.value });
-        }}
+      <RowTextBox type="date" className="inline-select" aria-label={`Date of ${ins.inspection_type}`} aria-describedby="inspection-autosave-hint"
+        saved={ins.scheduled_date}
+        onSave={(scheduled_date) => patchInspection(ins, { scheduled_date })}
       />
       <select className="btn sm inline-select gap-above-sm" aria-label={`Window of ${ins.inspection_type}`} aria-describedby="inspection-autosave-hint"
         value={window}

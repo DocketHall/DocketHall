@@ -17,65 +17,22 @@
 """What the assistant's tools for this module do. ``tools.py`` says who may use each."""
 from __future__ import annotations
 
-import math
-import secrets
-
-from fastapi import HTTPException
-
-from ...civic_time import city_today
-from ...field_errors import error_text
-from ...money import format_cents, read_cents
-from ...payments.bill_queries import insert_numbered_bill
-from ...payments.bill_fields import check_new_citation
-from ...payments.bills import BillIn, validate_optional_iso_date
+from ...money import format_cents
+from ...payments.bills import BillIn, enter_bill
 from ...tool_call import ToolCall, ToolResult
-from ...tool_helpers import require_screen_limits
+from ...tool_helpers import cents_arg, text_arg
 from ...untrusted_text import wrap_untrusted
 from .queries import search_citations
 
 
-def create_citation_tool(call: ToolCall) -> ToolResult:
-    conn, name, args, username = call.conn, call.name, call.args, call.username
-    pname = str(args.get("payer_name") or "").strip()
-    addr = str(args.get("service_address") or "").strip()
-    desc = str(args.get("description") or "").strip()
-    raw_amt = str(args.get("amount_due") or "").strip().lstrip("$").replace(",", "")
-    try:
-        amt_val = float(raw_amt)
-    except (TypeError, ValueError):
-        return {"ok": False, "error": "amount_due must be a valid positive dollar amount"}, None
-    if not math.isfinite(amt_val) or amt_val <= 0.0 or amt_val > 1_000_000.0:
-        return {"ok": False, "error": "amount_due must be a finite value between $0.01 and $1,000,000"}, None
-    amt = f"{amt_val:.2f}"
-    try:
-        due = validate_optional_iso_date(str(args.get("due_date") or ""))
-    except HTTPException as exc:
-        return {"ok": False, "error": error_text(exc)}, None
-    require_screen_limits(BillIn, payer_name=pname, service_address=addr, description=desc)
-    today = city_today(conn)
-    try:
-        check_new_citation(
-            {"amount_due_cents": read_cents(amt), "description": desc, "payer_name": pname,
-             "service_address": addr, "due_date": due},
-            [], today,
-        )
-    except HTTPException as exc:
-        return {"ok": False, "error": error_text(exc)}, None
-    year = today.year
-    row = insert_numbered_bill(conn, {
-        "reference_number": f"CIT-{year}-{secrets.token_hex(6).upper()}",
-        "bill_type": "citation",
-        "payer_name": pname,
-        "service_address": addr,
-        "description": desc,
-        "amount_due_cents": read_cents(amt),
-        "due_date": due,
-        "created_by": username,
-    }, lambda bill_id: f"CIT-{year}-{bill_id:04d}-{secrets.token_hex(4).upper()}")
-    cid, ref = row["id"], row["reference_number"]
+def create_citation_tool(args: dict, user: dict) -> ToolResult:
+    amount = format_cents(cents_arg(args, "amount_due"))
+    texts = {k: text_arg(args, k) for k in ("payer_name", "service_address", "description", "due_date")}
+    bill = enter_bill(BillIn.model_validate({"bill_type": "citation", "amount_due": amount, **texts}), user)
+    ref, name, told = bill["reference_number"], bill["payer_name"], bill["told"]
     return (
-        {"ok": True, "citation_id": cid, "reference_number": ref, "payer_name": pname, "amount_due": format_cents(read_cents(amt))},
-        {"tool": name, "summary": f"Issued citation {ref} (${amt}) to {pname}", "route": "/app/citations-manage"},
+        {"ok": True, "citation_id": bill["id"], "reference_number": ref, "payer_name": name, "amount_due": amount, "told": told},
+        {"summary": f"Issued citation {ref} ({amount}) to {name}" + (f". {told}" if told else ""), "route": "/app/citations-manage"},
     )
 
 

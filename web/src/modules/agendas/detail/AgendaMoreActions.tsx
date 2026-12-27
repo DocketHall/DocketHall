@@ -18,11 +18,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../../../core/api.js';
 import PdfComplianceButton from '../../../core/PdfComplianceButton.jsx';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
-import { useRentalWarning } from '../rentalWarning.js';
+import { useCloneAgenda } from '../rentalWarning.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import type { Agenda, FormMessage } from '../types.js';
+import { FileButton } from '../../../core/FileInput.jsx';
 
 /** Whether something is in a dialog that a menu entry opened. Closing the menu would close that dialog too. */
 const inDialog = (node: EventTarget | null) => Boolean(node instanceof Element && node.closest('[role="dialog"]'));
@@ -43,7 +43,7 @@ export default function AgendaMoreActions({
   me = null, agenda, activeTab, loadAll, setSaveMsg, runOnce, askConfirm, onNavigate, handleStandalonePdfUpload,
 }: AgendaMoreActionsProps) {
   const moreBtnRef = useRef<HTMLButtonElement>(null);
-  const warnOfRental = useRentalWarning();
+  const clone = useCloneAgenda(onNavigate);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreMenuRef = useRef<HTMLDivElement>(null);
 
@@ -109,27 +109,24 @@ export default function AgendaMoreActions({
           <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/packet.pdf/compliance`} title="Packet PDF" label="Check Packet Accessibility" className="btn sm align-start" />
           <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/packet.pdf/compliance?summary=1`} title="Summary PDF" label="Check Summary Accessibility" className="btn sm align-start" />
           <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/minutes.pdf/compliance`} title="Minutes PDF" label="Check Minutes Accessibility" className="btn sm align-start" />
-          <label className="btn sm clickable align-start">
+          <FileButton
+            className="btn sm clickable align-start"
+            kind="agenda_pdf"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              closeMore();
+              await handleStandalonePdfUpload('packet', file);
+            }}
+          >
             {agenda.has_uploaded_packet ? 'Replace Uploaded Agenda PDF' : 'Upload Existing Agenda PDF'}
-            <input
-              type="file"
-              accept=".pdf,application/pdf"
-              className="sr-only"
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                e.target.value = '';
-                closeMore();
-                await handleStandalonePdfUpload('packet', file);
-              }}
-            />
-          </label>
+          </FileButton>
           {agenda.has_uploaded_packet && (
             <button
               type="button"
               className="btn sm danger align-start"
               onClick={async () => {
                 closeMore();
-                if (!(await confirmAction('Remove the uploaded agenda PDF and revert to assembled packet generation?'))) return;
                 await api(`/api/agendas/${agenda.id}/packet-pdf`, { method: 'DELETE' });
                 setSaveMsg({ text: 'Reverted to assembled agenda packet.', isError: false });
                 await loadAll();
@@ -138,27 +135,24 @@ export default function AgendaMoreActions({
               Revert to Assembled Agenda ({agenda.uploaded_packet_name || 'PDF'})
             </button>
           )}
-          <label className="btn sm clickable align-start">
+          <FileButton
+            className="btn sm clickable align-start"
+            kind="agenda_pdf"
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              closeMore();
+              await handleStandalonePdfUpload('minutes', file);
+            }}
+          >
             {agenda.has_uploaded_minutes ? 'Replace Uploaded Minutes PDF' : 'Upload Existing Minutes PDF'}
-            <input
-              type="file"
-              accept=".pdf,application/pdf"
-              className="sr-only"
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                e.target.value = '';
-                closeMore();
-                await handleStandalonePdfUpload('minutes', file);
-              }}
-            />
-          </label>
+          </FileButton>
           {agenda.has_uploaded_minutes && (
             <button
               type="button"
               className="btn sm danger align-start"
               onClick={async () => {
                 closeMore();
-                if (!(await confirmAction('Remove the uploaded minutes PDF and revert to generated minutes?'))) return;
                 await api(`/api/agendas/${agenda.id}/minutes-pdf`, { method: 'DELETE' });
                 setSaveMsg({ text: 'Reverted to generated minutes PDF.', isError: false });
                 await loadAll();
@@ -176,9 +170,7 @@ export default function AgendaMoreActions({
             className="btn sm align-start"
             onClick={() => runOnce(async () => {
               closeMore();
-              const cloned = await api(`/api/agendas/${agenda.id}/clone`, { method: 'POST' });
-              warnOfRental(cloned);
-              onNavigate(`#agendas/${cloned.id}`);
+              await clone(agenda.id);
             })}
           >
             Clone Agenda
@@ -191,12 +183,12 @@ export default function AgendaMoreActions({
               // A prompt resolves with the typed text, or null.
               const name = (await askConfirm({
                 title: 'Save as Template',
-                promptLabel: 'Template name (required)',
+                promptLabel: 'Template name',
                 promptRequired: true,
                 promptDefault: `${agenda.body || 'Meeting'} Template`,
                 confirmLabel: 'Save Template',
               })) as string | null;
-              if (!name || !name.trim()) return;
+              if (!name) return;
               try {
                 await api(`/api/agendas/${agenda.id}/save-template`, {
                   method: 'POST', body: JSON.stringify({ name: name.trim() }),

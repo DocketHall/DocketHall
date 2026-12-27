@@ -18,6 +18,7 @@
 import pytest
 
 from tests.support.payments import ok, uid
+from tests.support.questions import agree
 from tests.support.website import SECRET, picture, png_claiming, read_stored, stored
 
 
@@ -30,7 +31,7 @@ def _blog_category(admin):
 
 
 def _blog_post(admin):
-    post = ok(admin.post("/api/blog/posts", json={"category_id": _category(admin), "title": "Post", "body": "Text"}), 201)
+    post = ok(agree(admin, "POST", "/api/blog/posts", json={"category_id": _category(admin), "title": "Post", "body": "Text"}), 201)
     return f"/api/blog/posts/{post['id']}/image", {}
 
 
@@ -41,7 +42,7 @@ def _gallery(admin):
 
 def _city_code(admin):
     chapter = ok(admin.post("/api/codification/chapters", json={"code_prefix": uid(), "title": "Zoning"}), 201)
-    section = ok(admin.post("/api/codification/sections", json={
+    section = ok(agree(admin, "POST", "/api/codification/sections", json={
         "chapter_id": chapter["id"], "section_number": uid(), "title": "Setbacks"}), 201)
     return f"/api/codification/sections/{section['id']}/images", {}
 

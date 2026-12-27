@@ -15,15 +15,17 @@
 
 """Permit inspections and the inspection queue."""
 import json
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from psycopg import sql
 
 from ...env import settings as env_settings
+from ...ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
 from ...civic_time import city_today, is_business_day
-from ...dates import in_words, parse_optional_date
+from ...dates import add_months, in_words, long_date, parse_optional_date
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
@@ -31,18 +33,24 @@ from ...db import pool
 from ...mail import send_direct_email
 from ...registry import is_feature_enabled
 from ...rows import Conn, Row
+from .activity import log_activity
+from ...told import was_told, who_is_told
 from . import queries
-from .notices import (
-    notify_permit_staff,
-    resolve_applicant_email,
-)
+from .notices import notify_permit_staff
+from .whose_permit import resolve_applicant_email
 from .loading import check_permit_access, get_permit_or_404
 from .workflow import maybe_trigger_as_built_pending
 from .inspection_checklists import clean_checklist, default_checklist_for
 from .models import InspectionIn, InspectionPatch
 from .schema import INSPECTION_RESULTS
-from .visit_rules import APPLICANT_NOTE, inspector_words, require_issued_for_pass, require_reason
+from .visit_rules import (
+    APPLICANT_NOTE, STATES_TO_COME, ask_about_open_items, inspector_words, open_items, require_issued_for_pass,
+    require_reason, state_words, visit_state,
+)
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
+from ...two_editors import ask_before_overwriting
+from .links import own_permit_link
+from ...words import in_sentence, words_for
 
 router = APIRouter()
 
@@ -80,7 +88,8 @@ def list_inspection_queue(
             "requested_window": r["requested_window"] or "",
             "inspector": r["inspector"],
             "result": r["result"],
-            "awaiting_confirmation": r["awaiting_confirmation"],
+            "state": visit_state(r),
+            "state_words": state_words(r),
             "notes": r["notes"],
             "checklist": r["checklist"] if isinstance(r["checklist"], list) else [],
             "signature_data": r["signature_data"] or "",
@@ -102,12 +111,8 @@ def _withdraw_certificate_override(conn: Conn, permit_id: int) -> None:
 
 def _require_visit_day(conn: Conn, asked: str) -> None:
     """An applicant may leave the day to staff, or ask for a working day that has not passed."""
-    day = parse_optional_date(asked, "Choose the date as YYYY-MM-DD.")
-    if day is None:
-        return
-    if day < city_today(conn):
-        raise HTTPException(status_code=400, detail="Choose today or a later date for the inspection.")
-    if not is_business_day(day):
+    day = _require_day_to_come(conn, asked)
+    if day and not is_business_day(day):
         raise HTTPException(
             status_code=400, detail="Inspections are not made on weekends or federal holidays. Choose another date.",
         )
@@ -127,11 +132,13 @@ def _refuse_second_final(conn: Conn, permit_id: int, inspection_type: str, by_st
         raise HTTPException(status_code=409, detail=f"The {inspection_type} for this permit {state}.")
 
 
-def _require_day_to_come(conn: Conn, asked: str) -> None:
-    """A visit still to be made cannot be set for a day that has passed. One already made is recorded with its result."""
+def _require_day_to_come(conn: Conn, asked: str) -> date | None:
+    """A visit still to be made is on a day to come, within a year: a later one is a slip. One already made is recorded with its result."""
     day = parse_optional_date(asked, "Choose the date as YYYY-MM-DD.")
-    if day and day < city_today(conn):
-        raise HTTPException(status_code=400, detail="Choose today or a later date for the inspection.")
+    today = city_today(conn)
+    if day and not today <= day <= add_months(today, 12):
+        raise HTTPException(status_code=400, detail=f"Choose a date for the inspection from today to {long_date(add_months(today, 12))}.")
+    return day
 
 
 _VISIT_MADE = ("passed", "failed", "partial")
@@ -150,23 +157,20 @@ def _require_visit_made(conn: Conn, result: str, day: str) -> None:
 
 def _open_items(result: str, checklist: list[dict]) -> str:
     """What the history says when a visit passes with items that were not marked Pass or N/A."""
-    unmarked = sum(1 for c in checklist if c.get("status") not in ("pass", "na"))
+    unmarked = open_items(checklist)
     return f" ({unmarked} of {len(checklist)} checklist items not passed)" if result == "passed" and unmarked else ""
 
 
 def _check_change(conn: Conn, body: InspectionPatch, before: Row, permit: dict) -> None:
     """The day and result an inspection would have after this change."""
     result = body.result or before["result"]
+    checklist = before["checklist"] if body.checklist is None else clean_checklist(body.checklist)
     if result != before["result"]:
         require_issued_for_pass(permit, before["inspection_type"], result)
-        require_reason(
-            result,
-            before["checklist"] if body.checklist is None else clean_checklist(body.checklist),
-            before["notes"] if body.notes is None else body.notes,
-        )
+        require_reason(result, checklist, before["notes"] if body.notes is None else body.notes)
     day = before["scheduled_date"] if body.scheduled_date is None else body.scheduled_date.strip()
     moved = day != before["scheduled_date"]
-    if body.confirm:
+    if body.accept_request:
         if not day:
             raise HTTPException(status_code=400, detail="Choose the date of the visit before you confirm it.")
         _require_day_to_come(conn, day)
@@ -174,6 +178,8 @@ def _check_change(conn: Conn, body: InspectionPatch, before: Row, permit: dict) 
         _require_day_to_come(conn, day)
     if moved or result != before["result"]:
         _require_visit_made(conn, result, day)
+    if result != before["result"]:
+        ask_about_open_items(before["inspection_type"], result, checklist)
 
 
 # result: (what happened to the inspection, what to do next). `_corrections` says what to do after a failed one.
@@ -194,20 +200,19 @@ def _result_text(name: str, result: str, when: str, checklist: list[dict], notes
     return f"{name} {happened}{when}." + _corrections(result, checklist, notes) + (f"\n\n{next_step}" if next_step else "")
 
 
-def _subject_word(result: str, day: str) -> str:
-    """A visit with no day is not called scheduled."""
-    return "Planned" if result == "scheduled" and not day else result.title()
+def _named(permit: dict, visit: Row) -> str:
+    return f"Inspection '{visit['inspection_type']}' for permit {permit['permit_number']} ({permit['property_address']})"
 
 
 def _change_notice(permit: dict, before: Row, row: Row, *, confirmed: bool) -> str:
     """What the applicant is told of a change, or "". Checklist ticks, notes and the inspector's name are not news."""
     if not confirmed and all(before[k] == row[k] for k in ("result", "scheduled_date", "requested_window")):
         return ""
-    name = f"Inspection '{row['inspection_type']}' for permit {permit['permit_number']} ({permit['property_address']})"
+    name = _named(permit, row)
     when = ""
     if row["result"] == "scheduled" and row["scheduled_date"]:
         when = f" for {in_words(row['scheduled_date'])}" + (f" ({row['requested_window']})" if row["requested_window"] else "")
-    if row["awaiting_confirmation"]:
+    if visit_state(row) == "requested":
         return f"{name} is now asked{when}. City staff have not confirmed it yet. We will email you when they do."
     if confirmed:
         return f"{name} is confirmed{when}.\n\n{_RESULT_NEWS['scheduled'][1]}"
@@ -242,23 +247,15 @@ def _refuse_visit_to_revoked(permit: dict, result: str | None) -> None:
         raise HTTPException(status_code=409, detail="This permit is revoked, so no inspection can be scheduled on it.")
 
 
-def _added(result: str, by_staff: bool) -> str:
-    """What the history says of a new inspection. An applicant only asks for one."""
-    if not by_staff:
-        return "Inspection Requested"
-    return "Inspection Scheduled" if result == "scheduled" else f"Inspection {result.title()}"
-
-
 def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, request: Request | None = None) -> dict:
     """Add an inspection. An applicant may only ask for one on their own approved or issued permit."""
     require_inspections_enabled()
-    if not body.inspection_type.strip():
-        raise HTTPException(status_code=400, detail="Inspection type is required")
     is_mgr = has_permission(user, "permits.manage")
     result = body.result if (is_mgr and body.result in INSPECTION_RESULTS) else "scheduled"
     checklist = clean_checklist(body.checklist)
     if not is_mgr:  # results are for the inspector to enter
         checklist = [{"item": c["item"], "status": "pending", "note": ""} for c in checklist]
+    given = checklist
     if not checklist:
         checklist = default_checklist_for(body.inspection_type)
     with pool.connection() as conn, conn.transaction():
@@ -282,11 +279,12 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
                     status_code=429,
                     detail=f"Maximum number of inspections per permit reached ({_MAX_INSPECTIONS_PER_PERMIT})",
                 )
-        _refuse_second_final(conn, permit_id, body.inspection_type.strip(), is_mgr)
+        _refuse_second_final(conn, permit_id, body.inspection_type, is_mgr)
         _check_asked_day(conn, is_mgr, result, body.scheduled_date)
         _require_visit_made(conn, result, body.scheduled_date.strip())
-        require_issued_for_pass(permit, body.inspection_type.strip(), result)
+        require_issued_for_pass(permit, body.inspection_type, result)
         require_reason(result, checklist, body.notes)
+        ask_about_open_items(body.inspection_type.strip(), result, given)  # nobody has seen the usual items yet
         applicant_email = resolve_applicant_email(conn, permit)
         notes = body.notes.strip()
         if notes and not is_mgr:
@@ -299,7 +297,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
             ).format(comp_val),
             (
                 permit_id,
-                body.inspection_type.strip(),
+                body.inspection_type,
                 body.scheduled_date.strip(),
                 body.requested_window.strip(),
                 body.inspector.strip() if is_mgr else "",
@@ -311,36 +309,34 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
         )
         if result in ("failed", "partial"):
             _withdraw_certificate_override(conn, permit_id)
-        happened = _added(result, is_mgr)
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, %s, %s, %s)",
-            (permit_id, happened, user["username"], body.inspection_type.strip() + _open_items(result, checklist)),
-        )
-        record_audit(user["username"], "permits.inspection_added", "permits", str(permit_id), f"{body.inspection_type.strip()} ({result})", conn=conn)
+        state = visit_state({"result": result, "awaiting_confirmation": not is_mgr, "scheduled_date": body.scheduled_date.strip()})
+        happened = f"Inspection {words_for('inspection_result', state)}"
+        log_activity(conn, permit_id, happened, user["username"], body.inspection_type + _open_items(result, checklist))
+        record_audit(user["username"], "permits.inspection_added", "permits", str(permit_id), f"{body.inspection_type} ({in_sentence('inspection_result', result)})", conn=conn)
         updated = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         notify_permit_staff(
             "permits_activity",
             updated,
             happened,
-            f"Type: {body.inspection_type.strip()}" + (f" ({in_words(body.scheduled_date.strip())})" if body.scheduled_date.strip() else ""),
+            f"Type: {body.inspection_type}" + (f" ({in_words(body.scheduled_date.strip())})" if body.scheduled_date.strip() else ""),
             user["username"],
             request=request,
             conn=conn,
         )
-        if is_mgr and applicant_email:
-            send_direct_email(
+        if is_mgr:
+            sent = bool(applicant_email) and send_direct_email(
                 [applicant_email],
-                f"[DocketHall] Inspection {_subject_word(result, body.scheduled_date.strip())} — Permit {permit['permit_number']}",
+                f"{happened} — Permit {permit['permit_number']}",
                 _result_text(
-                    f"An inspection ({body.inspection_type.strip()}) for permit {permit['permit_number']} ({permit['property_address']})",
+                    f"An inspection ({body.inspection_type}) for permit {permit['permit_number']} ({permit['property_address']})",
                     result,
                     f"{' for' if result == 'scheduled' else ' on'} {in_words(body.scheduled_date.strip())}" if body.scheduled_date.strip() else "",
                     checklist, notes,
                 ),
-                link_path=f"/app#my-permits/{permit_id}",
+                link_path=f"/app{own_permit_link(permit_id)}",
                 conn=conn,
             )
+            updated["told"] = was_told(applicant_email, sent)
     return updated
 
 
@@ -361,7 +357,6 @@ def edit_inspection(
     require_inspections_enabled()
     if body.result is not None and body.result not in INSPECTION_RESULTS:
         raise HTTPException(status_code=400, detail="Invalid inspection result")
-    checklist_json = json.dumps(clean_checklist(body.checklist)) if body.checklist is not None else None
     with pool.connection() as conn, conn.transaction():
         permit = get_permit_or_404(conn, permit_id)
         _refuse_visit_to_revoked(permit, body.result)
@@ -370,8 +365,12 @@ def edit_inspection(
             (insp_id, permit_id),
         ).fetchone()
         if before:
+            # A line of the checklist that somebody else answered in the meantime counts too.
+            body = body.model_copy(update=ask_before_overwriting(conn, "permit_inspections", body.model_dump(exclude_none=True), {"id": insp_id}))
             _check_change(conn, body, before, permit)
-        answered = body.confirm or body.result in (*_VISIT_MADE, "cancelled")
+            if body.result == "cancelled" and before["result"] != "cancelled":
+                _ask_before_cancelling(conn, permit, before)
+        answered = body.accept_request or body.result in (*_VISIT_MADE, "cancelled")
         applicant_email = resolve_applicant_email(conn, permit)
         comp_clause = sql.SQL("")
         if body.result in ("passed", "failed", "partial"):
@@ -399,7 +398,7 @@ def edit_inspection(
                 body.inspector.strip() if body.inspector is not None else None,
                 body.result,
                 body.notes.strip() if body.notes is not None else None,
-                checklist_json,
+                json.dumps(clean_checklist(body.checklist)) if body.checklist is not None else None,
                 body.signature_data if body.signature_data is not None else None,
                 body.signed_by.strip() if body.signed_by is not None else None,
                 answered,
@@ -409,18 +408,13 @@ def edit_inspection(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Inspection not found")
-        confirmed = bool(before and before["awaiting_confirmation"] and body.confirm)
+        confirmed = bool(before and before["awaiting_confirmation"] and body.accept_request)
         newly_passed = row["result"] == "passed" and before is not None and before["result"] != "passed"
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) VALUES (%s, %s, %s, %s)",
-            (
-                permit_id,
-                "Inspection Confirmed" if confirmed else "Inspection Updated",
-                user["username"],
-                f"{row['inspection_type']} -> {row['result']}" + (_open_items("passed", row["checklist"]) if newly_passed else ""),
-            ),
+        log_activity(
+            conn, permit_id, "Inspection Confirmed" if confirmed else "Inspection Updated", user["username"],
+            f"{row['inspection_type']} -> {in_sentence('inspection_result', row['result'])}" + (_open_items("passed", row["checklist"]) if newly_passed else ""),
         )
-        record_audit(user["username"], "permits.inspection_updated", "permits", str(permit_id), f"{row['inspection_type']} -> {row['result']}", conn=conn)
+        record_audit(user["username"], "permits.inspection_updated", "permits", str(permit_id), f"{row['inspection_type']} -> {in_sentence('inspection_result', row['result'])}", conn=conn)
         if row["result"] in ("failed", "partial") and before and before["result"] != row["result"]:
             _withdraw_certificate_override(conn, permit_id)
         if row["result"] == "passed":
@@ -429,8 +423,8 @@ def edit_inspection(
         notify_permit_staff(
             "permits_activity",
             updated,
-            f"Inspection Updated ({row['result'].title()})",
-            f"{row['inspection_type']}: {row['result']}",
+            f"Inspection Updated ({words_for('inspection_result', visit_state(row))})",
+            f"{row['inspection_type']}: {state_words(row)}",
             user["username"],
             request=request,
             conn=conn,
@@ -438,14 +432,15 @@ def edit_inspection(
         # Checklist ticks and notes are saved many times per visit; email only when the outcome or time changes, or staff
         # confirm a request.
         notice = _change_notice(permit, before, row, confirmed=confirmed) if before else ""
-        if applicant_email and notice:
-            send_direct_email(
+        if notice:
+            sent = bool(applicant_email) and send_direct_email(
                 [applicant_email],
-                f"[DocketHall] Inspection {'Confirmed' if confirmed else 'Updated (' + _subject_word(row['result'], row['scheduled_date']) + ')'} — Permit {permit['permit_number']}",
+                f"Inspection {'Confirmed' if confirmed else 'Updated (' + words_for('inspection_result', visit_state(row)) + ')'} — Permit {permit['permit_number']}",
                 notice,
-                link_path=f"/app#my-permits/{permit_id}",
+                link_path=f"/app{own_permit_link(permit_id)}",
                 conn=conn,
             )
+            updated["told"] = was_told(applicant_email, sent)
     return updated
 
 
@@ -460,6 +455,46 @@ def update_inspection(
     return edit_inspection(permit_id, insp_id, body, user, request=request)
 
 
+def _visit_name(visit: Row) -> str:
+    """Many types say it already, such as "Final Inspection"."""
+    kind = visit["inspection_type"]
+    return kind if kind.lower().endswith("inspection") else f"{kind} inspection"
+
+
+def _when(visit: Row) -> str:
+    return f" on {in_words(visit['scheduled_date'])}" if visit["scheduled_date"] else ""
+
+
+def _ask_before_cancelling(conn: Conn, permit: dict, visit: Row) -> None:
+    ask_first(
+        "permits.cancel_inspection",
+        f"Cancel the {_visit_name(visit)}{_when(visit)} for permit {permit['permit_number']}?",
+        because=who_is_told(conn, [resolve_applicant_email(conn, permit)], "that it is cancelled"),
+        button="Cancel Inspection", danger=True,
+    )
+
+
+def _ask_before_removing(conn: Conn, permit: dict, visit: Row) -> None:
+    waiting = [resolve_applicant_email(conn, permit)] if visit_state(visit) in STATES_TO_COME else []
+    ask_to_delete(
+        f"the {_visit_name(visit)}{_when(visit)} from permit {permit['permit_number']}",
+        because=["Its result, notes and checklist are deleted too.", who_is_told(conn, waiting, "that it is cancelled")],
+    )
+
+
+def _tell_applicant_of_removal(conn: Conn, permit: dict, visit: Row) -> str:
+    """Somebody may be waiting for the inspector. To them, a visit taken off the permit is a cancelled one."""
+    address = resolve_applicant_email(conn, permit)
+    sent = bool(address) and send_direct_email(
+        [address],
+        f"Inspection Cancelled — Permit {permit['permit_number']}",
+        _result_text(_named(permit, visit), "cancelled", "", [], ""),
+        link_path=f"/app{own_permit_link(permit['id'])}",
+        conn=conn,
+    )
+    return was_told(address, sent)
+
+
 @router.delete("/{permit_id}/inspections/{insp_id}")
 def delete_inspection(
     permit_id: int,
@@ -471,10 +506,12 @@ def delete_inspection(
     require_inspections_enabled()
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
-            "DELETE FROM permit_inspections WHERE id = %s AND permit_id = %s RETURNING inspection_type",
+            "DELETE FROM permit_inspections WHERE id = %s AND permit_id = %s RETURNING inspection_type, result, scheduled_date, awaiting_confirmation",
             (insp_id, permit_id),
         ).fetchone()
         if row:
+            # A no, or no answer yet, takes the delete back.
+            _ask_before_removing(conn, get_permit_or_404(conn, permit_id), row)
             record_audit(
                 user["username"],
                 "permits.inspection_deleted",
@@ -489,9 +526,11 @@ def delete_inspection(
                 "permits_activity",
                 updated,
                 "Inspection Removed",
-                f"Type: {row['inspection_type']}",
+                f"Type: {row['inspection_type']} ({state_words(row)})",
                 user["username"],
                 request=request,
                 conn=conn,
             )
+            if visit_state(row) in STATES_TO_COME:
+                updated["told"] = _tell_applicant_of_removal(conn, updated, row)
     return updated

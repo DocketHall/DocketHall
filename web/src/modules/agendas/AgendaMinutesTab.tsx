@@ -29,26 +29,24 @@ import useOrdinanceHistory from './minutes/useOrdinanceHistory.js';
 import useSendForApproval from './minutes/useSendForApproval.js';
 import type { FormEvent } from 'react';
 import type { FieldValues } from '../../core/formFields.js';
-import type { UserPayload } from '../../core/types.js';
 import type { Agenda, FormMessage, UpdateAgenda } from './types.js';
 import { useSpokenMessage } from '../../core/useSpokenMessage.js';
 
 interface AgendaMinutesTabProps {
-  me?: UserPayload | null;
   agenda: Agenda;
   onAgendaUpdated?: UpdateAgenda;
   onReload?: () => Promise<void>;
   onNavigate?: (hash: string) => void;
 }
 
-export default function AgendaMinutesTab({ me = null, agenda, onAgendaUpdated, onReload, onNavigate }: AgendaMinutesTabProps) {
+export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, onNavigate }: AgendaMinutesTabProps) {
   const saved = {
     minutes_attendance: agenda.minutes_attendance || '',
     minutes_notes: agenda.minutes_notes || '',
     minutes_status: agenda.minutes_status || 'draft',
   };
   const edits = useRecordEdits(agenda.id, saved);
-  const { changed, setValues, markSaved } = edits;
+  const { changed, opened, setValues, markSaved } = edits;
   const values = edits.values as typeof saved;
   const [savingMeta, setSavingMeta] = useState(false);
   const [rosterMembers, setRosterMembers] = useState<string[]>([]);
@@ -58,7 +56,7 @@ export default function AgendaMinutesTab({ me = null, agenda, onAgendaUpdated, o
   useSpokenMessage(msg);
   const history = useOrdinanceHistory();
   const approval = useSendForApproval({ agenda, setMsg });
-  const pdf = useMinutesPdf({ me, agenda, onAgendaUpdated, onReload, setMsg });
+  const pdf = useMinutesPdf({ agenda, onAgendaUpdated, onReload, setMsg });
 
   const loadRoster = useCallback(() => {
     setRosterErr('');
@@ -72,6 +70,7 @@ export default function AgendaMinutesTab({ me = null, agenda, onAgendaUpdated, o
     const updated = await api(`/api/agendas/${agenda.id}`, {
       method: 'PATCH',
       body: JSON.stringify(trimmed(fields)),
+      opened,
     });
     onAgendaUpdated?.(updated);
     markSaved(fields);
@@ -143,7 +142,6 @@ export default function AgendaMinutesTab({ me = null, agenda, onAgendaUpdated, o
         onNavigate={onNavigate}
       />
 
-      {pdf.overrideDialog}
       {approval.sendModalOpen && <SendForApprovalDialog approval={approval} />}
 
       {history.showOrdinances && (

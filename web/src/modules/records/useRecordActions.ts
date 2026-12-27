@@ -17,10 +17,11 @@
 
 import { useState } from 'react';
 import { api } from '../../core/api.js';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { editedFields } from '../../core/recordForm.js';
+import { nameFailed, sendEach } from '../../core/sendEach.js';
+import { counted } from '../../core/words.js';
 import { warnPdf } from '../../core/warnPdf.js';
-import { PUBLISH_WITHOUT_FILE, renewalDays } from './recordFields.js';
+import { renewalDays } from './recordFields.js';
 import type { FormEvent } from 'react';
 import type { useToast } from '../../core/toast.jsx';
 import type { useSelectedRecord } from './useSelectedRecord.js';
@@ -48,7 +49,6 @@ export function useRecordActions({ record, loadRecords, closeDetail, uploadFile,
       showToast('No changes to save', 'ok');
       return;
     }
-    if (changes.is_public && !selected.files?.length && !(await confirmAction(PUBLISH_WITHOUT_FILE))) return;
     setSavingEdit(true);
     try {
       const updated = await api<RepositoryRecord>(`/api/records/${selected.id}`, {
@@ -58,6 +58,7 @@ export function useRecordActions({ record, loadRecords, closeDetail, uploadFile,
             ? { ...changes, renewal_notice_days: renewalDays(changes.renewal_notice_days) }
             : changes,
         ),
+        opened: edit.opened ?? edit.base,
       });
       showToast('Record updated', 'ok');
       applyRecord(updated, changes);
@@ -70,7 +71,6 @@ export function useRecordActions({ record, loadRecords, closeDetail, uploadFile,
   }
 
   async function handleDeleteRecord(rec: RepositoryRecord) {
-    if (!(await confirmAction(`Delete "${rec.title}" and all attached files?`))) return;
     try {
       await api(`/api/records/${rec.id}`, { method: 'DELETE' });
       showToast('Record deleted', 'ok');
@@ -82,17 +82,18 @@ export function useRecordActions({ record, loadRecords, closeDetail, uploadFile,
   }
 
   async function uploadFiles(fileList: FileList | File[] | null) {
-    if (!selected || !fileList || fileList.length === 0) return;
+    const files = Array.from(fileList || []);
+    if (!selected || !files.length) return;
     setUploading(true);
     try {
-      for (const file of Array.from(fileList)) {
+      const failed = await sendEach(files, async (file) => {
         await warnPdf(file, showToast);
         applyRecord(await uploadFile(`/api/records/${selected.id}/files`, file, { title: file.name }));
-      }
-      showToast('File(s) uploaded', 'ok');
-      await loadRecords();
-    } catch (err) {
-      showToast((err as Thrown).message || 'Failed to upload file', 'error');
+      });
+      const sent = files.length - failed.length;
+      if (sent) showToast(`${counted(sent, 'file')} uploaded`, 'ok');
+      if (failed.length) showToast(`Not uploaded: ${nameFailed(failed)}`, 'error');
+      if (sent) await loadRecords();
     } finally {
       setUploading(false);
     }
@@ -100,7 +101,6 @@ export function useRecordActions({ record, loadRecords, closeDetail, uploadFile,
 
   async function handleDeleteFile(fileId: number) {
     if (!selected) return;
-    if (!(await confirmAction('Remove this attached file?'))) return;
     try {
       const updated = await api<RepositoryRecord>(`/api/records/${selected.id}/files/${fileId}`, {
         method: 'DELETE',

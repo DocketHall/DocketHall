@@ -16,8 +16,8 @@
  */
 
 import { useMemo, useEffect, useState } from 'react';
+import { useAssistantChanges } from '../../core/assistantChanges.js';
 import { useFeature } from '../../core/features.js';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api, hasPermission } from '../../core/api.js';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useToast } from '../../core/toast.jsx';
@@ -32,17 +32,18 @@ import NewRecordForm from './NewRecordForm.jsx';
 import RecordsHeader from './RecordsHeader.jsx';
 import RepositoryTab from './RepositoryTab.jsx';
 import { useDetailFromUrl } from '../../core/useDetailFromUrl.js';
-import { usePdfUpload } from '../../core/usePdfUpload.js';
+import { uploadFile } from '../../core/uploadFile.js';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useRecordActions } from './useRecordActions.js';
 import { useRecordLists } from './useRecordLists.js';
 import { useSelectedRecord } from './useSelectedRecord.js';
 import {
-  EMPTY_FORM, PUBLISH_WITHOUT_FILE, RECORDS_NOTIFICATION_EVENTS, RECORDS_TABS, recordToForm, renewalDays, requestToEdit, CategoriesContext,
+  EMPTY_FORM, RECORDS_NOTIFICATION_EVENTS, RECORDS_TABS, recordToForm, renewalDays, requestToEdit, CategoriesContext,
 } from './recordFields.js';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../core/types.js';
-import type { EditingFoia, FoiaRequest, RepositoryRecord, Thrown } from './types.js';
+import type { EditingFoia, FoiaRequest, RepositoryRecord } from './types.js';
+import OpenProblem from '../../core/OpenProblem.jsx';
 
 export default function RecordsPage({ me, initialTab = '', initialId = null }: { me?: UserPayload | null; initialTab?: string; initialId?: number | null }) {
   const keepRef = useKeepFocus();
@@ -64,7 +65,6 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
   useUnsavedChanges(Boolean(edit) && Object.keys(editedFields(edit!.base, edit!.form)).length > 0, {
     discard: () => setEdit((prev) => prev && { ...prev, form: prev.base }),
   });
-  const { uploadFile, overrideDialog } = usePdfUpload(me);
   const [editingFoia, setEditingFoia] = useState<EditingFoia | null>(null);
   const [savingFoia, setSavingFoia] = useState(false);
 
@@ -85,14 +85,10 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
     if (fresh) applyRecord(fresh);
   }, [items, applyRecord, selectedIdRef]);
 
-  useEffect(() => {
-    const onAiAction = () => {
-      loadRecords();
-      if (tab === 'foia') loadFoia();
-    };
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadRecords, loadFoia, tab]);
+  useAssistantChanges(() => {
+    loadRecords();
+    if (tab === 'foia') loadFoia();
+  });
 
   function openDetail(rec: RepositoryRecord, pushUrl = true) {
     if (selectedIdRef.current !== rec.id) {
@@ -113,7 +109,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
     if (pushUrl && location.pathname !== '/app/records-repo') pushAppUrl('/app/records-repo');
   }
 
-  useDetailFromUrl({
+  const opened = useDetailFromUrl({
     initialId,
     selectedId: selected?.id,
     items,
@@ -121,7 +117,6 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
     onOpen: (rec: RepositoryRecord) => openDetail(rec, false),
     onClose: () => closeDetail(false),
     fetchOne: (id: number) => api<RepositoryRecord>(`/api/records/${id}`),
-    onError: (err: Thrown) => showToast(err.message || 'That record could not be opened', 'error'),
   });
 
   async function handleCreate(e: FormEvent<HTMLFormElement>) {
@@ -131,8 +126,6 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
       setCreateError({ message: 'Title is required', detail: [{ loc: ['title'], msg: 'Title is required' }] });
       return;
     }
-    // A new record has no file yet: they are added once it is saved.
-    if (newForm.is_public && !(await confirmAction(PUBLISH_WITHOUT_FILE))) return;
     setSavingNew(true);
     try {
       const created = await api<RepositoryRecord>('/api/records', {
@@ -162,6 +155,7 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
     <div ref={keepRef} className="stack-lg">
       <RecordsHeader tab={tab} setTab={setTab} foiaOn={foiaShown} canManage={canManage} items={items} hasMore={list.hasMore} />
 
+      <OpenProblem opened={opened} what="record" />
       {tab === 'foia' && (
         <FoiaRequestsTab list={foiaList} canManage={canManage} setEditingFoia={setEditingFoia} showToast={showToast} />
       )}
@@ -203,12 +197,10 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
           setEditingFoia={setEditingFoia}
           savingFoia={savingFoia}
           setSavingFoia={setSavingFoia}
-          foiaItems={foiaItems}
           setFoiaItems={setFoiaItems}
           showToast={showToast}
         />
       )}
-      {overrideDialog}
     </div>
     </CategoriesContext.Provider>
   );

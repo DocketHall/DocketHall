@@ -14,20 +14,20 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Making an account and verifying its email address."""
-import re
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from psycopg.errors import UniqueViolation
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
+from ..auth.usernames import refuse_reserved_username, require_plain_username
+from ..bounded_types import Email, RequiredText
 from .. import audit, mail, rate_limit, tenancy
 from ..auth import session_queries
 from ..auth.config import require_not_demo_mode, session_token_hash
 from ..auth.passwords import hash_password, validate_password_strength
-from ..auth.platform_support import platform_support_creds
 from ..auth.sessions import issue_email_verification_token, require_authenticated
 from ..db import pool
-from ..email_addresses import validate_optional_email
+from ..email_addresses import checked_email
 from ..registry import get_all_registered_modules
 from ..rows import Conn
 from . import account_writes
@@ -39,19 +39,12 @@ router = APIRouter(prefix="/api")
 
 
 class RegisterIn(BaseModel):
-    email: str = Field(default="", max_length=254)
+    email: Email = ""
     username: str = Field(default="", max_length=254)
     password: str = Field(..., max_length=1024)
-    first_name: str = Field(..., max_length=100)
+    first_name: RequiredText = Field(..., max_length=100)
     # Some people have one name.
     last_name: str = Field(default="", max_length=100)
-
-    @field_validator("first_name")
-    @classmethod
-    def _has_a_name(cls, value: str) -> str:
-        if not value.strip():
-            raise ValueError("Enter your name")
-        return value.strip()
 
 
 _BAD_LINK = "This link is incomplete, was used already or has expired. Ask for a new verification email."
@@ -61,36 +54,18 @@ class EmailVerificationConfirmIn(BaseModel):
     token: str = Field(..., max_length=256)
 
 
-def _checked_address(value: str) -> str:
-    try:
-        return validate_optional_email(value)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail="Invalid email address format") from exc
-
-
-def _require_plain_username(username: str) -> None:
-    if not re.match(r"^[a-zA-Z0-9._-]{2,64}$", username):
-        raise HTTPException(
-            status_code=400,
-            detail="Username must be 2-64 characters (letters, digits, ., _, -).",
-        )
-
-
-def _new_account_names(raw_email: str, raw_username: str) -> tuple[str, str]:
+def _new_account_names(email: str, raw_username: str) -> tuple[str, str]:
     """The username and the email address of a new account, from what was typed."""
-    if raw_email:
-        clean_email = _checked_address(raw_email)
-        if not raw_username:
-            return clean_email, clean_email
-        if raw_username.lower() != clean_email.lower():
-            _require_plain_username(raw_username)
-        return raw_username, clean_email
+    if email:
+        if raw_username and raw_username.lower() != email.lower():
+            require_plain_username(raw_username)
+        return raw_username or email, email
     if not raw_username:
         raise HTTPException(status_code=400, detail="Email address is required")
     if "@" in raw_username:
-        clean_email = _checked_address(raw_username)
-        return clean_email, clean_email
-    _require_plain_username(raw_username)
+        address = checked_email(raw_username)
+        return address, address
+    require_plain_username(raw_username)
     return raw_username, ""
 
 
@@ -109,13 +84,18 @@ def _reject_taken(request: Request | None, detail: str) -> None:
     raise HTTPException(status_code=409, detail=detail)
 
 
+def _taken(username: str, clean_email: str) -> str:
+    """Somebody who gives only an email address signs in with it, and never saw a username."""
+    return "Email address is already registered" if username.lower() == clean_email.lower() else "Username is already taken"
+
+
 def _refuse_taken_names(conn: Conn, request: Request | None, username: str, clean_email: str) -> None:
         dup_user = conn.execute(
             "SELECT 1 FROM users WHERE LOWER(username) = LOWER(%s) LIMIT 1",
             (username,),
         ).fetchone()
         if dup_user:
-            _reject_taken(request, "Username is already taken")
+            _reject_taken(request, _taken(username, clean_email))
         if clean_email:
             dup = conn.execute(
                 "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) AND email <> ''",
@@ -140,14 +120,14 @@ def _create_applicant_account(
             if clean_email and base_url:
                 pending_verify_email = issue_email_verification_token(conn, user_id, username, clean_email, base_url)
 
-            audit.record_audit(username, "auth.register", "user", str(user_id), "Self-registered applicant account", conn=conn)
+            audit.record_audit(username, "auth.register", "users", str(user_id), "Self-registered applicant account", conn=conn)
             if pending_verify_email:
                 mail.send_direct_email(*pending_verify_email, conn=conn)
     except UniqueViolation as exc:
         constraint = getattr(getattr(exc, "diag", None), "constraint_name", "") or ""
         if "email" in constraint.lower() or "email" in str(exc).lower():
             raise HTTPException(status_code=409, detail="Email address is already registered") from exc
-        raise HTTPException(status_code=409, detail="Username is already taken") from exc
+        raise HTTPException(status_code=409, detail=_taken(username, clean_email)) from exc
     return token
 
 
@@ -159,11 +139,9 @@ def register(body: RegisterIn, response: Response, request: Request = None):  # 
     """Self-service registration for citizen/contractor permit applicants."""
     require_not_demo_mode("Self-service registration")
 
-    username, clean_email = _new_account_names((body.email or "").strip(), (body.username or "").strip())
+    username, clean_email = _new_account_names(body.email, (body.username or "").strip())
     validate_password_strength(body.password, username, role="applicant")
-    support_user, _ = platform_support_creds()
-    if support_user and username.lower() == support_user.lower():
-        raise HTTPException(status_code=409, detail="Username is reserved")
+    refuse_reserved_username(username)
 
     base_url = mail.email_base_url() if clean_email else ""
     # Slow on purpose, so it is done before a database connection is taken.

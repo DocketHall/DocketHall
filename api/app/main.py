@@ -60,7 +60,7 @@ from .auth import (
     roles as auth_roles,
     sessions as auth_sessions,
 )
-from .ask_first import AnswersMiddleware, AskFirst
+from .ask_first import AskFirst, HeadersMiddleware
 from .db import pool
 from .env import settings as env_settings
 from .field_errors import is_unstorable_text
@@ -118,7 +118,7 @@ app = FastAPI(
 )
 # Added first, so it runs inside the tenant and rate-limit middleware below.
 app.add_middleware(body_guard.BodyGuardMiddleware)
-app.add_middleware(AnswersMiddleware)
+app.add_middleware(HeadersMiddleware)
 
 
 _MAX_ERRORS_SHOWN = 100

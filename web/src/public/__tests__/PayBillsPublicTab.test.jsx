@@ -23,9 +23,11 @@ import { forgetKnownContact } from '../../core/contactPrefill.js';
 import { clearClientSessionCaches } from '../../core/session.js';
 import { keepProofForReturn } from '../payBills/payReturn.js';
 import PayBillsPublicTab from '../PayBillsPublicTab.jsx';
+import { refuseWithoutContact } from '../../test/contact.js';
+import { CONTACT_NEEDED } from '../../core/contactLimits.js';
 
 describe('looking up and paying', () => {
-  const BILL = { id: 1, bill_type: 'utility', reference_number: 'UTIL-1', account_number: 'A-1', amount_due: '$100.00', amount_paid: '$40.00', payment_status: 'partial', due_date: '2026-12-01', dispute_status: '' };
+  const BILL = { id: 1, bill_type: 'utility', reference_number: 'UTIL-1', account_number: 'A-1', amount_due: '$100.00', balance_due: '$60.00', amount_paid: '$40.00', payment_status: 'partial', due_date: '2026-12-01', dispute_status: '' };
   let responses;
   const fetchMock = vi.fn(async (url) => {
     const key = Object.keys(responses).find((k) => String(url).startsWith(k));
@@ -50,7 +52,7 @@ describe('looking up and paying', () => {
     fireEvent.change(screen.getByLabelText('Second detail from your bill'), { target: { value: 'Payer' } });
     fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
     expect(await screen.findByText('Still due: $60.00')).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledWith('/api/payments/bills/public-lookup?q=A-1&verify=Payer');
+    expect(fetchMock).toHaveBeenCalledWith('/api/payments/bills/public-lookup?q=A-1&verify=Payer', { credentials: 'same-origin' });
     expect(screen.getByRole('link', { name: /PDF of bill UTIL-1/ })).toHaveAttribute('href', '/api/payments/public/bills/UTIL-1/receipt.pdf?verify=A-1');
     expect(await screen.findByRole('button', { name: 'Pay Online for bill UTIL-1' })).toBeInTheDocument();
   });
@@ -61,7 +63,7 @@ describe('looking up and paying', () => {
     ['a bill with nothing paid', { payment_status: 'unpaid' }, undefined, '$100.00', '', '100.00'],
   ])("sends what is still due to the city's payment page for %s", async (_name, fields, billType, due, paid, owed) => {
     responses['/api/payments/config'] = { body: { enabled: false, external_payment_url: 'https://secure.cpteller.com/terminal/portal/?op=X' } };
-    responses['/api/payments/bills/public-lookup'] = { body: [{ ...BILL, ...fields, amount_due: due, amount_paid: paid }] };
+    responses['/api/payments/bills/public-lookup'] = { body: [{ ...BILL, ...fields, amount_due: due, amount_paid: paid, balance_due: owed }] };
     render(<PayBillsPublicTab billType={billType} />);
     fireEvent.change(screen.getByLabelText(/Account # or Reference/), { target: { value: 'A-1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
@@ -168,13 +170,12 @@ describe('looking up and paying', () => {
     fireEvent.change(screen.getByLabelText('Second detail from your bill'), { target: { value: 'Payer' } });
     fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Pay Online for bill UTIL-1' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Continue to payment' }));
     await waitFor(() => expect(sessionStorage.length).toBe(1));
     first.unmount();
     fetchMock.mockClear();
 
     responses['/api/payments/verify-session'] = { body: { paid: true } };
-    responses[LOOKUP] = { body: [{ ...BILL, payment_status: 'paid', amount_paid: '$100.00' }] };
+    responses[LOOKUP] = { body: [{ ...BILL, payment_status: 'paid', amount_paid: '$100.00', balance_due: '$0.00' }] };
     window.history.replaceState(null, '', '/pay?payment=success&session_id=cs_1&ref=UTIL-1');
     render(<PayBillsPublicTab />);
     expect(await screen.findByRole('link', { name: /PDF receipt for bill UTIL-1/ })).toHaveAttribute('href', '/api/payments/public/bills/UTIL-1/receipt.pdf?verify=Payer');
@@ -246,7 +247,7 @@ describe('contesting a citation', () => {
               reference_number: 'CIT-2026-0055',
               payer_name: 'Jordan Driver',
               description: 'Overnight Parking',
-              amount_due: '35.00',
+              amount_due: '35.00', balance_due: '$35.00',
               due_date: '2026-12-31',
               payment_status: 'unpaid',
               dispute_status: '',
@@ -255,7 +256,7 @@ describe('contesting a citation', () => {
         };
       }
       if (url === '/api/payments/public/bills/contest' && opts?.method === 'POST') {
-        return { ok: true, json: async () => ({ ok: true }) };
+        return { ok: true, json: async () => ({ id: 1, reference_number: 'CIT-2026-0055', dispute_status: 'contested' }) };
       }
       return { ok: true, json: async () => ({}) };
     });
@@ -275,9 +276,13 @@ describe('contesting a citation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Contest citation CIT-2026-0055' }));
     expect(screen.getByRole('heading', { name: 'Contest Citation CIT-2026-0055' })).toHaveFocus();
     fireEvent.change(screen.getByLabelText(/Reason for Contest/), { target: { value: 'Permit was visible on dashboard.' } });
+    refuseWithoutContact('contact_email', 'contact_phone');
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Enter an email address or a phone number');
+    fireEvent.click(await screen.findByRole('button', { name: 'Send Request' }));
+    // The city refuses it, and the form is back with both fields marked.
+    expect(await screen.findByRole('alert')).toHaveTextContent(CONTACT_NEEDED);
     expect(screen.getByLabelText('Phone')).toHaveAttribute('aria-invalid', 'true');
+    globalThis.fetch.mockClear();
 
     fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '651-555-0100' } });
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -295,7 +300,7 @@ describe('contesting a citation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Send Request' }));
 
-    const sent = await screen.findByText(/request sent for CIT-2026-0055/);
+    const sent = await screen.findByRole('heading', { name: /request sent for CIT-2026-0055/ });
     await waitFor(() => expect(sent).toHaveFocus());
     expect(contests()).toEqual([{
       reference_number: 'CIT-2026-0055', verify: '', reason: 'Permit was visible on dashboard.',
@@ -304,7 +309,7 @@ describe('contesting a citation', () => {
   });
 
   it('goes back to the field when the server refuses an answer', async () => {
-    const citation = { id: 2, bill_type: 'citation', reference_number: 'CIT-1', amount_due: '$35.00', payment_status: 'unpaid', dispute_status: '' };
+    const citation = { id: 2, bill_type: 'citation', reference_number: 'CIT-1', amount_due: '$35.00', balance_due: '$35.00', payment_status: 'unpaid', dispute_status: '' };
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
       if (String(url).startsWith('/api/payments/bills/public-lookup')) return Response.json([citation]);
       if (url === '/api/payments/public/bills/contest') {
@@ -327,7 +332,7 @@ describe('contesting a citation', () => {
 });
 
 describe('online contest switched off', () => {
-  const citation = { id: 2, bill_type: 'citation', reference_number: 'CIT-1', amount_due: '$35.00', payment_status: 'unpaid', dispute_status: '' };
+  const citation = { id: 2, bill_type: 'citation', reference_number: 'CIT-1', amount_due: '$35.00', balance_due: '$35.00', payment_status: 'unpaid', dispute_status: '' };
 
   beforeEach(() => {
     window.history.replaceState(null, '', '/pay?ref=CIT-1');

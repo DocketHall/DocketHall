@@ -15,10 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
+import Field from '../../../core/Field.jsx';
+import RequiredMark from '../../../core/RequiredMark.jsx';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { usePostFormState } from './useBlogFormState.js';
+import FileInput from '../../../core/FileInput.jsx';
 
 /** The cover image of a post and its description for screen readers. */
 type PostState = ReturnType<typeof usePostFormState>;
@@ -35,12 +37,11 @@ export default function BlogPostImageField({
 }: BlogPostImageFieldProps) {
   return (
     <div className="field field-lg">
-      <label htmlFor="blog-post-img">Featured Cover Image (PNG, JPEG, GIF, WEBP)</label>
-      <input
+      <label htmlFor="blog-post-img">Featured Cover Image</label>
+      <FileInput
         key={postImageInputKey}
         id="blog-post-img"
-        type="file"
-        accept="image/png,image/jpeg,image/gif,image/webp,.png,.jpg,.jpeg,.gif,.webp"
+        kind="web_picture"
         onChange={(e) => setPostImageFile(e.target.files?.[0] || null)}
       />
       {editingPostObj?.has_image && (
@@ -54,7 +55,6 @@ export default function BlogPostImageField({
             type="button"
             className="btn sm danger"
             onClick={async () => {
-              if (!(await confirmAction('Remove the cover image from this post?'))) return;
               const updated = await api(`/api/blog/posts/${editingPostObj.id}/image`, { method: 'DELETE' });
               setEditingPostObj(updated);
               setPostForm((f) => ({ ...f, image_mode: '', image_alt: '' }));
@@ -68,7 +68,7 @@ export default function BlogPostImageField({
       )}
       {(postImageFile || editingPostObj?.has_image) && (
         <fieldset className="form-section list-grid gap-above-sm">
-          <legend className="small-strong">Cover image for screen reader users (required)</legend>
+          <legend className="small-strong">Cover image for screen reader users<RequiredMark /></legend>
           <label className="checkbox-row">
             <input type="radio" name="blog-img-mode" required className="keep-size" checked={postForm.image_mode === 'describe'} onChange={() => setPostForm((f) => ({ ...f, image_mode: 'describe' }))} />
             <span>Describe this image</span>
@@ -78,18 +78,15 @@ export default function BlogPostImageField({
             <span>Decorative (adds no information)</span>
           </label>
           {postForm.image_mode === 'describe' && (
-            <div className="field gap-above-sm">
-              <label htmlFor="blog-post-img-alt">Image description (required)</label>
+            <Field label="Image description" className="gap-above-sm" required>
               <input
                 id="blog-post-img-alt"
-                data-field="image_alt"
-                required
-                maxLength={500}
+                data-field="image_alt" maxLength={500}
                 placeholder="What the picture shows, including any text in it"
                 value={postForm.image_alt}
                 onChange={(e) => { const { value } = e.target; setPostForm((f) => ({ ...f, image_alt: value })); }}
               />
-            </div>
+            </Field>
           )}
         </fieldset>
       )}

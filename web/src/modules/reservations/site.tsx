@@ -38,6 +38,7 @@ export default {
   tabs: [
     {
       id: 'reserve',
+      opensItems: true,
       order: 70,
       label: 'Reservations & Rentals',
       description: 'See what the city rents and offers, and book it online.',

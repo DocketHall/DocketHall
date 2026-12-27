@@ -30,6 +30,7 @@ from ...tool_helpers import (
     text_arg,
 )
 from ...untrusted_text import wrap_untrusted
+from ...words import in_sentence
 
 
 def _records() -> LicensingRecords:
@@ -121,7 +122,7 @@ def update_contractor_license_tool(args: dict, user: dict) -> tuple[dict, dict |
     row = _records().edit_contractor(int(contractor_id), fields, user)
     return (
         {"ok": True, "contractor_id": row["id"], "business_name": row["business_name"], "license_number": row["license_number"], "status": row["status"]},
-        {"summary": f"Updated contractor {row['business_name']} ({row['status']})", "route": "/app/contractors"},
+        {"summary": f"Updated contractor {row['business_name']} ({in_sentence('contractor_status', row['status'])})", "route": "/app/contractors"},
     )
 
 
@@ -153,5 +154,5 @@ def record_compliance_inspection_tool(args: dict, user: dict) -> tuple[dict, dic
     )
     return (
         {"ok": True, "program_id": row["id"], "result": result, "status": row["status"], "next_inspection_date": row["next_inspection_date"]},
-        {"summary": f"Recorded {result} on {row['program_type']} ({row['property_address']})", "route": "/app/compliance-programs"},
+        {"summary": f"Recorded {in_sentence('compliance_result', result)} on {row['program_type']} ({row['property_address']})", "route": "/app/compliance-programs"},
     )

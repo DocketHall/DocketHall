@@ -25,6 +25,7 @@ from tests.support.accounts import browser, make_user, sign_in
 from tests.support.backup import download_archive, restore
 from tests.support.payments import ok, sql
 from tests.support.pdf_files import small_pdf
+from tests.support.questions import agree
 
 ADDRESSES = "/api/my-account/addresses"
 RESIDENCY = "/api/residency"
@@ -82,8 +83,21 @@ def waiting(clerk) -> list[dict]:
 
 def approve(clerk, kind="utility_bill") -> dict:
     [request] = waiting(clerk)
-    ok(clerk.post(f"{RESIDENCY}/requests/{request['id']}/approve", json={"proof_kind": kind}))
+    ok(agree(clerk, "POST", f"{RESIDENCY}/requests/{request['id']}/approve", json={"proof_kind": kind}))
     return request
+
+
+def test_approving_asks_only_when_a_file_is_deleted_by_it(resident, clerk):
+    home = add(resident)
+    ask(resident, home)
+    [request] = waiting(clerk)
+    url = f"{RESIDENCY}/requests/{request['id']}/approve"
+    asked = clerk.post(url, json={"proof_kind": "utility_bill"})
+    assert asked.status_code == 409 and "proof is deleted" in asked.json()["detail"] and proof_key(resident)
+    ok(agree(clerk, "POST", url, json={"proof_kind": "utility_bill"}))
+    ask(resident, add(resident), file=None, in_person="true", proof_kind="photo_id")
+    [request] = waiting(clerk)
+    ok(clerk.post(f"{RESIDENCY}/requests/{request['id']}/approve", json={"proof_kind": "photo_id"}))
 
 
 def proof_key(client) -> str:
@@ -121,6 +135,8 @@ def test_staff_approve_an_address_from_its_proof(resident, clerk):
     assert not is_stored(key) and proof_key(resident) == "", "The proof is not kept"
     assert clerk.get(f"{RESIDENCY}/requests/{request['id']}/proof").status_code == 404
     [kept] = ok(clerk.get(f"{RESIDENCY}/verified"))["people"]
+    for words, people in (("oak lee", 1), ("LEE  pat", 1), ("oak elm", 0)):
+        assert len(ok(clerk.get(f"{RESIDENCY}/verified", params={"search": words}))["people"]) == people
     assert kept["proof_kind"] == "photo_id" and kept["decided_by"] and kept["decided_on"], "What staff saw, who and when are kept"
     assert now["until"] == kept["expires_on"] != "", "The resident sees how long it lasts"
 
@@ -158,7 +174,7 @@ def test_a_declined_request_says_why_and_can_be_sent_again(resident, clerk):
 def test_an_approval_leaves_an_earlier_refusal_on_record(resident, clerk):
     home = add(resident)
     ask(resident, home)
-    ok(clerk.post(f"{RESIDENCY}/requests/{waiting(clerk)[0]['id']}/decline", json={"reason": "The bill is from 2019"}))
+    ok(agree(clerk, "POST", f"{RESIDENCY}/requests/{waiting(clerk)[0]['id']}/decline", json={"reason": "The bill is from 2019"}))
     ask(resident, home)
     approve(clerk)
     assert sql("SELECT array_agg(status ORDER BY id) FROM address_verifications") == (["declined", "approved"],)
@@ -173,7 +189,7 @@ def test_proof_can_be_shown_at_city_hall(resident, clerk):
 
 
 @pytest.mark.parametrize(("file", "says"), [
-    (("bill.exe", b"MZ", "application/pdf"), "Send a PDF or a photo"),
+    (("bill.exe", b"MZ", "application/pdf"), "Send a PDF, JPG, PNG, WEBP or HEIC file"),
     (("bill.pdf", b"not a pdf", "application/pdf"), "not a valid PDF"),
     (("bill.pdf", b"%PDF-1.4\n%%EOF", "application/pdf"), "PDF is damaged"),
 ])
@@ -450,7 +466,7 @@ def test_a_declined_request_after_an_expired_approval_shows_no_end_date(resident
     sql("UPDATE address_verifications SET expires_on = %s", today() - timedelta(days=1))
     ask(resident, home)
     [request] = waiting(clerk)
-    ok(clerk.post(f"{RESIDENCY}/requests/{request['id']}/decline", json={"reason": "Old bill"}))
+    ok(agree(clerk, "POST", f"{RESIDENCY}/requests/{request['id']}/decline", json={"reason": "Old bill"}))
     now = standing(resident, home)
     assert (now["state"], now["until"]) == ("declined", "")
 
@@ -460,7 +476,7 @@ def test_deciding_one_request_keeps_the_proof_of_another(resident, clerk):
     ask(resident, add(resident))
     ask(neighbor, add(neighbor, line1="4 Elm Street"))
     first = waiting(clerk)[0]
-    ok(clerk.post(f"{RESIDENCY}/requests/{first['id']}/approve", json={"proof_kind": "lease"}))
+    ok(agree(clerk, "POST", f"{RESIDENCY}/requests/{first['id']}/approve", json={"proof_kind": "lease"}))
     assert is_stored(proof_key(neighbor))
 
 
@@ -527,9 +543,9 @@ def test_ten_requests_a_day_are_taken_and_no_more(resident):
 
 
 def test_a_file_of_exactly_the_largest_size_is_taken(resident):
-    from app.residency_routes import MAX_PROOF_BYTES
+    from app.storage import ADDRESS_PROOF
 
-    file = ("bill.pdf", small_pdf(size=MAX_PROOF_BYTES), "application/pdf")
+    file = ("bill.pdf", small_pdf(size=ADDRESS_PROOF.max_bytes), "application/pdf")
     ok(send(resident, add(resident), file=file), 201)
 
 

@@ -27,7 +27,7 @@ Have your bill. You need the **Account # or Reference / Citation #** and one mor
 2. Enter your number under **Account # or Reference / Citation #**.
 3. Enter the **Second detail from your bill**.
 4. Select **Look Up Balance**.
-5. Find the bill and select **Pay Online**. Check the bill and the amount, then select **Continue to payment**.
+5. Find the bill, check the amount and select **Pay Online**. You enter your card on the next page.
 6. Finish on the payment page.
 
 If you are signed in with a verified email that is on the bill, you do not need the second detail. Your bills are also listed under **Bills & Citations** on [**My Account**](/app/my-account).

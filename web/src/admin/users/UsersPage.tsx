@@ -16,8 +16,9 @@
  */
 
 import React, { useState } from 'react';
+import TabList from '../../core/TabList.jsx';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
-import { handleTabListKeyDown, tabAttrs, tabPanelAttrs } from '../../core/a11y.js';
+import { tabPanelAttrs } from '../../core/a11y.js';
 import { ROLE_LABELS as ROLE_NAMES, api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
@@ -33,6 +34,7 @@ import { usePermissionCatalog } from './usePermissionCatalog.js';
 import { useUsersList } from './useUsersList.js';
 import type { UserPayload } from '../../core/types.js';
 import type { CatalogPermission, DirectoryUser, TemporaryPassword } from './types.js';
+import { counted } from '../../core/words.js';
 
 const TAB_TITLES: Record<string, string> = { directory: 'Users Directory', add: 'Add User', security: 'Two-Factor Sign-In' };
 
@@ -75,10 +77,9 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
   const changeRole = async (u: DirectoryUser, nextRole: string) => {
     const grants = (u.permissions || []).length;
     const ok = await confirmAction({
-      title: 'Change user type',
-      message: `Change ${u.username} from ${ROLE_LABELS[u.role] || u.role} to ${ROLE_LABELS[nextRole] || nextRole}?${grants ? ` Their ${grants} extra module grant(s) will be removed.` : ''}`,
+      title: `Change ${u.username} from ${ROLE_LABELS[u.role] || u.role} to ${ROLE_LABELS[nextRole] || nextRole}?`,
+      message: `What they can see and do changes at once.${grants ? ` Their ${counted(grants, 'extra module grant')} will be removed.` : ''}`,
       confirmLabel: 'Change User Type',
-      danger: false,
     });
     if (!ok) return;
     try {
@@ -97,19 +98,17 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
         <PasswordBanner pwBanner={pwBanner} copied={copied} setCopied={setCopied} onDismiss={() => setPwBanner(null)} />
       )}
 
-      <div className="tabs" role="tablist" aria-label="User management sections" onKeyDown={handleTabListKeyDown}>
-        <button role="tab" aria-selected={tab === 'directory'} {...tabAttrs('users', 'directory', tab)} tabIndex={tab === 'directory' ? 0 : -1} type="button" className={`btn sm${tab === 'directory' ? ' active' : ''}`} onClick={() => setTab('directory')}>
-          Users Directory ({users.length})
-        </button>
-        <button role="tab" aria-selected={tab === 'add'} {...tabAttrs('users', 'add', tab)} tabIndex={tab === 'add' ? 0 : -1} type="button" className={`btn sm${tab === 'add' ? ' active' : ''}`} onClick={() => setTab('add')}>
-          + Add User
-        </button>
-        {!me?.is_platform_support && (
-          <button role="tab" aria-selected={tab === 'security'} {...tabAttrs('users', 'security', tab)} tabIndex={tab === 'security' ? 0 : -1} type="button" className={`btn sm${tab === 'security' ? ' active' : ''}`} onClick={() => setTab('security')}>
-            Two-Factor Sign-In
-          </button>
-        )}
-      </div>
+      <TabList
+        label="User management sections"
+        prefix="users"
+        tab={tab}
+        onTab={setTab}
+        tabs={[
+          ['directory', `Users Directory (${users.length})`],
+          ['add', '+ Add User'],
+          !me?.is_platform_support && ['security', 'Two-Factor Sign-In'],
+        ]}
+      />
       <div {...tabPanelAttrs('users', tab)}>
 
       {tab === 'add' && (

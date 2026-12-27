@@ -16,12 +16,14 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import { formatDate } from '../../core/api.js';
 import FormError from '../../core/FormError.jsx';
 import EmailActions from './EmailActions.jsx';
 import EmailServerFields from './EmailServerFields.jsx';
 import type { EmailSettings } from './useEmailSettings.js';
 import type { EmailConfig } from './types.js';
+import { EMAIL_LENGTH } from '../../core/contactLimits.js';
 
 function EmailSummary({ emailCfg }: { emailCfg: EmailConfig }) {
   return (
@@ -52,9 +54,9 @@ export default function EmailTab({ email, isManagedLocked }: { email: EmailSetti
           </p>
         </div>
         {emailCfg && (
-          <span className={`badge ${emailCfg.configured ? 'active' : 'disabled'}`}>
+          <Tag tone={emailCfg.configured ? 'ok' : 'danger'}>
             {emailCfg.configured ? 'Enabled' : (emailCfg.has_password && !emailCfg.enabled ? 'Configured (Disabled)' : 'Not Configured')}
-          </span>
+          </Tag>
         )}
       </div>
 
@@ -74,6 +76,7 @@ export default function EmailTab({ email, isManagedLocked }: { email: EmailSetti
             <input
               id="em-test-to"
               type="email"
+              maxLength={EMAIL_LENGTH}
               autoComplete="email"
               placeholder="Enter email address to send a test message"
               value={testRecipient}

@@ -16,13 +16,17 @@
  */
 
 import { useState, type ChangeEvent, type FormEvent } from 'react';
+import Field from '../../core/Field.jsx';
+import RequiredMark from '../../core/RequiredMark.jsx';
 import ModalHeader from '../../core/ModalHeader.jsx';
 import { api, todayIso } from '../../core/api.js';
 import { validationError } from '../../core/http.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
+import CloseDialogButton from '../../core/CloseDialogButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import type { ComplianceProgram } from './types.js';
+import WordOptions from '../../core/WordOptions.jsx';
 
 const RESULT_EFFECTS: Record<string, string> = {
   passed: 'Moves the next due date forward by one cycle and issues a compliance certificate.',
@@ -33,8 +37,8 @@ const RESULT_EFFECTS: Record<string, string> = {
 interface RecordInspectionDialogProps {
   program: Pick<ComplianceProgram, 'id' | 'program_type' | 'property_address' | 'inspector'>;
   onClose: () => void;
-  /** Whether the agent was emailed is only told of a failed inspection. */
-  onSaved: (result: string, agentEmailed?: boolean) => unknown;
+  /** `answer` says of a failed inspection whether the agent got an email. */
+  onSaved: (result: string, answer: { told?: string } | null) => unknown;
 }
 
 export default function RecordInspectionDialog({ program, onClose, onSaved }: RecordInspectionDialogProps) {
@@ -56,7 +60,7 @@ export default function RecordInspectionDialog({ program, onClose, onSaved }: Re
     setError(null);
     let saved;
     try {
-      saved = await api<{ agent_emailed?: boolean } | null>(`/api/permits/compliance-programs/${program.id}/record-inspection`, {
+      saved = await api<{ told?: string } | null>(`/api/permits/compliance-programs/${program.id}/record-inspection`, {
         method: 'POST',
         body: JSON.stringify(form),
       });
@@ -65,33 +69,31 @@ export default function RecordInspectionDialog({ program, onClose, onSaved }: Re
       setBusy(false);
       return;
     }
-    await onSaved(form.result, saved?.agent_emailed);
+    await onSaved(form.result, saved);
   };
 
   return (
     <ModalDialog
       onClose={onClose}
+      busy={busy}
       ariaLabelledBy="record-inspection-title"
       className="modal-backdrop"
     >
       <form className="modal-card md" onSubmit={submit}>
-        <ModalHeader id="record-inspection-title" onClose={onClose}>Record Inspection</ModalHeader>
+        <ModalHeader id="record-inspection-title">Record Inspection</ModalHeader>
         <p className="muted flush-top">{program.program_type} — {program.property_address}</p>
         <div className="field gap-below">
-          <label htmlFor="record-inspection-result">Result (required)</label>
+          <label htmlFor="record-inspection-result">Result<RequiredMark /></label>
           <select id="record-inspection-result" name="result" required value={form.result} onChange={set('result')}>
             <option value="">Choose a result…</option>
-            <option value="passed">Passed</option>
-            <option value="conditional">Conditional</option>
-            <option value="failed">Failed</option>
+            <WordOptions kind="compliance_result" only={['passed', 'conditional', 'failed']} />
           </select>
           {form.result && <small className="muted">{RESULT_EFFECTS[form.result]}</small>}
         </div>
         <div className="row gap-below">
-          <div className="field field-sm">
-            <label htmlFor="record-inspection-date">Inspection Date (required)</label>
-            <input id="record-inspection-date" name="inspected_date" type="date" required max={todayIso()} value={form.inspected_date} onChange={set('inspected_date')} />
-          </div>
+          <Field label="Inspection Date" className="field-sm" required>
+            <input id="record-inspection-date" name="inspected_date" type="date" max={todayIso()} value={form.inspected_date} onChange={set('inspected_date')} />
+          </Field>
           <div className="field field-sm">
             <label htmlFor="record-inspection-inspector">Inspector</label>
             <input id="record-inspection-inspector" name="inspector" value={form.inspector} onChange={set('inspector')} />
@@ -103,7 +105,7 @@ export default function RecordInspectionDialog({ program, onClose, onSaved }: Re
         </div>
         <FormError error={error} />
         <div className="actions actions-end">
-          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <CloseDialogButton />
           <BusyButton type="submit" className="btn primary" busy={busy}>{busy ? 'Saving…' : 'Save Result'}</BusyButton>
         </div>
       </form>

@@ -94,6 +94,7 @@ def test_a_stored_program_fee_does_not_block_other_changes(admin_client):
 
 @pytest.mark.parametrize("field,bad", [
     ("daily_fee", "Call us"),
+    ("daily_fee", "$50.00 + $20.00 deposit"),  # the deposit has its own field
     ("hourly_fee", "$10 per hour"),
     ("deposit_amount", "$100 refundable"),
 ])

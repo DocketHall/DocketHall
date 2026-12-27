@@ -17,8 +17,10 @@
 
 
 import { moneyText } from '../../../core/money.js';
+import Tag from '../../../core/Tag.jsx';
 import React from 'react';
 import { formatDate } from '../../../core/api.js';
+import { REVOCABLE_STATUSES, UNDECIDED_STATUSES } from '../statuses.js';
 import type { ContractorCheck, PermitDetail } from '../detailTypes.js';
 
 interface Filed {
@@ -33,7 +35,7 @@ function ParcelLine({ permit, isManager, confirmingParcel, confirmParcel }: Omit
   return (
     <div>
       <strong>Parcel / Owner:</strong> {permit.parcel_id || '—'} / {permit.owner_name || '—'}
-      {isManager && ['submitted', 'under_review', 'needs_info', 'approved', 'issued', 'closed'].includes(permit.status) && !permit.parcel_verified && (
+      {isManager && [...UNDECIDED_STATUSES, ...REVOCABLE_STATUSES, 'closed'].includes(permit.status) && !permit.parcel_verified && (
         <div>
           <span className="muted">Property not confirmed: the applicant cannot see its survey records.</span>{' '}
           <button
@@ -69,16 +71,16 @@ function ContractorLine({ permit, isManager, contractorCheck }: Pick<Filed, 'per
 
 /** Only staff who manage permits can open the certificate, so no one else is offered a link to it. */
 function CertificateBadge({ contractor, isManager }: { contractor: NonNullable<ContractorCheck['contractor']>; isManager?: boolean }) {
-  if (!isManager) return <span className="badge info gap-left">COI on File</span>;
+  if (!isManager) return <Tag tone="info" className="gap-left">COI on File</Tag>;
   return (
     <a
-      className="badge info gap-left"
+      className="gap-left"
       href={`/api/permits/contractors/${contractor.id}/coi/download`}
       target="_blank"
       rel="noreferrer"
       title="View Certificate of Insurance linked from contractor registration"
     >
-      COI on File ({contractor.coi_filename || 'View'})
+      <Tag tone="info">COI on File ({contractor.coi_filename || 'View'})</Tag>
     <span className="sr-only"> (opens in new tab)</span></a>
   );
 }
@@ -92,12 +94,13 @@ function standingLabel(check: ContractorCheck) {
 function ContractorStanding({ check: contractorCheck, isManager }: { check: ContractorCheck; isManager?: boolean }) {
   return (
     <>
-      <span
-        className={`gap-left badge ${contractorCheck.compliant ? 'active' : 'disabled'}`}
+      <Tag
+        tone={contractorCheck.compliant ? 'ok' : 'danger'}
+        className="gap-left"
         title={contractorCheck.issues?.join('; ') || 'Compliant'}
       >
         {standingLabel(contractorCheck)}
-      </span>
+      </Tag>
       {contractorCheck.contractor?.coi_on_file && <CertificateBadge contractor={contractorCheck.contractor} isManager={isManager} />}
       {isManager && (
         <a
@@ -139,7 +142,7 @@ export default function ApplicantSummary(props: Filed) {
           </div>
         )}
         {permit.permit_kind !== 'annual_license' && <PropertyLines {...props} />}
-        <div><strong>Submitted:</strong> {formatDate(permit.created_at)}</div>
+        <div><strong>Submitted:</strong> {permit.submitted_at ? formatDate(permit.submitted_at) : 'Not submitted yet'}</div>
         {permit.issued_at && <div><strong>Issued:</strong> {formatDate(permit.issued_at)}</div>}
         {permit.closed_at && <div><strong>Closed:</strong> {formatDate(permit.closed_at)}</div>}
       </div>

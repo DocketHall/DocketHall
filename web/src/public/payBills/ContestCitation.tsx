@@ -16,29 +16,21 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { publicFetch } from '../../core/publicFetch.js';
 import type { ChangeEvent, FormEvent } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import { remainingCents } from '../../core/billPayments.js';
 import { formatCents } from '../../core/money.js';
-import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
-import { ApiError, formatApiError, validationError } from '../../core/http.js';
-import { publicRequest } from '../../core/publicRequest.js';
+import ContactHint from '../../core/ContactHint.jsx';
+import { loadKnownContact, useLateContact, fillBlanks, saveKnownContact } from '../../core/contactPrefill.js';
+import { ApiError, validationError } from '../../core/http.js';
 import type { PublicBill } from './types.js';
+import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
 
 /** What the person says, by the name of its field. */
 type Answers = Record<'reason' | 'contact_email' | 'contact_phone', string>;
-
-const NO_CONTACT = 'Enter an email address or a phone number, so the city can reply';
-
-function checkAnswers({ reason, contact_email: email, contact_phone: phone }: Answers) {
-  if (!reason) return validationError([{ loc: ['body', 'reason'], msg: 'Say why you are contesting the citation' }]);
-  if (!email && !phone) {
-    return validationError([{ loc: ['body', 'contact_email'], msg: NO_CONTACT }, { loc: ['body', 'contact_phone'], msg: '' }]);
-  }
-  return null;
-}
 
 /** One answer, with a way back to its field. */
 function Answer({ label, value, onChange = undefined }: { label: string; value: string; onChange?: () => void }) {
@@ -72,6 +64,7 @@ export default function ContestCitation({ bill, verify, me = null, onClose, onCo
     const { email, phone } = loadKnownContact(me);
     return { reason: '', contact_email: email, contact_phone: phone };
   });
+  useLateContact(me, ({ email, phone }) => setAnswers((typed) => fillBlanks(typed, { contact_email: email, contact_phone: phone })));
   // `field` is the answer to change, when the form is opened again for one.
   const [{ step, field }, setView] = useState({ step: 'form', field: '' });
   const [error, setError] = useState<unknown>(null);
@@ -104,7 +97,7 @@ export default function ContestCitation({ bill, verify, me = null, onClose, onCo
 
   const check = (e: FormEvent) => {
     e.preventDefault();
-    const problem = checkAnswers(trimmed);
+    const problem = trimmed.reason ? null : validationError([{ loc: ['body', 'reason'], msg: 'Say why you are contesting the citation' }]);
     setError(problem);
     if (!problem) setView({ step: 'check', field: '' });
   };
@@ -114,12 +107,9 @@ export default function ContestCitation({ bill, verify, me = null, onClose, onCo
     setSending(true);
     setError(null);
     try {
-      const r = await publicRequest('/api/payments/public/bills/contest', {
-        method: 'POST',
-        json: { reference_number: bill.reference_number, verify, ...trimmed },
+      const data = await publicFetch('/api/payments/public/bills/contest', {
+        body: { reference_number: bill.reference_number, verify, ...trimmed }, fallback: 'Your request could not be sent.',
       });
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new ApiError(formatApiError(data, 'Your request could not be sent.'), r.status, data?.detail);
       saveKnownContact({ email: trimmed.contact_email, phone: trimmed.contact_phone });
       onContested(data);
     } catch (err) {
@@ -159,19 +149,19 @@ export default function ContestCitation({ bill, verify, me = null, onClose, onCo
       </Field>
       <fieldset className="form-section">
         <legend>How can the city reach you?</legend>
-        <p className="field-hint">Give an email address or a phone number.</p>
+        <ContactHint />
         <div className="field-row">
           <Field label="Email">
-            <input name="contact_email" type="email" autoComplete="email" maxLength={254} value={answers.contact_email} onChange={set} />
+            <input name="contact_email" type="email" autoComplete="email" maxLength={EMAIL_LENGTH} value={answers.contact_email} onChange={set} />
           </Field>
           <Field label="Phone">
-            <input name="contact_phone" type="tel" autoComplete="tel" maxLength={40} value={answers.contact_phone} onChange={set} />
+            <input name="contact_phone" type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} value={answers.contact_phone} onChange={set} />
           </Field>
         </div>
       </fieldset>
       <FormError error={error} />
       <div className="form-actions">
-        <button type="submit" className="btn primary">Continue</button>
+        <BusyButton type="submit" className="btn primary" busy={false}>Continue</BusyButton>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
       </div>
     </form>

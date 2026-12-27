@@ -20,6 +20,7 @@ import pytest
 from tests.features.documents.test_accessible_versions import tagged_pdf
 from tests.support.agendas import COMING, finalize, make_agenda
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 
 def web_version(kind, number):
@@ -79,6 +80,6 @@ def test_an_archived_item_is_public_only_once_its_agenda_is_final(admin_client, 
     if finalized:
         finalize(admin_client, agenda["id"])
     url = f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}/archive-to-records"
-    assert (admin_client.post(url, json={"is_public": True}).status_code < 300) == finalized
-    assert admin_client.post(url, json={}).status_code < 300
+    assert (agree(admin_client, "POST", url, json={"is_public": True}).status_code < 300) == finalized
+    assert agree(admin_client, "POST", url, json={}).status_code < 300
     assert ("Land purchase" in anon_client.get("/api/records/public").text) == finalized

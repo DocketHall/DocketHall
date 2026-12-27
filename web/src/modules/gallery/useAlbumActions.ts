@@ -50,9 +50,11 @@ export function useAlbumActions({ selection, editor, loadAlbums, setBusy, showTo
     try {
       const payload = albumPayload(albumForm);
       if (editingAlbumId) {
+        const opened = editingAlbum!; // set together with editingAlbumId
         await api(`/api/gallery/albums/${editingAlbumId}`, {
           method: 'PATCH',
-          body: JSON.stringify(changedFields(payload, albumPayload(editingAlbum!))), // set together with editingAlbumId
+          body: JSON.stringify(changedFields(payload, albumPayload(opened))),
+          opened,
         });
         showToast('Album updated', 'ok');
       } else {
@@ -74,7 +76,7 @@ export function useAlbumActions({ selection, editor, loadAlbums, setBusy, showTo
   };
 
   const deleteAlbum = async (album: Album) => {
-    if (!(await confirmAction(`Delete album "${album.title}" and all its photos?`))) return;
+    if (!(await confirmAction({ title: `Delete album "${album.title}" and all its photos?`, message: 'This cannot be undone.', confirmLabel: 'Delete', danger: true }))) return;
     setBusy(true);
     try {
       await api(`/api/gallery/albums/${album.id}`, { method: 'DELETE' });

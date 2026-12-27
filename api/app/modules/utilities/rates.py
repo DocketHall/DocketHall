@@ -15,7 +15,6 @@
 
 """The rate schedule, late fee rules and charge calculation."""
 
-import math
 from decimal import Decimal, ROUND_HALF_UP
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -23,9 +22,11 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field, field_validator
 
+from ...bounded_types import ListedPhone, RequiredText
 from ...audit import record_audit
 from ...db import pool
-from ...money import format_dollars
+from ...money import format_cents, format_dollars, read_signed_cents
+from ...writes import NOW, update_row
 from .common import OUTSIDE, _SETTINGS_COLS, to_decimal, require_utilities_staff, row_to_settings
 
 
@@ -167,6 +168,31 @@ def _charge_lines(settings: dict, water_consumption: Decimal, sewer_consumption:
     return line_items
 
 
+def line_items_total(line_items: list[dict]) -> Decimal:
+    """What charge lines add up to, in dollars. A credit takes off."""
+    return Decimal(sum(read_signed_cents(item["amount"]) or 0 for item in line_items)) / 100
+
+
+def use_credit(total: Decimal, previous_balance: Decimal) -> tuple[Decimal, Decimal]:
+    """What is due, and the credit that is left when the account had more of it than the charges come to.
+
+    A total below zero for any other reason, such as a payment typed too large, is given back as it is.
+    """
+    if total >= 0:  # harmless: at exactly nothing, both answers are nothing due and no credit
+        return total, Decimal("0")
+    return (Decimal("0"), -total) if previous_balance <= total else (total, Decimal("0"))
+
+
+def off_typed(payments: float, adjustments: float) -> Decimal:
+    """What was typed on a statement to take off it. An adjustment above zero is a charge."""
+    return _to_cents(to_decimal(payments)) - min(Decimal("0"), _to_cents(to_decimal(adjustments)))
+
+
+def credit_note(credit_left: Decimal) -> dict:
+    """What the statement says about credit that it did not use up."""
+    return {"credit_left_display": format_dollars(credit_left)} if credit_left else {}
+
+
 def calculate_utility_charges(
     settings: dict,
     *,
@@ -190,11 +216,11 @@ def calculate_utility_charges(
         _refuse_zero_rates(settings, {"water": w_cons, "sewer": s_cons}, outside_city=outside_city)
     line_items = _charge_lines(settings, w_cons, s_cons)
 
-    current_charges = sum((to_decimal(str(it["amount"]).replace("$", "").replace(",", "")) for it in line_items), Decimal("0"))
+    current_charges = line_items_total(line_items)
     prev_bal = _to_cents(to_decimal(previous_balance))
     pmt = _to_cents(to_decimal(payments))
     adj = _to_cents(to_decimal(adjustments))
-    total_due = _to_cents(prev_bal - pmt + adj + current_charges)
+    total_due, credit_left = use_credit(_to_cents(prev_bal - pmt + adj + current_charges), prev_bal)
 
     after_due = total_due + late_fee_on(settings, total_due)
 
@@ -205,6 +231,7 @@ def calculate_utility_charges(
         "current_charges_display": format_dollars(current_charges),
         "total_due": float(total_due),
         "total_due_display": format_dollars(total_due),
+        "credit_left": float(credit_left),
         "after_due_date_amount": format_dollars(after_due),
         "previous_balance_display": format_dollars(prev_bal),
         "payments_display": f"{format_dollars(pmt)}CR" if pmt > 0 else format_dollars(Decimal("0")),
@@ -220,7 +247,7 @@ class WaterTierIn(BaseModel):
 
 
 class FixedChargeIn(BaseModel):
-    label: str = Field(..., min_length=1, max_length=120)
+    label: RequiredText = Field(..., max_length=120)
     amount: float = Field(..., ge=-1_000_000, le=1_000_000, allow_inf_nan=False)
 
 
@@ -229,25 +256,24 @@ def rates_note(calculated: dict) -> dict:
     return {"rates_applied": OUTSIDE} if calculated["outside_city"] else {}
 
 
+MAX_LINE_CENTS = 100_000_000
+
+
 class LineItemOverrideIn(BaseModel):
-    label: str = Field(..., min_length=1, max_length=120)
+    label: RequiredText = Field(..., max_length=120)
+    # One charge, or a credit such as "-$5.00". Kept as it is printed.
     amount: float | str = Field(...)
 
     @field_validator("amount")
     @classmethod
-    def _validate_amount(cls, v):
-        if isinstance(v, (int, float)):
-            if not math.isfinite(float(v)) or abs(float(v)) > 1_000_000:
-                raise ValueError("Line item amount must be finite and within bounds")
-            return v
-        raw = str(v or "").strip().lstrip("$").replace(",", "").strip()
+    def _one_amount(cls, value: float | str) -> str:
         try:
-            d = Decimal(raw)
-        except Exception as exc:
-            raise ValueError("Invalid line item amount") from exc
-        if not d.is_finite() or abs(d) > Decimal("1000000"):
-            raise ValueError("Line item amount must be finite and within bounds")
-        return str(v).strip()[:32]
+            cents = read_signed_cents(value)
+        except ValueError:
+            raise ValueError("Enter one amount for each line item, such as $1,234.50 or -$5.00") from None
+        if cents is None or abs(cents) > MAX_LINE_CENTS:
+            raise ValueError("Enter an amount of at most $1,000,000 for each line item")
+        return format_cents(cents)
 
 
 class RateSetIn(BaseModel):
@@ -274,9 +300,9 @@ class UtilitySettingsIn(RateSetIn):
     utility_name: str = Field("", max_length=200)
     utility_address_line1: str = Field("", max_length=200)
     utility_address_line2: str = Field("", max_length=200)
-    billing_phone: str = Field("", max_length=40)
-    water_emergency_phone: str = Field("", max_length=40)
-    sewer_emergency_phone: str = Field("", max_length=40)
+    billing_phone: ListedPhone = ""
+    water_emergency_phone: ListedPhone = ""
+    sewer_emergency_phone: ListedPhone = ""
     payable_to: str = Field("", max_length=200)
     remit_to_name: str = Field("", max_length=200)
     remit_to_address_line1: str = Field("", max_length=200)
@@ -333,15 +359,9 @@ def update_utility_settings(body: UtilitySettingsIn, user: dict = Depends(requir
         elif isinstance(value, str):
             value = value.strip()
         updates[field] = value
-    sets = [sql.SQL("{} = %s").format(sql.Identifier(k)) for k in updates] + [sql.SQL("updated_at = now()")]
     with pool.connection() as conn:
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
-        r = conn.execute(
-            sql.SQL("UPDATE utility_billing_settings SET {} WHERE id = 1 RETURNING {}").format(
-                sql.SQL(", ").join(sets), sql.SQL(_SETTINGS_COLS)
-            ),
-            tuple(updates.values()),
-        ).fetchone()
+        r = update_row(conn, "utility_billing_settings", {**updates, "updated_at": NOW}, {"id": 1}, _SETTINGS_COLS, logged=("utility_settings", 1), shown=row_to_settings)
     record_audit(user["username"], "utilities.update_settings", "utility_settings", "1", "Updated utility rates & billing settings")
     return row_to_settings(r)
 

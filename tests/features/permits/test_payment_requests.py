@@ -25,43 +25,18 @@ from tests.support.permits import catch_mail
 
 
 
-def test_build_external_payment_url_cpteller_prefill():
+@pytest.mark.parametrize(("cents", "amount"), [(12000, ["120.00"]), (123456, ["1234.56"]), (1, ["0.01"]), (0, None)])
+def test_an_external_payment_link_has_the_reference_and_the_amount_owed(cents, amount):
     import urllib.parse
 
-    from app.modules.permits.notices import build_external_payment_url
+    from app.payment_links import build_external_payment_url
 
-    base = "https://secure.cpteller.com/terminal/portal/?op=DEMO_PORTAL_OP"
-    url = build_external_payment_url(
-        base,
-        {
-            "permit_number": "PRM-2026-0042",
-            "fee_amount": "$120.00",
-            "applicant_name": "Jane Resident",
-            "property_address": "101 Oakridge Ln",
-            "applicant_email": "jane@example.com",
-            "applicant_phone": "651-555-0100",
-        },
-    )
-    qs = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
-    assert qs["op"] == ["DEMO_PORTAL_OP"]
-    assert qs["Account"] == ["~PRM-2026-0042"]
-    assert qs["Comments"] == ["PRM-2026-0042"]
-    assert qs["Amount"] == ["120.00"]
-    # The payer's own details never go in a web address, which logs and histories keep.
-    assert set(qs) == {"op", "Account", "Comments", "Amount"}
-
-    # Complex fee string should omit Amount rather than guessing
-    url2 = build_external_payment_url(
-        base,
-        {"permit_number": "PRM-2026-0043", "fee_amount": "$120 + $3,500 refundable escrow"},
-    )
-    qs2 = urllib.parse.parse_qs(urllib.parse.urlsplit(url2).query)
-    assert qs2["Account"] == ["~PRM-2026-0043"]
-    assert "Amount" not in qs2
-
-    # Non-CP-Teller URLs are returned unchanged
-    other = "https://payments.example.org/pay"
-    assert build_external_payment_url(other, {"permit_number": "PRM-2026-0044"}) == other
+    url = build_external_payment_url("https://secure.cpteller.com/terminal/portal/?op=DEMO", "PRM-2026-0042", cents)
+    # Nothing else goes in a web address, which logs and histories keep.
+    expected = {"op": ["DEMO"], "Account": ["~PRM-2026-0042"], "Comments": ["PRM-2026-0042"], **({"Amount": amount} if amount else {})}
+    assert urllib.parse.parse_qs(urllib.parse.urlsplit(url).query) == expected
+    assert "Account" not in build_external_payment_url("https://secure.cpteller.com/terminal/portal/", "", cents)
+    assert build_external_payment_url("https://pay.example.org/", "PRM-2026-0042", cents) == "https://pay.example.org/"
 
 
 def test_permit_payment_request_sent_only_when_fee_known(admin_client, monkeypatch):
@@ -70,6 +45,7 @@ def test_permit_payment_request_sent_only_when_fee_known(admin_client, monkeypat
 
     def _capture_email(to_emails, subject, body, **kwargs):
         sent.append({"to": to_emails, "subject": subject, "body": body})
+        return len(to_emails)
 
     monkeypatch.setattr("app.modules.permits.applications.send_direct_email", _capture_email)
     monkeypatch.setattr("app.modules.permits.routes.send_direct_email", _capture_email)
@@ -134,8 +110,8 @@ def test_permit_payment_request_sent_only_when_fee_known(admin_client, monkeypat
 
         # 3. Staff adds a fee ledger entry -> payment request email IS sent with updated balance
         sent.clear()
-        fee_res = admin_client.post(
-            f"/api/permits/{pid}/fees",
+        fee_res = agree(
+            admin_client, "POST", f"/api/permits/{pid}/fees",
             json={"entry_type": "fee", "description": "Plan Review", "amount_dollars": 25.0},
         )
         assert fee_res.status_code == 201, fee_res.text
@@ -166,18 +142,19 @@ def test_a_calculated_fee_asks_the_applicant_to_pay_it(admin_client, applicant_c
     sent = catch_mail(monkeypatch)
     url = f"/api/permits/{permit['id']}/fees/calculate"
     body = {"square_feet": 100, "rate_per_sqft": 2, "plan_review_pct": 0}
-    ok(admin_client.post(url, json=body))
+    ok(agree(admin_client, "POST", url, json=body))
     assert _requests_for_payment(sent) == []
-    ok(admin_client.post(url, json={**body, "add_to_ledger": True}))
+    ok(agree(admin_client, "POST", url, json={**body, "add_to_ledger": True}))
     [subject] = _requests_for_payment(sent)
     assert "$200.00" in subject
 
 
-@pytest.mark.parametrize(("listed", "upfront", "told"), [("$100.00", 0, "$100.00"), ("Free", 0, ""), ("$100.00", None, "")])
-def test_staff_are_told_of_a_listed_fee_that_was_not_charged(admin_client, applicant_client, listed, upfront, told):
+@pytest.mark.parametrize(("listed", "note", "upfront", "told"), [("$100.00", "", 0, "$100.00"), ("Free", "", 0, ""), ("$100.00", "", None, ""),
+                                                      ("120", "", 0, "$120.00"), ("", "$150 + $100/hr", None, "$150 + $100/hr")])
+def test_staff_are_told_of_a_listed_fee_that_was_not_charged(admin_client, applicant_client, listed, note, upfront, told):
     kind = ok(admin_client.post("/api/permits/admin/types", json={"name": "Listed"}), 201)
     use = ok(admin_client.post("/api/permits/admin/uses", json={
-        "permit_type_id": kind["id"], "name": "Shed", "fee_amount": listed, "upfront_fee_cents": upfront}), 201)
+        "permit_type_id": kind["id"], "name": "Shed", "fee_amount": listed, "fee_note": note, "upfront_fee_cents": upfront}), 201)
     permit = ok(applicant_client.post("/api/permits", json={
         "permit_type_id": kind["id"], "permit_use_id": use["id"], "applicant_name": "Alex",
         "property_address": "4 Elm St", "accepted_terms": True}), 201)
@@ -188,7 +165,7 @@ def test_staff_are_told_of_a_listed_fee_that_was_not_charged(admin_client, appli
     sql("UPDATE permits SET status = 'submitted' WHERE id = %s", permit["id"])
     assert ok(applicant_client.get(url))["unassessed_listed_fee"] == ""
     for change in ({"status": "denied", "review_notes": "No."}, {"status": "under_review", "payment_status": "waived"}):
-        ok(admin_client.patch(url, json=change))
+        ok(agree(admin_client, "PATCH", url, json=change))
         assert ok(admin_client.get(url))["unassessed_listed_fee"] == ""
 
 
@@ -207,5 +184,5 @@ def test_a_fee_paid_as_it_is_entered_asks_for_nothing(admin_client, applicant_cl
     permit = make_permit(admin_client, applicant_client, fee="")
     sent = catch_mail(monkeypatch)
     paid = {"description": "Fee", "amount_dollars": 5, "status": "paid", "amount_paid_dollars": 5}
-    ok(admin_client.post(f"/api/permits/{permit['id']}/fees", json=paid), 201)
+    ok(agree(admin_client, "POST", f"/api/permits/{permit['id']}/fees", json=paid), 201)
     assert _requests_for_payment(sent) == []

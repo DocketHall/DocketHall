@@ -15,14 +15,15 @@
 """Late fee rules: who is charged, what is refused, and when the emails go out."""
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
 
 import pytest
 from pydantic import ValidationError
 
 from app.money import format_cents
+from tests.support.days import day
 from tests.support.outbox import mail_settings
-from tests.support.payments import account, days_ago, make_account, make_bill, ok, sql, turn_off
+from tests.support.payments import account, make_account, make_bill, ok, sql, turn_off
+from tests.support.questions import agree, question as asked
 
 BILLS = "/api/payments/bills/apply-late-fees"
 UTILITIES = "/api/utilities/apply-late-fees"
@@ -30,14 +31,7 @@ AUTOMATIC = "/api/payments/automation-settings"
 
 
 def overdue(admin, bill_type="citation", **over):
-    return make_bill(admin, bill_type=bill_type, due_date=days_ago(60), payer_email="pat@example.com", **over)
-
-
-def city_days_ago(days):
-    """By the city's own calendar, which can be a day behind the server's."""
-    from app.civic_time import city_today
-
-    return (city_today() - timedelta(days=days)).isoformat()
+    return make_bill(admin, bill_type=bill_type, due_date=day(-60), payer_email="pat@example.com", **over)
 
 
 def due(bill):
@@ -50,7 +44,7 @@ def sent(admin_client, monkeypatch):
     mails = []
 
     def send(_to, subject, *_a, conn=None, **_k):
-        kind = subject.split("] ")[1].split(" —")[0]
+        kind = subject.split(" —")[0]
         if not kind.startswith("New "):  # the notice of each bill made here is not what these tests are about
             mails.append((kind, conn is not None))
         return 1
@@ -62,7 +56,7 @@ def sent(admin_client, monkeypatch):
 
 
 def automatic(admin, **over):
-    ok(admin.put(AUTOMATIC, json={"auto_late_fees_enabled": True, "grace_days": 0, "flat_fee": "$15.00", **over}))
+    ok(agree(admin, "PUT", AUTOMATIC, json={"auto_late_fees_enabled": True, "grace_days": 0, "flat_fee": "$15.00", **over}))
 
 
 def test_the_utility_button_charges_only_utility_bills(admin_client):
@@ -70,28 +64,22 @@ def test_the_utility_button_charges_only_utility_bills(admin_client):
     made = make_account(admin_client)
     bills = {t: overdue(admin_client, t) for t in ("citation", "license", "misc")}
     water = overdue(admin_client, "utility", account_number=made["account_number"])
-    ok(admin_client.post(f"{UTILITIES}?send_emails=false"))
+    ok(agree(admin_client, "POST", f"{UTILITIES}?send_emails=false"))
     assert due(water) == "$115.00"
     assert {due(b) for b in bills.values()} == {"$100.00"}
     assert account(made["id"])["previous_balance"] == 115
 
 
-@pytest.mark.parametrize(("mode", "answer", "total"), [
-    ("flat", {"late_penalty_pct": 0, "late_fee_flat": 2.35}, "$102.35"),
-    ("percent", {"late_penalty_pct": 5.5, "late_fee_flat": 0}, "$105.50"),
-    ("both", {"late_penalty_pct": 5.5, "late_fee_flat": 2.35}, "$107.85"),
-])
-def test_the_utility_button_follows_the_citys_rule_after_the_grace_period(admin_client, sent, mode, answer, total):
+@pytest.mark.parametrize(("mode", "total"), [("flat", "$102.35"), ("percent", "$105.50"), ("both", "$107.85")])
+def test_the_utility_button_follows_the_citys_rule_after_the_grace_period(admin_client, sent, mode, total):
     rule = {"late_fee_mode": mode, "late_fee_flat": 2.35, "late_penalty_pct": 5.5}
     ok(admin_client.put("/api/utilities/settings", json={**rule, "late_fee_grace_days": 90}))
     water = overdue(admin_client, "utility")
-    assert ok(admin_client.post(UTILITIES)) == {"applied": 0, "emailed": 0, "mode": mode, **answer}
+    assert ok(admin_client.post(UTILITIES)) == {"applied": 0, "emailed": 0}
     ok(admin_client.put("/api/utilities/settings", json={"late_fee_grace_days": 0}))
-    cents = round((float(total[1:]) - 100) * 100)
-    assert ok(admin_client.post(f"{UTILITIES}?dry_run=true")) == {
-        "dry_run": True, "mode": mode, "applied": 1, "fee_total_cents": cents, "emails": 1}
+    asked(admin_client.post(UTILITIES))
     assert (due(water), sent) == ("$100.00", [])
-    assert ok(admin_client.post(UTILITIES)) == {"applied": 1, "emailed": 1, "mode": mode, **answer}
+    assert ok(agree(admin_client, "POST", UTILITIES)) == {"applied": 1, "emailed": 1}
     assert (due(water), len(sent)) == (total, 1)
 
 
@@ -108,7 +96,7 @@ def test_automatic_fees_skip_modules_that_are_off(admin_client, sent):
 def test_a_fee_is_charged_once(admin_client):
     bill = overdue(admin_client)
     for _ in range(2):
-        ok(admin_client.post(BILLS, json={"bill_type": "citation", "flat_fee": "10"}))
+        ok(agree(admin_client, "POST", BILLS, json={"bill_type": "citation", "flat_fee": "10"}))
     assert due(bill) == "$110.00"
 
 
@@ -117,7 +105,7 @@ def test_emails_are_saved_with_the_fee(admin_client, sent, url):
     ok(admin_client.put("/api/utilities/settings", json={"late_fee_mode": "flat", "late_fee_flat": 15}))
     kind = "citation" if url == BILLS else "utility"
     overdue(admin_client, kind)
-    ok(admin_client.post(url, json={"bill_type": kind, "send_emails": True} if url == BILLS else None))
+    ok(agree(admin_client, "POST", url, json={"bill_type": kind, "send_emails": True} if url == BILLS else None))
     assert ("Past-Due Notice & Late Fee", True) in sent
     assert all(saved for _, saved in sent)
 
@@ -152,7 +140,7 @@ def test_an_unpaid_bill_is_reminded_about_again_after_thirty_days(admin_client, 
     reminded = []
     for days in (29, 30):
         sql("UPDATE municipal_bills SET statement_meta = jsonb_build_object('last_delinquency_notice_date', %s::text) WHERE id = %s",
-            city_days_ago(days), bill["id"])
+            day(-days), bill["id"])
         reminded.append(payments.run_daily_late_fees_and_delinquency()["delinquency_notices"])
     assert reminded == [0, 1]
 
@@ -164,7 +152,7 @@ def test_reminders_go_out_for_unpaid_bills_once_the_citys_days_have_passed(admin
     bill = overdue(admin_client)
     # Already charged, so the run can only remind: a late fee notice would count as the reminder.
     sql("UPDATE municipal_bills SET due_date = %s, payment_status = %s, late_fee_applied = TRUE WHERE id = %s",
-        city_days_ago(days), status, bill["id"])
+        day(-days), status, bill["id"])
     automatic(admin_client, delinquency_notice_days=10)
     assert payments.run_daily_late_fees_and_delinquency()["delinquency_notices"] == reminders
 
@@ -211,15 +199,14 @@ def test_demo_sites_send_no_late_fee_emails(admin_client, sent, monkeypatch):
 
     assert payments.run_daily_late_fees_and_delinquency()["enabled"] is False
     assert (due(bill), sent) == ("$100.00", [])
-    ok(admin_client.post(f"{UTILITIES}?dry_run=true"))
+    ok(agree(admin_client, "POST", f"{UTILITIES}?send_emails=false"))
 
 
 def test_a_demo_site_can_try_late_fees_that_email_nobody(admin_client, sent, monkeypatch):
     bill = overdue(admin_client)
     monkeypatch.setenv("DEMO_MODE", "true")
     fee = {"bill_type": "citation", "flat_fee": "10"}
-    assert ok(admin_client.post(BILLS, json={**fee, "send_emails": True, "dry_run": True}))["applied"] == 1
-    assert ok(admin_client.post(BILLS, json=fee))["applied"] == 1
+    assert ok(agree(admin_client, "POST", BILLS, json=fee))["applied"] == 1
     assert (due(bill), sent) == ("$110.00", [])
 
 
@@ -228,9 +215,8 @@ def test_utility_late_fees_cannot_be_charged_by_hand_or_daily_while_the_city_has
 
     water, citation = overdue(admin_client, "utility"), overdue(admin_client)
     ok(admin_client.patch("/api/modules/admin/utilities", json={"features": {"late_fees": False}}))
-    for dry_run in (True, False):
-        assert admin_client.post(BILLS, json={"bill_type": "utility", "dry_run": dry_run}).status_code == 404
-        assert admin_client.post(UTILITIES, params={"dry_run": dry_run}).status_code == 404
+    assert admin_client.post(BILLS, json={"bill_type": "utility"}).status_code == 404
+    assert admin_client.post(UTILITIES).status_code == 404
     automatic(admin_client)
     payments.run_daily_late_fees_and_delinquency()
     assert (due(water), due(citation)) == ("$100.00", "$115.00")
@@ -280,28 +266,35 @@ def test_the_daily_run_charges_utility_bills_the_fee_printed_on_them(admin_clien
     assert (due(water), due(citation)) == (total, "$115.00")
 
 
-def test_the_preview_is_what_the_next_daily_run_charges(admin_client, sent):
+def test_automatic_fees_say_what_the_next_daily_run_charges(admin_client, sent):
     from app import payments
 
     ok(admin_client.put("/api/utilities/settings", json={"late_fee_mode": "percent", "late_penalty_pct": 5, "late_fee_grace_days": 0}))
     bills = [overdue(admin_client, kind) for kind in ("utility", "citation", "misc")]
     rule = {"auto_late_fees_enabled": True, "grace_days": 0, "flat_fee": "$15.00"}
-    assert ok(admin_client.post(f"{AUTOMATIC}/preview", json=rule)) == {"dry_run": True, "applied": 3, "fee_total_cents": 3500, "emails": 3}
+    question = asked(admin_client.put(AUTOMATIC, json=rule))
+    assert question["because"] == [
+        "The next daily run adds late fees of $35.00 in total to 3 overdue bills.", "3 emails will be sent.",
+        "A late fee cannot be taken off a bill on its own.",
+    ]
+    assert asked(admin_client.put(AUTOMATIC, json={**rule, "send_emails": False}))["because"][1] == "Nobody will be emailed."
     assert ([due(b) for b in bills], sent) == (["$100.00"] * 3, [])
     assert ok(admin_client.get(AUTOMATIC))["auto_late_fees_enabled"] is False
     automatic(admin_client)
     assert payments.run_daily_late_fees_and_delinquency()["late_fees_applied"] == 3
     assert [due(b) for b in bills] == ["$105.00", "$115.00", "$115.00"]
-    assert ok(admin_client.post(f"{AUTOMATIC}/preview", json=rule))["applied"] == 0
+    ok(admin_client.put(AUTOMATIC, json=rule))  # everybody is charged already
 
 
-def test_the_preview_leaves_out_what_the_daily_run_leaves_out(admin_client):
+def test_automatic_fees_ask_only_when_turned_on_and_somebody_is_charged(admin_client):
     overdue(admin_client, "utility")
     overdue(admin_client)
     turn_off("utilities")
-    preview = ok(admin_client.post(f"{AUTOMATIC}/preview", json={"grace_days": 0, "flat_fee": "15"}))
-    assert (preview["applied"], preview["fee_total_cents"]) == (1, 1500)
-    assert ok(admin_client.post(f"{AUTOMATIC}/preview", json={"grace_days": 90, "flat_fee": "15"}))["applied"] == 0
+    rule = {"auto_late_fees_enabled": True, "grace_days": 0, "flat_fee": "15"}
+    assert "$15.00 in total to 1 overdue bill." in asked(admin_client.put(AUTOMATIC, json=rule))["because"][0]
+    ok(admin_client.put(AUTOMATIC, json={**rule, "auto_late_fees_enabled": False}))
+    ok(admin_client.put(AUTOMATIC, json={**rule, "flat_fee": "0"}))
+    ok(admin_client.put(AUTOMATIC, json={**rule, "grace_days": 90}))
 
 
 def test_the_settings_name_the_bills_that_follow_their_own_rule(admin_client):
@@ -313,29 +306,35 @@ def test_the_settings_name_the_bills_that_follow_their_own_rule(admin_client):
 def test_the_audit_log_says_what_the_automatic_fee_became(admin_client):
     automatic(admin_client, grace_days=7)
     summary = sql("SELECT summary FROM core_audit_log WHERE action = 'billing.automation_updated' ORDER BY id DESC LIMIT 1")[0]
-    assert summary.startswith("Automatic late fees on: $15.00 or 0% after 7 day(s)")
+    assert summary.startswith("Automatic late fees on: $15.00 or 0% after 7 days")
 
 
-def test_a_preview_counts_only_open_bills_not_yet_charged(admin_client):
+def test_the_question_counts_only_open_bills_not_yet_charged(admin_client):
     waived, charged, _open = (overdue(admin_client) for _ in range(3))
     sql("UPDATE municipal_bills SET payment_status = 'waived' WHERE id = %s", waived["id"])
     sql("UPDATE municipal_bills SET late_fee_applied = TRUE WHERE id = %s", charged["id"])
-    res = ok(admin_client.post(BILLS, json={"bill_type": "citation", "flat_fee": "15", "dry_run": True}))
-    assert res["applied"] == 1
+    question = asked(admin_client.post(BILLS, json={"bill_type": "citation", "flat_fee": "15"}))
+    assert question["title"] == "Apply citation late fees now?"
+    assert "$15.00 in total to 1 overdue bill." in question["because"][0]
+    assert question["because"][1] == "Nobody will be emailed."
+    overdue(admin_client)
+    mail_settings()
+    question = asked(admin_client.post(BILLS, json={"bill_type": "citation", "flat_fee": "15", "send_emails": True}))
+    assert question["because"][1] == "2 emails will be sent."
 
 
 def test_a_fine_that_names_a_water_account_adds_nothing_to_its_balance(admin_client):
     made = make_account(admin_client)
     fine = overdue(admin_client, account_number=made["account_number"])
     before = account(made["id"])["previous_balance"]
-    ok(admin_client.post(BILLS, json={"bill_type": "citation", "flat_fee": "15"}))
+    ok(agree(admin_client, "POST", BILLS, json={"bill_type": "citation", "flat_fee": "15"}))
     assert due(fine) == "$115.00"
     assert account(made["id"])["previous_balance"] == before
 
 
 def test_a_run_that_charges_nothing_is_not_in_the_audit_log(admin_client):
     make_bill(admin_client)
-    ok(admin_client.post(BILLS, json={"bill_type": "citation", "flat_fee": "15"}))
+    ok(agree(admin_client, "POST", BILLS, json={"bill_type": "citation", "flat_fee": "15"}))
     assert sql("SELECT count(*) FROM core_audit_log WHERE action = 'bill.apply_late_fees'") == (0,)
 
 

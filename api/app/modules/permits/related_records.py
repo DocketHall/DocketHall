@@ -15,8 +15,9 @@
 
 """What hangs off a set of permits, each read in one query and grouped by permit."""
 
-from ...auth.roles import effective_permissions, has_permission
-from ...rows import Conn, Row
+from ...rows import Conn
+from .fees import listed_fee_words
+from .visit_rules import state_words, visit_state
 
 
 _ANOTHER_APPLICANTS_PERMIT = {
@@ -102,8 +103,8 @@ def links_by_permit(conn: Conn, ids: list[int], include_internal: bool, owners: 
 def listed_fees_by_use(conn: Conn, use_ids: list[int]) -> dict[int, str]:
     """The fee each catalog item shows the public."""
     # harmless: the fee is looked up by item id, so reading more items changes nothing
-    rows = conn.execute("SELECT id, fee_amount FROM permit_uses WHERE id = ANY(%s)", (use_ids,)).fetchall()
-    return {r["id"]: r["fee_amount"] for r in rows}
+    rows = conn.execute("SELECT id, fee_amount, fee_note FROM permit_uses WHERE id = ANY(%s)", (use_ids,)).fetchall()
+    return {r["id"]: listed_fee_words(r["fee_amount"], r["fee_note"]) for r in rows}
 
 
 def checklists_by_use(conn: Conn, use_ids: list[int]) -> dict[int, list[dict]]:
@@ -200,7 +201,8 @@ def inspections_by_permit(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
             "requested_window": ins["requested_window"] or "",
             "inspector": ins["inspector"],
             "result": ins["result"],
-            "awaiting_confirmation": ins["awaiting_confirmation"],
+            "state": visit_state(ins),
+            "state_words": state_words(ins),
             "notes": ins["notes"],
             "checklist": ins["checklist"] if isinstance(ins["checklist"], list) else [],
             "signature_data": ins["signature_data"] or "",
@@ -321,23 +323,3 @@ def type_settings_by_id(conn: Conn, type_ids: list[int]) -> dict[int, dict]:
             "as_built_approver_role": tm["as_built_approver_role"] or "city_engineer",
         }
     return type_meta
-
-
-def entered_for_others(conn: Conn, rows: list[Row]) -> set[int]:
-    """The permits that staff entered for somebody else, who has no account linked to the permit yet.
-
-    A permit with the staff member's own email address is their own.
-    """
-    owners = {
-        u["id"]: (u["email"] or "").strip().lower()
-        for u in conn.execute(
-            "SELECT id, email, role, permissions FROM users WHERE id = ANY(%s)",
-            ([r["applicant_user_id"] for r in rows if r["applicant_user_id"] is not None],),
-        ).fetchall()
-        if has_permission({"permissions": effective_permissions(u["role"], u["permissions"])}, "permits.manage")
-    }
-    return {
-        r["id"] for r in rows
-        if r["applicant_user_id"] in owners
-        and (r["applicant_email"].strip().lower() or None) != owners[r["applicant_user_id"]]
-    }

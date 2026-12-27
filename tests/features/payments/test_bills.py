@@ -26,10 +26,12 @@ from app.db import pool
 from app.payments import bill_access
 from app.payments import bills as bills_mod
 from app.payments.bill_fields import BillLineItemIn
-from fastapi import HTTPException
 from pydantic import ValidationError
 
-from tests.support.payments import account, days_ago, make_account, make_bill, ok, post_bill, sql
+from app.words import in_sentence
+from tests.support.days import day
+from tests.support.payments import account, make_account, make_bill, ok, post_bill, sql
+from tests.support.questions import agree
 from tests.support.rows import row
 
 
@@ -79,10 +81,9 @@ def test_my_account_shows_what_is_still_owed(anon_client, admin_client):
     partial = _create_bill(admin_client, bill_type="misc", payer_email=email)
     waived = _create_bill(admin_client, bill_type="misc", payer_email=email)
     admin_client.post(f"/api/payments/bills/{partial['id']}/record-payment", json={"payment_amount": "40"})
-    admin_client.patch(f"/api/payments/bills/{waived['id']}", json={"payment_status": "waived"})
+    agree(admin_client, "PATCH", f"/api/payments/bills/{waived['id']}", json={"payment_status": "waived"})
     summary = anon_client.get("/api/my-account/summary").json()
-    assert {b["id"]: b["balance_due"] for b in summary["bills"]} == {partial["id"]: "$60.00", waived["id"]: ""}
-    assert summary["counts"]["unpaid_items"] == 1
+    assert {b["id"]: b["balance_due"] for b in summary["bills"]} == {partial["id"]: "$60.00", waived["id"]: "$0.00"}
 
 
 def test_public_bill_lookup_redacts_statement_meta_pii_and_citation_contest_no_overwrite(admin_client, anon_client):
@@ -137,7 +138,7 @@ def test_the_money_on_a_settled_bill_cannot_be_changed(admin_client, status):
     sql("UPDATE municipal_bills SET payment_status = %s WHERE id = %s", status, bill["id"])
     for change in ({"amount_due": "1"}, {"amount_paid": "1"}, {"payment_status": "unpaid"}, {"line_items": []}, {"bill_type": "misc"}):
         res = admin_client.patch(url, json=change)
-        assert res.status_code == 409 and status.replace("_", " ") in res.json()["detail"], change
+        assert res.status_code == 409 and in_sentence("bill_status", status) in res.json()["detail"], change
     assert admin_client.delete(url).status_code == 409
     ok(admin_client.patch(url, json={"notes": "Called the customer"}))
 
@@ -146,7 +147,7 @@ def test_the_money_on_a_settled_bill_cannot_be_changed(admin_client, status):
 def test_money_on_a_bill_moved_elsewhere_cannot_be_refunded(admin_client, status, words):
     bill = make_bill(admin_client)
     sql("UPDATE municipal_bills SET payment_status = %s, amount_paid_cents = 5000 WHERE id = %s", status, bill["id"])
-    res = admin_client.post(f"/api/payments/bills/{bill['id']}/refund", json={"refund_amount": "10"})
+    res = agree(admin_client, "POST", f"/api/payments/bills/{bill['id']}/refund", json={"refund_amount": "10"})
     assert res.status_code == 409 and words in res.json()["detail"]
 
 
@@ -162,7 +163,7 @@ def test_a_bill_cannot_be_changed_to_nonsense(admin_client, change):
 
 def test_deleting_a_bill_leaves_the_others(admin_client):
     wrong, right = make_bill(admin_client), make_bill(admin_client)
-    ok(admin_client.delete(f"/api/payments/bills/{wrong['id']}"))
+    ok(agree(admin_client, "DELETE", f"/api/payments/bills/{wrong['id']}"))
     assert sql("SELECT array_agg(id) FROM municipal_bills") == ([right["id"]],)
 
 
@@ -170,7 +171,7 @@ def test_the_account_balance_follows_a_deleted_bill(admin_client):
     made = make_account(admin_client)
     bill = make_bill(admin_client, bill_type="utility", account_number=made["account_number"])
     assert account(made["id"])["previous_balance"] == 100
-    ok(admin_client.delete(f"/api/payments/bills/{bill['id']}"))
+    ok(agree(admin_client, "DELETE", f"/api/payments/bills/{bill['id']}"))
     assert account(made["id"])["previous_balance"] == 0
 
 
@@ -223,18 +224,6 @@ class BillsTests(unittest.TestCase):
         self.assertEqual(parse_fee_cents("$1,250.50 + $250.00 deposit"), 150050)
         self.assertEqual(parse_fee_cents("Free"), 0)
 
-    def test_validate_bill_amount_rejects_negative_and_composite_and_canonicalizes(self):
-        from app.payments.bills import validate_bill_amount
-
-        self.assertEqual(validate_bill_amount("$45.5", field_name="amount_due"), "$45.50")
-        self.assertEqual(validate_bill_amount("1,234.50", field_name="amount_due"), "$1234.50")
-        self.assertEqual(validate_bill_amount("0.00", field_name="flat_fee", allow_zero=True), "$0.00")
-
-        for bad in ("-50.00", "$50.00 (2 units)", "abc", "$10 + $20"):
-            with self.assertRaises(HTTPException) as ctx:
-                validate_bill_amount(bad, field_name="amount_due", allow_zero=True)
-            self.assertEqual(ctx.exception.status_code, 400)
-
     def test_bill_line_items_typed_and_rejects_extra_or_bad_amounts(self):
         from app.payments.bills import BillIn, BillPatchIn
 
@@ -277,7 +266,7 @@ class BillsTests(unittest.TestCase):
 @pytest.mark.parametrize(("change", "field", "words"), [
     ({"amount_due": ""}, "amount_due", "Enter an amount above zero, such as $65.00"),
     ({"amount_due": "0"}, "amount_due", "Enter an amount above zero, such as $65.00"),
-    ({"amount_due": "abc"}, "amount_due", "Enter a dollar amount, such as $65.00"),
+    ({"amount_due": "abc"}, "amount_due", "Enter a dollar amount, such as $1,234.50"),
     ({"due_date": "soon"}, "due_date", "Enter a valid date, such as 2026-12-31"),
     ({"due_date": "2026-02-30"}, "due_date", "Enter a valid date, such as 2026-12-31"),
 ])
@@ -300,16 +289,16 @@ def test_a_bill_that_does_not_exist_cannot_be_changed(admin_client):
 
 
 def test_a_line_of_a_bill_needs_more_than_spaces_for_its_name():
-    with pytest.raises(ValidationError, match="cannot be empty"):
+    with pytest.raises(ValidationError, match="at least 1 character"):
         BillLineItemIn(label="   ", amount="1.00")
 
 
-def test_a_line_item_may_be_free_or_have_no_amount(admin_client):
-    items = [{"label": "Water", "amount": "$100.00"}, {"label": "Meter note", "amount": ""}, {"label": "Fee waived", "amount": "0"}]
+def test_a_line_item_may_be_free(admin_client):
+    items = [{"label": "Water", "amount": "$100.00"}, {"label": "Fee waived", "amount": "0"}]
     res = admin_client.post("/api/payments/bills", json={
         "bill_type": "citation", "payer_name": "Pat Payer", "description": "Water", "amount_due": "$100.00", "line_items": items})
     assert res.status_code == 201, res.text
-    assert [line["amount"] for line in res.json()["line_items"]] == ["$100.00", "", "$0.00"]
+    assert [line["amount"] for line in res.json()["line_items"]] == ["$100.00", "$0.00"]
 
 
 def test_a_due_date_without_dashes_is_refused(admin_client):
@@ -319,19 +308,19 @@ def test_a_due_date_without_dashes_is_refused(admin_client):
 
 
 def test_a_due_date_cannot_be_moved_into_the_past(admin_client):
-    bill = make_bill(admin_client, due_date=days_ago(-5))
+    bill = make_bill(admin_client, due_date=day(5))
     url = f"/api/payments/bills/{bill['id']}"
-    refused = admin_client.patch(url, json={"due_date": days_ago(1)})
+    refused = admin_client.patch(url, json={"due_date": day(-1)})
     assert refused.status_code == 400
     assert [(e["loc"], e["msg"]) for e in refused.json()["detail"]] == [(["body", "due_date"], "The due date cannot be in the past")]
-    assert ok(admin_client.patch(url, json={"due_date": days_ago(0)}))["due_date"] == days_ago(0)
+    assert ok(admin_client.patch(url, json={"due_date": day(-0)}))["due_date"] == day(-0)
 
 
 def test_an_overdue_bill_can_be_changed_with_the_date_it_has(admin_client):
     bill = make_bill(admin_client)
-    sql("UPDATE municipal_bills SET due_date = %s WHERE id = %s", days_ago(9), bill["id"])
-    saved = ok(admin_client.patch(f"/api/payments/bills/{bill['id']}", json={"due_date": days_ago(9), "notes": "Called"}))
-    assert (saved["due_date"], saved["notes"]) == (days_ago(9), "Called")
+    sql("UPDATE municipal_bills SET due_date = %s WHERE id = %s", day(-9), bill["id"])
+    saved = ok(admin_client.patch(f"/api/payments/bills/{bill['id']}", json={"due_date": day(-9), "notes": "Called"}))
+    assert (saved["due_date"], saved["notes"]) == (day(-9), "Called")
 
 
 def test_amounts_over_a_thousand_have_a_comma(admin_client):

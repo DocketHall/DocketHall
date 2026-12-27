@@ -16,19 +16,40 @@ export const test = base.extend({
     await use(page);
     errors.assertClean('the staff pages');
   },
-  visitor: async ({ browser, baseURL }, use) => {
+  // The address of a form that the visitor sends with a mistake, for `test.use`.
+  refusedOnce: [null, { option: true }],
+  visitor: async ({ browser, baseURL, refusedOnce }, use) => {
     const context = await browser.newContext({ baseURL });
     const page = await context.newPage();
-    const errors = attachErrorListeners(page, { allowedConsolePatterns: [/status of 401 \(Unauthorized\)/] });
+    const errors = attachErrorListeners(page, { allowedConsolePatterns: [/status of 401 \(Unauthorized\)/], refusedOnce });
     await use(page);
     errors.assertClean('the public pages');
     await context.close();
   },
 });
 
-/** Sends a request as whoever is signed in on `page`, to prepare what a test starts from. */
-export async function send(page, method, path, data) {
-  const res = await page.request[method](path, { data, headers: API_CSRF_HEADERS });
+/**
+ * Sends a request as whoever is signed in on `page`, says yes to every question the server asks, as
+ * `tests/support/questions.py` does, and returns the last answer. `options` are Playwright's: `data` or `multipart`.
+ */
+export async function agree(page, method, path, options = {}) {
+  const answers = {};
+  const once = () => page.request[method](path, {
+    ...options, headers: { ...API_CSRF_HEADERS, 'X-Confirmed': encodeURIComponent(JSON.stringify(answers)) },
+  });
+  let res = await once();
+  for (let asked = 0; asked < 5 && res.status() === 409; asked += 1) {
+    const { question } = await res.json();
+    if (!question) break;
+    answers[question.key] = { seen: question.seen, reason: '' };
+    res = await once();
+  }
+  return res;
+}
+
+/** The same, to prepare what a test starts from: it must succeed. `form` is for a request with files. */
+export async function send(page, method, path, data, form) {
+  const res = await agree(page, method, path, form ? { multipart: form } : { data });
   expect(res.ok(), `${method} ${path}: ${res.status()} ${res.ok() ? '' : await res.text()}`).toBe(true);
   return res.json();
 }

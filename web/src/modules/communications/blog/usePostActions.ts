@@ -22,10 +22,9 @@ import type { useBlogData } from './useBlogData.js';
 import type { usePostFormState } from './useBlogFormState.js';
 import { api } from '../../../core/api.js';
 import { changedFields } from '../../../core/formFields.js';
-import { confirmEmailing } from '../confirmEmailing.js';
 import { scrollBehavior } from '../../../core/a11y.js';
 import { pushAppUrl } from '../../../core/useUrlTab.js';
-import { EMPTY_POST, postPayload, postToForm, startsEmailing } from './blogFields.js';
+import { EMPTY_POST, postPayload, postToForm } from './blogFields.js';
 
 interface PostActionsOptions {
   post: ReturnType<typeof usePostFormState>;
@@ -63,7 +62,6 @@ export function usePostActions({ post, data, setTab, openedItemRef, leaveItemUrl
   const handleSavePost = async (e: FormEvent) => {
     e.preventDefault();
     setPostError(null);
-    if (!postForm.title.trim()) return;
     const catId = Number(postForm.category_id);
     if (!catId) {
       setPostError({ message: 'Create or select a blog category first', detail: [{ loc: ['category_id'], msg: 'Create or select a blog category first' }] });
@@ -71,14 +69,14 @@ export function usePostActions({ post, data, setTab, openedItemRef, leaveItemUrl
     }
     setSaving(true);
     try {
-      const category = categories.find((c) => c.id === catId);
-      if (startsEmailing(postForm, category, editPostId ? editingPostObj : null) && (await confirmEmailing('blog')) === null) return;
       const payload = postPayload(postForm);
       let saved: BlogPost | undefined;
       if (editPostId) {
+        const opened = editingPostObj!; // set with editPostId
         saved = await api(`/api/blog/posts/${editPostId}`, {
           method: 'PATCH',
-          body: JSON.stringify(changedFields(payload, postPayload(postToForm(editingPostObj! /* set with editPostId */)))),
+          body: JSON.stringify(changedFields(payload, postPayload(postToForm(opened)))),
+          opened,
         });
         showToast('Blog post updated', 'ok');
       } else {

@@ -16,6 +16,8 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { publicFetch } from '../core/publicFetch.js';
+import LoadError from '../core/LoadError.jsx';
 import HelpMarkdown from '../core/HelpMarkdown.jsx';
 import { searchGuides, snippet } from '../core/helpSearch.js';
 import LiveStatus from '../core/LiveStatus.jsx';
@@ -24,7 +26,6 @@ import { focusElement, useViewFocus } from '../core/useViewFocus.js';
 import { countFound, useResultAnnouncement } from '../core/useResultAnnouncement.js';
 import HelpFeedback from '../core/HelpFeedback.jsx';
 import { useRecordMiss } from '../core/helpFeedback.js';
-import { publicRequest } from '../core/publicRequest.js';
 import { onLocationChange, pushUrl } from '../core/router.js';
 import type { HelpGuide } from '../core/componentTypes.js';
 
@@ -43,8 +44,7 @@ export default function HelpPublicTab() {
 
   const load = () => {
     setError('');
-    publicRequest('/api/docs/public')
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error('The help guides could not be loaded.'))))
+    publicFetch('/api/docs/public', { fallback: 'The help guides could not be loaded.' })
       .then(setGuides)
       .catch((e) => setError(e.message));
   };
@@ -85,9 +85,7 @@ export default function HelpPublicTab() {
 
   if (error) {
     return (
-      <div role="alert" className="error-msg">
-        {error} <button type="button" className="btn sm" onClick={load}>Try Again</button>
-      </div>
+      <LoadError message={error} onRetry={load} />
     );
   }
   if (!guides) return <LiveStatus className="muted">Loading help…</LiveStatus>;

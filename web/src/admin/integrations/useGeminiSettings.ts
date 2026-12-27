@@ -18,7 +18,6 @@
 import { useCallback, useState } from 'react';
 import type React from 'react';
 import { api } from '../../core/api.js';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useUnsavedChanges } from '../../core/unsavedChanges.js';
 import { fieldMessage } from './fieldMessage.js';
 import type { ShowToast } from '../../core/toast.jsx';
@@ -132,7 +131,6 @@ export function useGeminiSettings(showToast: ShowToast) {
   }
 
   async function removeGeminiKeys() {
-    if (!(await confirmAction('Remove the stored AI API keys? The model, spend cap and external websites are kept.'))) return;
     setGeminiBusy(true);
     setGeminiMsg({ text: '', isError: false });
     setGeminiError(null);

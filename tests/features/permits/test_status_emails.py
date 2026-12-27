@@ -18,11 +18,14 @@
 
 import pytest
 
+from app.dates import in_words
 from app.modules.permits.inspections import _result_text
 from app.modules.permits.schema import INSPECTION_RESULTS, STORED_PERMIT_STATUSES
 from app.modules.permits.status_emails import status_news
+from tests.support.days import day
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import attach, catch_mail, permit_with_status
+from tests.support.questions import agree
 
 
 @pytest.mark.parametrize("status", STORED_PERMIT_STATUSES)
@@ -61,10 +64,12 @@ def test_approval_without_a_fee_says_the_permit_is_still_to_come(admin_client, a
 
 @pytest.mark.parametrize(("visit", "said"), [
     ({"result": "passed", "scheduled_date": "2026-01-05"}, " passed on 5 Jan 2026."),
-    ({"result": "scheduled", "scheduled_date": "2099-03-05"}, " is scheduled for 5 Mar 2099."),
+    ({"result": "scheduled"}, " is scheduled for {day}."),
     ({"result": "passed"}, " passed."),
 ])
 def test_an_inspection_staff_add_is_told_in_a_sentence(admin_client, applicant_client, monkeypatch, visit, said):
+    if "{day}" in said:
+        visit, said = {**visit, "scheduled_date": day()}, said.format(day=in_words(day()))
     permit = permit_with_status(admin_client, applicant_client, "issued")
     sql("UPDATE permits SET applicant_email = 'alex@example.com', applicant_email_set_by = 'admin' WHERE id = %s", permit["id"])
     mail = catch_mail(monkeypatch)
@@ -83,7 +88,7 @@ def test_an_as_built_decision_says_what_to_do(admin_client, applicant_client, mo
     sql("UPDATE permits SET as_built_status = 'under_review', applicant_email = 'alex@example.com', applicant_email_set_by = 'admin' WHERE id = %s", permit["id"])
     ok(attach(admin_client, permit, "As-Built"), 201)
     mail = catch_mail(monkeypatch)
-    ok(admin_client.post(f"/api/permits/{permit['id']}/as-built/review", json={"action": action, "notes": notes}))
+    ok(agree(admin_client, "POST", f"/api/permits/{permit['id']}/as-built/review", json={"action": action, "notes": notes}))
     (body,) = [body for to, _, body in mail if to == ["alex@example.com"]]
     assert said in body and "status is now" not in body and ("Notes from the city" in body) == bool(notes)
 
@@ -104,7 +109,7 @@ def test_a_step_that_does_not_apply_is_named_in_words(admin_client, applicant_cl
 def test_a_fee_always_says_how_to_pay_it(ways, said):
     from app.modules.permits.notices import payment_request_text, received_text
 
-    permit = {"fee_amount": "$5.00", "missing_documents": ["Plans"]}
+    permit = {"fee_summary": {"balance_due_cents": 500}, "missing_documents": ["Plans"]}
     text = received_text(permit, {"payable": True, **ways})
     assert f"Fee Amount: $5.00\n{said}" in text and "Add them on the permit's Documents tab." in text
     assert "Fee Amount" not in received_text(permit, {"payable": False})

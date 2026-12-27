@@ -96,6 +96,7 @@ function useRecordState() {
   const [draftDocs, setDraftDocs] = useState<DraftDoc[]>([]); // { category, name } of files already uploaded to the draft
   const [submitting, setSubmitting] = useState(false);
   const [draftId, setDraftId] = useState<number | null>(null);
+  const [openedPermit, setOpenedPermit] = useState<PermitDetail | null>(null); // the draft as this page last read it
   const [draftNumber, setDraftNumber] = useState('');
   const [correcting, setCorrecting] = useState(false); // the city asked for changes to this application
   const [correctingName, setCorrectingName] = useState('');
@@ -104,12 +105,12 @@ function useRecordState() {
   const [err, setErr] = useState<unknown>(null);
   const [checking, setChecking] = useState(false); // the answers are shown before they are sent
   const [setters] = useState(() => ({
-    setSavedPrerequisite, setLinkCandidates, setQueuedDocs, setDraftDocs, setSubmitting, setDraftId,
+    setSavedPrerequisite, setLinkCandidates, setQueuedDocs, setDraftDocs, setSubmitting, setDraftId, setOpenedPermit,
     setDraftNumber, setCorrecting, setCorrectingName, setCorrectingNote, setSubmittedPermit, setErr, setChecking,
   }));
   return {
     values: {
-      savedPrerequisite, linkCandidates, queuedDocs, draftDocs, submitting, draftId, draftNumber, correcting,
+      savedPrerequisite, linkCandidates, queuedDocs, draftDocs, submitting, draftId, openedPermit, draftNumber, correcting,
       correctingName, correctingNote, submittedPermit, err, checking,
     },
     setters,

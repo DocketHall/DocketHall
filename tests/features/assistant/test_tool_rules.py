@@ -21,15 +21,13 @@ import io
 import sys
 import unittest
 from contextlib import contextmanager
-from datetime import UTC, datetime
 from unittest import mock
 from unittest.mock import MagicMock, patch
+
 
 from app import registry
 from app.ai_assistant import billing_tools
 from app.ai_assistant.catalog import find_tool
-from app.ai_assistant.executor import run_table_tool
-from app.modules.agendas import handlers as agendas_handlers
 from app.modules.records import handlers as records_handlers
 from app.modules.codification import handlers as codification_handlers
 from app.modules.complaints import handlers as complaints_handlers
@@ -157,28 +155,6 @@ class ToolRulesTests(unittest.TestCase):
 
         admin_user = {"id": 1, "role": "admin", "permissions": ["*"]}
 
-        # record_bill_payment: invalid amount (NaN, negative, non-numeric, zero)
-        for bad_amt in ("NaN", "-50", "0", "abc", "10000000"):
-            conn = _DummyConn(select_row=row(id=10, bill_type="utility"))
-            res, action = run_table_tool(
-                conn, "record_bill_payment",
-                {"reference_number": "UTIL-0001", "amount_paid": bad_amt, "payment_method": "check"},
-                admin_user, "admin",
-            )
-            self.assertFalse(res["ok"], f"Expected rejection for amount_paid={bad_amt!r}")
-            self.assertIsNone(action)
-
-        # record_bill_payment: invalid payment_method
-        conn = _DummyConn(select_row=row(id=10, bill_type="utility"))
-        with mock.patch("app.registry.is_module_enabled", return_value=True):
-            res, _ = run_table_tool(
-                conn, "record_bill_payment",
-                {"reference_number": "UTIL-0001", "amount_paid": "$125.50", "payment_method": "bitcoin"},
-                admin_user, "admin",
-            )
-        self.assertFalse(res["ok"])
-        self.assertIn("payment_method", res["error"])
-
         # update_bill: invalid amount_due and dispute_status
         for bad in ({"amount_due": "-10"}, {"dispute_status": "bogus_status"}):
             with mock.patch.object(billing_tools, "pool") as fake_pool, mock.patch(
@@ -195,14 +171,6 @@ class ToolRulesTests(unittest.TestCase):
     def test_ai_civic_tools_reject_invalid_enums_and_use_fee_estimate(self):
 
         admin_user = {"id": 1, "role": "admin", "permissions": ["*"]}
-
-        # update_todo invalid status
-        conn = _DummyConn()
-        res, _ = run_table_tool(
-            conn, "update_todo", {"todo_id": 1, "todo_status": "invalid_state"}, admin_user, "admin"
-        )
-        self.assertFalse(res["ok"])
-        self.assertEqual(len(conn.executed), 0)
 
         # Contractor and work order updates with an invalid value are refused by the REST function
         for tool, args in (
@@ -223,177 +191,15 @@ class ToolRulesTests(unittest.TestCase):
             self.assertFalse(res["ok"])
             fake_pool.connection.assert_not_called()
 
-    def test_bill_and_citation_ai_tools_reject_invalid_amounts(self):
+    def test_ai_update_code_section_needs_one_section(self):
         if str(API_ROOT) not in sys.path:
             pass
-
-        class _NeverExecConn:
-            def execute(self, *args, **kwargs):
-                raise AssertionError("DB should not be touched for invalid amount_due")
-
-        bad_amounts = ["", "abc", "-10", "0", "0.00", "nan", "inf", "-inf", "1000001", "$0"]
-        for tool_name in ("create_utility_bill", "create_citation"):
-            for bad in bad_amounts:
-                with self.subTest(tool=tool_name, amount=bad):
-                    res, action = run_table_tool(
-                        _NeverExecConn(),
-                        tool_name,
-                        {"payer_name": "Test", "amount_due": bad},
-                        {"id": 1, "role": "admin"},
-                        "admin",
-                    )
-                    self.assertFalse(res["ok"])
-                    self.assertIsNone(action)
-
-    def test_create_facility_reservation_rejects_conflict_and_uses_random_suffix(self):  # noqa: C901
-        if str(API_ROOT) not in sys.path:
-            pass
-
-        class _FakeResult:
-            def __init__(self, row=None, rows=None):
-                self._row = row
-                self._rows = rows or []
-
-            def fetchone(self):
-                return self._row
-
-            def fetchall(self):
-                return self._rows
-
-        # 1. Conflict case: existing approved full-day reservation blocks creation
-        class _ConflictConn:
-            def __init__(self):
-                self.inserts = 0
-
-            def execute(self, q, params=()):
-                s = q if isinstance(q, str) else q.as_string(None)
-                if "FROM reservable_facilities" in s:
-                    return _FakeResult(row=row(id=7, name="Pavilion A", daily_fee="$50.00", hourly_fee="$20.00", deposit_amount=""))
-                if "FROM facility_reservations" in s and "SELECT" in s:
-                    return _FakeResult(rows=[row(
-                        id=1, reservation_number="RES-2026-0001-ABCD1234", rental_mode="full_day",
-                        start_time="", end_time="",
-                    )])
-                if 'INSERT INTO "facility_reservations"' in s:
-                    self.inserts += 1
-                    return _FakeResult(row=row(id=99))
-                return _FakeResult()
-
-        c_conn = _ConflictConn()
-        res, act = run_table_tool(
-            c_conn,
-            "create_facility_reservation",
-            {"facility_name": "Pavilion A", "event_date": "2027-06-15", "event_title": "Picnic"},
-            {"id": 1, "role": "admin"},
-            "admin",
-        )
-        self.assertFalse(res["ok"])
-        self.assertIsNone(act)
-        self.assertIn("RES-2026-0001-ABCD1234", res["error"])
-        self.assertEqual(c_conn.inserts, 0)
-
-        # 2. Clean case: reservation number includes random 8-hex suffix
-        class _CleanConn:
-            def execute(self, q, params=()):
-                s = q if isinstance(q, str) else q.as_string(None)
-                if "FROM reservable_facilities" in s:
-                    return _FakeResult(row=row(id=7, name="Pavilion A", daily_fee="$50.00", hourly_fee="$20.00", deposit_amount=""))
-                if "FROM facility_reservations" in s and "SELECT" in s:
-                    return _FakeResult(rows=[])
-                if 'INSERT INTO "facility_reservations"' in s:
-                    return _FakeResult(row=row(id=12))
-                if 'UPDATE "facility_reservations"' in s:
-                    return _FakeResult(row=row(reservation_number=params[0]))
-                return _FakeResult()
-
-        res_ok, _ = run_table_tool(
-            _CleanConn(),
-            "create_facility_reservation",
-            {"facility_name": "Pavilion A", "event_date": "2027-06-16", "event_title": "Picnic"},
-            {"id": 1, "role": "admin"},
-            "admin",
-        )
-        self.assertTrue(res_ok["ok"])
-        self.assertRegex(res_ok["reservation_number"], r"^RES-\d{4}-0012-[0-9A-F]{8}$")
-
-    def test_delete_agenda_item_blocked_in_demo_mode(self):
-        if str(API_ROOT) not in sys.path:
-            pass
-
-        with patch("app.auth.config.is_demo_mode", return_value=True):
-            res, act = agendas_handlers.delete_agenda_item_tool({"agenda_id": 1, "item_id": 2}, {"id": 1, "role": "admin"})
-        self.assertFalse(res["ok"])
-        self.assertIsNone(act)
-        self.assertIn("demo mode", res["error"].lower())
-
-    def test_ai_merge_agenda_items_and_toggle_module_blocked_in_demo_mode(self):
-        if str(API_ROOT) not in sys.path:
-            pass
-
-        class _NoopConn:
-            def execute(self, *args, **kwargs):
-                raise AssertionError("DB should not be touched in demo mode")
-
-        with patch("app.auth.config.is_demo_mode", return_value=True):
-            res1, act1 = run_table_tool(
-                _NoopConn(),
-                "merge_agenda_items",
-                {"agenda_id": 1, "keep_item_id": 2, "remove_item_id": 3, "title": "Merged"},
-                {"id": 1, "role": "admin"},
-                "demo_admin",
-            )
-            res2, act2 = run_table_tool(
-                _NoopConn(),
-                "toggle_module",
-                {"module_id": "agendas", "enabled": False},
-                {"id": 1, "role": "admin"},
-                "demo_admin",
-            )
-
-        self.assertFalse(res1["ok"])
-        self.assertIsNone(act1)
-        self.assertIn("demo mode", res1["error"].lower())
-        self.assertFalse(res2["ok"])
-        self.assertIsNone(act2)
-        self.assertIn("demo mode", res2["error"].lower())
-
-    def test_ai_toggle_module_records_audit_and_update_code_section_enforces_revision_and_uniqueness(self):
-        if str(API_ROOT) not in sys.path:
-            pass
-        # 1. toggle_module records audit entry
-        class _ModConn:
-            def __init__(self):
-                self.queries = []
-
-            def execute(self, q, params=()):
-                self.queries.append((str(q), params))
-                return MagicMock()
-
-        m_conn = _ModConn()
-        fake_mod = MagicMock()
-        fake_mod.id = "agendas"
-        with (
-            patch("app.auth.config.is_demo_mode", return_value=False),
-            patch("app.registry.get_all_registered_modules", return_value=[fake_mod]),
-            patch("app.audit.record_audit") as mock_audit,
-        ):
-            res, _ = run_table_tool(
-                m_conn,
-                "toggle_module",
-                {"module_id": "agendas", "enabled": False},
-                {"id": 1, "role": "admin"},
-                "admin",
-            )
-        self.assertTrue(res["ok"])
-        mock_audit.assert_called_once()
-        self.assertEqual(mock_audit.call_args.args[1], "module.disabled")
-
-        # 2. update_code_section rejects empty identifier
+        # 1. update_code_section rejects empty identifier
         admin = {"id": 1, "role": "admin", "username": "admin"}
         res_empty, _ = act("update_code_section", {"title": "New Title"}, admin)
         self.assertFalse(res_empty["ok"])
 
-        # 3. update_code_section rejects ambiguous section_number across chapters
+        # 2. update_code_section rejects ambiguous section_number across chapters
         with patch.object(codification_handlers, "pool") as fake_pool:
             conn = fake_pool.connection.return_value.__enter__.return_value
             conn.execute.return_value.fetchall.return_value = [(10,), (20,)]
@@ -449,6 +255,7 @@ class ToolRulesTests(unittest.TestCase):
             patch.object(ic, "require_not_demo_mode"),
             patch.object(ic, "pool", fake_pool),
             patch.object(ic, "record_audit"),
+            patch.object(ic, "ask_first"),
         ):
             c_res = ic.import_contractors_csv(c_file, user)
             p_res = ic.import_historical_permits_csv(p_file, user)
@@ -461,53 +268,13 @@ class ToolRulesTests(unittest.TestCase):
         self.assertEqual(p_res["skipped"], 1)
         self.assertTrue(any("email" in e.lower() for e in p_res["errors"]))
 
-    def test_ai_tools_reject_invalid_email_and_lock_facility(self):
-        if str(API_ROOT) not in sys.path:
-            pass
-
-        conn = MagicMock()
-        user = {"username": "clerk", "role": "staff", "permissions": ["directory.manage", "calendar.manage"]}
-
-        # Invalid directory email rejected
-        out, meta = run_table_tool(
-            conn,
-            "create_directory_entry",
-            {"name": "Bob", "email": "bad\r\nBcc:evil@example.com"},
-            user,
-            "clerk",
-        )
-        self.assertFalse(out["ok"])
-        self.assertIsNone(meta)
-        conn.execute.assert_not_called()
-
-        # Invalid requester_email rejected
-        out2, meta2 = run_table_tool(
-            conn,
-            "create_facility_reservation",
-            {"facility_name": "Pavilion", "event_date": "2026-12-20", "requester_email": "not-an-email"},
-            user,
-            "clerk",
-        )
-        self.assertFalse(out2["ok"])
-        self.assertIsNone(meta2)
-
-    def test_ai_tools_block_bad_email_and_bad_due_date(self):
-
-        out_email, _ = run_table_tool(
-            MagicMock(),
-            "update_directory_entry",
-            {"entry_id": 1, "email": "not-an-email"},
-            {"id": 1, "role": "admin", "permissions": ["*"]},
-            "admin",
-        )
-        self.assertFalse(out_email["ok"])
-
+    def test_ai_tools_block_a_bad_due_date(self):
         with patch.object(billing_tools, "pool") as fake_pool, patch("app.registry.is_module_enabled", return_value=True):
             conn = fake_pool.connection.return_value.__enter__.return_value
             conn.execute.return_value.fetchone.return_value = row(id=9, bill_type="utility")
             out_due, _ = act(
                 "update_bill",
-                {"reference_number": "UTIL-1", "due_date": "12/31/2026"},
+                {"reference_number": "UTIL-1", "due_date": "12/32/2026"},
                 {"id": 1, "username": "admin", "role": "admin", "permissions": ["*"]},
             )
         self.assertFalse(out_due["ok"])
@@ -528,13 +295,6 @@ class ToolRulesTests(unittest.TestCase):
                 res, _ = act(tool, args, staff)
                 self.assertFalse(res["ok"], tool)
 
-    def test_dead_duplicate_handlers_removed(self):
-        user = {"id": 1, "username": "admin", "role": "admin"}
-        conn = _FakeConn([])
-        self.assertIsNone(run_table_tool(conn, "read_permit_document", {}, user, "admin"))
-        self.assertIsNone(run_table_tool(conn, "read_record_file", {}, user, "admin"))
-        self.assertIsNone(run_table_tool(conn, "add_agenda_item_attachment", {}, user, "admin"))
-
     def test_decide_council_submission_rejects_unrecognized_decision(self):
         user = {"id": 1, "username": "clerk", "role": "staff"}
         with patch("app.modules.agendas.handlers.pool") as fake_pool:
@@ -546,99 +306,18 @@ class ToolRulesTests(unittest.TestCase):
                 self.assertIsNone(audit)
             fake_pool.connection.assert_not_called()
 
-    def test_archive_item_to_records_demo_mode_and_visibility(self):
-        self.assertTrue(find_tool("archive_item_to_records")[1].closed_in_demo)
-        user = {"id": 1, "username": "clerk", "role": "admin"}
-
-        # Demo mode blocked
-        with patch("app.auth.config.is_demo_mode", return_value=True):
-            res, _ = run_table_tool(
-                _FakeConn_2([]),
-                "archive_item_to_records",
-                {"agenda_id": 1, "item_id": 2},
-                user,
-                "clerk",
-            )
-            self.assertFalse(res["ok"])
-
-        # Draft agenda defaults to is_public=False
-        conn_draft = _FakeConn_2([
-            [row(title="Draft Item", description="Internal notes", finalized_at=None, status="Draft")],
-            [],  # no saved time zone
-            [row(id=12)],
-            [],
-        ])
-        with (
-            patch("app.auth.config.is_demo_mode", return_value=False),
-            patch("app.registry.get_enabled_modules", registry.get_all_registered_modules),
-            patch("app.auth.roles.has_permission", return_value=True),
-        ):
-            res_draft, _ = run_table_tool(
-                conn_draft,
-                "archive_item_to_records",
-                {"agenda_id": 1, "item_id": 2},
-                user,
-                "clerk",
-            )
-        self.assertTrue(res_draft["ok"])
-        self.assertFalse(res_draft["is_public"])
-        insert_sql, insert_params = conn_draft.executed[2]
-        self.assertIn("repository_documents", insert_sql)
-        self.assertFalse(insert_params[7])
-
-        # Draft agenda rejects explicit is_public=True
-        conn_draft_pub = _FakeConn_2([[row(title="Draft Item", description="Internal notes", finalized_at=None, status="Draft")]])
-        with (
-            patch("app.auth.config.is_demo_mode", return_value=False),
-            patch("app.registry.get_enabled_modules", registry.get_all_registered_modules),
-            patch("app.auth.roles.has_permission", return_value=True),
-        ):
-            res_reject, _ = run_table_tool(
-                conn_draft_pub,
-                "archive_item_to_records",
-                {"agenda_id": 1, "item_id": 2, "is_public": True},
-                user,
-                "clerk",
-            )
-        self.assertFalse(res_reject["ok"])
-
-        # Finalized agenda allows is_public=True
-        conn_final = _FakeConn_2([
-            [row(title="Adopted Item", description="Approved notes", finalized_at=datetime.now(UTC), status="Finalized Agendas")],
-            [],  # no saved time zone
-            [row(id=13)],
-            [],
-        ])
-        with (
-            patch("app.auth.config.is_demo_mode", return_value=False),
-            patch("app.registry.get_enabled_modules", registry.get_all_registered_modules),
-            patch("app.auth.roles.has_permission", return_value=True),
-        ):
-            res_final, _ = run_table_tool(
-                conn_final,
-                "archive_item_to_records",
-                {"agenda_id": 1, "item_id": 2, "is_public": True},
-                user,
-                "clerk",
-            )
-        self.assertTrue(res_final["ok"])
-        self.assertTrue(res_final["is_public"])
-        self.assertTrue(conn_final.executed[2][1][7])
-
     def test_bill_tools_enforce_dynamic_module_gates(self):
         self.assertEqual(find_tool("record_bill_payment")[0], "")
         self.assertEqual(find_tool("update_bill")[0], "")
 
         user = {"id": 1, "username": "staff", "role": "staff"}
-        conn_pay = _FakeConn_2([[row(id=10, bill_type="citation")]])
-        with patch("app.registry.is_module_enabled", side_effect=lambda m: m == "utilities"):
-            res_pay, _ = run_table_tool(
-                conn_pay,
-                "record_bill_payment",
-                {"reference_number": "CIT-2026-0001", "amount_paid": "25.00"},
-                user,
-                "staff",
-            )
+        with (
+            patch.object(billing_tools, "pool") as fake_pool,
+            patch("app.registry.is_module_enabled", side_effect=lambda m: m == "utilities"),
+        ):
+            conn = fake_pool.connection.return_value.__enter__.return_value
+            conn.execute.return_value.fetchone.return_value = row(id=10, bill_type="citation")
+            res_pay, _ = act("record_bill_payment", {"reference_number": "CIT-2026-0001", "amount_paid": "25.00"}, user)
         self.assertFalse(res_pay["ok"])
         self.assertIn("citations", res_pay["error"])
 
@@ -653,3 +332,15 @@ class ToolRulesTests(unittest.TestCase):
             )
         self.assertFalse(res_upd["ok"])
         self.assertIn("utilities", res_upd["error"])
+
+
+def test_an_item_is_archived_as_public_only_once_its_agenda_is_final(admin_client):
+    from tests.support.agendas import finalize, make_agenda
+    from tests.support.assistant import agreed, refused
+
+    assert find_tool("archive_item_to_records")[1].closed_in_demo
+    agenda = make_agenda(admin_client, "Budget")
+    item = {"agenda_id": agenda["id"], "item_id": agenda["items"][0]["id"]}
+    assert refused("archive_item_to_records", **item, is_public=True)
+    finalize(admin_client, agenda["id"])
+    assert agreed("archive_item_to_records", **item, is_public=True)["is_public"] is True

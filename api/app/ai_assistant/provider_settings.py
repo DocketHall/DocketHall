@@ -17,8 +17,10 @@
 
 from fastapi import HTTPException
 
+from ..money import format_dollars
 from ..audit import record_audit
 from ..external_search import normalize_external_urls
+from ..saved_secrets import ask_to_replace_secrets
 from . import queries
 from .models import AiConfigIn
 from .providers import (
@@ -43,7 +45,7 @@ def _try_key(key: str, model: str) -> None:
 
 
 def _check_keys(gemini_key: str, meta_key: str, model: str, *, new_gemini: bool, new_meta: bool) -> None:
-    """Verify whichever key(s) were supplied or selected as active."""
+    """Verify whichever keys were supplied or selected as active."""
     muse = is_muse_model(model)
     if muse or new_meta:
         _require_key(meta_key, "Meta AI API key is required")
@@ -77,6 +79,11 @@ def save_config(body: AiConfigIn, username: str) -> dict:
     websites = _websites(body.external_search_urls)
     _check_keys(gemini_key, meta_key, model, new_gemini=bool(new_gemini), new_meta=bool(new_meta))
 
+    # A key set on the server is not lost when one is saved here.
+    ask_to_replace_secrets(
+        (queries.GEMINI_KEY, g_key if g_src == "integrations" else "", gemini_key),
+        (queries.META_KEY, m_key if m_src == "integrations" else "", meta_key),
+    )
     gemini_source = "integrations" if new_gemini else g_src
     meta_source = "integrations" if new_meta else m_src
     queries.save_settings(
@@ -85,7 +92,7 @@ def save_config(body: AiConfigIn, username: str) -> dict:
         {"model": model, "daily_spend_limit_usd": limit, "external_search_urls": websites},
         username,
     )
-    record_audit(username, "ai.configure", "ai_config", model, f"Configured AI Assistant ({model}, cap=${limit:.2f}/day, {len(websites)} external sites)")
+    record_audit(username, "ai.configure", "ai_config", model, f"Configured AI Assistant ({model}, cap={format_dollars(limit)}/day, {len(websites)} external sites)")
     return {
         "configured": True,
         "gemini_configured": bool(gemini_key),

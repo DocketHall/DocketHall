@@ -20,6 +20,7 @@ import React from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import type { CodeChapter } from '../types.js';
 import type { ImportSettings } from './useImportOptions.js';
+import { isAdministrator } from '../../../core/roles.js';
 
 /** The options shared by the import methods. */
 interface ImportOptionsProps {
@@ -41,8 +42,8 @@ export default function ImportOptions({ me, chapters, studioTab, options }: Impo
     setImportEnableOcr,
     importPublishImmediately,
     setImportPublishImmediately,
-    overrideReason,
-    setOverrideReason,
+    failingPdfsReason,
+    setFailingPdfsReason,
   } = options;
   return (
     <>
@@ -88,14 +89,14 @@ export default function ImportOptions({ me, chapters, studioTab, options }: Impo
       </p>
     )}
 
-    {studioTab === 'upload' && me?.role === 'admin' && (
+    {studioTab === 'upload' && isAdministrator(me) && (
       <div className="field gap-below">
-        <label htmlFor="codification-override-reason">Reason for attaching PDFs that fail the accessibility policy (optional, kept in the audit log)</label>
+        <label htmlFor="codification-failing-pdfs-reason">Reason for attaching PDFs that fail the accessibility policy (optional, at least 8 characters, kept in the audit log)</label>
         <input
-          id="codification-override-reason"
+          id="codification-failing-pdfs-reason"
           maxLength={500}
-          value={overrideReason}
-          onChange={(e) => setOverrideReason(e.target.value)}
+          value={failingPdfsReason}
+          onChange={(e) => setFailingPdfsReason(e.target.value)}
           placeholder="Leave blank to import the text without attaching those PDFs"
         />
       </div>

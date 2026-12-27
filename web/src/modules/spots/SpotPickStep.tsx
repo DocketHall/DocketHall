@@ -26,6 +26,8 @@ import { isResident } from '../../core/savedAddresses.js';
 import type { Dispatch, FormEvent, Ref, SetStateAction } from 'react';
 import type { SavedAddress } from '../../core/savedAddresses.js';
 import type { PickedSpot, PublicSpot, PublicSpotMap, PublicSpotPeriod, SpotBuyer } from './types.js';
+import { CONTACT_NEEDED, EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
+import { useUploadKind } from '../../core/uploadKinds.js';
 
 /** Who the spots are held for. */
 function HoldForm({ period, buyer, setBuyer, error, busy, onSubmit }: {
@@ -43,11 +45,11 @@ function HoldForm({ period, buyer, setBuyer, error, busy, onSubmit }: {
         <input name="name" maxLength={200} autoComplete="name" value={buyer.name} onChange={(e) => setBuyer({ ...buyer, name: e.target.value })} />
       </Field>
       <div className="field-row">
-        <Field label="Email" required={emailNeeded} hint={emailNeeded ? 'If you pay later, we email you a link that keeps your spots.' : 'Give an email address or a phone number, so that we can reach you.'}>
-          <input name="email" type="email" maxLength={320} autoComplete="email" value={buyer.email} onChange={(e) => setBuyer({ ...buyer, email: e.target.value })} />
+        <Field label="Email" required={emailNeeded} hint={emailNeeded ? 'If you pay later, we email you a link that keeps your spots.' : `${CONTACT_NEEDED}.`}>
+          <input name="email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={buyer.email} onChange={(e) => setBuyer({ ...buyer, email: e.target.value })} />
         </Field>
         <Field label="Phone" hint={emailNeeded ? undefined : 'With only a phone number, we cannot email you a confirmation.'}>
-          <input name="phone" type="tel" maxLength={128} autoComplete="tel" value={buyer.phone} onChange={(e) => setBuyer({ ...buyer, phone: e.target.value })} />
+          <input name="phone" type="tel" maxLength={PHONE_LENGTH} autoComplete="tel" value={buyer.phone} onChange={(e) => setBuyer({ ...buyer, phone: e.target.value })} />
         </Field>
       </div>
       <FormError error={error} />
@@ -95,14 +97,15 @@ export default function SpotPickStep({
     });
   }
 
+  const file = useUploadKind('spot_application');
   return (
     <>
       <h3 ref={headingRef}>Choose your spots</h3>
       {period.residents_only && <ResidentsOnlyNote me={me} limit={period.household_limit} />}
       {period.attachment_required && (
         <p>
-          <strong>Have this ready before you hold a spot:</strong> {period.attachment_label || 'a required document'} (PDF or photo,
-          8 MB or smaller). You add it while the spot is held, and cannot finish without it.
+          <strong>Have this ready before you hold a spot:</strong> {period.attachment_label || 'a required document'}{' '}
+          ({file ? `${file.types}, ${file.size}` : 'a file'}). You add it while the spot is held, and cannot finish without it.
         </p>
       )}
       <SpotPicker

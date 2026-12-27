@@ -16,19 +16,21 @@
  */
 
 import FormError from '../../../core/FormError.jsx';
+import Field from '../../../core/Field.jsx';
+import BusyButton from '../../../core/BusyButton.jsx';
 import { PERMIT_FIELD_OPTIONS } from './constants.js';
 import type { PermitCategory } from './usePermitCategory.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 export default function CategoryEditForm({ vm }: { vm: PermitCategory }) {
-  const { saveCat, categoryError, catName, setCatName, catKind, setCatKind, catExp, setCatExp, catDesc, setCatDesc, catPricingMode, setCatPricingMode, catBaseFee, setCatBaseFee, catSurcharge, setCatSurcharge, catAutoIssue, setCatAutoIssue, catRequiresAsBuilt, setCatRequiresAsBuilt, catAsBuiltRole, setCatAsBuiltRole, catAsBuiltReqText, setCatAsBuiltReqText, permitType, catReqFields, setCatReqFields, setEditingCat } = vm;
+  const { savingCat, saveCat, categoryError, catName, setCatName, catKind, setCatKind, catExp, setCatExp, catDesc, setCatDesc, catPricingMode, setCatPricingMode, catBaseFee, setCatBaseFee, catSurcharge, setCatSurcharge, catAutoIssue, setCatAutoIssue, catRequiresAsBuilt, setCatRequiresAsBuilt, catAsBuiltRole, setCatAsBuiltRole, catAsBuiltReqText, setCatAsBuiltReqText, permitType, catReqFields, setCatReqFields, setEditingCat } = vm;
   return (
     <form onSubmit={saveCat} className="stack">
       <FormError error={categoryError} />
       <div className="row">
-        <div className="field field-wide">
-          <label htmlFor="permitcatalogadminpage-category-name">Category Name (required)</label>
-          <input id="permitcatalogadminpage-category-name" name="name" value={catName} onChange={(e) => setCatName(e.target.value)} required />
-        </div>
+        <Field label="Category Name" className="field-wide" required>
+          <input id="permitcatalogadminpage-category-name" name="name" value={catName} onChange={(e) => setCatName(e.target.value)} />
+        </Field>
         <div className="field field-grow">
           <label htmlFor="permitcatalogadminpage-form-style">Form Style</label>
           <select id="permitcatalogadminpage-form-style" name="kind" value={catKind} onChange={(e) => setCatKind(e.target.value)}>
@@ -61,11 +63,11 @@ export default function CategoryEditForm({ vm }: { vm: PermitCategory }) {
         </div>
         <div className="field field-short">
           <label htmlFor="permitcatalogadminpage-base-fee">Base Fee ($)</label>
-          <input id="permitcatalogadminpage-base-fee" type="number" step="0.01" min="0" placeholder="150.00" name="base_fee_cents" value={catBaseFee} onChange={(e) => setCatBaseFee(e.target.value)} />
+          <input id="permitcatalogadminpage-base-fee" inputMode="decimal" placeholder="150.00" name="base_fee_cents" value={catBaseFee} onChange={(e) => setCatBaseFee(e.target.value)} />
         </div>
         <div className="field field-short">
           <label htmlFor="permitcatalogadminpage-state-surcharge">State Surcharge ($)</label>
-          <input id="permitcatalogadminpage-state-surcharge" type="number" step="0.01" min="0" placeholder="1.00" name="state_surcharge_cents" value={catSurcharge} onChange={(e) => setCatSurcharge(e.target.value)} />
+          <input id="permitcatalogadminpage-state-surcharge" inputMode="decimal" placeholder="1.00" name="state_surcharge_cents" value={catSurcharge} onChange={(e) => setCatSurcharge(e.target.value)} />
         </div>
         <label className="check-label">
           <input type="checkbox" checked={catAutoIssue} onChange={(e) => setCatAutoIssue(e.target.checked)} />
@@ -82,10 +84,7 @@ export default function CategoryEditForm({ vm }: { vm: PermitCategory }) {
             <div className="field field-grow">
               <label htmlFor="permitcatalogadminpage-approver-role">Approver Role</label>
               <select id="permitcatalogadminpage-approver-role" value={catAsBuiltRole} onChange={(e) => setCatAsBuiltRole(e.target.value)}>
-                <option value="city_engineer">City Engineer</option>
-                <option value="building_inspector">Building Inspector</option>
-                <option value="zoning_admin">Zoning Admin</option>
-                <option value="clerk">Clerk</option>
+                <WordOptions kind="as_built_approver" />
               </select>
             </div>
           )}
@@ -120,7 +119,7 @@ export default function CategoryEditForm({ vm }: { vm: PermitCategory }) {
         </div>
       </div>
       <div className="actions">
-        <button type="submit" className="btn sm primary">Save Category Settings</button>
+        <BusyButton type="submit" className="btn sm primary" busy={savingCat}>{savingCat ? 'Saving…' : 'Save Category Settings'}</BusyButton>
         <button type="button" className="btn sm" onClick={() => setEditingCat(false)}>Cancel</button>
       </div>
     </form>

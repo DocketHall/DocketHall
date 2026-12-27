@@ -57,7 +57,7 @@ def test_a_report_is_kept_with_the_permit(admin_client, permit, monkeypatch):
     assert listed["up_to_date"] == {"completeness": True, "code_check": False}
     audited = sql("SELECT target_type, target_id, summary FROM core_audit_log WHERE action = 'ai.permit_evaluate'")
     number = permit["permit_number"]
-    assert [tuple(entry) for entry in audited] == [("permit", number, f"{number} (completeness)")]
+    assert [tuple(entry) for entry in audited] == [("permits", number, f"{number} (completeness)")]
 
 
 def test_a_permit_is_checked_again_only_after_it_changed(admin_client, permit, monkeypatch):

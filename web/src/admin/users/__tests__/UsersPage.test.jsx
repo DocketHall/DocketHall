@@ -76,7 +76,7 @@ describe('UsersPage', () => {
     render(<UsersPage me={me} permissionsCatalog={[]} />);
     expect(await screen.findByText(/Server unavailable/)).toBeInTheDocument();
     serve({ '/api/users': people });
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(await screen.findByRole('button', { name: 'Actions for clerk' })).toBeInTheDocument();
   });
 
@@ -295,9 +295,10 @@ describe('what can be done to an account', () => {
     expect(mockConfirm).not.toHaveBeenCalled();  // browsing the menu must do nothing
     change();
     await settle();
-    expect(mockConfirm.mock.calls[0][0].message).toBe(
-      `Change ${pat.username} from Non-Administrative Staff to Read-Only? Their 2 extra module grant(s) will be removed.`,
-    );
+    expect(mockConfirm.mock.calls[0][0]).toMatchObject({
+      title: `Change ${pat.username} from Non-Administrative Staff to Read-Only?`,
+      message: expect.stringContaining('Their 2 extra module grants will be removed.'),
+    });
     expect(writes()).toEqual([]);
     expect(select()).toHaveValue('non_admin_staff');
 
@@ -353,7 +354,7 @@ describe('what can be done to an account', () => {
     mockConfirm.mockResolvedValueOnce(false);
     choose(pat.username, 'Delete');
     await settle();
-    expect(mockConfirm.mock.calls[0][0]).toMatchObject({ title: 'Delete user', danger: true });
+    expect(mockConfirm.mock.calls[0][0]).toMatchObject({ title: `Delete the account of "${pat.username}"?`, danger: true });
     expect(writes()).toEqual([]);
 
     routes['DELETE /api/users/2'] = () => { routes['/api/users'] = [adminRow]; return { deleted: true, id: 2 }; };
@@ -377,7 +378,7 @@ describe('what can be done to an account', () => {
     });
     for (const name of ['sam', lee.username, 'max']) expect(menuItems(name)).not.toContain('Send Verification Email');
     choose(pat.username, 'Send Verification Email');
-    await waitFor(() => expect(mockToast).toHaveBeenCalledWith(`Verification link sent to ${pat.email}.`, 'success'));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith(`Verification link sent to ${pat.email}.`, 'ok'));
     expect(calls('GET', '/api/users')).toHaveLength(1);
 
     routes['POST /api/users/2/send-verification-email'] = new Error('Too many verification emails sent for this user.');
@@ -470,7 +471,7 @@ describe('the Add User form', () => {
     fill();
     expect(await screen.findByText('New#7733wxyz')).toBeInTheDocument();
     expect(screen.getByText(/No email was sent. Give them the username and this password yourself/)).toBeInTheDocument();
-    expect(await screen.findByText(/Could not load users: List offline/)).toBeInTheDocument();
+    expect(await screen.findByText(/Users could not be loaded: List offline/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: '+ Add User' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -559,11 +560,11 @@ describe('extra module grants', () => {
   });
 
   it('keeps the choices open when saving is refused', async () => {
-    await openUsers([adminRow, pat], { 'PATCH /api/users/2': new Error('Invalid permission(s): permits.manage') });
+    await openUsers([adminRow, pat], { 'PATCH /api/users/2': new Error('Not a permission: permits.manage') });
     const dialog = await openGrants();
     fireEvent.click(dialog.getByLabelText('Manage permits'));
     fireEvent.click(dialog.getByRole('button', { name: 'Save Grants' }));
-    expect(await dialog.findByRole('alert')).toHaveTextContent('Invalid permission(s): permits.manage');
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Not a permission: permits.manage');
     expect(dialog.getByLabelText('Manage permits')).toBeChecked();
     expect(mockToast).not.toHaveBeenCalled();
   });

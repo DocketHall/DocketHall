@@ -57,15 +57,20 @@ class StorageTests(unittest.TestCase):
 
         from fastapi import UploadFile
 
-        from app.storage import read_upload_limited
+        from app.storage.file_types import UploadKind
+        from app.storage.reading import read_upload, read_upload_now
 
-        def read(data: bytes) -> bytes:
-            return asyncio.run(read_upload_limited(UploadFile(io.BytesIO(data)), 10, "10 B"))
-
-        self.assertEqual(read(b"a" * 10), b"a" * 10)
-        with self.assertRaises(HTTPException) as ctx:
-            read(b"a" * 11)
-        self.assertEqual((ctx.exception.status_code, ctx.exception.detail), (413, "Uploaded file exceeds 10 B limit"))
+        kind = UploadKind(".txt", max_bytes=10)
+        for read in (lambda file: asyncio.run(read_upload(file, kind)), lambda file: read_upload_now(file, kind)):
+            self.assertEqual(read(UploadFile(io.BytesIO(b"a" * 10))), b"a" * 10)
+            for size, status in ((11, 413), (0, 400)):
+                with self.assertRaises(HTTPException) as ctx:
+                    read(UploadFile(io.BytesIO(b"a" * size)))
+                self.assertEqual((ctx.exception.status_code, ctx.exception.detail[0]["loc"]), (status, ["body", "file"]))
+            much = io.BytesIO(b"a" * 99)
+            with self.assertRaises(HTTPException):
+                read(UploadFile(much))
+            self.assertEqual(much.tell(), 11)
 
     def test_a_stored_file_at_its_limit_is_sent_and_one_over_it_is_not(self):
         obj = MagicMock(size=10)
@@ -234,19 +239,6 @@ class StorageTests(unittest.TestCase):
 
             with self.assertRaises(ValueError):
                 client.list_objects("records", prefix=f"{parent}/sibling")
-
-    def test_purge_orphaned_storage_rejects_zero_grace_hours_when_not_dry_run(self):
-        req = MagicMock()
-        with (
-            patch.object(storage_admin, "require_not_demo_mode"),
-            self.assertRaises(HTTPException) as ctx,
-        ):
-            storage_admin.purge_orphaned_storage(
-                storage_admin.PurgeOrphansIn(grace_hours=0, dry_run=False),
-                req,
-                {"username": "admin"},
-            )
-        self.assertEqual(ctx.exception.status_code, 400)
 
     def test_list_storage_objects_requires_infra_admin(self):
         route = next(r for r in storage_admin.router.routes if getattr(r, "path", "") == "/storage")

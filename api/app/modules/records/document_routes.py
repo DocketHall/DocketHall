@@ -14,18 +14,18 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Addresses for contracts, resolutions and other documents, for residents and staff."""
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...db import pool
-from ...paging import cut_page
+from ...paging import Search, cut_page
 from ...registry import require_public_card_enabled
+from ...storage import RECORD_FILE, read_upload
 from . import documents, files
 from .answers import RecordFiltersOut, RecordOut
-from .files import MAX_REPO_FILE_BYTES
 from .models import RecordCreateIn, RecordPatchIn
 
 router = APIRouter(prefix="/api/records", tags=["records"])
@@ -34,7 +34,7 @@ router = APIRouter(prefix="/api/records", tags=["records"])
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("records"))], response_model=list[RecordOut], response_model_exclude_unset=True)
 def list_public_records(
     response: Response,
-    q: str = Query("", max_length=120),
+    q: Search = "",
     category: str = Query("", max_length=120),
     year: str = Query("", max_length=16),
     limit: int = 200,
@@ -61,7 +61,7 @@ def download_public_file(file_id: int):
 @router.get("")
 def list_records(
     response: Response,
-    q: str = Query("", max_length=120),
+    q: Search = "",
     category: str = Query("", max_length=120),
     status: str = Query("", max_length=64),
     expiring_only: bool = False,
@@ -110,19 +110,14 @@ async def upload_record_file(
     doc_id: int,
     file: UploadFile = File(...),
     title: str = Form("", max_length=300),
-    override_reason: str = Form("", max_length=500),
     user: dict = Depends(require_permission("records.manage")),
 ):
     require_not_demo_mode("Uploading repository files")
     await run_in_threadpool(files.check_record_exists, doc_id)
-    raw = await file.read(MAX_REPO_FILE_BYTES + 1)
-    if len(raw) > MAX_REPO_FILE_BYTES:
-        raise HTTPException(status_code=413, detail="File exceeds 50 MB limit")
-    if not raw:
-        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+    raw = await read_upload(file, RECORD_FILE)
     # audit-exempt: files.add_file calls record_audit()
     return await run_in_threadpool(
-        files.add_file, doc_id, file.filename, raw, title=title, override_reason=override_reason, user=user
+        files.add_file, doc_id, file.filename, raw, title=title, user=user
     )
 
 

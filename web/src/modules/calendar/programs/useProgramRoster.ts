@@ -16,10 +16,10 @@
  */
 
 import { useRef, useState } from 'react';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { usePagination } from '../../../core/Pagination.jsx';
 import { api } from '../../../core/api.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
+import { withTold } from '../../../core/mailStatus.js';
 import { holdFocus } from '../../../core/holdFocus.js';
 import { useToast } from '../../../core/toast.jsx';
 import type { Program, RegistrationChange, RosterRegistration } from '../types.js';
@@ -68,11 +68,9 @@ export default function useProgramRoster(loadPrograms: () => Promise<void>) {
         method: 'PATCH',
         body: JSON.stringify(patch),
       });
-      if (res.promoted_registration_number) {
-        showToast(`Updated & auto-promoted ${res.promoted_registration_number} from waitlist`, 'ok');
-      } else {
-        showToast('Registration updated', 'ok');
-      }
+      const promoted = res.promoted_registration_number;
+      const told = [res.told, promoted && `${promoted} got the place from the waitlist.`].filter(Boolean).join(' ');
+      showToast(withTold('Registration updated', { told }), 'ok');
       if (rosterProg) await loadRoster(rosterProg.id);
       await loadPrograms();
     } catch (err) {
@@ -83,30 +81,8 @@ export default function useProgramRoster(loadPrograms: () => Promise<void>) {
     }
   }
 
-  // The list keeps showing the saved status until the change is agreed to and saved.
-  async function changeStatus(reg: RosterRegistration, status: string) {
-    if (busyRegId) return;
-    const losesPlace = reg.status === 'confirmed' && status !== 'confirmed';
-    const waiting = losesPlace && rosterProg!.status !== 'cancelled'
-      ? ' The next person on the waitlist, if there is one, gets the place and is emailed at once.' : '';
-    const what = ({
-      confirmed: 'They get a place in the program.',
-      waitlisted: `They move to the waitlist.${waiting}`,
-      cancelled: `Their registration ends.${waiting}`,
-    } as Record<string, string>)[status];
-    const agreed = await confirmAction({
-      title: `Change ${reg.participant_name} to ${status}?`,
-      message: `${reg.registration_number}, ${rosterProg!.title}. ${what} ${reg.participant_name} is not emailed about this change.${
-        status === 'cancelled' && reg.payment_status === 'paid' ? ' The fee is marked paid, and this does not refund it.' : ''}`,
-      confirmLabel: 'Change Status',
-      cancelLabel: 'Go Back',
-      danger: losesPlace || status === 'cancelled',
-    });
-    if (agreed) await updateRegistration(reg, { status });
-  }
-
   return {
     rosterProg, setRosterProg, roster, rosterPg, loadingRoster, rosterError, busyRegId,
-    loadRoster, openRoster, updateRegistration, changeStatus,
+    loadRoster, openRoster, updateRegistration,
   };
 }

@@ -41,6 +41,7 @@
 .form-stack .field { display: grid; gap: .35rem; min-width: 0; align-content: start; }
 .form-stack .field > label, .form-stack .field > .field-label { font-size: .92rem; font-weight: 600; color: #1f2933; }
 .field-hint { margin: 0; font-size: .86rem; line-height: 1.4; color: #475569; }
+.file-button { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .35rem .5rem; }
 .form-stack .field-optional, .form-stack .required-mark { font-weight: 400; color: #475569; }
 
 .field-row {

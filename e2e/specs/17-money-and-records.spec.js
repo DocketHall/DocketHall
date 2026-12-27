@@ -63,7 +63,7 @@ test.describe('Money and records', () => {
     await page.getByLabel('Entry Type').selectOption({ label: 'Payment Received' });
     await page.getByLabel('Description (required)').fill('Paid at City Hall');
     await page.getByLabel('Amount ($) (required)').fill('50');
-    await page.getByLabel('Payment Method').fill('Check');
+    await page.getByLabel('Payment Method').selectOption({ label: 'Check' });
     await page.getByRole('button', { name: '+ Add Fee / Entry' }).click();
     await expect(page.getByRole('table', { name: 'Permit fees' })).toContainText('Paid at City Hall');
     expect(await balance()).toBe(0);
@@ -82,7 +82,7 @@ test.describe('Money and records', () => {
     await page.getByLabel('Search bills and citations').fill(ref);
     await page.getByRole('button', { name: `Record Payment for bill ${ref}` }).click();
     const dialog = page.getByRole('dialog', { name: new RegExp(`^Record Payment . ${ref}`) });
-    await expect(dialog.getByLabel('Payment Amount *')).toHaveValue('75.00');
+    await expect(dialog.getByLabel('Payment Amount (required)')).toHaveValue('75.00');
     await dialog.getByRole('button', { name: 'Record Payment', exact: true }).click();
     await expect(dialog).toBeHidden();
 
@@ -108,7 +108,9 @@ test.describe('Money and records', () => {
     await resident.getByLabel(/^Participant Name/).fill(`Kid ${id}`);
     await resident.getByLabel('Contact Email').fill(`parent-${id}@example.com`);
     await resident.getByRole('button', { name: 'Complete Registration' }).click();
-    await expect(resident.getByRole('status').filter({ hasText: `Kid ${id}` })).toContainText(/REG-\d{4}-/);
+    const sent = resident.locator('.form-success').filter({ hasText: `Kid ${id}` });
+    await expect(sent).toContainText(/REG-\d{4}-/);
+    await expect(sent.getByRole('heading')).toBeFocused();
     errors.assertClean('the program page');
     await context.close();
 
@@ -147,9 +149,10 @@ test.describe('Money and records', () => {
 
     await page.getByLabel(/^Restore from Archive/).setInputFiles(archive);
     await page.getByRole('button', { name: 'Restore Archive' }).click();
-    const restored = page.waitForResponse((res) => res.url().endsWith('/api/backup/import'), { timeout: 90_000 });
+    // The first answer is the question.
+    const restored = page.waitForResponse((res) => res.url().endsWith('/api/backup/import') && res.status() !== 409, { timeout: 90_000 });
     await page.getByRole('dialog', { name: 'Replace everything with this archive?' })
-      .getByRole('button', { name: 'Replace everything' }).click();
+      .getByRole('button', { name: 'Replace Everything' }).click();
     expect((await restored).status()).toBe(200);
 
     await signIn();

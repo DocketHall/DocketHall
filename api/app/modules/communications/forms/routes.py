@@ -24,11 +24,12 @@ from fastapi.responses import Response
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
 from ....auth.sessions import current_user, require_permission
-from .answers import FormReceiptOut, PublicFormOut
+from .answers import ClosedFormOut, FormReceiptOut, PublicFormOut
 from ....registry import require_public_card_enabled
 from . import answering, definitions, submissions
 from .models import FormIn, FormPatch, FormSubmitIn, SubmissionPatch
 from ....pdf.file_names import named_for_title
+from ....words import in_sentence
 
 router = APIRouter(prefix="/api/forms", tags=["forms"])
 
@@ -48,6 +49,11 @@ def _download(content: bytes, media_type: str, disposition: str) -> Response:
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("forms"))], response_model=list[PublicFormOut], response_model_exclude_unset=True)
 def list_public_forms():
     return definitions.public_forms()
+
+
+@router.get("/public/{form_id}/closed", dependencies=[Depends(require_public_card_enabled("forms"))], response_model=ClosedFormOut)
+def get_closed_form(form_id: int):
+    return definitions.closed_form(form_id)
 
 
 @router.post("/public/{form_id}/submit", status_code=201, dependencies=[Depends(require_public_card_enabled("forms"))], response_model=FormReceiptOut, response_model_exclude_unset=True)
@@ -99,21 +105,13 @@ def list_form_submissions(
 def update_submission(sub_id: int, body: SubmissionPatch, user: dict = Depends(require_permission("forms.manage"))):
     require_not_demo_mode("Updating form submissions")
     changed = submissions.update(sub_id, body)
-    record_audit(user["username"], "form.submission_update", "form_submission", str(sub_id), f"Updated submission #{sub_id} (status={changed['status']})")
+    record_audit(user["username"], "form.submission_update", "city_form_submissions", str(sub_id), f"Updated submission #{sub_id} ({in_sentence('form_response_status', changed['status'])})")
     return changed
 
 
 @router.get("/{form_id}/submissions.csv")
 def export_submissions_csv(form_id: int, user: dict = Depends(require_permission("forms.manage"))):
-    content, title, count = submissions.as_csv(form_id)
-    record_audit(
-        user["username"],
-        "form.submissions_export",
-        "city_forms",
-        str(form_id),
-        f"Exported {count} submission(s) CSV for '{title}'",
-    )
-    return _download(content, "text/csv", f'attachment; filename="form-{form_id}-submissions.csv"')
+    return submissions.as_csv(form_id, user["username"])
 
 
 @router.get("/submissions/{sub_id}/pdf")
@@ -122,7 +120,7 @@ def get_submission_pdf(sub_id: int, user: dict = Depends(require_permission("for
     record_audit(
         user["username"],
         "form.submission_pdf",
-        "form_submission",
+        "city_form_submissions",
         str(sub_id),
         f"Exported submission #{sub_id} PDF for '{title}'",
     )

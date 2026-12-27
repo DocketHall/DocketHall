@@ -31,6 +31,7 @@ from PIL import Image as PILImage
 from pypdf import PdfReader
 from tests.support.agendas import finalize
 from tests.support.pdf_files import small_pdf
+from tests.support.questions import agree
 
 
 def _agenda_with_item(client) -> tuple[int, int]:
@@ -44,10 +45,11 @@ def _agenda_with_item(client) -> tuple[int, int]:
     return agenda_id, res.json()["items"][0]["id"]
 
 def _upload(client, agenda_id, item_id, name, data, **fields):
-    res = client.post(
+    res = agree(
+        client, "POST",
         f"/api/agendas/{agenda_id}/items/{item_id}/documents",
         files={"file": (name, data)},
-        data={"override_reason": "Test upload of an untagged file", **fields},
+        data={**fields}, reason="Test upload of an untagged file",
     )
     assert res.status_code == 201, res.text
     return [d for d in res.json()["items"][0]["documents"] if d["filename"] == name][0]
@@ -77,7 +79,7 @@ def test_pdf_attachment_is_public_only_once_the_agenda_is(admin_client, api_app)
     assert anon.get(url).status_code == 404
     assert admin_client.get(url).status_code == 200  # staff previewing a draft packet
 
-    res = admin_client.patch(f"/api/agendas/{agenda_id}", json={"status": "Finalized Agendas"})
+    res = agree(admin_client, "PATCH", f"/api/agendas/{agenda_id}", json={"status": "Finalized Agendas"})
     assert res.status_code == 200, res.text
     res = anon.get(url)
     assert res.status_code == 200
@@ -93,7 +95,7 @@ def test_publishing_needs_a_description_for_attached_pictures(admin_client):
     agenda_id, item_id = _agenda_with_item(admin_client)
     doc = _upload(admin_client, agenda_id, item_id, "site.png", PNG)
 
-    res = admin_client.patch(f"/api/agendas/{agenda_id}", json={"status": "Finalized Agendas"})
+    res = agree(admin_client, "PATCH", f"/api/agendas/{agenda_id}", json={"status": "Finalized Agendas"})
     assert res.status_code == 400 and "image description" in res.json()["detail"]
     res = admin_client.patch(f"/api/agendas/{agenda_id}", json={"scheduled_publish_at": "2030-01-01T00:00:00Z"})
     assert res.status_code == 400
@@ -104,13 +106,13 @@ def test_publishing_needs_a_description_for_attached_pictures(admin_client):
     )
     assert res.status_code == 200, res.text
     assert res.json()["items"][0]["documents"][0]["alt_text"].startswith("Site plan")
-    res = admin_client.patch(f"/api/agendas/{agenda_id}", json={"status": "Finalized Agendas"})
+    res = agree(admin_client, "PATCH", f"/api/agendas/{agenda_id}", json={"status": "Finalized Agendas"})
     assert res.status_code == 200, res.text
 
 
 def test_notice_picture_needs_a_description_to_be_published(admin_client):
     title = f"Flyer {uuid.uuid4().hex[:6]}"
-    published = admin_client.post("/api/notices", json={"title": title}).json()
+    published = agree(admin_client, "POST", "/api/notices", json={"title": title}).json()
     url = f"/api/notices/{published['id']}/attachment"
     res = admin_client.post(url, files={"file": ("flyer.png", PNG)})
     assert res.status_code == 400 and "image description" in res.json()["detail"]
@@ -120,9 +122,9 @@ def test_notice_picture_needs_a_description_to_be_published(admin_client):
     draft = admin_client.post("/api/notices", json={"title": title, "is_published": False}).json()
     res = admin_client.post(f"/api/notices/{draft['id']}/attachment", files={"file": ("flyer.png", PNG)})
     assert res.status_code == 200, res.text
-    res = admin_client.patch(f"/api/notices/{draft['id']}", json={"is_published": True})
+    res = agree(admin_client, "PATCH", f"/api/notices/{draft['id']}", json={"is_published": True})
     assert res.status_code == 400
-    res = admin_client.patch(
+    res = agree(admin_client, "PATCH",
         f"/api/notices/{draft['id']}", json={"is_published": True, "attachment_alt": "Flyer: open house May 3"}
     )
     assert res.status_code == 200, res.text
@@ -135,8 +137,8 @@ def test_placeholder_alt_text_is_warned_about_and_not_published(admin_client, ap
     chapter = admin_client.post(
         "/api/codification/chapters", json={"code_prefix": prefix, "title": "Land", "is_published": True}
     ).json()
-    res = admin_client.post(
-        "/api/codification/sections",
+    res = agree(
+        admin_client, "POST", "/api/codification/sections",
         json={
             "chapter_id": chapter["id"], "section_number": "900", "title": "Flood", "is_published": True,
             "body": "![alternative text](/api/codification/images/1/0123456789ab.png)",
@@ -205,7 +207,7 @@ def test_agenda_minutes_and_pdf_export(admin_client):
     compliance = admin_client.get(f"/api/agendas/{ag_id}/minutes.pdf/compliance")
     assert compliance.status_code == 200, compliance.text
 
-    admin_client.delete(f"/api/agendas/{ag_id}")
+    agree(admin_client, "DELETE", f"/api/agendas/{ag_id}")
 
 
 def test_permit_certificate_of_occupancy_and_foia_fulfillment_upload(anon_client, applicant_client, admin_client):
@@ -224,8 +226,8 @@ def test_permit_certificate_of_occupancy_and_foia_fulfillment_upload(anon_client
     reqs = admin_client.get("/api/records/requests").json()
     req_id = next(r["id"] for r in reqs if r["request_number"] == req_num)
 
-    up = admin_client.post(
-        f"/api/records/requests/{req_id}/fulfillment-file",
+    up = agree(
+        admin_client, "POST", f"/api/records/requests/{req_id}/fulfillment-file",
         files={"file": ("response.pdf", small_pdf("test"), "application/pdf")},
     )
     assert up.status_code == 200, up.text
@@ -237,7 +239,7 @@ def test_permit_certificate_of_occupancy_and_foia_fulfillment_upload(anon_client
     assert dl.status_code == 200, dl.text
     assert dl.content.startswith(b"%PDF")
 
-    admin_client.delete(f"/api/records/requests/{req_id}")
+    agree(admin_client, "DELETE", f"/api/records/requests/{req_id}")
 
     # Certificate of Occupancy PDF on a permit
     catalog = applicant_client.get("/api/permits/public/catalog").json()
@@ -285,7 +287,7 @@ def test_uploaded_standalone_agenda_packet_pdf(admin_client, anon_client):
     )
     assert created.status_code == 201
     aid = created.json()["id"]
-    admin_client.patch(f"/api/agendas/{aid}", json={"status": "Finalized Agendas"})
+    agree(admin_client, "PATCH", f"/api/agendas/{aid}", json={"status": "Finalized Agendas"})
 
     import io
 
@@ -296,10 +298,11 @@ def test_uploaded_standalone_agenda_packet_pdf(admin_client, anon_client):
     _w.add_blank_page(width=612, height=792)
     _w.write(_buf)
     sample_pdf = _buf.getvalue()
-    up = admin_client.post(
+    up = agree(
+        admin_client, "POST",
         f"/api/agendas/{aid}/packet-pdf",
         files={"file": ("existing_council_agenda.pdf", sample_pdf, "application/pdf")},
-        data={"override_reason": "Standalone packet upload test fixture"},
+        reason="Standalone packet upload test fixture",
     )
     assert up.status_code == 200
     assert up.json()["has_uploaded_packet"] is True
@@ -315,7 +318,7 @@ def test_uploaded_standalone_agenda_packet_pdf(admin_client, anon_client):
     assert pub_pdf.content == sample_pdf
 
     # Reverting restores assembled PDF generation
-    rev = admin_client.delete(f"/api/agendas/{aid}/packet-pdf")
+    rev = agree(admin_client, "DELETE", f"/api/agendas/{aid}/packet-pdf")
     assert rev.status_code == 200
     assert rev.json()["has_uploaded_packet"] is False
     assembled = admin_client.get(f"/api/agendas/{aid}/packet.pdf")
@@ -331,7 +334,7 @@ def test_uploaded_standalone_minutes_pdf(admin_client, anon_client):
     )
     assert created.status_code == 201
     aid = created.json()["id"]
-    admin_client.patch(f"/api/agendas/{aid}", json={"status": "Finalized Agendas"})
+    agree(admin_client, "PATCH", f"/api/agendas/{aid}", json={"status": "Finalized Agendas"})
 
     bad = admin_client.post(
         f"/api/agendas/{aid}/minutes-pdf",
@@ -348,10 +351,11 @@ def test_uploaded_standalone_minutes_pdf(admin_client, anon_client):
     _w.add_blank_page(width=612, height=792)
     _w.write(_buf)
     sample_pdf = _buf.getvalue()
-    up = admin_client.post(
+    up = agree(
+        admin_client, "POST",
         f"/api/agendas/{aid}/minutes-pdf",
         files={"file": ("approved_council_minutes.pdf", sample_pdf, "application/pdf")},
-        data={"override_reason": "Standalone minutes upload test fixture"},
+        reason="Standalone minutes upload test fixture",
     )
     assert up.status_code == 200
     assert up.json()["has_uploaded_minutes"] is True
@@ -368,14 +372,14 @@ def test_uploaded_standalone_minutes_pdf(admin_client, anon_client):
     assert staff_pdf.content == sample_pdf
 
     # Approve minutes before verifying public access to uploaded minutes.pdf
-    appr = admin_client.patch(f"/api/agendas/{aid}", json={"minutes_status": "approved"})
+    appr = agree(admin_client, "PATCH", f"/api/agendas/{aid}", json={"minutes_status": "approved"})
     assert appr.status_code == 200
     pub_pdf = anon_client.get(f"/api/agendas/public/{aid}/minutes.pdf")
     assert pub_pdf.status_code == 200
     assert pub_pdf.content == sample_pdf
 
     # Reverting restores generated minutes PDF
-    rev = admin_client.delete(f"/api/agendas/{aid}/minutes-pdf")
+    rev = agree(admin_client, "DELETE", f"/api/agendas/{aid}/minutes-pdf")
     assert rev.status_code == 200
     assert rev.json()["has_uploaded_minutes"] is False
     generated = admin_client.get(f"/api/agendas/{aid}/minutes.pdf")
@@ -409,15 +413,16 @@ def test_archive_agenda_item_to_records(admin_client, anon_client):
     _w.add_blank_page(width=612, height=792)
     _w.write(_buf)
     sample_pdf = _buf.getvalue()
-    doc = admin_client.post(
+    doc = agree(
+        admin_client, "POST",
         f"/api/agendas/{aid}/items/{iid}/documents",
         files={"file": ("paving_contract.pdf", sample_pdf, "application/pdf")},
-        data={"title": "Signed Paving Contract", "override_reason": "Archive contract test fixture"},
+        data={"title": "Signed Paving Contract"}, reason="Archive contract test fixture",
     )
     assert doc.status_code == 201
     finalize(admin_client, aid)
 
-    arch = admin_client.post(
+    arch = agree(admin_client, "POST",
         f"/api/agendas/{aid}/items/{iid}/archive-to-records",
         json={"category": "Contract", "doc_number": "CTR-2026-99", "counterparty": "Midwest Paving", "is_public": True},
     )
@@ -456,10 +461,11 @@ def test_search_uploaded_agenda_pdf_public_and_ai(anon_client, admin_client):
     aid = ag.json()["id"]
 
     # Upload packet PDF before finalizing -> public search & public AI should NOT see draft
-    up = admin_client.post(
+    up = agree(
+        admin_client, "POST",
         f"/api/agendas/{aid}/packet-pdf",
         files={"file": ("packet.pdf", pdf_bytes, "application/pdf")},
-        data={"override_reason": "PDF search indexing test fixture"},
+        reason="PDF search indexing test fixture",
     )
     assert up.status_code == 200, up.text
 
@@ -480,7 +486,7 @@ def test_search_uploaded_agenda_pdf_public_and_ai(anon_client, admin_client):
     assert not any(a["id"] == aid for a in pub_ai_draft["agendas"])
 
     # Finalize agenda -> both public search and public AI CAN see it
-    fin = admin_client.patch(f"/api/agendas/{aid}", json={"status": "Finalized Agendas", "minutes_status": "approved"})
+    fin = agree(admin_client, "PATCH", f"/api/agendas/{aid}", json={"status": "Finalized Agendas", "minutes_status": "approved"})
     assert fin.status_code == 200, fin.text
 
     pub_search = anon_client.get(f"/api/public/search?q={token}")
@@ -494,7 +500,7 @@ def test_search_uploaded_agenda_pdf_public_and_ai(anon_client, admin_client):
     assert any(a["id"] == aid and token.lower() in a["packet_excerpt"].lower() for a in pub_ai["agendas"])
 
     # Revert packet PDF -> cleared text should no longer match
-    rev = admin_client.delete(f"/api/agendas/{aid}/packet-pdf")
+    rev = agree(admin_client, "DELETE", f"/api/agendas/{aid}/packet-pdf")
     assert rev.status_code == 200
     pub_after = anon_client.get(f"/api/public/search?q={token}")
     assert not any(r.get("id") == aid and r.get("module_id") == "agendas" for r in pub_after.json()["results"])
@@ -550,7 +556,7 @@ def test_finalized_agenda_pdf_caching_and_invalidation(admin_client, anon_client
     assert it.status_code == 201, it.text
     item_id = it.json()["items"][-1]["id"]
 
-    fin = admin_client.patch(f"/api/agendas/{aid}", json={"status": "Finalized Agendas", "minutes_status": "approved"})
+    fin = agree(admin_client, "PATCH", f"/api/agendas/{aid}", json={"status": "Finalized Agendas", "minutes_status": "approved"})
     assert fin.status_code == 200, fin.text
 
     # Pre-generate & cache summary, full packet, and minutes PDFs

@@ -31,10 +31,12 @@ from ..auth.sessions import require_admin, require_infra_admin, require_recent_r
 from ..db import pool
 from ..rows import Conn
 from ..site_settings.queries import load_backup_reminder, record_backup_time, save_preference_columns
-from . import zip_reading
 from .export import build_backup_zip, record_backup_warning, restore_problems
 from .restore import open_encrypted, restore_archive
 from .spool import SPOOL_PREFIX, spool_dir
+from ..ask_first import ask_first
+from ..storage import BACKUP_ARCHIVE
+from ..words import counted
 
 
 router = APIRouter()
@@ -84,7 +86,7 @@ def update_backup_settings(body: BackupSettingsIn, admin: dict = Depends(require
         "backup.settings_updated",
         "backup",
         "settings",
-        f"Updated backup reminder interval to {body.reminder_days} day(s)",
+        f"Updated backup reminder interval to {counted(body.reminder_days, 'day')}",
     )
     return status
 
@@ -115,6 +117,20 @@ def export_archive(
     )
 
 
+def _ask_to_replace_everything() -> None:
+    ask_first(
+        "restore_archive", "Replace everything with this archive?", button="Replace Everything", danger=True,
+        because=[
+            "All current data in every module is replaced: agendas, permits, complaints, records, billing, pages, settings, "
+            "user accounts, and uploaded files.",
+            "Anything added since the archive was made is lost, and everyone is signed out.",
+            "Archives hold no passwords, keys or two-factor settings: this server keeps the ones it has where they still match, "
+            "and the rest must be entered again.",
+            "This cannot be undone. Download a backup first if you may need the current data.",
+        ],
+    )
+
+
 @router.post("/import")
 async def import_archive(
     file: UploadFile = File(...),
@@ -129,7 +145,7 @@ async def import_archive(
     def _restore_and_audit() -> dict:
         nonlocal tmp_path
         tmp_path = open_encrypted(tmp_path, archive_password.strip())
-        result = restore_archive(tmp_path, user)
+        result = restore_archive(tmp_path, user, _ask_to_replace_everything)
         record_audit(
             user["username"],
             "backup.imported",
@@ -146,8 +162,8 @@ async def import_archive(
             total_written = 0
             while chunk := await file.read(1024 * 1024):
                 total_written += len(chunk)
-                if total_written > zip_reading.MAX_IMPORT_UPLOAD_BYTES:
-                    raise HTTPException(status_code=413, detail="Backup archive exceeds maximum upload size")
+                if total_written > BACKUP_ARCHIVE.max_bytes:
+                    raise HTTPException(status_code=413, detail=BACKUP_ARCHIVE.too_large)
                 tmp.write(chunk)
 
         return await run_in_threadpool(_restore_and_audit)

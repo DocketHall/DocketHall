@@ -36,46 +36,40 @@ describe('ComplianceProgramsPage', () => {
     expect(bodyOf(callsTo(path, 'POST')[0])).toEqual({ result: 'failed', inspected_date: '2026-12-01', inspector: '', notes: 'No smoke alarm' });
   });
 
-  const failed = { id: 3, property_address: '9 Elm', program_type: 'Rental Housing', unit_count: 1, due_status: 'non_compliant', status: 'non_compliant', last_result: 'failed', certificate_number: 'CMP-1' };
+  const failed = { id: 3, property_address: '9 Elm', program_type: 'Rental Housing', unit_count: 1, due_status: 'non_compliant', status: 'non_compliant', last_result: 'failed', certificate_state: 'needs_reason', certificate_number: 'CMP-1' };
   const LIST = 'GET /api/permits/compliance-programs';
   const CERT = '/api/permits/compliance-programs/3/certificate';
 
-  it.each([[true, 'The local agent was emailed the corrections'], [false, 'Nobody was emailed: tell the owner yourself']])('says whether the agent was told: %s', async (emailed, words) => {
-    serve({ [LIST]: [failed], 'POST /api/permits/compliance-programs/3/record-inspection': { ...failed, agent_emailed: emailed } });
+  it('says whether the agent was emailed, as the server puts it', async () => {
+    serve({ [LIST]: [failed], 'POST /api/permits/compliance-programs/3/record-inspection': { ...failed, told: 'ann@example.com was emailed.' } });
     render(<ToastProvider><ComplianceProgramsPage /></ToastProvider>);
     fireEvent.click(await screen.findByRole('button', { name: 'Record inspection for 9 Elm' }));
     fireEvent.change(screen.getByLabelText('Result (required)'), { target: { value: 'failed' } });
     fireEvent.change(screen.getByLabelText(/^Notes \(required/), { target: { value: 'No smoke alarm' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Result' }));
-    await waitFor(() => expect(document.getElementById('toast-container')).toHaveTextContent(words));
+    await waitFor(() => expect(document.getElementById('toast-container')).toHaveTextContent('Inspection recorded as failed. ann@example.com was emailed.'));
   });
 
-  it('asks before it emails reminders', async () => {
+  it('sends reminders, and leaves the question to the server', async () => {
     const path = '/api/permits/compliance-programs/send-reminders';
-    serve({ [LIST]: [failed], 'GET /api/permits/compliance-programs/reminders-due': { to_email: 1, without_email: 0 }, [`POST ${path}`]: { sent_count: 1, skipped_count: 0 } });
+    serve({ [LIST]: [failed], [`POST ${path}`]: { sent_count: 1, skipped_count: 0 } });
     render(<ToastProvider><ComplianceProgramsPage /></ToastProvider>);
     await screen.findByRole('button', { name: 'Record inspection for 9 Elm' });
     fireEvent.click(screen.getByRole('button', { name: /Send 30-Day Reminders/ }));
-    expect(await screen.findByRole('dialog')).toHaveTextContent('This sends 1 reminder email at once.');
-    expect(callsTo(path, 'POST')).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Send Reminders' }));
     await waitFor(() => expect(callsTo(path, 'POST')).toHaveLength(1));
   });
 
-  it('lets an administrator issue a certificate with a reason', async () => {
+  it('lets an administrator ask for a certificate without a pass, and the server asks why', async () => {
     serve({ [LIST]: [failed], [`POST ${CERT}`]: failed });
-    render(<ComplianceProgramsPage me={{ role: 'admin' }} />);
+    render(<ComplianceProgramsPage me={{ permissions: ['*'] }} />);
     fireEvent.click(await screen.findByRole('button', { name: 'More actions for compliance program for 9 Elm' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: /certificate anyway/i }));
-    fireEvent.change(await screen.findByLabelText('Reason for issuing it'), { target: { value: ' Agreed ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Issue Certificate' }));
     await waitFor(() => expect(callsTo(CERT, 'POST')).toHaveLength(1));
-    expect(bodyOf(callsTo(CERT, 'POST')[0])).toEqual({ reason: 'Agreed' });
   });
 
   it('shows other staff no certificate until the property passes', async () => {
-    serve({ [LIST]: [failed, { ...failed, id: 4, property_address: '10 Elm', status: 'active', last_result: 'passed', certificate_number: 'CMP-2' }] });
-    render(<ComplianceProgramsPage me={{ role: 'staff' }} />);
+    serve({ [LIST]: [failed, { ...failed, id: 4, property_address: '10 Elm', status: 'active', last_result: 'passed', certificate_state: 'passed', certificate_number: 'CMP-2' }] });
+    render(<ComplianceProgramsPage me={{ permissions: ['permits.manage'] }} />);
     expect(await screen.findByRole('link', { name: /CMP-2/ })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /CMP-1/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'More actions for compliance program for 9 Elm' }));
@@ -92,5 +86,50 @@ describe('ComplianceProgramsPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Enter the property address');
     expect(address).toHaveAttribute('aria-invalid', 'true');
     expect(callsTo('/api/permits/compliance-programs', 'POST')).toHaveLength(0);
+  });
+
+  const PATH = '/api/permits/compliance-programs';
+  const elm = {
+    ...failed, parcel_id: '', owner_name: 'Ann Roe', local_agent_name: '', local_agent_phone: '', local_agent_email: '', cycle_months: 12,
+    last_inspected_date: '', next_inspection_date: '', inspector: '', notes: '',
+  };
+  const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+
+  it('adds a property, with at least one unit and a year between inspections', async () => {
+    serve({ [LIST]: [], [`POST ${PATH}`]: elm });
+    render(<ToastProvider><ComplianceProgramsPage /></ToastProvider>);
+    fireEvent.click(screen.getByRole('tab', { name: '+ Register Property' }));
+    type('Property Address (required)', ' 9 Elm ');
+    type('Units', '');
+    type(/^Cycle/, '');
+    fireEvent.submit(screen.getByLabelText('Units').closest('form'));
+    await waitFor(() => expect(callsTo(PATH, 'POST')).toHaveLength(1));
+    expect(bodyOf(callsTo(PATH, 'POST')[0])).toMatchObject({ property_address: '9 Elm', unit_count: 1, cycle_months: 12 });
+    expect(await screen.findByText('Compliance program added')).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /Registered Directory/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('sends only what was changed, and starts the next one empty', async () => {
+    serve({ [LIST]: [elm], [`PATCH ${PATH}/3`]: elm });
+    render(<ToastProvider><ComplianceProgramsPage /></ToastProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions for compliance program for 9 Elm' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Edit/ }));
+    type('Units', '4');
+    fireEvent.submit(screen.getByLabelText('Units').closest('form'));
+    await waitFor(() => expect(callsTo(`${PATH}/3`, 'PATCH')).toHaveLength(1));
+    expect(bodyOf(callsTo(`${PATH}/3`, 'PATCH')[0])).toEqual({ unit_count: 4 });
+    expect(await screen.findByText('Compliance program updated')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: '+ Register Property' }));
+    expect(screen.getByLabelText('Property Address (required)')).toHaveValue('');
+  });
+
+  it('says that it is loading, then what went wrong, and loads again', async () => {
+    serve({ [LIST]: () => { throw new Error('No answer.'); } });
+    render(<ComplianceProgramsPage />);
+    expect(screen.getByText('Loading…')).toBeInTheDocument();
+    expect(await screen.findByText('No answer.')).toBeInTheDocument();
+    serve({ [LIST]: [elm] });
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    expect(await screen.findByText('9 Elm')).toBeInTheDocument();
   });
 });

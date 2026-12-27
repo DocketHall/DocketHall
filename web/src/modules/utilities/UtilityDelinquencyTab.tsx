@@ -8,14 +8,13 @@
  */
 
 import React, { useCallback, useRef, useState } from 'react';
+import CsvLink from '../../core/CsvLink.jsx';
 import { useFeature } from '../../core/features.js';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
 import { api, formatMoney } from '../../core/api.js';
-import { formatCents } from '../../core/money.js';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useLoad } from '../../core/useLoad.js';
@@ -25,7 +24,8 @@ import LoadError from '../../core/LoadError.jsx';
 import LateFeeAgingCard from './LateFeeAgingCard.jsx';
 import TaxRollRule from './TaxRollRule.jsx';
 import type { TaxRoll, Thrown, UtilitySettings } from './types.js';
-import { mailIsSetUp } from '../../core/mailStatus.js';
+import { todayIso } from '../../core/cityTime.js';
+import { counted } from '../../core/words.js';
 
 // The most accounts the server puts in one tax roll PDF.
 const ACCOUNTS_PER_PDF = 3000;
@@ -44,7 +44,7 @@ export default function UtilityDelinquencyTab({ settings }: { settings: UtilityS
   const lateFeesOn = useFeature('utilities', 'late_fees');
   const showToast = useToast();
   const rollHeading = useRef<HTMLHeadingElement | null>(null);
-  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [year, setYear] = useState(todayIso().slice(0, 4));
   const [roll, setRoll] = useState<TaxRoll>({ items: [], count: 0, total_certified: 0 });
   const [applyingLate, setApplyingLate] = useState(false);
   const [certifying, setCertifying] = useState(false);
@@ -63,21 +63,11 @@ export default function UtilityDelinquencyTab({ settings }: { settings: UtilityS
   const handleApplyLateFees = async () => {
     setApplyingLate(true);
     try {
-      const preview = await api<{ applied: number; fee_total_cents: number; emails: number }>('/api/utilities/apply-late-fees?dry_run=true', { method: 'POST' });
-      if (!preview.applied) {
-        showToast('No overdue utility bills need a late fee', 'ok');
-        return;
-      }
-      const mailOff = (await mailIsSetUp()) === false;
-      const ok = await confirmAction({
-        title: 'Apply late fees?',
-        message: `Add late fees totaling ${formatCents(preview.fee_total_cents)} to ${preview.applied} overdue utility bill(s)${mailOff ? '? Outgoing email is not set up, so no customer will be emailed.' : ` and email ${preview.emails} customer(s)?`}`,
-        confirmLabel: 'Apply late fees',
-        danger: true,
-      });
-      if (!ok) return;
-      const res = await api<{ applied: number }>('/api/utilities/apply-late-fees', { method: 'POST' });
-      showToast(`Applied late fees to ${res.applied} overdue utility bill(s)`, 'ok');
+      const res = await api<{ applied: number; emailed: number }>('/api/utilities/apply-late-fees', { method: 'POST' });
+      showToast(
+        res.applied ? `Applied late fees to ${counted(res.applied, 'overdue utility bill')} (${res.emailed} emailed)` : 'No overdue utility bills need a late fee',
+        'ok',
+      );
       await loadRoll();
     } catch (err) {
       showToast((err as Thrown).message || 'Could not apply late fees', 'error');
@@ -95,20 +85,11 @@ export default function UtilityDelinquencyTab({ settings }: { settings: UtilityS
   };
 
   const handleCertify = async () => {
-    const ok = await confirmAction({
-      title: 'Certify to property taxes?',
-      message: `Certify ${roll.count} delinquent account(s) totaling ${formatMoney(Number(roll.total_certified || 0))} to ${year} property taxes and clear their utility ledger balances? `
-        + (noParcel.length ? `${noParcel.length} more account(s) have no parcel ID. They are left out and keep their balances. ` : '')
-        + 'This cannot be undone here. The certified roll stays available to export afterwards.',
-      confirmLabel: 'Certify accounts',
-      danger: true,
-    });
-    if (!ok) return;
     setCertifying(true);
     try {
       const res = await api<{ certified_count: number; year: number; no_parcel?: string[] }>(`/api/utilities/tax-certification/certify?year=${encodeURIComponent(year)}`, { method: 'POST' });
       const leftOut = res.no_parcel?.length ? `. Left out, with no parcel ID: ${res.no_parcel.join(', ')}` : '';
-      showToast(`Certified ${res.certified_count} account(s) to ${res.year} property taxes${leftOut}`, 'ok');
+      showToast(`Certified ${counted(res.certified_count, 'account')} to ${res.year} property taxes${leftOut}`, 'ok');
       await loadRoll();
     } catch (err) {
       showToast((err as Thrown).message || 'Certification failed', 'error');
@@ -135,24 +116,24 @@ export default function UtilityDelinquencyTab({ settings }: { settings: UtilityS
               <span>Tax Year</span>
               <input type="number" className="input-xs" value={year} onChange={(e) => setYear(e.target.value)} />
             </label>
-            <a className="btn sm" href={`/api/utilities/tax-certification.csv?year=${encodeURIComponent(year)}&roll=pending`} download>
+            <CsvLink className="btn sm" href={`/api/utilities/tax-certification.csv?year=${encodeURIComponent(year)}&roll=pending`}>
               Export CSV
-            </a>
+            </CsvLink>
             {rollPdfs(year, 'pending', roll.count ?? 0).map(({ href, range }) => (
               <a key={href} className="btn sm" href={href} target="_blank" rel="noreferrer">
                 Generate Tax Roll PDF{range}<span className="sr-only"> (opens in new tab)</span>
               </a>
             ))}
             <BusyButton type="button" className="btn sm primary" busy={certifying || roll.count === 0} onClick={handleCertify}>
-              {certifying ? 'Certifying…' : `Certify ${roll.count} Account(s)`}
+              {certifying ? 'Certifying…' : `Certify ${counted(roll.count, 'Account')}`}
             </BusyButton>
           </div>
         </div>
 
         {!loading && (roll.certified_count ?? 0) > 0 && (
           <p className="flush gap-below">
-            {roll.certified_count} account(s) totaling {formatMoney(Number(roll.certified_total || 0))} already certified for {year}:{' '}
-            <a href={`/api/utilities/tax-certification.csv?year=${encodeURIComponent(year)}&roll=certified`} download>Certified roll CSV</a>
+            {counted(roll.certified_count, 'account')} totaling {formatMoney(Number(roll.certified_total || 0))} already certified for {year}:{' '}
+            <CsvLink href={`/api/utilities/tax-certification.csv?year=${encodeURIComponent(year)}&roll=certified`}>Certified roll CSV</CsvLink>
             {rollPdfs(year, 'certified', roll.certified_count ?? 0).map(({ href, range }) => (
               <React.Fragment key={href}>
                 {' · '}
@@ -192,7 +173,7 @@ export default function UtilityDelinquencyTab({ settings }: { settings: UtilityS
                     <td>{it.service_address || '—'}</td>
                     <td><code>{it.account_number}</code></td>
                     <td>{it.customer_name}</td>
-                    <td><StatusBadge status={it.status} /></td>
+                    <td><StatusBadge kind="utility_account_status" status={it.status} /></td>
                     <td>{formatMoney(Number(it.utility_balance || 0))}</td>
                     <td>{formatMoney(Number(it.admin_fee || 0))}</td>
                     <td><strong>{formatMoney(Number(it.total_certified || 0))}</strong></td>

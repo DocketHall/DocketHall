@@ -19,44 +19,42 @@ from __future__ import annotations
 import json
 from typing import Literal
 
-from psycopg import sql
+from fastapi import HTTPException
 
-from ... import audit
 from .pages import queries as page_queries
 from .forms import queries as form_queries
 from .directory import queries as directory_queries
-from ...auth import config as auth_config
 from ...auth.roles import has_permission
 from .blog import queries as blog_queries
-from .blog.helpers import PostIn, PostPatch, first_category_id
+from .blog.helpers import PostIn, PostPatch
 from .blog.routes import add_post, edit_post
-from ...email_addresses import validate_optional_email
 from ...civic_time import city_today
-from ...dates import parse_optional_date
 from ...db import pool
 from .directory import ContactIn, ContactPatch, FaqIn, FaqPatch
-from ...email_addresses import normalize_forward_emails
-from .forms import FormPatch, clean_fields
+from .directory.routes import create_contact, create_faq, update_contact, update_faq
+from .forms import FormPatch
+from .forms.routes import update_form
 from ...module_parts import PublicSection
 from .notices import NoticeIn, NoticePatch, add_notice, edit_notice
 from .notices import queries as notice_queries
 from .pages import PageIn, PagePatch
+from .pages.routes import create_page, update_page
 from ...registry import get_enabled_modules, is_feature_enabled, is_public_card_enabled
+from ...site_settings.general import update_general_preferences
 from ...site_settings.models import GeneralPreferencesIn
-from ...site_settings.queries import save_preference_columns
-from ...slugs import slugify
 from ...tool_call import ToolCall, ToolResult
 from ...tool_helpers import (
     extract_search_terms,
-    find_cms_record,
+    id_by_number,
     require_cms_record,
     require_new_title,
-    require_screen_limits,
-    require_text,
     section_is_open,
+    sent_args,
+    sent_flags,
     text_arg,
 )
 from ...untrusted_text import wrap_untrusted
+from ...words import in_sentence
 
 BLOG = PublicSection("blog", staff=("blog.manage",))
 DIRECTORY = PublicSection("directory", staff=("directory.manage",))
@@ -132,19 +130,13 @@ def list_blog_posts_tool(call: ToolCall) -> ToolResult:
     )
 
 
-def update_urgent_alert_tool(call: ToolCall) -> ToolResult:
-    conn, name, args = call.conn, call.name, call.args
-    if auth_config.is_demo_mode():
-        return {"ok": False, "error": "Updating urgent alerts is disabled in demo mode"}, None
-    enabled = bool(args.get("enabled", False))
-    msg = str(args.get("message") or "").strip()
-    require_screen_limits(GeneralPreferencesIn, alert_enabled=enabled, alert_message=msg)
-    if enabled and not msg:
-        return {"ok": False, "error": "An urgent alert needs a message"}, None
-    save_preference_columns(conn, {"alert_enabled": enabled, "alert_message": msg if enabled else ""})
+def update_urgent_alert_tool(args: dict, user: dict) -> ToolResult:
+    enabled, message = bool(args.get("enabled")), text_arg(args, "message")
+    # Both are sent, so that an old message never comes back with a new alert.
+    update_general_preferences(GeneralPreferencesIn(alert_enabled=enabled, alert_message=message if enabled else ""), user)
     return (
-        {"ok": True, "urgent_alert_enabled": enabled, "message": msg},
-        {"tool": name, "summary": f"{'Enabled' if enabled else 'Cleared'} urgent alert banner", "route": "/app/preferences-general"},
+        {"ok": True, "urgent_alert_enabled": enabled, "message": message},
+        {"summary": f"{'Enabled' if enabled else 'Cleared'} urgent alert banner", "route": "/app/preferences-general"},
     )
 
 
@@ -177,73 +169,39 @@ def search_portal_info_tool(call: ToolCall) -> ToolResult:
     )
 
 
-def create_directory_entry_tool(call: ToolCall) -> ToolResult:
-    conn, name, args = call.conn, call.name, call.args
-    entry_name = str(args.get("name") or "").strip()
-    role = str(args.get("title_role") or "").strip()
-    dept = str(args.get("department") or "").strip()
-    try:
-        email = validate_optional_email(str(args.get("email") or ""))
-    except ValueError:
-        return ({"ok": False, "error": "Please enter a valid email address"}, None)
-    phone = str(args.get("phone") or "").strip()
-    elected = bool(args.get("is_elected", False))
-    values = {
-        "name": entry_name,
-        "title_role": role,
-        "department": dept,
-        "email": email,
-        "phone": phone,
-        "is_elected": elected,
-        "is_public": bool(args.get("is_public")),
-    }
-    require_text(entry_name, "Name is required")
-    require_screen_limits(ContactIn, **values)
-    row = directory_queries.insert_contact(conn, values)
+def create_directory_entry_tool(args: dict, user: dict) -> ToolResult:
+    texts = {k: text_arg(args, k) for k in ("name", "title_role", "department", "email", "phone")}
+    contact = create_contact(
+        ContactIn.model_validate({**texts, "is_elected": bool(args.get("is_elected")), "is_public": bool(args.get("is_public"))}), user
+    )
     return (
-        {"ok": True, "entry_id": row["id"], "name": entry_name},
-        {"tool": name, "summary": f"Added directory contact: {entry_name}", "route": "/app/directory-manage"},
+        {"ok": True, "entry_id": contact["id"], "name": contact["name"]},
+        {"summary": f"Added directory contact: {contact['name']}", "route": "/app/directory-manage"},
     )
 
 
-def create_faq_tool(call: ToolCall) -> ToolResult:
-    conn, name, args = call.conn, call.name, call.args
-    q = str(args.get("question") or "").strip()
-    a = str(args.get("answer") or "").strip()
-    cat = str(args.get("category") or "").strip() or "General"
-    values = {"question": q, "answer": a, "category": cat, "is_public": bool(args.get("is_public"))}
-    require_text(q, "Question is required")
-    require_screen_limits(FaqIn, **values)
-    row = directory_queries.insert_faq(conn, values)
+def create_faq_tool(args: dict, user: dict) -> ToolResult:
+    texts = {k: text_arg(args, k) for k in ("question", "answer", "category")}
+    faq = create_faq(FaqIn.model_validate({**texts, "is_public": bool(args.get("is_public"))}), user)
     return (
-        {"ok": True, "faq_id": row["id"], "question": q},
-        {"tool": name, "summary": f"Added FAQ: {q[:60]}", "route": "/app/directory-manage"},
+        {"ok": True, "faq_id": faq["id"], "question": faq["question"]},
+        {"summary": f"Added FAQ: {faq['question'][:60]}", "route": "/app/directory-manage"},
     )
 
 
-def create_page_tool(call: ToolCall) -> ToolResult:
-    conn, name, args, username = call.conn, call.name, call.args, call.username
-    title = str(args.get("title") or "").strip()
-    summary = str(args.get("summary") or "").strip()
-    body_txt = str(args.get("body") or "").strip()
-    is_pub = bool(args.get("is_public"))
-    require_text(title, "Page title is required")
-    slug = slugify(title, "page", 80)
-    existing = conn.execute(
-        "SELECT id, is_public, slug FROM city_pages WHERE slug = %s OR LOWER(trim(title)) = LOWER(%s) ORDER BY id DESC LIMIT 1",
-        (slug, title),
-    ).fetchone()
-    if existing:
-        return (
-            {"ok": False, "error": f"A page titled '{title}' already exists (page_id={existing['id']}, slug={existing['slug']}). Use update_page to modify or publish/unpublish it."},
-            None,
-        )
-    values = {"title": title, "summary": summary, "body": body_txt, "is_public": is_pub}
-    require_screen_limits(PageIn, **values)
-    row = page_queries.insert_page(conn, {"slug": slug, **values, "updated_by": username})
+def create_page_tool(args: dict, user: dict) -> ToolResult:
+    title = text_arg(args, "title")
+    require_new_title("city_pages", title, "page", "update_page", has_slug=True)
+    page = create_page(
+        PageIn.model_validate({
+            "title": title, "summary": text_arg(args, "summary"), "body": text_arg(args, "body"),
+            "is_public": bool(args.get("is_public")),
+        }),
+        user,
+    )
     return (
-        {"ok": True, "page_id": row["id"], "slug": row["slug"], "title": title, "is_public": is_pub},
-        {"tool": name, "summary": f"Created page: {title}", "route": "/app/pages-manage"},
+        {"ok": True, "page_id": page["id"], "slug": page["slug"], "title": page["title"], "is_public": page["is_public"]},
+        {"summary": f"Created page: {page['title']}", "route": "/app/pages-manage"},
     )
 
 
@@ -271,29 +229,16 @@ def list_pages_tool(call: ToolCall) -> ToolResult:
     )
 
 
-def update_page_tool(call: ToolCall) -> ToolResult:
-    conn, name, args, username = call.conn, call.name, call.args, call.username
-    target = find_cms_record(conn, "city_pages", args.get("page_id"), str(args.get("title_match") or args.get("title") or ""), has_slug=True)
-    if not target:
-        return ({"ok": False, "error": "Page not found. Use list_pages to find the page ID or exact title."}, None)
-    pg_id = target["id"]
-    changes: dict = {}
-    if args.get("title"):
-        changes["title"] = str(args["title"]).strip()
-        require_text(changes["title"], "Page title cannot be empty")
-    if args.get("summary") is not None:
-        changes["summary"] = str(args["summary"]).strip()
-    if args.get("body"):
-        changes["body"] = str(args["body"]).strip()
-    if args.get("is_public") is not None:
-        changes["is_public"] = bool(args["is_public"])
-    require_screen_limits(PagePatch, **changes)
-    row = page_queries.update_page(conn, pg_id, changes, username, "id, slug, title, is_public")
-    if not row:
-        return {"ok": False, "error": "Page not found. Use list_pages to find the page ID or exact title."}, None
+def update_page_tool(args: dict, user: dict) -> ToolResult:
+    page_id = require_cms_record(
+        "city_pages", args.get("page_id"), text_arg(args, "title_match") or text_arg(args, "title"),
+        "Page", "list_pages", has_slug=True,
+    )
+    fields = {**_content_texts(args, summary_field="summary"), **sent_flags(args, "is_public")}
+    page = update_page(page_id, PagePatch(**fields), user)
     return (
-        {"ok": True, "page_id": row["id"], "slug": row["slug"], "title": row["title"], "is_public": row["is_public"]},
-        {"tool": name, "summary": f"Updated page '{row['title']}' ({'published' if row['is_public'] else 'draft'})", "route": "/app/pages-manage"},
+        {"ok": True, "page_id": page["id"], "slug": page["slug"], "title": page["title"], "is_public": page["is_public"]},
+        {"summary": f"Updated page '{page['title']}' ({_state(page['is_public'])})", "route": "/app/pages-manage"},
     )
 
 
@@ -340,38 +285,25 @@ def list_forms_tool(call: ToolCall) -> ToolResult:
     )
 
 
-def update_directory_entry_tool(call: ToolCall) -> ToolResult:
-    conn, name, args, username = call.conn, call.name, call.args, call.username
-    eid = args.get("entry_id")
-    nmatch = str(args.get("name_match") or "").strip()
-    where = sql.SQL("id = %s") if eid is not None else sql.SQL("LOWER(trim(name)) = LOWER(%s)")
-    key_val = int(eid) if eid is not None else nmatch
-    changes: dict = {}
-    if args.get("email") is not None:
-        try:
-            changes["email"] = validate_optional_email(str(args["email"]))
-        except ValueError as exc:
-            return {"ok": False, "error": str(exc)}, None
-    for k in ("title_role", "department", "phone", "office_hours"):
-        if args.get(k) is not None:
-            changes[k] = str(args[k]).strip()
-    if args.get("is_public") is not None:
-        changes["is_public"] = bool(args["is_public"])
+def _contact_named(name: str) -> int:
+    with pool.connection() as conn:
+        found = directory_queries.contacts_named(conn, name)
+    if len(found) > 1:
+        raise HTTPException(status_code=409, detail=f"Several directory contacts are named '{name}'; specify entry_id")
+    if not found:
+        raise HTTPException(status_code=404, detail="Directory contact not found")
+    return found[0]["id"]
+
+
+def update_directory_entry_tool(args: dict, user: dict) -> ToolResult:
+    changes = {**sent_args(args, "email", "title_role", "department", "phone", "office_hours"), **sent_flags(args, "is_public")}
     if not changes:
         return {"ok": False, "error": "No fields provided"}, None
-    require_screen_limits(ContactPatch, **changes)
-    matches = conn.execute(
-        sql.SQL("SELECT id FROM city_directory_entries WHERE {} LIMIT 2").format(where), (key_val,)
-    ).fetchall()
-    if len(matches) > 1:
-        return {"ok": False, "error": f"Several directory contacts are named '{nmatch}'; specify entry_id"}, None
-    row = directory_queries.update_contact(conn, matches[0]["id"], changes, "id, name") if matches else None
-    if not row:
-        return {"ok": False, "error": "Directory contact not found"}, None
-    audit.record_audit(username, "directory.updated", "city_directory_entries", row["id"], f"Updated directory contact '{row['name']}' via AI assistant", conn=conn)
+    contact_id = int(args["entry_id"]) if args.get("entry_id") is not None else _contact_named(text_arg(args, "name_match"))
+    contact = update_contact(contact_id, ContactPatch.model_validate(changes), user)
     return (
-        {"ok": True, "entry_id": row["id"], "name": row["name"]},
-        {"tool": name, "summary": f"Updated directory contact '{row['name']}'", "route": "/app/directory-manage"},
+        {"ok": True, "entry_id": contact["id"], "name": contact["name"]},
+        {"summary": f"Updated directory contact '{contact['name']}'", "route": "/app/directory-manage"},
     )
 
 
@@ -386,22 +318,12 @@ def list_faqs_tool(call: ToolCall) -> ToolResult:
     )
 
 
-def update_faq_tool(call: ToolCall) -> ToolResult:
-    conn, name, args, username = call.conn, call.name, call.args, call.username
-    fid = int(args["faq_id"])
-    changes: dict = {k: str(args[k]).strip() for k in ("question", "answer", "category") if args.get(k) is not None}
-    if args.get("is_public") is not None:
-        changes["is_public"] = bool(args["is_public"])
-    if "question" in changes:
-        require_text(changes["question"], "Question is required")
-    require_screen_limits(FaqPatch, **changes)
-    row = directory_queries.update_faq(conn, fid, changes, "id, question")
-    if not row:
-        return {"ok": False, "error": f"FAQ #{fid} not found"}, None
-    audit.record_audit(username, "faq.updated", "city_faqs", row["id"], f"Updated FAQ #{row['id']} via AI assistant", conn=conn)
+def update_faq_tool(args: dict, user: dict) -> ToolResult:
+    changes = {**sent_args(args, "question", "answer", "category"), **sent_flags(args, "is_public")}
+    faq = update_faq(int(args["faq_id"]), FaqPatch.model_validate(changes), user)
     return (
-        {"ok": True, "faq_id": row["id"], "question": row["question"]},
-        {"tool": name, "summary": f"Updated FAQ #{row['id']}", "route": "/app/directory-manage"},
+        {"ok": True, "faq_id": faq["id"], "question": faq["question"]},
+        {"summary": f"Updated FAQ #{faq['id']}", "route": "/app/directory-manage"},
     )
 
 
@@ -416,47 +338,20 @@ def list_form_submissions_tool(call: ToolCall) -> ToolResult:
     )
 
 
-def _form_changes(args: dict) -> dict | str:
-    """The columns ``update_form`` writes, or why they were refused."""
-    changes: dict = {k: str(args[k]).strip() for k in ("title", "description") if args.get(k) is not None}
-    if "title" in changes:
-        require_text(changes["title"], "Form title cannot be empty")
-    if args.get("forward_emails") is not None:
-        try:
-            changes["forward_emails"] = normalize_forward_emails(str(args["forward_emails"]))
-        except ValueError as exc:
-            return str(exc)
-    if args.get("fields") is not None:
-        changes["fields"] = clean_fields(list(args["fields"]))
-    for k in ("allow_anonymous", "is_public"):
-        if args.get(k) is not None:
-            changes[k] = bool(args[k])
-    require_screen_limits(FormPatch, **changes)
-    if "fields" in changes:
-        changes["fields"] = json.dumps(changes["fields"])
-    if args.get("closes_at") is not None:
-        raw_c = str(args["closes_at"]).strip()
-        changes["closes_at"] = parse_optional_date(raw_c) if raw_c else None
-    return changes
-
-
-def update_form_tool(call: ToolCall) -> ToolResult:
-    conn, name, args, username = call.conn, call.name, call.args, call.username
-    fid = args.get("form_id")
-    fslug = str(args.get("slug") or "").strip()
-    if fid is None and not fslug:
+def update_form_tool(args: dict, user: dict) -> ToolResult:
+    slug = text_arg(args, "slug")
+    if args.get("form_id") is None and not slug:
         return {"ok": False, "error": "Provide form_id or slug"}, None
-    changes = _form_changes(args)
-    if isinstance(changes, str):
-        return {"ok": False, "error": changes}, None
-    where = {"id": int(fid)} if fid is not None else {"slug": fslug}
-    row = form_queries.update_form(conn, where, changes, "id, slug, title")
-    if not row:
-        return {"ok": False, "error": "Form not found"}, None
-    audit.record_audit(username, "form.updated", "city_forms", row["id"], f"Updated form '{row['title']}' via AI assistant", conn=conn)
+    form_id = int(args["form_id"]) if args.get("form_id") is not None else id_by_number("city_forms", "slug", slug, "Form")
+    changes = {
+        **sent_args(args, "title", "description", "forward_emails", "closes_at"),
+        **sent_flags(args, "allow_anonymous", "is_public"),
+        **({"fields": args["fields"]} if args.get("fields") is not None else {}),
+    }
+    form = update_form(form_id, FormPatch.model_validate(changes), user)
     return (
-        {"ok": True, "form_id": row["id"], "slug": row["slug"], "title": row["title"]},
-        {"tool": name, "summary": f"Updated form '{row['title']}' (#{row['id']})", "route": "/app/forms-manage"},
+        {"ok": True, "form_id": form["id"], "slug": form["slug"], "title": form["title"]},
+        {"summary": f"Updated form '{form['title']}' (#{form['id']})", "route": "/app/forms-manage"},
     )
 
 
@@ -464,10 +359,6 @@ def _notice_category(args: dict) -> Literal["news", "public_notice", "bid", "job
     raw = text_arg(args, "category").lower()
     categories: dict[str, Literal["news", "bid", "job"]] = {"news": "news", "bid": "bid", "bid / rfp": "bid", "rfp": "bid", "job": "job", "job posting": "job"}
     return categories.get(raw, "public_notice")
-
-
-# The names the Notices screen uses for each category.
-_NOTICE_NAMES = {"news": "news post", "public_notice": "public notice", "bid": "bid / RFP", "job": "job posting"}
 
 
 def create_notice_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
@@ -485,7 +376,7 @@ def create_notice_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     )
     return (
         {"ok": True, "notice_id": row["id"], "title": row["title"], "category": row["category"], "is_published": row["is_published"]},
-        {"summary": f"Created {_NOTICE_NAMES[row['category']]} ({_state(row['is_published'])}): {row['title']}", "route": "/app/notices-manage"},
+        {"summary": f"Created {in_sentence('notice_category', row['category'])} ({_state(row['is_published'])}): {row['title']}", "route": "/app/notices-manage"},
     )
 
 
@@ -504,11 +395,17 @@ def update_notice_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     )
 
 
-def _content_fields(args: dict, *, summary_field: str, flag: str) -> dict:
-    """Changed fields of a notice or blog post. An empty title or body leaves the saved one alone."""
-    fields: dict = {k: text_arg(args, k) for k in ("title", "body") if text_arg(args, k)}
+def _content_texts(args: dict, *, summary_field: str) -> dict:
+    """The changed texts of a page, notice or blog post. An empty title or body leaves the saved one alone."""
+    texts = {k: text_arg(args, k) for k in ("title", "body") if text_arg(args, k)}
     if args.get("summary") is not None:
-        fields[summary_field] = text_arg(args, "summary")
+        texts[summary_field] = text_arg(args, "summary")
+    return texts
+
+
+def _content_fields(args: dict, *, summary_field: str, flag: str) -> dict:
+    """The same with what makes a notice or blog post public."""
+    fields: dict = _content_texts(args, summary_field=summary_field)
     if args.get(flag) is not None:
         fields["is_published"] = bool(args[flag])
     return fields
@@ -522,7 +419,7 @@ def create_blog_post_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     title = text_arg(args, "title")
     require_new_title("blog_posts", title, "blog post", "update_blog_post", has_slug=True)
     with pool.connection() as conn:
-        category_id = first_category_id(conn)
+        category_id = blog_queries.first_category_id(conn)
     row = add_post(
         PostIn(
             category_id=category_id,

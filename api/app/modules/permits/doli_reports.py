@@ -14,7 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """The routes of the building inspector's ledger: on screen, as CSV and as PDF, and its settings."""
-import io
 import json
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -22,15 +21,17 @@ from dataclasses import dataclass
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 
+from ...money import format_dollars
 from ...audit import record_audit
 from ...auth.sessions import require_permission
 from ...civic_time import city_now
-from ...csv_utils import safe_csv_writer
+from ...csv_utils import Downloaded, csv_download, log_download
 from ...db import pool
 from ...pdf.file_names import named_for_title
 from .doli_ledger import LedgerConfigIn, build_doli_report, normalize_ledger_config
 from .report_common import fmt_mdy
 from .report_pdf import render_landscape_table_pdf
+from ...words import counted
 
 router = APIRouter()
 
@@ -64,7 +65,7 @@ _CSV = _Style(
 )
 _PDF = _Style(
     "License #", "Issued", "Finaled",
-    money=lambda v: f"${v:,.2f}", paid=_paid_word, paid_total=lambda _v: "",
+    money=lambda v: format_dollars(v), paid=_paid_word, paid_total=lambda _v: "",
 )
 
 
@@ -137,42 +138,36 @@ def update_doli_report_config(
     return cfg
 
 
+def _downloaded(user: dict, rep: dict, kind: str) -> Downloaded:
+    summary = f"Exported the permit and fee report for {rep['period_label']} as {kind} ({counted(len(rep['rows']), 'permit')})"
+    return Downloaded(user["username"], "permits.report_export", "permits", "doli", summary)
+
+
 @router.get("/reports/doli.csv")
 def export_doli_report_csv(
     year: int | None = Query(default=None, ge=2000, le=2100),
     quarter: int | None = Query(default=None, ge=0, le=4),
-    _: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_permission("permits.manage")),
 ):
     """Export quarterly or annual building inspector fee & permit ledger as CSV."""
     with pool.connection() as conn:
         target_year = year if year is not None else city_now(conn).year
         rep = build_doli_report(conn, target_year, quarter or None)
     headers, data_rows, tot_line = _ledger_table(rep, _CSV, "Totals")
-    buf = io.StringIO()
-    w = safe_csv_writer(buf)
-    w.writerow([rep["city_title"], rep["period_label"]])
-    w.writerow(headers)
-    w.writerows(data_rows)
-    w.writerow(tot_line)
-    w.writerow(["Total Fees (Inspector Split)", f"{rep['totals']['total_inspector_fees']:.2f}"])
+    lines: list[list] = [[rep["city_title"], rep["period_label"]]]
+    lines.append(headers)
+    lines.extend(data_rows)
+    lines.append(tot_line)
+    lines.append(["Total Fees (Inspector Split)", f"{rep['totals']['total_inspector_fees']:.2f}"])
     q_suffix = f"Q{rep['quarter']}" if rep["quarter"] else "annual"
-    csv_bytes = ("\ufeff" + buf.getvalue()).encode("utf-8")
-    return Response(
-        content=csv_bytes,
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": f'attachment; filename="inspector-fee-report-{target_year}-{q_suffix}.csv"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
-    )
+    return csv_download(f"inspector-fee-report-{target_year}-{q_suffix}.csv", lines, log=_downloaded(user, rep, "CSV"))
 
 
 @router.get("/reports/doli.pdf")
 def export_doli_report_pdf(
     year: int | None = Query(default=None, ge=2000, le=2100),
     quarter: int | None = Query(default=None, ge=0, le=4),
-    _: dict = Depends(require_permission("permits.manage")),
+    user: dict = Depends(require_permission("permits.manage")),
 ):
     """Export quarterly or annual building inspector fee & permit ledger as landscape PDF."""
     with pool.connection() as conn:
@@ -183,7 +178,7 @@ def export_doli_report_pdf(
 
     subtitle = (
         f"{rep['period_label']} · Permits: {len(rep['rows'])} · "
-        f"Total Inspector Fees: ${t['total_inspector_fees']:,.2f}"
+        f"Total Inspector Fees: {format_dollars(t['total_inspector_fees'])}"
     )
     pdf_bytes = render_landscape_table_pdf(
         f"{rep['city_title']} — Building Inspector Permit & Fee Report",
@@ -193,6 +188,7 @@ def export_doli_report_pdf(
         totals=tot_line,
         file_title=f"{rep['city_title']} — Building Inspector Permit & Fee Report, {rep['period_label']}",
     )
+    log_download(_downloaded(user, rep, "PDF"))
     q_suffix = f"Q{rep['quarter']}" if rep["quarter"] else "annual"
     return Response(
         content=pdf_bytes,

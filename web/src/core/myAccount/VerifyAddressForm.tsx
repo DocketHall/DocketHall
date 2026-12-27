@@ -16,6 +16,7 @@
  */
 
 import React, { useState } from 'react';
+import RequiredMark from '../RequiredMark.jsx';
 import type { FormEvent, Ref } from 'react';
 import type { AddressChecks } from '../componentTypes.js';
 import type { SavedAddress } from '../savedAddresses.js';
@@ -23,10 +24,8 @@ import BusyButton from '../BusyButton.jsx';
 import Field from '../Field.jsx';
 import FormError from '../FormError.jsx';
 import { api } from '../api.js';
-import { validationError } from '../http.js';
 import { PROOF_KINDS, addressText } from '../savedAddresses.js';
-
-const MAX_PROOF_BYTES = 8 * 1024 * 1024; // as in api/app/residency_routes.py
+import FileInput from '../FileInput.jsx';
 
 /** Asks the city to verify `address`. `onSaved` gets every address of the account. */
 interface VerifyAddressFormProps {
@@ -49,10 +48,6 @@ export default function VerifyAddressForm({ address, checks, headingRef, onSaved
     e.preventDefault();
     if (sending) return;
     setError(null);
-    if (!inPerson && file && file.size > MAX_PROOF_BYTES) {
-      setError(validationError([{ loc: ['body', 'file'], msg: 'The file must be 8 MB or smaller' }]));
-      return;
-    }
     setSending(true);
     const body = new FormData();
     body.append('proof_kind', kind);
@@ -83,13 +78,13 @@ export default function VerifyAddressForm({ address, checks, headingRef, onSaved
         <span>I will show it at City Hall instead of sending a file</span>
       </label>
       {!inPerson && (
-        <Field label="File" hint="PDF or photo, 8 MB or smaller. You may cover account numbers. We delete it once the city has decided." required>
-          <input name="file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+        <Field label="File" hint="You may cover account numbers. We delete it once the city has decided." required>
+          <FileInput name="file" kind="address_proof" onChange={(e) => setFile(e.target.files?.[0] || null)} />
         </Field>
       )}
       <label className="check">
         <input type="checkbox" name="lives_there" checked={livesThere} required={checks!.must_live_there /* the form is offered only when there are checks */} onChange={(e) => setLivesThere(e.target.checked)} />
-        <span>I live at this address{checks!.must_live_there ? ' (required)' : ''}</span>
+        <span>I live at this address{checks!.must_live_there && <RequiredMark />}</span>
       </label>
       <FormError error={error} />
       <div className="form-actions">

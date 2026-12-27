@@ -16,8 +16,9 @@
  */
 
 import React from 'react';
+import Field from '../../core/Field.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
-import RequiredMark from '../../core/RequiredMark.jsx';
 import AccessSummary from './AccessSummary.jsx';
 import { CUSTOM } from './constants.js';
 import NewUserPermissions from './NewUserPermissions.jsx';
@@ -34,7 +35,7 @@ interface AddUserTabProps {
 export default function AddUserTab({ form, groupedPerms, permissionsCatalog }: AddUserTabProps) {
   const {
     role, setRole, newPerms, positions, typePermissions, position, setPosition,
-    customOpen, setCustomOpen, err, choosePosition, toggleNewPerm, handleCreate,
+    customOpen, setCustomOpen, err, choosePosition, toggleNewPerm, creating, handleCreate,
   } = form;
   return (
     <div className="card" data-no-unsaved>
@@ -43,14 +44,13 @@ export default function AddUserTab({ form, groupedPerms, permissionsCatalog }: A
         <FormError error={err} fields={{ email: 'new-email', first_name: 'new-first-name', last_name: 'new-last-name', title: 'new-title', role: 'new-role' }} />
           <NewUserFields form={form} />
         {positions.length > 0 && (
-          <div className="field">
-            <label htmlFor="new-position">Position<RequiredMark /></label>
-            <select id="new-position" required value={position} onChange={(e) => choosePosition(e.target.value)}>
+          <Field label="Position" required>
+            <select id="new-position" value={position} onChange={(e) => choosePosition(e.target.value)}>
               <option value="" disabled>Choose their job…</option>
               {positions.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
               <option value={CUSTOM}>Custom</option>
             </select>
-          </div>
+          </Field>
         )}
       </form>
       {position && position !== CUSTOM && (
@@ -70,7 +70,7 @@ export default function AddUserTab({ form, groupedPerms, permissionsCatalog }: A
         </div>
         <NewUserPermissions groupedPerms={groupedPerms} newPerms={newPerms} toggleNewPerm={toggleNewPerm} />
       </details>
-      <button type="submit" form="add-user-form" className="btn primary gap-above">Create User</button>
+      <BusyButton type="submit" form="add-user-form" className="btn primary gap-above" busy={creating}>{creating ? 'Creating…' : 'Create User'}</BusyButton>
     </div>
   );
 }

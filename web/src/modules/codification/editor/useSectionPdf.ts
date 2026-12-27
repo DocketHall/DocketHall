@@ -20,22 +20,22 @@ import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
 import { warnPdf } from '../../../core/warnPdf.js';
 import type { ShowToast } from '../../../core/toast.jsx';
-import type { usePdfUpload } from '../../../core/usePdfUpload.js';
+import { uploadFile } from '../../../core/uploadFile.js';
 import type { TreeSection } from '../types.js';
 import type { SaveStatus } from './useSaveStatus.js';
 import type { SectionForm } from './useSectionFields.js';
+import { counted } from '../../../core/words.js';
 
 /** Reading the section's text from its PDF, and attaching a new one. */
 interface SectionPdfOptions {
   section: TreeSection;
   form: SectionForm;
   status: SaveStatus;
-  uploadFile: ReturnType<typeof usePdfUpload>['uploadFile'];
   refreshAfterSave: () => Promise<void>;
   showToast: ShowToast;
 }
 
-export function useSectionPdf({ section, form, status, uploadFile, refreshAfterSave, showToast }: SectionPdfOptions) {
+export function useSectionPdf({ section, form, status, refreshAfterSave, showToast }: SectionPdfOptions) {
   const { saved, body, setBody, noteSaved, fillBlankMetadata } = form;
   const { changeSummary, setChangeSummary, setBusy, setSaveErr, setFieldError, setNotices, showFailure } = status;
 
@@ -55,8 +55,8 @@ export function useSectionPdf({ section, form, status, uploadFile, refreshAfterS
       if (res.text) {
         setBody(res.text);
         fillBlankMetadata(res);
-        if (!changeSummary.trim()) setChangeSummary(`Imported formatted text from PDF (${res.pages} ${res.pages === 1 ? 'page' : 'pages'}${res.used_ocr ? ', OCR' : ''})`);
-        showToast(`Extracted ${res.pages} ${res.pages === 1 ? 'page' : 'pages'}${res.used_ocr ? ' via OCR' : ''} — review and click Save Section`, 'ok');
+        if (!changeSummary.trim()) setChangeSummary(`Imported formatted text from PDF (${counted(res.pages, 'page')}${res.used_ocr ? ', OCR' : ''})`);
+        showToast(`Extracted ${counted(res.pages, 'page')}${res.used_ocr ? ' via OCR' : ''} — review and click Save Section`, 'ok');
       } else {
         showToast('No extractable text found in PDF', 'error');
       }
@@ -69,15 +69,24 @@ export function useSectionPdf({ section, form, status, uploadFile, refreshAfterS
 
   const handlePdfUpload = async (file: File) => {
     const hasText = Boolean(body.trim());
-    const replaceText = hasText && await confirmAction({
-      title: 'Replace the section text?',
-      message: `Attach "${file.name}" and replace this section's text with the text in the PDF? Choose "Keep my text" to attach the PDF without changing the text.`,
-      confirmLabel: 'Replace text',
-      cancelLabel: 'Keep my text',
-      danger: true,
-    });
+    const oldPdf = section.has_uploaded_pdf ? ' The PDF that is attached now is deleted, which cannot be undone.' : '';
+    let choice: boolean | 'extra' = true;
+    if (hasText) {
+      choice = await confirmAction({
+        title: `Attach "${file.name}" to section ${section.section_number}?`,
+        message: `You can keep this section's text, or replace it with the text in the PDF.${oldPdf}`,
+        confirmLabel: 'Keep My Text',
+        extraLabel: 'Replace Text',
+      });
+    } else if (oldPdf) {
+      choice = await confirmAction({
+        title: `Replace the PDF of section ${section.section_number}?`, message: oldPdf.trim(), confirmLabel: 'Replace PDF', danger: true,
+      });
+    }
+    if (!choice) return;
+    const replaceText = choice === 'extra';
     setBusy(true);
-    setSaveErr(null);
+    setSaveErr('');
     setNotices([]);
     try {
       await warnPdf(file, showToast);
@@ -86,19 +95,17 @@ export function useSectionPdf({ section, form, status, uploadFile, refreshAfterS
         replace_text: String(replaceText),
         split_children: 'true',
         enable_ocr: 'true',
-        expected_updated_at: saved.updatedAt,
-      });
+      }, { body: saved.fields.body });
       setNotices(res.warnings || []);
       if (res.extracted) {
         setBody(res.body || '');
         fillBlankMetadata(res);
-        noteSaved({ body: res.body || '', ordinance_ref: res.ordinance_ref || '', effective_date: res.effective_date || '' }, res.updated_at);
+        noteSaved({ body: res.body || '', ordinance_ref: res.ordinance_ref || '', effective_date: res.effective_date || '' });
         showToast(
           `PDF uploaded (${res.pages}p${res.used_ocr ? ', OCR' : ''}${res.children_created ? `, ${res.children_created} child sections created` : ''})`,
           'ok',
         );
       } else {
-        noteSaved({}, res.updated_at);
         showToast(res.text_kept || hasText ? 'Official PDF uploaded. The section text was not changed.' : 'Official PDF uploaded', 'ok');
       }
       await refreshAfterSave();

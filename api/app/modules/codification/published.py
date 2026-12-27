@@ -17,7 +17,10 @@
 """Which code sections the public may see."""
 from __future__ import annotations
 
+from ...announcements import note_public
 from ...rows import Conn
+
+TOPIC = "codification"
 
 # City Code sections the public may see: published, in a published chapter, with every parent published.
 VISIBLE_SECTIONS_CTE = (
@@ -33,6 +36,19 @@ VISIBLE_SECTIONS_CTE = (
     "  WHERE cs.is_published = TRUE AND NOT (cs.id = ANY(vis.path))"
     ") "
 )
+
+
+def with_all_below(conn: Conn, section_ids: list[int]) -> list[int]:
+    """These sections and every section under them."""
+    rows = conn.execute(
+        "WITH RECURSIVE sub AS ("
+        "  SELECT id FROM code_sections WHERE id = ANY(%s) "
+        "  UNION "
+        "  SELECT cs.id FROM code_sections cs JOIN sub ON cs.parent_id = sub.id"
+        ") SELECT id FROM sub",
+        (section_ids,),
+    ).fetchall()
+    return [r["id"] for r in rows]
 
 
 def ancestors_published(conn: Conn, section_id: int) -> bool:
@@ -69,3 +85,8 @@ def section_publicly_visible(conn: Conn, section_id: int) -> bool:
         (section_id,),
     ).fetchone()
     return bool(row and row[0]) and ancestors_published(conn, section_id)
+
+
+def note_visible(conn: Conn, section_ids: list[int]) -> None:
+    """Note which of these residents can read. Call it before a change that may hide them: showing one again emails nobody."""
+    note_public(conn, TOPIC, publicly_visible_ids(conn, section_ids))

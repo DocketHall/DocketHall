@@ -52,7 +52,7 @@ export function useSystemUpdates() {
   }, [state]);
 
   const startUpgrade = async () => {
-    if (!(await confirmAction('Pull the latest DocketHall release from GitHub and restart services? Your database and uploaded files will be preserved.'))) {
+    if (!(await confirmAction({ title: 'Install the latest release and restart the site?', message: 'The site is away for a short time while it restarts. Your database and uploaded files will be preserved.', confirmLabel: 'Update and Restart' }))) {
       return;
     }
     setTriggering(true);

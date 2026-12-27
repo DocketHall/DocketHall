@@ -15,11 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import React, { useState } from 'react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../api.js';
-import { ToastProvider } from '../toast.jsx';
+import FormError from '../FormError.jsx';
+import { ToastProvider, useToast } from '../toast.jsx';
 
 const question = (over = {}) => ({
   key: 'overpayment', seen: 'a1', title: 'Record an overpayment on bill U-1?', because: ['$20.00 is more than the $10.00 still owed.'],
@@ -55,8 +56,29 @@ describe('a question from the server', () => {
     fetch.mockResolvedValueOnce(asks(question()));
     const paid = pay().catch((err) => err);
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
-    expect(await paid).toMatchObject({ name: 'NotConfirmed', message: 'Cancelled. Nothing was changed.' });
+    expect(await paid).toMatchObject({ name: 'NotConfirmed', message: 'Cancelled. Nothing was changed.', status: 0 });
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves no error behind when the person decides against it', async () => {
+    fetch.mockImplementation(async () => asks(question()));
+    function Form() {
+      const showToast = useToast();
+      const [error, setError] = useState(null);
+      const send = () => pay().catch((err) => { setError(err); showToast(err.message, 'error'); });
+      return <form><FormError error={error} /><button type="button" onClick={send}>Pay</button></form>;
+    }
+    cleanup();
+    render(<ToastProvider><Form /></ToastProvider>);
+    fireEvent.click(screen.getByRole('button', { name: 'Pay' }));
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText(/Nothing was changed/)).toBeNull();
+    // What really went wrong is still shown.
+    fetch.mockImplementation(async () => answer(500, { detail: 'The printer is on fire' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pay' }));
+    expect((await screen.findAllByText(/printer is on fire/)).length).toBe(2);
   });
 
   it('wants a written reason, and lists everything in the way', async () => {
@@ -88,6 +110,39 @@ describe('a question from the server', () => {
     fireEvent.click(within(await screen.findByRole('dialog', { name: 'Email 50 people?' })).getByRole('button', { name: 'Email them' }));
     await paid;
     expect(sentAnswers()[3]).toEqual({ overpayment: { seen: 'a1', reason: '' }, email: { seen: 'b2', reason: '' } });
+  });
+
+  it('is asked once for the requests that are parts of one action', async () => {
+    fetch.mockResolvedValueOnce(asks(question())).mockImplementation(async () => answer(200, {}));
+    const answers = {};
+    const part = () => api('/api/import', { method: 'POST', body: {}, answers });
+    const first = part();
+    fireEvent.click(await screen.findByRole('button', { name: 'Record overpayment' }));
+    await first;
+    await part();
+    expect(sentAnswers()).toEqual([null, { overpayment: { seen: 'a1', reason: '' } }, { overpayment: { seen: 'a1', reason: '' } }]);
+    await pay();
+    expect(sentAnswers()[3]).toBeNull();
+  });
+
+  it('waits its turn while another question is open, and both actions go on', async () => {
+    fetch.mockImplementation(async (url, init) => {
+      const name = url.split('/').pop();
+      return new Headers(init.headers).get('X-Confirmed') ? answer(200, { done: name }) : asks(question({ title: 'Go on?', because: [name] }));
+    });
+    const one = api('/api/one', { method: 'DELETE' });
+    const first = await screen.findByRole('dialog');
+    const two = api('/api/two', { method: 'DELETE' });
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    expect(first).toHaveTextContent('one');
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Record overpayment' }));
+    expect(await one).toEqual({ done: 'one' });
+    expect(await screen.findByRole('dialog')).toHaveTextContent('two');
+    fireEvent.click(screen.getByRole('button', { name: 'Record overpayment' }));
+    expect(await two).toEqual({ done: 'two' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('is not needed for an ordinary refusal', async () => {

@@ -21,6 +21,7 @@ from app.civic_time import city_today
 from app.dates import in_words
 from tests.support.mail import collect, to
 from tests.support.payments import make_bill, make_permit, make_registration, make_reservation, ok, sql
+from tests.support.questions import agree
 
 PAYER = "pat@example.com"
 
@@ -53,7 +54,7 @@ def test_marking_a_bill_paid_receipts_what_was_still_owed_once(admin_client, sen
     url = f"/api/payments/bills/{bill['id']}"
     ok(admin_client.patch(url, json={"amount_paid": "$5.00"}))
     sent.clear()
-    ok(admin_client.patch(url, json={"payment_status": "paid"}))
+    ok(agree(admin_client, "PATCH", url, json={"payment_status": "paid"}))
     [body] = receipts(sent)
     assert said("$60.00", f"citation {bill['reference_number']}") in body
     ok(admin_client.patch(url, json={"notes": "Filed"}))
@@ -69,7 +70,7 @@ def permit(admin_client, applicant_client, sent):
 
 
 def entry(admin, permit, **body):
-    ok(admin.post(f"/api/permits/{permit['id']}/fees", json={"description": "Plan review", **body}), 201)
+    ok(agree(admin, "POST", f"/api/permits/{permit['id']}/fees", json={"description": "Plan review", **body}), 201)
     return sql("SELECT max(id) FROM permit_fee_entries WHERE permit_id = %s", permit["id"])[0]
 
 
@@ -101,9 +102,9 @@ def test_a_rental_marked_paid_is_receipted_once(admin_client, sent):
     url = f"/api/calendar/reservations/{hall['id']}"
     ok(admin_client.patch(url, json={"staff_notes": "Called"}))
     assert receipts(sent) == []
-    ok(admin_client.patch(url, json={"payment_status": "paid"}))
+    ok(agree(admin_client, "PATCH", url, json={"payment_status": "paid"}))
     assert len(receipts(sent)) == 1  # sent by the change to paid, not by saying it again
-    ok(admin_client.patch(url, json={"payment_status": "paid"}))
+    ok(agree(admin_client, "PATCH", url, json={"payment_status": "paid"}))
     [body] = receipts(sent)
     assert said("$80.00", f"reservation {hall['number']}") in body
 
@@ -114,8 +115,8 @@ def test_a_registration_marked_paid_is_receipted_once(admin_client, anon_client,
     url = f"/api/calendar/programs/registrations/{reg['id']}"
     ok(admin_client.patch(url, json={"staff_notes": "Called"}))
     assert receipts(sent) == []
-    ok(admin_client.patch(url, json={"payment_status": "paid"}))
-    ok(admin_client.patch(url, json={"payment_status": "paid"}))
+    ok(agree(admin_client, "PATCH", url, json={"payment_status": "paid"}))
+    ok(agree(admin_client, "PATCH", url, json={"payment_status": "paid"}))
     [body] = receipts(sent)
     assert said("$50.00", f"program registration {reg['number']}") in body
 
@@ -123,5 +124,5 @@ def test_a_registration_marked_paid_is_receipted_once(admin_client, anon_client,
 @pytest.mark.parametrize("status", ["waived", "unpaid"])
 def test_no_money_means_no_receipt(admin_client, sent, status):
     hall = make_reservation(email=PAYER)
-    ok(admin_client.patch(f"/api/calendar/reservations/{hall['id']}", json={"payment_status": status}))
+    ok(agree(admin_client, "PATCH", f"/api/calendar/reservations/{hall['id']}", json={"payment_status": status}))
     assert receipts(sent) == []

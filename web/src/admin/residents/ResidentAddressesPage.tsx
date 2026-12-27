@@ -16,7 +16,8 @@
  */
 
 import React from 'react';
-import { handleTabListKeyDown, tabAttrs, tabPanelAttrs } from '../../core/a11y.js';
+import TabList from '../../core/TabList.jsx';
+import { tabPanelAttrs } from '../../core/a11y.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import RequestsTab from './RequestsTab.jsx';
@@ -41,13 +42,7 @@ export default function ResidentAddressesPage({ canVerifyAddresses, canManageSet
   return (
     <section id="section-resident-addresses">
       <h1>Resident Addresses</h1>
-      <div className="tabs" role="tablist" aria-label="Resident address sections" onKeyDown={handleTabListKeyDown}>
-        {tabs.map((id) => (
-          <button key={id} role="tab" type="button" aria-selected={tab === id} {...tabAttrs('residents', id, tab)} tabIndex={tab === id ? 0 : -1} className={`btn sm${tab === id ? ' active' : ''}`} onClick={() => setTab(id)}>
-            {LABELS[id]}
-          </button>
-        ))}
-      </div>
+      <TabList label="Resident address sections" prefix="residents" tab={tab} onTab={setTab} tabs={tabs.map((id) => [id, LABELS[id]] as const)} />
       <div {...tabPanelAttrs('residents', tab)}>
         <Panel />
       </div>

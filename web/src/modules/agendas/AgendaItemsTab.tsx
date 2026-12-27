@@ -79,7 +79,13 @@ export default function AgendaItemsTab({
         {(configuredSections || []).map(s => <option key={s} value={s} />)}
       </datalist>
 
-      <AddItemCard agenda={agenda} onAgendaUpdated={onAgendaUpdated} onOpenImportDialog={onOpenImportDialog} />
+      {isAgendaFinalized(agenda) ? (
+        <p className="card muted">
+          This agenda is finalized, so items cannot be added, removed or put in another order. You can still correct their wording, which marks the agenda as amended.
+        </p>
+      ) : (
+        <AddItemCard agenda={agenda} onAgendaUpdated={onAgendaUpdated} onOpenImportDialog={onOpenImportDialog} />
+      )}
 
       <div className="between gap-below">
         <span className="muted small-text">
@@ -151,12 +157,14 @@ export default function AgendaItemsTab({
         />
       ))}
 
-      <CreateTodoModal
-        context={todoModalCtx}
-        bodies={configuredBodies}
-        onClose={() => setTodoModalCtx(null)}
-        onCreated={onRefreshAgenda}
-      />
+      {todoModalCtx && (
+        <CreateTodoModal
+          context={todoModalCtx}
+          bodies={configuredBodies}
+          onClose={() => setTodoModalCtx(null)}
+          onCreated={onRefreshAgenda}
+        />
+      )}
     </div>
   );
 }

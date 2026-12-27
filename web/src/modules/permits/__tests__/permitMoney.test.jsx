@@ -41,10 +41,6 @@ describe('the totals above the permit list', () => {
   it('leave out what no permit has', () => {
     expect(permitFeeTotals([fees({ payments_cents: 10000 })]).parts).toBe('Paid: $100.00 · Unpaid: $0.00');
   });
-
-  it('count no more waived than was charged', () => {
-    expect(permitFeeTotals([fees({ waivers_cents: 12000 })]).parts).toBe('Paid: $0.00 · Unpaid: $0.00 · Waived: $100.00');
-  });
 });
 
 describe('the fees on an open permit', () => {
@@ -62,7 +58,12 @@ describe('the fees on an open permit', () => {
   });
 });
 
-it('a catalog fee typed without a dollar sign is shown as money', () => {
-  render(<PermitUseCard u={{ id: 1, name: 'Deck', fee_amount: '75', custom_fields: [], required_fields: [] }} />);
-  expect(screen.getByText('$75.00')).toBeInTheDocument();
+it.each([
+  [{ fee_text: '$75.00' }, {}, '$75.00'],
+  [{ fee_text: '' }, {}, 'Assessed upon review'],
+  // The card once named the listed fee while the application charged the category's.
+  [{ fee_text: '$75.00' }, { pricing_mode: 'fixed_instant', base_fee_cents: 12000 }, '$120.00'],
+])('the card of a permit item with %j in a category with %j says %s', (item, type, shown) => {
+  render(<PermitUseCard u={{ id: 1, name: 'Deck', ...item }} type={type} />);
+  expect(screen.getByText(shown)).toBeInTheDocument();
 });

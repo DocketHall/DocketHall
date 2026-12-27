@@ -18,7 +18,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { api } from '../../../core/api.js';
 import { loadKnownContact } from '../../../core/contactPrefill.js';
-import { announce } from '../../../core/announce.js';
 import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import type { PublicAgenda } from '../types.js';
@@ -74,7 +73,6 @@ export function useCommentDraft(me: UserPayload | null | undefined) {
       });
       setCommentBody('');
       setCommentMsg('Your public comment has been submitted.');
-      announce('Your public comment has been submitted.');
       setAgendaDetail((prev) => (prev?.id === agendaId ? {
         ...prev,
         public_comments: [created, ...(prev.public_comments || [])],

@@ -31,7 +31,7 @@ const send = (body: object) => api<Complaint>('/api/complaints', { method: 'POST
 /** The public complaint form in the workspace, where a complaint is filed under the person's account. */
 export default function ComplaintsFilePage({ me, onNavigate }: { me?: Resident | null; onNavigate: (section: string) => void }) {
   const showToast = useToast();
-  const presets = useOrdinancePresets();
+  const ordinances = useOrdinancePresets();
   const [submittedRec, setSubmittedRec] = useState<Complaint | null>(null);
   const filing = useComplaintFiling(me, (created) => {
     setSubmittedRec(created);
@@ -97,7 +97,7 @@ export default function ComplaintsFilePage({ me, onNavigate }: { me?: Resident |
           onFinish={() => finishFiling(pending.complaint)}
         />
       ) : !submittedRec && (
-        <ComplaintForm me={me} filing={filing} presets={presets} heading="" />
+        <ComplaintForm me={me} filing={filing} ordinances={ordinances} heading="" />
       )}
     </div>
   );

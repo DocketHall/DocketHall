@@ -18,33 +18,46 @@ import io
 import os
 import re
 import uuid
-from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
+from ...dates import parse_optional_date
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
-from ...civic_time import CITY_TIMEZONE_SQL, city_timezone
+from ...civic_time import CITY_TIMEZONE_SQL, city_timezone, city_today
 from ...db import pool
-from ...env import settings as env_settings
+from ...ask_first import ask_to_delete
+from ...field_errors import field_error
+from ...file_use import remove_unused_files
 from ...rows import Conn, returned_row
 from ...storage import (
-    ALLOWED_PERMIT_DOCUMENT_EXTS,
+    PERMIT_DOCUMENT,
     document_bucket,
     document_storage,
+    read_upload,
     staged_object,
     validate_document_upload,
 )
 from ...tenancy import tenant_object_key
 from .file_downloads import send_private_file
 
-MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 router = APIRouter()
+
+# Whether an applicant (the parameter) may see a survey (ps) of a parcel (pp): it came with their own permit, or the
+# city confirmed that a permit of theirs is for this parcel.
+_THEIR_SURVEY = (
+    "EXISTS (SELECT 1 FROM permits up WHERE up.applicant_user_id = %s "
+    "AND (up.id = ps.permit_id "
+    "OR (up.parcel_verified_by <> '' AND up.status IN ('approved', 'issued', 'closed') AND ("
+    "(pp.parcel_id <> '' AND LOWER(up.parcel_id) = LOWER(pp.parcel_id)) "
+    "OR (pp.address <> '' AND LOWER(up.property_address) = LOWER(pp.address))))))"
+)
+
 
 def find_or_create_parcel_for_permit(conn: Conn, permit: dict, *, allow_create: bool = False) -> int | None:
     pid_str = (permit.get("parcel_id") or "").strip()
@@ -53,7 +66,7 @@ def find_or_create_parcel_for_permit(conn: Conn, permit: dict, *, allow_create: 
         return None
     if pid_str:
         row = conn.execute(
-            "SELECT id FROM permit_parcels WHERE LOWER(parcel_id) = LOWER(%s) LIMIT 1",
+            "SELECT id FROM permit_parcels WHERE LOWER(parcel_id) = LOWER(%s)",
             (pid_str,),
         ).fetchone()
         if row:
@@ -70,13 +83,13 @@ def find_or_create_parcel_for_permit(conn: Conn, permit: dict, *, allow_create: 
     gen_pid = pid_str or f"ADDR-{permit['id']}"
     row = conn.execute(
         # The owner stays empty: the applicant typed that name, and a property record must not repeat it as a fact.
-        "INSERT INTO permit_parcels (parcel_id, address) VALUES (%s, %s) ON CONFLICT (parcel_id) DO NOTHING RETURNING id",
+        "INSERT INTO permit_parcels (parcel_id, address) VALUES (%s, %s) ON CONFLICT DO NOTHING RETURNING id",
         (gen_pid, addr_str),
     ).fetchone()
     if row:
         return row["id"]
     existing = conn.execute(
-        "SELECT id FROM permit_parcels WHERE LOWER(parcel_id) = LOWER(%s) LIMIT 1",
+        "SELECT id FROM permit_parcels WHERE LOWER(parcel_id) = LOWER(%s)",
         (gen_pid,),
     ).fetchone()
     return existing["id"] if existing else None
@@ -136,23 +149,14 @@ def lookup_property_surveys(
         if addr:
             clauses.append("LOWER(pp.address) = LOWER(%s)")
             params.append(addr)
-        owner_filter = ""
-        if not is_mgr:
-            owner_filter = (
-                " AND EXISTS (SELECT 1 FROM permits up WHERE up.applicant_user_id = %s "
-                "AND (up.id = ps.permit_id "
-                "OR (up.parcel_verified_by <> '' AND up.status IN ('approved', 'issued', 'closed') AND ("
-                "(pp.parcel_id <> '' AND LOWER(up.parcel_id) = LOWER(pp.parcel_id)) "
-                "OR (pp.address <> '' AND LOWER(up.property_address) = LOWER(pp.address))))))"
-            )
-            params.append(user["id"])
+        params += [is_mgr, user["id"]]
         rows = conn.execute(
             "SELECT ps.id, ps.survey_type, ps.survey_date, ps.surveyor_name, ps.filename, "
             "       ps.created_at, p.permit_number "
             "FROM property_surveys ps "
             "JOIN permit_parcels pp ON pp.id = ps.property_id "
             "LEFT JOIN permits p ON p.id = ps.permit_id "
-            f"WHERE ({' OR '.join(clauses)}){owner_filter} "
+            f"WHERE ({' OR '.join(clauses)}) AND (%s OR {_THEIR_SURVEY}) "
             f"ORDER BY COALESCE(ps.survey_date, (ps.created_at AT TIME ZONE {CITY_TIMEZONE_SQL})::date) DESC, ps.id DESC",
             params,
         ).fetchall()
@@ -189,15 +193,10 @@ async def upload_historical_survey(
     stype = survey_type.strip().lower()
     if stype not in _VALID_SURVEY_TYPES:
         stype = "other"
-    parsed_date = None
-    if survey_date.strip():
-        try:
-            parsed_date = date.fromisoformat(survey_date.strip())
-        except ValueError:
-            raise HTTPException(status_code=400, detail="Survey date must be YYYY-MM-DD") from None
-    raw = await file.read(MAX_PERMIT_DOC_BYTES + 1)
-    if not raw or len(raw) > MAX_PERMIT_DOC_BYTES:
-        raise HTTPException(status_code=400, detail="File is empty or exceeds max size")
+    parsed_date = parse_optional_date(survey_date, "Survey date must be YYYY-MM-DD", field="survey_date")
+    if parsed_date and parsed_date > city_today():
+        raise field_error("The survey date cannot be in the future.", "survey_date")
+    raw = await read_upload(file, PERMIT_DOCUMENT)
 
     def _store_survey() -> dict:
         with pool.connection() as conn:
@@ -205,7 +204,7 @@ async def upload_historical_survey(
             if not exists:
                 raise HTTPException(status_code=404, detail="Parcel not found")
         orig_name = _SAFE_FILENAME_RE.sub("_", os.path.basename(file.filename or "survey.pdf")) or "survey.pdf"
-        ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_PERMIT_DOCUMENT_EXTS)
+        ctype = validate_document_upload(orig_name, raw, kind=PERMIT_DOCUMENT)
         obj_key = tenant_object_key(f"surveys/{parcel_db_id}/{uuid.uuid4().hex}_{orig_name}")
         with (
             staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype),
@@ -246,6 +245,20 @@ async def upload_historical_survey(
     return await run_in_threadpool(_store_survey)
 
 
+@router.delete("/surveys/{survey_id}")
+def delete_property_survey(survey_id: int, user: dict = Depends(require_permission("permits.manage"))):
+    """Take a survey off a property. A permit that has the same file as a document keeps it."""
+    require_not_demo_mode("Deleting parcel surveys")
+    with pool.connection() as conn, conn.transaction():
+        row = conn.execute("DELETE FROM property_surveys WHERE id = %s RETURNING filename, object_key", (survey_id,)).fetchone()
+        if not row:
+            raise HTTPException(status_code=404, detail="Survey not found")
+        ask_to_delete(f"the survey {row['filename']}")  # a no, or no answer yet, takes the delete back
+        record_audit(user["username"], "permits.survey_deleted", "property_surveys", str(survey_id), f"Deleted survey {row['filename']}", conn=conn)
+    remove_unused_files([row["object_key"]])
+    return {"deleted": True, "id": survey_id}
+
+
 @router.get("/surveys/{survey_id}/download")
 def download_property_survey(
     survey_id: int,
@@ -253,25 +266,14 @@ def download_property_survey(
 ):
     with pool.connection() as conn:
         row = conn.execute(
-            "SELECT filename, content_type, object_key, property_id, permit_id FROM property_surveys WHERE id = %s",
-            (survey_id,),
+            f"SELECT ps.filename, ps.content_type, ps.object_key, {_THEIR_SURVEY} AS is_theirs "
+            "FROM property_surveys ps JOIN permit_parcels pp ON pp.id = ps.property_id WHERE ps.id = %s",
+            (user["id"], survey_id),
         ).fetchone()
         if not row or not row["object_key"]:
             raise HTTPException(status_code=404, detail="Survey file not found")
-        if not has_permission(user, "permits.manage"):
-            owns = conn.execute(
-                "SELECT 1 FROM permits p "
-                "JOIN permit_parcels pp ON pp.id = %s "
-                "WHERE p.applicant_user_id = %s "
-                "  AND (p.id = %s "
-                "    OR (p.parcel_verified_by <> '' AND p.status IN ('approved', 'issued', 'closed') AND ("
-                "      (pp.parcel_id <> '' AND LOWER(p.parcel_id) = LOWER(pp.parcel_id)) "
-                "      OR (pp.address <> '' AND LOWER(p.property_address) = LOWER(pp.address))))) "
-                "LIMIT 1",
-                (row["property_id"], user["id"], row["permit_id"]),
-            ).fetchone()
-            if not owns:
-                raise HTTPException(status_code=403, detail="Access denied")
+        if not row["is_theirs"] and not has_permission(user, "permits.manage"):
+            raise HTTPException(status_code=403, detail="Access denied")
     return send_private_file(
         row["object_key"], row["filename"], row["content_type"], unnamed="survey.pdf", missing="Survey file not found in storage",
     )

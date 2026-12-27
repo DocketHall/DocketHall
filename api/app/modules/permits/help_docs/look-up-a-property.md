@@ -30,15 +30,16 @@ You need a parcel ID or a street address.
 
 ## What happens next
 
-Saved changes show at once. An applicant can see a property's survey records only after you select **Confirm Property** on their permit, which you can do as soon as it is submitted. Approving the permit does not do that. Confirm it only for the owner or someone who works for the owner: they then see every survey of the property, and the surveys they send are kept with it.
+Saved changes show at once. An applicant can see a property's survey records only after you select **Confirm Property** on their permit, which you can do as soon as it is submitted. Approving the permit does not do that. You are asked first, because it cannot be undone. Confirm it only for the owner or someone who works for the owner: they then see every survey of the property, and the surveys they send are kept with it.
 
 ## How to undo it
 
-Edit the parcel again. You can delete a parcel from **Parcel Directory** on the [**Permit Review Queue**](/app/permits-review). If it has surveys, you are asked again, and they are deleted with it for good.
+Edit the parcel again. To take out a survey that was filed by mistake, select **Delete** beside it. This cannot be undone. You can delete a parcel from **Parcel Directory** on the [**Permit Review Queue**](/app/permits-review). You are told first how many surveys are deleted with it for good. A parcel ID that is already on file is refused. To change that parcel, open its own page.
 
 ## If something goes wrong
 
-- "Parcel ID is required": every saved parcel needs one.
+- "Parcel ID: this is required": every saved parcel needs one.
+- "Parcel … already exists": open its property profile and select **Edit Property**. Adding a parcel never changes one that is there. Capital letters do not make another ID: R-12 and r-12 are one parcel.
 - A permit or case is missing from the profile: check that its parcel ID or address is spelled the same way.
 - The map says **Code cases unavailable**: the open cases could not be counted. It does not mean that there are none. Try again, or check the complaint list.
 - Parcels are missing from the map: add coordinates under **Parcel Directory** on the review queue.

@@ -15,37 +15,34 @@
 
 """Bulk import of bills from CSV."""
 
-import csv
-import hashlib
-import io
-import json
 import secrets
 import uuid
 from decimal import Decimal
-from itertools import chain, islice
 from typing import NamedTuple, get_args
 
 from fastapi import HTTPException
 
+from .. import mail
+from ..ask_first import ask_first
+from ..dates import iso_date
 from ..audit import record_audit
+from ..csv_utils import read_csv_upload
 from ..email_addresses import validate_optional_email
 from ..db import pool
-from ..money import format_cents, read_cents
+from ..money import cents_above_zero, format_cents
 from ..registry import is_feature_enabled
 from ..rows import Conn, Row
 from .account_balances import carry_charge_forward, lock_utility_accounts
 from .bill_kinds import find_bill_kind
 from .bill_queries import (
-    insert_numbered_bill, locked_bill_by_reference, open_utility_cents, upsert_open_bill, utility_accounts_billed,
+    insert_numbered_bill, locked_bill_by_reference, open_utility_cents, partly_paid_bills, upsert_open_bill, utility_accounts_billed,
 )
 from .bill_access import BillType, refuse_new_bills_while_off
 from .bill_emails import email_new_bill
-from .bills import ALL_BILL_TYPES, _TERMINAL_BILL_STATUSES, read_bill_amount, require_bill_type_permission
-from .schema import normalize_date
-
-
-MAX_BILLS_CSV_ROWS = 5000
-
+from ..words import counted, in_sentence, words_for
+from .bill_status import OPEN_BILL_STATUSES, late_fee_cents, less_than_paid, open_status, owed_cents
+from .bills import ALL_BILL_TYPES, require_bill_type_permission
+from .paid_bills import go_on_if_paid, lock_before_payment
 
 MAX_BILLS_CSV_EMAILS = 200
 
@@ -64,14 +61,14 @@ class _ImportRow(NamedTuple):
     payer_email: str
     service_address: str
     description: str
-    amount_due: str
+    amount_due_cents: int
     due_date: str
 
 
 class _Saved(NamedTuple):
     reference_number: str
     is_new: bool
-    amount_due_cents: int  # what was saved, which a partly paid bill keeps
+    owed_cents: int  # now, after what was paid before
     bill_id: int = 0  # of a bill that was there before
     changes: list[dict] = []  # what is different on a bill that was there before
 
@@ -97,7 +94,7 @@ def _permitted_bill_type(row: dict, user: dict) -> str:
 
 def _check_row(row: dict, bill_type: str) -> _ImportRow:
     try:
-        amount_due = read_bill_amount(row.get("amount_due") or "")
+        amount_due_cents = cents_above_zero(row.get("amount_due"))
     except ValueError as exc:
         raise _RowProblem(f"Invalid amount_due: {exc}") from None
     try:
@@ -105,7 +102,7 @@ def _check_row(row: dict, bill_type: str) -> _ImportRow:
     except ValueError:
         raise _RowProblem("Invalid payer_email") from None
     try:
-        due_date = normalize_date(row.get("due_date") or "")
+        due_date = iso_date(row.get("due_date") or "")
     except ValueError:
         raise _RowProblem("Invalid due_date; expected YYYY-MM-DD or MM/DD/YYYY") from None
     return _ImportRow(
@@ -116,15 +113,13 @@ def _check_row(row: dict, bill_type: str) -> _ImportRow:
         payer_email=payer_email,
         service_address=_text(row, "service_address"),
         description=_text(row, "description"),
-        amount_due=amount_due,
+        amount_due_cents=amount_due_cents,
         due_date=due_date,
     )
 
 
 def _bill_values(bill: _ImportRow, username: str) -> dict:
-    values = {**bill._asdict(), "amount_due_cents": read_cents(bill.amount_due), "created_by": username}
-    del values["amount_due"]
-    return values
+    return {**bill._asdict(), "created_by": username}
 
 
 def _add_numbered(conn: Conn, bill: _ImportRow, username: str) -> _Saved:
@@ -138,13 +133,21 @@ def _add_numbered(conn: Conn, bill: _ImportRow, username: str) -> _Saved:
 _SHOWN = {
     "bill_type": "Type", "account_number": "Account #", "payer_name": "Payer", "payer_email": "Email",
     "service_address": "Address", "description": "Description", "amount_due_cents": "Amount due", "due_date": "Due date",
+    "payment_status": "Status",
 }
 
 
 def _changes(before: Row, after: Row) -> list[dict]:
-    """Each detail that the import changes, as staff read it."""
+    """Each detail that the import changes, as staff read it. A late fee stays, and is named with the amount that it is part of."""
+    fee = late_fee_cents(before)
+
     def shown(bill: Row, column: str) -> str:
-        return format_cents(bill[column]) if column == "amount_due_cents" else bill[column] or ""
+        if column == "payment_status":
+            return words_for("bill_status", bill[column])
+        if column != "amount_due_cents":
+            return bill[column] or ""
+        with_fee = f" ({format_cents(bill[column] - fee)} and a late fee of {format_cents(fee)})" if fee else ""
+        return f"{format_cents(bill[column])}{with_fee}"
 
     return [
         {"field": label, "before": shown(before, column), "after": shown(after, column)}
@@ -152,16 +155,49 @@ def _changes(before: Row, after: Row) -> list[dict]:
     ]
 
 
-def _refuse_unconfirmed(changed: list[dict], confirm: str) -> None:
-    """Stop before existing bills are changed, unless `confirm` is the code given with exactly these changes."""
-    code = hashlib.sha256(json.dumps(changed).encode()).hexdigest()
-    if changed and confirm != code:
-        raise HTTPException(status_code=409, detail={
-            "message": f"This file changes {len(changed)} bill(s) that you already have. Nothing was imported. "
-                       "Check the changes, then confirm them.",
-            "confirm": code,
-            "changes": changed,
-        })
+# A question that names more is not read.
+_ROWS_NAMED = 20
+
+
+def _name_rows(rows: list[str], others: str) -> list[str]:
+    """The first rows, and how many more there are. `others` says what is the matter with those."""
+    more = len(rows) - _ROWS_NAMED
+    return [*rows[:_ROWS_NAMED], f"{counted(more, 'more row')} {others}." if more > 0 else ""]
+
+
+def _for_nobody(row_number: int, bill: _ImportRow, reference: str) -> str:
+    """What to say about a bill that names nobody and nothing to send it to, or ""."""
+    return "" if bill.payer_name or bill.payer_email or bill.service_address or bill.account_number else f"Row {row_number}, {reference}: no payer and no address."
+
+
+def _ask_before_import(conn: Conn, rows: int, new: int, changed: list[dict], to_email: int, for_nobody: list[str], left_out: list[dict]) -> None:
+    """Ask before bills that were there before are changed, a group is emailed, or a bill is made out to nobody.
+
+    A few new bills need no question. One that is asked also names the rows that are left out, and why.
+    """
+    emails = to_email if mail.is_set_up(conn) else 0
+    if not changed and emails < 2 and not for_nobody:
+        return
+    title = f"Import {counted(new if changed else rows, 'bill')}?"
+    if changed:
+        change = f"hange {counted(len(changed), 'bill')} that you already have?"
+        title = f"{title[:-1]} and c{change}" if new else f"C{change}"
+    ask_first(
+        "import_bills",
+        title,
+        because=[
+            f"{counted(emails, 'email')} will be sent to payers." if emails else "",
+            *(
+                f"Row {bill['row']}, {bill['reference_number']}: "
+                + "; ".join(f"{c['field']}: {c['before'] or 'blank'} → {c['after'] or 'blank'}" for c in bill["changes"])
+                for bill in changed
+            ),
+            *_name_rows(for_nobody, "without a payer or an address"),
+            *_name_rows([f"Row {row['row']}, {row['reference_number'] or 'no number'}: {row['error']}." for row in left_out], "will be left out"),
+        ],
+        button="Import these changes" if changed else "Import and email" if emails else "Import",
+        danger=bool(changed),
+    )
 
 
 def _audit_changes(conn: Conn, changed: list[dict], username: str) -> None:
@@ -173,25 +209,42 @@ def _audit_changes(conn: Conn, changed: list[dict], username: str) -> None:
         )
 
 
+def _saved(kept: Row, before: Row | None) -> _Saved:
+    owed = owed_cents(kept)
+    if not before:
+        return _Saved(kept["reference_number"], True, owed)
+    return _Saved(kept["reference_number"], False, owed, before["id"], _changes(before, kept))
+
+
 def _save_row(conn: Conn, bill: _ImportRow, user: dict) -> _Saved:
     if not bill.reference_number:
         return _add_numbered(conn, bill, user["username"])
     existing = locked_bill_by_reference(conn, bill.reference_number)
     if existing:
         require_bill_type_permission(user, existing["bill_type"])
-        if (existing["payment_status"] or "").strip().lower() in _TERMINAL_BILL_STATUSES:
-            raise _RowProblem(f"Bill is already {existing['payment_status']} and was not changed")
-    kept = upsert_open_bill(conn, _bill_values(bill, user["username"]))
+        if existing["payment_status"] not in OPEN_BILL_STATUSES:
+            raise _RowProblem(f"Bill is already {in_sentence('bill_status', existing['payment_status'])} and was not changed")
+    paid_cents = (existing["amount_paid_cents"] or 0) if existing else 0
+    # A file knows nothing of a late fee charged here, so that stays on top of its amount.
+    due_cents = bill.amount_due_cents + (late_fee_cents(existing) if existing else 0)
+    if problem := less_than_paid(due_cents, paid_cents):
+        raise _RowProblem(f"{problem}. Nothing in this row was changed")
+    kept = upsert_open_bill(conn, {
+        **_bill_values(bill, user["username"]), "amount_due_cents": due_cents, "payment_status": open_status(due_cents, paid_cents),
+    })
     if not kept:
-        raise _RowProblem("Bill is already settled and was not changed")
-    if not existing:
-        return _Saved(bill.reference_number, True, kept["amount_due_cents"])
-    return _Saved(bill.reference_number, False, kept["amount_due_cents"], existing["id"], _changes(existing, kept))
+        raise _RowProblem("Bill is already closed and was not changed")
+    go_on_if_paid(conn, kept, actor=user["username"])
+    return _saved(kept, existing)
 
 
 def _lock_accounts(conn: Conn, rows: list[dict]) -> set[str]:
     """Lock every utility account the file names, or that a bill it names belongs to now. Returns their numbers."""
-    billed = utility_accounts_billed(conn, [_text(r, "reference_number").upper() for r in rows])
+    references = [_text(r, "reference_number").upper() for r in rows]
+    # A lower amount can settle a partly paid bill, and what waits for that is locked before the accounts.
+    for bill_id in partly_paid_bills(conn, references):
+        lock_before_payment(conn, bill_id)
+    billed = utility_accounts_billed(conn, references)
     numbers = {number.strip().upper() for number in [_text(r, "account_number") for r in rows] + billed}
     lock_utility_accounts(conn, numbers)
     return numbers - {""}
@@ -206,23 +259,21 @@ def _update_balances(conn: Conn, accounts: set[str], owed_before: dict[str, int]
             carry_charge_forward(conn, number, Decimal(change) / 100)
 
 
-def import_bills(raw: bytes, user: dict, *, send_emails: bool, confirm: str = "") -> dict:
+def import_bills(raw: bytes, user: dict, *, send_emails: bool) -> dict:
     """Save every acceptable row, with its email, in one transaction. The others are reported back.
 
-    Changes to bills that were there before are refused as a whole until staff confirm them.
+    Changes to bills that were there before wait, with the whole file, until staff agree to them.
     """
-    reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig", errors="replace")))
+    listed = read_csv_upload(raw)
     saved: list[tuple[_ImportRow, _Saved]] = []
     errors: list[dict] = []
     changed: list[dict] = []
+    for_nobody: list[str] = []
     added: set[str] = set()  # by this file, which may list one again
     with pool.connection() as conn, conn.transaction():
-        listed = list(islice(reader, MAX_BILLS_CSV_ROWS))
         accounts = _lock_accounts(conn, listed)
         owed_before = open_utility_cents(conn, accounts)
-        for row_number, row in enumerate(chain(listed, reader), start=2):
-            if row_number - 1 > MAX_BILLS_CSV_ROWS:
-                raise HTTPException(status_code=400, detail=f"CSV import exceeds maximum of {MAX_BILLS_CSV_ROWS} rows")
+        for row_number, row in enumerate(listed, start=2):
             try:
                 bill = _check_row(row, _permitted_bill_type(row, user))
                 done = _save_row(conn, bill, user)
@@ -231,22 +282,28 @@ def import_bills(raw: bytes, user: dict, *, send_emails: bool, confirm: str = ""
                 errors.append({"row": row_number, "reference_number": label, "error": str(problem)})
                 continue
             saved.append((bill, done))
+            if nobody := _for_nobody(row_number, bill, done.reference_number):
+                for_nobody.append(nobody)
             if done.is_new:
                 added.add(done.reference_number)
             elif done.changes and done.reference_number not in added:
                 changed.append({
                     "row": row_number, "bill_id": done.bill_id, "reference_number": done.reference_number, "changes": done.changes,
                 })
-        _refuse_unconfirmed(changed, confirm)
+        # The last row about a bill says what it is now. Only news about money still owed is worth an email.
+        latest = {done.reference_number: (bill, done) for bill, done in saved if done.reference_number in added or done.changes}
+        to_email = [
+            (bill, done) for bill, done in latest.values() if send_emails and bill.payer_email and done.owed_cents > 0
+        ][:MAX_BILLS_CSV_EMAILS]
+        _ask_before_import(conn, len(saved), len(added), changed, len(to_email), for_nobody, errors)
         _audit_changes(conn, changed, user["username"])
         _update_balances(conn, accounts, owed_before)
-        to_email = [(bill, done) for bill, done in saved if send_emails and bill.payer_email][:MAX_BILLS_CSV_EMAILS]
         emailed = 0
         for bill, done in to_email:
             emailed += email_new_bill(
                 conn, email=bill.payer_email, name=bill.payer_name, bill_type=bill.bill_type,
-                reference_number=done.reference_number, amount_cents=done.amount_due_cents,
-                description=bill.description, due_date=bill.due_date,
+                reference_number=done.reference_number, amount_cents=done.owed_cents,
+                description=bill.description, due_date=bill.due_date, changed=done.reference_number not in added,
             )
     created = sum(done.is_new for _, done in saved)
     return {

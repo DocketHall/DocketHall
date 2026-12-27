@@ -22,6 +22,7 @@ import pytest
 from app.ai_assistant import providers
 from tests.support.assistant import PUBLIC, command, done, run, staff
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 
 def switch_off(module, *features):
@@ -30,9 +31,9 @@ def switch_off(module, *features):
 
 @pytest.fixture()
 def bid_and_post(admin_client):
-    notice = admin_client.post("/api/notices", json={"title": "Zebra bid", "category": "bid", "summary": "zebra", "body": "zebra"}).json()["id"]
+    notice = agree(admin_client, "POST", "/api/notices", json={"title": "Zebra bid", "category": "bid", "summary": "zebra", "body": "zebra"}).json()["id"]
     category = ok(admin_client.post("/api/blog/categories", json={"name": "News"}), 201)["id"]
-    res = admin_client.post("/api/blog/posts", json={"title": "Zebra post", "body": "zebra", "is_published": True, "category_id": category})
+    res = agree(admin_client, "POST", "/api/blog/posts", json={"title": "Zebra post", "body": "zebra", "is_published": True, "category_id": category})
     assert res.status_code < 300, res.text
     return notice
 

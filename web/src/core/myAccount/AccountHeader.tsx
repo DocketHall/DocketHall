@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../Tag.jsx';
 import type { AccountPart, AccountUser } from '../componentTypes.js';
 import BusyButton from '../BusyButton.jsx';
 import { ROLE_LABELS } from '../api.js';
@@ -45,14 +46,7 @@ export default function AccountHeader({ user, displayName, parts, loading, load,
             <>
               <span>&middot;</span>
               {(displayName || user.username) !== user.email && <span>{user.email}</span>}
-              <span
-                className="badge"
-                style={user.email_verified
-                  ? { background: 'var(--cd-green-100)', color: 'var(--cd-green-800)' }
-                  : { background: 'var(--cd-amber-100)', color: 'var(--cd-amber-800)' }}
-              >
-                {user.email_verified ? 'Verified' : 'Unverified'}
-              </span>
+              <Tag tone={user.email_verified ? 'ok' : 'warn'}>{user.email_verified ? 'Verified' : 'Unverified'}</Tag>
             </>
           ) : (
             <>
@@ -69,8 +63,8 @@ export default function AccountHeader({ user, displayName, parts, loading, load,
         {Boolean(user.email) && !user.email_verified && (
           <div className="tone-warn box-pad-sm gap-above-sm small-text">
             {user.verification_sent
-              ? <>We emailed a link to <strong>{user.email}</strong>. Open it within 24 hours and choose Confirm to link {['bills', ...matches, 'form submissions'].join(', ')}, and Microsoft 365 SSO.</>
-              : <>Verify <strong>{user.email}</strong> to link {['bills', ...matches, 'form submissions'].join(', ')}, and Microsoft 365 SSO.</>}
+              ? <>We emailed a link to <strong>{user.email}</strong>. Open it within 24 hours and choose Confirm to link {['bills', ...matches, 'form submissions'].join(', ')}, and to sign in with Microsoft 365.</>
+              : <>Verify <strong>{user.email}</strong> to link {['bills', ...matches, 'form submissions'].join(', ')}, and to sign in with Microsoft 365.</>}
           </div>
         )}
       </div>

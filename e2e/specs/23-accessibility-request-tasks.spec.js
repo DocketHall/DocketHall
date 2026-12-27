@@ -12,6 +12,9 @@ async function tabTo(page, control) {
   await expect(control, 'Tab never reached it').toBeFocused();
 }
 
+// Sent once with no way to reply.
+test.use({ refusedOnce: /\/api\/pdf\/public\/remediation-requests$/ });
+
 test('a resident asks for an accessible version and staff answer, by keyboard alone', async ({ staff, visitor, tag }) => {
   const title = `Budget ${tag}`;
   await visitor.goto(`/pages/accessibility-statement?${new URLSearchParams({ document: title, document_url: '/code' })}`);
@@ -30,14 +33,14 @@ test('a resident asks for an accessible version and staff answer, by keyboard al
   const submit = dialog.getByRole('button', { name: 'Submit Request' });
   await tabTo(visitor, submit);
   await visitor.keyboard.press('Enter');
-  await expect(dialog.getByRole('alert')).toContainText('Give an email address or a phone number');
+  await expect(dialog.getByRole('alert')).toContainText('Enter an email address or a phone number');
   const email = dialog.getByRole('textbox', { name: 'Email' });
   await expect(email).toBeFocused();
   await expect(email).toHaveAttribute('aria-invalid', 'true');
 
   const phone = dialog.getByRole('textbox', { name: 'Phone' });
   await tabTo(visitor, phone);
-  await expect(phone).toHaveAccessibleDescription(/Give an email address or a phone number/);
+  await expect(phone).toHaveAccessibleDescription(/Enter an email address or a phone number/);
   await visitor.keyboard.type('555-0100');
   await tabTo(visitor, submit);
   await visitor.keyboard.press('Enter');
@@ -54,7 +57,7 @@ test('a resident asks for an accessible version and staff answer, by keyboard al
   await tabTo(staff, staff.getByRole('button', { name: `Start request ${number}`, exact: true }));
   await staff.keyboard.press('Enter');
   const result = staff.getByRole('status').filter({ hasText: `Request #${number} is now` });
-  await expect(result).toHaveText(`Request #${number} is now: In progress.`);
+  await expect(result).toHaveText(`Request #${number} is now: In Progress.`);
 
   // There is no web version of this document, so the note has to say where to get the copy.
   await tabTo(staff, staff.getByRole('textbox', { name: `Resolution note for request ${number}` }));

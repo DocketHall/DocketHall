@@ -25,6 +25,7 @@ import useItemUpload from './useItemUpload.js';
 import type { RefObject } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import type { Agenda, AgendaItem, AgendaSummary, TodoContext, UpdateAgenda } from '../types.js';
+import { useFileCheck } from '../../../core/uploadKinds.js';
 
 interface ItemCardProps {
   me?: UserPayload | null;
@@ -59,8 +60,9 @@ export default function ItemCard({
   const [fileDragOver, setFileDragOver] = useState(false);
   const [docOverId, setDocOverId] = useState<{ id: number; pos: string } | null>(null); // { id, pos }
   const cardRef = useRef<HTMLDivElement>(null);
-  const upload = useItemUpload({ me, agenda, item, onAgendaUpdated });
-  const { handleUploadFiles, overrideDialog } = upload;
+  const fitFiles = useFileCheck('agenda_file');
+  const upload = useItemUpload({ agenda, item, onAgendaUpdated });
+  const { handleUploadFiles } = upload;
 
   const docs = item.documents || [];
 
@@ -112,7 +114,7 @@ export default function ItemCard({
           e.preventDefault();
           e.stopPropagation();
           setFileDragOver(false);
-          await handleUploadFiles(Array.from(e.dataTransfer.files));
+          await handleUploadFiles(fitFiles(e.dataTransfer.files));
           return;
         }
         if (dragSectionRef.current !== null) return;
@@ -191,7 +193,6 @@ export default function ItemCard({
           <ItemAttachments agenda={agenda} item={item} upload={upload} onAgendaUpdated={onAgendaUpdated} />
         </>
       )}
-      {overrideDialog}
     </div>
   );
 }

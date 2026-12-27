@@ -15,38 +15,28 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { cityClock } from './cityTime.js';
+
+const ONLY_A_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** "6 Jan 2027", by the clock of this browser. The server writes dates the same way (dates.py). */
-export function shortDay(d: Date): string {
-  return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
-}
+/** "18:00" in the city, at this moment. */
+export const shortTime = (at: Date): string => cityClock(at).time;
 
-/** "18:00", by the clock of this browser. */
-export function shortTime(d: Date): string {
-  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-}
-
-/** Format an ISO timestamp for local display, such as "6 Jan 2027, 18:00". */
+/** A moment by the city's clock, such as "6 Jan 2027, 18:00". */
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return 'Never';
-  if (/^\d{4}-\d{2}-\d{2}$/.test(String(iso))) return formatDateOnly(iso);
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return String(iso);
-  return `${shortDay(d)}, ${shortTime(d)}`;
+  const at = new Date(iso);
+  if (ONLY_A_DAY.test(String(iso)) || Number.isNaN(at.getTime())) return formatDateOnly(iso);
+  const { day, time } = cityClock(at);
+  return `${formatDateOnly(day)}, ${time}`;
 }
 
-/**
- * Format the local calendar day of a timestamp. `formatDateOnly` keeps the day as written, which for a
- * UTC timestamp is tomorrow during a US evening.
- */
+/** The day in the city of a moment. `formatDateOnly` keeps the day as written, which in UTC is tomorrow in a US evening. */
 export function formatLocalDate(iso: string | null | undefined, empty = ''): string {
   const s = String(iso ?? '').trim();
-  if (!s) return empty;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return formatDateOnly(s);
-  const d = new Date(s);
-  if (Number.isNaN(d.getTime())) return s;
-  return shortDay(d);
+  const at = new Date(s);
+  return ONLY_A_DAY.test(s) || Number.isNaN(at.getTime()) ? formatDateOnly(s, empty) : formatDateOnly(cityClock(at).day);
 }
 
 /**
@@ -58,25 +48,25 @@ export function formatDateOnly(value: string | null | undefined, empty = ''): st
   const s = String(value ?? '').trim();
   if (!s) return empty;
   const m = s.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|[T ])/);
-  if (!m) return s;
-  return shortDay(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  const day = m && new Date(`${m[0].slice(0, 10)}T00:00:00Z`);
+  if (!day || day.getUTCDate() !== Number(m[3])) return s; // no such day, as 30 February
+  return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
 }
 
-export function todayIso() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-}
+// The same readings as `parse_clock` in api/app/civic_time.py; tests/fixtures/clock_times.json holds both to it.
+const CLOCK_RE = /^(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*(?:([ap])\.?\s*m\b\.?)?/i;
 
-export function toTimeInputValue(str: string | null | undefined) {
-  const s = (str || '').trim();
-  if (/^\d{2}:\d{2}$/.test(s)) return s;
-  const m = s.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-  if (!m) return '';
-  let h = parseInt(m[1], 10);
-  const ap = m[3].toUpperCase();
-  if (ap === 'PM' && h < 12) h += 12;
-  if (ap === 'AM' && h === 12) h = 0;
-  return `${String(h).padStart(2, '0')}:${m[2]}`;
+/** The first time in free text ("10:30 PM", "19:00", "7 pm") as "22:30", the value of a time box. "" when there is none. */
+export function toTimeInputValue(str: string | null | undefined): string {
+  const [, hours, minutes, half] = (str || '').trim().match(CLOCK_RE) || [];
+  if (!hours || (minutes === undefined && !half)) return '';
+  let hour = Number(hours);
+  if (half) {
+    if (hour < 1 || hour > 12) return '';
+    hour = (hour % 12) + (half.toLowerCase() === 'p' ? 12 : 0);
+  }
+  if (hour > 23 || Number(minutes || 0) > 59) return '';
+  return `${String(hour).padStart(2, '0')}:${minutes || '00'}`;
 }
 
 /** A stored time as people read it, "18:00". Text that is not a time is returned unchanged. */
@@ -93,13 +83,11 @@ export function formatSize(bytes: number): string {
     : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function categoryBadgeClass(
+export function meansFinalized(
   catName: string | null | undefined, configuredCategories: { name?: string; warn_on_leave?: boolean }[] = [],
 ) {
   const cfg = configuredCategories.find(c => c.name === catName);
-  return (cfg?.warn_on_leave || String(catName || '').toLowerCase().startsWith('finalized'))
-    ? 'badge active'
-    : 'badge neutral';
+  return Boolean(cfg?.warn_on_leave || String(catName || '').toLowerCase().startsWith('finalized'));
 }
 
 /** Rewrites 2027-01-10 inside a sentence from the server as "10 Jan 2027". */

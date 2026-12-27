@@ -20,7 +20,6 @@ import re
 from ...env import settings as env_settings
 from ...rows import Conn, returned_row
 
-MAX_CODE_PDF_BYTES = env_settings.max_code_pdf_bytes
 MAX_ZIP_FILES = env_settings.max_codification_zip_files
 MAX_ZIP_UNCOMPRESSED_BYTES = env_settings.max_codification_zip_bytes
 MAX_HTML_BYTES = 5 * 1024 * 1024
@@ -180,7 +179,7 @@ def add_defaults(conn: Conn) -> None:
     for c_idx, (prefix, c_title, sections) in enumerate(_SEED_CODE):
         conn.execute(
             "INSERT INTO code_chapters (code_prefix, title, sort_order) "
-            "VALUES (%s, %s, %s) ON CONFLICT (code_prefix) DO NOTHING",
+            "VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
             (prefix, c_title, c_idx + 1),
         )
         chap_id = returned_row(conn.execute(
@@ -191,6 +190,6 @@ def add_defaults(conn: Conn) -> None:
                 "INSERT INTO code_sections "
                 "(chapter_id, section_number, title, source_pdf_url, sort_order) "
                 "VALUES (%s, %s, %s, %s, %s) "
-                "ON CONFLICT (chapter_id, section_number) DO NOTHING",
+                "ON CONFLICT DO NOTHING",
                 (chap_id, sec_num, s_title, pdf_url, s_idx + 1),
             )

@@ -32,6 +32,7 @@ test('staff import a PDF into the city code, and the public reads its text', asy
   await staff.getByLabel('Target Chapter').selectOption({ value: String(chapter.id) });
   await staff.getByLabel('Publish immediately').check();
   await staff.getByRole('button', { name: 'Bulk Import & Codify Now' }).click();
+  await staff.getByRole('dialog', { name: 'Publish the sections you import?' }).getByRole('button', { name: 'Import and Publish' }).click();
   await expect(toast(staff, /^Imported 1 PDF/)).toBeVisible({ timeout: 20_000 });
 
   await visitor.goto('/code');
@@ -48,7 +49,7 @@ test('staff publish a record with its file, and the public opens the file', asyn
   await staff.getByLabel(/^Title/).fill(title);
   await staff.getByLabel('Publish to public repository endpoint').check();
   await staff.getByRole('button', { name: 'Save Record' }).click();
-  await staff.getByRole('button', { name: 'Publish without a file' }).click(); // the file is added next
+  await staff.getByRole('dialog', { name: `Publish the record "${title}"?` }).getByRole('button', { name: /^Publish/ }).click(); // the file is added next
   await expect(toast(staff, 'Record created')).toBeVisible();
   await staff.getByLabel('Upload record files').setInputFiles({ name: `contract-${tag}.pdf`, mimeType: 'application/pdf', buffer: pdf });
   await expect(staff.getByRole('button', { name: `Remove file contract-${tag}.pdf` })).toBeVisible();
@@ -77,6 +78,7 @@ test('staff write a notice, and the public sees it only while it is published', 
 
   await staff.getByRole('button', { name: `More actions for notice ${title}` }).click();
   await staff.getByRole('menuitem', { name: `Publish notice ${title}`, exact: true }).click();
+  await staff.getByRole('dialog', { name: `Publish "${title}"?` }).getByRole('button', { name: /^Publish/ }).click();
   await expect(staff.getByRole('row').filter({ hasText: title })).toContainText('Published');
   await visitor.reload();
   await expect(visitor.getByText(title)).toBeVisible();

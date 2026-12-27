@@ -18,6 +18,7 @@ import pytest
 
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.permits import PDF, attach, catch_mail, permit_with_status, sign_up, stored_files
+from tests.support.questions import agree
 
 
 def make_parcel(admin, parcel_id):
@@ -51,9 +52,9 @@ def test_applicants_can_only_remove_their_own_files(admin_client, applicant_clie
         ok(attach(client, permit), 201)
     mine, also_mine, staff = sql("SELECT array_agg(id ORDER BY id) FROM permit_documents WHERE permit_id = %s", permit["id"])[0]
     url = f"/api/permits/{permit['id']}/documents"
-    assert applicant_client.delete(f"{url}/{staff}").status_code == 403
-    ok(applicant_client.delete(f"{url}/{mine}"))
-    ok(admin_client.delete(f"{url}/{also_mine}"))
+    assert agree(applicant_client, "DELETE", f"{url}/{staff}").status_code == 403
+    ok(agree(applicant_client, "DELETE", f"{url}/{mine}"))
+    ok(agree(admin_client, "DELETE", f"{url}/{also_mine}"))
 
 
 @pytest.mark.parametrize(("before", "after"), [
@@ -103,13 +104,16 @@ def test_only_a_staff_upload_adds_a_parcel(admin_client, applicant_client):
     ("approved", True, True), ("issued", True, True), ("closed", True, True),
     ("draft", True, False), ("submitted", True, False), ("denied", True, False), ("issued", False, False),
 ])
-def test_a_parcels_surveys_open_only_to_a_confirmed_permit_holder(admin_client, applicant_client, status, confirmed, allowed):
+def test_a_parcels_surveys_open_only_to_a_confirmed_permit_holder(admin_client, applicant_client, api_app, status, confirmed, allowed):
     parcel_id = f"P-{uid()}"
     survey = ok(add_survey(admin_client, make_parcel(admin_client, parcel_id)["id"]), 201)
     permit = permit_with_status(admin_client, applicant_client, status, parcel_id=parcel_id)
     sql("UPDATE permits SET parcel_verified_by = %s WHERE id = %s", "admin" if confirmed else "", permit["id"])
     assert ok(applicant_client.get(f"/api/permits/surveys/lookup?parcel_id={parcel_id}"))["count"] == int(allowed)
     assert applicant_client.get(f"/api/permits/surveys/{survey['id']}/download").status_code == (200 if allowed else 403)
+    stranger = sign_up(api_app)
+    assert ok(stranger.get(f"/api/permits/surveys/lookup?parcel_id={parcel_id}"))["count"] == 0
+    assert stranger.get(f"/api/permits/surveys/{survey['id']}/download").status_code == 403
 
 
 def test_a_survey_for_an_unknown_parcel_never_reaches_storage(admin_client, monkeypatch):
@@ -170,7 +174,7 @@ def test_an_uploaded_drawing_is_given_no_survey_date(admin_client, applicant_cli
 def test_a_drawing_filed_when_the_parcel_is_confirmed_is_given_no_survey_date(admin_client, applicant_client):
     permit = make_permit(admin_client, applicant_client)
     ok(attach(applicant_client, permit, "Land Survey / Photos"), 201)
-    ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"parcel_verified": True}))
+    ok(agree(admin_client, "PATCH", f"/api/permits/{permit['id']}", json={"parcel_verified": True}))
     assert sql("SELECT count(*), count(survey_date) FROM property_surveys") == (1, 0)
 
 

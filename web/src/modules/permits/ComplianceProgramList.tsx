@@ -16,21 +16,23 @@
  */
 
 import React from 'react';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import LoadError from '../../core/LoadError.jsx';
+import Tag from '../../core/Tag.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
-import { api, formatDateOnly } from '../../core/api.js';
+import { api, formatDateOnly, isAdministrator } from '../../core/api.js';
 import RowActions from '../../core/RowActions.jsx';
 import { PROGRAM_TYPES } from './ComplianceProgramForm.jsx';
 import type { UserPayload } from '../../core/types.js';
 import type { ComplianceProgram } from './types.js';
+import { inWords, counted } from '../../core/words.js';
+import WordOptions from '../../core/WordOptions.jsx';
+import { SEARCH_LENGTH } from '../../core/searchWords.js';
+
+type Viewer = Pick<UserPayload, 'permissions'> | null | undefined;
 
 /** A property that has not passed gets a certificate only from an administrator. */
-const hasPassed = (p: ComplianceProgram) => p.last_result === 'passed' && p.status !== 'non_compliant';
-
-type Viewer = Pick<UserPayload, 'role'> | null | undefined;
-
-const canIssueAnyway = (p: ComplianceProgram, me: Viewer) => me?.role === 'admin' && !hasPassed(p) && !p.certificate_override_at;
+const canIssueAnyway = (p: ComplianceProgram, me: Viewer) => isAdministrator(me) && p.certificate_state === 'needs_reason';
 
 interface RowHandlers {
   me?: Viewer;
@@ -44,8 +46,8 @@ function ComplianceProgramRow({ p, me, load, onRecord, onEdit, onIssueAnyway }: 
   return (
     <tr>
       <td>
-        <div><strong>{p.property_address}</strong> ({p.unit_count} unit{p.unit_count === 1 ? '' : 's'})</div>
-        <span className="badge neutral">{p.program_type}</span>
+        <div><strong>{p.property_address}</strong> ({counted(p.unit_count, 'unit')})</div>
+        <Tag>{p.program_type}</Tag>
         {p.parcel_id && <span className="muted small-text gap-left">Parcel {p.parcel_id}</span>}
       </td>
       <td className="small-text">
@@ -55,18 +57,18 @@ function ComplianceProgramRow({ p, me, load, onRecord, onEdit, onIssueAnyway }: 
       <td className="small-text">
         <div>Next Due: <strong>{formatDateOnly(p.next_inspection_date, '—')}</strong> ({p.cycle_months}m)</div>
         <div>
-          {p.due_status === 'overdue' && p.status === 'non_compliant' && <span className="badge disabled">Non-Compliant</span>}{' '}
-          {p.due_status === 'overdue' && <span className="badge disabled">Overdue ({Math.abs(Number(p.days_until_due))}d)</span>}
-          {p.due_status === 'due_soon' && <span className="badge draft">Due in {p.days_until_due}d</span>}
-          {p.due_status === 'ok' && <span className="badge active">On Schedule</span>}
+          {p.due_status === 'overdue' && p.status === 'non_compliant' && <Tag tone="danger">Non-Compliant</Tag>}{' '}
+          {p.due_status === 'overdue' && <Tag tone="danger">Overdue ({Math.abs(Number(p.days_until_due))}d)</Tag>}
+          {p.due_status === 'due_soon' && <Tag tone="warn">Due in {p.days_until_due}d</Tag>}
+          {p.due_status === 'ok' && <Tag tone="ok">On Schedule</Tag>}
           {p.due_status !== 'overdue' && p.due_status !== 'due_soon' && p.due_status !== 'ok' && (
-            <span className="badge disabled">{p.due_status.replace('_', ' ')}</span>
+            <Tag tone="danger">{inWords('compliance_due', p.due_status)}</Tag>
           )}
         </div>
       </td>
       <td className="small-text">
-        <div>{p.last_result} {p.last_inspected_date ? `(${formatDateOnly(p.last_inspected_date)})` : ''}</div>
-        {(hasPassed(p) || p.certificate_override_at) && (
+        <div>{inWords('compliance_result', p.last_result)} {p.last_inspected_date ? `(${formatDateOnly(p.last_inspected_date)})` : ''}</div>
+        {p.certificate_state !== 'needs_reason' && (
           <a href={`/api/permits/compliance-programs/${p.id}/certificate`} target="_blank" rel="noreferrer">
             Cert {p.certificate_number || `PROG-${p.id}`} PDF
           <span className="sr-only"> (opens in new tab)</span></a>
@@ -105,7 +107,6 @@ function ComplianceProgramRow({ p, me, load, onRecord, onEdit, onIssueAnyway }: 
             className="btn sm danger"
             aria-label={`Delete compliance program for ${p.property_address}`}
             onClick={async () => {
-              if (!(await confirmAction(`Delete compliance program for "${p.property_address}"?`))) return;
               await api(`/api/permits/compliance-programs/${p.id}`, { method: 'DELETE' });
               await load();
             }}
@@ -121,18 +122,14 @@ function ComplianceProgramRow({ p, me, load, onRecord, onEdit, onIssueAnyway }: 
 /** The directory of registered properties, with its search and filters. */
 interface ComplianceProgramListProps extends RowHandlers {
   items: ComplianceProgram[];
-  q: string;
-  setQ: (q: string) => void;
-  typeFilter: string;
-  setTypeFilter: (type: string) => void;
-  statusFilter: string;
-  setStatusFilter: (status: string) => void;
+  filter: (name: string) => string;
+  setFilter: (name: string, value: string) => void;
+  loading: boolean;
   loadError?: string;
-  setLoadError: (error: string) => void;
 }
 
 export default function ComplianceProgramList({
-  items, me, q, setQ, typeFilter, setTypeFilter, statusFilter, setStatusFilter, loadError, setLoadError, load, onRecord, onEdit, onIssueAnyway,
+  items, me, filter, setFilter, loading, loadError, load, onRecord, onEdit, onIssueAnyway,
 }: ComplianceProgramListProps) {
   return (
     <div className="card">
@@ -141,33 +138,29 @@ export default function ComplianceProgramList({
         <div className="cluster">
           <label className="labelled-field">
             <span>Search address, owner, agent, cert #</span>
-            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input maxLength={SEARCH_LENGTH} type="search" value={filter('q')} onChange={(e) => setFilter('q', e.target.value)} />
           </label>
           <label className="labelled-field">
             <span>Type Filter</span>
-            <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
+            <select value={filter('program_type')} onChange={(e) => setFilter('program_type', e.target.value)}>
               <option value="">All Program Types</option>
               {PROGRAM_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
           </label>
           <label className="labelled-field">
             <span>Status Filter</span>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
+            <select value={filter('status')} onChange={(e) => setFilter('status', e.target.value)}>
               <option value="">All Statuses</option>
-              <option value="active">Active</option>
-              <option value="non_compliant">Non-Compliant</option>
-              <option value="suspended">Suspended</option>
-              <option value="inactive">Inactive</option>
+              <WordOptions kind="compliance_status" />
             </select>
           </label>
         </div>
       </div>
 
       {loadError ? (
-        <div className="error-msg" role="alert">
-          {loadError}{' '}
-          <button type="button" className="btn sm" onClick={() => load().then(() => setLoadError('')).catch((e) => setLoadError(e.message))}>Try Again</button>
-        </div>
+        <LoadError message={loadError} onRetry={load} />
+      ) : loading ? (
+        <p role="status" className="muted">Loading…</p>
       ) : items.length === 0 ? (
         <EmptyState>No compliance programs match your filter.</EmptyState>
       ) : (

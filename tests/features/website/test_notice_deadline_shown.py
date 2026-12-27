@@ -19,11 +19,12 @@ from datetime import timedelta
 
 from app.civic_time import city_today
 from tests.support.payments import ok
+from tests.support.questions import agree
 
 
 def test_a_passed_deadline_is_marked(admin_client, anon_client):
     made = {
-        label: ok(admin_client.post("/api/notices", json={
+        label: ok(agree(admin_client, "POST", "/api/notices", json={
             "title": f"Deadline {label}", "category": "bid", "is_published": True, "deadline_at": deadline}), 201)["id"]
         # The city's own date: a deadline of today has not passed, whatever date the server's clock shows.
         for label, deadline in (("past", str(city_today() - timedelta(days=2))), ("today", str(city_today())), ("none", ""))

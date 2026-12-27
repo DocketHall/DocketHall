@@ -25,6 +25,7 @@ import ModuleMenu from './ModuleMenu.jsx';
 import { adminGroups, shownAdminItems, shownItems } from './menuMatches.js';
 import NavLink from './NavLink.jsx';
 import ViewTabs from './ViewTabs.jsx';
+import { SEARCH_LENGTH } from '../searchWords.js';
 
 /** The filter box and the button that opens or closes every group. */
 type SideNavProps = ComponentProps<typeof ViewTabs> & ComponentProps<typeof MenuModeSwitch>
@@ -51,6 +52,7 @@ function MenuTools(props: SideNavProps) {
     <>
       {(moduleMenus.reduce((acc, m) => acc + m.items.length, 0) >= 6 || hasAdminMenu || canManageBlog) && (
         <input
+          maxLength={SEARCH_LENGTH}
           type="search"
           className="nav-filter"
           aria-label="Filter navigation menu"

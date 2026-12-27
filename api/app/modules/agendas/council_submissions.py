@@ -22,26 +22,31 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
+from ...file_use import remove_unused_files
+from ...bounded_types import RequiredText
+from ...ask_first import ask_to_delete, goes_too
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
+from ...auth.sessions import db_user_id
 from ...civic_time import city_today
 from ...db import pool
 from ...field_errors import field_error
 from ...mail import send_direct_email, send_notification_email
 from ...paging import Limit, Offset, cut_page
 from ...rows import Conn, returned_row
-from ...storage import remove_storage_objects
-from .helpers import final_category_names, get_council_or_staff_user
+from .helpers import get_council_or_staff_user
+from .finality import final_category_names
 from .queries import insert_submission, own_submissions, submissions_to_review, update_submission
 from .submission_rules import OPEN_COUNCIL_AGENDA_WHERE, require_target_agenda_available
+from ...words import counted
 
 
 router = APIRouter()
 
 
 class CouncilSubmissionIn(BaseModel):
-    title: str = Field(..., max_length=500)
+    title: RequiredText = Field(..., max_length=500)
     description: str = Field(default="", max_length=20000)
     section: str = Field(default="", max_length=120)
     recommended_motion: str = Field(default="", max_length=20000)
@@ -52,7 +57,7 @@ class CouncilSubmissionIn(BaseModel):
 
 
 class CouncilSubmissionPatch(BaseModel):
-    title: str | None = Field(default=None, max_length=500)
+    title: RequiredText | None = Field(default=None, max_length=500)
     description: str | None = Field(default=None, max_length=20000)
     section: str | None = Field(default=None, max_length=120)
     recommended_motion: str | None = Field(default=None, max_length=20000)
@@ -86,15 +91,15 @@ def list_council_target_agendas(_: dict = Depends(get_council_or_staff_user)):
 
 @router.get("/council/submissions")
 def list_council_submissions(
-    response: Response, limit: Limit = 200, offset: Offset = 0,
+    response: Response, limit: Limit = 200, offset: Offset = 0, mine: bool = False,
     user: dict = Depends(get_council_or_staff_user),
 ):
-    """List council item submissions (own submissions for council, pending/recent for staff)."""
+    """List council item submissions (pending/recent for staff; with `mine`, and for council, only their own)."""
     with pool.connection() as conn:
-        if has_permission(user, "agendas.manage"):
+        if has_permission(user, "agendas.manage") and not mine:
             found = submissions_to_review(conn, limit + 1, offset)
         else:
-            found = own_submissions(conn, user["id"], limit + 1, offset)
+            found = own_submissions(conn, db_user_id(user), limit + 1, offset)
         rows = cut_page(response, found, limit, offset)
         sub_ids = [r["id"] for r in rows]
         docs_by_sub: dict[int, list[dict]] = {sid: [] for sid in sub_ids}
@@ -161,8 +166,6 @@ def create_council_submission(
 ):
     """Submit a pending agenda item from a council member."""
     title = body.title.strip()
-    if not title:
-        raise HTTPException(status_code=400, detail="Item title is required")
     with pool.connection() as conn, conn.transaction():
         pending_cnt = returned_row(conn.execute(
             "SELECT COUNT(*) FROM council_submissions WHERE submitted_by = %s AND status = 'pending'",
@@ -174,7 +177,7 @@ def create_council_submission(
             require_target_agenda_available(conn, body.target_agenda_id)
         _require_coming_date(conn, body.target_date)
         row = insert_submission(conn, {
-            "submitted_by": user["id"],
+            "submitted_by": db_user_id(user),
             "submitted_username": user["username"],
             "title": title,
             "description": body.description.strip(),
@@ -192,16 +195,16 @@ def create_council_submission(
             proposer_email = (erow["email"] or "").strip() if erow else ""
         send_notification_email(
             "agendas_council_submission",
-            f"[DocketHall] New Council Submission: {title}",
+            f"New Council Submission: {title}",
             f"{user['username']} submitted a proposed agenda item: {title}.",
             link_path="/app#agendas/queue",
             conn=conn,
-            not_to=proposer_email,
+            actor=user["username"],
         )
         if proposer_email:
             send_direct_email(
                 [proposer_email],
-                f"[DocketHall] Agenda Item Proposal Received: {title}",
+                f"Agenda Item Proposal Received: {title}",
                 f"Your proposed agenda item '{title}' has been submitted and is waiting for the clerk's review. "
                 "You do not need to do anything now. We will email you when it is decided.",
                 link_path="/app#council",
@@ -230,9 +233,7 @@ def update_council_submission(
     user: dict = Depends(get_council_or_staff_user),
 ):
     """Edit a pending council submission before it is accepted onto an agenda. Omitted fields are kept."""
-    sent = body.model_fields_set
-    if "title" in sent and not (body.title or "").strip():
-        raise HTTPException(status_code=400, detail="Item title is required")
+    sent = body.model_fields_set if body.title is not None else body.model_fields_set - {"title"}
     with pool.connection() as conn, conn.transaction():
         sub = conn.execute(
             "SELECT submitted_by, status, title, description, section, recommended_motion, fiscal_impact, "
@@ -275,7 +276,7 @@ def delete_council_submission(sub_id: int, user: dict = Depends(get_council_or_s
     require_not_demo_mode("Deleting council submissions")
     with pool.connection() as conn, conn.transaction():
         sub = conn.execute(
-            "SELECT submitted_by, status FROM council_submissions WHERE id = %s FOR UPDATE",
+            "SELECT submitted_by, status, title FROM council_submissions WHERE id = %s FOR UPDATE",
             (sub_id,),
         ).fetchone()
         if not sub:
@@ -291,14 +292,15 @@ def delete_council_submission(sub_id: int, user: dict = Depends(get_council_or_s
                 (sub_id,),
             ).fetchall()
         ]
+        ask_to_delete(f"the proposal “{sub['title']}”", because=[goes_too((len(keys), "file"))])
         conn.execute("DELETE FROM council_submissions WHERE id = %s", (sub_id,))
         record_audit(
             user["username"],
             "council_submission.deleted",
             "council_submissions",
             sub_id,
-            f"Deleted pending council submission #{sub_id} ({len(keys)} attachment(s))",
+            f"Deleted pending council submission #{sub_id} ({counted(len(keys), 'attachment')})",
             conn=conn,
         )
-    remove_storage_objects(keys)
+    remove_unused_files(keys)
     return {"status": "deleted"}

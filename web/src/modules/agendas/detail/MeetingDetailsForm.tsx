@@ -16,14 +16,15 @@
  */
 
 import React from 'react';
+import Field from '../../../core/Field.jsx';
 import { api } from '../../../core/api.js';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { announce } from '../../../core/announce.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { useRentalWarning } from '../rentalWarning.js';
 import type useMeetingDetails from './useMeetingDetails.js';
 import type { Agenda, UpdateAgenda } from '../types.js';
+import FileInput from '../../../core/FileInput.jsx';
 
 interface MeetingDetailsFormProps extends ReturnType<typeof useMeetingDetails> {
   agenda: Agenda;
@@ -35,7 +36,7 @@ interface MeetingDetailsFormProps extends ReturnType<typeof useMeetingDetails> {
 }
 
 export default function MeetingDetailsForm({
-  agenda, setAgenda, details, changed, setDetails, markSaved, busy, setBusy,
+  agenda, setAgenda, details, changed, opened, setDetails, markSaved, busy, setBusy,
   saveMsg, setSaveMsg, changeCaptions, bodyOpts, unreadableTime,
 }: MeetingDetailsFormProps) {
   const warnOfRental = useRentalWarning();
@@ -62,7 +63,7 @@ export default function MeetingDetailsForm({
         setSaveMsg({ text: '', isError: false });
         setBusy(true);
         try {
-          const saved = await api(`/api/agendas/${agenda.id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+          const saved = await api(`/api/agendas/${agenda.id}`, { method: 'PATCH', body: JSON.stringify(payload), opened });
           setAgenda(saved);
           warnOfRental(saved);
           markSaved(changed);
@@ -76,16 +77,14 @@ export default function MeetingDetailsForm({
         }
       }}
     >
-      <div className="field">
-        <label htmlFor="detail-body-select">Governing Body (required)</label>
-        <select id="detail-body-select" required value={details.body} onChange={(e) => setDetails({ body: e.target.value })}>
+      <Field label="Governing Body" required>
+        <select id="detail-body-select" value={details.body} onChange={(e) => setDetails({ body: e.target.value })}>
           {bodyOpts.map(b => <option key={b} value={b}>{b}</option>)}
         </select>
-      </div>
-      <div className="field">
-        <label htmlFor="detail-date-input">Meeting Date (required)</label>
-        <input id="detail-date-input" type="date" required value={details.meeting_date} onChange={(e) => setDetails({ meeting_date: e.target.value })} />
-      </div>
+      </Field>
+      <Field label="Meeting Date" required>
+        <input id="detail-date-input" type="date" value={details.meeting_date} onChange={(e) => setDetails({ meeting_date: e.target.value })} />
+      </Field>
       <div className="field">
         <label htmlFor="detail-time-input">Meeting Time</label>
         <input id="detail-time-input" type="time" aria-describedby={unreadableTime ? 'detail-time-hint' : undefined} value={details.meeting_time} onChange={(e) => setDetails({ meeting_time: e.target.value })} />
@@ -128,11 +127,10 @@ export default function MeetingDetailsForm({
           </div>
           {details.media_type !== 'audio' && (
             <div className="field">
-              <label htmlFor="detail-media-captions-file">Caption file (WebVTT, .vtt)</label>
-              <input
+              <label htmlFor="detail-media-captions-file">Caption file (WebVTT)</label>
+              <FileInput
                 id="detail-media-captions-file"
-                type="file"
-                accept=".vtt,text/vtt"
+                kind="captions"
                 aria-describedby="detail-captions-file-hint"
                 onChange={(e) => {
                   const input = e.target;
@@ -150,7 +148,6 @@ export default function MeetingDetailsForm({
                 <div className="gap-above-sm">
                   Current file: {agenda.media_captions_name}{' '}
                   <button type="button" className="btn sm" onClick={async () => {
-                    if (!(await confirmAction({ message: `Remove the caption file "${agenda.media_captions_name}"? Viewers will no longer have these captions.`, confirmLabel: 'Remove Caption File', danger: true }))) return;
                     await changeCaptions({ method: 'DELETE' }, 'Caption file removed');
                   }}>Remove caption file</button>
                 </div>

@@ -31,6 +31,9 @@ from fastapi.concurrency import run_in_threadpool
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
+from ..stand_ins import STRIPE
+from ..web_addresses import web_address
+from ..money import format_cents
 from ..env import constant_time_equal
 from ..rows import Conn
 from ..audit import record_audit
@@ -47,6 +50,7 @@ from ..tenancy import get_current_tenant_slug, is_multi_tenant, resolve_active_t
 
 from .. import stripe_api
 from ..stripe_api import get_external_payment_url, load_stripe_row
+from ..saved_secrets import ask_to_replace_secrets
 from ..payable import Charge, PayableItem
 from .. import mail, webhooks
 from .bills import bill_ledger_route
@@ -55,6 +59,7 @@ from .bill_checkout import payable_kind
 from .reversals import is_for_this_city, record_reversals
 from .stripe_key import account_status, confirm_saved_key
 from ..dates import in_words
+from ..words import in_sentence
 
 
 logger = logging.getLogger(__name__)
@@ -127,17 +132,6 @@ def _require_secrets_to_enable(body: StripeConfigIn, cur: _StripeSettings, secre
         )
 
 
-def _clean_external_url(raw: str) -> str:
-    if any(ord(c) < 32 or c == "\x7f" for c in raw) or "\\" in raw or "%5c" in raw.lower():
-        raise HTTPException(status_code=400, detail="External payment URL contains invalid characters")
-    url = raw.strip()
-    if url:
-        parsed = urllib.parse.urlsplit(url)
-        if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
-            raise HTTPException(status_code=400, detail="External payment URL must start with http:// or https://")
-    return url
-
-
 @router.put("/admin/stripe", response_model=StripeSettingsOut, response_model_exclude_unset=True)
 def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_admin_recent_reauth)):
     require_not_demo_mode("Modifying Stripe configuration")
@@ -146,7 +140,8 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
 
     new_sk = cur.secret_key if body.secret_key is None else body.secret_key.strip()
     new_pk = cur.publishable_key if body.publishable_key is None else body.publishable_key.strip()
-    new_wh = decrypt_secret(cur.config.get("webhook_secret", "")) if body.webhook_secret is None else body.webhook_secret.strip()
+    cur_wh = decrypt_secret(cur.config.get("webhook_secret", ""))
+    new_wh = cur_wh if body.webhook_secret is None else body.webhook_secret.strip()
     new_cur = (cur.config.get("currency") or "usd") if body.currency is None else (body.currency.strip().lower() or "usd")
     new_enabled = cur.enabled if body.enabled is None else bool(body.enabled)
     if new_enabled:
@@ -178,7 +173,8 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
     if body.external_payment_url is None:
         new_ext_url = cur.config.get("external_payment_url") or ""
     else:
-        new_ext_url = _clean_external_url(body.external_payment_url)
+        new_ext_url = web_address(body.external_payment_url, "external_payment_url")
+    ask_to_replace_secrets(("Stripe secret key", cur.secret_key, new_sk), ("Stripe webhook signing secret", cur_wh, new_wh))
     new_cfg = {"webhook_secret": encrypt_secret(new_wh), "currency": new_cur, "external_payment_url": new_ext_url}
     enc_sk = encrypt_secret(new_sk)
     with pool.connection() as conn:
@@ -191,7 +187,7 @@ def update_stripe_config(body: StripeConfigIn, admin: dict = Depends(require_adm
             "last_status": new_status,
             "updated_by": admin["username"],
         })
-        record_audit(admin["username"], "integrations.stripe_update", "integration", "stripe", f"Updated Stripe configuration (enabled={new_enabled})", conn=conn)
+        record_audit(admin["username"], "integrations.stripe_update", "core_integrations", "stripe", f"Updated Stripe configuration (enabled={new_enabled})", conn=conn)
         return load_stripe_row(conn)
 
 
@@ -241,7 +237,7 @@ def _hold_unapplied_payment(
     kind = payable_kind(item_type)
     item = (kind.describe(conn, item_id) if kind else None) or PayableItem("", "no longer on file")
     reference = item.reference
-    reason = reason or item.problem or f"{item_type.replace('_', ' ')} is {item.status}"
+    reason = reason or item.problem or f"{in_sentence('paid_item', item_type)} is {item.status}"
     bill_type = ""
     if item_type == "bill":
         row = conn.execute("SELECT bill_type FROM municipal_bills WHERE id = %s", (item_id,)).fetchone()
@@ -254,8 +250,8 @@ def _hold_unapplied_payment(
         (session_id, item_type, item_id, bill_type, reference, amount_cents, currency, reason),
     )
     record_audit(
-        "stripe", "payment.unapplied", item_type, str(item_id),
-        f"${amount_cents / 100:,.2f} {currency} received via {session_id} but not credited: {reason}", conn=conn,
+        STRIPE, "payment.unapplied", item_type, str(item_id),
+        f"{format_cents(amount_cents)} {currency} received via {session_id} but not credited: {reason}", conn=conn,
     )
     return reference, reason, bill_type
 
@@ -300,10 +296,11 @@ def _settle_captured_payment(
                 reference, reason, bill_type = held
                 mail.send_notification_email(
                     "payment_unapplied",
-                    f"[DocketHall] Online payment needs attention: {reference or item_type}",
-                    f"A payment of ${amount_cents / 100:,.2f} was received but could not be credited ({reason}).\n"
+                    f"Online payment needs attention: {reference or in_sentence('paid_item', item_type)}",
+                    f"A payment of {format_cents(amount_cents)} was received but could not be credited ({reason}).\n"
                     f"Payment session: {session_id}\nApply it to a bill or refund it in Stripe.",
                     link_path=f"/app/{bill_ledger_route(bill_type)}",
+                    actor="",
                     conn=conn,
                 )
             else:
@@ -324,7 +321,7 @@ def _settle_captured_payment(
     detail = f"{item_type} #{applied_id} {source}"
     if applied_id != item_id:
         detail += f" (paid on rolled-over bill #{item_id})"
-    record_audit("stripe", f"payment.{item_type}_paid", item_type, str(applied_id), detail)
+    record_audit(STRIPE, f"payment.{item_type}_paid", item_type, str(applied_id), detail)
     return "applied"
 
 
@@ -341,11 +338,11 @@ def _email_receipt(item_type: str, item_id: int, cents: int, currency: str, paye
             item = kind.describe(conn, item_id)
             if not item:  # harmless: what was just paid for is there, and the error without it is only logged
                 return
-            what = f"{item_type.replace('_', ' ')} {item.reference}"
+            what = f"{in_sentence('paid_item', item_type)} {item.reference}"
             mail.send_direct_email(
                 [item.email.strip() or payer_email.strip()],
-                f"[DocketHall] Payment receipt: {what}",
-                f"We received your card payment of ${cents / 100:,.2f} {currency.upper()} for {what} "
+                f"Payment receipt: {what}",
+                f"We received your card payment of {format_cents(cents)} {currency.upper()} for {what} "
                 f"on {in_words(city_today(conn))}.\n\nKeep this email as your receipt.",
                 conn=conn,
             )

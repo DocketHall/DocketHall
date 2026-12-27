@@ -13,22 +13,42 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Reusable bounded Pydantic field types to prevent unbounded input DoS."""
+"""Field types for request models. Each limits the length, and those for contact details also check the form."""
 
 from __future__ import annotations
 
 import json
 from typing import Annotated, Any
 
-from pydantic import Field
+from pydantic import AfterValidator, BeforeValidator, Field, StringConstraints
+
+from .email_addresses import validate_optional_email
+from .money import cents_above_zero
+from .phone_numbers import validate_listed_phone, validate_optional_phone
 
 ShortStr = Annotated[str, Field(max_length=128)]
 NameStr = Annotated[str, Field(max_length=256)]
 TitleStr = Annotated[str, Field(max_length=512)]
 UrlStr = Annotated[str, Field(max_length=2048)]
-EmailStr = Annotated[str, Field(max_length=320)]
 TextStr = Annotated[str, Field(max_length=10_000)]
 LongTextStr = Annotated[str, Field(max_length=100_000)]
+
+# Text that must be there: spaces around it are dropped, and only spaces is nothing. Give the length beside it, as in
+# `name: RequiredText = Field(..., max_length=200)`. In a change it is `RequiredText | None`: left out, but not blanked.
+RequiredText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+# The browser stops at the same lengths: web/src/core/contactLimits.ts, compared by tests/rules/test_input_rules.py.
+EMAIL_LENGTH = 254
+PHONE_LENGTH = 60
+
+# One address or number, trimmed. "" is accepted: whether one is needed is for each form to say.
+Email = Annotated[str, Field(max_length=EMAIL_LENGTH), AfterValidator(validate_optional_email)]
+Phone = Annotated[str, Field(max_length=PHONE_LENGTH), AfterValidator(validate_optional_phone)]
+# A number the city publishes, which may be 911. A resident's may not.
+ListedPhone = Annotated[str, Field(max_length=PHONE_LENGTH), AfterValidator(validate_listed_phone)]
+
+# A dollar amount above zero, sent as typed ("$1,234.50") or as a number, and kept as whole cents.
+TypedCents = Annotated[int, BeforeValidator(cents_above_zero)]
 
 BoundedStrList = Annotated[list[ShortStr], Field(max_length=100)]
 BoundedUrlList = Annotated[list[UrlStr], Field(max_length=100)]

@@ -21,6 +21,7 @@ import pytest
 
 from app import stripe_api
 from tests.support.payments import deliver, event, make_bill, ok, sql, uid, upload_confirmed
+from tests.support.questions import agree
 from tests.support.waiting import blocked_sessions, wait_until
 
 BILLS = "/api/payments/bills"
@@ -36,10 +37,6 @@ def pay(admin, bill):
     return admin.post(f"{BILLS}/{bill['id']}/record-payment", json={"payment_amount": "100.00"})
 
 
-def import_file(admin, url, text):
-    return admin.post(url, files={"file": ("bills.csv", text, "text/csv")})
-
-
 def bill_import(admin, bill, account):
     ref = bill["reference_number"]
     return upload_confirmed(admin, f"{BILLS}/import-csv",
@@ -51,15 +48,15 @@ ACTIONS = {
     "online payment": lambda admin, bill, account: deliver(admin, event("bill", bill["id"], 10000)),
     "change": lambda admin, bill, account: admin.patch(f"{BILLS}/{bill['id']}", json={"amount_due": "90.00"}),
     "move to the account": lambda admin, bill, account: admin.patch(f"{BILLS}/{bill['id']}", json={"account_number": account}),
-    "delete": lambda admin, bill, account: admin.delete(f"{BILLS}/{bill['id']}"),
-    "refund": lambda admin, bill, account: admin.post(f"{BILLS}/{bill['id']}/refund", json={"refund_amount": "5.00"}),
-    "reopen": lambda admin, bill, account: admin.post(f"{BILLS}/{bill['id']}/reopen", json={"reason": "Mistake"}),
-    "late fees": lambda admin, bill, account: admin.post("/api/utilities/apply-late-fees?send_emails=false"),
+    "delete": lambda admin, bill, account: agree(admin, "DELETE", f"{BILLS}/{bill['id']}"),
+    "refund": lambda admin, bill, account: agree(admin, "POST", f"{BILLS}/{bill['id']}/refund", json={"refund_amount": "5.00"}),
+    "reopen": lambda admin, bill, account: agree(admin, "POST", f"{BILLS}/{bill['id']}/reopen", reason="Paid by mistake"),
+    "late fees": lambda admin, bill, account: agree(admin, "POST", "/api/utilities/apply-late-fees?send_emails=false"),
     "bill import": bill_import,
     "bill import that moves it away": lambda admin, bill, account: bill_import(admin, bill, "ELSEWHERE"),
-    "statement import": lambda admin, bill, account: import_file(
+    "statement import": lambda admin, bill, account: upload_confirmed(
         admin, "/api/utilities/import-csv", f"Account_Number,customer_name\n{account},Pat\n"),
-    "tax certification": lambda admin, bill, account: admin.post("/api/utilities/tax-certification/certify?year=2030"),
+    "tax certification": lambda admin, bill, account: agree(admin, "POST", "/api/utilities/tax-certification/certify?year=2030"),
 }
 
 

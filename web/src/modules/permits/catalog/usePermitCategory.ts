@@ -16,14 +16,18 @@
  */
 
 import { useEffect, useState } from 'react';
+import { useSubmit } from '../../../core/useSubmit.js';
+import { amountError } from '../../../core/amountFields.js';
 import { api } from '../../../core/api.js';
-import type { FormEvent } from 'react';
+import { changedFields } from '../../../core/formFields.js';
+import { centsToAmount, readCents } from '../../../core/money.js';
 import type { ChecklistDocument, PermitType, PermitUse, ShowToast } from '../detailTypes.js';
 
 /** A permit item as its row is being edited, with money as typed. */
 export interface ItemDraft {
   name: string;
   fee_amount: string;
+  fee_note: string;
   upfront_fee: string;
   escrow: string;
   gl_account_code: string;
@@ -44,11 +48,28 @@ export interface PermitCategoryProps {
 
 export type PermitCategory = ReturnType<typeof usePermitCategory>;
 
+/** What a save of the category sends, as it is stored now. */
+const categoryPayload = (type: PermitType) => ({
+  name: type.name || '',
+  description: type.description || '',
+  kind: type.kind || 'construction',
+  expiration_rule: type.expiration_rule || 'none',
+  required_fields: Array.isArray(type.required_fields) ? type.required_fields : [],
+  pricing_mode: type.pricing_mode || 'quote_required',
+  base_fee_cents: type.base_fee_cents ?? null,
+  state_surcharge_cents: type.state_surcharge_cents || 0,
+  auto_issue_on_payment: Boolean(type.auto_issue_on_payment),
+  requires_as_built: Boolean(type.requires_as_built),
+  as_built_requirements_text: type.as_built_requirements_text || '',
+  as_built_approver_role: type.as_built_approver_role || 'city_engineer',
+});
+
 export function usePermitCategory({ permitType, uses, onReload, showToast, expandSignal }: PermitCategoryProps) {
   const [itemError, setItemError] = useState<unknown>(null);
   const [categoryError, setCategoryError] = useState<unknown>(null);
   const [expanded, setExpanded] = useState(false);
   const [editingCat, setEditingCat] = useState(false);
+  const [opened, setOpened] = useState(permitType);
   const [catName, setCatName] = useState(permitType.name || '');
   const [catDesc, setCatDesc] = useState(permitType.description || '');
   const [catKind, setCatKind] = useState<string>(permitType.kind || 'construction');
@@ -56,10 +77,10 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
   const [catReqFields, setCatReqFields] = useState(Array.isArray(permitType.required_fields) ? permitType.required_fields : []);
   const [catPricingMode, setCatPricingMode] = useState<string>(permitType.pricing_mode || 'quote_required');
   const [catBaseFee, setCatBaseFee] = useState(
-    permitType.base_fee_cents != null ? (Number(permitType.base_fee_cents) / 100).toFixed(2) : '',
+    permitType.base_fee_cents != null ? centsToAmount(Number(permitType.base_fee_cents)) : '',
   );
   const [catSurcharge, setCatSurcharge] = useState(
-    permitType.state_surcharge_cents ? (Number(permitType.state_surcharge_cents) / 100).toFixed(2) : '0.00',
+    permitType.state_surcharge_cents ? centsToAmount(Number(permitType.state_surcharge_cents)) : '0.00',
   );
   const [catAutoIssue, setCatAutoIssue] = useState(Boolean(permitType.auto_issue_on_payment));
   const [catRequiresAsBuilt, setCatRequiresAsBuilt] = useState(Boolean(permitType.requires_as_built));
@@ -71,6 +92,7 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
 
   const [newItemName, setNewItemName] = useState('');
   const [newItemFee, setNewItemFee] = useState('');
+  const [newItemNote, setNewItemNote] = useState('');
   const [newItemGl, setNewItemGl] = useState('');
   const [newItemCoi, setNewItemCoi] = useState(true);
   const [newItemPlans, setNewItemPlans] = useState(false);
@@ -83,6 +105,7 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
   }, [expandSignal]);
 
   const startEditCat = () => {
+    setOpened(permitType);
     setCatName(permitType.name || '');
     setCatDesc(permitType.description || '');
     setCatKind(permitType.kind || 'construction');
@@ -90,10 +113,10 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
     setCatReqFields(Array.isArray(permitType.required_fields) ? permitType.required_fields : []);
     setCatPricingMode(permitType.pricing_mode || 'quote_required');
     setCatBaseFee(
-      permitType.base_fee_cents != null ? (Number(permitType.base_fee_cents) / 100).toFixed(2) : '',
+      permitType.base_fee_cents != null ? centsToAmount(Number(permitType.base_fee_cents)) : '',
     );
     setCatSurcharge(
-      permitType.state_surcharge_cents ? (Number(permitType.state_surcharge_cents) / 100).toFixed(2) : '0.00',
+      permitType.state_surcharge_cents ? centsToAmount(Number(permitType.state_surcharge_cents)) : '0.00',
     );
     setCatAutoIssue(Boolean(permitType.auto_issue_on_payment));
     setCatRequiresAsBuilt(Boolean(permitType.requires_as_built));
@@ -103,29 +126,32 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
     setEditingCat(true);
   };
 
-  const saveCat = async (e: FormEvent) => {
-    e.preventDefault();
+  const [savingCat, saveCat] = useSubmit(async () => {
     setCategoryError(null);
-    if (!catName.trim()) return;
+    const fees = { base_fee_cents: readCents(catBaseFee), state_surcharge_cents: readCents(catSurcharge) || 0 };
+    const wrong = amountError({ base_fee_cents: catBaseFee, state_surcharge_cents: catSurcharge });
+    if (wrong) {
+      setCategoryError(wrong);
+      return;
+    }
     try {
-      const parsedBase = catBaseFee.trim() === '' ? null : Math.max(0, Math.round(parseFloat(catBaseFee) * 100));
-      const parsedSurcharge = catSurcharge.trim() === '' ? 0 : Math.max(0, Math.round(parseFloat(catSurcharge) * 100));
+      const payload = {
+        name: catName.trim(),
+        description: catDesc.trim(),
+        kind: catKind,
+        expiration_rule: catExp,
+        required_fields: catReqFields,
+        pricing_mode: catPricingMode,
+        ...fees,
+        auto_issue_on_payment: catAutoIssue,
+        requires_as_built: catRequiresAsBuilt,
+        as_built_requirements_text: catAsBuiltReqText.trim(),
+        as_built_approver_role: catAsBuiltRole,
+      };
       await api(`/api/permits/admin/types/${permitType.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({
-          name: catName.trim(),
-          description: catDesc.trim(),
-          kind: catKind,
-          expiration_rule: catExp,
-          required_fields: catReqFields,
-          pricing_mode: catPricingMode,
-          base_fee_cents: Number.isNaN(parsedBase) ? null : parsedBase,
-          state_surcharge_cents: Number.isNaN(parsedSurcharge) ? 0 : parsedSurcharge,
-          auto_issue_on_payment: catAutoIssue,
-          requires_as_built: catRequiresAsBuilt,
-          as_built_requirements_text: catAsBuiltReqText.trim(),
-          as_built_approver_role: catAsBuiltRole,
-        }),
+        body: JSON.stringify(changedFields(payload, categoryPayload(opened))),
+        opened,
       });
       setEditingCat(false);
       await onReload();
@@ -133,7 +159,7 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
     } catch (err) {
       setCategoryError(err);
     }
-  };
+  });
 
-  return { permitType, uses, onReload, showToast, startEditCat, saveCat, itemError, setItemError, categoryError, setCategoryError, expanded, setExpanded, editingCat, setEditingCat, catName, setCatName, catDesc, setCatDesc, catKind, setCatKind, catExp, setCatExp, catReqFields, setCatReqFields, catPricingMode, setCatPricingMode, catBaseFee, setCatBaseFee, catSurcharge, setCatSurcharge, catAutoIssue, setCatAutoIssue, catRequiresAsBuilt, setCatRequiresAsBuilt, catAsBuiltReqText, setCatAsBuiltReqText, catAsBuiltRole, setCatAsBuiltRole, editingUseId, setEditingUseId, useDraft, setUseDraft, newItemName, setNewItemName, newItemFee, setNewItemFee, newItemGl, setNewItemGl, newItemCoi, setNewItemCoi, newItemPlans, setNewItemPlans, newItemSurvey, setNewItemSurvey };
+  return { permitType, uses, onReload, showToast, startEditCat, savingCat, saveCat, itemError, setItemError, categoryError, setCategoryError, expanded, setExpanded, editingCat, setEditingCat, catName, setCatName, catDesc, setCatDesc, catKind, setCatKind, catExp, setCatExp, catReqFields, setCatReqFields, catPricingMode, setCatPricingMode, catBaseFee, setCatBaseFee, catSurcharge, setCatSurcharge, catAutoIssue, setCatAutoIssue, catRequiresAsBuilt, setCatRequiresAsBuilt, catAsBuiltReqText, setCatAsBuiltReqText, catAsBuiltRole, setCatAsBuiltRole, editingUseId, setEditingUseId, useDraft, setUseDraft, newItemName, setNewItemName, newItemFee, setNewItemFee, newItemNote, setNewItemNote, newItemGl, setNewItemGl, newItemCoi, setNewItemCoi, newItemPlans, setNewItemPlans, newItemSurvey, setNewItemSurvey };
 }

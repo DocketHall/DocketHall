@@ -30,6 +30,7 @@ from ...offers import CodeCases
 from ...registry import find_offer, is_feature_enabled
 from ...rows import Conn, Row
 from .compliance_rows import row_to_comp_program
+from .loading import SUBMITTED_AT
 from .queries import _COMP_COLS
 from .schema import FINISHED_PERMIT_STATUSES
 
@@ -52,7 +53,7 @@ def _find_parcel(conn: Conn, pid: str, addr: str) -> Row | None:
         parcel_row = conn.execute(
             "SELECT id, parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, "
             "zoning_district, latitude, longitude "
-            "FROM permit_parcels WHERE LOWER(parcel_id) = LOWER(%s) LIMIT 1",
+            "FROM permit_parcels WHERE LOWER(parcel_id) = LOWER(%s)",
             (pid,),
         ).fetchone()
     if not parcel_row and addr:
@@ -78,7 +79,7 @@ def _permits_at(conn: Conn, pid: str, address_re: str) -> list[Row]:
     return conn.execute(
         "SELECT id, permit_number, permit_type_name, permit_use_name, status, "
         "       applicant_name, contractor_name, contractor_license, property_address, "
-        "       parcel_id, estimated_value, fee_amount, payment_status, created_at, issued_at "
+        f"       parcel_id, estimated_value, fee_amount, payment_status, {SUBMITTED_AT}, issued_at "
         f"FROM permits WHERE ({' OR '.join(clauses)}) ORDER BY id DESC",
         params,
     ).fetchall() if clauses else []
@@ -217,7 +218,7 @@ def _permit_payload(r: Row) -> dict:
         "estimated_value": r["estimated_value"],
         "fee_amount": r["fee_amount"],
         "payment_status": r["payment_status"],
-        "created_at": r["created_at"].isoformat() if r["created_at"] else None,
+        "submitted_at": r["submitted_at"].isoformat() if r["submitted_at"] else None,
         "issued_at": r["issued_at"].isoformat() if r["issued_at"] else None,
     }
 
@@ -261,6 +262,7 @@ def get_property_profile(
         surveys_list = _surveys_of(conn, parcel_row)
 
     return {
+        "found": bool(parcel_row or permits_rows or comp_rows or code_cases),
         "parcel": _parcel_payload(parcel_row, eff_pid, eff_addr),
         "permits": [_permit_payload(r) for r in permits_rows],
         "surveys": surveys_list,

@@ -32,6 +32,7 @@ from . import migrations, registry, tenancy
 from .db import read_only_connection
 from .modules import register_builtin_modules
 from .rows import Conn, returned_row
+from .words import counted
 
 PROBLEMS_FOUND = 3
 _LISTED = 50
@@ -73,7 +74,7 @@ def main() -> int:
         print("No stored data is in the way of this version.")
         return 0
     for slug, problems in found.items():
-        print(f"City {slug}: {len(problems)} thing(s) in the way", file=sys.stderr)
+        print(f"City {slug}: {counted(len(problems), 'thing')} in the way", file=sys.stderr)
         for problem in problems[:_LISTED]:
             print(f"  {problem}", file=sys.stderr)
         if len(problems) > _LISTED:

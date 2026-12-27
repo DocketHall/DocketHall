@@ -26,10 +26,12 @@ from ...auth.roles import has_permission
 from ...auth.sessions import current_user
 from ...civic_time import city_today
 from ...db import pool
-from ...field_errors import field_error
+from ...field_errors import REQUIRED, field_error, require_contact
+from ...lookup_guard import NumberGuard
 from ...money import parse_fee_cents
 from ...public_limits import visitor_key
 from ...rows import Conn, Row
+from ...words import in_sentence
 from . import program_queries as queries
 from .program_mail import email_promotions, email_registrant, tell_staff
 from .program_models import PublicProgramRegisterIn
@@ -38,6 +40,7 @@ from .program_places import (
 )
 
 MAX_WITHOUT_CAPACITY = 5000
+_NUMBERS = NumberGuard("registrations", r"REG-[0-9]{4}-[0-9]{4,}-[0-9A-F]{8}")
 MAX_PER_CONTACT = 10
 # Registrations nobody has confirmed or paid for, in one program, from one internet address. A family or an office may
 # share one.
@@ -102,9 +105,8 @@ def _clean_request(body: PublicProgramRegisterIn) -> dict:
     """What was typed, without spaces around it. Refuses a request with no name or no way to reach the family."""
     typed = {name: value.strip() for name, value in body.model_dump(exclude={"confirm_token"}).items()}
     if not typed["participant_name"]:
-        raise field_error("Participant name is required", "participant_name")
-    if not typed["contact_email"] and not typed["contact_phone"]:
-        raise field_error("Please provide a contact email or phone number", "contact_email", "contact_phone")
+        raise field_error(REQUIRED, "participant_name")
+    require_contact(typed["contact_email"], typed["contact_phone"], "contact_email", "contact_phone")
     return typed
 
 
@@ -113,7 +115,7 @@ def _lock_open_program(conn: Conn, program_id: int) -> Row:
     if not program or not program["is_public"]:
         raise HTTPException(status_code=404, detail="Program not found")
     if program["status"] != "open":
-        raise HTTPException(status_code=400, detail=f"Registration is currently {program['status']} for this program")
+        raise HTTPException(status_code=400, detail=f"Registration is currently {in_sentence('program_status', program['status'])} for this program")
     if program["end_date"] and program["end_date"] < city_today(conn):
         raise HTTPException(status_code=400, detail="This program has ended")
     if program["registration_deadline"] and program["registration_deadline"] < city_today(conn):
@@ -224,7 +226,7 @@ def register(program_id: int, body: PublicProgramRegisterIn, request: Request) -
         if place.token and not emailed:
             # No link went out, so staff must confirm this spot: allow them the longer hold. A turn on the waitlist stays.
             row = queries.stop_waiting_for_link(conn, row["id"], hold_days=HOLD_DAYS if place.hold_days else None)
-        tell_staff(conn, row, program, duplicate=duplicate)
+        tell_staff(conn, row, program, duplicate=duplicate, actor=(current_user(request) or {}).get("username", ""))
     return {
         **registration_dict(row, program), "confirmation_emailed": bool(place.token and emailed),
         **({"receipt_held_back": True} if emailed is None else {}),
@@ -253,11 +255,15 @@ def confirm(program_id: int, token: str) -> dict:
     }
 
 
-def look_up(number: str) -> dict:
-    """A registration by its number, without names, contacts or notes."""
+def _read(number: str) -> Row | None:
     sweep_expired_holds()
     with pool.connection() as conn:
-        row = queries.registration_by_number(conn, number.strip())
+        return queries.registration_by_number(conn, number)
+
+
+def look_up(typed: str, request: Request) -> dict:
+    """A registration by its number, without names, contacts or notes."""
+    row = _NUMBERS.find(typed, request, _read)
     if not row:
         raise HTTPException(status_code=404, detail="Registration not found")
     cancelled = row["program_status"] == "cancelled"

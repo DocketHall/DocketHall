@@ -20,7 +20,8 @@ from datetime import date
 
 from psycopg import sql
 
-from ...rows import Conn, Cursor, Row, require_row, returned_row
+from ...notification_items import Bell
+from ...rows import Conn, Row, require_row, returned_row
 from ...writes import NOW, insert_row, update_row
 
 _PROGRAM_WITH_COUNTS = (
@@ -80,6 +81,10 @@ def program_with_counts(conn: Conn, program_id: int) -> Row:
     return returned_row(conn.execute(_PROGRAM_WITH_COUNTS + "WHERE p.id = %s GROUP BY p.id", (program_id,)))
 
 
+def count_all_registrations(conn: Conn, program_id: int) -> int:
+    return returned_row(conn.execute("SELECT COUNT(*) AS n FROM program_registrations WHERE program_id = %s", (program_id,)))["n"]
+
+
 def program_title(conn: Conn, program_id: int) -> str | None:
     row = conn.execute("SELECT title FROM recreation_programs WHERE id = %s", (program_id,)).fetchone()
     return row["title"] if row else None
@@ -100,7 +105,7 @@ def insert_program(conn: Conn, values: dict) -> int:
 
 def update_program(conn: Conn, program_id: int, changes: dict) -> Row | None:
     return update_row(
-        conn, "recreation_programs", {**changes, "updated_at": NOW}, {"id": program_id}, "id, capacity, status, title"
+        conn, "recreation_programs", {**changes, "updated_at": NOW}, {"id": program_id}, "id, capacity, status, title, start_date, end_date"
     )
 
 
@@ -128,10 +133,19 @@ def programs_with_expired_holds(conn: Conn, today: date) -> list[int]:
     return [r["program_id"] for r in rows]
 
 
+def renew_holds(conn: Conn, program_id: int, hold_days: int) -> None:
+    """Give those whose place is held the whole time again. Who never opened the emailed link has no more time for that."""
+    conn.execute(
+        "UPDATE program_registrations SET hold_expires_at = now() + make_interval(days => %s) "
+        "WHERE program_id = %s AND hold_expires_at IS NOT NULL",
+        (hold_days, program_id),
+    )
+
+
 def cancel_expired_holds(conn: Conn, program_id: int) -> list[Row]:
     return conn.execute(
         "UPDATE program_registrations r SET status = 'cancelled', updated_at = now() "
-        "WHERE r.program_id = %s AND " + _TIME_RAN_OUT + " RETURNING r.id, r.registration_number",
+        "WHERE r.program_id = %s AND " + _TIME_RAN_OUT + " RETURNING r.id, r.registration_number, r.status, r.contact_email, r.contact_verified, r.payment_status, r.fee_amount",
         (program_id,),
     ).fetchall()
 
@@ -271,10 +285,10 @@ def registration_by_number(conn: Conn, number: str) -> Row | None:
 
 
 def active_registrants(conn: Conn, program_id: int) -> list[Row]:
-    """Those with a place or a turn on the waitlist who gave an email address."""
+    """Those with a place or a turn on the waitlist."""
     return conn.execute(
-        "SELECT registration_number, contact_email, payment_status FROM program_registrations "
-        "WHERE program_id = %s AND status IN ('confirmed', 'waitlisted') AND contact_email <> '' ORDER BY id",  # harmless: the mailer drops ""
+        "SELECT registration_number, contact_email, payment_status, fee_amount, status, hold_expires_at, confirm_expires_at FROM program_registrations "
+        "WHERE program_id = %s AND status IN ('confirmed', 'waitlisted') ORDER BY id",
         (program_id,),
     ).fetchall()
 
@@ -314,16 +328,11 @@ def program_of_registration(conn: Conn, registration_id: int) -> int | None:
     return row["program_id"] if row else None
 
 
-def lock_registration_status(conn: Conn, registration_id: int) -> str | None:
-    """The registration's status, with its row locked. Lock its program first, as every request does."""
-    row = conn.execute("SELECT status FROM program_registrations WHERE id = %s FOR UPDATE", (registration_id,)).fetchone()
-    return row["status"] if row else None
-
-
-def registration_is_paid(conn: Conn, registration_id: int) -> bool:
+def lock_registration(conn: Conn, registration_id: int) -> Row | None:
+    """The registration, with its row locked. Lock its program first, as every request does."""
     return conn.execute(
-        "SELECT 1 FROM program_registrations WHERE id = %s AND payment_status = 'paid'", (registration_id,)
-    ).fetchone() is not None
+        "SELECT " + _REGISTRATION_COLS + " FROM program_registrations WHERE id = %s FOR UPDATE", (registration_id,)
+    ).fetchone()
 
 
 def update_registration(conn: Conn, registration_id: int, changes: dict, *, keep_place: bool) -> Row:
@@ -336,14 +345,13 @@ def update_registration(conn: Conn, registration_id: int, changes: dict, *, keep
     ))
 
 
-def recent_registrations(cur: Cursor) -> list[Row]:
-    return cur.execute(
+def recent_registrations(bell: Bell) -> list[Row]:
+    return bell.rows_waiting(
         """
-        SELECT r.id, r.registration_number, p.title, r.participant_name, r.status, r.created_at
+        SELECT r.id, r.program_id, r.registration_number, p.title, r.participant_name, r.status, r.created_at
         FROM program_registrations r
         JOIN recreation_programs p ON p.id = r.program_id
         WHERE r.created_at > now() - interval '14 days'
         ORDER BY r.id DESC
-        LIMIT 20
         """
-    ).fetchall()
+    )

@@ -21,6 +21,7 @@ import secrets
 
 from fastapi import Request
 
+from ...stand_ins import ANONYMOUS, PUBLIC
 from ... import webhooks
 from ...civic_time import city_today
 from ...dates import saved_date
@@ -29,10 +30,11 @@ from ...field_errors import field_error
 from ...mail import send_notification_email
 from ...public_limits import may_email_staff
 from . import queries
-from .messages import confirm_receipt
+from ...receipts import send_receipt
 from .case_view import fetch_activity, fetch_docs, serialize_private
 from .models import ComplaintCreateIn
 from .schema import VALID_CHANNELS
+from .links import staff_complaint_link
 
 
 def hash_upload_token(token: str) -> str:
@@ -74,9 +76,7 @@ def create_complaint_row(
     allow_staff_channel: bool,
     request: Request | None = None,
 ) -> dict:
-    conduct = body.conduct_description.strip()
-    if not conduct:
-        raise field_error("Conduct description is required", "conduct_description")
+    conduct = body.conduct_description
 
     # The public form sends a calendar date. Older callers may send words, which are kept as written.
     observed = saved_date(body.date_observed)
@@ -113,25 +113,25 @@ def create_complaint_row(
         number = f"CMP-{year}-{cid:04d}-{secrets.token_hex(4).upper()}"
         row = queries.set_case_number(conn, cid, number)
         queries.claim_by_email(conn, complaint_id=cid)
-        actor = "anonymous" if is_anonymous else (user["username"] if user else "public")
+        actor = ANONYMOUS if is_anonymous else (user["username"] if user else PUBLIC)
         queries.add_activity(conn, cid, "submitted", actor, f"Complaint {number} filed ({shown_channel}). No filing fee.")
         docs = fetch_docs(conn, cid, include_confidential=True)
         activity = fetch_activity(conn, cid, include_internal=False)
         if allow_staff_channel or may_email_staff(request, "complaints_submitted"):
             send_notification_email(
                 "complaints_submitted",
-                f"[DocketHall] New Complaint {number}",
+                f"New Complaint {number}",
                 f"Complaint {number} ({shown_channel}) was filed"
                 + (f" regarding {address}" if address else "")
                 + ".\n\n(Complainant identity is kept confidential per applicable public-records law.)",
-                link_path=f"/app#complaints-manage/{cid}",
+                link_path=f"/app{staff_complaint_link(cid)}",
                 conn=conn,
-                not_to=(user or {}).get("email", ""),
+                actor=(user or {}).get("username", ""),
             )
-        held = confirm_receipt(
+        held = send_receipt(
             conn,
             contact["complainant_email"],
-            f"[DocketHall] We received your code complaint {number}",
+            f"We received your code complaint {number}",
             f"Hello,\n\nThe city received your code complaint. Its number is {number}.\n\n"
             "Keep this number: it is how you check on the complaint. We email you when its status changes.",
             f"/#complaints/{number}",

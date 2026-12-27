@@ -15,14 +15,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { publicFetch } from '../../core/publicFetch.js';
 import { fetchBrandingWithRetry, loadCachedBranding } from '../../core/theme.js';
 import { expireFieldWork } from '../../core/fieldWork.js';
 import { saveKnownContact } from '../../core/contactPrefill.js';
-import { loadSignedInUser } from '../../core/session.js';
+import { loadSignedInUser } from '../../core/signedIn.js';
 import { safeAppRedirectPath } from '../../core/safeUrl.js';
 import { onLocationChange, replaceUrl } from '../../core/router.js';
-import { publicRequest } from '../../core/publicRequest.js';
 import { withModulesOff } from '../../core/siteParts.js';
 import { cardOf, findTab, isPageName, isPublicTabAllowed, parsePublicLocation, publicPath } from './tabs.js';
 import type { CatalogState, ModulePageInfo, PublicBranding, PublicFeatures, PublicUser } from '../types.js';
@@ -54,7 +54,7 @@ function openStartingPage(list: string[], feats: PublicFeatures, { setActiveTab,
   let parsed: { tab: string; slug: string; fromHash: boolean } = parsePublicLocation(location.pathname, location.hash);
   const moved = findTab(parsed.tab)?.movedTo?.(new URLSearchParams(location.search));
   if (moved) parsed = { ...moved, fromHash: true };
-  if (isPageName(parsed.tab) && isPublicTabAllowed(parsed.tab, list, feats)) {
+  if (isPageName(parsed.tab) && isPublicTabAllowed(parsed.tab, list, feats, parsed.slug)) {
     setActiveTab(parsed.tab);
     setActiveItemSlug(parsed.slug || '');
     if (parsed.fromHash) {
@@ -77,11 +77,7 @@ function loadCatalog(setters: PageSetters & {
   setCatalogState: (state: CatalogState) => void;
 }) {
   const { setEnabledModules, setPublicFeatures, setModulePages, setCatalogState } = setters;
-  publicRequest('/api/modules/public')
-    .then((r) => {
-      if (!r.ok) throw new Error('modules');
-      return r.json();
-    })
+  publicFetch('/api/modules/public')
     .then((d) => {
       const list = Array.isArray(d.enabled) ? d.enabled : [];
       const feats = d && typeof d.features === 'object' && d.features ? d.features : {};
@@ -114,16 +110,18 @@ export default function useHomeData(params: URLSearchParams) {
   const [activeItemSlug, setActiveItemSlug] = useState('');
   const [notFound, setNotFound] = useState(false);
 
+  const reloadCatalog = useCallback(() => loadCatalog({
+    setEnabledModules, setPublicFeatures, setModulePages, setCatalogState, setActiveTab, setActiveItemSlug, setNotFound,
+  }), []);
+
   useEffect(() => {
     const cancelBranding = fetchBrandingWithRetry((b: PublicBranding) => {
       setBranding(b);
     });
     loadMe(params, setMe);
-    loadCatalog({
-      setEnabledModules, setPublicFeatures, setModulePages, setCatalogState, setActiveTab, setActiveItemSlug, setNotFound,
-    });
+    reloadCatalog();
     return cancelBranding;
-  }, [params]);
+  }, [params, reloadCatalog]);
 
   useEffect(() => {
     const onRoute = () => {
@@ -132,9 +130,11 @@ export default function useHomeData(params: URLSearchParams) {
       if (!parsed.tab || parsed.tab === 'overview') {
         setActiveTab('overview');
         setActiveItemSlug('');
-      } else if (isPublicTabAllowed(parsed.tab, enabledModules, publicFeatures)) {
+      } else if (isPublicTabAllowed(parsed.tab, enabledModules, publicFeatures, parsed.slug)) {
         setActiveTab(parsed.tab);
         setActiveItemSlug(parsed.slug || '');
+      } else if (!parsed.fromHash) {
+        setNotFound(true);
       }
     };
     return onLocationChange(onRoute, { hash: true });
@@ -153,7 +153,7 @@ export default function useHomeData(params: URLSearchParams) {
   }, [activeTab, hiddenCards]);
 
   return {
-    branding, setBranding, enabledModules, publicFeatures, modulePages, switches, me, setMe, catalogState,
+    branding, setBranding, enabledModules, publicFeatures, modulePages, switches, me, setMe, catalogState, reloadCatalog,
     activeTab, setActiveTab, activeItemSlug, setActiveItemSlug, notFound, setNotFound, hiddenCards,
   };
 }

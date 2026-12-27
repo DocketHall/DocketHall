@@ -16,41 +16,48 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
 import { formatDateOnly } from '../../core/api.js';
-import type { SlaAlert, SlaSummary } from './types.js';
+import { FilterSelect } from '../../core/FilterChips.jsx';
+import { rowsFor } from '../../core/filterChoices.js';
+import type { FilterChoice } from '../../core/filterChoices.js';
+import type { SlaAlert } from './types.js';
+
+const ALERT_CHOICES: FilterChoice<SlaAlert>[] = [
+  { id: 'all', label: 'All Flagged' },
+  { id: 'overdue', label: 'Overdue Only', test: (a) => a.severity === 'overdue' },
+  { id: 'warning', label: 'Approaching Only', test: (a) => a.severity === 'warning' },
+];
 
 interface SlaAlertsCardProps {
-  filteredAlerts: SlaAlert[];
+  alerts: SlaAlert[];
   filterSeverity: string;
   setFilterSeverity: (severity: string) => void;
-  summary: SlaSummary;
   loadError: string;
   onNavigate?: (hash: string) => void;
 }
 
 export default function SlaAlertsCard({
-  filteredAlerts,
+  alerts,
   filterSeverity,
   setFilterSeverity,
-  summary,
   loadError,
   onNavigate,
 }: SlaAlertsCardProps) {
+  const filteredAlerts = rowsFor(alerts, ALERT_CHOICES, filterSeverity);
   return (
     <div className="card">
       <div className="between wraps-head">
         <h2 className="flush">Active Overdue &amp; Approaching Items ({filteredAlerts.length})</h2>
-        <select
-          aria-label="Filter SLA alerts"
-          value={filterSeverity}
-          onChange={(e) => setFilterSeverity(e.target.value)}
+        <FilterSelect
+          label="Filter SLA alerts"
           className="fit-width"
-        >
-          <option value="all">All Flagged ({summary.total})</option>
-          <option value="overdue">Overdue Only ({summary.overdue})</option>
-          <option value="warning">Approaching Only ({summary.warning})</option>
-        </select>
+          choices={ALERT_CHOICES}
+          rows={alerts}
+          value={filterSeverity}
+          onChange={setFilterSeverity}
+        />
       </div>
       {!filteredAlerts.length ? (
         !loadError && <p className="muted flush">All open items are currently within SLA thresholds.</p>
@@ -77,13 +84,13 @@ export default function SlaAlertsCard({
                   <div>{a.title}</div>
                   <div className="muted small-text">{a.detail}</div>
                 </td>
-                <td data-label="Status"><StatusBadge status={a.status} /></td>
+                <td data-label="Status"><StatusBadge kind={a.status_kind} status={a.status} /></td>
                 <td data-label="Due Date">{formatDateOnly(a.due_date)}</td>
                 <td data-label="SLA State">
                   {a.severity === 'overdue' ? (
-                    <span className="badge disabled">Overdue ({Math.abs(a.days_remaining)}d)</span>
+                    <Tag tone="danger">Overdue ({Math.abs(a.days_remaining)}d)</Tag>
                   ) : (
-                    <span className="badge draft">Due in {a.days_remaining}d</span>
+                    <Tag tone="warn">Due in {a.days_remaining}d</Tag>
                   )}
                 </td>
                 <td data-label="Actions">

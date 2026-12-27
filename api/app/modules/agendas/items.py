@@ -21,6 +21,8 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from ...file_use import remove_unused_files
+from ...ask_first import ask_to_delete
 from ...auth.config import require_not_demo_mode
 from ...audit import record_audit
 from ...db import pool
@@ -28,15 +30,14 @@ from ...rows import Conn, Row, returned_row
 from ...tenancy import tenant_object_key
 from ...storage import document_bucket, document_storage, remove_storage_objects
 from . import queries
-from .services import remove_item
+from .finality import require_agenda_not_finalized, require_minutes_editable
+from .services import add_item_to_agenda, remove_item
 from .helpers import (
     clear_item_minutes,
     load_agenda,
     log_agenda_event,
     next_item_position,
     renumber_items,
-    require_agenda_not_finalized,
-    require_minutes_editable,
     touch_agenda,
     get_staff_user,
 )
@@ -48,6 +49,7 @@ from .models import (
     ReorderItemsIn,
 )
 from .schema import CopySource
+from ...words import counted
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -56,25 +58,8 @@ logger = logging.getLogger(__name__)
 
 @router.post("/{agenda_id}/items", status_code=201)
 def add_item(agenda_id: int, body: ItemIn, user: dict = Depends(get_staff_user)):
-    title = body.title.strip()
-    if not title:
-        raise HTTPException(status_code=400, detail="Item title is required")
     with pool.connection() as conn:
-        require_agenda_not_finalized(conn, agenda_id)
-        require_minutes_editable(conn, agenda_id, user)
-        next_pos = next_item_position(conn, agenda_id, body.section.strip(), title)
-        queries.insert_item(conn, {
-            "agenda_id": agenda_id,
-            "position": next_pos,
-            "title": title,
-            "description": body.description.strip(),
-            "section": body.section.strip(),
-            "presenter": body.presenter.strip(),
-            "recommended_motion": body.recommended_motion.strip(),
-            "fiscal_impact": body.fiscal_impact.strip(),
-            "revision_status": body.revision_status,
-        })
-        touch_agenda(conn, agenda_id)
+        add_item_to_agenda(conn, agenda_id, body, user)
         return load_agenda(conn, agenda_id)
 
 
@@ -188,6 +173,7 @@ def delete_item(agenda_id: int, item_id: int, user: dict = Depends(get_staff_use
         if not removed:
             raise HTTPException(status_code=404, detail="Agenda item not found")
         title, keys = removed
+        ask_to_delete(f"the item “{title}”", because=["Its documents go too."] if keys else [])
         record_audit(
             user["username"],
             "agenda.item_deleted",
@@ -197,7 +183,7 @@ def delete_item(agenda_id: int, item_id: int, user: dict = Depends(get_staff_use
             conn=conn,
         )
         agenda = load_agenda(conn, agenda_id)
-    remove_storage_objects(keys)
+    remove_unused_files(keys)
     return agenda
 
 
@@ -344,13 +330,13 @@ def _copy_section(agenda_id: int, target_agenda_id: int, section_name: str, user
             log_agenda_event(
                 conn,
                 agenda_id,
-                f'copied section "{section_name}" ({len(rows)} item(s)) to {target["title"]}',
+                f'copied section "{section_name}" ({counted(len(rows), 'item')}) to {target["title"]}',
                 user["username"],
             )
             log_agenda_event(
                 conn,
                 target_agenda_id,
-                f'received copy of section "{section_name}" ({len(rows)} item(s))',
+                f'received copy of section "{section_name}" ({counted(len(rows), 'item')})',
                 user["username"],
             )
             return load_agenda(conn, agenda_id)
@@ -400,8 +386,6 @@ def move_section(
     user: dict = Depends(get_staff_user),
 ):
     section_name = body.section.strip()
-    if not section_name:
-        raise HTTPException(status_code=400, detail="Section name is required")
     if body.target_agenda_id == agenda_id:
         raise HTTPException(status_code=400, detail="Section is already on this agenda")
     if body.make_copy:
@@ -422,14 +406,14 @@ def move_section(
         log_agenda_event(
             conn,
             agenda_id,
-            f'moved section "{section_name}" ({len(rows)} item(s)) to {target["title"]}',
+            f'moved section "{section_name}" ({counted(len(rows), 'item')}) to {target["title"]}',
             user["username"],
             " | ".join(cleared),
         )
         log_agenda_event(
             conn,
             body.target_agenda_id,
-            f'received section "{section_name}" ({len(rows)} item(s))',
+            f'received section "{section_name}" ({counted(len(rows), 'item')})',
             user["username"],
         )
         return load_agenda(conn, agenda_id)

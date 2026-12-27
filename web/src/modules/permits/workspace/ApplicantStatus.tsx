@@ -17,22 +17,23 @@
 
 
 import { moneyText } from '../../../core/money.js';
+import Tag from '../../../core/Tag.jsx';
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
-import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 import { formatDateOnly } from '../../../core/api.js';
 import { permitExpiryInfo } from '../MyPermitsPage.jsx';
-import { buildPermitPaymentUrl } from '../../../core/paymentUrl.js';
-import { UNPAYABLE_STATUSES } from '../statuses.js';
+import { buildPaymentUrl } from '../../../core/paymentUrl.js';
+import { owedCents } from '../permitFees.js';
 import type { PermitDetail } from '../detailTypes.js';
+import { inWords } from '../../../core/words.js';
 
 function Expiry({ expiresAt }: { expiresAt: string }) {
   const exp = permitExpiryInfo(expiresAt);
   return (
     <div>
       <strong>Expires:</strong>{' '}
-      {exp && exp.cls !== 'muted'
-        ? <span className={exp.cls}>{exp.label}</span>
+      {exp?.tone
+        ? <Tag tone={exp.tone}>{exp.label}</Tag>
         : formatDateOnly(expiresAt)}
     </div>
   );
@@ -49,8 +50,6 @@ interface Payment {
 }
 
 function PayFee({ permit, paymentsEnabled, externalPayUrl, payInstructions, amountDue, busy, startPermitCheckout }: Payment) {
-  // Checkout refuses these; a balance still owed is settled with the city.
-  if (UNPAYABLE_STATUSES.includes(permit.status)) return null;
   return (
     <>
       {paymentsEnabled && amountDue && (
@@ -69,7 +68,7 @@ function PayFee({ permit, paymentsEnabled, externalPayUrl, payInstructions, amou
         <div className="gap-around">
           <a
             className="btn sm primary"
-            href={buildPermitPaymentUrl(externalPayUrl, permit)}
+            href={buildPaymentUrl(externalPayUrl, permit.permit_number, owedCents(permit))}
             target="_blank"
             rel="noreferrer"
           >
@@ -88,16 +87,12 @@ function PayFee({ permit, paymentsEnabled, externalPayUrl, payInstructions, amou
   );
 }
 
-/** A fee of zero is not "unpaid". */
-const nothingToPay = (permit: PermitDetail) => permit.payment_status === 'unpaid' && /^\$?0+(\.0+)?$/.test(permit.fee_amount || '')
-  && !Number(permit.fee_summary?.balance_due_cents || 0) && !Number(permit.fee_summary?.escrow_due_cents || 0);
-
 /** What the applicant sees of the review. */
 export default function ApplicantStatus({ permit, ...pay }: Payment) {
   return (
     <div className="record-facts">
-      <div><strong>Status:</strong> {formatStatusLabel(permit.status)}</div>
-      <div><strong>Fee:</strong> {moneyText(permit.fee_amount) || 'TBD'} ({nothingToPay(permit) ? 'Nothing due' : formatStatusLabel(permit.payment_status)})</div>
+      <div><strong>Status:</strong> {inWords('permit_status', permit.status)}</div>
+      <div><strong>Fee:</strong> {permit.fee_amount ? `${moneyText(permit.fee_amount)} (${permit.payment_text})` : permit.payment_text}{permit.fee_on_bill && <> {permit.fee_on_bill.text}</>}</div>
       <PayFee permit={permit} {...pay} />
       {permit.expires_at && <Expiry expiresAt={permit.expires_at} />}
       {permit.review_notes && (

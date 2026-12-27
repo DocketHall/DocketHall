@@ -15,73 +15,55 @@
 
 
 """What records add to the shared pages: search, transparency figures, the bell and My Account."""
-from datetime import date
-import logging
 
-from ...civic_time import CITY_TODAY_SQL, city_today
 from ...module_parts import AccountPage
-from ...notification_items import Bell, snippet, table_exists
+from ...notification_items import ActionItem, Bell, snippet, table_exists
 from ...registry import is_feature_enabled
-from ...rows import Conn, Cursor, returned_row
+from ...rows import Conn, returned_row
 from ...search_words import each_word
+from .links import request_link
+from .queries import PUBLIC_RECORDS
 
-logger = logging.getLogger(__name__)
 
-
-def search(conn: Conn, like: str) -> list[dict]:
+def search(conn: Conn, words: str) -> list[dict]:
     """Public records that have not expired."""
-    results: list[dict] = []
-    today = city_today(conn)
-    added = 0
-    for r in conn.execute(
-        "SELECT title, category, doc_number, expiration_date, auto_unpublish_on_expire "
-        "FROM repository_documents WHERE is_public = TRUE "
-        "AND concat_ws(' ', title, tags, doc_number) ILIKE ALL(%s) "
-        "ORDER BY id DESC LIMIT 12",
-        (each_word(like),),
-    ).fetchall():
-        if r["auto_unpublish_on_expire"] and r["expiration_date"]:
-            try:
-                if date.fromisoformat(r["expiration_date"]) < today:
-                    continue
-            except ValueError:
-                logger.debug("Optional search/metrics query skipped", exc_info=True)
-                continue
-        results.append({
+    return [
+        {
             "module_id": "records",
             "module_label": "Public Record",
             "title": r["title"],
             "subtitle": " · ".join(x for x in (r["category"], r["doc_number"]) if x),
             "tab": "records",
-        })
-        added += 1
-        if added >= 6:
-            break
-    return results
+            "slug": r["doc_number"],
+        }
+        for r in conn.execute(
+            f"SELECT title, category, doc_number FROM repository_documents WHERE {PUBLIC_RECORDS} "
+            "AND concat_ws(' ', title, tags, doc_number) ILIKE ALL(%s) ORDER BY id DESC LIMIT 6",
+            (each_word(words),),
+        )
+    ]
 
 
 def public_figures(conn: Conn) -> list[dict]:
     """Counts for the public transparency page. They name nobody."""
     rc = returned_row(conn.execute(
-        "SELECT COUNT(*) FROM repository_documents "
-        f"WHERE is_public = TRUE AND NOT (auto_unpublish_on_expire = TRUE AND expiration_date <> '' AND expiration_date < {CITY_TODAY_SQL}::text)"
+        f"SELECT COUNT(*) FROM repository_documents WHERE {PUBLIC_RECORDS}"
     ))[0]
     return [{"label": "Published Public Records", "value": int(rc), "tab": "records"}]
 
 
-def _new_request_items(cur: Cursor) -> list[dict]:
+def _new_request_items(bell: Bell) -> list[ActionItem]:
     """New records requests, for the notification bell."""
-    items: list[dict] = []
-    cur.execute(
+    items: list[ActionItem] = []
+    rows = bell.rows_waiting(
         """
         SELECT id, request_number, subject, requester_name, created_at
         FROM public_records_requests
         WHERE status = 'submitted'
         ORDER BY id DESC
-        LIMIT 20
         """
     )
-    for r in cur.fetchall():
+    for r in rows:
         req_id, req_num, subj = r["id"], r["request_number"], r["subject"]
         req_name, created_at = r["requester_name"], r["created_at"]
         items.append({
@@ -91,13 +73,13 @@ def _new_request_items(cur: Cursor) -> list[dict]:
             "severity": "urgent",
             "title": f"{req_num} · {snippet(subj, 60)}",
             "detail": f"Submitted by {req_name or 'someone who gave no name'} — awaiting review.",
-            "route": "#records-repo/foia",
+            "route": request_link(req_id),
             "created_at": created_at.isoformat() if created_at else "",
         })
     return items
 
 
-def action_items(bell: Bell) -> list[dict]:
+def action_items(bell: Bell) -> list[ActionItem]:
     """Records requests."""
     if (
         not bell.is_resident
@@ -105,7 +87,7 @@ def action_items(bell: Bell) -> list[dict]:
         and is_feature_enabled("records", "foia_requests")
         and bell.shows("records_foia", "records.manage")
     ):
-        return _new_request_items(bell.cur)
+        return _new_request_items(bell)
     return []
 
 

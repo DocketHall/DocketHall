@@ -17,11 +17,14 @@
 
 import React from 'react';
 
-/** Says that the address names something this page does not have, above what it does have. */
-export default function NotFoundNote({ what }: { what: string }) {
+/**
+ * Says that the address names something this page does not have, above what it does have. Every page that opens a record
+ * by its address says it with this. `hint`: what to do instead, when more is known.
+ */
+export default function NotFoundNote({ what, hint = 'It may have been moved or removed, or the address may be wrong.' }: { what: string; hint?: string }) {
   return (
     <p className="box-info box-pad" role="status">
-      <strong>That {what} was not found.</strong> It may have been moved or removed, or the address may be wrong.
+      <strong>That {what} was not found.</strong> {hint}
     </p>
   );
 }

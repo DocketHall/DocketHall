@@ -15,7 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { handleTabListKeyDown } from '../../../core/a11y.js';
+import Tag from '../../../core/Tag.jsx';
+import TabList from '../../../core/TabList.jsx';
 import type { SetTab } from './types.js';
 
 /** Page title, feed links and the section tabs. */
@@ -38,39 +39,17 @@ export default function BlogManageHeader({ tab, setTab, postCount, categoryCount
         </div>
       </div>
 
-      <div className="tabs" role="tablist" aria-label="News and updates sections" onKeyDown={handleTabListKeyDown}>
-        <button role="tab" aria-selected={tab === 'posts'} tabIndex={tab === 'posts' ? 0 : -1}
-          type="button"
-          className={`btn sm${tab === 'posts' ? ' active' : ''}`}
-          onClick={() => setTab('posts')}
-        >
-          Blog Posts ({postCount})
-        </button>
-        <button role="tab" aria-selected={tab === 'categories'} tabIndex={tab === 'categories' ? 0 : -1}
-          type="button"
-          className={`btn sm${tab === 'categories' ? ' active' : ''}`}
-          onClick={() => setTab('categories')}
-        >
-          Categories &amp; Custom Headers ({categoryCount})
-        </button>
-        <button role="tab" aria-selected={tab === 'comments'} tabIndex={tab === 'comments' ? 0 : -1}
-          type="button"
-          className={`btn sm${tab === 'comments' ? ' active' : ''}`}
-          onClick={() => setTab('comments')}
-        >
-          <span>Comment Moderation</span>
-          {pendingCount > 0 && (
-            <span className="badge tone-warn">{pendingCount}</span>
-          )}
-        </button>
-        <button role="tab" aria-selected={tab === 'settings'} tabIndex={tab === 'settings' ? 0 : -1}
-          type="button"
-          className={`btn sm${tab === 'settings' ? ' active' : ''}`}
-          onClick={() => setTab('settings')}
-        >
-          Blog Settings &amp; Feed
-        </button>
-      </div>
+      <TabList
+        label="News and updates sections"
+        tab={tab}
+        onTab={setTab}
+        tabs={[
+          ['posts', `Blog Posts (${postCount})`],
+          ['categories', `Categories & Custom Headers (${categoryCount})`],
+          ['comments', <><span>Comment Moderation</span>{pendingCount > 0 && (<Tag tone="warn">{pendingCount}</Tag>)}</>],
+          ['settings', 'Blog Settings & Feed'],
+        ]}
+      />
     </>
   );
 }

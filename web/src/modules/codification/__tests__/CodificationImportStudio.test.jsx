@@ -129,7 +129,7 @@ describe('City Code import studio', () => {
   it('says which public sections an import left unchanged', async () => {
     respond = () => jsonResponse({
       files_processed: 1, sections_created: 1, published_skipped: 2, failed: [],
-      warnings: ['2 published section(s) were left unchanged because "Publish immediately" is off: 1, 2.'],
+      warnings: ['2 published sections were left unchanged because "Publish immediately" is off: 1, 2.'],
     });
     const { choose } = renderStudio();
     expect(screen.getByText(/already public are left unchanged/)).toBeInTheDocument();
@@ -198,7 +198,7 @@ describe('City Code import studio', () => {
     const { choose } = renderStudio();
     choose(['a.pdf', 'b.pdf', 'c.pdf', 'd.pdf']);
     fireEvent.click(screen.getByRole('button', { name: /Bulk Import & Codify Now/ }));
-    await waitFor(() => expect(mockToast).toHaveBeenCalledWith(expect.stringContaining('Imported 4 PDF(s): 0 chapter(s), 4 created'), 'ok'));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith(expect.stringContaining('Imported 4 PDFs: 0 chapters and 4 sections created'), 'ok'));
     expect(imports.map((c) => c.body.get('commit'))).toEqual(['false', 'false', 'true', 'true']);
     expect(screen.getAllByText('note')).toHaveLength(1);
   });
@@ -228,6 +228,6 @@ describe('City Code import studio', () => {
     choose(['a.pdf', 'notes.docx', '.DS_Store']);
     expect(screen.getByRole('alert')).toHaveTextContent('notes.docx: skipped (only PDF files can be imported)');
     expect(screen.getByRole('alert')).not.toHaveTextContent('DS_Store');
-    expect(screen.getByText(/Ready:/)).toHaveTextContent('1 file(s)');
+    expect(screen.getByText(/Ready:/)).toHaveTextContent('1 file');
   });
 });

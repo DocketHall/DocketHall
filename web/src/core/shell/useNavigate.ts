@@ -17,7 +17,7 @@
 
 import { useCallback } from 'react';
 import { pushUrl } from '../router.js';
-import { guardNavigation, rememberUrl } from '../unsavedChanges.js';
+import { guardNavigation } from '../unsavedChanges.js';
 
 /** Moves within the workspace, after asking about unsaved changes. */
 export function useNavigate(setHash: (hash: string) => void, setMobileNavOpen: (open: boolean) => void) {
@@ -30,7 +30,6 @@ export function useNavigate(setHash: (hash: string) => void, setMobileNavOpen: (
         pushUrl(nextUrl);
         window.scrollTo?.(0, 0);
       }
-      rememberUrl();
       setHash(clean);
       setMobileNavOpen(false);
     };

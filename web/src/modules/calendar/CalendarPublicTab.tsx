@@ -16,6 +16,7 @@
  */
 
 import React, { useState } from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import CalendarCard from './public/CalendarCard.jsx';
 import FacilityReservationCard from './public/FacilityReservationCard.jsx';
 import { useCalendarData } from './public/useCalendarData.js';
@@ -24,6 +25,7 @@ import { useReservationLookup } from './public/useReservationLookup.js';
 import BrowseRentalsCard from './public/BrowseRentalsCard.jsx';
 import PaymentNotice from './public/PaymentNotice.jsx';
 import { useCheckoutReturn } from '../../public/useCheckoutReturn.js';
+import PaymentConfigError from '../../public/PaymentConfigError.jsx';
 import ProgramsPublicSection from './ProgramsPublicSection.jsx';
 
 /**
@@ -32,34 +34,34 @@ import ProgramsPublicSection from './ProgramsPublicSection.jsx';
  * facilityId is null, which leaves only the status lookup).
  */
 export default function CalendarPublicTab({
-  me = null, features = {}, mode = 'all', facilityId = null, onBrowseRentals = null,
+  me = null, features = {}, mode = 'all', facilityId = null, day = '', onBrowseRentals = null,
 }: {
   me?: Parameters<typeof useReservationForm>[0]['me'];
   features?: Record<string, boolean>;
   mode?: string;
   facilityId?: number | null;
+  /** The day to open the calendar at, such as 2027-03-05. */
+  day?: string;
   onBrowseRentals?: (() => void) | null;
 }) {
   const single = mode === 'facility';
   const [busy, setBusy] = useState(false);
-  const { paymentsEnabled, payMsg } = useCheckoutReturn(!single);
-  const calendar = useCalendarData({ single, facilityId });
+  const { config, paymentsEnabled, payMsg } = useCheckoutReturn(!single);
+  const calendar = useCalendarData({ single, facilityId, day });
   const lookup = useReservationLookup(setBusy);
-  const request = useReservationForm({ me, calendar, busy, setBusy, paymentsEnabled, setResLookupNum: lookup.setResLookupNum });
+  const request = useReservationForm({ me, calendar, busy, setBusy, paymentsEnabled, setResLookupNum: lookup.setNumber });
   const { data, loadError, loadMonth } = calendar;
 
   return (
     <div className="stack-lg">
       <PaymentNotice payMsg={payMsg} />
+      {mode !== 'calendar' && <PaymentConfigError config={config} />}
       {!single && <CalendarCard calendar={calendar} features={features} />}
 
       {mode === 'calendar' && onBrowseRentals && <BrowseRentalsCard onBrowseRentals={onBrowseRentals} />}
 
       {single && loadError && (
-        <div role="alert" className="error-msg">
-          The request form could not be loaded: {loadError}{' '}
-          <button type="button" className="btn sm" onClick={loadMonth}>Try Again</button>
-        </div>
+        <LoadError what="The request form" message={loadError} onRetry={loadMonth} />
       )}
 
       {features.reservations !== false && (single || (mode === 'all' && (data.facilities || []).length > 0)) && (

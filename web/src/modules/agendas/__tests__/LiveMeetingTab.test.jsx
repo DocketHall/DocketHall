@@ -18,6 +18,7 @@
 import React, { useState } from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { todayIso } from '../../../core/api.js';
 import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import LiveMeetingTab from '../LiveMeetingTab.jsx';
 import { ToastProvider } from '../../../core/toast.jsx';
@@ -128,9 +129,9 @@ describe('live clerk console', () => {
     await waitFor(() => expect(sent('PATCH')).toEqual([
       ['/api/agendas/10/items/1', {
         minutes_roll_call: [{ member: 'Lee', vote: 'aye' }], minutes_vote: '1-0',
-        based_on: { minutes_roll_call: [], minutes_vote: '' },
       }],
     ]));
+    expect(mockApi.mock.calls.find(([, o]) => o?.method === 'PATCH')[1].opened).toEqual({ minutes_roll_call: [], minutes_vote: '' });
   });
 
   it('counts votes made only with buttons as unsaved until they are saved', async () => {
@@ -150,6 +151,27 @@ describe('live clerk console', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save Vote & Action' }));
     expect(await screen.findByText(/Select Call to Order before recording/)).toBeInTheDocument();
     expect(sent('PATCH')).toEqual([]);
+  });
+
+  it('asks before a meeting of another day is called to order', async () => {
+    window.confirm.mockReturnValueOnce(false);
+    render(<Harness>{(props) => <LiveMeetingTab {...props} />}</Harness>);
+    const call = await screen.findByRole('button', { name: 'Call to Order' });
+    fireEvent.click(call);
+    await waitFor(() => expect(window.confirm).toHaveBeenCalledTimes(1));
+    expect(window.confirm.mock.calls[0][0]).toContain('This meeting is set for 5 Jan 2099, not today.');
+    await waitFor(() => expect(call).not.toBeDisabled());
+    expect(sent('PATCH')).toEqual([]);
+    fireEvent.click(call);
+    await waitFor(() => expect(agenda.minutes_notes).toMatch(/called to order/));
+  });
+
+  it("calls today's meeting to order without asking", async () => {
+    agenda.meeting_date = todayIso();
+    render(<Harness>{(props) => <LiveMeetingTab {...props} />}</Harness>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Call to Order' }));
+    await waitFor(() => expect(agenda.minutes_notes).toMatch(/called to order/));
+    expect(window.confirm).not.toHaveBeenCalled();
   });
 
   it('lists the whole roster when only some votes are recorded', async () => {

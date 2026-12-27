@@ -16,8 +16,12 @@
  */
 
 import React from 'react';
+import RequiredMark from '../../../../core/RequiredMark.jsx';
 import BusyButton from '../../../../core/BusyButton.jsx';
+import FormError from '../../../../core/FormError.jsx';
+import SentConfirmation from '../../../../core/SentConfirmation.jsx';
 import type { useSubscribe } from './useSubscribe.js';
+import { EMAIL_LENGTH } from '../../../../core/contactLimits.js';
 
 type SubscribeFormProps = Omit<ReturnType<typeof useSubscribe>, 'subOpen' | 'setSubOpen'>;
 
@@ -29,9 +33,10 @@ export default function SubscribeForm({ handleSubscribe, subEmail, setSubEmail, 
     >
       <div className="row inline-row">
         <label className="labelled-field">
-          <span>Enter your email for new blog post alerts (required)</span>
+          <span>Enter your email for new blog post alerts<RequiredMark /></span>
           <input
             type="email"
+            maxLength={EMAIL_LENGTH}
             autoComplete="email"
             required
             value={subEmail}
@@ -43,11 +48,8 @@ export default function SubscribeForm({ handleSubscribe, subEmail, setSubEmail, 
           {subBusy ? 'Subscribing…' : 'Subscribe'}
         </BusyButton>
       </div>
-      {subMsg.text && (
-        <div className={subMsg.isError ? 'error-msg' : 'ok-msg'} role={subMsg.isError ? 'alert' : 'status'}>
-          {subMsg.text}
-        </div>
-      )}
+      <FormError error={subMsg.isError ? subMsg.text : null} />
+      {subMsg.text && !subMsg.isError && <SentConfirmation heading={subMsg.text} />}
     </form>
   );
 }

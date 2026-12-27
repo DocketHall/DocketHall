@@ -21,12 +21,15 @@ import io
 import json
 import logging
 from collections.abc import Callable, Iterator
+from datetime import date
 from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import urlparse
 
 from fastapi import HTTPException, Request
 
+from ...file_use import remove_unused_files
+from ...dates import in_words
 from ...db import pool
 from ...env import settings as env_settings
 from ...mail import get_app_base_url
@@ -38,15 +41,13 @@ from ...registry import is_public_card_enabled
 from ...render_limits import render_gate
 from ...rows import Row
 from ...site_settings.queries import load_city_title
-from ...storage import (
-    StoredFile, document_bucket, document_storage, open_stored_file, remove_storage_objects, staged_object,
-)
+from ...storage import CODE_PDF, document_bucket, document_storage, open_stored_file, staged_object, StoredFile
 from ...tenancy import get_current_tenant_slug, resolve_tenant_base_url, tenant_object_key
 from . import body_html, queries
 from .body_html import PrintedSize, code_body_html
 from .published import section_publicly_visible
-from .schema import MAX_CODE_PDF_BYTES
 from .tree import descendants_in_reading_order, load_tree
+from ...words import counted
 
 logger = logging.getLogger(__name__)
 
@@ -65,7 +66,7 @@ _DRAWN_BY = hashlib.sha256(b"".join(
 
 def _attached_pdf_html(section_id: int, label: str, count: int | None, base_url: str) -> str:
     """A section whose text exists only as a PDF gets a link: merging it would strip the book's tags."""
-    kind = "PDF" if count is None else f"PDF, {count} page{'' if count == 1 else 's'}"
+    kind = "PDF" if count is None else f"PDF, {counted(count, 'page')}"
     path = f"/api/codification/sections/{section_id}/pdf"
     intro = f"<p>The full text of this section is a separate file ({kind}).</p>"
     if not base_url:
@@ -100,9 +101,9 @@ def _linked_page_counts(
     return dict(zip(counted, counts, strict=True))
 
 
-def _adopted_html(ordinance: object, effective: object) -> str:
+def _adopted_html(ordinance: object, effective: date | str | None) -> str:
     """The ordinance and the day it took effect, leaving out whichever is not recorded."""
-    said = [f"{label}: {esc(value)}" for label, value in (("Ordinance", ordinance), ("Effective", effective)) if value]
+    said = [f"{label}: {esc(value)}" for label, value in (("Ordinance", ordinance), ("Effective", in_words(effective))) if value]
     return f'<p class="meta"><em>{divider().join(said)}</em></p>'
 
 
@@ -246,7 +247,7 @@ def _store_full_code(key: str, made: bytes) -> None:
     except Exception:
         logger.warning("Could not store the City Code PDF", exc_info=True)
         return
-    remove_storage_objects([name for name in stored if name != key])
+    remove_unused_files([name for name in stored if name != key])
 
 
 def full_code_pdf() -> tuple[str, StoredFile | bytes]:
@@ -318,7 +319,7 @@ def find_section(section_id: int, may_see_drafts: Callable[[], bool]) -> Section
 
 def open_uploaded_pdf(object_key: str) -> StoredFile:
     return open_stored_file(
-        object_key, MAX_CODE_PDF_BYTES, missing="Stored PDF not found", too_large="Stored PDF exceeds size limit"
+        object_key, CODE_PDF.max_bytes, missing="Stored PDF not found", too_large="Stored PDF exceeds size limit"
     )
 
 

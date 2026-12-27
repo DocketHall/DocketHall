@@ -15,9 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export const fmtMoney = (cents: number | string | null | undefined) =>
-  `$${((Number(cents) || 0) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
 export type LedgerConfig = typeof DEFAULT_LEDGER_CFG;
 
 export const DEFAULT_LEDGER_CFG = {

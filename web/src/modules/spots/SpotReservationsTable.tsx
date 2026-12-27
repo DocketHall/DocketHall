@@ -19,10 +19,18 @@ import React from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import RowActions from '../../core/RowActions.jsx';
+import RowTextBox from '../../core/RowTextBox.jsx';
 import { api } from '../../core/api.js';
 import type { RunAction, StaffSpotBooking, StaffSpotOrder, StaffSpotPeriod } from './types.js';
+import { formatCents } from '../../core/money.js';
+import { inWords } from '../../core/words.js';
 
 const BASE = '/api/calendar/spots';
+
+/** One spot of an order can be refunded and the others not. */
+const paymentOf = (o: StaffSpotOrder, b: StaffSpotBooking) => (
+  b.refunded_cents ? `${formatCents(b.refunded_cents)} refunded` : inWords('payment_status', o.payment_status === 'partial_refund' ? 'paid' : o.payment_status)
+);
 
 /** Every booking of the season or show, with its payment and sticker or ticket number. */
 export default function SpotReservationsTable({ rows, loaded, period, busy, run, cancel }: {
@@ -43,15 +51,21 @@ export default function SpotReservationsTable({ rows, loaded, period, busy, run,
             <tbody>
               {rows.map(({ o, b }) => (
                 <tr key={b.id}>
-                  <td><strong>{b.map_name} {b.spot_label}</strong><div className="muted">{b.status}</div></td>
+                  <td><strong>{b.map_name} {b.spot_label}</strong><div className="muted">{inWords('spot_status', o.status === 'awaiting_payment' ? o.status : b.status)}</div></td>
                   <td>{o.buyer_name}<div className="muted">{o.buyer_email} {o.buyer_phone}</div><div className="muted">{o.buyer_address}</div></td>
                   <td>
                     {Object.entries(b.answers).filter(([, v]) => v).map(([k, v]) => <div key={k} className="muted">{period.fields.find((f) => f.key === k)?.label || k}: {v}</div>)}
                     {o.has_attachment && <a href={`${BASE}/orders/${o.id}/attachment`}>Download {o.attachment_name}</a>}
                   </td>
-                  <td>{o.payment_status.replace('_', ' ')}<div className="muted">{o.payment_method} {o.payment_method === 'stripe' ? '' : o.payment_ref}</div></td>
+                  <td>{paymentOf(o, b)}<div className="muted">{o.payment_method && inWords('payment_method', o.payment_method)} {o.payment_method === 'stripe' ? '' : o.payment_ref}</div></td>
                   <td>
-                    <input aria-label={`Sticker or ticket number for ${b.map_name} ${b.spot_label}`} defaultValue={b.tag_number} maxLength={128} className="input-xs" onBlur={(e) => { if (e.target.value.trim() !== b.tag_number) run(() => api(`${BASE}/bookings/${b.id}`, { method: 'PATCH', body: { tag_number: e.target.value } }), 'Number saved'); }} />
+                    <RowTextBox
+                      aria-label={`Sticker or ticket number for ${b.map_name} ${b.spot_label}`}
+                      saved={b.tag_number}
+                      maxLength={128}
+                      className="input-xs"
+                      onSave={(tag_number) => run(() => api(`${BASE}/bookings/${b.id}`, { method: 'PATCH', body: { tag_number } }), 'Number saved')}
+                    />
                   </td>
                   <td>
                     {b.status === 'confirmed' && (

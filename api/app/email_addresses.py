@@ -21,7 +21,9 @@ import re
 from fastapi import HTTPException
 
 _MAX_FORWARD_EMAILS = 10
-_STRICT_EMAIL_RE = re.compile(r"^[^@\s,;<>\"'\\]+@[^@\s,;<>\"'\\]+\.[^@\s,;<>\"'\\]+$")
+EMAIL_ERROR = "Please enter a valid email address"
+# An apostrophe is allowed before the @, as in pat.o'example@example.gov.
+_STRICT_EMAIL_RE = re.compile(r"^[^@\s,;<>\"\\]+@[^@\s,;<>\"'\\]+\.[^@\s,;<>\"'\\]+$")
 
 
 def validate_optional_email(raw: str) -> str:
@@ -33,7 +35,7 @@ def validate_optional_email(raw: str) -> str:
     if not clean:
         return ""
     if len(clean) > 254 or not _STRICT_EMAIL_RE.match(clean):
-        raise ValueError("Please enter a valid email address")
+        raise ValueError(EMAIL_ERROR)
     local, domain = clean.split("@", 1)
     if (
         ".." in clean
@@ -42,16 +44,11 @@ def validate_optional_email(raw: str) -> str:
         or domain.startswith(".")
         or domain.endswith(".")
     ):
-        raise ValueError("Please enter a valid email address")
+        raise ValueError(EMAIL_ERROR)
     return clean
 
 
-def validate_email_field(value: str | None) -> str | None:
-    """`validate_optional_email` for a request model: `field_validator("email")(validate_email_field)`."""
-    return None if value is None else validate_optional_email(value)
-
-
-def checked_email(raw: str, detail: str = "Invalid email address") -> str:
+def checked_email(raw: str, detail: str = EMAIL_ERROR) -> str:
     """`validate_optional_email` for a route: refuse with a 400 that says `detail`."""
     try:
         return validate_optional_email(raw)

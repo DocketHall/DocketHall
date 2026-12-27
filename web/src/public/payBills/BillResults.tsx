@@ -16,24 +16,27 @@
  */
 
 import React from 'react';
+import StatusBadge from '../../core/StatusBadge.jsx';
+import Tag from '../../core/Tag.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import { formatDateOnly } from '../../core/api.js';
 import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
-import { BILL_STATUS_LABELS, billDocumentTitle, remainingCents } from '../../core/billPayments.js';
+import { billDocumentTitle, billPagePath, remainingCents } from '../../core/billPayments.js';
 import { formatCents } from '../../core/money.js';
 import BillActions from './BillActions.jsx';
 import type { BillActionsShared } from './BillActions.jsx';
 import type { PublicBill } from './types.js';
+import { inWords } from '../../core/words.js';
 
 function BillCells({ bill: b }: { bill: PublicBill }) {
   return (
     <>
       <td>
         <strong>{b.reference_number}</strong>
-        {b.late_fee_applied && <div><span className="badge draft">Late Fee Added</span></div>}
-        {b.dispute_status === 'contested' && <div><span className="badge draft">Hearing Requested</span></div>}
+        {b.late_fee_applied && <div><Tag tone="warn">Late Fee Added</Tag></div>}
+        {b.dispute_status === 'contested' && <div><Tag tone="warn">Hearing Requested</Tag></div>}
       </td>
-      <td>{b.bill_type}</td>
+      <td>{inWords('bill_type', b.bill_type)}</td>
       <td>{b.account_number || b.service_address || '—'}</td>
       <td>
         <div>{b.description || '—'}</div>
@@ -50,9 +53,7 @@ function BillCells({ bill: b }: { bill: PublicBill }) {
         {b.payment_status === 'partial' && <div><strong>Still due: {formatCents(remainingCents(b))}</strong></div>}
       </td>
       <td>
-        <span className={`badge ${b.payment_status === 'paid' ? 'active' : (b.payment_status === 'waived' ? 'draft' : 'disabled')}`}>
-          {BILL_STATUS_LABELS[b.payment_status] || b.payment_status}
-        </span>
+        <StatusBadge kind="bill_status" status={b.payment_status} />
       </td>
     </>
   );
@@ -88,7 +89,7 @@ export default function BillResults({ results, citationsOnly = false, searched, 
   // One button for the whole list: on every row it outweighed Pay Online.
   const documents = results.map((b) => {
     const title = billDocumentTitle(b.payment_status, b.reference_number);
-    return { label: title, title, url: `/pay?ref=${encodeURIComponent(b.reference_number)}`, sourceType: '', sourceId: null };
+    return { label: title, title, url: billPagePath(b.reference_number), sourceType: '', sourceId: null };
   });
   return (
     <>

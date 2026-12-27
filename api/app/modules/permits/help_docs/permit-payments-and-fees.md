@@ -21,23 +21,24 @@ Have the amount and the check or receipt number. A denied, closed, revoked, with
 ## Steps
 
 1. Open [**Permit Review Queue**](/app/permits-review), select **Manage** and open **Fees & Escrow**.
-2. To charge from project value or floor area, fill in the calculator and select **Calculate & Add to Ledger**. It replaces the fees already worked out from the value. **Plan Review %** starts at 0 when the permit asks for no plans.
+2. To charge from project value or floor area, fill in the calculator and select **Calculate & Add to Ledger**. It replaces the fees already worked out from the value, after listing them and asking you to confirm. **Plan Review %** starts at 0 when the permit asks for no plans.
 3. **Record Payment** beside **Next step** opens this tab with **Entry Type** already on **Payment Received** and the balance due in **Amount ($)**. If the payment was all the permit was waiting for, the message says that the permit was issued. To add one line, choose **Entry Type**, enter a **Description** and an **Amount ($)**, add **Method** and **Ref / Check #**, and select **+ Add Fee / Entry**. The types are:
    - **Fee Assessed**: a new charge.
    - **Payment Received**: money taken at the counter or by mail.
    - **Fee Waiver / Credit**: an amount you forgive.
    - **Escrow Deposit**: a refundable deposit received.
    - **Escrow Refund / Release**: a deposit you gave back.
-   - **Payment Refund / Correction**: money you returned, or a payment entered by mistake.
+   - **Refund / Correction**: money you returned, or a payment entered by mistake.
    A **Payment Received** larger than the balance asks you to confirm with **Record overpayment**. The amount over then shows under **Balance Due**.
-4. When money for one fee arrives, select **Mark Paid** on it. **Amount Paid ($)** starts at what is still owed on the fee. Enter **How It Was Paid** and **Reference Number**, then select **Record Payment**. A smaller amount leaves the rest owing.
-5. To change an unpaid fee, select **Adjust**, edit it and select **Save**. To forgive it, select **Waive**.
-6. To give the payer proof, select **Download Receipt or Fee Statement PDF**. It is titled as a fee statement until money is received, and says when a permit is partly paid.
-7. Read the totals at the top. **Total Paid** is money received. An amount you forgave is under **Waived**.
+4. When money for one fee arrives, select **Mark Paid** on it. **Amount Paid ($)** starts at what is still owed on the fee. Choose **How It Was Paid**, enter the **Reference Number**, then select **Record Payment**. A smaller amount leaves the rest owing.
+5. When a permit has only a quoted fee, the first charge you add takes its place. You are asked first, with both amounts. To charge both, add the quoted fee as a line too.
+6. To change an unpaid fee, select **Adjust**, edit it and select **Save**. To forgive it, select **Waive**. Waiving, refunding and removing an entry ask you to confirm first.
+7. To give the payer proof, select **Download Receipt or Fee Statement PDF**. It is titled as a fee statement until money is received, and says when a permit is partly paid.
+8. Read the totals at the top. **Total Paid** is money received. An amount you forgave is under **Waived**.
 
 ## What happens next
 
-- A fee shows as paid once nothing is owed on it, even if a waiver covered part of it. A permit shows as paid only when recorded payments cover its fees. **Payment Status** on **Overview & Review** cannot be set to **Paid** by hand, though it can still be set to **Waived**. The receipt's **Payments Received** counts only money, so a refund cannot be more than that.
+- A fee shows as paid once nothing is owed on it, even if a waiver covered part of it. A permit shows as paid only when recorded payments cover its fees. **Payment Status** on **Overview & Review** cannot be set to **Paid** by hand. Setting it to **Waived** waives everything still owed and adds that waiver to the ledger. To charge the fee again, remove the waiver. The receipt's **Payments Received** counts only money, so a refund cannot be more than that.
 - The balance updates. A new fee, added by hand or with **Calculate & Add to Ledger**, emails the applicant a payment request when the city can take payment and there is a balance.
 - When an item lists a fee but **Charged on submission ($)** is 0, the permit is charged nothing by itself. **Next step** says so until a fee is added.
 - A refund, a waiver or an escrow deposit or release emails the applicant, with the balance now due. So does correcting or removing one.
@@ -49,12 +50,13 @@ Have the amount and the check or receipt number. A denied, closed, revoked, with
 
 ## How to undo it
 
-Unpaid fees, waivers and escrow lines can be taken out with **Remove**. Removing a waiver puts the fees back to unpaid unless payments cover them. A payment cannot be removed: record a **Payment Refund / Correction**. Online card payments cannot be changed here. Recording a refund does not send money back to a card or bank; do that with your payment processor or by check. The form says so when you choose a refund.
+Unpaid fees, waivers and escrow lines can be taken out with **Remove**. Removing a waiver puts the fees back to unpaid unless payments cover them. A payment cannot be removed: record a **Refund / Correction**. Online card payments cannot be changed here. Recording a refund does not send money back to a card or bank; do that with your payment processor or by check. The form says so when you choose a refund.
 
 ## If something goes wrong
 
 - "Refund is more than the $… received": enter no more than was paid.
 - "Only $… is owed on this fee": enter no more than that. Record a larger payment as **Payment Received**.
+- "Only $… is owed, so no more than that can be waived": waive what is still owed. When a fee was paid in part, add a **Fee Waiver / Credit** for the rest instead of selecting **Waive** on it.
 - "Cannot add or change charges on a closed permit" (or another finished status): record the money as a payment or refund, or select **Escrow Refund / Release**. A fee line cannot be added, adjusted or removed.
 - "Cannot modify a paid payment ledger entry. Record a refund to correct it.": use a refund line.
 - "Escrow releases would be $… more than was deposited.": release no more than **Escrow Held**. A deposit that has been released cannot be removed or lowered below what was given back.

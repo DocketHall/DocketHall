@@ -15,8 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export const CONTRACTOR_TABS = ['directory', 'add'];
-
 export const LICENSE_TYPES = [
   'General Contractor',
   'Electrical',

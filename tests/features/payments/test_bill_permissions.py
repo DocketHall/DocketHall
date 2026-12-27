@@ -19,7 +19,10 @@ import json
 import pytest
 
 from app import stripe_api
-from tests.support.payments import clerk, days_ago, deliver, event, make_bill, make_permit, ok, sql, turn_off, upload
+from app.words import words_for
+from tests.support.days import day
+from tests.support.payments import clerk, deliver, event, make_bill, make_permit, ok, sql, turn_off, upload
+from tests.support.questions import agree
 
 BILLS = "/api/payments/bills"
 
@@ -34,7 +37,7 @@ def requests_on(bill):
         "receipt": ("GET", f"{url}/receipt.pdf", None),
         "payment": ("POST", f"{url}/record-payment", {"payment_amount": "5.00"}),
         "refund": ("POST", f"{url}/refund", {"refund_amount": "5.00"}),
-        "reopen": ("POST", f"{url}/reopen", {"reason": "Mistake"}),
+        "reopen": ("POST", f"{url}/reopen", None),
     }
 
 
@@ -50,7 +53,7 @@ def test_staff_cannot_reach_a_bill_of_another_department(admin_client, what):
     assert res.status_code == 403, res.text
     assert "citation billing" in res.json()["detail"]
     assert sql("SELECT row_to_json(b) FROM municipal_bills b WHERE id = %s", bill["id"]) == before
-    assert admin_client.request(method, url, json=body).status_code == 200
+    assert agree(admin_client, method, url, json=body, reason="Entered by mistake").status_code == 200
 
 
 def test_a_payment_is_checked_against_the_type_of_the_bill_named(admin_client):
@@ -96,14 +99,14 @@ def test_lists_and_totals_hold_only_the_departments_bills(admin_client, permissi
     assert {b["bill_type"] for b in ok(staff.get(BILLS))} == types
     assert {g["gl_account_code"] for g in ok(staff.get("/api/payments/reconciliation"))["summary"]} == types
     exported = staff.get("/api/payments/reconciliation.csv").text.splitlines()[1:]
-    assert {line.split(",")[1] for line in exported} == types
+    assert {line.split(",")[1] for line in exported} == {words_for("bill_type", kind) for kind in types}
 
 
 def test_late_fees_can_be_charged_only_by_the_department(admin_client):
-    bill = make_bill(admin_client, bill_type="utility", due_date=days_ago(5))
+    bill = make_bill(admin_client, bill_type="utility", due_date=day(-5))
     citations = clerk("citations.manage")
-    assert citations.post(f"{BILLS}/apply-late-fees", json={"bill_type": "utility"}).status_code == 403
-    assert ok(citations.post(f"{BILLS}/apply-late-fees", json={"bill_type": "citation"}))["applied"] == 0
+    assert agree(citations, "POST", f"{BILLS}/apply-late-fees", json={"bill_type": "utility"}).status_code == 403
+    assert ok(agree(citations, "POST", f"{BILLS}/apply-late-fees", json={"bill_type": "citation"}))["applied"] == 0
     assert sql("SELECT amount_due_cents FROM municipal_bills WHERE id = %s", bill["id"])[0] == 10000
 
 

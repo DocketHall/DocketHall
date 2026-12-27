@@ -18,12 +18,13 @@ import pytest
 
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.permits import attach, catch_mail, during, make_expiring_license, permit_with_status, stored_files, together
+from tests.support.questions import agree
 
 STATUS = "UPDATE permits SET status = %s WHERE id = %s"
 
 
 def add_fee(client, permit):
-    return client.post(f"/api/permits/{permit['id']}/fees", json={"entry_type": "fee", "description": "Review", "amount_dollars": 10})
+    return agree(client, "POST", f"/api/permits/{permit['id']}/fees", json={"entry_type": "fee", "description": "Review", "amount_dollars": 10})
 
 
 def fee_entry(admin, permit):
@@ -60,7 +61,7 @@ def test_fees_cannot_change_on_a_permit_closed_meanwhile(admin_client, applicant
     call = {
         "add": lambda: add_fee(admin_client, permit),
         "change": lambda: admin_client.patch(f"{url}/{entry['id']}", json={"amount_dollars": 5}),
-        "delete": lambda: admin_client.delete(f"{url}/{entry['id']}"),
+        "delete": lambda: agree(admin_client, "DELETE", f"{url}/{entry['id']}"),
         "calculate": lambda: admin_client.post(f"{url}/calculate", json={"square_feet": 100, "add_to_ledger": True}),
     }[action]
     before = sql("SELECT count(*), sum(amount_cents) FROM permit_fee_entries WHERE permit_id = %s", permit["id"])
@@ -97,7 +98,7 @@ def test_a_draft_is_submitted_once(admin_client, applicant_client):
 
 def test_a_draft_submitted_meanwhile_is_not_deleted(admin_client, applicant_client):
     draft = make_permit(admin_client, applicant_client, save_as_draft=True)
-    res, = during(STATUS, ("submitted", draft["id"]), lambda: applicant_client.delete(f"/api/permits/{draft['id']}"))
+    res, = during(STATUS, ("submitted", draft["id"]), lambda: agree(applicant_client, "DELETE", f"/api/permits/{draft['id']}"))
     assert res.status_code == 403
     assert sql("SELECT status FROM permits WHERE id = %s", draft["id"]) == ("submitted",)
 
@@ -125,8 +126,8 @@ def test_an_inspection_update_that_fails_midway_changes_nothing(admin_client, ap
 
     monkeypatch.setattr(inspections, "record_audit", fail)
     with pytest.raises(RuntimeError, match="no audit log"):
-        admin_client.patch(f"{url}/{inspection}", json={"result": "passed"})
-    assert before != "passed"
+        admin_client.patch(f"{url}/{inspection}", json={"result": "failed", "notes": "Ties missing"})
+    assert before != "failed"
     assert sql("SELECT result FROM permit_inspections WHERE id = %s", inspection) == (before,)
     assert sql("SELECT count(*) FROM permit_activity_log WHERE permit_id = %s AND action = 'Inspection Updated'", permit["id"]) == (0,)
 
@@ -135,7 +136,7 @@ def test_a_permit_is_renewed_once(admin_client, applicant_client):
     permit = permit_with_status(admin_client, applicant_client, "issued")
 
     def renew():
-        return applicant_client.post(f"/api/permits/{permit['id']}/renew")
+        return agree(applicant_client, "POST", f"/api/permits/{permit['id']}/renew")
 
     assert sorted(r.status_code for r in together(permit, renew, renew)) == [201, 409]
 
@@ -145,7 +146,7 @@ def test_two_renewal_runs_bill_and_email_once(admin_client, applicant_client, mo
     bill = f"REN-LIC-{permit_id}-{year}"
     mail = catch_mail(monkeypatch)
     res, = during("INSERT INTO municipal_bills (reference_number, bill_type, amount_due_cents) VALUES (%s, 'license', 10000)", (bill,),
-                  lambda: admin_client.post("/api/permits/renewals/generate", json={}))
+                  lambda: agree(admin_client, "POST", "/api/permits/renewals/generate", json={}))
     run = ok(res)
     assert bill in [item["bill_reference"] for item in run["items"]]
     assert (run["created_bills"], run["emailed"]) == (0, 0)

@@ -15,22 +15,18 @@
 
 """The dates a notice and a visit accept, and the size of file a case takes."""
 
-from datetime import timedelta
 
 import pytest
-from app.civic_time import city_today
 from app.dates import in_words
-from app.modules.complaints import enforcement
 
 from tests.support.clock import set_clock
 from tests.support.complaints import attach, file_complaint, stored
+from tests.support.days import day
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
+from tests.support.uploads import limit_size, refusal
 
 URL = "/api/complaints"
-
-
-def day(offset):
-    return (city_today() + timedelta(days=offset)).isoformat()
 
 
 @pytest.fixture()
@@ -39,15 +35,16 @@ def case(admin_client):
 
 
 def issue(client, case, **over):
-    return client.post(f"{URL}/{case['id']}/nov", json={
+    return agree(client, "POST", f"{URL}/{case['id']}/nov", json={
         "issuing_official": "Code Officer", "required_action": "Mow", "observed_violation": "Tall grass",
         "violation_datetime": "2026-01-05", "compliance_deadline": day(14), **over})
 
 
-@pytest.mark.parametrize("blank", ["issuing_official", "required_action", "compliance_deadline"])
+@pytest.mark.parametrize("blank", ["issuing_official", "required_action", "observed_violation", "compliance_deadline"])
 def test_a_notice_needs_its_official_action_and_deadline(admin_client, case, blank):
     res = issue(admin_client, case, **{blank: "  "})
-    assert (res.status_code, res.json()["detail"]) == (400, "Issuing official, required action, and deadline are required")
+    assert res.status_code in (400, 422)
+    assert [problem["loc"] for problem in res.json()["detail"]] == [["body", blank]]
 
 
 @pytest.mark.parametrize(("offset", "status", "refusal"), [
@@ -92,17 +89,23 @@ def test_a_date_that_has_passed_can_be_extended_to_today(admin_client, case):
 
 
 def test_a_file_exactly_at_the_size_limit_is_kept_whole(admin_client, case, monkeypatch):
-    monkeypatch.setattr(enforcement, "MAX_COMPLAINT_DOC_BYTES", len(b"evidence"))
+    limit_size(monkeypatch, "COMPLAINT_FILE", len(b"evidence"))
     ok(attach(admin_client, case, b"evidence"))
     assert list(stored().values()) == [b"evidence"]
 
 
-@pytest.mark.parametrize(("raw", "status", "refusal"), [
-    (b"evidence!", 413, "File exceeds 25 MB limit"),
-    (b"", 400, "Uploaded file is empty"),
-])
-def test_a_file_that_is_too_big_or_empty_is_refused(admin_client, case, monkeypatch, raw, status, refusal):
-    monkeypatch.setattr(enforcement, "MAX_COMPLAINT_DOC_BYTES", len(b"evidence"))
+def test_evidence_that_grows_past_the_limit_when_cleaned_is_refused(admin_client, case, monkeypatch):
+    from app.modules.complaints import documents
+
+    limit_size(monkeypatch, "COMPLAINT_FILE", len(b"evidence"))
+    monkeypatch.setattr(documents, "without_private_details", lambda name, raw: raw + b"!")
+    assert refusal(attach(admin_client, case, b"evidence", doc_category="evidence"))[:2] == (413, "file")
+    assert stored() == {}
+
+
+@pytest.mark.parametrize(("raw", "status"), [(b"evidence!", 413), (b"", 400)])
+def test_a_file_that_is_too_big_or_empty_is_refused(admin_client, case, monkeypatch, raw, status):
+    limit_size(monkeypatch, "COMPLAINT_FILE", len(b"evidence"))
     res = attach(admin_client, case, raw)
-    assert (res.status_code, res.json()["detail"]) == (status, refusal)
+    assert refusal(res)[:2] == (status, "file")
     assert stored() == {}

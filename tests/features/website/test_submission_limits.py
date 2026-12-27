@@ -13,26 +13,23 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Comments and form answers from the public: how many are kept, and how often staff are emailed about them."""
-
-import time
-from types import SimpleNamespace
+"""Comments and form answers from the public: how many are kept."""
 
 import pytest
 
 from tests.support.payments import ok, sql, uid
+from tests.support.questions import agree
 from tests.support.website import at_the_same_moment, from_address, limit_visitors
 
 
 class Comments:
     table, module, cap = "blog_posts", "app.modules.communications.blog.public", "_MAX_COMMENTS_PER_POST"
-    told = "_BLOG_COMMENT_NOTIFY_LAST"
     hourly, rows, set_aside = "_MAX_COMMENTS_PER_VISITOR_AN_HOUR", "blog_comments", "rejected"
 
     @staticmethod
     def make(admin):
         category = ok(admin.post("/api/blog/categories", json={"name": f"News {uid()}"}), 201)["id"]
-        return ok(admin.post("/api/blog/posts", json={
+        return ok(agree(admin, "POST", "/api/blog/posts", json={
             "category_id": category, "title": "Parks", "body": "Text", "is_published": True}), 201)["id"]
 
     @staticmethod
@@ -42,12 +39,11 @@ class Comments:
 
 class Answers:
     table, module, cap = "city_forms", "app.modules.communications.forms.answering", "_MAX_SUBMISSIONS_PER_FORM"
-    told = "_FORM_NOTIFY_LAST"
     hourly, rows, set_aside = "_MAX_ANSWERS_PER_VISITOR_AN_HOUR", "city_form_submissions", "archived"
 
     @staticmethod
     def make(admin):
-        return ok(admin.post("/api/forms", json={"title": "Survey", "fields": [{"key": "note", "label": "Note"}]}), 201)["id"]
+        return ok(agree(admin, "POST", "/api/forms", json={"title": "Survey", "fields": [{"key": "note", "label": "Note"}]}), 201)["id"]
 
     @staticmethod
     def send(client, item):
@@ -97,17 +93,3 @@ def test_the_last_place_goes_to_one_of_two_simultaneous_senders(kind, admin_clie
     hold = (f"SELECT 1 FROM {kind.table} WHERE id = %s FOR UPDATE", (item,))
     answers = at_the_same_moment(hold, *[lambda: kind.send(anon_client, item)] * 2)
     assert sorted(r.status_code for r in answers) == [201, 429]
-
-
-def test_staff_get_one_email_for_a_burst(kind, admin_client, anon_client, monkeypatch):
-    sent = []
-    monkeypatch.setattr(f"{kind.module}.{kind.told}", {})  # an earlier test may have used the same number
-    just_started = SimpleNamespace(**{**vars(time), "monotonic": lambda: 5.0})
-    monkeypatch.setattr(f"{kind.module}.time", just_started)  # the first email must not wait then either
-    monkeypatch.setattr(f"{kind.module}.send_notification_email", lambda *a, **kw: sent.append(a))
-    item, other = kind.make(admin_client), kind.make(admin_client)
-    for _ in range(2):
-        assert kind.send(anon_client, item).status_code == 201
-    assert len(sent) == 1
-    kind.send(anon_client, other)
-    assert len(sent) == 2

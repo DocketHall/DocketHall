@@ -15,7 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
+import { useAssistantChanges } from '../../core/assistantChanges.js';
+import { useLoad } from '../../core/useLoad.js';
+import Tag from '../../core/Tag.jsx';
 import { formatTime, formatDateOnly, formatDate } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
@@ -27,6 +30,7 @@ import { hasPermission } from '../../core/roles.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
 import type { UserPayload } from '../../core/types.js';
 import type { AgendaSummary } from './types.js';
+import { SEARCH_LENGTH, hasEveryWord } from '../../core/searchWords.js';
 
 interface FinalizedAgendasPageProps {
   me?: UserPayload | null;
@@ -39,26 +43,15 @@ export default function FinalizedAgendasPage({ me, onNavigate }: FinalizedAgenda
   const [search, setSearch] = useState('');
   const [bodyFilter, setBodyFilter] = useState('');
   const [loaded, setLoaded] = useState(false);
-  const [loadErr, setLoadErr] = useState('');
 
   const loadData = useCallback(async () => {
     const ags = await fetchAllPages('/api/agendas/council', { firstPageBare: true });
     setAgendas(Array.isArray(ags) ? ags : []);
     setLoaded(true);
-    setLoadErr('');
   }, []);
 
-  const loadFirst = useCallback(() => loadData().catch((e) => setLoadErr(e.message || 'Agendas could not be loaded.')), [loadData]);
-
-  useEffect(() => {
-    loadFirst();
-  }, [loadFirst]);
-
-  useEffect(() => {
-    const onAiAction = () => loadData().catch(() => {}); // a background refresh: what is on screen stays
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadData]);
+  const { loading, loadError, reload } = useLoad(loadData, 'Agendas could not be loaded.');
+  useAssistantChanges(loadData);
 
   const bodies = useMemo(() => {
     const s = new Set<string>();
@@ -67,11 +60,9 @@ export default function FinalizedAgendasPage({ me, onNavigate }: FinalizedAgenda
   }, [agendas]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
     return agendas.filter(a => {
       if (bodyFilter && (a.body || '') !== bodyFilter) return false;
-      if (q && !(a.title || '').toLowerCase().includes(q) && !(a.body || '').toLowerCase().includes(q)) return false;
-      return true;
+      return hasEveryWord(search, a.title, a.body);
     });
   }, [agendas, search, bodyFilter]);
 
@@ -93,6 +84,7 @@ export default function FinalizedAgendasPage({ me, onNavigate }: FinalizedAgenda
             <SearchForm label="Finalized agendas" resultsId="finalized-results">
               <input
                 id="finalized-search"
+                maxLength={SEARCH_LENGTH}
                 type="search"
                 placeholder="Filter by meeting or body…"
                 value={search}
@@ -118,7 +110,7 @@ export default function FinalizedAgendasPage({ me, onNavigate }: FinalizedAgenda
           </thead>
           <tbody>
             {!loaded ? (
-              <tr><td colSpan={6} className="muted">{loadErr ? <LoadError message={loadErr} onRetry={() => { setLoadErr(''); loadFirst(); }} /> : <span role="status">Loading…</span>}</td></tr>
+              <tr><td colSpan={6} className="muted">{loadError ? <LoadError message={loadError} busy={loading} onRetry={reload} /> : <span role="status">Loading…</span>}</td></tr>
             ) : !filtered.length ? (
               <tr><td colSpan={6} className="muted">No finalized agendas match your filter.</td></tr>
             ) : filtered.map(a => (
@@ -126,7 +118,7 @@ export default function FinalizedAgendasPage({ me, onNavigate }: FinalizedAgenda
                 <td>
                   {a.title}
                   {a.amended_at && (
-                    <> <span className="badge draft" title={`Amended ${formatDate(a.amended_at)}`}>Amended</span></>
+                    <> <Tag tone="warn" title={`Amended ${formatDate(a.amended_at)}`}>Amended</Tag></>
                   )}
                 </td>
                 <td>{a.body || '—'}</td>

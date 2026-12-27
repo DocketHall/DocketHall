@@ -19,7 +19,7 @@ import { api } from '../../../core/api.js';
 import { useState } from 'react';
 import FormError from '../../../core/FormError.jsx';
 import { validationError } from '../../../core/http.js';
-import { centsFromInput } from '../permitFees.js';
+import { readCents } from '../../../core/money.js';
 import ExtraDocumentsEditor from './ExtraDocumentsEditor.jsx';
 import type { PermitUse } from '../detailTypes.js';
 import type { ItemDraft, PermitCategory } from './usePermitCategory.js';
@@ -31,11 +31,15 @@ type Editing = Omit<PermitCategory, 'useDraft' | 'setUseDraft'> & {
 };
 
 export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategory }) {
+  // As it was when the row was opened for editing: the list may be loaded again while somebody types.
+  const [opened] = useState(() => ({
+    name: u.name, fee_amount: u.fee_amount || '', fee_note: u.fee_note || '', gl_account_code: u.gl_account_code || '', extra_documents: u.extra_documents || [],
+  }));
   // PermitItemsTable shows this row only while there is a draft.
   const { useDraft, setUseDraft, showToast, setEditingUseId, onReload } = vm as Editing;
   const [saveError, setSaveError] = useState<unknown>(null);
   const fieldId = (field: string) => `permit-item-${u.id}-${field}`;
-  const fields = Object.fromEntries(['name', 'fee_amount', 'gl_account_code', 'upfront_fee_cents', 'escrow_cents'].map((f) => [f, fieldId(f)]));
+  const fields = Object.fromEntries(['name', 'fee_amount', 'fee_note', 'gl_account_code', 'upfront_fee_cents', 'escrow_cents'].map((f) => [f, fieldId(f)]));
   return (
     <tr key={`u-${u.id}`}>
       <td>
@@ -55,6 +59,16 @@ export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategor
           onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, fee_amount: value })); }}
           className="input-xs"
         />
+        <label className="stack-sm gap-above-sm">
+          Fee note
+          <input
+            id={fieldId('fee_note')}
+            placeholder="Varies by size"
+            value={useDraft.fee_note}
+            onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, fee_note: value })); }}
+            className="input-xs"
+          />
+        </label>
         <label className="stack-sm gap-above-sm">
           Charged on submission ($)
           <input
@@ -120,8 +134,8 @@ export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategor
             aria-label={`Save permit item ${u.name}`}
             onClick={async () => {
               setSaveError(null);
-              const upfront = centsFromInput(useDraft.upfront_fee);
-              const escrow = centsFromInput(useDraft.escrow);
+              const upfront = readCents(useDraft.upfront_fee);
+              const escrow = readCents(useDraft.escrow);
               const wrong = [
                 ...(useDraft.name.trim() ? [] : [{ loc: ['body', 'name'], msg: 'Enter a name for the item' }]),
                 ...([['upfront_fee_cents', upfront], ['escrow_cents', escrow]] as const)
@@ -135,9 +149,11 @@ export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategor
               try {
                 await api(`/api/permits/admin/uses/${u.id}`, {
                   method: 'PATCH',
+                  opened,
                   body: JSON.stringify({
                     name: useDraft.name.trim(),
                     fee_amount: useDraft.fee_amount.trim(),
+                    fee_note: useDraft.fee_note.trim(),
                     upfront_fee_cents: upfront,
                     escrow_cents: escrow ?? 0,
                     gl_account_code: (useDraft.gl_account_code || '').trim(),

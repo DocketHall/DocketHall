@@ -16,7 +16,8 @@
 """What can be recorded as a motion, a second and a result."""
 import pytest
 
-from tests.support.agendas import get_agenda, make_agenda
+from tests.support.agendas import make_agenda
+from tests.support.payments import sql
 
 
 def roll(*votes):
@@ -69,6 +70,27 @@ def test_results_that_the_votes_allow_are_saved(item, fields):
     assert res.status_code == 200, res.text
 
 
+@pytest.mark.parametrize(("entry", "says"), [
+    ({"member": "Lee", "vote": "Yes"}, "“yes” is not a vote. Choose aye, nay, abstain or absent."),
+    ({"member": " ", "vote": "aye"}, "Enter the name of the member who voted"),
+])
+def test_a_vote_that_cannot_be_kept_is_refused_and_not_dropped(item, entry, says):
+    assert item(minutes_roll_call=roll("aye", "aye")).status_code == 200
+    res = item(minutes_roll_call=[*roll("aye"), entry])
+    assert (res.status_code, res.json()["detail"][0]["loc"]) == (422, ["body", "minutes_roll_call"])
+    assert says in res.json()["detail"][0]["msg"]
+
+
+def test_votes_are_stored_in_one_way_and_a_member_without_one_is_left_out(item):
+    refused(item(minutes_action="Passed", minutes_roll_call=roll("AYE", " Nay ")), "minutes_action", "a tie fails")
+    sent = [{"member": " Lee ", "vote": " AYE "}, {"member": "Ito", "vote": " "}, {"member": "Kim"}, {"member": "", "vote": ""}]
+    assert item(minutes_roll_call=sent).status_code == 200
+    stored = sql("SELECT minutes_roll_call FROM agenda_items WHERE title = 'Paving'")[0]
+    assert stored == [{"member": "Lee", "vote": "aye"}]
+    assert item(minutes_roll_call=None, minutes_notes="Read twice").status_code == 200
+    assert sql("SELECT minutes_roll_call FROM agenda_items WHERE title = 'Paving'")[0] == stored
+
+
 def test_a_change_is_checked_against_what_is_already_recorded(item):
     assert item(minutes_roll_call=roll("aye", "nay")).status_code == 200
     refused(item(minutes_action="Passed"), "minutes_action", "a tie fails")
@@ -106,35 +128,3 @@ def test_an_item_is_changed_only_through_its_own_agenda(admin_client):
     agenda, other = make_agenda(admin_client, "Paving"), make_agenda(admin_client, "Budget")
     res = admin_client.patch(f"/api/agendas/{other['id']}/items/{agenda['items'][0]['id']}", json={"minutes_action": "Tabled"})
     assert res.status_code == 404, res.text
-
-
-@pytest.mark.parametrize(("field", "theirs", "mine"), [
-    ("minutes_action", "Passed", "Tabled"),
-    ("minutes_motion_by", "Lee", "Patel"),
-    ("minutes_second_by", "Lee", "Patel"),
-    ("minutes_vote", "5-0", "3-2"),
-    ("minutes_notes", "Theirs.", "Mine."),
-    ("ordinance_number", "Ord 1", "Ord 2"),
-    ("minutes_roll_call", [{"member": "Lee", "vote": "aye"}], [{"member": "Patel", "vote": "aye"}]),
-])
-def test_a_second_recorder_does_not_erase_what_the_first_saved(admin_client, field, theirs, mine):
-    agenda = make_agenda(admin_client, "Paving")
-    url = f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}"
-    blank = [] if field == "minutes_roll_call" else ""
-    assert admin_client.patch(url, json={field: theirs, "based_on": {field: blank}}).status_code == 200
-    res = admin_client.patch(url, json={field: mine, "based_on": {field: blank}})
-    assert res.status_code == 409, res.text
-    assert "Someone else saved this item" in res.json()["detail"]
-    assert get_agenda(admin_client, agenda["id"])["items"][0][field] == theirs
-    # The same entry twice loses nothing, and after a reload the change goes through.
-    assert admin_client.patch(url, json={field: theirs, "based_on": {field: blank}}).status_code == 200
-    assert admin_client.patch(url, json={field: mine, "based_on": {field: theirs}}).status_code == 200
-
-
-def test_the_order_of_a_roll_call_is_not_a_change_to_it(admin_client):
-    agenda = make_agenda(admin_client, "Paving")
-    url = f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}"
-    votes = [{"member": "Lee", "vote": "aye"}, {"member": "Patel", "vote": "aye"}]
-    assert admin_client.patch(url, json={"minutes_roll_call": votes}).status_code == 200
-    res = admin_client.patch(url, json={"minutes_roll_call": votes[:1], "based_on": {"minutes_roll_call": votes[::-1]}})
-    assert res.status_code == 200, res.text

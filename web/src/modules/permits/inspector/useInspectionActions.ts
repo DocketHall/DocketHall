@@ -15,18 +15,19 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { validationError } from '../../../core/http.js';
-import { confirmOpenItems, needsReason } from '../tabs/openItems.js';
+import { NotConfirmed, validationError } from '../../../core/http.js';
+import { needsReason } from '../tabs/visitReason.js';
 import { usePageTitle } from '../../../core/pageTitle.js';
 import { downscaleImageFile, isConnectionError, dataUrlToBlob } from './storage.js';
 import type { ChangeEvent } from 'react';
 import type { ActiveInspection } from './useActiveInspection.js';
 import type { FieldPhoto, InspectionDraft } from './storage.js';
+import { counted } from '../../../core/words.js';
 
 export type InspectorView = ReturnType<typeof useInspectionActions>;
 
 export function useInspectionActions(state: ActiveInspection) {
-  const { activeIns, setFormError, setBusy, scope, addPhotos, online, uploadPhoto, toast, me, checklist, notes, signedBy, signatureData, result, updateDrafts, busy, sendDraft, pendingPhotos, setSyncErrors, loadQueue, setSelectedId, noteDraftKept, tab } = state;
+  const { activeIns, setFormError, setBusy, scope, addPhotos, online, uploadPhoto, toast, me, checklist, notes, signedBy, signatureData, result, updateDrafts, busy, sendDraft, pendingPhotos, setSyncErrors, loadQueue, setSelectedId, noteDraftKept, tab, opened } = state;
   async function handlePhotoCapture(e: ChangeEvent<HTMLInputElement>) {
     const input = e.target;
     const files = Array.from(input.files || []);
@@ -61,12 +62,12 @@ export function useInspectionActions(state: ActiveInspection) {
         }
       }
       const waiting = added.length - uploaded;
-      if (uploaded > 0) toast(`Uploaded ${uploaded} inspection photo(s)`);
+      if (uploaded > 0) toast(`Uploaded ${counted(uploaded, 'inspection photo')}`);
       if (failure) setFormError(failure);
       if (waiting > 0 && !stored) {
-        setFormError('This device could not store the photo(s). Keep this page open until they have been uploaded.');
+        setFormError('This device could not store the photos. Keep this page open until they have been uploaded.');
       } else if (waiting > 0 && !failure) {
-        toast(`Saved ${waiting} photo(s) on this device for upload`);
+        toast(`Saved ${counted(waiting, 'photo')} on this device for upload`);
       }
     } catch (err) {
       setFormError((err as Error).message || 'The photo could not be read');
@@ -77,14 +78,16 @@ export function useInspectionActions(state: ActiveInspection) {
   }
 
   /** The result plus whatever differs from the inspection as loaded. */
-  function buildDraft(nextResult: string) {
+  function buildDraft(finished: boolean) {
     // Only called with an inspection open.
     const ins = activeIns!;
     const draft: InspectionDraft = {
       owner_user_id: me?.id ?? null,
       permit_id: ins.permit_id,
-      result: nextResult,
+      finished,
+      result,
       saved_at: new Date().toISOString(),
+      opened,
     };
     if (JSON.stringify(checklist) !== JSON.stringify(ins.checklist || [])) draft.checklist = checklist;
     if (notes !== (ins.notes || '')) draft.notes = notes;
@@ -93,20 +96,23 @@ export function useInspectionActions(state: ActiveInspection) {
     return draft;
   }
 
-  function saveOfflineDraft(nextResult = result) {
+  /** Keeps the visit on this device: a draft to go on with, or a finished visit that is sent once there is a connection. */
+  function keepOnDevice(finished: boolean) {
     if (!activeIns) return;
     const inspId = String(activeIns.id);
-    const draft = buildDraft(nextResult);
+    const draft = buildDraft(finished);
     const ok = updateDrafts((latest) => {
       const waiting = latest[inspId]?.photos;
       return { ...latest, [inspId]: waiting?.length ? { ...draft, photos: waiting } : draft };
     });
     if (!ok) {
-      setFormError('This device\'s storage is full, so the draft was not saved. Keep this page open and submit when you have a connection.');
+      setFormError('This device\'s storage is full, so the visit was not saved. Keep this page open and submit when you have a connection.');
       return;
     }
-    noteDraftKept(nextResult);
-    toast('Saved field inspection draft locally (offline-safe)');
+    noteDraftKept();
+    toast(finished
+      ? 'Saved on this device. It is sent when you are back online.'
+      : 'Draft saved on this device. It is not sent until you submit the result.');
   }
 
   async function submitInspection() {
@@ -120,14 +126,13 @@ export function useInspectionActions(state: ActiveInspection) {
       return;
     }
     setFormError('');
-    if (result === 'passed' && !(await confirmOpenItems(activeIns.inspection_type, checklist))) return;
     if (!online) {
-      saveOfflineDraft();
+      keepOnDevice(true);
       return;
     }
     setBusy(true);
     try {
-      await sendDraft(activeIns.id, buildDraft(result));
+      await sendDraft(activeIns.id, buildDraft(true));
       updateDrafts((latest) => {
         const key = String(activeIns.id);
         if (latest[key]?.photos?.length) latest[key] = { ...latest[key], inspectionPatched: true };
@@ -135,8 +140,8 @@ export function useInspectionActions(state: ActiveInspection) {
         return latest;
       });
     } catch (err) {
-      if (isConnectionError(err)) saveOfflineDraft();
-      else setFormError(`Inspection not saved: ${(err as Error).message}`);
+      if (isConnectionError(err)) keepOnDevice(true);
+      else if (!(err instanceof NotConfirmed)) setFormError(`Inspection not saved: ${(err as Error).message}`);
       setBusy(false);
       return;
     }
@@ -163,5 +168,5 @@ export function useInspectionActions(state: ActiveInspection) {
 
   const activePhotos = activeIns ? pendingPhotos.filter((p) => p.inspectionId === activeIns.id) : [];
 
-  return { ...state, activePhotos, handlePhotoCapture, buildDraft, saveOfflineDraft, submitInspection };
+  return { ...state, activePhotos, handlePhotoCapture, keepOnDevice, submitInspection };
 }

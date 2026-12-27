@@ -60,7 +60,7 @@ def may_add_when_full(request, rule: str) -> bool:
 def may_email_staff(request, kind: str) -> bool:
     """Whether staff are emailed about one more filing from the public. It is saved, and waits in their list, either way.
 
-    A visitor's own share is counted first, so that one sender cannot use up everybody's.
+    Staff get one email for each filing. They are not grouped, and there is no wait between two. A visitor's own share is counted first, so that one sender cannot use up everybody's.
     """
     if request is not None and not within_limit(f"staff_mail:{kind}", get_client_ip(request), _STAFF_MAILS_PER_VISITOR, 3600):
         return False

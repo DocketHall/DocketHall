@@ -22,7 +22,7 @@ import type { BillPayload, StaffBill } from '../../core/types.js';
 /** A bill as the public lookup and a contest answer it (PublicBillOut in api/app/payments/models.py). */
 export type PublicBill = Pick<BillPayload,
   'id' | 'reference_number' | 'bill_type' | 'account_number' | 'service_address' | 'amount_due'
-  | 'due_date' | 'payment_status' | 'created_at' | 'amount_paid'>
+  | 'due_date' | 'payment_status' | 'created_at' | 'amount_paid' | 'balance_due'>
   & Pick<StaffBill, 'description' | 'paid_at' | 'line_items' | 'late_fee_applied' | 'dispute_status'> & {
   /** Only in the answer to contesting it: no receipt was emailed. */
   receipt_held_back?: boolean;

@@ -423,7 +423,7 @@ def render_xlsx_body_html(data: bytes, *, heading_tag: str = "h2") -> str:
             graphics = sum(1 for n in zf.namelist() if n.startswith(("xl/media/", "xl/charts/chart")))
         if graphics:
             parts.append(
-                f"<p><strong>Not shown here: {graphics} image(s) or chart(s). "
+                f"<p><strong>Not shown here: images or charts ({graphics}). "
                 "Ask the City Clerk for the original file.</strong></p>"
             )
         wb = load_workbook(io.BytesIO(data), data_only=True, read_only=True)

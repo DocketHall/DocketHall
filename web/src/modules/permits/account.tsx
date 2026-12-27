@@ -15,8 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { payableAmount } from '../../core/paymentUrl.js';
-import { UNPAYABLE_STATUSES } from './statuses.js';
+import { owedCents } from './permitFees.js';
 
 
 interface AccountPermit {
@@ -48,16 +47,17 @@ export default {
   ],
   links: ({ permits = [] }: Pick<AccountData, 'permits'>) => [{ label: `My Permits (${permits.length}) →`, to: 'my-permits' }],
   manages: 'permit applications',
-  // The same rules checkout applies, so everything listed as unpaid can be paid.
+  // The server gives a balance only to a permit that can be paid.
   unpaid: ({ permits = [] }: Pick<AccountData, 'permits'>) => permits
-    .filter((p) => p.payment_status === 'unpaid' && !UNPAYABLE_STATUSES.includes(p.status) && payableAmount(p))
+    .filter((p) => owedCents(p) > 0)
     .map((p) => ({
       key: `permit-${p.id}`,
       item_type: 'permit',
       item_id: p.id,
       label: `Permit ${p.permit_number}`,
       detail: `${p.permit_type_name}${p.property_address ? ` — ${p.property_address}` : ''}`,
-      fee_amount: payableAmount(p),
+      reference_number: p.permit_number,
+      amount_cents: owedCents(p),
       view: { label: 'View Permit', to: `my-permits/${p.id}` },
     })),
 };

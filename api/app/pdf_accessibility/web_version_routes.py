@@ -23,13 +23,15 @@ from fastapi import APIRouter, Depends, HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
+from ..two_editors import ask_before_overwriting, changed_since_opened
+from .language_tag import LanguageTag
 from ..rows import Conn, Row, returned_row
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
 from ..civic_time import city_today
 from ..db import pool
-from ..field_errors import field_error
+from ..field_errors import REQUIRED, field_error
 from ..storage import document_bucket
 from ..pdf.access import require_document_staff
 from . import stored_files
@@ -40,7 +42,9 @@ from .safe_html import html_to_plain_text, sanitize_accessible_html
 from .status import require_source_permission
 from .stored_files import original_bytes, repaired_from
 from .stored_source import current_source, stored_source_key, validate_source_type
-from .web_versions import LANGUAGE_RE, TableHeaderCheck, is_unedited_conversion, require_edited
+from .web_versions import TableHeaderCheck, is_unedited_conversion, require_edited
+from ..ask_first import ask_first
+from ..words import counted
 
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
 
@@ -119,7 +123,7 @@ def _same_document(conn: Conn, source_type: str, source_id: int, sha256: str) ->
 
 class CompanionUpsertIn(BaseModel):
     title: str = Field("", max_length=240)
-    language: str = Field("en-US", max_length=24)
+    language: LanguageTag = "en-US"
     html_content: str = Field(..., min_length=1, max_length=_MAX_HTML_BYTES)
     source_object_key: str = Field("", max_length=500)  # ignored: the server records the stored file's own key
     source_sha256: str = Field("", max_length=128)  # hash of the file the HTML was made from, checked against the stored one
@@ -198,9 +202,8 @@ def upsert_companion_draft(
     require_not_demo_mode("Saving web versions")
     st = validate_source_type(source_type)
     require_source_permission(user, st)
-    language = body.language.strip().replace("_", "-")
-    if not LANGUAGE_RE.fullmatch(language):
-        raise field_error("Enter the language of the document, for example en or es.", "language")
+    if not body.language:
+        raise field_error(REQUIRED, "language")
     method = body.generation_method if body.generation_method in _VALID_METHODS else "manual"
     safe_html = sanitize_accessible_html(body.html_content)
     if not safe_html or not (html_to_plain_text(safe_html) or "<img " in safe_html):
@@ -216,6 +219,10 @@ def upsert_companion_draft(
     with pool.connection() as conn:
         if stored_source_key(conn, st, source_id, lock=True) != source_key:
             raise HTTPException(status_code=409, detail=_SOURCE_CHANGED)
+        ask_before_overwriting(
+            conn, "accessible_html_companions", {"html_content": safe_html, "title": body.title},
+            {"source_type": st, "source_id": source_id}, logged=(st, source_id),
+        )
         notes = None if body.review_notes is None else _notes_to_store(conn, st, source_id, body.review_notes)
         converted_with_ocr = conn.execute(
             "SELECT 1 FROM pdf_conversions WHERE source_type = %s AND source_id = %s AND source_sha256 = ANY(%s) AND used_ocr",
@@ -245,7 +252,7 @@ def upsert_companion_draft(
             f"RETURNING {_COMPANION_COLS}",
             (
                 st, source_id, source_key, source_hash,
-                int(body.source_page_count), body.title.strip(), language,
+                int(body.source_page_count), body.title.strip(), body.language,
                 safe_html, plain, method, bool(body.used_ocr or converted_with_ocr), body.ai_model.strip(),
                 Jsonb(notes or []), user["username"], Jsonb(gaps),
                 None if notes is None else Jsonb(notes),
@@ -268,8 +275,6 @@ class CompanionApproveIn(BaseModel):
     alt_text_checked: bool = False
     visual_keyboard_checked: bool = False
     review_note: str = Field("", max_length=500)
-    # The updated_at of the version the reviewer read
-    expected_updated_at: str = Field("", max_length=64)
     # "web_only" makes the web page the public document and keeps the PDF for staff and on request
     publication: str = Field("alongside", max_length=16)
     keep_pdf_reason: str = Field("", max_length=500)
@@ -319,7 +324,7 @@ def _publication_choice(body: CompanionApproveIn, source_type: str) -> tuple[str
     return publication, keep_reason
 
 
-def _require_same_version(conn: Conn, existing: Row, source_type: str, source_id: int, unchanged: bool, expected_updated_at: str) -> None:
+def _require_same_version(conn: Conn, existing: Row, source_type: str, source_id: int, unchanged: bool) -> None:
     """Refuse when the PDF or the text changed since the reviewer read them. A replaced PDF marks the version stale."""
     if not unchanged:
         conn.execute(
@@ -329,7 +334,7 @@ def _require_same_version(conn: Conn, existing: Row, source_type: str, source_id
         )
         conn.commit()
         raise HTTPException(status_code=409, detail=_SOURCE_CHANGED)
-    if expected_updated_at and expected_updated_at != existing["updated_at"].isoformat():
+    if changed_since_opened(existing):
         raise HTTPException(
             status_code=409,
             detail="Someone saved a newer version while you were reviewing. Open it again and review the new text.",
@@ -351,7 +356,7 @@ def _require_content_handled(existing: Row, resolved_gaps: list[str]) -> None:
     if tables.missing:
         raise HTTPException(
             status_code=400,
-            detail=f"{tables.missing} table(s) in the web version have no header cells. Change the header cells to <th> and save.",
+            detail=f"{counted(tables.missing, 'table in the web version has', 'tables in the web version have')} no header cells. Change the header cells to <th> and save.",
         )
 
 
@@ -372,18 +377,18 @@ def approve_companion(
     with pool.connection() as conn:
         unchanged = stored_source_key(conn, st, source_id, lock=True) == source_key
         existing = conn.execute(
-            "SELECT title, review_notes, source_sha256, updated_at, gaps, html_content FROM accessible_html_companions "
+            "SELECT title, language, review_notes, source_sha256, gaps, html_content FROM accessible_html_companions "
             "WHERE source_type = %s AND source_id = %s FOR UPDATE",
             (st, source_id),
         ).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail=NO_WEB_VERSION)
         current = unchanged and existing["source_sha256"] == source_hash
-        _require_same_version(conn, existing, st, source_id, current, body.expected_updated_at)
+        _require_same_version(conn, existing, st, source_id, current)
         require_edited(conn, existing, st, source_id)
         _require_content_handled(existing, body.resolved_gaps)
         if existing["gaps"]:
-            checklist_notes.append(f"Confirmed {len(existing['gaps'])} item(s) that did not convert were handled")
+            checklist_notes.append(f"Confirmed {counted(len(existing['gaps']), 'item')} that did not convert as handled")
         merged_notes = list(existing["review_notes"]) if isinstance(existing["review_notes"], list) else []
         merged_notes.extend(_dated(conn, checklist_notes))
         merged_notes = merged_notes[-_MAX_NOTES:]
@@ -435,7 +440,12 @@ def delete_companion(
             "DELETE FROM accessible_html_companions WHERE source_type = %s AND source_id = %s RETURNING id",
             (st, source_id),
         ).fetchone()
-    if not row:
-        raise HTTPException(status_code=404, detail=NO_WEB_VERSION)
+        if not row:
+            raise HTTPException(status_code=404, detail=NO_WEB_VERSION)
+        # Asked once it is known that there is one. The question takes back the deletion.
+        ask_first(
+            "delete_web_version", "Delete this web version?", button="Delete Web Version", danger=True,
+            because="Residents can no longer open it, and its text is lost. This cannot be undone.",
+        )
     record_audit(user["username"], "pdf.companion_delete", st, str(source_id), f"Deleted the web version of {st} #{source_id}")
     return {"deleted": True, "source_type": st, "source_id": source_id}

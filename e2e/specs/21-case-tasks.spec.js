@@ -26,7 +26,8 @@ test('staff work a complaint case, issue a violation notice and print it', async
   await staff.getByLabel(/^Compliance Deadline/).fill(daysFromNow(14));
   await staff.getByLabel(/^Observed Violation/).fill('Grass over 12 inches');
   await staff.getByLabel(/^Required Compliance Action/).fill('Mow the lawn');
-  await staff.getByRole('button', { name: 'Confirm & Issue Notice of Violation' }).click();
+  await staff.getByRole('button', { name: 'Issue This Notice' }).click();
+  await staff.getByRole('dialog').getByRole('button', { name: 'Issue Notice' }).click();
   await expect(toast(staff, 'Notice of Violation issued')).toBeVisible();
   expect((await download(staff, pdfLink)).subarray(0, 5).toString()).toBe('%PDF-');
 
@@ -73,7 +74,7 @@ test('a council member removes a wrong file, and staff open the other one and de
   await member.getByRole('button', { name: 'Submit Item' }).click();
   await expect(toast(member, 'Submitted to staff')).toBeVisible();
   await member.getByRole('button', { name: `Remove wrong.txt from ${title}` }).click();
-  await member.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+  await member.getByRole('dialog', { name: 'Delete the file wrong.txt?' }).getByRole('button', { name: 'Delete' }).click();
   await expect(toast(member, 'Removed "wrong.txt"')).toBeVisible();
 
   await staff.goto('/app/agendas/queue');
@@ -105,20 +106,20 @@ test('staff issue a certificate of occupancy before the inspections passed only 
   await staff.getByLabel('Search Permits').fill(permit.permit_number);
   await staff.getByRole('button', { name: 'Search All Permits' }).click();
   await staff.getByRole('button', { name: permit.permit_number, exact: true }).click();
-  const issue = async (reason) => {
-    await staff.getByRole('button', { name: 'More permit actions' }).click();
-    await staff.getByRole('menuitem', { name: 'Certificate of Completion PDF' }).click();
-    const dialog = staff.getByRole('dialog', { name: 'Issue the certificate anyway?' });
-    await dialog.getByLabel('Reason for issuing it').fill(reason);
-    await dialog.getByRole('button', { name: 'Issue Certificate' }).click();
-  };
-  await issue('  ');
-  await expect(toast(staff, 'Enter a reason to issue the certificate.')).toBeVisible();
+  await staff.getByRole('button', { name: 'More permit actions' }).click();
+  await staff.getByRole('menuitem', { name: 'Certificate of Completion PDF' }).click();
+  const dialog = staff.getByRole('dialog', { name: `Issue the certificate for permit ${permit.permit_number} anyway?` });
+  const reason = dialog.getByLabel('Reason for issuing it');
+  const issue = dialog.getByRole('button', { name: 'Issue Certificate' });
+  await reason.fill('Fine');
+  await issue.click();
+  expect(await reason.evaluate((box) => box.validationMessage)).toBe('Write at least 8 characters.');
   const certificate = `/api/permits/${permit.id}/certificate-of-occupancy`;
   expect((await staff.request.get(certificate)).status()).not.toBe(200);
 
   const opened = staff.waitForEvent('popup');
-  await issue('The county inspected it.');
+  await reason.fill('The county inspected it.');
+  await issue.click();
   await opened;
   const file = await staff.request.get(certificate);
   expect((await file.body()).subarray(0, 5).toString()).toBe('%PDF-');

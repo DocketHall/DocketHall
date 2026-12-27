@@ -16,9 +16,10 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
+import { apiCalls, serveApi } from '../../../test/api.js';
+import { ToastProvider } from '../../../core/toast.jsx';
 import PermitDetailWorkspace from '../PermitDetailWorkspace.jsx';
 
 const mockApi = vi.fn();
@@ -40,7 +41,7 @@ beforeEach(() => {
 });
 
 function show(p, { onUpdated = vi.fn(), isManager = true } = {}) {
-  return render(<PermitDetailWorkspace permit={p} isManager={isManager} onUpdated={onUpdated} onBack={vi.fn()} />);
+  return render(<ToastProvider><PermitDetailWorkspace permit={p} isManager={isManager} onUpdated={onUpdated} onBack={vi.fn()} /></ToastProvider>);
 }
 
 function menu() {
@@ -50,40 +51,29 @@ function menu() {
 const offered = (name) => screen.queryByRole('menuitem', { name });
 
 describe.each([
-  ['revoke', permit, 'Revoke Permit', 'Revoke permit PRM-2026-0042?', 'Reason for Revocation (required)', 'Enter a reason for revoking the permit.', revoked],
-  ['reinstate', revoked, 'Reinstate Permit', 'Reinstate permit PRM-2026-0042?', 'Reason for Reinstatement (required)', 'Enter a reason for reinstating the permit.', permit],
-])('to %s a permit', (action, start, button, title, label, missing, result) => {
-  it('asks for a reason, then sends it', async () => {
-    serveApi(mockApi, { [`POST /api/permits/42/${action}`]: result });
+  ['revoke', permit, 'Revoke Permit', 'Revoked PRM-2026-0042', revoked],
+  ['reinstate', revoked, 'Reinstate Permit', 'Reinstated PRM-2026-0042', permit],
+])('to %s a permit', (action, start, button, done, result) => {
+  it('leaves the question and the reason to the server, and says who was emailed', async () => {
+    const answer = { ...result, told: 'jane@example.com was emailed.' };
+    serveApi(mockApi, { [`POST /api/permits/42/${action}`]: answer });
     const onUpdated = vi.fn();
     show(start, { onUpdated });
     menu();
     fireEvent.click(offered(button));
-    const dialog = screen.getByRole('dialog', { name: title });
-    const reason = within(dialog).getByLabelText(label);
-    expect(reason).toHaveAccessibleDescription(/\S/);
-    expect(reason).toHaveAttribute('aria-required', 'true');
-
-    fireEvent.change(reason, { target: { value: '   ' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: button }));
-    expect(within(dialog).getByRole('alert')).toHaveTextContent(missing);
-    expect(apiCalls(mockApi, 'POST', `/api/permits/42/${action}`)).toHaveLength(0);
-
-    fireEvent.change(reason, { target: { value: ' Wrong lot. ' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: button }));
-    await waitFor(() => expect(onUpdated).toHaveBeenCalledWith(result));
-    expect(sentBodies(mockApi, 'POST', `/api/permits/42/${action}`)).toEqual([{ reason: 'Wrong lot.' }]);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(onUpdated).toHaveBeenCalledWith(answer));
+    expect(apiCalls(mockApi, 'POST', `/api/permits/42/${action}`)).toHaveLength(1);
+    expect(document.body).toHaveTextContent(`${done}. jane@example.com was emailed.`);
   });
 
-  it('changes nothing when cancelled', async () => {
-    show(start);
+  it('changes nothing on the screen when the server refuses', async () => {
+    serveApi(mockApi, { [`POST /api/permits/42/${action}`]: () => { throw new Error('Cancelled'); } });
+    const onUpdated = vi.fn();
+    show(start, { onUpdated });
     menu();
     fireEvent.click(offered(button));
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(apiCalls(mockApi, 'POST', `/api/permits/42/${action}`)).toHaveLength(0);
-    await Promise.resolve();
+    await waitFor(() => expect(document.body).toHaveTextContent('Cancelled'));
+    expect(onUpdated).not.toHaveBeenCalled();
   });
 });
 

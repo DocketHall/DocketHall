@@ -27,7 +27,7 @@ An administrator. On managed hosting, the provider looks after some of this.
 4. On the **Scheduled Offsite (S3)** tab, check **Enable Scheduled Offsite Backups**, choose how often and where, and select **Save Offsite Policy**. Choose storage that is not on the same server.
    Check **Encrypt Offsite Backups** and enter an **Archive Password**, then the same password under **Confirm Archive Password**. Without it, anyone who can read the storage can read the backups.
 5. Select **Run Offsite Backup Now** and check that it appears under **Recent Offsite Snapshots**.
-6. Test a restore. On the test installation, open the same screen, choose your archive under **Restore from Archive (.zip)**, select **Restore Archive**, and confirm **Replace everything**.
+6. Test a restore. On the test installation, open the same screen, choose your archive under **Restore from Archive (.zip)**, select **Restore Archive**, and confirm **Replace Everything**.
 7. Sign in to the test installation and open a few records and files.
 
 ## What happens next
@@ -44,6 +44,8 @@ Anything the restore could not keep is listed on the screen under **Set these up
 
 If the archive was made without some stored files, the screen says so after the restore and lists them. Keep the old system and its backups until you have those files.
 
+A backup made by an older version may hold two names or numbers that differ only in capitals, such as parcels R-12 and r-12. A restore changes them as the update did: parcels with one ID are joined, and any other later name gets a number after it, such as "Town Hall (2)". The Audit Log lists each change.
+
 Encrypted snapshots end in `.zip.enc`. Keep the archive password in a password manager, not only on this server: without it nobody can open them. To restore one, choose the file and enter the password under **Archive Password (if encrypted)**. After you change the password, older snapshots still need the old one. **Download Full Archive (.zip)** is never encrypted.
 
 Offsite snapshots do not include user accounts or the addresses people saved under **My Account**. Restoring one keeps the accounts that are on that installation. Keep full archives as well.
@@ -54,7 +56,9 @@ Restore uploads are limited to 512 MiB. For a larger city, use the server backup
 
 A restore cannot be undone. Download a full archive first.
 
-The **Record Retention** tab can delete old closed records for good. Check your city's retention schedule before you check **Enable Automated Retention Policy Enforcement** or select **Run Retention Cleanup Now**.
+On the **Storage & Files** tab, **Purge Orphaned** first shows how many files it deletes and their size. Deleting a file that something still uses needs a written reason, which is kept in the audit log.
+
+The **Record Retention** tab can delete old closed records for good. Check your city's retention schedule before you check **Enable Automated Retention Policy Enforcement** or select **Run Retention Cleanup Now**. Both first show how many records are old enough to be deleted now, and delete nothing until you confirm.
 
 ## If something goes wrong
 

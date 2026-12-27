@@ -26,7 +26,11 @@ import urllib.parse
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from ..stand_ins import STRIPE
+from ..bounded_types import RequiredText
+from ..money import format_cents
 from .. import stripe_api
+from ..ask_first import ask_first
 from ..audit import record_audit
 from ..db import pool
 from ..rows import Conn
@@ -92,7 +96,7 @@ def _refund_settles_held_payment(conn: Conn, session_id: str, refund: dict) -> b
     ).fetchone()
     if not held or held["resolution"] == "apply_to_bill":
         return False
-    note = f"; ${int(refund['amount']) / 100:,.2f} refunded in Stripe ({refund['id']})"
+    note = f"; {format_cents(int(refund['amount']))} refunded in Stripe ({refund['id']})"
     conn.execute(
         "UPDATE unapplied_payments SET reason = reason || %s WHERE id = %s AND status = 'open' AND position(%s IN reason) = 0",
         (note, held["id"], note),
@@ -123,8 +127,8 @@ def _flag(conn: Conn, kind: str, session: dict, stripe_id: str, amount_cents: in
     if added:
         what = {"dispute": "disputed with the card company", "refund": "refunded in Stripe", "refund_failed": "refund failed"}[kind]
         record_audit(
-            "stripe", f"payment.{kind}_reported", item_type, str(item_id),
-            f"${amount_cents / 100:,.2f} {what} ({stripe_id})", conn=conn,
+            STRIPE, f"payment.{kind}_reported", item_type, str(item_id),
+            f"{format_cents(amount_cents)} {what} ({stripe_id})", conn=conn,
         )
 
 
@@ -189,7 +193,7 @@ def list_payment_reversals(user: dict = Depends(require_billing_staff)):
             "item_id": r["item_id"],
             "bill_type": r["bill_type"],
             "reference_number": r["reference_number"],
-            "amount": f"${r['amount_cents'] / 100:,.2f}",
+            "amount": format_cents(r['amount_cents']),
             "currency": r["currency"],
             "reason": r["reason"],
             "created_at": r["created_at"].isoformat(),
@@ -200,23 +204,28 @@ def list_payment_reversals(user: dict = Depends(require_billing_staff)):
 
 
 class ResolveReversalIn(BaseModel):
-    note: str = Field(..., max_length=500)
+    note: RequiredText = Field(..., max_length=500)
 
 
 @router.post("/reversals/{reversal_id}/resolve", response_model=OkOut, response_model_exclude_unset=True)
 def resolve_payment_reversal(reversal_id: int, body: ResolveReversalIn, user: dict = Depends(require_billing_staff)):
     """Take a reversal off the list, with a note of what was done. The bill or permit itself is not changed."""
-    note = body.note.strip()
-    if not note:
-        raise HTTPException(status_code=400, detail="Enter a note explaining what was done")
+    note = body.note
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
-            "SELECT status, item_type, bill_type, stripe_id FROM payment_reversals WHERE id = %s FOR UPDATE", (reversal_id,)
+            "SELECT status, item_type, bill_type, stripe_id, amount_cents FROM payment_reversals WHERE id = %s FOR UPDATE", (reversal_id,)
         ).fetchone()
         if not row or not can_see_payment(user, row["item_type"], row["bill_type"]):
             raise HTTPException(status_code=404, detail="Payment not found")
         if row["status"] != "open":
             raise HTTPException(status_code=409, detail="This payment has already been handled")
+        ask_first(
+            "settle_reversal",
+            f"Take the reversed payment of {format_cents(row['amount_cents'])} ({row['stripe_id']}) off this list?",
+            because=["The bill or permit is not changed.", "This cannot be undone."],
+            button="Take it off the list",
+            danger=True,
+        )
         conn.execute(
             "UPDATE payment_reversals SET status = 'resolved', resolution_note = %s, resolved_by = %s, resolved_at = now() "
             "WHERE id = %s",

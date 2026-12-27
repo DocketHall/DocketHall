@@ -28,12 +28,11 @@ vi.mock('../../../core/ActionItemsPage.jsx', () => ({ default: () => <div>Start 
 import CoreShell from '../../../core/CoreShell.jsx';
 
 it.each([
-  ['admin', true, 'staff'], ['non_admin_staff', true, 'staff'], ['non_admin_staff', false, 'public'],
-  ['council_member', false, 'public'], ['applicant', false, 'public'], ['read_only', false, 'no'],
-])('%s, with staff work %s, gets the %s assistant', async (role, does_staff_work, offered) => {
+  ['staff work', { does_staff_work: true }, 'staff'], ['the tools for residents', { browses_as_resident: true }, 'public'], ['neither', {}, 'no'],
+])('an account with %s gets its assistant', async (_, facts, offered) => {
   window.history.replaceState(null, '', '/app');
   mockApi.mockImplementation(async (url) => ({
-    '/api/me': { id: 1, username: 'pat', role, permissions: [], does_staff_work },
+    '/api/me': { id: 1, username: 'pat', permissions: [], ...facts },
     '/api/modules': { modules: [{ id: 'ai_assistant', name: 'Assistant', nav_groups: [] }], permissions_catalog: [] },
     '/api/branding': { city_title: 'Oakridge', has_city_logo: false },
     '/api/backup/status': { overdue: false },

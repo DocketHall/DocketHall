@@ -30,7 +30,7 @@ The application has been submitted. To enter one for someone at the counter, sel
 7. When money is due, record it first under **Fees & Escrow**. The permit shows as paid once the recorded payments cover the fee. See [Record permit payments, fees and escrow](permit-payments-and-fees.md).
 8. Select **Issue Permit**.
 9. To deny instead, set **Status** to **Denied** on **Overview & Review**, explain why in **Review Notes (visible to applicant)**, which a denial requires, and select **Save Review**.
-10. When an applicant asks to withdraw, set **Status** to **Withdrawn** and select **Save Review**. Its scheduled inspections are cancelled. Money already recorded stays on the permit, and the city no longer asks for the rest. A **Denied** application cannot be withdrawn.
+10. When an applicant asks to withdraw, set **Status** to **Withdrawn** and select **Save Review**. You are asked first, as for **Denied**: the applicant is emailed, and scheduled inspections are cancelled. Money already recorded stays on the permit, and the city no longer asks for the rest. A **Denied** application cannot be withdrawn.
 11. To close a finished permit, select **Mark Permit Closed**, shown when every inspection has passed. Otherwise set **Status** to **Closed** and select **Save Review**. If an inspection did not pass, is still to be made or was cancelled and not done again, or no final inspection is recorded, you are told and must confirm it. If the permit never had an inspection, you are told so, and can still close it.
 
 ### Print hearing letters for neighbors
@@ -45,7 +45,7 @@ The application has been submitted. To enter one for someone at the counter, sel
 Only an **Approved** or **Issued** permit can be revoked.
 
 1. Open the permit. Under **More permit actions**, select **Revoke Permit**.
-2. Fill in **Reason for Revocation**. The applicant reads it, so write it for them. It is never shown to the public, who see only that the permit is revoked.
+2. Read what will happen and fill in **Reason**. The applicant reads it, so write it for them. It is never shown to the public, who see only that the permit is revoked.
 3. Select **Revoke Permit**.
 
 The applicant is emailed the reason and sees it on the permit. It also goes in the permit's activity log and the audit log. Scheduled inspections are cancelled and no new one can be scheduled. An open bill to renew the license is waived, and so is the bill for the license that a revoked renewal renewed. Only staff can renew that license afterward. Money already received stays recorded, and refunds can still be recorded. A balance left on the permit is not paid online.
@@ -57,7 +57,7 @@ A permit that came with a purchase, such as a reserved spot, has no **Revoke Per
 ### Reinstate a permit that was revoked in error
 
 1. Open the permit. Under **More permit actions**, select **Reinstate Permit**.
-2. Fill in **Reason for Reinstatement**. Only staff read it.
+2. Fill in **Reason**. Only staff read it.
 3. Select **Reinstate Permit**.
 
 The permit goes back to **Approved** or **Issued**, as it was, and the bills that the revocation waived are opened again. A reopened bill keeps its due date. Cancelled inspections stay cancelled, so schedule them again. A renewal that the revocation denied stays **Denied**: the license is due for renewal again, and can be renewed anew. The applicant is emailed that the revocation is withdrawn. A permit that followed a cancelled purchase, or was imported as revoked, has no **Reinstate Permit**.
@@ -71,7 +71,7 @@ The permit goes back to **Approved** or **Issued**, as it was, and the bills tha
 - Approving a step starts the next one and emails its assignee.
 - Issuing sets the expiration date, if the category has an automatic one, and asks for an as-built drawing if the category requires it.
 - Under **More permit actions** you can open the receipt and, once issued or closed, the certificate: **Certificate of Occupancy PDF** for items marked **Gives occupancy certificate** in the catalog, and **Certificate of Completion PDF** for the others. **Permit PDF** is beside it.
-- If documents are missing or money is unpaid, you are told before the certificate opens.
+- If documents are missing or money is unpaid, the notice above the tabs says so.
 - If an inspection failed, is missing, or was cancelled and not done again, you must give a reason before the certificate is issued. After a permit is reinstated, that includes the inspections its revocation cancelled. The certificate then lists the results and does not say that the work passed. Your name and reason go in the audit log. The applicant can then download the same certificate. If an inspection fails after that, the certificate is no longer offered until you give a reason again. Before that, the applicant is offered it only if every inspection has passed. If the city turns off **Permit Inspections**, there are no certificates of occupancy.
 - What an applicant writes when asking for an inspection starts with **From the applicant:** and is not printed on the certificate.
 - Certificates of occupancy and hearing letters end with how to get another format. The words come from the accessibility contact in [**PDF Accessibility**](/app/pdf-accessibility). Until that has a phone number or email, they give City Hall's phone number, and are left out if there is none.
@@ -84,14 +84,12 @@ Set **Status** back and select **Save Review**. To undo a revocation, reinstate 
 
 ## If something goes wrong
 
-- **Issuance Readiness Check** lists what is in the way: a missing required document, a prerequisite permit, contractor compliance, an unpaid fee, escrow or unfinished steps. Fix it, or check **Override readiness & compliance checks and issue anyway** if you have authority to. When a missing document, a prerequisite permit, contractor compliance or escrow holds the permit, you must also fill in **Reason for Override**. Staff can read it in the permit's activity log and the audit log. If money was unpaid when you issued it, the amount is logged with your reason. Applicants cannot.
-- **Approval Readiness Check** lists the required documents still missing. Add them under **Documents**, or check **Override readiness checks and approve anyway** and fill in **Reason for Override**. Issuing the permit later asks again.
-- "Balance due of $… remains unpaid": record the payment, or check **Override unpaid balance and close permit anyway**.
-- **Unfinished Inspections** lists what is open when you close a permit: finish the inspections, or check **Override inspections and close permit anyway**. The override goes in the audit log.
+- "Approve permit … anyway?", "Issue permit … anyway?" or "Close permit … anyway?": the question lists everything in the way. A missing required document or an unfinished review step holds an approval. A prerequisite permit, escrow and contractor compliance also hold the issue. An unpaid balance and unfinished inspections hold the closing. Settle them, or give a reason and go on. Staff can read the reason in the permit's activity log and the audit log; applicants cannot. Issuing the permit later asks again.
+- The default step, **Staff Review & Approval**, holds nothing until it is assigned to somebody. Other steps do until they are finished.
 - "Waiting on approved As-Built drawing.": it must be approved before closing.
 - "This permit is revoked. Its status changes only when it is reinstated, with a reason.": see above.
 - "Another renewal (…) of the same permit stands": a newer renewal was started after the revocation, so the old one cannot be reinstated.
-- A colleague cannot open the permit: the **Missing Permit Permission** warning means an administrator must give them access.
+- A colleague is not in the list: only staff who can manage permits can review, watch or be assigned one. An administrator gives them the permission **Review Permits & Manage Permit Catalog** under [**Users**](/app/users).
 
 ## Related
 

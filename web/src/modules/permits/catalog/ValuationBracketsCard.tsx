@@ -15,8 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import DataTable from '../../../core/DataTable.jsx';
+import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { STANDARD_TIERED_BRACKETS } from './constants.js';
 import BracketRow from './BracketRow.jsx';
@@ -31,7 +31,7 @@ function withNewBracket(brackets: ValuationBracket[]) {
 }
 
 export default function ValuationBracketsCard({ vm }: { vm: CatalogAdmin }) {
-  const { handleSaveBrackets, settingsError, settings, setSettings } = vm;
+  const { savingBrackets, handleSaveBrackets, settingsError, settings, setSettings } = vm;
   return (
     <div className="card">
       <form onSubmit={handleSaveBrackets}>
@@ -45,9 +45,7 @@ export default function ValuationBracketsCard({ vm }: { vm: CatalogAdmin }) {
             <button
               type="button"
               className="btn sm"
-              onClick={async () => {
-                const count = (settings.valuation_brackets || []).length;
-                if (count && !(await confirmAction({ message: `Replace the ${count} bracket(s) below with the standard preset?`, confirmLabel: 'Replace Brackets', danger: true }))) return;
+              onClick={() => {
                 setSettings(s => ({ ...s, valuation_brackets: STANDARD_TIERED_BRACKETS.map(b => ({ ...b })) }));
               }}
             >
@@ -86,7 +84,7 @@ export default function ValuationBracketsCard({ vm }: { vm: CatalogAdmin }) {
             </tbody>
           </DataTable>
         </div>
-        <button type="submit" className="btn primary">Save Valuation Brackets</button>
+        <BusyButton type="submit" className="btn primary" busy={savingBrackets}>{savingBrackets ? 'Saving…' : 'Save Valuation Brackets'}</BusyButton>
       </form>
     </div>
   );

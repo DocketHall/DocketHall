@@ -15,20 +15,33 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import RequiredMark from '../../../core/RequiredMark.jsx';
+import RowTextBox from '../../../core/RowTextBox.jsx';
+import StatusBadge from '../../../core/StatusBadge.jsx';
+import { useSubmit } from '../../../core/useSubmit.js';
+import BusyButton from '../../../core/BusyButton.jsx';
 import React from 'react';
 import { api, formatSize } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import type { ChecklistEntry, Inspection, InspectionChanges, PermitDetail, PermitDocument } from '../detailTypes.js';
+import { FileButton } from '../../../core/FileInput.jsx';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 /** The row under an inspection with its field checklist and attached photos. */
 export default function InspectionChecklist({
   permit, ins, cl, docs, isManager, patchInspection, newCheckItem, setNewCheckItem, busy, setBusy, onUpdated,
 }: {
   permit: PermitDetail; ins: Inspection; cl: ChecklistEntry[]; docs: PermitDocument[]; isManager?: boolean;
-  patchInspection: (ins: Inspection, body: InspectionChanges) => Promise<void>;
+  patchInspection: (ins: Inspection, body: InspectionChanges, opened?: Partial<Inspection>) => Promise<void>;
   newCheckItem: string; setNewCheckItem: (item: string) => void; busy: boolean; setBusy: (busy: boolean) => void; onUpdated: (permit: PermitDetail) => void;
 }) {
   const showToast = useToast();
+  const [adding, addItem] = useSubmit(async () => {
+    await patchInspection(ins, {
+      checklist: [...cl, { item: newCheckItem.trim(), status: 'pending', note: '' }],
+    }, { checklist: cl });
+    setNewCheckItem('');
+  });
 
   return (
     <tr>
@@ -51,31 +64,23 @@ export default function InspectionChecklist({
                       value={ci.status || 'pending'}
                       onChange={(e) => patchInspection(ins, {
                         checklist: cl.map((x, j) => (j === idx ? { ...x, status: e.target.value } : x)),
-                      })}
+                      }, { checklist: cl })}
                     >
-                      <option value="pending">Pending</option>
-                      <option value="pass">Pass</option>
-                      <option value="fail">Fail</option>
-                      <option value="na">N/A</option>
+                      <WordOptions kind="checklist_result" />
                     </select>
                     <label className="labelled-field">
                       <span>Field note</span>
-                      <input aria-label={`Field note for ${ci.item} (optional)`}
+                      <RowTextBox aria-label={`Field note for ${ci.item} (optional)`}
                         placeholder="Field note (optional)"
-                        defaultValue={ci.note || ''}
-                        onBlur={async (e) => {
-                          if ((e.target.value || '') === (ci.note || '')) return;
-                          await patchInspection(ins, {
-                            checklist: cl.map((x, j) => (j === idx ? { ...x, note: e.target.value } : x)),
-                          });
-                        }}
+                        saved={ci.note}
+                        onSave={(note, was) => patchInspection(ins, { checklist: cl.map((x, k) => (k === idx ? { ...x, note } : x)) }, {
+                          checklist: cl.map((x, k) => (k === idx && was !== (x.note || '') ? { ...x, note: was } : x)),
+                        })}
                       />
                     </label>
                   </>
                 ) : (
-                  <span className={`badge ${ci.status === 'pass' ? 'active' : (ci.status === 'fail' ? 'disabled' : 'draft')}`}>
-                    {ci.status || 'pending'}
-                  </span>
+                  <StatusBadge kind="checklist_result" status={ci.status || 'pending'} />
                 )}
               </div>
             ))}
@@ -84,59 +89,51 @@ export default function InspectionChecklist({
         {isManager && (
           <form
             className="row"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (!newCheckItem.trim()) return;
-              await patchInspection(ins, {
-                checklist: [...cl, { item: newCheckItem.trim(), status: 'pending', note: '' }],
-              });
-              setNewCheckItem('');
-            }}
+            onSubmit={addItem}
           >
             <label className="labelled-field">
-              <span>Add custom checklist item</span>
-              <input aria-label="Add custom checklist item"
+              <span>Add custom checklist item<RequiredMark /></span>
+              <input
                 placeholder="Add custom checklist item…"
+                required
+                pattern=".*\S.*"
                 value={newCheckItem}
                 onChange={(e) => setNewCheckItem(e.target.value)}
               />
             </label>
-            <button type="submit" className="btn sm" aria-label={`Add Item to ${ins.inspection_type || 'inspection'} checklist`}>+ Add Item</button>
+            <BusyButton type="submit" className="btn sm" busy={adding} aria-label={`Add Item to ${ins.inspection_type || 'inspection'} checklist`}>+ Add Item</BusyButton>
           </form>
         )}
         <div className="divided stack-md">
           <div className="between">
             <strong>Field Photos &amp; Inspection Attachments</strong>
-            <label className="btn sm">
+            <FileButton
+              kind="permit_document"
+              busy={busy}
+              onChange={async (e) => {
+                const input = e.target;
+                const f = input.files?.[0];
+                if (!f) return;
+                const fd = new FormData();
+                fd.append('file', f);
+                fd.append('doc_category', 'Inspection Photo');
+                fd.append('title', `${ins.inspection_type}: ${f.name}`);
+                fd.append('inspection_id', String(ins.id));
+                setBusy(true);
+                try {
+                  const updated = await api<PermitDetail>(`/api/permits/${permit.id}/documents`, { method: 'POST', body: fd });
+                  onUpdated(updated);
+                  showToast('Field photo attached to inspection', 'ok');
+                } catch (err) {
+                  showToast((err as Error).message, 'error');
+                } finally {
+                  setBusy(false);
+                  input.value = '';
+                }
+              }}
+            >
               + Upload Field Photo / File
-              <input
-                type="file"
-                className="sr-only"
-                aria-disabled={busy || undefined}
-                onChange={async (e) => {
-                  if (busy) return;
-                  const input = e.target;
-                  const f = input.files?.[0];
-                  if (!f) return;
-                  const fd = new FormData();
-                  fd.append('file', f);
-                  fd.append('doc_category', 'Inspection Photo');
-                  fd.append('title', `${ins.inspection_type}: ${f.name}`);
-                  fd.append('inspection_id', String(ins.id));
-                  setBusy(true);
-                  try {
-                    const updated = await api<PermitDetail>(`/api/permits/${permit.id}/documents`, { method: 'POST', body: fd });
-                    onUpdated(updated);
-                    showToast('Field photo attached to inspection', 'ok');
-                  } catch (err) {
-                    showToast((err as Error).message, 'error');
-                  } finally {
-                    setBusy(false);
-                    input.value = '';
-                  }
-                }}
-              />
-            </label>
+            </FileButton>
           </div>
           {docs.filter((d) => d.inspection_id === ins.id).length === 0 ? (
             <span className="muted fine-print">No photos/files attached to this inspection yet.</span>

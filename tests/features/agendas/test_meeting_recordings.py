@@ -27,7 +27,7 @@ TRANSCRIPT = "Add a transcript of the audio recording"
 def refused(client, agenda_id, reason, **fields):
     before = get_agenda(client, agenda_id)
     res = client.patch(f"/api/agendas/{agenda_id}", json=fields)
-    assert res.status_code == 400 and reason in res.json()["detail"], res.text
+    assert res.status_code == 400 and reason in res.text
     assert get_agenda(client, agenda_id) == before
 
 
@@ -44,6 +44,13 @@ def test_a_recording_is_checked_before_the_agenda_is_published(admin_client, ste
         refused(admin_client, agenda, reason, media_captions_confirmed=True, **step)
     saved = patch_agenda(admin_client, agenda, media_captions_confirmed=True, **text, **step)
     assert saved["media_transcript"] == text.get("media_transcript", "").strip()
+
+
+def test_a_recording_is_video_or_audio(admin_client):
+    agenda = make_agenda(admin_client)["id"]
+    res = admin_client.patch(f"/api/agendas/{agenda}", json={"media_url": VIDEO, "media_type": "podcast"})
+    assert (res.status_code, res.json()["detail"][0]["loc"][-1]) == (422, "media_type")
+    assert get_agenda(admin_client, agenda)["media_url"] == ""
 
 
 @pytest.mark.parametrize("public", ["finalized", "scheduled"])
@@ -94,5 +101,5 @@ def test_a_new_recording_does_not_keep_the_captions_of_the_old_one(admin_client)
 
 def test_recordings_need_a_web_address(admin_client):
     agenda = make_agenda(admin_client)["id"]
-    refused(admin_client, agenda, "Media URL must be a valid http:// or https:// URL", media_url="javascript:alert(1)")
-    refused(admin_client, agenda, "Media URL contains invalid characters", media_url="https://example.org/\\x")
+    refused(admin_client, agenda, "Enter a web address", media_url="javascript:alert(1)")
+    refused(admin_client, agenda, "Enter a web address", media_url="https://example.org/\\x")

@@ -18,6 +18,7 @@
 /* Custom form questions that need several controls: yes/no with a reason, radio choices and the surface table. */
 
 import React from 'react';
+import RequiredMark from './RequiredMark.jsx';
 import type { ReactNode } from 'react';
 import type { CustomQuestion } from './componentTypes.js';
 
@@ -46,7 +47,7 @@ function Question({ field, helpId, children }: { field: CustomQuestion; helpId?:
     <fieldset className="custom-question" aria-describedby={helpId}>
       <legend>
         {field.label}
-        {field.required && <span className="required-mark"> (required)</span>}
+        {field.required && <RequiredMark spoken />}
       </legend>
       {field.help_text && <p id={helpId} className="field-hint">{field.help_text}</p>}
       {children}

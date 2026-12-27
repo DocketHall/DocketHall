@@ -16,21 +16,20 @@
 """Action items about permits for the notification bell."""
 from __future__ import annotations
 
+from ...search_words import containing
 from ...money import money_text
 from ...dates import in_words
-from ...notification_items import permit_label, snippet
-from ...rows import Cursor
+from ...notification_items import ActionItem, Bell, permit_label, snippet
+from .visit_rules import visit_state
 from .schema import FINISHED_PERMIT_STATUSES
+from .links import own_permit_link, staff_contractor_link, staff_permit_link
+from ...words import in_sentence
 
 
-def _escape_like(value: str) -> str:
-    return value.replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_")
-
-
-def resident_permit_items(cur: Cursor, uid: int, username: str, has_messages: bool) -> list[dict]:
+def resident_permit_items(bell: Bell, has_messages: bool) -> list[ActionItem]:
     """The signed-in person's own permits that need them, and new messages on them."""
-    items: list[dict] = []
-    cur.execute(
+    items: list[ActionItem] = []
+    rows = bell.rows_waiting(
         """
         SELECT id, permit_number, property_address, permit_type_name,
                status, payment_status, fee_amount, updated_at
@@ -42,11 +41,10 @@ def resident_permit_items(cur: Cursor, uid: int, username: str, has_messages: bo
             OR (status IN ('approved', 'issued') AND updated_at > now() - interval '14 days')
           )
         ORDER BY updated_at DESC
-        LIMIT 25
         """,
-        (uid,),
+        (bell.uid,),
     )
-    for row in cur.fetchall():
+    for row in rows:
         pid = row["id"]
         pnum = row["permit_number"]
         addr = row["property_address"]
@@ -66,7 +64,7 @@ def resident_permit_items(cur: Cursor, uid: int, username: str, has_messages: bo
                 "severity": "urgent",
                 "title": label,
                 "detail": f"Approved — fee payment{fee_txt} required to issue permit.",
-                "route": f"#my-permits/{pid}",
+                "route": own_permit_link(pid),
                 "created_at": ts,
             })
         elif status == "needs_info":
@@ -77,7 +75,7 @@ def resident_permit_items(cur: Cursor, uid: int, username: str, has_messages: bo
                 "severity": "urgent",
                 "title": label,
                 "detail": "Staff requested additional information or revisions.",
-                "route": f"#my-permits/{pid}",
+                "route": own_permit_link(pid),
                 "created_at": ts,
             })
         elif status in ("approved", "issued"):
@@ -85,15 +83,15 @@ def resident_permit_items(cur: Cursor, uid: int, username: str, has_messages: bo
                 "key": f"permit-status-{pid}-{status}",
                 "category": "permits",
                 "badge": "Issued" if status == "issued" else "Approved",
-                "severity": "action",
+                "severity": "standard",
                 "title": label,
-                "detail": f"Your permit has been {status}.",
-                "route": f"#my-permits/{pid}",
+                "detail": f"Your permit has been {in_sentence('permit_status', status)}.",
+                "route": own_permit_link(pid),
                 "created_at": ts,
             })
 
     if has_messages:
-        cur.execute(
+        rows = bell.rows_waiting(
             """
             SELECT * FROM (
             SELECT DISTINCT ON (pm.permit_id)
@@ -108,11 +106,10 @@ def resident_permit_items(cur: Cursor, uid: int, username: str, has_messages: bo
             ORDER BY pm.permit_id, pm.id DESC
             ) latest
             ORDER BY latest.id DESC
-            LIMIT 20
             """,
-            (uid, username),
+            (bell.uid, bell.username),
         )
-        for row in cur.fetchall():
+        for row in rows:
             mid = row["id"]
             pid = row["permit_id"]
             pnum = row["permit_number"]
@@ -125,21 +122,21 @@ def resident_permit_items(cur: Cursor, uid: int, username: str, has_messages: bo
                 "key": f"permit-res-msg-{mid}",
                 "category": "permits",
                 "badge": "New Message",
-                "severity": "action",
+                "severity": "standard",
                 "title": permit_label(pnum, addr, ptype),
                 "detail": f"From @{sender}: {snippet(body)}",
-                "route": f"#my-permits/{pid}",
+                "route": own_permit_link(pid),
                 "created_at": created_at.isoformat() if created_at else "",
             })
     return items
 
 
-def routed_step_items(cur: Cursor, username: str, user_title: str) -> list[dict]:
+def routed_step_items(bell: Bell) -> list[ActionItem]:
     """Review steps assigned to this person, or unassigned in their department."""
-    items: list[dict] = []
-    clean_title = user_title.strip()
-    title_pattern = f"%{_escape_like(clean_title)}%" if clean_title else ""
-    cur.execute(
+    items: list[ActionItem] = []
+    clean_title = bell.user_title.strip()
+    title_pattern = containing(clean_title) if clean_title else ""
+    rows = bell.rows_waiting(
         """
         SELECT ws.id, ws.permit_id, p.permit_number, p.property_address,
                p.permit_type_name, ws.step_name, ws.department, ws.status, ws.created_at
@@ -152,15 +149,14 @@ def routed_step_items(cur: Cursor, username: str, user_title: str) -> list[dict]
             OR (
               %s <> ''
               AND ws.assigned_to = ''
-              AND (ws.department ILIKE %s ESCAPE '\\' OR ws.step_name ILIKE %s ESCAPE '\\')
+              AND (ws.department ILIKE %s OR ws.step_name ILIKE %s)
             )
           )
         ORDER BY ws.created_at DESC
-        LIMIT 25
         """,
-        (list(FINISHED_PERMIT_STATUSES), username, title_pattern, title_pattern, title_pattern),
+        (list(FINISHED_PERMIT_STATUSES), bell.username, title_pattern, title_pattern, title_pattern),
     )
-    for row in cur.fetchall():
+    for row in rows:
         sid = row["id"]
         pid = row["permit_id"]
         pnum = row["permit_number"]
@@ -175,29 +171,28 @@ def routed_step_items(cur: Cursor, username: str, user_title: str) -> list[dict]
             "key": f"permit-step-{sid}",
             "category": "permits",
             "badge": "Routed to You",
-            "severity": "urgent" if st == "pending" else "action",
+            "severity": "urgent" if st == "pending" else "standard",
             "title": permit_label(pnum, addr, ptype),
             "detail": f"{step_name}{dept_info} — awaiting your review.",
-            "route": f"#permits-review/{pid}",
+            "route": staff_permit_link(pid),
             "created_at": created_at.isoformat() if created_at else "",
         })
     return items
 
 
-def submitted_permit_items(cur: Cursor) -> list[dict]:
+def submitted_permit_items(bell: Bell) -> list[ActionItem]:
     """New applications waiting for intake."""
-    items: list[dict] = []
-    cur.execute(
+    items: list[ActionItem] = []
+    rows = bell.rows_waiting(
         """
         SELECT id, permit_number, property_address, permit_type_name,
                applicant_name, created_at
         FROM permits
         WHERE status = 'submitted'
         ORDER BY created_at DESC
-        LIMIT 20
         """
     )
-    for row in cur.fetchall():
+    for row in rows:
         pid = row["id"]
         pnum = row["permit_number"]
         addr = row["property_address"]
@@ -209,58 +204,86 @@ def submitted_permit_items(cur: Cursor) -> list[dict]:
             "key": f"permit-submitted-{pid}",
             "category": "permits",
             "badge": "New Permit",
-            "severity": "action",
+            "severity": "standard",
             "title": permit_label(pnum, addr, ptype),
             "detail": f"Submitted by {who} — ready for intake.",
-            "route": f"#permits-review/{pid}",
+            "route": staff_permit_link(pid),
             "created_at": created_at.isoformat() if created_at else "",
         })
     return items
 
 
-def unassigned_inspection_items(cur: Cursor) -> list[dict]:
+def unassigned_inspection_items(bell: Bell) -> list[ActionItem]:
     """Inspections that wait for staff to confirm them, or that nobody has been given."""
-    cur.execute(
+    rows = bell.rows_waiting(
         """
-        SELECT i.id, i.permit_id, i.inspection_type, i.scheduled_date, i.created_at, i.awaiting_confirmation,
+        SELECT i.id, i.permit_id, i.inspection_type, i.scheduled_date, i.created_at, i.awaiting_confirmation, i.result,
                p.permit_number, p.property_address, p.permit_type_name
         FROM permit_inspections i
         JOIN permits p ON p.id = i.permit_id
         WHERE i.result = 'scheduled' AND (i.awaiting_confirmation OR i.inspector = '')
         ORDER BY (i.scheduled_date = ''), i.scheduled_date, i.id
-        LIMIT 20
         """
     )
-    items: list[dict] = []
-    for row in cur.fetchall():
+    items: list[ActionItem] = []
+    for row in rows:
         when = f" for {in_words(row['scheduled_date'])}" if row["scheduled_date"] else ""
-        waiting = "not confirmed yet" if row["awaiting_confirmation"] else "no inspector yet"
+        requested = visit_state(row) == "requested"
+        waiting = "not confirmed yet" if requested else "no inspector yet"
         items.append({
             "key": f"permit-inspection-{row['id']}",
             "category": "permits",
-            "badge": "Inspection Request" if row["awaiting_confirmation"] else "Inspection",
-            "severity": "action",
+            "badge": "Inspection Request" if requested else "Inspection",
+            "severity": "standard",
             "title": permit_label(row["permit_number"], row["property_address"], row["permit_type_name"]),
             "detail": f"{row['inspection_type']}{when} — {waiting}.",
-            "route": f"#permits-review/{row['permit_id']}",
+            "route": staff_permit_link(row['permit_id']),
             "created_at": row["created_at"].isoformat() if row["created_at"] else "",
         })
     return items
 
 
-def as_built_items(cur: Cursor) -> list[dict]:
+def unassigned_review_items(bell: Bell) -> list[ActionItem]:
+    """Permits in review that nobody was asked to look at. They are in the queue, and nobody was told."""
+    rows = bell.rows_waiting(
+        """
+        SELECT p.id, p.permit_number, p.property_address, p.permit_type_name, p.updated_at
+        FROM permits p
+        WHERE p.status = 'under_review' AND p.assigned_to = ''
+          AND NOT EXISTS (
+            SELECT 1 FROM permit_workflow_steps w
+            WHERE w.permit_id = p.id AND w.status = 'in_progress' AND w.assigned_to <> ''
+          )
+        ORDER BY p.updated_at
+        """
+    )
+    return [
+        {
+            "key": f"permit-unassigned-{row['id']}",
+            "category": "permits",
+            "badge": "Nobody Assigned",
+            "severity": "standard",
+            "title": permit_label(row["permit_number"], row["property_address"], row["permit_type_name"]),
+            "detail": "In review, and nobody is assigned to it.",
+            "route": staff_permit_link(row["id"]),
+            "created_at": row["updated_at"].isoformat() if row["updated_at"] else "",
+        }
+        for row in rows
+    ]
+
+
+def as_built_items(bell: Bell) -> list[ActionItem]:
     """As-built drawings waiting for sign-off."""
-    items: list[dict] = []
-    cur.execute(
+    items: list[ActionItem] = []
+    rows = bell.rows_waiting(
         """
         SELECT id, permit_number, property_address, permit_type_name, updated_at
         FROM permits
         WHERE as_built_status = 'under_review'
         ORDER BY updated_at DESC
-        LIMIT 20
         """
     )
-    for row in cur.fetchall():
+    for row in rows:
         pid = row["id"]
         pnum = row["permit_number"]
         addr = row["property_address"]
@@ -273,16 +296,35 @@ def as_built_items(cur: Cursor) -> list[dict]:
             "severity": "urgent",
             "title": permit_label(pnum, addr, ptype),
             "detail": "As-Built drawing submitted — awaiting sign-off before closing.",
-            "route": f"#permits-review/{pid}",
+            "route": staff_permit_link(pid),
             "created_at": updated_at.isoformat() if updated_at else "",
         })
     return items
 
 
-def permit_feedback_items(cur: Cursor, username: str) -> list[dict]:
+def pending_contractor_items(bell: Bell) -> list[ActionItem]:
+    """Contractors who registered themselves and wait for staff to approve them."""
+    return [
+        {
+            "key": f"contractor-{r['id']}",
+            "category": "permits",
+            "badge": "New Contractor",
+            "severity": "standard",
+            "title": f"{r['business_name']} ({r['license_number']})",
+            "detail": "Registered online and waiting for approval.",
+            "route": staff_contractor_link(r["id"]),
+            "created_at": r["created_at"].isoformat(),
+        }
+        for r in bell.rows_waiting(
+            "SELECT id, business_name, license_number, created_at FROM contractor_licenses WHERE status = 'pending' ORDER BY id DESC"
+        )
+    ]
+
+
+def permit_feedback_items(bell: Bell) -> list[ActionItem]:
     """Recent messages from others on any permit."""
-    items: list[dict] = []
-    cur.execute(
+    items: list[ActionItem] = []
+    rows = bell.rows_waiting(
         """
         SELECT * FROM (
         SELECT DISTINCT ON (pm.permit_id)
@@ -296,11 +338,10 @@ def permit_feedback_items(cur: Cursor, username: str) -> list[dict]:
         ORDER BY pm.permit_id, pm.id DESC
         ) latest
         ORDER BY latest.id DESC
-        LIMIT 20
         """,
-        (username,),
+        (bell.username,),
     )
-    for row in cur.fetchall():
+    for row in rows:
         mid = row["id"]
         pid = row["permit_id"]
         pnum = row["permit_number"]
@@ -315,10 +356,10 @@ def permit_feedback_items(cur: Cursor, username: str) -> list[dict]:
             "key": f"permit-msg-{mid}",
             "category": "permits",
             "badge": "Feedback",
-            "severity": "action",
+            "severity": "standard",
             "title": permit_label(pnum, addr, ptype),
             "detail": f"From @{sender}{role_tag}: {snippet(body)}",
-            "route": f"#permits-review/{pid}",
+            "route": staff_permit_link(pid),
             "created_at": created_at.isoformat() if created_at else "",
         })
     return items

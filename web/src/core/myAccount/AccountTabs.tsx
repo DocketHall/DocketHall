@@ -16,8 +16,8 @@
  */
 
 import React from 'react';
+import TabList from '../TabList.jsx';
 import type { AccountData, AccountPart } from '../componentTypes.js';
-import { handleTabListKeyDown, tabAttrs } from '../a11y.js';
 
 interface AccountTabsProps {
   tab: string;
@@ -32,23 +32,19 @@ export default function AccountTabs({ tab, setTab, parts, data }: AccountTabsPro
   return (
     <div className="card box-pad-sm">
       <div className="cluster-between">
-        <div className="tabs flush-bottom" role="tablist" aria-label="Account settings sections" onKeyDown={handleTabListKeyDown}>
-          {[
+        <TabList
+          label="Account settings sections"
+          className="flush-bottom"
+          prefix="account"
+          tab={tab}
+          onTab={setTab}
+          tabs={[
             ['all', 'All Activity'],
-            ...parts.flatMap(({ tab: own }) => (own ? [[own.id, `${own.label} (${countOf(own.list)})`]] : [])),
+            ...parts.map(({ tab: own }) => own && ([own.id, `${own.label} (${countOf(own.list)})`] as const)),
             ['bills', `Bills & Citations (${countOf('bills')})`],
             ['forms', `Forms & Alerts (${countOf('form_submissions') + countOf('subscriptions')})`],
-          ].map(([id, label]) => (
-            <button role="tab" aria-selected={tab === id} {...tabAttrs('account', id, tab)} tabIndex={tab === id ? 0 : -1}
-              key={id}
-              type="button"
-              className={`btn sm${tab === id ? ' active' : ''}`}
-              onClick={() => setTab(id)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+          ]}
+        />
         <div className="cluster">
           {parts.map(({ moduleId, shortcut }) => shortcut && <a key={moduleId} className="btn sm" href={shortcut.href}>{shortcut.label}</a>)}
         </div>

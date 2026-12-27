@@ -18,6 +18,7 @@ from tests.platform.test_every_feature_switch import flip
 from tests.platform.test_hidden_sections import hide
 from tests.support.agendas import finalize, make_agenda
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 SPOTS = "/api/calendar/spots"
 
@@ -31,7 +32,7 @@ def titles(client, words):
 
 
 def page(admin, title, body="Text", summary=""):
-    ok(admin.post("/api/pages", json={"title": title, "body": body, "summary": summary}), 201)
+    ok(agree(admin, "POST", "/api/pages", json={"title": title, "body": body, "summary": summary}), 201)
 
 
 def meeting(admin, title, packet):
@@ -57,10 +58,10 @@ def test_pages_come_before_the_code_and_meetings(admin_client, anon_client):
     meeting(admin_client, "Zoning meeting", "")
     chapter = ok(admin_client.post("/api/codification/chapters", json={
         "code_prefix": "9", "title": "Land", "is_published": True}), 201)["id"]
-    ok(admin_client.post("/api/codification/sections", json={
+    ok(agree(admin_client, "POST", "/api/codification/sections", json={
         "chapter_id": chapter, "section_number": "9.1", "title": "Zoning districts", "body": "Text", "is_published": True}), 201)
     ok(admin_client.post("/api/calendar/events", json={"title": "Zoning open house", "event_date": "2031-01-02"}), 201)
-    ok(admin_client.post("/api/notices", json={"title": "Zoning notice", "category": "bid"}), 201)
+    ok(agree(admin_client, "POST", "/api/notices", json={"title": "Zoning notice", "category": "bid"}), 201)
     page(admin_client, "Zoning help")
     found = titles(anon_client, "zoning")
     assert found[:2] == ["Zoning help", "§ 9.1 — Zoning districts"]
@@ -77,6 +78,14 @@ def spot_map(admin, name, description=""):
     made = ok(admin.post(f"{SPOTS}/maps", json={"name": name, "description": description}), 201)["id"]
     ok(admin.post(f"{SPOTS}/maps/{made}/groups", json={"rows": 1, "cols": 2}), 201)
     return made
+
+
+def test_a_permit_and_an_event_open_at_their_own_address(admin_client, anon_client):
+    kind = ok(admin_client.post("/api/permits/admin/types", json={"name": "Zebra permit"}), 201)["id"]
+    use = ok(admin_client.post("/api/permits/admin/uses", json={"permit_type_id": kind, "name": "Stable"}), 201)["id"]
+    ok(admin_client.post("/api/calendar/events", json={"title": "Zebra parade", "event_date": "2031-03-05"}), 201)
+    found = {r["title"]: (r["tab"], r["slug"]) for r in search(anon_client, "zebra")}
+    assert found == {"Zebra permit — Stable": ("permits", str(use)), "Zebra parade": ("calendar", "2031-03-05")}
 
 
 def test_a_rental_is_found_by_the_words_of_its_name_and_comes_first(admin_client, anon_client):

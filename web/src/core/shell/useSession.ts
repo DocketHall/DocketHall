@@ -16,15 +16,14 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import type { ShowToast } from '../toast.jsx';
 import type { RefObject } from 'react';
 import { api } from '../api.js';
 import { replaceUrl } from '../router.js';
 import { PAYMENT_NOT_APPLIED } from '../paymentMessages.js';
 
 // Confirm a Stripe payment once, whichever section the resident returns to.
-type Toast = (message: string, kind?: string) => unknown;
-
-function usePaymentConfirmation(showToast: Toast) {
+function usePaymentConfirmation(showToast: ShowToast) {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const sid = params.get('session_id');
@@ -35,7 +34,7 @@ function usePaymentConfirmation(showToast: Toast) {
         else {
           showToast(
             res?.paid ? 'Payment received. Thank you!' : 'Your payment is still processing. This page will show it as paid once it clears.',
-            res?.paid ? 'ok' : 'info',
+            res?.paid ? 'ok' : 'warning',
           );
         }
         window.dispatchEvent(new CustomEvent('dockethall:payment-verified', { detail: res }));
@@ -57,7 +56,7 @@ export function useSession({ sessionExpiresAt, setSessionExpiresAt, mainRef, sho
   sessionExpiresAt: string | null;
   setSessionExpiresAt: (expiresAt: string) => void;
   mainRef: RefObject<HTMLElement | null>;
-  showToast: Toast;
+  showToast: ShowToast;
 }) {
   const [sessionExpired, setSessionExpired] = useState(false);
   const [sessionWarnMinutes, setSessionWarnMinutes] = useState<number | null>(null);

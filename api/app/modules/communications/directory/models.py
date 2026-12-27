@@ -14,53 +14,41 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """What the staff directory endpoints accept."""
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
-from ....email_addresses import validate_email_field
-from ....phone_numbers import PHONE_ERROR
-
-
-def _check_listed_phone(value: str | None) -> str | None:
-    """A listed number may be short, such as 911, or spelled, such as 555-FOR-HELP, but it has digits to dial."""
-    if value and value.strip() and sum(ch.isdigit() for ch in value) < 3:
-        raise ValueError(PHONE_ERROR)
-    return value
+from ....bounded_types import Email, ListedPhone, RequiredText
 
 
 class ContactIn(BaseModel):
-    name: str = Field(..., max_length=160)
+    name: RequiredText = Field(..., max_length=160)
     title_role: str = Field("", max_length=160)
     department: str = Field("", max_length=160)
-    email: str = Field("", max_length=254)
-    phone: str = Field("", max_length=64)
+    email: Email = ""
+    phone: ListedPhone = ""
     office_hours: str = Field("", max_length=200)
     notes: str = Field("", max_length=2000)
     is_elected: bool = False
     sort_order: int = 0
     is_public: bool = True
 
-    _check_phone = field_validator("phone")(_check_listed_phone)
-    _check_email = field_validator("email")(validate_email_field)
 
 
 class ContactPatch(BaseModel):
-    name: str | None = Field(None, max_length=160)
+    name: RequiredText | None = Field(None, max_length=160)
     title_role: str | None = Field(None, max_length=160)
     department: str | None = Field(None, max_length=160)
-    email: str | None = Field(None, max_length=254)
-    phone: str | None = Field(None, max_length=64)
+    email: Email | None = None
+    phone: ListedPhone | None = None
     office_hours: str | None = Field(None, max_length=200)
     notes: str | None = Field(None, max_length=2000)
     is_elected: bool | None = None
     sort_order: int | None = None
     is_public: bool | None = None
 
-    _check_phone = field_validator("phone")(_check_listed_phone)
-    _check_email = field_validator("email")(validate_email_field)
 
 
 class FaqIn(BaseModel):
-    question: str = Field(..., max_length=500)
+    question: RequiredText = Field(..., max_length=500)
     answer: str = Field("", max_length=10000)
     category: str = Field("General", max_length=100)
     sort_order: int = 0
@@ -68,7 +56,7 @@ class FaqIn(BaseModel):
 
 
 class FaqPatch(BaseModel):
-    question: str | None = Field(None, max_length=500)
+    question: RequiredText | None = Field(None, max_length=500)
     answer: str | None = Field(None, max_length=10000)
     category: str | None = Field(None, max_length=100)
     sort_order: int | None = None
@@ -76,44 +64,40 @@ class FaqPatch(BaseModel):
 
 
 class ResourceIn(BaseModel):
-    name: str = Field(..., max_length=200)
+    name: RequiredText = Field(..., max_length=200)
     category: str = Field("Local Business", max_length=100)
     description: str = Field("", max_length=5000)
     address: str = Field("", max_length=300)
-    phone: str = Field("", max_length=64)
-    email: str = Field("", max_length=254)
+    phone: ListedPhone = ""
+    email: Email = ""
     website_url: str = Field("", max_length=2048)
     hours: str = Field("", max_length=300)
     is_featured: bool = False
     sort_order: int = 0
     is_public: bool = True
 
-    _check_phone = field_validator("phone")(_check_listed_phone)
-    _check_email = field_validator("email")(validate_email_field)
 
 
 class ResourcePatch(BaseModel):
-    name: str | None = Field(None, max_length=200)
+    name: RequiredText | None = Field(None, max_length=200)
     category: str | None = Field(None, max_length=100)
     description: str | None = Field(None, max_length=5000)
     address: str | None = Field(None, max_length=300)
-    phone: str | None = Field(None, max_length=64)
-    email: str | None = Field(None, max_length=254)
+    phone: ListedPhone | None = None
+    email: Email | None = None
     website_url: str | None = Field(None, max_length=2048)
     hours: str | None = Field(None, max_length=300)
     is_featured: bool | None = None
     sort_order: int | None = None
     is_public: bool | None = None
 
-    _check_phone = field_validator("phone")(_check_listed_phone)
-    _check_email = field_validator("email")(validate_email_field)
 
 
 class BoardMemberIn(BaseModel):
-    board_name: str = Field(..., max_length=160)
+    board_name: RequiredText = Field(..., max_length=160)
     seat_name: str = Field("", max_length=160)
     member_name: str = Field("", max_length=160)
-    email: str = Field("", max_length=254)
+    email: Email = ""
     term_start: str = Field("", max_length=32)
     term_end: str = Field("", max_length=32)
     is_vacant: bool = False
@@ -121,14 +105,13 @@ class BoardMemberIn(BaseModel):
     sort_order: int = 0
     notes: str = Field("", max_length=2000)
 
-    _check_email = field_validator("email")(validate_email_field)
 
 
 class BoardMemberPatch(BaseModel):
-    board_name: str | None = Field(None, max_length=160)
+    board_name: RequiredText | None = Field(None, max_length=160)
     seat_name: str | None = Field(None, max_length=160)
     member_name: str | None = Field(None, max_length=160)
-    email: str | None = Field(None, max_length=254)
+    email: Email | None = None
     term_start: str | None = Field(None, max_length=32)
     term_end: str | None = Field(None, max_length=32)
     is_vacant: bool | None = None
@@ -136,17 +119,16 @@ class BoardMemberPatch(BaseModel):
     sort_order: int | None = None
     notes: str | None = Field(None, max_length=2000)
 
-    _check_email = field_validator("email")(validate_email_field)
 
 
 class LocationIn(BaseModel):
-    name: str = Field(..., max_length=200)
+    name: RequiredText = Field(..., max_length=200)
     category: str = Field("Park & Trail", max_length=100)
     description: str = Field("", max_length=5000)
     address: str = Field("", max_length=300)
     hours: str = Field("", max_length=300)
-    phone: str = Field("", max_length=64)
-    email: str = Field("", max_length=254)
+    phone: ListedPhone = ""
+    email: Email = ""
     website_url: str = Field("", max_length=2048)
     amenities: str = Field("", max_length=2000)
     ada_accessible: bool = False
@@ -155,18 +137,16 @@ class LocationIn(BaseModel):
     sort_order: int = 0
     is_public: bool = True
 
-    _check_phone = field_validator("phone")(_check_listed_phone)
-    _check_email = field_validator("email")(validate_email_field)
 
 
 class LocationPatch(BaseModel):
-    name: str | None = Field(None, max_length=200)
+    name: RequiredText | None = Field(None, max_length=200)
     category: str | None = Field(None, max_length=100)
     description: str | None = Field(None, max_length=5000)
     address: str | None = Field(None, max_length=300)
     hours: str | None = Field(None, max_length=300)
-    phone: str | None = Field(None, max_length=64)
-    email: str | None = Field(None, max_length=254)
+    phone: ListedPhone | None = None
+    email: Email | None = None
     website_url: str | None = Field(None, max_length=2048)
     amenities: str | None = Field(None, max_length=2000)
     ada_accessible: bool | None = None
@@ -175,5 +155,3 @@ class LocationPatch(BaseModel):
     sort_order: int | None = None
     is_public: bool | None = None
 
-    _check_phone = field_validator("phone")(_check_listed_phone)
-    _check_email = field_validator("email")(validate_email_field)

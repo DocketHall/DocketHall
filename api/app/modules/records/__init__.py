@@ -70,7 +70,7 @@ MODULE = CivicModule(
     tables=schema.TABLES,
     backup_tables=BACKUP_TABLES,
     migrations=MIGRATIONS,
-    retention=[RetentionRule("retention_foia_years", "foia_pruned", delete_old_requests)],
+    retention=[RetentionRule("retention_foia_years", "foia_pruned", "finished records requests", delete_old_requests)],
     permissions=[
         {"key": "records.manage", "label": "Manage Contracts, Resolutions & Public Documents"},
         {"key": "records.view", "label": "View Internal Contracts & Documents"},
@@ -107,7 +107,7 @@ MODULE = CivicModule(
         topics=(AlertTopic("records", "Public Contracts & Records", "Get notified when new public contracts, resolutions, or records are published.", "records.manage"),),
         groups=("records",),
         own_events=("records_",),
-        bell=BellItems(pages.action_items, keys=("foia-",)),
+        bell=BellItems(pages.action_items),
         deadlines=(deadlines.DEADLINE,),
     ),
     files=Files(

@@ -27,10 +27,10 @@ from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import current_user, require_permission
 from ...db import pool
-from ...paging import PAGE_SIZE, Limit, Offset, cut_page
+from ...paging import Limit, Offset, PAGE_SIZE, Search, cut_page
 from ...public_limits import enforce_visitor_limit
 from ...registry import is_public_card_enabled, require_public_card_enabled
-from ...storage import StoredFileResponse
+from ...storage import WORK_ORDER_PHOTO, read_upload, StoredFileResponse
 from . import listings, settings, work_orders
 from .answers import (
     ComplaintSettingsOut,
@@ -98,7 +98,7 @@ def file_complaint(
 @router.get("/public-log", dependencies=[Depends(require_public_card_enabled("complaints"))], response_model=PublicComplaintLogOut, response_model_exclude_unset=True)
 def public_complaint_log(
     response: Response,
-    q: str = Query("", max_length=120),
+    q: Search = "",
     status: str = Query("", max_length=32),
     ordinance: str = Query("", max_length=120),
     limit: int = Query(100, ge=1, le=200),
@@ -131,7 +131,7 @@ def my_complaints(
 @router.get("")
 def list_complaints_staff(
     response: Response,
-    q: str = Query("", max_length=120),
+    q: Search = "",
     status: str = Query("", max_length=32),
     limit: int = Query(500, ge=1, le=500),
     offset: int = Query(0, ge=0),
@@ -146,7 +146,7 @@ def list_complaints_staff(
 def get_complaint_staff(complaint_id: int, user: dict = Depends(require_permission("complaints.manage"))):
     """One case for the staff workspace, whatever page or filter the queue is showing."""
     with pool.connection() as conn:
-        return load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
+        return load_staff_case(conn, complaint_id, user)
 
 
 # ------------------------------------------------------------------ Public Works 311 Service Requests & Work Orders
@@ -165,9 +165,7 @@ async def add_public_311_photo(
     """The photo that goes with a request just sent."""
     # audit-exempt: add_photo calls record_audit()
     require_not_demo_mode("Uploading photos")
-    raw = await file.read(work_orders.MAX_PHOTO_BYTES + 1)
-    if len(raw) > work_orders.MAX_PHOTO_BYTES:
-        raise HTTPException(status_code=413, detail="The photo is larger than 8 MB")
+    raw = await read_upload(file, WORK_ORDER_PHOTO)
     await run_in_threadpool(work_orders.add_photo, work_order_number, file.filename, raw, request)
     return {"added": True}
 

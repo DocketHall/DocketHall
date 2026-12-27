@@ -5,6 +5,7 @@ import pytest
 from app.civic_time import city_today
 from tests.support.agendas import finalize, make_agenda
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 SEARCH = "/api/public/search"
 
@@ -26,7 +27,7 @@ def test_every_word_is_found_in_any_order_and_across_fields(admin_client, anon_c
                              "event_date": "2031-05-01", "is_public": True}),
     ]
     for path, body in add:
-        ok(admin_client.post(f"/api/{path}", json=body), 201)
+        ok(agree(admin_client, "POST", f"/api/{path}", json=body), 201)
     assert found(anon_client, "lakefront kayak racks") == {
         ("City Info", "Kayak storage"), ("Notice / News", "Lakefront work"), ("Form", "Kayak survey"),
         ("Calendar", "Racks meeting"),
@@ -35,9 +36,9 @@ def test_every_word_is_found_in_any_order_and_across_fields(admin_client, anon_c
 
 
 def test_a_page_notice_and_form_result_opens_that_item(admin_client, anon_client):
-    page = ok(admin_client.post("/api/pages", json={"title": "Zebrafish page", "body": "Text"}), 201)
-    notice = ok(admin_client.post("/api/notices", json={"title": "Zebrafish notice"}), 201)
-    form = ok(admin_client.post("/api/forms", json={"title": "Zebrafish form", "fields": [{"label": "Note"}]}), 201)
+    page = ok(agree(admin_client, "POST", "/api/pages", json={"title": "Zebrafish page", "body": "Text"}), 201)
+    notice = ok(agree(admin_client, "POST", "/api/notices", json={"title": "Zebrafish notice"}), 201)
+    form = ok(agree(admin_client, "POST", "/api/forms", json={"title": "Zebrafish form", "fields": [{"label": "Note"}]}), 201)
     opened = {r["module_label"]: r["slug"] for r in search(anon_client, "zebrafish")}
     assert opened == {"City Info": page["slug"], "Notice / News": str(notice["id"]), "Form": str(form["id"])}
 

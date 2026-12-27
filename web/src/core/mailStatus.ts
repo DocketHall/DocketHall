@@ -36,6 +36,11 @@ export async function mailIsSetUp(): Promise<boolean | null> {
   return (await askMailStatus()).configured ?? null;
 }
 
+/** The message after a change that emails one person: what was done, and whether they were emailed, as the server says. */
+export function withTold(done: string, answer: { told?: string } | null): string {
+  return answer?.told ? `${done}. ${answer.told}` : done;
+}
+
 /** True once the server says that it has no address to start emailed links with. Asks only when `ask` is true. */
 export function useSiteAddressMissing(ask: boolean): boolean {
   const [missing, setMissing] = useState(false);

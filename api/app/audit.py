@@ -16,11 +16,17 @@
 """Platform-wide administration and compliance audit log."""
 import logging
 import re
+from datetime import datetime
 
+from psycopg import sql
 from psycopg.pq import TransactionStatus
 
+from .audit_names import ENTRIES, OLD_TARGETS, SHOWN_WORDS
+from .civic_time import city_timezone
+from .dates import moment_in_words
 from .db import pool
-from .rows import Conn
+from .rows import Conn, Row
+from .search_words import each_word
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +78,7 @@ def record_audit(
         params = (
             clean_actor,
             clean_action,
-            clean_target_type,
+            OLD_TARGETS.get(clean_target_type, clean_target_type),
             clean_target_id,
             clean_summary,
         )
@@ -98,8 +104,41 @@ def _insert_apart(conn: Conn, sql_stmt: str, params: tuple[str, ...]) -> None:
         conn.execute(sql_stmt, params)
 
 
+def last_saved(conn: Conn, target_type: str, target_id: str | int, changed_at: datetime | None) -> str:
+    """Who made the change of `changed_at`, and when, as a sentence. "" when the log does not say.
+
+    An entry from before the change is about something else. Some tables do not keep that time: pass None.
+    """
+    entry = conn.execute(
+        "SELECT actor_username, created_at FROM core_audit_log WHERE target_type = %s AND target_id = %s "
+        "AND created_at >= COALESCE(%s::timestamptz - interval '5 seconds', '-infinity') ORDER BY id DESC LIMIT 1",
+        (target_type, str(target_id), changed_at),
+    ).fetchone()
+    if not entry or not entry["actor_username"]:
+        return ""
+    return f"{entry['actor_username']} was the last to change this record, on {moment_in_words(entry['created_at'], city_timezone(conn))}."
+
+
 def delete_old_entries(conn: Conn, years: int) -> int:
     """Delete entries older than the city's retention period. Returns how many."""
     return conn.execute(
         "DELETE FROM core_audit_log WHERE created_at < now() - make_interval(years => %s)", (years,)
     ).rowcount or 0
+
+
+def find_entries(conn: Conn, text: str, limit: int, *, category: str = "", before_id: int = 0) -> list[Row]:
+    """The newest entries with each of these words in what the page shows. `before_id` continues an earlier list."""
+    return conn.execute(
+        sql.SQL(
+            "SELECT id, actor_username, action, target_type, target_id, summary, created_at FROM {} "
+            "WHERE {} ILIKE ALL(%s) AND (%s = '' OR target_type = %s) AND (%s = 0 OR id < %s) ORDER BY id DESC LIMIT %s"
+        ).format(ENTRIES, SHOWN_WORDS),
+        (each_word(text), category, category, before_id, before_id, limit),
+    ).fetchall()
+
+
+def entry_categories(conn: Conn) -> list[str]:
+    rows = conn.execute(
+        sql.SQL("SELECT DISTINCT target_type FROM {} WHERE target_type <> '' ORDER BY target_type").format(ENTRIES)
+    ).fetchall()
+    return [r["target_type"] for r in rows]

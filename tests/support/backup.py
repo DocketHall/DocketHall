@@ -21,6 +21,7 @@ import json
 import zipfile
 
 from tests.support.payments import ok, sql, uid
+from tests.support.questions import agree
 
 
 def download_archive(admin, include_users=True) -> bytes:
@@ -30,7 +31,7 @@ def download_archive(admin, include_users=True) -> bytes:
 
 
 def restore(admin, archive: bytes):
-    return admin.post("/api/backup/import", files={"file": ("backup.zip", archive, "application/zip")})
+    return agree(admin, "POST", "/api/backup/import", files={"file": ("backup.zip", archive, "application/zip")})
 
 
 def rebuild(archive: bytes, *, tables=None, files=None, manifest=lambda m: None) -> bytes:
@@ -74,7 +75,7 @@ def make_section(admin, chapter=None, number="1-1", **fields) -> int:
     body = {"chapter_id": chapter or make_chapter(admin), "section_number": number, "title": "Setbacks", "is_published": True, **fields}
     # Staff cannot publish a section with nothing to read, but a city may have some from before.
     empty = body["is_published"] and not (body.get("body") or body.get("source_pdf_url"))
-    section = ok(admin.post("/api/codification/sections", json={**body, "is_published": body["is_published"] and not empty}), 201)["id"]
+    section = ok(agree(admin, "POST", "/api/codification/sections", json={**body, "is_published": body["is_published"] and not empty}), 201)["id"]
     if empty:
         sql("UPDATE code_sections SET is_published = TRUE WHERE id = %s", section)
     return section

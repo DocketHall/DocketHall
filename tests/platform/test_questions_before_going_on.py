@@ -16,20 +16,19 @@
 """The server's question before it goes on (`app/ask_first.py`)."""
 
 import json
-from urllib.parse import quote
 
 import pytest
 from app import ask_first
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from tests.support.questions import agree
+from tests.support.questions import agree, yes
 
 
 @pytest.fixture()
 def asking(api_app):
     """A small app that asks as the real one does. `facts` can change between two requests."""
     app = FastAPI()
-    app.add_middleware(ask_first.AnswersMiddleware)
+    app.add_middleware(ask_first.HeadersMiddleware)
     app.add_exception_handler(ask_first.AskFirst, api_app.exception_handlers[ask_first.AskFirst])
     app.state.people = 5
 
@@ -44,10 +43,6 @@ def asking(api_app):
         return {"why": ask_first.ask_first("issue", "Issue anyway?", because=because, button="Issue", danger=True, reason="Reason")}
 
     return TestClient(app)
-
-
-def _answer(question, reason=""):
-    return {"X-Confirmed": quote(json.dumps({question["key"]: {"seen": question["seen"], "reason": reason}}))}
 
 
 def test_the_question_says_what_will_happen(asking):
@@ -68,7 +63,7 @@ def test_a_yes_goes_on_and_counts_for_one_request_only(asking):
 
 
 def test_an_answer_does_not_count_once_the_facts_have_changed(asking):
-    agreed = _answer(asking.post("/email").json()["question"])
+    agreed = yes(asking.post("/email").json()["question"])
     asking.app.state.people = 50
     again = asking.post("/email", headers=agreed)
     assert again.status_code == 409 and "50 people" in again.json()["detail"]
@@ -77,7 +72,7 @@ def test_an_answer_does_not_count_once_the_facts_have_changed(asking):
 @pytest.mark.parametrize(("reason", "status"), [("", 409), ("       x       ", 409), ("1234567", 409), ("12345678", 200), ("x" * 500, 200), ("x" * 501, 409)])
 def test_a_reason_must_say_something(asking, reason, status):
     question = asking.post("/issue").json()["question"]
-    assert asking.post("/issue", headers=_answer(question, reason)).status_code == status
+    assert asking.post("/issue", headers=yes(question, reason)).status_code == status
 
 
 def test_the_reason_is_kept_as_written(asking):
@@ -85,7 +80,7 @@ def test_the_reason_is_kept_as_written(asking):
 
 
 @pytest.mark.parametrize("header", ["", "{", "[]", "%7B", '"x"', '{"email": 1}', '{"email": {"seen": 1}}', "null"])
-def test_anything_malformed_is_no_answer(asking, header):
+def test_anything_malformed_is_noyes(asking, header):
     assert asking.post("/email", headers={"X-Confirmed": header}).status_code == 409
 
 

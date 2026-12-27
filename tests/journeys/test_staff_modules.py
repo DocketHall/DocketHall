@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import uuid
 
+from tests.support.questions import agree
+
 
 def test_complaints_and_work_orders_endpoints(anon_client, applicant_client, admin_client):
     assert anon_client.get("/api/complaints/public-log").status_code == 200
@@ -36,7 +38,7 @@ def test_complaints_and_work_orders_endpoints(anon_client, applicant_client, adm
     )
     assert wo.status_code == 201, wo.text
     wo_id = wo.json()["id"]
-    assert admin_client.delete(f"/api/complaints/work-orders/{wo_id}").status_code in (200, 204)
+    assert agree(admin_client, "DELETE", f"/api/complaints/work-orders/{wo_id}").status_code in (200, 204)
 
 
 def test_records_and_foia_endpoints(anon_client, applicant_client, admin_client):
@@ -61,7 +63,7 @@ def test_records_and_foia_endpoints(anon_client, applicant_client, admin_client)
     reqs = admin_client.get("/api/records/requests").json()
     matched = [r for r in reqs if r.get("request_number") == req_num]
     if matched:
-        assert admin_client.delete(f"/api/records/requests/{matched[0]['id']}").status_code in (200, 204)
+        assert agree(admin_client, "DELETE", f"/api/records/requests/{matched[0]['id']}").status_code in (200, 204)
 
 
 def test_codification_public_pdf_and_admin_crud(anon_client, applicant_client, admin_client):

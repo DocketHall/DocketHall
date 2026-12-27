@@ -17,6 +17,7 @@
 
 from pydantic import BaseModel, Field
 
+from ...bounded_types import Email
 from .rates import LineItemOverrideIn
 
 
@@ -33,7 +34,7 @@ class GenerateBillIn(BaseModel):
     account_id: int | None = None
     account_number: str = Field("", max_length=64)
     customer_name: str = Field("", max_length=160)
-    customer_email: str = Field("", max_length=254)
+    customer_email: Email = ""
     mailing_address_line1: str = Field("", max_length=200)
     mailing_address_line2: str = Field("", max_length=200)
     service_address: str = Field("", max_length=240)

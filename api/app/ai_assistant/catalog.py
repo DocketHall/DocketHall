@@ -16,6 +16,7 @@
 
 """Every tool the assistant has: the modules' own (``CivicModule.assistant_tools``) and the shared ones."""
 
+from ..stand_ins import PUBLIC
 from ..auth.config import is_demo_mode
 from ..auth.roles import has_permission
 from ..module_parts import AssistantTool
@@ -30,7 +31,7 @@ from ..tool_helpers import section_is_open
 from .providers import load_external_search_urls
 from .shared_tools import SHARED_TOOLS
 
-PUBLIC_USER: dict = {"id": 0, "username": "public", "role": "public", "permissions": []}
+PUBLIC_USER: dict = {"id": 0, "username": PUBLIC, "role": "public", "permissions": []}
 
 
 def all_tools() -> list[AssistantTool]:

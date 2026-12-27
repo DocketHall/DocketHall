@@ -31,6 +31,11 @@ def _item_path(kind: str, item_id: int | None, name: str) -> str:
     return f"/reserve/{kind}-{item_id}" + (f"-{slug}" if slug else "")
 
 
+def roster_link(program_id: int) -> str:
+    """Who registered for a program, for staff. Emails put "/app" before it; Action Items do not."""
+    return f"#calendar-manage/programs?edit=roster-{program_id}"
+
+
 def facility_path(facility_id: int | None, name: str) -> str:
     return _item_path("facility", facility_id, name)
 

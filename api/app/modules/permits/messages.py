@@ -20,15 +20,18 @@ from ...env import settings as env_settings
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...db import pool
-from ...mail import send_direct_email
+from ...mail import own_address, send_direct_email
 from ...public_names import staff_name
+from ...told import was_told
+from .activity import log_activity
 from .notices import (
     notify_permit_staff,
-    own_address,
-    resolve_applicant_email,
 )
+from .whose_permit import resolve_applicant_email
 from .loading import check_permit_access, get_permit_or_404
 from .schema import FINISHED_PERMIT_STATUSES
+from .links import own_permit_link
+from ...words import in_sentence
 from .models import (
     PermitMessageIn,
 )
@@ -43,12 +46,9 @@ _MAX_MESSAGES_PER_PERMIT = env_settings.max_messages_per_permit
 def add_permit_message(permit_id: int, body: PermitMessageIn, user: dict, *, request: Request | None = None) -> dict:
     """Add a message or an internal note to a permit, and tell the other side.
 
-    Staff also learn whether a message for the applicant was emailed: "message_emailed" is false when there is
-    no address that may be used, or when email is off.
+    Staff also learn whether a message for the applicant was emailed, in "told".
     """
-    text = body.body.strip()
-    if not text:
-        raise HTTPException(status_code=400, detail="Message text is required")
+    text = body.body
     is_mgr = has_permission(user, "permits.manage")
     internal = bool(body.is_internal and is_mgr)
     with pool.connection() as conn, conn.transaction():
@@ -58,7 +58,7 @@ def add_permit_message(permit_id: int, body: PermitMessageIn, user: dict, *, req
         if not is_mgr and permit["status"] in FINISHED_PERMIT_STATUSES:
             raise HTTPException(
                 status_code=400,
-                detail=f"Cannot post messages on a {permit['status']} permit",
+                detail=f"Cannot post messages on a {in_sentence('permit_status', permit['status'])} permit",
             )
         if not is_mgr:
             msg_row = conn.execute(
@@ -77,11 +77,7 @@ def add_permit_message(permit_id: int, body: PermitMessageIn, user: dict, *, req
             "VALUES (%s, %s, %s, %s, %s)",
             (permit_id, user["username"], user["role"], internal, text),
         )
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, %s, %s, %s)",
-            (permit_id, "Internal Note Added" if internal else "Message Sent", user["username"], text[:120]),
-        )
+        log_activity(conn, permit_id, "Internal Note Added" if internal else "Message Sent", user["username"], text[:120])
         # audit-exempt: two-way permit messaging logged in permit_activity_log
         updated = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         notify_permit_staff(
@@ -95,14 +91,16 @@ def add_permit_message(permit_id: int, body: PermitMessageIn, user: dict, *, req
         )
         if is_mgr and not internal:
             # Staff who enter an application for someone own it, so it is the address that says who is told.
-            own = applicant_email.lower() == own_address(conn, user["username"]).lower()
-            updated["message_emailed"] = bool(applicant_email) and not own and send_direct_email(
+            own = bool(applicant_email) and applicant_email.lower() == own_address(conn, user["username"]).lower()
+            sent = bool(applicant_email) and not own and send_direct_email(
                 [applicant_email],
-                f"[DocketHall] New Message on Permit {permit['permit_number']}",
+                f"New Message on Permit {permit['permit_number']}",
                 f"{staff_name(conn, user['id'])} sent a message about permit {permit['permit_number']} ({permit['property_address']}):\n\n{text}",
-                link_path=f"/app#my-permits/{permit_id}",
+                link_path=f"/app{own_permit_link(permit_id)}",
                 conn=conn,
-            ) > 0
+            )
+            if not own:
+                updated["told"] = was_told(applicant_email, sent)
     return updated
 
 

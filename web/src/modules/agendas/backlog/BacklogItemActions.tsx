@@ -16,7 +16,6 @@
  */
 
 import React from 'react';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api, formatDateOnly } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import { announce } from '../../../core/announce.js';
@@ -48,17 +47,12 @@ export default function BacklogItemActions({ it, isDone, agendas, loadAll, onAge
           const agendaId = Number(idStr);
           const copy = mode === 'copy';
           const restore = holdFocus(select);
-          const agendaTitle = agendas.find((a) => a.id === agendaId)?.title || 'the agenda';
-          if (!(await confirmAction({
-            message: `${copy ? 'Copy' : 'Add'} "${it.title}" to "${agendaTitle}"?`,
-            confirmLabel: copy ? 'Copy' : 'Add',
-          }))) return;
           try {
             await api(`/api/agendas/backlog/${it.id}/assign`, {
               method: 'POST',
               body: JSON.stringify({ target_agenda_id: agendaId, copy }),
             });
-            showToast(`${copy ? 'Copied' : 'Moved'} "${it.title}" to agenda`, 'ok', {
+            showToast(`${copy ? 'Copied' : 'Moved'} "${it.title}" to "${agendas.find((a) => a.id === agendaId)?.title || 'the agenda'}"`, 'ok', {
               label: 'Open',
               onClick: () => onNavigate(`#agendas/${agendaId}`),
             });
@@ -119,7 +113,6 @@ export default function BacklogItemActions({ it, isDone, agendas, loadAll, onAge
         data-focus-group="backlog-delete"
         onClick={async (e) => {
           const restore = holdFocus(e.currentTarget);
-          if (!(await confirmAction(`Delete "${it.title}" from backlog?`))) return;
           await api(`/api/agendas/backlog/${it.id}`, { method: 'DELETE' });
           await loadAll();
           announce(`Deleted ${it.title}`);

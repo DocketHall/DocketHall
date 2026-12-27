@@ -25,16 +25,16 @@ import uuid
 from fastapi import HTTPException
 
 from ...audit import record_audit
-from ...images import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, detect_safe_image_type, strip_image_metadata
+from ...images import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, clean_picture
 from ...db import pool
 from ...pdf.ua import NO_DESCRIPTION_ALT, esc, is_placeholder_alt
-from ...storage import StoredFile, document_bucket, document_storage, open_stored_file, staged_object
+from ...storage import WEB_PICTURE, document_bucket, document_storage, open_stored_file, staged_object, StoredFile
 from ...tenancy import tenant_object_key
 from . import queries
+from ...words import counted
 
 logger = logging.getLogger(__name__)
 
-MAX_PICTURE_BYTES = 10 * 1024 * 1024
 MEDIA_TYPES = {
     "png": "image/png",
     "jpg": "image/jpeg",
@@ -60,7 +60,7 @@ def image_alt_warnings(body: str | None) -> list[str]:
     if not bad:
         return []
     shown = ", ".join(f'"{alt}"' if alt else "(empty)" for alt in bad[:5])
-    return [f"{len(bad)} image(s) need a real description of what they show. Current text: {shown}"]
+    return [f"{counted(len(bad), 'image needs', 'images need')} a real description that says what it shows. Current text: {shown}"]
 
 
 def _read_storage_limited(obj, max_bytes: int) -> bytes:
@@ -87,12 +87,12 @@ def file_extension(filename: str) -> str | None:
 
 def read_picture(section_id: int | str, filename: str) -> bytes:
     """The stored picture. Raises when it cannot be read or is too big."""
-    return _read_storage_limited(document_storage().get_object(document_bucket(), _object_key(section_id, filename)), MAX_PICTURE_BYTES)
+    return _read_storage_limited(document_storage().get_object(document_bucket(), _object_key(section_id, filename)), WEB_PICTURE.max_bytes)
 
 
 def open_picture(section_id: int | str, filename: str) -> StoredFile:
     """The stored picture, to send. Raises when it cannot be read or is too big."""
-    return open_stored_file(_object_key(section_id, filename), MAX_PICTURE_BYTES, missing="Image not found")
+    return open_stored_file(_object_key(section_id, filename), WEB_PICTURE.max_bytes, missing="Image not found")
 
 
 def _as_png(data: bytes) -> bytes | None:
@@ -133,14 +133,7 @@ def store_picture(section_id: int, data: bytes, user: dict) -> dict:
     with pool.connection() as conn:
         if not queries.section_exists(conn, section_id):
             raise HTTPException(status_code=404, detail="Section not found")
-    detected = detect_safe_image_type(data)
-    if not detected:
-        raise HTTPException(status_code=400, detail="Unsupported image format. Upload PNG, JPEG, GIF, or WEBP.")
-    ext, mime = detected
-    try:
-        cleaned = strip_image_metadata(data, ext, strict=True)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    ext, mime, cleaned = clean_picture(data)
     filename = f"{uuid.uuid4().hex[:12]}.{ext}"
     key = _object_key(section_id, filename)
     with (

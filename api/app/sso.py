@@ -16,8 +16,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
+from .stand_ins import SYSTEM
 from .audit import record_audit
-from .auth.platform_support import is_reserved_platform_username
+from .auth.usernames import is_reserved_username
 from .auth.config import COOKIE_SECURE, SESSION_COOKIE, SESSION_TTL, host_cookie, require_not_demo_mode
 from .auth.sessions import REAUTH_TTL_SECONDS, require_admin, require_admin_recent_reauth, require_authenticated
 from .auth.passwords import hash_password
@@ -30,6 +31,7 @@ from .db import pool
 from .mail import get_app_base_url
 from .sso_models import SsoProvidersOut
 from .sso_oidc import exchange_o365_code, validate_o365_tenant_id, verify_rs256_id_token
+from .saved_secrets import ask_to_replace_secrets
 from .rows import Conn, Row, returned_row
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
@@ -135,6 +137,7 @@ def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depen
         secret = body.client_secret.strip() or existing["client_secret"]
         if body.enabled and not secret:
             raise HTTPException(status_code=400, detail="Client Secret is required when enabling Microsoft 365 SSO")
+        ask_to_replace_secrets(("Microsoft 365 client secret", existing["client_secret"], secret))
         save_provider(conn, _PROVIDER_KEY, {
             "enabled": body.enabled,
             "api_key": encrypt_secret(secret),
@@ -147,7 +150,7 @@ def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depen
             }),
             "updated_by": admin["username"],
         })
-    record_audit(admin["username"], "integrations.o365_update", "integration", _PROVIDER_KEY, f"Updated M365 SSO (enabled={body.enabled})")
+    record_audit(admin["username"], "integrations.o365_update", "core_integrations", _PROVIDER_KEY, f"Updated M365 SSO (enabled={body.enabled})")
     return get_o365_config(request, admin)
 
 
@@ -155,8 +158,12 @@ def update_o365_config(body: O365ConfigIn, request: Request, admin: dict = Depen
 def delete_o365_config(admin: dict = Depends(require_admin_recent_reauth)):
     require_not_demo_mode("Removing Microsoft 365 SSO configuration")
     with pool.connection() as conn:
+        ask_to_replace_secrets(
+            ("Microsoft 365 client secret", _load_o365_config(conn)["client_secret"], ""),
+            also="Nobody can sign in with Microsoft any more. Anyone without a DocketHall password needs a password reset to get in.",
+        )
         delete_provider(conn, _PROVIDER_KEY)
-    record_audit(admin["username"], "integrations.o365_delete", "integration", _PROVIDER_KEY, "Removed Microsoft 365 SSO configuration")
+    record_audit(admin["username"], "integrations.o365_delete", "core_integrations", _PROVIDER_KEY, "Removed Microsoft 365 SSO configuration")
     return {"deleted": True}
 
 
@@ -416,7 +423,7 @@ def _take_back_email(conn: Conn, holder: Row, email: str) -> None:
     drop_reset_tokens(conn, holder["id"])
     drop_verification_tokens(conn, holder["id"])
     record_audit(
-        "system", "user.email_released", "users", str(holder["id"]),
+        SYSTEM, "user.email_released", "users", str(holder["id"]),
         f"Unconfirmed address {email} released to its owner's Microsoft 365 sign-in; the account is now {username}", conn=conn,
     )
 
@@ -430,14 +437,14 @@ def _insert_o365_user(conn: Conn, cfg: dict, who: _O365Identity) -> Row | Redire
     uname = base_uname
     suffix = 1
     for attempt in range(20):
-        if attempt > 0 or is_reserved_platform_username(uname):
+        if attempt > 0 or is_reserved_username(uname):
             uname = (
                 f"{base_uname[:26]}_{suffix}"
                 if attempt < 10
                 else f"{base_uname[:23]}_{secrets.token_hex(4)}"
             )
             suffix += 1
-            if is_reserved_platform_username(uname):
+            if is_reserved_username(uname):
                 continue
         try:
             with conn.transaction():
@@ -514,7 +521,7 @@ def o365_login_callback(
         _retire_temporary_password(conn, row["id"])
         session_token = _start_o365_session(conn, row["id"], claims)
         conn.execute("UPDATE users SET last_login_at = now() WHERE id = %s", (row["id"],))
-        record_audit(row["username"], "auth.login_o365", "user", str(row["id"]), f"Microsoft 365 SSO login ({who.email})", conn=conn)
+        record_audit(row["username"], "auth.login_o365", "users", str(row["id"]), f"Microsoft 365 SSO login ({who.email})", conn=conn)
 
     resp = _o365_redirect(entry["next"])
     resp.set_cookie(

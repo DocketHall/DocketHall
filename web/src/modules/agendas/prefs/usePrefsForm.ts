@@ -36,7 +36,7 @@ function toForm(prefs: PrefsInput) {
     bodies: Array.isArray(prefs.bodies) ? prefs.bodies : [],
     sections: Array.isArray(prefs.sections) ? prefs.sections : [],
     categories: (prefs.categories || []).map((c) => ({ name: c.name, warn_on_leave: !!c.warn_on_leave })),
-    posting_notice_hours: Math.max(0, Number.parseInt((prefs.posting_notice_hours ?? 72) as string, 10) /* parseInt takes a number too */ || 0),
+    posting_notice_hours: Number(prefs.posting_notice_hours ?? 72),
   };
 }
 
@@ -117,7 +117,7 @@ export default function usePrefsForm() {
     setMsg({ text: '', isError: false });
     setSaving(true);
     try {
-      fillForm(await api('/api/agendas/preferences', { method: 'PUT', body: JSON.stringify(changed) }));
+      fillForm(await api('/api/agendas/preferences', { method: 'PUT', body: JSON.stringify(changed), opened: savedRef.current }));
       setMsg({ text: 'Preferences saved.', isError: false });
     } catch (err) {
       // What a failed request or upload throws is an Error.

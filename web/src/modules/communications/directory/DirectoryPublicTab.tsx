@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import FilterChips from '../../../core/FilterChips.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import NotFoundNote from '../../../core/NotFoundNote.jsx';
 import LoadError from '../../../core/LoadError.jsx';
@@ -23,6 +24,7 @@ import { useResultAnnouncement, countFound } from '../../../public/useResultAnno
 import { usePublicResource } from '../../../core/usePublicResource.js';
 import DirectoryListings from './public/DirectoryListings.jsx';
 import type { PublicDirectory } from '../types.js';
+import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
 interface DirectoryPublicTabProps {
   features?: Record<string, boolean>;
@@ -81,42 +83,37 @@ export default function DirectoryPublicTab({ features = {}, initialItemId = '', 
           <input
             aria-label={searchWords}
             placeholder={`${searchWords}…`}
+            maxLength={SEARCH_LENGTH}
             value={q}
             onChange={(e) => setQ(e.target.value)}
             className="field-lg"
           />
         </div>
 
-        <div className="cluster gap-below">
-          {[
+        <FilterChips
+          label="Part of the directory"
+          className="cluster gap-below"
+          choices={[
             { id: 'all', label: 'All' },
-            { id: 'contacts', label: `Staff & Council (${data.contacts.length})` },
-            ...(features.resources !== false ? [{ id: 'resources', label: `Local Business & Resources (${data.resources.length})` }] : []),
-            { id: 'boards', label: `Boards & Commissions (${data.boards.length})` },
-            { id: 'locations', label: `Locations & Parks (${data.locations.length})` },
-            ...(seenFaqs || subTab === 'faqs' ? [{ id: 'faqs', label: `FAQs (${data.faqs.length})` }] : []),
-          ].map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              aria-pressed={subTab === t.id}
-              className={`category-chip${subTab === t.id ? ' active' : ''}`}
-              onClick={() => {
-                setSubTab(t.id);
-                onItemChange?.(t.id === 'all' ? '' : t.id);
-              }}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+            { id: 'contacts', label: 'Staff & Council', count: data.contacts.length },
+            ...(features.resources !== false ? [{ id: 'resources', label: 'Local Business & Resources', count: data.resources.length }] : []),
+            { id: 'boards', label: 'Boards & Commissions', count: data.boards.length },
+            { id: 'locations', label: 'Locations & Parks', count: data.locations.length },
+            ...(seenFaqs || subTab === 'faqs' ? [{ id: 'faqs', label: 'FAQs', count: data.faqs.length }] : []),
+          ]}
+          value={subTab}
+          onChange={(id) => {
+            setSubTab(id);
+            onItemChange?.(id === 'all' ? '' : id);
+          }}
+        />
 
         {directory.error ? (
           <LoadError message={directory.error} onRetry={directory.reload} />
         ) : directory.loading && !directory.data ? (  // while filtering, the list stays, and the pressed button with it
           <LoadingSkeleton variant="table" label="Loading directory…" />
         ) : (
-          <DirectoryListings data={data} features={features} subTab={subTab} resourceCat={resourceCat} setResourceCat={setResourceCat} />
+          <DirectoryListings data={data} searched={Boolean(qs)} features={features} subTab={subTab} resourceCat={resourceCat} setResourceCat={setResourceCat} />
         )}
       </div>
     </div>

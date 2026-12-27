@@ -30,7 +30,7 @@ VARIANCE_CUSTOM_FIELDS: list[dict[str, Any]] = [
     {
         "key": "city_code_sections",
         "section": "G. Applicable City Code Sections",
-        "label": "City Code Section(s) from which variance is requested",
+        "label": "City Code sections from which variance is requested",
         "type": "text",
         "required": True,
         "help_text": "List the specific zoning or city code section numbers (e.g., Section 302.040 Setbacks).",

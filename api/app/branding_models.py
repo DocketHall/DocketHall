@@ -23,6 +23,22 @@ from __future__ import annotations
 from .answers import PublicAnswer
 
 
+class SmallerFilesOut(PublicAnswer):
+    """Files of a kind that have a lower limit than its others."""
+    accept: str
+    max_bytes: int
+    too_large: str
+
+
+class UploadKindOut(PublicAnswer):
+    accept: str
+    types: str
+    size: str
+    max_bytes: int
+    too_large: str
+    smaller: SmallerFilesOut | None
+
+
 class BrandingOut(PublicAnswer):
     city_title: str
     city_timezone: str
@@ -61,3 +77,4 @@ class BrandingOut(PublicAnswer):
     theme_surface: str
     theme_header_bg: str
     theme_footer_bg: str
+    upload_kinds: dict[str, UploadKindOut]

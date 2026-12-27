@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import json
 import logging
-import math
 from datetime import datetime
 
 from fastapi import HTTPException
@@ -27,11 +26,13 @@ from fastapi import HTTPException
 from ... import db, registry, storage
 from ...civic_time import city_timezone
 from ...db import pool
+from ...money import format_cents
 from ...offers import MeetingItem, MeetingItems
 from ...registry import is_feature_enabled
 from ...rows import Conn, Row
 from ...tool_call import ToolCall, ToolResult
 from ...tool_helpers import (
+    cents_arg,
     INSPECTION_RESULT_ALIASES,
     date_arg,
     extract_document_text,
@@ -41,6 +42,7 @@ from ...tool_helpers import (
 )
 from ...untrusted_text import wrap_untrusted
 from . import queries
+from .visit_rules import state_words
 from .applications import apply_for_permit
 from .fee_routes import record_fee_entry
 from .inspections import edit_inspection, schedule_inspection
@@ -55,11 +57,12 @@ from .models import (
     PermitMessageIn,
     PermitPatchIn,
 )
-from .parcels import save_parcel
+from .parcels import add_parcel
 from .public_hearing import agenda_text, permit_for_agenda, record_agenda_push
 from .routes import edit_permit
 from .schema import INSPECTION_RESULTS
 from .sold_permits import refuse_if_sold_by_module
+from ...words import in_sentence
 
 logger = logging.getLogger(__name__)
 
@@ -192,7 +195,7 @@ def list_inspections_tool(call: ToolCall) -> ToolResult:
         {
             "ok": True,
             "inspections": [
-                {"id": r["id"], "permit_number": r["permit_number"], "property_address": wrap_untrusted(r["property_address"]), "inspection_type": wrap_untrusted(r["inspection_type"]), "scheduled_date": wrap_untrusted(r["scheduled_date"]), "inspector": r["inspector"], "result": r["result"], "awaiting_confirmation": bool(r["awaiting_confirmation"]), "notes": wrap_untrusted((r["notes"] or "")[:200])}
+                {"id": r["id"], "permit_number": r["permit_number"], "property_address": wrap_untrusted(r["property_address"]), "inspection_type": wrap_untrusted(r["inspection_type"]), "scheduled_date": wrap_untrusted(r["scheduled_date"]), "inspector": r["inspector"], "result": r["result"], "state": state_words(r), "notes": wrap_untrusted((r["notes"] or "")[:200])}
                 for r in rows
             ],
         },
@@ -200,24 +203,24 @@ def list_inspections_tool(call: ToolCall) -> ToolResult:
     )
 
 
-def push_permit_to_agenda_tool(call: ToolCall) -> ToolResult:
-    conn, name, args, user = call.conn, call.name, call.args, call.user
+def push_permit_to_agenda_tool(args: dict, user: dict) -> ToolResult:
     meetings = registry.find_offer(MeetingItems)
     if not meetings:
         return {"ok": False, "error": "The 'agendas' module is currently disabled."}, None
-    pnum, ag_id = str(args["permit_number"]).strip(), int(args["agenda_id"])
-    sec = str(args.get("section_name") or "New Business").strip() or "New Business"
-    found = queries.permit_by_number(conn, pnum)
-    if not found:
-        return {"ok": False, "error": f"Permit {pnum} not found"}, None
-    permit = permit_for_agenda(conn, found["id"], user)
-    pnum = permit["permit_number"]
-    title, description = agenda_text(permit)
-    item_id = meetings.add(conn, ag_id, MeetingItem(title=title, description=description, section=sec), user)
-    record_agenda_push(conn, permit, user, "Pushed to Agenda", f"Item #{item_id} on agenda #{ag_id}")
+    number, agenda_id = text_arg(args, "permit_number"), int(args["agenda_id"])
+    with pool.connection() as conn, conn.transaction():
+        found = queries.permit_by_number(conn, number)
+        if not found:
+            return {"ok": False, "error": f"Permit {number} not found"}, None
+        permit = permit_for_agenda(conn, found["id"], user)
+        number = permit["permit_number"]
+        title, description = agenda_text(permit)
+        item = MeetingItem(title=title, description=description, section=text_arg(args, "section_name", "New Business"))
+        item_id = meetings.add(conn, agenda_id, item, user)
+        record_agenda_push(conn, permit, user, "Pushed to Agenda", f"Item #{item_id} on agenda #{agenda_id}")
     return (
-        {"ok": True, "item_id": item_id, "agenda_id": ag_id, "permit_number": pnum},
-        {"tool": name, "summary": f"Pushed {pnum} onto agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
+        {"ok": True, "item_id": item_id, "agenda_id": agenda_id, "permit_number": number},
+        {"summary": f"Pushed {number} onto agenda #{agenda_id}", "route": f"/app/agendas/{agenda_id}"},
     )
 
 
@@ -275,17 +278,12 @@ def update_permit_status_tool(args: dict, user: dict) -> tuple[dict, dict | None
     )
     return (
         {"ok": True, "permit_id": changed["id"], "permit_number": changed["permit_number"], "status": changed["status"]},
-        {"summary": f"Updated {changed['permit_number']} status to {changed['status'].replace('_', ' ')}", "route": "/app/permits-review"},
+        {"summary": f"Updated {changed['permit_number']} status to {in_sentence('permit_status', changed['status'])}", "route": "/app/permits-review"},
     )
 
 
 def add_permit_fee_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
-    try:
-        amount = float(args["amount_dollars"])
-    except (TypeError, ValueError):
-        return {"ok": False, "error": "Invalid amount_dollars"}, None
-    if not math.isfinite(amount) or amount <= 0 or amount > 1_000_000.0:
-        return {"ok": False, "error": "amount_dollars must be a finite value between $0.01 and $1,000,000"}, None
+    cents = cents_arg(args, "amount_dollars")
     etype = str(args.get("entry_type") or "fee").strip().lower()
     if etype not in {"fee", "payment", "refund", "waiver", "adjustment"}:
         return {"ok": False, "error": f"Invalid entry_type '{etype}'"}, None
@@ -298,14 +296,14 @@ def add_permit_fee_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
         FeeEntryIn(
             entry_type=etype,
             description=str(args["description"]),
-            amount_dollars=amount,
+            amount_dollars=args["amount_dollars"],
             notes=str(args.get("notes") or ""),
         ),
         user,
     )
     return (
-        {"ok": True, "permit_id": permit["id"], "permit_number": permit["permit_number"], "amount_cents": int(round(amount * 100))},
-        {"summary": f"Added ${amount:,.2f} {etype} to {permit['permit_number']}", "route": "/app/permits-review"},
+        {"ok": True, "permit_id": permit["id"], "permit_number": permit["permit_number"], "amount_cents": cents},
+        {"summary": f"Added {format_cents(cents)} {etype} to {permit['permit_number']}", "route": "/app/permits-review"},
     )
 
 
@@ -419,7 +417,7 @@ def update_inspection_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     result = fields.get("result", found["result"])
     return (
         {"ok": True, "inspection_id": insp_id, "inspection_type": found["inspection_type"], "result": result},
-        {"summary": f"Updated inspection #{insp_id} ({found['inspection_type']}: {result})", "route": "/app/field-inspector"},
+        {"summary": f"Updated inspection #{insp_id} ({found['inspection_type']}: {in_sentence('inspection_result', result)})", "route": "/app/field-inspector"},
     )
 
 
@@ -430,23 +428,20 @@ def send_permit_message_tool(args: dict, user: dict) -> tuple[dict, dict | None]
         return {"ok": False, "error": f"Permit {pnum} not found"}, None
     internal = bool(args.get("is_internal"))
     posted = add_permit_message(permit["id"], PermitMessageIn(body=text_arg(args, "body"), is_internal=internal), user)
-    unsent = posted.get("message_emailed") is False
+    told = posted.get("told", "")
     return (
         {
             "ok": True, "permit_id": permit["id"], "permit_number": permit["permit_number"], "is_internal": internal,
-            **({"note": "It was not emailed to the applicant: there is no address to use, or email is off."} if unsent else {}),
+            **({"note": told} if told else {}),
         },
         {"summary": f"Posted {'internal note' if internal else 'message'} on permit {permit['permit_number']}"
-         + (". It was not emailed to the applicant" if unsent else ""), "route": "/app/permits-review"},
+         + (f". {told}" if told else ""), "route": "/app/permits-review"},
     )
 
 
 def create_parcel_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     parcel_id, address = text_arg(args, "parcel_id"), text_arg(args, "address")
-    with pool.connection() as conn:
-        if conn.execute("SELECT 1 FROM permit_parcels WHERE parcel_id = %s", (parcel_id,)).fetchone():
-            return {"ok": False, "error": f"Parcel {parcel_id} already exists. Change it in the parcel registry instead."}, None
-    row = save_parcel(
+    row = add_parcel(
         ParcelIn(
             parcel_id=parcel_id,
             address=address,

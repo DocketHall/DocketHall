@@ -58,14 +58,9 @@ describe('WorkOrdersTab', () => {
     expect(setEditingWo).toHaveBeenCalledWith(expect.objectContaining({ id: 5, priority: 'normal' }));
   });
 
-  it('deletes only after the question is answered yes', async () => {
+  it('takes a deleted order out of the list', async () => {
     vi.mocked(api).mockResolvedValue({});
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     render(<WorkOrders showToast={vi.fn()} setEditingWo={vi.fn()} />);
-    fireEvent.click(rowAction('Delete work order WO-5'));
-    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
-    expect(api).not.toHaveBeenCalled();
-    confirm.mockReturnValue(true);
     fireEvent.click(rowAction('Delete work order WO-5'));
     expect(await screen.findByText('No Public Works work orders yet.')).toBeInTheDocument();
     expect(api).toHaveBeenCalledWith('/api/complaints/work-orders/5', { method: 'DELETE' });
@@ -75,10 +70,10 @@ describe('WorkOrdersTab', () => {
 describe('ReinspectionQueueTab', () => {
   it('marks an overdue case and opens it', () => {
     const onOpen = vi.fn();
-    const items = [{ id: 9, complaint_number: 'CMP-9', enforcement_stage: 'notice_of_violation', is_overdue: true }];
+    const items = [{ id: 9, complaint_number: 'CMP-9', enforcement_stage: 'formal_nov', is_overdue: true }];
     render(<ReinspectionQueueTab list={{ ...loaded, items }} onOpen={onOpen} />);
     expect(screen.getByText('Overdue')).toBeInTheDocument();
-    expect(screen.getByText('Notice Of Violation')).toBeInTheDocument();
+    expect(screen.getByText('Formal Notice of Violation')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Open reinspection CMP-9' }));
     expect(onOpen).toHaveBeenCalledWith(9);
   });

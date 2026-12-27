@@ -39,7 +39,6 @@ let routes;
 
 beforeEach(() => {
   mockApi.mockReset();
-  window.confirm = vi.fn(() => true);
   routes = {
     'GET /api/agendas': () => agendas,
     'GET /api/agendas/preferences': () => ({
@@ -118,17 +117,13 @@ describe('changing agenda settings', () => {
     await screen.findByRole('button', { name: ready });
   };
   const save = () => fireEvent.click(button('Save Preferences'));
-  const answer = async (name) => {
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  };
 
   it('loads the settings on Try again', async () => {
     table[PREFS] = new Error('Preferences offline');
     render(<AgendaPrefsPage />);
     await screen.findByText('Preferences offline');
     table[PREFS] = saved;
-    fireEvent.click(button('Try again'));
+    fireEvent.click(button('Try Again'));
     expect(await screen.findByLabelText('City Name')).toHaveValue('Oakridge');
   });
 
@@ -148,7 +143,9 @@ describe('changing agenda settings', () => {
     fill('Meeting Time', '19:30');
     fill('Other Notes / Standing Information', 'Three minutes each');
     fill('Page Footer / Accessibility & Legal Disclosures', 'Ask for aids');
-    fill('Open-Meeting Posting Notice Window (hours, 0 disables)', '0');
+    const notice = screen.getByRole('spinbutton', { name: /^Open-Meeting Posting Notice Window \(hours, 0 disables\)/ });
+    expect(notice).toBeRequired(); // blank would have turned the warning off
+    fireEvent.change(notice, { target: { value: '0' } });
     save();
     expect(await screen.findByText('Preferences saved.', onPage)).toBeInTheDocument();
     await waitFor(() => expect(spoken()).toHaveTextContent('Preferences saved.'));
@@ -220,7 +217,7 @@ describe('changing agenda settings', () => {
   });
 
   it('keeps the changes when the server refuses to remove a category in use', async () => {
-    const refusal = 'Cannot remove category "Finalized Agendas" while 2 agenda(s) are assigned to it';
+    const refusal = 'Cannot remove category "Finalized Agendas" while 2 agendas are assigned to it';
     table[`PUT ${PREFS}`] = new ApiError(refusal, 400);
     await open('structure', 'Save Preferences');
     fill('Add section (e.g. Executive Session)', 'Closed Session');
@@ -235,15 +232,11 @@ describe('changing agenda settings', () => {
   describe('meeting templates', () => {
     const DELETE = 'Delete template Regular';
 
-    it('lists templates and deletes one only after confirmation', async () => {
+    it('lists templates and deletes one', async () => {
       table[`DELETE ${TEMPLATES}/1`] = () => { meetingTemplates = []; return { deleted: true, id: 1 }; };
       await open('templates', DELETE);
       expect(within(screen.getByRole('table', { name: 'Meeting Templates' })).getByRole('cell', { name: '4' })).toBeInTheDocument();
       fireEvent.click(button(DELETE));
-      await answer('Cancel');
-      expect(apiCalls(mockApi, 'DELETE', `${TEMPLATES}/1`)).toHaveLength(0);
-      fireEvent.click(button(DELETE));
-      await answer('Delete');
       expect(await screen.findByText('No saved meeting templates.')).toBeInTheDocument();
       expect(screen.getByRole('tab', { name: 'Meeting Templates (0)' })).toBeInTheDocument();
     });
@@ -252,7 +245,6 @@ describe('changing agenda settings', () => {
       table[`DELETE ${TEMPLATES}/1`] = new ApiError('Not available in the demo', 403);
       await open('templates', DELETE);
       fireEvent.click(button(DELETE));
-      await answer('Delete');
       expect(await screen.findByRole('alert')).toHaveTextContent('Not available in the demo');
       expect(button(DELETE)).toBeInTheDocument();
     });
@@ -263,7 +255,7 @@ describe('changing agenda settings', () => {
       expect(await screen.findByText('Templates offline')).toBeInTheDocument();
       expect(screen.queryByText('No saved meeting templates.')).not.toBeInTheDocument();
       table[TEMPLATES] = meetingTemplates;
-      fireEvent.click(button('Try again'));
+      fireEvent.click(button('Try Again'));
       expect(await screen.findByRole('button', { name: DELETE })).toBeInTheDocument();
     });
   });
@@ -283,7 +275,7 @@ describe('changing agenda settings', () => {
       render(<AgendaPrefsPage initialTab="templates" />);
       const problem = (await screen.findByText('Templates offline')).closest('[role="alert"]');
       table[DOC_TEMPLATES] = saved;
-      fireEvent.click(within(problem).getByRole('button', { name: 'Try again' }));
+      fireEvent.click(within(problem).getByRole('button', { name: 'Try Again' }));
       expect(await screen.findByRole('button', { name: DELETE })).toBeInTheDocument();
       expect(screen.queryByText('Templates offline')).not.toBeInTheDocument();
     });
@@ -302,7 +294,7 @@ describe('changing agenda settings', () => {
       expect(await screen.findByText('Saved "Road ordinance".')).not.toHaveAttribute('role');
       await waitFor(() => expect(document.getElementById('cd-announcer-polite')).toHaveTextContent('Saved "Road ordinance".'));
       expect(await screen.findByRole('button', { name: 'Edit Road ordinance' })).toBeInTheDocument();
-      expect(sentBodies(mockApi, 'PATCH', `${DOC_TEMPLATES}/2`)[1]).toEqual({ name: 'Road ordinance', doc_kind: 'memo', description: '', body_template: 'BE IT ORDAINED' });
+      expect(sentBodies(mockApi, 'PATCH', `${DOC_TEMPLATES}/2`)[1]).toEqual({ name: 'Road ordinance', doc_kind: 'memo' });
     });
 
     it('drops an edit that is cancelled', async () => {
@@ -332,14 +324,10 @@ describe('changing agenda settings', () => {
       expect(screen.getByLabelText('Template Name (required)')).toHaveValue('');
     });
 
-    it('deletes a template only after confirmation', async () => {
+    it('deletes a template', async () => {
       table[`DELETE ${DOC_TEMPLATES}/2`] = () => { docTemplates = docTemplates.slice(0, 1); return { deleted: true, id: 2 }; };
       await open('templates', DELETE);
       fireEvent.click(button(DELETE));
-      await answer('Cancel');
-      expect(apiCalls(mockApi, 'DELETE', `${DOC_TEMPLATES}/2`)).toHaveLength(0);
-      fireEvent.click(button(DELETE));
-      await answer('Delete');
       await waitFor(() => expect(screen.queryByRole('button', { name: DELETE })).not.toBeInTheDocument());
     });
   });

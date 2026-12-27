@@ -15,8 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api, formatTime, formatDateOnly } from '../../core/api.js';
+import Tag from '../../core/Tag.jsx';
 import { announce } from '../../core/announce.js';
 import { holdFocus } from '../../core/holdFocus.js';
 import RowActions from '../../core/RowActions.jsx';
@@ -33,9 +33,9 @@ export default function EventRow({ ev, editingEvId, openEvent, closeEvent, loadA
     <tr>
       <td>{formatDateOnly(ev.event_date)}</td>
       <td><strong>{ev.title}</strong></td>
-      <td><span className="badge neutral">{ev.category}</span></td>
+      <td><Tag>{ev.category}</Tag></td>
       <td className="muted">{[[ev.start_time, ev.end_time].filter(Boolean).map(formatTime).join('–'), ev.location].filter(Boolean).join(' · ') || '—'}</td>
-      <td><span className={`badge ${ev.is_public ? 'active' : 'draft'}`}>{ev.is_public ? 'Public' : 'Internal'}</span></td>
+      <td><Tag tone={ev.is_public ? 'ok' : 'warn'}>{ev.is_public ? 'Public' : 'Internal'}</Tag></td>
       <td>
         <RowActions label={`More actions for event ${ev.title}`} focusGroup="event-remove">
           <button
@@ -54,7 +54,6 @@ export default function EventRow({ ev, editingEvId, openEvent, closeEvent, loadA
             data-focus-group="event-remove"
             onClick={async (e) => {
               const restore = holdFocus(e.currentTarget);
-              if (!(await confirmAction(`Delete "${ev.title}" from the calendar?`))) return;
               await api(`/api/calendar/events/${ev.id}`, { method: 'DELETE' });
               if (editingEvId === ev.id) closeEvent();
               await loadAll();

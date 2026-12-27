@@ -16,13 +16,17 @@
  */
 
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
+import Field from '../../core/Field.jsx';
+import RequiredMark from '../../core/RequiredMark.jsx';
+import { isAgendaFinalized } from './backlog/agendaRules.js';
 import { api, formatDateOnly, todayIso } from '../../core/api.js';
 import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import type { Agenda, AgendaItem, DocumentTemplate, UpdateAgenda } from './types.js';
 import { useSpokenMessage } from '../../core/useSpokenMessage.js';
+import { inWords, counted } from '../../core/words.js';
 
 /** What each form for an item of an agenda is given. */
 interface ItemFormProps {
@@ -66,14 +70,12 @@ export function InlineTextDocForm({ agendaId, itemId, onUploaded }: { agendaId: 
         }
       }}
     >
-      <div className="field gap-below">
-        <label htmlFor={`textdoc-title-${itemId}`}>Document title (required)</label>
-        <input id={`textdoc-title-${itemId}`} placeholder="Document title (e.g. Staff Report)" required value={title} onChange={(e) => setTitle(e.target.value)} />
-      </div>
-      <div className="field gap-below">
-        <label htmlFor={`textdoc-body-${itemId}`}>Document text content (required)</label>
-        <textarea id={`textdoc-body-${itemId}`} rows={3} placeholder="Enter text content (will be converted to PDF in the packet)..." required value={body} onChange={(e) => setBody(e.target.value)} />
-      </div>
+      <Field label="Document title" className="gap-below" required>
+        <input id={`textdoc-title-${itemId}`} placeholder="Document title (e.g. Staff Report)" value={title} onChange={(e) => setTitle(e.target.value)} />
+      </Field>
+      <Field label="Document text content" className="gap-below" required>
+        <textarea id={`textdoc-body-${itemId}`} rows={3} placeholder="Enter text content (will be converted to PDF in the packet)..." value={body} onChange={(e) => setBody(e.target.value)} />
+      </Field>
       <BusyButton type="submit" className="btn sm" busy={busy}>Add Text Document</BusyButton>
       <FormError error={err} fields={{ title: `textdoc-title-${itemId}`, content: `textdoc-body-${itemId}` }} />
     </form>
@@ -89,11 +91,38 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
   const [title, setTitle] = useState(item.title || '');
   const [effectiveDate, setEffectiveDate] = useState('');
   const [body, setBody] = useState('');
+  // What is in the box now, for the templates that load while someone types, and the text a template put there.
+  const bodyRef = useRef('');
+  const templateTextRef = useRef('');
   const [busy, setBusy] = useState(false);
   const [tplMsg, setTplMsg] = useState('');
   const [err, setErr] = useState<unknown>('');
   useSpokenMessage(tplMsg);
   const { askConfirm, confirmDialog } = useConfirmDialog();
+
+  function changeBody(text: string) {
+    bodyRef.current = text;
+    setBody(text);
+  }
+
+  function fillFrom(template: DocumentTemplate) {
+    templateTextRef.current = template.body_template || '';
+    setSelectedTplId(String(template.id));
+    setDocKind(template.doc_kind || 'resolution');
+    changeBody(templateTextRef.current);
+  }
+
+  async function chooseTemplate(id: string) {
+    const template = templates.find((t) => String(t.id) === id);
+    if (!template) { setSelectedTplId(id); return; }
+    const typed = bodyRef.current.trim() && bodyRef.current !== templateTextRef.current;
+    if (typed && !(await askConfirm({
+      title: `Replace the text with the template “${template.name}”?`,
+      message: 'What you typed in Body is lost.',
+      confirmLabel: 'Replace Text',
+    }))) return;
+    fillFrom(template);
+  }
 
   async function ensureTemplates() {
     if (loaded) return;
@@ -101,12 +130,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
     try {
       const list = await api('/api/agendas/doc-templates');
       setTemplates(list || []);
-      if (list?.length && !body) {
-        const first = list[0];
-        setSelectedTplId(String(first.id));
-        setDocKind(first.doc_kind || 'resolution');
-        setBody(first.body_template || '');
-      }
+      if (list?.length && !bodyRef.current) fillFrom(list[0]);
     } catch (error) {
       setLoaded(false);
       setErr(error);
@@ -116,13 +140,13 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
   async function handleSaveAsNewTemplate() {
     const name = await askConfirm({
       title: 'Save as New Template',
-      promptLabel: 'New template name (required)',
+      promptLabel: 'New template name',
       promptRequired: true,
       promptPlaceholder: 'e.g. Street Closure Resolution',
       promptDefault: title || 'Custom Template',
       confirmLabel: 'Save Template',
     });
-    if (!name || !name.trim()) return;
+    if (!name) return;
     setErr('');
     setTplMsg('');
     try {
@@ -137,6 +161,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
       });
       setTemplates((prev) => [...prev, created]);
       setSelectedTplId(String(created.id));
+      templateTextRef.current = body;
       setTplMsg(`Saved template "${created.name}".`);
     } catch (error) {
       setErr(error);
@@ -151,8 +176,10 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
       const updated = await api(`/api/agendas/doc-templates/${selectedTplId}`, {
         method: 'PATCH',
         body: JSON.stringify({ doc_kind: docKind, body_template: body }),
+        opened: { body_template: templates.find((t) => String(t.id) === selectedTplId)?.body_template },
       });
       setTemplates((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+      templateTextRef.current = body;
       setTplMsg(`Updated template "${updated.name}".`);
     } catch (error) {
       setErr(error);
@@ -195,18 +222,11 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
             id={`tpl-sel-${item.id}`}
             value={selectedTplId}
             onClick={ensureTemplates}
-            onChange={(e) => {
-              setSelectedTplId(e.target.value);
-              const tpl = templates.find((t) => String(t.id) === e.target.value);
-              if (tpl) {
-                setDocKind(tpl.doc_kind || 'resolution');
-                setBody(tpl.body_template || '');
-              }
-            }}
+            onChange={(e) => chooseTemplate(e.target.value)}
           >
             <option value="">-- Choose template --</option>
             {templates.map((t) => (
-              <option key={t.id} value={t.id}>{t.name} ({t.doc_kind})</option>
+              <option key={t.id} value={t.id}>{t.name} ({inWords('agenda_document', t.doc_kind)})</option>
             ))}
           </select>
         </div>
@@ -219,13 +239,12 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
           <input id={`tpl-date-${item.id}`} type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} />
         </div>
       </div>
+      <Field label="Document Title" className="gap-below" required>
+        <input id={`tpl-title-${item.id}`} value={title} onChange={(e) => setTitle(e.target.value)} />
+      </Field>
       <div className="field gap-below">
-        <label htmlFor={`tpl-title-${item.id}`}>Document Title (required)</label>
-        <input id={`tpl-title-${item.id}`} required value={title} onChange={(e) => setTitle(e.target.value)} />
-      </div>
-      <div className="field gap-below">
-        <label htmlFor={`tpl-body-${item.id}`}>Body (supports {'{{city_name}}'}, {'{{doc_number}}'}, {'{{title}}'}, {'{{meeting_date}}'}, {'{{effective_date}}'}, {'{{passed_date}}'}, {'{{effective_clause}}'}, {'{{city_name_caps}}'}) (required)</label>
-        <textarea id={`tpl-body-${item.id}`} rows={7} required value={body} onChange={(e) => setBody(e.target.value)} />
+        <label htmlFor={`tpl-body-${item.id}`}>Body (supports {'{{city_name}}'}, {'{{doc_number}}'}, {'{{title}}'}, {'{{meeting_date}}'}, {'{{effective_date}}'}, {'{{passed_date}}'}, {'{{effective_clause}}'}, {'{{city_name_caps}}'})<RequiredMark /></label>
+        <textarea id={`tpl-body-${item.id}`} rows={7} required value={body} onChange={(e) => changeBody(e.target.value)} />
       </div>
       <div className="actions wraps">
         <BusyButton type="submit" className="btn sm primary" busy={busy}>
@@ -308,23 +327,20 @@ export function AdoptToCodeForm({ agenda, item, onCodified }: ItemFormProps & { 
       }}
     >
       <div className="row gap-below">
-        <div className="field field-sm">
-          <label htmlFor={`agendaitemforms-code-chapter-${item.id}`}>Code Chapter (required)</label>
-          <select id={`agendaitemforms-code-chapter-${item.id}`} required value={chapterId} onClick={ensureChapters} onChange={(e) => setChapterId(e.target.value)}>
+        <Field label="Code Chapter" className="field-sm" required>
+          <select id={`agendaitemforms-code-chapter-${item.id}`} value={chapterId} onClick={ensureChapters} onChange={(e) => setChapterId(e.target.value)}>
             <option value="">-- Select chapter --</option>
             {chapters.map((c) => (
               <option key={c.id} value={c.id}>{c.code_prefix} — {c.title}</option>
             ))}
           </select>
-        </div>
-        <div className="field field-sm">
-          <label htmlFor={`agendaitemforms-section-number-${item.id}`}>Section Number (required)</label>
-          <input id={`agendaitemforms-section-number-${item.id}`} required placeholder="e.g. 301.05" value={sectionNumber} onChange={(e) => setSectionNumber(e.target.value)} />
-        </div>
-        <div className="field field-sm">
-          <label htmlFor={`agendaitemforms-ordinance-number-${item.id}`}>Ordinance Number (required)</label>
-          <input id={`agendaitemforms-ordinance-number-${item.id}`} required placeholder="e.g. ORD-2026-04" value={ordinanceNumber} onChange={(e) => setOrdinanceNumber(e.target.value)} />
-        </div>
+        </Field>
+        <Field label="Section Number" className="field-sm" required>
+          <input id={`agendaitemforms-section-number-${item.id}`} placeholder="e.g. 301.05" value={sectionNumber} onChange={(e) => setSectionNumber(e.target.value)} />
+        </Field>
+        <Field label="Ordinance Number" className="field-sm" required>
+          <input id={`agendaitemforms-ordinance-number-${item.id}`} placeholder="e.g. ORD-2026-04" value={ordinanceNumber} onChange={(e) => setOrdinanceNumber(e.target.value)} />
+        </Field>
       </div>
       <div className="row gap-below">
         <div className="field field-main">
@@ -360,7 +376,7 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }: ItemFormProps
   const [counterparty, setCounterparty] = useState('');
   const [effectiveDate, setEffectiveDate] = useState(agenda.meeting_date || '');
   const [expirationDate, setExpirationDate] = useState('');
-  const finalized = Boolean(agenda.finalized_at) || String(agenda.status || '').toLowerCase().startsWith('finalized');
+  const finalized = isAgendaFinalized(agenda);
   const [publishChoice, setIsPublic] = useState(true);
   const isPublic = finalized && publishChoice;
   const [busy, setBusy] = useState(false);
@@ -389,7 +405,7 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }: ItemFormProps
               is_public: isPublic,
             }),
           });
-          setStatusMsg(`Archived "${res.title}" to Public Records (${res.category}, ${res.copied_files} attached file(s) copied).`);
+          setStatusMsg(`Archived "${res.title}" to Public Records (${res.category}, ${counted(res.copied_files, 'attached file')} copied).`);
           onArchived(await api(`/api/agendas/${agenda.id}`));
         } catch (error) {
           setErr(error);
@@ -422,10 +438,9 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }: ItemFormProps
         </div>
       </div>
       <div className="row gap-below">
-        <div className="field field-main">
-          <label htmlFor={`agendaitemforms-record-title-${item.id}`}>Record Title (required)</label>
-          <input id={`agendaitemforms-record-title-${item.id}`} required value={title} onChange={(e) => setTitle(e.target.value)} />
-        </div>
+        <Field label="Record Title" className="field-main" required>
+          <input id={`agendaitemforms-record-title-${item.id}`} value={title} onChange={(e) => setTitle(e.target.value)} />
+        </Field>
         <div className="field field-sm">
           <label htmlFor={`agendaitemforms-effective-date-2-${item.id}`}>Effective Date</label>
           <input id={`agendaitemforms-effective-date-2-${item.id}`} type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} />

@@ -16,8 +16,9 @@
  */
 
 import { useContext } from 'react';
-import { CategoriesContext, STATUSES } from './recordFields.js';
+import { CategoriesContext } from './recordFields.js';
 import type { RecordForm } from './recordFields.js';
+import WordOptions from '../../core/WordOptions.jsx';
 
 /** The editable fields of the open record. */
 export default function RecordEditFields({ editForm, setEditForm, canManage }: {
@@ -64,9 +65,7 @@ export default function RecordEditFields({ editForm, setEditForm, canManage }: {
             value={editForm.status}
             onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
           >
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>{s}</option>
-            ))}
+            <WordOptions kind="record_status" />
           </select>
         </label>
         <label className="field-sm">

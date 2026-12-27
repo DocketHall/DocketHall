@@ -16,12 +16,19 @@
  */
 
 import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
+import Field from '../../../core/Field.jsx';
 import { api } from '../../../core/api.js';
+import { withTold } from '../../../core/mailStatus.js';
+import { centsToAmount } from '../../../core/money.js';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
-import { FEE_CATEGORY_LABELS, paymentMessage } from './feeLedgerFormat.js';
+import { paymentMessage } from './feeLedgerFormat.js';
 import type { PermitDetail } from '../detailTypes.js';
+import WordOptions from '../../../core/WordOptions.jsx';
+import { PAID_BY } from '../../../core/words.js';
+
+const MOVES_MONEY = ['payment', 'refund', 'escrow_deposit', 'escrow_refund'];
 
 /** Adds one fee, payment, refund, escrow movement or waiver to the ledger. */
 export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, onUpdated }: {
@@ -32,7 +39,7 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, 
   const [feeCategory, setFeeCategory] = useState('consultant');
   const [feeDesc, setFeeDesc] = useState('');
   const [feeAmt, setFeeAmt] = useState('');
-  const [feeMethod, setFeeMethod] = useState('');
+  const [feeMethod, setFeeMethod] = useState('check');
   const [feeRef, setFeeRef] = useState('');
   const showToast = useToast();
   const amountRef = useRef<HTMLInputElement>(null);
@@ -41,7 +48,7 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, 
   function chooseType(type: string) {
     setFeeType(type);
     const owed = { payment: permit.fee_summary?.balance_due_cents, escrow_deposit: permit.fee_summary?.escrow_due_cents }[type];
-    setFeeAmt(Number(owed || 0) > 0 ? (Number(owed) / 100).toFixed(2) : '');
+    setFeeAmt(Number(owed || 0) > 0 ? centsToAmount(Number(owed)) : '');
   }
 
   const choosePayment = useEffectEvent(() => chooseType('payment'));
@@ -57,8 +64,6 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, 
       onSubmit={async (e) => {
         e.preventDefault();
         setEntryError(null);
-        const amt = parseFloat(feeAmt);
-        if (!feeDesc.trim() || Number.isNaN(amt) || amt <= 0) return;
         setBusy(true);
         try {
           const updated = await api<PermitDetail>(`/api/permits/${permit.id}/fees`, {
@@ -67,17 +72,16 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, 
               entry_type: feeType,
               category: feeType === 'fee' ? feeCategory : 'other',
               description: feeDesc.trim(),
-              amount_dollars: amt,
-              payment_method: feeMethod.trim(),
+              amount_dollars: feeAmt,
+              payment_method: MOVES_MONEY.includes(feeType) ? feeMethod : '',
               reference_number: feeRef.trim(),
             },
           });
           setFeeDesc('');
           setFeeAmt('');
-          setFeeMethod('');
           setFeeRef('');
           onUpdated(updated);
-          showToast(feeType === 'payment' || feeType === 'escrow_deposit' ? paymentMessage(permit, updated) : 'Ledger entry recorded', 'ok');
+          showToast(feeType === 'payment' || feeType === 'escrow_deposit' ? withTold(paymentMessage(permit, updated), updated) : 'Ledger entry recorded', 'ok');
         } catch (err) {
           setEntryError(err);
         } finally {
@@ -94,36 +98,31 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, 
       <div className="field field-grow">
         <label htmlFor={`fee-entry-type-${permit.id}`}>Entry Type</label>
         <select id={`fee-entry-type-${permit.id}`} name="entry_type" value={feeType} onChange={(e) => chooseType(e.target.value)}>
-          <option value="fee">Fee Assessed</option>
-          <option value="payment">Payment Received</option>
-          <option value="refund">Payment Refund / Correction</option>
-          <option value="escrow_deposit">Escrow Deposit</option>
-          <option value="escrow_refund">Escrow Refund / Release</option>
-          <option value="waiver">Fee Waiver / Credit</option>
+          <WordOptions kind="fee_entry" only={['fee', 'payment', 'refund', 'escrow_deposit', 'escrow_refund', 'waiver']} />
         </select>
       </div>
       {feeType === 'fee' && (
         <div className="field field-grow">
           <label htmlFor={`fee-cat-${permit.id}`}>Category</label>
           <select id={`fee-cat-${permit.id}`} name="category" value={feeCategory} onChange={(e) => setFeeCategory(e.target.value)}>
-            {Object.entries(FEE_CATEGORY_LABELS).map(([k, lbl]) => (
-              <option key={k} value={k}>{lbl}</option>
-            ))}
+            <WordOptions kind="fee_category" />
           </select>
         </div>
       )}
-      <div className="field field-wide">
-        <label htmlFor={`fee-desc-${permit.id}`}>Description (required)</label>
-        <input id={`fee-desc-${permit.id}`} required placeholder="e.g. Application Fee, Engineering Review, Check Payment" name="description" value={feeDesc} onChange={(e) => setFeeDesc(e.target.value)} />
-      </div>
-      <div className="field field-short">
-        <label htmlFor={`fee-amt-${permit.id}`}>Amount ($) (required)</label>
-        <input id={`fee-amt-${permit.id}`} ref={amountRef} required type="number" step="0.01" min="0.01" placeholder="0.00" name="amount_dollars" value={feeAmt} onChange={(e) => setFeeAmt(e.target.value)} />
-      </div>
-      <div className="field field-grow">
-        <label htmlFor={`fee-method-${permit.id}`}>Payment Method</label>
-        <input id={`fee-method-${permit.id}`} placeholder="Check / Card" name="payment_method" value={feeMethod} onChange={(e) => setFeeMethod(e.target.value)} />
-      </div>
+      <Field label="Description" className="field-wide" required>
+        <input id={`fee-desc-${permit.id}`} placeholder="e.g. Application Fee, Engineering Review, Check Payment" name="description" value={feeDesc} onChange={(e) => setFeeDesc(e.target.value)} />
+      </Field>
+      <Field label="Amount ($)" className="field-short" required>
+        <input id={`fee-amt-${permit.id}`} ref={amountRef} inputMode="decimal" placeholder="0.00" name="amount_dollars" value={feeAmt} onChange={(e) => setFeeAmt(e.target.value)} />
+      </Field>
+      {MOVES_MONEY.includes(feeType) && (
+        <div className="field field-grow">
+          <label htmlFor={`fee-method-${permit.id}`}>Payment Method</label>
+          <select id={`fee-method-${permit.id}`} name="payment_method" value={feeMethod} onChange={(e) => setFeeMethod(e.target.value)}>
+            <WordOptions kind="payment_method" only={PAID_BY} />
+          </select>
+        </div>
+      )}
       <div className="field field-grow">
         <label htmlFor={`fee-ref-${permit.id}`}>Ref / Check #</label>
         <input id={`fee-ref-${permit.id}`} placeholder="Ref #" name="reference_number" value={feeRef} onChange={(e) => setFeeRef(e.target.value)} />

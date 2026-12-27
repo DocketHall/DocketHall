@@ -72,6 +72,7 @@ POST /api/demo-login
 GET /api/directory/public
 GET /api/docs/public
 GET /api/forms/public
+GET /api/forms/public/{form_id}/closed
 POST /api/forms/public/{form_id}/submit
 GET /api/gallery/public/albums
 GET /api/gallery/public/albums/{album_ref}
@@ -230,7 +231,6 @@ GET /api/blog/comments
 DELETE /api/blog/comments/{comment_id}
 PATCH /api/blog/comments/{comment_id}
 GET /api/blog/posts
-GET /api/blog/recipients
 POST /api/blog/posts
 DELETE /api/blog/posts/{post_id}
 PATCH /api/blog/posts/{post_id}
@@ -385,10 +385,10 @@ POST /api/notices
 DELETE /api/notices/{notice_id}
 GET /api/notices/{notice_id}
 PATCH /api/notices/{notice_id}
-GET /api/notices/recipients
 GET /api/notices/{notice_id}/attachment/accessibility
 POST /api/notices/{notice_id}/attachment
 GET /api/notices/{notice_id}/responses
+GET /api/notices/{notice_id}/responses.csv
 
 [any of: pages.manage]
 GET /api/pages
@@ -428,6 +428,7 @@ GET /api/permits/parcels/map
 GET /api/permits/parcels/profile
 POST /api/permits/parcels/{parcel_db_id}/surveys
 DELETE /api/permits/parcels/{parcel_pk}
+PATCH /api/permits/parcels/{parcel_pk}
 GET /api/permits/reports/assessor
 GET /api/permits/reports/assessor.csv
 GET /api/permits/reports/assessor.pdf
@@ -441,6 +442,7 @@ GET /api/permits/reports/inspector.pdf
 POST /api/permits/reports/send-daily-digest
 GET /api/permits/reports/summary
 GET /api/permits/reports/summary.csv
+DELETE /api/permits/surveys/{survey_id}
 GET /api/permits/staff-users
 PATCH /api/permits/{permit_id}
 POST /api/permits/{permit_id}/as-built/review
@@ -464,11 +466,11 @@ PATCH /api/permits/{permit_id}/workflow/{step_id}
 [any of: records.manage]
 POST /api/records
 GET /api/records/requests
+GET /api/records/requests/export.csv
 DELETE /api/records/requests/{req_id}
 PATCH /api/records/requests/{req_id}
 GET /api/records/requests/{req_id}/fulfillment-file
 POST /api/records/requests/{req_id}/fulfillment-file
-POST /api/records/requests/fulfillment-file/check
 DELETE /api/records/{doc_id}
 PATCH /api/records/{doc_id}
 POST /api/records/{doc_id}/files
@@ -526,6 +528,7 @@ GET /api/permits/mine
 GET /api/permits/parcels
 GET /api/permits/surveys/lookup
 GET /api/permits/surveys/{survey_id}/download
+GET /api/permits/uses/{use_id}/price
 DELETE /api/permits/{permit_id}
 GET /api/permits/{permit_id}
 GET /api/permits/{permit_id}/certificate-of-occupancy
@@ -555,7 +558,6 @@ GET /api/records/{doc_id}
 
 [any of: billing.manage]
 PUT /api/payments/automation-settings
-POST /api/payments/automation-settings/preview
 
 [any of: billing.manage, utilities.manage]
 POST /api/payments/bills
@@ -570,7 +572,6 @@ POST /api/utilities/apply-late-fees
 GET /api/utilities/batches
 POST /api/utilities/batches/{batch_id}/email
 POST /api/utilities/batches/{batch_id}/mail
-GET /api/utilities/batches/{batch_id}/mail-preview
 GET /api/utilities/batches/{batch_id}/statements.pdf
 POST /api/utilities/bills/{bill_id}/email
 POST /api/utilities/calculate
@@ -660,7 +661,6 @@ POST /api/agendas/{agenda_id}/items/{item_id}/archive-to-records
 [all of: licensing.manage, permits.manage]
 GET /api/permits/contractors/{contractor_id}/documents/{doc_id}/accessibility
 GET /api/permits/compliance-programs
-GET /api/permits/compliance-programs/reminders-due
 POST /api/permits/compliance-programs
 POST /api/permits/compliance-programs/send-reminders
 DELETE /api/permits/compliance-programs/{prog_id}
@@ -671,7 +671,6 @@ GET /api/permits/contractors
 POST /api/permits/contractors
 POST /api/permits/contractors/import-csv
 GET /api/permits/contractors/import-template.csv
-GET /api/permits/contractors/reminders-due
 POST /api/permits/contractors/send-reminders
 DELETE /api/permits/contractors/{contractor_id}
 PATCH /api/permits/contractors/{contractor_id}

@@ -18,58 +18,36 @@
 import React from 'react';
 import { formatDateOnly } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
-import Field from '../../../core/Field.jsx';
-import StatusBadge from '../../../core/StatusBadge.jsx';
-import { feeWithTotal, hasPayableFee, shownFee } from '../../../core/money.js';
-import LiveStatus from '../../../core/LiveStatus.jsx';
+import StatusLookup from '../../../core/StatusLookup.jsx';
+import { feeWithTotal, hasPayableFee } from '../../../core/money.js';
+import LookupFee from './LookupFee.jsx';
 import type { useReservationLookup } from './useReservationLookup.js';
 
 export default function ReservationStatus({ lookup, paymentsEnabled, busy }: {
   lookup: ReturnType<typeof useReservationLookup>; paymentsEnabled: boolean; busy: boolean;
 }) {
-  const { resLookupNum, setResLookupNum, resLookupRes, resLookupErr, resLookupBusy, lookUp, payFee } = lookup;
-
   return (
     <div className="divided column-narrow">
-      <h3 className="panel-title">Check Existing Reservation Status</h3>
-      <form className="form-stack" onSubmit={lookUp}>
-        <Field label="Reservation number" required hint="For example: RES-2026-0001-1A2B3C4D.">
-          <input
-            aria-invalid={Boolean(resLookupErr) || undefined}
-            aria-describedby={resLookupErr ? 'res-lookup-err' : undefined}
-            value={resLookupNum}
-            onChange={(e) => setResLookupNum(e.target.value)}
-          />
-        </Field>
-        <div className="form-actions">
-          <BusyButton type="submit" className="btn" busy={resLookupBusy}>{resLookupBusy ? 'Checking…' : 'Check Status'}</BusyButton>
-        </div>
-      </form>
-      {resLookupErr && <div id="res-lookup-err" className="error-msg" role="alert">{resLookupErr}</div>}
-      <LiveStatus className="surface box-pad small-text gap-above-sm">
-        {resLookupRes && (
+      <StatusLookup
+        lookup={lookup}
+        heading={<h3 className="panel-title">Check Existing Reservation Status</h3>}
+        label="Reservation number"
+        hint="For example: RES-2026-0001-1A2B3C4D."
+        kind="reservation_status"
+        about={(found) => `${found.facility_name} on ${formatDateOnly(found.event_date)}`}
+      >
+        {(found) => (
           <>
-          <strong>{resLookupRes.reservation_number}</strong> — {resLookupRes.facility_name} on {formatDateOnly(resLookupRes.event_date)}{' '}
-          <StatusBadge status={resLookupRes.status} />{' '}
-          <span className="badge">
-            {resLookupRes.payment_status === 'waived' && !hasPayableFee(resLookupRes.fee_amount)
-              ? 'No fee' : `${resLookupRes.payment_status} (${shownFee(resLookupRes.fee_amount) || '$0.00'})`}
-          </span>
-          {paymentsEnabled && resLookupRes.id && resLookupRes.status === 'approved'
-            && resLookupRes.payment_status === 'unpaid' && hasPayableFee(resLookupRes.fee_amount) && (
-            <div className="gap-above-sm">
-              <BusyButton
-                className="btn sm primary"
-                busy={busy}
-                onClick={payFee}
-              >
-                {busy ? 'Please wait…' : `Pay Rental Fee Online (${feeWithTotal(resLookupRes.fee_amount)})`}
+            <LookupFee of={found} />
+            {paymentsEnabled && found.id && found.status === 'approved'
+              && found.payment_status === 'unpaid' && hasPayableFee(found.fee_amount) && (
+              <BusyButton className="btn sm primary" busy={busy} onClick={() => lookup.payFee(found)}>
+                {busy ? 'Please wait…' : `Pay Rental Fee Online (${feeWithTotal(found.fee_amount)})`}
               </BusyButton>
-            </div>
-          )}
+            )}
           </>
         )}
-      </LiveStatus>
+      </StatusLookup>
     </div>
   );
 }

@@ -18,20 +18,20 @@
 Each checks the request and the permission. The rules are in ``listings``, ``editing``, ``publishing``, ``attachments``
 and ``responses``, and the SQL in ``queries``.
 """
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, Response
 
 from . import attachments, listings, responses
 from .editing import add_notice, edit_notice, remove_notice
-from .publishing import recipients
 from .models import NoticeIn, NoticePatch, NoticeResponseIn
+from ....paging import Search
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
 from ....auth.sessions import require_permission
 from .answers import NoticeResponseReceiptOut, PublicNoticeOut
 from ....registry import require_public_card_enabled
-from ....storage import StoredFileResponse
+from ....storage import NOTICE_FILE, read_upload, StoredFileResponse
 
 router = APIRouter(prefix="/api/notices", tags=["notices"])
 
@@ -44,7 +44,7 @@ router = APIRouter(prefix="/api/notices", tags=["notices"])
 def list_public_notices(
     response: Response,
     category: str | None = Query(None, max_length=64),
-    q: str = Query("", max_length=200),
+    q: Search = "",
     limit: int = Query(100, ge=1, le=200),
     offset: int = Query(0, ge=0),
 ):
@@ -55,18 +55,12 @@ def list_public_notices(
 def list_all_notices(
     response: Response,
     category: str | None = Query(None, max_length=64),
-    q: str = Query("", max_length=200),
+    q: Search = "",
     limit: int = Query(200, ge=1, le=200),
     offset: int = Query(0, ge=0),
     _: dict = Depends(require_permission("notices.manage")),
 ):
     return listings.page_of(response, category, q.strip(), limit, offset, public_only=False)
-
-
-@router.get("/recipients")
-def count_notice_recipients(_: dict = Depends(require_permission("notices.manage"))):
-    """How many subscribers publishing a notice would email, to show before staff confirm."""
-    return {"recipients": recipients()}
 
 
 @router.post("", status_code=201)
@@ -103,18 +97,15 @@ def delete_notice(
 async def upload_notice_attachment(
     notice_id: int,
     file: UploadFile = File(...),
-    override_reason: str = Form("", max_length=500),
     alt_text: str = Form("", max_length=2000),
     user: dict = Depends(require_permission("notices.manage")),
 ):
     require_not_demo_mode("Uploading notice attachments")
-    raw = await file.read(attachments.MAX_BYTES + 1)
-    if not raw or len(raw) > attachments.MAX_BYTES:
-        raise HTTPException(status_code=400, detail="File must be non-empty and under 25 MB")
+    raw = await read_upload(file, NOTICE_FILE)
 
     def store() -> dict:
         notice = attachments.store_attachment(
-            notice_id, file.filename, raw, alt_text=alt_text, override_reason=override_reason, user=user,
+            notice_id, file.filename, raw, alt_text=alt_text, user=user,
         )
         record_audit(user["username"], "notice.attachment", "city_notices", str(notice_id), f"Uploaded {notice['attachment_filename']} to notice #{notice_id}")
         return notice
@@ -150,6 +141,11 @@ def download_notice_attachment(notice_id: int):
 )
 def submit_notice_response(notice_id: int, body: NoticeResponseIn, request: Request):
     return responses.submit(notice_id, body, request=request)
+
+
+@router.get("/{notice_id}/responses.csv")
+def export_notice_responses(notice_id: int, user: dict = Depends(require_permission("notices.manage"))):
+    return responses.as_csv(notice_id, user["username"])
 
 
 @router.get("/{notice_id}/responses")

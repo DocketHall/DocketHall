@@ -18,6 +18,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { expectNumbersToMatchRows } from '../../../test/filters.js';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { ApiError } from '../../../core/api.js';
 import { ToastProvider } from '../../../core/toast.jsx';
@@ -84,10 +85,7 @@ describe('filters', () => {
   });
 });
 
-describe('finalizing, loading and due dates', () => {
-  const sent = (method) => mockApi.mock.calls
-    .filter(([, opts]) => opts?.method === method)
-    .map(([path, opts]) => [path, typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body]);
+describe('loading and due dates', () => {
   const CATEGORIES = [{ name: 'In-Progress Agendas', warn_on_leave: false }, { name: 'Finalized Agendas', warn_on_leave: true }];
   const agendas = [
     { id: 1, title: 'March Meeting', body: 'City Council', meeting_date: '2020-03-01', meeting_time: '18:00', status: 'In-Progress Agendas', item_count: 1 },
@@ -113,32 +111,13 @@ describe('finalizing, loading and due dates', () => {
 
   afterEach(() => { vi.useRealTimers(); });
 
-  const finalizeFromList = async (title) => {
-    render(<AgendasListPage onNavigate={vi.fn()} />);
-    fireEvent.change(await screen.findByLabelText(`Category for ${title}`), { target: { value: 'Finalized Agendas' } });
-    await waitFor(() => expect(window.confirm).toHaveBeenCalled());
-    return window.confirm.mock.calls[0][0];
-  };
-
-  it('asks before finalizing and warns about the posting notice', async () => {
-    window.confirm.mockReturnValue(false);
-    const message = await finalizeFromList('March Meeting');
-    expect(message).toMatch(/notifies subscribers.*Open-Meeting Posting Warning.*72-hour/);
-    expect(sent('PATCH')).toEqual([]);
-  });
-
-  it('finalizes after confirmation, without a notice warning when there is enough time', async () => {
-    expect(await finalizeFromList('April Meeting')).not.toMatch(/Posting Warning/);
-    await waitFor(() => expect(sent('PATCH')).toEqual([['/api/agendas/2', { status: 'Finalized Agendas' }]]));
-  });
-
   it('shows a load failure with a retry instead of an empty list', async () => {
     routes['GET /api/agendas'] = () => { throw new Error('Agendas offline'); };
     render(<AgendasListPage onNavigate={vi.fn()} />);
     expect(await screen.findByText('Agendas offline')).toBeInTheDocument();
     expect(screen.queryByText('No agendas in this category.')).not.toBeInTheDocument();
     routes['GET /api/agendas'] = () => agendas;
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(await screen.findByLabelText('Category for March Meeting')).toBeInTheDocument();
   });
 
@@ -251,16 +230,11 @@ describe('agenda actions', () => {
     expect(await screen.findByText('Saved, but Hall is rented then (RES-7). Contact the renter or move the meeting.')).toBeInTheDocument();
   });
 
-  it('deletes an agenda only after confirmation and says where its items went', async () => {
+  it('deletes an agenda and says where its items went', async () => {
     routes['DELETE /api/agendas/1'] = () => { agendas = agendas.slice(1); return { moved_to_backlog: 2, folder: 'From: June Meeting' }; };
     await open('agendas', 'Open agenda June Meeting');
     fireEvent.click(button('Delete agenda June Meeting'));
-    await answer('Cancel');
-    expect(apiCalls(mockApi, 'DELETE', '/api/agendas/1')).toHaveLength(0);
-    await waitFor(() => expect(button('Delete agenda June Meeting')).not.toHaveAttribute('aria-disabled'));
-    fireEvent.click(button('Delete agenda June Meeting'));
-    await answer('Delete');
-    expect(await screen.findByText('Removed agenda; moved 2 unique item(s) to Backlog folder "From: June Meeting"')).toBeInTheDocument();
+    expect(await screen.findByText('Removed agenda; moved 2 unique items to Backlog folder "From: June Meeting"')).toBeInTheDocument();
     await waitFor(() => expect(listed()).not.toContain('June Meeting'));
   });
 
@@ -268,7 +242,6 @@ describe('agenda actions', () => {
     routes['DELETE /api/agendas/4'] = new ApiError('Only an administrator can delete a finalized agenda or approved minutes', 403);
     await open('agendas', 'Open agenda May Meeting');
     fireEvent.click(button('Delete agenda May Meeting'));
-    await answer('Delete');
     expect(await screen.findByRole('alert')).toHaveTextContent('Only an administrator can delete a finalized agenda');
     expect(listed()).toContain('May Meeting');
   });
@@ -277,7 +250,6 @@ describe('agenda actions', () => {
     routes['PATCH /api/agendas/4'] = new ApiError('Only an administrator can un-finalize a finalized agenda', 403);
     await open('agendas', 'Open agenda May Meeting');
     fill('Category for May Meeting', 'In-Progress Agendas');
-    fireEvent.submit((await screen.findByRole('dialog')).querySelector('form'));
     expect(await screen.findByRole('alert')).toHaveTextContent('May Meeting was not moved. Only an administrator can un-finalize');
     expect(screen.getByLabelText('Category for May Meeting')).toHaveValue('Finalized Agendas');
   });
@@ -315,6 +287,15 @@ describe('agenda actions', () => {
       fill('Start From Template', '5');
       expect(screen.getByLabelText('Meeting Time')).toHaveValue('17:15');
       expect(screen.getByLabelText('Governing Body (required)')).toHaveValue('Planning Board');
+    });
+
+    it('keeps the governing body chosen before the template was', async () => {
+      await start();
+      const body = screen.getByLabelText('Governing Body (required)');
+      const chosen = [...body.options].map((o) => o.value).find((value) => value && value !== 'Planning Board');
+      fill('Governing Body (required)', chosen);
+      fill('Start From Template', '5');
+      expect(body).toHaveValue(chosen);
     });
 
     it('lets the template set the time again once a typed one is cleared', async () => {
@@ -445,7 +426,7 @@ describe('agenda actions', () => {
       render(<ToastProvider><AgendasListPage onNavigate={onNavigate} initialTab="queue" /></ToastProvider>);
       const alert = (await screen.findByText('Proposals offline')).closest('[role="alert"]');
       routes[SUBS] = subs;
-      fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+      fireEvent.click(within(alert).getByRole('button', { name: 'Try Again' }));
       expect(await screen.findByRole('button', { name: ACCEPT })).toBeInTheDocument();
     });
   });
@@ -486,5 +467,35 @@ describe('switched-off agenda features', () => {
     expect(screen.queryByRole('tab', { name: /Backlog|Proposals/ })).not.toBeInTheDocument();
     expect(asked('/api/agendas/backlog')).toBe(false);
     expect(asked('/api/agendas/council/submissions')).toBe(false);
+  });
+});
+
+describe('numbers', () => {
+  const agenda = (id, title, rest) => ({ id, title, body: 'City Council', meeting_date: '2026-12-15', status: 'Drafts', item_count: 1, ...rest });
+  const backlog = [
+    { id: 1, title: 'Late', todo_status: 'open', target_date: '2020-01-01' },
+    { id: 2, title: 'Every meeting', todo_status: 'open', target_date: null, recurrence: 'every_agenda' },
+    { id: 3, title: 'Done', todo_status: 'done', target_date: '2020-01-01' },
+  ];
+
+  it('lists as many agendas as each status says, and counts the queue as the menu does', async () => {
+    serveApi(mockApi, {
+      '/api/agendas': [
+        agenda(1, 'Budget draft'), agenda(2, 'Budget final', { status: 'Finals', finalized_at: '2026-12-10T00:00:00Z' }), agenda(3, 'Parks'),
+      ],
+      '/api/agendas/preferences': { bodies: ['City Council'], sections: [], categories: [{ name: 'Drafts', warn_on_leave: false }, { name: 'Finals', warn_on_leave: true }] },
+      '/api/agendas/backlog': backlog,
+      '/api/agendas/templates': [], '/api/agendas/submissions': [],
+    });
+    const onBadge = vi.fn();
+    render(<AgendasListPage onNavigate={vi.fn()} onBadge={onBadge} />);
+    await screen.findByText('Budget draft');
+    const shown = () => ['Budget draft', 'Budget final', 'Parks'].filter((title) => screen.queryByText(title)).length;
+    const group = screen.getByRole('group', { name: 'Agenda status filter' });
+    await expectNumbersToMatchRows(group, shown);
+    fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'budget' } });
+    await expectNumbersToMatchRows(group, shown);
+    expect(onBadge).toHaveBeenCalledWith('backlog', 2);
+    expect(screen.getByRole('tab', { name: /\(2\)|2$/ })).toBeInTheDocument();
   });
 });

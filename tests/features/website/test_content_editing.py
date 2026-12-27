@@ -23,6 +23,9 @@ from unittest.mock import patch
 
 import pytest
 
+from tests.support.payments import ok, sql
+from tests.support.questions import agree
+
 _PNG_1X1 = (
     b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
     b"\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\rIDATx\x9cc\xf8\xcf\xc0\xf0\x1f\x00\x05\x00\x01\xff\x89\x99=\x1d"
@@ -53,7 +56,7 @@ def _form(client, **over):
         "fields": [{"key": "q1", "label": "Which park?", "type": "radio", "options": ["North", "South"]}],
     }
     body.update(over)
-    res = client.post("/api/forms", json=body)
+    res = agree(client, "POST", "/api/forms", json=body)
     assert res.status_code == 201, res.text
     return res.json()
 
@@ -67,7 +70,7 @@ def test_forms_and_pages_third_same_day_slug_collision(admin_client):
     page_ids = []
     try:
         for _ in range(3):
-            f_res = admin_client.post(
+            f_res = agree(admin_client, "POST",
                 "/api/forms",
                 json={
                     "title": title,
@@ -77,7 +80,7 @@ def test_forms_and_pages_third_same_day_slug_collision(admin_client):
             assert f_res.status_code == 201
             form_ids.append(f_res.json()["id"])
 
-            p_res = admin_client.post("/api/pages", json={"title": title, "body": "Body"})
+            p_res = agree(admin_client, "POST", "/api/pages", json={"title": title, "body": "Body"})
             assert p_res.status_code == 201
             page_ids.append(p_res.json()["id"])
 
@@ -87,9 +90,9 @@ def test_forms_and_pages_third_same_day_slug_collision(admin_client):
         assert "Email" in header
     finally:
         for fid in form_ids:
-            admin_client.delete(f"/api/forms/{fid}")
+            agree(admin_client, "DELETE", f"/api/forms/{fid}")
         for pid in page_ids:
-            admin_client.delete(f"/api/pages/{pid}")
+            agree(admin_client, "DELETE", f"/api/pages/{pid}")
 
 
 def test_legal_and_accessibility_templates_seed_idempotently(admin_client, anon_client):
@@ -109,7 +112,7 @@ def test_legal_and_accessibility_templates_seed_idempotently(admin_client, anon_
     # The templates contain placeholders, so residents must not see them until staff publish them.
     assert not {"accessibility-statement", "privacy-policy", "terms-of-use"} & slugs
     seeded = [p for p in admin_client.get("/api/pages").json() if p["slug"] == "privacy-policy"]
-    assert admin_client.patch(f"/api/pages/{seeded[0]['id']}", json={"is_public": True}).status_code == 200
+    assert agree(admin_client, "PATCH", f"/api/pages/{seeded[0]['id']}", json={"is_public": True}).status_code == 200
     slugs = {p["slug"] for p in anon_client.get("/api/pages/public").json()["pages"]}
     assert "privacy-policy" in slugs
 
@@ -202,7 +205,7 @@ def test_form_closing_date_follows_the_city_and_can_be_cleared(admin_client, ano
     url = f"/api/forms/{form['id']}"
     assert admin_client.patch(url, json={"title": "Renamed"}).json()["closes_at"] == "2030-01-10"
     assert admin_client.patch(url, json={"closes_at": None}).json()["closes_at"] is None
-    assert admin_client.patch(url, json={"title": "  "}).status_code == 400
+    assert admin_client.patch(url, json={"title": "  "}).status_code == 422
 
 
 def test_form_submissions_page(admin_client, anon_client):
@@ -231,7 +234,7 @@ def test_subscribe_reports_whether_an_email_was_sent(anon_client, smtp, allowed,
         res = anon_client.post("/api/subscriptions/subscribe", json={"email": "sub@example.com", "topics": ["notices"]})
     assert res.status_code == 200, res.text
     assert res.json()["email_sent"] is sent
-    assert res.json()["message"].startswith("Confirmation email sent") is sent
+    assert res.json()["message"].startswith("We emailed sub@example.com about this alert topic.") is sent
 
 
 def test_location_coordinates_can_be_cleared_and_omitted_ones_stay(admin_client):
@@ -255,8 +258,24 @@ def test_location_coordinates_can_be_cleared_and_omitted_ones_stay(admin_client)
     ],
 )
 def test_directory_names_cannot_be_blanked(admin_client, path, body, field):
-    made = admin_client.post(f"/api/directory/{path}", json=body).json()
+    made = agree(admin_client, "POST", f"/api/directory/{path}", json=body).json()
     res = admin_client.patch(f"/api/directory/{path}/{made['id']}", json={field: "   "})
-    assert res.status_code == 400
+    assert res.status_code == 422
     rows = admin_client.get(f"/api/directory/{path}").json()
     assert next(r for r in rows if r["id"] == made["id"])[field] == body[field]
+
+
+def test_somebody_who_gets_the_alerts_already_is_not_asked_to_confirm(anon_client):
+    sql("INSERT INTO public_subscriptions (email, topic, token, is_active) VALUES ('sub@example.com', 'notices', 't1', TRUE)")
+    said, subjects = [], []
+    for topics in (["notices"], ["notices", "agendas"]):
+        with (
+            patch("app.mail_server.get_smtp_config", return_value=_SMTP),
+            patch("app.subscriptions.get_smtp_config", return_value=_SMTP),
+            patch("app.subscriptions.send_direct_email", return_value=1) as mail,
+        ):
+            said.append(ok(anon_client.post("/api/subscriptions/subscribe", json={"email": "sub@example.com", "topics": topics}))["message"])
+        subjects.append(mail.call_args.args[1])
+    assert subjects == ["Your Public Email Alerts", "Confirm Your Public Email Alert Subscription"]
+    # What the visitor reads does not tell them which alerts the address has.
+    assert all("New alerts start when you confirm them" in text for text in said)

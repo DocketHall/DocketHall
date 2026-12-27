@@ -15,21 +15,17 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { publicFetch } from '../../core/publicFetch.js';
+import { useLoad } from '../../core/useLoad.js';
 import { ORDINANCE_PRESETS } from './constants.jsx';
 
 /** Ordinance categories from Complaint Preferences (built-in list until they load). */
 export function useOrdinancePresets() {
   const [presets, setPresets] = useState<string[]>(ORDINANCE_PRESETS);
-  useEffect(() => {
-    let active = true;
-    fetch('/api/complaints/settings', { credentials: 'same-origin' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((s) => {
-        if (active && Array.isArray(s?.ordinance_presets) && s.ordinance_presets.length) setPresets(s.ordinance_presets);
-      })
-      .catch(() => { /* suggestions only; the built-in list stays */ });
-    return () => { active = false; };
+  const load = useCallback(async () => {
+    const s = await publicFetch('/api/complaints/settings');
+    if (Array.isArray(s?.ordinance_presets) && s.ordinance_presets.length) setPresets(s.ordinance_presets);
   }, []);
-  return presets;
+  return { presets, ...useLoad(load) };
 }

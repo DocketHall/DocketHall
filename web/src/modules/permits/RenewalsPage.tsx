@@ -16,18 +16,20 @@
  */
 
 import React, { useCallback, useEffect, useState, useRef } from 'react';
+import LoadError from '../../core/LoadError.jsx';
+import Tag from '../../core/Tag.jsx';
 import { api, formatDateOnly } from '../../core/api.js';
+import { formatCents } from '../../core/money.js';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import FormError from '../../core/FormError.jsx';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import type { UpcomingRenewals } from './types.js';
-import { mailIsSetUp } from '../../core/mailStatus.js';
 import MailOffNote from '../../core/MailOffNote.jsx';
+import { inWords, counted } from '../../core/words.js';
 
 const NOTHING: Omit<UpcomingRenewals, 'days_ahead'> = { summary: { total: 0, business_licenses: 0, compliance_programs: 0, contractors: 0 }, items: [] };
 
@@ -72,16 +74,6 @@ export default function RenewalsPage() {
   const [generateError, setGenerateError] = useState<unknown>(null);
 
   async function handleGenerate() {
-    let emails = '';
-    if (sendEmails) {
-      emails = (await mailIsSetUp()) === false
-        ? '. Outgoing email is not set up, so no notice will be emailed'
-        : ' and email a notice for each one that has an address';
-    }
-    if (!(await confirmAction({
-      message: `Create ${pendingCount} renewal bill(s)${emails}?`,
-      confirmLabel: 'Generate Bills',
-    }))) return;
     setGenerateError(null);
     setGenerating(true);
     try {
@@ -95,7 +87,7 @@ export default function RenewalsPage() {
           send_emails: sendEmails,
         }),
       });
-      toast(`Generated ${res.created_bills} renewal bill(s) and sent ${res.emailed} notice(s)`);
+      toast(`Generated ${counted(res.created_bills, 'renewal bill')} and sent ${counted(res.emailed, 'notice')}`);
       await load();
     } catch (err) {
       setGenerateError(err);
@@ -180,9 +172,7 @@ export default function RenewalsPage() {
         {loading ? (
           <LoadingSkeleton variant="table" label="Loading upcoming renewals…" />
         ) : loadError ? (
-          <div className="error-msg" role="alert">
-            {loadError} <button type="button" className="btn sm" onClick={load}>Try Again</button>
-          </div>
+          <LoadError message={loadError} onRetry={load} />
         ) : !(data.items || []).length ? (
           <EmptyState>No licenses, inspections, or contractor registrations expiring within {days} days.</EmptyState>
         ) : (
@@ -210,18 +200,18 @@ export default function RenewalsPage() {
                   <td>{formatDateOnly(it.expires_at, '—')}</td>
                   <td>
                     {it.days_remaining < 0 ? (
-                      <span className="badge disabled">Expired ({Math.abs(it.days_remaining)}d)</span>
+                      <Tag tone="danger">Expired ({Math.abs(it.days_remaining)}d)</Tag>
                     ) : (
-                      <span className="badge draft">In {it.days_remaining}d</span>
+                      <Tag tone="warn">In {it.days_remaining}d</Tag>
                     )}
                   </td>
                   <td>
                     {it.bill_exists ? (
-                      <span className={`badge ${it.payment_status === 'paid' ? 'final' : ''}`}>
-                        {it.bill_reference}{it.payment_status ? ` (${it.payment_status})` : ''}
-                      </span>
+                      <Tag tone={it.payment_status === 'paid' ? 'ok' : 'neutral'}>
+                        {it.bill_reference}{it.payment_status ? ` (${inWords('bill_status', it.payment_status)})` : ''}
+                      </Tag>
                     ) : (
-                      <span className="muted small-text">Not generated</span>
+                      <span className="muted small-text">Not generated ({it.fee_cents === null ? 'default fee' : formatCents(it.fee_cents)})</span>
                     )}
                   </td>
                 </tr>

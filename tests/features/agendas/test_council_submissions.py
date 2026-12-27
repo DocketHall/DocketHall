@@ -93,9 +93,10 @@ def test_a_page_of_proposals_holds_as_many_as_asked_for(admin_client, member):
 
 
 def test_a_proposal_cannot_have_a_blank_title(member):
-    assert member.post(URL, json={"title": "   "}).status_code == 400
+    assert member.post(URL, json={"title": "   "}).status_code == 422
     sub = propose(member)
-    assert member.patch(f"{URL}/{sub}", json={"title": "   "}).status_code == 400
+    assert member.patch(f"{URL}/{sub}", json={"title": "   "}).status_code == 422
+    ok(member.patch(f"{URL}/{sub}", json={"title": None}))
     assert saved(sub, "title") == "Crosswalk"
 
 

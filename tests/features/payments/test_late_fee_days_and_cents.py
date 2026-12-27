@@ -20,6 +20,7 @@ import pytest
 
 from tests.support.clock import set_clock
 from tests.support.payments import account, make_account, make_bill, ok, sql
+from tests.support.questions import agree
 
 BILLS = "/api/payments/bills/apply-late-fees"
 UTILITIES = "/api/utilities/apply-late-fees?send_emails=false"
@@ -36,7 +37,7 @@ def fee_on(bill):
 def daily(admin, **rule):
     from app import payments
 
-    ok(admin.put("/api/payments/automation-settings", json={
+    ok(agree(admin, "PUT", "/api/payments/automation-settings", json={
         "auto_late_fees_enabled": True, "grace_days": 0, "flat_fee": "0", "send_emails": False, **rule}))
     return payments.run_daily_late_fees_and_delinquency()["late_fees_applied"]
 
@@ -73,8 +74,8 @@ def test_the_buttons_of_staff_count_the_days_in_the_same_way(admin_client, monke
     fine, water = make_bill(admin_client, due_date="2026-07-13"), make_bill(admin_client, bill_type="utility", due_date="2026-07-10")
     for moment, charged in (("2026-07-14T04:59:59+00:00", 0), ("2026-07-14T05:00:00+00:00", 1500)):
         set_clock(monkeypatch, moment)
-        ok(admin_client.post(BILLS, json={"bill_type": "citation", "flat_fee": "15"}))
-        ok(admin_client.post(UTILITIES))
+        ok(agree(admin_client, "POST", BILLS, json={"bill_type": "citation", "flat_fee": "15"}))
+        ok(agree(admin_client, "POST", UTILITIES))
         assert (fee_on(fine), fee_on(water)) == (charged, charged), moment
 
 
@@ -90,8 +91,7 @@ def test_a_percentage_is_charged_to_the_cent(admin_client, amount, percent, fee)
     late = {"amount_due": amount, "due_date": "2026-01-10"}
     by_hand, by_day = make_bill(admin_client, bill_type="misc", **late), make_bill(admin_client, **late)
     body = {"bill_type": "misc", "flat_fee": "0", "percent_fee": percent}
-    assert ok(admin_client.post(BILLS, json={**body, "dry_run": True}))["fee_total_cents"] == fee
-    ok(admin_client.post(BILLS, json=body))
+    ok(agree(admin_client, "POST", BILLS, json=body))
     daily(admin_client, percent_fee=percent)
     assert (fee_on(by_hand), fee_on(by_day)) == (fee, fee)
 
@@ -142,15 +142,15 @@ def test_what_a_statement_says_is_due_after_the_due_date_is_what_is_charged(admi
     ok(admin_client.put("/api/utilities/settings", json=rule))
     for amount in ("100.10", "100.30", "10.20", "47.77"):
         made = make_account(admin_client)
-        bill = ok(admin_client.post("/api/utilities/generate-bill", json={
+        bill = ok(agree(admin_client, "POST", "/api/utilities/generate-bill", json={
             "account_id": made["id"], "due_date": "2026-01-10", "line_items_override": [{"label": "Water", "amount": amount}]}), 201)
-        ok(admin_client.post(UTILITIES))
+        ok(agree(admin_client, "POST", UTILITIES))
         assert f"${cents(bill) / 100:.2f}" == bill["statement_meta"]["after_due_date_amount"], amount
 
 
 def test_a_bill_with_nothing_left_to_pay_gets_no_flat_fee(admin_client):
     bill = make_bill(admin_client, due_date="2026-01-10")
     sql("UPDATE municipal_bills SET payment_status = 'partial', amount_paid_cents = 10000 WHERE id = %s", bill["id"])
-    res = ok(admin_client.post("/api/payments/bills/apply-late-fees", json={"bill_type": "citation", "flat_fee": "15"}))
+    res = ok(agree(admin_client, "POST", "/api/payments/bills/apply-late-fees", json={"bill_type": "citation", "flat_fee": "15"}))
     assert res["applied"] == 0
     assert sql("SELECT amount_due_cents FROM municipal_bills WHERE id = %s", bill["id"]) == (10000,)

@@ -16,6 +16,7 @@
 """Sending printed statements through a print-and-mail service."""
 
 import base64
+from collections import Counter
 from collections.abc import Mapping
 import hashlib
 import hmac
@@ -32,6 +33,7 @@ from psycopg import sql
 
 from ... import http_client
 from ...answers import PublicAnswer
+from ...ask_first import ask_first
 from ...audit import record_audit
 from ...auth.config import is_demo_mode, require_not_demo_mode
 from ...crypto import decrypt_config_secrets, decrypt_secret
@@ -41,10 +43,12 @@ from ...integration_queries import saved_providers
 from ...payments import _BILL_COLS, online_pay_base, render_utility_statement_pdf, row_to_bill
 from ...pdf_accessibility.status import other_format_html
 from ...payments.bill_queries import claim_for_mailing, mark_mailed, mark_mailing_failed, record_mail_progress
+from ...payments.bill_status import OPEN_BILL_STATUSES
 from ...payments.mailing_addresses import split_city_line, unit_line
 from ...tenancy import is_multi_tenant
 from .common import require_utilities_staff
 from ...rows import Conn
+from ...words import counted
 
 
 logger = logging.getLogger(__name__)
@@ -65,6 +69,8 @@ def _resolve_bill_mailing_address(conn: Conn, bill: dict) -> tuple[dict | None, 
         "delivered",
     ):
         return None, "already_mailed"
+    if bill.get("payment_status") not in OPEN_BILL_STATUSES:
+        return None, "settled"
     meta = bill.get("statement_meta") or {}
     acct_num = (bill.get("account_number") or "").strip().upper()
     acct_row = None
@@ -204,45 +210,24 @@ def _send_letter_to_print_mail_api(
         raise RuntimeError(f"Mail API HTTP {exc.code}: {err_body}") from exc
 
 
-@router.get("/batches/{batch_id}/mail-preview")
-def preview_utility_batch_mail(batch_id: str, _: dict = Depends(require_utilities_staff)):
-    with pool.connection() as conn:
-        enabled, vendor, api_key, _ = _load_print_mail_runtime(conn)
-        rows = conn.execute(
-            sql.SQL(
-                "SELECT {} FROM municipal_bills "
-                "WHERE bill_type = 'utility' AND statement_meta->>'batch_id' = %s "
-                "ORDER BY id ASC"
-            ).format(sql.SQL(_BILL_COLS)),
-            (batch_id.strip(),),
-        ).fetchall()
-        if not rows:
-            raise HTTPException(status_code=404, detail="No utility statements found for this batch")
-        bills = [row_to_bill(r, include_private=True) for r in rows]
-        mailable = 0
-        skipped_paperless = 0
-        skipped_missing = 0
-        skipped_mailed = 0
-        for b in bills:
-            to_addr, reason = _resolve_bill_mailing_address(conn, b)
-            if to_addr:
-                mailable += 1
-            elif reason == "paperless":
-                skipped_paperless += 1
-            elif reason == "already_mailed":
-                skipped_mailed += 1
-            else:
-                skipped_missing += 1
-    return {
-        "batch_id": batch_id.strip(),
-        "configured": bool(enabled and api_key),
-        "vendor": vendor,
-        "total_bills": len(bills),
-        "mailable_count": mailable,
-        "skipped_paperless": skipped_paperless,
-        "skipped_missing_address": skipped_missing,
-        "skipped_already_mailed": skipped_mailed,
-    }
+def _ask_before_mailing(batch_id: str, vendor: str, reasons: list[str], agreed: int) -> None:
+    """Ask once for the whole batch. A long one is mailed in several requests: those after the first are about `agreed` letters,
+    which the first yes covered. Any other number of letters is asked about again."""
+    skipped = Counter(reasons)
+    why_not = ", ".join(
+        f"{skipped[reason]:,} {words}" for reason, words in
+        (("already_mailed", "already mailed"), ("settled", "with nothing left to pay"), ("paperless", "paperless"), ("missing_address", "with no full mailing address")) if skipped[reason]
+    )
+    to_mail = skipped[""]
+    if not to_mail:
+        raise HTTPException(status_code=409, detail=f"No statement of batch {batch_id} can be mailed: {why_not}.")
+    if to_mail != agreed:
+        ask_first(
+            "mail_statements",
+            f"Mail {counted(to_mail, 'statement')} of batch {batch_id} through {vendor}?",
+            because=[f"Left out: {why_not}." if why_not else "", "Each letter costs money, and cannot be taken back."],
+            button="Mail statements",
+        )
 
 
 @router.post("/batches/{batch_id}/mail")
@@ -250,15 +235,17 @@ def mail_utility_batch(
     batch_id: str,
     *,
     limit: Annotated[int, Query(ge=1, le=200)] = 200,
+    remaining: Annotated[int, Query(ge=0)] = 0,
     user: dict = Depends(require_utilities_staff),
 ):
+    """Mail what is left of a batch. To go on after an answer with a `remaining_count`, send that number as `remaining`."""
     require_not_demo_mode("Mailing utility statements")
     with pool.connection() as conn:
         enabled, vendor, api_key, cfg = _load_print_mail_runtime(conn)
         if not enabled or not api_key:
             raise HTTPException(
                 status_code=400,
-                detail="Print & Mail integration is not enabled. Configure it under Admin -> Integrations.",
+                detail="Print & Mail integration is not enabled. An administrator can set it up under Email & Integrations.",
             )
         rows = conn.execute(
             sql.SQL(
@@ -274,9 +261,12 @@ def mail_utility_batch(
         other_format = other_format_html(conn)
         pay_page = online_pay_base(conn)
         resolved_addrs: list[tuple[dict, dict | None]] = []
+        reasons: list[str] = []
         for b in bills:
-            to_addr, _reason = _resolve_bill_mailing_address(conn, b)
+            to_addr, reason = _resolve_bill_mailing_address(conn, b)
             resolved_addrs.append((b, to_addr))
+            reasons.append(reason)
+    _ask_before_mailing(batch_id.strip(), vendor, reasons, remaining)
 
     sent_count = 0
     skipped_count = 0

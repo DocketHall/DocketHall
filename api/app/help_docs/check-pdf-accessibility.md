@@ -38,10 +38,10 @@ Automatic checks can find nothing in a file that a screen reader user still cann
 ### Find and fix files
 
 1. Open [**PDF Accessibility**](/app/pdf-accessibility).
-2. On the **Stored Files** tab, select **Rescan PDFs**.
+2. On the **Stored Files** tab, select **Rescan PDFs**. If another scan is still running, the page says so and starts by itself when there is room.
 3. Read the findings. Select **Check More PDFs** to go further.
 4. Select **Fix metadata and OCR** beside a PDF to set the title and add text to scanned pages. This does not add headings or table structure. A message shows what changed and what is still wrong.
-   - A fix does not guess the document's language, and it does not make headings or bookmarks.
+   - A language you enter must be a real code, such as en-US or es. A fix does not guess the document's language, and it does not make headings or bookmarks.
    - Text read from a scanned page can be wrong. Check names, amounts and dates.
    - A title that does not match the record can mean that the wrong file was attached.
    - A scan with a typed stamp or filing line on it gains the words of the scan, and the typed words stay as they are. A photo with a caption usually gains nothing.
@@ -110,7 +110,7 @@ The tests cover DocketHall itself and, in part, the PDF files it makes, which su
 
 ## What happens next
 
-Under the strict publishing rule, a PDF, Word, Excel or PowerPoint file that fails the checks is refused when it is added to a meeting packet, a city notice, the city code or public records. A scan with only a stamp or a few lines of typed text on it also counts as failing when text recognition finds a page of text in it. An administrator can accept most such files by giving a reason. When text recognition is not sure, as with a photo, a map or a plan, the file is accepted, and the checks here show a warning for it. Other uploads are not refused for accessibility, and files already stored stay as they are. Residents can ask for an accessible version of any file in the **Document archive**.
+Under the strict publishing rule, a PDF, Word, Excel or PowerPoint file that fails the checks is refused when it is added to a meeting packet, a city notice, the city code or public records. A scan with only a stamp or a few lines of typed text on it also counts as failing when text recognition finds a page of text in it. An administrator is shown what is wrong and can accept most such files by giving a reason of at least 8 characters. When text recognition is not sure, as with a photo, a map or a plan, the file is accepted, and the checks here show a warning for it. Other uploads are not refused for accessibility, and files already stored stay as they are. Residents can ask for an accessible version of any file in the **Document archive**.
 
 ## How to undo it
 

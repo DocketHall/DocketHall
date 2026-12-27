@@ -14,46 +14,34 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Job applications and plan holders: what people send in answer to a job or bid posting."""
-import threading
-import time
 
 from fastapi import HTTPException, Request, Response
 
 from . import queries
 from .models import NoticeResponseIn
+from ....civic_time import city_timezone
+from ....csv_utils import MOST_ROWS, Downloaded, csv_download, csv_moment, rows_that_fit
 from ....db import pool
-from ....field_errors import field_error
+from ....field_errors import require_contact
 from ....mail import send_notification_email
 from .categories import require_notice_category
-from ....public_limits import client_key
+from ....public_limits import client_key, may_email_staff
 from ....rate_limit import get_client_ip
+from ....receipts import send_receipt
 from ....paging import cut_page
-from ....rows import Cursor, Row
-from ....tenancy import get_current_tenant_slug
+from ....notification_items import ActionItem, Bell
+from ....rows import Row
+from ....words import counted
 
 _MAX_RESPONSES_PER_NOTICE = 500
 # People at a library or a job center share one address, so this is far more than one person needs.
 _MAX_RESPONSES_PER_CLIENT = 40
 # Once a posting is full, a connection that sent fewer than this may still respond, so a flood does not close it to others.
 _MAX_RESPONSES_PER_CLIENT_WHEN_FULL = 5
-_NOTIFY_COOLDOWN_SECONDS = 300.0
-_NOTIFY_LAST: dict[tuple[str, int], float] = {}
-_NOTIFY_LOCK = threading.Lock()
-
-
-def _should_notify(notice_id: int) -> bool:
-    now = time.monotonic()
-    key = (get_current_tenant_slug() or "default", notice_id)
-    with _NOTIFY_LOCK:
-        last = _NOTIFY_LAST.get(key)
-        if last is not None and now - last < _NOTIFY_COOLDOWN_SECONDS:
-            return False
-        _NOTIFY_LAST[key] = now
-        return True
 
 
 def _require_open(posting: Row | None) -> Row:
-    if not posting or not posting["is_published"] or not posting["is_due"] or not posting["unexpired"]:
+    if not posting or not posting["is_public_now"]:
         raise HTTPException(status_code=404, detail="Posting not found")
     require_notice_category(posting["category"])
     if posting["deadline_passed"]:
@@ -64,15 +52,24 @@ def _require_open(posting: Row | None) -> Row:
 
 
 def submit(notice_id: int, body: NoticeResponseIn, *, request: Request) -> dict:
-    name, email, phone = body.applicant_name.strip(), body.applicant_email.strip(), body.applicant_phone.strip()
-    if not name:
-        raise HTTPException(status_code=400, detail="Your name is required")
-    if not email and not phone:
-        raise field_error(
-            "Enter an email address or a phone number, so the city can reach you", "applicant_email", "applicant_phone"
-        )
+    name, email, phone = body.applicant_name, body.applicant_email, body.applicant_phone
+    require_contact(email, phone, "applicant_email", "applicant_phone")
     with pool.connection() as conn, conn.transaction():
         posting = _require_open(queries.lock_posting(conn, notice_id))
+        is_job = posting["category"] == "job"
+        answer = {
+            "notice_id": notice_id,
+            "response_type": "job_application" if is_job else "bid_planholder",
+            "applicant_name": name,
+            "applicant_email": email,
+            "applicant_phone": phone,
+            "organization": body.organization.strip(),
+            "cover_note": body.cover_note.strip(),
+        }
+        # Sent twice by mistake. The number they already have is the answer, and nobody is emailed again. A response
+        # that differs in anything is kept, because saying that this person applied would tell it to whoever asks.
+        if earlier := queries.same_response(conn, answer):
+            return _receipt(earlier)
         client = client_key(get_client_ip(request), f"notice-response:{notice_id}")
         from_client = queries.count_responses(conn, notice_id, client)
         is_full = queries.count_responses(conn, notice_id) >= _MAX_RESPONSES_PER_NOTICE
@@ -83,25 +80,30 @@ def submit(notice_id: int, body: NoticeResponseIn, *, request: Request) -> dict:
                 status_code=429,
                 detail="Too many responses to this posting have come from this connection. Please contact the city to respond.",
             )
-        is_job = posting["category"] == "job"
-        row = queries.insert_response(conn, {
-            "notice_id": notice_id,
-            "response_type": "job_application" if is_job else "bid_planholder",
-            "applicant_name": name,
-            "applicant_email": email,
-            "applicant_phone": phone,
-            "organization": body.organization.strip(),
-            "cover_note": body.cover_note.strip(),
-            "client_key": client,
-        })
-        if _should_notify(notice_id):
+        row = queries.insert_response(conn, {**answer, "client_key": client})
+        if may_email_staff(request, "notices_responses"):
             send_notification_email(
                 "notices_responses",
-                f"[DocketHall] New {'Job Application' if is_job else 'Bid Plan-Holder'}: {posting['title']}",
+                f"New {'Job Application' if is_job else 'Bid Plan-Holder'}: {posting['title']}",
                 f"Submitted by {name} ({email or phone}).",
-                link_path=f"/app#notices-manage/{notice_id}",
+                link_path=f"/app{_responses_link(notice_id)}",
                 conn=conn,
+                actor="",
             )
+        what = "job application" if is_job else "plan-holder registration"
+        held = send_receipt(
+            conn,
+            email,
+            f"We received your {what} #{row['id']}",
+            f"Hello,\n\nThe city received your {what} for: {posting['title']}. Its number is {row['id']}.\n\n"
+            "You do not need to send it again. If you have questions, contact City Hall and give that number.",
+            f"/#notices/{notice_id}",
+            purpose="notice_response",
+        )
+    return _receipt(row) | ({"receipt_held_back": True} if held else {})
+
+
+def _receipt(row: Row) -> dict:
     return {
         "id": row["id"],
         "notice_id": row["notice_id"],
@@ -109,6 +111,11 @@ def submit(notice_id: int, body: NoticeResponseIn, *, request: Request) -> dict:
         "applicant_name": row["applicant_name"],
         "created_at": row["created_at"].isoformat() if row["created_at"] else None,
     }
+
+
+def _responses_link(notice_id: int) -> str:
+    """Where staff read who answered a bid or a job posting. Emails put "/app" before it; Action Items do not."""
+    return f"#notices-manage?edit=responses-{notice_id}"
 
 
 def page_of(notice_id: int, response: Response, limit: int, offset: int) -> dict:
@@ -132,18 +139,34 @@ def page_of(notice_id: int, response: Response, limit: int, offset: int) -> dict
     }
 
 
-def notice_response_items(cur: Cursor) -> list[dict]:
+def as_csv(notice_id: int, username: str) -> Response:
+    """The responses to a posting as a spreadsheet."""
+    with pool.connection() as conn:
+        rows, cut = rows_that_fit(queries.responses_page(conn, notice_id, MOST_ROWS + 1, 0))
+    zone = city_timezone()
+    lines: list[list] = [["Number", "Name", "Email", "Phone", "Organization", "Note", "Submitted"]]
+    for r in rows:
+        lines.append([
+            r["id"], r["applicant_name"], r["applicant_email"], r["applicant_phone"], r["organization"], r["cover_note"],
+            csv_moment(r["created_at"], zone),
+        ])
+    return csv_download(f"notice-{notice_id}-responses.csv", lines, cut_short=cut, log=Downloaded(
+        username, "notice.responses_export", "city_notices", str(notice_id), f"Exported {counted(len(rows), 'response')} as CSV",
+    ))
+
+
+def notice_response_items(bell: Bell) -> list[ActionItem]:
     """Recent job applications and plan holders, for the notification bell."""
     return [
         {
             "key": f"notice-resp-{r['id']}",
             "category": "notices",
             "badge": "Job Application" if r["response_type"] == "job_application" else "Bid Plan-Holder",
-            "severity": "action",
+            "severity": "standard",
             "title": r["title"],
             "detail": f"Submitted by {r['applicant_name']}.",
-            "route": f"#notices-manage/{r['notice_id']}",
+            "route": _responses_link(r["notice_id"]),
             "created_at": r["created_at"].isoformat() if r["created_at"] else "",
         }
-        for r in queries.recent_responses(cur)
+        for r in queries.recent_responses(bell)
     ]

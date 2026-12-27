@@ -17,6 +17,7 @@
 
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import { collectChapterSectionIds } from './bulkBatches.js';
@@ -55,9 +56,9 @@ export default function ChapterCard({ chapter: c, view, selection, showToast, se
             className="link-btn strong cluster-center"
           >
             <span aria-hidden="true">{isChapOpen ? '▾' : '▸'}</span>
-            <span className="badge neutral">{c.code_prefix}</span>
+            <Tag>{c.code_prefix}</Tag>
             <span>{c.title}</span>
-            <StatusBadge status={c.is_published !== false ? 'published' : 'hidden'} />
+            <StatusBadge kind="publication" status={c.is_published !== false ? 'published' : 'hidden'} />
             <span className="muted">({(c.sections || []).length} top-level)</span>
           </button>
         </div>

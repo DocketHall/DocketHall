@@ -14,8 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Configurable Native Online Payments via Stripe Checkout REST API."""
-from datetime import date
-import re
 
 from ..rows import Conn
 
@@ -125,24 +123,3 @@ CREATE TABLE unapplied_payments (
 
 def add_defaults(conn: Conn) -> None:
     conn.execute("INSERT INTO billing_automation_settings (id) VALUES (1)")
-
-
-_US_DATE_RE = re.compile(r"^(\d{1,2})[/-](\d{1,2})[/-](\d{4}|\d{2})$")
-
-
-def normalize_date(raw: str | None) -> str:
-    """Return a typed calendar date as YYYY-MM-DD. Accepts YYYY-MM-DD and US M/D/YYYY; raises ValueError."""
-    cleaned = (raw or "").strip()
-    if not cleaned:
-        return ""
-    m = _US_DATE_RE.match(cleaned)
-    if m:
-        year = int(m.group(3))
-        parsed = date(year + 2000 if year < 100 else year, int(m.group(1)), int(m.group(2)))
-    elif re.match(r"^\d{4}-\d{2}-\d{2}$", cleaned):
-        parsed = date.fromisoformat(cleaned)
-    else:
-        raise ValueError("expected YYYY-MM-DD or MM/DD/YYYY")
-    if parsed.year < 1900:
-        raise ValueError("year is out of range")
-    return parsed.isoformat()

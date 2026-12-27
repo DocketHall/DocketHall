@@ -16,6 +16,9 @@
 """The SQL behind applying for a permit. The rules are in applications."""
 from __future__ import annotations
 
+import uuid
+
+from ...civic_time import city_today
 from ...rows import Conn, Row, returned_row
 from ...writes import insert_row
 from .schema import FINISHED_PERMIT_STATUSES
@@ -34,7 +37,7 @@ def active_type(conn: Conn, type_id: int) -> Row | None:
 
 def active_use(conn: Conn, use_id: int, type_id: int) -> Row | None:
     return conn.execute(
-        "SELECT id, name, fee_amount, upfront_fee_cents, escrow_cents FROM permit_uses "
+        "SELECT id, name, fee_amount, upfront_fee_cents, escrow_cents, requires_plans FROM permit_uses "
         "WHERE id = %s AND permit_type_id = %s AND is_active = TRUE",
         (use_id, type_id),
     ).fetchone()
@@ -66,8 +69,15 @@ def insert_permit(conn: Conn, values: dict) -> int:
     return insert_row(conn, "permits", values)["id"]
 
 
-def set_number(conn: Conn, permit_id: int, number: str) -> None:
+def number_until_saved() -> str:
+    """A permit's number is made from its id, and a row has to have a number before it has an id."""
+    return uuid.uuid4().hex
+
+
+def give_number(conn: Conn, permit_id: int) -> str:
+    number = f"PRM-{city_today(conn).year}-{permit_id:04d}"
     conn.execute("UPDATE permits SET permit_number = %s WHERE id = %s", (number, permit_id))
+    return number
 
 
 def set_quoted_fee(conn: Conn, permit_id: int, fee: str) -> None:
@@ -99,20 +109,13 @@ def insert_unpaid_fee(conn: Conn, permit_id: int, category: str, description: st
     )
 
 
-def log_activity(conn: Conn, permit_id: int, action: str, username: str, note: str) -> None:
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) VALUES (%s, %s, %s, %s)",
-        (permit_id, action, username, note),
-    )
-
-
 def answered_since_sent_back(conn: Conn, permit_id: int, username: str) -> bool:
     """Whether this person changed an answer, added or removed a document, or wrote since the city last asked for changes."""
     return conn.execute(
         "SELECT 1 FROM permit_activity_log WHERE permit_id = %s AND actor_username = %s "
         "AND action IN ('Application Corrected', 'Document Uploaded', 'Document Removed', 'Message Sent') "
         "AND id > COALESCE((SELECT max(id) FROM permit_activity_log WHERE permit_id = %s "  # harmless: that entry is no answer itself
-        "AND (action = 'Revisions Required' OR strpos(action, 'Status -> needs_info') > 0)), 0) LIMIT 1",
+        "AND (action = 'Revisions Required' OR strpos(action, 'Status -> needs info') > 0)), 0) LIMIT 1",
         (permit_id, username, permit_id),
     ).fetchone() is not None
 
@@ -124,14 +127,6 @@ def assigned_steps_in_progress(conn: Conn, permit_id: int) -> list[Row]:
         "WHERE permit_id = %s AND status = 'in_progress' AND assigned_to <> ''",
         (permit_id,),
     ).fetchall()
-
-
-def active_staff_member(conn: Conn, username: str) -> Row | None:
-    return conn.execute(
-        "SELECT email, title FROM users WHERE username = %s AND is_active = TRUE "
-        "AND role NOT IN ('applicant', 'read_only')",
-        (username,),
-    ).fetchone()
 
 
 def link_permits(conn: Conn, source_id: int, target_id: int, link_type: str) -> None:

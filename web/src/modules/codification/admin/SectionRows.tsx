@@ -17,6 +17,7 @@
 
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
 import RowActions from '../../../core/RowActions.jsx';
@@ -73,7 +74,7 @@ function SectionRowActions({ section: s, openSection, loadCode }: { section: Cod
         className="btn sm danger"
         aria-label={`Delete section ${s.section_number}`}
         onClick={async () => {
-          if (!(await confirmAction(`Delete Section ${s.section_number}${hasChildren ? ' and its child sub-sections' : ''}?`))) return;
+          if (!(await confirmAction({ title: `Delete Section ${s.section_number}${hasChildren ? ' and its child sub-sections' : ''}?`, message: 'This cannot be undone.', confirmLabel: 'Delete', danger: true }))) return;
           await api(`/api/codification/sections/${s.id}`, { method: 'DELETE' });
           await loadCode();
         }}
@@ -99,7 +100,7 @@ function SectionRow({ section: s, depth, isOpen, view }: { section: CodeSection;
       </td>
       <SectionNumberCell section={s} depth={depth} isOpen={isOpen} setExpandedAdminRows={setExpandedAdminRows} />
       <td>{s.title}</td>
-      <td><span className={`badge ${s.is_published ? 'active' : 'draft'}`}>{s.is_published ? 'Published' : 'Draft'}</span></td>
+      <td><Tag tone={s.is_published ? 'ok' : 'warn'}>{s.is_published ? 'Published' : 'Draft'}</Tag></td>
       <td className="muted small-text">
         {s.has_uploaded_pdf ? 'Uploaded PDF' : (s.source_pdf_url ? 'External PDF' : (depth > 0 ? 'Sub-Section' : 'No PDF'))}
         {s.body ? ' · Has Text' : ''}

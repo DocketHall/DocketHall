@@ -26,6 +26,12 @@ PAYMENT_STATUSES = ("unpaid", "paid", "waived")
 # Everything the permits table allows. The other values are not chosen by staff, but an old permit may be recorded with one.
 STORED_PERMIT_STATUSES = (*PERMIT_STATUSES, "revoked", "expired", "cancelled")
 STORED_PAYMENT_STATUSES = (*PAYMENT_STATUSES, "refunded")
+# Which permits wait for the city is written here only. In review: staff look at the application.
+REVIEW_PERMIT_STATUSES = ("submitted", "under_review")
+# The city has the next step: to decide, or to issue. The queue opens on these.
+CITY_ACTION_PERMIT_STATUSES = (*REVIEW_PERMIT_STATUSES, "approved")
+# Not decided. The wait for the applicant's answer counts towards the city's target for a decision.
+UNDECIDED_PERMIT_STATUSES = (*REVIEW_PERMIT_STATUSES, "needs_info")
 # A permit with one of these is over: it is not open work, and the applicant cannot add to it. Staff still can
 # where records or money call for it. The web app keeps the same list in statuses.ts.
 FINISHED_PERMIT_STATUSES = ("denied", "closed", "revoked", "withdrawn", "expired", "cancelled")
@@ -35,12 +41,16 @@ UNCOLLECTED_PERMIT_STATUSES = ("denied", "revoked", "withdrawn", "cancelled")
 UNPAYABLE_PERMIT_STATUSES = ("draft", *UNCOLLECTED_PERMIT_STATUSES)
 # A card payment that arrives late is not credited to these. On one denied or withdrawn since checkout began, it is.
 UNCREDITED_PERMIT_STATUSES = ("draft", "revoked", "cancelled")
+# A permit that another one waits for has been granted: work may go on, or is done.
+GRANTED_PERMIT_STATUSES = ("approved", "issued", "closed")
 # Nor does one with these wait for a decision.
 DECIDED_PERMIT_STATUSES = ("approved", "issued", *FINISHED_PERMIT_STATUSES)
 PERMIT_KINDS = ("construction", "annual_license")
 # Staff may revoke a permit that is in force. A closed one is finished work, and an expired one authorizes nothing.
 REVOCABLE_PERMIT_STATUSES = ("approved", "issued")
 REVOCATION_REASON_LIMIT = 2000
+# A license or permit can be renewed from the day it is approved, and after it has run out.
+RENEWABLE_PERMIT_STATUSES = ("approved", "issued", "closed", "expired")
 # A renewal with one of these never took effect.
 FAILED_RENEWAL_STATUSES = ("denied", "withdrawn", "cancelled")
 WORKFLOW_STATUSES = ("pending", "in_progress", "approved", "revisions_required", "na")
@@ -51,9 +61,6 @@ PERMIT_DOC_CATEGORIES = (
 INSPECTION_RESULTS = ("scheduled", "passed", "failed", "partial", "cancelled")
 
 DEFAULT_WORKFLOW_TEMPLATE = [
-    {"step_name": "Staff Review & Approval", "department": "Permits", "assigned_to": ""},
-]
-DEFAULT_LICENSE_WORKFLOW_TEMPLATE = [
     {"step_name": "Staff Review & Approval", "department": "Permits", "assigned_to": ""},
 ]
 

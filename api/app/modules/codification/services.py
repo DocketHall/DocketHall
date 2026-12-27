@@ -20,25 +20,27 @@ and record the change themselves. For the others the routes do both.
 """
 from __future__ import annotations
 
-from datetime import datetime
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote
 
 from fastapi import HTTPException
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
 
+from ...announcements import new_to_public, note_public
+from ...file_use import remove_unused_files
+from ...web_addresses import web_address
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...db import pool
 from ...field_errors import field_error
 from ...rows import Conn, Row
-from ...storage import remove_storage_objects
 from ...subscriptions import notify_topic_subscribers
 from . import queries
 from .body_html import table_problem
 from .models import ChapterIn, ChapterPatch, SectionIn, SectionPatch
 from .pictures import collect_section_image_keys, image_alt_warnings
-from .published import section_publicly_visible
+from .published import TOPIC, note_visible, section_publicly_visible, with_all_below
 from .schema import _ALLOWED_NODE_TYPES
+from .questions import ask_to_show_chapter, ask_to_show_section
 
 # A whole code can be published at once, and nobody reads a list that long in an email.
 MAX_ANNOUNCED_SECTIONS = 20
@@ -50,23 +52,6 @@ _SECTION_TEXT_FIELDS = (
 
 
 # ------------------------------------------------------------------ checks
-
-
-def validate_optional_source_pdf_url(raw: str) -> str:
-    """Validate optional source_pdf_url (must be empty or a clean http/https URL)."""
-    val = (raw or "").strip()
-    if not val:
-        return ""
-    if len(val) > 2000:
-        raise HTTPException(status_code=400, detail="Source PDF URL is too long")
-    if any(ord(c) < 32 or c == "\x7f" for c in val) or "\\" in val or "%5c" in val.lower():
-        raise HTTPException(status_code=400, detail="Invalid source PDF URL")
-    if any(ch.isspace() for ch in val):
-        raise HTTPException(status_code=400, detail="Invalid source PDF URL")
-    parsed = urlsplit(val)
-    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
-        raise HTTPException(status_code=400, detail="Source PDF URL must use http:// or https://")
-    return val
 
 
 def require_printable(body: str) -> str:
@@ -106,21 +91,6 @@ def validate_parent_ref(conn: Conn, chapter_id: int, section_id: int | None, par
         cur_pid = prow["parent_id"]
 
 
-def require_unchanged(stored_updated_at, expected: str | None) -> None:
-    """Refuse (409) an edit based on an older copy of the section. ``expected`` is the updated_at the editor loaded."""
-    if not expected:
-        return
-    try:
-        if datetime.fromisoformat(expected) == stored_updated_at:
-            return
-    except ValueError:
-        pass
-    raise HTTPException(
-        status_code=409,
-        detail="Someone else changed this section after you opened it. Reload it to see their version, then make your changes again.",
-    )
-
-
 def require_number_free(conn: Conn, section_number: str, chapter_id: int) -> None:
     """Refuse a section number that another chapter uses. The database refuses one the same chapter has."""
     prefix = queries.other_chapter_using_number(conn, section_number, chapter_id)
@@ -144,10 +114,8 @@ def _chapter_answer(row: Row) -> dict:
 def add_chapter(body: ChapterIn, user: dict) -> dict:
     """Add a chapter to the City Code."""
     require_not_demo_mode("Creating code chapters")
-    prefix = body.code_prefix.strip()
+    prefix = body.code_prefix
     title = body.title.strip()
-    if not prefix or not title:
-        raise HTTPException(status_code=400, detail="Code prefix and title are required")
     with pool.connection() as conn:
         try:
             row = queries.insert_chapter(conn, {
@@ -167,12 +135,17 @@ def change_chapter(chapter_id: int, body: ChapterPatch) -> dict:
         for key, value in body.model_dump(exclude_none=True).items()
     }
     with pool.connection() as conn:
+        hidden = queries.lock_hidden_chapter(conn, chapter_id)
+        if changes.get("is_published") is False:
+            note_visible(conn, queries.section_ids(conn, chapter_id))
         try:
             row = queries.update_chapter(conn, chapter_id, changes)
         except UniqueViolation:
             raise HTTPException(status_code=409, detail="Chapter prefix already exists") from None
         if not row:
             raise HTTPException(status_code=404, detail="Chapter not found")
+        if hidden and row["is_published"]:
+            ask_to_show_chapter(conn, row)
     return _chapter_answer(row)
 
 
@@ -181,7 +154,7 @@ def _remove_files(sections: list[Row]) -> None:
     keys = [r["object_key"] for r in sections if r["object_key"]]
     keys.extend(collect_section_image_keys([r["id"] for r in sections]))
     if keys:
-        remove_storage_objects(keys)
+        remove_unused_files(keys)
 
 
 def remove_chapter(chapter_id: int) -> Row:
@@ -201,16 +174,14 @@ def remove_chapter(chapter_id: int) -> Row:
 def add_section(body: SectionIn, user: dict) -> dict:
     """Add a section to the City Code, and tell subscribers if residents can see it."""
     require_not_demo_mode("Creating code sections")
-    sec_num = body.section_number.strip()
+    sec_num = body.section_number
     title = body.title.strip()
-    if not sec_num or not title:
-        raise HTTPException(status_code=400, detail="Section number and title are required")
     values = {
         "chapter_id": body.chapter_id, "parent_id": body.parent_id, "node_type": norm_node_type(body.node_type),
         "section_number": sec_num, "article": body.article.strip(), "title": title, "summary": body.summary.strip(),
         "body": body.body.strip(), "ordinance_ref": body.ordinance_ref.strip(),
         "effective_date": body.effective_date.strip(),
-        "source_pdf_url": validate_optional_source_pdf_url(body.source_pdf_url),
+        "source_pdf_url": web_address(body.source_pdf_url, "source_pdf_url"),
         "sort_order": body.sort_order, "is_published": body.is_published,
     }
     require_printable(body.body)
@@ -231,7 +202,9 @@ def add_section(body: SectionIn, user: dict) -> dict:
         if body.is_published:
             require_text_to_publish(conn, row["id"])
         if section_publicly_visible(conn, row["id"]):
-            announce_section_update({"section_number": sec_num, "title": title, "announce": "added"}, conn=conn)
+            added = {"id": row["id"], "section_number": sec_num, "title": title, "announce": "added"}
+            ask_to_show_section(conn, added, emails=True)
+            announce_section_update(added, conn=conn)
     record_audit(user["username"], "codification.section_created", "code_sections", row["id"], f"Created section {sec_num}: {title}")
     return {"id": row["id"], "section_number": sec_num, "title": title, "parent_id": body.parent_id, "node_type": values["node_type"],
             "is_published": body.is_published, "updated_at": row["updated_at"].isoformat(),
@@ -248,11 +221,9 @@ def _changed_values(current: dict, changes: dict) -> dict:
         if key == "node_type":
             val = norm_node_type(val)
         elif key == "source_pdf_url":
-            val = validate_optional_source_pdf_url(val)
+            val = web_address(val, "source_pdf_url")
         elif isinstance(val, str):
             val = val.strip()
-        if key in ("section_number", "title") and not val:
-            raise HTTPException(status_code=400, detail="Section number and title are required")
         if val != current[key]:
             updates[key] = val
     if "body" in updates:
@@ -271,13 +242,12 @@ def _announcement(was_visible: bool, now_visible: bool, text_changed: bool) -> s
 def apply_section_update(conn: Conn, section_id: int, changes: dict, user: dict) -> dict:
     """Apply a partial edit to a code section. Shared by the REST route and the AI assistant.
 
-    ``changes`` holds only the fields being edited, plus optional ``change_summary`` and
-    ``expected_updated_at``. Call it inside a transaction. A revision is written only when legal text
+    ``changes`` holds only the fields being edited, plus an optional ``change_summary``. Call it inside a transaction. A revision is written only when legal text
     changed or a summary was given, and an edit that changes nothing leaves the row untouched.
-    Returns the section as the API presents it, with ``changed_fields`` and ``announce`` added; after
-    the transaction commits, record the audit entry and pass the result to ``announce_section_update``.
+    Returns the section as the API presents it, with ``changed_fields`` and ``announce`` added; pass it to
+    ``announce_section_update`` in the same transaction, and record the audit entry after it.
 
-    Raises HTTPException (400, 404, or 409 when ``expected_updated_at`` is stale) and lets psycopg's
+    Raises HTTPException (400 or 404) and lets psycopg's
     UniqueViolation through when the section number is taken.
     """
     if "parent_id" in changes:
@@ -285,7 +255,6 @@ def apply_section_update(conn: Conn, section_id: int, changes: dict, user: dict)
     cur = queries.section(conn, section_id, for_update=True)
     if not cur:
         raise HTTPException(status_code=404, detail="Section not found")
-    require_unchanged(cur["updated_at"], changes.get("expected_updated_at"))
     updates = _changed_values(cur, changes)
     # Sections that already share a number can still be edited, so that one of them can be renumbered.
     renumbered = "section_number" in updates and updates["section_number"].lower() != cur["section_number"].strip().lower()
@@ -295,6 +264,8 @@ def apply_section_update(conn: Conn, section_id: int, changes: dict, user: dict)
         validate_parent_ref(conn, cur["chapter_id"], section_id, updates["parent_id"])
 
     was_visible = section_publicly_visible(conn, section_id)
+    if {"is_published", "parent_id"} & updates.keys():
+        note_visible(conn, with_all_below(conn, [section_id]))
     new = cur
     if updates:
         queries.update_section(conn, section_id, updates)
@@ -331,41 +302,47 @@ def _code_link(number: str) -> str:
     return f"/#codification/{quote(number, safe='')}"
 
 
-def announce_section_update(section: dict, *, conn: Conn | None = None) -> None:
-    """Tell City Code subscribers about an edit residents can see. Call after the edit has committed."""
-    if not section.get("announce"):
-        return
-    label = f"§ {section['section_number']} — {section['title']}"
+def announce_section_update(section: dict, *, conn: Conn) -> bool:
+    """Tell City Code subscribers about an edit residents can see, and return whether they are told.
+
+    A section that is shown again is no news to them.
+    """
     added = section["announce"] == "added"
+    if not section["announce"] or (added and not note_public(conn, TOPIC, [section["id"]])):
+        return False
+    label = f"§ {section['section_number']} — {section['title']}"
     notify_topic_subscribers(
-        "codification",
-        f"[DocketHall] City Code {'Added' if added else 'Updated'}: {label}",
+        TOPIC,
+        f"City Code {'Added' if added else 'Updated'}: {label}",
         f"Municipal Code Section {section['section_number']} ({section['title']}) "
         f"{'has been published' if added else 'was updated'}.",
         link_path=_code_link(section["section_number"]),
         conn=conn,
     )
+    return True
 
 
 def announce_published_sections(conn: Conn, section_ids: set[int]) -> None:
-    """Tell City Code subscribers, in one message, about sections that were published together."""
-    if not section_ids:
+    """Tell City Code subscribers, in one message, about sections that were published together for the first time."""
+    new = new_to_public(conn, TOPIC, section_ids)
+    if not new:
         return
     rows = conn.execute(
-        "SELECT s.section_number, s.title, c.code_prefix FROM code_sections s JOIN code_chapters c ON c.id = s.chapter_id "
+        "SELECT s.id, s.section_number, s.title, c.code_prefix FROM code_sections s JOIN code_chapters c ON c.id = s.chapter_id "
         "WHERE s.id = ANY(%s) ORDER BY s.chapter_id, s.sort_order, s.section_number, s.id",
-        (sorted(section_ids),),
+        (sorted(new),),
     ).fetchall()
     if len(rows) == 1:
         announce_section_update({**rows[0], "announce": "added"}, conn=conn)
         return
+    note_public(conn, TOPIC, new)
     lines = [f"- § {r['section_number']} — {r['title']}" for r in rows[:MAX_ANNOUNCED_SECTIONS]]
     chapters = {r["code_prefix"] for r in rows}
     if len(rows) > len(lines):
         lines.append(f"- and {len(rows) - len(lines)} more")
     notify_topic_subscribers(
-        "codification",
-        f"[DocketHall] City Code Added: {len(rows)} sections",
+        TOPIC,
+        f"City Code Added: {len(rows)} sections",
         f"{len(rows)} Municipal Code sections have been published:\n\n" + "\n".join(lines),
         link_path=_code_link(chapters.pop()) if len(chapters) == 1 else "/#codification",
         conn=conn,
@@ -379,9 +356,8 @@ def edit_section(section_id: int, body: SectionPatch, user: dict) -> dict:
     try:
         with pool.connection() as conn, conn.transaction():
             section = apply_section_update(conn, section_id, changes, user)
-            emailed = bool(section["announce"]) and body.notify_subscribers
-            if emailed:
-                announce_section_update(section, conn=conn)
+            ask_to_show_section(conn, section, emails=body.notify_subscribers)
+            emailed = body.notify_subscribers and announce_section_update(section, conn=conn)
     except UniqueViolation:
         raise HTTPException(status_code=409, detail="Section number already exists in this chapter") from None
     if section["changed_fields"]:

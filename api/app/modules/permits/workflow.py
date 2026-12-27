@@ -17,30 +17,60 @@
 from fastapi import HTTPException
 from typing import Any
 
-from .schema import DEFAULT_LICENSE_WORKFLOW_TEMPLATE, DEFAULT_WORKFLOW_TEMPLATE
-from ...audit import record_audit
+from ...stand_ins import SYSTEM
+from .activity import log_activity
+from .schema import DEFAULT_WORKFLOW_TEMPLATE
+from ...auth.staff import staff_who_may
 from ...rows import Conn, returned_row
 
-def effective_workflow_template(raw_template: Any, kind: str) -> list[dict]:
-    if isinstance(raw_template, list) and len(raw_template) > 0:
-        cleaned = [
-            {
-                "step_name": str(s.get("step_name") or "").strip(),
-                "department": str(s.get("department") or "").strip(),
-                "assigned_to": str(s.get("assigned_to") or "").strip(),
-            }
-            for s in raw_template
-            if isinstance(s, dict) and str(s.get("step_name") or "").strip()
-        ]
-        if cleaned:
-            return cleaned
-    return list(DEFAULT_LICENSE_WORKFLOW_TEMPLATE if kind == "annual_license" else DEFAULT_WORKFLOW_TEMPLATE)
+def effective_workflow_template(raw_template: Any) -> list[dict]:
+    """The steps a new permit starts with: the ones the city set up for its type, or else the default step."""
+    steps = [
+        {key: str(s.get(key) or "").strip() for key in ("step_name", "department", "assigned_to")}
+        for s in (raw_template if isinstance(raw_template, list) else [])
+        if isinstance(s, dict) and str(s.get("step_name") or "").strip()
+    ]
+    return steps or list(DEFAULT_WORKFLOW_TEMPLATE)
+
+
+OPEN_STEP_STATUSES = ("pending", "in_progress", "revisions_required")
+
+
+def open_review_steps(permit: dict) -> list[dict]:
+    """The steps somebody still has to finish before the permit is approved or issued.
+
+    The default step does not count until it is assigned: approving the permit is that review.
+    """
+    return [s for s in permit["workflow_steps"] if s["status"] in OPEN_STEP_STATUSES and not _is_default_step(s)]
+
+
+def _is_default_step(step: dict) -> bool:
+    return any(all(step[key] == default[key] for key in default) for default in DEFAULT_WORKFLOW_TEMPLATE)
+
+
+def approve_default_step(conn: Conn, permit: dict) -> None:
+    """Approving the permit is its default review, which nobody waits for afterwards."""
+    done = [s["id"] for s in permit["workflow_steps"] if s["status"] in OPEN_STEP_STATUSES and _is_default_step(s)]
+    conn.execute("UPDATE permit_workflow_steps SET status = 'approved', completed_at = now() WHERE id = ANY(%s)", (done,))
+
+
+def end_open_steps(conn: Conn, permit_id: int) -> None:
+    """An issued permit waits for nobody's review."""
+    conn.execute(
+        "UPDATE permit_workflow_steps SET status = 'na', completed_at = now() WHERE permit_id = %s AND status = ANY(%s)",
+        (permit_id, list(OPEN_STEP_STATUSES)),
+    )
 
 
 def seed_permit_workflow_steps(
-    conn: Conn, permit_id: int, raw_template: Any, kind: str, *, waits_for_applicant: bool = False
+    conn: Conn, permit_id: int, raw_template: Any, *, waits_for_applicant: bool = False
 ) -> None:
-    steps = effective_workflow_template(raw_template, kind)
+    can_review = {u["username"] for u in staff_who_may(conn, "permits.manage")}
+    # A step whose reviewer has left is for whoever takes it.
+    steps = [
+        {**step, "assigned_to": step["assigned_to"] if step["assigned_to"] in can_review else ""}
+        for step in effective_workflow_template(raw_template)
+    ]
     first_status = "revisions_required" if waits_for_applicant else "in_progress"
     for idx, step in enumerate(steps):
         status = first_status if idx == 0 else "pending"
@@ -56,19 +86,8 @@ def seed_permit_workflow_steps(
         )
 
 
-def reopen_on_applicant_resubmission(conn: Conn, permit_id: int, actor_username: str) -> bool:
-    """When an applicant sends a needs_info permit back, return it to under_review and resume any revisions_required step."""
-    cur_row = conn.execute("SELECT status FROM permits WHERE id = %s", (permit_id,)).fetchone()
-    if not cur_row or cur_row["status"] != "needs_info":
-        return False
-    number = returned_row(conn.execute(
-        "UPDATE permits SET status = 'under_review', updated_at = now() WHERE id = %s RETURNING permit_number",
-        (permit_id,),
-    ))["permit_number"]
-    record_audit(
-        actor_username, "permit.status_changed", "permits", number,
-        f"{number}: needs_info -> under_review (applicant sent it back)", conn=conn,
-    )
+def resume_steps_after_revisions(conn: Conn, permit_id: int) -> None:
+    """The steps that asked for changes go on, and the permit is assigned to the first of their reviewers."""
     rev_rows = conn.execute(
         "UPDATE permit_workflow_steps SET status = 'in_progress', completed_at = NULL "
         "WHERE permit_id = %s AND status = 'revisions_required' "
@@ -78,13 +97,6 @@ def reopen_on_applicant_resubmission(conn: Conn, permit_id: int, actor_username:
     first_assignee = next((r["assigned_to"] for r in rev_rows if r["assigned_to"]), "")
     if first_assignee:
         conn.execute("UPDATE permits SET assigned_to = %s WHERE id = %s", (first_assignee, permit_id))
-    clear_answered_request(conn, permit_id, actor_username)
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-        "VALUES (%s, 'Applicant Resubmitted', %s, 'needs_info -> under_review')",
-        (permit_id, actor_username),
-    )
-    return True
 
 
 def clear_answered_request(conn: Conn, permit_id: int, actor_username: str) -> None:
@@ -96,39 +108,15 @@ def clear_answered_request(conn: Conn, permit_id: int, actor_username: str) -> N
     if not asked:
         return
     conn.execute("UPDATE permits SET review_notes = '' WHERE id = %s", (permit_id,))
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) VALUES (%s, 'Change Request Closed', %s, %s)",
-        (permit_id, actor_username, asked),
-    )
+    log_activity(conn, permit_id, "Change Request Closed", actor_username, asked)
 
 
-_AS_BUILT_ROLE_LABELS = {
-    "building_inspector": "Building Inspector",
-    "city_engineer": "City Engineer",
-    "zoning_admin": "Zoning Admin",
-    "clerk": "clerk",
-}
-
-
-def as_built_approver_filter(approver_role: str) -> tuple[str, tuple]:
-    """SQL condition and parameters selecting the staff who hold an as-built approver role."""
-    key = (approver_role or "city_engineer").strip().lower()
-    return (
-        "(LOWER(title) LIKE %s OR (%s = 'clerk' AND role IN ('admin', 'admin_staff')))",
-        (f"%{key.replace('_', ' ')}%", key),
-    )
-
-
-def require_as_built_approver(conn: Conn, permit: dict, user: dict) -> None:
+def require_as_built_approver(permit: dict, user: dict) -> None:
     """Only the permit type's as-built approver, or an administrator, may decide on the drawing."""
-    if user.get("role") == "admin":
-        return
-    role = permit.get("as_built_approver_role") or "city_engineer"
-    condition, params = as_built_approver_filter(role)
-    if not conn.execute(f"SELECT 1 FROM users WHERE id = %s AND is_active = TRUE AND {condition}", (user["id"], *params)).fetchone():
+    if user["username"] not in permit["as_built_deciders"]:
         raise HTTPException(
             status_code=403,
-            detail=f"As-built drawings for this permit type are reviewed by the {_AS_BUILT_ROLE_LABELS.get(role, role)} or an administrator",
+            detail=f"As-built drawings for this permit type are reviewed by the {permit['as_built_approver_job']} or an administrator",
         )
 
 
@@ -148,10 +136,6 @@ def maybe_trigger_as_built_pending(conn: Conn, permit_id: int) -> bool:
             "UPDATE permits SET as_built_status = 'pending_submission', updated_at = now() WHERE id = %s",
             (permit_id,),
         )
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, 'As-Built Required', 'system', 'As-built drawing submission is now required before closing.')",
-            (permit_id,),
-        )
+        log_activity(conn, permit_id, "As-Built Required", SYSTEM, "As-built drawing submission is now required before closing.")
         return True
     return False

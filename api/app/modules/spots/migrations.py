@@ -15,6 +15,7 @@
 
 """Changes to the tables of Pick-a-Spot since they were first released."""
 from ...migrations import Migration
+from ...unique_names import Name, OneOfEach
 
 MIGRATIONS = (
     Migration(
@@ -50,4 +51,6 @@ MIGRATIONS = (
         CREATE INDEX spot_orders_household_idx ON spot_orders (period_id, household_key) WHERE household_key <> '';
         """,
     ),
+    # Two spots with one number would both be sold.
+    OneOfEach("0004", "one_map_and_spot_of_each_name", names=(Name("spot_maps", "name"), Name("spots", "label", within="map_id"))),
 )

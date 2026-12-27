@@ -19,6 +19,7 @@ import mimetypes
 import os
 import secrets
 import zipfile
+from collections.abc import Callable
 from datetime import datetime
 
 from fastapi import HTTPException
@@ -247,6 +248,10 @@ def _restore_database(
                 sql.SQL(", ").join(sql.Identifier(t) for t in truncate_targets)
             )
         )
+        made_with = restore_checks.versions_made_with(tables)
+        repeated = [m for m in (*migrations.MIGRATIONS, *module_migrations()) if m.repeat_on_restore and m.version not in made_with]
+        for migration in repeated:
+            migration.make_way(conn)
         # Some references name a table that is filled later, so they are checked at commit.
         conn.execute("SET CONSTRAINTS ALL DEFERRED")
         for tname, cols, jsonb_cols, has_serial in export_tables:
@@ -258,10 +263,8 @@ def _restore_database(
             cols = [c for c in cols if c in _ALWAYS_WRITTEN or any(c in row for row in rows)]
             _restore_table(conn, tname, cols, jsonb_cols, has_serial, rows, has_users, user_id_map)
             del rows  # before the next table is read
-        made_with = restore_checks.versions_made_with(tables)
-        for migration in (*migrations.MIGRATIONS, *module_migrations()):
-            if migration.repeat_on_restore and migration.version not in made_with:
-                migration.apply(conn)
+        for migration in repeated:
+            migration.apply(conn)
         for module in get_all_registered_modules():
             # Its tables are empty now, as in a new city.
             if module.add_defaults and version_of(module.id, TABLES_VERSION) not in made_with:
@@ -292,8 +295,8 @@ def _restore_stored_files(zf: zipfile.ZipFile, file_keys_to_restore: list[tuple[
     return restored_files
 
 
-def restore_archive(tmp_path: str, user: dict) -> dict:
-    """Validate backup ZIP, restore database tables, and upload restored files to object storage."""
+def restore_archive(tmp_path: str, user: dict, ask: Callable[[], None]) -> dict:
+    """Validate backup ZIP, `ask`, then restore database tables and upload restored files to object storage."""
     if not zipfile.is_zipfile(tmp_path):
         raise HTTPException(status_code=400, detail="Uploaded file is not a valid .zip archive")
 
@@ -307,6 +310,7 @@ def restore_archive(tmp_path: str, user: dict) -> dict:
         restore_checks.refuse_too_old(tables)
         if has_users:
             restore_checks.require_active_admin(tables.rows("users"))
+        ask()
         # Commit Postgres restore before uploading files so table locks and pool connections
         # are not held across object-storage network I/O.
         tables.clear_broken_links()

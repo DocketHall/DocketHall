@@ -31,6 +31,8 @@ from ..db import pool
 from ..env import is_managed_hosting
 from ..rows import Conn
 from ..key_masks import mask_key
+from ..integration_queries import saved_key
+from ..saved_secrets import ask_to_replace_secrets
 
 
 router = APIRouter()
@@ -194,6 +196,7 @@ def update_google_cloud_config(
             validated_param = None
             new_status = "Saved without validation"
 
+    ask_to_replace_secrets(("Google Cloud API key", cur_key, new_key))
     with pool.connection() as conn:
         if validated_sql == "now()":
             conn.execute(
@@ -288,6 +291,10 @@ def delete_google_cloud_config(
 ):
     require_not_demo_mode("Removing Google Cloud configuration")
     with pool.connection() as conn:
+        ask_to_replace_secrets(
+            ("Google Cloud API key", saved_key(conn, "google_cloud"), ""),
+            also="The Google Cloud project is removed too.",
+        )
         conn.execute("DELETE FROM core_integrations WHERE provider = 'google_cloud'")
         state = _load_google_cloud_state(conn)
     record_audit(

@@ -20,28 +20,21 @@ from datetime import date
 
 from fastapi import HTTPException
 
+from ...dates import parse_optional_date, require_order
+from ...told import who_is_told
+from ...ask_first import ask_first, ask_to_delete
 from ...civic_time import city_today
 from ...db import pool
-from ...field_errors import field_error
 from ...money import require_fee
-from ...rows import Row
+from ...rows import Conn, Row
 from . import program_queries as queries
-from .program_mail import Promotion, email_cancellations, email_promotions
+from .links import program_path
+from .program_mail import Promotion, email_cancellations, email_promotions, email_reopening
 from .program_models import ProgramIn, ProgramPatch
-from .program_places import promote_waitlist, sweep_expired_holds
+from .program_places import HOLD_DAYS, is_current, promote_waitlist, reopen, sweep_expired_holds
 
 _TEXTS = {"category", "description", "instructor", "location", "age_group", "schedule_summary", "fee_amount"}
 _SETTINGS = {"capacity", "is_public", "status"}
-
-
-def _read_date(typed: str | None, label: str) -> date | None:
-    text = (typed or "").strip()
-    if not text:
-        return None
-    try:
-        return date.fromisoformat(text)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=f"Invalid {label} (expected YYYY-MM-DD)") from exc
 
 
 def _program_dict(r: Row) -> dict:
@@ -97,14 +90,12 @@ def list_programs(limit: int, offset: int) -> list[dict]:
 
 
 def _check_dates(start: date, end: date | None, deadline: date | None) -> None:
-    if end and end < start:
-        raise field_error("The end date is before the start date", "end_date")
-    if deadline and deadline > start:
-        raise field_error("The registration deadline is after the program starts", "registration_deadline")
+    require_order(start, end, "The end date is before the start date", "end_date")
+    require_order(deadline, start, "The registration deadline is after the program starts", "registration_deadline")
 
 
 def create_program(body: ProgramIn) -> dict:
-    start = _read_date(body.start_date, "start_date")
+    start = parse_optional_date(body.start_date, field="start_date")
     if not start:
         raise HTTPException(status_code=400, detail="Start date is required")
     texts = {name: text.strip() for name, text in body.model_dump(include=_TEXTS | {"title"}).items()}
@@ -114,8 +105,8 @@ def create_program(body: ProgramIn) -> dict:
         "category": texts["category"] or "Recreation",
         "fee_amount": texts["fee_amount"] or "$0.00",
         "start_date": start,
-        "end_date": _read_date(body.end_date, "end_date"),
-        "registration_deadline": _read_date(body.registration_deadline, "registration_deadline"),
+        "end_date": parse_optional_date(body.end_date, field="end_date"),
+        "registration_deadline": parse_optional_date(body.registration_deadline, field="registration_deadline"),
     }
     require_fee(body.fee_amount, "fee_amount")
     _check_dates(start, values["end_date"], values["registration_deadline"])
@@ -128,15 +119,38 @@ def _read_changes(body: ProgramPatch) -> dict:
     changes = body.model_dump(include=_SETTINGS, exclude_none=True)
     changes |= {name: text.strip() for name, text in body.model_dump(include=_TEXTS, exclude_none=True).items()}
     if body.title is not None:
-        changes["title"] = body.title.strip()
-        if not changes["title"]:
-            raise HTTPException(status_code=400, detail="Program title cannot be empty")
-    if start := _read_date(body.start_date, "start_date"):
+        changes["title"] = body.title
+    if start := parse_optional_date(body.start_date, field="start_date"):
         changes["start_date"] = start
     for name in ("end_date", "registration_deadline"):
         if name in body.model_fields_set:
-            changes[name] = _read_date(getattr(body, name), name)
+            changes[name] = parse_optional_date(getattr(body, name), field=name)
     return changes
+
+
+def _ask_to_cancel(conn: Conn, program: Row, registrants: list[Row]) -> None:
+    paid = any(r["payment_status"] == "paid" for r in registrants)
+    ask_first(
+        "cancel", f"Cancel the program “{program['title']}”?", button="Cancel Program", danger=True,
+        because=[
+            f"Registrations on its roster: {len(registrants)}.",
+            who_is_told(conn, [r["contact_email"] for r in registrants], "that it is cancelled"),
+            "Paid fees are not refunded by this." if paid else "",
+        ],
+    )
+
+
+def _reopen(conn: Conn, program: Row) -> list[Promotion]:
+    """Tell those who were told of the cancellation that the program runs after all. Returns who got a place by it."""
+    promoted, others = reopen(conn, program)
+    emails = [*(p.email for p in promoted), *(r["contact_email"] for r in others)]
+    if emails:
+        ask_first(
+            "reopen", f"Reopen the program “{program['title']}”?", button="Reopen Program",
+            because=[f"Registrations on its roster: {len(emails)}.", who_is_told(conn, emails, "that it takes place after all")],
+        )
+    email_reopening(conn, others, program, hold_days=HOLD_DAYS)
+    return promoted
 
 
 def update_program(program_id: int, body: ProgramPatch) -> dict:
@@ -152,22 +166,28 @@ def update_program(program_id: int, body: ProgramPatch) -> dict:
         dates = ("start_date", "end_date", "registration_deadline")
         if stored and any(name in changes and changes[name] != stored[name] for name in dates):
             _check_dates(*(changes.get(name, stored[name]) for name in dates))
+        registrants: list[Row] = []
+        if stored and body.status == "cancelled" and is_current(conn, stored):
+            registrants = queries.active_registrants(conn, program_id)
+            if registrants:
+                _ask_to_cancel(conn, stored, registrants)
         program = queries.update_program(conn, program_id, changes)
         if not program:
             raise HTTPException(status_code=404, detail="Program not found")
-        if body.capacity is not None and program["status"] != "cancelled":
+        if stored and stored["status"] == "cancelled" and is_current(conn, program):
+            promoted = _reopen(conn, program)
+        elif body.capacity is not None and program["status"] != "cancelled":
             promoted = promote_waitlist(conn, program)
         result = _program_dict(queries.program_with_counts(conn, program_id))
         email_promotions(conn, promoted, program)
-        if stored and body.status == "cancelled" and stored["status"] != "cancelled":
-            email_cancellations(conn, queries.active_registrants(conn, program_id), program)
+        email_cancellations(conn, registrants, program, page=program_path(program_id, ""))
     if promoted:
         result["promoted_registration_numbers"] = [p.number for p in promoted]
     return result
 
 
 def delete_program(program_id: int) -> str:
-    """Delete a program that nobody has paid for. Returns its title."""
+    """Delete a program that nobody has paid for, and tell those who counted on it. Returns its title."""
     with pool.connection() as conn, conn.transaction():
         program = queries.lock_program(conn, program_id)
         if not program:
@@ -176,5 +196,12 @@ def delete_program(program_id: int) -> str:
             raise HTTPException(
                 status_code=409, detail="Cannot delete a program with paid registrations; cancel or close it instead"
             )
+        registrants = queries.active_registrants(conn, program_id) if is_current(conn, program) else []
+        count = queries.count_all_registrations(conn, program_id)
+        ask_to_delete(f"the program “{program['title']}”", because=[
+            f"Its registrations are deleted with it: {count}." if count else "",
+            who_is_told(conn, [r["contact_email"] for r in registrants], "that it is cancelled"),
+        ])
+        email_cancellations(conn, registrants, program, page="/reserve")
         queries.delete_program(conn, program_id)
     return program["title"]

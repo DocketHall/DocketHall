@@ -20,6 +20,7 @@ from __future__ import annotations
 import uuid
 
 import pytest
+from tests.support.questions import agree
 
 
 def _bill(client, bill_type, ref):
@@ -102,7 +103,7 @@ def test_licensing_staff_cannot_reach_utility_or_citation_bills(admin_client, li
     mine = licensing_clerk.get("/api/payments/bills", params={"limit": 500})
     assert mine.status_code == 200, mine.text
     assert {b["bill_type"] for b in mine.json()} <= {"license", "misc"}
-    assert licensing_clerk.put("/api/payments/automation-settings", json={}).status_code == 403
+    assert agree(licensing_clerk, "PUT", "/api/payments/automation-settings", json={}).status_code == 403
 
 
 def test_license_ledger_is_in_the_licensing_clerks_menu(licensing_clerk):

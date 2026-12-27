@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useEffect } from 'react';
+import { useAssistantChanges } from '../../../core/assistantChanges.js';
 import { api } from '../../../core/api.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import { readJsonStorage, writeJsonStorage, isConnectionError } from './storage.js';
@@ -54,11 +55,7 @@ export function useQueueLoading(state: PhotoQueue) {
 
   useEffect(() => { loadQueue(); }, [loadQueue]);
 
-  useEffect(() => {
-    const onAiAction = () => loadQueue().catch(() => {}); // a background refresh: what is on screen stays
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadQueue]);
+  useAssistantChanges(loadQueue);
 
   useEffect(() => {
     const onOnline = () => setOnline(true);
@@ -76,7 +73,7 @@ export function useQueueLoading(state: PhotoQueue) {
     for (const key of ['checklist', 'result', 'notes', 'signed_by', 'signature_data'] as const) {
       if (draft[key] !== undefined) body[key] = draft[key];
     }
-    return api(`/api/permits/${draft.permit_id}/inspections/${inspId}`, { method: 'PATCH', body: JSON.stringify(body) });
+    return api(`/api/permits/${draft.permit_id}/inspections/${inspId}`, { method: 'PATCH', body: JSON.stringify(body), opened: draft.opened });
   }, []);
 
   return { ...state, loadQueue, sendDraft };

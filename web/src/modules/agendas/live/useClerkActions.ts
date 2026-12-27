@@ -24,6 +24,7 @@ import { useToast } from '../../../core/toast.jsx';
 import { discardUnsavedChanges } from '../../../core/unsavedChanges.js';
 import type { Agenda, AgendaItem, UpdateAgenda } from '../types.js';
 import type { LiveBoardPatch } from './useBroadcast.js';
+import { pluralOf } from '../../../core/words.js';
 
 interface ClerkOptions {
   agenda: Agenda;
@@ -60,6 +61,7 @@ export default function useClerkActions({
       const updated = await api(`/api/agendas/${agenda.id}`, {
         method: 'PATCH',
         body: JSON.stringify({ minutes_notes: cur ? `${cur}\n${line}` : line }),
+        opened: { minutes_notes: cur },
       });
       onAgendaUpdated?.(updated);
       showToast(line, 'ok');
@@ -86,8 +88,10 @@ export default function useClerkActions({
   const compileDraft = async () => {
     const unsaved = items.filter((it) => dirtyIds.includes(String(it.id))).map((it) => it.position);
     if (unsaved.length && !(await confirmAction({
-      message: `Item(s) ${unsaved.join(', ')} have unsaved votes or notes that will not be in the draft and will be lost when you leave this page. Continue?`,
-      confirmLabel: 'Continue Without Saving',
+      title: 'Make the draft without the unsaved votes and notes?',
+      message: `Not saved yet: ${pluralOf(unsaved.length, 'item')} ${unsaved.join(', ')}. They will not be in the draft, and they are lost when you leave this page.`,
+      confirmLabel: 'Make Draft Without Them',
+      danger: true,
     }))) return;
     const restore = holdFocus();
     setWorking(true);

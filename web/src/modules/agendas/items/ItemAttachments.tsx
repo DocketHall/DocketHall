@@ -16,12 +16,14 @@
  */
 
 import React from 'react';
+import RequiredMark from '../../../core/RequiredMark.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { AdoptToCodeForm, ArchiveToRecordsForm, InlineTemplateDocForm, InlineTextDocForm } from '../AgendaItemForms.jsx';
 import { IMAGE_DOC_RE } from './ImageDescription.jsx';
 import type { Agenda, AgendaItem, UpdateAgenda } from '../types.js';
 import type useItemUpload from './useItemUpload.js';
+import FileInput from '../../../core/FileInput.jsx';
 
 interface ItemAttachmentsProps {
   agenda: Agenda;
@@ -54,8 +56,8 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
           </label>
         </div>
         <div className="field">
-          <label htmlFor={`item-file-${item.id}`} className="small-text">Attachment file (required)</label>
-          <input id={`item-file-${item.id}`} ref={fileInputRef} type="file" aria-label={`Attachment file (required) for ${item.title}`} required onChange={(e) => setPickedImage(IMAGE_DOC_RE.test(e.target.files?.[0]?.name || ''))} />
+          <label htmlFor={`item-file-${item.id}`} className="small-text">Attachment file<RequiredMark /><span className="sr-only"> for {item.title}</span></label>
+          <FileInput id={`item-file-${item.id}`} ref={fileInputRef} kind="agenda_file" required onChange={(e) => setPickedImage(IMAGE_DOC_RE.test(e.target.files?.[0]?.name || ''))} />
         </div>
         {pickedImage && (
           <div className="field full-basis">
@@ -70,7 +72,7 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
       </form>
 
       <div className="drop-zone">
-        Drag &amp; drop PDF, Word, Excel, PowerPoint, image, or text files onto this item to attach
+        Drag &amp; drop files onto this item to attach
       </div>
 
       <details className="gap-above-sm">

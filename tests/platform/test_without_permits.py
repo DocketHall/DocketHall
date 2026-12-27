@@ -33,7 +33,7 @@ def test_shared_code_asks_nothing_of_a_module_that_is_not_there(admin_client, ap
     monkeypatch.setattr(registry, "_REGISTERED", {k: m for k, m in registry._REGISTERED.items() if k != "permits"})
 
     report = "/api/payments/reconciliation.csv"
-    assert [r["Reference #"] for r in csv.DictReader(io.StringIO(admin_client.get(report).text))] == [bill]
+    assert [r["Reference #"] for r in csv.DictReader(io.StringIO(admin_client.get(report).content.decode("utf-8-sig")))] == [bill]
     assert admin_client.get(report, params={"bill_type": "permit"}).status_code == 403
     assert ok(anon_client.get("/api/payments/config"))["external_payment_url"] == ""
 

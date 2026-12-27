@@ -36,7 +36,6 @@ let routes;
 
 beforeEach(() => {
   mockApi.mockReset();
-  window.confirm = vi.fn(() => true);
   routes = {
     'GET /api/agendas': () => agendas,
     'GET /api/agendas/preferences': () => ({
@@ -73,7 +72,7 @@ describe('council submissions', () => {
     const form = document.getElementById('council-submit-form');
     fireEvent.submit(form);
     fireEvent.submit(form);
-    expect(await screen.findByText(/item was saved.*"b\.pdf" \(Too large\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/item was saved.*"b\.pdf": Too large/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove a.pdf' })).not.toBeInTheDocument();
     fail = false;
     mockApi.mockClear();
@@ -95,7 +94,7 @@ describe('council submissions', () => {
   });
 
   it('sends only the edited fields and keeps a target that is no longer open', async () => {
-    routes['GET /api/agendas/council/submissions'] = () => [{
+    routes['GET /api/agendas/council/submissions?mine=true'] = () => [{
       id: 7, title: 'Trail grant', status: 'pending', target_agenda_id: 99, target_agenda_title: 'Old meeting', documents: [],
     }];
     render(<ToastProvider><CouncilPage /></ToastProvider>);
@@ -107,7 +106,7 @@ describe('council submissions', () => {
   });
 
   const withFile = (fields) => {
-    routes['GET /api/agendas/council/submissions'] = () => [{
+    routes['GET /api/agendas/council/submissions?mine=true'] = () => [{
       id: 7, title: 'Trail grant', documents: [{ id: 3, title: 'Map', filename: 'map.pdf', approval_status: 'approved' }], ...fields,
     }];
   };
@@ -124,12 +123,11 @@ describe('council submissions', () => {
     render(<ToastProvider><CouncilPage /></ToastProvider>);
     expect(await screen.findByRole('link', { name: /map\.pdf/ })).toHaveAttribute('href', '/api/agendas/council/submissions/7/documents/3/download');
     fireEvent.click(screen.getByRole('button', { name: 'Remove map.pdf from Trail grant' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(sent('DELETE')).toEqual([['/api/agendas/council/submissions/7/documents/3', undefined]]));
   });
 
   it('does not say that a proposal declined without a reason still waits', async () => {
-    routes['GET /api/agendas/council/submissions'] = () => [{ id: 8, title: 'Trail grant', status: 'declined', review_note: '', documents: [] }];
+    routes['GET /api/agendas/council/submissions?mine=true'] = () => [{ id: 8, title: 'Trail grant', status: 'declined', review_note: '', documents: [] }];
     render(<ToastProvider><CouncilPage /></ToastProvider>);
     expect(await screen.findByText('Staff gave no reason')).toBeInTheDocument();
     expect(screen.queryByText('Awaiting staff review')).not.toBeInTheDocument();

@@ -25,10 +25,11 @@ from tests.support.mail import collect, to
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import catch_mail, permit_with_status, sign_up
 from tests.support.waiting import blocked_sessions, wait_until
+from tests.support.questions import agree
 
 
 def renew(admin, permit):
-    return admin.post(f"/api/permits/{permit['id']}/renew")
+    return agree(admin, "POST", f"/api/permits/{permit['id']}/renew")
 
 
 def add_use(admin, permit):
@@ -120,3 +121,20 @@ def test_an_address_over_its_notice_limit_gets_no_more_mail(admin_client, applic
     monkeypatch.setattr(renewals, "applicant_notice_allowed", lambda email: False)
     ok(renew(admin_client, permit), 201)
     assert received(mail) == []
+
+
+@pytest.mark.parametrize(("status", "kind", "expires", "offered"), [
+    ("submitted", "annual_license", "2030-12-31", False),
+    ("approved", "annual_license", "2030-12-31", True),  # its holder is emailed to renew it, and had no button
+    ("issued", "annual_license", None, True),
+    ("expired", "annual_license", "2020-12-31", True),
+    ("revoked", "annual_license", "2030-12-31", False),
+    ("issued", "construction", None, False),
+    ("closed", "construction", "2030-12-31", True),
+])
+def test_a_renewal_is_offered_when_the_server_would_accept_it(admin_client, applicant_client, status, kind, expires, offered):
+    permit = make_permit(admin_client, applicant_client)
+    sql("UPDATE permits SET status = %s, permit_kind = %s, expires_at = %s WHERE id = %s", status, kind, expires, permit["id"])
+    assert ok(applicant_client.get(f"/api/permits/{permit['id']}"))["renewable"] is offered
+    if offered:
+        ok(renew(applicant_client, permit), 201)

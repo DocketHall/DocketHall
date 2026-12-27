@@ -23,6 +23,7 @@ import type { FormEvent } from 'react';
 import type { ShowToast } from '../../core/toast.jsx';
 import type { Photo } from './types.js';
 import type { AlbumSelection, PhotoEditor } from './useGalleryState.js';
+import { cityMoment } from '../../core/cityTime.js';
 
 /** Upload, change and delete the photos of the open album. */
 interface PhotoActionsOptions {
@@ -64,7 +65,7 @@ export function usePhotoActions({ selection, editor, loadAlbums, loadPhotos, set
       fd.append('caption', photoForm.caption.trim());
       fd.append('credit', photoForm.credit.trim());
       fd.append('is_published', photoForm.is_published ? 'true' : 'false');
-      if (photoForm.publish_at) fd.append('publish_at', new Date(photoForm.publish_at).toISOString());
+      if (photoForm.publish_at) fd.append('publish_at', cityMoment(photoForm.publish_at).toISOString());
       if (photoForm.expires_at) fd.append('expires_at', photoForm.expires_at);
       fd.append('set_as_cover', photoForm.set_as_cover ? 'true' : 'false');
       await api(`/api/gallery/albums/${selectedAlbumId}/photos`, {
@@ -93,9 +94,11 @@ export function usePhotoActions({ selection, editor, loadAlbums, loadPhotos, set
     }
     setBusy(true);
     try {
+      const opened = editingPhoto.original;
       await api(`/api/gallery/photos/${editingPhoto.id}`, {
         method: 'PATCH',
-        body: JSON.stringify(changedFields(photoPayload(editingPhoto), photoPayload(photoToForm(editingPhoto.original)))),
+        body: JSON.stringify(changedFields(photoPayload(editingPhoto), photoPayload(photoToForm(opened)))),
+        opened,
       });
       showToast('Photo details updated', 'ok');
       setEditingPhoto(null);
@@ -123,7 +126,7 @@ export function usePhotoActions({ selection, editor, loadAlbums, loadPhotos, set
   };
 
   const deletePhoto = async (photo: Photo) => {
-    if (!(await confirmAction(`Delete photo "${photo.title}"?`))) return;
+    if (!(await confirmAction({ title: `Delete photo "${photo.title}"?`, message: 'This cannot be undone.', confirmLabel: 'Delete', danger: true }))) return;
     try {
       await api(`/api/gallery/photos/${photo.id}`, { method: 'DELETE' });
       showToast('Photo deleted', 'ok');

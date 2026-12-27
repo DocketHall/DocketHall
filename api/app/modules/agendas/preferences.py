@@ -16,10 +16,15 @@
 """Staff agenda management and supporting document object storage."""
 """Agenda preferences and templates routes."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from fastapi import APIRouter, Depends, HTTPException
+from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 
+from ...ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
+from ...offers import MeetingDefaults
 from ...site_settings.queries import save_preference_columns
 from ...auth.config import require_not_demo_mode
 
@@ -32,6 +37,8 @@ from .models import (
     DocTemplatePatch,
 )
 from ...rows import Conn, returned_row
+from ...two_editors import ask_before_overwriting
+from ...words import counted
 
 router = APIRouter()
 
@@ -41,21 +48,26 @@ def get_preferences(_: dict = Depends(get_staff_user)):
         return load_preferences(conn)
 
 
+def _first_of_each(names: list[str]) -> list[str]:
+    """Names that differ only in capitals are one name."""
+    first: dict[str, str] = {}
+    for name in names:
+        first.setdefault(name.lower(), name)
+    return list(first.values())
+
+
 def _clean_names(field: str, value: list[str]) -> list[str]:
-    names = list(dict.fromkeys(v.strip() for v in value if v.strip()))
+    names = _first_of_each([v.strip() for v in value if v.strip()])
     if field == "bodies" and not names:
         raise HTTPException(status_code=400, detail="At least one governing body is required")
     return names
 
 
 def _clean_categories(value: list) -> list[dict]:
-    clean_categories: list[dict] = []
-    seen_cat: set[str] = set()
-    for c in value:
-        cname = c.name.strip()
-        if cname and cname not in seen_cat:
-            clean_categories.append({"name": cname, "warn_on_leave": bool(c.warn_on_leave)})
-            seen_cat.add(cname)
+    warns = {c.name.strip(): bool(c.warn_on_leave) for c in reversed(value)}  # The first of two with one name counts.
+    clean_categories = [
+        {"name": name, "warn_on_leave": warns[name]} for name in _first_of_each([c.name.strip() for c in value if c.name.strip()])
+    ]
     if not clean_categories:
         raise HTTPException(status_code=400, detail="At least one agenda category is required")
     return clean_categories
@@ -71,7 +83,7 @@ def _require_categories_in_use(conn: Conn, kept: set[str]) -> None:
         if cat_name not in kept:
             raise HTTPException(
                 status_code=400,
-                detail=f'Cannot remove category "{cat_name}" while {count} agenda(s) are assigned to it',
+                detail=f'Cannot remove category "{cat_name}" while {counted(count, "agenda is", "agendas are")} assigned to it',
             )
 
 
@@ -89,8 +101,6 @@ def update_preferences(body: AgendaPreferencesIn, user: dict = Depends(get_staff
             categories = _clean_categories(value)
             category_names = {c["name"] for c in categories}
             updates[field] = Jsonb(categories)
-        elif field == "posting_notice_hours":
-            updates[field] = max(0, int(value))
         else:
             updates[field] = value.strip() if isinstance(value, str) else value
 
@@ -99,18 +109,25 @@ def update_preferences(body: AgendaPreferencesIn, user: dict = Depends(get_staff
             _require_categories_in_use(conn, category_names)
         if "city_name" in updates:
             save_preference_columns(conn, {"city_name": updates.pop("city_name")})
-        save_agenda_settings(conn, updates)
+        save_agenda_settings(conn, updates, shown=lambda _: load_preferences(conn))
         actor = user.get("username", "") if isinstance(user, dict) else ""
         if actor:
             record_audit(
                 actor,
-                "agendas.preferences_update",
+                "agenda.preferences_update",
                 "preferences",
                 "1",
                 "Updated agenda preferences",
                 conn=conn,
             )
         return load_preferences(conn)
+
+
+def _save_meeting_defaults(values: dict[str, str], user: dict) -> None:
+    update_preferences(AgendaPreferencesIn.model_validate(values), user)
+
+
+MEETING_DEFAULTS = MeetingDefaults(save=_save_meeting_defaults)
 
 
 @router.get("/templates")
@@ -144,6 +161,7 @@ def delete_template(template_id: int, user: dict = Depends(get_staff_user)):
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Template not found")
+        ask_to_delete(f"the meeting template “{row['name']}”", because=["Meetings made from it stay as they are."])
         record_audit(
             user["username"],
             "agenda.template_deleted",
@@ -177,22 +195,19 @@ def list_doc_templates(_: dict = Depends(get_staff_user)):
     ]
 
 
-def _require_new_document_name(conn: Conn, name: str, *, but_template: int = 0) -> None:
-    """Refuse a name that another document template has, so that the list can be told apart."""
-    if conn.execute(
-        "SELECT 1 FROM document_templates WHERE LOWER(name) = LOWER(%s) AND id <> %s", (name, but_template)
-    ).fetchone():
-        raise HTTPException(status_code=409, detail=f"A document template named '{name}' already exists. Use another name.")
+@contextmanager
+def _refuse_taken_name(name: str) -> Iterator[None]:
+    try:
+        yield
+    except UniqueViolation:
+        raise HTTPException(status_code=409, detail=f"A document template named '{name}' already exists. Use another name.") from None
 
 
 @router.post("/doc-templates", status_code=201)
 def create_doc_template(body: DocTemplateIn, _: dict = Depends(get_staff_user)):
-    name = body.name.strip()
-    tpl = body.body_template.strip()
-    if not name or not tpl:
-        raise HTTPException(status_code=400, detail="Template name and body are required")
-    with pool.connection() as conn:
-        _require_new_document_name(conn, name)
+    name = body.name
+    tpl = body.body_template
+    with _refuse_taken_name(name), pool.connection() as conn:
         row = returned_row(conn.execute(
             "INSERT INTO document_templates (name, doc_kind, description, body_template, is_system) "
             "VALUES (%s, %s, %s, %s, FALSE) "
@@ -220,20 +235,23 @@ def update_doc_template(tpl_id: int, body: DocTemplatePatch, _: dict = Depends(g
         ).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Document template not found")
-        new_name = body.name.strip() if body.name is not None else cur["name"]
+        ask_before_overwriting(conn, "document_templates", body.model_dump(exclude_none=True), {"id": tpl_id})
+        new_name = body.name if body.name is not None else cur["name"]
         new_kind = body.doc_kind if body.doc_kind is not None else cur["doc_kind"]
         new_desc = body.description.strip() if body.description is not None else cur["description"]
-        new_body = body.body_template.strip() if body.body_template is not None else cur["body_template"]
-        if not new_name or not new_body:
-            raise HTTPException(status_code=400, detail="Template name and body cannot be empty")
-        if new_name.lower() != cur["name"].lower():
-            _require_new_document_name(conn, new_name, but_template=tpl_id)
-        row = conn.execute(
-            "UPDATE document_templates SET name = %s, doc_kind = %s, description = %s, body_template = %s, updated_at = now() "
-            "WHERE id = %s "
-            "RETURNING id, name, doc_kind, description, body_template, is_system, created_at, updated_at",
-            (new_name, new_kind, new_desc, new_body, tpl_id),
-        ).fetchone()
+        new_body = body.body_template if body.body_template is not None else cur["body_template"]
+        if new_body != cur["body_template"]:
+            ask_first(
+                "template_text", f"Replace the text of the template “{cur['name']}”?", button="Replace Text", danger=True,
+                because="Everyone who starts a document from it gets the new text. The old text is not kept.",
+            )
+        with _refuse_taken_name(new_name):
+            row = conn.execute(
+                "UPDATE document_templates SET name = %s, doc_kind = %s, description = %s, body_template = %s, updated_at = now() "
+                "WHERE id = %s "
+                "RETURNING id, name, doc_kind, description, body_template, is_system, created_at, updated_at",
+                (new_name, new_kind, new_desc, new_body, tpl_id),
+            ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Document template not found")
     return {
@@ -258,6 +276,7 @@ def delete_doc_template(tpl_id: int, user: dict = Depends(get_staff_user)):
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Custom document template not found")
+        ask_to_delete(f"the document template “{row['name']}”", because=["Documents made from it stay as they are."])
         record_audit(
             user["username"],
             "agenda.doc_template_deleted",

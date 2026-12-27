@@ -20,17 +20,18 @@ from fastapi import APIRouter, Depends, HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
+from ..bounded_types import Email
 from .. import mail_server
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_admin, require_infra_admin, require_recent_reauth
 from ..crypto import decrypt_secret, encrypt_secret
 from ..db import pool
-from ..email_addresses import validate_optional_email
 from ..env import is_managed_hosting, read_env_or_file, settings as env_settings
 from ..rows import Conn
 from .email_lists import parse_and_validate_email_list
-from .saved_secrets import require_new_secret
+from ..integration_queries import saved_key
+from ..saved_secrets import ask_to_replace_secrets, require_new_secret
 
 
 router = APIRouter()
@@ -112,7 +113,7 @@ class EmailConfigIn(BaseModel):
     smtp_host: str | None = Field(None, max_length=255)
     smtp_port: int | None = Field(None, ge=1, le=65535)
     smtp_username: str | None = Field(None, max_length=254)
-    sender_email: str | None = Field(None, max_length=254)
+    sender_email: Email | None = None
     app_password: str | None = Field(None, max_length=512)
     enabled: bool | None = None
 
@@ -162,13 +163,7 @@ def update_email_config(
     cur_cfg = dict(existing["config"]) if (existing and isinstance(existing["config"], dict)) else {}
     cur_destination = _smtp_destination(cur_cfg)
 
-    if body.sender_email is None:
-        new_sender = cur_sender
-    else:
-        try:
-            new_sender = validate_optional_email(body.sender_email)
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    new_sender = cur_sender if body.sender_email is None else body.sender_email
     new_pw = cur_pw if (body.app_password is None or not body.app_password.strip()) else body.app_password.replace(" ", "").strip()
     new_enabled = cur_enabled if body.enabled is None else bool(body.enabled)
 
@@ -190,6 +185,7 @@ def update_email_config(
     if new_enabled and (not new_sender or not new_pw):
         raise HTTPException(status_code=400, detail="Sender email and SMTP password/app password are required to enable email notifications")
 
+    ask_to_replace_secrets(("SMTP password", cur_pw, new_pw))
     with pool.connection() as conn:
         conn.execute(
             """
@@ -291,6 +287,10 @@ def delete_email_config(
 ):
     require_not_demo_mode("Removing outgoing email configuration")
     with pool.connection() as conn:
+        ask_to_replace_secrets(
+            ("SMTP password", saved_key(conn, "gmail_smtp"), ""),
+            also="All email from the site stops, and the server and sender are removed too.",
+        )
         conn.execute("DELETE FROM core_integrations WHERE provider = 'gmail_smtp'")
         state = load_email_state(conn)
     record_audit(

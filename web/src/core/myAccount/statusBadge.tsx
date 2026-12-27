@@ -17,8 +17,8 @@
 
 import React from 'react';
 import StatusBadge from '../StatusBadge.jsx';
-import { BILL_STATUS_LABELS } from '../billPayments.js';
+import type { WordKind } from '../words.js';
 
-export function statusBadge(status?: string | null) {
-  return status ? <StatusBadge status={status} label={(BILL_STATUS_LABELS as Record<string, string>)[String(status).toLowerCase()]} /> : '—';
+export function statusBadge(kind: WordKind, status?: string | null) {
+  return status ? <StatusBadge kind={kind} status={status} /> : '—';
 }

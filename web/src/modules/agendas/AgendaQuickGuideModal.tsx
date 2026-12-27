@@ -17,17 +17,16 @@
 
 import React from 'react';
 import ModalDialog from '../../core/ModalDialog.jsx';
+import CloseDialogButton from '../../core/CloseDialogButton.jsx';
+import ModalHeader from '../../core/ModalHeader.jsx';
 
 interface AgendaQuickGuideModalProps {
-  open: boolean;
   onClose: () => void;
   onNavigate?: (hash: string) => void;
 }
 
 /** Without `onNavigate` the preferences are named, not linked. */
-export default function AgendaQuickGuideModal({ open, onClose, onNavigate }: AgendaQuickGuideModalProps) {
-  if (!open) return null;
-
+export default function AgendaQuickGuideModal({ onClose, onNavigate }: AgendaQuickGuideModalProps) {
   return (
     <ModalDialog
       className="modal-backdrop"
@@ -35,10 +34,7 @@ export default function AgendaQuickGuideModal({ open, onClose, onNavigate }: Age
       onClose={onClose}
     >
       <div className="modal-card md">
-      <div className="modal-header">
-        <h2 id="agenda-quick-guide-title">Clerk &amp; Councilmember Quick Guide</h2>
-        <button type="button" className="btn sm" aria-label="Close dialog" onClick={onClose}>Close</button>
-      </div>
+      <ModalHeader id="agenda-quick-guide-title">Clerk &amp; Councilmember Quick Guide</ModalHeader>
 
       <div className="stack small-text">
         <div className="surface box-pad">
@@ -81,7 +77,7 @@ export default function AgendaQuickGuideModal({ open, onClose, onNavigate }: Age
         <a className="btn" href="/app/help/staff-agendas" target="_blank" rel="noreferrer">
           Read the full guide<span className="sr-only"> (opens in new tab)</span>
         </a>
-        <button type="button" className="btn primary" onClick={onClose}>Got it</button>
+        <CloseDialogButton className="btn primary">Got it</CloseDialogButton>
       </div>
       </div>
     </ModalDialog>

@@ -23,24 +23,23 @@ from ..db import pool
 from ..module_parts import StoredPdfKind
 from ..registry import find_stored_pdf_kind, is_module_enabled
 from ..rows import Conn, Row
-from ..storage import document_bucket
+from ..storage import PDF_TO_CHECK, document_bucket
 from ..tenancy import get_current_tenant_slug
 from .. import storage
 
 logger = logging.getLogger(__name__)
 
-MAX_PDF_BYTES = 50 * 1024 * 1024
 
 
 def read_bounded_storage_pdf(bucket: str, object_key: str) -> bytes:
     obj = storage.get_object_or_404(bucket, object_key, detail="Stored PDF not found")
     try:
-        raw = obj.read(MAX_PDF_BYTES + 1)
+        raw = obj.read(PDF_TO_CHECK.max_bytes + 1)
     finally:
         obj.close()
         if hasattr(obj, "release_conn"):
             obj.release_conn()
-    if len(raw) > MAX_PDF_BYTES:
+    if len(raw) > PDF_TO_CHECK.max_bytes:
         raise HTTPException(status_code=413, detail="Stored PDF exceeds 50 MB limit")
     return raw
 

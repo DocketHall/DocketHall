@@ -163,7 +163,7 @@ describe('permit workspace', () => {
     render(show({ ...permit, fee_entries }));
     fireEvent.click(screen.getByRole('tab', { name: /Fees/ }));
     expect(screen.queryByRole('button', { name: 'Remove ledger entry Check' })).toBeNull();
-    expect(screen.getByRole('option', { name: 'Payment Refund / Correction' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Refund / Correction' })).toBeInTheDocument();
     await act(async () => {});
   });
 
@@ -174,7 +174,7 @@ describe('permit workspace', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Documents/ }));
     const files = [new File(['x'], 'bad.exe'), new File(['y'], 'plan.pdf')];
     fireEvent.change(container.querySelector('input[type=file][multiple]'), { target: { files } });
-    expect(await screen.findByRole('alert')).toHaveTextContent('bad.exe: File type not allowed');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not uploaded: "bad.exe": File type not allowed');
     expect(n).toBe(2);
   });
 });
@@ -195,7 +195,7 @@ describe('paying the balance due', () => {
     applicant_email: 'jane@example.com',
     property_address: '10 Oak St',
     requires_as_built: true,
-    as_built_status: 'under_review',
+    as_built_status: 'under_review', as_built_deciders: [],
     fee_summary: {
       fees_assessed_cents: 12000,
       payments_cents: 0,
@@ -242,8 +242,6 @@ describe('paying the balance due', () => {
 
     const payBtn = await screen.findByRole('button', { name: /Balance Due:.*Pay Now/i });
     fireEvent.click(payBtn);
-    expect(await screen.findByRole('dialog')).toHaveTextContent('pay $120.00 for permit PRM-2026-0042');
-    fireEvent.click(await screen.findByRole('button', { name: 'Continue to payment' }));
 
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith(
@@ -263,15 +261,15 @@ describe('staff actions', () => {
   const issued = { ...settled, status: 'issued', certificate_of_occupancy: 'needs_reason' };
   const certified = { ...issued, certificate_of_occupancy: 'passed' };
   const staff = [
-    { id: 1, username: 'pat', role: 'admin_staff', title: 'City Engineer', email: 'pat@example.com', can_manage_permits: true },
-    { id: 2, username: 'sam', role: 'non_admin_staff', title: '', email: '', can_manage_permits: false },
-    { id: 3, username: 'lee', role: 'admin_staff', title: 'Planner', email: 'lee@example.com', can_manage_permits: true },
+    { id: 1, username: 'pat', role: 'admin_staff', title: 'City Engineer', email: 'pat@example.com' },
+    { id: 2, username: 'sam', role: 'non_admin_staff', title: '', email: '' },
+    { id: 3, username: 'lee', role: 'admin_staff', title: 'Planner', email: 'lee@example.com' },
   ];
 
   /** Shows the page as the permit list does: the saved permit replaces the one on screen. */
   function Page({ initial, isManager }) {
     const [current, setCurrent] = useState(initial);
-    return <PermitDetailWorkspace permit={current} isManager={isManager} onUpdated={setCurrent} onBack={() => {}} />;
+    return <PermitDetailWorkspace permit={current} me={{ username: 'engineer' }} isManager={isManager} onUpdated={setCurrent} onBack={() => {}} />;
   }
   const show = async (initial, routes = {}, isManager = true) => {
     serve({ '/api/permits/staff-users': staff, ...routes });
@@ -283,14 +281,12 @@ describe('staff actions', () => {
   const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
   const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
   const check = (name) => fireEvent.click(screen.getByRole('checkbox', { name }));
-  const answer = async (name) => fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
-  const cancelled = async () => { await answer('Cancel'); await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()); };
   const saveReview = () => screen.getByRole('button', { name: 'Save Review' });
   const blocked = (button) => expect(button).toHaveAttribute('aria-disabled', 'true');
   const ready = (button) => expect(button).not.toHaveAttribute('aria-disabled');
 
   it('are not offered to applicants', async () => {
-    await show({ ...issued, parcel_verified: false, as_built_status: 'under_review', inspections: [{ id: 1, inspection_type: 'Final', result: 'passed' }] }, {}, false);
+    await show({ ...issued, parcel_verified: false, as_built_status: 'under_review', as_built_deciders: [], inspections: [{ id: 1, inspection_type: 'Final', result: 'passed' }] }, {}, false);
     for (const name of ['Request Review', 'Edit Details', 'Save Review', 'Save Watchers', 'Confirm Property', 'Approve As-Built', 'Request Revisions', 'Mark Permit Closed']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
@@ -312,13 +308,6 @@ describe('staff actions', () => {
       await waitFor(() => expect(screen.getByLabelText('Status')).toHaveValue('under_review'));
     });
 
-    it('warns about staff who cannot open permits', async () => {
-      await show(permit);
-      click('Request Review');
-      check(/^sam \(non_admin_staff\)/);
-      expect(screen.getByRole('alert')).toHaveTextContent('sam does not have the permission Review Permits & Manage Permit Catalog and');
-    });
-
     it('keeps the message when it is refused', async () => {
       await show(permit, { [`POST ${PERMIT}/send-for-review`]: fail(404, 'Target staff user 1 not found') });
       click('Request Review');
@@ -331,137 +320,26 @@ describe('staff actions', () => {
     });
   });
 
-  describe('issuing', () => {
-    const gated = {
-      ...permit,
-      unmet_prerequisites: [{ permit_number: 'PRM-41', permit_type_name: 'Variance', status: 'submitted' }],
-      workflow_steps: [{ id: 1, step_name: 'Plan check', status: 'in_progress' }, { id: 2, step_name: 'Zoning', status: 'approved' }],
-    };
-    const blockedContractor = { '/api/permits/contractors/check?contractor_id=7': { matched: true, compliant: false, issues: ['License expired on 2020-01-31'], contractor: { id: 7 } } };
-
-    it('lists what is missing and waits for the override', async () => {
-      await show(gated, { ...blockedContractor, [`PATCH ${PERMIT}`]: { ...gated, status: 'issued' } });
-      type('Status', 'issued');
-      const list = within(screen.getByText('Issuance Readiness Check:').parentElement).getAllByRole('listitem').map((li) => li.textContent);
-      expect(list).toEqual([
-        'Unmet prerequisite permit(s): PRM-41',
-        'Contractor compliance blocked: License expired on 2020-01-31',
-        'Assessed fee ($40.00) is still unpaid',
-        '1 workflow step(s) not yet approved',
-      ]);
-      blocked(saveReview());
-      fireEvent.click(saveReview());
-      await act(async () => {});
-      expect(callsTo(PERMIT, 'PATCH')).toHaveLength(0);
-      check('Override readiness & compliance checks and issue anyway');
-      type('Reason for Override (required)', ' Variance heard last week ');
-      fireEvent.click(saveReview());
-      await message('Updated PRM-2026-0042');
-      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([
-        { status: 'issued', override_compliance: true, override_gates: true, override_reason: 'Variance heard last week' },
-      ]);
-    });
-
-    it.each([
-      ['approved', 'Approval Readiness Check:', 'Override readiness checks and approve anyway'],
-      ['issued', 'Issuance Readiness Check:', 'Override readiness & compliance checks and issue anyway'],
-    ])('holds a permit from being %s while a document is missing', async (status, heading, override) => {
-      const lacking = { ...settled, missing_documents: ['Design Plans'] };
+  describe('a decision that something holds back', () => {
+    it.each(['approved', 'issued', 'closed'])('is sent as chosen (%s), and the server asks', async (status) => {
+      const lacking = { ...settled, missing_documents: ['Design Plans'], fee_summary: { balance_due_cents: 4000 } };
       await show(lacking, { [`PATCH ${PERMIT}`]: { ...lacking, status } });
       type('Status', status);
-      expect(within(screen.getByText(heading).parentElement).getAllByRole('listitem').map((li) => li.textContent))
-        .toEqual(['Required documents are missing: Design Plans']);
-      blocked(saveReview());
-      check(override);
-      type('Reason for Override (required)', 'On paper');
       fireEvent.click(saveReview());
       await message('Updated PRM-2026-0042');
-      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([
-        { status, override_compliance: true, override_gates: true, override_reason: 'On paper' },
-      ]);
+      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ status }]);
     });
 
-    it('will not override a check without a reason', async () => {
-      await show(gated, {});
+    it('keeps the form as typed when the question is not answered', async () => {
+      await show(settled, { [`PATCH ${PERMIT}`]: fail(409, 'Required documents are missing: Design Plans.') });
       type('Status', 'issued');
-      check('Override readiness & compliance checks and issue anyway');
-      type('Reason for Override (required)', '   ');
       fireEvent.click(saveReview());
-      await act(async () => {});
-      const field = screen.getByLabelText('Reason for Override (required)');
-      expect(field).toHaveAttribute('aria-invalid', 'true');
-      expect(field).toHaveAccessibleDescription(/Enter a reason for overriding the issuance checks\./);
-      expect(callsTo(PERMIT, 'PATCH')).toHaveLength(0);
-    });
-
-    it('asks for a reason when only the server knows what holds the permit', async () => {
-      const refusal = Object.assign(fail(400, 'Enter a reason for overriding the issuance checks.'), {
-        detail: [{ loc: ['body', 'override_reason'], msg: 'Enter a reason for overriding the issuance checks.' }],
-      });
-      await show({ ...settled, workflow_steps: gated.workflow_steps }, { [`PATCH ${PERMIT}`]: () => Promise.reject(refusal) });
-      type('Status', 'issued');
-      check('Override readiness & compliance checks and issue anyway');
-      expect(screen.queryByLabelText('Reason for Override (required)')).toBeNull();
-      fireEvent.click(saveReview());
-      expect(await screen.findByLabelText('Reason for Override (required)')).toBeInTheDocument();
-    });
-
-    it('needs no override when nothing is missing', async () => {
-      await show(settled, { [`PATCH ${PERMIT}`]: issued });
-      type('Status', 'issued');
-      expect(screen.queryByText('Issuance Readiness Check:')).toBeNull();
-      fireEvent.click(saveReview());
-      await message('Updated PRM-2026-0042');
-      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ status: 'issued' }]);
-    });
-
-    it('asks for the override again at the next status change', async () => {
-      await show(gated, { [`PATCH ${PERMIT}`]: patched(gated) });
-      type('Status', 'issued');
-      check('Override readiness & compliance checks and issue anyway');
-      type('Status', 'approved');
-      fireEvent.click(saveReview());
-      await message('Updated PRM-2026-0042');
-      await waitFor(() => ready(saveReview()));
-      type('Status', 'issued');
-      expect(screen.getByRole('checkbox', { name: /^Override readiness/ })).not.toBeChecked();
-      blocked(saveReview());
+      expect(await screen.findByText(/Required documents are missing/)).toBeInTheDocument();
+      expect(screen.getByLabelText('Status')).toHaveValue('issued');
     });
   });
 
   describe('closing', () => {
-    it('with an unpaid balance waits for the override', async () => {
-      const owing = { ...issued, fee_summary: { balance_due_cents: 4000 } };
-      await show(owing, { [`PATCH ${PERMIT}`]: { ...owing, status: 'closed' } });
-      type('Status', 'closed');
-      expect(screen.getByText('Unpaid Balance Warning:').parentElement).toHaveTextContent('Balance due of $40.00 remains unpaid.');
-      blocked(saveReview());
-      check('Override unpaid balance and close permit anyway');
-      fireEvent.click(saveReview());
-      await message('Updated PRM-2026-0042');
-      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ status: 'closed', override_unpaid_balance: true }]);
-    });
-
-    it('a denied permit counts what was not collected', async () => {
-      await show({ ...issued, status: 'denied', fee_summary: { balance_due_cents: 0, not_collected_cents: 4000 } });
-      type('Status', 'closed');
-      expect(screen.getByText('Unpaid Balance Warning:').parentElement).toHaveTextContent('Balance due of $40.00 remains unpaid.');
-      blocked(saveReview());
-    });
-
-    it('with unfinished inspections waits for the override', async () => {
-      const unfinished = { ...certified, closing_inspection_issues: ['No final inspection is recorded.'] };
-      await show(unfinished, { [`PATCH ${PERMIT}`]: { ...unfinished, status: 'closed' } });
-      expect(screen.queryByRole('button', { name: 'Mark Permit Closed' })).toBeNull();
-      type('Status', 'closed');
-      expect(screen.getByText('Unfinished Inspections:').parentElement).toHaveTextContent('No final inspection is recorded.');
-      blocked(saveReview());
-      check('Override inspections and close permit anyway');
-      fireEvent.click(saveReview());
-      await message('Updated PRM-2026-0042');
-      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ status: 'closed', override_inspections: true }]);
-    });
-
     it('says when a permit for work never had an inspection, and still closes it', async () => {
       await show({ ...issued, permit_kind: 'construction', inspections: [] }, { [`PATCH ${PERMIT}`]: patched(issued) });
       expect(screen.queryByText(/No inspection was ever recorded/)).toBeNull();
@@ -481,11 +359,11 @@ describe('staff actions', () => {
       expect(screen.queryByText(/No inspection was ever recorded/)).toBeNull();
     });
 
-    it('waits for the as-built drawing', async () => {
-      await show({ ...issued, requires_as_built: true, as_built_status: 'under_review' });
+    it('says that it waits for the as-built drawing', async () => {
+      await show({ ...issued, requires_as_built: true, as_built_status: 'under_review', as_built_deciders: [] }, { [`PATCH ${PERMIT}`]: fail(400, 'Waiting on approved As-Built drawing.') });
       type('Status', 'closed');
-      blocked(saveReview());
-      expect(saveReview()).toHaveAttribute('title', 'Waiting on approved As-Built drawing.');
+      fireEvent.click(saveReview());
+      expect(await screen.findByText('Waiting on approved As-Built drawing.')).toBeInTheDocument();
     });
 
     it('is offered once the server says the inspections passed', async () => {
@@ -644,7 +522,7 @@ describe('staff actions', () => {
 
   describe('as-built drawings', () => {
     const drawing = { id: 9, doc_category: 'As-Built', title: 'Drawing', filename: 'drawing.pdf', is_superseded: false };
-    const waiting = { ...issued, requires_as_built: true, as_built_status: 'under_review', documents: [drawing] };
+    const waiting = { ...issued, requires_as_built: true, as_built_status: 'under_review', as_built_deciders: ['engineer'], documents: [drawing] };
     const REVIEW = `${PERMIT}/as-built/review`;
 
     it.each([
@@ -700,14 +578,9 @@ describe('staff actions', () => {
       expect(screen.getByLabelText('Select Permit')).toHaveValue('41');
     });
 
-    it('removes a link only after confirmation', async () => {
+    it('removes a link, which can be added again, without asking', async () => {
       await show({ ...settled, linked_permits: links }, { [`DELETE ${PERMIT}/links/5`]: { ...settled, linked_permits: [] } });
       click('Unlink permit PRM-41');
-      expect(await screen.findByRole('dialog', { name: 'Remove the link to PRM-41?' })).toBeInTheDocument();
-      await cancelled();
-      expect(callsTo(`${PERMIT}/links/5`, 'DELETE')).toHaveLength(0);
-      click('Unlink permit PRM-41');
-      await answer('Unlink');
       await message('Link removed');
       expect(callsTo(`${PERMIT}/links/5`, 'DELETE')).toHaveLength(1);
       expect(screen.queryByText('PRM-41')).toBeNull();
@@ -718,12 +591,22 @@ describe('staff actions', () => {
     const catalog = { '/api/permits/public/catalog': { types: [{ id: 1, custom_fields: [{ key: 'depth', section: '', label: 'Depth', type: 'text', required: false, help_text: '' }] }] } };
     const answered = { ...settled, permit_type_id: 1, custom_data: { depth: '4 ft', lot: 'corner' } };
 
-    it('saves every answer, not only the changed one', async () => {
+    it('saves only the changed answer, and says what each answer was', async () => {
       await show(answered, { ...catalog, [`PATCH ${PERMIT}`]: patched(answered) });
       fireEvent.change(screen.getByDisplayValue('4 ft'), { target: { value: '6 ft' } });
       click('Save Form Responses');
       await message('Application form responses saved');
-      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ custom_data: { depth: '6 ft', lot: 'corner' } }]);
+      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ custom_data: { depth: '6 ft' } }]);
+      expect(apiCalls(mockApi, 'PATCH', PERMIT)[0][1].opened).toEqual({ 'custom_data.depth': '4 ft' });
+    });
+
+    it('says that a question without an answer was empty', async () => {
+      const blank = { ...answered, custom_data: {} };
+      await show(blank, { ...catalog, [`PATCH ${PERMIT}`]: patched(blank) });
+      fireEvent.change(await screen.findByLabelText('Depth'), { target: { value: '6 ft' } });
+      click('Save Form Responses');
+      await message('Application form responses saved');
+      expect(apiCalls(mockApi, 'PATCH', PERMIT)[0][1].opened).toEqual({ 'custom_data.depth': '' });
     });
 
     it('keeps the answers when saving is refused', async () => {
@@ -803,23 +686,16 @@ describe('staff actions', () => {
       expect(screen.queryByRole('menuitem', { name: CERTIFICATE }) !== null).toBe(offered);
     });
 
-    it('asks for a reason before issuing a certificate without passed inspections', async () => {
-      const failed = { ...issued, inspections: [{ id: 1, inspection_type: 'Final', result: 'failed' }] };
+    it('issues a certificate without passed inspections once the server has a reason, then opens it', async () => {
+      const failed = { ...issued, inspections: [{ id: 1, inspection_type: 'Final', result: 'failed' }], certificate_of_occupancy: 'needs_reason' };
       const CERT = `${PERMIT}/certificate-of-occupancy`;
-      await show(failed, { [`POST ${CERT}`]: { ...failed, certificate_of_occupancy: 'override' } });
+      await show(failed, { [`POST ${CERT}`]: fail(409, 'Not every inspection on this permit has passed.') });
       choose(CERTIFICATE);
-      expect(await screen.findByRole('dialog')).toHaveTextContent('Not every inspection on this permit has passed.');
-      await cancelled();
+      await message('Not every inspection on this permit has passed.');
       expect(open).not.toHaveBeenCalled();
+      serve({ [`POST ${CERT}`]: { ...failed, certificate_of_occupancy: 'override' } });
       choose(CERTIFICATE);
-      await answer('Issue Certificate');
-      await message('Enter a reason to issue the certificate.');
-      expect(open).not.toHaveBeenCalled();
-      choose(CERTIFICATE);
-      fireEvent.change(await screen.findByLabelText('Reason for issuing it'), { target: { value: ' Agreed ' } });
-      await answer('Issue Certificate');
       await waitFor(() => expect(open).toHaveBeenCalledWith(CERT, '_blank', 'noopener,noreferrer'));
-      expect(sentBodies(mockApi, 'POST', CERT)).toEqual([{ reason: 'Agreed' }]);
     });
 
     it('opens a certificate that was already issued without asking again', async () => {
@@ -832,20 +708,12 @@ describe('staff actions', () => {
     const outstanding = { missing_documents: ['Survey'], fee_summary: { balance_due_cents: 4000 } };
     const told = 'Missing documents: Survey. Unpaid balance: $40.00.';
 
-    it('says what is missing and unpaid before it is opened', async () => {
+    it('says what is missing and unpaid beside the certificate, and opens it without a question', async () => {
       await show({ ...issued, ...outstanding, certificate_of_occupancy: 'passed' });
       expect(screen.getByText('All Inspections Passed:').parentElement).toHaveTextContent(told);
       choose(CERTIFICATE);
-      expect(await screen.findByRole('dialog')).toHaveTextContent(told);
-      expect(open).not.toHaveBeenCalled();
-      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Open Certificate' }));
       await waitFor(() => expect(open).toHaveBeenCalledTimes(1));
-    });
-
-    it('says it beside the reason for issuing it anyway', async () => {
-      await show({ ...issued, ...outstanding, certificate_of_occupancy: 'needs_reason' });
-      choose(CERTIFICATE);
-      expect(await screen.findByRole('dialog')).toHaveTextContent(told);
+      expect(screen.queryByRole('dialog')).toBeNull();
     });
 
     it('has no certificate before the permit is issued', async () => {
@@ -900,18 +768,12 @@ describe('across the workspace', () => {
     expect(screen.getByRole('tab', { name: /^Fees/ })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('deletes the permit only after confirmation', async () => {
+  it('deletes the permit', async () => {
     serve({ 'DELETE /api/permits/42': {} });
     const onDeleted = vi.fn();
     await show(permit, { onDeleted });
-    const choose = () => { click('More permit actions'); fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Permit' })); };
-    const answer = async (name) => fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
-    choose();
-    await answer('Cancel');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(callsTo('/api/permits/42', 'DELETE')).toHaveLength(0);
-    choose();
-    await answer('Delete');
+    click('More permit actions');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Permit' }));
     await waitFor(() => expect(onDeleted).toHaveBeenCalledWith(permit));
   });
 

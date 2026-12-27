@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test, expect } from '@playwright/test';
 import { loginAsAdmin, API_CSRF_HEADERS } from '../fixtures/auth.js';
+import { send } from '../fixtures/staffTasks.js';
 
 const EVIDENCE_DIR = process.env.A11Y_EVIDENCE_DIR || path.resolve(process.cwd(), 'a11y-results');
 
@@ -55,7 +56,8 @@ test.describe('Phase 5: Live PDF Accessibility & Strict Publish Gate', () => {
           },
         });
         blockedStatus = blocked.status();
-        expect(blocked.status(), 'Untagged PDF must be rejected under strict policy').toBe(422);
+        expect(blocked.status(), 'Under the strict policy, an administrator is asked for a reason').toBe(409);
+        expect((await blocked.json()).question.min_reason).toBeGreaterThan(0);
       }
 
       const publicCompanions = await page.request.get('/api/pdf/public/companions');
@@ -69,7 +71,7 @@ test.describe('Phase 5: Live PDF Accessibility & Strict Publish Gate', () => {
         publicCompanionsCount: (companionsJson.items || []).length,
       });
     } finally {
-      await page.request.delete(`/api/notices/${nid}`, { headers: API_CSRF_HEADERS }).catch(() => {});
+      await send(page, 'delete', `/api/notices/${nid}`).catch(() => {});
     }
   });
 });

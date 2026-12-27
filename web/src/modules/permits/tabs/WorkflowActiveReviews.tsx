@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import type { WorkflowStep } from '../detailTypes.js';
 
@@ -36,9 +37,9 @@ export default function WorkflowActiveReviews({ activeReviews, busy, patchStepSt
           >
             <div>
               <div className="cluster-center">
-                <span className="badge review-tag">
+                <Tag tone="info">
                   Outstanding: {who}
-                </span>
+                </Tag>
                 <strong>{w.step_name}</strong>
               </div>
               {w.notes && (

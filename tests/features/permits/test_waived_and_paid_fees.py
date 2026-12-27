@@ -4,6 +4,7 @@ import uuid
 import pytest
 
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 
 def _permit(admin, fee_cents: int = 10000) -> int:
@@ -21,7 +22,7 @@ def _permit(admin, fee_cents: int = 10000) -> int:
 
 def _add(admin, pid, entry_type, dollars) -> dict:
     body = {"entry_type": entry_type, "amount_dollars": dollars, "description": entry_type.title()}
-    return ok(admin.post(f"/api/permits/{pid}/fees", json=body), 201)
+    return ok(agree(admin, "POST", f"/api/permits/{pid}/fees", json=body), 201)
 
 
 def _totals(permit) -> tuple[int, int]:
@@ -44,6 +45,12 @@ def test_a_waived_amount_is_not_counted_as_received(admin_client):
     assert _totals(permit) == (4000, 0)
 
 
+def test_money_beyond_what_a_waiver_left_owed_is_overpaid(admin_client):
+    pid = _permit(admin_client)
+    _add(admin_client, pid, "waiver", 60)
+    assert _add(admin_client, pid, "payment", 55)["fee_summary"]["overpaid_cents"] == 1500
+
+
 def test_a_lowered_fee_is_not_counted_as_received(admin_client):
     pid = _permit(admin_client)
     ok(admin_client.patch(f"/api/permits/{pid}", json={"fee_amount": "$40.00"}))
@@ -52,14 +59,14 @@ def test_a_lowered_fee_is_not_counted_as_received(admin_client):
 
 def test_a_refund_cannot_exceed_the_money_paid_on_a_partly_waived_fee(admin_client):
     pid, _ = _waived_then_paid(admin_client)
-    res = admin_client.post(f"/api/permits/{pid}/fees", json={"entry_type": "refund", "amount_dollars": 41, "description": "Back"})
+    res = agree(admin_client, "POST", f"/api/permits/{pid}/fees", json={"entry_type": "refund", "amount_dollars": 41, "description": "Back"})
     assert res.status_code == 400 and "$40.00" in res.json()["detail"], res.text
     assert _totals(_add(admin_client, pid, "refund", 40)) == (0, 4000)
 
 
 def test_a_recalculation_records_no_payment_for_a_waived_amount(admin_client):
     pid, _ = _waived_then_paid(admin_client)
-    permit = ok(admin_client.post(f"/api/permits/{pid}/fees/calculate", json={
+    permit = ok(agree(admin_client, "POST", f"/api/permits/{pid}/fees/calculate", json={
         "square_feet": 1000, "rate_per_sqft": 0.5, "plan_review_pct": 0, "add_to_ledger": True,
     }))
     assert _payments(permit) == [4000]
@@ -89,9 +96,9 @@ def test_taking_back_a_waiver_leaves_the_rest_owed(admin_client, change):
     waiver = next(e for e in permit["fee_entries"] if e["entry_type"] == "waiver")
     url = f"/api/permits/{pid}/fees/{waiver['id']}"
     if change == "remove":
-        permit, owed = ok(admin_client.delete(url)), 6000
+        permit, owed = ok(agree(admin_client, "DELETE", url)), 6000
     else:
-        permit, owed = ok(admin_client.patch(url, json={"amount_dollars": 10})), 5000
+        permit, owed = ok(agree(admin_client, "PATCH", url, json={"amount_dollars": 10})), 5000
     assert _totals(permit) == (4000, owed)
     assert permit["payment_status"] == "unpaid"
 
@@ -100,7 +107,7 @@ def test_raising_a_paid_fee_leaves_the_increase_owed(admin_client):
     pid = _permit(admin_client)
     permit = _add(admin_client, pid, "payment", 100)
     fee = next(e for e in permit["fee_entries"] if e["entry_type"] == "fee")
-    permit = ok(admin_client.patch(f"/api/permits/{pid}/fees/{fee['id']}", json={"amount_dollars": 150}))
+    permit = ok(agree(admin_client, "PATCH", f"/api/permits/{pid}/fees/{fee['id']}", json={"amount_dollars": 150}))
     assert _totals(permit) == (10000, 5000)
 
 
@@ -123,7 +130,8 @@ def test_a_fee_is_not_marked_paid_without_the_amount_paid(admin_client, amount):
     [fee] = _fees(_get(admin_client, pid))
     body = {"status": "paid"} if amount is None else {"status": "paid", "amount_paid_dollars": amount}
     res = admin_client.patch(f"/api/permits/{pid}/fees/{fee['id']}", json=body)
-    assert res.status_code == 400 and "Enter the amount paid" in res.text, res.text
+    assert res.status_code == (400 if amount is None else 422), res.text
+    assert ("Enter the amount paid" if amount is None else "amount") in res.text
     permit = _get(admin_client, pid)
     assert (_fees(permit)[0]["status"], permit["payment_status"], _payments(permit)) == ("unpaid", "unpaid", [])
 
@@ -133,7 +141,7 @@ def test_the_payment_carries_how_the_fee_was_paid(admin_client):
     [fee] = _fees(_get(admin_client, pid))
     permit = _mark(admin_client, pid, fee, 100, payment_method=" Check ", reference_number=" 1042 ")
     [payment] = [e for e in permit["fee_entries"] if e["entry_type"] == "payment"]
-    assert (payment["payment_method"], payment["reference_number"], payment["paid_fee_id"]) == ("Check", "1042", fee["id"])
+    assert (payment["payment_method"], payment["reference_number"], payment["paid_fee_id"]) == ("check", "1042", fee["id"])
     assert payment["description"] == f"Payment for {fee['description']}"
     assert (_fees(permit)[0]["status"], permit["payment_status"]) == ("paid", "paid")
     assert _fees(permit)[0]["paid_at"] and _fees(permit)[0]["owed_cents"] == 0
@@ -174,7 +182,7 @@ def test_a_fee_that_nothing_is_owed_on_cannot_be_paid(admin_client):
 def test_a_waived_fee_can_be_paid_after_all(admin_client):
     pid = _permit(admin_client)
     [fee] = _fees(_get(admin_client, pid))
-    ok(admin_client.patch(f"/api/permits/{pid}/fees/{fee['id']}", json={"status": "waived"}))
+    ok(agree(admin_client, "PATCH", f"/api/permits/{pid}/fees/{fee['id']}", json={"status": "waived"}))
     permit = _mark(admin_client, pid, fee, 100)
     assert (_fees(permit)[0]["status"], permit["fee_summary"]["waivers_cents"], _totals(permit)) == ("paid", 0, (10000, 0))
 
@@ -183,13 +191,13 @@ def test_a_waived_fee_can_be_paid_after_all(admin_client):
 def test_an_amount_paid_is_refused_when_no_fee_is_being_marked_paid(admin_client, change):
     pid = _permit(admin_client)
     [fee] = _fees(_get(admin_client, pid))
-    res = admin_client.patch(f"/api/permits/{pid}/fees/{fee['id']}", json={**change, "amount_paid_dollars": 5})
+    res = agree(admin_client, "PATCH", f"/api/permits/{pid}/fees/{fee['id']}", json={**change, "amount_paid_dollars": 5})
     assert res.status_code == 400 and "only for a fee" in res.text, res.text
 
 
 def _new_paid_fee(admin, pid, **over):
     body = {"entry_type": "fee", "amount_dollars": 50, "description": "Survey", "category": "engineer", "status": "paid", **over}
-    return admin.post(f"/api/permits/{pid}/fees", json=body)
+    return agree(admin, "POST", f"/api/permits/{pid}/fees", json=body)
 
 
 def test_a_new_fee_entered_as_paid_needs_the_amount_paid(admin_client):
@@ -206,7 +214,7 @@ def test_a_new_fee_entered_as_paid_records_the_amount_given(admin_client):
     [payment] = [e for e in permit["fee_entries"] if e["entry_type"] == "payment"]
     assert (fee["status"], fee["owed_cents"]) == ("unpaid", 3000)
     assert (payment["amount_cents"], payment["payment_method"], payment["category"], payment["paid_fee_id"]) == (
-        2000, "Cash", "engineer", fee["id"])
+        2000, "cash", "engineer", fee["id"])
     permit = ok(_new_paid_fee(admin_client, pid, amount_paid_dollars=50), 201)
     assert _fees(permit)[2]["status"] == "paid"
     assert permit["fee_summary"]["payments_cents"] == 7000
@@ -226,13 +234,13 @@ def test_a_fee_paid_by_its_own_payment_stays_paid_when_a_waiver_is_taken_back(ad
     permit = _add(admin_client, pid, "waiver", 50)
     assert [f["status"] for f in _fees(permit)] == ["paid", "paid"]
     waiver = next(e for e in permit["fee_entries"] if e["entry_type"] == "waiver")
-    permit = ok(admin_client.delete(f"/api/permits/{pid}/fees/{waiver['id']}"))
+    permit = ok(agree(admin_client, "DELETE", f"/api/permits/{pid}/fees/{waiver['id']}"))
     assert [f["status"] for f in _fees(permit)] == ["paid", "unpaid"]
 
 
 def test_a_permit_cannot_be_set_to_paid_by_hand(admin_client):
     pid = _permit(admin_client)
-    res = admin_client.patch(f"/api/permits/{pid}", json={"payment_status": "paid", "review_notes": "x"})
+    res = agree(admin_client, "PATCH", f"/api/permits/{pid}", json={"payment_status": "paid", "review_notes": "x"})
     assert res.status_code == 400 and "recorded payments" in res.text, res.text
     permit = _get(admin_client, pid)
     assert (permit["payment_status"], permit["review_notes"], _payments(permit)) == ("unpaid", "", [])
@@ -241,15 +249,15 @@ def test_a_permit_cannot_be_set_to_paid_by_hand(admin_client):
 def test_a_paid_permit_can_still_be_saved_and_its_fee_raised(admin_client):
     pid = _permit(admin_client)
     _add(admin_client, pid, "payment", 100)
-    saved = ok(admin_client.patch(f"/api/permits/{pid}", json={"payment_status": "paid", "review_notes": "Fine"}))
+    saved = ok(agree(admin_client, "PATCH", f"/api/permits/{pid}", json={"payment_status": "paid", "review_notes": "Fine"}))
     assert (saved["payment_status"], saved["review_notes"]) == ("paid", "Fine")
-    raised = ok(admin_client.patch(f"/api/permits/{pid}", json={"payment_status": "paid", "fee_amount": "$150.00"}))
+    raised = ok(agree(admin_client, "PATCH", f"/api/permits/{pid}", json={"payment_status": "paid", "fee_amount": "$150.00"}))
     assert (raised["payment_status"], _totals(raised)) == ("unpaid", (10000, 5000))
 
 
 def test_a_permit_can_still_be_set_to_waived(admin_client):
     pid = _permit(admin_client)
-    assert ok(admin_client.patch(f"/api/permits/{pid}", json={"payment_status": "waived"}))["payment_status"] == "waived"
+    assert ok(agree(admin_client, "PATCH", f"/api/permits/{pid}", json={"payment_status": "waived"}))["payment_status"] == "waived"
 
 
 def test_a_fee_line_marked_paid_is_not_money_by_itself(admin_client):
@@ -274,8 +282,8 @@ def test_a_paid_fee_is_unpaid_again_only_when_it_is_raised(admin_client):
     _mark(admin_client, pid, first, 100)
     url = f"/api/permits/{pid}/fees/{first['id']}"
     for change in ({"notes": "x"}, {"amount_dollars": 100}, {"amount_dollars": 90}):
-        assert _fees(ok(admin_client.patch(url, json=change)))[0]["status"] == "paid", change
-    raised = ok(admin_client.patch(url, json={"amount_dollars": 130, "status": "paid"}))
+        assert _fees(ok(agree(admin_client, "PATCH", url, json=change)))[0]["status"] == "paid", change
+    raised = ok(agree(admin_client, "PATCH", url, json={"amount_dollars": 130, "status": "paid"}))
     assert (_fees(raised)[0]["status"], _fees(raised)[0]["owed_cents"]) == ("unpaid", 3000)
     assert _payments(raised) == [10000]
 
@@ -293,8 +301,8 @@ def test_a_raised_waived_fee_stays_waived(admin_client):
     _add(admin_client, pid, "fee", 50)
     first = _fees(_get(admin_client, pid))[0]
     url = f"/api/permits/{pid}/fees/{first['id']}"
-    ok(admin_client.patch(url, json={"status": "waived"}))
-    fee = _fees(ok(admin_client.patch(url, json={"amount_dollars": 130})))[0]
+    ok(agree(admin_client, "PATCH", url, json={"status": "waived"}))
+    fee = _fees(ok(agree(admin_client, "PATCH", url, json={"amount_dollars": 130})))[0]
     assert (fee["status"], fee["owed_cents"]) == ("waived", 0)
 
 
@@ -304,11 +312,11 @@ def test_taking_back_a_waiver_leaves_waived_lines_and_other_permits_alone(admin_
     pid = _permit(admin_client)
     _add(admin_client, pid, "fee", 50)
     second = _fees(_get(admin_client, pid))[1]
-    ok(admin_client.patch(f"/api/permits/{pid}/fees/{second['id']}", json={"status": "waived"}))
+    ok(agree(admin_client, "PATCH", f"/api/permits/{pid}/fees/{second['id']}", json={"status": "waived"}))
     _add(admin_client, pid, "payment", 40)
     permit = _add(admin_client, pid, "waiver", 60)
     waiver = next(e for e in permit["fee_entries"] if e["entry_type"] == "waiver")
-    permit = ok(admin_client.delete(f"/api/permits/{pid}/fees/{waiver['id']}"))
+    permit = ok(agree(admin_client, "DELETE", f"/api/permits/{pid}/fees/{waiver['id']}"))
     assert [f["status"] for f in _fees(permit)] == ["unpaid", "waived"]
     assert [e["status"] for e in permit["fee_entries"] if e["entry_type"] == "payment"] == ["paid"]
     assert _fees(_get(admin_client, other))[0]["status"] == "paid"
@@ -345,3 +353,39 @@ def test_a_payment_of_nothing_is_not_credited_to_a_permit(admin_client):
         PERMIT_PAYMENTS.record_payment(conn, pid, "cs_test_nothing", 0)
     permit = _get(admin_client, pid)
     assert (permit["payment_status"], _payments(permit)) == ("unpaid", [])
+
+
+def _waive(admin, pid, amount):
+    return agree(admin, "POST", f"/api/permits/{pid}/fees", json={"entry_type": "waiver", "description": "Hardship", "amount_dollars": amount})
+
+
+def test_no_more_is_waived_than_is_owed(admin_client):
+    """$1,000 on a $55 balance was saved, and paid for the next fee too."""
+    pid = _permit(admin_client)
+    _add(admin_client, pid, "payment", 45)
+    refused = _waive(admin_client, pid, "55.01")
+    assert refused.status_code == 400
+    assert refused.json()["detail"][0] == {**refused.json()["detail"][0], "msg": "Only $55.00 is owed, so no more than that can be waived"}
+    assert _waive(admin_client, pid, "50").status_code == 201
+    waiver = next(e for e in _get(admin_client, pid)["fee_entries"] if e["entry_type"] == "waiver")
+    url = f"/api/permits/{pid}/fees/{waiver['id']}"
+    assert agree(admin_client, "PATCH", url, json={"amount_dollars": "55.01"}).status_code == 400
+    assert agree(admin_client, "PATCH", url, json={"amount_dollars": "55"}).status_code == 200
+    assert agree(admin_client, "PATCH", url, json={"amount_dollars": "20"}).status_code == 200
+    assert _get(admin_client, pid)["fee_summary"]["balance_due_cents"] == 3500
+
+
+def test_a_fee_paid_in_part_is_not_waived_whole(admin_client):
+    pid = _permit(admin_client)
+    [fee] = _fees(_get(admin_client, pid))
+    url = f"/api/permits/{pid}/fees/{fee['id']}"
+    _add(admin_client, pid, "payment", 45)
+    assert agree(admin_client, "PATCH", url, json={"status": "waived"}).status_code == 400
+    assert _fees(_get(admin_client, pid))[0]["status"] == "unpaid"
+
+
+def test_a_fee_left_on_a_denied_permit_can_still_be_waived(admin_client):
+    pid = _permit(admin_client)
+    sql("UPDATE permits SET status = 'denied' WHERE id = %s", pid)
+    assert _waive(admin_client, pid, "100.01").status_code == 400
+    assert _waive(admin_client, pid, "100").status_code == 201

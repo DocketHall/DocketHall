@@ -16,19 +16,20 @@
  */
 
 import { formatSize } from '../../../core/api.js';
+import Tag from '../../../core/Tag.jsx';
 import FileCheckNote from '../../../core/FileCheckNote.jsx';
 import type { useDocumentActions } from './useDocumentActions.js';
 import type { Complaint, ComplaintDocument } from '../types.js';
+import FileInput from '../../../core/FileInput.jsx';
+import { inWords, counted } from '../../../core/words.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 function DocStatusBadges({ doc }: { doc: ComplaintDocument }) {
-  const badge = (label: string, background: string, color: string) => (
-    <span className="badge" style={{ background, color, marginLeft: 6 }}>{label}</span>
-  );
   return (
     <>
-      {doc.pending_review && badge('Awaiting review', 'var(--cd-amber-100)', 'var(--cd-amber-800)')}
-      {doc.is_confidential && badge('Confidential', 'var(--cd-red-100)', 'var(--cd-red-800)')}
-      {!doc.pending_review && !doc.is_confidential && badge('Public', 'var(--cd-green-100)', 'var(--cd-green-800)')}
+      {doc.pending_review && <Tag tone="warn" className="gap-left">Awaiting review</Tag>}
+      {doc.is_confidential && <Tag tone="danger" className="gap-left">Confidential</Tag>}
+      {!doc.pending_review && !doc.is_confidential && <Tag tone="ok" className="gap-left">Public</Tag>}
     </>
   );
 }
@@ -55,11 +56,7 @@ export default function CaseDocuments({ selected, canDelete, docCategory, setDoc
           value={docCategory}
           onChange={(e) => setDocCategory(e.target.value)}
         >
-          <option value="investigation_report">Investigation Report</option>
-          <option value="notice_of_violation">Notice of Violation</option>
-          <option value="evidence">Evidence / Photo</option>
-          <option value="correspondence">Correspondence</option>
-          <option value="other">Other</option>
+          <WordOptions kind="complaint_document" />
         </select>
         <label className="check-option">
           <input
@@ -70,8 +67,8 @@ export default function CaseDocuments({ selected, canDelete, docCategory, setDoc
           />
           <span>Confidential (exclude from public log)</span>
         </label>
-        <input aria-label="Upload complaint supporting documents"
-          type="file"
+        <FileInput aria-label="Upload complaint supporting documents"
+          kind="complaint_file"
           multiple
           aria-disabled={uploading || undefined}
           onClick={(e) => { if (uploading) e.preventDefault(); }}
@@ -83,7 +80,7 @@ export default function CaseDocuments({ selected, canDelete, docCategory, setDoc
       </div>
       {(selected.restricted_document_count ?? 0) > 0 && (
         <p className="muted flush small-text">
-          {selected.restricted_document_count} confidential or unreviewed attachment(s) are hidden. Opening them requires
+          {counted(selected.restricted_document_count, 'confidential or unreviewed attachment is', 'confidential or unreviewed attachments are')} hidden. Opening one requires
           permission to view confidential complainant data.
         </p>
       )}
@@ -93,7 +90,7 @@ export default function CaseDocuments({ selected, canDelete, docCategory, setDoc
             {d.filename}
           <span className="sr-only"> (opens in new tab)</span></a>{' '}
           <span className="muted">
-            ({d.doc_category}, {formatSize(d.size_bytes)})
+            ({inWords('complaint_document', d.doc_category)}, {formatSize(d.size_bytes)})
           </span>
           <DocStatusBadges doc={d} />
           <FileCheckNote url={`/api/complaints/documents/${d.id}/accessibility`} name={d.filename} />

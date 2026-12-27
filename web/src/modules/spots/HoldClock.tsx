@@ -21,12 +21,13 @@ import { announce } from '../../core/announce.js';
 import { clockTime } from './saleDates.js';
 import { HOLD_TOPIC } from './spotReservationApi.js';
 import type { ShownSpotOrder } from './types.js';
+import { counted } from '../../core/words.js';
 
 const minutesLeft = (seconds: number) => {
   if (seconds <= 0) return 'No time left';
   if (seconds < 60) return 'Less than a minute left';
   const minutes = Math.round(seconds / 60);
-  return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'} left`;
+  return `${counted(minutes, 'minute')} left`;
 };
 
 /**

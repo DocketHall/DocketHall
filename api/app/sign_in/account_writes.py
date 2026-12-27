@@ -17,7 +17,7 @@
 from psycopg.types.json import Jsonb
 
 from .. import mail
-from ..rows import Conn, returned_row
+from ..rows import Conn, Row, returned_row
 
 
 def record_sign_in(conn: Conn, user_id: int, totp_step: int | None) -> None:
@@ -90,10 +90,26 @@ def tell_password_changed(conn: Conn, user_id: int, *, by_staff: bool = False) -
         return
     mail.send_direct_email(
         [row["email"]],
-        "[DocketHall] Your password was changed",
+        "Your password was changed",
         f"Hello{' ' + row['first_name'] if row['first_name'] else ''},\n\n"
         f"The password of your DocketHall account was just changed{' by city staff' if by_staff else ''}.\n\n"
         "If you did not expect this, use “Forgot password?” on the sign-in page now, and tell City Hall.",
+        conn=conn,
+    )
+
+
+def tell_email_changed(conn: Conn, before: Row) -> None:
+    """Warn the address that an account had until now, in case somebody else changed it.
+
+    One that nobody confirmed may belong to a stranger.
+    """
+    if not (before["email"] and before["email_verified"]):
+        return
+    mail.send_direct_email(
+        [before["email"]],
+        "Your account's email address was changed",
+        f"The email address of the DocketHall account {before['username']} was just changed. Its messages no longer come here. "
+        "The name that signs in stays the same.\n\nIf you did not expect this, tell City Hall.",
         conn=conn,
     )
 

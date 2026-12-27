@@ -21,6 +21,7 @@ import { api } from '../../core/api.js';
 import { validationError } from '../../core/http.js';
 import type { HtmlPreview, UploadCheck, UploadRemediation, ConvertedDocument } from './types.js';
 import type { ShowToast } from '../../core/toast.jsx';
+import { counted } from '../../core/words.js';
 
 const noFile = () => validationError([{ loc: ['body', 'file'], msg: 'Select a PDF file first.' }]);
 
@@ -109,7 +110,7 @@ export function useUploadActions(upload: ReturnType<typeof useUploadState>, { pr
       setUploadResult(res);
       const left = res.remaining_problems?.length || 0;
       const outcome = res.changed ? 'The updated file is ready.' : 'Nothing in this file was changed.';
-      showToast(left ? `${outcome} ${left} problem(s) remain.` : `${outcome} It still needs human review.`, 'info');
+      showToast(left ? `${outcome} ${counted(left, 'problem remains', 'problems remain')}.` : `${outcome} It still needs human review.`, left ? 'warning' : 'ok');
     } catch (err) {
       setUploadError(err);
     } finally {

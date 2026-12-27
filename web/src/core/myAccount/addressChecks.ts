@@ -17,6 +17,7 @@
 
 import type { SavedAddress } from '../types.js';
 import type { AddressChecks } from './types.js';
+import { cityMoment } from '../cityTime.js';
 
 const RENEW_DAYS = 60;
 
@@ -25,5 +26,5 @@ export function canAsk(address: SavedAddress, checks: AddressChecks | null | und
   const { state, waiting, until }: Partial<NonNullable<SavedAddress['verification']>> = address.verification || {};
   if (!checks?.enabled || waiting || !checks.connections.includes(address.connection)) return false;
   if (state !== 'verified') return true;
-  return new Date(`${until}T00:00:00`).getTime() - now.getTime() < RENEW_DAYS * 86400000;
+  return cityMoment(`${until}T00:00`).getTime() - now.getTime() < RENEW_DAYS * 86400000;
 }

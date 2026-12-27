@@ -20,6 +20,7 @@ from app.pdf_accessibility.request_emails import _document_lines
 from tests.features.documents.test_accessible_versions import plain_pdf, set_policy
 from tests.support.mail import SITE, collect, to
 from tests.support.payments import ok
+from tests.support.questions import agree
 
 REQUESTS = "/api/pdf/public/remediation-requests"
 CONTACT = "ada@city.example"
@@ -34,10 +35,10 @@ def told(sent) -> str:
 def test_a_stored_document_or_the_page_is_named(admin_client, anon_client, monkeypatch):
     sent = collect(monkeypatch)
     set_policy(admin_client, contact_email=CONTACT)
-    record = ok(admin_client.post("/api/records", json={"title": "Water rates", "category": "Report", "is_public": True}), 201)["id"]
+    record = ok(agree(admin_client, "POST", "/api/records", json={"title": "Water rates", "category": "Report", "is_public": True}), 201)["id"]
     try:
-        res = admin_client.post(f"/api/records/{record}/files", files={"file": ("rates.pdf", plain_pdf(), "application/pdf")},
-                                data={"override_reason": "Test upload of an untagged file"})
+        res = agree(admin_client, "POST", f"/api/records/{record}/files", files={"file": ("rates.pdf", plain_pdf(), "application/pdf")},
+                                reason="Test upload of an untagged file")
         fid = res.json()["files"][0]["id"]
 
         def ask(**fields):
@@ -57,4 +58,4 @@ def test_a_stored_document_or_the_page_is_named(admin_client, anon_client, monke
             assert _document_lines(conn, "record", fid, "") == "The request itself names the document."
     finally:
         set_policy(admin_client, contact_email="")
-        admin_client.delete(f"/api/records/{record}")
+        agree(admin_client, "DELETE", f"/api/records/{record}")

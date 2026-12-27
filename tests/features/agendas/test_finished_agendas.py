@@ -21,6 +21,7 @@ import pytest
 from tests.support.agendas import HELD, finalize, get_agenda, make_agenda, patch_agenda
 from tests.support.complaints import staff
 from tests.support.payments import ok
+from tests.support.questions import agree
 
 
 @pytest.fixture()
@@ -39,7 +40,7 @@ def upload_pdf(client, agenda, kind):
     with pymupdf.open() as pdf:
         pdf.new_page().insert_text((72, 72), "Signed")
         raw = pdf.tobytes()
-    return client.post(f"/api/agendas/{agenda['id']}/{kind}-pdf", files={"file": ("signed.pdf", raw, "application/pdf")})
+    return agree(client, "POST", f"/api/agendas/{agenda['id']}/{kind}-pdf", files={"file": ("signed.pdf", raw, "application/pdf")})
 
 
 @pytest.mark.parametrize("kind", ["packet", "minutes"])
@@ -53,16 +54,28 @@ def test_only_an_administrator_replaces_a_finished_pdf(admin_client, clerk, monk
     assert clerk.delete(f"/api/agendas/{agenda['id']}/{kind}-pdf").status_code == 409
     assert get_agenda(admin_client, agenda["id"]) == before
     ok(upload_pdf(admin_client, agenda, kind))
-    ok(admin_client.delete(f"/api/agendas/{agenda['id']}/{kind}-pdf"))
+    ok(agree(admin_client, "DELETE", f"/api/agendas/{agenda['id']}/{kind}-pdf"))
 
 
 @pytest.mark.parametrize("kind", ["packet", "minutes"])
 def test_only_an_administrator_deletes_a_finished_agenda(admin_client, clerk, kind):
     draft, finished = make_agenda(admin_client, "Budget"), make_agenda(admin_client, "Budget")
     finish(admin_client, finished, kind)
-    ok(clerk.delete(f"/api/agendas/{draft['id']}"))
+    ok(agree(clerk, "DELETE", f"/api/agendas/{draft['id']}"))
     assert clerk.delete(f"/api/agendas/{finished['id']}").status_code == 403
-    ok(admin_client.delete(f"/api/agendas/{finished['id']}"))
+    ok(agree(admin_client, "DELETE", f"/api/agendas/{finished['id']}"))
+
+
+def test_one_finished_agenda_leaves_another_open(admin_client, anon_client, clerk):
+    """Drafts on both sides, so that it does not matter which one the database finds first."""
+    drafts = [make_agenda(admin_client, "Budget")["id"]]
+    for kind in ("packet", "minutes"):
+        finish(admin_client, make_agenda(admin_client, "Budget"), kind)
+        drafts.append(make_agenda(admin_client, "Budget")["id"])
+    for draft in drafts:
+        assert anon_client.get(f"/api/agendas/public/{draft}/packet.pdf").status_code == 403
+        ok(clerk.post(f"/api/agendas/{draft}/items", json={"title": "Paving"}), 201)
+    assert clerk.post("/api/agendas/999999/items", json={"title": "Paving"}).status_code == 404
 
 
 def test_a_draft_does_not_replace_approved_minutes(admin_client):
@@ -88,7 +101,7 @@ CHANGES = {
     "generate": lambda c, url, doc: c.post(url + "/generate-document", json={"title": "Resolution", "body": "Text"}),
     "rename": lambda c, url, doc: c.patch(f"{url}/documents/{doc}", json={"title": "Other"}),
     "rewrite": lambda c, url, doc: c.patch(f"{url}/documents/{doc}", json={"content": "Other"}),
-    "delete": lambda c, url, doc: c.delete(f"{url}/documents/{doc}"),
+    "delete": lambda c, url, doc: agree(c, "DELETE", f"{url}/documents/{doc}"),
 }
 
 

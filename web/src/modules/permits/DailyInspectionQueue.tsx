@@ -16,6 +16,8 @@
  */
 
 import React from 'react';
+import LoadError from '../../core/LoadError.jsx';
+import Tag from '../../core/Tag.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { formatDateOnly, todayIso } from '../../core/api.js';
@@ -24,14 +26,18 @@ import type { ScheduledInspection } from './types.js';
 /** The scheduled inspections across all permits. */
 interface DailyInspectionQueueProps {
   inspQueue?: ScheduledInspection[] | null;
+  loadError: string;
+  onRetry: () => unknown;
   onOpen: (permitId: number) => void;
 }
 
-export default function DailyInspectionQueue({ inspQueue, onOpen }: DailyInspectionQueueProps) {
+export default function DailyInspectionQueue({ inspQueue, loadError, onRetry, onOpen }: DailyInspectionQueueProps) {
   return (
     <div className="card">
       <h2>Daily Inspection Queue (Scheduled)</h2>
-      {!inspQueue ? (
+      {loadError ? (
+        <LoadError what="Scheduled inspections" message={loadError} onRetry={onRetry} />
+      ) : !inspQueue ? (
         <p role="status" className="muted">Loading scheduled inspections…</p>
       ) : !inspQueue.length ? (
         <EmptyState>No scheduled inspections in the queue.</EmptyState>
@@ -56,7 +62,7 @@ export default function DailyInspectionQueue({ inspQueue, onOpen }: DailyInspect
                 <tr key={iq.id}>
                   <td>
                     <strong>{formatDateOnly(iq.scheduled_date, 'TBD')}</strong>
-                    {iq.scheduled_date && iq.scheduled_date < todayIso() && <div><span className="badge disabled">Overdue</span></div>}
+                    {iq.scheduled_date && iq.scheduled_date < todayIso() && <div><Tag tone="danger">Overdue</Tag></div>}
                     {iq.requested_window && <div className="muted small-text">{iq.requested_window}</div>}
                   </td>
                   <td>

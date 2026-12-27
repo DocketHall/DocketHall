@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Field from '../../../core/Field.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import type { FormEvent, Ref } from 'react';
@@ -38,15 +39,12 @@ export default function ParcelForm({ editingParcel, setEditingParcel, headingRef
         <button type="button" className="btn sm" onClick={onCancel}>Cancel</button>
       </div>
       <div className="row gap-below">
-        <div className="field field-sm">
-          <label htmlFor="propertyprofilepage-parcel-id">Parcel ID (required)</label>
-          <input id="propertyprofilepage-parcel-id"
-            required
-            value={editingParcel.parcel_id}
+        <Field label="Parcel ID" className="field-sm" required>
+          <input id="propertyprofilepage-parcel-id" value={editingParcel.parcel_id}
             onChange={(e) => { const { value } = e.target; setEditingParcel((p) => ({ ...p, parcel_id: value })); }}
             placeholder="e.g. 1903021330001"
           />
-        </div>
+        </Field>
         <div className="field field-main">
           <label htmlFor="propertyprofilepage-street-address">Street Address</label>
           <input id="propertyprofilepage-street-address"

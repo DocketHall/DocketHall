@@ -19,11 +19,11 @@ from ...dates import in_words
 from ...auth.roles import has_permission
 from ...civic_time import CITY_TODAY_SQL
 from ...module_parts import LinkPreview
-from ...notification_items import Bell, table_exists
+from ...notification_items import ActionItem, Bell, table_exists
 from ...registry import is_feature_enabled
 from ...rows import Conn, returned_row
-from ...search_words import each_word
-from .helpers import AGENDA_IS_FINALIZED, MINUTES_ARE_APPROVED
+from ...search_words import containing, each_word
+from .finality import AGENDA_IS_FINALIZED, MINUTES_ARE_APPROVED
 from .notifications import (
     council_proposal_items,
     missing_packet_items,
@@ -34,9 +34,8 @@ from .notifications import (
 from .text_search import text_matches, word_starts
 
 
-def search(conn: Conn, like: str) -> list[dict]:
+def search(conn: Conn, words: str) -> list[dict]:
     """Finalized agendas, their items, packets and approved minutes."""
-    term = like[1:-1]  # What was typed, for the full-text search.
     results: list[dict] = []
     for r in conn.execute(
         "SELECT a.id, a.title, a.body, a.meeting_date, "
@@ -65,9 +64,9 @@ def search(conn: Conn, like: str) -> list[dict]:
         "  ) "
         ") "
         "ORDER BY a.meeting_date DESC NULLS LAST, a.id DESC LIMIT 6",
-        {"like": like, "query": term, "starts": word_starts(term), "words": each_word(like)},
+        {"like": containing(words), "query": words, "starts": word_starts(words), "words": each_word(words)},
     ).fetchall():
-        meta = " · ".join(x for x in (r["body"], r["meeting_date"].isoformat() if r["meeting_date"] else "") if x)
+        meta = " · ".join(x for x in (r["body"], in_words(r["meeting_date"])) if x)
         snippet = " ".join((r["snippet"] or "").split())
         subtitle = f"{meta} — {snippet}" if (meta and snippet) else (snippet or meta)
         results.append({
@@ -92,21 +91,21 @@ def public_figures(conn: Conn) -> list[dict]:
     return [{"label": "Upcoming Finalized Meetings", "value": int(ag), "tab": "agendas"}]
 
 
-def action_items(bell: Bell) -> list[dict]:
+def action_items(bell: Bell) -> list[ActionItem]:
     """Packets that could not be made, proposals, public comments and speaker sign-ups."""
     if bell.is_resident:
         return []
-    items: list[dict] = missing_packet_items(bell.cur) if has_permission(bell.user, "agendas.manage") else []
+    items: list[ActionItem] = missing_packet_items(bell) if has_permission(bell.user, "agendas.manage") else []
     if (
         table_exists(bell.cur, "council_submissions")
         and is_feature_enabled("agendas", "council_submissions")
         and bell.shows("agendas_council_submission", "agendas.manage")
     ):
-        items += council_proposal_items(bell.cur) + proposal_file_items(bell.cur)
+        items += council_proposal_items(bell) + proposal_file_items(bell)
     if table_exists(bell.cur, "agenda_public_comments") and bell.shows("agendas_public_comment", "agendas.manage"):
-        items += public_comment_items(bell.cur)
+        items += public_comment_items(bell)
     if table_exists(bell.cur, "agenda_speakers") and bell.shows("agendas_speaker_signup", "agendas.manage"):
-        items += speaker_items(bell.cur)
+        items += speaker_items(bell)
     return items
 
 

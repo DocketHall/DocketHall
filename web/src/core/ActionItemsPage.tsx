@@ -15,86 +15,27 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ActionItem, Failure, Navigate } from './componentTypes.js';
-import { api } from './api.js';
+import React, { useRef, useState } from 'react';
+import type { Navigate } from './componentTypes.js';
+import { isUrgent, pendingWords, useActionItems } from './actionItems.js';
 import PageHeader from './PageHeader.jsx';
 import EmptyState from './EmptyState.jsx';
+import LoadError from './LoadError.jsx';
 import LoadingSkeleton from './LoadingSkeleton.jsx';
-import { CATEGORY_LABELS, notifyActionItemsChanged, confirmResolving, resolveActionItems } from './actionItemsUtils.js';
-import { confirmAction } from './ConfirmDialog.jsx';
-import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
-import { announce } from './announce.js';
-import { focusNextAfterRemoval } from './focusNext.js';
-import { focusElement } from './useViewFocus.js';
 import ActionItemCard from './ActionItemCard.jsx';
-import ActionItemsFilters from './ActionItemsFilters.jsx';
+import ActionItemsFilters, { filterItems, NO_FILTER } from './ActionItemsFilters.jsx';
+import { pluralOf } from './words.js';
 
 export default function ActionItemsPage({ me, onNavigate }: { me?: object | null; onNavigate?: Navigate }) {
-  const showToast = useToast();
-  const [items, setItems] = useState<ActionItem[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [categoryFilter, setCategoryFilter] = useState('all');
-  const [severityFilter, setSeverityFilter] = useState('all');
-  const [search, setSearch] = useState('');
-  const [busyKey, setBusyKey] = useState('');
+  const [filters, setFilters] = useState(NO_FILTER);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
-  const loadPending = useCallback(async () => {
-    if (!me) {
-      setItems([]);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    try {
-      const data = await api('/api/notifications/pending');
-      setItems(Array.isArray(data?.items) ? data.items : []);
-    } catch (err) {
-      showToast((err as Failure)?.message || 'Failed to load action items', 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, [me, showToast]);
+  const { items, more, loading, loadError, reload, busyKey, resolveOne, resolveAll } = useActionItems(me, () => headingRef.current);
 
-  useEffect(() => {
-    loadPending();
-  }, [loadPending]);
-
-  useEffect(() => {
-    const onChanged = () => loadPending();
-    window.addEventListener('dockethall:ai-action', onChanged);
-    return () => window.removeEventListener('dockethall:ai-action', onChanged);
-  }, [loadPending]);
-
-  const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const it of items) {
-      const cat = it.category || 'other';
-      counts[cat] = (counts[cat] || 0) + 1;
-    }
-    return counts;
-  }, [items]);
-
-  const categories = useMemo(() => Object.keys(categoryCounts), [categoryCounts]);
-  const urgentCount = useMemo(() => items.filter((it) => it.severity === 'urgent').length, [items]);
-
-  const visibleItems = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return items.filter((it) => {
-      if (categoryFilter !== 'all' && it.category !== categoryFilter) return false;
-      if (severityFilter !== 'all' && (it.severity || 'normal') !== severityFilter) return false;
-      if (!q) return true;
-      return (
-        String(it.title || '').toLowerCase().includes(q)
-        || String(it.detail || '').toLowerCase().includes(q)
-        || String(it.badge || '').toLowerCase().includes(q)
-        || String((CATEGORY_LABELS as Record<string, string>)[it.category] || it.category || '').toLowerCase().includes(q)
-      );
-    });
-  }, [items, categoryFilter, severityFilter, search]);
+  const urgentCount = items.filter(isUrgent).length;
+  const visibleItems = filterItems(items, filters).shown;
 
   const handleOpenRoute = (route: string) => {
     if (onNavigate) {
@@ -104,62 +45,21 @@ export default function ActionItemsPage({ me, onNavigate }: { me?: object | null
     }
   };
 
-  const handleResolveOne = async (key: string, title: string, button: HTMLButtonElement) => {
-    if (!(await confirmResolving(title))) return;
-    const restoreFocus = focusNextAfterRemoval(button, '[data-resolve]', () => headingRef.current);
-    setBusyKey(key);
-    try {
-      await api('/api/notifications/resolve', {
-        method: 'POST',
-        body: JSON.stringify({ item_key: key }),
-      });
-      setItems((prev) => prev.filter((it) => it.key !== key));
-      notifyActionItemsChanged();
-      announce(`Resolved: ${title}`);
-      restoreFocus();
-    } catch (err) {
-      showToast((err as Failure)?.message || 'Failed to resolve action item', 'error');
-    } finally {
-      setBusyKey('');
-    }
-  };
-
-  const handleResolveAll = async () => {
-    const keys = visibleItems.map((it) => it.key);
-    if (!keys.length) return;
-    if (!(await confirmAction({ message: `Mark ${keys.length} action item(s) shown here as resolved?`, confirmLabel: 'Resolve' }))) return;
-    setBusyKey('__all__');
-    try {
-      await resolveActionItems(keys);
-      setItems((prev) => prev.filter((it) => !keys.includes(it.key)));
-      setCategoryFilter('all');
-      setSeverityFilter('all');
-      notifyActionItemsChanged();
-      showToast(`${keys.length} action item(s) resolved.`, 'success');
-      focusElement(headingRef.current);
-    } catch (err) {
-      showToast((err as Failure)?.message || 'Failed to resolve these action items', 'error');
-      loadPending();
-    } finally {
-      setBusyKey('');
-    }
-  };
-
   return (
     <div>
       <PageHeader
         title="Action Items"
         headingRef={headingRef}
-        subtitle={items.length === 0
+        subtitle={(loading || loadError) && !items.length ? '' : items.length === 0
               ? 'All caught up — no pending items require your attention.'
-              : `${items.length} pending item${items.length === 1 ? '' : 's'}${urgentCount > 0 ? ` (${urgentCount} urgent)` : ''}.`}
+              : `${pendingWords(items.length, more).replace(/^a/, 'A')} ${pluralOf(items.length, 'action item')}${urgentCount > 0 ? ` (${urgentCount} urgent)` : ''}.`}
         actions={(
           <>
             <BusyButton
               type="button"
               className="btn"
               busy={loading}
-              onClick={loadPending}
+              onClick={reload}
             >
               {loading ? 'Refreshing…' : 'Refresh'}
             </BusyButton>
@@ -167,25 +67,19 @@ export default function ActionItemsPage({ me, onNavigate }: { me?: object | null
         )}
       />
       <div className="card">
+      {loadError && <LoadError message={loadError} onRetry={reload} />}
       {items.length > 0 && (
         <ActionItemsFilters
-          total={items.length}
-          urgentCount={urgentCount}
-          categories={categories}
-          categoryCounts={categoryCounts}
-          search={search}
-          onSearch={setSearch}
-          severityFilter={severityFilter}
-          onSeverityFilter={setSeverityFilter}
-          categoryFilter={categoryFilter}
-          onCategoryFilter={setCategoryFilter}
+          items={items}
+          filters={filters}
+          onChange={setFilters}
           searchRef={searchRef}
         />
       )}
 
       {loading && items.length === 0 ? (
         <LoadingSkeleton variant="table" label="Loading action items…" />
-      ) : visibleItems.length === 0 ? (
+      ) : loadError && items.length === 0 ? null : visibleItems.length === 0 ? (
         <EmptyState
           title={items.length === 0 ? 'All caught up!' : 'No matching action items'}
           description={items.length === 0
@@ -196,9 +90,7 @@ export default function ActionItemsPage({ me, onNavigate }: { me?: object | null
               type="button"
               className="btn sm"
               onClick={() => {
-                setCategoryFilter('all');
-                setSeverityFilter('all');
-                setSearch('');
+                setFilters(NO_FILTER);
                 searchRef.current?.focus();  // the button is about to go
               }}
             >
@@ -214,7 +106,7 @@ export default function ActionItemsPage({ me, onNavigate }: { me?: object | null
               item={it}
               busyKey={busyKey}
               onOpenRoute={handleOpenRoute}
-              onResolve={handleResolveOne}
+              onResolve={resolveOne}
             />
           ))}
         </div>
@@ -222,7 +114,7 @@ export default function ActionItemsPage({ me, onNavigate }: { me?: object | null
       {/* After the work, and plain: it clears the list without doing any of it. */}
       {visibleItems.length > 0 && (
         <div className="actions">
-          <BusyButton type="button" className="link-btn" busy={busyKey === '__all__'} onClick={handleResolveAll}>
+          <BusyButton type="button" className="link-btn" busy={busyKey === '__all__'} onClick={() => resolveAll(visibleItems, () => setFilters({ ...NO_FILTER, search: filters.search }))}>
             {busyKey === '__all__' ? 'Clearing…' : 'Resolve All'}
           </BusyButton>
         </div>

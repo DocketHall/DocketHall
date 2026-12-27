@@ -15,7 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
+import LoadError from '../../../core/LoadError.jsx';
+import { useLoad } from '../../../core/useLoad.js';
 import { api } from '../../../core/api.js';
 
 interface MediaTranscriptProps {
@@ -25,22 +27,16 @@ interface MediaTranscriptProps {
 /** "Read transcript" beside the player. Fetches the text unless the record already has it. */
 export default function MediaTranscript({ media }: MediaTranscriptProps) {
   const [text, setText] = useState(media.media_transcript || '');
-  const [error, setError] = useState('');
-
-  useEffect(() => {
-    if (media.media_transcript) return undefined;
-    let cancelled = false;
-    api(`/api/agendas/public/${media.id}`)
-      .then((d) => { if (!cancelled) setText(d?.media_transcript || ''); })
-      .catch(() => { if (!cancelled) setError('The transcript could not be loaded. Close the recording and open it again.'); });
-    return () => { cancelled = true; };
+  const load = useCallback(async () => {
+    if (!media.media_transcript) setText((await api(`/api/agendas/public/${media.id}`))?.media_transcript || '');
   }, [media.id, media.media_transcript]);
+  const { loadError, reload } = useLoad(load);
 
   return (
     <details className="gap-above-sm">
       <summary className="strong">Read transcript</summary>
-      {error
-        ? <p role="alert" className="muted">{error}</p>
+      {loadError
+        ? <LoadError what="The transcript" onRetry={reload} />
         : <div className="scroll-y keep-lines gap-above-sm" tabIndex={0} role="region" aria-label={`Transcript of ${media.title}`}>{text || <span role="status">Loading transcript…</span>}</div>}
     </details>
   );

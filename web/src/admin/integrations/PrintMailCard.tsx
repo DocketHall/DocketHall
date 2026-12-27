@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import MailVendorFields from './MailVendorFields.jsx';
@@ -37,9 +38,9 @@ export function PrintMailCard({ showToast }: { showToast: ShowToast }) {
             Automatically send generated water &amp; utility statement PDFs to a print-and-mail vendor (Lob, PostGrid, or custom webhook).
           </p>
         </div>
-        <span className={`badge ${cfg?.enabled ? 'ok' : 'draft'}`}>
+        <Tag tone={cfg?.enabled ? 'ok' : 'warn'}>
           {cfg?.enabled ? `Enabled (${cfg.vendor})` : 'Not Enabled'}
-        </span>
+        </Tag>
       </div>
 
       <SettingsLoadError message={loadError} onRetry={load} />

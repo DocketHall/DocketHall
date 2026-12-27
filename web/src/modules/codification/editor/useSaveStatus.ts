@@ -26,7 +26,7 @@ export function useSaveStatus() {
   const [changeSummary, setChangeSummary] = useState('');
   const [emailSubscribers, setEmailSubscribers] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [saveErr, setSaveErr] = useState<{ message: string; stale: boolean } | null>(null);
+  const [saveErr, setSaveErr] = useState('');
   const [fieldError, setFieldError] = useState<unknown>(null);
   const [notices, setNotices] = useState<string[]>([]);
   const [saveWarnings, setSaveWarnings] = useState<string[]>([]);
@@ -35,7 +35,7 @@ export function useSaveStatus() {
     // api() rejects with an ApiError; anything else has no status.
     const failure = err as ApiError | undefined;
     if (failure?.status === 409) {
-      setSaveErr({ message: failure.message, stale: /after you opened it/i.test(failure.message) });
+      setSaveErr(failure.message);
     } else {
       setFieldError(err);
     }

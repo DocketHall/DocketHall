@@ -4,8 +4,9 @@
  */
 
 import { useEffect, useState } from 'react';
+import { notNeeded } from '../../../core/notNeeded.js';
+import { publicFetch } from '../../../core/publicFetch.js';
 import { todayIso } from '../../../core/api.js';
-import { publicJson } from '../../../public/publicJson.js';
 
 export interface CalendarMeeting {
   title: string;
@@ -34,7 +35,7 @@ export function useNextMeeting() {
       for (let ahead = 0; ahead < MONTHS_AHEAD && !gone; ahead += 1) {
         const first = new Date(year, month - 1 + ahead, 1);
         const name = `${first.getFullYear()}-${String(first.getMonth() + 1).padStart(2, '0')}`;
-        const data = await publicJson(`/api/calendar/public?month=${name}`);
+        const data = await publicFetch(`/api/calendar/public?month=${name}`);
         const found = ((data.items || []) as CalendarLine[]).find(
           (i) => i.event_date >= today && /meeting/i.test(`${i.kind} ${i.category}`),
         );
@@ -43,7 +44,7 @@ export function useNextMeeting() {
           return;
         }
       }
-    })().catch(() => {}); // The calendar is off or unreachable: the published agendas still answer.
+    })().catch(notNeeded('the published agendas still answer when the calendar is off'));
     return () => { gone = true; };
   }, []);
   return meeting;

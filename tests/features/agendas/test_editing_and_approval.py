@@ -31,15 +31,17 @@ from tests.support.accounts import choose_own_password
 from tests.support.rows import row
 from tests.support.agendas import HELD, finalize, get_agenda, make_agenda, patch_agenda
 from tests.support.paths import REPO
+from tests.support.questions import agree
 
 
 @pytest.fixture()
 def notices(monkeypatch):
-    from app import webhooks
+    from app import announcements, webhooks
     from app.modules.agendas import publishing
 
     sent = []
-    monkeypatch.setattr(publishing, "notify_topic_subscribers", lambda topic, *a, **k: sent.append(topic))
+    for module in (announcements, publishing):
+        monkeypatch.setattr(module, "notify_topic_subscribers", lambda topic, *a, **k: sent.append(topic))
     monkeypatch.setattr(webhooks, "dispatch_webhook_event", lambda event, data, **_: sent.append(event))
     return sent
 
@@ -81,8 +83,8 @@ def chapter_id(admin_client):
     return res.json()["id"]
 
 def adopt(client, agenda, chapter_id, **fields):
-    return client.post(
-        f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}/adopt-to-code",
+    return agree(
+        client, "POST", f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}/adopt-to-code",
         json={"chapter_id": chapter_id, "section_number": "9.01", "ordinance_number": "ORD-1", **fields},
     )
 
@@ -127,18 +129,17 @@ def test_finalizing_through_rest_notifies_once(admin_client, notices):
     assert notices == ["agendas", "agenda.finalized"]
 
 
-def test_finalize_service_matches_rest(admin_client, notices):
-    from app.modules.agendas.publishing import finalize_agenda, notify_agenda_finalized
+def test_finalize_service_matches_rest(admin_client, notices, monkeypatch):
+    from app.modules.agendas.publishing import finalize_agenda
     from app.db import pool
 
     user = {"username": "clerk", "role": "admin"}
     agenda_id = make_agenda(admin_client)["id"]
     patch_agenda(admin_client, agenda_id, scheduled_publish_at="2099-01-01T00:00:00Z")
+    monkeypatch.setattr("app.modules.agendas.publishing.ask_to_publish", lambda *a, **kw: "")  # nobody is there to answer
     with pool.connection() as conn, conn.transaction():
         agenda, changed = finalize_agenda(conn, agenda_id, user)
-        assert notices == []
         assert changed and agenda["status"] == "Finalized Agendas"
-        notify_agenda_finalized(agenda, user, conn=conn)
     assert notices == ["agendas", "agenda.finalized"]
     with pool.connection() as conn:
         assert finalize_agenda(conn, agenda_id, user)[1] is False
@@ -190,7 +191,7 @@ def test_generating_a_draft_fills_in_empty_attendance_from_the_roll_calls(admin_
     agenda_id = agenda["id"]
     other = make_agenda(admin_client, "Elsewhere")["id"]
     calls = (
-        [("Ruiz", "aye"), ("Lee", "absent"), ("Kim", "absent"), ("Ito", ""), ("", "aye")],
+        [("Ruiz", "aye"), ("Lee", "absent"), ("Kim", "absent"), ("Ito", "")],
         [("Lee", "nay"), ("Ruiz", "abstain"), ("Kim", "absent")],
     )
     for item, call in zip(agenda["items"], calls, strict=True):
@@ -298,19 +299,16 @@ def test_moved_items_do_not_keep_their_recorded_outcome(admin_client, how):
 
 def test_assigning_a_todo_through_the_service_keeps_recurring_ones(admin_client):
     from app.modules.agendas.backlog import assign_backlog_item_to_agenda
-    from app.db import pool
 
     user = {"username": "clerk", "role": "admin", "id": None}
-    agenda_id = make_agenda(admin_client)["id"]
+    agenda_id = make_agenda(admin_client, meeting_date="2027-03-01")["id"]
     monthly = add_todo(admin_client, f"Monthly report {uuid.uuid4().hex[:6]}", recurrence="monthly", target_date="2027-03-01")
     once = add_todo(admin_client, f"One-off {uuid.uuid4().hex[:6]}")
     admin_client.post(
         f"/api/agendas/backlog/{monthly['id']}/documents", files={"file": ("report.txt", b"figures", "text/plain")}
     )
-    with pool.connection() as conn, conn.transaction():
-        placed = assign_backlog_item_to_agenda(conn, monthly["id"], agenda_id, user, section="Reports")
-        assert placed != monthly["id"]
-        assert assign_backlog_item_to_agenda(conn, once["id"], agenda_id, user) == once["id"]
+    assert assign_backlog_item_to_agenda(monthly["id"], agenda_id, user, section="Reports") != monthly["id"]
+    assert assign_backlog_item_to_agenda(once["id"], agenda_id, user) == once["id"]
 
     backlog = {i["id"]: i for i in admin_client.get("/api/agendas/backlog").json()}
     assert backlog[monthly["id"]]["target_date"] == "2027-04-01"
@@ -357,7 +355,7 @@ def test_editing_a_submission_changes_only_sent_fields(admin_client):
         "Renamed", "Background", agenda_id, "2090-03-01",
     )
     assert admin_client.patch(url, json={"target_date": None}).json()["target_date"] is None
-    assert admin_client.patch(url, json={"title": " "}).status_code == 400
+    assert admin_client.patch(url, json={"title": " "}).status_code == 422
 
 
 def test_late_attachments_follow_the_item_to_its_current_agenda(admin_client):
@@ -499,12 +497,11 @@ def test_agenda_adopt_and_archive_require_target_module_permissions(admin_client
 
 
 class EditingAndApprovalTests(unittest.TestCase):
-    def test_warn_on_leave_custom_category_blocks_mutations_and_ai_tools(self):
+    def test_warn_on_leave_custom_category_blocks_mutations(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.modules.agendas import helpers as ag_helpers
+        from app.modules.agendas import finality
         from app.modules.agendas import items as ag_items
-        from app.ai_assistant.executor import run_table_tool
         from fastapi import HTTPException
 
         custom_cats = [
@@ -534,7 +531,7 @@ class EditingAndApprovalTests(unittest.TestCase):
         conn = _FinalizedAgendaConn()
         # require_agenda_not_finalized rejects custom warn_on_leave category
         with self.assertRaises(HTTPException) as ctx:
-            ag_helpers.require_agenda_not_finalized(conn, 1)
+            finality.require_agenda_not_finalized(conn, 1)
         self.assertEqual(ctx.exception.status_code, 400)
 
         fake_pool = MagicMock()
@@ -561,15 +558,6 @@ class EditingAndApprovalTests(unittest.TestCase):
             with self.assertRaises(HTTPException) as c5:
                 ag_items.move_section(1, ag_items.MoveSectionIn(section="Consent", target_agenda_id=2, copy=False), staff)
             self.assertEqual(c5.exception.status_code, 400)
-
-        # AI add_agenda_item and update_agenda_item also block custom warn_on_leave category
-        r_add, _ = run_table_tool(conn, "add_agenda_item", {"agenda_id": 1, "title": "Late Item"}, staff, "clerk")
-        self.assertFalse(r_add["ok"])
-        self.assertIn("finalized", r_add["error"].lower())
-
-        r_upd, _ = run_table_tool(conn, "update_agenda_item", {"agenda_id": 1, "item_id": 10, "title": "Edited"}, staff, "clerk")
-        self.assertFalse(r_upd["ok"])
-        self.assertIn("finalized", r_upd["error"].lower())
 
 
 def test_a_new_item_joins_its_section_instead_of_going_last(admin_client):

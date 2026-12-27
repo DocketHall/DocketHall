@@ -23,6 +23,7 @@ from pypdf import PdfReader, PdfWriter
 from tests.support.backup import make_chapter
 from tests.support.payments import ok, sql, uid
 from tests.support.platform import stored
+from tests.support.questions import agree
 
 
 def _pdf():
@@ -39,7 +40,7 @@ def test_attached_pdfs_are_read_only_up_to_a_total_size(admin_client, anon_clien
     data = _pdf()
     chapter = ok(admin_client.post("/api/codification/chapters", json={"code_prefix": uid(), "title": "Zoning", "is_published": True}), 201)
     for n in range(3):
-        section = ok(admin_client.post("/api/codification/sections", json={
+        section = ok(agree(admin_client, "POST", "/api/codification/sections", json={
             "chapter_id": chapter["id"], "section_number": f"{n}-{uid()}", "title": f"Map {n}", "sort_order": n}), 201)
         key = f"codification/{uid()}.pdf"
         document_storage().put_object(document_bucket(), key, io.BytesIO(data), length=len(data))

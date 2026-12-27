@@ -18,7 +18,7 @@
 import React, { useCallback, useState } from 'react';
 import ApplicationForm from './ApplicationForm.jsx';
 import HoldClock from './HoldClock.jsx';
-import { loadKnownContact } from '../../core/contactPrefill.js';
+import { useLateContact, fillBlanks, loadKnownContact } from '../../core/contactPrefill.js';
 import SpotPickStep from './SpotPickStep.jsx';
 import { SpotSaleStatus, SpotSectionNotices } from './SpotSectionNotices.jsx';
 import { CheckAndPayStep, EmailLinkStep, ReservedStep } from './SpotOrderSteps.jsx';
@@ -58,6 +58,7 @@ export default function SpotsPublicSection({ me = null, stripeEnabled = false, p
     const known = loadKnownContact(me);
     return { name: known.name, email: known.email, phone: known.phone };
   });
+  useLateContact(me, ({ name, email, phone }) => setBuyer((typed) => fillBlanks(typed, { name, email, phone })));
   const [order, setOrder] = useState<ShownSpotOrder | null>(null);
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [busy, setBusy] = useState(false);

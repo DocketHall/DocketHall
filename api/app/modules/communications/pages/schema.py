@@ -14,6 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """City page tables, and example pages for a demo."""
+from ....stand_ins import SYSTEM
 from . import queries
 from ....rows import Conn
 
@@ -104,7 +105,7 @@ _SEED_LINKS: list[dict] = [
 def add_demo_data(conn: Conn) -> None:
     if queries.count_pages(conn) == 0:
         for page in _SEED_PAGES:
-            queries.insert_page_if_new(conn, {**page, "updated_by": "system"})
+            queries.insert_page_if_new(conn, {**page, "updated_by": SYSTEM})
     if queries.count_links(conn) == 0:
         for link in _SEED_LINKS:
             queries.insert_link(conn, link)

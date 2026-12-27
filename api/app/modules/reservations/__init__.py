@@ -37,7 +37,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "id", "reservation_number", "facility_id", "facility_name", "event_date",
             "rental_mode", "start_time", "end_time",
             "event_title", "requester_name", "requester_email", "requester_phone",
-            "notes", "fee_amount", "payment_status", "status", "staff_notes",
+            "notes", "fee_amount", "payment_status", "status", "approved_before_end", "staff_notes",
             "reviewed_by", "created_at", "updated_at",
             "contact_verified", "confirm_token_hash", "confirm_expires_at", "client_key",
         ],
@@ -102,7 +102,7 @@ MODULE = CivicModule(
     alerts=Alerts(
         webhooks={"program.registered": "Parks & Rec Program Registration"},
         own_events=("calendar_reservation_", "program."),
-        bell=BellItems(pages.action_items, keys=("reservation-", "program-reg-")),
+        bell=BellItems(pages.action_items),
     ),
     billing=Billing(payables=CALENDAR_PAYMENTS, fee_lines=RESERVATION_FEE_LINES),
     assistant_tools=tools.TOOLS,

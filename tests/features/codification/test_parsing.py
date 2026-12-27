@@ -272,7 +272,7 @@ def test_the_pictures_of_a_text_full_of_brackets_are_found_quickly():
     from app.modules.codification.pictures import image_alt_warnings
 
     start = time.process_time()
-    assert image_alt_warnings("![" * 50_000 + "![image](/a.png)") == ['1 image(s) need a real description of what they show. Current text: "image"']
+    assert image_alt_warnings("![" * 50_000 + "![image](/a.png)") == ['1 image needs a real description that says what it shows. Current text: "image"']
     assert time.process_time() - start < 1
 
 

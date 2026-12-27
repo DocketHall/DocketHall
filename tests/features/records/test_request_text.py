@@ -27,7 +27,7 @@ def test_a_subject_on_two_lines_is_put_on_one(anon_client):
 
 def test_a_subject_of_line_breaks_is_no_subject(anon_client):
     res = anon_client.post("/api/records/requests/public", json={"requester_name": "Pat", "subject": "\r\n"})
-    assert (res.status_code, res.json()["detail"][0]["loc"]) == (400, ["body", "subject"])
+    assert (res.status_code, res.json()["detail"][0]["loc"]) == (422, ["body", "subject"])
 
 
 def test_a_request_needs_no_contact_details_and_is_followed_by_its_number(admin_client, anon_client):

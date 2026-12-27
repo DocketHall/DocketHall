@@ -24,7 +24,7 @@ Have the citation number and one more detail from it, such as your street number
 2. Enter the number under **Account # or Reference / Citation #**.
 3. Enter the **Second detail from your citation**.
 4. Select **Look Up Balance**.
-5. Select **Pay Online**, check the citation and the amount, and select **Continue to payment**.
+5. Check the citation and the amount, and select **Pay Online**. You enter your card on the next page.
 6. Finish on the payment page.
 
 ## What happens next

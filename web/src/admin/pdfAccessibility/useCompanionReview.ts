@@ -17,12 +17,13 @@
 
 
 import { useEffect, useMemo, useState } from 'react';
+import { publicStream } from '../../core/publicFetch.js';
 import type { ApiError } from '../../core/api.js';
 import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { validationError } from '../../core/http.js';
 import { EMPTY_CHECKLIST, WEB_ONLY_TYPES } from './constants.js';
-import { isEdited, riskTokensOf, savedPreview } from './previewContent.js';
+import { riskTokensOf, savedPreview } from './previewContent.js';
 import type { AuditItem, Companion, HtmlPreview, PreviewState, ConvertedDocument } from './types.js';
 import type { ShowToast } from '../../core/toast.jsx';
 
@@ -62,6 +63,11 @@ export function usePreviewState(): PreviewState {
   };
 }
 
+/** What the server had when the editor was opened, with no text when there was no web version yet. */
+const savedText = (companion: Companion | null) => ({
+  html_content: companion?.html_content ?? '', title: companion?.title ?? '', language: companion?.language,
+});
+
 /** Loading, saving, approving and unpublishing the web version of a stored file. */
 export function useCompanionReview(preview: PreviewState, { loadAudit, showToast }: { loadAudit: () => Promise<void>; showToast: ShowToast }) {
   const {
@@ -72,25 +78,12 @@ export function useCompanionReview(preview: PreviewState, { loadAudit, showToast
 
   async function showSource(item: AuditItem) {
     try {
-      const res = await fetch(`/api/pdf/audit/${item.source_type}/${item.source_id}/file`, { credentials: 'same-origin' });
-      if (!res.ok) throw new Error('The source PDF could not be opened.');
+      const res = await publicStream(`/api/pdf/audit/${item.source_type}/${item.source_id}/file`, { fallback: 'The source PDF could not be opened.' });
       setSourceUrl(URL.createObjectURL(await res.blob()));
       setSplitView(true);
     } catch (err) {
       showToast((err as Error).message || 'The source PDF could not be opened.', 'error');
     }
-  }
-
-  /** Show something else in place of the editor, or close it, unless that loses edits the person wants to keep. */
-  async function leaveEditor(next: HtmlPreview | null) {
-    if (isEdited(htmlPreview) && !(await confirmAction({
-      title: 'Discard your edits?',
-      message: 'Your edits to this web version are not saved. If you go on, they will be lost.',
-      confirmLabel: 'Discard edits',
-      cancelLabel: 'Keep editing',
-      danger: true,
-    }))) return;
-    setHtmlPreview(next);
   }
 
   async function convertStoredPdf(item: AuditItem | null) {
@@ -141,7 +134,7 @@ export function useCompanionReview(preview: PreviewState, { loadAudit, showToast
       return;
     }
     if (companion?.status === 'approved' && !(await confirmAction({
-      title: 'Replace the published web version?',
+      title: `Replace the published web version of "${(previewTarget as AuditItem).title}"?`,
       message: 'Saving this replaces the published web version. Residents cannot open it again until the new version is reviewed and approved.',
       confirmLabel: 'Replace with draft',
       danger: true,
@@ -160,6 +153,7 @@ export function useCompanionReview(preview: PreviewState, { loadAudit, showToast
           generation_method: 'ocr_deterministic',
           used_ocr: Boolean(htmlPreview.used_ocr),
         }),
+        opened: savedText(companion),
       });
       setCompanion(saved);
       setHtmlPreview(savedPreview(saved));
@@ -177,10 +171,9 @@ export function useCompanionReview(preview: PreviewState, { loadAudit, showToast
   async function approveCompanion() {
     if (!previewTarget || !companion || !htmlPreview?.saved || !checklistReady) return;
     if (publication === 'web_only' && !(await confirmAction({
-      title: 'Publish and retire the PDF?',
-      message: `Residents will get the web page and can no longer open the PDF of "${previewTarget.title}". Staff keep the PDF. To make it public again, use Unpublish.`,
+      title: `Publish and retire the PDF of "${previewTarget.title}"?`,
+      message: 'Residents will get the web page and can no longer open the PDF. Staff keep the PDF. To make it public again, use Unpublish.',
       confirmLabel: 'Publish and retire the PDF',
-      danger: true,
     }))) return;
     setCompanionBusy(true);
     try {
@@ -188,11 +181,11 @@ export function useCompanionReview(preview: PreviewState, { loadAudit, showToast
         method: 'POST',
         body: JSON.stringify({
           ...checklist,
-          expected_updated_at: companion.updated_at || '',
           publication,
           keep_pdf_reason: publication === 'alongside' ? keepReason.trim() : '',
           resolved_gaps: resolvedGaps,
         }),
+        opened: savedText(companion),
       });
       setApproveError(null);
       setCompanion(approved);
@@ -213,13 +206,12 @@ export function useCompanionReview(preview: PreviewState, { loadAudit, showToast
 
   async function unpublishCompanion() {
     if (!(await confirmAction({
-      title: 'Unpublish this web version?',
+      title: `Unpublish the web version of "${(previewTarget as AuditItem).title}"?`,
       // Unpublish is offered only for a saved web version of a stored file.
       message: (companion as Companion).publication === 'web_only'
         ? 'Residents can no longer open the web version, and the PDF it replaced becomes public again. The web version stays here as a draft.'
         : 'Residents can no longer open the web version. The PDF stays public. The web version stays here as a draft.',
       confirmLabel: 'Unpublish',
-      danger: true,
     }))) return;
     setCompanionBusy(true);
     try {
@@ -237,5 +229,5 @@ export function useCompanionReview(preview: PreviewState, { loadAudit, showToast
     }
   }
 
-  return { showSource, convertStoredPdf, openStoredHtml, saveCompanionDraft, approveCompanion, unpublishCompanion, leaveEditor };
+  return { showSource, convertStoredPdf, openStoredHtml, saveCompanionDraft, approveCompanion, unpublishCompanion };
 }

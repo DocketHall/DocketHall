@@ -18,6 +18,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NOT_CONFIRMED, NotConfirmed } from '../../../core/http.js';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import IntegrationsPage from '../IntegrationsPage.jsx';
@@ -65,15 +66,6 @@ describe('IntegrationsPage', () => {
     expect(hasUnsavedChanges('/app/integrations/email')).toBe(false);
     fireEvent.change(tenant, { target: { value: 't' } });
     expect(hasUnsavedChanges()).toBe(false);
-  });
-
-  it('asks before removing Microsoft sign-in', async () => {
-    serve(base);
-    mockConfirm.mockResolvedValue(false);
-    render(<IntegrationsPage initialTab="o365" />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
-    await waitFor(() => expect(mockConfirm).toHaveBeenCalled());
-    expect(calls('DELETE', '/api/integrations/o365')).toHaveLength(0);
   });
 
   it('confirms and reports a failed subscriber removal', async () => {
@@ -232,12 +224,12 @@ describe('saved secrets', () => {
 describe('loading the settings', () => {
   it('can load a failed section again, and then allows saving', async () => {
     const routes = await openTab('o365', { [paths.o365]: new Error('Lookup failed') });
-    expect(screen.getByRole('alert')).toHaveTextContent('so they cannot be changed yet. Lookup failed');
+    expect(screen.getByRole('alert')).toHaveTextContent('The saved settings could not be loaded: Lookup failed They cannot be changed yet.');
     press('Save Microsoft 365 SSO');
     await settle();
     expect(writes()).toEqual([]);
     routes[paths.o365] = saved.o365;
-    press('Try again');
+    press('Try Again');
     await waitFor(() => expect(screen.getByLabelText('Entra Tenant ID')).toHaveValue('tenant-1'));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save Microsoft 365 SSO' })).not.toHaveAttribute('aria-disabled');
@@ -277,17 +269,16 @@ describe('outgoing email', () => {
     expect(screen.getByLabelText('Test Email Recipient')).toHaveValue('pat@oakridge.example');
   });
 
-  it('removes the saved settings only after confirming', async () => {
+  it('removes the saved settings, and says why when it could not', async () => {
     const empty = { provider: 'gmail_smtp', enabled: false, configured: false, smtp_host: 'smtp.gmail.com', smtp_port: 587, smtp_username: '', sender_email: '', has_password: false, password_masked: '' };
     const routes = await openTab('email', { [`DELETE ${paths.email}`]: new Error('Try later') });
-    mockConfirm.mockResolvedValueOnce(false);
-    press('Remove Email Config');
-    await settle();
-    expect(mockConfirm).toHaveBeenCalledTimes(1);
-    expect(writes()).toEqual([]);
     press('Remove Email Config');
     expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
     expect(screen.getByLabelText(/^SMTP Host/)).toHaveValue('smtp.oakridge.example');
+    routes[`DELETE ${paths.email}`] = new NotConfirmed();
+    press('Remove Email Config');
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
+    expect(screen.queryByText(NOT_CONFIRMED)).not.toBeInTheDocument();
     routes[`DELETE ${paths.email}`] = empty;
     press('Remove Email Config');
     expect(await screen.findByText('Not Configured')).toBeInTheDocument();
@@ -333,13 +324,8 @@ describe('Google Cloud', () => {
     expect(screen.getByLabelText(/^Replace Google Cloud API Key/)).toHaveValue('typed-key');
   });
 
-  it('unlinks the key only after confirming', async () => {
+  it('unlinks the key, and keeps showing it when that failed', async () => {
     const routes = await openTab('google', { [`DELETE ${paths.google}`]: new Error('Try later') });
-    mockConfirm.mockResolvedValueOnce(false);
-    press('Unlink Key');
-    await settle();
-    expect(mockConfirm).toHaveBeenCalledTimes(1);
-    expect(writes()).toEqual([]);
     press('Unlink Key');
     expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
     expect(screen.getByText('AIza••••••••9xyz')).toBeInTheDocument();
@@ -401,13 +387,8 @@ describe('AI assistant settings', () => {
     expect(writes()).toEqual([]);
   });
 
-  it('removes the keys only after confirming', async () => {
+  it('removes the keys, and says why when it could not', async () => {
     const routes = await openTab('gemini', { 'DELETE /api/ai/config': new Error('Try later') });
-    mockConfirm.mockResolvedValueOnce(false);
-    press('Remove Keys');
-    await settle();
-    expect(mockConfirm).toHaveBeenCalledTimes(1);
-    expect(writes()).toEqual([]);
     press('Remove Keys');
     expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
     routes['DELETE /api/ai/config'] = { configured: false, gemini_configured: false, meta_configured: false, model: 'gemini-3.5-flash-lite', source: 'none' };
@@ -447,7 +428,6 @@ describe('Microsoft 365 sign-in', () => {
     openSection('Microsoft 365');
     press('Remove');
     expect(await screen.findByText('Microsoft 365 SSO configuration removed.')).toBeInTheDocument();
-    expect(mockConfirm.mock.calls[0][0].message).toMatch(/no longer be able to sign in with Microsoft/);
     expect(screen.getByLabelText('Entra Tenant ID')).toHaveValue('');
     expect(screen.getByText('Optional / Off')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
@@ -464,7 +444,7 @@ describe('subscribers and bulletins', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Lookup failed');
     expect(screen.queryByText('No public subscribers yet.')).not.toBeInTheDocument();
     routes[paths.subscribers] = { topics, counts: {}, subscribers: [], total: 0 };
-    press('Try again');
+    press('Try Again');
     expect(await screen.findByText('No public subscribers yet.')).toBeInTheDocument();
   });
 
@@ -496,7 +476,7 @@ describe('subscribers and bulletins', () => {
     press('Remove subscriber r1@home.example from Agendas');
     await settle();
     expect(writes()).toEqual([]);
-    expect(mockConfirm.mock.calls[0][0].message).toMatch(/r1@home.example will stop receiving Agendas emails/);
+    expect(mockConfirm.mock.calls[0][0].title).toBe('Remove r1@home.example?');
     press('Remove subscriber r1@home.example from Agendas');
     await waitFor(() => expect(screen.queryByText('r1@home.example')).not.toBeInTheDocument());
     expect(screen.getByText('r2@home.example')).toBeInTheDocument();
@@ -504,37 +484,27 @@ describe('subscribers and bulletins', () => {
     expect(screen.getByText('Agendas: 1')).toBeInTheDocument();
   });
 
-  it('sends a bulletin only after confirming, and keeps it when the server refuses', async () => {
+  it('sends a bulletin, and keeps it when the server refuses', async () => {
     const path = '/api/subscriptions/bulletin';
     const routes = await openTab('subscribers', { [`POST ${path}`]: new Error('Outgoing SMTP email is not configured/enabled') });
     type('Audience', 'records');
     type(/^Subject/, ' Hydrant flushing ');
     type(/^Message/, 'Monday on Elm St.');
     type(/^Optional Link/, '/#notices');
-    mockConfirm.mockResolvedValueOnce(false);
-    press('Send Email Bulletin');
-    await settle();
-    expect(mockConfirm).toHaveBeenCalledTimes(1);
-    expect(writes()).toEqual([]);
     press('Send Email Bulletin');
     expect(await screen.findByRole('alert')).toHaveTextContent('Outgoing SMTP email is not configured/enabled');
     expect(screen.getByLabelText(/^Message/)).toHaveValue('Monday on Elm St.');
     routes[`POST ${path}`] = { queued: true, recipient_count: 14 };
     press('Send Email Bulletin');
-    expect(await screen.findByText('Bulletin queued for 14 subscriber(s).')).toBeInTheDocument();
+    expect(await screen.findByText('Bulletin queued for 14 subscribers.')).toBeInTheDocument();
     expect(sentBody('POST', path)).toEqual({ topic: 'records', subject: 'Hydrant flushing', body: 'Monday on Elm St.', link_path: '/#notices' });
     expect(screen.getByLabelText(/^Subject/)).toHaveValue('');
   });
 });
 
 describe('Print & Mail', () => {
-  it('is removed only after confirming', async () => {
+  it('is removed, and keeps its settings when that failed', async () => {
     const routes = await openTab('print_mail', { [`DELETE ${paths.mail}`]: new Error('Try later') });
-    mockConfirm.mockResolvedValueOnce(false);
-    press('Remove');
-    await settle();
-    expect(mockConfirm).toHaveBeenCalledTimes(1);
-    expect(writes()).toEqual([]);
     press('Remove');
     expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
     expect(screen.getByLabelText(/^Return Street Address/)).toHaveValue('1 Elm St');

@@ -26,3 +26,8 @@ def city_hall(conn: Conn) -> str:
         " ".join(str(value).split()) for value in (settings.get("office_address"), settings.get("office_phone")) if value
     )
     return f"City Hall ({details})" if details else "City Hall"
+
+
+def pay_at_city_hall(conn: Conn, number: str) -> str:
+    """The way to pay that every city has. ``number`` says what to quote, such as "reservation number RES-1"."""
+    return f"In person or by mail: contact {city_hall(conn)} and give {number}."

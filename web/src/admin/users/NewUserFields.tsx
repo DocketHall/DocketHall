@@ -16,26 +16,24 @@
  */
 
 import React from 'react';
-import RequiredMark from '../../core/RequiredMark.jsx';
+import Field from '../../core/Field.jsx';
 import type { NewUserForm } from './useNewUserForm.js';
+import { EMAIL_LENGTH } from '../../core/contactLimits.js';
 
 /** The name, email and title fields of the Add User form. */
 export default function NewUserFields({ form }: { form: NewUserForm }) {
   const { firstName, setFirstName, lastName, setLastName, email, setEmail, title, setTitle } = form;
   return (
     <>
-      <div className="field">
-        <label htmlFor="new-email">Email<RequiredMark /></label>
+      <Field label="Email" required>
         <input
           id="new-email"
-          type="email"
-          required
-          autoComplete="email"
+          type="email" maxLength={EMAIL_LENGTH} autoComplete="email"
           placeholder="e.g. jsmith@city.gov"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
         />
-      </div>
+      </Field>
       <div className="field">
         <label htmlFor="new-first-name">First Name (optional)</label>
         <input

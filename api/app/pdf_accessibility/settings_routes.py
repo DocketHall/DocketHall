@@ -16,13 +16,13 @@
 """The routes for the publishing policy, the compliance date and the accessibility contact."""
 from __future__ import annotations
 
-from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
-from psycopg import sql
 from pydantic import BaseModel, Field
 
+from ..dates import parse_date
+from ..bounded_types import Email, ListedPhone
 from ..rows import Conn
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
@@ -31,6 +31,8 @@ from ..db import pool
 from ..pdf.access import require_pdf_tools
 from .companions import VALID_POLICIES, get_pdf_settings_row
 from .status import _CONTACT_KEYS, get_accessibility_contact, setup_warnings
+from ..words import counted
+from ..writes import NOW, upsert_row
 
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
 
@@ -42,8 +44,8 @@ class PdfAccessibilitySettingsIn(BaseModel):
     compliance_date: str | None = Field(None, max_length=10)
     contact_name: str | None = Field(None, max_length=160)
     contact_title: str | None = Field(None, max_length=160)
-    contact_phone: str | None = Field(None, max_length=40)
-    contact_email: str | None = Field(None, max_length=240)
+    contact_phone: ListedPhone | None = None
+    contact_email: Email | None = None
     remediation_target: str | None = Field(None, max_length=200)
 
 
@@ -73,32 +75,17 @@ def update_pdf_accessibility_settings(
         key: value.strip() for key in _CONTACT_KEYS if (value := getattr(body, key)) is not None
     }
     if body.compliance_date is not None:
-        try:
-            changes["compliance_date"] = date.fromisoformat(body.compliance_date.strip())
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail="compliance_date must be a date (YYYY-MM-DD)") from exc
+        changes["compliance_date"] = parse_date(body.compliance_date, "compliance_date must be a date (YYYY-MM-DD)")
     with pool.connection() as conn:
-        conn.execute(
-            "INSERT INTO pdf_accessibility_settings (id, publish_policy, remediation_sla_days, updated_by, updated_at) "
-            "VALUES (1, %s, %s, %s, now()) "
-            "ON CONFLICT (id) DO UPDATE SET "
-            "  publish_policy = EXCLUDED.publish_policy, "
-            "  remediation_sla_days = EXCLUDED.remediation_sla_days, "
-            "  updated_by = EXCLUDED.updated_by, "
-            "  updated_at = now()",
-            (policy, sla_days, user["username"]),
-        )
-        for key, value in changes.items():
-            conn.execute(
-                sql.SQL("UPDATE pdf_accessibility_settings SET {} = %s WHERE id = 1").format(sql.Identifier(key)),
-                (value,),
-            )
+        upsert_row(conn, "pdf_accessibility_settings", "id", {
+            "id": 1, "publish_policy": policy, "remediation_sla_days": sla_days, **changes, "updated_by": user["username"], "updated_at": NOW,
+        }, logged=("settings", "pdf_accessibility"), shown=lambda _: _settings_view(conn))
         out = _settings_view(conn)
     record_audit(
         user["username"],
         "pdf.settings_update",
         "settings",
         "pdf_accessibility",
-        f"Set PDF publish policy to {policy}, SLA {sla_days} day(s)",
+        f"Set PDF publish policy to {policy}, SLA {counted(sla_days, 'day')}",
     )
     return out

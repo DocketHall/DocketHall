@@ -18,27 +18,11 @@
 Only the reference number and the amount go in the address. Addresses are kept in logs and histories, so a
 payer's name, street address, email and phone never do.
 """
-import re
 import urllib.parse
 
 
-def _fill_amount(params: dict, permit: dict) -> None:
-    """The balance when fees were assessed, else the fee as typed, if it is one amount."""
-    fee_raw = (permit.get("fee_amount") or "").strip()
-    m_amt = re.match(r"^\$?\s*([0-9]+(?:,[0-9]{3})*(?:\.[0-9]{1,2})?)\s*$", fee_raw)
-    if not m_amt:
-        return
-    summary = permit.get("fee_summary") or {}
-    if not summary.get("fees_assessed_cents"):
-        params["Amount"] = [m_amt.group(1).replace(",", "")]
-        return
-    balance = int(summary.get("balance_due_cents") or 0)
-    if balance > 0:
-        params["Amount"] = [f"{balance / 100:.2f}"]
-
-
-def build_external_payment_url(base_url: str, permit: dict) -> str:
-    """Build an external payment portal URL (with CP Teller query-string pre-fill when applicable)."""
+def build_external_payment_url(base_url: str, reference: str, cents: int) -> str:
+    """The city's own payment page. CP Teller's page also takes the reference number and the amount still owed."""
     raw = (base_url or "").strip()
     if not raw:
         return ""
@@ -48,10 +32,10 @@ def build_external_payment_url(base_url: str, permit: dict) -> str:
         return raw
 
     params = urllib.parse.parse_qs(parsed.query, keep_blank_values=True)
-    pnum = (permit.get("permit_number") or "").strip()
-    if pnum:
-        params["Account"] = [f"~{pnum}"]
-        params["Comments"] = [pnum]
-    _fill_amount(params, permit)
+    if reference:
+        params["Account"] = [f"~{reference}"]
+        params["Comments"] = [reference]
+    if cents > 0:
+        params["Amount"] = [f"{cents / 100:.2f}"]
     new_query = urllib.parse.urlencode(params, doseq=True)
     return urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, parsed.path, new_query, parsed.fragment))

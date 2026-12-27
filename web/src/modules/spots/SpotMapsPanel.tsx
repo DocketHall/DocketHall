@@ -18,7 +18,6 @@
 import React, { useRef, useState } from 'react';
 import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import SpotDiagram from './SpotDiagram.jsx';
@@ -87,9 +86,7 @@ export default function SpotMapsPanel({ maps, permitTypes, canChoosePermit = fal
     if (made) setGroup({ ...group, label: '', first_number: Number(body.first_number) + Number(body.rows) * Number(body.cols) });
   }
 
-  async function remove(path: string, message: string) {
-    if (await confirmAction(message)) await run(() => api(`${BASE}/${path}`, { method: 'DELETE' }), 'Deleted');
-  }
+  const remove = (path: string) => run(() => api(`${BASE}/${path}`, { method: 'DELETE' }), 'Deleted');
 
   /** Save one setting. Choices made quickly are saved in the order they were made. */
   function change(body: Record<string, unknown>) {
@@ -165,7 +162,7 @@ export default function SpotMapsPanel({ maps, permitTypes, canChoosePermit = fal
             <label>
               <input type="checkbox" checked={current.is_active} onChange={(e) => change({ is_active: e.target.checked })} /> Shown to the public
             </label>
-            <BusyButton className="btn sm danger" busy={busy} onClick={() => remove(`maps/${current.id}`, `Delete the map "${current.name}" and all its spots?`)}>Delete map</BusyButton>
+            <BusyButton className="btn sm danger" busy={busy} onClick={() => remove(`maps/${current.id}`)}>Delete map</BusyButton>
           </div>
         )}
       </div>
@@ -211,7 +208,7 @@ export default function SpotMapsPanel({ maps, permitTypes, canChoosePermit = fal
                     {arrow('right', '→', 0, 1, g.pos_col >= 12)}
                     {arrow('up', '↑', -1, 0, g.pos_row <= 1)}
                     {arrow('down', '↓', 1, 0, g.pos_row >= 50)}
-                    <BusyButton className="btn sm danger" busy={busy} aria-label={`Delete ${name}`} onClick={() => remove(`groups/${g.id}`, `Delete ${name} and its spots?`)}>Delete</BusyButton>
+                    <BusyButton className="btn sm danger" busy={busy} aria-label={`Delete ${name}`} onClick={() => remove(`groups/${g.id}`)}>Delete</BusyButton>
                   </div>
                 );
               }}

@@ -16,24 +16,28 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import Tag from '../../core/Tag.jsx';
 import { useFeature } from '../../core/features.js';
 import { api, formatDate, formatSize, formatDateOnly, formatTime } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
-import { useToast } from '../../core/toast.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import { pushAppUrl } from '../../core/useUrlTab.js';
 import LoadError from '../../core/LoadError.jsx';
 import { useDetailFromUrl } from '../../core/useDetailFromUrl.js';
 import { usePagedList } from '../../core/usePagedList.js';
-import { COMPLAINT_STATUSES, ComplaintStatusBadge, isClosedStatus } from './constants.jsx';
+import { isClosedStatus } from './constants.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { isPdf } from '../../core/isPdf.js';
 import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
 import type { Ref } from 'react';
 import type { Complaint, ComplaintDocument } from './types.js';
+import StatusBadge from '../../core/StatusBadge.jsx';
+import { inWords, wordChoices } from '../../core/words.js';
+import OpenProblem from '../../core/OpenProblem.jsx';
+import { SEARCH_LENGTH } from '../../core/searchWords.js';
 
 const LOG_PAGE_SIZE = 100;
 
@@ -47,7 +51,7 @@ interface FiltersProps {
 function LogFilters({ q, setQ, statusFilter, setStatusFilter }: FiltersProps) {
   return (
     <div className="card cluster-tight">
-      <input aria-label="Search complaint #, property, ordinance, conduct, resolution"
+      <input maxLength={SEARCH_LENGTH} aria-label="Search complaint #, property, ordinance, conduct, resolution"
         className="input field-lg"
         placeholder="Search complaint #, property, ordinance, conduct, resolution..."
         value={q}
@@ -59,9 +63,7 @@ function LogFilters({ q, setQ, statusFilter, setStatusFilter }: FiltersProps) {
         onChange={(e) => setStatusFilter(e.target.value)}
       >
         <option value="">All Statuses</option>
-        {COMPLAINT_STATUSES.filter((s) => s.value !== 'submitted').map((s) => (
-          <option key={s.value} value={s.value}>{s.label}</option>
-        ))}
+        {wordChoices('complaint_status').filter((s) => s.value !== 'submitted').map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
       </select>
     </div>
   );
@@ -108,14 +110,14 @@ function LogTable({ rows, selectedId, onSelect }: LogTableProps) {
               {formatDate(c.created_at)}
             </td>
             <td>
-              <span className="badge neutral">{c.intake_channel}</span>
+              <Tag>{c.intake_channel}</Tag>
             </td>
             <td>
               {c.subject_property_address || c.subject_person_name || '—'}
             </td>
             <td>{c.ordinance_section || '—'}</td>
             <td>
-              <ComplaintStatusBadge status={c.status} />
+              <StatusBadge kind="complaint_status" status={c.status} />
             </td>
             <td className="excerpt">
               {c.final_resolution ? (
@@ -165,7 +167,7 @@ function PublicDocuments({ selected, documents }: { selected: Complaint; documen
               {d.filename}
             <span className="sr-only"> (opens in new tab)</span></a>{' '}
             <span className="muted small-text">
-              ({d.doc_category}, {formatSize(d.size_bytes)})
+              ({inWords('complaint_document', d.doc_category)}, {formatSize(d.size_bytes)})
             </span>
             {isPdf(d) && (
               <>{' '}<RequestAccessibleVersionButton documentTitle={`${d.filename} (complaint ${selected.complaint_number})`} documentUrl={`/api/complaints/documents/${d.id}/download?complaint_number=${encodeURIComponent(selected.complaint_number)}`} /></>
@@ -193,11 +195,11 @@ function CaseDetail({ selected, headingRef, novOn, onClose }: CaseDetailProps) {
           Close
         </button>
       </div>
-      <div><ComplaintStatusBadge status={selected.status} /></div>
+      <div><StatusBadge kind="complaint_status" status={selected.status} /></div>
 
       <div className="list-grid small-text">
         <div><strong>Property / Location:</strong> {selected.subject_property_address || '—'}</div>
-        <div><strong>Person(s) Involved:</strong> {selected.subject_person_name || '—'}</div>
+        <div><strong>People Involved:</strong> {selected.subject_person_name || '—'}</div>
         <div><strong>Ordinance:</strong> {selected.ordinance_section || '—'}</div>
         <div><strong>Date Observed:</strong> {selected.date_observed || '—'}</div>
         <div><strong>Assisting Agency:</strong> {selected.assisting_agency || 'City Staff'}</div>
@@ -235,7 +237,6 @@ function CaseDetail({ selected, headingRef, novOn, onClose }: CaseDetailProps) {
 
 export default function ComplaintLogPage({ initialId = null }: { initialId?: number | string | null }) {
   const novOn = useFeature('complaints', 'nov_enforcement');
-  const showToast = useToast();
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [selected, setSelected] = useState<Complaint | null>(null);
@@ -266,15 +267,14 @@ export default function ComplaintLogPage({ initialId = null }: { initialId?: num
     setSelected((prev) => (prev ? items.find((r) => r.id === prev.id) || prev : null));
   }, [items]);
 
-  useDetailFromUrl({
+  const opened = useDetailFromUrl({
     initialId,
     selectedId: selected?.id,
     items,
     ready: log.loaded,
     onOpen: (c) => selectCase(c, false),
     onClose: () => setSelected(null),
-    fetchOne: () => Promise.reject(new Error('That complaint is not among the most recent entries. Search for its number.')),
-    onError: (err) => showToast(err.message, 'error'),
+    fetchOne: () => Promise.reject(Object.assign(new Error(), { status: 404 })), // the log has no request for one entry
   });
 
   return (
@@ -287,6 +287,7 @@ export default function ComplaintLogPage({ initialId = null }: { initialId?: num
         </p>
       </div>
 
+      <OpenProblem opened={opened} what="complaint" hint="It may be older than the entries listed here. Search for its number." />
       <LogFilters q={q} setQ={setQ} statusFilter={statusFilter} setStatusFilter={setStatusFilter} />
 
       <div className={`split-detail-layout${selected ? '' : ' single'}`}>

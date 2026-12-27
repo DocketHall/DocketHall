@@ -21,6 +21,7 @@ from fastapi import HTTPException
 
 from app.crypto import encrypt_secret
 from tests.support.payments import Endless, http_error, import_batch, ok, sql
+from tests.support.questions import agree
 
 GEMINI = "gemini-3.8-flash"
 MUSE = "muse-ember-1.1"
@@ -94,7 +95,7 @@ def test_the_print_service(admin_client, monkeypatch, answer):
     batch = import_batch(admin_client)
     sql("INSERT INTO core_integrations (provider, enabled, api_key, config) VALUES ('print_mail', TRUE, %s, '{}')", encrypt_secret("k"))
     monkeypatch.setattr("app.external_search.ssrf_safe_urlopen", answer.urlopen)
-    res = ok(admin_client.post(f"/api/utilities/batches/{batch['batch_id']}/mail"))
+    res = ok(agree(admin_client, "POST", f"/api/utilities/batches/{batch['batch_id']}/mail"))
     assert (res["sent_count"], res["failed_count"]) == (0, 1)
     assert res["errors"][0]["error"] == "Print & Mail dispatch failed; check server logs"
     assert answer.limited

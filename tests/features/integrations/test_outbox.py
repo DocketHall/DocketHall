@@ -23,9 +23,11 @@ import pytest
 from tests.support.integrations import audits, staff
 from tests.support.outbox import deliver, mail_settings, make_due
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 from tests.support.waiting import wait_until
 
 URL = "/api/integrations/outbox"
+TAG = "[DocketHall] "  # who a message is from, in front of its subject
 
 
 @pytest.fixture()
@@ -41,7 +43,7 @@ def mail(api_client, monkeypatch):
     def receive(host, port, sender, password, to, subject, body, **kwargs):
         if server.down:
             raise OSError("cannot connect to app-password")
-        server.append((to, subject, body))
+        server.append((to, subject.removeprefix(TAG), body))
 
     mail_settings()
     monkeypatch.setattr(mail_server, "send_smtp_mail", receive)
@@ -192,7 +194,7 @@ def test_two_dispatchers_send_each_message_once(mail, monkeypatch):
     sent = []
 
     def slow(*args, **_):
-        sent.append(args[5])
+        sent.append(args[5].removeprefix(TAG))
         if len(sent) == 1:
             first_is_sending.set()
             assert release.wait(10)
@@ -228,7 +230,7 @@ def test_a_change_is_not_kept_when_its_message_cannot_be_saved(admin_client, mai
                         json={"rules": {"notices_published": {"extra_emails": "clerk@example.com"}}}))
     monkeypatch.setattr(outbox, "enqueue", broken)
     with pytest.raises(RuntimeError):
-        admin_client.post("/api/notices", json={"title": "Road closed", "category": "news", "is_published": True})
+        agree(admin_client, "POST", "/api/notices", json={"title": "Road closed", "category": "news", "is_published": True})
     assert sql("SELECT count(*) FROM city_notices WHERE title = 'Road closed'")[0] == 0
 
 
@@ -293,8 +295,8 @@ def test_a_message_that_expires_while_another_is_sent_is_not_sent(mail, monkeypa
     sent = []
 
     def send(*args, **_):
-        sent.append(args[5])
-        sql("UPDATE core_outbox SET expires_at = now() WHERE subject = 'two'")
+        sent.append(args[5].removeprefix(TAG))
+        sql("UPDATE core_outbox SET expires_at = now() WHERE subject = %s", TAG + "two")
 
     monkeypatch.setattr(mail_server, "send_smtp_mail", send)
     queue("one")
@@ -316,7 +318,7 @@ def test_sending_one_message_leaves_the_others_alone(mail, monkeypatch):
     failures = {"one": OSError, "two": TimeoutError}
 
     def send(*args, **_):
-        if error := failures.get(args[5]):
+        if error := failures.get(args[5].removeprefix(TAG)):
             raise error("no")
 
     monkeypatch.setattr(mail_server, "send_smtp_mail", send)
@@ -324,7 +326,7 @@ def test_sending_one_message_leaves_the_others_alone(mail, monkeypatch):
         queue(subject)
     assert deliver() == 3
     assert sql("SELECT array_agg(subject || ': ' || last_error ORDER BY id) FROM core_outbox")[0] == [
-        "one: Could not send the email (OSError)", "two: Could not send the email (TimeoutError)"]
+        f"{TAG}one: Could not send the email (OSError)", f"{TAG}two: Could not send the email (TimeoutError)"]
 
 
 @pytest.mark.parametrize("fails", [False, True])
@@ -357,15 +359,15 @@ def test_a_webhook_that_was_switched_off_while_a_message_waited_gets_nothing(api
 def test_staff_see_and_retry_one_problem_at_a_time(admin_client, mail):
     for subject in ("gave up", "gave up too", "will retry", "not tried yet"):
         queue(subject)
-    sql("UPDATE core_outbox SET status = 'failed', last_error = 'no' WHERE subject LIKE 'gave up%%'")
-    sql("UPDATE core_outbox SET last_error = 'no' WHERE subject = 'will retry'")
+    sql("UPDATE core_outbox SET status = 'failed', last_error = 'no' WHERE subject LIKE %s", TAG + "gave up%")
+    sql("UPDATE core_outbox SET last_error = 'no' WHERE subject = %s", TAG + "will retry")
     listed = ok(admin_client.get(URL))
     assert (listed["waiting"], listed["failed"]) == (2, 2)
-    assert [(m["subject"], m["next_attempt_at"] is not None) for m in listed["messages"]] == [
+    assert [(m["subject"].removeprefix(TAG), m["next_attempt_at"] is not None) for m in listed["messages"]] == [
         ("will retry", True), ("gave up too", False), ("gave up", False)]
 
     page = admin_client.get(URL, params={"limit": 2})
     assert (len(ok(page)["messages"]), page.headers["X-Has-More"]) == (2, "true")
 
     ok(admin_client.post(f"{URL}/{listed['messages'][2]['id']}/retry"))
-    assert sql("SELECT status FROM core_outbox WHERE subject = 'gave up too'")[0] == "failed"
+    assert sql("SELECT status FROM core_outbox WHERE subject = %s", TAG + "gave up too")[0] == "failed"

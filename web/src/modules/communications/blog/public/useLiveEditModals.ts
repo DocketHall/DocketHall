@@ -19,8 +19,7 @@ import { useState, type FormEvent } from 'react';
 import type { UserPayload } from '../../../../core/types.js';
 import type { BlogCategory, BlogPost, CategoryModalForm, PostModalFields, PostModalForm } from '../types.js';
 import { changedFields } from '../../../../core/formFields.js';
-import { confirmEmailing } from '../../confirmEmailing.js';
-import { jsonReq } from './jsonReq.js';
+import { api } from '../../../../core/api.js';
 
 const postModalPayload = (form: PostModalFields) => ({
   category_id: Number(form.category_id),
@@ -33,6 +32,14 @@ const postModalPayload = (form: PostModalFields) => ({
   is_published: Boolean(form.is_published),
   include_in_rss: Boolean(form.include_in_rss),
   notify_subscribers: Boolean(form.notify_subscribers),
+});
+
+const categoryModalPayload = (form: CategoryModalForm) => ({
+  name: form.name.trim(),
+  description: form.description.trim(),
+  header_text: form.header_text.trim(),
+  comment_policy: form.comment_policy,
+  rss_policy: form.rss_policy,
 });
 
 interface LiveEditOptions {
@@ -91,12 +98,12 @@ export function useLiveEditModals({
       notify_subscribers: live || scheduled ? Boolean(post.notify_on_publish) : true,
       goLiveLabel,
     };
-    setPostModal({ ...form, original: postModalPayload(form) });
+    setPostModal({ ...form, original: postModalPayload(form), loaded: post });
   };
 
   const savePostModal = async (e: FormEvent) => {
     e.preventDefault();
-    if (!postModal || !postModal.title.trim()) return;
+    if (!postModal) return;
     setModalBusy(true);
     setModalErr('');
     try {
@@ -109,13 +116,9 @@ export function useLiveEditModals({
       } else if (!payload.is_published) {
         payload.notify_subscribers = false;
       }
-      const category = categories.find((c) => c.id === Number(postModal.category_id));
-      const emails = postModal.is_published && postModal.notify_subscribers && category?.allow_subscriptions !== false
-        && !(postModal.original?.is_published && postModal.original.notify_subscribers);
-      if (emails && (await confirmEmailing('blog')) === null) return;
       const saved = postModal.id
-        ? await jsonReq(`/api/blog/posts/${postModal.id}`, { method: 'PATCH', body: JSON.stringify(payload) })
-        : await jsonReq('/api/blog/posts', { method: 'POST', body: JSON.stringify(payload) });
+        ? await api(`/api/blog/posts/${postModal.id}`, { method: 'PATCH', body: JSON.stringify(payload), opened: postModal.loaded })
+        : await api('/api/blog/posts', { method: 'POST', body: JSON.stringify(payload) });
       setPostModal(null);
       await loadFeed();
       if (activePostSlug && saved?.slug) {
@@ -123,7 +126,7 @@ export function useLiveEditModals({
         await loadPostDetail();
       }
     } catch (err) {
-      setModalErr((err as Error /* jsonReq throws nothing else */).message);
+      setModalErr((err as Error /* api() throws nothing else */).message);
     } finally {
       setModalBusy(false);
     }
@@ -131,24 +134,20 @@ export function useLiveEditModals({
 
   const saveCatModal = async (e: FormEvent) => {
     e.preventDefault();
-    if (!catModal || !catModal.name.trim()) return;
+    if (!catModal) return;
     setModalBusy(true);
     setModalErr('');
     try {
-      await jsonReq(`/api/blog/categories/${catModal.id}`, {
+      const opened = catModal.original!;
+      await api(`/api/blog/categories/${catModal.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({
-          name: catModal.name.trim(),
-          description: catModal.description.trim(),
-          header_text: catModal.header_text.trim(),
-          comment_policy: catModal.comment_policy,
-          rss_policy: catModal.rss_policy,
-        }),
+        body: JSON.stringify(changedFields(categoryModalPayload(catModal), categoryModalPayload(opened))),
+        opened,
       });
       setCatModal(null);
       await Promise.all([loadFeed(), loadPostDetail()]);
     } catch (err) {
-      setModalErr((err as Error /* jsonReq throws nothing else */).message);
+      setModalErr((err as Error /* api() throws nothing else */).message);
     } finally {
       setModalBusy(false);
     }
@@ -158,14 +157,15 @@ export function useLiveEditModals({
     setModalErr('');
     // The button that opens this is shown with a category.
     const activeCategory = activeCategoryObj!;
-    setCatModal({
+    const form = {
       id: activeCategory.id,
       name: activeCategory.name || '',
       description: activeCategory.description || '',
       header_text: activeCategory.header_text || '',
       comment_policy: activeCategory.comment_policy || 'moderated',
       rss_policy: activeCategory.rss_policy || 'always_ask',
-    });
+    };
+    setCatModal({ ...form, original: form });
   };
 
   return {

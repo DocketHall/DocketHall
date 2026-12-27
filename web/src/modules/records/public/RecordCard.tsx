@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import { formatSize, formatDateOnly } from '../../../core/api.js';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 import type { UserPayload } from '../../../core/types.js';
@@ -28,7 +29,7 @@ export default function RecordCard({ me = null, r, updatingIds }: { me?: UserPay
     >
       <div>
         <div className="cluster-center gap-below-sm">
-          <span className="badge info">{r.category}</span>
+          <Tag tone="info">{r.category}</Tag>
           {r.doc_number && <span className="muted small-text strong">{r.doc_number}</span>}
           {r.effective_date && <span className="muted small-text">· {formatDateOnly(r.effective_date)}</span>}
         </div>

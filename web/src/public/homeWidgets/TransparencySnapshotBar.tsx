@@ -15,9 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useState } from 'react';
-import { publicOptionalData } from '../../core/publicRequest.js';
-import MissingPart from './MissingPart.jsx';
+import React, { useCallback, useState } from 'react';
+import { publicFetch } from '../../core/publicFetch.js';
+import LoadError from '../../core/LoadError.jsx';
+import { useLoad } from '../../core/useLoad.js';
 import type { SelectTab } from '../types.js';
 
 /** One count from `/api/public/transparency`. */
@@ -29,13 +30,12 @@ interface Metric {
 
 export default function TransparencySnapshotBar({ onSelectTab }: { onSelectTab: SelectTab }) {
   const [metrics, setMetrics] = useState<Metric[]>([]);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    publicOptionalData('/api/public/transparency', { metrics: [] })
-      .then((d) => setMetrics(Array.isArray(d.metrics) ? d.metrics : []))
-      .catch(() => setFailed(true));
+  const load = useCallback(async () => {
+    const d = await publicFetch('/api/public/transparency', { ifRefused: { metrics: [] } });
+    setMetrics(Array.isArray(d.metrics) ? d.metrics : []);
   }, []);
-  if (failed) return <MissingPart>City statistics could not be loaded.</MissingPart>;
+  const { loadError, reload } = useLoad(load);
+  if (loadError) return <LoadError what="City statistics" onRetry={reload} />;
   if (!metrics.length) return null;
   return (
     <div className="card flush-bottom">

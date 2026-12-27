@@ -22,9 +22,8 @@
 
 import type { Dispatch, SetStateAction } from 'react';
 import type { UserPayload } from '../../core/types.js';
-import type { useToast } from '../../core/toast.jsx';
 
-export type ShowToast = ReturnType<typeof useToast>;
+export type { ShowToast } from '../../core/toast.jsx';
 
 /** The signed-in user, with what My Account adds. */
 export type Me = UserPayload & {
@@ -113,6 +112,10 @@ export interface PermitUse {
   name: string;
   description: string;
   fee_amount: string;
+  /** What cannot be one amount, such as "Varies by size". */
+  fee_note: string;
+  /** The two together, as the server words them. */
+  fee_text: string;
   requires_plans: boolean;
   requires_coi: boolean;
   requires_survey: boolean;
@@ -181,8 +184,9 @@ export interface Inspection {
   requested_window: string;
   inspector: string;
   result: InspectionResult;
-  /** An applicant asked for the visit and staff have not confirmed it. */
-  awaiting_confirmation?: boolean;
+  /** What the visit is now: the result, or how far a visit still to come has got. */
+  state: 'requested' | 'planned' | InspectionResult;
+  state_words: string;
   notes: string;
   checklist: ChecklistEntry[];
   signature_data: string;
@@ -194,7 +198,7 @@ export interface Inspection {
 /** What PATCH /inspections/{id} accepts from these screens. The server turns an unknown status into pending. */
 export interface InspectionChanges {
   result?: string;
-  confirm?: boolean;
+  accept_request?: boolean;
   scheduled_date?: string;
   requested_window?: string;
   inspector?: string;
@@ -349,10 +353,13 @@ export interface PermitDetail {
   status: PermitStatus;
   fee_amount: string;
   payment_status: 'unpaid' | 'paid' | 'waived' | 'refunded';
+  payment_text: string; // the server's words, such as "Partly paid"
   review_notes: string;
   /** Blank for someone who does not manage permits, as is who it is assigned to. */
   reviewed_by: string;
   assigned_to: string;
+  /** Null while it is a draft. */
+  submitted_at: string | null;
   created_at: string;
   updated_at: string;
   issued_at: string | null;
@@ -364,6 +371,7 @@ export interface PermitDetail {
   renewed_from_id: number | null;
   /** A renewal of this permit was revoked, so only staff can renew it. */
   renewal_revoked: boolean;
+  renewable: boolean;
   /** Why the permit was revoked, or blank. */
   revocation_reason: string;
   /** The status reinstating gives back. Blank when staff cannot reinstate it, and for applicants. */
@@ -377,6 +385,9 @@ export interface PermitDetail {
   as_built_approved_at: string | null;
   as_built_requirements_text: string;
   as_built_approver_role: AsBuiltRole;
+  as_built_approver_job: string;
+  /** The usernames of those who may decide on the drawing. Empty for the applicant. */
+  as_built_deciders: string[];
   requires_as_built: boolean;
   parcel_verified: boolean;
   certificate_override_at: string | null;
@@ -386,8 +397,8 @@ export interface PermitDetail {
   certificate_name?: string;
   /** What is unfinished about its inspections, in sentences. Closing it then needs the override. Empty for applicants. */
   closing_inspection_issues?: string[];
-  /** Only in the answer to a message staff sent the applicant. */
-  message_emailed?: boolean;
+  /** Only in the answer to a change that is news to the applicant. Whether they were emailed, in words. */
+  told?: string;
   statutory_clock: StatutoryClockData;
   linked_permits: LinkedPermit[];
   unmet_prerequisites: LinkedPermit[];
@@ -400,6 +411,8 @@ export interface PermitDetail {
   activity_log: ActivityEntry[];
   as_built_note?: string;
   unassessed_listed_fee?: string;
+  /** The bill that asks for the fee of a renewal, in the server's words. */
+  fee_on_bill?: { reference_number: string; payment_status: string; owed_cents: number; text: string } | null;
   fee_entries: FeeEntry[];
   fee_summary: FeeSummary;
   watchers: { user_id: number; username: string; role: string; email: string }[];
@@ -411,7 +424,6 @@ export interface StaffUser {
   role: string;
   title: string;
   email: string;
-  can_manage_permits: boolean;
 }
 
 export interface ContractorDocument {
@@ -430,6 +442,8 @@ export interface ContractorDocument {
 
 /** A whole registration, as staff and its own holder get it. */
 export interface Contractor {
+  /** Only in the answer to an approval. */
+  told?: string;
   id: number;
   license_number: string;
   business_name: string;
@@ -529,35 +543,6 @@ export interface Survey extends Omit<SurveyLookup, 'year'> {
   created_at: string;
 }
 
-export interface ComplianceProgram {
-  id: number;
-  program_type: string;
-  property_address: string;
-  parcel_id: string;
-  unit_count: number;
-  owner_name: string;
-  local_agent_name: string;
-  local_agent_phone: string;
-  local_agent_email: string;
-  cycle_months: number;
-  /** Dates are YYYY-MM-DD, or blank. */
-  last_inspected_date: string;
-  next_inspection_date: string;
-  last_result: 'pending' | 'passed' | 'failed' | 'conditional';
-  inspector: string;
-  certificate_number: string;
-  status: ComplianceStatus;
-  notes: string;
-  /** The status itself when the program is not active. */
-  due_status: Exclude<ComplianceStatus, 'active'> | 'unscheduled' | 'overdue' | 'due_soon' | 'ok';
-  days_until_due: number | null;
-  certificate_override_at: string | null;
-  created_at: string;
-  updated_at: string;
-}
-
-export type ComplianceStatus = 'active' | 'non_compliant' | 'suspended' | 'inactive';
-
 export interface CodeCase {
   id: number;
   complaint_number: string;
@@ -574,18 +559,20 @@ export interface CodeCase {
 
 /** Everything recorded at one property. `parcel.id` is null when the property is not registered. */
 export interface PropertyProfile {
+  /** Whether the city has anything at all about it. */
+  found: boolean;
   parcel: Omit<Parcel, 'id'> & { id: number | null };
   permits: Pick<
     PermitDetail,
     'id' | 'permit_number' | 'permit_type_name' | 'permit_use_name' | 'status' | 'applicant_name' | 'contractor_name'
     | 'contractor_license' | 'property_address' | 'parcel_id' | 'estimated_value' | 'fee_amount' | 'payment_status'
-    | 'created_at' | 'issued_at'
+    | 'submitted_at' | 'issued_at'
   >[];
   inspections: (Pick<
     Inspection,
     'id' | 'permit_id' | 'inspection_type' | 'scheduled_date' | 'inspector' | 'result' | 'notes' | 'completed_at'
   > & { permit_number: string })[];
-  compliance_programs: ComplianceProgram[];
+  compliance_programs: import('./complianceTypes.js').ComplianceProgram[];
   code_enforcement: CodeCase[];
   surveys: Survey[];
 }
@@ -595,6 +582,7 @@ export interface RecordForm<T> {
   form: T;
   setForm: Dispatch<SetStateAction<T>>;
   changes: () => Partial<T>;
+  opened: () => object;
   markSaved: () => void;
   reset: () => void;
 }

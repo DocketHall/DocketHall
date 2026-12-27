@@ -15,21 +15,21 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useRef, useState } from 'react';
-import { announce } from '../../../core/announce.js';
-import { loadKnownContact, saveKnownContact } from '../../../core/contactPrefill.js';
+import { useRef, useState } from 'react';
+import { publicFetch } from '../../../core/publicFetch.js';
+import { accountContact, useLateContact, fillBlanks } from '../../../core/contactPrefill.js';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { validationError } from '../../../core/http.js';
-import { publicFetch } from '../../../core/publicFetch.js';
+import { useStatusLookup } from '../../../core/useStatusLookup.js';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../../core/types.js';
-import type { RecordsRequestReceipt, RecordsRequestStatus, Thrown } from '../types.js';
+import type { RecordsRequestReceipt, RecordsRequestStatus } from '../types.js';
 
 export const NO_REPLY = 'With no email or phone number, we cannot reply to you. You will get a request number, which is all you need to check on this request and download the records.';
 
 /** A public records request: the form, what came back, and the status lookup. Kept while the panel is closed. */
 export function useFoiaRequest(me?: UserPayload | null) {
-  const initialContact = loadKnownContact(me);
+  const initialContact = accountContact(me);
   const [foiaForm, setFoiaForm] = useState({
     requester_name: initialContact.name,
     requester_email: initialContact.email,
@@ -37,27 +37,23 @@ export function useFoiaRequest(me?: UserPayload | null) {
     subject: '',
     description: '',
   });
-  useEffect(() => {
-    if (me?.email) {
-      setFoiaForm((f) => (f.requester_email ? f : { ...f, requester_email: me.email!.trim() }));
-    }
-  }, [me?.email]);
+  useLateContact(me, ({ name, email, phone }) => (
+    setFoiaForm((typed) => fillBlanks(typed, { requester_name: name, requester_email: email, requester_phone: phone }))
+  ), accountContact);
   const [foiaResult, setFoiaResult] = useState<(RecordsRequestReceipt & { noReply: boolean }) | null>(null);
   const [foiaErr, setFoiaErr] = useState<unknown>(null);
   const [foiaSubmitting, setFoiaSubmitting] = useState(false);
   // Set before the confirmation opens, when a second press must do nothing yet.
   const sendingRef = useRef(false);
-  const [foiaLookupNum, setFoiaLookupNum] = useState('');
+  const lookup = useStatusLookup<RecordsRequestStatus>('/api/records/requests/public-lookup', 'request_number');
   // The request that an emailed link names.
   const [linkedNumber, setLinkedNumber] = useState('');
-  const [foiaLookupRes, setFoiaLookupRes] = useState<RecordsRequestStatus | null>(null);
-  const [foiaLookupErr, setFoiaLookupErr] = useState<unknown>(null);
-  const [foiaLookupBusy, setFoiaLookupBusy] = useState(false);
 
   async function submitFoia(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (sendingRef.current) return;
     setFoiaErr(null);
+    setFoiaResult(null);
     const subject = foiaForm.subject.trim();
     if (!subject) {
       setFoiaErr(validationError([{ loc: ['body', 'subject'], msg: 'Say which records you are asking for.' }]));
@@ -80,13 +76,8 @@ export function useFoiaRequest(me?: UserPayload | null) {
         fallback: 'Unable to submit public records request.',
       });
       setFoiaResult({ ...result, noReply: !replyTo });
-      setFoiaLookupNum(result.request_number || '');
-      setFoiaLookupRes(null);
-      saveKnownContact({
-        name: foiaForm.requester_name,
-        email: foiaForm.requester_email,
-        phone: foiaForm.requester_phone,
-      });
+      lookup.setNumber(result.request_number || '');
+      lookup.setFound(null);
       setFoiaForm((f) => ({ ...f, subject: '', description: '' }));
     } catch (err) {
       setFoiaErr(err);
@@ -98,39 +89,11 @@ export function useFoiaRequest(me?: UserPayload | null) {
 
   function openRequest(number: string) {
     setLinkedNumber(number);
-    setFoiaLookupNum(number);
-    lookUpFoia(undefined, number);
-  }
-
-  async function lookUpFoia(e?: FormEvent<HTMLFormElement>, named?: string) {
-    e?.preventDefault?.();
-    if (foiaLookupBusy) return;
-    setFoiaLookupErr(null);
-    setFoiaLookupRes(null);
-    const number = (named ?? foiaLookupNum).trim();
-    if (!number) {
-      const msg = 'Enter the request number you were given.';
-      setFoiaLookupErr({ message: msg, detail: [{ loc: ['query', 'request_number'], msg }] });
-      return;
-    }
-    setFoiaLookupBusy(true);
-    try {
-      const found = await publicFetch(
-        `/api/records/requests/public-lookup?request_number=${encodeURIComponent(number)}`,
-        { fallback: 'The status could not be checked. Please try again.' },
-      );
-      setFoiaLookupRes(found);
-      announce(`${found.request_number}: ${found.status}`);
-    } catch (err) {
-      const msg = (err as Thrown).message || 'The status could not be checked. Please try again.';
-      setFoiaLookupErr({ message: msg, detail: [{ loc: ['query', 'request_number'], msg }] });
-    } finally {
-      setFoiaLookupBusy(false);
-    }
+    lookup.lookUp(number);
   }
 
   return {
     foiaForm, setFoiaForm, foiaResult, foiaErr, foiaSubmitting, submitFoia,
-    foiaLookupNum, setFoiaLookupNum, foiaLookupRes, foiaLookupErr, foiaLookupBusy, lookUpFoia, openRequest, linkedNumber,
+    lookup, openRequest, linkedNumber,
   };
 }

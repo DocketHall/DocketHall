@@ -24,7 +24,12 @@ import secrets
 from fastapi import HTTPException, Request
 from psycopg.errors import ForeignKeyViolation
 
+from ...stand_ins import ANONYMOUS
 from ... import mail, webhooks
+from ...file_use import remove_unused_files
+from ...ask_first import ask_first, ask_to_delete
+from ...told import was_told, who_is_told
+from ...auth.sessions import current_user
 from ...audit import record_audit
 from ...civic_time import city_today
 from ...db import pool
@@ -32,26 +37,26 @@ from ...document_privacy import without_private_details
 from ...field_errors import field_error
 from ...mail import send_notification_email
 from ...public_limits import may_email_staff
-from ...rows import Conn, Row
+from ...rows import Conn, Row, require_row
 from ...storage import (
-    StoredFile, document_bucket, document_storage, open_stored_file, remove_storage_objects, staged_object,
+    WORK_ORDER_PHOTO, StoredFile, document_bucket, document_storage, open_stored_file, staged_object,
     validate_document_upload,
 )
 from ...tenancy import tenant_object_key
 from ...writes import NOW
 from . import work_order_queries as queries
-from .messages import confirm_receipt
+from ...receipts import send_receipt
 from .case_view import iso_or_empty
 from .documents import safe_filename
 from .models import PublicWorkOrderIn, WorkOrderIn, WorkOrderPatch
 from .numbers import ORDER_NUMBERS
-from .queries import now_unless_set
+from .queries import lock_case_number, now_unless_set
 from .status_emails import work_order_news
+from .links import work_order_link
+from ...words import in_sentence
 
 WO_PRIORITIES = ("low", "normal", "high", "emergency")
 WO_STATUSES = ("open", "assigned", "in_progress", "completed", "cancelled")
-PHOTO_TYPES = frozenset({".jpg", ".jpeg", ".png", ".webp", ".heic"})
-MAX_PHOTO_BYTES = 8 * 1024 * 1024
 
 
 def _row_to_wo(r: Row) -> dict:
@@ -103,9 +108,7 @@ def _linked_asset(conn: Conn, record_id: int | None, typed_tag: str) -> dict:
 
 
 def create_work_order_row(conn: Conn, body: WorkOrderIn) -> dict:
-    desc = body.description.strip()
-    if not desc:
-        raise field_error("Description is required", "description")
+    desc = body.description
     prio = body.priority.strip().lower()
     year = city_today(conn).year
     if body.source_complaint_id is not None and not queries.complaint_exists(conn, body.source_complaint_id):
@@ -121,7 +124,7 @@ def create_work_order_row(conn: Conn, body: WorkOrderIn) -> dict:
         "assigned_crew": body.assigned_crew.strip(),
         "estimated_cost": body.estimated_cost.strip(),
         "reporter_name": body.reporter_name.strip(),
-        "reporter_email": body.reporter_email.strip(),
+        "reporter_email": body.reporter_email,
         "latitude": body.latitude,
         "longitude": body.longitude,
     }
@@ -145,16 +148,17 @@ def add_public_request(body: PublicWorkOrderIn, request: Request) -> dict:
                 pin = f"\nMap pin: https://www.openstreetmap.org/?mlat={wo['latitude']}&mlon={wo['longitude']}&zoom=18"
             send_notification_email(
                 "complaints_work_order",
-                f"[DocketHall] New 311 Request: {wo['work_order_number']}",
+                f"New 311 Request: {wo['work_order_number']}",
                 f"Category: {wo['category']}\nLocation: {wo['location']}{pin}\nDescription: {wo['description']}",
-                link_path=f"/app#complaints-manage/work_orders?edit=order-{wo['id']}",
+                link_path=f"/app{work_order_link(wo['id'])}",
                 conn=conn,
+                actor=(current_user(request) or {}).get("username", ""),
             )
         number = wo["work_order_number"]
-        held = confirm_receipt(
+        held = send_receipt(
             conn,
-            body.reporter_email.strip(),
-            f"[DocketHall] We received your 311 request {number}",
+            body.reporter_email,
+            f"We received your 311 request {number}",
             f"Hello,\n\nThe city received your service request. Its number is {number}.\n\n"
             "To check on it, enter that number under Track 311 Work Order # on the city's website. "
             "We email you when work starts, when it is done, or if it is cancelled.",
@@ -195,9 +199,22 @@ def find_orders(conn: Conn, status: str, limit: int, offset: int = 0, text: str 
     return [_row_to_wo(r) for r in queries.find_orders(conn, status.strip().lower(), text.strip(), limit, offset)]
 
 
+def _ask_for_another(conn: Conn, complaint_id: int) -> None:
+    """Ask before a complaint gets another work order: two crews would be sent for one problem."""
+    number = lock_case_number(conn, complaint_id)  # Locked, so that pressing the button twice makes one.
+    made = [o for o in queries.orders_from_cases(conn, [complaint_id]).get(complaint_id, []) if o["status"] != "cancelled"]
+    if made:
+        ask_first(
+            "another_order", f"Create another work order for complaint {number}?", button="Create Another",
+            because=[f"{o['work_order_number']} was made from it already, and is {in_sentence('work_order_status', o['status'])}." for o in made],
+        )
+
+
 def add_work_order(body: WorkOrderIn, user: dict) -> dict:
     """Add a work order for staff."""
     with pool.connection() as conn:
+        if body.source_complaint_id is not None:
+            _ask_for_another(conn, body.source_complaint_id)
         wo = create_work_order_row(conn, body)
         record_audit(
             user["username"],
@@ -223,46 +240,62 @@ def _order_changes(body: WorkOrderPatch) -> dict:
     return {**changes, "updated_at": NOW}
 
 
-def _tell_reporter(conn: Conn, row: Row) -> None:
+def _ask_to_cancel(conn: Conn, row: Row) -> None:
+    ask_first(
+        "cancel_order", f"Cancel work order {row['work_order_number']}?", button="Cancel Work Order", danger=True,
+        because=[
+            who_is_told(conn, [row["reporter_email"]], "that the work was cancelled") if row["reporter_email"] else "",
+            "" if row["completion_notes"].strip() else
+            "There are no Completion / Staff Notes, so whoever reported it is not told why. To give a reason, write it there first.",
+        ],
+    )
+
+
+def _tell_reporter(conn: Conn, row: Row) -> bool:
     """Say how the request stands. Anyone can type someone else's address, so this repeats nothing the reporter typed."""
     headline, text = work_order_news(row["status"], row["work_order_number"], row["completion_notes"] or "")
-    mail.send_direct_email(
+    return bool(mail.send_direct_email(
         [row["reporter_email"]],
-        f"[DocketHall] 311 Request {row['work_order_number']} — {headline}",
+        f"311 Request {row['work_order_number']} — {headline}",
         f"Hello,\n\n{text}\n\nTo see its details, enter that number under Track 311 Work Order # on the city's website.",
         link_path=f"/#complaints/{row['work_order_number']}",
         conn=conn,
-    )
+    ))
 
 
 def edit_work_order(wo_id: int, body: WorkOrderPatch, user: dict) -> dict:
     """Change a work order, and tell the person who reported it when work starts or ends."""
     changes = _order_changes(body)
-    next_status = changes.get("status")
     with pool.connection() as conn, conn.transaction():
+        before = queries.lock_order(conn, wo_id)
+        if not before:
+            raise HTTPException(status_code=404, detail="Work order not found")
+        # Saved again with the same status, nothing new has happened.
+        new_status = changes.get("status") if changes.get("status") != before["status"] else None
         if body.asset_record_id is not None or body.asset_id is not None:
             changes |= _linked_asset(conn, body.asset_record_id, body.asset_id or "")
         try:
-            row = queries.update_order(conn, wo_id, changes)
+            row = require_row(queries.update_order(conn, wo_id, changes))
         except ForeignKeyViolation as exc:
             raise HTTPException(status_code=400, detail="Referenced municipal asset not found") from exc
-        if not row:
-            raise HTTPException(status_code=404, detail="Work order not found")
-        if next_status == "completed" and row["asset_record_id"]:
+        if new_status == "cancelled":
+            _ask_to_cancel(conn, row)
+        if new_status == "completed" and row["asset_record_id"]:
             queries.mark_maintained(conn, row["asset_record_id"])
         record_audit(
             user["username"],
             "complaints.wo_update",
             "public_works_orders",
             str(wo_id),
-            f"Updated {row['work_order_number']} -> {row['status']}",
+            f"Updated {row['work_order_number']} -> {in_sentence('work_order_status', row['status'])}",
             conn=conn,
         )
-        if next_status == "completed":
+        if new_status == "completed":
             webhooks.dispatch_webhook_event("work_order.completed", {"id": row["id"], "work_order_number": row["work_order_number"], "category": row["category"], "location": row["location"]}, conn=conn)
-        if row["reporter_email"] and "@" in row["reporter_email"] and next_status in ("in_progress", "completed", "cancelled"):
-            _tell_reporter(conn, row)
-    return _row_to_wo(row)
+        told = ""
+        if row["reporter_email"] and new_status in ("in_progress", "completed", "cancelled"):
+            told = was_told(row["reporter_email"], _tell_reporter(conn, row))
+    return {**_row_to_wo(row), "told": told}
 
 
 def add_photo(work_order_number: str, filename: str | None, raw: bytes, request: Request) -> None:
@@ -271,7 +304,7 @@ def add_photo(work_order_number: str, filename: str | None, raw: bytes, request:
     if not order:
         raise HTTPException(status_code=404, detail="Work order not found")
     name = safe_filename(os.path.basename(filename or "photo"))
-    validate_document_upload(name, raw, allowed_exts=PHOTO_TYPES)
+    validate_document_upload(name, raw, kind=WORK_ORDER_PHOTO)
     # Where and with what it was taken is removed: it can say where the reporter lives.
     raw = without_private_details(name, raw)
     key = tenant_object_key(f"complaints/work-orders/{order['id']}/{secrets.token_hex(8)}_{name}")
@@ -283,7 +316,7 @@ def add_photo(work_order_number: str, filename: str | None, raw: bytes, request:
         if not queries.add_photo(conn, order["id"], key, name):
             raise HTTPException(status_code=409, detail="A photo can no longer be added to this request.")
         record_audit(
-            "anonymous", "complaints.wo_photo", "public_works_orders", str(order["id"]),
+            ANONYMOUS, "complaints.wo_photo", "public_works_orders", str(order["id"]),
             f"Photo added to {order['work_order_number']}", conn=conn,
         )
 
@@ -304,6 +337,7 @@ def delete_order(wo_id: int, user: dict) -> None:
         deleted = queries.delete_order(conn, wo_id)
         if deleted is None:
             raise HTTPException(status_code=404, detail="Work order not found")
+        ask_to_delete(f"work order {deleted['work_order_number']}", because=["Its photo is deleted too."] if deleted["photo_object_key"] else [])
         record_audit(
             user["username"],
             "complaints.wo_delete",
@@ -312,4 +346,4 @@ def delete_order(wo_id: int, user: dict) -> None:
             f"Deleted {deleted['work_order_number']}",
             conn=conn,
         )
-    remove_storage_objects([deleted["photo_object_key"]])
+    remove_unused_files([deleted["photo_object_key"]])

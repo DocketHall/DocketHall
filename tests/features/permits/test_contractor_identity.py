@@ -4,6 +4,7 @@ import uuid
 import pytest
 
 from tests.support.payments import ok
+from tests.support.questions import agree
 
 
 def _add(admin) -> dict:
@@ -28,15 +29,15 @@ def test_a_contractor_cannot_take_a_license_number_in_other_letter_case(admin_cl
     if not mine:
         body = {"license_number": f"OWN-{tag}", "business_name": f"Own {tag}"}
         ok(applicant_client.post("/api/permits/contractors/mine", json=body), 201)
-    res = applicant_client.patch("/api/permits/contractors/mine", json={"license_number": other["license_number"].lower()})
+    res = agree(applicant_client, "PATCH", "/api/permits/contractors/mine", json={"license_number": other["license_number"].lower()})
     assert res.status_code == 409, res.text
     for field in ("license_number", "business_name"):
         res = applicant_client.patch("/api/permits/contractors/mine", json={field: "  "})
-        assert res.status_code == 400, (field, res.text)
+        assert res.status_code == 422, (field, res.text)
 
 
 @pytest.mark.parametrize("field", ["license_number", "business_name"])
 def test_staff_cannot_blank_what_names_a_contractor(admin_client, field):
     contractor = _add(admin_client)
     res = admin_client.patch(f"/api/permits/contractors/{contractor['id']}", json={field: "  "})
-    assert res.status_code == 400, res.text
+    assert res.status_code == 422, res.text

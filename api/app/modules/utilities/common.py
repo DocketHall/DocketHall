@@ -21,7 +21,6 @@ from fastapi import Depends
 
 from ...auth.sessions import require_permission
 
-_BAD_EMAIL = "Please enter a valid email address"
 
 _SETTINGS_COLS = (
     "utility_name, utility_address_line1, utility_address_line2, "

@@ -17,10 +17,12 @@
 
 
 import React, { useState } from 'react';
+import Field from '../../../core/Field.jsx';
+import { useSubmit } from '../../../core/useSubmit.js';
+import BusyButton from '../../../core/BusyButton.jsx';
 import { api } from '../../../core/api.js';
 import FormError from '../../../core/FormError.jsx';
 import { useUnsavedChanges } from '../../../core/unsavedChanges.js';
-import type { FormEvent } from 'react';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { CodeChapter } from '../types.js';
 
@@ -38,8 +40,7 @@ export function useAddChapterForm({ within, allChapters, loadCode, showToast }: 
   const [newChapTitle, setNewChapTitle] = useState('');
   useUnsavedChanges(Boolean(newPrefix.trim() || newChapTitle.trim()), { within });
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
+  const [adding, handleSubmit] = useSubmit(async () => {
     setAddChapterError(null);
     try {
       await api('/api/codification/chapters', {
@@ -52,32 +53,29 @@ export function useAddChapterForm({ within, allChapters, loadCode, showToast }: 
     } catch (err) {
       setAddChapterError(err);
     }
-  };
+  });
 
-  return { addChapterError, newPrefix, setNewPrefix, newChapTitle, setNewChapTitle, handleSubmit };
+  return { addChapterError, newPrefix, setNewPrefix, newChapTitle, setNewChapTitle, adding, handleSubmit };
 }
 
 export type ChapterForm = ReturnType<typeof useAddChapterForm>;
 
 export default function AddChapterForm({ form }: { form: ChapterForm }) {
-  const { addChapterError, newPrefix, setNewPrefix, newChapTitle, setNewChapTitle, handleSubmit } = form;
+  const { addChapterError, newPrefix, setNewPrefix, newChapTitle, setNewChapTitle, adding, handleSubmit } = form;
   return (
     <form
       className="row row-end"
       data-no-unsaved
-     
       onSubmit={handleSubmit}
     >
       <FormError error={addChapterError} />
-      <div className="field min-xs">
-        <label htmlFor="codificationadminpage-chapter-prefix">Chapter Prefix (required)</label>
-        <input id="codificationadminpage-chapter-prefix" required placeholder="e.g. 10XX" name="code_prefix" value={newPrefix} onChange={(e) => setNewPrefix(e.target.value)} />
-      </div>
-      <div className="field field-main">
-        <label htmlFor="codificationadminpage-new-chapter-title">New Chapter Title (required)</label>
-        <input id="codificationadminpage-new-chapter-title" required placeholder="e.g. Environmental Regulations" name="title" value={newChapTitle} onChange={(e) => setNewChapTitle(e.target.value)} />
-      </div>
-      <button type="submit" className="btn sm primary">Add Chapter</button>
+      <Field label="Chapter Prefix" className="min-xs" required>
+        <input id="codificationadminpage-chapter-prefix" placeholder="e.g. 10XX" name="code_prefix" value={newPrefix} onChange={(e) => setNewPrefix(e.target.value)} />
+      </Field>
+      <Field label="New Chapter Title" className="field-main" required>
+        <input id="codificationadminpage-new-chapter-title" placeholder="e.g. Environmental Regulations" name="title" value={newChapTitle} onChange={(e) => setNewChapTitle(e.target.value)} />
+      </Field>
+      <BusyButton type="submit" className="btn sm primary" busy={adding}>{adding ? 'Adding…' : 'Add Chapter'}</BusyButton>
     </form>
   );
 }

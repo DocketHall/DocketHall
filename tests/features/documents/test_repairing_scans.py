@@ -85,7 +85,7 @@ def test_only_the_scanned_page_of_a_mixed_file_gains_text():
     assert pages[0] == "Typed cover page of the flushing notice"
     assert "flush water mains on Alder Street" in pages[1]
     assert pages[2] == "Typed closing page of the flushing notice"
-    assert said(actions, "OCR text layer to page(s) 2.")
+    assert said(actions, "OCR text layer to page 2.")
 
 
 @needs_tesseract
@@ -93,8 +93,8 @@ def test_only_the_scanned_page_of_a_mixed_file_gains_text():
 def test_a_scan_lying_the_wrong_way_is_left_alone_and_said_to_be(turn):
     pages, actions = repair(scan(sheet((150, 200, NOTICE)).rotate(turn, expand=True)))
     assert pages == [""]
-    assert said(actions, "page(s) 1 is sideways or upside down")
-    assert said(actions, "Page(s) 1 still have no readable text")
+    assert said(actions, "page 1 is sideways or upside down")
+    assert said(actions, "Page 1 still has no readable text")
     assert not said(actions, "Added searchable")
 
 
@@ -140,7 +140,7 @@ def test_words_left_out_as_unreadable_are_mentioned(monkeypatch, noise, warned):
 
     monkeypatch.setattr(ocr, "_parse_tsv", words)
     _, actions = repair(scan(sheet((150, 200, NOTICE))))
-    assert said(actions, "Some words on page(s) 1 could not be read and were left out.") is warned
+    assert said(actions, "Some words on page 1 could not be read and were left out.") is warned
 
 
 def test_a_page_number_is_not_written_twice_and_called_searchable_text(monkeypatch):
@@ -151,7 +151,7 @@ def test_a_page_number_is_not_written_twice_and_called_searchable_text(monkeypat
     monkeypatch.setattr(remediate, "extract_pdf_document", lambda *_, **__: {"pages_text": ["Page 3"], "unread_pages": [1]})
     pages, actions = repair(raw)
     assert pages == ["Page 3"]
-    assert said(actions, "Page(s) 1 still have no readable text") and not said(actions, "Added searchable")
+    assert said(actions, "Page 1 still has no readable text") and not said(actions, "Added searchable")
 
 
 @pytest.mark.parametrize("password", [{"user_pw": "open-me", "owner_pw": "owner"}, {"owner_pw": "owner"}], ids=["to-open", "to-edit"])
@@ -193,10 +193,10 @@ def test_a_file_with_a_scan_and_a_stamped_scan_gains_the_words_of_both():
     out, _, after, actions = remediate.remediate_pdf_bytes(raw, title="Sample")
     with pymupdf.open(stream=out, filetype="pdf") as doc:
         assert "Alder Street" in doc[0].get_text() and "Alder Street" in doc[1].get_text()
-    assert said(actions, "OCR text layer to page(s) 1-2.")
+    assert said(actions, "OCR text layer to pages 1-2.")
     [text] = [c for c in after["checks"] if c["id"] == "text"]
     assert text["status"] == "warn"
-    assert "Page(s) 1-2 are pictures with text added by OCR, which can be wrong or leave words out." in text["detail"]
+    assert "Pages 1-2 are pictures with text added by OCR, which can be wrong or leave words out." in text["detail"]
 
 
 @needs_tesseract
@@ -228,7 +228,7 @@ def test_typed_words_that_the_picture_also_shows_are_not_said_twice():
 def test_a_photo_with_a_caption_gains_nothing_and_that_is_said():
     pages, actions = repair(stamped(Image.effect_noise((170, 220), 90).resize((1700, 2200)), "The mill in spring, seen from the north"))
     assert pages == ["The mill in spring, seen from the north"]
-    assert said(actions, "few or no clear words in the picture on page(s) 1") and not said(actions, "Added searchable")
+    assert said(actions, "few or no clear words in the picture on page 1") and not said(actions, "Added searchable")
 
 
 def ruled_table(rows: list[tuple[str, ...]]) -> Image.Image:
@@ -261,7 +261,7 @@ def test_a_cell_that_stays_unread_is_mentioned():
     ImageDraw.Draw(image).ellipse((1070, 730, 1110, 764), fill=0)
     [text], actions = repair(scan(image))
     assert text.endswith("Sign 35.00")
-    assert said(actions, "Page(s) 1 have marks beside the text that may be words or numbers")
+    assert said(actions, "Page 1 has marks beside the text that may be words or numbers")
 
 
 def test_the_tool_says_when_a_title_is_only_the_file_name_and_when_nothing_changed(admin_client):

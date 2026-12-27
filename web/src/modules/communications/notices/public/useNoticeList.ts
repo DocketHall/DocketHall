@@ -16,9 +16,8 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { publicData } from '../../../../core/publicRequest.js';
-import { useResultAnnouncement, countFound } from '../../../../public/useResultAnnouncement.js';
 import { publicFetch } from '../../../../core/publicFetch.js';
+import { useResultAnnouncement, countFound } from '../../../../public/useResultAnnouncement.js';
 import { usePagedList } from '../../../../core/usePagedList.js';
 
 import type { Notice } from '../../types.js';
@@ -53,7 +52,7 @@ export function useNoticeList({ cat, q }: { cat: string; q: string }) {
   useResultAnnouncement(`${cat}|${q}`, list.loading ? null : countFound(items.length, 'notice'));
 
   useEffect(() => {
-    publicData('/api/pdf/public/companions?source_type=notice', { items: [] })
+    publicFetch('/api/pdf/public/companions?source_type=notice')
       .then((d: Companions) => {
         setCompanionIds(new Set((d.items || []).map((c) => Number(c.source_id))));
         setWebOnlyIds(new Set((d.items || []).filter((c) => c.web_only).map((c) => Number(c.source_id))));

@@ -18,10 +18,10 @@
 import React, { useRef, useState } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import DataTable from '../../core/DataTable.jsx';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
-import { formatCents } from '../../core/money.js';
+import { amountError } from '../../core/amountFields.js';
+import { centsToAmount, formatCents, readCents } from '../../core/money.js';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import PageLinks from '../../core/PageLinks.jsx';
@@ -35,6 +35,15 @@ import { span, wallTime } from './saleDates.js';
 type InputOptions = InputHTMLAttributes<HTMLInputElement> & { hint?: string };
 
 const BASE = '/api/calendar/spots';
+
+/** Whether residents can buy now, and if not, why. */
+function saleStatus(p: StaffSpotPeriod) {
+  if (!p.is_active) return 'Off';
+  if (p.sales_closed) return 'Sales closed';
+  if (!p.on_sale) return 'Not open yet';
+  return p.has_shown_map ? 'On sale' : 'Hidden: none of its maps is shown to the public';
+}
+
 interface QuestionForm {
   key: string;
   label: string;
@@ -79,7 +88,7 @@ const EMPTY: PeriodForm = {
 
 function toForm(p: StaffSpotPeriod): PeriodForm {
   return {
-    ...EMPTY, ...p, price: (p.price_cents / 100).toFixed(2),
+    ...EMPTY, ...p, price: centsToAmount(p.price_cents),
     fields: p.fields.map((f) => ({ ...f, options: (f.options || []).join(', ') })),
   };
 }
@@ -105,7 +114,7 @@ export function periodPayload(form: PeriodForm) {
   return {
     name: form.name, sales_open_at: form.sales_open_at, sales_close_at: form.sales_close_at || '',
     starts_at: form.starts_at, ends_at: form.ends_at,
-    price_cents: Math.round(Number(form.price) * 100), hold_minutes: Number(form.hold_minutes), fields,
+    price_cents: readCents(form.price), hold_minutes: Number(form.hold_minutes), fields,
     waiver_text: form.waiver_text, address_required: form.address_required,
     attachment_required: form.attachment_required, attachment_label: form.attachment_label,
     is_active: form.is_active, map_ids: form.map_ids,
@@ -119,6 +128,7 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }: { maps: St
   const showToast = useToast();
   const [editing, setEditing] = useState<number | null>(null);
   const [form, setForm] = useState(EMPTY);
+  const [opened, setOpened] = useState<object | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const heading = useViewFocus(editing);
@@ -144,6 +154,7 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }: { maps: St
 
   function startOver() {
     setEditing(null);
+    setOpened(null);
     setForm(EMPTY);
     setError(null);
   }
@@ -155,8 +166,13 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }: { maps: St
       setError(new Error(maps.length ? 'Choose at least one map under Maps on sale.' : 'Add a map under Maps & Layout first.'));
       return;
     }
+    const wrong = amountError({ price_cents: form.price }, ['price_cents']);
+    if (wrong) {
+      setError(wrong);
+      return;
+    }
     const ok = await run(
-      () => api(editing ? `${BASE}/periods/${editing}` : `${BASE}/periods`, { method: editing ? 'PUT' : 'POST', body: periodPayload(form) }),
+      () => api(editing ? `${BASE}/periods/${editing}` : `${BASE}/periods`, { method: editing ? 'PUT' : 'POST', body: periodPayload(form), opened }),
       'Saved',
       setError,
     );
@@ -188,13 +204,13 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }: { maps: St
                     <td>{p.sales_close_at ? wallTime(p.sales_close_at) : 'When it ends'}</td>
                     <td>{span(p)}</td>
                     <td>{formatCents(p.price_cents)}</td>
-                    <td>{!p.is_active ? 'Off' : p.on_sale ? 'On sale' : p.sales_closed ? 'Sales closed' : 'Not open yet'}</td>
+                    <td>{saleStatus(p)}</td>
                     <td>
                       <RowActions label={`More actions for ${p.name}`}>
                       <PageLinks path={reservePath(p.link_name)} name={p.name} />
-                      <button type="button" className="btn sm" aria-label={`Edit ${p.name}`} onClick={() => { setEditing(p.id); setForm(toForm(p)); setError(null); }}>Edit</button>
+                      <button type="button" className="btn sm" aria-label={`Edit ${p.name}`} onClick={() => { setEditing(p.id); setOpened(p); setForm(toForm(p)); setError(null); }}>Edit</button>
                       <BusyButton className="btn sm" busy={busy} aria-label={`Copy ${p.name} to next year`} onClick={() => run(() => api(`${BASE}/periods/${p.id}/copy`, { method: 'POST' }), 'Copied. Review it, then turn it on.')}>Copy to next year</BusyButton>
-                      <BusyButton className="btn sm danger" busy={busy} aria-label={`Delete ${p.name}`} onClick={async () => { if (await confirmAction(`Delete "${p.name}"?`)) run(() => api(`${BASE}/periods/${p.id}`, { method: 'DELETE' }), 'Deleted'); }}>Delete</BusyButton>
+                      <BusyButton className="btn sm danger" busy={busy} aria-label={`Delete ${p.name}`} onClick={() => run(() => api(`${BASE}/periods/${p.id}`, { method: 'DELETE' }), 'Deleted')}>Delete</BusyButton>
                     </RowActions>
                   </td>
                   </tr>
@@ -218,7 +234,7 @@ export default function SpotPeriodsPanel({ maps, periods, onChange }: { maps: St
             {input('sales_close_at', 'Sales close', { type: 'datetime-local', required: false, hint: 'Blank = when it ends.' })}
             {input('starts_at', 'Starts', { type: 'datetime-local' })}
             {input('ends_at', 'Ends', { type: 'datetime-local' })}
-            {input('price', 'Price per spot ($)', { type: 'number', min: '0.50', step: '0.01', name: 'price_cents' })}
+            {input('price', 'Price per spot ($)', { inputMode: 'decimal', name: 'price_cents' })}
             {input('hold_minutes', 'Hold while filling in (minutes)', { type: 'number', min: 2, max: 120, hint: 'Buyers can ask for the same time again, up to two hours in all.' })}
             {input('pay_later_days', 'Days to pay by check or in person', { type: 'number', min: 0, max: 60, hint: '0 = not offered.' })}
           </div>

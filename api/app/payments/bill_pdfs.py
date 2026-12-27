@@ -25,11 +25,12 @@ from .. import mail
 from ..auth.sessions import current_user
 from ..civic_time import city_timezone
 from ..db import pool
-from ..money import format_cents, read_cents
+from ..money import read_cents
 from ..rows import Conn
 from ..stripe_api import get_external_payment_url
 from .bill_emails import citations_site
 from .bill_kinds import public_bill_types
+from .bill_status import OPEN_BILL_STATUSES
 from .bills import (
     _BILL_COLS,
     require_bill_type_permission,
@@ -46,6 +47,7 @@ from ..registry import is_feature_enabled
 from ..site_settings.contact import city_hall
 from ..pdf_accessibility.status import other_format_html
 from ..pdf.file_names import named_for_title
+from ..words import words_for
 
 router = APIRouter()
 
@@ -53,8 +55,7 @@ router = APIRouter()
 def _pay_online_html(bill: dict, pay_page: str) -> str:
     """Where to pay this statement online. Nothing when the city takes no online payment or nothing is owed."""
     reference = bill.get("reference_number")
-    amount = str(bill.get("amount_due") or "").replace("$", "").replace(",", "")
-    if not pay_page or not reference or bill.get("payment_status") not in ("unpaid", "partial") or float(amount or 0) <= 0:
+    if not pay_page or not reference or not read_cents(bill["balance_due"]):
         return ""
     return f"<p><strong>Pay online:</strong> {esc(pay_page + pay_link(reference))}</p>"
 
@@ -73,7 +74,7 @@ def _still_due(bill: dict) -> str:
     """What is left to pay on a bill that is paid in part. Empty for any other."""
     if bill.get("payment_status") != "partial":
         return ""
-    return format_cents(max(0, (read_cents(bill.get("amount_due")) or 0) - (read_cents(bill.get("amount_paid")) or 0)))
+    return bill["balance_due"]
 
 
 def _paid_rows(bill: dict) -> list[list[str]]:
@@ -156,6 +157,8 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False, oth
     items = bill.get("line_items") or [{"label": bill.get("description") or "Municipal Charge", "amount": bill.get("amount_due")}]
     c_rows = [[str(it.get("label") or "Charge"), str(it.get("amount") or "")] for it in items]
     c_rows.append(["Total Due", str(bill.get("amount_due") or "$0.00")])
+    if meta.get("credit_left_display"):
+        c_rows.append(["Credit Left on the Account", meta["credit_left_display"]])
     still_due = _still_due(bill)
     if still_due:
         c_rows += _paid_rows(bill)
@@ -265,7 +268,7 @@ def _issued_on(conn: Conn, bill: dict) -> str:
 
 def _citation_instructions_html(conn: Conn, bill: dict) -> str:
     """How to pay a citation that is still owed, and how to contest it, for the paper handed to the person."""
-    if bill.get("bill_type") != "citation" or bill.get("payment_status") not in ("unpaid", "partial"):
+    if bill.get("bill_type") != "citation" or bill.get("payment_status") not in OPEN_BILL_STATUSES:
         return ""
     ref = esc(bill["reference_number"])
     where = esc(city_hall(conn))
@@ -294,8 +297,8 @@ def render_bill_pdf(
 
     details = [
         ("Reference #", bill["reference_number"]),
-        ("Type", bill["bill_type"].upper()),
-        ("Status", bill["payment_status"].upper()),
+        ("Type", words_for("bill_type", bill["bill_type"])),
+        ("Status", words_for("bill_status", bill["payment_status"])),
     ]
     citation = bill.get("bill_type") == "citation"
     if issued:
@@ -310,7 +313,7 @@ def render_bill_pdf(
     if bill.get("due_date"):
         details.append(("Due Date", in_words(bill["due_date"])))
     if bill.get("dispute_status"):
-        details.append(("Dispute / Hearing Status", bill["dispute_status"].upper()))
+        details.append(("Dispute / Hearing Status", words_for("dispute_status", bill["dispute_status"])))
 
     items = bill.get("line_items") or [{"label": bill.get("description") or "Municipal Charge", "amount": bill.get("amount_due")}]
     rows = [[str(it.get("label") or "Charge"), str(it.get("amount") or "")] for it in items]

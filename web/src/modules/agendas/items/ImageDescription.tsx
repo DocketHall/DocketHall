@@ -15,9 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { api } from '../../../core/api.js';
 import { announce } from '../../../core/announce.js';
+import { useRowDraft } from '../../../core/useRowDraft.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import type { AgendaDoc, UpdateAgenda } from '../types.js';
@@ -32,10 +33,9 @@ interface ImageDescriptionProps {
 
 /** The description a picture attachment needs before the agenda can be finalized or scheduled. */
 export function ImageDescription({ doc, url, onSaved }: ImageDescriptionProps) {
-  const [draft, setDraft] = useState(doc.alt_text || '');
+  const draft = useRowDraft(doc.alt_text || '');
   const [error, setError] = useState<Error | null>(null);
   const [saving, setSaving] = useState(false);
-  useEffect(() => { setDraft(doc.alt_text || ''); }, [doc.alt_text]);
   const id = `doc-alt-${doc.id}`;
 
   return (
@@ -46,7 +46,7 @@ export function ImageDescription({ doc, url, onSaved }: ImageDescriptionProps) {
         setError(null);
         setSaving(true);
         try {
-          onSaved(await api(url, { method: 'PATCH', body: JSON.stringify({ alt_text: draft.trim() }) }));
+          onSaved(await api(url, { method: 'PATCH', body: JSON.stringify({ alt_text: draft.value.trim() }), opened: { alt_text: draft.was } }));
           announce(`Image description saved for ${doc.title}`);
         } catch (err) {
           // What a failed request or upload throws is an Error.
@@ -59,7 +59,7 @@ export function ImageDescription({ doc, url, onSaved }: ImageDescriptionProps) {
       <FormError error={error} fields={{ alt_text: id }} />
       <div className="field field-md">
         <label htmlFor={id}>Image description<span className="sr-only"> for {doc.title}</span></label>
-        <input id={id} value={draft} maxLength={2000} onChange={(e) => setDraft(e.target.value)} />
+        <input id={id} value={draft.value} maxLength={2000} onChange={(e) => draft.set(e.target.value)} />
         {!doc.alt_text && <span className="muted small-text">Needed before this agenda can be published.</span>}
       </div>
       <BusyButton type="submit" className="btn sm" aria-label={`Save description: ${doc.title}`} busy={saving}>

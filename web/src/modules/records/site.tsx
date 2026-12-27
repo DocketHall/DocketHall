@@ -39,6 +39,7 @@ export default {
   tabs: [
     {
       id: 'records',
+      opensItems: true,
       order: 40,
       label: 'Public Records',
       description: 'Browse publicly published contracts, resolutions, ordinances, and city agreements.',

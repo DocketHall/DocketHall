@@ -1,4 +1,3 @@
-import { API_CSRF_HEADERS } from '../fixtures/auth.js';
 import { daysFromNow, expect, send, test, toast } from '../fixtures/staffTasks.js';
 
 /** Staff bill, charge and pay back money through the screens. */
@@ -11,27 +10,19 @@ test('staff create a bill, charge a late fee, take the payment and refund part o
   await staff.getByRole('tab', { name: /Create|New/ }).click();
   await staff.getByLabel('Reference # (optional)').fill(ref);
   await staff.getByLabel('Payer Name').fill(`Payer ${tag}`);
-  await staff.getByLabel('Total Amount Due *').fill('$80.00');
+  await staff.getByLabel('Total Amount Due (required)').fill('$80.00');
   await staff.getByLabel('Due Date').fill(daysFromNow(10));
   await staff.locator('form').getByRole('button', { name: /Create/ }).click();
   await expect.poll(async () => (await billNow(staff, ref))?.amount_due).toBe('$80.00');
   // On the screens no bill can be made overdue. An import, for the city's older bills, may do it.
-  const importOverdue = async (confirm) => {
-    const buffer = Buffer.from(`reference_number,bill_type,payer_name,amount_due,due_date\n${ref},license,Payer ${tag},80.00,${daysFromNow(-10)}\n`);
-    const res = await staff.request.post('/api/payments/bills/import-csv', {
-      headers: API_CSRF_HEADERS, multipart: { file: { name: 'bills.csv', mimeType: 'text/csv', buffer }, confirm },
-    });
-    return [res.status(), await res.json()];
-  };
-  const [asked, { detail }] = await importOverdue('');
-  expect(asked).toBe(409);
-  expect((await importOverdue(detail.confirm))[0]).toBe(200);
+  const rows = `reference_number,bill_type,payer_name,amount_due,due_date\n${ref},license,Payer ${tag},80.00,${daysFromNow(-10)}\n`;
+  await send(staff, 'post', '/api/payments/bills/import-csv', undefined, { file: { name: 'bills.csv', mimeType: 'text/csv', buffer: Buffer.from(rows) } });
 
   await staff.getByRole('tab', { name: /Tools|Late/ }).click();
-  await staff.getByLabel('Bill Type *').selectOption({ label: 'License Renewal' });
+  await staff.getByLabel('Bill Type (required)').selectOption({ label: 'License Renewal' });
   await staff.getByLabel(/^Overdue Late Fee/).fill('12.50');
   await staff.getByRole('button', { name: 'Apply Late Fees to Overdue Bills' }).click();
-  await staff.getByRole('dialog', { name: 'Apply late fees?' }).getByRole('button', { name: 'Apply late fees' }).click();
+  await staff.getByRole('dialog', { name: /^Apply .* late fees now\?$/ }).getByRole('button', { name: 'Apply late fees' }).click();
   await expect.poll(async () => (await billNow(staff, ref)).amount_due).toBe('$92.50');
 
   await staff.getByRole('tab', { name: /Bills|Ledger/ }).click();
@@ -44,10 +35,11 @@ test('staff create a bill, charge a late fee, take the payment and refund part o
 
   await row.getByRole('button', { name: `More actions for bill ${ref}` }).click();
   await staff.getByRole('menuitem', { name: 'Refund' }).click();
-  const dialog = staff.getByRole('dialog');
-  await dialog.getByLabel('Refund Amount *').fill('12.50');
+  const dialog = staff.getByRole('dialog', { name: `Record Refund — ${ref}` });
+  await dialog.getByLabel('Refund Amount (required)').fill('12.50');
   await dialog.getByLabel('Refund Reason (optional)').fill('Late fee forgiven');
   await dialog.getByRole('button', { name: /Refund/ }).click();
+  await staff.getByRole('dialog', { name: /^Record a refund of \$12\.50 on / }).getByRole('button', { name: /refund/i }).click();
   await expect(dialog).toBeHidden();
   const bill = await billNow(staff, ref);
   const entries = await send(staff, 'get', `/api/payments/bills/${bill.id}/transactions`);

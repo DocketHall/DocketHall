@@ -18,7 +18,7 @@
 import { useCallback, useEffect, type FormEvent, type RefObject } from 'react';
 import type { CityForm, FormField, FormSubmission } from '../../types.js';
 import type { useFormsData } from './useFormsData.js';
-import { api } from '../../../../core/api.js';
+import { api, missingError } from '../../../../core/api.js';
 import { changedFields } from '../../../../core/formFields.js';
 import { announce } from '../../../../core/announce.js';
 import { onLocationChange } from '../../../../core/router.js';
@@ -38,8 +38,8 @@ export function useFormsEditor(
   initialView: string,
 ) {
   const { setSubmissions, forms, setSelectedForm, editingId, populateEditDraft, setTab, fLabel, fSection, fType, fReq, fNotBefore, setFNotBefore, fOptionList, setFormDraft, editingFieldIdx, setEditingFieldIdx, setFLabel, setFOptionList, setFReq, setFSection, setFType, resetFieldBuilder, setEditingId, setEditingForm, setSaveError, busy, formDraft, setBusy, editingForm, showToast, loadForms } = state;
-  const updateSubmission = async (id: number, change: Partial<FormSubmission>) => {
-    await api(`/api/forms/submissions/${id}`, { method: 'PATCH', body: JSON.stringify(change) });
+  const updateSubmission = async (id: number, change: Partial<FormSubmission>, opened?: Partial<FormSubmission>) => {
+    await api(`/api/forms/submissions/${id}`, { method: 'PATCH', body: JSON.stringify(change), opened });
     setSubmissions((prev) => prev.map((row) => (row.id === id ? { ...row, ...change } : row)));
   };
 
@@ -103,7 +103,11 @@ export function useFormsEditor(
   };
 
   const commitDraftField = () => {
-    if (!fLabel.trim()) return;
+    setSaveError(null);
+    if (!fLabel.trim()) {
+      setSaveError(missingError('label'));
+      return;
+    }
     setFormDraft((d) => {
       const current = Array.isArray(d.fields) ? d.fields : [];
       if (editingFieldIdx !== null && editingFieldIdx >= 0 && editingFieldIdx < current.length) {
@@ -150,7 +154,6 @@ export function useFormsEditor(
     e.preventDefault();
     setSaveError(null);
     if (busy) return;
-    if (!formDraft.title.trim()) return;
     const hasPendingOptions = fOptionList.some((s) => s.trim().length > 0);
     if (!fLabel.trim() && (fType === 'select' || fType === 'radio') && hasPendingOptions) {
       setSaveError('Please enter a Question / Field Label for your options before saving.');
@@ -169,8 +172,8 @@ export function useFormsEditor(
       // editingForm is set together with editingId.
       const payload = draftPayload({ ...formDraft, fields: nextFields });
       if (editingId) {
-        const changes = changedFields(payload, draftPayload(formToDraft(editingForm!)));
-        await api(`/api/forms/${editingId}`, { method: 'PATCH', body: JSON.stringify(changes) });
+        const opened = editingForm!;
+        await api(`/api/forms/${editingId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, draftPayload(formToDraft(opened)))), opened });
         showToast('Form updated', 'ok');
       } else {
         await api('/api/forms', { method: 'POST', body: JSON.stringify(payload) });

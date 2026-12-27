@@ -32,6 +32,7 @@ from urllib.parse import unquote
 
 from fastapi import HTTPException
 from starlette.types import ASGIApp, Receive, Scope, Send
+from .words import counted
 
 HEADER = "x-confirmed"
 
@@ -41,7 +42,7 @@ MAX_REASON = 500
 _MAX_ANSWERS = 10
 
 _Answers = dict[str, dict[str, str]]
-_answers: ContextVar[_Answers | None] = ContextVar("confirmed_answers", default=None)
+_headers: ContextVar[dict[str, str] | None] = ContextVar("sent_headers", default=None)
 
 
 class AskFirst(HTTPException):
@@ -71,7 +72,7 @@ def ask_first(
     lines = [because] if isinstance(because, str) else list(because)
     lines = [line for line in lines if line]
     seen = hashlib.sha256(json.dumps([key, title, lines]).encode()).hexdigest()[:16]
-    given = (_answers.get() or {}).get(key) or {}
+    given = read_answers(sent_header(HEADER)).get(key) or {}
     why = given.get("reason", "").strip()
     if given.get("seen") == seen and (not reason or MIN_REASON <= len(why) <= MAX_REASON):
         return why if reason else ""
@@ -80,6 +81,26 @@ def ask_first(
         "reason": reason, "min_reason": MIN_REASON, "max_reason": MAX_REASON,
     }
     raise AskFirst(question, " ".join([title, *lines]))
+
+
+def ask_to_delete(what: str, *, because: Sequence[str] = ()) -> None:
+    """Ask before `what`, such as "reservation RES-1", is deleted for good. `because` says what else goes or who is told."""
+    ask_first("delete", f"Delete {what}?", because=[*because, "This cannot be undone."], button="Delete", danger=True)
+
+
+def ask_to_replace(old: str, new: str, *, because: str = "") -> None:
+    """Ask before a new file takes the place of `old`, which is then gone. Asks nothing when there is no old one."""
+    if old:
+        ask_first(
+            "replace", f"Replace {old} with {new}?", button="Replace", danger=True,
+            because=["The earlier file is deleted. This cannot be undone.", because],
+        )
+
+
+def goes_too(*counts: tuple[int, str]) -> str:
+    """What a delete takes along: "Deleted with it: 1 post and 3 comments.", or "" when that is nothing."""
+    parts = [counted(count, thing) for count, thing in counts if count]
+    return f"Deleted with it: {' and '.join(parts)}." if parts else ""
 
 
 def read_answers(header: str) -> _Answers:
@@ -96,8 +117,14 @@ def read_answers(header: str) -> _Answers:
     }
 
 
-class AnswersMiddleware:
-    """Keeps the answers a request carries where `ask_first` finds them, for that request only."""
+def sent_header(name: str) -> str:
+    """What the request being handled says in this header, or "". For what goes with every save, so that no route,
+    model or function has to pass it on."""
+    return (_headers.get() or {}).get(name, "")
+
+
+class HeadersMiddleware:
+    """Keeps the headers of a request where `sent_header` finds them, for that request only."""
 
     def __init__(self, app: ASGIApp):
         self.app = app
@@ -106,9 +133,8 @@ class AnswersMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        header = next((value.decode("latin-1") for name, value in scope["headers"] if name == HEADER.encode()), "")
-        token = _answers.set(read_answers(header))
+        token = _headers.set({name.decode("latin-1"): value.decode("latin-1") for name, value in reversed(scope["headers"])})
         try:
             await self.app(scope, receive, send)
         finally:
-            _answers.reset(token)
+            _headers.reset(token)

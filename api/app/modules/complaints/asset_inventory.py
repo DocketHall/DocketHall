@@ -22,6 +22,7 @@ from datetime import date, timedelta
 from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
+from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...civic_time import city_today
 from ...dates import parse_optional_date
@@ -29,9 +30,12 @@ from ...db import pool
 from ...field_errors import field_error
 from ...rows import Row
 from ...writes import NOW
+from ...unique_names import first_free
 from . import work_order_queries as queries
 from .models import AssetIn, AssetPatch, WorkOrderIn
 from .work_orders import create_work_order_row
+from ...dates import long_date
+from ...words import counted
 
 _DATES = ("installed_date", "warranty_expires", "last_maintained_at")
 
@@ -44,7 +48,7 @@ def _compute_next_due(interval_days: int, last_maint: date | None, installed: da
 
 
 def _read_date(body: AssetIn | AssetPatch, field: str) -> date | None:
-    return parse_optional_date(getattr(body, field), f"Invalid {field} (expected YYYY-MM-DD)")
+    return parse_optional_date(getattr(body, field), field=field)
 
 
 def _refuse_future_dates(dates: dict, today: date) -> None:
@@ -106,9 +110,7 @@ def list_assets(category: str, status: str, due_only: bool) -> dict:
 
 
 def add_asset(body: AssetIn) -> dict:
-    name = body.name.strip()
-    if not name:
-        raise HTTPException(status_code=400, detail="Asset name is required")
+    name = body.name
     dates = {field: _read_date(body, field) for field in _DATES}
     today = city_today()
     _refuse_future_dates(dates, today)
@@ -134,7 +136,7 @@ def add_asset(body: AssetIn) -> dict:
         except UniqueViolation as exc:
             raise HTTPException(status_code=409, detail=f"Asset tag '{tag}' already exists") from exc
         if not tag:
-            queries.set_asset_tag(conn, asset_id, f"AST-{asset_id:04d}")
+            queries.set_asset_tag(conn, asset_id, first_free(conn, "municipal_assets", "asset_tag", f"AST-{asset_id:04d}"))
         row = queries.asset(conn, asset_id)
     return _row_to_asset(row, today)
 
@@ -173,6 +175,7 @@ def delete_asset(asset_id: int, user: dict) -> None:
         tag = queries.delete_asset(conn, asset_id)
         if tag is None:
             raise HTTPException(status_code=404, detail="Asset not found")
+        ask_to_delete(f"asset {tag}", because=["Its work orders are kept."])
         record_audit(
             user["username"],
             "complaints.asset_delete",
@@ -194,7 +197,7 @@ def order_due_maintenance(user: dict) -> list[dict]:
                     asset_id=a["asset_tag"],
                     asset_record_id=a["id"],
                     location=a["location"],
-                    description=f"Scheduled preventive maintenance for {a['name']} ({a['asset_tag']}) — due {a['next_maintenance_due'].isoformat()}.",
+                    description=f"Scheduled preventive maintenance for {a['name']} ({a['asset_tag']}) — due {long_date(a['next_maintenance_due'])}.",
                     priority="normal",
                 ),
             )
@@ -205,7 +208,7 @@ def order_due_maintenance(user: dict) -> list[dict]:
             "complaints.pm_generate",
             "municipal_assets",
             "pm_batch",
-            f"Generated {len(created)} preventive maintenance work order(s)",
+            f"Generated {counted(len(created), 'preventive maintenance work order')}",
             conn=conn,
         )
     return created

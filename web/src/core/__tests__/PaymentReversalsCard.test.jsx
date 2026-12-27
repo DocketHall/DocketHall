@@ -19,6 +19,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { serveApi } from '../../test/api.js';
+import { ApiError, formatApiError } from '../api.js';
 import PaymentReversalsCard from '../PaymentReversalsCard.jsx';
 
 const mockApi = vi.fn();
@@ -41,5 +42,19 @@ describe('PaymentReversalsCard', () => {
     await waitFor(() => expect(screen.queryByText('Disputed')).toBeNull());
     const [, sent] = mockApi.mock.calls.find(([p]) => p === path);
     expect(JSON.parse(sent.body)).toEqual({ note: 'Sent our evidence' });
+  });
+
+  it('says beside the field that the note is needed', async () => {
+    const detail = [{ type: 'string_too_short', loc: ['body', 'note'], msg: 'String should have at least 1 character' }];
+    serveApi(mockApi, {
+      '/api/payments/reversals': [{ id: 4, kind: 'dispute', item_type: 'permit', reference_number: 'P-9', amount: '$50.00', reason: '', stripe_id: 'dp_1' }],
+      'POST /api/payments/reversals/4/resolve': new ApiError(formatApiError({ detail }), 422, detail),
+    }, { fallback: [], anyQuery: true });
+    render(<PaymentReversalsCard />);
+    fireEvent.click(await screen.findByRole('button', { name: /as handled$/ }));
+    fireEvent.change(screen.getByLabelText(/^What was done/), { target: { value: '  ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('What was done?: This is required'));
+    expect(screen.getByLabelText(/^What was done/)).toHaveAttribute('aria-invalid', 'true');
   });
 });

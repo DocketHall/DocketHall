@@ -15,8 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction } from '../../../../core/ConfirmDialog.jsx';
 import DataTable from '../../../../core/DataTable.jsx';
+import Field from '../../../../core/Field.jsx';
+import Tag from '../../../../core/Tag.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
 import { api } from '../../../../core/api.js';
 import CreatePanel from '../../../../core/CreatePanel.jsx';
@@ -25,6 +26,7 @@ import FormError from '../../../../core/FormError.jsx';
 import RowActions from '../../../../core/RowActions.jsx';
 import { EMPTY_CONTACT } from './constants.js';
 import type { DirectoryVm } from './useDirectoryEditors.js';
+import { EMAIL_LENGTH } from '../../../../core/contactLimits.js';
 
 export default function ContactsTab({ vm }: { vm: DirectoryVm }) {
   const { editContactId, contacts, contactHeadingRef, saveContact, contactError, contactForm, setContactForm, busy, setEditContactId, loadError, openContact, loadAll } = vm;
@@ -36,10 +38,9 @@ export default function ContactsTab({ vm }: { vm: DirectoryVm }) {
           <form onSubmit={saveContact}>
             <FormError error={contactError} fields={{ name: 'dir-name', title_role: 'dir-role', department: 'dir-dept', email: 'dir-email', phone: 'dir-phone', office_hours: 'dir-hours', sort_order: 'dir-sort', notes: 'dir-notes' }} />
             <div className="row gap-below">
-              <div className="field field-md">
-                <label htmlFor="dir-name">Name (required)</label>
-                <input id="dir-name" required value={contactForm.name} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, name: value })); }} />
-              </div>
+              <Field label="Name" className="field-md" required>
+                <input id="dir-name" value={contactForm.name} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, name: value })); }} />
+              </Field>
               <div className="field field-md">
                 <label htmlFor="dir-role">Title / Role</label>
                 <input id="dir-role" placeholder="e.g. Mayor, City Clerk, Building Official" value={contactForm.title_role} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, title_role: value })); }} />
@@ -52,7 +53,7 @@ export default function ContactsTab({ vm }: { vm: DirectoryVm }) {
             <div className="row gap-below">
               <div className="field field-md">
                 <label htmlFor="dir-email">Email</label>
-                <input id="dir-email" type="email" autoComplete="email" value={contactForm.email} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, email: value })); }} />
+                <input id="dir-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={contactForm.email} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, email: value })); }} />
               </div>
               <div className="field field-sm">
                 <label htmlFor="dir-phone">Phone</label>
@@ -110,7 +111,7 @@ export default function ContactsTab({ vm }: { vm: DirectoryVm }) {
                 <tr key={c.id}>
                   <td>
                     <strong>{c.name}</strong>
-                    {c.is_elected && <span className="badge neutral gap-left">Council / Elected</span>}
+                    {c.is_elected && <Tag className="gap-left">Council / Elected</Tag>}
                     {c.title_role && <div className="muted small-text">{c.title_role}</div>}
                   </td>
                   <td>{c.department || '—'}</td>
@@ -118,7 +119,7 @@ export default function ContactsTab({ vm }: { vm: DirectoryVm }) {
                     {c.email && <div>{c.email}</div>}
                     {c.phone && <div>{c.phone}</div>}
                   </td>
-                  <td><span className={`badge ${c.is_public ? 'active' : 'disabled'}`}>{c.is_public ? 'Public' : 'Hidden'}</span></td>
+                  <td><Tag tone={c.is_public ? 'ok' : 'danger'}>{c.is_public ? 'Public' : 'Hidden'}</Tag></td>
                   <td>
                     <RowActions label={`More actions for contact ${c.name}`}>
                       <button type="button" className="btn sm" aria-label={`Edit contact ${c.name}`} onClick={() => openContact(c)}>Edit</button>
@@ -127,7 +128,6 @@ export default function ContactsTab({ vm }: { vm: DirectoryVm }) {
                         className="btn sm danger"
                         aria-label={`Delete contact ${c.name}`}
                         onClick={async () => {
-                          if (!(await confirmAction(`Delete "${c.name}"?`))) return;
                           await api(`/api/directory/contacts/${c.id}`, { method: 'DELETE' });
                           await loadAll();
                         }}

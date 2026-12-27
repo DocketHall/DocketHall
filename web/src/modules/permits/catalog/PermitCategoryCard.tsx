@@ -39,20 +39,22 @@ export default function PermitCategoryCard(props: PermitCategoryProps) {
           {/* These save on their own, so they stay outside the category form. */}
           <CustomFieldsEditor
             permitType={permitType}
-            onSave={async (next) => {
+            onSave={async (next, was) => {
               await api(`/api/permits/admin/types/${permitType.id}`, {
                 method: 'PATCH',
                 body: JSON.stringify({ custom_fields: next }),
+                opened: { custom_fields: was },
               });
               await onReload();
             }}
           />
           <WorkflowTemplateEditor
             permitType={permitType}
-            onSave={async (next) => {
+            onSave={async (next, was) => {
               await api(`/api/permits/admin/types/${permitType.id}`, {
                 method: 'PATCH',
                 body: JSON.stringify({ workflow_template: next }),
+                opened: { workflow_template: was },
               });
               await onReload();
             }}

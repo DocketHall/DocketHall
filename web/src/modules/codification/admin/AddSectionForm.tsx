@@ -17,11 +17,13 @@
 
 
 import React, { useState } from 'react';
+import Field from '../../../core/Field.jsx';
+import { useSubmit } from '../../../core/useSubmit.js';
+import BusyButton from '../../../core/BusyButton.jsx';
 import { api } from '../../../core/api.js';
 import FormError from '../../../core/FormError.jsx';
 import { useUnsavedChanges } from '../../../core/unsavedChanges.js';
 import { flattenTreeSections } from '../codeHelpers.jsx';
-import type { FormEvent } from 'react';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { CodeChapter } from '../types.js';
 
@@ -45,8 +47,7 @@ export function useAddSectionForm({ within, newSecChapId, setNewSecChapId, loadC
   const [newSecTitle, setNewSecTitle] = useState('');
   useUnsavedChanges(Boolean(newSecNum.trim() || newSecTitle.trim()), { within });
 
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
+  const [adding, handleSubmit] = useSubmit(async () => {
     setAddSectionError(null);
     setAddWarnings([]);
     try {
@@ -66,7 +67,7 @@ export function useAddSectionForm({ within, newSecChapId, setNewSecChapId, loadC
     } catch (err) {
       setAddSectionError(err);
     }
-  };
+  });
 
   return {
     addSectionError,
@@ -79,6 +80,7 @@ export function useAddSectionForm({ within, newSecChapId, setNewSecChapId, loadC
     setNewSecNum,
     newSecTitle,
     setNewSecTitle,
+    adding,
     handleSubmit,
   };
 }
@@ -97,6 +99,7 @@ export default function AddSectionForm({ form, allChapters }: { form: SectionAdd
     setNewSecNum,
     newSecTitle,
     setNewSecTitle,
+    adding,
     handleSubmit,
   } = form;
   const selectedAddChapter = allChapters.find((c) => String(c.id) === String(newSecChapId));
@@ -106,7 +109,6 @@ export default function AddSectionForm({ form, allChapters }: { form: SectionAdd
     <form
       className="row row-end"
       data-no-unsaved
-     
       onSubmit={handleSubmit}
     >
       <FormError error={addSectionError} />
@@ -132,15 +134,13 @@ export default function AddSectionForm({ form, allChapters }: { form: SectionAdd
           ))}
         </select>
       </div>
-      <div className="field min-xs">
-        <label htmlFor="codificationadminpage-section">Section # (required)</label>
-        <input id="codificationadminpage-section" required placeholder="e.g. 101.010" name="section_number" value={newSecNum} onChange={(e) => setNewSecNum(e.target.value)} />
-      </div>
-      <div className="field field-main">
-        <label htmlFor="codificationadminpage-new-section-title">New Section Title (required)</label>
-        <input id="codificationadminpage-new-section-title" required placeholder="e.g. Stormwater Runoff" name="title" value={newSecTitle} onChange={(e) => setNewSecTitle(e.target.value)} />
-      </div>
-      <button type="submit" className="btn sm primary">Add Section</button>
+      <Field label="Section #" className="min-xs" required>
+        <input id="codificationadminpage-section" placeholder="e.g. 101.010" name="section_number" value={newSecNum} onChange={(e) => setNewSecNum(e.target.value)} />
+      </Field>
+      <Field label="New Section Title" className="field-main" required>
+        <input id="codificationadminpage-new-section-title" placeholder="e.g. Stormwater Runoff" name="title" value={newSecTitle} onChange={(e) => setNewSecTitle(e.target.value)} />
+      </Field>
+      <BusyButton type="submit" className="btn sm primary" busy={adding}>{adding ? 'Adding…' : 'Add Section'}</BusyButton>
     </form>
   );
 }

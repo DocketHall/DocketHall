@@ -17,11 +17,13 @@
 
 
 import React, { useState } from 'react';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import OrdinancePresets from './OrdinancePresets.jsx';
+import RequiredMark from '../../core/RequiredMark.jsx';
+import Tag from '../../core/Tag.jsx';
+import { withTold } from '../../core/mailStatus.js';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
-import { formatStatusLabel } from '../../core/StatusBadge.jsx';
 import { api, formatDateOnly } from '../../core/api.js';
 import LoadError from '../../core/LoadError.jsx';
 import { useOrdinancePresets } from './useOrdinancePresets.js';
@@ -36,6 +38,9 @@ import { orderToEdit } from './manage/caseForms.js';
 import type { IntakeForm } from './manage/caseForms.js';
 import type { EditingWorkOrder } from './manage/WorkOrderDialog.jsx';
 import type { WorkOrder, ReinspectionDue } from './types.js';
+import { inWords } from '../../core/words.js';
+import WordOptions from '../../core/WordOptions.jsx';
+import { SEARCH_LENGTH } from '../../core/searchWords.js';
 
 type ShowToast = ReturnType<typeof useToast>;
 
@@ -65,17 +70,13 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, canDelete
   return (
         <div className="card">
           <h2 className="flush-top">Public Works &amp; 311 Work Orders ({shown.length === woList.length ? woList.length : `${shown.length} of ${woList.length}`})</h2>
-          <p className="muted flush-top small-text">Changing a work order&rsquo;s status saves at once.</p>
+          <p className="muted flush-top small-text">Changing a work order&rsquo;s status saves at once. Whoever reported it is emailed when work starts, is completed or is cancelled.</p>
           {woList.length > 0 && (
             <div className="cluster-center">
-              <input type="search" aria-label="Search work orders" placeholder="Search work orders…" value={search} onChange={(e) => setSearch(e.target.value)} className="min-lg" />
+              <input maxLength={SEARCH_LENGTH} type="search" aria-label="Search work orders" placeholder="Search work orders…" value={search} onChange={(e) => setSearch(e.target.value)} className="min-lg" />
               <select aria-label="Filter work orders by status" className="fit-width" value={status} onChange={(e) => setStatus(e.target.value)}>
                 <option value="">All Statuses</option>
-                <option value="open">Open</option>
-                <option value="assigned">Assigned</option>
-                <option value="in_progress">In Progress</option>
-                <option value="completed">Completed</option>
-                <option value="cancelled">Cancelled</option>
+                <WordOptions kind="work_order_status" />
               </select>
             </div>
           )}
@@ -101,7 +102,7 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, canDelete
               <tbody>
                 {shown.map((wo) => (
                   <tr key={wo.id}>
-                    <td className="small-text"><strong>{wo.work_order_number}</strong><div className="muted small-text">{wo.priority}</div></td>
+                    <td className="small-text"><strong>{wo.work_order_number}</strong><div className="muted small-text">{inWords('work_order_priority', wo.priority)}</div></td>
                     <td className="small-text">{wo.category}{wo.asset_id && <div className="muted small-text">Asset: {wo.asset_id}</div>}</td>
                     <td className="small-text"><WorkOrderPlace wo={wo} /><div className="muted small-text">{wo.description}</div>
                       <WorkOrderReporter wo={wo} />
@@ -120,25 +121,15 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, canDelete
                         value={wo.status}
                         onChange={async (e) => {
                           const status = e.target.value;
-                          if (status === 'cancelled' && !(wo.completion_notes || '').trim() && !(await confirmAction({
-                            title: `Cancel ${wo.work_order_number} without a reason?`,
-                            message: 'Whoever reported this sees your Completion / Staff Notes when they check the request, and there are none yet. To give a reason, go back, select Edit and write it first.',
-                            confirmLabel: 'Cancel Without a Reason',
-                            cancelLabel: 'Go Back',
-                          }))) return;
                           const updated = await api<WorkOrder>(`/api/complaints/work-orders/${wo.id}`, {
                             method: 'PATCH',
                             body: JSON.stringify({ status }),
                           });
                           setWoList((prev) => prev.map((x) => (x.id === wo.id ? updated : x)));
-                          showToast('Work order updated', 'ok');
+                          showToast(withTold('Work order updated', updated), 'ok');
                         }}
                       >
-                        <option value="open">Open</option>
-                        <option value="assigned">Assigned</option>
-                        <option value="in_progress">In Progress</option>
-                        <option value="completed">Completed</option>
-                        <option value="cancelled">Cancelled</option>
+                        <WordOptions kind="work_order_status" />
                       </select>
                       <RowActions label={`More actions for work order ${wo.work_order_number}`} focusGroup="work-order">
                         <button
@@ -157,7 +148,6 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, canDelete
                             data-focus-group="work-order"
                             onClick={async (e) => {
                               const restore = holdFocus(e.currentTarget);
-                              if (!(await confirmAction(`Delete work order ${wo.work_order_number}?`))) return;
                               await api(`/api/complaints/work-orders/${wo.id}`, { method: 'DELETE' });
                               setWoList((prev) => prev.filter((x) => x.id !== wo.id));
                               showToast('Work order deleted', 'ok');
@@ -207,10 +197,10 @@ export function ReinspectionQueueTab({ list, onOpen }: { list: ListState & { ite
                   <tr key={rq.id} style={{ borderBottom: '1px solid var(--cd-gray-100)', background: rq.is_overdue ? 'var(--cd-red-50)' : 'transparent' }}>
                     <td>
                       <strong>{rq.complaint_number}</strong>
-                      {rq.is_overdue && <span className="badge disabled gap-left">Overdue</span>}
+                      {rq.is_overdue && <Tag tone="danger" className="gap-left">Overdue</Tag>}
                     </td>
                     <td>{rq.subject_property_address || '—'}</td>
-                    <td><span className="badge neutral">{formatStatusLabel(rq.enforcement_stage)}</span></td>
+                    <td><Tag>{inWords('enforcement_stage', rq.enforcement_stage)}</Tag></td>
                     <td>{formatDateOnly(rq.reinspection_date, '—')}</td>
                     <td>{formatDateOnly(rq.nov_compliance_deadline, '—')}</td>
                     <td>
@@ -240,7 +230,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
   saving: boolean;
   error: unknown;
 }) {
-  const presets = useOrdinancePresets();
+  const ordinances = useOrdinancePresets();
   return (
         <form className="card stack" onSubmit={handleLogOral}>
           <h2 className="flush">Log Oral, Anonymous, or Written Complaint</h2>
@@ -253,9 +243,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
                 value={oralForm.intake_channel}
                 onChange={(e) => setOralForm({ ...oralForm, intake_channel: e.target.value })}
               >
-                <option value="oral">Oral (Phone / In-Person)</option>
-                <option value="written">Written</option>
-                <option value="anonymous">Anonymous</option>
+                <WordOptions kind="intake_channel" />
               </select>
             </label>
             <label>
@@ -294,13 +282,11 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
                 value={oralForm.ordinance_section}
                 onChange={(e) => setOralForm({ ...oralForm, ordinance_section: e.target.value })}
               />
-              <datalist id="staff-ordinance-presets">
-                {presets.map((o) => <option key={o} value={o} />)}
-              </datalist>
             </label>
           </div>
+          <OrdinancePresets id="staff-ordinance-presets" ordinances={ordinances} />
           <label>
-            <div className="muted small-text">Conduct Description (required)</div>
+            <div className="muted small-text">Conduct Description<RequiredMark /></div>
             <textarea
               className="input"
               rows={3}

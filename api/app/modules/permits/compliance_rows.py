@@ -16,6 +16,14 @@
 """A compliance program row as the screens, reports and papers read it."""
 from datetime import date
 
+from ...rows import Row
+
+
+def has_passed(program: dict | Row) -> bool:
+    """Whether the property may have a certificate that needs no reason."""
+    return program["last_result"] == "passed" and program["status"] != "non_compliant"
+
+
 def row_to_comp_program(r, today: date) -> dict:
     next_d = r["next_inspection_date"]
     days_until = (next_d - today).days if next_d else None
@@ -50,6 +58,7 @@ def row_to_comp_program(r, today: date) -> dict:
         "notes": r["notes"],
         "due_status": due_status,
         "days_until_due": days_until,
+        "certificate_state": "passed" if has_passed(r) else "override" if r["certificate_override_at"] else "needs_reason",
         "certificate_override_at": r["certificate_override_at"].isoformat() if r["certificate_override_at"] else None,
         "created_at": r["created_at"].isoformat() if r["created_at"] else None,
         "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,

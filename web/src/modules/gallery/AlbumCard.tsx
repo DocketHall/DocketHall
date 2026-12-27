@@ -16,8 +16,10 @@
  */
 
 import RowActions from '../../core/RowActions.jsx';
+import Tag from '../../core/Tag.jsx';
 import type { Album } from './types.js';
 import type { AlbumEditor } from './useGalleryState.js';
+import { counted } from '../../core/words.js';
 
 interface AlbumCardProps {
   alb: Album;
@@ -48,7 +50,7 @@ export default function AlbumCard({ alb, selectedAlbumId, setSelectedAlbumId, ed
       )}
       <div className="between">
         <h2 className="plain-heading">{alb.title}</h2>
-        <span className="badge">{alb.photo_count} photo{alb.photo_count === 1 ? '' : 's'}</span>
+        <Tag>{counted(alb.photo_count, 'photo')}</Tag>
       </div>
       {alb.description && <div className="muted small-text">{alb.description}</div>}
       <div className="muted small-text">
@@ -58,7 +60,7 @@ export default function AlbumCard({ alb, selectedAlbumId, setSelectedAlbumId, ed
         <RowActions label={`More actions for album ${alb.title}`}>
         <button aria-pressed={selectedAlbumId === alb.id}
           type="button"
-          className={`category-chip${selectedAlbumId === alb.id ? ' active' : ''}`}
+          className="btn sm"
           aria-label={`${selectedAlbumId === alb.id ? 'Managing Photos' : 'Manage Photos'}: ${alb.title}`}
           onClick={() => setSelectedAlbumId(alb.id)}
         >

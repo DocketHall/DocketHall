@@ -17,9 +17,28 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import AfterValidator, BaseModel, Field
 
-from ..phone_numbers import validate_phone_field
+from ..bounded_types import Phone
+from ..phone_numbers import validate_listed_phone
+
+
+def _check_important_numbers(text: str) -> str:
+    """Each line is "name | phone number". The footer prints them, so a line without a number to dial is refused."""
+    for n, line in enumerate(text.splitlines(), start=1):
+        name, _, number = (part.strip() for part in line.partition("|"))
+        if not line.strip():
+            continue
+        try:
+            is_complete = bool(name and validate_listed_phone(number))
+        except ValueError:
+            is_complete = False
+        if not is_complete:
+            raise ValueError(f'Line {n}: enter a name, a | and a phone number, such as "Water | 651-555-0100"')
+    return text
+
+
+_ImportantNumbers = Annotated[str, Field(max_length=2000), AfterValidator(_check_important_numbers)]
 
 
 class GeneralPreferencesIn(BaseModel):
@@ -31,16 +50,16 @@ class GeneralPreferencesIn(BaseModel):
     alert_level: Literal["danger", "warning", "info"] = "danger"
     alert_title: str = Field(default="", max_length=500)
     alert_message: str = Field(default="", max_length=20000)
-    alert_link_url: str = Field(default="", max_length=2000)
+    alert_link_url: str = Field(default="", max_length=500)
     alert_link_label: str = Field(default="", max_length=2000)
     office_address: str = Field(default="", max_length=500)
-    office_phone: str = Field(default="", max_length=60)
+    office_phone: Phone = ""
     records_law_name: str = Field(default="", max_length=100)
     footer_text: str = Field(default="", max_length=20000)
-    footer_important_numbers: str = Field(default="", max_length=2000)
-    city_website_url: str = Field(default="", max_length=2000)
+    footer_important_numbers: _ImportantNumbers = ""
+    city_website_url: str = Field(default="", max_length=500)
     city_website_label: str = Field(default="", max_length=500)
-    directory_url: str = Field(default="", max_length=2000)
+    directory_url: str = Field(default="", max_length=500)
     directory_label: str = Field(default="", max_length=500)
     theme_primary: str = Field(default="#2563eb", max_length=32)
     theme_secondary: str = Field(default="#1d4ed8", max_length=32)
@@ -58,4 +77,3 @@ class GeneralPreferencesIn(BaseModel):
     home_blog_heading: str | None = Field(default=None, max_length=500)
     home_hidden_cards: list[Annotated[str, Field(max_length=500)]] | None = Field(default=None, max_length=200)
 
-    _check_office_phone = field_validator("office_phone")(validate_phone_field)

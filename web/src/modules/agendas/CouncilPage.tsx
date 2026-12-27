@@ -16,7 +16,8 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { useAssistantChanges } from '../../core/assistantChanges.js';
+import { useLoad } from '../../core/useLoad.js';
 import { api } from '../../core/api.js';
 import { scrollBehavior } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
@@ -26,27 +27,26 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { focusElement, useViewFocus } from '../../core/useViewFocus.js';
-import { usePdfUpload } from '../../core/usePdfUpload.js';
+import { nameFailed, sendEach } from '../../core/sendEach.js';
+import { uploadFile } from '../../core/uploadFile.js';
 import { warnUploadCheck } from '../../core/warnPdf.js';
 import { agendaReturn } from './agendaReturn.js';
 import MySubmissions from './council/MySubmissions.jsx';
 import ProposalAttachments from './council/ProposalAttachments.jsx';
 import ProposalFields from './council/ProposalFields.jsx';
-import { describeFailures, uploadFiles } from './council/proposalFiles.js';
 import { fieldsToPayload, toPayload } from './council/proposalFields.js';
 import useProposalDraft from './council/useProposalDraft.js';
 import type { FormEvent } from 'react';
-import type { UserPayload } from '../../core/types.js';
 import type { FormMessage, Submission, SubmissionDoc, TargetAgenda, UploadCheck } from './types.js';
+import { counted } from '../../core/words.js';
 
 interface CouncilPageProps {
-  me?: UserPayload | null;
   onNavigate?: (hash: string) => void;
   /** Opened from the staff's Submission Backlog, which it leads back to. */
   staffView?: boolean;
 }
 
-export default function CouncilPage({ me = null, onNavigate, staffView = false }: CouncilPageProps) {
+export default function CouncilPage({ onNavigate, staffView = false }: CouncilPageProps) {
   const [guideOpen, setGuideOpen] = useState(false);
   const [targets, setTargets] = useState<TargetAgenda[]>([]);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
@@ -54,12 +54,13 @@ export default function CouncilPage({ me = null, onNavigate, staffView = false }
   const { editing, setEditing, fields, setField, queuedFiles, setQueuedFiles, reset: resetForm } = draft;
   const editingId = editing?.id ?? null;
   const [loaded, setLoaded] = useState(false);
-  const [loadErr, setLoadErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<FormMessage>({ text: '', isError: false });
   const showToast = useToast();
-  const { uploadFile, overrideDialog } = usePdfUpload(me);
-  const warnStored = (check: UploadCheck | null | undefined, file: File) => warnUploadCheck(check, file, showToast);
+  const sendFiles = (subId: number, files: File[]) => sendEach(files, async (file) => {
+    const stored: { upload_check?: UploadCheck | null } | null = await uploadFile(`/api/agendas/council/submissions/${subId}/documents`, file);
+    warnUploadCheck(stored?.upload_check, file, showToast);
+  });
   const formHeadingRef = useViewFocus(editingId);
   usePageTitle(editing ? `Edit proposal: ${editing.title}` : staffView ? 'Propose Agenda Item' : '');
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -74,25 +75,15 @@ export default function CouncilPage({ me = null, onNavigate, staffView = false }
   const loadData = useCallback(async () => {
     const [tgts, subs] = await Promise.all([
       api('/api/agendas/council/targets'),
-      api('/api/agendas/council/submissions'),
+      api('/api/agendas/council/submissions?mine=true'),
     ]);
     setTargets(Array.isArray(tgts) ? tgts : []);
     setSubmissions(Array.isArray(subs) ? subs : []);
     setLoaded(true);
-    setLoadErr('');
   }, []);
 
-  const loadFirst = useCallback(() => loadData().catch((e) => setLoadErr(e.message || 'Submissions could not be loaded.')), [loadData]);
-
-  useEffect(() => {
-    loadFirst();
-  }, [loadFirst]);
-
-  useEffect(() => {
-    const onAiAction = () => { loadData().catch(() => {}); }; // a background refresh: what is on screen stays
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadData]);
+  const { loading, loadError, reload } = useLoad(loadData, 'Submissions could not be loaded.');
+  useAssistantChanges(loadData);
 
   useEffect(() => {
     const prevent = (e: DragEvent) => {
@@ -108,17 +99,16 @@ export default function CouncilPage({ me = null, onNavigate, staffView = false }
     };
   }, []);
 
-  const uploadSubmissionFiles = async (subId: number, files: FileList | null) => {
+  const uploadSubmissionFiles = async (subId: number, files: FileList | File[] | null) => {
     const list = Array.from(files || []);
     if (!list.length) return;
-    const failed = await uploadFiles(uploadFile, subId, list, warnStored);
-    if (failed.length < list.length) showToast(`Uploaded ${list.length - failed.length} attachment(s)`, 'ok');
-    if (failed.length) showToast(`Not uploaded: ${describeFailures(failed)}`, 'error');
+    const failed = await sendFiles(subId, list);
+    if (failed.length < list.length) showToast(`Uploaded ${counted(list.length - failed.length, 'attachment')}`, 'ok');
+    if (failed.length) showToast(`Not uploaded: ${nameFailed(failed)}`, 'error');
     await loadData();
   };
 
   const removeFile = async (submission: Submission, doc: SubmissionDoc, restore: () => void) => {
-    if (!(await confirmAction(`Remove "${doc.filename}" from "${submission.title}"?`))) return;
     try {
       await api(`/api/agendas/council/submissions/${submission.id}/documents/${doc.id}`, { method: 'DELETE' });
       showToast(`Removed "${doc.filename}"`, 'ok');
@@ -137,7 +127,6 @@ export default function CouncilPage({ me = null, onNavigate, staffView = false }
   };
 
   const deleteSubmission = async (s: Submission, restore: () => void) => {
-    if (!(await confirmAction(`Delete pending submission "${s.title}"?`))) return;
     try {
       await api(`/api/agendas/council/submissions/${s.id}`, { method: 'DELETE' });
       if (editingId === s.id) resetForm();
@@ -165,16 +154,16 @@ export default function CouncilPage({ me = null, onNavigate, staffView = false }
         // The names below come from a payload of the same shape.
         const changed = Object.fromEntries(Object.entries(payload).filter(([name, value]) => value !== saved[name as keyof typeof saved]));
         if (Object.keys(changed).length) {
-          await api(`/api/agendas/council/submissions/${current.id}`, { method: 'PATCH', body: JSON.stringify(changed) });
+          await api(`/api/agendas/council/submissions/${current.id}`, { method: 'PATCH', body: JSON.stringify(changed), opened: saved });
         }
       }
       // By now this is the proposal being edited, or the one just made.
-      const failed = await uploadFiles(uploadFile, current!.id, queuedFiles, warnStored);
+      const failed = await sendFiles(current!.id, queuedFiles);
       if (failed.length) {
         // The item itself is saved: keep it open so trying again only sends the missing files.
         setEditing({ ...current!, ...payload });
         setQueuedFiles(failed.map((f) => f.file));
-        setMsg({ text: `The item was saved, but these attachments were not uploaded: ${describeFailures(failed)}. Remove them or save again to retry.`, isError: true });
+        setMsg({ text: `The item was saved, but these attachments were not uploaded: ${nameFailed(failed)}. Remove them or save again to retry.`, isError: true });
       } else {
         resetForm();
         setMsg({ text: editing ? 'Proposed agenda item updated.' : 'Agenda item submitted for staff review.', isError: false });
@@ -208,8 +197,7 @@ export default function CouncilPage({ me = null, onNavigate, staffView = false }
           </button>
         </div>
       </div>
-      {overrideDialog}
-      <AgendaQuickGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+      {guideOpen && <AgendaQuickGuideModal onClose={() => setGuideOpen(false)} />}
 
       <div className="card">
         <h2 ref={formHeadingRef} tabIndex={-1}>{editingId !== null ? 'Edit Proposed Agenda Item' : 'Submit an Agenda Item'}</h2>
@@ -238,8 +226,9 @@ export default function CouncilPage({ me = null, onNavigate, staffView = false }
       <MySubmissions
         submissions={submissions}
         loaded={loaded}
-        loadErr={loadErr}
-        onRetry={() => { setLoadErr(''); loadFirst(); }}
+        loadError={loadError}
+        busy={loading}
+        onRetry={reload}
         uploadSubmissionFiles={uploadSubmissionFiles}
         showToast={showToast}
         removeFile={removeFile}

@@ -4,16 +4,19 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
+import Tag from './Tag.jsx';
+import type { FormEvent, ReactNode } from 'react';
 import type { Navigate } from './componentTypes.js';
-import ModalDialog from './ModalDialog.jsx';
+import ModalDialog, { useDialog } from './ModalDialog.jsx';
 import ModalHeader from './ModalHeader.jsx';
 import TimezoneSelect from './TimezoneSelect.jsx';
 import { api } from './api.js';
 import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
 import FormError from './FormError.jsx';
+import CloseDialogButton from './CloseDialogButton.jsx';
 import LoadError from './LoadError.jsx';
+import { counted } from './words.js';
 
 const STEPS = [
   { key: 'identity', title: '1. City Identity' },
@@ -88,7 +91,13 @@ function IdentityStep({ form, setField, timezoneInUse, ready, saving, loadError,
   );
 }
 
-export default function SetupWizardModal({ open, onClose, onNavigate }: { open: boolean; onClose?: () => void; onNavigate?: Navigate }) {
+/** Leave the wizard for a page. City settings typed in the first step and not saved are asked about. */
+function OpenPage({ go, children }: { go: () => void; children: ReactNode }) {
+  const { leave } = useDialog();
+  return <button type="button" className="btn" onClick={() => leave(go)}>{children}</button>;
+}
+
+export default function SetupWizardModal({ onClose, onNavigate }: { onClose?: () => void; onNavigate?: Navigate }) {
   const showToast = useToast();
   const [step, setStep] = useState(0);
   const [saved, setSaved] = useState<CityForm | null>(null);
@@ -117,15 +126,14 @@ export default function SetupWizardModal({ open, onClose, onNavigate }: { open: 
   }, []);
 
   useEffect(() => {
-    if (!open) return;
     loadBranding();
     setEmailStatus('checking');
     api('/api/integrations/email')
       .then((e) => setEmailStatus(e?.configured ? 'configured' : 'missing'))
       .catch(() => setEmailStatus('unknown'));
-  }, [open, loadBranding]);
+  }, [loadBranding]);
 
-  if (!open) return null;
+  const goTo = (page: string) => { onClose?.(); onNavigate?.(page); };
 
   const setField = (key: keyof CityForm, value: string) => setForm((prev) => ({ ...prev, [key]: value }));
 
@@ -143,7 +151,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }: { open: 
     }
     setSaving(true);
     try {
-      await api('/api/branding', { method: 'PUT', body: JSON.stringify(changes) });
+      await api('/api/branding', { method: 'PUT', body: JSON.stringify(changes), opened: saved });
       setSaved({ ...saved, ...changes });
       showToast('City settings saved', 'ok');
       setStep(1);
@@ -160,7 +168,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }: { open: 
       const res = await api('/api/pages/seed-legal-templates', { method: 'POST' });
       showToast(
         res.created?.length
-          ? `Created ${res.created.length} draft legal/accessibility ${res.created.length === 1 ? 'page' : 'pages'}. Review and publish them under City Pages.`
+          ? `Created ${counted(res.created.length, 'draft legal/accessibility page')}. Review and publish them under City Pages.`
           : 'Legal & accessibility pages already present',
         'ok',
       );
@@ -175,10 +183,12 @@ export default function SetupWizardModal({ open, onClose, onNavigate }: { open: 
     <ModalDialog
       ariaLabelledBy="setup-wizard-title"
       onClose={() => onClose?.()}
+      busy={saving}
+      unsaved={Boolean(saved) && (Object.keys(form) as (keyof CityForm)[]).some((key) => form[key].trim() !== saved?.[key])}
       className="modal-backdrop"
     >
       <div className="modal-card md">
-        <ModalHeader id="setup-wizard-title" onClose={onClose}>Setup Wizard</ModalHeader>
+        <ModalHeader id="setup-wizard-title">Setup Wizard</ModalHeader>
 
         <div className="actions gap-below">
           {STEPS.map((s, idx) => (
@@ -207,9 +217,9 @@ export default function SetupWizardModal({ open, onClose, onNavigate }: { open: 
               Enable only the modules your municipality uses (Agendas, Permits, Code Enforcement, Records, Calendar, Utilities, Forms, Codification).
             </p>
             <div className="actions">
-              <button type="button" className="btn" onClick={() => { onClose?.(); onNavigate?.('#modules'); }}>
+              <OpenPage go={() => goTo('#modules')}>
                 Open Modules Manager
-              </button>
+              </OpenPage>
               <button type="button" className="btn primary" onClick={() => setStep(2)}>Next</button>
             </div>
           </div>
@@ -219,14 +229,14 @@ export default function SetupWizardModal({ open, onClose, onNavigate }: { open: 
           <div className="stack">
             <p className="muted flush">
               SMTP Email Status:{' '}
-              <span className={`badge ${emailStatus === 'configured' ? 'active' : 'draft'}`}>
+              <Tag tone={emailStatus === 'configured' ? 'ok' : 'warn'}>
                 {(EMAIL_STATUS_LABELS as Record<string, string>)[emailStatus]}
-              </span>
+              </Tag>
             </p>
             <div className="actions">
-              <button type="button" className="btn" onClick={() => { onClose?.(); onNavigate?.('#integrations'); }}>
+              <OpenPage go={() => goTo('#integrations')}>
                 Configure SMTP &amp; Integrations
-              </button>
+              </OpenPage>
               <button type="button" className="btn primary" onClick={() => setStep(3)}>Next</button>
             </div>
           </div>
@@ -252,15 +262,13 @@ export default function SetupWizardModal({ open, onClose, onNavigate }: { open: 
               Invite staff &amp; council members, or import existing parcels, contractors, and historical permits via CSV.
             </p>
             <div className="actions">
-              <button type="button" className="btn" onClick={() => { onClose?.(); onNavigate?.('#users'); }}>
+              <OpenPage go={() => goTo('#users')}>
                 Manage Users
-              </button>
-              <button type="button" className="btn" onClick={() => { onClose?.(); onNavigate?.('#permits-review'); }}>
+              </OpenPage>
+              <OpenPage go={() => goTo('#permits-review')}>
                 Open Permits &amp; Parcels
-              </button>
-              <button type="button" className="btn primary" onClick={onClose}>
-                Finish Setup
-              </button>
+              </OpenPage>
+              <CloseDialogButton className="btn primary">Finish Setup</CloseDialogButton>
             </div>
           </div>
         )}

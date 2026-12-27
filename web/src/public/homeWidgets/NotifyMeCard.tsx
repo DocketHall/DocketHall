@@ -15,18 +15,20 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { publicFetch } from '../../core/publicFetch.js';
+import Field from '../../core/Field.jsx';
 import type { FormEvent } from 'react';
-import { ApiError, formatApiError } from '../../core/api.js';
 import { validationError } from '../../core/http.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
-import LiveStatus from '../../core/LiveStatus.jsx';
+import SentConfirmation from '../../core/SentConfirmation.jsx';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
-import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
-import { publicRequest, publicOptionalData } from '../../core/publicRequest.js';
+import { loadKnownContact, useLateContact, saveKnownContact } from '../../core/contactPrefill.js';
 import RequiredMark from '../../core/RequiredMark.jsx';
-import MissingPart from './MissingPart.jsx';
+import LoadError from '../../core/LoadError.jsx';
+import { useLoad } from '../../core/useLoad.js';
+import { EMAIL_LENGTH } from '../../core/contactLimits.js';
 
 /** One thing to be told about, from `/api/subscriptions/topics`. */
 interface Topic {
@@ -47,22 +49,23 @@ export default function NotifyMeCard({ t = (k) => k, me = null }: {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState('');
   const [error, setError] = useState<unknown>(null);
-  const [failed, setFailed] = useState(false);
 
-  useEffect(() => {
-    publicOptionalData('/api/subscriptions/topics', { topics: [] })
-      .then((d) => {
-        setTopics(Array.isArray(d.topics) ? d.topics : []);
-      })
-      .catch(() => setFailed(true));
+  const load = useCallback(async () => {
+    const d = await publicFetch('/api/subscriptions/topics', { ifRefused: { topics: [] } });
+    setTopics(Array.isArray(d.topics) ? d.topics : []);
   }, []);
+  const { loadError, reload } = useLoad(load);
 
   // The card is on screen before the server has said who is signed in. Only typing outranks that.
-  useEffect(() => {
-    if (me?.email && !typed.current) setEmail(me.email);
-  }, [me?.email]);
+  useLateContact(me, (known) => { if (!typed.current) setEmail(known.email); });
 
-  if (failed) return <MissingPart>Email alert sign-up could not be loaded.</MissingPart>;
+  // My Account links here with `?alerts`.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (topics.length && new URLSearchParams(location.search).has('alerts')) headingRef.current?.focus();
+  }, [topics]);
+
+  if (loadError) return <LoadError what="Email alert sign-up" onRetry={reload} />;
 
   if (!topics.length) return null;
 
@@ -80,12 +83,9 @@ export default function NotifyMeCard({ t = (k) => k, me = null }: {
     }
     setBusy(true);
     try {
-      const r = await publicRequest('/api/subscriptions/subscribe', {
-        method: 'POST',
-        json: { email: email.trim(), topics: selected },
+      const data = await publicFetch('/api/subscriptions/subscribe', {
+        body: { email: email.trim(), topics: selected }, fallback: 'Subscription failed',
       });
-      const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new ApiError(formatApiError(data, 'Subscription failed'), r.status, data?.detail);
       saveKnownContact({ email });
       if (data.email_sent === false) {
         setError(data.message || 'The confirmation email could not be sent.');
@@ -104,7 +104,7 @@ export default function NotifyMeCard({ t = (k) => k, me = null }: {
     <div className="card">
       <div className="card-band icon-row">
         <ServiceIcon id="alerts" size={20} badge />
-        <h2 className="card-title">{t('Public Email Alerts')}</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="card-title">{t('Public Email Alerts')}</h2>
       </div>
       <div>
           <p className="muted small-text gap-below flush-top">
@@ -112,7 +112,7 @@ export default function NotifyMeCard({ t = (k) => k, me = null }: {
           </p>
           <form onSubmit={handleSubscribe}>
           <fieldset className="home-fieldset cluster-section">
-            <legend className="subheading">{t('Alert topics')}<RequiredMark /></legend>
+            <legend className="subheading">{t('Alert topics')}<RequiredMark spoken /></legend>
             {topics.map((tp, i) => (
               <label key={tp.id} className="check">
                 <input
@@ -126,26 +126,23 @@ export default function NotifyMeCard({ t = (k) => k, me = null }: {
             ))}
           </fieldset>
           <div className="row column-narrow">
-            <div className="field field-md">
-              <label htmlFor="notify-me-email">{t('Email address')} *</label>
+            <Field label={t('Email address')} className="field-md" required>
               <input
                 id="notify-me-email"
                 name="email"
                 type="email"
-                autoComplete="email"
-                required
-                placeholder={t('Enter your email address…')}
+                maxLength={EMAIL_LENGTH} autoComplete="email" placeholder={t('Enter your email address…')}
                 value={email}
                 onChange={(e) => { typed.current = true; setEmail(e.target.value); }}
               />
-            </div>
+            </Field>
             <BusyButton type="submit" className="btn primary" busy={busy}>
               {busy ? t('Subscribing…') : t('Subscribe')}
             </BusyButton>
           </div>
           <FormError error={error} fields={{ topics: 'notify-me-topics', email: 'notify-me-email' }} />
           </form>
-        <LiveStatus className="ok-msg gap-above-sm">{done}</LiveStatus>
+        {done && <SentConfirmation heading={done} />}
       </div>
     </div>
   );

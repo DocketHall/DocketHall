@@ -22,6 +22,7 @@ from tests.support.agendas import HELD, finalize, get_agenda, make_agenda, patch
 from tests.support.complaints import staff
 from tests.support.outbox import mail_settings
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 DRAFTS, REVIEW, ADOPTED, FINAL = "In-Progress Agendas", "In Review", "Adopted", "Finalized Agendas"
 
@@ -53,7 +54,8 @@ def refused(client, agenda_id, **fields):
     res = client.patch(f"/api/agendas/{agenda_id}", json=fields)
     assert res.status_code >= 400, res.text
     assert stored(agenda_id) == before
-    return res.status_code, res.json()["detail"]
+    detail = res.json()["detail"]
+    return res.status_code, detail if isinstance(detail, str) else detail[0]["msg"]
 
 
 def stored(agenda_id):
@@ -185,7 +187,7 @@ def test_publishing_and_its_messages_are_saved_together(admin_client, listeners,
     before = stored(agenda)
     monkeypatch.setattr(webhooks, "dispatch_webhook_event", broken)
     with pytest.raises(RuntimeError, match="stopped"):
-        admin_client.patch(f"/api/agendas/{agenda}", json={"status": FINAL})
+        agree(admin_client, "PATCH", f"/api/agendas/{agenda}", json={"status": FINAL})
     assert stored(agenda) == before
 
 
@@ -200,7 +202,7 @@ def test_the_demo_publishes_without_telling_anyone(admin_client, listeners, monk
 
 
 def test_every_changed_detail_of_a_published_agenda_is_recorded(clerk, admin_client):
-    agenda = make_agenda(admin_client, title="June", meeting_time="")["id"]
+    agenda = make_agenda(admin_client, title="June", meeting_date="2027-03-01", meeting_time="")["id"]
     finalize(admin_client, agenda)
     body = next(b for b in ok(admin_client.get("/api/agendas/preferences"))["bodies"] if b != "City Council")
     changed = patch_agenda(clerk, agenda, title=" July ", body=body, meeting_date="2027-07-01", meeting_time="19:00")
@@ -213,7 +215,7 @@ def test_every_changed_detail_of_a_published_agenda_is_recorded(clerk, admin_cli
     assert log(agenda)[-1] == ("details_amended", "meeting time: 19:00 → (none)")
 
 
-@pytest.mark.parametrize("fields", [{"title": " "}, {"title": "June"}, {"minutes_notes": "Called to order"},
+@pytest.mark.parametrize("fields", [{"title": " June "}, {"title": "June"}, {"minutes_notes": "Called to order"},
                                     {"minutes_attendance": "All"}, {"minutes_status": "approved"}, {}])
 def test_other_changes_do_not_mark_a_published_agenda_as_amended(admin_client, fields):
     agenda = make_agenda(admin_client, title="June", meeting_date=HELD)["id"]
@@ -281,7 +283,7 @@ def test_the_first_reason_for_refusing_is_the_one_given(clerk, admin_client):
         "Only an administrator can un-finalize a finalized agenda",
         "Only an administrator can revert approved minutes",
         "Only an administrator can modify approved minutes",
-        "Media URL must be a valid http:// or https:// URL",
+        "Enter a web address that starts with https:// or http://",
         "scheduled_publish_at must be an ISO-8601 date/time",
         "Only an administrator can modify approved minutes",
     ]
@@ -330,7 +332,7 @@ def test_a_scheduled_agenda_is_published_when_its_time_comes(admin_client, liste
     assert publishing.run_scheduled_publishing() == 1
     published = get_agenda(admin_client, due)
     assert published["status"] == FINAL and published["finalized_at"] and schedule(due) is None
-    assert log(due)[1:] == [(f"moved to {FINAL}", ""), ("scheduled_publish", "Auto-published on schedule")]
+    assert log(due)[1:] == [("publishing scheduled", ""), (f"moved to {FINAL}", ""), ("scheduled_publish", "Auto-published on schedule")]
     assert audited(due) == [("agenda.finalized", "Finalized agenda 'June'")]
     assert queued(due) and messages() == ["email", "webhook"]
     assert get_agenda(admin_client, later)["finalized_at"] is None
@@ -375,8 +377,8 @@ def test_an_agenda_with_no_meeting_date_cannot_be_published_or_scheduled(admin_c
     assert sql("SELECT finalized_at, scheduled_publish_at FROM agendas WHERE id = %s", agenda["id"]) == (None, None)
     # Other changes are still saved, and a date sent with the schedule counts.
     assert admin_client.patch(url, json={"title": "Budget meeting"}).status_code == 200
-    res = admin_client.patch(url, json={"meeting_date": "2099-02-01", "scheduled_publish_at": "2099-01-01T09:00:00Z"})
+    res = agree(admin_client, "PATCH", url, json={"meeting_date": "2099-02-01", "scheduled_publish_at": "2099-01-01T09:00:00Z"})
     assert res.status_code == 200, res.text
     assert res.json()["scheduled_publish_at"].startswith("2099-01-01T09:00:00")
-    cancelled = admin_client.patch(url, json={"scheduled_publish_at": ""})
+    cancelled = agree(admin_client, "PATCH", url, json={"scheduled_publish_at": ""})
     assert cancelled.json()["scheduled_publish_at"] is None

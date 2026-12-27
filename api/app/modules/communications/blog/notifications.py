@@ -16,30 +16,28 @@
 """Action items about the blog for the notification bell."""
 from __future__ import annotations
 
-from ....notification_items import snippet
-from ....rows import Cursor
+from ....notification_items import ActionItem, Bell, snippet
 
 
-def blog_comment_items(cur: Cursor) -> list[dict]:
+def blog_comment_items(bell: Bell) -> list[ActionItem]:
     """Comments awaiting moderation."""
-    items: list[dict] = []
-    cur.execute(
+    items: list[ActionItem] = []
+    rows = bell.rows_waiting(
         """
         SELECT c.id, p.title, c.author_name, c.body, c.created_at
         FROM blog_comments c
         JOIN blog_posts p ON p.id = c.post_id
         WHERE c.status = 'pending'
         ORDER BY c.id DESC
-        LIMIT 20
         """
     )
-    for r in cur.fetchall():
+    for r in rows:
         cid, ptitle, author, body, created_at = r["id"], r["title"], r["author_name"], r["body"], r["created_at"]
         items.append({
             "key": f"blog-comment-{cid}",
             "category": "blog",
             "badge": "Blog Comment",
-            "severity": "action",
+            "severity": "standard",
             "title": ptitle,
             "detail": f"From {author}: {snippet(body)}",
             "route": "#blog-manage/comments",

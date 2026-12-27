@@ -24,14 +24,13 @@ import pytest
 from app.db import pool
 from app.modules.citations.bills import bill_fine
 
+from tests.support.days import day
 from tests.support.payments import make_bill, ok, post_bill, sql, turn_off
+from tests.support.questions import agree
 
 
 def _uid() -> str:
     return uuid.uuid4().hex[:8].upper()
-
-def _days_ago(days: int) -> str:
-    return (date.today() - timedelta(days=days)).isoformat()
 
 def _get_bill(client, bill_id: int) -> dict:
     with pool.connection() as conn:
@@ -129,7 +128,7 @@ def test_citation_contest_uphold_and_dismiss_workflow(admin_client, anon_client)
     assert c2_res.status_code == 201, c2_res.text
     c2_id = c2_res.json()["id"]
 
-    dismiss = admin_client.patch(
+    dismiss = agree(admin_client, "PATCH",
         f"/api/payments/bills/{c2_id}",
         json={
             "dispute_status": "dismissed",
@@ -149,8 +148,8 @@ def test_resaving_a_complaint_keeps_late_fees_and_hearing_adjustments(admin_clie
     bill_id, amount, _ = _citation(complaint)
     assert amount == 5000
     admin_client.patch(f"/api/payments/bills/{bill_id}", json={"service_address": "2 Elm St"})
-    sql("UPDATE municipal_bills SET due_date = %s WHERE id = %s", _days_ago(5), bill_id)
-    admin_client.post("/api/payments/bills/apply-late-fees", json={"bill_type": "citation", "flat_fee": "10.00"})
+    sql("UPDATE municipal_bills SET due_date = %s WHERE id = %s", day(-5), bill_id)
+    agree(admin_client, "POST", "/api/payments/bills/apply-late-fees", json={"bill_type": "citation", "flat_fee": "10.00"})
     assert _citation(complaint)[1] == 6000
 
     _save_fine(complaint, 5000)
@@ -174,7 +173,7 @@ def _case_with_fine(admin_client, fine="50") -> tuple[str, str]:
         "complainant_name": "Pat Neighbor",
     }))
     url = f"/api/complaints/{case['id']}"
-    ok(admin_client.patch(url, json={"citation_amount": fine}))
+    ok(agree(admin_client, "PATCH", url, json={"citation_amount": fine}))
     return url, case["complaint_number"]
 
 
@@ -209,7 +208,7 @@ def test_clearing_a_fine_waives_its_unpaid_bill_and_a_new_fine_is_billed_again(a
     url, complaint = _case_with_fine(admin_client)
     ok(admin_client.patch(url, json={"citation_amount": "20"}))
     assert _billed(complaint) == [("unpaid", 2000)]
-    ok(admin_client.patch(url, json={"citation_amount": cleared}))
+    ok(agree(admin_client, "PATCH", url, json={"citation_amount": cleared}))
     assert _billed(complaint) == [("waived", 2000)]
     ok(admin_client.patch(url, json={"citation_amount": "30"}))
     assert _billed(complaint) == [("waived", 2000), ("unpaid", 3000)]
@@ -233,9 +232,9 @@ def test_a_fine_with_money_on_its_bill_cannot_be_changed_from_the_case(admin_cli
 
 def test_a_fine_whose_bill_staff_waived_can_be_cleared_but_not_changed(admin_client):
     url, complaint = _case_with_fine(admin_client)
-    ok(admin_client.patch(f"/api/payments/bills/{_citation(complaint)[0]}", json={"payment_status": "waived"}))
+    ok(agree(admin_client, "PATCH", f"/api/payments/bills/{_citation(complaint)[0]}", json={"payment_status": "waived"}))
     assert admin_client.patch(url, json={"citation_amount": "75"}).status_code == 409
-    ok(admin_client.patch(url, json={"citation_amount": ""}))
+    ok(agree(admin_client, "PATCH", url, json={"citation_amount": ""}))
     assert _billed(complaint) == [("waived", 5000)]
 
 
@@ -270,7 +269,7 @@ def test_only_an_unpaid_citation_can_be_contested_and_only_with_a_reason(admin_c
         })
 
     citation = make_bill(admin_client)
-    assert contest(citation, "  ").status_code == 400
+    assert contest(citation, "  ").status_code == 422
     paid = make_bill(admin_client)
     ok(admin_client.post(f"/api/payments/bills/{paid['id']}/record-payment", json={"payment_amount": "100.00"}))
     for bill in (paid, make_bill(admin_client, bill_type="utility")):
@@ -318,7 +317,7 @@ def test_staff_are_emailed_about_a_contest(admin_client, anon_client, monkeypatc
     ok(anon_client.post(CONTEST, json={
         "reference_number": ref, "verify": "payer", "reason": "Not my car", "contact_email": "pat@example.com", "contact_phone": "651-555-0100",
     }))
-    message = ("citations_contested", f"[DocketHall] Citation Contested: {ref}", f"Citation {ref} was contested online.\nReason: Not my car\nReply to: pat@example.com, 651-555-0100")
+    message = ("citations_contested", f"Citation Contested: {ref}", f"Citation {ref} was contested online.\nReason: Not my car\nReply to: pat@example.com, 651-555-0100")
     assert sent == [(message, f"/app#citations-manage/contests?edit=contest-{bill['id']}", True)]
 
 

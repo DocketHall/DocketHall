@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import { publicStream } from '../../../core/publicFetch.js';
 import { aiHistoryPayload } from '../aiHistory.js';
-import { formatApiError } from '../../../core/api.js';
 import { readCommandStream } from '../staff/readCommandStream.js';
-import { publicRequest } from '../../../core/publicRequest.js';
 import type { ChatTurn, CommandReply } from '../types.js';
 
 /** The answer as it should be read aloud: no Markdown punctuation or link addresses. */
@@ -28,20 +27,16 @@ type UpdateReply = (change: (m: ChatTurn) => ChatTurn) => void;
 
 /** Post the question and read the answer as it streams in; resolves to the whole answer. */
 async function streamAnswer({ text, history, embedded, activeTab, signal }: Question, update: UpdateReply) {
-    const res = await publicRequest('/api/ai/public/command/stream', {
-      method: 'POST',
-      credentials: 'same-origin',
+    const res = await publicStream('/api/ai/public/command/stream', {
       signal,
-      json: {
+      saves: false,
+      body: {
         prompt: text,
         history,
         page_context: { route: embedded ? '/assistant' : '/', title: activeTab || 'home' },
       },
     });
-    if (!res.ok || !res.body) {
-      const data = await res.json().catch(() => ({}));
-      throw new Error(formatApiError(data, `Request failed (${res.status})`));
-    }
+    if (!res.body) throw new Error(UNREACHABLE);
 
   let streamed = '';
   const { finalPayload, streamErr } = await readCommandStream(res, (evName, payload) => {

@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
@@ -23,6 +24,8 @@ import LoadError from '../../core/LoadError.jsx';
 import RowActions from '../../core/RowActions.jsx';
 import { ASSET_CATEGORIES } from './assetCategories.js';
 import type { Asset } from './types.js';
+import { formatDateOnly } from '../../core/format.js';
+import { inWords } from '../../core/words.js';
 
 export default function AssetInventory({
   assets,
@@ -98,8 +101,8 @@ export default function AssetInventory({
                     {a.location && <div className="muted">{a.location}</div>}
                   </td>
                   <td className="small-text nowrap">
-                    <StatusBadge status={a.status} />{' '}
-                    <span className="badge">{a.condition}</span>
+                    <StatusBadge kind="asset_status" status={a.status} />{' '}
+                    <Tag>{inWords('asset_condition', a.condition)}</Tag>
                   </td>
                   <td className="small-text">
                     {a.maintenance_interval_days > 0 ? (
@@ -107,7 +110,7 @@ export default function AssetInventory({
                         Every {a.maintenance_interval_days}d
                         {a.next_maintenance_due && (
                           <div style={{ color: a.is_pm_due ? 'var(--cd-red-800)' : 'inherit', fontWeight: a.is_pm_due ? 700 : 400 }}>
-                            Due: {a.next_maintenance_due}{a.is_pm_due ? ' (OVERDUE)' : ''}
+                            Due: {formatDateOnly(a.next_maintenance_due)}{a.is_pm_due ? ' (OVERDUE)' : ''}
                           </div>
                         )}
                       </div>
@@ -122,7 +125,7 @@ export default function AssetInventory({
                   )}
                   <td className="nowrap">
                     <RowActions label={`More actions for asset ${a.asset_tag}`} focusGroup="asset-delete">
-                      {workOrdersOn && (
+                      {workOrdersOn && a.status !== 'retired' && (
                         <button type="button" className="btn sm primary" aria-label={`+ Work Order: ${a.asset_tag}`} data-focus-key={`asset-wo-${a.id}`} onClick={() => createWoForAsset(a)}>
                           + Work Order
                         </button>

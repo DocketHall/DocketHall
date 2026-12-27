@@ -38,12 +38,12 @@ Nobody can rent a facility while the city uses it. A calendar event is at a faci
 
 ## How to undo it
 
-To change the name, description, capacity or rules, select **Edit** in the ⋯ menu, then **Save Facility**. Fees are changed in the table. Select **Hide**, then confirm, to stop new requests, and **Enable** to restore. **Delete**, in the ⋯ menu, also deletes the facility's reservations. It first says how many there are and how many are still to come. The people who made them are not emailed, so tell them yourself. It is refused if any is paid.
+To change the name, description, capacity or rules, select **Edit** in the ⋯ menu, then **Save Facility**. Fees are changed in the table. Select **Hide** to stop new requests, and **Enable** to restore. **Delete**, in the ⋯ menu, also deletes the facility's reservations. It first says how many there are and how many are still to come. Everyone with a reservation still to come is emailed that it is cancelled, if they gave an address. It is refused if any is paid.
 
 ## If something goes wrong
 
 - "Facility ... already exists": use a different name.
-- A fee is refused: enter one amount, such as $75.00. The box keeps your text with the reason under it.
+- A fee is refused: enter one amount, such as $75.00. A daily fee cannot hold an hourly rate, so put that in **Hourly Fee (opt.)**. The box keeps your text with the reason under it.
 - "Enter how many people fit as a whole number": type the capacity in digits only, or leave it empty.
 - "Cannot delete a facility with paid reservations": hide it instead.
 

@@ -18,7 +18,7 @@
 Each checks the request and the permission, and records the change. The rules are in ``content``, ``links`` and
 ``statement``, and the SQL in ``queries``.
 """
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Response
 
 from . import accessibility_results, content, links, statement
 from .models import PageIn, PagePatch, QuickLinkIn, QuickLinkPatch
@@ -27,7 +27,7 @@ from ....auth.config import require_not_demo_mode
 from ....auth.sessions import require_permission
 from ....db import pool
 from .answers import AccessibilityResultsOut, PublicPagesOut
-from ....paging import Limit, Offset
+from ....paging import Limit, Offset, Search
 from ....registry import require_public_card_enabled
 
 router = APIRouter(prefix="/api/pages", tags=["pages"])
@@ -35,7 +35,7 @@ router = APIRouter(prefix="/api/pages", tags=["pages"])
 
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("pages"))], response_model=PublicPagesOut, response_model_exclude_unset=True)
 def get_public_pages(
-    response: Response, q: str = Query("", max_length=200), limit: Limit = 200, offset: Offset = 0,
+    response: Response, q: Search = "", limit: Limit = 200, offset: Offset = 0,
 ):
     return content.public_content(response, q.strip(), limit, offset)
 
@@ -102,7 +102,7 @@ def list_quick_links(_: dict = Depends(require_permission("pages.manage"))):
 def create_quick_link(body: QuickLinkIn, user: dict = Depends(require_permission("pages.manage"))):
     require_not_demo_mode("Creating quick links")
     link = links.add_link(body)
-    record_audit(user["username"], "pages.quick_link_create", "quick_link", str(link["id"]), f"Created quick link '{link['label']}'")
+    record_audit(user["username"], "pages.quick_link_create", "city_quick_links", str(link["id"]), f"Created quick link '{link['label']}'")
     return link
 
 
@@ -110,7 +110,7 @@ def create_quick_link(body: QuickLinkIn, user: dict = Depends(require_permission
 def update_quick_link(link_id: int, body: QuickLinkPatch, user: dict = Depends(require_permission("pages.manage"))):
     require_not_demo_mode("Updating quick links")
     link = links.change_link(link_id, body)
-    record_audit(user["username"], "pages.quick_link_update", "quick_link", str(link_id), f"Updated quick link #{link_id}: {link['label']}")
+    record_audit(user["username"], "pages.quick_link_update", "city_quick_links", str(link_id), f"Updated quick link #{link_id}: {link['label']}")
     return link
 
 
@@ -118,5 +118,5 @@ def update_quick_link(link_id: int, body: QuickLinkPatch, user: dict = Depends(r
 def delete_quick_link(link_id: int, user: dict = Depends(require_permission("pages.manage"))):
     require_not_demo_mode("Deleting quick links")
     label = links.remove_link(link_id)
-    record_audit(user["username"], "pages.quick_link_delete", "quick_link", str(link_id), f"Deleted quick link #{link_id}: {label}")
+    record_audit(user["username"], "pages.quick_link_delete", "city_quick_links", str(link_id), f"Deleted quick link #{link_id}: {label}")
     return {"deleted": True, "id": link_id}

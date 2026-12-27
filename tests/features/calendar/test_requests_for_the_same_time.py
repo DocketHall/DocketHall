@@ -15,20 +15,16 @@
 
 """Staff who are about to approve a rental are told who else has asked for the same time."""
 
-from datetime import timedelta
 
 import pytest
 
-from app.civic_time import city_today
 
-from tests.support.assistant import done
+from tests.support.assistant import agreed, done
+from tests.support.days import day
 from tests.support.payments import ok, sql
+from tests.support.questions import agree, question
 
 URL = "/api/calendar"
-
-
-def day(days=30):
-    return (city_today() + timedelta(days=days)).isoformat()
 
 
 @pytest.fixture()
@@ -100,7 +96,7 @@ def test_another_day_or_facility_does_not_count(admin_client, ask):
 @pytest.mark.parametrize(("status", "told", "named"), [
     ("pending", True, True),
     ("unconfirmed", True, False),
-    ("cancelled", True, False),
+    ("cancelled", False, False),
     ("approved", False, False),
     ("declined", False, False),
 ])
@@ -121,7 +117,11 @@ def test_requests_for_today_count_and_those_for_past_days_do_not(admin_client, a
 
 def test_staff_may_still_approve_and_the_answer_names_who_lost_the_time(admin_client, ask):
     one, other = ask(), ask()
-    approved = ok(admin_client.patch(f"{URL}/reservations/{one}", json={"status": "approved"}))
+    asked = question(admin_client.patch(f"{URL}/reservations/{one}", json={"status": "approved"}))
+    assert (asked["title"], asked["because"][-1], asked["reason"]) == (
+        "Approve reservation RES-1 all the same?", "RES-2 (sent later) also asks for this time.", "Why it is approved all the same")
+    approved = ok(agree(admin_client, "PATCH", f"{URL}/reservations/{one}", reason="They asked first", json={"status": "approved"}))
+    assert sql("SELECT summary FROM core_audit_log ORDER BY id DESC LIMIT 1")[0].endswith("; approved over a clash: They asked first")
     assert (approved["status"], approved["other_requests"]) == ("approved", "RES-2 (sent later) also asks for this time.")
     assert notes(admin_client) == {one: "", other: ""}
     assert admin_client.patch(f"{URL}/reservations/{other}", json={"status": "approved"}).status_code == 409
@@ -131,5 +131,5 @@ def test_the_assistant_is_told_before_and_after_it_approves(admin_client, ask):
     one, other = ask(), ask()
     listed = {r["id"]: r["other_requests"] for r in done("list_facility_reservations")["reservations"]}
     assert listed == {one: "RES-2 (sent later) also asks for this time.", other: "RES-1 (sent earlier) also asks for this time."}
-    decided = done("decide_facility_reservation", reservation_id=other, status="approved")
+    decided = agreed("decide_facility_reservation", reservation_id=other, status="approved", reason="A school asked")
     assert decided["other_requests"] == "RES-1 (sent earlier) also asks for this time."

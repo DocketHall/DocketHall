@@ -29,11 +29,11 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from ...auth.sessions import require_permission
+from ...storage import CODE_PDF
 from .parser import (
     infer_section_info_from_filename,
 )
 from .schema import (
-    MAX_CODE_PDF_BYTES,
     MAX_HTML_BYTES,
     MAX_ZIP_FILES,
     MAX_ZIP_UNCOMPRESSED_BYTES,
@@ -41,6 +41,7 @@ from .schema import (
 from ...auth import config as auth_config
 from ... import external_search, http_client
 from ...untrusted_text import storable_text
+from ...words import counted
 import logging
 import urllib.request
 
@@ -156,7 +157,7 @@ def _open_public_url(url: str, max_bytes: int, timeout: int = 25) -> tuple[str, 
 
 
 def fetch_public_pdf_bytes(url: str) -> bytes:
-    _, raw = _open_public_url(url, MAX_CODE_PDF_BYTES, timeout=25)
+    _, raw = _open_public_url(url, CODE_PDF.max_bytes, timeout=25)
     if not raw.startswith(b"%PDF-"):
         raise ValueError("Downloaded resource is not a valid PDF")
     return raw
@@ -182,17 +183,14 @@ def _entry_name(info: zipfile.ZipInfo) -> str | None:
 
 def _read_zip_pdf(zf: zipfile.ZipFile, info: zipfile.ZipInfo, label: str, total_bytes: int, warnings: list[str]) -> bytes | None:
     """One PDF from the archive, or None with a warning when it cannot be used."""
-    if info.file_size > MAX_CODE_PDF_BYTES or total_bytes + info.file_size > MAX_ZIP_UNCOMPRESSED_BYTES:
+    if info.file_size > CODE_PDF.max_bytes or total_bytes + info.file_size > MAX_ZIP_UNCOMPRESSED_BYTES:
         warnings.append(f"{label}: skipped (exceeds zip extraction size limit)")
         return None
     try:
         with zf.open(info, "r") as fh:
-            data = fh.read(MAX_CODE_PDF_BYTES + 1)
+            data = fh.read(info.file_size)  # checked above
     except (zipfile.BadZipFile, zlib.error, EOFError, OSError, RuntimeError, NotImplementedError):
         warnings.append(f"{label}: skipped (damaged, encrypted, or unsupported entry)")
-        return None
-    if len(data) > MAX_CODE_PDF_BYTES or total_bytes + len(data) > MAX_ZIP_UNCOMPRESSED_BYTES:
-        warnings.append(f"{label}: skipped (exceeds size limit)")
         return None
     if not data.startswith(b"%PDF-"):
         warnings.append(f"{label}: skipped (not a valid PDF)")
@@ -230,7 +228,7 @@ def unpack_pdf_zip(raw: bytes, zip_name: str, warnings: list[str]) -> list[tuple
     if not_pdfs:
         names = ", ".join(not_pdfs[:_MAX_NAMES_LISTED])
         more = f" and {len(not_pdfs) - _MAX_NAMES_LISTED} more" if len(not_pdfs) > _MAX_NAMES_LISTED else ""
-        warnings.append(f"{zip_name}: {len(not_pdfs)} file(s) skipped (only PDF files can be imported): {names}{more}")
+        warnings.append(f"{zip_name}: {counted(len(not_pdfs), 'file')} skipped (only PDF files can be imported): {names}{more}")
     return out
 
 
@@ -251,7 +249,7 @@ class DiscoverUrlsIn(BaseModel):
 def _within_limits(items: list[dict], warnings: list[str]) -> list[dict]:
     usable = [it for it in items if len(it["url"]) <= _MAX_ITEM_URL_CHARS]
     if len(usable) < len(items):
-        warnings.append(f"Skipped {len(items) - len(usable)} link(s) with an address over {_MAX_ITEM_URL_CHARS} characters")
+        warnings.append(f"Skipped {counted(len(items) - len(usable), 'link')} with an address over {_MAX_ITEM_URL_CHARS} characters")
     if len(usable) > _MAX_DISCOVERED_ITEMS:
         warnings.append(f"Showing the first {_MAX_DISCOVERED_ITEMS} of {len(usable)} PDF links")
     return usable[:_MAX_DISCOVERED_ITEMS]
@@ -277,7 +275,7 @@ def _public_links(items: list[dict], found_on_page: set[str], warnings: list[str
             kind = "discovered" if it["url"] in found_on_page else "or invalid"
             warnings.append(f"Skipped disallowed {kind} URL: {it['url']}")
     if unchecked:
-        warnings.append(f"Skipped {unchecked} link(s) because looking up their websites took too long. Try fewer at a time.")
+        warnings.append(f"Skipped {counted(unchecked, 'link')} because looking up their websites took too long. Try fewer at a time.")
     return public
 
 

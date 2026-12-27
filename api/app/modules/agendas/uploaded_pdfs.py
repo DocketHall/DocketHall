@@ -20,17 +20,20 @@ import os
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from psycopg import sql
 
+from ...file_use import remove_unused_files
+from ...ask_first import ask_to_delete, ask_to_replace
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
-from ...rows import Conn
-from ...storage import document_bucket, document_storage, remove_storage_objects, staged_object
+from ...rows import Conn, Row
+from ...storage import AGENDA_PDF, document_bucket, document_storage, read_upload_now, staged_object, validate_document_upload
 from ...tenancy import tenant_object_key
-from .helpers import final_category_names, get_staff_user, is_council_finalized, log_agenda_event
+from .finality import is_final, minutes_locked
+from .helpers import get_staff_user, log_agenda_event
 from .schema import _SAFE_NAME_RE, extract_pdf_text
 from . import pdf_sizes
 
@@ -67,35 +70,19 @@ _STANDALONE_PDF_KINDS = {
 }
 
 
-def _in_final_category(conn: Conn, agenda_id: int) -> bool:
-    """Whether the agenda's category is marked as final now, even if it was not when the agenda was put there.
-
-    Only for protecting files: `is_council_finalized` alone decides what the public can open.
-    """
-    row = conn.execute("SELECT status FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
-    return row is not None and row["status"] in final_category_names(conn)
-
-
 def _require_replaceable(
-    conn: Conn, agenda_id: int, user: dict, kind: str, minutes_status: str | None, change: str
+    conn: Conn, agenda: Row, user: dict, kind: str, change: str
 ) -> None:
     """Only an administrator changes the packet of a finalized agenda, or approved minutes."""
-    if user.get("role") == "admin":
-        return
-    if kind == "packet" and (is_council_finalized(conn, agenda_id) or _in_final_category(conn, agenda_id)):
+    if kind == "packet" and user.get("role") != "admin" and is_final(conn, agenda):
         raise HTTPException(status_code=409, detail=f"Finalized agenda packet PDF can only be {change} by an administrator")
-    if kind == "minutes" and (minutes_status or "") == "approved":
+    if kind == "minutes" and minutes_locked(agenda, user):
         raise HTTPException(status_code=409, detail=f"Approved minutes PDF can only be {change} by an administrator")
 
 
 def _read_pdf(file: UploadFile) -> bytes:
-    raw = file.file.read(100 * 1024 * 1024 + 1)
-    if not raw:
-        raise HTTPException(status_code=400, detail="Uploaded PDF is empty")
-    if len(raw) > 100 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="Uploaded PDF exceeds 100 MB limit")
-    if not raw.lstrip().startswith(b"%PDF-"):
-        raise HTTPException(status_code=400, detail="Uploaded file must be a valid PDF")
+    raw = read_upload_now(file, AGENDA_PDF)
+    validate_document_upload(file.filename or "", raw, kind=AGENDA_PDF)
     return raw
 
 
@@ -109,7 +96,6 @@ def _upload_standalone_agenda_pdf(
     file: UploadFile,
     user: dict,
     kind: Literal["packet", "minutes"],
-    override_reason: str = "",
 ) -> dict:
     """Validate, store, and attach a pre-built standalone PDF (packet or minutes) to an agenda."""
     require_not_demo_mode(f"Uploading agenda {kind} PDF")
@@ -127,7 +113,7 @@ def _upload_standalone_agenda_pdf(
         ).fetchone()
         if not pre:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        _require_replaceable(conn, agenda_id, user, kind, pre["minutes_status"], "replaced")
+        _require_replaceable(conn, pre, user, kind, "replaced")
         check = pdf_companions.enforce_pdf_upload_policy(
             conn,
             user,
@@ -135,7 +121,6 @@ def _upload_standalone_agenda_pdf(
             agenda_id,
             raw,
             filename=orig_name,
-            override_reason=override_reason,
         )
 
     new_key = tenant_object_key(f"agendas/{agenda_id}/{cfg['key_prefix']}_{uuid.uuid4().hex[:10]}.pdf")
@@ -146,13 +131,16 @@ def _upload_standalone_agenda_pdf(
         old_key = ""
         with pool.connection() as conn, conn.transaction():
             row = conn.execute(
-                sql.SQL("SELECT {} AS object_key, minutes_status FROM agendas WHERE id = %s FOR UPDATE").format(sql.Identifier(key_col)),
+                sql.SQL("SELECT {} AS object_key, {} AS name, status, finalized_at, minutes_status FROM agendas WHERE id = %s FOR UPDATE").format(
+                    sql.Identifier(key_col), sql.Identifier(name_col)
+                ),
                 (agenda_id,),
             ).fetchone()
             if not row:
                 raise HTTPException(status_code=404, detail="Agenda not found")
-            _require_replaceable(conn, agenda_id, user, kind, row["minutes_status"], "replaced")
+            _require_replaceable(conn, row, user, kind, "replaced")
             old_key = row["object_key"] or ""
+            ask_to_replace(row["name"] if old_key else "", orig_name)
             conn.execute(
                 sql.SQL(
                     "UPDATE agendas SET {} = %s, {} = %s, {} = %s, updated_at = now() WHERE id = %s"
@@ -163,10 +151,11 @@ def _upload_standalone_agenda_pdf(
             pdf_sizes.remember(conn, agenda_id, kind, len(raw))
             originals = pdf_companions.forget_originals(conn, f"agenda_{kind}", [agenda_id])
             log_agenda_event(conn, agenda_id, cfg["upload_event"], user["username"], note)
+            pdf_companions.record_override(conn, user, f"agenda_{kind}", agenda_id, check)
 
-    remove_storage_objects(originals)
+    remove_unused_files(originals)
     if old_key and old_key != new_key:
-        remove_storage_objects([old_key])
+        remove_unused_files([old_key])
     record_audit(user["username"], f"agenda.{cfg['upload_event']}", "agendas", agenda_id, note)
     return {cfg["has_field"]: True, cfg["name_field"]: orig_name, "upload_check": check}
 
@@ -183,13 +172,17 @@ def _clear_standalone_agenda_pdf(
     text_col = cfg["text_col"]
     with pool.connection() as conn, conn.transaction():
         row = conn.execute(
-            sql.SQL("SELECT {} AS object_key, status, finalized_at, minutes_status FROM agendas WHERE id = %s FOR UPDATE").format(sql.Identifier(key_col)),
+            sql.SQL("SELECT {} AS object_key, {} AS name, status, finalized_at, minutes_status FROM agendas WHERE id = %s FOR UPDATE").format(
+                sql.Identifier(key_col), sql.Identifier(name_col)
+            ),
             (agenda_id,),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Agenda not found")
-        _require_replaceable(conn, agenda_id, user, kind, row["minutes_status"], "reverted")
+        _require_replaceable(conn, row, user, kind, "reverted")
         old_key = row["object_key"] or ""
+        if old_key:
+            ask_to_delete(f"the uploaded PDF {row['name']}", because=["The one DocketHall makes is used instead."])
         conn.execute(
             sql.SQL(
                 "UPDATE agendas SET {} = '', {} = '', {} = '', updated_at = now() WHERE id = %s"
@@ -201,9 +194,9 @@ def _clear_standalone_agenda_pdf(
         if old_key:
             log_agenda_event(conn, agenda_id, cfg["revert_event"], user["username"], cfg["revert_note"])
 
-    remove_storage_objects(originals)
+    remove_unused_files(originals)
     if old_key:
-        remove_storage_objects([old_key])
+        remove_unused_files([old_key])
     record_audit(user["username"], f"agenda.{cfg['revert_event']}", "agendas", agenda_id, cfg["revert_note"])
     return {cfg["has_field"]: False, cfg["name_field"]: ""}
 
@@ -212,11 +205,10 @@ def _clear_standalone_agenda_pdf(
 def upload_existing_agenda_packet_pdf(
     agenda_id: int,
     file: UploadFile = File(...),
-    override_reason: str = Form("", max_length=500),
     user: dict = Depends(get_staff_user),
 ):
     """Upload a single pre-built agenda PDF to serve directly without assembling items."""
-    return _upload_standalone_agenda_pdf(agenda_id, file, user, "packet", override_reason=override_reason)
+    return _upload_standalone_agenda_pdf(agenda_id, file, user, "packet")
 
 
 @router.delete("/{agenda_id}/packet-pdf")
@@ -234,11 +226,10 @@ def clear_uploaded_agenda_packet_pdf(
 def upload_existing_minutes_pdf(
     agenda_id: int,
     file: UploadFile = File(...),
-    override_reason: str = Form("", max_length=500),
     user: dict = Depends(get_staff_user),
 ):
     """Upload a single pre-built minutes PDF to serve directly instead of generating minutes."""
-    return _upload_standalone_agenda_pdf(agenda_id, file, user, "minutes", override_reason=override_reason)
+    return _upload_standalone_agenda_pdf(agenda_id, file, user, "minutes")
 
 
 @router.delete("/{agenda_id}/minutes-pdf")

@@ -16,7 +16,9 @@
  */
 
 import { IMAGE_FILE_RE } from './constants.js';
+import RequiredMark from '../../../../core/RequiredMark.jsx';
 import type { NoticesVm } from './useNoticeEditing.js';
+import FileInput from '../../../../core/FileInput.jsx';
 
 export default function NoticeAttachmentFields({ vm }: { vm: NoticesVm }) {
   const { form, setForm, fileInputKey, handleFileChosen, pdfWarn, attachFile, storedFile, baseForm, editingId } = vm;
@@ -45,11 +47,10 @@ export default function NoticeAttachmentFields({ vm }: { vm: NoticesVm }) {
           onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, attachment_url: value })); }}
         />
         <label htmlFor="notice-file">Upload notice attachment</label>
-        <input
+        <FileInput
           key={fileInputKey}
           id="notice-file"
-          type="file"
-          accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
+          kind="notice_file"
           className="help-text"
           onChange={handleFileChosen}
         />
@@ -61,7 +62,7 @@ export default function NoticeAttachmentFields({ vm }: { vm: NoticesVm }) {
       </div>
       {(hasPicture || form.attachment_alt) && (
         <div className="field full-basis">
-          <label htmlFor="notice-alt">Image description{needsDescription ? ' (required)' : ''}</label>
+          <label htmlFor="notice-alt">Image description{needsDescription && <RequiredMark />}</label>
           <input
             id="notice-alt"
             required={needsDescription}

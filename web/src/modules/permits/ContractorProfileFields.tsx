@@ -16,7 +16,9 @@
  */
 
 import React from 'react';
+import Field from '../../core/Field.jsx';
 import type { ContractorProfileForm } from './types.js';
+import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
 
 const LICENSE_TYPES = [
   'General Contractor',
@@ -39,24 +41,18 @@ function BusinessFields({ form, setForm, userEmail }: FieldsProps & { userEmail?
   return (
     <>
       <div className="row gap-below">
-        <div className="field field-md">
-          <label htmlFor="self-ctr-biz">Business Name (required)</label>
+        <Field label="Business Name" className="field-md" required>
           <input
-            id="self-ctr-biz"
-            required
-            value={form.business_name}
+            id="self-ctr-biz" value={form.business_name}
             onChange={(e) => setForm({ ...form, business_name: e.target.value })}
           />
-        </div>
-        <div className="field field-md">
-          <label htmlFor="self-ctr-lic">State License # (required)</label>
+        </Field>
+        <Field label="State License #" className="field-md" required>
           <input
-            id="self-ctr-lic"
-            required
-            value={form.license_number}
+            id="self-ctr-lic" value={form.license_number}
             onChange={(e) => setForm({ ...form, license_number: e.target.value })}
           />
-        </div>
+        </Field>
         <div className="field field-md">
           <label htmlFor="self-ctr-type">Trade / License Type</label>
           <select
@@ -86,13 +82,14 @@ function BusinessFields({ form, setForm, userEmail }: FieldsProps & { userEmail?
           <input
             id="self-ctr-email"
             type="email"
+            maxLength={EMAIL_LENGTH}
             autoComplete="email"
             readOnly
             aria-describedby="self-ctr-email-hint"
             value={form.email}
           />
           <small id="self-ctr-email-hint" className="muted">
-            Renewal reminders go here. Only the verified email address of your account can be used.
+            Renewal reminders go here. Only the verified email address of your account can be used{userEmail ? '' : ', so verify yours at the top of this page first'}.
           </small>
           {userEmail && form.email.toLowerCase() !== userEmail.toLowerCase() && (
             <button type="button" className="btn sm" onClick={() => setForm({ ...form, email: userEmail })}>Use {userEmail}</button>
@@ -103,6 +100,7 @@ function BusinessFields({ form, setForm, userEmail }: FieldsProps & { userEmail?
           <input
             id="self-ctr-phone"
             type="tel"
+            maxLength={PHONE_LENGTH}
             autoComplete="tel"
             value={form.phone}
             onChange={(e) => setForm({ ...form, phone: e.target.value })}

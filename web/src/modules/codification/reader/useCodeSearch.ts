@@ -16,11 +16,13 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
+import { publicFetch } from '../../../core/publicFetch.js';
 import { announce } from '../../../core/announce.js';
-import { publicRequest } from '../../../core/publicRequest.js';
 import { flattenTreeSections } from '../codeHelpers.jsx';
 import type { Dispatch, SetStateAction } from 'react';
 import type { CodeChapter, ViewMode } from '../types.js';
+import { counted } from '../../../core/words.js';
+import { hasEveryWord } from '../../../core/searchWords.js';
 
 export function useCodeSearch(q: string, setViewMode: Dispatch<SetStateAction<ViewMode>>) {
   const [searchResults, setSearchResults] = useState<CodeChapter[] | null>(null);
@@ -37,11 +39,7 @@ export function useCodeSearch(q: string, setViewMode: Dispatch<SetStateAction<Vi
     }
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      publicRequest(`/api/codification/public?q=${encodeURIComponent(term)}`, { signal: controller.signal })
-        .then((r) => {
-          if (!r.ok) throw new Error('City Code search failed');
-          return r.json();
-        })
+      publicFetch(`/api/codification/public?q=${encodeURIComponent(term)}`, { signal: controller.signal })
         .then((d) => {
           const list = Array.isArray(d?.chapters) ? d.chapters : [];
           setSearchResults(list);
@@ -67,7 +65,7 @@ export function useSearchMatches(q: string, searchResults: CodeChapter[] | null)
     return searchResults.map((ch) => {
       const hits = flattenTreeSections(ch.sections || [], ch, []).filter((n) => n.matched !== false);
       return { chapter: ch, hits };
-    }).filter((g) => g.hits.length > 0 || (q.trim() && `${g.chapter.code_prefix} ${g.chapter.title}`.toLowerCase().includes(q.trim().toLowerCase())));
+    }).filter((g) => g.hits.length > 0 || (q.trim() && hasEveryWord(q, g.chapter.code_prefix, g.chapter.title)));
   }, [searchResults, q]);
 
   const searchMatchCount = useMemo(
@@ -78,7 +76,7 @@ export function useSearchMatches(q: string, searchResults: CodeChapter[] | null)
   useEffect(() => {
     if (!q.trim() || searchResults === null) return;
     // The delay outlasts the search debounce, so typing is not read letter by letter.
-    announce(`${searchMatchCount} matching section${searchMatchCount === 1 ? '' : 's'}`, { delay: 600, topic: 'results' });
+    announce(counted(searchMatchCount, 'matching section'), { delay: 600, topic: 'results' });
   }, [q, searchResults, searchMatchCount]);
 
   return { flatSearchHitsByChapter, searchMatchCount };

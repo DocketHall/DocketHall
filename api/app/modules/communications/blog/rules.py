@@ -21,7 +21,6 @@ from email.utils import format_datetime
 import re
 import xml.etree.ElementTree as ET
 
-from ....email_addresses import validate_optional_email
 
 COMMENT_POLICIES = ("disabled", "moderated", "open")
 COMMENT_STATUSES = ("pending", "approved", "rejected")
@@ -83,20 +82,6 @@ def compute_post_status(
     return "published"
 
 
-def is_post_publicly_visible(
-    is_published: bool,
-    category_is_public: bool,
-    publish_at: datetime | None,
-    expires_at: date | None,
-    now_utc: datetime | None = None,
-    today: date | None = None,
-) -> bool:
-    """Return True when both category and post are published within the active schedule."""
-    if not category_is_public:
-        return False
-    return compute_post_status(is_published, publish_at, expires_at, now_utc, today) == "published"
-
-
 def post_included_in_rss(category_rss_policy: str, post_include_in_rss: bool) -> bool:
     """Determine whether a post appears in RSS feeds based on category policy and post flag."""
     if category_rss_policy == "exclude":
@@ -106,19 +91,15 @@ def post_included_in_rss(category_rss_policy: str, post_include_in_rss: bool) ->
     return bool(post_include_in_rss)
 
 
-def validate_comment_input(author_name: str, author_email: str, body: str) -> tuple[str, str, str]:
+def validate_comment_input(author_name: str, body: str) -> tuple[str, str]:
     """Validate and clean a public blog comment submission."""
     name = " ".join((author_name or "").split()).strip()
     text = (body or "").strip()
     if len(name) < 1 or len(name) > 120:
         raise ValueError("Name is required and must be 120 characters or fewer.")
-    try:
-        email = validate_optional_email(author_email).lower()
-    except ValueError as exc:
-        raise ValueError("Please enter a valid email address or leave email blank.") from exc
     if len(text) < 2 or len(text) > 4000:
         raise ValueError("Comment must be between 2 and 4,000 characters.")
-    return name, email, text
+    return name, text
 
 
 def _strip_markdown_summary(text: str, max_len: int = 500) -> str:

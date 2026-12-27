@@ -15,32 +15,24 @@
 
 """The finished packet and minutes staff upload, and minutes sent to the next meeting, once an agenda is final."""
 
-import io
-
 import pytest
-from pypdf import PdfWriter
 
 from tests.support.agendas import HELD, finalize, make_agenda, patch_agenda
 from tests.support.integrations import during, staff, stored
 from tests.support.payments import ok, sql
+from tests.support.platform import blank_pdf
+from tests.support.questions import agree
 
 FINALIZE = "UPDATE agendas SET status = 'Finalized Agendas', finalized_at = now() WHERE id = %s"
 APPROVE = "UPDATE agendas SET minutes_status = 'approved' WHERE id = %s"
 
 
-def _pdf():
-    out, writer = io.BytesIO(), PdfWriter()
-    writer.add_blank_page(width=200, height=200)
-    writer.write(out)
-    return out.getvalue()
-
-
 def send(client, agenda, kind):
-    return client.post(f"/api/agendas/{agenda}/{kind}-pdf", files={"file": ("a.pdf", _pdf(), "application/pdf")}, data={"override_reason": "A test"})
+    return agree(client, "POST", f"/api/agendas/{agenda}/{kind}-pdf", files={"file": ("a.pdf", blank_pdf(), "application/pdf")}, reason="A test run")
 
 
 def remove(client, agenda, kind):
-    return client.delete(f"/api/agendas/{agenda}/{kind}-pdf")
+    return agree(client, "DELETE", f"/api/agendas/{agenda}/{kind}-pdf")
 
 
 def name_categories(admin, *names, final):
@@ -104,7 +96,7 @@ def test_minutes_are_not_added_to_an_agenda_finalized_while_they_are_prepared(ad
 
     source, target = make_agenda(admin_client)["id"], make_agenda(admin_client)["id"]
     files = stored()
-    monkeypatch.setattr(minutes, "get_or_render_minutes_bytes", lambda *_, **__: sql(FINALIZE, target) or _pdf())
+    monkeypatch.setattr(minutes, "get_or_render_minutes_bytes", lambda *_, **__: sql(FINALIZE, target) or blank_pdf())
     assert pass_on(admin_client, source, target).status_code == 400
     assert sql("SELECT count(*) FROM agenda_items WHERE agenda_id = %s", target)[0] == 0
     assert stored() == files
@@ -114,7 +106,7 @@ def test_minutes_that_cannot_be_attached_leave_nothing_behind(admin_client, monk
     from app.modules.agendas import minutes
 
     source, target = make_agenda(admin_client)["id"], make_agenda(admin_client)["id"]
-    monkeypatch.setattr(minutes, "get_or_render_minutes_bytes", lambda *_, **__: _pdf())
+    monkeypatch.setattr(minutes, "get_or_render_minutes_bytes", lambda *_, **__: blank_pdf())
     files = stored()
     sql("CREATE SCHEMA broken")
     sql("CREATE FUNCTION broken.fail() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE 'disk full'; END $$")

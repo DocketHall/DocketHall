@@ -19,7 +19,8 @@
 import pytest
 
 from tests.support.agendas import finalize, get_agenda, make_agenda
-from tests.support.assistant import ADMIN, done, plain, refused, sql, staff, while_uncommitted
+from tests.support.assistant import ADMIN, agreed, done, plain, refused, sql, staff, while_uncommitted
+from tests.support.days import day
 from tests.support.payments import make_permit
 
 
@@ -34,17 +35,17 @@ def permit(admin_client):
 
 @pytest.fixture()
 def proposal(admin_client):
-    return done("propose_agenda_item", title="Dog park", description="Add one", target_date="2027-03-01")["submission_id"]
+    return done("propose_agenda_item", title="Dog park", description="Add one", target_date=day(60))["submission_id"]
 
 
-def test_a_finalized_agenda_cannot_be_changed(admin_client, permit, proposal):
+def test_a_finalized_agenda_keeps_its_items_and_their_sections(admin_client, permit, proposal):
     agenda = make_agenda(admin_client, "One", "Two")
     first, second = (i["id"] for i in agenda["items"])
     todo = done("create_todo", title="Later")["todo_id"]
     finalize(admin_client, agenda["id"])
     for tool, args in (
         ("add_agenda_item", {"title": "Three"}),
-        ("update_agenda_item", {"item_id": first, "title": "Changed"}),
+        ("update_agenda_item", {"item_id": first, "section_name": "Consent Agenda"}),
         ("delete_agenda_item", {"item_id": first}),
         ("merge_agenda_items", {"keep_item_id": first, "remove_item_id": second, "title": "Both"}),
         ("push_permit_to_agenda", {"permit_number": permit["permit_number"]}),
@@ -56,12 +57,22 @@ def test_a_finalized_agenda_cannot_be_changed(admin_client, permit, proposal):
     assert sql("SELECT status FROM council_submissions WHERE id = %s", proposal) == [("pending",)]
 
 
+def test_wording_corrected_in_a_finalized_agenda_marks_it_as_amended(admin_client):
+    """As on the screen, which allows the same."""
+    agenda = make_agenda(admin_client, "Rode salt")
+    finalize(admin_client, agenda["id"])
+    done("update_agenda_item", agenda_id=agenda["id"], item_id=agenda["items"][0]["id"], title="Road salt")
+    assert titles(admin_client, agenda["id"]) == ["Road salt"]
+    assert sql("SELECT amended_at IS NOT NULL FROM agendas WHERE id = %s", agenda["id"]) == [(True,)]
+
+
 def test_a_draft_agenda_can_be_changed(admin_client, permit, proposal):
     agenda = make_agenda(admin_client, "One", "Two", "Three")
     aid, (first, second, third) = agenda["id"], (i["id"] for i in agenda["items"])
     assert "must be different" in refused("merge_agenda_items", agenda_id=aid, keep_item_id=first, remove_item_id=first, title="x")
-    done("merge_agenda_items", agenda_id=aid, keep_item_id=first, remove_item_id=second, title="Both", fiscal_impact="$5")
-    done("delete_agenda_item", agenda_id=aid, item_id=third)
+    assert "cannot be undone" in refused("merge_agenda_items", agenda_id=aid, keep_item_id=first, remove_item_id=second, title="Both")
+    agreed("merge_agenda_items", agenda_id=aid, keep_item_id=first, remove_item_id=second, title="Both", fiscal_impact="$5")
+    agreed("delete_agenda_item", agenda_id=aid, item_id=third)
     assert "not found" in refused("delete_agenda_item", agenda_id=aid, item_id=third)
     done("push_permit_to_agenda", agenda_id=aid, permit_number=permit["permit_number"])
     done("decide_council_submission", submission_id=proposal, decision="accept", agenda_id=aid)
@@ -74,11 +85,11 @@ def test_a_draft_agenda_can_be_changed(admin_client, permit, proposal):
 def test_archiving_keeps_a_draft_item_private(admin_client):
     agenda = make_agenda(admin_client, "Resolution 5")
     item = {"agenda_id": agenda["id"], "item_id": agenda["items"][0]["id"]}
-    assert "unfinalized" in refused("archive_item_to_records", **item, is_public=True)
+    assert "draft agenda" in refused("archive_item_to_records", **item, is_public=True)
     assert sql("SELECT count(*) FROM repository_documents WHERE title = 'Resolution 5'") == [(0,)]
     private = done("archive_item_to_records", **item)
     finalize(admin_client, agenda["id"])
-    public = done("archive_item_to_records", **item, is_public=True)
+    public = agreed("archive_item_to_records", **item, is_public=True)
     assert sql("SELECT doc_number, is_public FROM repository_documents WHERE title = 'Resolution 5' ORDER BY id") == [
         (private["doc_number"], False), (public["doc_number"], True),
     ]
@@ -88,7 +99,7 @@ def test_archiving_keeps_a_draft_item_private(admin_client):
 
 def test_todos_accept_only_known_statuses(admin_client):
     todo = done("create_todo", title="Order salt")["todo_id"]
-    assert "Invalid todo_status" in refused("update_todo", todo_id=todo, todo_status="archived")
+    assert "todo_status: Input should be" in refused("update_todo", todo_id=todo, todo_status="archived")
     done("update_todo", todo_id=todo, todo_status="In_Progress", assigned_to="sam", due_date="2027-01-05")
     listed = done("list_backlog_todos", status="in_progress")["todos"]
     assert [(plain(t["title"]), t["assigned_to"], t["target_date"]) for t in listed] == [("Order salt", "sam", "2027-01-05")]
@@ -102,7 +113,7 @@ def test_council_members_see_and_edit_only_their_own_proposals(proposal):
     assert "only edit your own" in refused("update_council_submission", other, submission_id=proposal, title="Mine now")
     assert done("list_council_submissions", other)["submissions"] == []
     assert [s["id"] for s in done("list_council_submissions", staff("agendas.submit"), status="pending")["submissions"]] == [proposal]
-    assert "cannot be empty" in refused("update_council_submission", submission_id=proposal, title=" ")
+    assert refused("update_council_submission", submission_id=proposal, title=" ") == "title: This is required"
     assert "No fields" in refused("update_council_submission", submission_id=proposal)
     done("update_council_submission", submission_id=proposal, target_date="", section="Old Business")
     assert sql("SELECT title, section, target_date FROM council_submissions WHERE id = %s", proposal) == [("Dog park", "Old Business", None)]
@@ -133,7 +144,7 @@ def test_permit_fees_need_a_real_amount_and_a_known_type(permit, change):
     error = refused("add_permit_fee", **args)
     assert "amount_dollars" in error or "entry" in error
     assert sql("SELECT count(*) FROM permit_fee_entries") == before
-    assert done("add_permit_fee", ADMIN, **{**args, "amount_dollars": 5, "entry_type": "fee"})["amount_cents"] == 500
+    assert agreed("add_permit_fee", ADMIN, **{**args, "amount_dollars": 5, "entry_type": "fee"})["amount_cents"] == 500
 
 
 def test_contractor_and_work_order_statuses_are_checked(admin_client):

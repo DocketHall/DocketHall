@@ -231,7 +231,7 @@ MODULE = CivicModule(
         ),
         groups=("notices", "forms", "blog"),
         own_events=("notices_", "blog_"),
-        bell=BellItems(parts.action_items, keys=("form-sub-", "blog-comment-", "notice-resp-")),
+        bell=BellItems(parts.action_items),
     ),
     files=Files(
         stored=(

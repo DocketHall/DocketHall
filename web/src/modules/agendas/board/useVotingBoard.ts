@@ -16,13 +16,12 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { formatApiError } from '../../../core/api.js';
-import { publicRequest } from '../../../core/publicRequest.js';
+import { publicFetch } from '../../../core/publicFetch.js';
 import { describeChanges, snapshot } from './boardChanges.js';
 import type { LiveBoard } from '../types.js';
 
-/** The board as the public sees it, refreshed while the dialog is open. */
-export default function useVotingBoard(agendaId: number | null, open: boolean) {
+/** The board as the public sees it, refreshed while the dialog that shows it is open. */
+export default function useVotingBoard(agendaId: number | null) {
   const [board, setBoard] = useState<LiveBoard | null>(null);
   const [error, setError] = useState('');
   const [paused, setPaused] = useState(false);
@@ -35,9 +34,7 @@ export default function useVotingBoard(agendaId: number | null, open: boolean) {
     if (!agendaId) return;
     const request = ++requestRef.current;
     try {
-      const r = await publicRequest(`/api/agendas/public/${agendaId}/live-board`);
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(formatApiError(d, 'Live board unavailable'));
+      const d = await publicFetch(`/api/agendas/public/${agendaId}/live-board`, { fallback: 'Live board unavailable' });
       if (request !== requestRef.current) return;
       setBoard(d);
       setError('');
@@ -49,7 +46,7 @@ export default function useVotingBoard(agendaId: number | null, open: boolean) {
   }, [agendaId]);
 
   useEffect(() => {
-    if (!open || !agendaId) return undefined;
+    if (!agendaId) return undefined;
     loadBoard();
     if (paused) return undefined;
     const timer = setInterval(() => {
@@ -57,7 +54,7 @@ export default function useVotingBoard(agendaId: number | null, open: boolean) {
       loadBoard();
     }, 3000);
     return () => clearInterval(timer);
-  }, [open, agendaId, paused, loadBoard]);
+  }, [agendaId, paused, loadBoard]);
 
   useEffect(() => { setBoard(null); seenRef.current = null; setAnnouncement(''); }, [agendaId]);
 

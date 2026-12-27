@@ -49,7 +49,7 @@ To certify to property taxes:
 
 ## How to undo it
 
-Certification cannot be undone. A late fee cannot be removed with a single button. The bill can be waived from [**Statements & Ledger**](/app/utilities-manage/ledger), but that waives the whole bill, not just the fee.
+Certification cannot be undone. A late fee cannot be removed with a single button. The bill can be waived from [**Statements & Ledger**](/app/utilities-manage/ledger), but that waives all charges of that bill, not just the fee. What it carried from earlier bills is still owed.
 
 ## If something goes wrong
 

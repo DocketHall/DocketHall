@@ -18,10 +18,10 @@ from psycopg import sql
 from psycopg.types.json import Jsonb
 
 from ...civic_time import CITY_TIMEZONE_SQL
-from ...money import format_cents, parse_fee_cents
-from ...payable import FeeLines
+from ...money import parse_fee_cents
+from ...payable import FeeLines, LedgerLine
 from ...payments.bill_queries import card_payments
-from ...rows import Conn
+from ...rows import Conn, Row
 
 # What is owed or was received: approved rentals and confirmed places, and anything paid, even if cancelled since.
 # There is no payment date for a check or cash, so those count on the day the record was made.
@@ -41,8 +41,8 @@ _FEES = (
 )
 
 
-def _fee_lines(conn: Conn, date_from: str, date_to: str, payment_status: str, _totals: bool) -> list[dict]:
-    """Every rental and program fee, one by one, with totals too. See ``FeeLines.lines``."""
+def _fee_lines(conn: Conn, date_from: str, date_to: str, payment_status: str) -> list[LedgerLine]:
+    """Every rental and program fee. See ``FeeLines.lines``."""
     clauses = [sql.SQL("TRUE")]
     params: list = []
     if payment_status:
@@ -60,29 +60,25 @@ def _fee_lines(conn: Conn, date_from: str, date_to: str, payment_status: str, _t
         ),
         (Jsonb(card_payments(conn, ("reservation", "program_registration"))), *params),
     ).fetchall()
-    items = []
-    for r in rows:
-        cents = parse_fee_cents(r["fee_amount"])
-        if not cents:
-            continue
-        status = r["payment_status"]
-        items.append({
-            "reference_number": r["number"],
-            "bill_type": "reservation",
-            "gl_account_code": "",
-            "account_number": "",
-            "payer_name": r["payer"],
-            "service_address": "",
-            "description": r["what"],
-            "amount_due": "$0.00" if status == "waived" else format_cents(cents),
-            "amount_paid": format_cents(cents) if status == "paid" else "",
-            "payment_status": status,
-            "paid_at": r["counted_at"].isoformat() if status == "paid" else None,
-            "payment_method": "card" if r["session_id"] else "",
-            "payment_ref": r["session_id"] or "",
-            "count": 1,
-        })
-    return items
+    return [_line(r, cents) for r in rows if (cents := parse_fee_cents(r["fee_amount"]))]
+
+
+def _line(r: Row, cents: int) -> LedgerLine:
+    status = r["payment_status"]
+    paid = status == "paid"
+    return LedgerLine(
+        reference_number=r["number"],
+        bill_type="reservation",
+        payer_name=r["payer"],
+        description=r["what"],
+        billed_cents=cents,
+        collected_cents=cents if paid else 0,
+        outstanding_cents=cents if status == "unpaid" else 0,
+        payment_status=status,
+        paid_at=r["counted_at"] if paid else None,
+        payment_method="stripe" if r["session_id"] else "",
+        payment_ref=r["session_id"] or "",
+    )
 
 
 RESERVATION_FEE_LINES = FeeLines("reservation", "calendar.manage", _fee_lines)

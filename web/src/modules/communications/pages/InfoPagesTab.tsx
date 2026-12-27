@@ -16,9 +16,10 @@
  */
 
 import React, { type Dispatch, type FormEventHandler, type Ref, type SetStateAction } from 'react';
+import Field from '../../../core/Field.jsx';
+import Tag from '../../../core/Tag.jsx';
 import type { CityPage } from '../types.js';
 import type { PageDraft } from './PagesManagePage.jsx';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import { api } from '../../../core/api.js';
 import CreatePanel from '../../../core/CreatePanel.jsx';
@@ -64,10 +65,9 @@ export default function InfoPagesTab({
           <form onSubmit={savePage}>
             <FormError error={pageError} fields={{ title: 'pg-title', category: 'pg-cat', sort_order: 'pg-sort', summary: 'pg-sum', body: 'pg-body' }} />
             <div className="row gap-below">
-              <div className="field field-main">
-                <label htmlFor="pg-title">Page Title (required)</label>
-                <input id="pg-title" required placeholder="e.g. Trash & Recycling, Water Billing" value={pageForm.title} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, title: value })); }} />
-              </div>
+              <Field label="Page Title" className="field-main" required>
+                <input id="pg-title" placeholder="e.g. Trash & Recycling, Water Billing" value={pageForm.title} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, title: value })); }} />
+              </Field>
               <div className="field field-sm">
                 <label htmlFor="pg-cat">Category</label>
                 <input id="pg-cat" placeholder="e.g. City Services, Utilities" value={pageForm.category} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, category: value })); }} />
@@ -123,8 +123,8 @@ export default function InfoPagesTab({
                   <strong>{p.title}</strong>
                   {p.summary && <div className="muted small-text">{p.summary}</div>}
                 </td>
-                <td><span className="badge neutral">{p.category}</span></td>
-                <td><span className={`badge ${p.is_public ? 'active' : 'disabled'}`}>{p.is_public ? 'Public' : 'Hidden'}</span></td>
+                <td><Tag>{p.category}</Tag></td>
+                <td><Tag tone={p.is_public ? 'ok' : 'danger'}>{p.is_public ? 'Public' : 'Hidden'}</Tag></td>
                 <td>
                   <RowActions label={`More actions for page ${p.title}`}>
                     <button type="button" className="btn sm" aria-label={`Edit page ${p.title}`} onClick={() => openPage(p)}>Edit</button>
@@ -133,7 +133,6 @@ export default function InfoPagesTab({
                       className="btn sm danger"
                       aria-label={`Delete page ${p.title}`}
                       onClick={async () => {
-                        if (!(await confirmAction(`Delete page "${p.title}"?`))) return;
                         await api(`/api/pages/${p.id}`, { method: 'DELETE' });
                         await loadAll();
                       }}

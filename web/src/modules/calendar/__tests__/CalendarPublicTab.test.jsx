@@ -22,6 +22,8 @@ import { reply, stubFetch } from '../../../test/fetch.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import { formatDateOnly } from '../../../core/format.js';
 import CalendarPublicTab from '../CalendarPublicTab.jsx';
+import { refuseWithoutContact } from '../../../test/contact.js';
+import { CONTACT_NEEDED } from '../../../core/contactLimits.js';
 
 describe('reservations and programs', () => {
   let routes;
@@ -49,12 +51,24 @@ describe('reservations and programs', () => {
     await screen.findByText('RES-9');
   };
 
+  it('opens at the day in the address, and at the next one', async () => {
+    const event = (event_date, title) => ({ kind: 'event', uid: `event-${title}`, title, event_date });
+    routes['/api/calendar/public'] = reply({ facilities: [], booked_slots: [], items: [event('2019-07-04', 'Parade'), event('2031-03-05', 'Fair')] });
+    const { rerender } = render(<CalendarPublicTab mode="calendar" day="2019-07-04" />);
+    const heading = await screen.findByRole('heading', { name: /4 Jul 2019/ });
+    expect(heading.parentElement).toHaveTextContent('Parade');
+    rerender(<CalendarPublicTab mode="calendar" day="2031-03-05" />);
+    expect((await screen.findByRole('heading', { name: /5 Mar 2031/ })).parentElement).toHaveTextContent('Fair');
+    expect(requests('/api/calendar/public').map(([url]) => url.split('=')[1])).toEqual(['2019-07', '2031-03']);
+    fireEvent.click(screen.getByRole('button', { name: 'Next month' }));
+    expect(await screen.findByText('April 2031')).toBeInTheDocument();
+    expect(screen.queryByText(/^That day was not found/)).toBeNull();
+  });
+
   it('offers payment for an approved reservation', async () => {
     await reservationLookup({});
     routes['/api/payments/checkout'] = reply({ detail: 'Payments are paused' }, 503);
     fireEvent.click(await screen.findByRole('button', { name: 'Pay Rental Fee Online ($50.00)' }));
-    expect(await screen.findByRole('dialog')).toHaveTextContent('pay $50.00 for reservation RES-9');
-    fireEvent.click(await screen.findByRole('button', { name: 'Continue to payment' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Payments are paused');
     expect(JSON.parse(requests('/api/payments/checkout')[0][1].body)).toEqual({ item_type: 'reservation', item_id: 9, reference_number: 'RES-9' });
   });
@@ -75,7 +89,7 @@ describe('reservations and programs', () => {
     const button = await screen.findByRole('button', { name: 'Confirm My Spot' });
     expect(requests('/api/calendar/programs/4/register')).toEqual([]);
     fireEvent.click(button);
-    expect(await screen.findByText('REG-1: your spot in Camp is confirmed.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'REG-1: your spot in Camp is confirmed.' })).toBeInTheDocument();
     expect(JSON.parse(requests('/api/calendar/programs/4/register')[0][1].body)).toEqual({ confirm_token: 'tok' });
     expect(location.search).toBe('');
   });
@@ -84,9 +98,10 @@ describe('reservations and programs', () => {
     routes['/api/calendar/reservations/public'] = validation;
     render(<CalendarPublicTab />);
     const submit = await screen.findByRole('button', { name: 'Submit Reservation Request' });
+    refuseWithoutContact('requester_email', 'requester_phone');
     fireEvent.submit(submit.closest('form'));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Enter an email address or a phone number');
-    expect(requests('/api/calendar/reservations/public')).toEqual([]);
+    expect(await screen.findByRole('alert')).toHaveTextContent(CONTACT_NEEDED);
+    expect(screen.getByLabelText('Phone')).toBeInvalid();
     fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '555-010-0100' } });
     fireEvent.submit(submit.closest('form'));
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('This is required'));
@@ -199,7 +214,7 @@ describe('month table and facilities', () => {
     render(<CalendarPublicTab />);
     const table = await screen.findByRole('table', { name: /^Events in / });
     expect(table.querySelectorAll('th[scope="col"]')).toHaveLength(7);
-    fireEvent.click(screen.getByRole('button', { name: `15 ${weekday} — ${formatDateOnly(day)}, 1 event(s)` }));
+    fireEvent.click(screen.getByRole('button', { name: `15 ${weekday} — ${formatDateOnly(day)}, 1 event` }));
     expect(screen.getByRole('region', { name: /15/ })).toHaveTextContent('Booked: Private rental of the pavilion — Pavilion');
   });
 

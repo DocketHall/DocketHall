@@ -15,12 +15,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import WordOptions from '../../../core/WordOptions.jsx';
+import LoadError from '../../../core/LoadError.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import Pagination from '../../../core/Pagination.jsx';
 import BlogPostRow from './BlogPostRow.jsx';
 import type { BlogPost } from './types.js';
 import type { useBlogData } from './useBlogData.js';
+import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
 /** All posts with their filters and paging. */
 export default function BlogPostList({ data, startEditPost, closeDeletedPost }: {
@@ -45,12 +48,9 @@ export default function BlogPostList({ data, startEditPost, closeDeletedPost }: 
           </select>
           <select aria-label="Status Filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="keep-size">
             <option value="">All Statuses</option>
-            <option value="published">Published</option>
-            <option value="draft">Draft</option>
-            <option value="scheduled">Scheduled</option>
-            <option value="expired">Expired</option>
+            <WordOptions kind="post_state" />
           </select>
-          <input aria-label="Search posts or tags"
+          <input maxLength={SEARCH_LENGTH} aria-label="Search posts or tags"
             placeholder="Search posts or tags…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
@@ -60,10 +60,7 @@ export default function BlogPostList({ data, startEditPost, closeDeletedPost }: 
       </div>
 
       {postsError ? (
-        <div role="alert" className="error-msg">
-          Blog posts could not be loaded: {postsError}{' '}
-          <button type="button" className="btn sm" onClick={loadPosts}>Try Again</button>
-        </div>
+        <LoadError what="Blog posts" message={postsError} onRetry={loadPosts} />
       ) : posts.length === 0 ? (
         <EmptyState>No matching blog posts yet.</EmptyState>
       ) : (

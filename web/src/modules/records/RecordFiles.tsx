@@ -22,6 +22,8 @@ import { isOfficeFile } from '../../core/fileProblems.js';
 import { formatDate, formatSize } from '../../core/api.js';
 import type { UserPayload } from '../../core/types.js';
 import type { RepositoryRecord } from './types.js';
+import FileInput from '../../core/FileInput.jsx';
+import { useFileCheck } from '../../core/uploadKinds.js';
 
 /** Files attached to the open record: drop zone and list. */
 export default function RecordFiles({ me, selected, canManage, dragOver, setDragOver, uploading, uploadFiles, handleDeleteFile }: {
@@ -34,6 +36,7 @@ export default function RecordFiles({ me, selected, canManage, dragOver, setDrag
   uploadFiles: (files: FileList | File[]) => void;
   handleDeleteFile: (fileId: number) => void;
 }) {
+  const fitFiles = useFileCheck('record_file');
   return (
     <div className="divided">
       <h3 className="panel-title">Attached Files</h3>
@@ -47,7 +50,7 @@ export default function RecordFiles({ me, selected, canManage, dragOver, setDrag
           onDrop={(e) => {
             e.preventDefault();
             setDragOver(false);
-            uploadFiles(e.dataTransfer.files);
+            uploadFiles(fitFiles(e.dataTransfer.files));
           }}
           style={{
             border: `2px dashed ${dragOver ? 'var(--cd-blue-600)' : 'var(--cd-slate-300)'}`,
@@ -62,8 +65,8 @@ export default function RecordFiles({ me, selected, canManage, dragOver, setDrag
           <div className="small-text gap-below-sm">
             {uploading ? 'Uploading...' : 'Drag & drop files here or choose a file'}
           </div>
-          <input
-            type="file"
+          <FileInput
+            kind="record_file"
             id="record-files"
             multiple
             aria-disabled={uploading || undefined}

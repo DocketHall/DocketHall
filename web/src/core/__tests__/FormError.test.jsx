@@ -76,12 +76,12 @@ describe('FormError', () => {
 
   it('marks the second field of a pair and describes it by the one message', async () => {
     const detail = [
-      { loc: ['body', 'email'], msg: 'Give an email address or a phone number', type: 'value_error' },
+      { loc: ['body', 'email'], msg: 'Enter an email address or a phone number', type: 'value_error' },
       { loc: ['body', 'phone'], msg: '', type: 'value_error' },
     ];
     render(
       <form>
-        <FormError error={new ApiError('Give an email address or a phone number', 400, detail)} />
+        <FormError error={new ApiError('Enter an email address or a phone number', 400, detail)} />
         <label>Email<input name="email" /></label>
         <label>Phone<input name="phone" /></label>
       </form>,
@@ -89,7 +89,19 @@ describe('FormError', () => {
     const phone = screen.getByLabelText('Phone');
     await waitFor(() => expect(phone).toHaveAttribute('aria-invalid', 'true'));
     expect(within(screen.getByRole('alert')).getAllByRole('listitem')).toHaveLength(1);
-    expect(phone).toHaveAccessibleDescription('Email: Give an email address or a phone number');
+    expect(phone).toHaveAccessibleDescription('Email: Enter an email address or a phone number');
+  });
+
+  it('marks a field that is itself called body, as the text of a message is', async () => {
+    const detail = [{ loc: ['body', 'body'], msg: 'String should have at least 1 character', type: 'string_too_short' }];
+    render(
+      <form>
+        <FormError error={new ApiError(formatApiError({ detail }), 422, detail)} />
+        <label>Message<textarea name="body" /></label>
+      </form>,
+    );
+    await waitFor(() => expect(screen.getByLabelText('Message')).toHaveAttribute('aria-invalid', 'true'));
+    expect(screen.getByRole('alert')).toHaveTextContent('Message: This is required');
   });
 
   it('shows an error that names no field as one message', () => {

@@ -22,7 +22,7 @@ Run `./scripts/deploy.sh` again to redeploy; it keeps your data.
 3. Push and open a pull request.
 4. Let CI run the lint, type checks, tests and build, then fix what fails. A branch with no pull request is not tested.
 
-One check, `planted-bugs-in-changes`, makes small mistakes in the lines of `api/app` that you changed and fails if no test notices one. Add a test that does, or, where the mistake would make no difference to anyone, mark the line `# harmless: <reason>`. [`tests/README.md`](tests/README.md#planted-bugs) says more.
+One check, `planted-bugs-in-changes`, makes small mistakes in the lines of `api/app` that you changed and fails if no test notices one in the code for money, sign-in or who sees what. Elsewhere it only warns. Add a test that does, or, where the mistake would make no difference to anyone, mark the line `# harmless: <reason>`. [`tests/README.md`](tests/README.md#planted-bugs) says more.
 
 Run the test files that your change touches before you push (see below). Leave the whole suites to CI. `scripts/install-hooks.sh` installs a pre-commit hook of fast checks, but `--no-verify` skips it.
 

@@ -16,6 +16,8 @@
  */
 
 import React from 'react';
+import LoadError from '../../../core/LoadError.jsx';
+import CsvLink from '../../../core/CsvLink.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
@@ -29,8 +31,8 @@ type Roster = ReturnType<typeof useProgramRoster>;
 
 export default function ProgramRoster({
   headingRef: rosterHeadingRef, rosterProg, roster, rosterPg, rosterError, loadingRoster, busyRegId,
-  loadRoster, changeStatus, updateRegistration, onClose,
-}: Pick<Roster, 'roster' | 'rosterPg' | 'rosterError' | 'loadingRoster' | 'busyRegId' | 'loadRoster' | 'changeStatus' | 'updateRegistration'> & {
+  loadRoster, updateRegistration, onClose,
+}: Pick<Roster, 'roster' | 'rosterPg' | 'rosterError' | 'loadingRoster' | 'busyRegId' | 'loadRoster' | 'updateRegistration'> & {
   headingRef: Ref<HTMLHeadingElement>;
   rosterProg: Program;
   onClose: () => void;
@@ -45,23 +47,13 @@ export default function ProgramRoster({
           </div>
         </div>
         <div className="actions">
-          <a
-            className="btn sm"
-            href={`/api/calendar/programs/${rosterProg.id}/registrations/export`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Export CSV
-          <span className="sr-only"> (opens in new tab)</span></a>
+          <CsvLink className="btn sm" href={`/api/calendar/programs/${rosterProg.id}/registrations/export`}>Export CSV</CsvLink>
           <button type="button" className="btn sm" aria-label={`Close roster: ${rosterProg.title}`} onClick={onClose}>Close</button>
         </div>
       </div>
 
       {rosterError ? (
-        <div role="alert" className="error-msg">
-          The roster could not be loaded: {rosterError}{' '}
-          <button type="button" className="btn sm" onClick={() => loadRoster(rosterProg.id)}>Try Again</button>
-        </div>
+        <LoadError what="The roster" message={rosterError} onRetry={() => loadRoster(rosterProg.id)} />
       ) : loadingRoster && !roster.length ? (
         <LoadingSkeleton variant="table" label="Loading roster…" />
       ) : roster.length === 0 ? (
@@ -81,7 +73,7 @@ export default function ProgramRoster({
             </thead>
             <tbody>
               {rosterPg.pageItems.map((r) => (
-                <RosterRow key={r.id} registration={r} busyRegId={busyRegId} changeStatus={changeStatus} updateRegistration={updateRegistration} />
+                <RosterRow key={r.id} registration={r} busyRegId={busyRegId} updateRegistration={updateRegistration} />
               ))}
             </tbody>
           </DataTable>

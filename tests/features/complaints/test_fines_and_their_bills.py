@@ -69,7 +69,7 @@ def contest(client, reference):
 
 def test_a_contest_needs_the_citation_number(anon_client):
     res = contest(anon_client, "  ")
-    assert res.status_code == 400 and "Enter the citation number" in res.text, res.text
+    assert res.status_code == 422 and res.json()["detail"][0]["loc"] == ["body", "reference_number"], res.text
 
 
 def test_a_citation_is_contested_once(admin_client, anon_client):

@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import StatusBadge from '../../core/StatusBadge.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import LoadError from '../../core/LoadError.jsx';
@@ -25,6 +26,7 @@ import FormError from '../../core/FormError.jsx';
 import { holdFocus } from '../../core/holdFocus.js';
 import type { FormEvent } from 'react';
 import type { AgendaItem, Speaker, StaffSpeaker } from './types.js';
+import { inWords } from '../../core/words.js';
 
 interface SpeakerQueuePanelProps {
   agendaId: number;
@@ -59,7 +61,6 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
 
   async function addWalkin(e: FormEvent) {
     e.preventDefault();
-    if (!walkinName.trim()) return;
     setAdding(true);
     setAddErr(null);
     try {
@@ -91,7 +92,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
         onCallSpeaker?.(s);
       }
       await loadSpeakers();
-      if (status !== 'speaking') announce(`${s.speaker_name}: ${status}`);
+      if (status !== 'speaking') announce(`${s.speaker_name}: ${inWords('speaker_status', status)}`);
       restore();
     } catch (err) {
       showToast((err as Error).message || 'Failed to update speaker', 'error');
@@ -126,9 +127,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
               <div>
                 <strong>{s.queue_place ? `#${s.queue_place} ` : ''}{s.speaker_name}</strong>
                 {s.item_title ? <span className="muted"> · {s.item_title}</span> : null}
-                <span className={`badge ${s.status === 'speaking' ? 'active' : 'draft'} gap-left`}>
-                  {s.status}
-                </span>
+                <StatusBadge kind="speaker_status" status={s.status} className="gap-left" />
                 {(s.organization || s.topic_note) && (
                   <div className="muted wrap-anywhere">
                     {[s.organization, s.topic_note].filter(Boolean).join(' · ')}

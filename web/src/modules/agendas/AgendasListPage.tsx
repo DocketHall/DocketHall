@@ -22,7 +22,7 @@ import AgendaQuickGuideModal from './AgendaQuickGuideModal.jsx';
 import BacklogPage from './BacklogPage.jsx';
 import { useFeature } from '../../core/features.js';
 import LoadError from '../../core/LoadError.jsx';
-import { confirmCategoryChange } from './agendaStatus.js';
+import { isAgendaFinalized } from './backlog/agendaRules.js';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import { announce } from '../../core/announce.js';
 import FormError from '../../core/FormError.jsx';
@@ -40,19 +40,17 @@ import { queueName } from './list/queueName.js';
 import useAgendaFilters from './list/useAgendaFilters.js';
 import useAgendaListData from './list/useAgendaListData.js';
 import useNewAgenda from './list/useNewAgenda.js';
-import type { UserPayload } from '../../core/types.js';
 import type { AgendaSummary } from './types.js';
 
 const AGENDA_LIST_TABS = ['agendas', 'queue', 'create'];
 
 interface AgendasListPageProps {
-  me?: UserPayload | null;
   onNavigate: (hash: string) => void;
   onBadge?: (name: string, count: number) => void;
   initialTab?: string;
 }
 
-export default function AgendasListPage({ me = null, onNavigate, onBadge, initialTab = 'agendas' }: AgendasListPageProps) {
+export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'agendas' }: AgendasListPageProps) {
   const [guideOpen, setGuideOpen] = useState(false);
   const [statusErr, setStatusErr] = useState<Error | null>(null);
 
@@ -65,8 +63,8 @@ export default function AgendasListPage({ me = null, onNavigate, onBadge, initia
   const showToast = useToast();
   const form = useNewAgenda(onNavigate);
   const {
-    agendas, bodies, categories, templates, submissions, dueBacklogCount, loaded, loadErr, setLoadErr,
-    subsErr, notice, loadSubs, loadAll, loadFirst,
+    agendas, bodies, categories, templates, submissions, dueBacklogCount, loaded, loading, loadError, reload,
+    subsErr, loadSubs, loadAll,
   } = useAgendaListData({
     backlogOn, proposalsOn, onBadge, setBody: form.setBody, setMeetingTime: form.setMeetingTime,
   });
@@ -75,9 +73,6 @@ export default function AgendasListPage({ me = null, onNavigate, onBadge, initia
   const handleStatusChange = async (a: AgendaSummary, nextCat: string) => {
     setStatusErr(null);
     if (nextCat === a.status) return;
-    if (!(await confirmCategoryChange({
-      agenda: a, nextStatus: nextCat, categories, noticeHours: notice.hours, defaultMeetingTime: notice.time,
-    }))) return;
     try {
       await api(`/api/agendas/${a.id}`, { method: 'PATCH', body: JSON.stringify({ status: nextCat }) });
       const restore = holdFocus();
@@ -101,10 +96,7 @@ export default function AgendasListPage({ me = null, onNavigate, onBadge, initia
   }, [loaded]);
 
   const hasAnyAgenda = agendas.length > 0;
-  const hasFinalizedAgenda = agendas.some(a => {
-    const cfg = categories.find(c => c.name === a.status);
-    return Boolean(cfg?.warn_on_leave || (a.status || '').toLowerCase().startsWith('finalized'));
-  });
+  const hasFinalizedAgenda = agendas.some(a => isAgendaFinalized(a, categories));
   const hasTemplate = templates.length > 0;
   return (
     <section id="section-agendas">
@@ -133,7 +125,7 @@ export default function AgendasListPage({ me = null, onNavigate, onBadge, initia
         onNavigate={onNavigate}
       />
 
-      <AgendaQuickGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} onNavigate={onNavigate} />
+      {guideOpen && <AgendaQuickGuideModal onClose={() => setGuideOpen(false)} onNavigate={onNavigate} />}
 
       <AgendaListTabs
         tab={tab}
@@ -146,8 +138,8 @@ export default function AgendasListPage({ me = null, onNavigate, onBadge, initia
 
       <FormError error={statusErr} />
 
-      {!loaded && (loadErr
-        ? <div className="card"><LoadError message={loadErr} onRetry={() => { setLoadErr(''); loadFirst(); }} /></div>
+      {!loaded && (loadError
+        ? <div className="card"><LoadError message={loadError} busy={loading} onRetry={reload} /></div>
         : <div className="card muted" role="status">Loading agendas…</div>)}
 
       {loaded && tab === 'queue' && (
@@ -163,7 +155,7 @@ export default function AgendasListPage({ me = null, onNavigate, onBadge, initia
               onNavigate={onNavigate}
             />
           )}
-          {backlogOn && <BacklogPage me={me} embedded onNavigate={onNavigate} onBadge={onBadge} onAgendasChanged={loadAll} />}
+          {backlogOn && <BacklogPage embedded onNavigate={onNavigate} onBadge={onBadge} onAgendasChanged={loadAll} />}
         </>
       )}
 
@@ -172,7 +164,7 @@ export default function AgendasListPage({ me = null, onNavigate, onBadge, initia
       {loaded && tab === 'agendas' && (
       <div className="card">
         <p className="muted flush-top small-text">Changing an agenda&rsquo;s category saves at once.</p>
-        <AgendaFilterBar filters={filters} agendas={agendas} categories={categories} />
+        <AgendaFilterBar filters={filters} />
 
         {filters.groupedSections.map(sec => (
           <PaginatedAgendaSection

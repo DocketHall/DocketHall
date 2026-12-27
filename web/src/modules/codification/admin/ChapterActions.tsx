@@ -90,11 +90,6 @@ export default function ChapterActions({ chapter: c, selection, loadCode, showTo
         className="btn sm"
         aria-label={`${c.is_published !== false ? 'Hide' : 'Publish'} chapter ${c.code_prefix}`}
         onClick={async () => {
-          if (c.is_published !== false && !(await confirmAction({
-            title: `Hide chapter "${c.code_prefix} — ${c.title}"?`,
-            message: 'Residents can no longer read it or its sections until you publish it again.',
-            confirmLabel: 'Hide',
-          }))) return;
           await api(`/api/codification/chapters/${c.id}`, {
             method: 'PATCH',
             body: JSON.stringify({ is_published: c.is_published === false }),
@@ -109,7 +104,7 @@ export default function ChapterActions({ chapter: c, selection, loadCode, showTo
         className="btn sm danger"
         aria-label={`Delete chapter ${c.code_prefix}`}
         onClick={async () => {
-          if (!(await confirmAction(`Delete chapter "${c.code_prefix} — ${c.title}" and all its sections?`))) return;
+          if (!(await confirmAction({ title: `Delete chapter "${c.code_prefix} — ${c.title}" and all its sections?`, message: 'This cannot be undone.', confirmLabel: 'Delete', danger: true }))) return;
           await api(`/api/codification/chapters/${c.id}`, { method: 'DELETE' });
           showToast('Chapter deleted', 'ok');
           await loadCode();

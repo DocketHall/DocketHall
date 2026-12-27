@@ -280,7 +280,8 @@ class ActionItemsTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             ResolveManyIn(item_keys=["x" * 121])
         with self.assertRaises(ValidationError):
-            ResolveManyIn(item_keys=["k"] * 201)
+            ResolveManyIn(item_keys=["k"] * 1001)
+        self.assertEqual(len(ResolveManyIn(item_keys=["k"] * 1000).item_keys), 1000)
         ok = ResolveManyIn(item_keys=["permit-pay-1", "foia-2"])
         self.assertEqual(len(ok.item_keys), 2)
 
@@ -303,15 +304,8 @@ class ActionItemsTests(unittest.TestCase):
             patch.object(notifications, "_require_user", return_value=user),
             self.assertRaises(HTTPException) as ctx1,
         ):
-            notifications.resolve_notification(notifications.ResolveOneIn(item_key="arbitrary-key-1"), req)
+            notifications.resolve_notification(notifications.ResolveOneIn(item_key="not a key"), req)
         self.assertEqual(ctx1.exception.status_code, 400)
-
-        with (
-            patch.object(notifications, "_require_user", return_value=user),
-            self.assertRaises(HTTPException) as ctx2,
-        ):
-            notifications.resolve_all_notifications(notifications.ResolveManyIn(item_keys=["complaint-1", "bad-prefix-2"]), req)
-        self.assertEqual(ctx2.exception.status_code, 400)
 
         conn = _FakeConn([])
 

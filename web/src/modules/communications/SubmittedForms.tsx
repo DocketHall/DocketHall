@@ -48,7 +48,7 @@ export default function SubmittedForms({ user, items: formSubmissions }: { user:
                     <tr key={f.id}>
                       <td><strong>{f.form_title}</strong></td>
                       <td>{f.form_kind}</td>
-                      <td>{statusBadge(f.status)}</td>
+                      <td>{statusBadge('form_response_status', f.status)}</td>
                       <td>{formatDate(f.created_at)}</td>
                     </tr>
                   ))}

@@ -27,7 +27,7 @@ from tests.support.rows import row
 
 
 def test_login_records_auth_login_in_audit_log(admin_client):
-    audit_res = admin_client.get("/api/audit", params={"target_type": "user", "q": "auth.login"})
+    audit_res = admin_client.get("/api/audit", params={"target_type": "users", "q": "auth.login"})
     assert audit_res.status_code == 200
     items = audit_res.json().get("items", [])
     assert any(it.get("action") == "auth.login" for it in items)
@@ -40,6 +40,30 @@ def test_bills_are_one_category(admin_client):
     assert [entry["summary"] for entry in log["items"]] == ["Saved as municipal_bills", "Saved as municipal_bill"]
     assert {entry["target_type"] for entry in log["items"]} == {"municipal_bills"}
     assert log["target_types"].count("municipal_bills") == 1 and "municipal_bill" not in log["target_types"]
+
+
+def test_an_entry_is_found_by_the_words_the_page_shows(admin_client):
+    audit_mod.record_audit("", "permits.contractor_coi_upload", "municipal_bill", "77", "Certificate for Oak Builders")
+    audit_mod.record_audit("clerk", "permits.contractor", "permits", "78", "Something else")
+    for typed in ("Permits Contractor Coi Upload", "contractor_coi_upload", "Bills & Payments coi", "municipal_bills 77 coi", "builders system coi"):
+        found = admin_client.get("/api/audit", params={"q": typed}).json()["items"]
+        assert [entry["target_id"] for entry in found] == ["77"], typed
+        with pool.connection() as conn:
+            assert [r["target_id"] for r in audit_mod.find_entries(conn, typed, 20)] == ["77"], typed
+    assert admin_client.get("/api/audit", params={"q": "contractor%upload"}).json()["items"] == []
+
+
+def test_older_entries_continue_a_list(admin_client):
+    for number in range(3):
+        audit_mod.record_audit("clerk", "test.page", "permits", number, "page")
+
+    def page(**params):
+        return admin_client.get("/api/audit", params={"q": "test.page", **params}).json()
+
+    newest = page(limit=2)
+    assert ([entry["target_id"] for entry in newest["items"]], newest["has_more"]) == (["2", "1"], True)
+    rest = page(limit=2, before_id=newest["items"][-1]["id"])
+    assert ([entry["target_id"] for entry in rest["items"]], rest["has_more"]) == (["0"], False)
 
 
 def test_a_failed_entry_leaves_the_callers_transaction_usable(api_client):

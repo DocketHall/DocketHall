@@ -19,13 +19,13 @@ import { useCallback, useRef, useState } from 'react';
 import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
-import { REQUEST_LABELS } from './constants.js';
 import type { RemediationRequest, UpdatedRemediationRequest } from './types.js';
 import type { ShowToast } from '../../core/toast.jsx';
+import { inWords } from '../../core/words.js';
 
-const QUESTIONS: Partial<Record<string, [string, string]>> = {
-  fulfilled: ['Mark this request fulfilled?', 'Mark fulfilled'],
-  declined: ['Decline this request?', 'Decline request'],
+const QUESTIONS: Partial<Record<string, { title: string; confirmLabel: string }>> = {
+  fulfilled: { title: 'Mark this request fulfilled?', confirmLabel: 'Mark Fulfilled' },
+  declined: { title: 'Decline this request?', confirmLabel: 'Decline Request' },
 };
 
 /** What the "ready" email links to, so staff can add what it lacks. */
@@ -35,12 +35,15 @@ function linkNote({ web_version_url: url }: RemediationRequest) {
     : ' No web version of this document is published, so the email has no link. A resolution note saying where to get the accessible copy is needed.';
 }
 
+/** A resolution note that is not saved yet, and what was saved when the person began to type. */
+export interface TypedNote { text: string; was: string }
+
 /** Residents' requests for accessible versions. */
 export function useRequests({ reloadIfOpened, showToast }: { reloadIfOpened: () => Promise<void>; showToast: ShowToast }) {
   const [requests, setRequests] = useState<RemediationRequest[]>([]);
   const [requestsErr, setRequestsErr] = useState('');
   const [loadingReqs, setLoadingReqs] = useState(false);
-  const [reqNoteById, setReqNoteById] = useState<Record<string, string>>({});
+  const [reqNoteById, setReqNoteById] = useState<Record<string, TypedNote>>({});
   const [requestResult, setRequestResult] = useState('');
   const requestsHeadingRef = useRef<HTMLHeadingElement>(null);
 
@@ -57,14 +60,14 @@ export function useRequests({ reloadIfOpened, showToast }: { reloadIfOpened: () 
   }, []);
 
   async function updateRequestStatus(reqItem: RemediationRequest, nextStatus: string) {
-    const [title, confirmLabel] = QUESTIONS[nextStatus] || [];
-    if (title && !(await confirmAction({
-      title,
+    const typed = reqNoteById[reqItem.id] as TypedNote | undefined;
+    const question = QUESTIONS[nextStatus];
+    if (question && !(await confirmAction({
+      ...question,
       message: `Request #${reqItem.id}, "${reqItem.document_title}". `
         + (reqItem.requester_email
           ? `An email with the result and your resolution note goes to ${reqItem.requester_email} now.${nextStatus === 'fulfilled' ? linkNote(reqItem) : ''}`
           : `No email will be sent, because the person gave no email address.${reqItem.requester_phone ? ` Call ${reqItem.requester_phone}.` : ''}`),
-      confirmLabel,
       danger: nextStatus === 'declined',
     }))) return;
     setRequestResult('');
@@ -74,12 +77,13 @@ export function useRequests({ reloadIfOpened, showToast }: { reloadIfOpened: () 
         body: JSON.stringify({
           status: nextStatus,
           // Only an edited note is sent, so a status change alone never clears the stored one
-          ...(reqItem.id in reqNoteById ? { resolution_note: reqNoteById[reqItem.id] } : {}),
+          ...(typed && { resolution_note: typed.text }),
         }),
+        opened: typed && { resolution_note: typed.was },
       });
       setReqNoteById(({ [reqItem.id]: _sent, ...rest }) => rest);
       const emailed = res?.result_emailed ? `An email was sent to ${reqItem.requester_email}.` : 'No email was sent.';
-      setRequestResult(`Request #${reqItem.id} is now: ${REQUEST_LABELS[nextStatus]}.${title ? ` ${emailed}` : ''}`);
+      setRequestResult(`Request #${reqItem.id} is now: ${inWords('document_request_status', nextStatus)}.${question ? ` ${emailed}` : ''}`);
       // The pressed button is removed with the status change, so keep focus nearby
       requestsHeadingRef.current?.focus();
       await loadRequests();

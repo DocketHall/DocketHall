@@ -7,6 +7,7 @@ import pytest
 from pypdf import PdfReader
 
 from tests.support.payments import make_account, ok, sql
+from tests.support.questions import agree
 
 PAY_PAGE = "http://testserver"
 
@@ -21,7 +22,7 @@ def _packed(text: str) -> str:
 
 def _statement(admin, **over):
     made = make_account(admin)
-    return ok(admin.post("/api/utilities/generate-bill", json={
+    return ok(agree(admin, "POST", "/api/utilities/generate-bill", json={
         "account_id": made["id"], "billing_date": "2027-03-25", "due_date": "2027-04-25",
         "service_period_from": "2027-01-01", "service_period_to": "2027-03-20",
         "meter_readings": [{"meter_id": "M-1", "prev_date": "2027-01-02", "cur_date": "2027-03-19", "prev_read": 1, "cur_read": 9}],
@@ -80,16 +81,16 @@ def test_no_address_when_residents_cannot_look_up_utility_bills(admin_client, mo
 @pytest.mark.parametrize(("change", "shown"), [
     ({}, True),
     ({"payment_status": "partial"}, True),
-    ({"payment_status": "paid"}, False),
-    ({"amount_due": "$0.00"}, False),
-    ({"amount_due": ""}, False),
-    ({"amount_due": "$1,200.00"}, True),
+    ({"payment_status": "paid", "balance_due": "$0.00"}, False),
+    ({"balance_due": "$0.00"}, False),
+    ({"balance_due": ""}, False),
+    ({"balance_due": "$1,200.00"}, True),
     ({"reference_number": ""}, False),
 ])
 def test_only_a_bill_with_something_to_pay_gives_the_address(change, shown):
     from app.payments.bill_pdfs import render_bill_pdf
 
     bill = {"reference_number": "UTIL-1", "bill_type": "utility", "payment_status": "unpaid", "amount_due": "$25.00",
-            "line_items": [], **change}
+            "balance_due": "$25.00", "line_items": [], **change}
     assert ("Pay online" in _text(render_bill_pdf(bill, pay_page=PAY_PAGE))) is shown
     assert "Pay online" not in _text(render_bill_pdf(bill))

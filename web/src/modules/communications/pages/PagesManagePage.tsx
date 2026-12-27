@@ -16,10 +16,12 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useAssistantChanges } from '../../../core/assistantChanges.js';
+import LoadError from '../../../core/LoadError.jsx';
+import TabList from '../../../core/TabList.jsx';
 import { api } from '../../../core/api.js';
 import { changedFields, formPayload } from '../../../core/formFields.js';
-import { scrollBehavior, handleTabListKeyDown } from '../../../core/a11y.js';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
+import { scrollBehavior } from '../../../core/a11y.js';
 import { useToast } from '../../../core/toast.jsx';
 import { useUrlTab } from '../../../core/useUrlTab.js';
 import { useEditAddress } from '../../../core/useEditAddress.js';
@@ -32,6 +34,7 @@ import { usePageTitle } from '../../../core/pageTitle.js';
 import InfoPagesTab from './InfoPagesTab.jsx';
 import QuickLinksTab from './QuickLinksTab.jsx';
 import type { CityPage, QuickLink } from '../types.js';
+import { counted } from '../../../core/words.js';
 
 /** A record as its form holds it: the order is text while it is typed. */
 type Draft<T> = Omit<T, 'id' | 'slug' | 'sort_order'> & { sort_order: number | string };
@@ -95,11 +98,7 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
 
   useEffect(() => { retryLoad(); }, [retryLoad]);
 
-  useEffect(() => {
-    const onAiAction = () => loadAll().catch(() => {}); // a background refresh: what is on screen stays
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadAll]);
+  useAssistantChanges(loadAll);
 
   const openPage = (row: CityPage) => { openedRef.current.page = row; setEditPageId(row.id); setPageForm({ ...row }); window.scrollTo?.({ top: 0, behavior: scrollBehavior() }); };
   useEditAddress('page', {
@@ -115,13 +114,13 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
   const savePage = async (e: FormEvent) => {
     e.preventDefault();
     setPageError(null);
-    if (!pageForm.title.trim()) return;
     setBusy(true);
     try {
       const payload = formPayload(EMPTY_PAGE, pageForm);
       payload.category = payload.category || 'City Services';
       if (editPageId) {
-        await api(`/api/pages/${editPageId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, formPayload(EMPTY_PAGE, openedRef.current.page! /* kept when it was opened */))) });
+        const opened = openedRef.current.page!; // kept when it was opened
+        await api(`/api/pages/${editPageId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, formPayload(EMPTY_PAGE, opened))), opened });
         showToast('Page updated', 'ok');
       } else {
         await api('/api/pages', { method: 'POST', body: JSON.stringify(payload) });
@@ -140,12 +139,12 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
   const saveLink = async (e: FormEvent) => {
     e.preventDefault();
     setLinkError(null);
-    if (!linkForm.label.trim() || !linkForm.url.trim()) return;
     setBusy(true);
     try {
       const payload = formPayload(EMPTY_LINK, linkForm);
       if (editLinkId) {
-        await api(`/api/pages/quick-links/${editLinkId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, formPayload(EMPTY_LINK, openedRef.current.link! /* kept when it was opened */))) });
+        const opened = openedRef.current.link!; // kept when it was opened
+        await api(`/api/pages/quick-links/${editLinkId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, formPayload(EMPTY_LINK, opened))), opened });
         showToast('Quick link updated', 'ok');
       } else {
         await api('/api/pages/quick-links', { method: 'POST', body: JSON.stringify(payload) });
@@ -174,17 +173,12 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
             className="btn sm"
             busy={busy}
             onClick={async () => {
-              if (!(await confirmAction({
-                title: 'Add the legal and accessibility pages?',
-                message: 'This adds a hidden draft of each one that you do not have yet. Pages you already have stay as they are.',
-                confirmLabel: 'Add Drafts',
-              }))) return;
               setBusy(true);
               try {
                 const res = await api('/api/pages/seed-legal-templates', { method: 'POST' });
                 showToast(
                   res.created?.length
-                    ? `Created ${res.created.length} hidden draft ${res.created.length === 1 ? 'page' : 'pages'}. Review each one, then publish it.`
+                    ? `Created ${counted(res.created.length, 'hidden draft page')}. Review each one, then publish it.`
                     : 'All legal & accessibility pages already exist',
                   'ok',
                 );
@@ -203,20 +197,18 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
       </div>
 
       {loadError && (
-        <div role="alert" className="error-msg">
-          Pages and links could not be loaded: {loadError}{' '}
-          <button type="button" className="btn sm" onClick={retryLoad}>Try Again</button>
-        </div>
+        <LoadError what="Pages and links" message={loadError} onRetry={retryLoad} />
       )}
 
-      <div className="tabs" role="tablist" aria-label="Website pages sections" onKeyDown={handleTabListKeyDown}>
-        <button role="tab" aria-selected={tab === 'pages'} tabIndex={tab === 'pages' ? 0 : -1} type="button" className={`btn sm${tab === 'pages' ? ' active' : ''}`} onClick={() => setTab('pages')}>
-          City Info Pages ({pages.length})
-        </button>
-        <button role="tab" aria-selected={tab === 'links'} tabIndex={tab === 'links' ? 0 : -1} type="button" className={`btn sm${tab === 'links' ? ' active' : ''}`} onClick={() => setTab('links')}>
-          Quick Links ({links.length})
-        </button>
-      </div>
+      <TabList
+        label="Website pages sections"
+        tab={tab}
+        onTab={setTab}
+        tabs={[
+          ['pages', `City Info Pages (${pages.length})`],
+          ['links', `Quick Links (${links.length})`],
+        ]}
+      />
 
       {tab === 'pages' && (
         <InfoPagesTab

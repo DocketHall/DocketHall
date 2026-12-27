@@ -23,7 +23,7 @@ import type { UserPayload } from '../../../core/types.js';
 export function useCaseDrafts(me?: UserPayload | null) {
   const [showNov, setShowNov] = useState(false);
   const [novForm, setNovForm] = useState(() => emptyNov(me));
-  const [docConfidential, setDocConfidential] = useState(false);
+  const [docConfidential, setDocConfidential] = useState(true);
   const [docCategory, setDocCategory] = useState('investigation_report');
   const [msgText, setMsgText] = useState('');
   const [msgInternal, setMsgInternal] = useState(false);
@@ -39,7 +39,7 @@ export function useCaseDrafts(me?: UserPayload | null) {
     setReinspForm(emptyReinspection(me));
     setMsgText('');
     setMsgInternal(false);
-    setDocConfidential(false);
+    setDocConfidential(true);
     setDocCategory('investigation_report');
     setErrors({});
   }

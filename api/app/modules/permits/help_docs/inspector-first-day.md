@@ -27,7 +27,7 @@ Select **Inspect**. You will see the checklist, a photo control, notes, a signat
 
 ## 3. Practice saving
 
-On a test inspection, mark a few items **Pass**, **Fail** or **N/A** and select **Save Offline Draft**. The visit now shows **Offline Draft**, which means it is only on this device. Select the **Sync** button to send it.
+On a test inspection, mark a few items **Pass**, **Fail** or **N/A** and select **Save Offline Draft**. The visit now shows **Offline Draft**, which means it is only on this device and is never sent. Open it again, choose the **Inspection Result** and select **Submit Result** to send it.
 
 ## 4. Before you leave the office
 
@@ -35,7 +35,7 @@ Load the page while you have a connection, so the queue is saved on the device. 
 
 ## 5. When you get back
 
-Check that no **Offline Draft** labels are left and no **Not synced yet (kept on this device)** message is showing.
+Check that no **Offline Draft** or **Waiting to Sync** labels are left and no **Not synced yet (kept on this device)** message is showing.
 
 ## Next
 

@@ -18,6 +18,7 @@
 
 import pytest
 from tests.support.payments import clerk, ok, sql, turn_off
+from tests.support.questions import agree
 
 URL = "/api/permits/renewals/upcoming?days=60"
 
@@ -34,7 +35,7 @@ def billed_contractor(admin_client):
 def test_renewals_and_their_bills_are_for_licensing_staff(billed_contractor):
     renew = "/api/permits/renewals/generate"
     for client in (clerk("permits.manage"), clerk("licensing.manage")):
-        assert client.get(URL).status_code == client.post(renew, json={}).status_code == 403
+        assert client.get(URL).status_code == agree(client, "POST", renew, json={}).status_code == 403
     (item,) = ok(clerk("permits.manage", "licensing.manage").get(URL))["items"]
     assert (item["bill_exists"], item["payment_status"], item["bill_amount"]) == (True, "paid", "$50.00")
 

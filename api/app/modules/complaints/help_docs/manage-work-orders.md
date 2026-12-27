@@ -23,7 +23,7 @@ The work orders list has no button for a new order. Orders come from a resident'
 1. Open [**Work Orders**](/app/complaints-manage/work_orders).
 2. To find an order, type in the search box or choose a status. Each order shows when it was received and, if the resident said, who reported it. **Open Map** shows where they put the pin.
 3. If the resident sent a picture, select **View Photo** on the order. Select **Edit** on the order. Set **Assigned Crew**, **Priority**, **Estimated Cost (optional)** and **Completion / Staff Notes**, then select **Save Details**. The cost is one amount, such as $1,500, or empty. Write notes the resident may read.
-4. Change the order's status menu as work moves: **Open**, **Assigned**, **In Progress**, **Completed** or **Cancelled**. It saves at once. If you cancel an order with no notes, you are asked to confirm, because the resident would see no reason.
+4. Change the order's status menu as work moves: **Open**, **Assigned**, **In Progress**, **Completed** or **Cancelled**. It saves at once. Cancelling asks first, and says so when there are no notes, because the resident would see no reason. The message afterwards says whether whoever reported it was emailed.
 5. To make an order from a case, open [**Complaint Queue & Investigations**](/app/complaints-manage), select the complaint and select **Create Work Order**.
 
 ## What happens next
@@ -34,7 +34,7 @@ The work orders list has no button for a new order. Orders come from a resident'
 
 ## How to undo it
 
-Change the status back. Email already sent stays sent, and an asset's maintenance date is not reverted: fix it on the asset. **Delete** removes the order for good.
+Change the status back. Email already sent stays sent, and an asset's maintenance date is not reverted: fix it on the asset. **Delete** removes the order for good, and asks first.
 
 ## If something goes wrong
 

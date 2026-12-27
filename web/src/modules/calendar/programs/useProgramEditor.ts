@@ -16,11 +16,9 @@
  */
 
 import { useRef, useState } from 'react';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
 import { changedFields } from '../../../core/formFields.js';
 import { holdFocus } from '../../../core/holdFocus.js';
-import { mailIsSetUp } from '../../../core/mailStatus.js';
 import { useToast } from '../../../core/toast.jsx';
 import { EMPTY_FORM, toForm, toPayload } from './programForm.js';
 import type { FormEvent } from 'react';
@@ -48,22 +46,6 @@ export default function useProgramEditor({ rosterProg, setRosterProg, loadRoster
     setSaveErr(null);
   }
 
-  /** Cancelling emails those registered, so say who is told and who is not before it is saved. */
-  async function agreedToCancel(program: Program) {
-    const registered = program.enrolled_count + program.waitlist_count;
-    if (!registered) return true;
-    const mail = await mailIsSetUp();
-    const told = mail
-      ? 'Everyone with an email address is emailed that it is cancelled. Tell the others yourself.'
-      : 'Outgoing email is not set up or could not be checked, so tell them yourself.';
-    return confirmAction({
-      title: `Cancel the program "${program.title}"?`,
-      message: `${registered} ${registered === 1 ? 'registration is' : 'registrations are'} on its roster. ${told} Paid fees are not refunded.`,
-      confirmLabel: 'Cancel Program',
-      cancelLabel: 'Go Back',
-    });
-  }
-
   async function saveProgram(e: FormEvent) {
     e.preventDefault();
     if (saving) return;
@@ -76,10 +58,10 @@ export default function useProgramEditor({ rosterProg, setRosterProg, loadRoster
     try {
       const payload = toPayload(form);
       if (editingId) {
-        const changes = changedFields(payload, toPayload(toForm(openedRef.current!)));
-        if (changes.status === 'cancelled' && !(await agreedToCancel(openedRef.current!))) return;
+        const opened = openedRef.current!;
+        const changes = changedFields(payload, toPayload(toForm(opened)));
         const res = Object.keys(changes).length
-          ? await api(`/api/calendar/programs/${editingId}`, { method: 'PATCH', body: JSON.stringify(changes) })
+          ? await api(`/api/calendar/programs/${editingId}`, { method: 'PATCH', body: JSON.stringify(changes), opened })
           : null;
         const promoted = res?.promoted_registration_numbers || [];
         showToast(
@@ -108,7 +90,6 @@ export default function useProgramEditor({ rosterProg, setRosterProg, loadRoster
 
   async function deleteProgram(p: Program) {
     const restore = holdFocus();
-    if (!(await confirmAction(`Delete program "${p.title}" and all its registrations?`))) return;
     try {
       await api(`/api/calendar/programs/${p.id}`, { method: 'DELETE' });
       showToast('Program deleted', 'ok');

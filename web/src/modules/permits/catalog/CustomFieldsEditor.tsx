@@ -21,6 +21,7 @@ import FormError from '../../../core/FormError.jsx';
 import { validationError } from '../../../core/http.js';
 import { VARIANCE_TEMPLATE_FIELDS } from './constants.js';
 import type { CustomField, PermitType } from '../detailTypes.js';
+import { counted } from '../../../core/words.js';
 
 const CONTACT_OPTIONS = (
   <optgroup label="About the person applying">
@@ -32,7 +33,7 @@ const CONTACT_OPTIONS = (
 );
 
 export default function CustomFieldsEditor({ permitType, onSave }: {
-  permitType: PermitType; onSave: (next: CustomField[]) => Promise<unknown>;
+  permitType: PermitType; onSave: (next: CustomField[], was: CustomField[]) => Promise<unknown>;
 }) {
   const fields = Array.isArray(permitType.custom_fields) ? permitType.custom_fields : [];
   const [section, setSection] = useState('');
@@ -41,13 +42,15 @@ export default function CustomFieldsEditor({ permitType, onSave }: {
   const [req, setReq] = useState(false);
   const [editIdx, setEditIdx] = useState<number | null>(null);
   const [editDraft, setEditDraft] = useState<CustomField | null>(null);
+  // The question as it was when somebody began to edit it: the list may be loaded again before they save.
+  const [editWas, setEditWas] = useState<CustomField | null>(null);
 
   const [saveError, setSaveError] = useState<unknown>(null);
   /** Whether the new list of questions was saved. A refusal is shown with the questions. */
-  const save = async (next: CustomField[]) => {
+  const save = async (next: CustomField[], was = fields) => {
     setSaveError(null);
     try {
-      await onSave(next);
+      await onSave(next, was);
       return true;
     } catch (err) {
       setSaveError(err);
@@ -84,7 +87,7 @@ export default function CustomFieldsEditor({ permitType, onSave }: {
           type="button"
           className="btn sm"
           onClick={async () => {
-            if (fields.length && !(await confirmAction({ message: `Replace the ${fields.length} question(s) on this form with the variance template?`, confirmLabel: 'Replace Questions', danger: true }))) return;
+            if (fields.length && !(await confirmAction({ title: `Replace the ${counted(fields.length, 'question')} on this form with the variance template?`, message: 'The questions on it now are deleted.', confirmLabel: 'Replace Questions', danger: true }))) return;
             await save(VARIANCE_TEMPLATE_FIELDS);
           }}
         >
@@ -140,7 +143,7 @@ export default function CustomFieldsEditor({ permitType, onSave }: {
                       className="btn sm primary"
                       onClick={async () => {
                         const next = fields.map((item, i) => (i === idx ? { ...item, ...editDraft } : item));
-                        if (!(await save(next))) return;
+                        if (!(await save(next, fields.map((item, i) => (i === idx ? editWas! : item))))) return;
                         setEditIdx(null);
                         setEditDraft(null);
                       }}
@@ -168,7 +171,7 @@ export default function CustomFieldsEditor({ permitType, onSave }: {
                       type="button"
                       className="btn sm"
                       aria-label={`Edit custom field ${f.label}`}
-                      onClick={() => { setEditIdx(idx); setEditDraft({ ...f }); }}
+                      onClick={() => { setEditIdx(idx); setEditWas(f); setEditDraft({ ...f }); }}
                     >
                       Edit
                     </button>
@@ -177,7 +180,7 @@ export default function CustomFieldsEditor({ permitType, onSave }: {
                       className="btn sm danger"
                       aria-label={`Remove custom question ${f.label || idx + 1}`}
                       onClick={async () => {
-                        if (!(await confirmAction({ message: `Remove the question "${f.label}"?`, confirmLabel: 'Remove', danger: true }))) return;
+                        if (!(await confirmAction({ title: `Remove the question "${f.label}"?`, message: 'This cannot be undone.', confirmLabel: 'Remove', danger: true }))) return;
                         await save(fields.filter((_, i) => i !== idx));
                       }}
                     >

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import unittest
 from tests.support.agendas import COMING
+from tests.support.questions import agree
 
 from pydantic import ValidationError
 
@@ -36,7 +37,7 @@ def test_public_agenda_comment_prevents_spoofing_and_caps_length(admin_client, a
         json={"title": "Security Comment Test", "body": body_name, "meeting_date": COMING},
     ).json()
     ag_id = ag["id"]
-    fin = admin_client.patch(f"/api/agendas/{ag_id}", json={"status": final_cat})
+    fin = agree(admin_client, "PATCH", f"/api/agendas/{ag_id}", json={"status": final_cat})
     assert fin.status_code == 200, fin.text
 
     # A resident cannot comment as "Mayor Smith"
@@ -45,6 +46,10 @@ def test_public_agenda_comment_prevents_spoofing_and_caps_length(admin_client, a
         json={"author_name": "Mayor Smith", "body": "Legitimate comment on item."},
     )
     assert res.status_code == 400, res.text
+    assert res.json()["detail"][0]["loc"] == ["body", "author_name"]
+    speaker = applicant_client.post(
+        f"/api/agendas/public/{ag_id}/speakers", json={"speaker_name": "Mayor Smith", "email": "pat@example.com"})
+    assert (speaker.status_code, speaker.json()["detail"][0]["loc"]) == (400, ["body", "speaker_name"])
 
     # Over-length body (>5000 chars) must be rejected (422)
     too_long = applicant_client.post(

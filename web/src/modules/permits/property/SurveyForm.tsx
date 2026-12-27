@@ -16,9 +16,12 @@
  */
 
 import React from 'react';
+import Field from '../../../core/Field.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import type { SurveyUpload } from './useSurveyUpload.js';
+import FileInput from '../../../core/FileInput.jsx';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 export default function SurveyForm({ survey }: { survey: SurveyUpload }) {
   const {
@@ -35,11 +38,7 @@ export default function SurveyForm({ survey }: { survey: SurveyUpload }) {
         <div className="field field-sm">
           <label htmlFor="propertyprofilepage-survey-type">Survey Type</label>
           <select id="propertyprofilepage-survey-type" name="survey_type" value={surveyType} onChange={(e) => setSurveyType(e.target.value)}>
-            <option value="boundary">Boundary</option>
-            <option value="topographic">Topographic</option>
-            <option value="as_built">As-Built</option>
-            <option value="wetland_shoreland">Wetland / Shoreland</option>
-            <option value="other">Other</option>
+            <WordOptions kind="survey_type" />
           </select>
         </div>
         <div className="field field-sm">
@@ -56,10 +55,9 @@ export default function SurveyForm({ survey }: { survey: SurveyUpload }) {
           <label htmlFor="propertyprofilepage-notes-optional">Notes (optional)</label>
           <input id="propertyprofilepage-notes-optional" placeholder="e.g. 2019 lot line & impervious calc" name="notes" value={surveyNotes} onChange={(e) => setSurveyNotes(e.target.value)} />
         </div>
-        <div className="field field-md">
-          <label htmlFor="propertyprofilepage-survey-pdf-file">Survey PDF / File (required)</label>
-          <input id="propertyprofilepage-survey-pdf-file" type="file" required onChange={(e) => setSurveyFile(e.target.files?.[0] || null)} />
-        </div>
+        <Field label="Survey PDF / File" className="field-md" required>
+          <FileInput id="propertyprofilepage-survey-pdf-file" kind="permit_document" onChange={(e) => setSurveyFile(e.target.files?.[0] || null)} />
+        </Field>
         <BusyButton type="submit" className="btn sm primary" busy={surveyBusy || !surveyFile}>
           {surveyBusy ? 'Uploading…' : 'Save Survey'}
         </BusyButton>

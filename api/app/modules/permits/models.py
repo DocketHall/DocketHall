@@ -20,21 +20,9 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from ...email_addresses import validate_email_field, validate_optional_email
-from ...bounded_types import validate_jsonb_payload
+from ...bounded_types import PHONE_LENGTH, Email, Phone, RequiredText, TypedCents, validate_jsonb_payload
 from ...money import read_cents, require_one_amount
-from ...phone_numbers import validate_phone_field
-
-class CertificateOverrideIn(BaseModel):
-    reason: str = Field(max_length=2000)
-
-    @field_validator("reason")
-    @classmethod
-    def _needs_a_reason(cls, value: str) -> str:
-        if not value.strip():
-            raise ValueError("Enter a reason")
-        return value.strip()
-
+from ...payments.bill_fields import PaymentMethodIfAny
 
 class ValuationBracketIn(BaseModel):
     max_valuation: float | None = Field(default=None, gt=0.0, le=1_000_000_000.0, allow_inf_nan=False)
@@ -56,7 +44,7 @@ class PortalSettingsIn(BaseModel):
 
 
 class PermitTypeIn(BaseModel):
-    name: str = Field(..., max_length=500)
+    name: RequiredText = Field(..., max_length=500)
     description: str = Field(default="", max_length=20000)
     sort_order: int = 0
     is_active: bool = True
@@ -80,7 +68,7 @@ class PermitTypeIn(BaseModel):
 
 
 class PermitTypePatch(BaseModel):
-    name: str | None = Field(default=None, max_length=500)
+    name: RequiredText | None = Field(default=None, max_length=500)
     description: str | None = Field(default=None, max_length=20000)
     sort_order: int | None = None
     is_active: bool | None = None
@@ -110,7 +98,7 @@ _BUILT_IN_DOCUMENTS = ("design plans", "certificate of insurance", "land survey 
 class ChecklistDocument(BaseModel):
     """One more document a catalog item asks for."""
 
-    name: str = Field(..., max_length=120)
+    name: RequiredText = Field(..., max_length=120)
     required: bool = True
     note: str = Field(default="", max_length=500)
 
@@ -122,8 +110,6 @@ def _clean_checklist(items: list[ChecklistDocument] | None) -> list[ChecklistDoc
     for item in items:
         item.name = " ".join(item.name.split())
         item.note = item.note.strip()
-        if not item.name:
-            raise ValueError("Enter a name for each document")
         if item.name.lower() in seen:
             raise ValueError(f"'{item.name}' is already on the checklist")
         seen.add(item.name.lower())
@@ -132,9 +118,11 @@ def _clean_checklist(items: list[ChecklistDocument] | None) -> list[ChecklistDoc
 
 class PermitUseIn(BaseModel):
     permit_type_id: int
-    name: str = Field(..., max_length=500)
+    name: RequiredText = Field(..., max_length=500)
     description: str = Field(default="", max_length=20000)
-    fee_amount: str = Field(default="", max_length=500)
+    # One amount, which is charged. Anything else about the price, such as "Varies by size", is the note.
+    fee_amount: str = Field(default="", max_length=32)
+    fee_note: str = Field(default="", max_length=500)
     requires_plans: bool = False
     requires_coi: bool = False
     requires_survey: bool = False
@@ -155,9 +143,10 @@ class PermitUseIn(BaseModel):
 
 class PermitUsePatch(BaseModel):
     permit_type_id: int | None = None
-    name: str | None = Field(default=None, max_length=500)
+    name: RequiredText | None = Field(default=None, max_length=500)
     description: str | None = Field(default=None, max_length=20000)
-    fee_amount: str | None = Field(default=None, max_length=500)
+    fee_amount: str | None = Field(default=None, max_length=32)
+    fee_note: str | None = Field(default=None, max_length=500)
     requires_plans: bool | None = None
     requires_coi: bool | None = None
     requires_survey: bool | None = None
@@ -189,8 +178,8 @@ class PermitCreateIn(BaseModel):
     permit_type_id: int
     permit_use_id: int
     applicant_name: str = Field(default="", max_length=500)
-    applicant_email: str = Field(default="", max_length=254)
-    applicant_phone: str = Field(default="", max_length=40)
+    applicant_email: Email = ""
+    applicant_phone: Phone = ""
     property_address: str = Field(default="", max_length=500)
     building_name: str = Field(default="", max_length=500)
     suite_name: str = Field(default="", max_length=500)
@@ -208,8 +197,6 @@ class PermitCreateIn(BaseModel):
     prerequisite_permit_id: int | None = None
     related_permit_id: int | None = None
 
-    _validate_applicant_email = field_validator("applicant_email")(validate_email_field)
-    _validate_applicant_phone = field_validator("applicant_phone")(validate_phone_field)
     _validate_estimated_value = field_validator("estimated_value")(validate_estimate)
 
     @field_validator("custom_data")
@@ -222,8 +209,8 @@ class PermitDraftPatchIn(BaseModel):
     permit_type_id: int | None = None
     permit_use_id: int | None = None
     applicant_name: str | None = Field(default=None, max_length=500)
-    applicant_email: str | None = Field(default=None, max_length=254)
-    applicant_phone: str | None = Field(default=None, max_length=40)
+    applicant_email: Email | None = None
+    applicant_phone: str | None = Field(default=None, max_length=PHONE_LENGTH)
     property_address: str | None = Field(default=None, max_length=500)
     building_name: str | None = Field(default=None, max_length=500)
     suite_name: str | None = Field(default=None, max_length=500)
@@ -239,7 +226,6 @@ class PermitDraftPatchIn(BaseModel):
     prerequisite_permit_id: int | None = None  # sent only when it was changed; null removes it
     custom_data: dict[str, Any] | None = Field(default=None, max_length=100)
 
-    _validate_applicant_email = field_validator("applicant_email")(validate_email_field)
 
     @field_validator("custom_data")
     @classmethod
@@ -262,8 +248,8 @@ class PermitPatchIn(BaseModel):
     expires_at: str | None = Field(default=None, max_length=64)
     assessment_final_date: str | None = Field(default=None, max_length=64)
     applicant_name: str | None = Field(default=None, max_length=500)
-    applicant_email: str | None = Field(default=None, max_length=254)
-    applicant_phone: str | None = Field(default=None, max_length=40)
+    applicant_email: Email | None = None
+    applicant_phone: str | None = Field(default=None, max_length=PHONE_LENGTH)
     property_address: str | None = Field(default=None, max_length=500)
     building_name: str | None = Field(default=None, max_length=500)
     suite_name: str | None = Field(default=None, max_length=500)
@@ -277,14 +263,10 @@ class PermitPatchIn(BaseModel):
     project_name: str | None = Field(default=None, max_length=500)
     custom_data: dict[str, Any] | None = Field(default=None, max_length=100)
     planning_data: dict[str, Any] | None = Field(default=None, max_length=50)
-    override_compliance: bool = False
-    override_gates: bool = False
-    override_unpaid_balance: bool = False
-    override_inspections: bool = False  # closes with inspections unfinished
-    override_reason: str | None = Field(default=None, max_length=2000)  # needed when issuing past a check
     parcel_verified: bool | None = None
+    # The review step that this decision finishes, so that one press is one change and one email.
+    approves_step: int | None = None
 
-    _validate_applicant_email = field_validator("applicant_email")(validate_email_field)
 
     @field_validator("custom_data", "planning_data")
     @classmethod
@@ -296,12 +278,12 @@ CONTRACTOR_STATUSES = ("active", "pending", "suspended", "expired", "revoked")
 
 
 class ContractorIn(BaseModel):
-    license_number: str = Field(..., max_length=500)
-    business_name: str = Field(..., max_length=500)
+    license_number: RequiredText = Field(..., max_length=500)
+    business_name: RequiredText = Field(..., max_length=500)
     license_type: str = Field(default="General Contractor", max_length=500)
     contact_name: str = Field(default="", max_length=500)
-    email: str = Field(default="", max_length=254)
-    phone: str = Field(default="", max_length=40)
+    email: Email = ""
+    phone: Phone = ""
     address: str = Field(default="", max_length=500)
     license_expires_at: str = Field(default="", max_length=64)
     insurance_carrier: str = Field(default="", max_length=1000)
@@ -312,23 +294,17 @@ class ContractorIn(BaseModel):
     status: str = Field(default="active", max_length=120)
     notes: str = Field(default="", max_length=20000)
 
-    _validate_phone = field_validator("phone")(validate_phone_field)
-
-    @field_validator("email")
-    @classmethod
-    def _validate_email(cls, v: str) -> str:
-        return validate_optional_email(v)
 
     _one_bond = field_validator("bond_amount")(require_one_amount)
 
 
 class ContractorSelfRegisterIn(BaseModel):
-    license_number: str = Field(..., max_length=500)
-    business_name: str = Field(..., max_length=500)
+    license_number: RequiredText = Field(..., max_length=500)
+    business_name: RequiredText = Field(..., max_length=500)
     license_type: str = Field(default="General Contractor", max_length=500)
     contact_name: str = Field(default="", max_length=500)
-    email: str = Field(default="", max_length=254)
-    phone: str = Field(default="", max_length=40)
+    email: Email = ""
+    phone: Phone = ""
     address: str = Field(default="", max_length=500)
     license_expires_at: str = Field(default="", max_length=64)
     insurance_carrier: str = Field(default="", max_length=1000)
@@ -337,23 +313,17 @@ class ContractorSelfRegisterIn(BaseModel):
     bond_amount: str = Field(default="", max_length=500)
     bond_expires_at: str = Field(default="", max_length=64)
 
-    _validate_phone = field_validator("phone")(validate_phone_field)
-
-    @field_validator("email")
-    @classmethod
-    def _validate_email(cls, v: str) -> str:
-        return validate_optional_email(v)
 
     _one_bond = field_validator("bond_amount")(require_one_amount)
 
 
 class ContractorSelfPatchIn(BaseModel):
-    license_number: str | None = Field(default=None, max_length=500)
-    business_name: str | None = Field(default=None, max_length=500)
+    license_number: RequiredText | None = Field(default=None, max_length=500)
+    business_name: RequiredText | None = Field(default=None, max_length=500)
     license_type: str | None = Field(default=None, max_length=500)
     contact_name: str | None = Field(default=None, max_length=500)
-    email: str | None = Field(default=None, max_length=254)
-    phone: str | None = Field(default=None, max_length=40)
+    email: Email | None = None
+    phone: Phone | None = None
     address: str | None = Field(default=None, max_length=500)
     license_expires_at: str | None = Field(default=None, max_length=64)
     insurance_carrier: str | None = Field(default=None, max_length=1000)
@@ -362,25 +332,17 @@ class ContractorSelfPatchIn(BaseModel):
     bond_amount: str | None = Field(default=None, max_length=500)
     bond_expires_at: str | None = Field(default=None, max_length=64)
 
-    _validate_phone = field_validator("phone")(validate_phone_field)
-
-    @field_validator("email")
-    @classmethod
-    def _validate_email(cls, v: str | None) -> str | None:
-        if v is None:
-            return None
-        return validate_optional_email(v)
 
     _one_bond = field_validator("bond_amount")(require_one_amount)
 
 
 class ContractorPatch(BaseModel):
-    license_number: str | None = Field(default=None, max_length=500)
-    business_name: str | None = Field(default=None, max_length=500)
+    license_number: RequiredText | None = Field(default=None, max_length=500)
+    business_name: RequiredText | None = Field(default=None, max_length=500)
     license_type: str | None = Field(default=None, max_length=500)
     contact_name: str | None = Field(default=None, max_length=500)
-    email: str | None = Field(default=None, max_length=254)
-    phone: str | None = Field(default=None, max_length=40)
+    email: Email | None = None
+    phone: Phone | None = None
     address: str | None = Field(default=None, max_length=500)
     license_expires_at: str | None = Field(default=None, max_length=64)
     insurance_carrier: str | None = Field(default=None, max_length=1000)
@@ -391,20 +353,12 @@ class ContractorPatch(BaseModel):
     status: str | None = Field(default=None, max_length=120)
     notes: str | None = Field(default=None, max_length=20000)
 
-    _validate_phone = field_validator("phone")(validate_phone_field)
-
-    @field_validator("email")
-    @classmethod
-    def _validate_email(cls, v: str | None) -> str | None:
-        if v is None:
-            return None
-        return validate_optional_email(v)
 
     _one_bond = field_validator("bond_amount")(require_one_amount)
 
 
 class ParcelIn(BaseModel):
-    parcel_id: str = Field(..., max_length=500)
+    parcel_id: RequiredText = Field(..., max_length=500)
     address: str = Field(default="", max_length=500)
     building_name: str = Field(default="", max_length=500)
     suite_name: str = Field(default="", max_length=500)
@@ -418,8 +372,24 @@ class ParcelIn(BaseModel):
     longitude: float | None = Field(default=None, ge=-180.0, le=180.0, allow_inf_nan=False)
 
 
+class ParcelPatch(BaseModel):
+    """Permits name a parcel by its ID, so the ID stays."""
+
+    address: str | None = Field(default=None, max_length=500)
+    building_name: str | None = Field(default=None, max_length=500)
+    suite_name: str | None = Field(default=None, max_length=500)
+    owner_name: str | None = Field(default=None, max_length=500)
+    lot: str | None = Field(default=None, max_length=1000)
+    block: str | None = Field(default=None, max_length=1000)
+    section: str | None = Field(default=None, max_length=120)
+    notes: str | None = Field(default=None, max_length=20000)
+    zoning_district: str | None = Field(default=None, max_length=1000)
+    latitude: float | None = Field(default=None, ge=-90.0, le=90.0, allow_inf_nan=False)
+    longitude: float | None = Field(default=None, ge=-180.0, le=180.0, allow_inf_nan=False)
+
+
 class WorkflowStepIn(BaseModel):
-    step_name: str = Field(..., max_length=500)
+    step_name: RequiredText = Field(..., max_length=500)
     department: str = Field(default="", max_length=500)
     assigned_to: str = Field(default="", max_length=500)
     status: str = Field(default="pending", max_length=120)
@@ -430,14 +400,12 @@ class WorkflowStepPatch(BaseModel):
     status: str | None = Field(default=None, max_length=120)
     # What the applicant must change, sent to them with "revisions_required". `notes` stays internal.
     applicant_message: str | None = Field(default=None, max_length=20000)
-    # False when the caller changes the application's status next, which emails the same staff.
-    notify_staff: bool = True
     assigned_to: str | None = Field(default=None, max_length=500)
     notes: str | None = Field(default=None, max_length=20000)
 
 
 class InspectionIn(BaseModel):
-    inspection_type: str = Field(..., max_length=1000)
+    inspection_type: RequiredText = Field(..., max_length=1000)
     scheduled_date: str = Field(default="", max_length=64)
     requested_window: str = Field(default="", max_length=1000)
     inspector: str = Field(default="", max_length=1000)
@@ -465,7 +433,7 @@ class InspectionPatch(BaseModel):
     signature_data: str | None = Field(default=None, max_length=MAX_SIGNATURE_CHARS)
     signed_by: str | None = Field(default=None, max_length=1000)
     # Staff confirm the day an applicant asked for. Naming an inspector does not.
-    confirm: bool = False
+    accept_request: bool = False
 
     @field_validator("signature_data")
     @classmethod
@@ -481,7 +449,7 @@ class InspectionPatch(BaseModel):
 
 
 class PermitMessageIn(BaseModel):
-    body: str = Field(..., max_length=20000)
+    body: RequiredText = Field(..., max_length=20000)
     is_internal: bool = False
 
 
@@ -493,27 +461,27 @@ FEE_ITEM_STATUSES = ("unpaid", "paid", "waived")
 class FeeEntryIn(BaseModel):
     entry_type: str = Field(default="fee", max_length=1000)
     category: str = Field(default="other", max_length=120)
-    description: str = Field(..., max_length=20000)
-    amount_dollars: float = Field(..., ge=-100_000_000.0, le=100_000_000.0, allow_inf_nan=False)
+    description: RequiredText = Field(..., max_length=20000)
+    amount_cents: TypedCents = Field(..., alias="amount_dollars")
     status: str = Field(default="", max_length=120)
     invoice_ref: str = Field(default="", max_length=1000)
-    payment_method: str = Field(default="", max_length=1000)
+    payment_method: PaymentMethodIfAny = Field(default="", max_length=64)
     reference_number: str = Field(default="", max_length=500)
     notes: str = Field(default="", max_length=20000)
     # Required with status "paid" on a fee: what was paid toward it.
-    amount_paid_dollars: float | None = Field(default=None, ge=-100_000_000.0, le=100_000_000.0, allow_inf_nan=False)
+    amount_paid_cents: TypedCents | None = Field(default=None, alias="amount_paid_dollars")
 
 
 class FeeEntryPatch(BaseModel):
-    description: str | None = Field(default=None, max_length=20000)
-    amount_dollars: float | None = Field(default=None, ge=-100_000_000.0, le=100_000_000.0, allow_inf_nan=False)
+    description: RequiredText | None = Field(default=None, max_length=20000)
+    amount_cents: TypedCents | None = Field(default=None, alias="amount_dollars")
     category: str | None = Field(default=None, max_length=120)
     status: str | None = Field(default=None, max_length=120)
     invoice_ref: str | None = Field(default=None, max_length=1000)
     notes: str | None = Field(default=None, max_length=20000)
     # Required with status "paid" on a fee; the method and reference go on the payment it records.
-    amount_paid_dollars: float | None = Field(default=None, ge=-100_000_000.0, le=100_000_000.0, allow_inf_nan=False)
-    payment_method: str = Field(default="", max_length=1000)
+    amount_paid_cents: TypedCents | None = Field(default=None, alias="amount_paid_dollars")
+    payment_method: PaymentMethodIfAny = Field(default="", max_length=64)
     reference_number: str = Field(default="", max_length=500)
 
 
@@ -528,13 +496,13 @@ class AsBuiltReviewIn(BaseModel):
 
 class ComplianceProgramIn(BaseModel):
     program_type: str = Field(default="Rental Housing", max_length=1000)
-    property_address: str = Field(..., max_length=500)
+    property_address: RequiredText = Field(..., max_length=500)
     parcel_id: str = Field(default="", max_length=500)
     unit_count: int = Field(default=1, ge=1, le=100_000)
     owner_name: str = Field(default="", max_length=500)
     local_agent_name: str = Field(default="", max_length=500)
-    local_agent_phone: str = Field(default="", max_length=40)
-    local_agent_email: str = Field(default="", max_length=254)
+    local_agent_phone: Phone = ""
+    local_agent_email: Email = ""
     cycle_months: int = Field(default=12, ge=1, le=600)
     last_inspected_date: str = Field(default="", max_length=64)
     next_inspection_date: str = Field(default="", max_length=64)
@@ -544,19 +512,17 @@ class ComplianceProgramIn(BaseModel):
     status: str = Field(default="active", max_length=120)
     notes: str = Field(default="", max_length=20000)
 
-    _validate_agent_email = field_validator("local_agent_email")(validate_email_field)
-    _validate_agent_phone = field_validator("local_agent_phone")(validate_phone_field)
 
 
 class ComplianceProgramPatch(BaseModel):
     program_type: str | None = Field(default=None, max_length=1000)
-    property_address: str | None = Field(default=None, max_length=500)
+    property_address: RequiredText | None = Field(default=None, max_length=500)
     parcel_id: str | None = Field(default=None, max_length=500)
     unit_count: int | None = Field(default=None, ge=1, le=100_000)
     owner_name: str | None = Field(default=None, max_length=500)
     local_agent_name: str | None = Field(default=None, max_length=500)
-    local_agent_phone: str | None = Field(default=None, max_length=40)
-    local_agent_email: str | None = Field(default=None, max_length=254)
+    local_agent_phone: Phone | None = None
+    local_agent_email: Email | None = None
     cycle_months: int | None = Field(default=None, ge=1, le=600)
     last_inspected_date: str | None = Field(default=None, max_length=64)
     next_inspection_date: str | None = Field(default=None, max_length=64)
@@ -566,8 +532,6 @@ class ComplianceProgramPatch(BaseModel):
     status: str | None = Field(default=None, max_length=120)
     notes: str | None = Field(default=None, max_length=20000)
 
-    _validate_agent_email = field_validator("local_agent_email")(validate_email_field)
-    _validate_agent_phone = field_validator("local_agent_phone")(validate_phone_field)
 
 
 class ComplianceRecordInspectionIn(BaseModel):

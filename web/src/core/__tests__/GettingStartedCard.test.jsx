@@ -5,14 +5,14 @@ import GettingStartedCard from '../GettingStartedCard.jsx';
 
 describe('GettingStartedCard Setup Wizard visibility', () => {
   it('hides Setup Wizard button for citizen (applicant) accounts', () => {
-    render(<GettingStartedCard section="my-account" onNavigate={vi.fn()} userRole="applicant" />);
+    render(<GettingStartedCard section="my-account" onNavigate={vi.fn()} />);
     expect(screen.getByText(/Getting Started with My Account/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Setup Wizard/i })).not.toBeInTheDocument();
   });
 
   it('shows Setup Wizard to admins until setup is done, then only on General & Branding', () => {
     const wizard = () => screen.queryByRole('button', { name: /Setup Wizard/i });
-    const card = (section, setupDone) => <GettingStartedCard section={section} onNavigate={vi.fn()} userRole="admin" setupDone={setupDone} />;
+    const card = (section, setupDone) => <GettingStartedCard section={section} onNavigate={vi.fn()} isAdmin setupDone={setupDone} />;
     const { rerender } = render(card('permits-review', false));
     expect(wizard()).toBeInTheDocument();
     rerender(card('my-account', false));

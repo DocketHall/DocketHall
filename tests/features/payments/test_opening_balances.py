@@ -3,8 +3,9 @@
 import pytest
 
 from app import stripe_api
+from tests.support.days import day
 from tests.support.questions import agree
-from tests.support.payments import WEBHOOK_SECRET, account, days_ago, deliver, event, make_account, make_bill, ok
+from tests.support.payments import WEBHOOK_SECRET, account, deliver, event, make_account, make_bill, ok
 
 BILLS = "/api/payments/bills"
 
@@ -27,7 +28,7 @@ def owed(made, opening):
 
 @pytest.fixture()
 def bill(admin_client, made, owed):
-    new = make_bill(admin_client, bill_type="utility", account_number=made["account_number"], due_date=days_ago(40))
+    new = make_bill(admin_client, bill_type="utility", account_number=made["account_number"], due_date=day(-40))
     assert owed() == 100
     return f"{BILLS}/{new['id']}", new["id"]
 
@@ -42,13 +43,13 @@ def test_payments_and_refunds(admin_client, bill, owed):
     assert owed() == 70
     pay(admin_client, url, "70")
     assert owed() == 0
-    ok(admin_client.post(f"{url}/refund", json={"refund_amount": "40", "reason": "Returned check"}))
+    ok(agree(admin_client, "POST", f"{url}/refund", json={"refund_amount": "40", "reason": "Returned check"}))
     assert owed() == 40
 
 
-def test_a_payment_of_more_than_the_bill_takes_off_only_the_bill(admin_client, bill, owed):
+def test_a_payment_of_more_than_the_bill_leaves_credit(admin_client, bill, owed):
     ok(agree(admin_client, "POST", f"{bill[0]}/record-payment", json={"payment_amount": "130"}))
-    assert owed() == 0
+    assert owed() == -30
 
 
 def test_an_online_payment(admin_client, anon_client, monkeypatch, bill, owed):
@@ -58,16 +59,16 @@ def test_an_online_payment(admin_client, anon_client, monkeypatch, bill, owed):
 
 
 def test_waiving_and_reopening(admin_client, bill, owed):
-    ok(admin_client.patch(bill[0], json={"payment_status": "waived"}))
+    ok(agree(admin_client, "PATCH", bill[0], json={"payment_status": "waived"}))
     assert owed() == 0
-    ok(admin_client.post(f"{bill[0]}/reopen", json={"reason": "Waived in error"}))
+    ok(agree(admin_client, "POST", f"{bill[0]}/reopen", reason="Waived in error"))
     assert owed() == 100
 
 
 def test_a_changed_or_deleted_bill(admin_client, bill, owed):
     ok(admin_client.patch(bill[0], json={"amount_due": "40"}))
     assert owed() == 40
-    ok(admin_client.delete(bill[0]))
+    ok(agree(admin_client, "DELETE", bill[0]))
     assert owed() == 0
 
 
@@ -79,5 +80,5 @@ def test_a_bill_moved_to_another_account(admin_client, bill, owed):
 
 def test_a_late_fee(admin_client, bill, owed):
     ok(admin_client.put("/api/utilities/settings", json={"late_fee_mode": "flat", "late_fee_flat": 15}))
-    ok(admin_client.post("/api/utilities/apply-late-fees?send_emails=false"))
+    ok(agree(admin_client, "POST", "/api/utilities/apply-late-fees?send_emails=false"))
     assert owed() == 115

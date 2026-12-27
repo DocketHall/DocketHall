@@ -70,11 +70,6 @@ const button = (name) => screen.getByRole('button', { name });
 const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const titles = () => screen.queryAllByRole('button', { name: /^Delete backlog item / })
   .map((b) => b.getAttribute('aria-label').replace('Delete backlog item ', ''));
-const answer = async (name) => {
-  const dialog = await screen.findByRole('dialog');
-  fireEvent.click(within(dialog).getByRole('button', { name }));
-  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-};
 const card = (title) => button(`Delete backlog item ${title}`).closest('.item-card');
 
 describe('what the backlog shows', () => {
@@ -133,7 +128,7 @@ describe('what the backlog shows', () => {
     expect(await screen.findByText('Backlog offline')).toBeInTheDocument();
     expect(screen.queryByText('No matching todos or backlog items.')).not.toBeInTheDocument();
     routes[BACKLOG] = items;
-    fireEvent.click(button('Try again'));
+    fireEvent.click(button('Try Again'));
     expect(await screen.findByRole('button', { name: 'Mark Done Repair the bridge' })).toBeInTheDocument();
     expect(screen.queryByText('Backlog offline')).not.toBeInTheDocument();
   });
@@ -230,14 +225,10 @@ describe('changing a backlog item', () => {
     expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
   });
 
-  it('deletes an item only after confirmation', async () => {
+  it('deletes an item', async () => {
     routes[`DELETE ${BACKLOG}/1`] = () => { items = items.filter((i) => i.id !== 1); return items; };
     await open();
     fireEvent.click(button('Delete backlog item Repair the bridge'));
-    await answer('Cancel');
-    expect(apiCalls(mockApi, 'DELETE', `${BACKLOG}/1`)).toHaveLength(0);
-    fireEvent.click(button('Delete backlog item Repair the bridge'));
-    await answer('Delete');
     await waitFor(() => expect(titles()).toEqual(['Approve minutes', 'Budget hearing']));
     expect(apiCalls(mockApi, 'DELETE', `${BACKLOG}/1`)).toHaveLength(1);
   });
@@ -249,14 +240,13 @@ describe('a refused change', () => {
   afterEach(() => restore());
 
   it.each([
-    ['Mark Done Repair the bridge', 'PATCH', `${BACKLOG}/1`, null],
-    ['Delete backlog item Repair the bridge', 'DELETE', `${BACKLOG}/1`, 'Delete'],
-    ['Remove document Cost memo', 'DELETE', `${BACKLOG}/1/documents/40`, 'Remove'],
-  ])('shows the reason and keeps the item after "%s"', async (name, method, path, confirm) => {
+    ['Mark Done Repair the bridge', 'PATCH', `${BACKLOG}/1`],
+    ['Delete backlog item Repair the bridge', 'DELETE', `${BACKLOG}/1`],
+    ['Remove document Cost memo', 'DELETE', `${BACKLOG}/1/documents/40`],
+  ])('shows the reason and keeps the item after "%s"', async (name, method, path) => {
     routes[`${method} ${path}`] = new ApiError('Not available in the demo', 403);
     await open();
     fireEvent.click(button(name));
-    if (confirm) await answer(confirm);
     expect(await screen.findByRole('alert')).toHaveTextContent('Not available in the demo');
     expect(button(name)).toBeInTheDocument();
   });
@@ -276,22 +266,12 @@ describe('putting an item on an agenda', () => {
     expect(choices('Approve minutes')).toEqual(['', 'move:7']);
   });
 
-  it('sends nothing when the move is cancelled', async () => {
-    await open();
-    assignTo('move:7');
-    expect(await screen.findByRole('dialog', { name: 'Add "Repair the bridge" to "June Meeting"?' })).toBeInTheDocument();
-    await answer('Cancel');
-    expect(apiCalls(mockApi, 'POST', assign)).toHaveLength(0);
-    expect(screen.getByLabelText('Assign Repair the bridge to agenda')).toHaveValue('');
-  });
-
   it('moves the item, updates the agendas and offers to open the agenda', async () => {
     const onNavigate = vi.fn();
     const onAgendasChanged = vi.fn();
     routes[`POST ${assign}`] = () => { items = items.slice(1); return items; };
     await open({ onNavigate, onAgendasChanged });
     assignTo('move:7');
-    await answer('Add');
     await waitFor(() => expect(titles()).toEqual(['Approve minutes', 'Budget hearing']));
     expect(sentBodies(mockApi, 'POST', assign)).toEqual([{ target_agenda_id: 7, copy: false }]);
     await waitFor(() => expect(onAgendasChanged).toHaveBeenCalled());
@@ -303,8 +283,7 @@ describe('putting an item on an agenda', () => {
     routes[`POST ${assign}`] = () => items;
     await open();
     assignTo('copy:7');
-    await answer('Copy');
-    expect(await screen.findByText('Copied "Repair the bridge" to agenda')).toBeInTheDocument();
+    expect(await screen.findByText('Copied "Repair the bridge" to "June Meeting"')).toBeInTheDocument();
     expect(sentBodies(mockApi, 'POST', assign)).toEqual([{ target_agenda_id: 7, copy: true }]);
     expect(titles()).toContain('Repair the bridge');
   });
@@ -313,7 +292,6 @@ describe('putting an item on an agenda', () => {
     routes[`POST ${assign}`] = new Error('This agenda is finalized and cannot be changed. An administrator can reopen it.');
     await open();
     assignTo('move:7');
-    await answer('Add');
     expect(await screen.findByRole('alert')).toHaveTextContent('This agenda is finalized and cannot be changed. An administrator can reopen it.');
     expect(titles()).toContain('Repair the bridge');
     await waitFor(() => expect(screen.getByLabelText('Assign Repair the bridge to agenda')).toHaveValue(''));
@@ -344,19 +322,15 @@ describe('documents of a backlog item', () => {
     const files = [new File(['x'], 'bad.exe'), new File(['x'], 'good.txt')];
     fireEvent.drop(card('Budget hearing'), { dataTransfer: { files, types: ['Files'] } });
     expect(await screen.findByRole('link', { name: 'Download good.txt (opens in new tab)' })).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('"bad.exe" was not uploaded: Type not allowed');
+    expect(screen.getByRole('alert')).toHaveTextContent('Not uploaded: "bad.exe": Type not allowed');
     expect(uploaded()).toEqual(['bad.exe', 'good.txt']);
   });
 
-  it('removes a document only after confirmation', async () => {
+  it('removes a document', async () => {
     const path = `${BACKLOG}/1/documents/40`;
     routes[`DELETE ${path}`] = () => { items = items.map((i) => ({ ...i, documents: [] })); return items; };
     await open();
     fireEvent.click(button('Remove document Cost memo'));
-    await answer('Cancel');
-    expect(apiCalls(mockApi, 'DELETE', path)).toHaveLength(0);
-    fireEvent.click(button('Remove document Cost memo'));
-    await answer('Remove');
     await waitFor(() => expect(screen.queryByText('Cost memo')).not.toBeInTheDocument());
     expect(apiCalls(mockApi, 'DELETE', path)).toHaveLength(1);
   });
@@ -367,13 +341,13 @@ describe('creating a todo from an agenda item', () => {
   const openModal = () => {
     const props = { onClose: vi.fn(), onCreated: vi.fn() };
     render(<ToastProvider><CreateTodoModal context={context} bodies={['Planning Board']} {...props} /></ToastProvider>);
-    fill('Notes', 'Call the engineer');
+    fill('Description / Notes', 'Call the engineer');
     return props;
   };
 
   it('starts from the item and links the todo to it', async () => {
     const { onClose, onCreated } = openModal();
-    expect(screen.getByLabelText('Todo Title (required)')).toHaveValue('Follow up: Bridge');
+    expect(screen.getByLabelText('Title (required)')).toHaveValue('Follow up: Bridge');
     fill('Assigned To (optional)', 'Pat');
     fill('Due / Pop-Up Date', '2030-08-01');
     fill('Recurrence', 'first_agenda_month');
@@ -392,7 +366,7 @@ describe('creating a todo from an agenda item', () => {
     const { onClose } = openModal();
     fireEvent.click(button('Create Todo'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Item title is required');
-    expect(screen.getByLabelText('Notes')).toHaveValue('Call the engineer');
+    expect(screen.getByLabelText('Description / Notes')).toHaveValue('Call the engineer');
     expect(onClose).not.toHaveBeenCalled();
   });
 

@@ -29,10 +29,8 @@ export interface AddressChecks {
 /** A bill on My Account (api/app/payments/my_bills.py): the billed person's own view, with what is still owed. */
 export interface AccountBill extends Pick<BillPayload,
   'id' | 'reference_number' | 'bill_type' | 'account_number' | 'service_address' | 'amount_due'
-  | 'due_date' | 'payment_status' | 'created_at' | 'amount_paid'> {
+  | 'due_date' | 'payment_status' | 'created_at' | 'amount_paid' | 'balance_due'> {
   description: string;
-  /** "" unless the bill is unpaid or partly paid */
-  balance_due: string;
 }
 
 /** `/api/my-account/summary`. Each module adds lists of its own, under names core does not know. */
@@ -60,9 +58,9 @@ export interface UnpaidItem {
   item_type: string;
   item_id: number;
   label: string;
-  fee_amount: string;
+  amount_cents: number;
   bill_type?: string;
-  reference_number?: string;
+  reference_number: string;
   detail?: string;
   service_address?: string;
   view: { label: string; to?: string; tab?: string; href?: string };

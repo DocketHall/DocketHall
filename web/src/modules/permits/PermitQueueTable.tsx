@@ -16,6 +16,9 @@
  */
 
 import React from 'react';
+import LoadError from '../../core/LoadError.jsx';
+import type { ShowToast } from '../../core/toast.jsx';
+import Tag from '../../core/Tag.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
@@ -25,6 +28,7 @@ import Pagination from '../../core/Pagination.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import RowActions from '../../core/RowActions.jsx';
 import { permitExpiryInfo } from './MyPermitsPage.jsx';
+import { UNDECIDED_STATUSES } from './statuses.js';
 import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
 import type { PermitRecord, ReviewTag } from './types.js';
 
@@ -33,7 +37,7 @@ interface RowProps {
   setBusy: (busy: boolean) => void;
   loadAll: () => unknown;
   setSelectedId: (id: number) => void;
-  showToast: (message: string, type?: string) => void;
+  showToast: ShowToast;
 }
 
 function PermitQueueRow({ p, busy, setBusy, loadAll, setSelectedId, showToast }: RowProps & { p: PermitRecord }) {
@@ -48,7 +52,7 @@ function PermitQueueRow({ p, busy, setBusy, loadAll, setSelectedId, showToast }:
         <div>
           <strong>{p.permit_type_name}</strong>
           {p.permit_kind === 'annual_license' && (
-            <> <span className="badge neutral">Annual License</span></>
+            <> <Tag>Annual License</Tag></>
           )}
         </div>
         <div className="muted small-text">{p.permit_use_name}</div>
@@ -59,29 +63,29 @@ function PermitQueueRow({ p, busy, setBusy, loadAll, setSelectedId, showToast }:
         {p.parcel_id && <div className="muted small-text">Parcel: {p.parcel_id}</div>}
       </td>
       <td>
-        <StatusBadge status={p.status} />
-        {p.missing_documents && p.missing_documents.length > 0 && ['submitted', 'under_review', 'needs_info'].includes(p.status) && (
-          <div className="gap-above-sm"><span className="badge draft">Missing: {p.missing_documents.join(', ')}</span></div>
+        <StatusBadge kind="permit_status" status={p.status} />
+        {p.missing_documents && p.missing_documents.length > 0 && UNDECIDED_STATUSES.includes(p.status) && (
+          <div className="gap-above-sm"><Tag tone="warn">Missing: {p.missing_documents.join(', ')}</Tag></div>
         )}
         {outstandingReviewTags(p).map((t: ReviewTag) => (
           <div key={t.id} className="gap-above-sm">
-            <span className="badge tone-info" title={t.stepName}>
+            <Tag tone="info" title={t.stepName}>
               {t.label}
-            </span>
+            </Tag>
           </div>
         ))}
         {(() => {
           const exp = permitExpiryInfo(p.expires_at);
-          return exp && exp.cls !== 'muted'
-            ? <div className="gap-above-sm"><span className={exp.cls}>{exp.label}</span></div>
+          return exp?.tone
+            ? <div className="gap-above-sm"><Tag tone={exp.tone}>{exp.label}</Tag></div>
             : null;
         })()}
       </td>
-      <td className="muted">{formatDate(p.created_at)}</td>
+      <td className="muted">{formatDate(p.submitted_at)}</td>
       <td>
         <RowActions label={`More actions for permit ${p.permit_number}`}>
           <button type="button" className="btn sm primary" aria-label={`Manage permit ${p.permit_number}`} onClick={() => setSelectedId(p.id)}>Manage</button>
-          {(p.permit_kind === 'annual_license' || p.expires_at) && (p.status === 'issued' || p.status === 'closed') && (
+          {p.renewable && (
             <BusyButton
               type="button"
               className="btn sm"
@@ -134,9 +138,7 @@ export default function PermitQueueTable({
   return (
     <div className="card">
       {loadError ? (
-        <div className="error-msg" role="alert">
-          {loadError} <button type="button" className="btn sm" onClick={loadAll}>Try Again</button>
-        </div>
+        <LoadError message={loadError} onRetry={loadAll} />
       ) : !loaded ? (
         <LoadingSkeleton variant="table" label="Loading permits…" />
       ) : !filtered.length ? (

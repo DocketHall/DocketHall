@@ -17,12 +17,14 @@
 """What a Notice of Violation says: who sent it, what was found and when, and how to ask for a hearing."""
 
 import io
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 
 import pytest
 from pypdf import PdfReader
 
+from tests.support.outbox import mail_settings
 from tests.support.payments import ok, sql
+from tests.support.questions import agree, question
 
 
 @pytest.fixture()
@@ -36,7 +38,7 @@ def case(admin_client):
 def issue(client, case, happened="2026-01-05", **over):
     from app.civic_time import city_today
 
-    return client.post(f"{case}/nov", json={
+    return agree(client, "POST", f"{case}/nov", json={
         "issuing_official": "Code Officer", "required_action": "Remove debris", "violation_datetime": happened,
         "observed_violation": "Boards and tires by the garage",
         "compliance_deadline": (city_today() + timedelta(days=14)).isoformat(), **over})
@@ -85,7 +87,7 @@ def test_a_notice_cannot_be_printed_before_it_is_issued(admin_client, case):
 def test_the_notice_says_what_the_city_saw_and_not_what_the_complaint_said(admin_client, case):
     sql("UPDATE complaints SET conduct_description = 'I see it from my kitchen window next door'")
     for blank in ("", "  "):
-        assert issue(admin_client, case, observed_violation=blank).status_code == 400
+        assert issue(admin_client, case, observed_violation=blank).status_code == 422
     ok(issue(admin_client, case))
     text = printed(admin_client, case)
     assert "Boards and tires by the garage" in text and "kitchen window" not in text
@@ -191,7 +193,7 @@ def test_a_notice_names_a_property_or_a_person(admin_client, fields, shown, left
 def test_a_linked_code_section_counts_as_the_ordinance_cited(admin_client):
     case = a_case(admin_client, subject_property_address="12 Elm St")
     chapter = ok(admin_client.post("/api/codification/chapters", json={"code_prefix": "4", "title": "Nuisances"}), 201)
-    section = ok(admin_client.post("/api/codification/sections", json={
+    section = ok(agree(admin_client, "POST", "/api/codification/sections", json={
         "chapter_id": chapter["id"], "section_number": "4-2", "title": "Weeds"}), 201)
     ok(admin_client.patch(case, json={"code_section_id": section["id"]}))
     ok(issue(admin_client, case))
@@ -305,3 +307,19 @@ def test_a_deadline_is_today_or_later(admin_client, case, days, status):
     from app.civic_time import city_today
 
     assert issue(admin_client, case, compliance_deadline=(city_today() + timedelta(days=days)).isoformat()).status_code == status
+
+
+def test_a_notice_asks_first_and_says_when_it_replaces_one(admin_client, case):
+    mail_settings()
+    sql("UPDATE complaints SET complainant_email = 'robin@example.com'")
+    body = {"issuing_official": "Code Officer", "required_action": "Mow", "observed_violation": "Tall grass",
+            "violation_datetime": "2026-01-05", "compliance_deadline": (date.today() + timedelta(days=14)).isoformat()}
+    first = question(admin_client.post(f"{case}/nov", json=body))
+    assert first["title"].startswith("Issue a Notice of Violation for complaint ")
+    assert first["because"][1:] == [
+        "The person who complained is emailed that a notice was issued.", "A notice cannot be withdrawn here. You can only issue a corrected one."]
+    assert sql("SELECT nov_issued_at FROM complaints") == (None,)
+    assert ok(agree(admin_client, "POST", f"{case}/nov", json=body))["told"] == "The person who complained was emailed."
+    sql("UPDATE complaints SET nov_issued_at = '2026-01-06T18:00:00Z', complainant_email = ''")
+    again = question(admin_client.post(f"{case}/nov", json=body))
+    assert again["because"][1:] == ["It replaces the notice issued on 6 Jan 2026."]

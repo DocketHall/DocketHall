@@ -17,14 +17,17 @@
 
 import React from 'react';
 import { publicFetch } from '../../core/publicFetch.js';
+import { sendEach } from '../../core/sendEach.js';
+import type { FailedFile } from '../../core/sendEach.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import type { Ref } from 'react';
-import type { Complaint, Thrown } from './types.js';
+import type { Complaint } from './types.js';
+import FileInput from '../../core/FileInput.jsx';
+import Field from '../../core/Field.jsx';
 
 const EVIDENCE_NOTICE = 'City staff review attachments before anyone else can see them. Staff may add them to the public Complaint Log Book after review. The place and camera saved in a photo, and the author saved in a document, are removed. Check that nothing shown or written in the file, or its name, identifies you.';
 
 // Without HEIC in the list, an iPhone sends its photos as JPEG.
-export const EVIDENCE_TYPES = 'image/jpeg,image/png,image/webp,image/gif,.pdf,.docx,.xlsx,.txt,.csv';
 
 /** Explains who can see attachments and lets the filer ask for confidential handling. */
 export function EvidencePrivacy({ id, confidential, onChange }: { id: string; confidential: boolean; onChange: (confidential: boolean) => void }) {
@@ -39,38 +42,23 @@ export function EvidencePrivacy({ id, confidential, onChange }: { id: string; co
   );
 }
 
-/** A file that was not accepted. */
-export interface FailedUpload {
-  file: File;
-  message: string;
-}
-
-/**
- * Attach files to a complaint that is already filed.
- * @returns the files that were not accepted
- */
-export async function uploadEvidence(complaint: Pick<Complaint, 'id' | 'upload_token'>, files: File[], confidential: boolean): Promise<FailedUpload[]> {
-  const failed: FailedUpload[] = [];
-  for (const file of files) {
+/** Attach files to a complaint that is already filed. Gives back those that were not accepted. */
+export function uploadEvidence(complaint: Pick<Complaint, 'id' | 'upload_token'>, files: File[], confidential: boolean) {
+  return sendEach(files, async (file) => {
     const fd = new FormData();
     fd.append('file', file);
     fd.append('doc_category', 'evidence');
     fd.append('title', file.name);
     fd.append('is_confidential', String(confidential));
     if (complaint.upload_token) fd.append('upload_token', complaint.upload_token);
-    try {
-      await publicFetch(`/api/complaints/${complaint.id}/documents`, { body: fd, fallback: 'The file was not accepted.' });
-    } catch (err) {
-      failed.push({ file, message: (err as Thrown).message });
-    }
-  }
-  return failed;
+    await publicFetch(`/api/complaints/${complaint.id}/documents`, { body: fd, fallback: 'The file was not accepted.' });
+  });
 }
 
 /** Shown instead of the form once the complaint exists, so retrying cannot file it twice. */
 export function AttachmentRetry({ complaint, failed, busy, onRetry, onReplace, onFinish, headingRef }: {
   complaint: Pick<Complaint, 'complaint_number'>;
-  failed: FailedUpload[];
+  failed: FailedFile[];
   busy: boolean;
   onRetry: () => void;
   onReplace: (files: File[]) => void;
@@ -86,10 +74,9 @@ export function AttachmentRetry({ complaint, failed, busy, onRetry, onReplace, o
           {failed.map((f, i) => <li key={`${f.file.name}-${i}`}>{f.file.name}: {f.message}</li>)}
         </ul>
       </div>
-      <label>
-        <div className="muted small-text">Choose different files (optional)</div>
-        <input type="file" multiple accept={EVIDENCE_TYPES} aria-disabled={busy || undefined} onClick={(e) => { if (busy) e.preventDefault(); }} onChange={(e) => onReplace(Array.from(e.target.files || []))} />
-      </label>
+      <Field label="Choose different files (optional)">
+        <FileInput multiple kind="complaint_evidence" aria-disabled={busy || undefined} onClick={(e) => { if (busy) e.preventDefault(); }} onChange={(e) => onReplace(Array.from(e.target.files || []))} />
+      </Field>
       <div className="actions">
         <BusyButton type="button" className="btn primary" busy={busy} onClick={onRetry}>
           {busy ? 'Uploading…' : 'Try the Attachments Again'}

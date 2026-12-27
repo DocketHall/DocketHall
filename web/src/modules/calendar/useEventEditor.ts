@@ -16,13 +16,14 @@
  */
 
 import { useRef, useState } from 'react';
+import type { ShowToast } from '../../core/toast.jsx';
 import { api } from '../../core/api.js';
 import { changedFields, formPayload } from '../../core/formFields.js';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { EMPTY_EVENT } from './calendarEvents.js';
 import type { FormEvent } from 'react';
-import type { CalendarEvent, ShowToast } from './types.js';
+import type { CalendarEvent } from './types.js';
 
 /** The event form: which event it holds and its values. */
 export function useEventFormState() {
@@ -71,9 +72,10 @@ export function useEventEditor({ form, events, loadAll, showToast }: {
       const payload = formPayload(EMPTY_EVENT, evForm);
       let saved: { rental_warning?: string } | undefined;
       if (editingEvId) {
-        const changes = changedFields(payload, formPayload(EMPTY_EVENT, openedEventRef.current!)); // set by openEvent
+        const opened = openedEventRef.current!; // set by openEvent
+        const changes = changedFields(payload, formPayload(EMPTY_EVENT, opened));
         if (Object.keys(changes).length) {
-          saved = await api(`/api/calendar/events/${editingEvId}`, { method: 'PATCH', body: JSON.stringify(changes) });
+          saved = await api(`/api/calendar/events/${editingEvId}`, { method: 'PATCH', body: JSON.stringify(changes), opened });
         }
         showToast('Calendar event updated', 'ok');
       } else {

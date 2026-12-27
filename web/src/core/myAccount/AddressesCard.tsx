@@ -16,6 +16,7 @@
  */
 
 import React, { useState } from 'react';
+import Tag from '../Tag.jsx';
 import type { RefCallback } from 'react';
 import type { AddressChecks } from '../componentTypes.js';
 import type { SavedAddress } from '../savedAddresses.js';
@@ -48,7 +49,7 @@ function AddressRow({ address, checks, editable, onEdit, onDelete, onVerify, onW
     <li>
       <div>
         <strong>{address.label}</strong>
-        {address.is_mailing && <>{' '}<span className="badge">Mailing address</span></>}
+        {address.is_mailing && <>{' '}<Tag>Mailing address</Tag></>}
         <div>{addressText(address)}</div>
         <div className="muted">{CONNECTION_LABELS[address.connection] || address.connection}</div>
         <AddressStanding verification={address.verification} />
@@ -87,7 +88,7 @@ export default function AddressesCard({ addresses, checks = null, onChange }: Ad
   const handleSaved = (list: SavedAddress[], done = 'Address saved') => {
     onChange(list);
     setEditing('');
-    showToast(done, 'success');
+    showToast(done, 'ok');
   };
 
   const handleWithdraw = async (address: SavedAddress) => {
@@ -101,7 +102,7 @@ export default function AddressesCard({ addresses, checks = null, onChange }: Ad
     try {
       const res = await api(`/api/my-account/addresses/${address.id}/verification`, { method: 'DELETE' });
       onChange(res.addresses);
-      showToast('Request withdrawn', 'success');
+      showToast('Request withdrawn', 'ok');
     } catch (err) {
       showToast((err as Error).message || 'The request could not be withdrawn', 'error'); // api() throws errors
     }
@@ -118,7 +119,7 @@ export default function AddressesCard({ addresses, checks = null, onChange }: Ad
     try {
       const res = await api(`/api/my-account/addresses/${address.id}`, { method: 'DELETE' });
       onChange(res.addresses);
-      showToast('Address deleted', 'success');
+      showToast('Address deleted', 'ok');
     } catch (err) {
       showToast((err as Error).message || 'The address could not be deleted', 'error');
     }

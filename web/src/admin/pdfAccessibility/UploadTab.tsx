@@ -24,6 +24,7 @@ import RequiredMark from '../../core/RequiredMark.jsx';
 import UploadResult from './UploadResult.jsx';
 import type { UploadCheck as UploadCheckResult } from './types.js';
 import type { useUploadActions, useUploadState } from './useUpload.js';
+import FileInput from '../../core/FileInput.jsx';
 
 type UploadProps = ReturnType<typeof useUploadState> & ReturnType<typeof useUploadActions>;
 
@@ -106,10 +107,10 @@ export default function UploadTab(props: UploadProps) {
         Check a PDF before you post it. You can convert it to a web page, or set its title and language and add text to scanned pages.
       </p>
       <form noValidate onSubmit={handleUploadHtml} className="single-column column-narrow">
-        <FormError error={uploadError} fields={{ file: 'pdf-a11y-file', title: 'pdf-a11y-title' }} />
+        <FormError error={uploadError} fields={{ file: 'pdf-a11y-file', title: 'pdf-a11y-title', language: 'pdfaccessibilitypage-language' }} />
         <div>
           <label htmlFor="pdf-a11y-file" className="muted hint-label">PDF File<RequiredMark /></label>
-          <input id="pdf-a11y-file" ref={fileRef} type="file" accept="application/pdf,.pdf" required onChange={handleFileSelected} className="w-full" />
+          <FileInput id="pdf-a11y-file" ref={fileRef} kind="pdf_to_check" required onChange={handleFileSelected} className="w-full" />
         </div>
 
         <div role="status" className="muted small-text">{uploadChecking ? 'Running automatic checks…' : ''}</div>

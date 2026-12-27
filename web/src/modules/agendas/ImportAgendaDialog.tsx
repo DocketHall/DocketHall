@@ -19,6 +19,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { api, formatDateOnly } from '../../core/api.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
+import CloseDialogButton from '../../core/CloseDialogButton.jsx';
+import ModalHeader from '../../core/ModalHeader.jsx';
 import { useToast } from '../../core/toast.jsx';
 import FormError from '../../core/FormError.jsx';
 import LoadError from '../../core/LoadError.jsx';
@@ -28,13 +30,12 @@ import ImportableSections from './import/ImportableSections.jsx';
 import type { Agenda, AgendaSummary } from './types.js';
 
 interface ImportAgendaDialogProps {
-  open: boolean;
   currentAgendaId: number;
   onClose: () => void;
   onImported?: () => Promise<void>;
 }
 
-export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onImported }: ImportAgendaDialogProps) {
+export default function ImportAgendaDialog({ currentAgendaId, onClose, onImported }: ImportAgendaDialogProps) {
   const [others, setOthers] = useState<AgendaSummary[]>([]);
   const [sourceId, setSourceId] = useState('');
   const [srcData, setSrcData] = useState<Agenda | null>(null);
@@ -61,11 +62,11 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
   }, [currentAgendaId]);
 
   useEffect(() => {
-    if (open) loadList();
-  }, [open, loadList]);
+    loadList();
+  }, [loadList]);
 
   useEffect(() => {
-    if (!open || !sourceId) return undefined;
+    if (!sourceId) return undefined;
     let stale = false;
     setSrcData(null);
     setErr('');
@@ -76,7 +77,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
       .catch((error) => { if (!stale) setErr(error.message); })
       .finally(() => { if (!stale) setLoading(false); });
     return () => { stale = true; };
-  }, [open, sourceId, reloads]);
+  }, [sourceId, reloads]);
 
   // Never offer items of an agenda other than the one selected.
   const source = !loading && srcData && String(srcData.id) === sourceId ? srcData : null;
@@ -104,15 +105,10 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
     }
   };
 
-  if (!open) return null;
-
   return (
     <ModalDialog className="modal-backdrop" ariaLabelledBy="import-agenda-dialog-title" onClose={onClose}>
       <div className="modal-card md">
-      <div className="modal-header">
-        <h2 id="import-agenda-dialog-title">Import Items from Another Agenda</h2>
-        <button type="button" className="btn sm" aria-label="Close dialog" onClick={onClose}><span aria-hidden="true">✕</span></button>
-      </div>
+      <ModalHeader id="import-agenda-dialog-title">Import Items from Another Agenda</ModalHeader>
       <p className="muted flush-top">
         Move or copy individual items or whole sections from another agenda into this one.
       </p>
@@ -120,6 +116,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
         <label htmlFor="import-source-agenda">Source Agenda</label>
         <select
           id="import-source-agenda"
+          data-no-unsaved // chooses what the list shows
           aria-disabled={busy || undefined}
           value={sourceId}
           onChange={(e) => { if (!busy) setSourceId(e.target.value); }}
@@ -136,14 +133,14 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
         {listErr && <LoadError message={listErr} onRetry={loadList} />}
         {!listErr && !others.length && <p className="muted">Create another agenda first to import items from it.</p>}
         {loading && <LoadingSkeleton variant="table" label="Loading…" />}
-        {err && <p role="alert" className="error-msg">{err}</p>}
+        {err && <LoadError what="This agenda" message={err} onRetry={() => setReloads((n) => n + 1)} />}
         {source && !(source.items || []).length && <p className="muted">This agenda has no items.</p>}
         <ImportableSections items={source?.items} busy={busy} importHere={importHere} />
       </div>
 
       <FormError error={moveErr} />
       <div className="modal-footer">
-        <button type="button" className="btn" onClick={onClose}>Close</button>
+        <CloseDialogButton>Close</CloseDialogButton>
       </div>
       </div>
     </ModalDialog>

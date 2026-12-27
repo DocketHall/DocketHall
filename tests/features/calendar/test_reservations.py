@@ -25,7 +25,9 @@ from unittest.mock import MagicMock, patch
 
 from app.modules.reservations import facilities, program_routes, reservation_rules, routes
 from fastapi import HTTPException
+from pydantic import ValidationError
 from tests.support.rows import row
+from tests.support.questions import agree
 
 
 class _FakeResult:
@@ -77,8 +79,7 @@ def test_a_paid_reservation_cannot_be_deleted(admin_client, anon_client):
     res_id = res.json()["id"]
 
     # Mark reservation as paid
-    upd = admin_client.patch(
-        f"/api/calendar/reservations/{res_id}",
+    upd = agree(admin_client, "PATCH", f"/api/calendar/reservations/{res_id}",
         json={"status": "approved", "payment_status": "paid"},
     )
     assert upd.status_code == 200, upd.text
@@ -89,21 +90,17 @@ def test_a_paid_reservation_cannot_be_deleted(admin_client, anon_client):
 
     # Once marked unpaid, deletion succeeds
     admin_client.patch(f"/api/calendar/reservations/{res_id}", json={"payment_status": "unpaid"})
-    d_ok = admin_client.delete(f"/api/calendar/reservations/{res_id}")
+    d_ok = agree(admin_client, "DELETE", f"/api/calendar/reservations/{res_id}")
     assert d_ok.status_code == 200
 
 
 class ReservationsTests(unittest.TestCase):
     def test_create_facility_unique_violation_returns_409(self):
-        from fastapi import HTTPException
         from psycopg.errors import UniqueViolation
 
         fake_conn = MagicMock()
         fake_conn.transaction.return_value = nullcontext()
-        # The name is free when looked up, and taken by the time it is saved.
-        free = MagicMock()
-        free.fetchone.return_value = None
-        fake_conn.execute.side_effect = [free, UniqueViolation("duplicate key value")]
+        fake_conn.execute.side_effect = UniqueViolation("duplicate key value")
 
         with (
             patch.object(routes, "require_not_demo_mode"),
@@ -132,16 +129,6 @@ class ReservationsTests(unittest.TestCase):
         self.assertIn("RES-2026-0001-ABCD1234", msg_staff)
 
     def test_whitespace_only_facility_name_and_program_title_rejected(self):
-        with (
-            patch.object(routes, "require_not_demo_mode"),
-            self.assertRaises(HTTPException) as ctx_fac,
-        ):
-            routes.update_facility(1, routes.FacilityPatch(name="   "), {"username": "staff"})
-        self.assertEqual(ctx_fac.exception.status_code, 400)
-
-        with (
-            patch.object(program_routes, "require_not_demo_mode"),
-            self.assertRaises(HTTPException) as ctx_prog,
-        ):
-            program_routes.update_program(1, program_routes.ProgramPatch(title="   "), {"username": "staff"})
-        self.assertEqual(ctx_prog.exception.status_code, 400)
+        for change in (lambda: routes.FacilityPatch(name="   "), lambda: program_routes.ProgramPatch(title="   ")):
+            with self.assertRaises(ValidationError):
+                change()

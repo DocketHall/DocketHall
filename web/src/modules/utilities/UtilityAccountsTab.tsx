@@ -7,20 +7,38 @@
  * License, or (at your option) any later version.
  */
 
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { api } from '../../core/api.js';
 import PageHeader from '../../core/PageHeader.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { useLoad } from '../../core/useLoad.js';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
+import { FilterSelect } from '../../core/FilterChips.jsx';
+import { rowsFor } from '../../core/filterChoices.js';
+import type { FilterChoice } from '../../core/filterChoices.js';
 import LoadError from '../../core/LoadError.jsx';
 import UtilityAccountsTable, { sideOf } from './UtilityAccountsTable.jsx';
 import UtilityNewAccountForm from './UtilityNewAccountForm.jsx';
 import UtilityTransferForm, { useAccountTransfer } from './UtilityAccountTransfer.jsx';
 import type { Thrown, UtilityAccount } from './types.js';
+import { SEARCH_LENGTH, hasEveryWord } from '../../core/searchWords.js';
+
+const hasStatus = (status: string) => (a: UtilityAccount) => (a.status || 'active') === status;
+
+const STATUS_CHOICES: FilterChoice<UtilityAccount>[] = [
+  { id: 'all', label: 'All Statuses' },
+  { id: 'active', label: 'Active', test: hasStatus('active') },
+  { id: 'pending', label: 'Pending Applications', test: hasStatus('pending') },
+  { id: 'closed', label: 'Closed / Transferred', test: hasStatus('closed') },
+];
+
+const SIDE_CHOICES: FilterChoice<UtilityAccount>[] = [
+  { id: 'all', label: 'Inside and Outside' },
+  { id: 'inside', label: 'Inside the city', test: (a) => !a.outside_city },
+  { id: 'outside', label: 'Outside the city', test: (a) => Boolean(a.outside_city) },
+];
 
 export default function UtilityAccountsTab({ outsideRatesMissing = false }: { outsideRatesMissing?: boolean }) {
   const showToast = useToast();
@@ -36,16 +54,12 @@ export default function UtilityAccountsTab({ outsideRatesMissing = false }: { ou
   }, []);
   const { loading, loadError, reload: load } = useLoad(fetchAccounts, 'Could not load utility accounts');
 
-  const filtered = useMemo(() => {
-    const ql = q.trim().toLowerCase();
-    return accounts.filter((a) => {
-      if (statusFilter !== 'all' && (a.status || 'active') !== statusFilter) return false;
-      if (sideFilter !== 'all' && Boolean(a.outside_city) !== (sideFilter === 'outside')) return false;
-      if (!ql) return true;
-      const hay = `${a.account_number} ${a.customer_name} ${a.service_address} ${a.parcel_id} ${a.meter_id}`.toLowerCase();
-      return hay.includes(ql);
-    });
-  }, [accounts, statusFilter, sideFilter, q]);
+  const found = accounts.filter((a) => (
+    hasEveryWord(q, a.account_number, a.customer_name, a.service_address, a.parcel_id, a.meter_id)
+  ));
+  const forStatus = rowsFor(found, SIDE_CHOICES, sideFilter);
+  const forSide = rowsFor(found, STATUS_CHOICES, statusFilter);
+  const filtered = rowsFor(forStatus, STATUS_CHOICES, statusFilter);
 
   const transfer = useAccountTransfer(load);
 
@@ -62,17 +76,14 @@ export default function UtilityAccountsTab({ outsideRatesMissing = false }: { ou
 
   const handleSide = async (acct: UtilityAccount) => {
     const outside = !acct.outside_city;
-    const ok = await confirmAction({
-      title: `Mark ${acct.account_number} ${sideOf(outside)}?`,
-      message: `Its next statement will use the ${outside ? 'rates for outside the city' : 'regular rates'}. Statements already made do not change.${
-        outside && outsideRatesMissing ? ' No outside rates are entered yet, so it cannot be billed from meter readings until they are.' : ''}`,
-      confirmLabel: `Mark ${sideOf(outside)}`,
-    });
-    if (!ok) return;
     try {
       const saved = await api<UtilityAccount>(`/api/utilities/accounts/${acct.id}`, { method: 'PATCH', body: JSON.stringify({ outside_city: outside }) });
       setAccounts((list) => list.map((a) => (a.id === acct.id ? saved : a)));
-      showToast(`${acct.account_number} is now ${sideOf(outside)}`, 'ok');
+      showToast(
+        `${acct.account_number} is now ${sideOf(outside)}. This counts from its next statement.${
+          outside && outsideRatesMissing ? ' No outside rates are entered yet, so it cannot be billed from meter readings until they are.' : ''}`,
+        'ok',
+      );
     } catch (err) {
       showToast((err as Thrown).message || 'Failed to change the account', 'error');
     }
@@ -93,23 +104,14 @@ export default function UtilityAccountsTab({ outsideRatesMissing = false }: { ou
         <UtilityNewAccountForm open={showNew} setShowNew={setShowNew} load={load} />
 
         <div className="row gap-below">
-          <input aria-label="Search account #, customer, meter ID, parcel, or address"
+          <input maxLength={SEARCH_LENGTH} aria-label="Search account #, customer, meter ID, parcel, or address"
             className="field-lg"
             placeholder="Search account #, customer, meter ID, parcel, or address…"
             value={q}
             onChange={(e) => setQ(e.target.value)}
           />
-          <select aria-label="Status Filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="inline-select">
-            <option value="all">All Statuses ({accounts.length})</option>
-            <option value="active">Active</option>
-            <option value="pending">Pending Applications</option>
-            <option value="closed">Closed / Transferred</option>
-          </select>
-          <select aria-label="Location Filter" value={sideFilter} onChange={(e) => setSideFilter(e.target.value)} className="inline-select">
-            <option value="all">Inside and Outside</option>
-            <option value="inside">Inside the city</option>
-            <option value="outside">Outside the city</option>
-          </select>
+          <FilterSelect label="Status Filter" className="inline-select" choices={STATUS_CHOICES} rows={forStatus} value={statusFilter} onChange={setStatusFilter} />
+          <FilterSelect label="Location Filter" className="inline-select" choices={SIDE_CHOICES} rows={forSide} value={sideFilter} onChange={setSideFilter} />
         </div>
 
         {outsideRatesMissing && accounts.some((a) => a.outside_city && a.status !== 'closed') && (

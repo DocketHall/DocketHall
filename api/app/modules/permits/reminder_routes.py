@@ -14,20 +14,23 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Reminder email to contractors and to the agents of compliance programs."""
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from psycopg import sql
 
-from ... import rate_limit, tenancy
+from ...ask_first import ask_first
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
 from ...db import pool
 from ...mail import send_direct_email
+from ... import mail
 from .compliance_rows import row_to_comp_program
 from .contractors import _CONTRACTOR_COLS, row_to_contractor
 from .licensing_staff import require_licensing_staff
+from .notices import refuse_repeat
 from .queries import _COMP_COLS
 from ...dates import in_words
+from ...words import counted
 
 router = APIRouter()
 
@@ -61,20 +64,46 @@ def _programs_to_remind() -> list[dict]:
     ]
 
 
-def _counted(emails: list[str]) -> dict:
-    """How many reminders would go out, and how many are due but have no address, for staff to see before they send."""
-    with_address = sum(1 for email in emails if email.strip())
-    return {"to_email": with_address, "without_email": len(emails) - with_address}
+def _send_reminders(reminders: list[tuple[str, str, str]], *, whom: str, limit: str, link_path: str) -> dict:
+    """Email every reminder (address, subject, text) once whoever pressed the button has agreed to the number."""
+    addressed = [(email.strip(), subject, text) for email, subject, text in reminders if email.strip()]
+    skipped = len(reminders) - len(addressed)
+    with pool.connection() as conn:
+        email_is_on = mail.is_set_up(conn)
+    if addressed and email_is_on:
+        ask_first(
+            limit, f"Email a reminder to {counted(len(addressed), whom)} now?",
+            because=f"Due as well, but without an email address: {skipped}." if skipped else "", button="Send Reminders",
+        )
+        refuse_repeat(limit, "These reminders were")
+    sent = [email for email, subject, text in addressed if send_direct_email([email], subject, text, link_path=link_path)]
+    return {"sent_count": len(sent), "skipped_count": skipped, "unsent_count": len(addressed) - len(sent), "recipients": sent}
 
 
-@router.get("/contractors/reminders-due")
-def count_contractor_reminders(_: dict = Depends(require_licensing_staff)):
-    return _counted([c["email"] or "" for c in _contractors_to_remind()])
+def _contractor_reminder(c: dict) -> tuple[str, str, str]:
+    issues = "; ".join(c["compliance_issues"]) if c["compliance_issues"] else "Credential expiring within 30 days"
+    return (
+        c["email"] or "",
+        f"Contractor License / COI Renewal Reminder ({c['license_number']})",
+        f"Hello {c['contact_name'] or c['business_name']},\n\n"
+        f"Our municipal licensing records show a missing, expired or soon to expire credential for {c['business_name']} ({c['license_number']}):\n"
+        f"- Status: {issues}\n"
+        f"- License Expiration: {in_words(c['license_expires_at']) or '—'}\n"
+        f"- Insurance Expiration: {in_words(c['insurance_expires_at']) or '—'}\n\n"
+        "Please submit updated documentation to City Hall to maintain permit eligibility.",
+    )
 
 
-@router.get("/compliance-programs/reminders-due")
-def count_compliance_reminders(_: dict = Depends(require_licensing_staff)):
-    return _counted([p["local_agent_email"] or "" for p in _programs_to_remind()])
+def _program_reminder(p: dict) -> tuple[str, str, str]:
+    kind = "reinspection" if p["status"] == "non_compliant" else "inspection"
+    return (
+        p["local_agent_email"] or "",
+        f"{p['program_type']} {kind.capitalize()} Due — {p['property_address']}",
+        f"Hello {p['local_agent_name'] or p['owner_name'] or 'Property Representative'},\n\n"
+        f"This is a reminder that your {p['program_type']} compliance {kind} for {p['property_address']} "
+        f"is {'overdue' if p['days_until_due'] < 0 else 'due soon'} (Due Date: {in_words(p['next_inspection_date']) or 'not set'}).\n\n"
+        f"Please contact City Hall to schedule your {kind}.",
+    )
 
 
 @router.post("/contractors/send-reminders")
@@ -83,41 +112,12 @@ def send_contractor_renewal_reminders(
 ):
     """Send renewal reminder emails to the contractors that `_contractors_to_remind` names."""
     require_not_demo_mode("Sending contractor renewal reminders")
-
-    if rate_limit.is_rate_limiting_enabled():
-        tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
-        allowed, _, _ = rate_limit.rate_limiter.check("permits_contractor_reminders", tenant, 1, 300)
-        if not allowed:
-            raise HTTPException(
-                status_code=429,
-                detail="Contractor renewal reminders were recently sent. Please wait a few minutes before retrying.",
-            )
-    sent: list[str] = []
-    skipped = 0
-    unsent = 0
-    for c in _contractors_to_remind():
-        email = (c.get("email") or "").strip()
-        if not email:
-            skipped += 1
-            continue
-        issues_txt = "; ".join(c["compliance_issues"]) if c["compliance_issues"] else "Credential expiring within 30 days"
-        queued = send_direct_email(
-            [email],
-            f"[DocketHall] Contractor License / COI Renewal Reminder ({c['license_number']})",
-            f"Hello {c['contact_name'] or c['business_name']},\n\n"
-            f"Our municipal licensing records show a missing, expired or soon to expire credential for {c['business_name']} ({c['license_number']}):\n"
-            f"- Status: {issues_txt}\n"
-            f"- License Expiration: {in_words(c['license_expires_at']) or '—'}\n"
-            f"- Insurance Expiration: {in_words(c['insurance_expires_at']) or '—'}\n\n"
-            "Please submit updated documentation to City Hall to maintain permit eligibility.",
-            link_path="/app/my-account/contractor",
-        )
-        if queued:
-            sent.append(email)
-        else:
-            unsent += 1
-    record_audit(user["username"], "permits.contractor_reminders", "contractor_licenses", "bulk", f"Sent {len(sent)} contractor reminder(s)")
-    return {"sent_count": len(sent), "skipped_count": skipped, "unsent_count": unsent, "recipients": sent}
+    done = _send_reminders(
+        [_contractor_reminder(c) for c in _contractors_to_remind()],
+        whom="contractor", limit="permits_contractor_reminders", link_path="/app/my-account/contractor",
+    )
+    record_audit(user["username"], "permits.contractor_reminders", "contractor_licenses", "bulk", f"Sent {counted(done['sent_count'], 'contractor reminder')}")
+    return done
 
 
 @router.post("/compliance-programs/send-reminders")
@@ -126,36 +126,9 @@ def send_compliance_program_reminders(
 ):
     """Remind agents of inspections, and of reinspections after a failed one, that are overdue or due within 30 days."""
     require_not_demo_mode("Sending compliance program reminders")
-
-    if rate_limit.is_rate_limiting_enabled():
-        tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
-        allowed, _, _ = rate_limit.rate_limiter.check("permits_compliance_reminders", tenant, 1, 300)
-        if not allowed:
-            raise HTTPException(
-                status_code=429,
-                detail="Compliance program reminders were recently sent. Please wait a few minutes before retrying.",
-            )
-    sent: list[str] = []
-    skipped = 0
-    unsent = 0
-    for p in _programs_to_remind():
-        kind = "reinspection" if p["status"] == "non_compliant" else "inspection"
-        email = (p.get("local_agent_email") or "").strip()
-        if not email:
-            skipped += 1
-            continue
-        queued = send_direct_email(
-            [email],
-            f"[DocketHall] {p['program_type']} {kind.capitalize()} Due — {p['property_address']}",
-            f"Hello {p['local_agent_name'] or p['owner_name'] or 'Property Representative'},\n\n"
-            f"This is a reminder that your {p['program_type']} compliance {kind} for {p['property_address']} "
-            f"is {'overdue' if p['days_until_due'] < 0 else 'due soon'} (Due Date: {in_words(p['next_inspection_date']) or 'not set'}).\n\n"
-            f"Please contact City Hall to schedule your {kind}.",
-            link_path="/directory",
-        )
-        if queued:
-            sent.append(email)
-        else:
-            unsent += 1
-    record_audit(user["username"], "permits.compliance_reminders", "recurring_compliance_programs", "bulk", f"Sent {len(sent)} compliance reminder(s)")
-    return {"sent_count": len(sent), "skipped_count": skipped, "unsent_count": unsent, "recipients": sent}
+    done = _send_reminders(
+        [_program_reminder(p) for p in _programs_to_remind()],
+        whom="local agent", limit="permits_compliance_reminders", link_path="/directory",
+    )
+    record_audit(user["username"], "permits.compliance_reminders", "recurring_compliance_programs", "bulk", f"Sent {counted(done['sent_count'], 'compliance reminder')}")
+    return done

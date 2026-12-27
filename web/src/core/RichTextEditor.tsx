@@ -16,6 +16,7 @@
  */
 
 import React, { useId, useState } from 'react';
+import RequiredMark from './RequiredMark.jsx';
 import type { ReactNode, RefObject } from 'react';
 import type { ApplyEdit, GalleryPicker, TextEditing } from './componentTypes.js';
 import { getRichTextIssues } from './richTextA11y.js';
@@ -80,7 +81,7 @@ export default function RichTextEditor({
   return (
     <div className="field">
       <div className="between label-line">
-        {label ? <label htmlFor={fieldId}>{label}{required ? ' *' : ''}</label> : <span />}
+        {label ? <label htmlFor={fieldId}>{label}{required && <RequiredMark />}</label> : <span />}
         <div className="actions">
           <button
             type="button"

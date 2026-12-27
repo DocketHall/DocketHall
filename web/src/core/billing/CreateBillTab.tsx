@@ -16,6 +16,8 @@
  */
 
 import React, { useEffect, useRef } from 'react';
+import RequiredMark from '../RequiredMark.jsx';
+import Field from '../Field.jsx';
 import type { BillDraft, Ledger } from '../componentTypes.js';
 import BusyButton from '../BusyButton.jsx';
 import { todayIso } from '../api.js';
@@ -36,12 +38,11 @@ export default function CreateBillTab({ fixedBillType, ledger, draft }: { fixedB
           <FormError error={createError} fields={{ bill_type: 'bill-type', reference_number: 'bill-ref', account_number: 'bill-acct', gl_account_code: 'bill-gl', amount_due: 'bill-amt', due_date: 'bill-due', description: 'bill-desc', payer_name: 'bill-name', payer_email: 'bill-email', service_address: 'bill-addr', line_items: 'bill-lines', label: 'bill-lines', amount: 'bill-lines' }} />
           <div className="row gap-below">
             {hasTypeChoice && (
-            <div className="field field-sm">
-              <label htmlFor="bill-type">Type *</label>
-              <select aria-required="true" id="bill-type" value={form.bill_type} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, bill_type: value })); }}>
+            <Field label="Type" className="field-sm" required>
+              <select id="bill-type" value={form.bill_type} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, bill_type: value })); }}>
                 {ledger.types.map((k) => <option key={k} value={k}>{(TYPE_CHOICES as Record<string, string>)[k]}</option>)}
               </select>
-            </div>
+            </Field>
             )}
             <div className="field field-sm">
               <label htmlFor="bill-ref">{fixedBillType === 'citation' ? 'Citation # (optional)' : 'Reference # (optional)'}</label>
@@ -58,23 +59,22 @@ export default function CreateBillTab({ fixedBillType, ledger, draft }: { fixedB
           </div>
           {fixedBillType === 'citation' && <p className="field-hint">Give the payer&rsquo;s name or the property address.</p>}
           <div className="row gap-below">
-            <div className="field field-sm">
-              <label htmlFor="bill-amt">Total Amount Due *</label>
-              <input id="bill-amt" required placeholder="e.g. $65.00" value={form.amount_due} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, amount_due: value })); }} />
-            </div>
+            <Field label="Total Amount Due" className="field-sm" required>
+              <input id="bill-amt" placeholder="e.g. $65.00" value={form.amount_due} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, amount_due: value })); }} />
+            </Field>
             <div className="field field-sm">
               <label htmlFor="bill-due">Due Date</label>
               <input id="bill-due" type="date" min={todayIso()} value={form.due_date} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, due_date: value })); }} />
             </div>
             <div className="field field-main">
-              <label htmlFor="bill-desc">{fixedBillType === 'citation' ? 'Description *' : 'Description'}</label>
+              <label htmlFor="bill-desc">Description{fixedBillType === 'citation' && <RequiredMark />}</label>
               <input id="bill-desc" required={fixedBillType === 'citation'} placeholder={ledger.description} value={form.description} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, description: value })); }} />
             </div>
           </div>
         <BillPayerFields form={form} setForm={setForm} />
           <div className="field gap-below">
             <label htmlFor="bill-lines">Line Items (optional)</label>
-            <p id="bill-lines-hint" className="field-hint">One per line, as <code>Label: $Amount</code></p>
+            <p id="bill-lines-hint" className="field-hint">One per line, as <code>Label: $Amount</code>. They must add up to the total.</p>
             <textarea
               id="bill-lines"
               aria-describedby="bill-lines-hint"
@@ -84,6 +84,11 @@ export default function CreateBillTab({ fixedBillType, ledger, draft }: { fixedB
               onChange={e => setLineItemsText(e.target.value)}
             />
           </div>
+          {form.payer_email.trim() && (
+            <p className="field-hint">
+              {form.bill_type === 'utility' ? 'Saving emails nobody: you release a utility bill later.' : `Saving emails the bill to ${form.payer_email.trim()}, if outgoing email is set up.`}
+            </p>
+          )}
           <BusyButton type="submit" className="btn primary" busy={saving}>
             {saving ? 'Saving…' : ledger.create}
           </BusyButton>

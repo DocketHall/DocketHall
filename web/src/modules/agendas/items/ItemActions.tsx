@@ -16,12 +16,12 @@
  */
 
 import React from 'react';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import { useFeature } from '../../../core/features.js';
 import { announce } from '../../../core/announce.js';
 import { holdFocus } from '../../../core/holdFocus.js';
+import { isAgendaFinalized } from '../backlog/agendaRules.js';
 import TransferSelect from './TransferSelect.jsx';
 import type { Agenda, AgendaItem, AgendaSummary, TodoContext, UpdateAgenda } from '../types.js';
 
@@ -37,6 +37,7 @@ interface ItemActionsProps {
 export default function ItemActions({ agenda, item, otherAgendas, onAgendaUpdated, onNavigate, onOpenTodoModal }: ItemActionsProps) {
   const backlogOn = useFeature('agendas', 'backlog');
   const showToast = useToast();
+  const final = isAgendaFinalized(agenda);
   return (
     <div className="actions shrinkable">
       <select
@@ -60,6 +61,7 @@ export default function ItemActions({ agenda, item, otherAgendas, onAgendaUpdate
         ariaLabel={`Move or copy item to another agenda: ${item.title}`}
         subjectLabel={`"${item.title}"`}
         onNavigate={onNavigate}
+        copyOnly={final}
         onTransfer={async (targetId, copy) => {
           onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/move`, {
             method: 'POST',
@@ -79,6 +81,7 @@ export default function ItemActions({ agenda, item, otherAgendas, onAgendaUpdate
         Create Todo
       </button>
 
+      {!final && (
       <button
         type="button"
         className="btn sm"
@@ -87,7 +90,6 @@ export default function ItemActions({ agenda, item, otherAgendas, onAgendaUpdate
         data-focus-group="item-backlog"
         onClick={async (e) => {
           const restore = holdFocus(e.currentTarget);
-          if (!(await confirmAction(`Move "${item.title}" out of this agenda and into Todos & Backlog?`))) return;
           onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/move-to-backlog`, { method: 'POST' }));
           showToast(`Moved "${item.title}" to Todos & Backlog`, 'ok');
           restore();
@@ -95,9 +97,11 @@ export default function ItemActions({ agenda, item, otherAgendas, onAgendaUpdate
       >
         To Backlog
       </button>
+      )}
         </>
       )}
 
+      {!final && (
       <button
         type="button"
         className="btn sm danger"
@@ -106,7 +110,6 @@ export default function ItemActions({ agenda, item, otherAgendas, onAgendaUpdate
         data-focus-group="item-remove"
         onClick={async (e) => {
           const restore = holdFocus(e.currentTarget);
-          if (!(await confirmAction(`Remove item "${item.title}" and its documents?`))) return;
           onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, { method: 'DELETE' }));
           announce(`Removed item ${item.title}`);
           restore();
@@ -114,6 +117,7 @@ export default function ItemActions({ agenda, item, otherAgendas, onAgendaUpdate
       >
         Remove Item
       </button>
+      )}
     </div>
   );
 }

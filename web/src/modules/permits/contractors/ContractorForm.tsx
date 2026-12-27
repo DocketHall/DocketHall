@@ -16,27 +16,28 @@
  */
 
 import BusyButton from '../../../core/BusyButton.jsx';
+import Field from '../../../core/Field.jsx';
 import FormError from '../../../core/FormError.jsx';
-import { LICENSE_TYPES, EMPTY_FORM } from './constants.js';
+import { LICENSE_TYPES } from './constants.js';
 import ContractorDocs from './ContractorDocs.jsx';
 import type { Contractors } from './useContractors.js';
+import WordOptions from '../../../core/WordOptions.jsx';
+import { EMAIL_LENGTH, PHONE_LENGTH } from '../../../core/contactLimits.js';
 
 export default function ContractorForm({ vm }: { vm: Contractors }) {
-  const { editHeadingRef, editId, handleSave, saveError, form, setForm, busy, setEditId, setTab, editingContractor } = vm;
+  const { editHeadingRef, editId, save, saveError, form, setForm, busy, backToList, editingContractor } = vm;
   return (
     <div className="card">
       <h2 ref={editHeadingRef} tabIndex={-1}>{editId ? 'Edit Contractor / Business License' : 'Register Contractor or Business License'}</h2>
-      <form onSubmit={handleSave}>
+      <form onSubmit={save}>
         <FormError error={saveError} fields={{ license_number: 'ctr-lic', business_name: 'ctr-biz', license_type: 'ctr-type', status: 'ctr-status', contact_name: 'ctr-contact', email: 'ctr-email', phone: 'ctr-phone', address: 'ctr-addr', license_expires_at: 'ctr-lic-exp', insurance_carrier: 'ctr-ins-co', insurance_policy_no: 'ctr-ins-pol', insurance_expires_at: 'ctr-ins-exp', bond_amount: 'ctr-bond-amt', bond_expires_at: 'ctr-bond-exp', notes: 'ctr-notes' }} />
         <div className="row gap-below">
-          <div className="field field-sm">
-            <label htmlFor="ctr-lic">License Number (required)</label>
-            <input id="ctr-lic" required placeholder="e.g. MN-GC-40821" value={form.license_number} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, license_number: value })); }} />
-          </div>
-          <div className="field field-main">
-            <label htmlFor="ctr-biz">Business / Contractor Name (required)</label>
-            <input id="ctr-biz" required placeholder="e.g. Northshore Builders LLC" value={form.business_name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, business_name: value })); }} />
-          </div>
+          <Field label="License Number" className="field-sm" required>
+            <input id="ctr-lic" placeholder="e.g. MN-GC-40821" value={form.license_number} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, license_number: value })); }} />
+          </Field>
+          <Field label="Business / Contractor Name" className="field-main" required>
+            <input id="ctr-biz" placeholder="e.g. Northshore Builders LLC" value={form.business_name} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, business_name: value })); }} />
+          </Field>
           <div className="field field-sm">
             <label htmlFor="ctr-type">License Type</label>
             <select id="ctr-type" value={form.license_type} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, license_type: value })); }}>
@@ -46,11 +47,7 @@ export default function ContractorForm({ vm }: { vm: Contractors }) {
           <div className="field field-sm">
             <label htmlFor="ctr-status">Status</label>
             <select id="ctr-status" value={form.status} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, status: value })); }}>
-              <option value="active">Active</option>
-              <option value="pending">Pending</option>
-              <option value="suspended">Suspended</option>
-              <option value="expired">Expired</option>
-              <option value="revoked">Revoked</option>
+              <WordOptions kind="contractor_status" />
             </select>
           </div>
         </div>
@@ -62,11 +59,11 @@ export default function ContractorForm({ vm }: { vm: Contractors }) {
           </div>
           <div className="field field-md">
             <label htmlFor="ctr-email">Email</label>
-            <input id="ctr-email" type="email" autoComplete="email" value={form.email} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, email: value })); }} />
+            <input id="ctr-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={form.email} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, email: value })); }} />
           </div>
           <div className="field field-sm">
             <label htmlFor="ctr-phone">Phone</label>
-            <input id="ctr-phone" type="tel" autoComplete="tel" maxLength={40} value={form.phone} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, phone: value })); }} />
+            <input id="ctr-phone" type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} value={form.phone} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, phone: value })); }} />
           </div>
           <div className="field field-md">
             <label htmlFor="ctr-addr">Address</label>
@@ -113,7 +110,7 @@ export default function ContractorForm({ vm }: { vm: Contractors }) {
             {busy ? 'Saving…' : (editId ? 'Save License' : 'Add Contractor License')}
           </BusyButton>
           {editId && (
-            <button type="button" className="btn" onClick={() => { setEditId(null); setForm({ ...EMPTY_FORM }); setTab('directory'); }}>
+            <button type="button" className="btn" onClick={backToList}>
               Cancel
             </button>
           )}

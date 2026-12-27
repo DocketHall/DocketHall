@@ -20,6 +20,8 @@
  * folder's types.ts. See docs/TYPESCRIPT.md.
  */
 
+import type { UploadKinds } from './uploadKinds.js';
+
 /**
  * A value parsed from JSON that nothing has checked, typed as loosely as Response.json() itself. For answers
  * whose shape varies; where the route's answer is known, name its interface instead.
@@ -60,6 +62,7 @@ export interface UserPayload {
   is_active?: boolean;
   managed_hosting?: boolean;
   does_staff_work?: boolean;
+  has_workspace?: boolean;
   is_platform_support?: boolean;
   first_name?: string;
   last_name?: string;
@@ -86,6 +89,9 @@ export interface MePayload extends UserPayload {
   managed_hosting: boolean;
   can_manage_infra: boolean;
   does_staff_work: boolean;
+  has_workspace: boolean;
+  browses_as_resident: boolean;
+  min_password_length: number;
 }
 
 /** `/api/branding` (BrandingOut in api/app/branding_models.py). */
@@ -93,6 +99,7 @@ export interface BrandingAnswer {
   city_title: string;
   city_timezone: string;
   city_timezone_effective: string;
+  upload_kinds: UploadKinds;
   has_city_logo: boolean;
   has_hero_image: boolean;
   alert_enabled: boolean;
@@ -184,6 +191,8 @@ export interface BillPayload {
   description?: string;
   amount_due: string;
   amount_paid: string;
+  /** What is still owed. "$0.00" on a bill that was paid, waived or replaced. */
+  balance_due: string;
   /** YYYY-MM-DD, or "" */
   due_date: string;
   payment_status: BillPaymentStatus;
@@ -195,6 +204,8 @@ export interface BillPayload {
 
 /** A bill as staff see it (BillOut in api/app/payments/models.py, filled by row_to_bill in bill_fields.py). */
 export interface StaffBill extends BillPayload {
+  /** Only in the answer to a change: whether the payer was emailed about it, in the server's words. */
+  told?: string;
   description: string;
   paid_at: string | null;
   line_items: { label?: string | null; amount?: string | number | null }[];

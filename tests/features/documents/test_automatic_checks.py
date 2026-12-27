@@ -21,6 +21,7 @@ from PIL import Image
 import pymupdf
 import pytest
 
+from app.pdf.check_office import _office_language_check
 from app.pdf.check_worker import inspect_pdf, titles_disagree
 from app.pdf.ua import render_pdf_ua
 from app.pdf_accessibility import repair_worker
@@ -103,11 +104,11 @@ def test_what_fails_is_a_blocker_too():
 
 
 @pytest.mark.parametrize(("title", "record", "disagree"), [
-    ("City Council Packet March 3, 2026", "Regular meeting — Packet (2026-04-07)", True),
-    ("City Council Agenda 4/7/2026", "Regular meeting — Packet (2026-04-07)", False),
-    ("City Council Agenda", "City Council Regular Meeting — Packet (2026-04-07)", False),
-    ("Minutes of March 3, 2026, approved April 7, 2026", "Council — Minutes (2026-03-03)", False),
-    ("Planning Commission Agenda", "Parks Committee — Packet (2026-04-07)", True),
+    ("City Council Packet March 3, 2026", "Regular meeting — Packet (7 Apr 2026)", True),
+    ("City Council Agenda 4/7/2026", "Regular meeting — Packet (7 Apr 2026)", False),
+    ("City Council Agenda", "City Council Regular Meeting — Packet (7 Apr 2026)", False),
+    ("Minutes of March 3, 2026, approved April 7, 2026", "Council — Minutes (3 Mar 2026)", False),
+    ("Planning Commission Agenda", "Parks Committee — Packet (7 Apr 2026)", True),
     ("Fee schedule, adopted 2025-12-01", "Fee schedule from 2026-01-01", False),
 ])
 def test_titles_of_another_meeting_or_body_disagree(title, record, disagree):
@@ -136,7 +137,7 @@ def test_a_page_with_a_few_words_has_text():
         doc.new_page().insert_text((60, 80), "Exhibit A")
         assert result(doc.tobytes(), "text")[0] == "pass"
         doc.new_page().insert_image((0, 0, 595, 842), stream=png(), keep_proportion=False)
-        assert result(doc.tobytes(), "text") == ("fail", "Page(s) 2 are pictures with no selectable text.")
+        assert result(doc.tobytes(), "text") == ("fail", "Page 2 is a picture with no selectable text.")
     with pymupdf.open() as doc:
         doc.new_page()
         assert result(doc.tobytes(), "text")[0] == "fail"
@@ -144,7 +145,7 @@ def test_a_page_with_a_few_words_has_text():
 
 def test_text_hidden_behind_a_picture_is_still_reported():
     status, detail = result(scan(hidden=SENTENCE), "text")
-    assert status == "warn" and "Page(s) 1" in detail and "OCR" in detail
+    assert status == "warn" and "Page 1" in detail and "OCR" in detail
     assert result(scan(visible="\n".join([SENTENCE] * 4)), "text")[0] == "pass"
     # A full page of picture with only a line of typed text is how a stamped scan looks
     assert result(scan(visible=SENTENCE), "text")[0] == "warn"
@@ -158,7 +159,7 @@ def test_marked_content_that_the_tag_tree_does_not_refer_to_is_not_tagged():
     good = tagged()
     assert result(good, "tag_content")[0] == "pass"
     status, detail = result(rewritten(good, b"/MCID 1>>", b"/MCID 77>>"), "tag_content")
-    assert status == "fail" and "Page(s) 1" in detail
+    assert status == "fail" and "Page 1" in detail
 
 
 def test_a_page_number_outside_the_tag_tree_does_no_harm():
@@ -190,3 +191,19 @@ def test_a_web_version_leaves_out_page_footers_and_says_what_else_is_missing():
     dropped = rewritten(pdf, b"/MCID 1>>", b"/MCID 77>>")
     assert SENTENCE not in repair_worker._tagged_body_html(dropped)
     assert [gap["id"] for gap in repair_worker.source_gaps(dropped)] == ["untagged-1"]
+
+
+@pytest.mark.parametrize(("language", "status"), [("es", "pass"), ("en-US", "pass"), ("hmn", "pass"), ("not a language!!", "fail"), ("xx", "fail"), ("", "fail")])
+def test_only_a_real_language_passes(language, status):
+    with pymupdf.open(stream=tagged(), filetype="pdf") as doc:
+        doc.xref_set_key(doc.pdf_catalog(), "Lang", f"({language})")
+        found = inspect_pdf(doc.tobytes(), "a.pdf")["checks"]
+    assert {c["id"]: c["status"] for c in found}["language"] == status
+
+
+@pytest.mark.parametrize(("name", "language", "status"), [
+    ("a.docx", "es", "pass"), ("a.docx", "Spanish", "fail"), ("a.docx", "", "fail"), ("a.xlsx", "es", "pass"), ("a.xlsx", "Spanish", "warn"), ("a.xlsx", "", "warn"),
+])
+def test_an_office_file_needs_a_real_language_too(name, language, status):
+    check = _office_language_check(name[1:], language)
+    assert (check["status"], "Spanish" in check["detail"]) == (status, language == "Spanish")

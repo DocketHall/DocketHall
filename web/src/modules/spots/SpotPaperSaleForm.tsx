@@ -16,12 +16,16 @@
  */
 
 import React from 'react';
+import RequiredMark from '../../core/RequiredMark.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import SpotAnswerFields from './SpotAnswerFields.jsx';
 import type { ChangeEvent, Dispatch, FormEvent, SetStateAction } from 'react';
 import type { PaperSale, SpotAnswers, StaffSpotPeriod } from './types.js';
+import WordOptions from '../../core/WordOptions.jsx';
+import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
+import { counted } from '../../core/words.js';
 
 /** Records an application brought in on paper, for the spots selected on the diagram. */
 export default function SpotPaperSaleForm({ period, chosen, spotLabels, sale, setSale, answers, setAnswers, saleError, busy, onSubmit }: {
@@ -47,10 +51,10 @@ export default function SpotPaperSaleForm({ period, chosen, spotLabels, sale, se
         </Field>
         <div className="field-row">
           <Field label="Email">
-            <input name="email" type="email" autoComplete="off" maxLength={320} {...typed('email')} />
+            <input name="email" type="email" autoComplete="off" maxLength={EMAIL_LENGTH} {...typed('email')} />
           </Field>
           <Field label="Phone">
-            <input name="phone" type="tel" autoComplete="off" maxLength={128} {...typed('phone')} />
+            <input name="phone" type="tel" autoComplete="off" maxLength={PHONE_LENGTH} {...typed('phone')} />
           </Field>
         </div>
         <Field label="Address">
@@ -59,8 +63,7 @@ export default function SpotPaperSaleForm({ period, chosen, spotLabels, sale, se
         <div className="field-row">
           <Field label="Paid by">
             <select name="payment_method" {...typed('payment_method')}>
-              <option value="check">Check</option>
-              <option value="cash">Cash</option>
+              <WordOptions kind="payment_method" only={['check', 'cash']} />
             </select>
           </Field>
           <Field label={sale.payment_method === 'check' ? 'Check number' : 'Receipt number'} required={sale.payment_method === 'check'}>
@@ -81,10 +84,10 @@ export default function SpotPaperSaleForm({ period, chosen, spotLabels, sale, se
         ))}
         <label className="check">
           <input type="checkbox" name="application_received" required checked={sale.application_received} onChange={(e) => setSale({ ...sale, application_received: e.target.checked })} />
-          <span>The signed application and the payment are both in hand (required)</span>
+          <span>The signed application and the payment are both in hand<RequiredMark /></span>
         </label>
         <FormError error={saleError} />
-        <div className="form-actions"><BusyButton type="submit" className="btn primary" busy={busy}>Record {chosen.length} {chosen.length === 1 ? 'spot' : 'spots'}</BusyButton></div>
+        <div className="form-actions"><BusyButton type="submit" className="btn primary" busy={busy}>Record {counted(chosen.length, 'spot')}</BusyButton></div>
       </form>
     </div>
   );

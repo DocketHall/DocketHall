@@ -21,13 +21,13 @@ import type { Contractor } from '../detailTypes.js';
 import type { Contractors } from './useContractors.js';
 
 export default function ContractorDocs({ c, inputPrefix, vm }: { c: Contractor; inputPrefix: string; vm: Contractors }) {
-  const { load, showToast, docCategory, setDocCategory } = vm;
+  const { reload, showToast, docCategory, setDocCategory } = vm;
   return (
     <div className="stack-sm gap-above-sm">
         {(c.documents || []).map((d) => (
-          <ContractorDocRow key={d.id} c={c} d={d} load={load} showToast={showToast} />
+          <ContractorDocRow key={d.id} c={c} d={d} load={reload} showToast={showToast} />
         ))}
-        <ContractorDocUpload c={c} inputPrefix={inputPrefix} docCategory={docCategory} setDocCategory={setDocCategory} load={load} showToast={showToast} />
+        <ContractorDocUpload c={c} inputPrefix={inputPrefix} docCategory={docCategory} setDocCategory={setDocCategory} load={reload} showToast={showToast} />
       </div>
   );
 }

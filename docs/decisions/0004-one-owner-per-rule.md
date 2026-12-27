@@ -11,6 +11,104 @@ A rule is written once, on the server where that is possible, and everything els
 | Rule | Owner |
 | --- | --- |
 | Asking the person before going on, with or without a written reason | `api/app/ask_first.py`; the web app shows the question by itself |
+| Two people edit the same record: a text, amount, date or line of a list that somebody else changed is not replaced without a yes | `api/app/two_editors.py`, which `update_row` calls by itself; a form passes the record as the server sent it when the person began as `opened` to `api()` (`web/src/core/openedText.ts`), and a loader that answers something else than the stored column is given as `shown` |
+| A spreadsheet to download: its marks for Excel, its limit, and its line in the audit log | `csv_download` in `api/app/csv_utils.py`; on screen `web/src/core/CsvLink.tsx` |
+| How often staff are emailed about what the public sends in | `may_email_staff` in `api/app/public_limits.py` |
+| Whether a photo, notice or blog post is on show today | `on_show` in `api/app/civic_time.py` |
+| Whether residents may see a record now | `PUBLIC_RECORDS` in `api/app/modules/records/queries.py` |
+| What a thing and an action are called in the audit log | `tests/rules/audit_names.txt`; names of older entries in `api/app/audit_names.py` |
+| How many wrong numbers a visitor may try | `api/app/lookup_guard.py` |
+| Who may open a permit | `check_permit_access` in `api/app/modules/permits/loading.py` |
+| Changing a contractor's registration, and who may no longer do so online | `api/app/modules/permits/contractor_changes.py` |
+| A permit's history, and a permit's number | `api/app/modules/permits/activity.py`, `api/app/modules/permits/application_queries.py` |
+| The history of a section of the City Code | `insert_revision` in `api/app/modules/codification/queries.py` |
+| Reading an uploaded spreadsheet: encoding, headings, extra columns, limits | `read_csv_upload` in `api/app/csv_utils.py` |
+| Whether a stored file is still used, before it is deleted | `api/app/file_use.py`, from the columns modules list in `Files.stored` |
+| Which passwords people may choose | `api/app/auth/passwords.py`, `validate_password_strength` |
+| What a phone number and an email address look like | `Phone`, `ListedPhone` (one the city publishes) and `Email` in `api/app/bounded_types.py` |
+| Text that must be there is not only spaces | `RequiredText` in `api/app/bounded_types.py`; `REQUIRED` in `api/app/field_errors.py` where the need depends on something else |
+| Which files an upload takes, how large they may be, and what is said about others | the kinds in `api/app/storage/file_types.py`, read by `read_upload`. They reach the browser with `/api/branding`, and `FileInput`, `FileButton` and `useFileCheck` use them |
+| Sending several files: a refused one is named with the reason, and the others still go | `web/src/core/sendEach.ts` |
+| How to pay at city hall, for whoever has no other way | `pay_at_city_hall` in `api/app/site_settings/contact.py` |
+| That a form needs an email address or a phone number, and the length of each | `require_contact` in `api/app/field_errors.py`, `Email` and `Phone` in `api/app/bounded_types.py`; the browser has the sentence and lengths in `web/src/core/contactLimits.ts` |
+| Names and numbers of which a city has only one, whatever the capitals | an index made by a `OneOfEach` migration (`api/app/unique_names.py`), which a restore of an older backup repeats |
+| Reading a typed date or time, and an end that is before its start | `api/app/dates.py`; `require_day_on_show` in `api/app/civic_time.py` for what is shown until a day |
+| What a search finds: each typed word, in any order, with % and _ as typed | `each_word` and `has_every_word` in `api/app/search_words.py`; `find_entries` in `api/app/audit.py` for the audit log; for lists already in the browser `web/src/core/searchWords.ts` |
+| How long a search may be | `Search` in `api/app/paging.py`; in the browser `SEARCH_LENGTH` in `web/src/core/searchWords.ts` |
+| The username of a new account: its shape, and the names nobody may have | `api/app/auth/usernames.py` |
+| The city's name in front of the subject of an email, and of a text message | `_tagged` in `api/app/outbox.py` |
+| The names that records carry in place of a person, such as "system", and whether a record names an account | `api/app/stand_ins.py` |
+| A web address that staff type in for a link | `web_address` in `api/app/web_addresses.py` |
+| What staff write for each other never reaches the public; a message to somebody has a field of its own | `tell_new_status` in `reservations/reservation_mail.py`; checked everywhere by `tests/rules/test_private_notes.py` |
+| A file staff add to a complaint is confidential, and is made public only after a question | `_ask_to_publish` in `complaints/documents.py` |
+| Publishing asks first and says how many people it emails; subscribers are emailed once, the first time | `api/app/announcements.py` |
+| Whether one person is emailed: said in the question before, and in the answer after | `who_is_told` and `was_told` in `api/app/told.py` |
+| Whoever loses a reservation or a place in a program is told, by every route | the emails in `reservations/reservation_mail.py` and `program_mail.py` |
+| What the assistant may change, and with which checks, emails and history | the function that the screen's route calls; checked by `tests/rules/test_assistant_writes.py` |
+| Showing a hidden category, album or chapter asks first, with what becomes public | `ask_to_show` in `api/app/announcements.py` |
+| Deleting for good asks first | `ask_to_delete` in `api/app/ask_first.py` |
+| What a request to reserve a facility needs, and who is told of it | `reservations/reservation_requests.py` |
+| What status a reservation may move to, and what a restored one goes back to | `reservations/reservations.py` |
+| What else changes when a complaint gets a new status: its stage, when it closed, how it ended | `api/app/modules/complaints/case_status.py` |
+| Whether an agenda is final, what may still change then, and who changes approved minutes | `api/app/modules/agendas/finality.py`; for the screens, `backlog/agendaRules.ts` |
+| Whose permit it is when staff typed it in, and the address for the applicant | `api/app/modules/permits/whose_permit.py` |
+| What a permit inspection needs before it gets a result: a reason, or a yes to open checklist items | `api/app/modules/permits/visit_rules.py`; `tabs/visitReason.ts` repeats the reason rule for work without a connection |
+| What holds a permit back from approval, issue and closing, and going past it | `api/app/modules/permits/holds.py` |
+| Changing a permit's status, and the logs, email and webhook that go with it | `move_permit` in `api/app/modules/permits/status_changes.py` |
+| Which staff may be told about a piece of work, or given it | `api/app/auth/staff.py`; permits ask it through `permits/reviewers.py` |
+| What an inspection is called: requested, planned, scheduled or its result | `visit_state` and `state_words` in `api/app/modules/permits/visit_rules.py` |
+| The address that opens one record for staff, in emails, Action Items and deadline alerts | `links.py` in each module |
+| Which permits wait for review, for the city or for a decision | the `…_PERMIT_STATUSES` in `api/app/modules/permits/schema.py` |
+| Nobody is emailed about their own action, or twice about one event | `actor` and `not_to` of `send_notification_email` in `api/app/mail.py`; `actor` cannot be left out |
+| Who may decide on an as-built drawing, and what can be renewed | the server sends `as_built_deciders` (`permits/reviewers.py`) and `renewable` with the permit |
+| A contractor's license number is used once | `unused_license_number` in `api/app/modules/permits/contractor_changes.py` |
+| When a certificate needs a reason, and asking for it | `api/app/modules/permits/certificate_rule.py` |
+| The question before a bill or fee is marked paid or waived | `ask_to_mark_paid` and `ask_to_waive` in `api/app/payment_receipts.py`; for late fees `_ask_to_charge` in `api/app/payments/late_fees.py` |
+| What a permit charges, received and still asks for | `permit_fee_totals` in `api/app/modules/permits/fees.py` |
+| What a bill still asks for, and which statuses are open | `api/app/payments/bill_status.py` |
+| What a permit, a renewal or a renewal bill costs today | `catalog_price` in `api/app/modules/permits/value_fees.py`; one bill or one application asks for it, `renewal_bills.py` |
+| Whether a permit's fee text is an amount or a description | `quoted_fee_cents` in `api/app/modules/permits/fees.py`. New ones are amounts (`require_listed_fee`); words have a field of their own, `fee_note` |
+| The price of a rental | `compute_reservation_fee` in `api/app/modules/reservations/reservation_rules.py`; the form's copy is tested with the same file, `tests/fixtures/rental_prices.json` |
+| That the lines of a bill add up to its total | `check_line_items` in `api/app/payments/bill_fields.py` |
+| Whether a permit is paid, in words | `payment_text` in `api/app/modules/permits/fees.py`, sent to the browser with the permit |
+| Reading and writing a dollar amount | `api/app/money.py`; in the browser `web/src/core/money.ts` |
+| The city's own payment page, with what is owed filled in | `api/app/payment_links.py`; in the browser `web/src/core/paymentUrl.ts` |
+| Billed, collected and outstanding in the accounting report | Whoever keeps the record, as a `LedgerLine` (`api/app/payable.py`); the report only adds up |
+| One question for one action: where the server asks, the screen does not | `tests/rules/test_questions.py` finds a screen that does |
+| Asking before a saved key, password or secret is replaced or cleared | `api/app/saved_secrets.py` |
+| A number with its noun: "1 bill", "2 bills" | `counted` in `api/app/words.py`; in the browser `web/src/core/words.ts` |
+| That an address names a record that is not there | `NotFoundNote`, and `missing` from `useDetailFromUrl`, in `web/src/core/` |
+| Starting the review of a permit | `review_started` in `api/app/modules/permits/status_changes.py` |
+| What waits for a person, and how many | `notifications.pending_action_items`; the web app keeps one copy in `core/actionItems.ts` |
+| A filter that shows a number, and the rows it leaves | `core/filterChoices.ts` and `core/FilterChips.tsx` |
+| Words for a stored code, such as a status | `api/app/words.py`; the web app has a copy, `core/words.json`, which a test compares with it |
+| How a day or a moment is written, and whose clock | `api/app/dates.py` and `api/app/civic_time.py`; in the web app `core/format.ts` and `core/cityTime.ts` |
+| A moment in a CSV file | `csv_moment` in `api/app/csv_utils.py` |
+| Attaching a file that fails the accessibility checks | `api/app/pdf_accessibility/companions.py` |
+| Logging that such a file was accepted | `record_override` in `api/app/pdf_accessibility/companions.py`, called where the file is saved |
+| What the server and the web app must write alike | the samples in `tests/fixtures/written_alike.json` |
+| Who may see a control | `hasPermission` and `isAdministrator` in `core/roles.ts`, and the facts that `/api/me` sends, from `api/app/auth/roles.py`. A page does not look at the name of a role |
+| Who may see, publish and delete a confidential file of a complaint: whoever may see all of them, and the person who added it | `may_handle_file` in `api/app/modules/complaints/case_view.py` |
+| A save that lacks something says so beside the field; it never does nothing | the server's refusal, or `missingError` in `web/src/core/http.ts` for what is not sent yet |
+| What counts as the language of a document | `api/app/pdf/languages.py`; `LanguageTag` in `api/app/pdf_accessibility/language_tag.py` for what is typed |
+| Who is warned that an account's email address or password was changed | `tell_email_changed` and `tell_password_changed` in `api/app/sign_in/account_writes.py` |
+| A choice in a row that is not saved yet | `core/useRowDraft.ts`; a box that saves when it is left is `core/RowTextBox.tsx` |
+| Asking before a dialog loses what was typed in it, however it is closed | `web/src/core/ModalDialog.tsx`, with `CloseDialogButton` and `ModalHeader` for its buttons. A dialog is drawn only while it is open, so closing it drops what was typed |
+| Asking before Back, a link or a reload loses what was typed on a page | `web/src/core/unsavedChanges.ts`: `useUnsavedWarning` once for each site, `guardNavigation` for a link. `data-no-unsaved` marks a box that only looks something up |
+| What a person sees once a public form has arrived, with the number they need later | `web/src/core/SentConfirmation.tsx`; `tests/rules/test_public_forms.py` finds a form without it |
+| The email that says a public form has arrived, and its limit for each address | `send_receipt` in `api/app/receipts.py` |
+| Checking on something by its number: an empty box, an error, and the status in words | `web/src/core/StatusLookup.tsx` with `useStatusLookup.ts`; the permit lookup also searches by address, so it stays a list |
+| The button that sends a form, which works once until there is an answer | `web/src/core/BusyButton.tsx` with `useSubmit.ts` |
+| The look of a status, and of any other small label | `web/src/core/StatusBadge.tsx` for the status of a record, `core/Tag.tsx` for the rest |
+| The kinds of short message at the edge of the screen | `ToastKind` in `web/src/core/toast.tsx` |
+| How a form says that a field must be filled in | `web/src/core/RequiredMark.tsx`, which `core/Field.tsx` puts there with `required` |
+| The tabs above a page's sections | `web/src/core/TabList.tsx` |
+| A list or page that could not be loaded, and trying again | `web/src/core/LoadError.tsx`, with `core/useLoad.ts` to load, `core/OpenProblem.tsx` for the record in the address, and `core/notNeeded.ts` where nothing is lost |
+| Loading a screen again after the assistant changed something | `web/src/core/assistantChanges.ts` |
+| Asking the server from a page that anyone may open | `web/src/core/publicFetch.ts` |
+| A register that staff keep (contractors, rental and fire programs) | `web/src/modules/permits/useRegister.ts` |
+| The form for a new to-do of the clerk | `web/src/modules/agendas/backlog/TodoFields.tsx` and `useTodoForm.ts` |
+| Filling a public form when the server says who is signed in | `useLateContact` in `web/src/core/contactPrefill.ts` |
 
 When you change a rule:
 
@@ -20,11 +118,17 @@ When you change a rule:
 
 ### Asking before going on
 
-- **Ask** when an action cannot be undone, sends email, makes something public, moves money, or goes past a check. Do not ask about anything else: people stop reading questions they always answer with yes.
-- **The server asks** whenever the answer depends on facts it holds, such as a balance or a number of subscribers. The screen sends the request as usual. A screen asks by itself (`confirmAction`) only about what it alone knows, such as text not yet saved, or before a plain delete.
+- **The main test: an action that people cannot undo themselves in the app asks first.** Undoing means a control that they may use and that puts back both the record and its effects. Hiding, disabling and archiving can be undone. A deletion, a merge, a split or a sent bulletin cannot. When only an administrator can undo it, or only part of it, it asks and says so. If you know of no control that undoes it, it asks. "This cannot be undone." is said only when that is true.
+- **Also ask** when an action publishes, emails subscribers or any other group, moves or forgives money, ends something for a person (denied, withdrawn, cancelled, declined, a closed account), replaces somebody's text, or goes past a check.
+- **Do not ask** about anything else: people stop reading questions they always answer with yes. An ordinary step whose only lasting effect is one email to one person says so beside its control ("Saving emails the applicant"), and afterwards says what was done and whether that person was emailed, from the server's answer.
+- **The server asks** whenever the answer depends on facts it holds, such as a balance or a number of subscribers. The screen sends the request as usual. Its question names the record, the person or the number of people, and the amount. A screen asks by itself (`confirmAction`) only about what it alone knows, such as text not yet saved, or before a plain delete.
 - **The title is the question** and names the record: "Delete permit PRM-12?". The text says what will happen. The button says what is done, never "OK" or "Confirm".
+- **Several requests for one action ask once.** They share one `answers` object (see `ApiOptions`), and the server words the question the same for each.
 - **Red** is for what destroys something or cannot be taken back.
+- **A question says nothing that changes by itself**, such as the hours left until a meeting. A question that reads differently is asked again, and the reason that was typed is lost. Name the time itself.
 - **Going past a check needs a reason** of at least 8 characters, which is kept in the log with the person's name.
+- **`tests/rules/test_asks_first.py` checks it.** A route that deletes, merges, publishes, emails a group or moves money calls `ask_first`, or stands on a list there with the control that undoes it or the screen that asks.
+- **The second press of a double click never answers a question or closes a dialog** that the first one opened (`web/src/core/DialogShell.tsx`).
 - Asking is not a permission check. Check first that the person may do it at all.
 
 ## Consequences

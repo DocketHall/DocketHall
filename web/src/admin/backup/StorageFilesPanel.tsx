@@ -16,7 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import LoadError from '../../core/LoadError.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -24,7 +24,9 @@ import { formatBytes } from './storageFiles.jsx';
 import StorageSummaryCards from './StorageSummaryCards.jsx';
 import StorageFilesTable from './StorageFilesTable.jsx';
 import WaitingRemovals from './WaitingRemovals.jsx';
-import type { StorageItem, StorageSummary, StorageListing, PurgePreview, PurgeResult, WaitingRemoval } from './types.js';
+import type { StorageItem, StorageSummary, StorageListing, PurgeResult, WaitingRemoval } from './types.js';
+import { counted } from '../../core/words.js';
+import { SEARCH_LENGTH } from '../../core/searchWords.js';
 
 export default function StorageFilesPanel() {
   const showToast = useToast();
@@ -64,9 +66,6 @@ export default function StorageFilesPanel() {
   }, [loadStorage]);
 
   async function handleDelete(item: StorageItem) {
-    if (!(await confirmAction(`Permanently delete unreferenced file "${item.key}" (${formatBytes(item.size_bytes)})?`))) {
-      return;
-    }
     setDeletingKey(item.key);
     try {
       await api(`/api/backup/storage/object?key=${encodeURIComponent(item.key)}`, {
@@ -84,26 +83,18 @@ export default function StorageFilesPanel() {
   async function handlePurgeOrphans() {
     setPurging(true);
     try {
-      const preview = await api<PurgePreview>('/api/backup/storage/purge-orphans', {
+      const res = await api<PurgeResult>('/api/backup/storage/purge-orphans', {
         method: 'POST',
-        body: JSON.stringify({ grace_hours: Number(graceHours), dry_run: true }),
+        body: JSON.stringify({ grace_hours: Number(graceHours) }),
       });
-      if (!preview.count) {
+      if (!res.deleted_count && !res.failed_count) {
         showToast('No orphaned files found to purge.', 'ok');
         return;
       }
-      const ok = await confirmAction(
-        `Permanently delete ${preview.count} orphaned file(s) totaling ${formatBytes(preview.total_bytes)}?`
-      );
-      if (!ok) return;
-      const res = await api<PurgeResult>('/api/backup/storage/purge-orphans', {
-        method: 'POST',
-        body: JSON.stringify({ grace_hours: Number(graceHours), dry_run: false }),
-      });
-      const purged = `Purged ${res.deleted_count} orphaned file(s) (${formatBytes(res.freed_bytes)} freed).`;
+      const purged = `Purged ${counted(res.deleted_count, 'orphaned file')} (${formatBytes(res.freed_bytes)} freed).`;
       if (res.failed_count) {
         showToast(
-          `${purged} ${res.failed_count} file(s) could not be deleted and are still in storage. Select Purge Orphaned to try again. If it fails again, have your server administrator check the server log.`,
+          `${purged} Not deleted, and still in storage: ${counted(res.failed_count, 'file')}. Select Purge Orphaned to try again. If it fails again, have your server administrator check the server log.`,
           'error'
         );
       } else {
@@ -170,6 +161,7 @@ export default function StorageFilesPanel() {
             <option value={168}>Grace window: 7 days</option>
           </select>
           <input aria-label="Filter by key, module, or reference"
+            maxLength={SEARCH_LENGTH}
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -179,12 +171,10 @@ export default function StorageFilesPanel() {
         </div>
 
         {error && (
-          <div role="alert" className="text-error gap-below">
-            {error}
-          </div>
+          <LoadError what="Stored files" message={error} busy={loading} onRetry={loadStorage} />
         )}
 
-        {!loading && items.length === 0 ? (
+        {!loading && !error && items.length === 0 ? (
           <div className="empty-state">No storage objects match the current filter.</div>
         ) : (
           <StorageFilesTable items={items} deletingKey={deletingKey} handleDelete={handleDelete} />

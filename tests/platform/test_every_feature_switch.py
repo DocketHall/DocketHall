@@ -12,6 +12,7 @@ from app.modules import find_modules
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.platform import operations
 from tests.support.platform import outside_calls_blocked  # noqa: F401
+from tests.support.questions import agree
 
 TABLE = Path(__file__).with_name("switched_routes.txt")
 WORD = "Zebrafish"
@@ -96,14 +97,14 @@ def _figure(visitor, label):
 def _blog(admin, visitor):
     category = ok(admin.post("/api/blog/categories", json={"name": f"News {uid()}"}), 201)["id"]
     body = {"category_id": category, "title": WORD, "body": "Text", "is_published": True}
-    link = f"/blog/{ok(admin.post('/api/blog/posts', json=body), 201)['slug']}"
+    link = f"/blog/{ok(agree(admin, "POST", '/api/blog/posts', json=body), 201)['slug']}"
     return lambda: (_found(visitor), _previewed(visitor, link))
 
 
 def _notice(category):
     def make(admin, visitor):
         body = {"title": WORD, "category": category, "summary": "s", "body": "b", "is_published": True}
-        number = ok(admin.post("/api/notices", json=body), 201)["id"]
+        number = ok(agree(admin, "POST", "/api/notices", json=body), 201)["id"]
         return lambda: (_found(visitor), _previewed(visitor, f"/notices/{number}"), _figure(visitor, "Open RFPs / Bids & Jobs"),
                         WORD in visitor.get("/api/notices/public").text)
     return make

@@ -17,11 +17,14 @@
 
 An entry's request has the same field names as its table has columns.
 """
-from urllib.parse import urlparse
 
 from fastapi import HTTPException, Response
 from pydantic import BaseModel
 
+from ....web_addresses import web_address
+from ....dates import require_order
+from ....announcements import ask_to_make_public
+from ....ask_first import ask_to_delete
 from . import shown
 from .models import (
     BoardMemberIn, BoardMemberPatch, ContactIn, ContactPatch, FaqIn, FaqPatch, LocationIn, LocationPatch,
@@ -35,27 +38,9 @@ from ....registry import is_feature_enabled
 from ....rows import Row
 
 
-def clean_optional_url(raw: str) -> str:
-    raw_str = raw or ""
-    if any(ord(c) < 32 or c == "\x7f" for c in raw_str) or "\\" in raw_str or "%5c" in raw_str.lower():
-        raise HTTPException(status_code=400, detail="Website URL contains invalid characters")
-    val = raw_str.strip()
-    if not val:
-        return ""
-    if len(val) > 2048 or any(c.isspace() for c in val):
-        raise HTTPException(status_code=400, detail="Website URL is invalid or exceeds 2048 characters")
-    parsed = urlparse(val)
-    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc or not parsed.hostname:
-        raise HTTPException(status_code=400, detail="Website URL must be a valid http:// or https:// URL")
-    return val
-
-
-def _typed(body: BaseModel, required: str, missing: str) -> dict:
-    """What was sent, without spaces around it. The required name may be left out of a change but not emptied."""
-    values = {field: value.strip() if isinstance(value, str) else value for field, value in body if value is not None}
-    if values.get(required) == "":
-        raise HTTPException(status_code=400, detail=missing)
-    return values
+def _typed(body: BaseModel) -> dict:
+    """What was sent, without spaces around it."""
+    return {field: value.strip() if isinstance(value, str) else value for field, value in body if value is not None}
 
 
 def _found(row: Row | None, missing: str) -> Row:
@@ -93,13 +78,13 @@ def contacts() -> list[dict]:
 
 
 def add_contact(body: ContactIn) -> dict:
-    values = _typed(body, "name", "Name is required")
+    values = _typed(body)
     with pool.connection() as conn:
         return shown.contact(queries.insert_contact(conn, values))
 
 
 def change_contact(contact_id: int, body: ContactPatch) -> dict:
-    changes = _typed(body, "name", "Name is required")
+    changes = _typed(body)
     with pool.connection() as conn:
         return shown.contact(_found(queries.update_contact(conn, contact_id, changes), "Directory contact not found"))
 
@@ -107,7 +92,9 @@ def change_contact(contact_id: int, body: ContactPatch) -> dict:
 def remove_contact(contact_id: int) -> str:
     """Returns the name."""
     with pool.connection() as conn:
-        return _found(queries.delete_contact(conn, contact_id), "Directory contact not found")["name"]
+        name = _found(queries.delete_contact(conn, contact_id), "Directory contact not found")["name"]
+        ask_to_delete(f"the contact “{name}”")
+    return name
 
 
 # ------------------------------------------------------------------ FAQs
@@ -125,25 +112,32 @@ def faqs() -> list[dict]:
 
 
 def add_faq(body: FaqIn) -> dict:
-    values = _typed(body, "question", "Question is required")
+    values = _typed(body)
     values["category"] = values["category"] or "General"
     _require_answer(values["is_public"], values["answer"])
     with pool.connection() as conn:
-        return shown.faq(queries.insert_faq(conn, values))
+        added = queries.insert_faq(conn, values)
+        if added["is_public"]:  # asked last, about what can be saved
+            ask_to_make_public(f"the question “{added['question']}”")
+        return shown.faq(added)
 
 
 def change_faq(faq_id: int, body: FaqPatch) -> dict:
-    changes = _typed(body, "question", "Question is required")
+    changes = _typed(body)
     with pool.connection() as conn:
+        stored = queries.lock_faq(conn, faq_id)
         row = _found(queries.update_faq(conn, faq_id, changes), "FAQ not found")
         # Checked as it would be saved; refusing here undoes the change.
         _require_answer(row["is_public"], row["answer"])
+        if row["is_public"] and stored and not stored["is_public"]:
+            ask_to_make_public(f"the question “{row['question']}”")
         return shown.faq(row)
 
 
 def remove_faq(faq_id: int) -> None:
     with pool.connection() as conn:
-        _found(queries.delete_faq(conn, faq_id), "FAQ not found")
+        faq = _found(queries.delete_faq(conn, faq_id), "FAQ not found")
+        ask_to_delete(f"the question “{faq['question']}”")
 
 
 # ------------------------------------------------------------------ community resources
@@ -155,16 +149,16 @@ def resources() -> list[dict]:
 
 
 def add_resource(body: ResourceIn) -> dict:
-    values = _typed(body, "name", "Resource name is required")
+    values = _typed(body)
     values["category"] = values["category"] or "Local Business"
-    values["website_url"] = clean_optional_url(body.website_url)
+    values["website_url"] = web_address(body.website_url, "website_url")
     with pool.connection() as conn:
         return shown.resource(queries.insert_resource(conn, values))
 
 
 def change_resource(resource_id: int, body: ResourcePatch) -> dict:
-    website = {} if body.website_url is None else {"website_url": clean_optional_url(body.website_url)}
-    changes = {**_typed(body, "name", "Resource name is required"), **website}
+    website = {} if body.website_url is None else {"website_url": web_address(body.website_url, "website_url")}
+    changes = {**_typed(body), **website}
     with pool.connection() as conn:
         return shown.resource(_found(queries.update_resource(conn, resource_id, changes), "Community resource not found"))
 
@@ -172,15 +166,16 @@ def change_resource(resource_id: int, body: ResourcePatch) -> dict:
 def remove_resource(resource_id: int) -> str:
     """Returns the name."""
     with pool.connection() as conn:
-        return _found(queries.delete_resource(conn, resource_id), "Community resource not found")["name"]
+        name = _found(queries.delete_resource(conn, resource_id), "Community resource not found")["name"]
+        ask_to_delete(f"the resource “{name}”")
+    return name
 
 
 # ------------------------------------------------------------------ board and commission seats
 
 
 def _check_term(start: str, end: str) -> None:
-    if start and end and end < start:  # the form sends both as YYYY-MM-DD, which sorts by date
-        raise field_error("The term ends before it starts.", "term_end")
+    require_order(start, end, "The term ends before it starts.", "term_end")
 
 
 def seats() -> list[dict]:
@@ -197,7 +192,7 @@ def _check_holder(seat: dict | Row) -> None:
 
 
 def add_seat(body: BoardMemberIn) -> dict:
-    values = _typed(body, "board_name", "Board / Commission name is required")
+    values = _typed(body)
     _check_holder(values)
     _check_term(values["term_start"], values["term_end"])
     with pool.connection() as conn:
@@ -205,7 +200,7 @@ def add_seat(body: BoardMemberIn) -> dict:
 
 
 def change_seat(seat_id: int, body: BoardMemberPatch) -> dict:
-    changes = _typed(body, "board_name", "Board / Commission name is required")
+    changes = _typed(body)
     with pool.connection() as conn:
         row = _found(queries.update_seat(conn, seat_id, changes), "Board member not found")
         # Raising rolls the change back.
@@ -218,7 +213,8 @@ def change_seat(seat_id: int, body: BoardMemberPatch) -> dict:
 
 def remove_seat(seat_id: int) -> None:
     with pool.connection() as conn:
-        _found(queries.delete_seat(conn, seat_id), "Board member not found")
+        seat = _found(queries.delete_seat(conn, seat_id), "Board member not found")
+        ask_to_delete(f"{seat['member_name'] or seat['seat_name'] or 'a seat'} from {seat['board_name']}")
 
 
 # ------------------------------------------------------------------ parks, buildings and other places
@@ -230,18 +226,18 @@ def locations() -> list[dict]:
 
 
 def add_location(body: LocationIn) -> dict:
-    values = _typed(body, "name", "Location name is required")
+    values = _typed(body)
     values["category"] = values["category"] or "Park & Trail"
-    values["website_url"] = clean_optional_url(body.website_url)
+    values["website_url"] = web_address(body.website_url, "website_url")
     with pool.connection() as conn:
         return shown.location(queries.insert_location(conn, values))
 
 
 def change_location(location_id: int, body: LocationPatch) -> dict:
     """Coordinates sent as null are cleared; other nulls leave a field as it is."""
-    website = {} if body.website_url is None else {"website_url": clean_optional_url(body.website_url)}
+    website = {} if body.website_url is None else {"website_url": web_address(body.website_url, "website_url")}
     coordinates = {field: getattr(body, field) for field in ("latitude", "longitude") if field in body.model_fields_set}
-    changes = {**_typed(body, "name", "Location name is required"), **website, **coordinates}
+    changes = {**_typed(body), **website, **coordinates}
     with pool.connection() as conn:
         return shown.location(_found(queries.update_location(conn, location_id, changes), "Location not found"))
 
@@ -249,4 +245,6 @@ def change_location(location_id: int, body: LocationPatch) -> dict:
 def remove_location(location_id: int) -> str:
     """Returns the name."""
     with pool.connection() as conn:
-        return _found(queries.delete_location(conn, location_id), "Location not found")["name"]
+        name = _found(queries.delete_location(conn, location_id), "Location not found")["name"]
+        ask_to_delete(f"the location “{name}”")
+    return name

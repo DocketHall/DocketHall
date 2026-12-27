@@ -34,6 +34,7 @@ from app.backup import archive, export, offsite, restore, tables
 from app.db import pool
 from tests.support.accounts import choose_own_password
 from tests.support.rows import row as db_row
+from tests.support.questions import agree
 
 
 class _FakeResult:
@@ -197,15 +198,15 @@ def test_backup_export_and_import_restores_all_stored_data(admin_client):  # noq
     # Delete the test rows while full preset is active, then switch to starter preset
     # (which disables licensing & codification) to simulate a fresh minimal instance
     contractor_id = contractor_res.json()["id"]
-    assert admin_client.delete(f"/api/permits/contractors/{contractor_id}").status_code == 200
-    assert admin_client.delete(f"/api/permits/compliance-programs/{comp_id}").status_code == 200
+    assert agree(admin_client, "DELETE", f"/api/permits/contractors/{contractor_id}").status_code == 200
+    assert agree(admin_client, "DELETE", f"/api/permits/compliance-programs/{comp_id}").status_code == 200
 
     try:
         assert admin_client.post("/api/modules/admin/preset", json={"preset": "starter"}).status_code == 200
 
         # Restore from backup ZIP while licensing/codification are disabled on the target instance
-        import_res = admin_client.post(
-            "/api/backup/import",
+        import_res = agree(
+            admin_client, "POST", "/api/backup/import",
             files={"file": ("backup.zip", zip_bytes, "application/zip")},
         )
         assert import_res.status_code == 200, import_res.text
@@ -477,8 +478,8 @@ def test_backup_export_import_preserves_all_object_keys_and_watchers(admin_clien
         conn.execute("DELETE FROM blog_categories WHERE slug = 'parks-backup-test'")
         conn.execute("DELETE FROM agendas WHERE title = 'Backup Test Meeting'")
 
-    import_res = admin_client.post(
-        "/api/backup/import",
+    import_res = agree(
+        admin_client, "POST", "/api/backup/import",
         files={"file": ("backup.zip", zip_bytes, "application/zip")},
     )
     assert import_res.status_code == 200, import_res.text
@@ -519,8 +520,8 @@ def test_backup_export_import_preserves_all_object_keys_and_watchers(admin_clien
                 dst_zf.writestr(item.filename, json.dumps(manifest, indent=2))
             else:
                 dst_zf.writestr(item.filename, src_zf.read(item.filename))
-    no_users_res = admin_client.post(
-        "/api/backup/import",
+    no_users_res = agree(
+        admin_client, "POST", "/api/backup/import",
         files={"file": ("no_users_backup.zip", buf.getvalue(), "application/zip")},
     )
     assert no_users_res.status_code == 200, no_users_res.text
@@ -542,10 +543,11 @@ def test_backup_export_includes_uploaded_minutes_pdf(admin_client):
     _w.add_blank_page(width=612, height=792)
     _w.write(_buf)
     sample_pdf = _buf.getvalue()
-    up = admin_client.post(
+    up = agree(
+        admin_client, "POST",
         f"/api/agendas/{aid}/minutes-pdf",
         files={"file": ("backup_minutes.pdf", sample_pdf, "application/pdf")},
-        data={"override_reason": "Backup export test fixture"},
+        reason="Backup export test fixture",
     )
     assert up.status_code == 200
 
@@ -567,8 +569,8 @@ def test_backup_export_import_roundtrip_and_demo_seed(admin_client):
     assert exp.content[:2] == b"PK"
 
     # Re-import exported ZIP
-    imp = admin_client.post(
-        "/api/backup/import",
+    imp = agree(
+        admin_client, "POST", "/api/backup/import",
         files={"file": ("backup.zip", exp.content, "application/zip")},
     )
     assert imp.status_code == 200, imp.text
@@ -830,6 +832,7 @@ class ExportAndRestoreTests(unittest.TestCase):
         fake_file.read = AsyncMock(side_effect=[buf.getvalue(), b""])
         with (
             patch.object(archive, "require_not_demo_mode"),
+            patch.object(archive, "ask_first"),
             patch.object(restore, "get_export_tables", return_value=tables._CORE_TABLES),
             patch.object(restore, "pool", fake_pool),
             patch.object(archive, "record_audit"),

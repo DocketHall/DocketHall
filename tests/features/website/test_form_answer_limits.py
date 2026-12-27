@@ -18,6 +18,7 @@
 import pytest
 
 from tests.support.payments import ok
+from tests.support.questions import agree
 
 
 @pytest.fixture()
@@ -34,7 +35,7 @@ def mail(monkeypatch):
 
 
 def make_form(admin, **over):
-    form = ok(admin.post("/api/forms", json={"title": "Survey", "fields": [{"key": "note", "label": "Note"}], **over}), 201)
+    form = ok(agree(admin, "POST", "/api/forms", json={"title": "Survey", "fields": [{"key": "note", "label": "Note"}], **over}), 201)
     return f"/api/forms/public/{form['id']}/submit", form["id"]
 
 

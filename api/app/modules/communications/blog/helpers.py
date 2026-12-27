@@ -16,13 +16,11 @@
 """What the blog endpoints accept, and how categories, posts and comments are shown."""
 from __future__ import annotations
 
-from datetime import date, datetime, UTC
 from typing import Annotated, Literal
 
-from fastapi import HTTPException
 from pydantic import BaseModel, Field
 
-from .queries import first_category_id as first_category_id  # The assistant imports it from here.
+from ....bounded_types import Email, RequiredText
 from .rules import compute_post_status, effective_comment_policy, post_included_in_rss
 from ....public_names import public_author_name, public_byline
 
@@ -34,7 +32,7 @@ TagsInput = (
 
 
 class CategoryIn(BaseModel):
-    name: str = Field(..., max_length=500)
+    name: RequiredText = Field(..., max_length=500)
     slug: str = Field(default="", max_length=120)
     description: str = Field(default="", max_length=20000)
     header_text: str = Field(default="", max_length=20000)
@@ -47,7 +45,7 @@ class CategoryIn(BaseModel):
 
 
 class CategoryPatch(BaseModel):
-    name: str | None = Field(default=None, max_length=500)
+    name: RequiredText | None = Field(default=None, max_length=500)
     description: str | None = Field(default=None, max_length=20000)
     header_text: str | None = Field(default=None, max_length=20000)
     comment_policy: Literal["disabled", "moderated", "open"] | None = None
@@ -60,7 +58,7 @@ class CategoryPatch(BaseModel):
 
 class PostIn(BaseModel):
     category_id: int
-    title: str = Field(..., max_length=500)
+    title: RequiredText = Field(..., max_length=500)
     slug: str = Field(default="", max_length=120)
     lead_in: str = Field(default="", max_length=20000)
     body: str = Field(default="", max_length=200000)
@@ -79,7 +77,7 @@ class PostIn(BaseModel):
 
 class PostPatch(BaseModel):
     category_id: int | None = None
-    title: str | None = Field(default=None, max_length=500)
+    title: RequiredText | None = Field(default=None, max_length=500)
     lead_in: str | None = Field(default=None, max_length=20000)
     body: str | None = Field(default=None, max_length=200000)
     tags: TagsInput | None = None
@@ -96,48 +94,14 @@ class PostPatch(BaseModel):
 
 
 class CommentIn(BaseModel):
-    author_name: str = Field(..., max_length=120)
-    author_email: str = Field(default="", max_length=254)
-    body: str = Field(..., max_length=4000)
+    author_name: RequiredText = Field(..., max_length=120)
+    author_email: Email = ""
+    body: RequiredText = Field(..., max_length=4000)
     website: str = Field(default="", max_length=200)
 
 
 class CommentModerateIn(BaseModel):
     status: Literal["pending", "approved", "rejected"]
-
-
-def parse_publish_at(raw: str | None) -> datetime | None:
-    if raw is None:
-        return None
-    s = raw.strip()
-    if not s:
-        return None
-    if len(s) == 10:
-        try:
-            d = date.fromisoformat(s)
-            return datetime(d.year, d.month, d.day, 0, 0, 0, tzinfo=UTC)
-        except ValueError:
-            raise HTTPException(status_code=400, detail=f"Invalid publish date '{s}'; expected ISO date or datetime") from None
-    normalized = s[:-1] + "+00:00" if s.endswith("Z") else s
-    try:
-        dt = datetime.fromisoformat(normalized)
-    except ValueError:
-        raise HTTPException(status_code=400, detail=f"Invalid publish date '{s}'; expected ISO date or datetime") from None
-    if dt.tzinfo is None:
-        dt = dt.replace(tzinfo=UTC)
-    return dt
-
-
-def parse_expires_at(raw: str | None) -> date | None:
-    if raw is None:
-        return None
-    s = raw.strip()
-    if not s:
-        return None
-    try:
-        return date.fromisoformat(s[:10])
-    except ValueError:
-        raise HTTPException(status_code=400, detail=f"Invalid stop date '{s}'; expected YYYY-MM-DD") from None
 
 
 def row_to_category(r, post_count: int = 0, published_count: int = 0) -> dict:

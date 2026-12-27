@@ -16,14 +16,15 @@
  */
 
 import React from 'react';
+import StatusBadge from '../../../core/StatusBadge.jsx';
 import { api } from '../../../core/api.js';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { InlineEditable } from '../../../core/InlineEditable.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import type { PermitDetail, StaffUser, WorkflowStep } from '../detailTypes.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 /** Every review step; staff change its assignee, status and notes in place. */
 export default function WorkflowStepsTable({ permit, workflow, isManager, staffUsers, busy, setBusy, patchStepStatus, onUpdated }: {
@@ -92,16 +93,10 @@ export default function WorkflowStepsTable({ permit, workflow, isManager, staffU
                       aria-describedby="workflow-autosave-hint"
                       onChange={(e) => { if (!busy) patchStepStatus(w.id, e.target.value); }}
                     >
-                      <option value="pending">Pending</option>
-                      <option value="in_progress">In Progress</option>
-                      <option value="approved">Approved</option>
-                      <option value="revisions_required">Revisions Required</option>
-                      <option value="na">N/A</option>
+                      <WordOptions kind="review_step_status" />
                     </select>
                   ) : (
-                    <span className={`badge ${w.status === 'approved' ? 'active' : (w.status === 'revisions_required' ? 'disabled' : 'draft')}`}>
-                      {w.status.replace('_', ' ')}
-                    </span>
+                    <StatusBadge kind="review_step_status" status={w.status} />
                   )}
                 </td>
                 <td className="muted">
@@ -110,10 +105,11 @@ export default function WorkflowStepsTable({ permit, workflow, isManager, staffU
                       value={w.notes || ''}
                       placeholder="Add note…"
                       title={`Click to edit step notes: ${w.step_name}`}
-                      onSave={async (next: string) => {
+                      onSave={async (next, was) => {
                         const updated = await api<PermitDetail>(`/api/permits/${permit.id}/workflow/${w.id}`, {
                           method: 'PATCH',
                           body: JSON.stringify({ notes: next }),
+                          opened: { notes: was },
                         });
                         onUpdated(updated);
                       }}
@@ -128,7 +124,6 @@ export default function WorkflowStepsTable({ permit, workflow, isManager, staffU
                       aria-label={`Remove workflow step ${w.step_name || w.id}`}
                       busy={busy}
                       onClick={async () => {
-                        if (!(await confirmAction({ message: `Remove the review step "${w.step_name}"?`, confirmLabel: 'Remove', danger: true }))) return;
                         onUpdated(await api<PermitDetail>(`/api/permits/${permit.id}/workflow/${w.id}`, { method: 'DELETE' }));
                       }}
                     >

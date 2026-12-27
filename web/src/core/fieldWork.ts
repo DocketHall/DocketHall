@@ -20,6 +20,7 @@ import { confirmAction } from './ConfirmDialog.jsx';
 import { fieldPhotoStore } from './fieldPhotoStore.js';
 import { inspectorScope } from './session.js';
 import type { JsonAnswer } from './types.js';
+import { counted } from './words.js';
 
 type Inspector = Parameters<typeof inspectorScope>[0];
 
@@ -88,8 +89,6 @@ export async function expireFieldWork(me: Inspector) {
   } catch { /* photo storage unavailable */ }
 }
 
-const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
-
 /**
  * Sign out, first asking what to do with inspection work that exists only on this device.
  */
@@ -97,16 +96,15 @@ export async function signOutWithFieldWork(me: Inspector): Promise<'signed-out' 
   const { inspections, photos } = await pendingFieldWork(me);
   let discard = false;
   if (inspections || photos) {
-    const what = [inspections && count(inspections, 'inspection draft'), photos && count(photos, 'photo')].filter(Boolean).join(' and ');
+    const what = [inspections && counted(inspections, 'inspection draft'), photos && counted(photos, 'photo')].filter(Boolean).join(' and ');
     const choice = await confirmAction({
-      title: 'Inspection work has not been sent',
+      title: 'Sign out although inspection work has not been sent?',
       message: `${what} saved on this device, including any signatures, have not reached the server. `
-        + `Keep them to send after you next sign in here (they are deleted after ${FIELD_WORK_MAX_AGE_DAYS} days). `
+        + `Keep them to send after you next sign in here (they are deleted after ${counted(FIELD_WORK_MAX_AGE_DAYS, 'day')}). `
         + 'On a shared device, delete them or stay signed in and sync first.',
       confirmLabel: 'Keep and sign out',
       extraLabel: 'Delete and sign out',
       cancelLabel: 'Stay signed in',
-      danger: false,
     });
     if (!choice) return 'cancelled';
     discard = choice === 'extra';

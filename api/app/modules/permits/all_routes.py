@@ -22,6 +22,7 @@ from .certificates import router as certificates_router
 from .compliance import router as compliance_router
 from .contractor_routes import router as contractors_router
 from .documents import router as documents_router
+from .fee_receipt import router as fee_receipt_router
 from .fee_routes import router as fees_router
 from .file_check_routes import router as file_checks_router
 from .inspections import router as inspections_router
@@ -55,6 +56,7 @@ for _part in (
     messages_router,
     renew_router,
     fees_router,
+    fee_receipt_router,
     public_hearing_router,
     renewals_router,
     compliance_router,

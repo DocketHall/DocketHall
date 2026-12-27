@@ -26,6 +26,7 @@ export function useAgendaDetail(initialItemId: string | number | null | undefine
   const [agendaDetail, setAgendaDetail] = useState<PublicAgenda | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailErr, setDetailErr] = useState('');
+  const [missing, setMissing] = useState(false);
   const detailRequestRef = useRef(0);
 
   const openAgendaDetail = useCallback(async (agendaId: number) => {
@@ -34,6 +35,7 @@ export function useAgendaDetail(initialItemId: string | number | null | undefine
     setAgendaDetail(null);
     setDetailLoading(true);
     setDetailErr('');
+    setMissing(false);
     onOpen();
     window.scrollTo?.({ top: 0, behavior: scrollBehavior() });
     try {
@@ -41,7 +43,11 @@ export function useAgendaDetail(initialItemId: string | number | null | undefine
       if (request === detailRequestRef.current) setAgendaDetail(d);
     } catch (e) {
       // What a failed request or upload throws is an Error.
-      if (request === detailRequestRef.current) setDetailErr((e as Error).message || 'Unable to load agenda items and comments.');
+      if (request !== detailRequestRef.current) return;
+      if ((e as { status?: number }).status === 404) {
+        setMissing(true);
+        setSelectedAgendaId(null);
+      } else setDetailErr((e as Error).message || 'Unable to load agenda items and comments.');
     } finally {
       if (request === detailRequestRef.current) setDetailLoading(false);
     }
@@ -52,11 +58,12 @@ export function useAgendaDetail(initialItemId: string | number | null | undefine
     const idNum = initialItemId ? Number(initialItemId) : null;
     if (idNum) {
       openAgendaDetail(idNum);
-    } else if (prevInitialIdRef.current) {
-      setSelectedAgendaId(null);
+    } else {
+      setMissing(Boolean(initialItemId)); // an address that is no number
+      if (prevInitialIdRef.current) setSelectedAgendaId(null);
     }
     prevInitialIdRef.current = initialItemId;
   }, [initialItemId, openAgendaDetail]);
 
-  return { selectedAgendaId, setSelectedAgendaId, agendaDetail, setAgendaDetail, detailLoading, detailErr, openAgendaDetail };
+  return { selectedAgendaId, setSelectedAgendaId, agendaDetail, setAgendaDetail, detailLoading, detailErr, missing, openAgendaDetail };
 }

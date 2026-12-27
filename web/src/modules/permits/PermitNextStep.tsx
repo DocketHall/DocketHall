@@ -15,24 +15,28 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { withTold } from '../../core/mailStatus.js';
 import React, { useState } from 'react';
 import { api, formatMoney } from '../../core/api.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { useToast } from '../../core/toast.jsx';
+import { REVIEW_STATUSES } from './statuses.js';
 import RequestChangesForm from './RequestChangesForm.jsx';
 import type { PermitRecord } from './types.js';
+
+type Emailed = { told?: string };
 
 const OPEN = ['pending', 'in_progress', 'revisions_required'];
 
 /** The one thing staff should do next on a permit, or null when nothing is waiting on them. */
-type NextStepPermit = Pick<PermitRecord, 'status' | 'workflow_steps' | 'fee_summary' | 'missing_documents' | 'unassessed_listed_fee'>;
+type NextStepPermit = Pick<PermitRecord, 'status' | 'workflow_steps' | 'fee_summary' | 'unassessed_listed_fee' | 'fee_on_bill'>;
 
 export function nextStep(permit: NextStepPermit) {
   const open = (permit.workflow_steps || []).filter((s) => OPEN.includes(s.status));
   const step = open.find((s) => s.status === 'in_progress') || open[0] || null;
   const dueCents = Number(permit.fee_summary?.balance_due_cents || 0) + Number(permit.fee_summary?.escrow_due_cents || 0);
-  if (['submitted', 'under_review'].includes(permit.status)) {
+  if (REVIEW_STATUSES.includes(permit.status)) {
     return open.length > 1 ? { kind: 'review', step, open: open.length } : { kind: 'approve', step, dueCents };
   }
   if (permit.status === 'needs_info') return { kind: 'waiting' };
@@ -40,15 +44,10 @@ export function nextStep(permit: NextStepPermit) {
   return null;
 }
 
-/** Approving or issuing with documents missing is refused here. An override, with its reason, is given under Review. */
-function documentHold(kind: string, missing: string[] = []) {
-  const held = missing.length > 0 && ['approve', 'issue'].includes(kind);
-  return { held, note: held ? ` Missing required documents: ${missing.join(', ')}. Add them, or override the check under Review and give a reason.` : '' };
-}
-
 /** What the panel says is next. */
-function nextStepText(next: NonNullable<ReturnType<typeof nextStep>>, held: boolean, unassessed: string) {
+function nextStepText(next: NonNullable<ReturnType<typeof nextStep>>, unassessed: string, onBill: boolean) {
   const who = next.step ? (next.step.assigned_to || next.step.department || 'unassigned') : '';
+  const nothingLeft = onBill ? 'Approved.' : 'Approved, with nothing left to pay.';
   return {
     review: `Review: ${next.step?.step_name} (${who}). ${next.open} steps are still open.`,
     approve: next.step
@@ -56,7 +55,7 @@ function nextStepText(next: NonNullable<ReturnType<typeof nextStep>>, held: bool
       : 'All review steps are finished.',
     waiting: 'Waiting for the applicant to make the requested changes.',
     payment: `Approved. ${formatMoney((next.dueCents || 0) / 100)} must be paid before the permit is issued.`,
-    issue: held || unassessed ? 'Approved, with nothing left to pay.' : 'Approved, with nothing left to pay. Ready to issue.',
+    issue: unassessed ? nothingLeft : `${nothingLeft} Ready to issue.`,
   }[next.kind];
 }
 
@@ -75,46 +74,44 @@ export default function PermitNextStep<P = PermitRecord>({ permit, onUpdated, on
   const next = nextStep(permit);
   if (!next) return null;
 
-  const patch = (path: string, body: { status: string }) => api<P>(`/api/permits/${permit.id}${path}`, { method: 'PATCH', body: JSON.stringify(body) });
-  const run = async (work: () => Promise<void>, done: string) => {
+  const patch = (path: string, body: { status: string; approves_step?: number }) => api<P & Emailed>(`/api/permits/${permit.id}${path}`, { method: 'PATCH', body: JSON.stringify(body) });
+  const run = async (work: () => Promise<P & Emailed>, done: string) => {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      await work();
-      showToast(done, 'ok');
+      const updated = await work();
+      onUpdated(updated);
+      showToast(withTold(done, updated), 'ok');
     } catch (err) {
       setError(err);
     } finally {
       setBusy(false);
     }
   };
-  // Only offered when there is a step: a review has one, and approve() checks.
-  const approveStep = async (more: { notify_staff?: boolean } = {}) => onUpdated(await patch(`/workflow/${next.step!.id}`, { status: 'approved', ...more }));
-  const approve = async () => {
-    // One press, so staff get one email: the one about the application being approved.
-    if (next.step) await approveStep({ notify_staff: false });
-    onUpdated(await patch('', { status: 'approved' }));
-  };
-  const setStatus = async (status: string) => onUpdated(await patch('', { status }));
+  // Only offered when there is a step.
+  const approveStep = () => patch(`/workflow/${next.step!.id}`, { status: 'approved' });
+  // One press is one change, so that nothing is saved when the server's question is answered with no.
+  const approve = () => patch('', { status: 'approved', ...(next.step && { approves_step: next.step.id }) });
+  const setStatus = (status: string) => patch('', { status });
 
-  const { held, note } = documentHold(next.kind, permit.missing_documents);
   const unassessed = permit.unassessed_listed_fee || '';
-  const text = nextStepText(next, held, unassessed);
+  const text = nextStepText(next, unassessed, !!permit.fee_on_bill?.owed_cents);
 
   return (
     <section className="card box-info" aria-label="Next step">
       <div className="between wraps">
         <div>
           <strong>Next step:</strong> {text}
-          {note}
+          {['approve', 'issue', 'waiting'].includes(next.kind) && ' The applicant is emailed when you go on.'}
           {unassessed && ` This item lists a fee of ${unassessed}, and none has been assessed. Add it under Fees & Escrow if it applies.`}
+          {permit.fee_on_bill && ` ${permit.fee_on_bill.text}`}
         </div>
         <div className="actions">
           {next.kind === 'review' && (
-            <BusyButton type="button" className="btn sm primary" busy={busy} onClick={() => run(() => approveStep(), 'Step approved')}>Approve This Step</BusyButton>
+            <BusyButton type="button" className="btn sm primary" busy={busy} onClick={() => run(approveStep, 'Step approved')}>Approve This Step</BusyButton>
           )}
-          {next.kind === 'approve' && !held && (
+          {next.kind === 'approve' && (
             <BusyButton type="button" className="btn sm primary" busy={busy} onClick={() => run(approve, 'Application approved')}>
               {next.dueCents! > 0 ? 'Approve and Request Payment' : 'Approve Application'}
             </BusyButton>
@@ -122,7 +119,7 @@ export default function PermitNextStep<P = PermitRecord>({ permit, onUpdated, on
           {next.kind === 'payment' && (
             <button type="button" className="btn sm primary" onClick={onOpenFees}>Record Payment</button>
           )}
-          {next.kind === 'issue' && !held && (
+          {next.kind === 'issue' && (
             <BusyButton type="button" className="btn sm primary" busy={busy} onClick={() => run(() => setStatus('issued'), 'Permit issued')}>Issue Permit</BusyButton>
           )}
           {next.kind === 'waiting' && (

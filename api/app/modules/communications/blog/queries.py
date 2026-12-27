@@ -20,7 +20,8 @@ from datetime import datetime
 
 from psycopg import sql
 
-from ....civic_time import CITY_TODAY_SQL
+from ....search_words import containing, each_word
+from ....civic_time import CITY_TODAY_SQL, on_show
 from ....rows import Conn, Row, returned_row
 from ....slugs import slugify
 from ....writes import NOW, insert_row, update_row
@@ -30,6 +31,8 @@ CATEGORY_COLS = (
     "comment_policy, allow_subscriptions, rss_policy, show_on_home, sort_order, "
     "is_public, created_at, updated_at"
 )
+# The posts anyone can read now.
+PUBLIC_POSTS = f"(c.is_public AND {on_show('p.')})"
 # A post with its category (c) and the number of its comments (cm).
 POST_COLS = (
     "p.id, p.category_id, p.slug, p.title, p.lead_in, p.body, p.tags, p.author_name, "
@@ -38,9 +41,7 @@ POST_COLS = (
     "c.slug AS category_slug, c.name AS category_name, c.comment_policy, c.rss_policy, c.allow_subscriptions, "
     "c.is_public, "
     "COALESCE(cm.approved_cnt, 0) AS approved_count, COALESCE(cm.pending_cnt, 0) AS pending_count, "
-    "p.pending_announcement, "
-    + CITY_TODAY_SQL
-    + " AS city_today, p.image_alt, p.image_decorative"
+    f"p.pending_announcement, {PUBLIC_POSTS} AS is_public_now, {CITY_TODAY_SQL} AS city_today, p.image_alt, p.image_decorative"
 )
 COMMENT_COUNTS_JOIN = (
     "LEFT JOIN ("
@@ -50,20 +51,12 @@ COMMENT_COUNTS_JOIN = (
     "  FROM blog_comments GROUP BY post_id"
     ") cm ON cm.post_id = p.id"
 )
-# The posts anyone can read now.
-PUBLIC_POSTS = (
-    "c.is_public = TRUE AND p.is_published = TRUE AND p.publish_at <= now() "
-    f"AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL})"
-)
 # Same rules as rules.compute_post_status, applied in SQL so paging counts stay right.
 _POST_STATUS_SQL = {
     "draft": "p.is_published = FALSE",
     "scheduled": "p.is_published = TRUE AND p.publish_at > now()",
     "expired": f"p.is_published = TRUE AND p.publish_at <= now() AND p.expires_at < {CITY_TODAY_SQL}",
-    "published": (
-        "p.is_published = TRUE AND p.publish_at <= now() "
-        f"AND (p.expires_at IS NULL OR p.expires_at >= {CITY_TODAY_SQL})"
-    ),
+    "published": on_show("p."),
 }
 
 
@@ -83,11 +76,11 @@ def unique_slug(conn: Conn, table: str, raw: str, fallback: str) -> str:
 
 
 def all_categories(conn: Conn) -> list[Row]:
-    """Each with the number of its posts, and of those that are not drafts."""
+    """Each with the number of its posts, and of those that are up now."""
     return conn.execute(
         f"SELECT {CATEGORY_COLS}, "
         "(SELECT COUNT(*) FROM blog_posts bp WHERE bp.category_id = blog_categories.id) AS post_count, "
-        "(SELECT COUNT(*) FROM blog_posts bp WHERE bp.category_id = blog_categories.id AND bp.is_published = TRUE) AS published_count "
+        f"(SELECT COUNT(*) FROM blog_posts p WHERE p.category_id = blog_categories.id AND {_POST_STATUS_SQL['published']}) AS published_count "
         "FROM blog_categories ORDER BY sort_order ASC, name ASC"
     ).fetchall()
 
@@ -110,8 +103,16 @@ def category_exists(conn: Conn, category_id: int) -> bool:
 
 def lock_category(conn: Conn, category_id: int) -> Row | None:
     return conn.execute(
-        "SELECT id, name, image_key FROM blog_categories WHERE id = %s FOR UPDATE", (category_id,)
+        "SELECT id, name, is_public, image_key, image_filename FROM blog_categories WHERE id = %s FOR UPDATE", (category_id,)
     ).fetchone()
+
+
+def posts_by_status(conn: Conn, category_id: int, status: str) -> list[int]:
+    """The IDs of its posts that are "draft", "scheduled", "expired" or "published", whether or not it is hidden."""
+    rows = conn.execute(
+        f"SELECT p.id FROM blog_posts p WHERE p.category_id = %s AND ({_POST_STATUS_SQL[status]})", (category_id,)
+    ).fetchall()
+    return [r["id"] for r in rows]
 
 
 def insert_category(conn: Conn, values: dict) -> Row:
@@ -120,6 +121,19 @@ def insert_category(conn: Conn, values: dict) -> Row:
 
 def update_category(conn: Conn, category_id: int, changes: dict) -> Row | None:
     return update_row(conn, "blog_categories", {**changes, "updated_at": NOW}, {"id": category_id}, CATEGORY_COLS)
+
+
+def contents(conn: Conn, category_id: int) -> tuple[int, int]:
+    """How many posts a category has, and how many comments they have."""
+    row = returned_row(conn.execute(
+        "SELECT count(DISTINCT p.id) AS posts, count(c.id) AS comments FROM blog_posts p "
+        "LEFT JOIN blog_comments c ON c.post_id = p.id WHERE p.category_id = %s", (category_id,)
+    ))
+    return row["posts"], row["comments"]
+
+
+def count_comments(conn: Conn, post_id: int) -> int:
+    return returned_row(conn.execute("SELECT count(*) AS n FROM blog_comments WHERE post_id = %s", (post_id,)))["n"]
 
 
 def delete_category(conn: Conn, category_id: int) -> None:
@@ -145,8 +159,8 @@ def posts_page(conn: Conn, *, category_id: int | None, search: str, status: str,
         clauses.append(sql.SQL("p.category_id = %s"))
         params.append(category_id)
     if search:
-        clauses.append(sql.SQL("(p.title ILIKE %s OR p.lead_in ILIKE %s OR p.body ILIKE %s OR p.tags::text ILIKE %s)"))
-        params.extend([f"%{search}%"] * 4)
+        clauses.append(sql.SQL("concat_ws(' ', p.title, p.lead_in, p.body, p.tags::text) ILIKE ALL(%s)"))
+        params.append(each_word(search))
     if status in _POST_STATUS_SQL:
         clauses.append(sql.SQL(_POST_STATUS_SQL[status]))
     where = (sql.SQL("WHERE ") + sql.SQL(" AND ").join(clauses)) if clauses else sql.SQL("")
@@ -169,9 +183,9 @@ def latest_posts(conn: Conn, *, public_only: bool, published: bool | None = None
         "FROM blog_posts p JOIN blog_categories c ON c.id = p.category_id "
         f"WHERE {PUBLIC_POSTS if public_only else 'TRUE'} "
         "AND (%(published)s::boolean IS NULL OR p.is_published = %(published)s) "
-        "AND (p.title ILIKE %(q)s OR p.lead_in ILIKE %(q)s OR p.slug ILIKE %(q)s) "
+        "AND concat_ws(' ', p.title, p.lead_in, p.slug) ILIKE ALL(%(q)s) "
         "ORDER BY p.id DESC LIMIT %(limit)s",
-        {"published": published, "q": f"%{search}%", "limit": limit},
+        {"published": published, "q": each_word(search), "limit": limit},
     ).fetchall()
 
 
@@ -180,9 +194,9 @@ def posts_mentioning(conn: Conn, words: list[str], *, public_only: bool, limit: 
     return conn.execute(
         "SELECT p.slug, p.title, p.lead_in, p.body FROM blog_posts p JOIN blog_categories c ON c.id = p.category_id "
         f"WHERE {PUBLIC_POSTS if public_only else 'TRUE'} "
-        "AND (p.title ILIKE ANY(%(words)s) OR p.lead_in ILIKE ANY(%(words)s) OR p.body ILIKE ANY(%(words)s)) "
+        "AND concat_ws(' ', p.title, p.lead_in, p.body) ILIKE ANY(%(words)s) "
         "ORDER BY p.id DESC LIMIT %(limit)s",
-        {"words": [f"%{word}%" for word in words], "limit": limit},
+        {"words": [containing(word) for word in words], "limit": limit},
     ).fetchall()
 
 
@@ -202,7 +216,9 @@ def post_exists(conn: Conn, post_id: int) -> bool:
 
 def lock_post(conn: Conn, post_id: int) -> Row | None:
     return conn.execute(
-        "SELECT is_published, category_id, pending_announcement, image_key FROM blog_posts WHERE id = %s FOR UPDATE",
+        "SELECT p.is_published, p.category_id, c.is_public AS category_is_public, p.pending_announcement, p.image_key, "
+        "       p.image_filename FROM blog_posts p JOIN blog_categories c ON c.id = p.category_id "
+        "WHERE p.id = %s FOR UPDATE OF p",
         (post_id,),
     ).fetchone()
 
@@ -237,7 +253,9 @@ def claim_due_announcements(conn: Conn, now: datetime) -> list[Row]:
 
 def delete_post(conn: Conn, post_id: int) -> Row | None:
     return conn.execute(
-        "DELETE FROM blog_posts WHERE id = %s RETURNING id, title, image_key", (post_id,)
+        "DELETE FROM blog_posts p USING blog_categories c WHERE c.id = p.category_id AND p.id = %s "
+        f"RETURNING p.id, p.title, {PUBLIC_POSTS} AS is_public_now, p.image_key",
+        (post_id,),
     ).fetchone()
 
 
@@ -259,8 +277,11 @@ def comments_page(conn: Conn, *, status: str | None, post_id: int | None, limit:
     ).fetchall()
 
 
-def comments_by_status(conn: Conn) -> dict[str, int]:
-    rows = conn.execute("SELECT status, COUNT(*) AS total FROM blog_comments GROUP BY status").fetchall()
+def comments_by_status(conn: Conn, post_id: int | None) -> dict[str, int]:
+    rows = conn.execute(
+        "SELECT status, COUNT(*) AS total FROM blog_comments WHERE %s::bigint IS NULL OR post_id = %s GROUP BY status",
+        (post_id, post_id),
+    ).fetchall()
     return {r["status"]: r["total"] for r in rows}
 
 

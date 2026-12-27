@@ -29,15 +29,15 @@ describe('property page', () => {
 
   it('sends only the edited parcel field', async () => {
     serve({
-      'GET /api/permits/parcels/profile?parcel_id=P-1': { parcel, permits: [], inspections: [], code_enforcement: [], compliance_programs: [] },
-      'POST /api/permits/parcels': parcel,
+      'GET /api/permits/parcels/profile?parcel_id=P-1': { found: true, parcel, permits: [], inspections: [], code_enforcement: [], compliance_programs: [] },
+      'PATCH /api/permits/parcels/1': parcel,
     });
     render(<PropertyProfilePage initialParcel="P-1" onNavigate={vi.fn()} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Property' }));
     fireEvent.change(screen.getByLabelText('Owner Name'), { target: { value: 'New' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Property' }));
-    await waitFor(() => expect(callsTo('/api/permits/parcels', 'POST')).toHaveLength(1));
-    expect(bodyOf(callsTo('/api/permits/parcels', 'POST')[0])).toEqual({ parcel_id: 'P-1', owner_name: 'New' });
+    await waitFor(() => expect(callsTo('/api/permits/parcels/1', 'PATCH')).toHaveLength(1));
+    expect(bodyOf(callsTo('/api/permits/parcels/1', 'PATCH')[0])).toEqual({ owner_name: 'New' });
   });
 
   it('measures a very large map layer', () => {
@@ -88,6 +88,7 @@ describe('address autocomplete', () => {
       }
       if (url.startsWith('/api/permits/parcels/profile')) {
         return {
+          found: true,
           parcel: sampleParcels[0],
           permits: [],
           inspections: [],
@@ -129,7 +130,7 @@ describe('property records', () => {
   const PARCELS = '/api/permits/parcels';
   const elm = { id: 1, parcel_id: 'P-1', address: '1 Elm St', owner_name: 'Pat', zoning_district: 'R-1', lot: '4', block: '2', latitude: 40, longitude: -90, active_permits: 1, open_code_cases: 0 };
   const oak = { id: 2, parcel_id: 'P-2', address: '2 Oak St', owner_name: 'Sam', latitude: 40.001, longitude: -90.001, active_permits: 0, open_code_cases: 2 };
-  const empty = { permits: [], inspections: [], surveys: [], compliance_programs: [], code_enforcement: [] };
+  const empty = { found: true, permits: [], inspections: [], surveys: [], compliance_programs: [], code_enforcement: [] };
   const onNavigate = vi.fn();
   const show = async (routes = {}, props = {}) => {
     const profiles = [elm, oak].flatMap((parcel) => [`parcel_id=${parcel.parcel_id}`, new URLSearchParams({ parcel_id: parcel.parcel_id, address: parcel.address })]
@@ -152,22 +153,23 @@ describe('property records', () => {
   it('shows the permits, inspections, surveys, programs and cases of a property', async () => {
     await show({
       [`GET ${PARCELS}/profile?parcel_id=P-1`]: {
+        found: true,
         parcel: elm,
-        permits: [{ id: 42, permit_number: 'PRM-42', permit_type_name: 'Building', permit_use_name: 'Deck', contractor_name: 'Elm Co', contractor_license: 'GC-1', status: 'issued', created_at: '2026-03-04T12:00:00Z' }],
+        permits: [{ id: 42, permit_number: 'PRM-42', permit_type_name: 'Building', permit_use_name: 'Deck', contractor_name: 'Elm Co', contractor_license: 'GC-1', status: 'issued', submitted_at: '2026-03-04T12:00:00Z' }],
         inspections: [{ id: 3, permit_number: 'PRM-42', inspection_type: 'Footing', scheduled_date: '2026-04-02', inspector: 'Sam', result: 'passed', notes: '' }],
         surveys: [{ id: 8, survey_type: 'as_built', survey_date: '2019-05-06', surveyor_name: 'Oakridge Surveying', permit_number: '' }],
         compliance_programs: [{ id: 5, program_type: 'Rental', unit_count: 2, owner_name: 'Pat', local_agent_name: 'Sam', next_inspection_date: '2027-01-02', last_result: 'passed', due_status: 'current' }],
-        code_enforcement: [{ id: 6, complaint_number: 'C-6', ordinance_section: '12.3', enforcement_stage: 'notice_of_violation', status: 'open', reinspection_date: '2026-07-08' }],
+        code_enforcement: [{ id: 6, complaint_number: 'C-6', ordinance_section: '12.3', enforcement_stage: 'formal_nov', status: 'council_review', reinspection_date: '2026-07-08' }],
       },
     }, { initialParcel: 'P-1' });
     await opened('1 Elm St');
     const row = (table) => within(screen.getByRole('table', { name: table })).getAllByRole('row')[1];
     expect(row('Permits')).toHaveTextContent('PRM-42Building — DeckElm Co (GC-1)Issued4 Mar 2026');
-    expect(row('Field Inspections')).toHaveTextContent('PRM-42Footing2 Apr 2026Sampassed—');
-    expect(row('Surveys on file')).toHaveTextContent('6 May 2019As BuiltOakridge SurveyingHistorical Upload');
+    expect(row('Field Inspections')).toHaveTextContent('PRM-42Footing2 Apr 2026SamPassed—');
+    expect(row('Surveys on file')).toHaveTextContent('6 May 2019As-BuiltOakridge SurveyingHistorical Upload');
     expect(screen.getByRole('link', { name: /^Download PDF/ })).toHaveAttribute('href', '/api/permits/surveys/8/download');
-    expect(row('Recurring Compliance Programs')).toHaveTextContent('Rental (2 units)Pat · Agent: Sam2 Jan 2027passed');
-    expect(row('Code Enforcement Cases')).toHaveTextContent('C-612.3');
+    expect(row('Recurring Compliance Programs')).toHaveTextContent('Rental (2 units)Pat · Agent: Sam2 Jan 2027Passed');
+    expect(row('Code Enforcement Cases')).toHaveTextContent('C-612.3Formal Notice of ViolationCouncil / Board Review');
     click('Open permit PRM-42');
     click('Open code enforcement case C-6');
     expect(onNavigate.mock.calls).toEqual([['#permits-review/42'], ['#complaints-manage/6']]);
@@ -187,9 +189,9 @@ describe('property records', () => {
     expect(screen.getByRole('button', { name: 'Open Property Profile' })).toHaveAttribute('aria-disabled', 'true');
     type('Street Address', ' 1 Elm St ');
     click('Open Property Profile');
-    await message('Service temporarily unavailable');
+    expect(await screen.findByText('This property could not be loaded: Service temporarily unavailable')).toBeInTheDocument();
     refused = false;
-    click('Open Property Profile');
+    click('Try Again');
     expect(await opened('1 Elm St')).toBeInTheDocument();
   });
 
@@ -247,7 +249,7 @@ describe('property records', () => {
   });
 
   it('keeps what was typed when saving is refused, and drops it on Cancel', async () => {
-    await show({ [`POST ${PARCELS}`]: new Error('Lot is too long') }, { initialParcel: 'P-1' });
+    await show({ [`PATCH ${PARCELS}/1`]: new Error('Lot is too long') }, { initialParcel: 'P-1' });
     await opened('1 Elm St');
     click('Edit Property');
     type('Lot', '44');
@@ -259,23 +261,15 @@ describe('property records', () => {
     expect(screen.getByLabelText('Lot')).toHaveValue('4');
   });
 
-  it('asks before the details are saved under another parcel ID', async () => {
+  it('saves the details under another parcel ID, and says that the first parcel is unchanged', async () => {
     const copy = { ...elm, id: 7, parcel_id: 'P-7' };
     await show({ [`POST ${PARCELS}`]: copy, [`GET ${PARCELS}/profile?parcel_id=P-7&address=1+Elm+St`]: { ...empty, parcel: copy } }, { initialParcel: 'P-1' });
     await opened('1 Elm St');
     click('Edit Property');
     type('Parcel ID (required)', 'P-7');
     click('Save Property');
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent('Parcel P-1 stays unchanged.');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(apiCalls(mockApi, 'POST', PARCELS)).toHaveLength(0);
-    expect(screen.getByLabelText('Parcel ID (required)')).toHaveValue('P-7');
-    click('Save Property');
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Save Parcel' }));
-    await message('Saved parcel P-7');
-    // Every detail goes along, because this creates a separate parcel.
+    await message('Saved parcel P-7. Parcel P-1 is unchanged.');
+    // Every detail goes along, because this creates a separate parcel. The server refuses P-7 when it is on file already.
     expect(sentBodies(mockApi, 'POST', PARCELS)).toEqual([expect.objectContaining({ parcel_id: 'P-7', address: '1 Elm St', owner_name: 'Pat', lot: '4' })]);
   });
 
@@ -322,6 +316,18 @@ describe('property records', () => {
       expect(screen.getByRole('button', { name: 'Save Survey' })).not.toHaveAttribute('aria-disabled');
     });
 
+    it('is taken off again', async () => {
+      const surveys = [{ id: 8, survey_type: 'boundary', filename: 'lot.pdf' }];
+      await show({
+        [`GET ${PARCELS}/profile?parcel_id=P-1`]: { ...empty, parcel: elm, surveys },
+        [`GET ${PARCELS}/profile?parcel_id=P-1&address=1+Elm+St`]: { ...empty, parcel: elm },
+        'DELETE /api/permits/surveys/8': { deleted: true, id: 8 },
+      }, { initialParcel: 'P-1' });
+      fireEvent.click(await screen.findByRole('button', { name: 'Delete survey lot.pdf' }));
+      expect(await screen.findByText('No surveys on file for this property yet.')).toBeInTheDocument();
+      await message('Deleted lot.pdf');
+    });
+
     it('is offered only for a saved parcel', async () => {
       await show({ [`GET ${PARCELS}/profile?address=5+Elm+St`]: { ...empty, parcel: { id: null, parcel_id: '', address: '5 Elm St' } } }, { initialAddress: '5 Elm St' });
       await opened('5 Elm St');
@@ -356,7 +362,7 @@ describe('property records', () => {
       load('not a map');
       await message('Invalid GeoJSON file');
       load(JSON.stringify({ features: [{ properties: { PIN: 'P-2' }, geometry: { type: 'Polygon', coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] } }] }));
-      await message('Loaded 1 GeoJSON parcel feature(s)');
+      await message('Loaded 1 GeoJSON parcel feature');
       fireEvent.keyDown(screen.getByRole('button', { name: 'Select parcel P-2' }), { key: 'Enter' });
       expect(await opened('2 Oak St')).toBeInTheDocument();
       fireEvent.keyDown(screen.getByRole('button', { name: 'Open parcel P-1 1 Elm St (active permit)' }), { key: 'Enter' });

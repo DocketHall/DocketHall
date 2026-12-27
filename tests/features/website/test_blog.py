@@ -25,7 +25,10 @@ import pytest
 from app.modules.communications.blog import helpers as blog_helpers
 from app.modules.communications.blog import posts as blog_posts, routes as blog_routes
 from fastapi import HTTPException
+from tests.support.payments import ok, uid
+from tests.support.questions import agree
 from tests.support.rows import row
+from tests.support.website import picture
 
 
 def _category(client):
@@ -38,7 +41,7 @@ def _category(client):
 def _post(client, title, **over):
     body = {"category_id": _category(client), "title": title, "body": "Text", "is_published": True}
     body.update(over)
-    res = client.post("/api/blog/posts", json=body)
+    res = agree(client, "POST", "/api/blog/posts", json=body)
     assert res.status_code == 201, res.text
     return res.json()
 
@@ -65,6 +68,7 @@ def test_long_tag_text_is_accepted(admin_client):
     assert len(tags) > 50
     post = _post(admin_client, "Tagged", tags=tags)
     assert len(post["tags"]) == 6
+    assert post["notify_on_publish"] is False, "It is out now, so nothing is left to announce"
     res = admin_client.patch(f"/api/blog/posts/{post['id']}", json={"tags": tags + ", seniors"})
     assert res.status_code == 200, res.text
     assert "seniors" in res.json()["tags"]
@@ -93,19 +97,33 @@ def test_public_tag_filter_reports_more_pages(admin_client, anon_client):
     assert last["has_more"] is False
 
 
+def test_each_category_counts_and_each_post_shows_its_own(admin_client, anon_client):
+    names = [f"News {uid()}", f"Parks {uid()}"]
+    news, _ = (ok(admin_client.post("/api/blog/categories", json={"name": name}), 201)["id"] for name in names)
+    posts = []
+    for size in (8, 9):
+        post = ok(agree(admin_client, "POST", "/api/blog/posts", json={
+            "category_id": news, "title": f"Post {uid()}", "body": "Text", "is_published": True}), 201)["id"]
+        ok(admin_client.post(f"/api/blog/posts/{post}/image", files={"file": ("p.png", picture(size=(size, size)), "image/png")}))
+        posts.append(post)
+    counted = {c["name"]: c["post_count"] for c in ok(anon_client.get("/api/blog/public"))["categories"]}
+    assert [counted[name] for name in names] == [2, 0]
+    assert len({anon_client.get(f"/api/blog/public/posts/{post}/image").content for post in posts}) == 2
+
+
 @pytest.mark.parametrize("cleared", [None, ""])
 def test_dates_are_cleared_only_when_sent(admin_client, cleared):
     post = _post(admin_client, "Dated", publish_at=_in(days=30), expires_at="2099-01-01")
     kept = admin_client.patch(f"/api/blog/posts/{post['id']}", json={"title": "Dated 2"}).json()
     assert kept["publish_at"] == post["publish_at"]
     assert kept["expires_at"] == "2099-01-01"
-    out = admin_client.patch(f"/api/blog/posts/{post['id']}", json={"publish_at": cleared, "expires_at": cleared}).json()
+    out = agree(admin_client, "PATCH", f"/api/blog/posts/{post['id']}", json={"publish_at": cleared, "expires_at": cleared}).json()
     assert out["expires_at"] is None
     assert out["computed_status"] == "published"
 
 
 def test_scheduled_post_is_announced_once_when_it_goes_live(admin_client):
-    with patch("app.modules.communications.blog.publishing.notify_topic_subscribers") as subs, patch("app.modules.communications.blog.publishing.send_notification_email") as staff:
+    with patch("app.announcements.notify_topic_subscribers") as subs, patch("app.modules.communications.blog.publishing.send_notification_email") as staff:
         post = _post(admin_client, "Later", publish_at=_in(days=1), notify_subscribers=True)
         assert post["notify_on_publish"] is True
         _run_job()
@@ -118,7 +136,7 @@ def test_scheduled_post_is_announced_once_when_it_goes_live(admin_client):
 
 
 def test_unscheduled_post_is_not_announced_by_the_job(admin_client):
-    with patch("app.modules.communications.blog.publishing.notify_topic_subscribers") as subs, patch("app.modules.communications.blog.publishing.send_notification_email"):
+    with patch("app.announcements.notify_topic_subscribers") as subs, patch("app.modules.communications.blog.publishing.send_notification_email"):
         post = _post(admin_client, "Withdrawn", publish_at=_in(days=1), notify_subscribers=True)
         res = admin_client.patch(f"/api/blog/posts/{post['id']}", json={"is_published": False})
         assert res.status_code == 200, res.text
@@ -128,9 +146,9 @@ def test_unscheduled_post_is_not_announced_by_the_job(admin_client):
 
 
 def test_publishing_a_scheduled_post_early_announces_it_once(admin_client):
-    with patch("app.modules.communications.blog.publishing.notify_topic_subscribers") as subs, patch("app.modules.communications.blog.publishing.send_notification_email"):
+    with patch("app.announcements.notify_topic_subscribers") as subs, patch("app.modules.communications.blog.publishing.send_notification_email"):
         post = _post(admin_client, "Early", publish_at=_in(days=1), notify_subscribers=True)
-        out = admin_client.patch(f"/api/blog/posts/{post['id']}", json={"publish_at": _in(minutes=-1)}).json()
+        out = agree(admin_client, "PATCH", f"/api/blog/posts/{post['id']}", json={"publish_at": _in(minutes=-1)}).json()
         assert out["computed_status"] == "published"
         assert subs.call_count == 1
         assert _run_job() == 0
@@ -151,7 +169,7 @@ def test_post_stays_up_through_its_last_day_in_the_city(admin_client, anon_clien
         today = conn.execute("SELECT (now() AT TIME ZONE 'Pacific/Pago_Pago')::date").fetchone()[0]
     try:
         for last_day, status in ((today, 200), (today - dt.timedelta(days=1), 404)):
-            res = admin_client.post("/api/blog/posts", json={
+            res = agree(admin_client, "POST", "/api/blog/posts", json={
                 "category_id": cat["id"], "title": f"Post {uuid.uuid4().hex[:6]}", "body": "Text",
                 "is_published": True, "publish_at": "2020-01-01T00:00:00Z", "expires_at": last_day.isoformat(),
             })

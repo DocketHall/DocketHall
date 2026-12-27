@@ -36,5 +36,6 @@ def save_settings(body: ComplaintSettingsIn) -> dict:
             hearing_request_days=merged["hearing_request_days"],
             hearing_instructions=merged["hearing_instructions"].strip(),
             presets=presets or list(DEFAULT_ORDINANCE_PRESETS),
+            shown=lambda _: load_complaint_settings(conn),
         )
         return load_complaint_settings(conn)

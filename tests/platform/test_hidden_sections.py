@@ -22,6 +22,7 @@ from tests.support.agendas import finalize, make_agenda
 from tests.support.payments import ok, sql, uid
 from tests.support.platform import operations, picture, sign_up
 from tests.support.platform import nothing_leaves_this_computer, outside_calls_blocked  # noqa: F401
+from tests.support.questions import agree
 
 WORD = "Zebrafish"
 
@@ -105,23 +106,23 @@ def test_hiding_every_section_closes_every_public_route(api_app, anon_client):
 
 
 def _page(admin):
-    slug = ok(admin.post("/api/pages", json={"title": WORD, "body": "Text"}), 201)["slug"]
+    slug = ok(agree(admin, "POST", "/api/pages", json={"title": WORD, "body": "Text"}), 201)["slug"]
     return f"/pages/{slug}", []
 
 
 def _notice(admin):
-    number = ok(admin.post("/api/notices", json={"title": WORD, "category": "bid"}), 201)["id"]
+    number = ok(agree(admin, "POST", "/api/notices", json={"title": WORD, "category": "bid"}), 201)["id"]
     return f"/notices/{number}", []
 
 
 def _post(admin):
     category = ok(admin.post("/api/blog/categories", json={"name": f"News {uid()}"}), 201)["id"]
     body = {"category_id": category, "title": WORD, "body": "Text", "is_published": True}
-    return f"/blog/{ok(admin.post('/api/blog/posts', json=body), 201)['slug']}", []
+    return f"/blog/{ok(agree(admin, "POST", '/api/blog/posts', json=body), 201)['slug']}", []
 
 
 def _form(admin):
-    return f"/forms/{ok(admin.post('/api/forms', json={'title': WORD, 'fields': [{'label': 'Note'}]}), 201)['id']}", []
+    return f"/forms/{ok(agree(admin, 'POST', '/api/forms', json={'title': WORD, 'fields': [{'label': 'Note'}]}), 201)['id']}", []
 
 
 def _contact(admin):
@@ -137,14 +138,14 @@ def _agenda(admin):
 
 def _code(admin):
     chapter = ok(admin.post("/api/codification/chapters", json={"code_prefix": uid(), "title": "Animals", "is_published": True}), 201)["id"]
-    section = ok(admin.post("/api/codification/sections", json={
+    section = ok(agree(admin, "POST", "/api/codification/sections", json={
         "chapter_id": chapter, "section_number": "1-1", "title": WORD, "body": "Text", "is_published": True}), 201)["id"]
     image = ok(admin.post(f"/api/codification/sections/{section}/images", files={"file": ("p.png", picture(), "image/png")}))["url"]
     return "", [f"/api/codification/sections/{section}/pdf", image]
 
 
 def _record(admin):
-    ok(admin.post("/api/records", json={"title": WORD, "is_public": True}), 201)
+    ok(agree(admin, "POST", "/api/records", json={"title": WORD, "is_public": True}), 201)
     return "", []
 
 

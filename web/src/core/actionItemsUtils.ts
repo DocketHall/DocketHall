@@ -15,28 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { api, readableDates } from './api.js';
-import { confirmAction } from './ConfirmDialog.jsx';
 import { ACTION_LABELS } from './siteParts.js';
-
-const RESOLVE_BATCH = 100;
-
-/** Ask first: a resolved item cannot be put back on the list. */
-export const confirmResolving = (title: string) => confirmAction({
-  title: 'Resolve this action item?',
-  message: `“${readableDates(title)}” leaves your list and cannot be put back there. The record itself does not change.`,
-  confirmLabel: 'Resolve',
-});
-
-/** Resolve many action items; the API accepts a limited number per request. */
-export async function resolveActionItems(keys: string[]) {
-  for (let i = 0; i < keys.length; i += RESOLVE_BATCH) {
-    await api('/api/notifications/resolve-all', {
-      method: 'POST',
-      body: JSON.stringify({ item_keys: keys.slice(i, i + RESOLVE_BATCH) }),
-    });
-  }
-}
 
 export const CATEGORY_LABELS: Record<string, string> = { accessibility: 'Accessibility', backup: 'Backup', billing: 'Billing', residency: 'Resident Addresses', mail: 'Email', ...ACTION_LABELS };
 
@@ -52,8 +31,4 @@ export function formatRelativeTime(iso: string | null | undefined) {
   if (hrs < 24) return `${hrs}h ago`;
   const days = Math.floor(hrs / 24);
   return `${days}d ago`;
-}
-
-export function notifyActionItemsChanged() {
-  window.dispatchEvent(new CustomEvent('dockethall:action-items-changed'));
 }

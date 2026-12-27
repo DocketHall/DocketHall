@@ -17,18 +17,17 @@
 
 The rules are in ``violation_notices``, ``documents``, ``messages`` and ``casework``.
 """
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
 from ...audit import record_audit
 from ...pdf_accessibility.file_problems import stored_file_problems
 from ...public_limits import enforce_visitor_limit
-from ...storage import StoredFileResponse
+from ...storage import COMPLAINT_FILE, read_upload, StoredFileResponse
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import current_user, require_permission
 from . import casework, documents, messages, violation_notices
 from .models import ComplaintDocumentPatch, ComplaintMessageIn, NoticeOfViolationIn
-from .schema import MAX_COMPLAINT_DOC_BYTES
 
 router = APIRouter()
 
@@ -54,7 +53,7 @@ async def upload_complaint_document(
     file: UploadFile = File(...),
     doc_category: str = Form("evidence", max_length=64),
     title: str = Form("", max_length=240),
-    is_confidential: bool = Form(False),
+    is_confidential: bool | None = Form(None),
     upload_token: str = Form("", max_length=256),
 ):
     require_not_demo_mode("Uploading complaint documents")
@@ -62,11 +61,7 @@ async def upload_complaint_document(
     sender = await run_in_threadpool(documents.check_sender, complaint_id, user, upload_token)
     if not sender.is_staff:
         await run_in_threadpool(enforce_visitor_limit, request, "complaint_files", _MAX_FILES_PER_VISITOR, 86400)
-    raw = await file.read(MAX_COMPLAINT_DOC_BYTES + 1)
-    if len(raw) > MAX_COMPLAINT_DOC_BYTES:
-        raise HTTPException(status_code=413, detail="File exceeds 25 MB limit")
-    if not raw:
-        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+    raw = await read_upload(file, COMPLAINT_FILE)
     return await run_in_threadpool(
         documents.add_document, complaint_id, sender, raw,
         filename=file.filename, category=doc_category, title=title, is_confidential=is_confidential,
@@ -135,5 +130,5 @@ def post_complaint_message(
 def delete_complaint(complaint_id: int, user: dict = Depends(require_permission("complaints.manage"))):
     require_not_demo_mode("Deleting complaints")
     number = casework.delete_case(complaint_id, user)
-    record_audit(user["username"], "complaint.deleted", "complaints", number, f"Deleted complaint {number}")
+    record_audit(user["username"], "complaints.deleted", "complaints", number, f"Deleted complaint {number}")
     return {"deleted": True, "id": complaint_id}

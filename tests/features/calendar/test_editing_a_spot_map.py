@@ -20,6 +20,7 @@ import pytest
 
 from app import stripe_api
 from tests.support.payments import ok, uid
+from tests.support.questions import agree
 
 SPOTS = "/api/calendar/spots"
 
@@ -58,7 +59,7 @@ def test_a_group_can_be_renamed_priced_and_removed(admin_client, harbor):
     changed = ok(admin_client.patch(url, json={"label": "West", "price_cents": 7500}))["groups"][0]
     assert (changed["label"], changed["price_cents"], changed["pos_row"]) == ("West", 7500, group["pos_row"])
     assert ok(admin_client.patch(url, json={"price_cents": None, "label": None}))["groups"][0]["label"] == "West"
-    assert ok(admin_client.delete(url))["groups"] == []
+    assert ok(agree(admin_client, "DELETE", url))["groups"] == []
     assert admin_client.delete(url).status_code == admin_client.patch(url, json={"label": "X"}).status_code == 404
 
 

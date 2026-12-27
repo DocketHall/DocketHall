@@ -26,7 +26,7 @@ from ..auth.config import require_not_demo_mode
 from ..images import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, strip_image_metadata
 from ..db import pool
 from ..storage import (
-    StoredFileResponse, document_bucket, document_storage, open_stored_file, read_upload_limited, remove_storage_objects,
+    CITY_BANNER, CITY_LOGO, StoredFileResponse, document_bucket, document_storage, open_stored_file, read_upload, remove_storage_objects,
     staged_object,
 )
 from ..tenancy import tenant_object_key
@@ -34,7 +34,6 @@ from .queries import load_site_settings
 
 PILImage.MAX_IMAGE_PIXELS = MAX_IMAGE_PIXELS
 
-MAX_LOGO_BYTES = 5 * 1024 * 1024
 _LOGO_MEDIA = {"png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg"}
 
 
@@ -90,7 +89,7 @@ def _logo_file(raw: bytes) -> tuple[bytes, str, str]:
         return _without_metadata(raw, "png"), "png", "image/png"
     if fmt in ("GIF", "WEBP", "BMP", "TIFF"):
         return _as_png(raw), "png", "image/png"
-    raise HTTPException(status_code=400, detail="Unsupported image format; use PNG or JPEG")
+    raise HTTPException(status_code=400, detail=CITY_LOGO.refusal)
 
 
 def _hero_file(raw: bytes) -> tuple[bytes, str, str]:
@@ -102,7 +101,7 @@ def _hero_file(raw: bytes) -> tuple[bytes, str, str]:
         return _without_metadata(raw, ext), ext, content_type
     if fmt in ("GIF", "BMP", "TIFF"):
         return _as_png(raw), "png", "image/png"
-    raise HTTPException(status_code=400, detail="Unsupported image format; use WebP, PNG, or JPEG")
+    raise HTTPException(status_code=400, detail=CITY_BANNER.refusal)
 
 
 def _store_logo(out_bytes: bytes, ext: str, content_type: str, user: dict) -> dict:
@@ -146,9 +145,7 @@ def _store_logo(out_bytes: bytes, ext: str, content_type: str, user: dict) -> di
 
 async def upload_preferences_logo(file: UploadFile, _: dict):
     require_not_demo_mode("Uploading city logo")
-    raw = await read_upload_limited(file, MAX_LOGO_BYTES, "5 MB")
-    if not raw:
-        raise HTTPException(status_code=400, detail="Uploaded logo file is empty")
+    raw = await read_upload(file, CITY_LOGO)
     return await run_in_threadpool(lambda: _store_logo(*_logo_file(raw), _))
 
 
@@ -163,7 +160,8 @@ def get_preferences_logo():
     media_type = _LOGO_MEDIA.get(ext, "image/png")
 
     try:
-        stored = open_stored_file(key, 10 * 1024 * 1024, missing="City logo file not found", too_large="City logo exceeds size limit")
+        # Saved again as a PNG, a logo can be larger than the file that was sent.
+        stored = open_stored_file(key, 2 * CITY_LOGO.max_bytes, missing="City logo file not found", too_large="City logo exceeds size limit")
     except HTTPException:
         raise
     except Exception as exc:
@@ -254,9 +252,7 @@ async def upload_preferences_hero(
     _: dict,
 ):
     require_not_demo_mode("Uploading hero banner")
-    raw = await read_upload_limited(file, 10 * 1024 * 1024, "10 MB")
-    if not raw:
-        raise HTTPException(status_code=400, detail="Uploaded hero image file is empty")
+    raw = await read_upload(file, CITY_BANNER)
     return await run_in_threadpool(lambda: _store_hero(*_hero_file(raw), _))
 
 
@@ -271,7 +267,7 @@ def get_preferences_hero():
     media_type = _HERO_MEDIA.get(ext, "image/webp")
 
     try:
-        stored = open_stored_file(key, 10 * 1024 * 1024, missing="Hero banner file not found", too_large="Hero banner exceeds size limit")
+        stored = open_stored_file(key, CITY_BANNER.max_bytes, missing="Hero banner file not found", too_large="Hero banner exceeds size limit")
     except HTTPException:
         raise
     except Exception as exc:

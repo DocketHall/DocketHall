@@ -37,7 +37,7 @@ City staff can read your message. A message does not send your application back:
 
 ## How to undo it
 
-Nothing to undo. A message cannot be taken back once sent.
+Nothing to undo. A message cannot be taken back once sent. **Renew** asks first, because you cannot withdraw the new application yourself.
 
 ## If something goes wrong
 

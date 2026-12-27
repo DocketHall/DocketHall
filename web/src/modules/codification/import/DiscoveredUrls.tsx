@@ -17,19 +17,23 @@
 
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import type { UrlImport } from './useUrlImport.js';
+import { counted } from '../../../core/words.js';
+import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
 function DiscoveredToolbar({ urls, importBusy }: { urls: UrlImport; importBusy: boolean }) {
   const { discoveredUrls, discoverPageTitle, urlFilter, setUrlFilter, selectedUrls, setSelectedUrls, runBatchedUrlImport } = urls;
   return (
     <div className="between wraps-row">
       <div>
-        <strong>{discoveredUrls.length} PDF Link(s) Discovered</strong>
+        <strong>{counted(discoveredUrls.length, 'PDF Link')} Discovered</strong>
         {discoverPageTitle && <span className="muted small-text gap-left">({discoverPageTitle})</span>}
       </div>
       <div className="actions">
         <input
+          maxLength={SEARCH_LENGTH}
           type="search"
           aria-label="Filter discovered URLs"
           placeholder="Filter PDFs…"
@@ -80,7 +84,7 @@ function DiscoveredTable({ urls }: { urls: UrlImport }) {
                   }}
                 />
               </td>
-              <td><span className="badge active">{it.chapter_prefix}</span></td>
+              <td><Tag tone="ok">{it.chapter_prefix}</Tag></td>
               <td><strong>{it.section_number || '—'}</strong></td>
               <td>{it.title || it.link_text || '—'}</td>
               <td className="muted small-text">{it.filename}</td>

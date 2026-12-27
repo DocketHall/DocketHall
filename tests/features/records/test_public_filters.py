@@ -1,12 +1,13 @@
 """The public list offers every category and year that has a record residents may see, and no others."""
 
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 FILTERS = "/api/records/public/filters"
 
 
 def make(admin, title, **fields):
-    return ok(admin.post("/api/records", json={"title": title, "is_public": True, **fields}), 201)["id"]
+    return ok(agree(admin, "POST", "/api/records", json={"title": title, "is_public": True, **fields}), 201)["id"]
 
 
 def test_the_choices_come_from_every_public_record(admin_client, anon_client):

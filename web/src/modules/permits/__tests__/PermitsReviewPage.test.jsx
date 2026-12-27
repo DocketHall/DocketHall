@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { expectNumbersToMatchRows } from '../../../test/filters.js';
 import { apiCalls, serveApi } from '../../../test/api.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import PermitsReviewPage from '../PermitsReviewPage.jsx';
@@ -12,7 +13,6 @@ vi.mock('../../ai_assistant/AiAssistantBar.jsx', () => ({
 }));
 
 describe('parcel directory', () => {
-  const fail = (status, message) => Object.assign(new Error(message), { status });
   const bodyOf = (call) => JSON.parse(call[1].body);
   const callsTo = (path, method) => apiCalls(mockApi, method, path);
   const serve = (routes) => serveApi(mockApi, routes);
@@ -24,19 +24,15 @@ describe('parcel directory', () => {
     serve({});
   });
 
-  it('asks again before removing a parcel that has surveys', async () => {
+  it('deletes a parcel in one request, whatever hangs on it', async () => {
     serve({
       'GET /api/permits': [],
       'GET /api/permits/parcels?q=': [{ id: 4, parcel_id: 'P-4' }],
-      'DELETE /api/permits/parcels/4': () => { throw fail(409, 'This parcel has 2 survey record(s), which would be deleted with it.'); },
     });
     render(<><ConfirmDialogHost /><PermitsReviewPage onNavigate={vi.fn()} /></>);
     fireEvent.click(screen.getByRole('button', { name: 'Parcel Directory' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Delete parcel P-4' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
-    expect(await screen.findByText(/2 survey record/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Parcel and Surveys' }));
-    await waitFor(() => expect(callsTo('/api/permits/parcels/4?delete_surveys=true', 'DELETE')).toHaveLength(1));
+    await waitFor(() => expect(callsTo('/api/permits/parcels/4', 'DELETE')).toHaveLength(1));
   });
 
   it('does not say a list is empty before it has been read', async () => {
@@ -69,7 +65,7 @@ describe('parcel directory', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Parcel Directory' }));
     fireEvent.change(screen.getByLabelText('Parcel ID (required)'), { target: { value: 'P-9' } });
     fireEvent.change(screen.getByLabelText('Owner Name'), { target: { value: 'New Owner' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save Parcel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add Parcel' }));
     await waitFor(() => expect(callsTo('/api/permits/parcels', 'POST')).toHaveLength(1));
     expect(bodyOf(callsTo('/api/permits/parcels', 'POST')[0])).toEqual({ parcel_id: 'P-9', owner_name: 'New Owner' });
   });
@@ -90,6 +86,7 @@ describe('reviewing a permit', () => {
     parcel_id: 'P-100',
     fee_amount: '$150.00',
     payment_status: 'unpaid',
+    fee_summary: { balance_due_cents: 15000 },
     assigned_to: '',
     review_notes: '',
     created_at: '2026-12-01T10:00:00Z',
@@ -161,11 +158,9 @@ describe('reviewing a permit', () => {
       expect(screen.getByText('742 Evergreen Terrace')).toBeInTheDocument();
     });
 
-    // Update status to issued (triggers readiness check because fee is unpaid)
+    // Update status to issued
     const statusSelect = screen.getByDisplayValue('Submitted');
     fireEvent.change(statusSelect, { target: { value: 'issued' } });
-    expect(screen.getByText(/Issuance Readiness Check/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText(/Override readiness/i));
     fireEvent.click(screen.getByRole('button', { name: /Save Review/i }));
 
     await waitFor(() => {
@@ -198,8 +193,8 @@ describe('reviewing a permit', () => {
       ],
     };
     const staffList = [
-      { id: 10, username: 'jsmith', role: 'non_admin_staff', title: 'City Engineer', email: 'jsmith@city.gov', can_manage_permits: false },
-      { id: 11, username: 'mlee', role: 'admin_staff', title: 'City Planner', email: 'mlee@city.gov', can_manage_permits: true },
+      { id: 10, username: 'jsmith', role: 'non_admin_staff', title: 'City Engineer', email: 'jsmith@city.gov' },
+      { id: 11, username: 'mlee', role: 'admin_staff', title: 'City Planner', email: 'mlee@city.gov' },
     ];
 
     mockApi.mockImplementation(async (path, opts) => {
@@ -264,7 +259,6 @@ describe('reviewing a permit', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Request Review' }));
     fireEvent.click(screen.getByLabelText(/City Engineer \(jsmith\)/));
-    expect(screen.getByText(/Missing Permit Permission:/i)).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('City Planner (mlee)'));
     fireEvent.change(screen.getByLabelText(/Optional Message/i), { target: { value: 'Check setback' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send & Notify (2)' }));
@@ -291,4 +285,21 @@ describe('reviewing a permit', () => {
     fireEvent.click(screen.getByRole('button', { name: /^All Activity/i }));
     expect(screen.getByText(/Initial application/)).toBeInTheDocument();
   });
+});
+
+it('lists as many permits as each choice of the queue says', async () => {
+  const statuses = ['submitted', 'under_review', 'needs_info', 'approved', 'issued', 'denied', 'closed', 'revoked', 'withdrawn', 'expired', 'cancelled'];
+  mockApi.mockReset();
+  serveApi(mockApi, {
+    'GET /api/permits': statuses.map((status, i) => ({
+      id: i + 1, permit_number: `PRM-${i + 1}`, status, permit_kind: i % 2 ? 'annual_license' : 'permit', assigned_to: i < 3 ? 'clerk' : '',
+      applicant_name: i < 6 ? 'Ann' : 'Bo', workflow_steps: [], statutory_clock: { started: i === 1 },
+    })),
+  });
+  render(<PermitsReviewPage me={{ id: 1, username: 'clerk' }} onNavigate={vi.fn()} />);
+  await screen.findByText('PRM-1');
+  const shown = () => screen.queryAllByText(/^PRM-\d+$/).length;
+  await expectNumbersToMatchRows(screen.getByLabelText('Status'), shown);
+  fireEvent.change(screen.getByLabelText('Search Permits'), { target: { value: 'ann' } });
+  await expectNumbersToMatchRows(screen.getByLabelText('Status'), shown);
 });

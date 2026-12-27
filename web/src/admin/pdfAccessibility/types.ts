@@ -305,5 +305,4 @@ export interface PreviewProps extends PreviewState {
   saveCompanionDraft: () => unknown;
   approveCompanion: () => unknown;
   unpublishCompanion: () => unknown;
-  leaveEditor: (next: HtmlPreview | null) => unknown;
 }

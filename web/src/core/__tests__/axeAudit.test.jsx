@@ -214,7 +214,7 @@ describe('axe-core WCAG 2.2 AA automated audit', () => {
 
     const { container } = render(
       <main>
-        <AuthModal open nextUrl="/app" reason="" onClose={() => {}} />
+        <AuthModal nextUrl="/app" reason="" onClose={() => {}} />
       </main>,
     );
 
@@ -382,13 +382,13 @@ describe('axe-core WCAG 2.2 AA automated audit', () => {
     await screen.findByText(/No complaints in the public log/i);
     await expectNoAxeViolations(comp.container, 'ComplaintsPublicTab (empty state)');
 
-    const trackInput = screen.getByLabelText('Track complaint by number');
+    const trackInput = screen.getByLabelText(/^Track complaint by number/);
     fireEvent.change(trackInput, { target: { value: 'COM-9999-0001' } });
     fireEvent.submit(trackInput.closest('form'));
     const errAlert = await screen.findByRole('alert');
     expect(errAlert).toHaveTextContent(/Complaint not found/i);
     expect(trackInput).toHaveAttribute('aria-invalid', 'true');
-    expect(trackInput).toHaveAttribute('aria-describedby', 'pub-track-err');
+    expect(trackInput).toHaveAccessibleDescription(/Complaint not found/);
     await expectNoAxeViolations(comp.container, 'ComplaintsPublicTab (lookup error state)');
     cleanup();
 

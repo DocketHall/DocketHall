@@ -16,11 +16,16 @@
  */
 
 import { averageDays } from '../../../core/averageDays.js';
-import { COMPLAINT_STATUSES } from '../constants.jsx';
 import type { QueueStatsData } from '../types.js';
+import WordOptions from '../../../core/WordOptions.jsx';
+import OpenProblem from '../../../core/OpenProblem.jsx';
+import type { OpenedByAddress } from '../../../core/useDetailFromUrl.js';
+import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
-export function QueueStats({ stats }: { stats: QueueStatsData }) {
+export function QueueStats({ stats, opened }: { stats: QueueStatsData; opened: OpenedByAddress }) {
   return (
+    <>
+    <OpenProblem opened={opened} what="complaint" />
     <div className="cluster">
       <div className="panel box-pad field-sm">
         <div className="muted small-text">Total Complaints</div>
@@ -43,6 +48,7 @@ export function QueueStats({ stats }: { stats: QueueStatsData }) {
         </div>
       </div>
     </div>
+    </>
   );
 }
 
@@ -54,9 +60,9 @@ export function QueueFilters({ q, setQ, statusFilter, setStatusFilter }: {
 }) {
   return (
     <div className="card cluster-tight">
-      <input aria-label="Search #, property, complainant (staff only), ordinance"
+      <input maxLength={SEARCH_LENGTH} aria-label="Search #, property, complainant or their email or phone, ordinance"
         className="input field-lg"
-        placeholder="Search #, property, complainant (staff only), ordinance..."
+        placeholder="Search #, property, complainant, ordinance..."
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
@@ -66,9 +72,7 @@ export function QueueFilters({ q, setQ, statusFilter, setStatusFilter }: {
         onChange={(e) => setStatusFilter(e.target.value)}
       >
         <option value="">All Statuses</option>
-        {COMPLAINT_STATUSES.map((s) => (
-          <option key={s.value} value={s.value}>{s.label}</option>
-        ))}
+        <WordOptions kind="complaint_status" />
       </select>
     </div>
   );

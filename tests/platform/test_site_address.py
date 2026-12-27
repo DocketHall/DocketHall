@@ -38,7 +38,7 @@ def test_every_way_to_queue_mail_links_to_the_configured_address(api_client, mon
     monkeypatch.setattr(mail, "resolve_event_recipients", lambda *_: ["staff@example.com"])
     sql("INSERT INTO public_subscriptions (email, topic, token, is_active) VALUES ('pat@example.com', 'agendas', 'tok-1', TRUE)")
     mail.send_direct_email(["pat@example.com"], "A", "Hello", link_path="/x")
-    mail.send_notification_email("permit_submitted", "B", "Hello", link_path="/x")
+    mail.send_notification_email("permit_submitted", "B", "Hello", link_path="/x", actor="")
     subscriptions.notify_topic_subscribers("agendas", "C", "Hello", link_path="/x")
     bodies = [body for _, _, body in waiting()]
     assert len(bodies) == 3 and all("https://city.example/x" in body for body in bodies)

@@ -2,7 +2,8 @@
 
 import pytest
 
-from tests.support.payments import make_account, ok, sql, upload
+from tests.support.payments import make_account, ok, sql, upload_confirmed
+from tests.support.questions import agree
 
 HEADER = "account_number,customer_name,prev_read,cur_read,total_consumption\n"
 
@@ -18,7 +19,7 @@ def _billed():
 
 def test_an_imported_reading_lower_than_the_last_is_not_billed(admin_client):
     rows = "BACK-1,Pat Payer,5000,4000,\nSAME-1,Sam Payer,5000,5000,\nNEW-1,Lee Payer,9000,100,300\n"
-    done = ok(upload(admin_client, "/api/utilities/import-csv", HEADER + rows), 201)
+    done = ok(upload_confirmed(admin_client, "/api/utilities/import-csv", HEADER + rows), 201)
     assert [b["account_number"] for b in done["bills"]] == ["SAME-1", "NEW-1"]
     [refused] = done["errors"]
     assert refused["account_number"] == "BACK-1" and "lower than the previous reading" in refused["error"]
@@ -33,6 +34,6 @@ def test_an_imported_reading_lower_than_the_last_is_not_billed(admin_client):
 def test_a_typed_backwards_reading_needs_the_usage(admin_client, reading, over, status):
     made = make_account(admin_client)
     before = _billed()
-    res = admin_client.post("/api/utilities/generate-bill", json={"account_id": made["id"], "meter_readings": [reading], **over})
+    res = agree(admin_client, "POST", "/api/utilities/generate-bill", json={"account_id": made["id"], "meter_readings": [reading], **over})
     assert res.status_code == status, res.text
     assert _billed() == before + (status == 201)

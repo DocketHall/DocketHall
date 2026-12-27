@@ -1,5 +1,5 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { serveApi } from '../../../test/api.js';
 import ContractorProfileCard from '../ContractorProfileCard.jsx';
@@ -102,8 +102,24 @@ it('offers the address of the account in place of another one', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Save Registration Updates' }));
   await waitFor(() => expect(mockApi).toHaveBeenCalledWith(
     '/api/permits/contractors/mine',
-    { method: 'PATCH', body: JSON.stringify({ email: 'sam@oakridge.example' }) },
+    { method: 'PATCH', body: JSON.stringify({ email: 'sam@oakridge.example' }), opened: expect.objectContaining({ email: 'office@oakridge.example' }) },
   ));
+});
+
+it('says what a box held when the person began, and that a box with an offered value was empty', async () => {
+  const saved = { id: 7, business_name: 'Oakridge Builders', license_number: 'GC-900', address: '1 Elm St', email: '', license_type: '' };
+  mockApi.mockReset();
+  mockApi.mockResolvedValue({ contractor: saved });
+  render(<ContractorProfileCard userEmail="sam@oakridge.example" />);
+  fireEvent.change(await screen.findByDisplayValue('1 Elm St'), { target: { value: '2 Oak St' } });
+  // The answer to an upload has what the city changed in the meantime.
+  mockApi.mockResolvedValue({ contractor: { ...saved, address: '3 Ash St' } });
+  fireEvent.change(document.querySelector('input[type=file]'), { target: { files: [new File(['%PDF'], 'coi.pdf', { type: 'application/pdf' })] } });
+  await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/api/permits/contractors/mine/coi', expect.anything()));
+  await act(async () => {});
+  fireEvent.click(screen.getByRole('button', { name: 'Save Registration Updates' }));
+  await waitFor(() => expect(mockApi.mock.calls.filter(([, o]) => o?.method === 'PATCH')).toHaveLength(1));
+  expect(mockApi.mock.calls.find(([, o]) => o?.method === 'PATCH')[1].opened).toMatchObject({ address: '1 Elm St', email: '', license_type: '' });
 });
 
 it.each(['suspended', 'revoked'])('offers no save or upload for a %s registration, and says why', async (status) => {

@@ -25,6 +25,9 @@ from datetime import date, timedelta
 
 import pytest
 from tests.support.pdf_files import small_pdf
+from tests.support.payments import sql
+from tests.support.platform import stored
+from tests.support.questions import agree
 
 from app.dates import in_words
 
@@ -85,8 +88,9 @@ def sent(monkeypatch):
 
     def capture(to_emails, subject, body, **kwargs):
         mails.append({"to": to_emails, "subject": subject, "body": body, **kwargs})
+        return len(to_emails)
 
-    for mod in ("routes", "notices", "status_changes", "workflow_routes", "inspections", "messages", "renewals"):
+    for mod in ("routes", "notices", "status_changes", "inspections", "messages", "renewals"):
         monkeypatch.setattr(f"app.modules.permits.{mod}.send_direct_email", capture)
     return mails
 
@@ -94,7 +98,7 @@ def sent(monkeypatch):
 def _inspect(admin, permit_id, **patch):
     out = _ok(admin.post(f"/api/permits/{permit_id}/inspections", json={"inspection_type": "Final Inspection"}), 201)
     insp = out["inspections"][-1]
-    return insp, admin.patch(f"/api/permits/{permit_id}/inspections/{insp['id']}", json=patch) if patch else None
+    return insp, agree(admin, "PATCH", f"/api/permits/{permit_id}/inspections/{insp['id']}", json=patch) if patch else None
 
 # ------------------------------------------------------------------ parcels
 def _parcel(admin, **fields):
@@ -105,14 +109,14 @@ def _parcel(admin, **fields):
 def _export(admin, status):
     res = admin.get(f"/api/permits/export.csv?status={status}")
     assert res.status_code == 200, res.text
-    return {row["Permit Number"] for row in csv.DictReader(io.StringIO(res.text))}
+    return {row["Permit Number"] for row in csv.DictReader(io.StringIO(res.content.decode("utf-8-sig")))}
 
 
 # ------------------------------------------------------------------ fees
 @pytest.mark.parametrize("entry_type", ["payment", "waiver", "escrow_deposit"])
 def test_first_ledger_entry_keeps_the_quoted_fee(admin_client, entry_type):
     p = _permit(admin_client, fee="$50.00")
-    out = _ok(admin_client.post(f"/api/permits/{p['id']}/fees", json={"entry_type": entry_type, "description": "Entry", "amount_dollars": 20}), 201)
+    out = _ok(agree(admin_client, "POST", f"/api/permits/{p['id']}/fees", json={"entry_type": entry_type, "description": "Entry", "amount_dollars": 20}), 201)
     assert out["fee_amount"] == "$50.00"
     assert out["fee_summary"]["balance_due_cents"] == (5000 if entry_type == "escrow_deposit" else 3000)
     assert out["payment_status"] == "unpaid"
@@ -135,17 +139,17 @@ def test_permit_with_unpaid_quoted_fee_cannot_be_closed_without_override(admin_c
     p = _permit(admin_client, fee="$50.00")
     assert p["fee_summary"]["balance_due_cents"] == 5000
     res = admin_client.patch(f"/api/permits/{p['id']}", json={"status": "closed"})
-    assert res.status_code == 400 and "$50.00" in res.json()["detail"]
-    _ok(admin_client.patch(f"/api/permits/{p['id']}", json={"status": "closed", "override_unpaid_balance": True}))
+    assert res.status_code == 409 and "$50.00" in res.json()["detail"]
+    _ok(agree(admin_client, "PATCH", f"/api/permits/{p['id']}", json={"status": "closed"}, reason="Written off"))
 
 
 def test_counter_payment_is_stored_as_paid_and_cannot_be_deleted(admin_client):
     p = _permit(admin_client, fee="$50.00")
     for status in ({}, {"status": "unpaid"}):
-        out = _ok(admin_client.post(f"/api/permits/{p['id']}/fees", json={"entry_type": "payment", "description": "Cash", "amount_dollars": 10, **status}), 201)
+        out = _ok(agree(admin_client, "POST", f"/api/permits/{p['id']}/fees", json={"entry_type": "payment", "description": "Cash", "amount_dollars": 10, **status}), 201)
         entry = out["fee_entries"][-1]
         assert entry["status"] == "paid" and entry["paid_at"]
-        assert admin_client.delete(f"/api/permits/{p['id']}/fees/{entry['id']}").status_code == 409
+        assert agree(admin_client, "DELETE", f"/api/permits/{p['id']}/fees/{entry['id']}").status_code == 409
 
 
 def test_a_recorded_payment_cannot_be_changed(admin_client):
@@ -160,18 +164,9 @@ def test_refund_corrects_a_payment_and_cannot_exceed_it(admin_client):
     p = _permit(admin_client, fee="$50.00")
     url = f"/api/permits/{p['id']}/fees"
     _ok(admin_client.post(url, json={"entry_type": "payment", "description": "Typo", "amount_dollars": 50}), 201)
-    assert admin_client.post(url, json={"entry_type": "refund", "description": "Too much", "amount_dollars": 51}).status_code == 400
-    out = _ok(admin_client.post(url, json={"entry_type": "refund", "description": "Correction", "amount_dollars": 45}), 201)
+    assert agree(admin_client, "POST", url, json={"entry_type": "refund", "description": "Too much", "amount_dollars": 51}).status_code == 400
+    out = _ok(agree(admin_client, "POST", url, json={"entry_type": "refund", "description": "Correction", "amount_dollars": 45}), 201)
     assert (out["fee_summary"]["balance_due_cents"], out["payment_status"]) == (4500, "unpaid")
-
-
-def test_external_payment_link_asks_for_the_remaining_balance():
-    from app.modules.permits.notices import build_external_payment_url
-
-    base = "https://secure.cpteller.com/terminal/portal/?op=X"
-    summary = {"fees_assessed_cents": 12000, "balance_due_cents": 2050}
-    assert "Amount=20.50" in build_external_payment_url(base, {"fee_amount": "$120.00", "fee_summary": summary})
-    assert "Amount=120.00" in build_external_payment_url(base, {"fee_amount": "$120.00"})
 
 
 # ------------------------------------------------------------------ status rules
@@ -184,9 +179,9 @@ def test_issued_permit_can_be_edited_after_the_contractor_lapses(admin_client):
     assert out["project_description"] == "Updated"
     _ok(admin_client.patch(f"/api/permits/{p['id']}", json={"status": "issued", "review_notes": "same status"}))
 
-    # Issuing is still blocked.
+    # Issuing still asks first.
     p2 = _permit(admin_client, contractor_id=ctr["id"])
-    assert admin_client.patch(f"/api/permits/{p2['id']}", json={"status": "issued"}).status_code == 400
+    assert admin_client.patch(f"/api/permits/{p2['id']}", json={"status": "issued"}).status_code == 409
     assert admin_client.get(f"/api/permits/{p2['id']}").json()["status"] == "submitted"
 
 
@@ -201,11 +196,12 @@ def test_shared_status_change_applies_gates_dates_and_log(admin_client, db):
     p = _permit(admin_client, catalog=cat, prerequisite_permit_id=prereq["id"])
     with pool.connection() as conn, pytest.raises(HTTPException) as exc, conn.transaction():
         apply_permit_status_change(conn, p["id"], "issued", user)
-    assert exc.value.status_code == 400 and prereq["permit_number"] in exc.value.detail
+    assert exc.value.status_code == 409 and prereq["permit_number"] in exc.value.detail
 
+    sql("UPDATE permits SET status = 'approved' WHERE id = %s", prereq["id"])
     with pool.connection() as conn, conn.transaction():
-        change = apply_permit_status_change(conn, p["id"], "issued", user, override_gates=True, override_reason="Agreed by phone", review_notes="Approved by phone")
-    assert change["changed"] and change["previous_status"] == "submitted"
+        change = apply_permit_status_change(conn, p["id"], "issued", user, review_notes="Approved by phone")
+    assert change["previous_status"] == "submitted"
     out = admin_client.get(f"/api/permits/{p['id']}").json()
     assert out["status"] == "issued" and out["issued_at"] and out["expires_at"] and out["review_notes"] == "Approved by phone"
     assert any(e["action"] == "Status -> issued" for e in out["activity_log"])
@@ -218,7 +214,7 @@ def test_status_change_emails_the_applicant_once(admin_client, sent):
     p = _permit(admin_client)
     sent.clear()
     _ok(admin_client.patch(f"/api/permits/{p['id']}", json={"status": "under_review"}))
-    assert [m["subject"] for m in sent if f"Permit {p['permit_number']}: " in m["subject"]] == [f"[DocketHall] Permit {p['permit_number']}: Under Review"]
+    assert [m["subject"] for m in sent if f"Permit {p['permit_number']}: " in m["subject"]] == [f"Permit {p['permit_number']}: Under Review"]
 
 
 @pytest.mark.parametrize("blocker", ["contractor", "prerequisite", None])
@@ -285,7 +281,7 @@ def test_applicant_is_emailed_about_results_not_checklist_ticks(admin_client, se
     _ok(admin_client.patch(url, json={"notes": "Looks good", "result": "scheduled"}))
     assert not [m for m in sent if m["to"] == ["alex@example.com"]]
     _ok(admin_client.patch(url, json={"scheduled_date": NEXT_YEAR}))
-    _ok(admin_client.patch(url, json={"scheduled_date": "", "result": "passed"}))
+    _ok(agree(admin_client, "PATCH", url, json={"scheduled_date": "", "result": "passed"}))
     mails = [m for m in sent if m["to"] == ["alex@example.com"]]
     assert len(mails) == 2 and in_words(NEXT_YEAR) in mails[0]["body"] and "passed" in mails[1]["body"]
 
@@ -312,16 +308,18 @@ def test_certificate_of_occupancy_needs_a_passed_inspection(admin_client, applic
     assert applicant_client.get(url).status_code == 200
 
 
-def test_saving_an_existing_parcel_changes_only_the_sent_fields(admin_client):
-    pid, _ = _parcel(admin_client, address="1 Elm St", owner_name="Old", zoning_district="R-1", notes="Keep", latitude=45.0, longitude=-93.0)
+def test_changing_a_parcel_changes_only_the_sent_fields(admin_client):
+    pid, saved = _parcel(admin_client, address="1 Elm St", owner_name="Old", zoning_district="R-1", notes="Keep", latitude=45.0, longitude=-93.0)
     profile = admin_client.get(f"/api/permits/parcels/profile?parcel_id={pid}").json()["parcel"]
     assert (profile["zoning_district"], profile["latitude"], profile["longitude"]) == ("R-1", 45.0, -93.0)
 
-    out = _ok(admin_client.post("/api/permits/parcels", json={"parcel_id": pid, "owner_name": "New"}), 201)
+    url = f"/api/permits/parcels/{saved['id']}"
+    out = _ok(admin_client.patch(url, json={"owner_name": " New "}))
     assert (out["owner_name"], out["zoning_district"], out["address"], out["notes"], out["latitude"]) == ("New", "R-1", "1 Elm St", "Keep", 45.0)
-    out = _ok(admin_client.post("/api/permits/parcels", json={"parcel_id": pid, "notes": ""}), 201)
+    out = _ok(admin_client.patch(url, json={"notes": ""}))
     assert (out["notes"], out["owner_name"]) == ("", "New")
-    assert _ok(admin_client.post("/api/permits/parcels", json={"parcel_id": pid}), 201)["owner_name"] == "New"
+    assert admin_client.patch(url, json={}).status_code == 400
+    assert admin_client.patch("/api/permits/parcels/999999", json={"notes": "x"}).status_code == 404
 
 
 def test_property_profile_excludes_similar_addresses(admin_client):
@@ -335,7 +333,7 @@ def test_property_profile_excludes_similar_addresses(admin_client):
     assert admin_client.get("/api/permits/parcels/profile", params={"address": "5 (rear) Main+St."}).status_code == 200
 
 
-def test_parcel_with_surveys_needs_an_explicit_choice(admin_client, db, monkeypatch):
+def test_deleting_a_parcel_says_how_many_surveys_go_with_it(admin_client, db):
     _, parcel = _parcel(admin_client, address="9 Survey Rd")
     up = admin_client.post(
         f"/api/permits/parcels/{parcel['id']}/surveys",
@@ -343,15 +341,15 @@ def test_parcel_with_surveys_needs_an_explicit_choice(admin_client, db, monkeypa
         files={"file": ("survey.pdf", small_pdf(), "application/pdf")},
     )
     assert up.status_code == 201, up.text
+    db("INSERT INTO property_surveys (property_id) VALUES (%s)", (_parcel(admin_client, address="11 Survey Rd")[1]["id"],))
     key = db("SELECT object_key FROM property_surveys WHERE property_id = %s", (parcel["id"],))[0][0]
     res = admin_client.delete(f"/api/permits/parcels/{parcel['id']}")
-    assert res.status_code == 409 and "1 survey" in res.json()["detail"]
+    assert res.status_code == 409 and "Deleted with it: 1 survey." in res.json()["question"]["because"]
     assert db("SELECT COUNT(*) FROM property_surveys WHERE property_id = %s", (parcel["id"],)) == [(1,)]
 
-    removed = []
-    monkeypatch.setattr("app.modules.permits.parcels.remove_storage_objects", removed.extend)
-    _ok(admin_client.delete(f"/api/permits/parcels/{parcel['id']}?delete_surveys=true"))
-    assert removed == [key]
+    assert key in stored()
+    _ok(agree(admin_client, "DELETE", f"/api/permits/parcels/{parcel['id']}"))
+    assert key not in stored()
 
 
 # ------------------------------------------------------------------ renewals and sample data
@@ -370,7 +368,7 @@ def test_renewals_bill_only_recent_annual_licenses(admin_client, db, sent):
     assert not ids & {construction["id"], stale["id"], renewed["id"]}
 
     sent.clear()
-    _ok(admin_client.post("/api/permits/renewals/generate", json={"days_ahead": 30}))
+    _ok(agree(admin_client, "POST", "/api/permits/renewals/generate", json={"days_ahead": 30}))
     mail = next(m for m in sent if due["permit_number"] in m["subject"])
     assert "sign in to My Account" in mail["body"] and mail["link_path"] == "/app/my-account"
 
@@ -400,7 +398,7 @@ def test_waived_fee_is_not_outstanding_in_the_summary(admin_client):
     before = admin_client.get("/api/permits/reports/summary").json()["revenue"]
     p = _permit(admin_client)
     out = _ok(admin_client.post(f"/api/permits/{p['id']}/fees", json={"entry_type": "fee", "description": "Review", "amount_dollars": 40}), 201)
-    _ok(admin_client.patch(f"/api/permits/{p['id']}/fees/{out['fee_entries'][0]['id']}", json={"status": "waived"}))
+    _ok(agree(admin_client, "PATCH", f"/api/permits/{p['id']}/fees/{out['fee_entries'][0]['id']}", json={"status": "waived"}))
     after = admin_client.get("/api/permits/reports/summary").json()["revenue"]
     assert after["balance_due_cents"] == before["balance_due_cents"]
     assert after["waivers_cents"] == before["waivers_cents"] + 4000

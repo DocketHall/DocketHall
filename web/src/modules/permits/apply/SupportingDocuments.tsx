@@ -16,12 +16,15 @@
  */
 
 import React, { useRef, useState } from 'react';
+import Tag from '../../../core/Tag.jsx';
 import Field from '../../../core/Field.jsx';
 import { formatSize } from '../../../core/api.js';
 import DocumentChecklist from '../DocumentChecklist.jsx';
 import { documentChecklist } from './missingDocuments.js';
 import type { ChecklistItem, PermitUse } from '../detailTypes.js';
 import type { ApplicationForm } from './useApplicationFields.js';
+import FileInput from '../../../core/FileInput.jsx';
+import { useFileCheck } from '../../../core/uploadKinds.js';
 
 export default function SupportingDocuments({ form, selectedUse }: { form: ApplicationForm; selectedUse?: PermitUse | null }) {
   const { queuedDocs, setQueuedDocs, draftDocs, performedBy, contractorCheck } = form;
@@ -29,8 +32,9 @@ export default function SupportingDocuments({ form, selectedUse }: { form: Appli
   const [docCategory, setDocCategory] = useState('Certificate of Insurance');
   const [dropActive, setDropActive] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const fitFiles = useFileCheck('permit_document');
 
-  const addFiles = (files: FileList | null | undefined) => {
+  const addFiles = (files: FileList | File[] | null) => {
     const list = Array.from(files || []);
     if (!list.length) return;
     setQueuedDocs(prev => [...prev, ...list.map(file => ({ file, category: docCategory }))]);
@@ -56,9 +60,9 @@ export default function SupportingDocuments({ form, selectedUse }: { form: Appli
       </Field>
       <div>
         <button type="button" className="btn sm" onClick={() => fileRef.current?.click()}>Select Files</button>
-        <input
+        <FileInput
           ref={fileRef}
-          type="file"
+          kind="permit_document"
           multiple
           hidden
           onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }}
@@ -68,14 +72,14 @@ export default function SupportingDocuments({ form, selectedUse }: { form: Appli
         className={`drop-zone${dropActive ? ' file-drag-over' : ''}`}
         onDragOver={(e) => { e.preventDefault(); setDropActive(true); }}
         onDragLeave={() => setDropActive(false)}
-        onDrop={(e) => { e.preventDefault(); setDropActive(false); addFiles(e.dataTransfer?.files); }}
+        onDrop={(e) => { e.preventDefault(); setDropActive(false); addFiles(fitFiles(e.dataTransfer?.files)); }}
       >
         Drag &amp; drop supporting documents here (tagged as &ldquo;{docCategory}&rdquo;)
       </div>
       {queuedDocs.length > 0 && (
         <div className="cluster">
           {queuedDocs.map((q, idx) => (
-            <span key={`${q.file.name}-${idx}`} className="badge neutral icon-label">
+            <Tag key={`${q.file.name}-${idx}`} className="icon-label">
               <span>[{q.item || q.category}] {q.file.name} ({formatSize(q.file.size)})</span>
               <button
                 type="button"
@@ -85,7 +89,7 @@ export default function SupportingDocuments({ form, selectedUse }: { form: Appli
               >
                 &times;
               </button>
-            </span>
+            </Tag>
           ))}
         </div>
       )}

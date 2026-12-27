@@ -15,8 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction } from '../../../../core/ConfirmDialog.jsx';
 import DataTable from '../../../../core/DataTable.jsx';
+import Field from '../../../../core/Field.jsx';
+import Tag from '../../../../core/Tag.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
 import { api } from '../../../../core/api.js';
 import CreatePanel from '../../../../core/CreatePanel.jsx';
@@ -26,6 +27,7 @@ import FormError from '../../../../core/FormError.jsx';
 import RowActions from '../../../../core/RowActions.jsx';
 import { EMPTY_LOCATION, LOCATION_CATEGORIES, withCurrent, locationPayload } from './constants.js';
 import type { DirectoryVm } from './useDirectoryEditors.js';
+import { EMAIL_LENGTH } from '../../../../core/contactLimits.js';
 
 export default function LocationsTab({ vm }: { vm: DirectoryVm }) {
   const { editLocId, locations, locHeadingRef, setLocationError, locForm, setBusy, openedRef, showToast, setLocForm, setEditLocId, loadAll, locationError, busy, loadError, openLocation } = vm;
@@ -38,12 +40,12 @@ export default function LocationsTab({ vm }: { vm: DirectoryVm }) {
             onSubmit={async (e) => {
               e.preventDefault();
               setLocationError(null);
-              if (!locForm.name.trim()) return;
               setBusy(true);
               try {
                 const payload = locationPayload(locForm);
                 if (editLocId) {
-                  await api(`/api/directory/locations/${editLocId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, locationPayload(openedRef.current.location! /* kept when it was opened */))) });
+                  const opened = openedRef.current.location!; // kept when it was opened
+                  await api(`/api/directory/locations/${editLocId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, locationPayload(opened))), opened });
                   showToast('Location updated', 'ok');
                 } else {
                   await api('/api/directory/locations', { method: 'POST', body: JSON.stringify(payload) });
@@ -61,10 +63,9 @@ export default function LocationsTab({ vm }: { vm: DirectoryVm }) {
           >
             <FormError error={locationError} fields={{ name: 'loc-name', category: 'loc-cat', sort_order: 'loc-sort', address: 'loc-addr', hours: 'loc-hours', phone: 'loc-phone', email: 'loc-email', website_url: 'loc-url', latitude: 'loc-lat', longitude: 'loc-lng', amenities: 'loc-amenities', description: 'loc-desc' }} />
             <div className="row gap-below">
-              <div className="field field-main">
-                <label htmlFor="loc-name">Location Name (required)</label>
-                <input id="loc-name" required placeholder="e.g. Lakeside Park & Trailhead" value={locForm.name} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, name: value })); }} />
-              </div>
+              <Field label="Location Name" className="field-main" required>
+                <input id="loc-name" placeholder="e.g. Lakeside Park & Trailhead" value={locForm.name} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, name: value })); }} />
+              </Field>
               <div className="field field-sm">
                 <label htmlFor="loc-cat">Category</label>
                 <select id="loc-cat" value={locForm.category} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, category: value })); }}>
@@ -93,7 +94,7 @@ export default function LocationsTab({ vm }: { vm: DirectoryVm }) {
             <div className="row gap-below">
               <div className="field field-md">
                 <label htmlFor="loc-email">Email</label>
-                <input id="loc-email" type="email" autoComplete="email" value={locForm.email} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, email: value })); }} />
+                <input id="loc-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={locForm.email} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, email: value })); }} />
               </div>
               <div className="field field-md">
                 <label htmlFor="loc-url">Website URL (https://...)</label>
@@ -155,15 +156,15 @@ export default function LocationsTab({ vm }: { vm: DirectoryVm }) {
                 <tr key={loc.id}>
                   <td>
                     <strong>{loc.name}</strong>
-                    {loc.ada_accessible && <> <span className="badge active">ADA</span></>}
+                    {loc.ada_accessible && <> <Tag tone="ok">ADA</Tag></>}
                     {loc.amenities && <div className="muted small-text">{loc.amenities}</div>}
                   </td>
-                  <td><span className="badge neutral">{loc.category}</span></td>
+                  <td><Tag>{loc.category}</Tag></td>
                   <td>
                     <div>{loc.address || '—'}</div>
                     {loc.hours && <div className="muted small-text">{loc.hours}</div>}
                   </td>
-                  <td><span className={`badge ${loc.is_public ? 'active' : 'disabled'}`}>{loc.is_public ? 'Public' : 'Hidden'}</span></td>
+                  <td><Tag tone={loc.is_public ? 'ok' : 'danger'}>{loc.is_public ? 'Public' : 'Hidden'}</Tag></td>
                   <td>
                     <RowActions label={`More actions for location ${loc.name}`}>
                       <button type="button" className="btn sm" aria-label={`Edit location ${loc.name}`} onClick={() => openLocation(loc)}>Edit</button>
@@ -172,7 +173,6 @@ export default function LocationsTab({ vm }: { vm: DirectoryVm }) {
                         className="btn sm danger"
                         aria-label={`Delete location ${loc.name}`}
                         onClick={async () => {
-                          if (!(await confirmAction(`Delete location "${loc.name}"?`))) return;
                           await api(`/api/directory/locations/${loc.id}`, { method: 'DELETE' });
                           await loadAll();
                         }}

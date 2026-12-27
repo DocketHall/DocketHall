@@ -27,12 +27,13 @@ type RowProps = ComponentProps<typeof MySubmissionRow>;
 interface OwnProps extends Pick<RowProps, 'uploadSubmissionFiles' | 'showToast' | 'removeFile' | 'onEdit' | 'onDelete'> {
   submissions: Submission[];
   loaded: boolean;
-  loadErr: string;
+  loadError: string;
+  busy: boolean;
   onRetry: () => void;
 }
 
 export default function MySubmissions({
-  submissions, loaded, loadErr, onRetry, uploadSubmissionFiles, showToast, removeFile, onEdit, onDelete,
+  submissions, loaded, loadError, busy, onRetry, uploadSubmissionFiles, showToast, removeFile, onEdit, onDelete,
 }: OwnProps) {
   const [dragRowId, setDragRowId] = useState<number | null>(null);
   return (
@@ -45,7 +46,7 @@ export default function MySubmissions({
         </thead>
         <tbody>
           {!loaded ? (
-            <tr><td colSpan={4} className="muted">{loadErr ? <LoadError message={loadErr} onRetry={onRetry} /> : <span role="status">Loading…</span>}</td></tr>
+            <tr><td colSpan={4} className="muted">{loadError ? <LoadError message={loadError} busy={busy} onRetry={onRetry} /> : <span role="status">Loading…</span>}</td></tr>
           ) : !submissions.length ? (
             <tr><td colSpan={4} className="muted">No submissions yet.</td></tr>
           ) : submissions.map(s => (

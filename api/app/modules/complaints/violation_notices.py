@@ -21,33 +21,34 @@ from datetime import date, datetime, timedelta
 
 from fastapi import HTTPException
 
-from ...dates import date_and_time, in_words, long_date
+from ...dates import in_words, long_date, parse_date
+from ...told import who_is_told
+from ...ask_first import ask_first
 from ...audit import record_audit
-from ...auth.roles import has_permission
 from ...civic_time import city_now, city_timezone, city_today
 from ...db import pool
-from ...field_errors import field_error
+from ...field_errors import REQUIRED, field_error
 from ...mail import send_notification_email
 from ...pdf.letterhead import letterhead_html
 from ...pdf.lists import typed_html
 from ...pdf.ua import esc, kv_table_html, render_pdf_ua
 from ...pdf_accessibility.status import other_format_html
-from ...rows import Conn, Row, require_row
+from ...rows import Conn, Row
+from ...writes import NOW
 from . import queries
+from .case_status import reopening_note, reopens, status_changes
 from .case_view import load_staff_case, serialize_public
-from .casework import reopening_changes, reopening_note, tell_of_status
+from .casework import COMPLAINANT, tell_of_status
 from .city_code import linked_section
 from .models import NoticeOfViolationIn
 from .schema import load_complaint_settings
+from .links import staff_complaint_link
 
 VIOLATION_TIME_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2})?")
 
 
 def _read_dates(deadline: str, happened: str) -> tuple[date, datetime]:
-    try:
-        due = date.fromisoformat(deadline)
-    except ValueError:
-        raise HTTPException(status_code=400, detail="Deadline must be YYYY-MM-DD") from None
+    due = parse_date(deadline, "Deadline must be YYYY-MM-DD")
     if not VIOLATION_TIME_RE.fullmatch(happened):
         raise HTTPException(status_code=400, detail="Enter the date of the violation, and the time if it is known")
     try:
@@ -99,17 +100,33 @@ def _check_case(row: Row) -> None:
         )
 
 
+def _ask(conn: Conn, prev: Row, row: Row) -> None:
+    """Ask before a formal notice starts the deadlines of the law."""
+    replaced = (
+        f"It replaces the notice issued on {in_words(prev['nov_issued_at'].astimezone(city_timezone(conn)).date())}."
+        if prev["nov_issued_at"] else "A notice cannot be withdrawn here. You can only issue a corrected one."
+    )
+    ask_first(
+        "notice", f"Issue a Notice of Violation for complaint {row['complaint_number']}?", button="Issue Notice", danger=True,
+        because=[
+            f"The deadline to comply is {in_words(row['nov_compliance_deadline'])}. The city must deliver the notice itself.",
+            who_is_told(conn, [row["complainant_email"]], "that a notice was issued", who=COMPLAINANT)
+            if row["complainant_email"] else "",
+            replaced,
+        ],
+    )
+
+
 def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict) -> dict:
-    official = body.issuing_official.strip()
-    action = body.required_action.strip()
+    official = body.issuing_official
+    action = body.required_action
     deadline = body.compliance_deadline.strip()
-    if not official or not action or not deadline:
-        raise HTTPException(status_code=400, detail="Issuing official, required action, and deadline are required")
-    observed = body.observed_violation.strip()
-    if not observed:
-        raise field_error("Describe the violation the city observed", "observed_violation")
+    if not deadline:
+        raise field_error(REQUIRED, "compliance_deadline")
+    observed = body.observed_violation
     happened = body.violation_datetime.strip()
     due, happened_at = _read_dates(deadline, happened)
+    deadline = due.isoformat()
 
     with pool.connection() as conn:
         _check_dates(conn, due, happened_at)
@@ -119,14 +136,20 @@ def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict) -> di
             prev = queries.lock_before_change(conn, complaint_id)
             if not prev:
                 raise HTTPException(status_code=404, detail="Complaint not found")
-            row = require_row(queries.record_notice(
-                conn, complaint_id, official=official, happened=happened, observed=observed, action=action,
-                deadline=deadline, hearing_days=hearing_days,
-            ))
+            row = queries.update_case(conn, complaint_id, {
+                **status_changes(prev, "notice_of_violation"),
+                "enforcement_stage": "formal_nov",  # A new notice starts the enforcement again, however far it was.
+                "nov_issued_at": NOW,
+                "nov_issuing_official": official,
+                "nov_violation_datetime": happened,
+                "nov_observed_violation": observed,
+                "nov_required_action": action,
+                "nov_compliance_deadline": deadline,
+                "nov_hearing_days": hearing_days,
+            })
             _check_case(row)  # refusing here undoes the notice just recorded
-            reopened = reopening_changes(prev, row["status"])
-            if reopened:
-                row = queries.update_case(conn, complaint_id, reopened)
+            _ask(conn, prev, row)
+            if reopens(prev, row["status"]):
                 queries.add_activity(conn, complaint_id, "updated", user["username"], reopening_note(prev))
             queries.add_activity(
                 conn, complaint_id, "notice_of_violation", user["username"],
@@ -134,36 +157,27 @@ def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict) -> di
             )
             record_audit(
                 user["username"],
-                "complaint.nov_issued",
+                "complaints.nov_issued",
                 "complaints",
                 str(complaint_id),
                 f"Issued Notice of Violation by {official} (deadline {deadline})",
                 conn=conn,
             )
-            case = load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
+            case = load_staff_case(conn, complaint_id, user, row=row)
             send_notification_email(
                 "complaints_escalated",
-                f"[DocketHall] Notice of Violation Issued: {case['complaint_number']}",
+                f"Notice of Violation Issued: {case['complaint_number']}",
                 f"A Notice of Violation was issued for complaint {case['complaint_number']} by {official}. Compliance deadline: {in_words(deadline)}.",
-                link_path=f"/app#complaints-manage/{complaint_id}",
+                link_path=f"/app{staff_complaint_link(complaint_id)}",
                 conn=conn,
-                not_to=user.get("email", ""),
+                actor=user["username"],
             )
-            tell_of_status(conn, row)
-    return case
-
-
-def _in_words(saved: str) -> str:
-    """5 Jan 2026, 14:30, for a saved date with or without a time. Text that is no date stays as it is."""
-    try:
-        when = datetime.fromisoformat(saved)
-    except ValueError:
-        return saved
-    return date_and_time(when) if "T" in saved else long_date(when)
+            told = tell_of_status(conn, row)
+    return {**case, "told": told}
 
 
 def _hearing_text(issued: date, days: int, settings: dict) -> str:
-    last_day = _in_words((issued + timedelta(days=days)).isoformat())
+    last_day = in_words((issued + timedelta(days=days)).isoformat())
     return (
         f"You have the right to request a public hearing before the {settings['hearing_body']} "
         f"within {days} {'day' if days == 1 else 'days'} of this Notice. The last day to ask is {last_day}.\n"
@@ -200,9 +214,9 @@ def notice_pdf(complaint_id: int) -> tuple[bytes, str]:
     facts = [
         *[(label, value) for label, value in named if value],
         ("Ordinance Cited", cited or "None cited"),
-        ("Date of Violation", _in_words(c["nov_violation_datetime"]) or "Not recorded"),
-        ("Compliance Deadline", _in_words(c["nov_compliance_deadline"]) or "None set"),
-        ("Next Reinspection", _in_words(c["reinspection_date"]) or "None scheduled"),
+        ("Date of Violation", in_words(c["nov_violation_datetime"]) or "Not recorded"),
+        ("Compliance Deadline", in_words(c["nov_compliance_deadline"]) or "None set"),
+        ("Next Reinspection", in_words(c["reinspection_date"]) or "None scheduled"),
         ("Administrative Citation", c["citation_amount"] if fined else "None assessed"),
         ("Issuing Official", c["nov_issuing_official"] or "City Code Enforcement"),
     ]
@@ -216,7 +230,7 @@ def notice_pdf(complaint_id: int) -> tuple[bytes, str]:
     body = (
         f"{letterhead}"
         f"<h1>{esc(title)}</h1>"
-        f'<p class="meta">Case Number: <strong>{esc(c['complaint_number'])}</strong> · Date Issued: {_in_words(issued.isoformat())}</p>'
+        f'<p class="meta">Case Number: <strong>{esc(c['complaint_number'])}</strong> · Date Issued: {long_date(issued)}</p>'
         f"{kv_table_html(facts, caption='Case Summary')}"
         f"{code_html}"
         "<h2>Observed Violation</h2>"

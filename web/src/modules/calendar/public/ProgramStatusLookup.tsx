@@ -16,58 +16,43 @@
  */
 
 import React from 'react';
-import { hasPayableFee, shownFee } from '../../../core/money.js';
+import { shownFee } from '../../../core/money.js';
 import BusyButton from '../../../core/BusyButton.jsx';
-import Field from '../../../core/Field.jsx';
-import LiveStatus from '../../../core/LiveStatus.jsx';
-import StatusBadge from '../../../core/StatusBadge.jsx';
+import StatusLookup from '../../../core/StatusLookup.jsx';
+import LookupFee from './LookupFee.jsx';
 import { holdText } from './programRegistrationText.js';
-import type useProgramStatusLookup from './useProgramStatusLookup.js';
+import type { StatusLookupState } from '../../../core/useStatusLookup.js';
 import type { PublicRegistration } from '../types.js';
 
-export default function ProgramStatusLookup({
-  lookupNum, setLookupNum, lookupRes, lookupErr, lookupBusy, checkStatus, showPay, paying, startPayment,
-}: ReturnType<typeof useProgramStatusLookup> & {
-  showPay: boolean | number | null | undefined;
+export default function ProgramStatusLookup({ lookup, canPay, paying, startPayment }: {
+  lookup: StatusLookupState<PublicRegistration>;
+  canPay: (registration: PublicRegistration) => boolean;
   paying: boolean;
   startPayment: (registration: PublicRegistration) => void;
 }) {
   return (
     <div className="divided column-narrow">
-      <h3 className="panel-title">Check Program Registration Status</h3>
-      <form
-        className="form-stack"
-        onSubmit={checkStatus}
+      <StatusLookup
+        lookup={lookup}
+        heading={<h3 className="panel-title">Check Program Registration Status</h3>}
+        label="Registration number"
+        hint="For example: REG-2026-0001-1A2B3C4D."
+        kind="registration_status"
+        about={(found) => found.program_title}
       >
-        <Field label="Registration number" required hint="For example: REG-2026-0001-1A2B3C4D.">
-          <input value={lookupNum} onChange={(e) => setLookupNum(e.target.value)} />
-        </Field>
-        <div className="form-actions">
-          <BusyButton type="submit" className="btn" busy={lookupBusy}>{lookupBusy ? 'Checking…' : 'Check Status'}</BusyButton>
-        </div>
-      </form>
-      {lookupErr && <div className="error-msg" role="alert">{lookupErr}</div>}
-      <LiveStatus className="surface box-pad small-text gap-above-sm">
-        {lookupRes && (
+        {(found) => (
           <>
-          <strong>{lookupRes.registration_number}</strong> — {lookupRes.program_title}{' '}
-          <StatusBadge status={lookupRes.status} />{' '}
-          <span className="badge">
-            {lookupRes.payment_status === 'waived' && !hasPayableFee(lookupRes.fee_amount)
-              ? 'No fee' : `${lookupRes.payment_status} (${shownFee(lookupRes.fee_amount) || '$0.00'})`}
-          </span>
-          {lookupRes.program_cancelled && <div>The city cancelled this program. If you paid a fee, contact City Hall about a refund.</div>}
-          {lookupRes.hold_expires_at && <div className="help-text">{holdText(lookupRes)}</div>}
-          {showPay && (
-            <div className="gap-above-sm">
-              <button type="button" className="btn sm primary" aria-disabled={paying || undefined} onClick={() => { if (!paying) startPayment(lookupRes); }}>
-                {paying ? 'Redirecting…' : `Pay Registration Fee Online (${shownFee(lookupRes.fee_amount)})`}
-              </button>
-            </div>
-          )}
+            <LookupFee of={found} />
+            {found.program_cancelled && <p>The city cancelled this program. If you paid a fee, contact City Hall about a refund.</p>}
+            {found.hold_expires_at && <p className="help-text">{holdText(found)}</p>}
+            {canPay(found) && (
+              <BusyButton className="btn sm primary" busy={paying} onClick={() => startPayment(found)}>
+                {paying ? 'Redirecting…' : `Pay Registration Fee Online (${shownFee(found.fee_amount)})`}
+              </BusyButton>
+            )}
           </>
         )}
-      </LiveStatus>
+      </StatusLookup>
     </div>
   );
 }

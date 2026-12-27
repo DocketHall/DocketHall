@@ -68,6 +68,17 @@ describe('NotifyMeCard and search failures', () => {
     expect(email).toHaveValue('other@example.com');
   });
 
+  it('takes a person who came from My Account to the form', async () => {
+    routes['/api/subscriptions/topics'] = reply({ topics: [{ id: 'agendas', label: 'Agendas' }] });
+    const first = render(<NotifyMeCard />);
+    await screen.findByRole('textbox');
+    expect(document.body).toHaveFocus();
+    first.unmount();
+    history.replaceState(null, '', '/?alerts');
+    render(<NotifyMeCard />);
+    await waitFor(() => expect(screen.getByRole('heading')).toHaveFocus());
+  });
+
   it('marks the field an alert sign-up was refused for', async () => {
     routes['/api/subscriptions/topics'] = reply({ topics: [{ id: 'agendas', label: 'Agendas' }] });
     routes['/api/subscriptions/subscribe'] = reply({ detail: [{ loc: ['body', 'email'], msg: 'Enter a valid email address.' }] }, 422);
@@ -118,6 +129,15 @@ describe('GlobalSearchBar', () => {
     expect(fetch.mock.calls.map(([url]) => url)).toEqual(Array(2).fill('/api/public/search?q=trash%20%26%20snow'));
     fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
     expect(location.search).toBe('?lang=en');
+  });
+
+  it('stops at the length that the server takes, also for a search in the address', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => reply({ results: [] })));
+    history.replaceState(null, '', `/?search=${'a'.repeat(201)}`);
+    render(<GlobalSearchBar onSelectTab={() => {}} />);
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith(`/api/public/search?q=${'a'.repeat(200)}`, expect.anything()));
+    expect(screen.getByRole('searchbox')).toHaveAttribute('maxlength', '200');
+    await screen.findByText(/No matching public items/);
   });
 
   it('GlobalSearchBar keeps Search button enabled and announces short-query hint', () => {

@@ -16,11 +16,13 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { publicFetch } from '../../../core/publicFetch.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
-import { publicRequest } from '../../../core/publicRequest.js';
+import FormError from '../../../core/FormError.jsx';
+import { validationError } from '../../../core/http.js';
 import { onHashChange } from '../../../core/router.js';
 import type { FormEvent } from 'react';
 import type { PermitDetail } from '../detailTypes.js';
@@ -31,7 +33,7 @@ export default function PermitLookupCard() {
   const [q, setQ] = useState('');
   const [rows, setRows] = useState<PublicStatus[] | null>(null);
   const [busy, setBusy] = useState(false);
-  const [hint, setHint] = useState('');
+  const [error, setError] = useState<unknown>(null);
 
   // The footer's "Track Permit Status" link opens this page at the lookup.
   const inputRef = useRef<HTMLInputElement>(null);
@@ -46,24 +48,17 @@ export default function PermitLookupCard() {
   const searchPermits = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
+    setError(null);
     if (q.trim().length < 2) {
-      setHint('Enter at least 2 characters to search.');
+      setError(validationError([{ loc: ['query', 'q'], msg: 'Enter at least 2 characters to search.' }]));
       return;
     }
-    setHint('');
     setBusy(true);
     try {
-      const r = await publicRequest(`/api/permits/public/lookup?q=${encodeURIComponent(q.trim())}`);
-      const d = await r.json().catch(() => null);
-      if (!r.ok || !Array.isArray(d)) {
-        setRows(null);
-        setHint(r.status === 429 ? 'Too many searches. Please wait a minute and try again.' : 'Permit search is unavailable right now. Please try again.');
-        return;
-      }
-      setRows(d);
-    } catch {
+      setRows(await publicFetch<PublicStatus[]>(`/api/permits/public/lookup?q=${encodeURIComponent(q.trim())}`, { fallback: 'Permit search is unavailable right now. Please try again.' }));
+    } catch (err) {
       setRows(null);
-      setHint('Unable to reach the server. Please try again.');
+      setError(err);
     } finally {
       setBusy(false);
     }
@@ -75,26 +70,23 @@ export default function PermitLookupCard() {
       <p className="muted flush-top">
         Look up public permit status by Permit # (e.g. <code>PRM-2026-0001</code>) or street address.
       </p>
-      <form onSubmit={searchPermits} className="row row-end">
+      <form data-no-unsaved onSubmit={searchPermits} className="row row-end">
         <div className="field field-main">
           <label htmlFor="permit-lookup-q">Permit # or Property Address</label>
           <input
             id="permit-lookup-q"
+            name="q"
             ref={inputRef}
-            aria-describedby={hint ? 'permit-lookup-hint' : undefined}
-            aria-invalid={hint.startsWith('Enter at least') || undefined}
             placeholder="e.g. PRM-2026- or 123 Lake Ave"
             value={q}
-            onChange={(e) => { setQ(e.target.value); if (hint) setHint(''); }}
+            onChange={(e) => setQ(e.target.value)}
           />
         </div>
         <BusyButton type="submit" className="btn primary" busy={busy}>
           {busy ? 'Searching…' : 'Check Status'}
         </BusyButton>
+        <FormError error={error} />
       </form>
-      <div role="status">
-        {hint && <div id="permit-lookup-hint" className="error-msg gap-below">{hint}</div>}
-      </div>
       <div role="status" aria-live="polite">
       {Array.isArray(rows) && (
         rows.length === 0 ? (
@@ -111,7 +103,7 @@ export default function PermitLookupCard() {
                   <td><strong>{p.permit_number}</strong></td>
                   <td>{p.permit_type_name} — {p.permit_use_name}</td>
                   <td>{p.property_address || '—'}</td>
-                  <td><StatusBadge status={p.status} /></td>
+                  <td><StatusBadge kind="permit_status" status={p.status} /></td>
                 </tr>
               ))}
             </tbody>

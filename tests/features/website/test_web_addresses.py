@@ -27,6 +27,7 @@ from app.modules.reservations.links import facility_path, program_path
 from app.reserve_links import is_link_name
 from app.slugs import slugify
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 CASES = json.loads((Path(__file__).parents[3] / "web/src/core/__tests__/slugCases.json").read_text(encoding="utf-8"))
 
@@ -71,11 +72,11 @@ def test_new_seasons_in_other_scripts_do_not_share_a_page():
 def test_new_records_drop_accents(admin_client, path, kind):
     # A published form needs a question; the other kinds take no notice of it.
     fields = [{"label": "Name"}]
-    res = admin_client.post(path, json={"title": "Fête at the Café!", "body": "Text", "fields": fields})
+    res = agree(admin_client, "POST", path, json={"title": "Fête at the Café!", "body": "Text", "fields": fields})
     assert ok(res, 201)["slug"] == "fete-at-the-cafe"
     if kind:
-        first = ok(admin_client.post(path, json={"title": "日本語", "body": "Text", "fields": fields}), 201)["slug"]
-        second = ok(admin_client.post(path, json={"title": "中文", "body": "Text", "fields": fields}), 201)["slug"]
+        first = ok(agree(admin_client, "POST", path, json={"title": "日本語", "body": "Text", "fields": fields}), 201)["slug"]
+        second = ok(agree(admin_client, "POST", path, json={"title": "中文", "body": "Text", "fields": fields}), 201)["slug"]
         assert first.startswith(f"{kind}-") and second.startswith(f"{kind}-") and first != second
 
 
@@ -113,7 +114,7 @@ def test_the_assistant_finds_a_page_by_an_accented_address(admin_client, typed):
     from app.tool_helpers import find_cms_record
     from app.db import pool
 
-    made = ok(admin_client.post("/api/pages", json={"title": "Opening times", "body": "Text"}), 201)
+    made = ok(agree(admin_client, "POST", "/api/pages", json={"title": "Opening times", "body": "Text"}), 201)
     sql("UPDATE city_pages SET slug = 'café-hours' WHERE id = %s", made["id"])
     with pool.connection() as conn:
         assert find_cms_record(conn, "city_pages", None, typed)[0] == made["id"]

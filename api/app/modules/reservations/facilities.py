@@ -21,13 +21,16 @@ import re
 from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
+from ...told import who_is_told
+from ...ask_first import ask_to_delete
 from ...civic_time import city_today
 from ...db import pool
 from ...field_errors import field_error
-from ...money import require_fee, require_plain_amount
-from ...rows import Conn, Row
+from ...money import require_plain_amount
+from ...rows import Row
 from . import queries
 from .models import FacilityIn, FacilityPatch
+from .reservations import is_open, tell_cancelled
 
 
 def require_capacity(typed: str, field: str) -> None:
@@ -37,7 +40,7 @@ def require_capacity(typed: str, field: str) -> None:
 
 
 _CHECKS = {
-    "daily_fee": require_fee, "hourly_fee": require_plain_amount, "deposit_amount": require_plain_amount,
+    "daily_fee": require_plain_amount, "hourly_fee": require_plain_amount, "deposit_amount": require_plain_amount,
     "capacity": require_capacity,
 }
 
@@ -64,38 +67,17 @@ def _cleaned(body: FacilityIn | FacilityPatch) -> dict:
 
 
 def list_facilities() -> list[dict]:
-    """For staff, each with the number of its reservations, which are deleted with it."""
     with pool.connection() as conn:
-        counts = queries.reservation_counts(conn, city_today(conn))
-        rows = queries.all_facilities(conn)
-    none = {"reservations": 0, "upcoming": 0}
-    return [
-        {
-            **facility_dict(r),
-            "reservation_count": counts.get(r["id"], none)["reservations"],
-            "upcoming_reservation_count": counts.get(r["id"], none)["upcoming"],
-        }
-        for r in rows
-    ]
-
-
-def _name_in_use(conn: Conn, name: str) -> bool:
-    """Names that differ only in capitals would look like one facility listed twice."""
-    taken = conn.execute("SELECT 1 FROM reservable_facilities WHERE LOWER(name) = LOWER(%s)", (name,)).fetchone()
-    return taken is not None
+        return [facility_dict(r) for r in queries.all_facilities(conn)]
 
 
 def create_facility(body: FacilityIn) -> dict:
     values = _cleaned(body)
     name = values["name"]
-    if not name:
-        raise HTTPException(status_code=400, detail="Facility name is required")
     for field, check in _CHECKS.items():
         check(getattr(body, field), field)
     values["daily_fee"] = values["daily_fee"] or "$0.00"
     with pool.connection() as conn:
-        if _name_in_use(conn, name):
-            raise HTTPException(status_code=409, detail=f"Facility '{name}' already exists")
         try:
             with conn.transaction():
                 row = queries.insert_facility(conn, values, queries.FACILITY_COLS)
@@ -114,18 +96,12 @@ def _check_changed(body: FacilityPatch, stored: Row) -> None:
 
 def update_facility(facility_id: int, body: FacilityPatch) -> dict:
     changes = _cleaned(body)
-    if changes.get("name") == "":
-        raise HTTPException(status_code=400, detail="Facility name cannot be empty")
     with pool.connection() as conn:
         try:
             with conn.transaction():
                 stored = queries.lock_facility(conn, facility_id)
                 if stored:
                     _check_changed(body, stored)
-                    # Two that already differ only in capitals can still be edited.
-                    name = changes.get("name", stored["name"])
-                    if name.lower() != stored["name"].lower() and _name_in_use(conn, name):
-                        raise HTTPException(status_code=409, detail="A facility with that name already exists")
                 row = queries.update_facility(conn, facility_id, changes)
         except UniqueViolation:
             raise HTTPException(status_code=409, detail="A facility with that name already exists") from None
@@ -135,7 +111,7 @@ def update_facility(facility_id: int, body: FacilityPatch) -> dict:
 
 
 def delete_facility(facility_id: int) -> str:
-    """Delete a facility that nobody has paid for. Returns its name."""
+    """Delete a facility that nobody has paid for, and tell those with a reservation still to come. Returns its name."""
     with pool.connection() as conn, conn.transaction():
         facility = queries.lock_facility(conn, facility_id)
         if not facility:
@@ -144,5 +120,12 @@ def delete_facility(facility_id: int) -> str:
             raise HTTPException(
                 status_code=409, detail="Cannot delete a facility with paid reservations; deactivate it instead"
             )
+        booked = queries.reservations_of(conn, facility_id)
+        coming = [r for r in booked if is_open(r, city_today(conn))]
+        ask_to_delete(f"the facility “{facility['name']}”", because=[
+            f"Its reservations are deleted with it: {len(booked)}, of which {len(coming)} still to come." if booked else "",
+            who_is_told(conn, [r["requester_email"] for r in coming], "that their reservation is cancelled"),
+        ])
+        tell_cancelled(conn, coming)
         queries.delete_facility(conn, facility_id)
     return facility["name"]

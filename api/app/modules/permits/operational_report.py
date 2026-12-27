@@ -15,14 +15,15 @@
 
 """The operational report over permits, fees and compliance, and the daily digest drawn from it."""
 import logging
+from collections import Counter
 from datetime import date
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from psycopg import sql
 
-from ... import rate_limit, tenancy
+from ...ask_first import ask_first
 from ...audit import record_audit
 from ...auth.config import is_demo_mode, require_not_demo_mode
 from ...auth.roles import has_permission
@@ -36,10 +37,12 @@ from ...registry import find_offer, is_feature_enabled, is_module_enabled
 from ...rows import Conn, Row
 from .compliance_rows import row_to_comp_program
 from .contractors import _CONTRACTOR_COLS, row_to_contractor
-from .fees import asked_for, compute_permit_ledger_cents
+from .fees import fee_totals_by_permit, permit_fee_totals
 from .loading import compute_statutory_clock
+from .notices import refuse_repeat
 from .queries import _COMP_COLS
 from .schema import FINISHED_PERMIT_STATUSES
+from ...words import counted
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -88,18 +91,12 @@ def _permit_summary(rows: list[Row], today: date, tz: ZoneInfo) -> dict:
 
 
 def _revenue(conn: Conn) -> dict[str, int]:
-    # Per permit, so that a waived fee is not outstanding and an overpayment does not hide another balance.
-    ledgers: dict[int, list[Row]] = {}
-    for entry in conn.execute(
-        "SELECT permit_id, entry_type, amount_cents, status FROM permit_fee_entries ORDER BY id"
-    ).fetchall():
-        ledgers.setdefault(entry["permit_id"], []).append(entry)
-    statuses = {r["id"]: r["status"] for r in conn.execute("SELECT id, status FROM permits").fetchall()}
-    revenue: dict[str, int] = dict.fromkeys(compute_permit_ledger_cents([]), 0) | {"not_collected_cents": 0}
-    for permit_id, entries in ledgers.items():
-        for key, cents in asked_for(compute_permit_ledger_cents(entries), statuses[permit_id]).items():
-            revenue[key] += cents
-    return revenue
+    """The same money as the permit queue shows: of every permit the city has received, added up permit by permit."""
+    revenue = Counter(permit_fee_totals({"status": "", "fee_amount": "", "payment_status": ""}, []))
+    received = conn.execute("SELECT id, status, fee_amount, payment_status FROM permits WHERE status <> 'draft'").fetchall()
+    for totals in fee_totals_by_permit(conn, received).values():
+        revenue.update(totals)
+    return dict(revenue)
 
 
 def _inspection_counts(conn: Conn) -> dict:
@@ -170,14 +167,7 @@ def build_operational_report(conn: Conn, *, include_code_enforcement: bool = Tru
     }
 
 
-def run_daily_compliance_digest(
-    *,
-    include_code_enforcement: bool = True,
-) -> dict:
-    if is_demo_mode() or not is_module_enabled("permits"):
-        return {"sent": False, "items": 0}
-    with pool.connection() as conn:
-        rep = build_operational_report(conn, include_code_enforcement=include_code_enforcement)
+def _digest_lines(rep: dict) -> list[str]:
     lines = []
     if rep["permits"]["statutory_overdue"] or rep["permits"]["statutory_warning"]:
         lines.append(f"• Planning Statutory Clocks: {rep['permits']['statutory_overdue']} overdue, {rep['permits']['statutory_warning']} due <= 14 days")
@@ -188,16 +178,39 @@ def run_daily_compliance_digest(
     if is_feature_enabled("complaints", "nov_enforcement") and rep["code_enforcement"]["overdue"] is None:
         lines.append("• Code Enforcement Deadlines: unavailable, so check the cases in DocketHall")
     elif is_feature_enabled("complaints", "nov_enforcement") and rep["code_enforcement"]["overdue"]:
-        lines.append(f"• Code Enforcement Deadlines: {rep['code_enforcement']['overdue']} overdue NOV/reinspection case(s)")
-    if not lines:
+        lines.append(f"• Code Enforcement Deadlines: {counted(rep['code_enforcement']['overdue'], 'overdue NOV/reinspection case')}")
+    return lines
+
+
+def run_daily_compliance_digest(
+    *,
+    include_code_enforcement: bool = True,
+    ask: bool = False,
+) -> dict:
+    """Email what needs attention to the staff who follow permits.
+
+    With `ask`, whoever started it is told how many they are before anything is sent. The daily job has nobody to ask.
+    """
+    if is_demo_mode() or not is_module_enabled("permits"):
         return {"sent": False, "items": 0}
-    queued = send_notification_email(
-        "permits_updated",
-        "[DocketHall] Daily Municipal Compliance & Deadline Digest",
-        "Daily operational summary of items needing attention:\n\n" + "\n".join(lines),
-        link_path="/app#permits-reports",
-    )
-    return {"sent": queued > 0, "items": len(lines), "summary": lines}
+    with pool.connection() as conn, conn.transaction():
+        rep = build_operational_report(conn, include_code_enforcement=include_code_enforcement)
+        lines = _digest_lines(rep)
+        queued = send_notification_email(
+            "permits_updated",
+            "Daily Municipal Compliance & Deadline Digest",
+            "Daily operational summary of items needing attention:\n\n" + "\n".join(lines),
+            link_path="/app#permits-reports",
+            actor="",
+            conn=conn,
+        ) if lines else 0
+        if ask and queued:
+            ask_first(
+                "permits.digest", f"Email the daily digest to {counted(queued, 'staff member')} now?",
+                because=[f"It lists {counted(len(lines), 'item')}.", "They also get it every day by themselves."], button="Send Digest",
+            )
+            refuse_repeat("permits_daily_digest", "The daily digest was")
+    return {"sent": bool(queued), "items": len(lines), **({"summary": lines} if lines else {})}
 
 
 @router.post("/reports/send-daily-digest")
@@ -206,15 +219,7 @@ def trigger_daily_digest(
 ):
     require_not_demo_mode("Sending daily compliance digest")
 
-    if rate_limit.is_rate_limiting_enabled():
-        tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
-        allowed, _, _ = rate_limit.rate_limiter.check("permits_daily_digest", tenant, 1, 300)
-        if not allowed:
-            raise HTTPException(
-                status_code=429,
-                detail="Daily compliance digest was recently sent. Please wait a few minutes before retrying.",
-            )
     can_ce = has_permission(user, "complaints.manage")
-    res = run_daily_compliance_digest(include_code_enforcement=can_ce)
+    res = run_daily_compliance_digest(include_code_enforcement=can_ce, ask=True)
     record_audit(user["username"], "permits.daily_digest", "permits", "digest", f"Sent={res['sent']}, items={res['items']}")
     return res

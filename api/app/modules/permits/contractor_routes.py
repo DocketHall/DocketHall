@@ -19,8 +19,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from psycopg import sql
-from psycopg.errors import UniqueViolation
 
+from ...file_use import remove_unused_files
+from ...search_words import each_word
+from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
@@ -29,21 +31,23 @@ from ...civic_time import city_today
 from ...dates import parse_optional_date
 from ...db import pool
 from ...mail import send_direct_email
-from ...paging import PAGE_SIZE, Limit, Offset, cut_page
+from ...paging import Limit, Offset, PAGE_SIZE, Search, cut_page
 from ...rows import returned_row
-from ...storage import remove_storage_objects
+from ...told import was_told
 from . import contractor_document_routes, contractor_self_routes, queries
+from .contractor_changes import save_contractor, typed_changes, unused_license_number
 from .contractors import (
     _CONTRACTOR_COLS,
     approval_email,
+    ask_before_stopping,
     attach_contractor_documents,
     check_contractor_compliance,
     contractor_update_summary,
     refuse_approving_expired_license,
-    refuse_blank_names,
     row_to_contractor,
 )
 from .licensing_staff import require_licensing_staff
+from .renewal_bills import bills_that_stay, contractor_bill_start
 from .revocation import follow_contractor_status
 from .models import CONTRACTOR_STATUSES, ContractorIn, ContractorPatch
 
@@ -67,7 +71,7 @@ def check_contractor_license(
 @router.get("/contractors")
 def list_contractors(
     response: Response,
-    q: Annotated[str, Query(max_length=200)] = "",
+    q: Search = "",
     status: Annotated[str, Query(max_length=64)] = "",
     _: dict = Depends(require_licensing_staff),
     limit: Limit = PAGE_SIZE,
@@ -86,22 +90,21 @@ def list_contractors(
 @router.get("/contractors/registered")
 def list_registered_contractors(
     response: Response,
-    q: Annotated[str, Query(max_length=200)] = "",
+    q: Search = "",
     _: dict = Depends(require_permission("permits.submit", "permits.manage")),
     limit: Limit = PAGE_SIZE,
     offset: Offset = 0,
 ):
     """Lightweight directory of active registered contractors (including whether COI is on file) for permit applications."""
-    ql = f"%{q.strip()}%"
     with pool.connection() as conn:
         rows = conn.execute(
             sql.SQL(
                 "SELECT {} FROM contractor_licenses "
                 "WHERE status = 'active' "
-                "AND (%s = '%%' OR license_number ILIKE %s OR business_name ILIKE %s) "
+                "AND concat_ws(' ', license_number, business_name) ILIKE ALL(%s) "
                 "ORDER BY business_name ASC, id ASC LIMIT %s OFFSET %s"
             ).format(sql.SQL(_CONTRACTOR_COLS)),
-            (ql, ql, ql, limit + 1, offset),
+            (each_word(q), limit + 1, offset),
         ).fetchall()
         rows = cut_page(response, rows, limit, offset)
     today = city_today()
@@ -164,10 +167,8 @@ def list_contractor_permits(
 
 def add_contractor(body: ContractorIn, user: dict) -> dict:
     """Add a contractor license to the registry."""
-    lic = body.license_number.strip()
-    biz = body.business_name.strip()
-    if not lic or not biz:
-        raise HTTPException(status_code=400, detail="License number and business name are required")
+    lic = body.license_number
+    biz = body.business_name
     status = body.status.strip().lower()
     if status not in CONTRACTOR_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid contractor status")
@@ -177,13 +178,7 @@ def add_contractor(body: ContractorIn, user: dict) -> dict:
 
     with pool.connection() as conn:
         refuse_approving_expired_license(conn, lic_exp, becomes=status)
-        exists = conn.execute(
-            "SELECT id FROM contractor_licenses WHERE LOWER(license_number) = LOWER(%s)",
-            (lic,),
-        ).fetchone()
-        if exists:
-            raise HTTPException(status_code=409, detail=f"License number {lic} already exists")
-        try:
+        with unused_license_number():
             row = returned_row(conn.execute(
                 "INSERT INTO contractor_licenses "
                 "(license_number, business_name, license_type, contact_name, email, phone, address, "
@@ -196,8 +191,8 @@ def add_contractor(body: ContractorIn, user: dict) -> dict:
                     biz,
                     body.license_type.strip() or "General Contractor",
                     body.contact_name.strip(),
-                    body.email.strip(),
-                    body.phone.strip(),
+                    body.email,
+                    body.phone,
                     body.address.strip(),
                     lic_exp,
                     body.insurance_carrier.strip(),
@@ -209,8 +204,6 @@ def add_contractor(body: ContractorIn, user: dict) -> dict:
                     body.notes.strip(),
                 ),
             ))
-        except UniqueViolation as exc:
-            raise HTTPException(status_code=409, detail=f"License number {lic} already exists") from exc
     record_audit(user["username"], "permits.contractor_create", "contractor_licenses", str(row["id"]), f"{lic} ({biz})")
     return row_to_contractor(row, city_today())
 
@@ -225,7 +218,6 @@ def edit_contractor(contractor_id: int, body: ContractorPatch, user: dict) -> di
     new_status = body.status.strip().lower() if body.status is not None else None
     if new_status is not None and new_status not in CONTRACTOR_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid contractor status")
-    refuse_blank_names(body.license_number, body.business_name)
     with pool.connection() as conn, conn.transaction():
         cur = conn.execute(
             sql.SQL("SELECT {} FROM contractor_licenses WHERE id = %s FOR UPDATE").format(sql.SQL(_CONTRACTOR_COLS)),
@@ -233,59 +225,24 @@ def edit_contractor(contractor_id: int, body: ContractorPatch, user: dict) -> di
         ).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Contractor license not found")
-        lic_exp = parse_optional_date(body.license_expires_at, "License expiration date must be YYYY-MM-DD") if body.license_expires_at is not None else cur["license_expires_at"]
-        ins_exp = parse_optional_date(body.insurance_expires_at, "Insurance expiration date must be YYYY-MM-DD") if body.insurance_expires_at is not None else cur["insurance_expires_at"]
-        bond_exp = parse_optional_date(body.bond_expires_at, "Bond expiration date must be YYYY-MM-DD") if body.bond_expires_at is not None else cur["bond_expires_at"]
-        refuse_approving_expired_license(conn, lic_exp, was=cur["status"], becomes=new_status or cur["status"])
-        try:
-            row = returned_row(conn.execute(
-                "UPDATE contractor_licenses SET "
-                "license_number = COALESCE(%s, license_number), "
-                "business_name = COALESCE(%s, business_name), "
-                "license_type = COALESCE(%s, license_type), "
-                "contact_name = COALESCE(%s, contact_name), "
-                "email = COALESCE(%s, email), "
-                "phone = COALESCE(%s, phone), "
-                "address = COALESCE(%s, address), "
-                "license_expires_at = %s, "
-                "insurance_carrier = COALESCE(%s, insurance_carrier), "
-                "insurance_policy_no = COALESCE(%s, insurance_policy_no), "
-                "insurance_expires_at = %s, "
-                "bond_amount = COALESCE(%s, bond_amount), "
-                "bond_expires_at = %s, "
-                "status = COALESCE(%s, status), "
-                "license_checked = license_checked OR %s, "
-                "notes = COALESCE(%s, notes), "
-                "updated_at = now() "
-                "WHERE id = %s "
-                f"RETURNING {_CONTRACTOR_COLS}",
-                (
-                    body.license_number.strip() if body.license_number is not None else None,
-                    body.business_name.strip() if body.business_name is not None else None,
-                    body.license_type.strip() if body.license_type is not None else None,
-                    body.contact_name.strip() if body.contact_name is not None else None,
-                    body.email.strip() if body.email is not None else None,
-                    body.phone.strip() if body.phone is not None else None,
-                    body.address.strip() if body.address is not None else None,
-                    lic_exp,
-                    body.insurance_carrier.strip() if body.insurance_carrier is not None else None,
-                    body.insurance_policy_no.strip() if body.insurance_policy_no is not None else None,
-                    ins_exp,
-                    body.bond_amount.strip() if body.bond_amount is not None else None,
-                    bond_exp,
-                    new_status,
-                    new_status not in (None, "pending"),
-                    body.notes.strip() if body.notes is not None else None,
-                    contractor_id,
-                ),
-            ))
-        except UniqueViolation:
-            raise HTTPException(status_code=409, detail="Contractor license number already exists") from None
+        changes = typed_changes(body)
+        if new_status is not None:
+            changes["status"] = new_status
+            if new_status != "pending":
+                changes["license_checked"] = True
+        refuse_approving_expired_license(
+            conn, changes.get("license_expires_at", cur["license_expires_at"]), was=cur["status"], becomes=new_status or cur["status"],
+        )
+        row = save_contractor(conn, contractor_id, changes)
+        ask_before_stopping(conn, cur, new_status)  # after everything that could refuse the change
         follow_contractor_status(conn, contractor_id, new_status or cur["status"], actor=user["username"])
         contractor = row_to_contractor(row, city_today(conn))
-        if cur["status"] == "pending" and row["status"] == "active" and row["email"]:
+        if cur["status"] == "pending" and row["status"] == "active":
             subject, text = approval_email(contractor)
-            send_direct_email([row["email"]], subject, text, link_path="/app/my-account/contractor", conn=conn)
+            sent = bool(row["email"]) and send_direct_email(
+                [row["email"]], subject, text, link_path="/app/my-account/contractor", conn=conn,
+            )
+            contractor["told"] = was_told(row["email"], sent)
         record_audit(user["username"], "permits.contractor_update", "contractor_licenses", str(contractor_id), contractor_update_summary(contractor_id, cur["status"], row["status"]), conn=conn)
     return contractor
 
@@ -304,11 +261,15 @@ def delete_contractor(contractor_id: int, user: dict = Depends(require_licensing
     require_not_demo_mode("Deleting contractors")
     with pool.connection() as conn, conn.transaction():
         lic_row = conn.execute(
-            "SELECT coi_object_key FROM contractor_licenses WHERE id = %s FOR UPDATE",
+            "SELECT coi_object_key, license_number, business_name FROM contractor_licenses WHERE id = %s FOR UPDATE",
             (contractor_id,),
         ).fetchone()
         if not lic_row:
             raise HTTPException(status_code=404, detail="Contractor license not found")
+        ask_to_delete(
+            f"the registration of {lic_row['business_name']} (license {lic_row['license_number']})",
+            because=["Its documents are deleted too. Permits that name this contractor stay.", bills_that_stay(conn, contractor_bill_start(contractor_id))],
+        )
         doc_keys = [
             r["object_key"]
             for r in conn.execute(
@@ -323,8 +284,7 @@ def delete_contractor(contractor_id: int, user: dict = Depends(require_licensing
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Contractor license not found")
-    if keys:
-        remove_storage_objects(keys)
+    remove_unused_files(keys)
     record_audit(user["username"], "permits.contractor_delete", "contractor_licenses", str(contractor_id), f"Deleted {row['license_number']} ({row['business_name']})")
     return {"deleted": True, "id": contractor_id}
 

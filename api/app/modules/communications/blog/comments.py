@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from fastapi import HTTPException, Response
 
+from ....ask_first import ask_to_delete
 from . import queries
 from .rules import COMMENT_STATUSES
 from ....db import pool
@@ -30,7 +31,7 @@ def page_of(response: Response, *, status: str, post_id: int | None, limit: int,
         rows = queries.comments_page(
             conn, status=status if status in COMMENT_STATUSES else None, post_id=post_id, limit=limit + 1, offset=offset,
         )
-        totals = queries.comments_by_status(conn)
+        totals = queries.comments_by_status(conn, post_id)
     return {
         "counts": {s: totals.get(s, 0) for s in COMMENT_STATUSES},
         "items": [
@@ -73,4 +74,5 @@ def remove(comment_id: int) -> str:
         row = queries.delete_comment(conn, comment_id)
         if not row:
             raise HTTPException(status_code=404, detail="Comment not found")
+        ask_to_delete(f"the comment by {row['author_name'] or 'this resident'}")
     return row["author_name"]

@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Field from '../../core/Field.jsx';
 import { useFeature } from '../../core/features.js';
 import { api } from '../../core/api.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
@@ -25,7 +26,6 @@ import { editedFields } from '../../core/recordForm.js';
 import LoadError from '../../core/LoadError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
-import RequiredMark from '../../core/RequiredMark.jsx';
 import type { ChangeEvent, FormEvent } from 'react';
 import type { Edit, Thrown } from './types.js';
 
@@ -71,6 +71,8 @@ const settingsToForm = (s: ComplaintSettings) => ({
 
 type SettingsForm = ReturnType<typeof settingsToForm>;
 
+const presetList = (lines: string) => lines.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+
 export default function ComplaintPrefsPage() {
   const workOrdersOn = useFeature('complaints', 'work_orders');
   const novOn = useFeature('complaints', 'nov_enforcement');
@@ -105,14 +107,15 @@ export default function ComplaintPrefsPage() {
     setSaveErr(null);
     try {
       const changes = editedFields(edit!.base, edit!.form); // the form only shows once loaded
-      if ('max_compliance_days' in changes) changes.max_compliance_days = Number(changes.max_compliance_days) || 0;
-      if ('hearing_request_days' in changes) changes.hearing_request_days = Number(changes.hearing_request_days) || 0;
+      if ('max_compliance_days' in changes) changes.max_compliance_days = Number(changes.max_compliance_days);
+      if ('hearing_request_days' in changes) changes.hearing_request_days = Number(changes.hearing_request_days);
       if ('ordinance_presets' in changes) {
-        changes.ordinance_presets = changes.ordinance_presets.split(/\r?\n/).map((l: string) => l.trim()).filter(Boolean);
+        changes.ordinance_presets = presetList(changes.ordinance_presets);
       }
       const form = settingsToForm(await api<ComplaintSettings>('/api/complaints/settings', {
         method: 'PUT',
         body: JSON.stringify(changes),
+        opened: { ...edit!.base, ordinance_presets: presetList(edit!.base.ordinance_presets) },
       }));
       setEdit({ base: form, form });
       showToast('Complaint settings saved', 'ok');
@@ -154,8 +157,7 @@ export default function ComplaintPrefsPage() {
                 onChange={setField('privacy_statute')}
               />
             </div>
-            <div className="field input-sm">
-              <label htmlFor="cp-max-days">Max NOV Compliance Days (0 = none)</label>
+            <Field label="Max NOV Compliance Days (0 = none)" className="input-sm" required>
               <input
                 id="cp-max-days"
                 type="number"
@@ -164,7 +166,7 @@ export default function ComplaintPrefsPage() {
                 value={edit.form.max_compliance_days}
                 onChange={setField('max_compliance_days')}
               />
-            </div>
+            </Field>
           </div>
           {novOn && (
             <>
@@ -179,18 +181,15 @@ export default function ComplaintPrefsPage() {
                     onChange={setField('hearing_body')}
                   />
                 </div>
-                <div className="field field-sm">
-                  <label htmlFor="cp-hearing-days">Days to Ask for a Hearing<RequiredMark /></label>
+                <Field label="Days to Ask for a Hearing" className="field-sm" required>
                   <input
                     id="cp-hearing-days"
                     type="number"
                     min={1}
-                    max={365}
-                    required
-                    value={edit.form.hearing_request_days}
+                    max={365} value={edit.form.hearing_request_days}
                     onChange={setField('hearing_request_days')}
                   />
-                </div>
+                </Field>
               </div>
               <div className="field gap-below">
                 <label htmlFor="cp-hearing-how">How to Ask for a Hearing (printed on the notice)</label>

@@ -24,6 +24,7 @@ from reportlab.pdfgen import canvas
 from app.pdf.ua import render_pdf_ua
 from tests.support.payments import ok, sql
 from tests.support.permits import pdf_text, stored_files
+from tests.support.questions import agree
 
 URL = "/api/codification"
 TEN = "No person may park a truck on a residential street after 10 pm on any day of the week."
@@ -54,8 +55,8 @@ def zipped(**files) -> bytes:
 
 
 def import_files(client, *files, **fields):
-    return client.post(
-        f"{URL}/import-pdfs", data={"commit": "true", **fields},
+    return agree(
+        client, "POST", f"{URL}/import-pdfs", data={"commit": "true", **fields},
         files=[("files", (name, data, "application/octet-stream")) for name, data in files],
     )
 
@@ -184,7 +185,7 @@ def test_new_text_without_a_file_takes_the_old_pdf_away(admin_client, anon_clien
     section, old_key = published_section(admin_client)
     prefix = sql("SELECT c.code_prefix FROM code_chapters c JOIN code_sections s ON s.chapter_id = c.id WHERE s.id = %s", section)[0]
     chapters = [{"code_prefix": prefix, "sections": [{"section_number": "401", "title": "Trucks", "body": NINE}]}]
-    out = ok(admin_client.post(f"{URL}/import-tree", json={"chapters": chapters}))
+    out = ok(agree(admin_client, "POST", f"{URL}/import-tree", json={"chapters": chapters}))
     assert out["warnings"][0].startswith("Section 401: Its earlier PDF was removed")
     assert old_key not in stored_files()
     assert "9pm" in pdf_text(anon_client.get(f"{URL}/sections/{section}/pdf").content)
@@ -208,7 +209,7 @@ def test_a_number_can_be_used_once_in_each_chapter(admin_client, other, target, 
         ]},
     ]
     body = {"chapters": chapters, "target_chapter_id": chapter if target else None}
-    assert admin_client.post(f"{URL}/import-tree", json=body).status_code == status
+    assert agree(admin_client, "POST", f"{URL}/import-tree", json=body).status_code == status
 
 
 def test_every_skipped_file_is_named(admin_client):
@@ -216,7 +217,7 @@ def test_every_skipped_file_is_named(admin_client):
     out = ok(import_files(admin_client, ("code.zip", code), ("notes.docx", zipped(document_dot_xml=b"<a/>")), ("old.doc", b"\xd0\xcf"), commit="false"))
     assert out["files_processed"] == 1
     assert out["warnings"] == [
-        "code.zip: 2 file(s) skipped (only PDF files can be imported): 303.docx, readme.txt",
+        "code.zip: 2 files skipped (only PDF files can be imported): 303.docx, readme.txt",
         "notes.docx: skipped (only PDF files can be imported)",
         "old.doc: skipped (only PDF files can be imported)",
     ]

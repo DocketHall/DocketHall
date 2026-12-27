@@ -18,25 +18,30 @@ from datetime import timedelta
 import secrets
 import uuid
 
-from fastapi import HTTPException, Request
+from fastapi import HTTPException, Request, Response
 
 from ... import mail
+from ...file_use import remove_unused_files
+from ...told import was_told, who_is_told
+from ...ask_first import ask_first, ask_to_delete
+from ...auth.sessions import current_user
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_timezone, city_today
+from ...csv_utils import MOST_ROWS, Downloaded, csv_download, rows_that_fit
 from ...db import pool
 from ...field_errors import field_error
 from ...money import require_plain_amount
 from ...public_limits import may_email_staff
-from ...rate_limit import check_public_confirm_email_rate_limit
+from ...receipts import send_receipt
 from ...rows import Conn, Row
 from ...site_settings.contact import city_hall
 from ...sla import get_sla_target_days
-from ...storage import remove_storage_objects
-from .queries import change_request, delete_request_row, insert_request, lock_request, number_request
-from .documents import optional_iso_date
+from .queries import change_request, delete_request_row, insert_request, lock_request, matching_requests, number_request
 from .models import FoiaRequestIn, FoiaRequestPatch
-from ...dates import in_words
+from ...dates import date_text, in_words
+from .links import request_link
+from ...words import in_sentence, words_for, counted
 
 FOIA_STATUSES = ("submitted", "in_review", "ready", "fulfilled", "denied")
 
@@ -69,7 +74,7 @@ def submit_request(body: FoiaRequestIn, request: Request) -> dict:
     ``receipt_held_back`` in the answer says the requester's address had its limit of receipts.
     """
     name = body.requester_name.strip()
-    subj = body.subject.strip()
+    subj = body.subject
     if not subj:
         raise field_error("Say which records you are asking for", "subject")
     today = city_today()
@@ -78,8 +83,8 @@ def submit_request(body: FoiaRequestIn, request: Request) -> dict:
         req_id = insert_request(conn, {
             "request_number": f"PRR-{today.year}-{uuid.uuid4().hex[:8].upper()}",
             "requester_name": name,
-            "requester_email": body.requester_email.strip(),
-            "requester_phone": body.requester_phone.strip(),
+            "requester_email": body.requester_email,
+            "requester_phone": body.requester_phone,
             "subject": subj,
             "description": body.description.strip(),
             "department": body.department.strip() or "City Clerk",
@@ -90,36 +95,23 @@ def submit_request(body: FoiaRequestIn, request: Request) -> dict:
         if may_email_staff(request, "records_foia"):
             mail.send_notification_email(
                 "records_foia",
-                f"[DocketHall] New FOIA Request {full['request_number']}: {subj}",
-                f"Requester: {name or 'No name given'} ({body.requester_email.strip() or body.requester_phone.strip() or 'no contact details'})\nDue: {in_words(due)}\n\n{body.description.strip()}",
-                link_path=f"/app#records-repo/foia?edit=request-{req_id}",
+                f"New FOIA Request {full['request_number']}: {subj}",
+                f"Requester: {name or 'No name given'} ({body.requester_email or body.requester_phone or 'no contact details'})\nDue: {in_words(due)}\n\n{body.description.strip()}",
+                link_path=f"/app{request_link(req_id)}",
                 conn=conn,
+                actor=(current_user(request) or {}).get("username", ""),
             )
-        held = _acknowledge(full, conn=conn)
-    return {**full, "receipt_held_back": held}
-
-
-def _acknowledge(row: Row, *, conn: Conn) -> bool:
-    """Send the requester the number of their request.
-
-    Anyone can type someone else's address, so this repeats nothing that was typed and is limited for each address.
-    True when that limit held the message back.
-    """
-    email = row["requester_email"] or ""
-    if "@" not in email:
-        return False
-    held = not check_public_confirm_email_rate_limit(email, "records_request")
-    if not held:
-        mail.send_direct_email(
-            [email],
-            f"[DocketHall] We received your public records request {row['request_number']}",
-            f"Hello,\n\nThe city received your public records request. Its number is {row['request_number']}, "
-            f"and a response is due by {in_words(row['due_date'])}.\n\n"
+        held = send_receipt(
+            conn,
+            full["requester_email"] or "",
+            f"We received your public records request {full['request_number']}",
+            f"Hello,\n\nThe city received your public records request. Its number is {full['request_number']}, "
+            f"and a response is due by {in_words(full['due_date'])}.\n\n"
             "Keep this number: it is how you check on the request. We email you when it is answered.",
-            link_path=f"/#records/{row['request_number']}",
-            conn=conn,
+            f"/#records/{full['request_number']}",
+            purpose="records_request",
         )
-    return held
+    return {**full, "receipt_held_back": held}
 
 
 # status: (headline, what happened, what to contact City Hall for when no file is waiting)
@@ -149,10 +141,8 @@ def _explanation(row: Row) -> str:
     return "The city did not write down a reason. You can ask for one." if row["status"] == "denied" else ""
 
 
-def email_requester(row: Row, *, conn: Conn) -> None:
-    """Tell the requester their request was answered (packet ready, fulfilled or denied)."""
-    if not row["requester_email"] or "@" not in row["requester_email"]:
-        return
+def email_requester(row: Row, *, conn: Conn) -> str:
+    """Tell the requester their request was answered (packet ready, fulfilled or denied). Says whether they were emailed."""
     headline, happened, reason_to_ask = _ANSWERS[row["status"]]
     parts = (
         f"Hello{' ' + row['requester_name'] if row['requester_name'] else ''},",
@@ -160,12 +150,25 @@ def email_requester(row: Row, *, conn: Conn) -> None:
         _explanation(row),
         _next_step(conn, row, reason_to_ask),
     )
-    mail.send_direct_email(
+    sent = mail.send_direct_email(
         [row["requester_email"]],
-        f"[DocketHall] Public Records Request {row['request_number']} — {headline}",
+        f"Public Records Request {row['request_number']} — {headline}",
         "\n\n".join(part for part in parts if part),
         link_path=f"/#records/{row['request_number']}",
         conn=conn,
+    )
+    return was_told(row["requester_email"], sent)
+
+
+def _ask_to_deny(conn: Conn, row: Row) -> None:
+    ask_first(
+        "deny_request", f"Deny records request {row['request_number']}?", button="Deny Request", danger=True,
+        because=[
+            f"{row['requester_name'] or 'Somebody who gave no name'} asked for “{row['subject']}”.",
+            who_is_told(conn, [row["requester_email"]], "that it is denied"),
+            "" if row["response_notes"].strip() else
+            "There are no Response Notes, so they are told that no reason was written down. To give one, write it there first.",
+        ],
     )
 
 
@@ -192,7 +195,7 @@ def edit_foia_request(req_id: int, body: FoiaRequestPatch, user: dict) -> dict:
     norm_status = body.status.strip().lower() if body.status is not None else None
     if norm_status is not None and norm_status not in FOIA_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid FOIA request status")
-    due_date = optional_iso_date(body.due_date, "due_date") if body.due_date is not None else None
+    due_date = date_text(body.due_date, field="due_date") if body.due_date is not None else None
     if body.fee_estimate is not None:
         require_plain_amount(body.fee_estimate, "fee_estimate")
     changes = {
@@ -212,10 +215,28 @@ def edit_foia_request(req_id: int, body: FoiaRequestPatch, user: dict) -> dict:
         row = change_request(conn, req_id, {name: value for name, value in changes.items() if value is not None})
         if norm_status is not None or body.response_notes is not None:
             _require_answer(row)
-        if norm_status is not None and norm_status != prev_status and norm_status in ("ready", "fulfilled", "denied"):
-            email_requester(row, conn=conn)
-    record_audit(user["username"], "records.foia_update", "public_records_requests", req_id, f"Updated {row['request_number']} -> {row['status']}")
-    return request_answer(row)
+        told = ""
+        if norm_status != prev_status and norm_status in ("ready", "fulfilled", "denied"):
+            if norm_status == "denied":
+                _ask_to_deny(conn, row)
+            told = email_requester(row, conn=conn)
+    record_audit(user["username"], "records.foia_update", "public_records_requests", req_id, f"Updated {row['request_number']} -> {in_sentence('records_request_status', row['status'])}")
+    return {**request_answer(row), "told": told}
+
+
+def requests_as_csv(username: str) -> Response:
+    """Every request as a spreadsheet, newest first."""
+    with pool.connection() as conn:
+        rows, cut = rows_that_fit(matching_requests(conn, status="", words="", limit=MOST_ROWS + 1, offset=0))
+    lines: list[list] = [["Request #", "Requester", "Email", "Subject", "Assigned To", "Due Date", "Status", "Phone"]]
+    for r in rows:
+        lines.append([
+            r["request_number"], r["requester_name"], r["requester_email"], r["subject"], r["assigned_to"],
+            r["due_date"], words_for("records_request_status", r["status"]), r["requester_phone"],
+        ])
+    return csv_download("foia-requests.csv", lines, cut_short=cut, log=Downloaded(
+        username, "records.foia_export", "public_records_requests", "", f"Exported {counted(len(rows), 'records request')} as CSV",
+    ))
 
 
 def remove_request(req_id: int, user: dict) -> None:
@@ -224,5 +245,10 @@ def remove_request(req_id: int, user: dict) -> None:
         row = delete_request_row(conn, req_id)
         if not row:
             raise HTTPException(status_code=404, detail="Records request not found")
-    remove_storage_objects([row["fulfillment_object_key"]])
+        ask_to_delete(f"records request {row['request_number']}", because=[
+            "Its answer file is deleted too." if row["fulfillment_object_key"] else "",
+            "" if row["status"] in ("fulfilled", "denied") else
+            f"It is not answered yet, and an answer is due by {in_words(row['due_date'])}. The requester is not told.",
+        ])
+    remove_unused_files([row["fulfillment_object_key"]])
     record_audit(user["username"], "records.foia_delete", "public_records_requests", req_id, f"Deleted {row['request_number']}")

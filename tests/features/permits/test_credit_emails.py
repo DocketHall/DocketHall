@@ -20,6 +20,7 @@ import pytest
 from tests.support.mail import SITE, collect, to
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import sign_up
+from tests.support.questions import agree
 
 
 @pytest.fixture()
@@ -41,13 +42,14 @@ def permit(admin_client, applicant, sent):
 
 def add(admin, permit, kind, dollars):
     body = {"entry_type": kind, "description": kind, "amount_dollars": dollars}
-    return ok(admin.post(f"/api/permits/{permit['id']}/fees", json=body), 201)["fee_entries"][-1]["id"]
+    return ok(agree(admin, "POST", f"/api/permits/{permit['id']}/fees", json=body), 201)["fee_entries"][-1]["id"]
 
 
 def only(sent, applicant):
-    (mail,) = to(sent, applicant.user["email"])
+    mails = to(sent, applicant.user["email"])
+    assert len(mails) == 1, [mail["subject"] for mail in mails]
     sent.clear()
-    return mail
+    return mails[0]
 
 
 @pytest.mark.parametrize(("first", "kind", "subject", "words"), [
@@ -72,10 +74,10 @@ def test_what_was_recorded_and_what_is_owed_now(admin_client, applicant, permit,
     url = f"/api/permits/{permit['id']}/fees/{entry}"
     ok(admin_client.patch(url, json={"notes": "Check 12"}))
     assert to(sent, applicant.user["email"]) == []
-    ok(admin_client.patch(url, json={"amount_dollars": 20}))
+    ok(agree(admin_client, "PATCH", url, json={"amount_dollars": 20}))
     corrected = only(sent, applicant)
     assert corrected["subject"].endswith("Corrected") and "which is now $20.00, on permit" in corrected["body"]
-    ok(admin_client.delete(url))
+    ok(agree(admin_client, "DELETE", url))
     removed = only(sent, applicant)
     assert removed["subject"].endswith("Removed") and "of $20.00 on permit" in removed["body"]
 
@@ -84,7 +86,7 @@ def test_waiving_a_fee_line_and_charging_it_again(admin_client, applicant, permi
     line = add(admin_client, permit, "fee", 30)
     sent.clear()
     url = f"/api/permits/{permit['id']}/fees/{line}"
-    ok(admin_client.patch(url, json={"status": "waived"}))
+    ok(agree(admin_client, "PATCH", url, json={"status": "waived"}))
     assert "waived $30.00 of the fees" in only(sent, applicant)["body"]
     ok(admin_client.patch(url, json={"status": "unpaid"}))
     assert "removed the fee waiver of $30.00" in only(sent, applicant)["body"]

@@ -16,6 +16,7 @@
  */
 
 import { useEffect } from 'react';
+import { useAssistantChanges } from '../../../core/assistantChanges.js';
 import type { RefObject } from 'react';
 import type { Complaint } from '../types.js';
 
@@ -31,9 +32,5 @@ export function useCaseRefresh({ items, applyCase, loadAll, selectedIdRef }: {
     if (fresh) applyCase(fresh);
   }, [items, applyCase, selectedIdRef]);
 
-  useEffect(() => {
-    const onAiAction = () => loadAll();
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadAll]);
+  useAssistantChanges(loadAll);
 }

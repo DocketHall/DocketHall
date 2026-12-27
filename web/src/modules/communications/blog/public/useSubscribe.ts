@@ -16,7 +16,7 @@
  */
 
 import { useState, type FormEvent } from 'react';
-import { jsonReq } from './jsonReq.js';
+import { publicFetch } from '../../../../core/publicFetch.js';
 
 export function useSubscribe() {
   const [subOpen, setSubOpen] = useState(false);
@@ -26,19 +26,18 @@ export function useSubscribe() {
 
   const handleSubscribe = async (e: FormEvent) => {
     e.preventDefault();
-    if (subBusy || !subEmail.trim()) return;
+    if (subBusy) return;
     setSubBusy(true);
     setSubMsg({ text: '', isError: false });
     try {
-      const res = await jsonReq('/api/subscriptions/subscribe', {
-        method: 'POST',
-        body: JSON.stringify({ email: subEmail.trim(), topics: ['blog'] }),
+      const res = await publicFetch('/api/subscriptions/subscribe', {
+        body: { email: subEmail.trim(), topics: ['blog'] },
       });
       const sent = res.email_sent !== false;
       if (sent) setSubEmail('');
       setSubMsg({ text: res.message || 'Subscribed to blog email alerts.', isError: !sent });
     } catch (err) {
-      setSubMsg({ text: (err as Error /* jsonReq throws nothing else */).message, isError: true });
+      setSubMsg({ text: (err as Error /* publicFetch throws nothing else */).message, isError: true });
     } finally {
       setSubBusy(false);
     }

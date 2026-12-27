@@ -243,8 +243,8 @@ class UsersTests(unittest.TestCase):
             def execute(self, q, params=()):
                 s = q if isinstance(q, str) else q.as_string(None)
                 executed.append((s, params))
-                if s.startswith("SELECT id, role, email FROM users"):
-                    return _FakeResult(row=db_row(id=2, role="admin_staff", email="staff@example.com"))
+                if s.startswith("SELECT id, role, username, email, email_verified FROM users"):
+                    return _FakeResult(row=db_row(id=2, role="admin_staff", username="staff1", email="staff@example.com", email_verified=False))
                 if s.startswith('UPDATE "users" SET'):
                     return _FakeResult(row=db_row(
                         id=2, username="staff1", role="read_only", is_active=True, created_at=None, last_login_at=None,
@@ -335,11 +335,11 @@ class UsersTests(unittest.TestCase):
                 self._calls += 1
                 s = q if isinstance(q, str) else q.as_string(None)
                 res = MagicMock()
-                if "SELECT id, role, email FROM users WHERE id = %s FOR UPDATE" in s:
-                    res.fetchone.return_value = row(id=2, role="applicant", email="old@example.com")
+                if "SELECT id, role, username, email, email_verified FROM users WHERE id = %s FOR UPDATE" in s:
+                    res.fetchone.return_value = row(id=2, role="applicant", username="pat", email="old@example.com", email_verified=False)
                     return res
-                if "SELECT email FROM users" in s:
-                    res.fetchone.return_value = row(email="old@example.com")
+                if "SELECT username, email, email_verified FROM users" in s:
+                    res.fetchone.return_value = row(username="pat", email="old@example.com", email_verified=False)
                     return res
                 if "SELECT 1 FROM users WHERE LOWER(email)" in s:
                     res.fetchone.return_value = None
@@ -416,11 +416,11 @@ class UsersTests(unittest.TestCase):
 
         with (
             patch.object(registration, "require_not_demo_mode"),
-            patch.object(registration, "platform_support_creds", return_value=("PlatformOps", "pw")),
+            patch("app.auth.platform_support.platform_support_creds", return_value=("PlatformOps", "pw")),
             self.assertRaises(HTTPException) as ctx_ps,
         ):
             registration.register(registration.RegisterIn(first_name="Pat", username="platformops", password="Password123!"), resp)
-        self.assertEqual(ctx_ps.exception.status_code, 409)
+        self.assertEqual(ctx_ps.exception.status_code, 400)
 
         conn_dup = _FakeConn_2([[(1,)]])
 
@@ -431,7 +431,6 @@ class UsersTests(unittest.TestCase):
         fake_pool = type("_FakePool", (), {"connection": staticmethod(_fake_conn_ctx)})()
         with (
             patch.object(registration, "require_not_demo_mode"),
-            patch.object(registration, "platform_support_creds", return_value=("", "")),
             patch.object(registration, "pool", fake_pool),
             self.assertRaises(HTTPException) as ctx_dup,
         ):

@@ -18,6 +18,7 @@
 import React from 'react';
 import { formatDateOnly } from '../../../core/api.js';
 import type { StatutoryClockData } from '../detailTypes.js';
+import { counted } from '../../../core/words.js';
 
 /** Where the case stands against the deadline state law gives the city to decide it. */
 export default function StatutoryClock({ clock, isManager }: { clock?: StatutoryClockData; isManager?: boolean }) {
@@ -40,8 +41,8 @@ export default function StatutoryClock({ clock, isManager }: { clock?: Statutory
           {sc.urgency === 'completed'
             ? 'Decision Completed'
             : sc.days_remaining! < 0
-              ? <span className="text-error strong">OVERDUE by {Math.abs(sc.days_remaining!)} day(s)</span>
-              : `${sc.days_remaining} day(s) remaining`}
+              ? <span className="text-error strong">OVERDUE by {counted(Math.abs(sc.days_remaining!), 'day')}</span>
+              : `${counted(sc.days_remaining!, 'day')} remaining`}
         </span>
       )}
     </div>

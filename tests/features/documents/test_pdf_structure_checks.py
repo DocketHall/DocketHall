@@ -67,7 +67,7 @@ def test_draft_minutes_say_so_in_the_title_and_on_every_page():
     agenda = {"id": 1, "title": "Council", "meeting_date": "2027-03-01", "items": [], "minutes_notes": "\n".join(["A line of notes."] * 90)}
     made = build_minutes_pdf(agenda, lambda key: b"", watermark_draft=True)
     with pymupdf.open(stream=made, filetype="pdf") as pdf:
-        assert pdf.metadata["title"] == "Council — Draft Minutes (2027-03-01)"
+        assert pdf.metadata["title"] == "Council — Draft Minutes (1 Mar 2027)"
         assert pdf.page_count > 1
         assert all("DRAFT MEETING MINUTES (PENDING APPROVAL)" in " ".join(page.get_text().split()) for page in pdf)
 

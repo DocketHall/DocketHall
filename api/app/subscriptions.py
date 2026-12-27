@@ -26,12 +26,14 @@ from typing import Annotated
 from urllib.parse import urlencode
 from pydantic import BaseModel, Field
 
+from .web_addresses import web_address
+from .bounded_types import Email, Phone, RequiredText
 from .env import settings as env_settings
+from .ask_first import ask_first
 from .audit import record_audit
 from .auth.roles import has_permission
 from .auth.config import is_demo_mode, require_not_demo_mode
 from .auth.sessions import require_admin, require_permission
-from .email_addresses import validate_optional_email
 from .confirm_pages import email_link_page
 from .rate_limit import check_public_confirm_email_rate_limit
 from .db import pool
@@ -46,6 +48,7 @@ from .paging import cut_page
 from .subscriptions_models import SubscribeOut, TopicsOut
 from .rows import Row, Conn, returned_row
 from .site_settings.contact import city_hall
+from .words import counted
 
 router = APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
 logger = logging.getLogger(__name__)
@@ -56,7 +59,7 @@ def _topics() -> dict[str, tuple[str, AlertTopic]]:
     return {topic.id: (m.id, topic) for m in modules_shown() for topic in m.alerts.topics}
 
 
-def _topic_label(topic_id: str) -> str:
+def topic_label(topic_id: str) -> str:
     return next((t.label for m in get_all_registered_modules() for t in m.alerts.topics if t.id == topic_id), topic_id)
 
 
@@ -119,7 +122,7 @@ def _one_click_headers(base: str, token: str) -> dict[str, str]:
 
 def _how_to_stop(topic: str, base: str, token: str, office: str) -> str:
     """The last line of every message to a subscriber. `office` is who to ask while there is no address to link to."""
-    about = "" if topic == "all" else f" from {_topic_label(topic)}"
+    about = "" if topic == "all" else f" from {topic_label(topic)}"
     if base:
         return f"Unsubscribe{about}: {_unsubscribe_url(base, token)}"
     return f"You signed up for these emails. To stop getting them{about}, contact {office}."
@@ -202,16 +205,16 @@ def _queue_topic(conn: Conn, topic: str, module_id: str, subject: str, body: str
             "sms",
             {"phones": phones, "topic": topic, "subject": subject, "message": f"{subject}: {body[:160]}"},
             label=f"subscription:{topic}",
-            recipient=f"{len(phones)} phone number(s)",
+            recipient=counted(len(phones), 'phone number'),
             subject=subject,
             module_id=module_id,
         )
 
 
 class SubscribeIn(BaseModel):
-    email: str = Field(..., max_length=254)
+    email: Email
     topics: list[Annotated[str, Field(max_length=500)]] = Field(..., max_length=20)
-    phone: str = Field(default="", max_length=32)
+    phone: Phone = ""
     sms_enabled: bool = False
 
 
@@ -219,16 +222,6 @@ class SubscribeIn(BaseModel):
 def list_public_topics():
     enabled = set(get_enabled_module_ids())
     return {"topics": [t for t in _topic_answers(_topics()) if t["module_id"] in enabled]}
-
-
-def _subscriber_address(raw: str) -> str:
-    try:
-        email = validate_optional_email(raw).lower()
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail="Please enter a valid email address") from exc
-    if not email:
-        raise HTTPException(status_code=400, detail="Please enter a valid email address")
-    return email
 
 
 def _chosen_topics(topics: list[str]) -> list[str]:
@@ -271,7 +264,7 @@ def _confirmation_lines(base: str, pending: list[tuple[int, str, str, bool]], co
     return [
         f"Someone asked for public email alerts ({base}) to be sent to this address:",
         "",
-        *(f"- {_topic_label(t)}" for _, t, _, _ in pending),
+        *(f"- {topic_label(t)}" for _, t, _, _ in pending),
         "",
         f"To start them, open this link and press Confirm: {base}/api/subscriptions/confirm?token={confirm_token}",
         "",
@@ -293,7 +286,7 @@ def _send_confirmation(email: str, subs: list[tuple[int, str, str, bool]], base:
     if active:
         lines += [""] if lines else []
         lines.append(f"You already receive these public email alerts ({base}):")
-        lines += [f"- {_topic_label(t)} (Unsubscribe: {_unsubscribe_url(base, tok)})" for _, t, tok, _ in active]
+        lines += [f"- {topic_label(t)} (Unsubscribe: {_unsubscribe_url(base, tok)})" for _, t, tok, _ in active]
     msg_body = "\n".join(lines)
 
     with pool.connection() as conn, conn.transaction():
@@ -305,7 +298,7 @@ def _send_confirmation(email: str, subs: list[tuple[int, str, str, bool]], base:
             )
         return bool(send_direct_email(
             [email],
-            "[DocketHall] Confirm Your Public Email Alert Subscription",
+            "Confirm Your Public Email Alert Subscription" if pending else "Your Public Email Alerts",
             msg_body,
             conn=conn,
             expires_in=timedelta(hours=_CONFIRM_LINK_HOURS),
@@ -314,7 +307,8 @@ def _send_confirmation(email: str, subs: list[tuple[int, str, str, bool]], base:
 
 def _subscribe_answer(email: str, count: int, email_sent: bool, held_back: bool) -> str:
     if email_sent:
-        return f"Confirmation email sent to {email} for {count} alert topic(s)."
+        # It does not say what the address receives already: anybody can type it.
+        return f"We emailed {email} about {'this alert topic' if count == 1 else f'these {count} alert topics'}. New alerts start when you confirm them from that email."
     if held_back:
         return (
             f"We already sent several confirmation emails to {email}. "
@@ -328,10 +322,11 @@ def _subscribe_answer(email: str, count: int, email_sent: bool, held_back: bool)
 
 @router.post("/subscribe", response_model=SubscribeOut, response_model_exclude_unset=True)
 def subscribe(body: SubscribeIn):
-    email = _subscriber_address(body.email)
+    email = body.email.lower()
+    if not email:
+        raise field_error("Please enter a valid email address", "email")
     chosen = _chosen_topics(body.topics)
-    phone = re.sub(r"[^0-9+]", "", (body.phone or "").strip())[:24]
-    subs, has_smtp = _save_unconfirmed(email, chosen, phone)
+    subs, has_smtp = _save_unconfirmed(email, chosen, re.sub(r"[^0-9+]", "", body.phone))
 
     base = email_base_url() if has_smtp else ""
     can_mail = bool(has_smtp and base)
@@ -347,7 +342,7 @@ def subscribe(body: SubscribeIn):
 
 
 def _topic_list(topics: list[str]) -> str:
-    return ", ".join(_topic_label(t) for t in topics)
+    return ", ".join(topic_label(t) for t in topics)
 
 
 def _confirm_link_invalid():
@@ -463,7 +458,7 @@ def list_subscribers(
             "id": r["id"],
             "email": r["email"],
             "topic": r["topic"],
-            "topic_label": _topic_label(r["topic"]),
+            "topic_label": topic_label(r["topic"]),
             "is_active": bool(r["is_active"]),
             "unsubscribed": r["unsubscribed"],
             "created_at": r["created_at"].isoformat() if r["created_at"] else None,
@@ -475,24 +470,9 @@ def list_subscribers(
 
 class BulletinIn(BaseModel):
     topic: str = Field("all", max_length=40)
-    subject: str = Field(..., max_length=200)
-    body: str = Field(..., max_length=10000)
+    subject: RequiredText = Field(..., max_length=200)
+    body: RequiredText = Field(..., max_length=10000)
     link_path: str = Field("", max_length=500)
-
-
-def _validate_bulletin_link(raw: str) -> str:
-    raw_str = raw or ""
-    if any(ord(c) < 32 or c == "\x7f" for c in raw_str) or "\\" in raw_str or "%5c" in raw_str.lower():
-        raise HTTPException(status_code=400, detail="Invalid bulletin link URL")
-    lp = raw_str.strip()
-    if not lp:
-        return ""
-    low = lp.lower()
-    if low.startswith(("http://", "https://")):
-        return lp
-    if lp.startswith("/") and not lp.startswith("//"):
-        return lp
-    raise HTTPException(status_code=400, detail="Bulletin link must start with https://, http://, or /")
 
 
 def _bulletin_module(topic: str, user: dict) -> str:
@@ -550,14 +530,18 @@ def send_email_bulletin(
     user: dict = Depends(_require_bulletin_writer),
 ):
     require_not_demo_mode("Sending email bulletins")
-    subj = body.subject.strip()
-    msg_body = body.body.strip()
-    if not subj or not msg_body:
-        raise HTTPException(status_code=400, detail="Subject and message body are required")
+    subj = body.subject
+    msg_body = body.body
     topic = (body.topic or "all").strip()
     mod_id = _bulletin_module(topic, user)
-    clean_link = _validate_bulletin_link(body.link_path)
+    clean_link = web_address(body.link_path, "link_path", or_page=True)
     rows = _bulletin_recipients(topic)
+    ask_first(
+        "bulletin", f'Send the bulletin "{subj}" to {len(rows)} {"person" if len(rows) == 1 else "people"}?',
+        because=f"It goes to {'everyone signed up for any topic' if topic == 'all' else f'everyone signed up for {topic_label(topic)}'}. "
+                "A sent email cannot be recalled.",
+        button="Send Bulletin",
+    )
 
     base = email_base_url()
     extra_link = _full_bulletin_link(clean_link, base)

@@ -52,6 +52,10 @@ def test_an_application_that_was_not_sent_is_off_the_staff_list_and_public_looku
     add_permit("PRM-2")
     assert screen(admin_client, "", "permit_number") == ["PRM-2"]
     assert screen(anon_client, "/public/lookup", "permit_number", q="Elm") == ["PRM-2"]
+    add_permit("PRM-3", address="3 Oak St")
+    assert screen(anon_client, "/public/lookup", "permit_number", q="st 3 oak") == ["PRM-3"]
+    assert screen(admin_client, "/link-candidates", "permit_number", q="fence oak") == ["PRM-3"]
+    sql("DELETE FROM permits WHERE permit_number = 'PRM-3'")
     assert numbers() == numbers(query="Elm") == ["PRM-2"] and numbers(query="PRM-1") == []
     assert numbers(status="draft") == numbers(query="Elm", status="Draft") == ["PRM-1"]
 

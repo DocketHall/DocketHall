@@ -32,6 +32,7 @@ from defusedxml import ElementTree as ET
 from ....pdf.check_office import relationship_targets
 from ....pdf.lists import MAX_LIST_DEPTH, NestedLists
 from ....pdf.ua import is_placeholder_alt, names_the_rows
+from ....words import counted
 
 logger = logging.getLogger(__name__)
 
@@ -166,11 +167,8 @@ class _Package:
         return f"<em>[Image not shown{note}]</em>"
 
     def notice(self) -> str:
-        missing = []
-        if self.images_omitted:
-            missing.append(f"{self.images_omitted} image(s)")
-        if self.graphics_omitted:
-            missing.append(f"{self.graphics_omitted} chart(s) or diagram(s)")
+        kinds = ((self.images_omitted, "image", "images"), (self.graphics_omitted, "chart or diagram", "charts or diagrams"))
+        missing = [counted(number, one, many) for number, one, many in kinds if number]
         if not missing:
             return ""
         return f"<p><strong>Not shown here: {' and '.join(missing)}. Ask the City Clerk for the original file.</strong></p>"

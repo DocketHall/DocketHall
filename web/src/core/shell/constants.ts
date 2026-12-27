@@ -17,6 +17,3 @@
 
 // Shown only in the full menu. Modules list theirs as `advancedSections`.
 export const ADVANCED_SECTIONS = new Set(['license-fees', 'integrations', 'pdf-accessibility', 'sla-rules', 'audit']);
-
-// Matches validate_password_strength() in the API, which asks more of staff accounts.
-export const PRIVILEGED_ROLES = new Set(['admin', 'admin_staff', 'non_admin_staff', 'council_member']);

@@ -14,29 +14,30 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Sending a permit for review, its watchers and its workflow steps."""
-from typing import NamedTuple
 from fastapi import APIRouter, Depends, HTTPException, Request
 from psycopg import sql
 from pydantic import BaseModel, Field
 
+from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
-from ...mail import send_direct_email
-from .notices import (
-    notify_permit_staff,
-    own_address,
-    resolve_applicant_email,
-)
+from .activity import log_activity
+from .notices import notify_permit_staff
+from ...field_errors import field_error
+from .reviewers import job_of, require_reviewers, reviewer_of_step, reviewers, send_review_request_email
+from .review_steps import change_step, start_next_step, step_words, sync_assigned_to_from_workflow
 from .loading import get_permit_or_404
 from .models import (
     WorkflowStepIn,
     WorkflowStepPatch,
 )
-from .schema import WORKFLOW_STATUSES
+from .schema import REVIEW_PERMIT_STATUSES, WORKFLOW_STATUSES
+from .status_changes import move_permit, notify_permit_status_change, review_started
 from ...rows import Conn, Row, returned_row
+from ...words import counted
 
 router = APIRouter()
 
@@ -53,59 +54,6 @@ class SendForReviewIn(BaseModel):
     step_id: int | None = None
 
 
-_STAFF_ROLE_LABELS = {
-    "admin": "Admin",
-    "admin_staff": "Admin Staff",
-    "non_admin_staff": "Staff",
-    "council_member": "Council Member",
-}
-
-
-def _sync_assigned_to_from_workflow(conn: Conn, permit_id: int) -> None:
-    rows = conn.execute(
-        "SELECT assigned_to FROM permit_workflow_steps "
-        "WHERE permit_id = %s AND status = 'in_progress' AND assigned_to <> '' ORDER BY id ASC",
-        (permit_id,),
-    ).fetchall()
-    unique: list[str] = []
-    for row in rows:
-        u = (row["assigned_to"] or "").strip()
-        if u and u not in unique:
-            unique.append(u)
-    conn.execute(
-        "UPDATE permits SET assigned_to = %s, updated_at = now() WHERE id = %s",
-        (", ".join(unique), permit_id),
-    )
-
-
-def send_review_request_email(
-    target_email: str,
-    dept_label: str,
-    permit: dict,
-    actor_username: str,
-    message: str = "",
-    *,
-    conn: Conn | None = None,
-) -> None:
-    if not target_email or (conn is not None and target_email.lower() == own_address(conn, actor_username).lower()):
-        return
-    pnum = permit.get("permit_number") or f"#{permit.get('id')}"
-    addr = permit.get("property_address") or ""
-    header = f"Permit {pnum} ({addr})" if addr else f"Permit {pnum}"
-    lines = [
-        f"{actor_username} sent {header} to you ({dept_label}) for review.",
-    ]
-    if message:
-        lines.append(f"\nMessage:\n{message}")
-    send_direct_email(
-        [target_email],
-        f"[DocketHall] Permit {pnum} — Review Requested",
-        "\n".join(lines),
-        link_path=f"/app#permits-review/{permit['id']}",
-        conn=conn,
-    )
-
-
 def _review_targets(body: SendForReviewIn) -> list[int]:
     """The chosen staff members, each once, in the order given."""
     raw_ids = list(body.user_ids or [])
@@ -115,17 +63,6 @@ def _review_targets(body: SendForReviewIn) -> list[int]:
     if not target_ids:
         raise HTTPException(status_code=400, detail="Select at least one staff member")
     return target_ids
-
-
-def _load_review_target(conn: Conn, user_id: int) -> Row:
-    target = conn.execute(
-        "SELECT id, username, role, title, email FROM users "
-        "WHERE id = %s AND is_active = TRUE AND role NOT IN ('applicant', 'read_only')",
-        (user_id,),
-    ).fetchone()
-    if not target:
-        raise HTTPException(status_code=404, detail=f"Target staff user {user_id} not found")
-    return target
 
 
 def _move_review_step(
@@ -166,18 +103,6 @@ def _open_review_step(
         )
 
 
-def _record_status_change(conn: Conn, permit: dict, new_status: str, username: str) -> None:
-    record_audit(
-        username, "permit.status_changed", "permits", permit["permit_number"],
-        f"{permit['permit_number']}: {permit['status']} -> {new_status}", conn=conn,
-    )
-
-
-def _mark_under_review(conn: Conn, permit: dict, username: str) -> None:
-    conn.execute("UPDATE permits SET status = 'under_review', updated_at = now() WHERE id = %s", (permit["id"],))
-    _record_status_change(conn, permit, "under_review", username)
-
-
 def _record_review_request(conn: Conn, permit_id: int, user: dict, who: str, message: str) -> str:
     """Keep the request as an internal message and in the activity log. Returns the log's note."""
     msg_body = f"[Sent for review to {who}]"
@@ -189,11 +114,7 @@ def _record_review_request(conn: Conn, permit_id: int, user: dict, who: str, mes
         (permit_id, user["username"], user["role"], msg_body),
     )
     act_note = f"To {who}" + (f": {message[:100]}" if message else "")
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-        "VALUES (%s, 'Sent for Review', %s, %s)",
-        (permit_id, user["username"], act_note),
-    )
+    log_activity(conn, permit_id, "Sent for Review", user["username"], act_note)
     return act_note
 
 
@@ -210,11 +131,12 @@ def send_permit_for_review(
     recipient_labels: list[str] = []
     with pool.connection() as conn, conn.transaction():
         permit = get_permit_or_404(conn, permit_id)
+        staff = {u["id"]: u for u in reviewers(conn)}
+        if set(target_ids) - set(staff):
+            raise field_error("Choose active staff members who can manage permits.", "user_ids")
         for uid in target_ids:
-            target = _load_review_target(conn, uid)
-            target_username = target["username"]
-            target_email = (target["email"] or "").strip()
-            dept_label = (target["title"] or "").strip() or _STAFF_ROLE_LABELS.get(target["role"], target["role"])
+            target_username, target_email = staff[uid]["username"], staff[uid]["email"]
+            dept_label = job_of(staff[uid])
             recipient_labels.append(f"{dept_label} ({target_username})")
             if target_email:
                 email_targets.append((target_email, dept_label))
@@ -225,13 +147,14 @@ def send_permit_for_review(
                 step_name = body.step_name.strip() or f"{dept_label} Review"
                 _open_review_step(conn, permit_id, step_name, dept_label, target_username, msg)
 
-        _sync_assigned_to_from_workflow(conn, permit_id)
-        if permit["status"] == "submitted":
-            _mark_under_review(conn, permit, user["username"])
+        sync_assigned_to_from_workflow(conn, permit_id)
+        change = review_started(conn, permit, user["username"])
 
         act_note = _record_review_request(conn, permit_id, user, ", ".join(recipient_labels), msg)
         record_audit(user["username"], "permits.sent_for_review", "permits", str(permit_id), act_note, conn=conn)
         updated = get_permit_or_404(conn, permit_id, include_internal=True)
+        if change:
+            updated["told"] = notify_permit_status_change(change, conn=conn)
         for target_email, dept_label in email_targets:
             send_review_request_email(
                 target_email,
@@ -255,28 +178,22 @@ def update_permit_watchers(
     with pool.connection() as conn:
         get_permit_or_404(conn, permit_id)
         with conn.transaction():
-            conn.execute("DELETE FROM permit_watchers WHERE permit_id = %s", (permit_id,))
-            if clean_ids:
-                valid_rows = conn.execute(
-                    "SELECT id FROM users WHERE id = ANY(%s) AND is_active = TRUE "
-                    "AND role NOT IN ('applicant', 'read_only')",
-                    (clean_ids,),
-                ).fetchall()
-                valid_ids = [r["id"] for r in valid_rows]
-                for uid in valid_ids:
-                    conn.execute(
-                        "INSERT INTO permit_watchers (permit_id, user_id, added_by) "
-                        "VALUES (%s, %s, %s) ON CONFLICT DO NOTHING",
-                        (permit_id, uid, user["username"]),
-                    )
-            else:
-                valid_ids = []
+            chosen = set(clean_ids) & {u["id"] for u in reviewers(conn)}
+            before = conn.execute("DELETE FROM permit_watchers WHERE permit_id = %s RETURNING user_id", (permit_id,)).fetchall()
+            # Somebody who lost their access since they were chosen is dropped quietly.
+            if set(clean_ids) - chosen - {r["user_id"] for r in before}:
+                raise field_error("Only active staff members who can manage permits can watch one.", "user_ids")
+            for uid in chosen:
+                conn.execute(
+                    "INSERT INTO permit_watchers (permit_id, user_id, added_by) VALUES (%s, %s, %s)",
+                    (permit_id, uid, user["username"]),
+                )
             record_audit(
                 user["username"],
                 "permits.watchers_updated",
                 "permits",
                 str(permit_id),
-                f"Updated watchers ({len(valid_ids)} user(s))",
+                f"Updated watchers ({counted(len(chosen), 'user')})",
                 conn=conn,
             )
         return get_permit_or_404(conn, permit_id, include_internal=True)
@@ -292,179 +209,59 @@ def add_workflow_step(
 ):
     if body.status not in WORKFLOW_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid workflow status")
-    if not body.step_name.strip():
-        raise HTTPException(status_code=400, detail="Step name is required")
     with pool.connection() as conn, conn.transaction():
-        get_permit_or_404(conn, permit_id)
+        permit = get_permit_or_404(conn, permit_id)
         done_at = sql.SQL("now()") if body.status in ("approved", "na") else sql.SQL("NULL")
-        conn.execute(
+        require_reviewers(conn, body.assigned_to.strip())
+        step = returned_row(conn.execute(
             sql.SQL(
                 "INSERT INTO permit_workflow_steps (permit_id, step_name, department, assigned_to, status, notes, completed_at) "
-                "VALUES (%s, %s, %s, %s, %s, %s, {})"
+                "VALUES (%s, %s, %s, %s, %s, %s, {}) RETURNING step_name, status, assigned_to, department, notes"
             ).format(done_at),
             (permit_id, body.step_name.strip(), body.department.strip(), body.assigned_to.strip(), body.status, body.notes.strip()),
-        )
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, 'Workflow Step Added', %s, %s)",
-            (permit_id, user["username"], body.step_name.strip()),
-        )
+        ))
+        log_activity(conn, permit_id, "Workflow Step Added", user["username"], body.step_name.strip())
         record_audit(user["username"], "permits.workflow_step_added", "permits", str(permit_id), body.step_name.strip(), conn=conn)
-        reviewer_email = ""
-        reviewer_dept = body.department.strip()
-        if body.status == "in_progress" and body.assigned_to.strip():
-            _sync_assigned_to_from_workflow(conn, permit_id)
-            u_row = conn.execute(
-                "SELECT email, title, role FROM users "
-                "WHERE username = %s AND is_active = TRUE AND role NOT IN ('applicant', 'read_only')",
-                (body.assigned_to.strip(),),
-            ).fetchone()
-            if u_row:
-                reviewer_email = (u_row["email"] or "").strip()
-                reviewer_dept = reviewer_dept or (u_row["title"] or "").strip() or _STAFF_ROLE_LABELS.get(u_row["role"], u_row["role"])
+        reviewer = None
+        if step["status"] == "in_progress":
+            sync_assigned_to_from_workflow(conn, permit_id)
+            reviewer = reviewer_of_step(conn, step)
+        change = _follow_step(conn, permit, step, user["username"])
         updated = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+        if change:
+            updated["told"] = notify_permit_status_change(change, conn=conn)
         notify_permit_staff(
             "permits_activity",
             updated,
             "Workflow Step Added",
-            f"Step: {body.step_name.strip()} ({_step_words(body.status)})",
+            f"Step: {body.step_name.strip()} ({step_words(body.status)})",
             user["username"],
             request=request,
             conn=conn,
+            told=(reviewer.email,) if reviewer else (),
         )
-        if reviewer_email:
+        if reviewer:
             send_review_request_email(
-                reviewer_email,
-                reviewer_dept or body.step_name.strip(),
-                updated,
-                user["username"],
-                message=body.notes.strip(),
-                conn=conn,
+                reviewer.email, reviewer.department, updated, user["username"], message=step["notes"], conn=conn,
             )
     return updated
 
 
-class _Reviewer(NamedTuple):
-    """Who to email that a step is now theirs."""
-
-    email: str = ""
-    department: str = ""
-    notes: str = ""
-
-
-def _reviewer_for_step(conn: Conn, step: Row | None) -> _Reviewer:
-    """The active staff member the step is assigned to, if there is one."""
-    if not step or not step["assigned_to"]:
-        return _Reviewer()
-    u_row = conn.execute(
-        "SELECT email, title, role FROM users "
-        "WHERE username = %s AND is_active = TRUE AND role NOT IN ('applicant', 'read_only')",
-        (step["assigned_to"],),
-    ).fetchone()
-    if not u_row:
-        return _Reviewer()
-    department = (
-        (step["department"] or "").strip()
-        or (u_row["title"] or "").strip()
-        or _STAFF_ROLE_LABELS.get(u_row["role"], u_row["role"])
-    )
-    return _Reviewer((u_row["email"] or "").strip(), department, (step["notes"] or "").strip())
+def _follow_step(conn: Conn, permit: dict, step: Row, username: str, message: str = "") -> dict | None:
+    """What a step's new status does to the permit. Returns what to tell the applicant, or None when nothing changed."""
+    if step["status"] == "pending":
+        return None
+    if step["status"] != "revisions_required":
+        return review_started(conn, permit, username)
+    return _ask_for_revisions(conn, permit, step["step_name"], username, message) if permit["status"] in REVIEW_PERMIT_STATUSES else None
 
 
-def _change_step(conn: Conn, permit_id: int, step_id: int, body: WorkflowStepPatch) -> tuple[Row, Row]:
-    """Write the change. Returns the step as it was and as it is now."""
-    before = conn.execute(
-        "SELECT status, assigned_to, notes FROM permit_workflow_steps WHERE id = %s AND permit_id = %s",
-        (step_id, permit_id),
-    ).fetchone()
-    if not before:
-        raise HTTPException(status_code=404, detail="Workflow step not found")
-    comp_clause = sql.SQL("")
-    if body.status in ("approved", "na"):
-        comp_clause = sql.SQL(", completed_at = COALESCE(completed_at, now())")
-    elif body.status in ("pending", "in_progress", "revisions_required"):
-        comp_clause = sql.SQL(", completed_at = NULL")
-    # harmless: the step was just found on this permit by its id, so permit_id adds nothing to this update
-    row = returned_row(conn.execute(
-        sql.SQL(
-            "UPDATE permit_workflow_steps SET "
-            "status = COALESCE(%s, status), "
-            "assigned_to = COALESCE(%s, assigned_to), "
-            "notes = COALESCE(%s, notes){} "
-            "WHERE id = %s AND permit_id = %s RETURNING step_name, status, assigned_to, notes"
-        ).format(comp_clause),
-        (
-            body.status,
-            body.assigned_to.strip() if body.assigned_to is not None else None,
-            body.notes.strip() if body.notes is not None else None,
-            step_id,
-            permit_id,
-        ),
-    ))
-    return before, row
-
-
-def _step_words(status: str) -> str:
-    return "not applicable" if status == "na" else status.replace("_", " ")
-
-
-def _step_change_summary(before: Row, after: Row) -> str:
-    """What changed on a step, empty when nothing did. Notes are named as changed, without their text."""
-    changes: list[str] = []
-    if after["assigned_to"] != before["assigned_to"]:
-        changes.append(f"assigned to {after['assigned_to'] or '(nobody)'}")
-    if after["notes"] != before["notes"]:
-        changes.append("notes changed")
-    if not changes and after["status"] == before["status"]:
-        return ""
-    return "; ".join([f"{after['step_name']} -> {after['status']}", *changes])
-
-
-def _start_next_step(conn: Conn, permit_id: int, step_id: int) -> Row | None:
-    """Put the next pending step in progress, and return it."""
-    next_row = conn.execute(
-        "SELECT id, assigned_to, department, notes FROM permit_workflow_steps "
-        "WHERE permit_id = %s AND id > %s AND status = 'pending' "
-        "ORDER BY id ASC LIMIT 1 FOR UPDATE SKIP LOCKED",
-        (permit_id, step_id),
-    ).fetchone()
-    if next_row:
-        conn.execute(
-            "UPDATE permit_workflow_steps SET status = 'in_progress' WHERE id = %s",
-            (next_row["id"],),
-        )
-    return next_row
-
-
-def _ask_for_revisions(conn: Conn, permit: dict, step_name: str, username: str, message: str) -> str:
-    """Send the application back to the applicant. Returns the address to tell them at."""
-    conn.execute(
-        "UPDATE permits SET status = 'needs_info', updated_at = now(), "
-        "review_notes = COALESCE(NULLIF(%s, ''), review_notes) WHERE id = %s",
-        (message, permit["id"]),
-    )
-    _record_status_change(conn, permit, "needs_info", username)
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-        "VALUES (%s, 'Revisions Required', %s, %s)",
-        (permit["id"], username, f"Step '{step_name}' requested revisions" + (f": {message}" if message else "")),
-    )
-    return resolve_applicant_email(conn, permit)
-
-
-def _send_revisions_email(
-    conn: Conn, address: str, permit: dict, step_name: str, message: str
-) -> None:
-    pnum = permit.get("permit_number") or f"#{permit.get('id')}"
-    send_direct_email(
-        [address],
-        f"[DocketHall] Permit {pnum} — Revisions Required",
-        f"Permit {pnum} requires revisions on step '{step_name}' before review can continue."
-        + (f"\n\nNotes from the city:\n{message}" if message else "")
-        + "\n\nOpen the application under My Permits to correct it, add documents and send it back.",
-        link_path=f"/app/my-permits/{permit['id']}",
-        conn=conn,
-    )
+def _ask_for_revisions(conn: Conn, permit: dict, step_name: str, username: str, message: str) -> dict:
+    """Send the application back to the applicant. Returns what to tell them."""
+    if message:
+        conn.execute("UPDATE permits SET review_notes = %s WHERE id = %s", (message, permit["id"]))
+    log = ("Revisions Required", f"Step '{step_name}' requested revisions" + (f": {message}" if message else ""))
+    return move_permit(conn, permit, "needs_info", username, log=log, notes=message, step=step_name)
 
 
 @router.patch("/{permit_id}/workflow/{step_id}")
@@ -475,58 +272,38 @@ def update_workflow_step(
     request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
+    # audit-exempt: change_step() calls record_audit()
     if body.status is not None and body.status not in WORKFLOW_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid workflow status")
-    applicant_email = ""
-    applicant_message = (body.applicant_message or "").strip()
     with pool.connection() as conn, conn.transaction():
         conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
-        before, row = _change_step(conn, permit_id, step_id, body)
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, 'Workflow Updated', %s, %s)",
-            (permit_id, user["username"], f"{row['step_name']} -> {row['status']}"),
-        )
-        changed = _step_change_summary(before, row)
-        if changed:
-            record_audit(user["username"], "permits.workflow_step_updated", "permits", str(permit_id), changed, conn=conn)
+        row = change_step(conn, permit_id, step_id, body, user["username"])
         cur_permit = get_permit_or_404(conn, permit_id)
-        reviewer = _Reviewer()
+        mine = None  # the step that somebody now has to review
         if body.status in ("approved", "na"):
-            reviewer = _reviewer_for_step(conn, _start_next_step(conn, permit_id, step_id))
-            if cur_permit["status"] == "submitted":
-                _mark_under_review(conn, cur_permit, user["username"])
+            mine = start_next_step(conn, permit_id, step_id)
         elif body.status == "in_progress":
-            step_info = conn.execute(
-                "SELECT assigned_to, department, notes FROM permit_workflow_steps WHERE id = %s",
-                (step_id,),
-            ).fetchone()
-            reviewer = _reviewer_for_step(conn, step_info)
-        elif body.status == "revisions_required" and cur_permit["status"] in ("submitted", "under_review"):
-            applicant_email = _ask_for_revisions(conn, cur_permit, row["step_name"], user["username"], applicant_message)
-        _sync_assigned_to_from_workflow(conn, permit_id)
+            mine = row
+        change = _follow_step(conn, cur_permit, row, user["username"], (body.applicant_message or "").strip()) if body.status else None
+        sync_assigned_to_from_workflow(conn, permit_id)
         updated = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
-        if body.notify_staff:
-            notify_permit_staff(
-                "permits_activity",
-                updated,
-                "Workflow Step Updated",
-                f"Step: {row['step_name']}. New status: {_step_words(row['status'])}.",
-                user["username"],
-                request=request,
-                conn=conn,
-            )
-        if reviewer.email:
+        if change:
+            updated["told"] = notify_permit_status_change(change, conn=conn)
+        reviewer = reviewer_of_step(conn, mine)
+        notify_permit_staff(
+            "permits_activity",
+            updated,
+            "Workflow Step Updated",
+            f"Step: {row['step_name']}. New status: {step_words(row['status'])}.",
+            user["username"],
+            request=request,
+            conn=conn,
+            told=(reviewer.email,) if reviewer else (),
+        )
+        if mine and reviewer:
             send_review_request_email(
-                reviewer.email,
-                reviewer.department or row["step_name"],
-                updated,
-                user["username"],
-                message=reviewer.notes,
-                conn=conn,
+                reviewer.email, reviewer.department, updated, user["username"], message=mine["notes"], conn=conn,
             )
-        if applicant_email:
-            _send_revisions_email(conn, applicant_email, updated, row["step_name"], applicant_message)
     return updated
 
 
@@ -544,6 +321,8 @@ def delete_workflow_step(
             (step_id, permit_id),
         ).fetchone()
         if row:
+            # A no, or no answer yet, takes the delete back.
+            ask_to_delete(f"the review step {row['step_name']}", because=["Its notes and its decision are deleted too."])
             record_audit(
                 user["username"],
                 "permits.workflow_step_deleted",

@@ -29,6 +29,7 @@ from app.untrusted_text import wrap_untrusted
 from tests.support.assistant import command, ADMIN, done, fake_provider, sql
 from tests.support.payments import make_permit
 from tests.support.platform import browser, sign_up
+from tests.support.questions import agree
 
 STAFF, PUBLIC_PATH = "/api/ai/command/stream", "/api/ai/public/command/stream"
 COMMANDS = [STAFF, PUBLIC_PATH]
@@ -226,7 +227,7 @@ def test_a_reader_who_stops_reading_does_not_fill_the_memory(monkeypatch):
 
 
 def configure(client, **body):
-    return client.put("/api/ai/config", json={"model": "gemini-3.8-flash", **body})
+    return agree(client, "PUT", "/api/ai/config", json={"model": "gemini-3.8-flash", **body})
 
 
 def stored_keys():

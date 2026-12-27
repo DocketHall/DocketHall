@@ -14,29 +14,35 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Parcel records."""
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from psycopg import sql
+from fastapi import APIRouter, Depends, HTTPException
+from psycopg.errors import UniqueViolation
 
-from ...storage import remove_storage_objects
+from ...paging import Search
+from ...file_use import remove_unused_files
+from ...ask_first import ask_to_delete, goes_too
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
+from ...field_errors import field_error
+from ...rows import Row
+from ...writes import insert_row, update_row
 from . import queries
-from .models import (
-    ParcelIn,
-)
-from ...rows import returned_row
+from .models import ParcelIn, ParcelPatch
+from ...words import counted
 
 router = APIRouter()
+
+_COLUMNS = (
+    "id, parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, zoning_district, latitude, longitude"
+)
 
 
 @router.get("/parcels")
 def list_parcels(
-    q: Annotated[str, Query(max_length=200)] = "",
+    q: Search = "",
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     is_mgr = has_permission(user, "permits.manage")
@@ -53,62 +59,67 @@ def list_parcels(
     ]
 
 
-def save_parcel(body: ParcelIn, user: dict) -> dict:
-    """Add a parcel, or change the sent fields of the one with this parcel ID."""
-    pid = body.parcel_id.strip()
-    if not pid:
-        raise HTTPException(status_code=400, detail="Parcel ID is required")
-    cols = ("address", "building_name", "suite_name", "owner_name", "lot", "block", "section", "notes", "zoning_district", "latitude", "longitude")
-    values = {c: (v.strip() if isinstance(v := getattr(body, c), str) else v) for c in cols}
-    # Saving a parcel ID that already exists changes only the fields that were sent.
-    sent = [c for c in cols if c in body.model_fields_set and not (c in ("latitude", "longitude") and values[c] is None)]
-    updates = sql.SQL(", ").join(
-        sql.SQL("{0} = EXCLUDED.{0}").format(sql.Identifier(c)) for c in (sent or ["parcel_id"])
-    )
-    with pool.connection() as conn:
-        row = returned_row(conn.execute(
-            sql.SQL(
-                "INSERT INTO permit_parcels (parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, zoning_district, latitude, longitude) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
-                "ON CONFLICT (parcel_id) DO UPDATE SET {} "
-                "RETURNING id, parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes, zoning_district, latitude, longitude"
-            ).format(updates),
-            (pid, *(values[c] for c in cols)),
-        ))
-    record_audit(user["username"], "permits.parcel_upserted", "permit_parcels", str(row["id"]), f"Parcel {pid}")
-    return {
-        "id": row["id"], "parcel_id": row["parcel_id"], "address": row["address"], "building_name": row["building_name"],
-        "suite_name": row["suite_name"], "owner_name": row["owner_name"], "lot": row["lot"], "block": row["block"],
-        "section": row["section"], "notes": row["notes"], "zoning_district": row["zoning_district"] or "",
-        "latitude": row["latitude"], "longitude": row["longitude"],
-    }
+def _parcel_answer(row: Row) -> dict:
+    return {**row, "zoning_district": row["zoning_district"] or ""}
+
+
+def _stripped(values: dict) -> dict:
+    return {name: value.strip() if isinstance(value, str) else value for name, value in values.items()}
+
+
+def add_parcel(body: ParcelIn, user: dict) -> dict:
+    """Add a parcel. One that exists is refused, so that nobody replaces its owner or zoning by mistake."""
+    try:
+        with pool.connection() as conn, conn.transaction():
+            row = insert_row(conn, "permit_parcels", _stripped(body.model_dump()), _COLUMNS)
+    except UniqueViolation:
+        raise field_error(
+            f"Parcel {body.parcel_id} already exists. To change it, open its property profile and select Edit Property.",
+            "parcel_id", status_code=409,
+        ) from None
+    record_audit(user["username"], "permits.parcel_added", "permit_parcels", str(row["id"]), f"Added parcel {row['parcel_id']}")
+    return _parcel_answer(row)
 
 
 @router.post("/parcels", status_code=201)
-def create_or_update_parcel(body: ParcelIn, user: dict = Depends(require_permission("permits.manage"))):
-    return save_parcel(body, user)
+def create_parcel(body: ParcelIn, user: dict = Depends(require_permission("permits.manage"))):
+    return add_parcel(body, user)
+
+
+@router.patch("/parcels/{parcel_pk}")
+def update_parcel(parcel_pk: int, body: ParcelPatch, user: dict = Depends(require_permission("permits.manage"))):
+    changes = _stripped(body.model_dump(exclude_none=True))
+    if not changes:
+        raise HTTPException(status_code=400, detail="No fields to update")
+    with pool.connection() as conn, conn.transaction():
+        row = update_row(conn, "permit_parcels", changes, {"id": parcel_pk}, _COLUMNS)
+        if not row:
+            raise HTTPException(status_code=404, detail="Parcel not found")
+        record_audit(
+            user["username"], "permits.parcel_updated", "permit_parcels", str(parcel_pk),
+            f"Updated parcel {row['parcel_id']}: {', '.join(changes).replace('_', ' ')}", conn=conn,
+        )
+    return _parcel_answer(row)
 
 
 @router.delete("/parcels/{parcel_pk}")
 def delete_parcel(
     parcel_pk: int,
-    delete_surveys: bool = False,
     user: dict = Depends(require_permission("permits.manage")),
 ):
     require_not_demo_mode("Deleting parcels")
-    orphaned_keys: list[str] = []
     with pool.connection() as conn, conn.transaction():
-        if not conn.execute("SELECT id FROM permit_parcels WHERE id = %s FOR UPDATE", (parcel_pk,)).fetchone():
+        parcel = conn.execute("SELECT parcel_id, address FROM permit_parcels WHERE id = %s FOR UPDATE", (parcel_pk,)).fetchone()
+        if not parcel:
             raise HTTPException(status_code=404, detail="Parcel not found")
         survey_keys = [
             r["object_key"]
             for r in conn.execute("SELECT object_key FROM property_surveys WHERE property_id = %s", (parcel_pk,)).fetchall()
         ]
-        if survey_keys and not delete_surveys:
-            raise HTTPException(
-                status_code=409,
-                detail=f"This parcel has {len(survey_keys)} survey record(s), which would be deleted with it.",
-            )
+        ask_to_delete(
+            f"parcel {parcel['parcel_id']}" + (f" ({parcel['address']})" if parcel["address"] else ""),
+            because=[goes_too((len(survey_keys), "survey"))],
+        )
         row = conn.execute("DELETE FROM permit_parcels WHERE id = %s RETURNING id, parcel_id, address", (parcel_pk,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Parcel not found")
@@ -118,19 +129,9 @@ def delete_parcel(
             "permit_parcels",
             parcel_pk,
             f"Deleted parcel {row['parcel_id'] or ''} ({row['address'] or ''})".strip()
-            + (f" and {len(survey_keys)} survey record(s)" if survey_keys else ""),
+            + (f" and {counted(len(survey_keys), 'survey record')}" if survey_keys else ""),
             conn=conn,
         )
-        # A survey uploaded on a permit shares its stored file with the permit document, which stays.
-        orphaned_keys = [
-            r["k"]
-            for r in conn.execute(
-                "SELECT k FROM unnest(%s::text[]) AS k WHERE k <> '' "
-                "AND NOT EXISTS (SELECT 1 FROM permit_documents d WHERE d.object_key = k) "
-                "AND NOT EXISTS (SELECT 1 FROM property_surveys s WHERE s.object_key = k)",
-                (survey_keys,),
-            ).fetchall()
-        ]
-    if orphaned_keys:
-        remove_storage_objects(orphaned_keys)
+    # A survey uploaded on a permit shares its file with the permit's document, which stays.
+    remove_unused_files(survey_keys)
     return {"deleted": True, "id": parcel_pk}

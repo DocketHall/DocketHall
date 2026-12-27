@@ -56,3 +56,11 @@ def test_a_null_title_counts_as_no_title():
     out = io.BytesIO()
     writer.write(out)
     assert _result(out.getvalue(), "title")["status"] == "fail"
+
+
+def test_a_refusal_names_what_failed_and_what_stops_it_and_nothing_that_passed():
+    from app.pdf_accessibility import companions
+
+    checks = [{"id": f"c{i}", "status": status, "label": f"Check {i}", "detail": f"Detail {i}."} for i, status in enumerate(("pass", "fail", "warn", "warn"))]
+    said = " ".join(companions._problems({"checks": checks, "strict_blockers": ["c2"]}))
+    assert [number for number in range(4) if f"etail {number}." in said] == [1, 2]

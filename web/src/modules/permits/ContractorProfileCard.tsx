@@ -17,8 +17,7 @@
 
 import React, { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { api } from '../../core/api.js';
-import { validationError } from '../../core/http.js';
-import { ONE_AMOUNT_MESSAGE, isOneAmount } from '../../core/money.js';
+import { amountError } from '../../core/amountFields.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { useRecordForm } from '../../core/recordForm.js';
@@ -27,6 +26,8 @@ import FormError from '../../core/FormError.jsx';
 import ContractorProfileFields from './ContractorProfileFields.jsx';
 import ContractorRegistrationStatus from './ContractorRegistrationStatus.jsx';
 import type { ContractorProfileForm, ContractorRegistration } from './types.js';
+import { FileButton } from '../../core/FileInput.jsx';
+import { inSentence } from '../../core/words.js';
 
 const EMPTY_PROFILE: ContractorProfileForm = {
   license_number: '',
@@ -61,16 +62,14 @@ function ProfileActions({ contractor, saving, uploadingCoi, onCoiUpload }: Actio
         {saving ? 'Saving…' : (contractor ? 'Save Registration Updates' : 'Submit Contractor Registration')}
       </BusyButton>
       {contractor && (
-        <label className="btn" style={{ cursor: uploadingCoi ? 'wait' : 'pointer', marginBottom: 0 }}>
+        <FileButton
+          className="btn"
+          kind="contractor_insurance"
+          busy={uploadingCoi}
+          onChange={onCoiUpload}
+        >
           {uploadingCoi ? 'Uploading COI…' : (contractor.coi_on_file ? 'Upload New COI' : 'Upload COI')}
-          <input
-            type="file"
-            accept=".pdf,.png,.jpg,.jpeg"
-            className="sr-only"
-            aria-disabled={uploadingCoi || undefined}
-            onChange={(e) => { if (!uploadingCoi) onCoiUpload(e); }}
-          />
-        </label>
+        </FileButton>
       )}
     </div>
   );
@@ -108,17 +107,22 @@ export default function ContractorProfileCard({ userEmail = '' }: { userEmail?: 
     load();
   }, [load]);
 
+  // The form offers a trade and an email address where the registration has none.
+  const openedProfile = () => Object.fromEntries(Object.entries(record.opened()).map(
+    ([name, value]) => [name, contractor![name as keyof ContractorProfileForm] ? value : '']));
+
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     setSaveError(null);
-    if (!isOneAmount(form.bond_amount)) {
-      setSaveError(validationError([{ loc: ['body', 'bond_amount'], msg: ONE_AMOUNT_MESSAGE }]));
+    const wrong = amountError({ bond_amount: form.bond_amount });
+    if (wrong) {
+      setSaveError(wrong);
       return;
     }
     setSaving(true);
     try {
       const res = contractor
-        ? await api<MineResponse>('/api/permits/contractors/mine', { method: 'PATCH', body: JSON.stringify(record.changes()) })
+        ? await api<MineResponse>('/api/permits/contractors/mine', { method: 'PATCH', body: JSON.stringify(record.changes()), opened: openedProfile() })
         : await api<MineResponse>('/api/permits/contractors/mine', { method: 'POST', body: JSON.stringify(form) });
       const next = res?.contractor || null;
       record.markSaved();
@@ -174,7 +178,7 @@ export default function ContractorProfileCard({ userEmail = '' }: { userEmail?: 
       <ContractorRegistrationStatus contractor={contractor} />
       {locked && (
         <p id="self-ctr-locked" className="box-warn box-pad-sm gap-below text-warn">
-          Your registration is {contractor.status}, so it cannot be changed or given new documents online. Contact City Hall for reinstatement.
+          Your registration is {inSentence('contractor_status', contractor.status)}, so it cannot be changed or given new documents online. Contact City Hall for reinstatement.
         </p>
       )}
 

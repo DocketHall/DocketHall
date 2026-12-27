@@ -25,15 +25,15 @@ Have the adopted ordinance and check the new wording against it.
 3. In **Amendment / Change Summary**, say what changed and why.
 4. Check **Published in Public City Code** to make the section public. It needs text, a PDF or sections under it.
 5. To save without an email, such as for a typing error, uncheck **Email City Code subscribers about this change**. It shows only while the section is published.
-6. Select **Save Section**.
+6. Select **Save Section**. When saving makes the section public or emails subscribers, you are first told how many people are emailed.
 7. Select **Public Reader** to check what residents see.
 
-To publish several drafts, check their boxes on **Code Tree & Editor** and select **Publish**. Every action on checked sections first names what it will change, and does nothing until you confirm. A section shows only when it, its parent sections and its chapter are all published. Use **Publish** next to a hidden chapter. **Hide** next to a public one takes the whole chapter off the public site once you confirm.
+To publish several drafts, check their boxes on **Code Tree & Editor** and select **Publish**. Every action on checked sections first names what it will change, and does nothing until you confirm. A section shows only when it, its parent sections and its chapter are all published. Use **Publish** next to a hidden chapter. **Hide** next to a public one takes the whole chapter off the public site at once, and **Publish** brings it back.
 
 ## What happens next
 
 - Published text appears on the public [city code](/code).
-- People subscribed to city code alerts are emailed when a section becomes public or its public text changes. Sections published together with **Publish** are listed in one email. After a save that sends an email, the email box is unchecked, so that further corrections do not email everyone again. Email must be set up.
+- People subscribed to city code alerts are emailed the first time a section becomes public, and when its public text changes. Publishing it again after **Set Draft** emails nobody. Sections published together with **Publish** are listed in one email. After a save that sends an email, the email box is unchecked, so that further corrections do not email everyone again. Email must be set up.
 - The change is listed under **City Code Revision History** with your name. So is publishing or unpublishing a section. Publishing or hiding a whole chapter is not listed there.
 - The **Effective Date** does not hold the text back. Until that date, the section is marked "Not in effect yet". To keep the current text on the website until then, make the change on that day.
 
@@ -44,10 +44,10 @@ Open **View Snapshot** in the revision history, copy the earlier text back and s
 ## If something goes wrong
 
 - "Add the section's text or its PDF before you publish it.": the section is empty. **Publish** leaves out empty sections and lists them.
-- "Someone else changed this section after you opened it.": copy your text, select **Reload Section**, then make your change again.
+- "This was changed after you opened it. Replace the other text with yours?": somebody else saved this section while you had it open. The question shows what their text says. Choose **Cancel** to keep what you typed on the screen and nothing is saved, open the section in a second tab to compare, and choose **Replace It** only when your text should win.
 - "A table can have at most 100 columns", or "One section can have at most 100,000" table cells: split the table into smaller ones.
 - A PDF of the code says a table is not printed: one PDF has room for about 30,000 table cells. Residents can still read the table on the website. To print it, split a large section so that each part has its own PDF.
-- The section is not public: publish its parent and chapter.
+- The section is not public: publish its parent and chapter. Publishing a hidden chapter, or a hidden section with published ones under it, first tells you how many sections become public.
 - "Use an image stored on this site": only pictures from the Photo Gallery, the blog, the city's branding or the city code itself are shown. Upload the picture in the same window instead.
 - "Saved, but check these:": read the warnings, such as an image without alternative text, and fix them.
 

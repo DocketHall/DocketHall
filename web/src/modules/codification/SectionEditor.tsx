@@ -19,7 +19,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useToast } from '../../core/toast.jsx';
 import { useUnsavedChanges } from '../../core/unsavedChanges.js';
-import { usePdfUpload } from '../../core/usePdfUpload.js';
 import CodifiedText from './editor/CodifiedText.jsx';
 import ImageDialog from './editor/ImageDialog.jsx';
 import RevisionHistory from './editor/RevisionHistory.jsx';
@@ -33,22 +32,19 @@ import { useSaveStatus } from './editor/useSaveStatus.js';
 import { useSectionFields } from './editor/useSectionFields.js';
 import { useSectionPdf } from './editor/useSectionPdf.js';
 import { useSectionSave } from './editor/useSectionSave.js';
-import type { UserPayload } from '../../core/types.js';
 import type { TreeSection } from './types.js';
 
 export { PreviewTreeNode } from './editor/PreviewTreeNode.jsx';
 
 interface SectionEditorProps {
   section: TreeSection;
-  me?: UserPayload | null;
   allSectionsMap?: Map<string, TreeSection>;
   onBack?: () => void;
   onSaved?: () => unknown;
-  onReload?: () => unknown;
 }
 
 /** Edits one section. To load another section, or a newer copy of this one, remount it with a new `key`. */
-export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, onReload }: SectionEditorProps) {
+export function SectionEditor({ section, allSectionsMap, onBack, onSaved }: SectionEditorProps) {
   const form = useSectionFields(section);
   const status = useSaveStatus();
   // Reading a PDF, cleaning up the text and inserting an image all change it without typing.
@@ -57,7 +53,6 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
   const taRef = useRef<HTMLTextAreaElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const showToast = useToast();
-  const { uploadFile, overrideDialog } = usePdfUpload(me);
 
   useEffect(() => {
     headingRef.current?.focus();
@@ -66,15 +61,14 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
   const { body, setBody } = form;
   const image = useImageInsert({ sectionId: section.id, body, setBody, taRef, showToast });
   const { revisions, revisionsErr, loadRevisions } = useRevisions(section.id);
-  const { refreshAfterSave, handleSave, reloadSection, handleSplit, handleReformat } = useSectionSave(
-    { section, form, status, loadRevisions, onSaved, onReload, showToast },
+  const { refreshAfterSave, handleSave, handleSplit, handleReformat } = useSectionSave(
+    { section, form, status, loadRevisions, onSaved, showToast },
   );
-  const { handleExtract, handlePdfUpload } = useSectionPdf({ section, form, status, uploadFile, refreshAfterSave, showToast });
+  const { handleExtract, handlePdfUpload } = useSectionPdf({ section, form, status, refreshAfterSave, showToast });
 
   const openImageDialog = () => {
-    image.setImgErr('');
     setPreviewMode(false);
-    image.setImgModalOpen(true);
+    image.openImageDialog();
   };
 
   return (
@@ -100,14 +94,13 @@ export function SectionEditor({ section, me, allSectionsMap, onBack, onSaved, on
 
           <ImageDialog image={image} />
 
-          <SaveArea form={form} status={status} onReload={onReload} reloadSection={reloadSection} />
+          <SaveArea form={form} status={status} />
 
           <SaveButtons sectionId={section.id} busy={status.busy} onExtract={handleExtract} onPdfUpload={handlePdfUpload} />
         </form>
       </div>
 
       <RevisionHistory revisions={revisions} revisionsErr={revisionsErr} loadRevisions={loadRevisions} />
-      {overrideDialog}
     </section>
   );
 }

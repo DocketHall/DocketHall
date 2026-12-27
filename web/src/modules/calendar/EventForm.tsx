@@ -16,6 +16,7 @@
  */
 
 import BusyButton from '../../core/BusyButton.jsx';
+import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import EventTimeField from './EventTimeField.jsx';
 import type { FormEvent } from 'react';
@@ -33,14 +34,12 @@ export default function EventForm({ form, saveEvent, closeEvent }: {
       className="stack gap-below"
     >
       <div className="row">
-        <div className="field field-main">
-          <label htmlFor="calendarmanagepage-event-title">Event Title (required)</label>
-          <input id="calendarmanagepage-event-title" required placeholder="e.g. City Hall Closed — Thanksgiving" value={evForm.title} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, title: value })); }} />
-        </div>
-        <div className="field field-sm">
-          <label htmlFor="calendarmanagepage-date">Date (required)</label>
-          <input id="calendarmanagepage-date" type="date" required value={evForm.event_date} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, event_date: value })); }} />
-        </div>
+        <Field label="Event Title" className="field-main" required>
+          <input id="calendarmanagepage-event-title" placeholder="e.g. City Hall Closed — Thanksgiving" value={evForm.title} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, title: value })); }} />
+        </Field>
+        <Field label="Date" className="field-sm" required>
+          <input id="calendarmanagepage-date" type="date" value={evForm.event_date} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, event_date: value })); }} />
+        </Field>
         <div className="field field-sm">
           <label htmlFor="calendarmanagepage-category">Category</label>
           <select id="calendarmanagepage-category" value={evForm.category} onChange={(e) => { const { value } = e.target; setEvForm(f => ({ ...f, category: value })); }}>

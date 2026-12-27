@@ -15,8 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import RowTextBox from '../../../../core/RowTextBox.jsx';
+import Tag from '../../../../core/Tag.jsx';
 import { formatDate } from '../../../../core/api.js';
 import type { CityForm, FormSubmission, SubmissionStatus } from '../../types.js';
+import WordOptions from '../../../../core/WordOptions.jsx';
 
 const NOT_FORWARDED: Record<string, string> = {
   waiting: 'Waiting to be forwarded by email',
@@ -29,7 +32,7 @@ const STATUS_OPTIONS: Record<string, SubmissionStatus> = { new: 'new', reviewed:
 interface ResponseRowProps {
   s: FormSubmission;
   selectedForm: CityForm;
-  updateSubmission: (id: number, change: Partial<FormSubmission>) => Promise<void>;
+  updateSubmission: (id: number, change: Partial<FormSubmission>, opened?: Partial<FormSubmission>) => Promise<void>;
 }
 
 export default function ResponseRow({ s, selectedForm, updateSubmission }: ResponseRowProps) {
@@ -40,7 +43,7 @@ export default function ResponseRow({ s, selectedForm, updateSubmission }: Respo
         <strong>{s.submitter_name || 'Anonymous'}</strong>
         {s.submitter_email && <div className="muted">{s.submitter_email}</div>}
         {s.submitter_phone && <div className="muted">{s.submitter_phone}</div>}
-        {NOT_FORWARDED[s.forward_status] && <div><span className="badge">{NOT_FORWARDED[s.forward_status]}</span></div>}
+        {NOT_FORWARDED[s.forward_status] && <div><Tag>{NOT_FORWARDED[s.forward_status]}</Tag></div>}
       </td>
       <td className="small-text">
         {Object.entries(s.responses || {}).map(([k, v]) => (
@@ -57,9 +60,7 @@ export default function ResponseRow({ s, selectedForm, updateSubmission }: Respo
           className="keep-size"
           onChange={(e) => updateSubmission(s.id, { status: STATUS_OPTIONS[e.target.value] })}
         >
-          <option value="new">New</option>
-          <option value="reviewed">Reviewed</option>
-          <option value="archived">Archived</option>
+          <WordOptions kind="form_response_status" />
         </select>
         <a
           className="btn sm gap-left"
@@ -72,15 +73,11 @@ export default function ResponseRow({ s, selectedForm, updateSubmission }: Respo
         <div className="gap-above-sm">
           <label className="labelled-field">
             <span>Staff notes</span>
-            <input aria-label={`Staff notes for response #${s.id}`}
+            <RowTextBox aria-label={`Staff notes for response #${s.id}`}
               className="input-sm"
               placeholder="Staff notes…"
-              defaultValue={s.staff_notes || ''}
-              onBlur={async (e) => {
-                const val = e.target.value;
-                if (val === (s.staff_notes || '')) return;
-                await updateSubmission(s.id, { staff_notes: val });
-              }}
+              saved={s.staff_notes}
+              onSave={(staff_notes, was) => updateSubmission(s.id, { staff_notes }, { staff_notes: was })}
             />
           </label>
         </div>

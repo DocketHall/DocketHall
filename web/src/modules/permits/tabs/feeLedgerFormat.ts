@@ -15,19 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export const FEE_CATEGORY_LABELS: Record<string, string> = {
-  base_permit: 'Base Permit',
-  state_surcharge: 'State Surcharge',
-  admin: 'Admin',
-  planner: 'Planner',
-  engineer: 'Engineer',
-  consultant: 'Consultant',
-  other: 'Other',
-};
-
-/** Whole cents as the ledger writes them. */
-export const formatLedgerCents = (c: number | string | null | undefined) => `$${((Number(c) || 0) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /** A payment can be what the permit was waiting for, so the message says when it was issued. */
 export const paymentMessage = (before: { status: string }, after: { status: string }) =>
-  before.status !== 'issued' && after.status === 'issued' ? 'Payment recorded. The permit was issued.' : 'Payment recorded';
+  before.status !== 'issued' && after.status === 'issued' ? 'Payment recorded, and the permit was issued' : 'Payment recorded';

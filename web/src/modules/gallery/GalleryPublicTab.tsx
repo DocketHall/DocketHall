@@ -16,26 +16,22 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { publicFetch } from '../../core/publicFetch.js';
+import LoadError from '../../core/LoadError.jsx';
 import { announce } from '../../core/announce.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
-import { ApiError, formatApiError } from '../../core/api.js';
+import { ApiError,  } from '../../core/api.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import GalleryAlbum from './GalleryAlbum.jsx';
 import GalleryAlbumList from './GalleryAlbumList.jsx';
-import { publicRequest } from '../../core/publicRequest.js';
 import GallerySlideshow from './GallerySlideshow.jsx';
 import type { UserPayload } from '../../core/types.js';
 import type { Album, AlbumDetail, Photo, PhotoLikes } from './types.js';
-
-async function getJson<T>(url: string): Promise<T> {
-  const res = await publicRequest(url);
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(formatApiError(data, `Request failed (${res.status})`), res.status);
-  return data;
-}
+import { hasPermission } from '../../core/roles.js';
+import NotFoundNote from '../../core/NotFoundNote.jsx';
 
 interface GalleryPublicTabProps {
   me?: UserPayload | null;
@@ -49,7 +45,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
   const [slideIdx, setSlideIdx] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState('');
-  const [albumError, setAlbumError] = useState<{ ref: string; updateUrl: boolean; message: string } | null>(null);
+  const [albumError, setAlbumError] = useState<{ ref: string; updateUrl: boolean; message: string; missing?: boolean } | null>(null);
   const [moreBusy, setMoreBusy] = useState(false);
   const [likedIds, setLikedIds] = useState(() => new Set<number>());
   const [shareMsg, setShareMsg] = useState('');
@@ -59,11 +55,11 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
     setLoading(true);
     setListError('');
     try {
-      const data = await getJson<Album[]>('/api/gallery/public/albums');
+      const data = await publicFetch<Album[]>('/api/gallery/public/albums');
       setAlbums(Array.isArray(data) ? data : []);
     } catch (err) {
       setAlbums([]);
-      // getJson and publicRequest reject with an Error.
+      // publicFetch throws nothing else.
       setListError((err as Error).message);
     } finally {
       setLoading(false);
@@ -81,7 +77,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
       return;
     }
     try {
-      const data = await getJson<AlbumDetail>(`/api/gallery/public/albums/${encodeURIComponent(slugOrId)}`);
+      const data = await publicFetch<AlbumDetail>(`/api/gallery/public/albums/${encodeURIComponent(slugOrId)}`);
       if (seq !== albumSeqRef.current) return;
       setSelectedAlbum(data);
       setSlideIdx(null);
@@ -89,12 +85,13 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
     } catch (err) {
       if (seq !== albumSeqRef.current) return;
       setSelectedAlbum(null);
-      // Only getJson's ApiError carries a status; a network failure has none.
+      // Only publicFetch's ApiError carries a status; a network failure has none.
       const failure = err as ApiError;
       setAlbumError({
         ref: slugOrId,
         updateUrl,
-        message: failure.status === 404 ? 'This album is no longer available.' : `This album could not be loaded: ${failure.message}`,
+        missing: failure.status === 404,
+        message: `This album could not be loaded: ${failure.message}`,
       });
     }
   }, [onSlugChange]);
@@ -105,7 +102,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
     const { id, photos: shown } = selectedAlbum!;
     setMoreBusy(true);
     try {
-      const data = await getJson<AlbumDetail>(`/api/gallery/public/albums/${id}?offset=${shown.length}`);
+      const data = await publicFetch<AlbumDetail>(`/api/gallery/public/albums/${id}?offset=${shown.length}`);
       if (seq !== albumSeqRef.current) return;
       const fresh = (data.photos || []).filter((p) => !shown.some((x) => x.id === p.id));
       // Closing or changing the album moves albumSeqRef on, so it is still open here.
@@ -146,9 +143,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
   const handleLike = async (photo: Photo) => {
     if (!photo || likedIds.has(photo.id)) return;
     try {
-      const res = await publicRequest(`/api/gallery/public/photos/${photo.id}/like`, { method: 'POST' });
-      if (!res.ok) return;
-      const updated: PhotoLikes = await res.json();
+      const updated = await publicFetch<PhotoLikes>(`/api/gallery/public/photos/${photo.id}/like`, { method: 'POST' });
       setLikedIds((prev) => new Set([...prev, photo.id]));
       setSelectedAlbum((alb) => {
         if (!alb) return alb;
@@ -204,16 +199,14 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
         <p className="muted flush">
           Explore municipal event albums, parks, facilities, and community highlights.
         </p>
-        {me && (me.permissions || []).some((p) => p === '*' || p === 'gallery.manage') && (
+        {hasPermission(me, 'gallery.manage') && (
           <a href="/app/gallery-manage" className="btn sm">Manage Photo Gallery <span aria-hidden="true">→</span></a>
         )}
       </div>
 
-      {albumError && (
-        <div role="alert" className="error-msg gap-below">
-          {albumError.message}{' '}
-          <button type="button" className="btn sm" onClick={() => openAlbum(albumError.ref, albumError.updateUrl)}>Try Again</button>
-        </div>
+      {albumError?.missing && <NotFoundNote what="album" />}
+      {albumError && !albumError.missing && (
+        <LoadError message={albumError.message} onRetry={() => openAlbum(albumError.ref, albumError.updateUrl)} />
       )}
 
       {selectedAlbum ? (
@@ -232,10 +225,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
         />
       ) : listError ? (
         <div className="card">
-          <div role="alert" className="error-msg flush">
-            Photo albums could not be loaded: {listError}{' '}
-            <button type="button" className="btn sm" onClick={loadAlbums}>Try Again</button>
-          </div>
+          <LoadError what="Photo albums" message={listError} onRetry={loadAlbums} />
         </div>
       ) : loading ? (
         <div className="card"><LoadingSkeleton variant="table" label="Loading photo albums…" /></div>

@@ -16,7 +16,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { publicJson } from '../../public/publicJson.js';
+import { publicFetch } from '../../core/publicFetch.js';
 import type { ModuleRental, ModuleRentalSource, Offered, RentalCard } from './types.js';
 
 interface RentalState {
@@ -45,7 +45,7 @@ export function useModuleRentals(enabledModules?: string[] | null): ModuleRental
     save({ list: null, error: '' });
     try {
       rental = (await LOADERS[id]()).default;
-      save({ rental, list: rental.items(await publicJson(rental.url)), error: '' });
+      save({ rental, list: rental.items(await publicFetch(rental.url)), error: '' });
     } catch (err) {
       save({ rental, list: null, error: (err as Error).message });
     }

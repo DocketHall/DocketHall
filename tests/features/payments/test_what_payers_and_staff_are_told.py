@@ -22,9 +22,11 @@ from datetime import timedelta
 
 import pytest
 
+from tests.support.days import day
 from tests.support.mailbox import working_mail
-from tests.support.payments import days_ago, make_account, make_bill, ok, sql, upload
+from tests.support.payments import make_account, make_bill, ok, sql, upload, upload_confirmed
 from tests.support.permits import pdf_text
+from tests.support.questions import agree, question as asked
 
 BILLS = "/api/payments/bills"
 IMPORT = f"{BILLS}/import-csv"
@@ -42,11 +44,11 @@ def pay(admin, bill, amount="30"):
 
 
 def overdue(admin, **over):
-    return make_bill(admin, bill_type="misc", due_date=days_ago(60), payer_email="pat@example.com", **over)
+    return make_bill(admin, bill_type="misc", due_date=day(-60), payer_email="pat@example.com", **over)
 
 
 def charge(admin):
-    ok(admin.post(f"{BILLS}/apply-late-fees", json={"bill_type": "misc", "flat_fee": "10", "send_emails": True}))
+    ok(agree(admin, "POST", f"{BILLS}/apply-late-fees", json={"bill_type": "misc", "flat_fee": "10", "send_emails": True}))
 
 
 @pytest.mark.parametrize(("paid", "total"), [("", "$110.00."), ("30", "$80.00, after the $30.00 already paid.")])
@@ -65,7 +67,7 @@ def test_a_reminder_asks_only_for_what_is_still_owed(admin_client, mail):
     bill = overdue(admin_client)
     pay(admin_client, bill)
     sql("UPDATE municipal_bills SET late_fee_applied = TRUE WHERE id = %s", bill["id"])
-    ok(admin_client.put("/api/payments/automation-settings", json={
+    ok(agree(admin_client, "PUT", "/api/payments/automation-settings", json={
         "auto_late_fees_enabled": True, "grace_days": 0, "flat_fee": "$15.00", "delinquency_notice_days": 5}))
     assert payments.run_daily_late_fees_and_delinquency()["delinquency_notices"] == 1
     assert "Current amount due: $70.00." in mail()[-1][2]
@@ -87,7 +89,7 @@ def test_a_partly_paid_bill_on_paper_says_what_is_still_due(admin_client):
 
 def test_a_partly_paid_statement_asks_for_the_rest(admin_client):
     ok(admin_client.put("/api/utilities/settings", json={"late_fee_mode": "flat", "late_fee_flat": 15}))
-    bill = ok(admin_client.post("/api/utilities/generate-bill", json={
+    bill = ok(agree(admin_client, "POST", "/api/utilities/generate-bill", json={
         "account_id": make_account(admin_client)["id"], "due_date": "2030-02-03",
         "line_items_override": [{"label": "WATER", "amount": "$100.00"}]}), 201)
     before = paper(admin_client, bill).upper()
@@ -100,10 +102,10 @@ def test_a_partly_paid_statement_asks_for_the_rest(admin_client):
 
 def test_a_statement_with_its_late_fee_names_no_later_price(admin_client):
     ok(admin_client.put("/api/utilities/settings", json={"late_fee_mode": "flat", "late_fee_flat": 15}))
-    bill = ok(admin_client.post("/api/utilities/generate-bill", json={
-        "account_id": make_account(admin_client)["id"], "due_date": days_ago(9),
+    bill = ok(agree(admin_client, "POST", "/api/utilities/generate-bill", json={
+        "account_id": make_account(admin_client)["id"], "due_date": day(-9),
         "line_items_override": [{"label": "WATER", "amount": "$100.00"}]}), 201)
-    ok(admin_client.post("/api/utilities/apply-late-fees?send_emails=false"))
+    ok(agree(admin_client, "POST", "/api/utilities/apply-late-fees?send_emails=false"))
     text = paper(admin_client, bill).upper()
     assert "TOTALDUE$115.00" in text and "PAIDAFTERDUEDATE" not in text
 
@@ -122,33 +124,22 @@ def saved():
 def test_an_import_changes_existing_bills_only_once_staff_confirm(admin_client, two_bills, mail):
     before = saved()
     new = "IMP-3,citation,,Ann,ann@example.com,,Parking,5,\n"
-    refused = upload(admin_client, IMPORT, CHANGED + new, send_emails="true")
-    assert refused.status_code == 409
-    detail = refused.json()["detail"]
-    assert detail["message"].startswith("This file changes 1 bill(s) that you already have. Nothing was imported.")
-    [change] = detail["changes"]
-    assert (change["row"], change["reference_number"]) == (2, "IMP-1")
-    assert [tuple(c.values()) for c in change["changes"]] == [
-        ("Payer", "Pat", ""), ("Email", "", "new@example.com"), ("Address", "", "12 Elm St"),
-        ("Amount due", "$5.00", "$1,200.00"), ("Due date", "", "2031-01-02")]
+    question = asked(upload(admin_client, IMPORT, CHANGED + new, send_emails="true"))
+    assert question["title"] == "Import 1 bill and change 1 bill that you already have?"
+    assert question["because"] == [
+        "2 emails will be sent to payers.",
+        "Row 2, IMP-1: Payer: Pat → blank; Email: blank → new@example.com; Address: blank → 12 Elm St; "
+        "Amount due: $5.00 → $1,200.00; Due date: blank → 2031-01-02"]
     assert (saved(), mail()) == (before, [])
     assert sql("SELECT count(*) FROM core_audit_log WHERE action = 'bill.updated'")[0] == 0
 
-    done = ok(upload(admin_client, IMPORT, CHANGED + new, confirm=detail["confirm"]))
+    done = ok(upload_confirmed(admin_client, IMPORT, CHANGED + new))
     assert (done["created"], done["updated"], done["errors"]) == (1, 2, [])
     target, summary = sql("SELECT target_id, summary FROM core_audit_log WHERE action = 'bill.updated'")
     assert int(target) == sql("SELECT id FROM municipal_bills WHERE reference_number = 'IMP-1'")[0]
     assert summary == (
         "CSV import changed bill IMP-1. Payer: Pat -> blank; Email: blank -> new@example.com; Address: blank -> 12 Elm St; "
         "Amount due: $5.00 -> $1,200.00; Due date: blank -> 2031-01-02")
-
-
-def test_a_confirmation_covers_only_the_changes_it_was_given_for(admin_client, two_bills):
-    code = upload(admin_client, IMPORT, CHANGED).json()["detail"]["confirm"]
-    other = upload(admin_client, IMPORT, CHANGED.replace("1200", "1300"), confirm=code)
-    sql("UPDATE municipal_bills SET payer_name = 'Lee' WHERE reference_number = 'IMP-1'")
-    since = upload(admin_client, IMPORT, CHANGED, confirm=code)
-    assert (other.status_code, since.status_code) == (409, 409)
 
 
 def test_a_file_that_changes_nothing_or_repeats_its_own_new_bill_needs_no_confirmation(admin_client, two_bills):
@@ -171,7 +162,7 @@ def test_the_email_about_an_imported_old_bill_says_it_is_past_due(admin_client, 
 
     rows = "".join(f"IMP-{n},misc,,Pat,pat{n}@example.com,,Dog,5,{due}\n"
                    for n, due in enumerate(("2020-01-31", city_today().isoformat(), "")))
-    ok(upload(admin_client, IMPORT, COLUMNS + rows, send_emails="true"))
+    ok(upload_confirmed(admin_client, IMPORT, COLUMNS + rows, send_emails="true"))
     old, today, undated = (text for _to, _subject, text in mail())
     assert "Due date: 31 Jan 2020. That date has passed, so it is past due now." in old
     assert "past due" not in today + undated
@@ -188,9 +179,10 @@ def test_a_partly_paid_bill_is_listed_on_the_day_of_its_latest_payment(admin_cli
     for _ in range(3):
         pay(admin_client, bill, "10")
     ids = sql("SELECT array_agg(id ORDER BY id) FROM bill_transactions WHERE bill_id = %s", bill["id"])[0]
-    for number, day in zip(ids, ("2026-03-01", "2026-03-05", "2026-03-09"), strict=True):
-        sql("UPDATE bill_transactions SET created_at = %s WHERE id = %s", f"{day} 18:00+00", number)
+    for number, paid in zip(ids, ("2026-03-01", "2026-03-05", "2026-03-09"), strict=True):
+        sql("UPDATE bill_transactions SET created_at = %s WHERE id = %s", f"{paid} 18:00+00", number)
     assert reconciled(admin_client, bill)["Paid At"].startswith("2026-03-09")
+    assert reconciled(admin_client, bill)["Payment Method"] == "Check"
     assert reconciled(admin_client, bill, date_from="2026-03-09", date_to="2026-03-09")
     assert not reconciled(admin_client, bill, date_from="2026-03-10")
     assert not reconciled(admin_client, bill, date_to="2026-03-08")
@@ -202,7 +194,7 @@ def test_a_payment_that_was_voided_is_not_the_latest_one(admin_client):
     bill = make_bill(admin_client)
     pay(admin_client, bill, "10")
     pay(admin_client, bill, "90")
-    ok(admin_client.post(f"{BILLS}/{bill['id']}/reopen", json={"reason": "Bounced check"}))
+    ok(agree(admin_client, "POST", f"{BILLS}/{bill['id']}/reopen", reason="Bounced check"))
     first, second = sql("SELECT array_agg(id ORDER BY id) FROM bill_transactions WHERE bill_id = %s AND kind = 'payment'", bill["id"])[0]
     sql("UPDATE bill_transactions SET created_at = '2026-03-01 18:00+00' WHERE id = %s", first)
     sql("UPDATE bill_transactions SET created_at = '2026-03-05 18:00+00' WHERE id = %s", second)
@@ -216,7 +208,7 @@ def test_an_account_is_handed_over_with_a_reading_no_lower_than_the_last(admin_c
     made = make_account(admin_client)
     sql("UPDATE utility_accounts SET last_read_value = 500 WHERE id = %s", made["id"])
     body = {"new_customer_name": "Bo Buyer", "meter_replaced": replaced}
-    res = admin_client.post(f"/api/utilities/accounts/{made['id']}/transfer",
+    res = agree(admin_client, "POST", f"/api/utilities/accounts/{made['id']}/transfer",
                             json=body if reading is None else {**body, "final_read_value": reading})
     assert res.status_code == status, res.text
     if status == 400:
@@ -225,12 +217,12 @@ def test_an_account_is_handed_over_with_a_reading_no_lower_than_the_last(admin_c
 
 
 def waive(admin, bill):
-    ok(admin.patch(f"{BILLS}/{bill['id']}", json={"payment_status": "waived"}))
+    ok(agree(admin, "PATCH", f"{BILLS}/{bill['id']}", json={"payment_status": "waived"}))
 
 
 @pytest.mark.parametrize(("kind", "subject", "noun"), [
-    ("citation", "Citation", "citation"), ("utility", "Utility Bill", "bill"),
-    ("license", "License Bill", "bill"), ("misc", "Bill", "bill")])
+    ("citation", "Municipal Citation", "citation"), ("utility", "Utility Bill", "bill"),
+    ("license", "License Renewal", "bill"), ("misc", "Misc. Fee", "bill")])
 def test_the_payer_is_told_once_that_a_bill_was_waived(admin_client, mail, kind, subject, noun):
     bill = make_bill(admin_client, bill_type=kind, description="Weeds", payer_email="pat@example.com")
     pay(admin_client, bill)
@@ -250,7 +242,7 @@ def test_nothing_is_sent_about_a_waived_bill_nobody_was_told_of_or_owes(admin_cl
     bill = make_bill(admin_client, payer_email="pat@example.com")
     sql(f"UPDATE municipal_bills SET {change} WHERE id = %s", bill["id"])
     before = len(mail())
-    admin_client.patch(f"{BILLS}/{bill['id']}", json={"payment_status": "waived"})
+    agree(admin_client, "PATCH", f"{BILLS}/{bill['id']}", json={"payment_status": "waived"})
     assert len(mail()) == before
 
 
@@ -261,6 +253,6 @@ def test_clearing_the_fine_of_a_case_tells_the_person_billed(admin_client, mail)
     ok(admin_client.patch(f"/api/complaints/{case['id']}", json={"citation_amount": "50"}))
     sql("UPDATE municipal_bills SET payer_email = 'vi@example.com' WHERE account_number = %s", case["complaint_number"])
     before = len(mail())
-    ok(admin_client.patch(f"/api/complaints/{case['id']}", json={"citation_amount": "0"}))
+    ok(agree(admin_client, "PATCH", f"/api/complaints/{case['id']}", json={"citation_amount": "0"}))
     [(to, title, text)] = mail()[before:]
     assert to == "vi@example.com" and "Citation waived" in title and "$50.00" in text

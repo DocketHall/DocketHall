@@ -23,12 +23,12 @@ from __future__ import annotations
 
 import logging
 
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, Response
 
+from ...paging import Search
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
@@ -36,7 +36,7 @@ from ...auth.sessions import current_user, require_permission
 from ...db import pool
 from ...pdf_accessibility.exemptions import moved_to_archive
 from ...registry import is_public_card_enabled, require_public_card_enabled
-from ...storage import StoredFile, StoredFileResponse, safe_inline_media_type
+from ...storage import WEB_PICTURE, read_upload, safe_inline_media_type, StoredFile, StoredFileResponse
 from . import bulk_actions, bulk_import, bulk_workers, code_pdfs, pictures, queries, section_text, services, url_discovery
 from .models import ChapterIn, ChapterPatch, CodeOut, SectionIn, SectionPatch
 from .public_copy import public_code_json
@@ -58,7 +58,7 @@ def _manages_code(request: Request) -> bool:
 
 # ------------------------------------------------------------------ public endpoints
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("codification"))], response_model=CodeOut, response_model_exclude_unset=True)
-def get_public_code(q: str = Query("", max_length=120)):
+def get_public_code(q: Search = ""):
     if not q.strip():
         return Response(content=public_code_json(), media_type="application/json")
     with pool.connection() as conn:
@@ -108,7 +108,7 @@ def get_section_pdf(section_id: int, request: Request):
 
 # ------------------------------------------------------------------ staff endpoints
 @router.get("/admin")
-def get_admin_code(q: Annotated[str, Query(max_length=200)] = "", _: dict = Depends(require_permission("codification.manage"))):
+def get_admin_code(q: Search = "", _: dict = Depends(require_permission("codification.manage"))):
     with pool.connection() as conn:
         return {"chapters": load_tree(conn, published_only=False, q=q)}
 
@@ -164,9 +164,7 @@ async def upload_section_image(
     """Upload a PNG, JPEG, GIF, or WEBP image for embedding in a City Code section."""
     # audit-exempt: store_picture calls record_audit()
     require_not_demo_mode("Uploading code section images")
-    data = await file.read(pictures.MAX_PICTURE_BYTES + 1)
-    if not data or len(data) > pictures.MAX_PICTURE_BYTES:
-        raise HTTPException(status_code=400, detail="Image must be between 1 byte and 10 MB.")
+    data = await read_upload(file, WEB_PICTURE)
     return await run_in_threadpool(pictures.store_picture, section_id, data, user)
 
 

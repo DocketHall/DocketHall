@@ -19,14 +19,13 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
+import { ApiError } from '../../../core/http.js';
 import CalendarPrefsPage from '../CalendarPrefsPage.jsx';
 import { rowAction } from '../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
-const mockConfirm = vi.fn();
 const mockToast = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
-vi.mock('../../../core/ConfirmDialog.jsx', async (original) => ({ ...(await original()), confirmAction: (...args) => mockConfirm(...args) }));
 vi.mock('../../../core/toast.jsx', () => ({ useToast: () => mockToast }));
 
 const FACILITIES = '/api/calendar/facilities';
@@ -63,7 +62,6 @@ const editFee = (label, value) => {
 
 beforeEach(() => {
   mockApi.mockReset();
-  mockConfirm.mockReset().mockResolvedValue(true);
   mockToast.mockReset();
 });
 
@@ -106,6 +104,8 @@ describe('the facility list', () => {
     editFee(`${label} for Oakridge Pavilion`, ' $90.00 ');
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith(message, 'ok'));
     expect(sentBody('PATCH', `${FACILITIES}/4`)).toEqual(body);
+    const [name] = Object.keys(body);
+    expect(calls('PATCH', `${FACILITIES}/4`)[0][1].opened).toEqual({ [name]: pavilion[name] });
     expect(calls('PATCH', `${FACILITIES}/5`)).toHaveLength(0);
     await settle();
   });
@@ -124,11 +124,6 @@ describe('the facility list', () => {
   it('hides a facility from residents and shows it again', async () => {
     const routes = await openPage([pavilion, hall]);
     routes[`PATCH ${FACILITIES}/4`] = () => { routes[FACILITIES] = [{ ...pavilion, is_active: false }, hall]; return {}; };
-    mockConfirm.mockResolvedValueOnce(false);
-    press('Hide facility Oakridge Pavilion');
-    await settle();
-    expect(mockConfirm).toHaveBeenCalledWith(expect.objectContaining({ title: 'Hide "Oakridge Pavilion"?' }));
-    expect(writes()).toEqual([]);
     press('Hide facility Oakridge Pavilion');
     await waitFor(() => expect(within(row('Oakridge Pavilion')).getByText('Hidden')).toBeInTheDocument());
     expect(rowAction('Enable facility Oakridge Pavilion')).toHaveTextContent('Enable');
@@ -138,24 +133,8 @@ describe('the facility list', () => {
     await settle();
   });
 
-  it.each([
-    [1, 0, '1 reservation, none of them still to come'], [12, 3, '12 reservations, 3 of them still to come'],
-  ])('says how many reservations go with a facility (%i, %i to come)', async (total, upcoming, said) => {
-    await openPage([pavilion, { ...hall, reservation_count: total, upcoming_reservation_count: upcoming }]);
-    mockConfirm.mockResolvedValueOnce(false);
-    press('Delete facility Elm Hall');
-    await settle();
-    expect(mockConfirm).toHaveBeenCalledWith(`Delete "Elm Hall" and its ${said}? The people who made them are not emailed.`);
-    expect(writes()).toEqual([]);
-  });
-
-  it('deletes a facility only after confirming that its reservations go too', async () => {
+  it('deletes a facility, which the server asks about', async () => {
     const routes = await openPage([pavilion, hall]);
-    mockConfirm.mockResolvedValueOnce(false);
-    press('Delete facility Elm Hall');
-    await settle();
-    expect(mockConfirm).toHaveBeenCalledWith('Delete "Elm Hall"? It has no reservations.');
-    expect(writes()).toEqual([]);
     routes[`DELETE ${FACILITIES}/5`] = () => { routes[FACILITIES] = [pavilion]; return { deleted: true, id: 5 }; };
     press('Delete facility Elm Hall');
     await waitFor(() => expect(screen.queryByText('Elm Hall')).not.toBeInTheDocument());
@@ -230,12 +209,11 @@ describe('adding a facility', () => {
     for (const [label, value] of values) expect(screen.getByLabelText(label)).toHaveValue(value);
   });
 
-  it('sends nothing without a name', async () => {
-    await openPage([pavilion]);
+  it('marks a name of only spaces, which the server refuses', async () => {
+    await openPage([pavilion], { [`POST ${FACILITIES}`]: new ApiError('This is required', 422, [{ loc: ['body', 'name'], msg: 'This is required' }]) });
     fireEvent.change(screen.getByLabelText('Facility Name (required)'), { target: { value: '   ' } });
     press('Add Reservable Facility');
-    await settle();
-    expect(writes()).toEqual([]);
+    await waitFor(() => expect(screen.getByLabelText('Facility Name (required)')).toHaveAttribute('aria-invalid', 'true'));
   });
 });
 
@@ -265,9 +243,7 @@ describe('editing a facility', () => {
     fireEvent.change(within(form).getByLabelText('Rental Rules / Notes'), { target: { value: 'No glass' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Save Facility' }));
     await settle();
-    expect(sentBody('PATCH', `${FACILITIES}/4`)).toEqual({
-      name: 'Oakridge Pavilion', description: 'By the lake', capacity: '60 people', rules: 'No glass',
-    });
+    expect(sentBody('PATCH', `${FACILITIES}/4`)).toEqual({ rules: 'No glass' });
     expect(screen.queryByRole('form', { name: 'Edit facility Oakridge Pavilion' })).not.toBeInTheDocument();
   });
 });

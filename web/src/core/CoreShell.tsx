@@ -47,10 +47,9 @@ import { useWorkspaceData } from './shell/useWorkspaceData.js';
 type FindAdminPage = NonNullable<RouteContext['findAdminPage']>;
 
 /** The first page this person works from. */
-function homeSectionFor(me: { role?: string } | null | undefined, staffModuleMenus: ModuleMenuData[]) {
+function homeSectionFor(me: { has_workspace?: boolean } | null | undefined, staffModuleMenus: ModuleMenuData[]) {
   if (!me) return '';
-  if (me.role === 'applicant') return 'my-account';
-  if (me.role === 'read_only') return staffModuleMenus[0]?.items[0]?.section || 'my-account';
+  if (!me.has_workspace) return staffModuleMenus[0]?.items[0]?.section || 'my-account';
   return 'action-items';
 }
 
@@ -119,7 +118,7 @@ function useShell(findAdminPage?: FindAdminPage) {
 
   const modules = Object.values(data.frontendMods) as FrontendModule[]; // the registry's entries
   const headerTools = me?.does_staff_work ? modules.flatMap(m => (m.HeaderTool ? [{ id: m.id, Tool: m.HeaderTool }] : [])) : [];
-  const residentTools = me && !me.does_staff_work && me.role !== 'read_only'
+  const residentTools = me?.browses_as_resident
     ? modules.flatMap(m => (m.ResidentTool && isFeatureOn(features, m.id, m.ResidentTool.feature) ? [{ id: m.id, Tool: m.ResidentTool.Tool }] : []))
     : [];
 

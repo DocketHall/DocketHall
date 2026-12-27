@@ -23,6 +23,7 @@ from app import stripe_api
 from app.payments import reversals
 
 from tests.support.payments import event, held, make_account, make_bill, make_reservation, meanwhile, ok, sql
+from tests.support.questions import agree
 
 
 @pytest.fixture(autouse=True)
@@ -63,27 +64,27 @@ def test_paying_for_something_that_does_not_exist_is_refused(anon_client, monkey
 
 def test_a_held_payment_can_be_handled_once(admin_client, anon_client, monkeypatch):
     waived = make_bill(admin_client)
-    ok(admin_client.patch(f"/api/payments/bills/{waived['id']}", json={"payment_status": "waived"}))
+    ok(agree(admin_client, "PATCH", f"/api/payments/bills/{waived['id']}", json={"payment_status": "waived"}))
     paid = event("bill", waived["id"], 10000)["data"]["object"]
     monkeypatch.setattr(stripe_api, "stripe_request", lambda *a, **k: paid)
     ok(anon_client.post("/api/payments/verify-session", json={"session_id": paid["id"]}))
     payment, = held(admin_client, paid["id"])
     target = make_bill(admin_client, amount_due="$300.00")
     url, wish = f"/api/payments/unapplied/{payment['id']}/resolve", {"action": "apply_to_bill", "reference_number": target["reference_number"]}
-    ok(admin_client.post(url, json=wish))
+    ok(agree(admin_client, "POST", url, json=wish))
     assert admin_client.post(url, json=wish).status_code == 409
     assert sql("SELECT amount_paid_cents FROM municipal_bills WHERE id = %s", target["id"]) == (10000,)
 
 
 def test_a_held_payment_stays_open_when_its_bill_is_deleted_at_the_same_moment(admin_client, anon_client, monkeypatch):
     waived, target = make_bill(admin_client), make_bill(admin_client)
-    ok(admin_client.patch(f"/api/payments/bills/{waived['id']}", json={"payment_status": "waived"}))
+    ok(agree(admin_client, "PATCH", f"/api/payments/bills/{waived['id']}", json={"payment_status": "waived"}))
     paid = event("bill", waived["id"], 10000)["data"]["object"]
     monkeypatch.setattr(stripe_api, "stripe_request", lambda *a, **k: paid)
     ok(anon_client.post("/api/payments/verify-session", json={"session_id": paid["id"]}))
     payment, = held(admin_client, paid["id"])
-    res = meanwhile("DELETE FROM municipal_bills WHERE id = %s", (target["id"],), lambda: admin_client.post(
-        f"/api/payments/unapplied/{payment['id']}/resolve",
+    res = meanwhile("DELETE FROM municipal_bills WHERE id = %s", (target["id"],), lambda: agree(
+        admin_client, "POST", f"/api/payments/unapplied/{payment['id']}/resolve",
         json={"action": "apply_to_bill", "reference_number": target["reference_number"]}))
     assert res.status_code == 404
     assert len(held(admin_client, paid["id"])) == 1
@@ -93,7 +94,7 @@ def test_a_held_payment_stays_open_when_its_bill_is_deleted_at_the_same_moment(a
 def test_a_bill_with_any_history_cannot_be_deleted(admin_client, change):
     bill = make_bill(admin_client)
     sql(f"UPDATE municipal_bills SET {change} WHERE id = %s", bill["id"])
-    assert admin_client.delete(f"/api/payments/bills/{bill['id']}").status_code == 409
+    assert agree(admin_client, "DELETE", f"/api/payments/bills/{bill['id']}").status_code == 409
     assert sql("SELECT count(*) FROM municipal_bills WHERE id = %s", bill["id"]) == (1,)
 
 
@@ -115,7 +116,7 @@ def test_late_notices_go_only_to_real_addresses(admin_client, monkeypatch):
     made = [make_bill(admin_client, bill_type="utility", due_date="2020-01-01") for _ in range(3)]
     for bill, email in zip(made, ("pat@example.com", "", "unknown"), strict=True):
         sql("UPDATE municipal_bills SET payer_email = %s WHERE id = %s", email, bill["id"])
-    ok(admin_client.post("/api/utilities/apply-late-fees?send_emails=true"))
+    ok(agree(admin_client, "POST", "/api/utilities/apply-late-fees?send_emails=true"))
     assert sql("SELECT count(*) FROM municipal_bills WHERE late_fee_applied") == (3,)
     assert sent == [["pat@example.com"]]
 
@@ -123,10 +124,10 @@ def test_late_notices_go_only_to_real_addresses(admin_client, monkeypatch):
 def test_a_transferred_account_needs_a_number_of_its_own(admin_client):
     first, second = make_account(admin_client), make_account(admin_client)
     url = f"/api/utilities/accounts/{first['id']}/transfer"
-    taken = admin_client.post(url, json={"new_customer_name": "Sam", "new_account_number": second["account_number"].lower()})
+    taken = agree(admin_client, "POST", url, json={"new_customer_name": "Sam", "new_account_number": second["account_number"].lower()})
     assert taken.status_code == 409
     assert sql("SELECT status, customer_name FROM utility_accounts WHERE id = %s", first["id"]) == ("active", "Water Customer")
-    ok(admin_client.post(url, json={"new_customer_name": "Sam", "new_account_number": "NEW-1"}), 201)
+    ok(agree(admin_client, "POST", url, json={"new_customer_name": "Sam", "new_account_number": "NEW-1"}), 201)
     assert sql("SELECT customer_name FROM utility_accounts WHERE account_number = 'NEW-1'") == ("Sam",)
 
 
@@ -148,3 +149,11 @@ def test_an_oversized_mail_notice_is_refused(anon_client, monkeypatch):
 def test_a_payment_for_something_the_city_does_not_sell_is_not_listed_for_staff(admin_client, anon_client, monkeypatch, item_type, item_id):
     assert ok(_confirm(anon_client, monkeypatch, item_type, item_id, 10000))["paid"] is False
     assert ok(admin_client.get("/api/payments/unapplied")) == []
+
+
+def test_a_late_fee_of_nothing_is_refused(admin_client):
+    make_bill(admin_client, bill_type="citation", due_date="2020-01-01")
+    res = admin_client.post("/api/payments/bills/apply-late-fees", json={"bill_type": "citation", "flat_fee": "0"})
+    assert res.status_code == 400, res.text
+    assert res.json()["detail"][0]["msg"] == "Enter a late fee above zero"
+    ok(agree(admin_client, "POST", "/api/payments/bills/apply-late-fees", json={"bill_type": "citation", "flat_fee": "0", "percent_fee": 5}))

@@ -18,13 +18,13 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
-from ...rate_limit import check_public_confirm_email_rate_limit
 from ... import mail
 from ...auth.roles import has_permission
 from ...db import pool
 from ...mail import send_notification_email
 from ...rows import Conn, Row
 from . import queries
+from .case_status import CLOSED
 from .case_view import (
     MESSAGE_ACTIVITY_NOTE,
     fetch_activity,
@@ -34,16 +34,16 @@ from .case_view import (
     serialize_private,
 )
 from .models import ComplaintMessageIn
+from .links import staff_complaint_link
 
 MAX_PUBLIC_COMPLAINT_MESSAGES = 50
-_TERMINAL_COMPLAINT_STATUSES = frozenset({"resolved", "dismissed"})
 
 
 def _check_resident(conn: Conn, row: Row, user: dict) -> None:
     """Residents write only on their own open complaints, and only so often."""
     if row["complainant_user_id"] != user["id"]:
         raise HTTPException(status_code=403, detail="Access denied")
-    if (row["status"] or "").strip().lower() in _TERMINAL_COMPLAINT_STATUSES:
+    if (row["status"] or "").strip().lower() in CLOSED:
         raise HTTPException(status_code=409, detail="Cannot post messages on a closed complaint")
     if queries.count_messages(conn, row["id"]) >= MAX_PUBLIC_COMPLAINT_MESSAGES:
         raise HTTPException(
@@ -81,12 +81,12 @@ def _tell_complainant(conn: Conn, row: Row, text: str) -> bool:
     if not email and row["complainant_user_id"]:
         email = queries.account_email(conn, row["complainant_user_id"])
     # Only the account that filed it can write back here, and only while the case is open.
-    can_reply = row["complainant_user_id"] and row["status"] not in _TERMINAL_COMPLAINT_STATUSES
+    can_reply = row["complainant_user_id"] and row["status"] not in CLOSED
     reply = "open your complaint and send a message" if can_reply else "contact City Hall and give this number"
     return bool(
         mail.send_direct_email(
             [email],
-            f"[DocketHall] Update on Complaint {row['complaint_number']}",
+            f"Update on Complaint {row['complaint_number']}",
             f"City staff posted an update regarding complaint {row['complaint_number']}:\n\n{text}\n\nTo reply, {reply}.",
             link_path=complaint_link(row),
             conn=conn,
@@ -94,20 +94,19 @@ def _tell_complainant(conn: Conn, row: Row, text: str) -> bool:
     )
 
 
-def _tell_staff(conn: Conn, row: Row, text: str) -> None:
+def _tell_staff(conn: Conn, row: Row, text: str, username: str) -> None:
     send_notification_email(
         "complaints_submitted",
-        f"[DocketHall] Resident Reply on Complaint {row['complaint_number']}",
+        f"Resident Reply on Complaint {row['complaint_number']}",
         f"The complainant posted a reply on complaint {row['complaint_number']}:\n\n{text}",
-        link_path=f"/app#complaints-manage/{row['id']}",
+        link_path=f"/app{staff_complaint_link(row['id'])}",
         conn=conn,
+        actor=username,
     )
 
 
 def post_message(complaint_id: int, body: ComplaintMessageIn, user: dict) -> dict:
-    text = body.body.strip()
-    if not text:
-        raise HTTPException(status_code=400, detail="Message text is required")
+    text = body.body
     is_mgr = has_permission(user, "complaints.manage")
     internal = bool(body.is_internal and is_mgr)
 
@@ -126,26 +125,10 @@ def post_message(complaint_id: int, body: ComplaintMessageIn, user: dict) -> dic
         )
         if not is_mgr:
             case = _resident_case(conn, row, user)
-            _tell_staff(conn, row, text)
+            _tell_staff(conn, row, text, user["username"])
             return case
-        case = load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
+        case = load_staff_case(conn, complaint_id, user, row=row)
         if not internal and user["id"] != row["complainant_user_id"]:
             case["complainant_emailed"] = _tell_complainant(conn, row, text)
         return case
-
-
-def confirm_receipt(
-    conn: Conn, email: str, subject: str, body: str, link_path: str, *, purpose: str
-) -> bool:
-    """Send the number of what was just sent in to the address given with it.
-
-    Anyone can type someone else's address, so this repeats nothing that was typed and is limited for each address.
-    True when that limit held the message back, so that the screen can say so.
-    """
-    if "@" not in email:
-        return False
-    if not check_public_confirm_email_rate_limit(email, purpose):
-        return True
-    mail.send_direct_email([email], subject, body, link_path=link_path, conn=conn)
-    return False
 

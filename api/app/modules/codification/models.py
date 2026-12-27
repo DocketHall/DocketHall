@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
+from ...bounded_types import RequiredText
 from ...answers import PublicAnswer
 
 
@@ -65,16 +66,16 @@ class CodeOut(PublicAnswer):
 
 
 class ChapterIn(BaseModel):
-    code_prefix: str = Field(..., min_length=1, max_length=64)
-    title: str = Field(..., min_length=1, max_length=250)
+    code_prefix: RequiredText = Field(..., max_length=64)
+    title: RequiredText = Field(..., max_length=250)
     description: str = Field("", max_length=4000)
     sort_order: int = 0
     is_published: bool = True
 
 
 class ChapterPatch(BaseModel):
-    code_prefix: str | None = Field(None, max_length=64)
-    title: str | None = Field(None, max_length=250)
+    code_prefix: RequiredText | None = Field(None, max_length=64)
+    title: RequiredText | None = Field(None, max_length=250)
     description: str | None = Field(None, max_length=4000)
     sort_order: int | None = None
     is_published: bool | None = None
@@ -84,9 +85,9 @@ class SectionIn(BaseModel):
     chapter_id: int
     parent_id: int | None = None
     node_type: str = Field(default="section", max_length=32)
-    section_number: str = Field(..., min_length=1, max_length=64)
+    section_number: RequiredText = Field(..., max_length=64)
     article: str = Field(default="", max_length=200)
-    title: str = Field(..., min_length=1, max_length=300)
+    title: RequiredText = Field(..., max_length=300)
     summary: str = Field("", max_length=4000)
     body: str = Field("", max_length=500000)
     ordinance_ref: str = Field("", max_length=120)
@@ -99,9 +100,9 @@ class SectionIn(BaseModel):
 class SectionPatch(BaseModel):
     parent_id: int | None = None
     node_type: str | None = Field(None, max_length=32)
-    section_number: str | None = Field(None, max_length=64)
+    section_number: RequiredText | None = Field(None, max_length=64)
     article: str | None = Field(None, max_length=200)
-    title: str | None = Field(None, max_length=300)
+    title: RequiredText | None = Field(None, max_length=300)
     summary: str | None = Field(None, max_length=4000)
     body: str | None = Field(None, max_length=500000)
     ordinance_ref: str | None = Field(None, max_length=120)
@@ -112,5 +113,3 @@ class SectionPatch(BaseModel):
     change_summary: str = Field("", max_length=500)
     # Whether City Code subscribers are emailed, if residents can see the change
     notify_subscribers: bool = True
-    # The updated_at the editor loaded; a mismatch means someone else has saved since
-    expected_updated_at: str | None = Field(None, max_length=64)

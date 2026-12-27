@@ -17,55 +17,49 @@
 
 import hashlib
 import secrets
-import threading
-import time
 from typing import Literal
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
+from ...bounded_types import Email, Phone, RequiredText
+from ...ask_first import ask_to_delete
 from ...civic_time import clock_in_words
 from ...dates import in_words
 from ...audit import record_audit
 from ...confirm_pages import email_link_page
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import current_user
-from ...email_addresses import validate_optional_email
-from ...field_errors import field_error
+from ...field_errors import require_contact
 from ...db import pool
-from ...mail import email_base_url, send_direct_email, send_notification_email
-from ...phone_numbers import validate_phone_field
-from ...public_limits import client_key
+from ...mail import email_base_url, send_notification_email
+from ...public_limits import client_key, may_email_staff
 from ...public_names import comment_display_name, public_author_name
-from ...rate_limit import check_public_confirm_email_rate_limit, get_client_ip
+from ...rate_limit import get_client_ip
+from ...receipts import send_receipt
 from ...registry import require_public_card_enabled
-from ...tenancy import get_current_tenant_slug
 from ...rows import Conn, Row, returned_row
-from .helpers import is_council_finalized, get_staff_user
+from .finality import is_council_finalized
+from .helpers import get_staff_user
 from .participation import SIGNUP_CLOSED, meeting_of, speakers_open
 from .answers import LiveBoardOut, PublicSpeakerOut
 from .member_names import with_public_names
+from ...words import in_sentence, words_for
 
 router = APIRouter()
 
 
 class PublicSpeakerIn(BaseModel):
     agenda_item_id: int | None = None
-    speaker_name: str = Field(..., min_length=1, max_length=140)
+    speaker_name: RequiredText = Field(..., max_length=140)
     organization: str = Field("", max_length=160)
-    email: str = Field("", max_length=200)
-    phone: str = Field("", max_length=60)
+    email: Email = ""
+    phone: Phone = ""
     stance: Literal["in_favor", "opposed", "neutral"] = "neutral"
     topic_note: str = Field("", max_length=500)
 
-    @field_validator("email")
-    @classmethod
-    def _check_email(cls, v: str) -> str:
-        return validate_optional_email(v)
-
-    _check_phone = field_validator("phone")(validate_phone_field)
 
 
 class StaffSpeakerIn(PublicSpeakerIn):
@@ -164,20 +158,6 @@ MAX_PUBLIC_SPEAKERS_PER_AGENDA = 200
 MAX_PUBLIC_SPEAKERS_PER_CLIENT = 10
 # Once the list is full, a connection with fewer than this may still sign up, so a flood does not close it to others.
 MAX_PUBLIC_SPEAKERS_PER_CLIENT_WHEN_FULL = 3
-_SPEAKER_NOTIFY_COOLDOWN_SECONDS = 300.0
-_SPEAKER_NOTIFY_LAST: dict[tuple[str, int], float] = {}
-_SPEAKER_NOTIFY_LOCK = threading.Lock()
-
-
-def _should_send_speaker_notification(agenda_id: int) -> bool:
-    now = time.monotonic()
-    key = (get_current_tenant_slug() or "default", agenda_id)
-    with _SPEAKER_NOTIFY_LOCK:
-        last = _SPEAKER_NOTIFY_LAST.get(key)
-        if last is not None and now - last < _SPEAKER_NOTIFY_COOLDOWN_SECONDS:
-            return False
-        _SPEAKER_NOTIFY_LAST[key] = now
-        return True
 
 
 def _require_signup_open(conn: Conn, agenda_id: int) -> None:
@@ -195,17 +175,11 @@ def _require_signup_open(conn: Conn, agenda_id: int) -> None:
 )
 def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Request):
     """Allow a resident to sign up for public comment on a published agenda."""
-    if not body.speaker_name.strip():
-        raise HTTPException(status_code=400, detail="Speaker name is required")
-    if not body.email.strip() and not body.phone.strip():
-        raise field_error("Give an email address or a phone number, so that the city can reach you.", "email", "phone")
+    require_contact(body.email, body.phone, "email", "phone")
     user = current_user(request) or {}
     with pool.connection() as conn, conn.transaction():
         _require_signup_open(conn, agenda_id)
-        try:
-            name = comment_display_name(conn, user, body.speaker_name)
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        name = comment_display_name(conn, user, body.speaker_name, "speaker_name")
         conn.execute("SELECT id FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
         client = client_key(get_client_ip(request), f"agenda-speaker:{agenda_id}")
         counts = returned_row(conn.execute(
@@ -233,7 +207,7 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
             "SELECT 1 FROM agenda_speakers WHERE agenda_id = %s AND agenda_item_id IS NOT DISTINCT FROM %s "
             "AND status IN ('waiting', 'speaking') AND LOWER(speaker_name) = LOWER(%s) "
             "AND ((email <> '' AND LOWER(email) = LOWER(%s)) OR (phone <> '' AND phone = %s))",
-            (agenda_id, body.agenda_item_id, name, body.email.strip(), body.phone.strip()),
+            (agenda_id, body.agenda_item_id, name, body.email, body.phone),
         ).fetchone():
             raise HTTPException(status_code=409, detail="You are already signed up to speak on this.")
         next_ord = returned_row(conn.execute(
@@ -249,8 +223,8 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
                 body.agenda_item_id,
                 name,
                 body.organization.strip(),
-                body.email.strip(),
-                body.phone.strip(),
+                body.email,
+                body.phone,
                 body.stance,
                 body.topic_note.strip(),
                 next_ord,
@@ -259,15 +233,16 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
         ))
         cancel_token = secrets.token_urlsafe(32)
         conn.execute("UPDATE agenda_speakers SET cancel_token_hash = %s WHERE id = %s", (_hash_token(cancel_token), row["id"]))
-        held = _confirm_to_speaker(conn, agenda_id, body.email.strip(), cancel_token)
+        held = _confirm_to_speaker(conn, agenda_id, body.email, cancel_token)
         full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (row["id"],)).fetchone()
-        if _should_send_speaker_notification(agenda_id):
+        if may_email_staff(request, "agendas_speaker_signup"):
             send_notification_email(
                 "agendas_speaker_signup",
-                f"[DocketHall] New Speaker Sign-up: {name}",
-                f"Agenda #{agenda_id}\nSpeaker: {name}\nStance: {body.stance}\nTopic: {body.topic_note.strip() or 'General'}",
+                f"New Speaker Sign-up: {name}",
+                f"Agenda #{agenda_id}\nSpeaker: {name}\nStance: {words_for('speaker_stance', body.stance)}\nTopic: {body.topic_note.strip() or 'General'}",
                 link_path=f"/app#agendas/{agenda_id}/live",
                 conn=conn,
+                actor="",
             )
     return {
         **_row_to_speaker(full, include_contact=False), "cancel_token": cancel_token,
@@ -284,27 +259,19 @@ def _cancel_path(token: str) -> str:
 
 
 def _confirm_to_speaker(conn: Conn, agenda_id: int, email: str, token: str) -> bool:
-    """Confirm the sign-up, with the way to take it back.
-
-    Anyone can type someone else's address, so this repeats nothing that was typed and is limited for each address.
-    True when that limit held the message back.
-    """
+    """Confirm the sign-up, with the way to take it back. True when the limit for one address held the message back."""
     base = email_base_url()
-    if not email:
-        return False
-    if not check_public_confirm_email_rate_limit(email, "speaker"):
-        return True
     meeting = returned_row(conn.execute("SELECT title, meeting_date, meeting_time FROM agendas WHERE id = %s", (agenda_id,)))
     when = ", ".join(part for part in (in_words(meeting["meeting_date"]), clock_in_words(meeting["meeting_time"])) if part)
     cancel = f"\n\nIf you will not speak, open this link and press Cancel My Sign-Up: {base}{_cancel_path(token)}" if base else ""
-    send_direct_email(
-        [email],
-        "[DocketHall] You are signed up to speak",
+    return send_receipt(
+        conn,
+        email,
+        "You are signed up to speak",
         f"You are signed up to speak at {meeting['title']}{f' on {when}' if when else ''}. "
         f"Come to the meeting and wait to be called.{cancel}",
-        conn=conn,
+        purpose="speaker",
     )
-    return False
 
 
 def _signup(conn: Conn, token: str, *, lock: bool = False) -> Row | None:
@@ -455,8 +422,6 @@ def list_staff_speakers(agenda_id: int, _: dict = Depends(get_staff_user)):
 @router.post("/{agenda_id}/speakers", status_code=201)
 def add_staff_speaker(agenda_id: int, body: StaffSpeakerIn, user: dict = Depends(get_staff_user)):
     name = " ".join(body.speaker_name.split())
-    if not name:
-        raise HTTPException(status_code=400, detail="Speaker name is required")
     with pool.connection() as conn, conn.transaction():
         if not conn.execute("SELECT 1 FROM agendas WHERE id = %s", (agenda_id,)).fetchone():
             raise HTTPException(status_code=404, detail="Agenda not found")
@@ -480,8 +445,8 @@ def add_staff_speaker(agenda_id: int, body: StaffSpeakerIn, user: dict = Depends
                 body.agenda_item_id,
                 name,
                 body.organization.strip(),
-                body.email.strip(),
-                body.phone.strip(),
+                body.email,
+                body.phone,
                 body.stance,
                 body.topic_note.strip(),
                 next_ord,
@@ -520,7 +485,7 @@ def update_staff_speaker(
         if not row:
             raise HTTPException(status_code=404, detail="Speaker not found")
         full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (speaker_id,)).fetchone()
-    record_audit(user["username"], "agenda.speaker_update", "agendas", str(agenda_id), f"Updated speaker #{speaker_id} ({body.status or 'edit'})")
+    record_audit(user["username"], "agenda.speaker_update", "agendas", str(agenda_id), f"Updated speaker #{speaker_id} ({in_sentence('speaker_status', body.status) if body.status else 'edit'})")
     return _row_to_speaker(full, include_contact=True)
 
 
@@ -529,11 +494,12 @@ def delete_staff_speaker(agenda_id: int, speaker_id: int, user: dict = Depends(g
     require_not_demo_mode("Deleting agenda speakers")
     with pool.connection() as conn:
         row = conn.execute(
-            "DELETE FROM agenda_speakers WHERE id = %s AND agenda_id = %s RETURNING id",
+            "DELETE FROM agenda_speakers WHERE id = %s AND agenda_id = %s RETURNING speaker_name",
             (speaker_id, agenda_id),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Speaker not found")
+        ask_to_delete(f"the speaker {row['speaker_name']}")
     record_audit(user["username"], "agenda.speaker_delete", "agendas", str(agenda_id), f"Removed speaker #{speaker_id}")
     return {"deleted": True, "id": speaker_id}
 

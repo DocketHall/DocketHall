@@ -17,6 +17,7 @@
 
 import React from 'react';
 import type { ComponentProps } from 'react';
+import { formatCents } from '../money.js';
 import type { Navigate } from '../componentTypes.js';
 import PayItemControl from './PayItemControl.jsx';
 
@@ -44,7 +45,7 @@ export default function UnpaidItemRow({ item, data, user, displayName, payingKey
     <h3 className="plain-heading cor-inline">{item.label}</h3> &middot; <span className="muted">{item.detail}</span>
   </div>
       <div className="cluster-center">
-        <strong>{item.fee_amount}</strong>
+        <strong>{formatCents(item.amount_cents)}</strong>
         <PayItemControl
           item={item}
           data={data}

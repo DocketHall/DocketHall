@@ -16,14 +16,13 @@
 """What the notice endpoints accept."""
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
-from ....email_addresses import validate_email_field
-from ....phone_numbers import validate_phone_field
+from ....bounded_types import Email, Phone, RequiredText
 
 
 class NoticeIn(BaseModel):
-    title: str = Field(..., max_length=300)
+    title: RequiredText = Field(..., max_length=300)
     category: Literal["news", "public_notice", "bid", "job"] = "news"
     summary: str = Field(default="", max_length=2000)
     body: str = Field(default="", max_length=50000)
@@ -37,12 +36,10 @@ class NoticeIn(BaseModel):
     is_pinned: bool = False
     is_published: bool = True
     notify_subscribers: bool = False
-    # How many people staff were told this emails. More than that, and they are asked again.
-    confirmed_recipients: int = 0
 
 
 class NoticePatch(BaseModel):
-    title: str | None = Field(default=None, max_length=300)
+    title: RequiredText | None = Field(default=None, max_length=300)
     category: Literal["news", "public_notice", "bid", "job"] | None = None
     summary: str | None = Field(default=None, max_length=2000)
     body: str | None = Field(default=None, max_length=50000)
@@ -56,15 +53,12 @@ class NoticePatch(BaseModel):
     is_pinned: bool | None = None
     is_published: bool | None = None
     notify_subscribers: bool | None = None
-    confirmed_recipients: int = 0
 
 
 class NoticeResponseIn(BaseModel):
-    applicant_name: str = Field(..., max_length=200)
-    applicant_email: str = Field(default="", max_length=254)
-    applicant_phone: str = Field(default="", max_length=40)
+    applicant_name: RequiredText = Field(..., max_length=200)
+    applicant_email: Email = ""
+    applicant_phone: Phone = ""
     organization: str = Field(default="", max_length=200)
     cover_note: str = Field(default="", max_length=5000)
 
-    _validate_email = field_validator("applicant_email")(validate_email_field)
-    _validate_phone = field_validator("applicant_phone")(validate_phone_field)

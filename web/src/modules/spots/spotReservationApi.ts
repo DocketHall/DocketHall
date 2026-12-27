@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { replaceUrl } from '../../core/router.js';
 import type { SpotAnswers } from './types.js';
 
 const STORAGE_KEY = 'dockethall_spot_order';
@@ -26,18 +27,26 @@ export const ORDERS_URL = `${BASE}/orders`;
 export const PERIODS_URL = BASE;
 export const layoutUrl = (periodId: string, mapId: string) => `${BASE}/periods/${periodId}/maps/${mapId}`;
 export const orderUrl = (number: string, step = '') => `${BASE}/orders/${encodeURIComponent(number)}${step}`;
-export const post: RequestInit = { method: 'POST', headers: { 'X-Requested-With': 'fetch' } };
 export const isUnpaid = (order: { status: string }) => order.status === 'held' || order.status === 'awaiting_payment';
 export const hasEnded = (err: { status?: number }) => err.status === 404 || err.status === 409;
 
-export const readStored = () => {
-  try { return sessionStorage.getItem(STORAGE_KEY) || ''; } catch { return ''; }
-};
+/** The unpaid reservation that a link in an email or in My Account opens. */
+const inAddress = () => new URLSearchParams(location.search).get('order') || '';
+
 export const store = (value: string) => {
+  if (inAddress()) replaceUrl(location.pathname);
   try {
     if (value) sessionStorage.setItem(STORAGE_KEY, value);
     else sessionStorage.removeItem(STORAGE_KEY);
   } catch { /* private browsing: the hold simply cannot be resumed */ }
+};
+export const readStored = () => {
+  const linked = inAddress();
+  if (linked) {
+    store(linked);
+    return linked;
+  }
+  try { return sessionStorage.getItem(STORAGE_KEY) || ''; } catch { return ''; }
 };
 
 /** Answers are kept by spot. A new spot takes over those of a spot that is no longer in the order. */

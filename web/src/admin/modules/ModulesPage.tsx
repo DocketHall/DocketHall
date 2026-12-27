@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { useAssistantChanges } from '../../core/assistantChanges.js';
 import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
@@ -59,11 +60,7 @@ export default function ModulesPage({ onModulesChanged }: { onModulesChanged?: (
     return next;
   });
 
-  useEffect(() => {
-    const onAiAction = () => loadAll().catch(() => {}); // a background refresh: what is on screen stays
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadAll]);
+  useAssistantChanges(loadAll);
 
   const applyModule = (list: AdminModule[], id: string) => {
     const fresh = (Array.isArray(list) ? list : []).find((m) => m.id === id);
@@ -95,6 +92,12 @@ export default function ModulesPage({ onModulesChanged }: { onModulesChanged?: (
   };
 
   const handleFeatureToggle = async (mod: AdminModule, feat: ModuleFeature) => {
+    if (feat.enabled && !(await confirmAction({
+      title: `Disable ${feat.label}?`,
+      message: 'Residents and staff no longer see it. Its records are kept, and you can enable it again.',
+      confirmLabel: 'Disable',
+      danger: true,
+    }))) return;
     const key = `${mod.id}:${feat.key}`;
     setBusy(key, true);
     setSaveError(null);
@@ -123,8 +126,7 @@ export default function ModulesPage({ onModulesChanged }: { onModulesChanged?: (
     if (!(await confirmAction({
       title: `Apply "${preset.label}"?`,
       message: 'This replaces your current choice of modules and capabilities. Modules outside the preset are turned off. No records are deleted.',
-      confirmLabel: 'Apply preset',
-      danger: true,
+      confirmLabel: 'Apply Preset',
     }))) return;
     setBusyPreset(preset.id);
     setSaveError(null);

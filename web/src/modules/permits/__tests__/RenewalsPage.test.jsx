@@ -18,7 +18,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
+import { sentBodies, serveApi } from '../../../test/api.js';
 import { ToastProvider } from '../../../core/toast.jsx';
 import RenewalsPage from '../RenewalsPage.jsx';
 
@@ -30,10 +30,10 @@ const GENERATE = '/api/permits/renewals/generate';
 const license = {
   category: 'business_license', category_label: 'Annual License', source_id: 5, reference: 'LIC-5', bill_reference: 'REN-LIC-5-2026',
   entity_name: 'Oakridge Cafe', email: 'cafe@example.com', address: '1 Elm St', expires_at: '2026-12-31', days_remaining: 45,
-  bill_exists: false, payment_status: '',
+  bill_exists: false, payment_status: '', fee_cents: 12050,
 };
 const rental = {
-  ...license, category: 'compliance_program', category_label: 'Rental Inspection', source_id: 6, reference: 'COMP-6', bill_reference: 'REN-COMP-6-2026',
+  ...license, category: 'compliance_program', category_label: 'Rental Inspection', source_id: 6, fee_cents: null, reference: 'COMP-6', bill_reference: 'REN-COMP-6-2026',
   entity_name: 'Pat', address: '', expires_at: '2026-11-01', days_remaining: -12,
 };
 const contractor = {
@@ -52,7 +52,6 @@ const message = (text) => waitFor(() => expect(document.getElementById('toast-co
 const generate = () => screen.getByRole('button', { name: 'Generate Renewal Bills & Notices' });
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const cells = (row) => within(row).getAllByRole('cell').map((c) => c.textContent);
-const answer = async (name) => fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
 
 beforeEach(() => { mockApi.mockReset(); });
 
@@ -79,9 +78,9 @@ describe('upcoming renewals', () => {
     show();
     expect(screen.queryByText(/already has a renewal bill|nothing to bill/)).toBeNull();
     const [, first, second, third] = within(await screen.findByRole('table')).getAllByRole('row');
-    expect(cells(first)).toEqual(['Rental Inspection', 'COMP-6', 'Patcafe@example.com', '1 Nov 2026', 'Expired (12d)', 'Not generated']);
-    expect(cells(second)).toEqual(['Contractor Registration', 'GC-7', 'Sam Electric—', '31 Dec 2026', 'In 3d', 'REN-CTR-7-2026 (paid)']);
-    expect(cells(third)).toEqual(['Annual License', 'LIC-5', 'Oakridge Cafe1 Elm St', '31 Dec 2026', 'In 45d', 'Not generated']);
+    expect(cells(first)).toEqual(['Rental Inspection', 'COMP-6', 'Patcafe@example.com', '1 Nov 2026', 'Expired (12d)', 'Not generated (default fee)']);
+    expect(cells(second)).toEqual(['Contractor Registration', 'GC-7', 'Sam Electric—', '31 Dec 2026', 'In 3d', 'REN-CTR-7-2026 (Paid)']);
+    expect(cells(third)).toEqual(['Annual License', 'LIC-5', 'Oakridge Cafe1 Elm St', '31 Dec 2026', 'In 45d', 'Not generated ($120.50)']);
     for (const [label, count] of [['Total Upcoming (60d)', '3'], ['Annual Licenses', '11'], ['Rental / Fire Inspections', '22'], ['Contractor Registrations', '33']]) {
       expect(screen.getByText(label).closest('.card')).toHaveTextContent(`${label}${count}`);
     }
@@ -139,7 +138,7 @@ describe('upcoming renewals', () => {
 });
 
 describe('generating renewal bills', () => {
-  it('asks first, then bills with the fees shown and lists the new bills', async () => {
+  it('bills with the fees shown and lists the new bills', async () => {
     let items = [rental, contractor, license];
     serve({
       [`${UPCOMING}?days=60`]: () => upcoming(items),
@@ -154,18 +153,11 @@ describe('generating renewal bills', () => {
     type('Default Inspection Fee ($)', '80.00');
     type('Default Contractor Fee ($)', '90.00');
     fireEvent.click(generate());
-    expect(await screen.findByRole('dialog')).toHaveTextContent('Create 2 renewal bill(s) and email a notice for each one that has an address?');
-    await answer('Cancel');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(apiCalls(mockApi, 'POST', GENERATE)).toHaveLength(0);
-
-    fireEvent.click(generate());
-    await answer('Generate Bills');
-    expect(await screen.findByText('REN-LIC-5-2026 (unpaid)')).toBeInTheDocument();
+    expect(await screen.findByText('REN-LIC-5-2026 (Unpaid)')).toBeInTheDocument();
     expect(sentBodies(mockApi, 'POST', GENERATE)).toEqual([{
       days_ahead: 60, default_license_fee: '120.00', default_compliance_fee: '80.00', default_contractor_fee: '90.00', send_emails: true,
     }]);
-    await message('Generated 2 renewal bill(s) and sent 1 notice(s)');
+    await message('Generated 2 renewal bills and sent 1 notice');
     expect(generate()).toHaveAttribute('aria-disabled', 'true');
   });
 
@@ -178,12 +170,8 @@ describe('generating renewal bills', () => {
     await waitFor(() => expect(generate()).not.toHaveAttribute('aria-disabled'));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Send Email Notices' }));
     fireEvent.click(generate());
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent('Create 1 renewal bill(s)?');
-    expect(dialog).not.toHaveTextContent('email');
-    await answer('Generate Bills');
     await waitFor(() => expect(sentBodies(mockApi, 'POST', GENERATE)).toEqual([expect.objectContaining({ days_ahead: 30, send_emails: false })]));
-    await message('Generated 1 renewal bill(s) and sent 0 notice(s)');
+    await message('Generated 1 renewal bill and sent 0 notices');
   });
 
   it('does nothing when every renewal already has a bill', async () => {
@@ -201,7 +189,6 @@ describe('generating renewal bills', () => {
     await screen.findByRole('table');
     type('Default License Fee ($)', 'free');
     fireEvent.click(generate());
-    await answer('Generate Bills');
     expect(await screen.findByRole('alert')).toHaveTextContent('Fee must be a positive dollar amount (e.g. 100.00)');
     expect(screen.getByLabelText('Default License Fee ($)')).toHaveValue('free');
     expect(generate()).not.toHaveAttribute('aria-disabled');

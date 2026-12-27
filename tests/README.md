@@ -17,6 +17,7 @@ Frontend tests live beside the code in `web/src/`; see [their README](../web/src
 ./scripts/test-docker.sh                                  # everything, with PostgreSQL
 ./scripts/test-docker.sh tests/features/payments          # one feature
 PYTEST_WORKERS=0 ./scripts/test-docker.sh                 # one process, for a debugger
+TEST_DAYS_AHEAD=400 ./scripts/test-docker.sh tests/features/agendas   # as it will run in 400 days
 pytest -m "not db"                                        # quick run, no database
 ```
 
@@ -35,6 +36,7 @@ Tests run in random order. The seed is printed first; repeat an order with `-p r
 - Test what the app does: send a request or call the function, then check the result. Do not check that some text appears in the source.
 - The database and stored files return to their just-installed state before every test, so create what you need and do not clean up.
 - Put a permission or security test beside the feature it protects.
+- Count a day that must be in the future from today, with `day` in `support/days.py`: a meeting on a fixed day becomes short notice, and then a meeting in the past. A day that has passed can be fixed. `TEST_DAYS_AHEAD` finds what would stop working. It does not change the age of files, so the two tests that look at one fail under it: `test_purging_unused_files.py` and the interrupted upgrade in `test_shared_rules.py`.
 
 ## Planted bugs
 
@@ -71,8 +73,13 @@ finished and nothing got past.
 
 [`planted-bugs-on-changes.yml`](../.github/workflows/planted-bugs-on-changes.yml) plants the same mistakes, but only in the lines
 under `api/app` that the pull request changes, compared with its base branch. The check, `planted-bugs-in-changes`, **fails when
-one gets past**: no test noticed it, or no test runs the line. Add a test that fails with that change. It starts once the other
-required checks of `ci.yml` have passed. While one of them fails, it fails too, without planting anything.
+one gets past in the code for money, sign-in or who sees what**: no test noticed it, or no test runs the line. Add a test that
+fails with that change. That code is what `BLOCKING_AREAS` in `scripts/plant_bugs.py` names. Elsewhere a mistake that gets past is
+a warning on the pull request and does not stop the merge. The check starts once the other required checks of `ci.yml` have
+passed. While one of them fails, it fails too, without planting anything.
+
+A pull request that touches none of that code passes the check within a minute, and `planted-bugs-report` then plants its
+mistakes. You need not wait for it.
 
 Some changes make no difference that anyone could see. Say why in a comment on the line, or in the comment lines just above the
 line or its statement (inside a query string no comment fits, so put it above the statement):

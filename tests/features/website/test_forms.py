@@ -25,6 +25,7 @@ from unittest.mock import MagicMock, patch
 from app.modules.communications.forms import FormSubmitIn, answering, definitions, questions, routes, submissions
 from fastapi import HTTPException
 from pydantic import ValidationError
+from tests.support.questions import agree
 from tests.support.rows import row
 
 
@@ -63,7 +64,7 @@ def test_form_forward_emails_on_submit(admin_client, monkeypatch):
 
     monkeypatch.setattr(mail, "send_direct_email", fake_send_direct_email)
 
-    f_res = admin_client.post(
+    f_res = agree(admin_client, "POST",
         "/api/forms",
         json={
             "title": "Planner Consultation Test",
@@ -92,28 +93,21 @@ def test_form_forward_emails_on_submit(admin_client, monkeypatch):
 
         # Verify AI list_forms + update_form tools work together
         from app.ai_assistant import execute_tool
-        from app.ai_assistant.executor import run_table_tool
-        from app.db import pool
 
-        staff_user = {"id": 1, "username": "admin", "role": "admin", "permissions": []}
+        staff_user = {"id": 1, "username": "admin", "role": "admin", "permissions": ["*"]}
         listed, _ = execute_tool("list_forms", {"query": "Planner Consultation Test"}, staff_user)
         assert listed["ok"] and any(f["id"] == fid for f in listed["forms"])
-        with pool.connection() as conn:
-            updated, act = run_table_tool(
-                conn,
-                "update_form",
-                {"form_id": fid, "description": "First 60 minutes per property per year are free."},
-                staff_user,
-                staff_user["username"],
-            )
-            assert updated["ok"] and updated["form_id"] == fid
-            assert act["route"] == "/app/forms-manage"
+        updated, card = execute_tool(
+            "update_form", {"form_id": fid, "description": "First 60 minutes per property per year are free."}, staff_user
+        )
+        assert updated["ok"] and updated["form_id"] == fid, updated
+        assert card["route"] == "/app/forms-manage"
     finally:
-        admin_client.delete(f"/api/forms/{fid}")
+        agree(admin_client, "DELETE", f"/api/forms/{fid}")
 
 
 def test_form_fields_and_options_round_trip(admin_client, anon_client):
-    created = admin_client.post(
+    created = agree(admin_client, "POST",
         "/api/forms",
         json={
             "title": "Mascot Poll Round-Trip Test",
@@ -170,7 +164,7 @@ def test_form_fields_and_options_round_trip(admin_client, anon_client):
         assert match[0]["fields"][0]["options"] == ["red", "gray", "black"]
         assert match[0]["fields"][1]["options"] == ["fox", "flying"]
     finally:
-        admin_client.delete(f"/api/forms/{fid}")
+        agree(admin_client, "DELETE", f"/api/forms/{fid}")
 
 
 class FormsTests(unittest.TestCase):
@@ -262,7 +256,7 @@ class FormsTests(unittest.TestCase):
             [row(title="Test Form", fields=fields)],
             [row(
                 id=1, submitter_name="Alice", submitter_email="a@example.com", submitter_phone="",
-                responses={"name": "Alice", "imp": {"roof": 1200}}, status="new", created_at=now,
+                responses={"name": "Alice", "imp": {"roof": 1200}}, status="new", staff_notes="", created_at=now,
             )],
         ])
 

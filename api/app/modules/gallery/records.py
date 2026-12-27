@@ -18,10 +18,9 @@ from __future__ import annotations
 
 import re
 
-from ...civic_time import CITY_TODAY_SQL
+from ...civic_time import on_show
 from ...rows import Conn
 
-MAX_IMAGE_BYTES = 10 * 1024 * 1024
 SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
@@ -52,6 +51,8 @@ def photo_dict(r, album_title: str = "", *, public_only: bool = False) -> dict:
     return out
 
 
+# The photos (p) on show now. Residents see them only in a public album.
+PHOTO_ON_SHOW = on_show("p.")
 PHOTO_COLS = (
     "id, album_id, title, alt_text, caption, credit, filename, content_type, "
     "size_bytes, is_published, publish_at, expires_at, sort_order, likes_count, "
@@ -69,18 +70,9 @@ def album_dict(conn: Conn, r, *, public_only: bool = False, photo_count: int | N
         resolved_count = photo_count
         resolved_first = first_photo_id
     else:
-        if public_only:
-            count_row = conn.execute(
-                "SELECT COUNT(*) AS photo_count, MIN(id) AS first_photo_id FROM photo_items "
-                "WHERE album_id = %s AND is_published = TRUE AND publish_at <= now() "
-                f"AND (expires_at IS NULL OR expires_at >= {CITY_TODAY_SQL})",
-                (aid,),
-            ).fetchone()
-        else:
-            count_row = conn.execute(
-                "SELECT COUNT(*) AS photo_count, MIN(id) AS first_photo_id FROM photo_items WHERE album_id = %s",
-                (aid,),
-            ).fetchone()
+        count_row = conn.execute(
+            "SELECT COUNT(*) AS photo_count, MIN(id) AS first_photo_id FROM photo_items WHERE album_id = %s", (aid,),
+        ).fetchone()
         resolved_count = int(count_row["photo_count"] or 0) if count_row else 0
         resolved_first = count_row["first_photo_id"] if count_row else None
     # Public queries already resolve a cover that visitors are allowed to see.

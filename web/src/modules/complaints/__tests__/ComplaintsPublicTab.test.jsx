@@ -19,6 +19,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reply, serveFetch, stubFetch } from '../../../test/fetch.js';
+import { accountContact, loadKnownContact, saveKnownContact } from '../../../core/contactPrefill.js';
 import ComplaintsPublicTab from '../ComplaintsPublicTab.jsx';
 
 let routes;
@@ -41,6 +42,44 @@ describe('filing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Request a City Service (311)' }));
     fireEvent.submit(screen.getByLabelText(/Maintenance Issue/).closest('form'));
     expect(await screen.findByRole('alert')).toHaveTextContent(/valid email address/);
+  });
+
+  it('no longer says that a request was sent when the next one is refused', async () => {
+    routes['POST /api/complaints/work-orders/public'] = () => reply({ work_order_number: 'WO-1', category: 'Other' }, 201);
+    render(<ComplaintsPublicTab onRequireAuth={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Request a City Service (311)' }));
+    const form = screen.getByLabelText(/Maintenance Issue/).closest('form');
+    fireEvent.submit(form);
+    await screen.findByText(/Request sent/);
+    routes['POST /api/complaints/work-orders/public'] = () => reply(EMAIL_ERROR, 422);
+    fireEvent.submit(form);
+    await screen.findByRole('alert');
+    expect(screen.queryByText(/Request sent/)).not.toBeInTheDocument();
+  });
+
+  it('leaves a name with the request it was typed for', async () => {
+    routes['POST /api/complaints/work-orders/public'] = () => reply({ work_order_number: 'WO-1', category: 'Other' }, 201);
+    const { unmount } = render(<ComplaintsPublicTab onRequireAuth={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Request a City Service (311)' }));
+    fireEvent.change(screen.getByLabelText(/^Your Name/), { target: { value: 'Pat Doe' } });
+    fireEvent.submit(screen.getByLabelText(/Maintenance Issue/).closest('form'));
+    await screen.findByText(/Request sent/);
+    unmount();
+    expect(loadKnownContact().name).toBe('');
+    saveKnownContact({ name: 'Pat Doe', email: 'pat@example.org' }); // by another form
+    expect(accountContact(null)).toEqual({ name: '', email: '', phone: '', address: '', organization: '' });
+    render(<ComplaintsPublicTab onRequireAuth={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'File a Code Complaint' }));
+    expect(screen.getByLabelText(/^Your Name/)).toHaveValue('');
+  });
+
+  it('takes only the account when the server says late who is signed in', () => {
+    saveKnownContact({ name: 'Sam Roe', phone: '651-555-0100' }); // by another form
+    const { rerender } = render(<ComplaintsPublicTab onRequireAuth={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'File a Code Complaint' }));
+    rerender(<ComplaintsPublicTab me={{ email: 'pat@example.org' }} onRequireAuth={() => {}} />);
+    expect(screen.getByLabelText(/^Email/)).toHaveValue('pat@example.org');
+    expect(screen.getByLabelText(/^Your Name/)).toHaveValue('');
   });
 
   it('311 form sends a photo after the request, and says when it is refused', async () => {
@@ -76,8 +115,6 @@ describe('filing', () => {
     render(<ComplaintsPublicTab onRequireAuth={() => {}} />);
     fireEvent.click(screen.getByRole('button', { name: 'File a Code Complaint' }));
     expect(screen.getByText(/City staff review attachments before anyone else/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Supporting Photos/).accept).toMatch(/image\/jpeg/);
-    expect(screen.getByLabelText(/Supporting Photos/).accept).not.toMatch(/heic|image\/\*/i); // so that an iPhone sends a JPEG
     fireEvent.change(screen.getByLabelText(/Specific Conduct/), { target: { value: 'Noise' } });
     fireEvent.change(screen.getByLabelText('Latitude (optional)'), { target: { value: '45.1' } });
     fireEvent.change(screen.getByLabelText('Longitude (optional)'), { target: { value: '-92.9' } });

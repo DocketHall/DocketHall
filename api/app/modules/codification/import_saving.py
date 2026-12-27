@@ -24,11 +24,13 @@ import uuid
 
 from fastapi import HTTPException
 
+from ...file_use import remove_unused_files
 from ...pdf_accessibility import companions as pdf_companions
 from ...pdf_accessibility.companions import mark_companion_stale_if_changed
 from ...rows import Conn, Row, returned_row
-from ...storage import document_bucket, document_storage, remove_storage_objects, staged_object
+from ...storage import document_bucket, document_storage, staged_object
 from ...tenancy import tenant_object_key
+from .queries import insert_revision
 from .import_matching import (
     IncomingSection,
     chapters_by_prefix,
@@ -42,6 +44,7 @@ from .import_matching import (
 )
 from .published import section_publicly_visible
 from .services import validate_parent_ref
+from ...words import counted
 
 _MAX_TREE_DEPTH = 10
 _MAX_TREE_NODES = 2000
@@ -65,7 +68,7 @@ def public_stats(stats: dict) -> dict:
 
 
 @contextmanager
-def source_pdfs(stats: dict, pdf_by_ref: dict[str, tuple[str, bytes]], override_reason: str) -> Iterator[None]:
+def source_pdfs(stats: dict, pdf_by_ref: dict[str, tuple[str, bytes]], failing_pdfs_reason: str) -> Iterator[None]:
     """Let the sections saved inside have their PDFs. New files go if saving fails, and replaced ones if it works."""
     old_keys: list[str] = []
     with ExitStack() as stack:
@@ -82,11 +85,11 @@ def source_pdfs(stats: dict, pdf_by_ref: dict[str, tuple[str, bytes]], override_
             "_pdf_by_ref": pdf_by_ref,
             "_stage_pdf": _stage_pdf,
             "_old_keys": old_keys,
-            "_override_reason": override_reason,
+            "_failing_pdfs_reason": failing_pdfs_reason,
         })
         yield
     if old_keys:
-        remove_storage_objects(old_keys)
+        remove_unused_files(old_keys)
 
 
 def _attach_source_pdf(
@@ -107,13 +110,14 @@ def _attach_source_pdf(
         return f"Section {sec_num}: imported without its original PDF because the file was not included."
     fname, raw = pdf
     try:
-        pdf_companions.enforce_pdf_upload_policy(
-            conn, user, "codification", sec_id, raw, filename=fname, override_reason=stats.get("_override_reason", "")
+        check = pdf_companions.enforce_pdf_upload_policy(
+            conn, user, "codification", sec_id, raw, filename=fname, reason=stats.get("_failing_pdfs_reason", "")
         )
     except HTTPException as exc:
         return f"Section {sec_num}: text imported, but {fname} was not attached. {exc.detail}"
     new_key = stats["_stage_pdf"](fname, raw)
     conn.execute("UPDATE code_sections SET object_key = %s WHERE id = %s", (new_key, sec_id))
+    pdf_companions.record_override(conn, user, "codification", sec_id, check)
     mark_companion_stale_if_changed(conn, "codification", sec_id, hashlib.sha256(raw).hexdigest())
     stats["_old_keys"] += pdf_companions.forget_originals(conn, "codification", [sec_id])
     if old_key:
@@ -168,14 +172,11 @@ def _update_section(
         # It was hidden by the section above it; the import moved it somewhere public
         conn.execute("UPDATE code_sections SET is_published = FALSE WHERE id = %s", (sec_id,))
     if values["body"] != (existing["body"] or "") or values["title"] != existing["title"]:
-        conn.execute(
-            "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-            (
-                sec_id, values["ordinance_ref"], values["effective_date"], f"Imported PDF ({section.source_filename})",
-                existing["body"], values["body"], user["username"],
-            ),
-        )
+        insert_revision(conn, {
+            "section_id": sec_id, "ordinance_number": values["ordinance_ref"], "effective_date": values["effective_date"],
+            "change_summary": f"Imported PDF ({section.source_filename})", "previous_body": existing["body"],
+            "new_body": values["body"], "edited_by": user["username"],
+        })
     return values["body"].split() != (existing["body"] or "").split()
 
 
@@ -191,14 +192,10 @@ def _insert_section(
             section.ordinance_ref, section.effective_date, section.source_pdf_url, sort_order, is_published,
         ),
     ))[0]
-    conn.execute(
-        "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, new_body, edited_by) "
-        "VALUES (%s, %s, %s, %s, %s, %s)",
-        (
-            sec_id, section.ordinance_ref, section.effective_date, f"Created from PDF ({section.source_filename})",
-            section.body, user["username"],
-        ),
-    )
+    insert_revision(conn, {
+        "section_id": sec_id, "ordinance_number": section.ordinance_ref, "effective_date": section.effective_date,
+        "change_summary": f"Created from PDF ({section.source_filename})", "new_body": section.body, "edited_by": user["username"],
+    })
     return sec_id
 
 
@@ -350,6 +347,6 @@ def commit_chapters_tree(
     if kept:
         names = ", ".join(kept[:20]) + (f" and {len(kept) - 20} more" if len(kept) > 20 else "")
         stats["warnings"].append(
-            f"{len(kept)} published section(s) were left unchanged because \"Publish immediately\" is off: {names}. "
+            f"{counted(len(kept), 'published section was', 'published sections were')} left unchanged because \"Publish immediately\" is off: {names}. "
             "Turn it on to replace public text, or unpublish those sections first."
         )

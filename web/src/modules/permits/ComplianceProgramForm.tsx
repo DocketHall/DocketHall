@@ -16,10 +16,13 @@
  */
 
 import React, { type Dispatch, type FormEventHandler, type Ref, type SetStateAction } from 'react';
+import Field from '../../core/Field.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { todayIso } from '../../core/api.js';
 import type { ComplianceForm } from './types.js';
+import WordOptions from '../../core/WordOptions.jsx';
+import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
 
 export const PROGRAM_TYPES = [
   'Rental Housing',
@@ -54,10 +57,9 @@ export default function ComplianceProgramForm({ form, setForm, editId, headingRe
               {PROGRAM_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
           </div>
-          <div className="field field-main">
-            <label htmlFor="cp-addr">Property Address (required)</label>
-            <input id="cp-addr" required placeholder="e.g. 312 Cedar Lane" value={form.property_address} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, property_address: value })); }} />
-          </div>
+          <Field label="Property Address" className="field-main" required>
+            <input id="cp-addr" placeholder="e.g. 312 Cedar Lane" value={form.property_address} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, property_address: value })); }} />
+          </Field>
           <div className="field field-sm">
             <label htmlFor="cp-parcel">Parcel ID</label>
             <input id="cp-parcel" value={form.parcel_id} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, parcel_id: value })); }} />
@@ -79,11 +81,11 @@ export default function ComplianceProgramForm({ form, setForm, editId, headingRe
           </div>
           <div className="field field-sm">
             <label htmlFor="cp-phone">Agent Phone</label>
-            <input id="cp-phone" type="tel" autoComplete="off" maxLength={40} value={form.local_agent_phone} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, local_agent_phone: value })); }} />
+            <input id="cp-phone" type="tel" autoComplete="off" maxLength={PHONE_LENGTH} value={form.local_agent_phone} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, local_agent_phone: value })); }} />
           </div>
           <div className="field field-md">
             <label htmlFor="cp-email">Agent Email</label>
-            <input id="cp-email" type="email" autoComplete="email" value={form.local_agent_email} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, local_agent_email: value })); }} />
+            <input id="cp-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={form.local_agent_email} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, local_agent_email: value })); }} />
           </div>
         </div>
 
@@ -108,10 +110,7 @@ export default function ComplianceProgramForm({ form, setForm, editId, headingRe
           <div className="field field-sm">
             <label htmlFor="cp-status">Program Status</label>
             <select id="cp-status" value={form.status} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, status: value })); }}>
-              <option value="active">Active</option>
-              <option value="non_compliant">Non-Compliant</option>
-              <option value="suspended">Suspended</option>
-              <option value="inactive">Inactive</option>
+              <WordOptions kind="compliance_status" />
             </select>
           </div>
         </div>

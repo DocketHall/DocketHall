@@ -24,7 +24,9 @@ import secrets
 
 from psycopg import sql
 
-from ...rows import Conn, Cursor, Row, require_row, returned_row
+from ...notification_items import Bell
+from ...search_words import each_word
+from ...rows import Conn, Row, require_row, returned_row
 from ...writes import NOW, insert_row, update_row
 
 FACILITY_COLS = "id, name, description, daily_fee, hourly_fee, deposit_amount, capacity, rules, is_active, sort_order"
@@ -32,7 +34,7 @@ RESERVATION_COLS = (
     "id, reservation_number, facility_id, facility_name, event_date, "
     "rental_mode, start_time, end_time, event_title, "
     "requester_name, requester_email, requester_phone, notes, fee_amount, "
-    "payment_status, status, staff_notes, reviewed_by, created_at, updated_at, contact_verified"
+    "payment_status, status, staff_notes, reviewed_by, created_at, updated_at, contact_verified, approved_before_end"
 )
 _FACILITIES = f"SELECT {FACILITY_COLS} FROM reservable_facilities "
 _RESERVATIONS = f"SELECT {RESERVATION_COLS} FROM facility_reservations "
@@ -73,16 +75,10 @@ def has_paid_reservation(conn: Conn, facility_id: int) -> bool:
     ).fetchone() is not None
 
 
-def reservation_counts(conn: Conn, today: date) -> dict[int, Row]:
-    """By facility: how many reservations staff can see, and how many of those are still to come."""
+def reservations_of(conn: Conn, facility_id: int) -> list[Row]:
+    """Those staff can see."""
     shown, params = _with_status("")
-    rows = conn.execute(
-        "SELECT facility_id, COUNT(*) AS reservations, "
-        "COUNT(*) FILTER (WHERE event_date >= %s AND status IN ('unconfirmed', 'pending', 'approved')) AS upcoming "
-        "FROM facility_reservations WHERE " + shown + " GROUP BY facility_id",
-        (today, *params),
-    ).fetchall()
-    return {r["facility_id"]: r for r in rows}
+    return conn.execute(_RESERVATIONS + "WHERE facility_id = %s AND " + shown + " ORDER BY id", (facility_id, *params)).fetchall()
 
 
 # ------------------------------------------------------------------ reading reservations
@@ -145,20 +141,18 @@ def list_reservations(conn: Conn, status: str, limit: int, offset: int) -> list[
 def search_reservations(conn: Conn, text: str, status: str, limit: int = 20) -> list[Row]:
     """Those with these words in the number, facility, title or requester's name, latest date first."""
     shown, params = _with_status(status)
-    like = f"%{text}%"
     return conn.execute(
-        _RESERVATIONS + "WHERE (%s = '' OR reservation_number ILIKE %s OR facility_name ILIKE %s "
-        "OR event_title ILIKE %s OR requester_name ILIKE %s) AND " + shown + " ORDER BY event_date DESC, id DESC LIMIT %s",
-        (text, like, like, like, like, *params, limit),
+        _RESERVATIONS + "WHERE concat_ws(' ', reservation_number, facility_name, event_title, requester_name) ILIKE ALL(%s) AND " + shown + " ORDER BY event_date DESC, id DESC LIMIT %s",
+        (each_word(text), *params, limit),
     ).fetchall()
 
 
-def newest_requests(cur: Cursor) -> list[Row]:
+def newest_requests(bell: Bell) -> list[Row]:
     """Requests waiting for approval, newest first."""
-    return cur.execute(
+    return bell.rows_waiting(
         "SELECT id, reservation_number, facility_name, event_date, requester_name, event_title, created_at "
-        "FROM facility_reservations WHERE status = 'pending' ORDER BY id DESC LIMIT 20"
-    ).fetchall()
+        "FROM facility_reservations WHERE status = 'pending' ORDER BY id DESC"
+    )
 
 
 def count_pending_for_facility(conn: Conn, facility_id: int) -> int:

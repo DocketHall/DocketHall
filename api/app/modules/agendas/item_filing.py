@@ -29,9 +29,11 @@ from ...rows import Conn, Row
 from ...storage import document_bucket, document_storage, remove_storage_objects
 from ...tenancy import tenant_object_key
 from ... import registry
-from .helpers import get_staff_user, is_council_finalized, log_agenda_event, touch_agenda
+from .finality import is_council_finalized
+from .helpers import get_staff_user, log_agenda_event, touch_agenda
 from .models import AdoptToCodeIn
 from .schema import CopySource, _SAFE_NAME_RE
+from ...words import counted
 
 
 router = APIRouter()
@@ -102,9 +104,7 @@ def adopt_ordinance_to_code(
     """Adopt an ordinance agenda item and tag/update the corresponding City Code section."""
     require_not_demo_mode("Adopting ordinance to City Code")
     city_code = _code_adoption_for(user)
-    sec_num = body.section_number.strip()
-    if not sec_num:
-        raise HTTPException(status_code=400, detail="section_number is required")
+    sec_num = body.section_number
 
     with pool.connection() as conn:
         row = _lock_passed_item(conn, agenda_id, item_id)
@@ -271,7 +271,7 @@ def archive_agenda_item_to_records(
                 agenda_id,
                 "item_archived_to_records",
                 user["username"],
-                f"Archived '{rec_title}' to Public Records ({rec_cat}, {copied} file(s))",
+                f"Archived '{rec_title}' to Public Records ({rec_cat}, {counted(copied, 'file')})",
             )
             touch_agenda(conn, agenda_id)
     except BaseException:

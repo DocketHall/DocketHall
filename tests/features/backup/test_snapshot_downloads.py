@@ -23,6 +23,7 @@ import pytest
 from tests.support.backup import store
 from tests.support.payments import ok
 from tests.support.platform import another_city, browser
+from tests.support.questions import agree
 
 URL = "/api/backup/snapshots/download"
 
@@ -40,7 +41,7 @@ def test_a_scheduled_backup_can_be_downloaded(admin_client):
 
 
 def test_a_backup_in_a_folder_with_a_space_in_its_name_can_be_downloaded(admin_client):
-    ok(admin_client.put("/api/backup/policy", json={"s3_prefix": "city backups/"}))
+    ok(agree(admin_client, "PUT", "/api/backup/policy", json={"s3_prefix": "city backups/"}))
     key = ok(admin_client.post("/api/backup/run-offsite"))["object_key"]
     assert key.startswith("city backups/")
     assert admin_client.get(URL, params={"key": key}).status_code == 200

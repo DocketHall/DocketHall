@@ -20,7 +20,9 @@ import type { BackupStatus, SessionUser } from '../componentTypes.js';
 import type { ShowToast } from '../toast.jsx';
 import BusyButton from '../BusyButton.jsx';
 import { downloadBackupArchive } from '../api.js';
+import { isAdministrator } from '../roles.js';
 import { useSiteAddressMissing } from '../mailStatus.js';
+import { counted } from '../words.js';
 
 interface SessionBannersProps {
   headerHeight: number;
@@ -48,7 +50,7 @@ export function SessionBanners({ headerHeight, sessionWarnMinutes, sessionCapped
         role="alert"
       >
         <span>
-          <strong>Session Expiring Soon:</strong> Your session will expire in about {sessionWarnMinutes} minute{sessionWarnMinutes === 1 ? '' : 's'}.{' '}
+          <strong>Session Expiring Soon:</strong> Your session will expire in about {counted(sessionWarnMinutes, 'minute')}.{' '}
           {sessionCapped
             ? 'It is about to reach its maximum length and cannot be extended. Save your work now. To continue afterward, sign in again.'
             : 'Extend your session to avoid losing unsaved work.'}
@@ -78,7 +80,7 @@ export function SessionBanners({ headerHeight, sessionWarnMinutes, sessionCapped
 
 /** Warnings about this account and this installation. */
 export function AccountBanners({ me, backupStatus, openPasswordDialog, refreshBackupBanner, showToast }: AccountBannersProps) {
-  const siteAddressMissing = useSiteAddressMissing(me?.role === 'admin');
+  const siteAddressMissing = useSiteAddressMissing(isAdministrator(me));
   return (
     <>
       {siteAddressMissing && (
@@ -112,7 +114,7 @@ export function AccountBanners({ me, backupStatus, openPasswordDialog, refreshBa
         <div className="banner show tone-error box-error" role="alert">
           <span>
             {backupStatus.last_backup_at
-              ? `Backup reminder: Last backup was ${backupStatus.days_since_backup} day(s) ago (interval: every ${backupStatus.reminder_days} days).`
+              ? `Backup reminder: Last backup was ${counted(backupStatus.days_since_backup ?? 0, 'day')} ago (interval: every ${counted(backupStatus.reminder_days ?? 0, 'day')}).`
               : `Backup reminder: No backup has been downloaded yet (interval: every ${backupStatus.reminder_days} days).`}
           </span>
           <button

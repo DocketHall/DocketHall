@@ -18,9 +18,11 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
+from ...bounded_types import RequiredText
+
 
 class CalendarEventIn(BaseModel):
-    title: str = Field(..., max_length=200)
+    title: RequiredText = Field(..., max_length=200)
     event_date: str = Field(..., max_length=20)
     start_time: str = Field("", max_length=32)
     end_time: str = Field("", max_length=32)
@@ -31,7 +33,7 @@ class CalendarEventIn(BaseModel):
 
 
 class CalendarEventPatch(BaseModel):
-    title: str | None = Field(None, max_length=200)
+    title: RequiredText | None = Field(None, max_length=200)
     event_date: str | None = Field(None, max_length=20)
     start_time: str | None = Field(None, max_length=32)
     end_time: str | None = Field(None, max_length=32)

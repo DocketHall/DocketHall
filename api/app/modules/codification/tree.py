@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 from ...rows import Conn, Row
+from ...search_words import has_every_word
 from . import queries
 from .pictures import neutralise_placeholder_alts
 
@@ -71,16 +72,16 @@ def _add_inherited(node: dict, inherited_pdf_id: int | None) -> int:
     return node["descendant_count"]
 
 
-def _matching(nodes: list[dict], text: str) -> list[dict]:
-    """The sections that contain the text, and the ones above them."""
+def _matching(nodes: list[dict], typed: str) -> list[dict]:
+    """The sections that have each typed word, and the ones above them."""
     kept = []
     for node in nodes:
         hay = (
             f"{node['section_number']} {node['article']} {node['title']} "
             f"{node['summary']} {node['body']} {node['ordinance_ref']}"
-        ).lower()
-        matched = text in hay
-        children = _matching(node["children"], text)
+        )
+        matched = has_every_word(hay, typed)
+        children = _matching(node["children"], typed)
         if matched or children:
             kept.append({**node, "matched": matched, "children": children})
     return kept
@@ -89,15 +90,15 @@ def _matching(nodes: list[dict], text: str) -> list[dict]:
 def load_tree(conn: Conn, published_only: bool, q: str = "") -> list[dict]:
     chapters = queries.chapters(conn, published_only)
     top = _nest([_section_node(row, published_only) for row in queries.sections(conn, published_only)])
-    text = q.strip().lower()
+    typed = q.strip()
     out = []
     for c in chapters:
         sections = top.get(c["id"], [])
         for node in sections:
             _add_inherited(node, None)
-        if text:
-            sections = _matching(sections, text)
-            if not sections and text not in f"{c['code_prefix']} {c['title']}".lower():
+        if typed:
+            sections = _matching(sections, typed)
+            if not sections and not has_every_word(f"{c['code_prefix']} {c['title']}", typed):
                 continue
         out.append({
             "id": c["id"],

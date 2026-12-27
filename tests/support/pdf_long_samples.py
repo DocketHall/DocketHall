@@ -10,6 +10,7 @@ import io
 from tests.support.payments import import_batch, ok, sql, uid
 from tests.support.pdf_samples import _pdf, office
 from tests.support.permits import permit_with_status, sign_up
+from tests.support.questions import agree
 
 SITE = "https://oakridge.example.gov"
 TYPED = (
@@ -213,7 +214,7 @@ def typed_text(admin, applicant, anon) -> dict[str, Sample]:
     base = f"/api/permits/{permit['id']}"
     ok(admin.post(f"{base}/inspections", json={"inspection_type": "Framing", "result": "failed", "notes": TYPED}), 201)
     sql("UPDATE permits SET review_notes = %s WHERE id = %s", TYPED, permit["id"])
-    form = ok(admin.post("/api/forms", json={"title": "Park survey", "fields": [
+    form = ok(agree(admin, "POST", "/api/forms", json={"title": "Park survey", "fields": [
         {"key": "name", "label": "Name", "type": "text"}, {"key": "story", "label": "Story", "type": "textarea"},
         {"key": "more", "label": "Anything else", "type": "textarea"}]}), 201)["id"]
     sent = ok(anon.post(f"/api/forms/public/{form}/submit", json={"responses": {

@@ -26,6 +26,9 @@ from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
+from ...storage import CODE_IMPORT
+from ...words import counted
+from ...storage.reading import undo_codes_in_name
 from .import_matching import resolve_target_chapter
 from .import_reading import (
     MAX_IMPORT_FILES,
@@ -38,7 +41,10 @@ from .import_reading import (
     use_reviewed_tree,
 )
 from .import_saving import commit_chapters_tree, new_stats, public_stats, source_pdfs
-from .schema import MAX_CODE_PDF_BYTES, MAX_ZIP_UNCOMPRESSED_BYTES, _SAFE_FILENAME_RE
+from .schema import MAX_ZIP_UNCOMPRESSED_BYTES, _SAFE_FILENAME_RE
+from ...ask_first import MIN_REASON
+from ...field_errors import field_error
+from .questions import ask_to_import
 
 router = APIRouter()
 
@@ -57,6 +63,27 @@ def _committed(read: ReadDocuments, stats: dict) -> dict:
     }
 
 
+def _check_reason(reason: str) -> None:
+    if 0 < len(reason.strip()) < MIN_REASON:
+        raise field_error(f"Write at least {MIN_REASON} characters, or leave it blank.", "failing_pdfs_reason")
+
+
+async def _read_uploads(files: list[UploadFile]) -> list[tuple[str, str, bytes]]:
+    """The name as sent, a safe name and the bytes of each file, up to one limit for all of them."""
+    uploaded_inputs: list[tuple[str, str, bytes]] = []
+    cumulative_raw_bytes = 0
+    for up in files:
+        undo_codes_in_name(up)
+        orig_label = (up.filename or "upload.pdf").strip() or "upload.pdf"
+        safe_fname = _SAFE_FILENAME_RE.sub("_", orig_label) or "upload.pdf"
+        raw = await up.read(CODE_IMPORT.limit_for(orig_label) + 1)
+        cumulative_raw_bytes += len(raw)
+        if cumulative_raw_bytes > MAX_ZIP_UNCOMPRESSED_BYTES:
+            raise HTTPException(status_code=413, detail="Uploaded files exceed maximum cumulative import size limit")
+        uploaded_inputs.append((orig_label, safe_fname, raw))
+    return uploaded_inputs
+
+
 @router.post("/import-pdfs")
 async def import_code_pdfs(
     files: list[UploadFile] = File(...),
@@ -68,28 +95,22 @@ async def import_code_pdfs(
     publish_immediately: bool = Form(True),
     override_tree_json: str | None = Form(None, max_length=2 * 1024 * 1024),
     override_tree: UploadFile | None = File(None),
-    override_reason: str = Form("", max_length=500),
+    failing_pdfs_reason: str = Form("", max_length=500),
     user: dict = Depends(require_permission("codification.manage")),
 ):
     """Preview or commit uploaded PDFs. A reviewed tree goes in ``override_tree`` (a JSON file part, so it
-    is not held to the 1 MB form-field limit) or, when small, in ``override_tree_json``."""
+    is not held to the 1 MB form-field limit) or, when small, in ``override_tree_json``. PDFs that fail the
+    accessibility checks are attached only with ``failing_pdfs_reason``; without it, their text is imported alone."""
     require_not_demo_mode("Bulk PDF code import")
+    _check_reason(failing_pdfs_reason)
     if not files:
         raise HTTPException(status_code=400, detail="Please upload at least one PDF or .zip file")
     if len(files) > MAX_IMPORT_FILES:
         raise HTTPException(status_code=400, detail=f"Cannot import more than {MAX_IMPORT_FILES} files per request")
+    if commit:
+        ask_to_import(overwrite=overwrite_existing, publish=publish_immediately)
 
-    uploaded_inputs: list[tuple[str, str, bytes]] = []
-    cumulative_raw_bytes = 0
-    for up in files:
-        orig_label = (up.filename or "upload.pdf").strip() or "upload.pdf"
-        safe_fname = _SAFE_FILENAME_RE.sub("_", orig_label) or "upload.pdf"
-        raw = await up.read(MAX_ZIP_UNCOMPRESSED_BYTES + 1 if orig_label.lower().endswith(".zip") else MAX_CODE_PDF_BYTES + 1)
-        cumulative_raw_bytes += len(raw)
-        if cumulative_raw_bytes > MAX_ZIP_UNCOMPRESSED_BYTES:
-            raise HTTPException(status_code=413, detail="Uploaded files exceed maximum cumulative import size limit")
-        uploaded_inputs.append((orig_label, safe_fname, raw))
-
+    uploaded_inputs = await _read_uploads(files)
     tree_json: str | bytes | None = override_tree_json
     if override_tree is not None:
         tree_json = await override_tree.read(MAX_OVERRIDE_TREE_BYTES + 1)
@@ -107,7 +128,7 @@ async def import_code_pdfs(
             return preview(read)
 
         stats = new_stats(read.warnings)
-        with source_pdfs(stats, read.pdf_by_ref, override_reason), pool.connection() as conn:
+        with source_pdfs(stats, read.pdf_by_ref, failing_pdfs_reason), pool.connection() as conn:
             commit_chapters_tree(
                 conn, read.chapters, read.target, overwrite_existing, publish_immediately, user, stats, {}
             )
@@ -116,7 +137,7 @@ async def import_code_pdfs(
                 "codification.import_pdfs",
                 "code_chapters",
                 target_chapter_id if target_chapter_id is not None else "all",
-                f"Imported {read.files_processed} PDF(s): created={stats['sections_created']}, updated={stats['sections_updated']}",
+                f"Imported {counted(read.files_processed, 'PDF')}: created={stats['sections_created']}, updated={stats['sections_updated']}",
                 conn=conn,
             )
         return _committed(read, stats)
@@ -146,6 +167,8 @@ def import_code_tree(
         commit_chapters_tree(
             conn, cleaned_chaps, target_chap_info, body.overwrite_existing, body.publish_immediately, user, stats, {}
         )
+        # Asked once it is known that nothing is refused. The question takes back what was saved.
+        ask_to_import(overwrite=body.overwrite_existing, publish=body.publish_immediately)
         record_audit(
             user["username"],
             "codification.import_tree",
@@ -192,7 +215,7 @@ def _import_urls_worker(body: ImportUrlsIn, user: dict) -> dict:
             "codification.import_urls",
             "code_chapters",
             body.target_chapter_id if body.target_chapter_id is not None else "all",
-            f"Imported {read.files_processed} URL PDF(s): created={stats['sections_created']}, updated={stats['sections_updated']}",
+            f"Imported {counted(read.files_processed, 'URL PDF')}: created={stats['sections_created']}, updated={stats['sections_updated']}",
             conn=conn,
         )
     return _committed(read, stats)
@@ -209,4 +232,6 @@ async def import_code_urls(
         raise HTTPException(status_code=400, detail="Select at least one PDF URL")
     if len(body.items) > MAX_IMPORT_URLS:
         raise HTTPException(status_code=400, detail=f"Cannot import more than {MAX_IMPORT_URLS} URLs per request")
+    if body.commit:
+        ask_to_import(overwrite=body.overwrite_existing, publish=body.publish_immediately)
     return await run_in_threadpool(_import_urls_worker, body, user)

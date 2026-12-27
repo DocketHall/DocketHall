@@ -19,10 +19,11 @@ import pytest
 
 from tests.support.integrations import during
 from tests.support.payments import ok
+from tests.support.questions import agree
 
 
 @pytest.mark.parametrize(("path", "table"), [("/api/forms", "city_forms"), ("/api/pages", "city_pages")])
 def test_an_address_someone_else_just_took_is_not_reused(admin_client, path, table):
     take = f"INSERT INTO {table} (slug, title) VALUES ('summer-hours', 'Summer Hours')"
-    [res] = during(take, (), lambda: admin_client.post(path, json={"title": "Summer Hours", "body": "Text", "fields": [{"label": "Note"}]}))
+    [res] = during(take, (), lambda: agree(admin_client, "POST", path, json={"title": "Summer Hours", "body": "Text", "fields": [{"label": "Note"}]}))
     assert ok(res, 201)["slug"].startswith("summer-hours-")

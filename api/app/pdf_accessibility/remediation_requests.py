@@ -20,34 +20,35 @@ from datetime import UTC, datetime, time, timedelta, tzinfo
 from typing import Annotated, Any
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 
+from ..web_addresses import is_web_address
+from ..bounded_types import Email, Phone, RequiredText
 from ..dates import long_date
 from ..paging import PAGE_SIZE, Limit, Offset, cut_page
-from ..rows import Conn, Cursor, Row, returned_row
+from ..rows import Conn, Row, returned_row
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..civic_time import city_timezone, is_business_day
 from ..db import pool
-from ..email_addresses import validate_optional_email
-from ..field_errors import field_error
-from ..phone_numbers import PHONE_ERROR, validate_optional_phone
-from ..notification_items import snippet
+from ..field_errors import require_contact
+from ..notification_items import ActionItem, Bell, snippet
 from ..pdf.access import require_pdf_tools
+from ..public_limits import may_email_staff
 from ..registry import find_stored_pdf_kind
+from ..two_editors import ask_before_overwriting
 from .companions import get_pdf_settings_row, public_file_states
 from .exemptions import is_public_document
 from .models import AccessibilityContactOut, RemediationRequestReceiptOut
 from .request_emails import send_receipt, send_result, tell_staff
 from .status import get_accessibility_contact
+from ..words import in_sentence, counted
 
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
 
 _VALID_REQUEST_STATUSES = ("open", "in_progress", "fulfilled", "declined")
 _MAX_CONFIRMATIONS_PER_ADDRESS_PER_DAY = 3
-# Anyone may send a request. Past this, staff still see them in the list and in the menu.
-_MAX_STAFF_EMAILS_PER_HOUR = 20
 
 
 def add_business_days(start: datetime, days: int) -> datetime:
@@ -63,11 +64,11 @@ def add_business_days(start: datetime, days: int) -> datetime:
 class RemediationRequestCreateIn(BaseModel):
     source_type: str = Field("", max_length=64)
     source_id: int | None = None
-    document_title: str = Field(..., min_length=1, max_length=240)
+    document_title: RequiredText = Field(..., max_length=240)
     document_url: str = Field("", max_length=500)
     requester_name: str = Field("", max_length=160)
-    requester_email: str = Field("", max_length=240)
-    requester_phone: str = Field("", max_length=40)
+    requester_email: Email = ""
+    requester_phone: Phone = ""
     notes: str = Field("", max_length=1500)
 
 
@@ -122,25 +123,17 @@ def _web_version_path(conn: Conn, source_type: str, source_id: int | None) -> st
 
 
 @router.post("/public/remediation-requests", response_model=RemediationRequestReceiptOut, response_model_exclude_unset=True)
-def create_public_remediation_request(body: RemediationRequestCreateIn):
+def create_public_remediation_request(body: RemediationRequestCreateIn, request: Request):
     """Public intake for requesting an accessible version of a document."""
     require_not_demo_mode("Submitting accessibility remediation requests")
     st = (body.source_type or "").strip().lower()
     if st and not find_stored_pdf_kind(st):
         st = ""
     doc_url = (body.document_url or "").strip()
-    if doc_url and not (doc_url.startswith("/") or doc_url.startswith("http://") or doc_url.startswith("https://")):
+    if not is_web_address(doc_url, or_page=True):
         doc_url = ""
-    try:
-        email = validate_optional_email(body.requester_email)
-    except ValueError as exc:
-        raise field_error("Enter a valid email address, or leave it empty and give a phone number.", "requester_email") from exc
-    try:
-        phone = validate_optional_phone(body.requester_phone)
-    except ValueError as exc:
-        raise field_error(PHONE_ERROR, "requester_phone") from exc
-    if not email and not phone:
-        raise field_error("Give an email address or a phone number so that we can reply.", "requester_email", "requester_phone")
+    email, phone = body.requester_email, body.requester_phone
+    require_contact(email, phone, "requester_email", "requester_phone")
     with pool.connection() as conn, conn.transaction():
         settings = get_pdf_settings_row(conn)
         contact = get_accessibility_contact(conn)
@@ -154,9 +147,6 @@ def create_public_remediation_request(body: RemediationRequestCreateIn):
                 "WHERE LOWER(requester_email) = LOWER(%s) AND created_at > now() - interval '1 day'",
                 (email,),
             ))[0]
-        in_last_hour = returned_row(conn.execute(
-            "SELECT COUNT(*) FROM pdf_remediation_requests WHERE created_at > now() - interval '1 hour'"
-        ))[0]
         row = returned_row(conn.execute(
             "INSERT INTO pdf_remediation_requests "
             "(source_type, source_id, document_title, document_url, requester_name, requester_email, requester_phone, "
@@ -166,7 +156,7 @@ def create_public_remediation_request(body: RemediationRequestCreateIn):
             (
                 st,
                 body.source_id,
-                body.document_title.strip(),
+                body.document_title,
                 doc_url,
                 body.requester_name.strip(),
                 email,
@@ -177,10 +167,10 @@ def create_public_remediation_request(body: RemediationRequestCreateIn):
             ),
         ))
         due_text = f"{due:%A}, {long_date(due)}"
-        days_text = f"{sla_days} business day{'' if sla_days == 1 else 's'}"
+        days_text = counted(sla_days, 'business day')
         answer_by = f"{due_text} ({days_text}, not counting federal holidays)"
         emailed = bool(email) and recent < _MAX_CONFIRMATIONS_PER_ADDRESS_PER_DAY and send_receipt(conn, email, contact, row["id"], answer_by)
-        if contact["contact_email"] and in_last_hour < _MAX_STAFF_EMAILS_PER_HOUR:
+        if contact["contact_email"] and may_email_staff(request, "pdf_remediation_request"):
             tell_staff(
                 conn, contact, row["id"], answer_by, source_type=st, source_id=body.source_id, document_url=doc_url,
             )
@@ -252,6 +242,10 @@ def update_remediation_request(
             "SELECT status FROM pdf_remediation_requests WHERE id = %s FOR UPDATE", (request_id,)
         ).fetchone()
         contact = get_accessibility_contact(conn)
+        if note is not None:
+            ask_before_overwriting(
+                conn, "pdf_remediation_requests", {"resolution_note": note}, {"id": request_id}, logged=("pdf_remediation_request", request_id)
+            )
         row = conn.execute(
             "UPDATE pdf_remediation_requests "
             "SET status = %s, resolution_note = COALESCE(%s, resolution_note), "
@@ -279,25 +273,23 @@ def update_remediation_request(
         "pdf.remediation_request_update",
         "pdf_remediation_request",
         str(request_id),
-        f"Updated PDF accessibility request #{request_id} to {new_status}",
+        f"Updated PDF accessibility request #{request_id} to {in_sentence('document_request_status', new_status)}",
     )
     return result
 
 
-def remediation_request_items(cur: Cursor) -> list[dict]:
+def remediation_request_items(bell: Bell) -> list[ActionItem]:
     """Open accessibility requests, for the notification bell."""
-    items: list[dict] = []
-    cur.execute(
+    items: list[ActionItem] = []
+    requests = bell.rows_waiting(
         """
         SELECT id, document_title, requester_name, due_at, status, created_at
         FROM pdf_remediation_requests
         WHERE status IN ('open', 'in_progress')
         ORDER BY due_at ASC NULLS LAST, created_at DESC
-        LIMIT 25
         """
     )
-    requests = cur.fetchall()
-    tz = city_timezone(cur)
+    tz = city_timezone(bell.cur)
     for r in requests:
         req_id, doc_title, req_name = r["id"], r["document_title"], r["requester_name"]
         due_at, req_status, created_at = r["due_at"], r["status"], r["created_at"]
@@ -308,10 +300,10 @@ def remediation_request_items(cur: Cursor) -> list[dict]:
             "key": f"pdf-req-{req_id}",
             "category": "accessibility",
             "badge": "Overdue a11y request" if is_overdue else "Accessibility request",
-            "severity": "urgent" if is_overdue else "normal",
+            "severity": "urgent" if is_overdue else "standard",
             "title": f"Accessible version of {snippet(doc_title, 64)}",
-            "detail": f"Requested{who}{due_txt} · status: {req_status.replace('_', ' ')}",
-            "route": "#pdf-accessibility?tab=requests",
+            "detail": f"Requested{who}{due_txt} · status: {in_sentence('document_request_status', req_status)}",
+            "route": "#pdf-accessibility/requests",
             "created_at": created_at.isoformat() if created_at else "",
         })
     return items

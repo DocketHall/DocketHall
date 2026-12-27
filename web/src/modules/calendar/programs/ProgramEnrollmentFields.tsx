@@ -16,15 +16,17 @@
  */
 
 import React from 'react';
+import RequiredMark from '../../../core/RequiredMark.jsx';
 import type { Dispatch, SetStateAction } from 'react';
 import type { ProgramDraft } from './programForm.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 /** Dates, capacity, fee and status. */
 export default function ProgramEnrollmentFields({ form, setForm }: { form: ProgramDraft; setForm: Dispatch<SetStateAction<ProgramDraft>> }) {
   return (
     <>
       <div>
-        <label htmlFor="programsmanagetab-start-date" className="muted hint-label">Start Date (required)</label>
+        <label htmlFor="programsmanagetab-start-date" className="muted hint-label">Start Date<RequiredMark /></label>
         <input id="programsmanagetab-start-date" type="date" required value={form.start_date} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, start_date: value })); }} />
       </div>
       <div>
@@ -36,7 +38,7 @@ export default function ProgramEnrollmentFields({ form, setForm }: { form: Progr
         <input id="programsmanagetab-registration-deadline" type="date" value={form.registration_deadline} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, registration_deadline: value })); }} />
       </div>
       <div>
-        <label htmlFor="programsmanagetab-capacity" className="muted hint-label">Capacity (required unless no limit)</label>
+        <label htmlFor="programsmanagetab-capacity" className="muted hint-label">Capacity{!form.no_limit && <RequiredMark />}</label>
         <input id="programsmanagetab-capacity" type="number" min={1} max={10000} required={!form.no_limit} disabled={form.no_limit} value={form.no_limit ? '' : form.capacity} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, capacity: value })); }} />
         <label className="check-label">
           <input type="checkbox" checked={form.no_limit} onChange={(e) => { const { checked } = e.target; setForm((f) => ({ ...f, no_limit: checked })); }} />
@@ -50,9 +52,7 @@ export default function ProgramEnrollmentFields({ form, setForm }: { form: Progr
       <div>
         <label htmlFor="programsmanagetab-status" className="muted hint-label">Status</label>
         <select id="programsmanagetab-status" value={form.status} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, status: value })); }}>
-          <option value="open">Open</option>
-          <option value="closed">Closed</option>
-          <option value="cancelled">Cancelled</option>
+          <WordOptions kind="program_status" />
         </select>
       </div>
     </>

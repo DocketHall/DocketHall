@@ -22,18 +22,18 @@ from datetime import date, datetime, timedelta
 import pytest
 
 from app.dates import in_words
-from tests.support.outbox import mail_settings
+from app.field_errors import CONTACT_NEEDED
+from tests.support.assistant import done
+from tests.support.days import day
+from tests.support.outbox import mail_settings, waiting_mail
 from tests.support.payments import make_reservation, ok, sql
 from tests.support.permits import sign_up
 from tests.support.platform import while_changing
+from tests.support.questions import agree, question
 from tests.support.website import from_address, limit_visitors
 
 URL = "/api/calendar"
 PUBLIC = f"{URL}/reservations/public"
-
-
-def day(days=30):
-    return (date.today() + timedelta(days=days)).isoformat()
 
 
 def said(days=30):
@@ -59,36 +59,25 @@ def refusal(res):
 
 
 def change(admin, made, **fields):
-    return admin.patch(f"{URL}/reservations/{made['id']}", json=fields)
+    """The answer to a change, with every question answered. What is asked is tested on its own."""
+    return agree(admin, "PATCH", f"{URL}/reservations/{made['id']}", reason="The renter was here first", json=fields)
 
 
 @pytest.fixture()
 def mail():
     """Turns outgoing mail on, with the office told of requests. Returns the (address, subject, body) of what waits to be sent."""
-    from app.crypto import decrypt_secret
-    from app.db import pool
-
     mail_settings()
     sql("INSERT INTO core_integrations (provider, enabled, config) VALUES ('email_routing', TRUE, %s::jsonb)",
         json.dumps({"calendar_reservation_requested": {"extra_emails": "office@example.com"}}))
-
-    def waiting():
-        with pool.connection() as conn:
-            found = conn.execute("SELECT payload FROM core_outbox WHERE kind = 'email' ORDER BY id").fetchall()
-        return [(m["to"][0], m["subject"], m["body"]) for m in (json.loads(decrypt_secret(r["payload"])) for r in found)]
-
-    return waiting
+    return waiting_mail
 
 
 # ------------------------------------------------------------------ asking
 
 
 @pytest.mark.parametrize(("fields", "message"), [
-    ({"requester_name": " "}, "Your name is required"),
-    ({"requester_phone": " "}, "Please provide an email address or phone number"),
+    ({"requester_phone": " "}, CONTACT_NEEDED),
     ({"event_date": "soon"}, "Reservation date must be YYYY-MM-DD"),
-    ({"event_date": day(-3)}, "Reservation date cannot be in the past"),
-    ({"event_date": day(400)}, "Reservations cannot be requested more than 365 days in advance"),
     ({"rental_mode": "hourly", "start_time": "10:00"}, "Start time and end time are required for hourly rentals"),
     ({"rental_mode": "hourly", "start_time": "ten", "end_time": "12:00"}, "Start time must be HH:MM"),
     ({"rental_mode": "hourly", "start_time": "10:00", "end_time": "25:00"}, "End time must be a valid 24-hour time"),
@@ -98,6 +87,14 @@ def mail():
 def test_what_is_refused(anon_client, hall, fields, message):
     assert refusal(ask(anon_client, hall, **fields)) == (400, message)
     assert sql("SELECT count(*) FROM facility_reservations") == (0,)
+
+
+@pytest.mark.parametrize(("ahead", "message"), [
+    (-1, "Reservation date cannot be in the past"),
+    (366, "Reservations cannot be requested more than 365 days in advance"),
+])
+def test_a_day_that_is_past_or_too_far_off_is_refused(anon_client, hall, ahead, message):
+    assert refusal(ask(anon_client, hall, event_date=day(ahead))) == (400, message)
 
 
 def test_the_fields_that_are_wrong_are_named(anon_client, hall):
@@ -223,6 +220,16 @@ def test_a_request_is_not_confirmed_once_the_facility_closes(admin_client, anon_
     assert "Request Not Sent" in res.text and "Hall is no longer available on that date." in res.text
 
 
+def test_a_request_entered_through_the_assistant_is_announced_like_any_other(hall, mail):
+    """It used to be saved without telling the office or the person."""
+    made = done("create_facility_reservation", facility_name="Hall", event_date=day(), requester_name="Pat", requester_email="pat@example.com")
+    assert {(to, subject) for to, subject, _ in mail()} == {
+        ("office@example.com", f"[DocketHall] New Facility Reservation Request {made['reservation_number']}: Hall"),
+        ("pat@example.com", f"[DocketHall] Reservation Request Received: {made['reservation_number']}"),
+    }
+    assert sql("SELECT contact_verified FROM facility_reservations") == (True,)
+
+
 def test_the_office_is_told_when_nobody_checked_the_contact(anon_client, hall, mail):
     hours = {"rental_mode": "hourly", "start_time": "10:00", "end_time": "12:00"}
     made = ok(ask(anon_client, hall, **hours), 201)
@@ -234,32 +241,72 @@ def test_the_office_is_told_when_nobody_checked_the_contact(anon_client, hall, m
 
 def test_the_requester_is_told_of_a_new_status_once(admin_client, mail):
     made = make_reservation(status="pending")
-    ok(change(admin_client, made, status="approved", staff_notes=" Bring the key back "))
+    ok(change(admin_client, made, status="approved", staff_notes="Broke a window", message_to_renter=" Bring the key back "))
     ok(change(admin_client, made, status="approved"))
     ok(change(admin_client, made, payment_status="waived"))
     ((to, subject, body),) = mail()
     assert (to, subject) == ("pat@example.com", f"[DocketHall] Reservation {made['number']} Approved")
     assert f"Your reservation ({made['number']}) for Hall on {said(0)} (Full Day / 24hrs) is approved." in body
-    assert "Fee: $80.00 (not paid yet)\nNote: Bring the key back" in body
+    assert "Fee: $80.00 (unpaid)\n\nMessage from the city: Bring the key back\n\nHow to pay" in body and "window" not in body
     assert f"How to pay $80.00:\n- In person or by mail: contact City Hall and give reservation number {made['number']}." in body
     assert "/reserve/facility-" in body
 
 
-def test_a_reopened_request_is_waiting_again(admin_client, mail):
-    ok(change(admin_client, make_reservation(status="declined"), status="pending"))
+def test_a_restored_request_is_waiting_again(admin_client, mail):
+    ok(change(admin_client, make_reservation(status="declined"), status="restored"))
     ((_, _, body),) = mail()
-    assert "(Full Day / 24hrs) is waiting for city staff to review it.\nFee: $80.00 (not paid yet)" in body
+    assert "(Full Day / 24hrs) is waiting for city staff to review it.\nFee: $80.00 (unpaid)" in body
 
 
 @pytest.mark.parametrize(("status", "said_so"), [("declined", "was declined."), ("cancelled", "is cancelled.")])
 def test_an_ended_reservation_mentions_its_fee_only_when_it_was_paid(admin_client, mail, status, said_so):
     for payment in ("unpaid", "waived", "paid"):
-        ok(change(admin_client, make_reservation(status="pending", payment_status=payment), status=status, staff_notes="Sorry"))
+        ok(change(admin_client, make_reservation(status="pending", payment_status=payment), status=status, staff_notes="Loud last time", message_to_renter="Sorry"))
     unpaid, waived, paid = (body for _, _, body in mail())
     for body in (unpaid, waived):
-        assert f"(Full Day / 24hrs) {said_so}\nNote: Sorry" in body and "Fee" not in body and "$80.00" not in body
-    assert f"(Full Day / 24hrs) {said_so}\nFee: $80.00 (paid)\nNote: Sorry" in paid
+        assert f"(Full Day / 24hrs) {said_so}\n\nMessage from the city: Sorry" in body and "Fee" not in body and "$80.00" not in body
+    assert f"(Full Day / 24hrs) {said_so}\nFee: $80.00 (paid)\n\nMessage from the city: Sorry" in paid
+    assert "Loud" not in unpaid + waived + paid
 
+
+def test_a_message_to_the_renter_is_refused_when_nobody_would_get_it(admin_client, mail):
+    made = make_reservation(status="approved")
+    for sent in ({}, {"status": "approved"}):
+        res = change(admin_client, made, message_to_renter="Bring the key", **sent)
+        assert (res.status_code, res.json()["detail"][0]["loc"][-1]) == (400, "message_to_renter")
+        assert "goes out with a new status" in res.text
+    nobody = make_reservation(status="pending", email="")
+    res = change(admin_client, nobody, status="approved", message_to_renter="Bring the key")
+    assert res.status_code == 400 and "Contact the renter yourself" in res.text
+    assert sql("SELECT status FROM facility_reservations WHERE id = %s", nobody["id"])[0] == "pending"
+    ok(change(admin_client, nobody, status="approved", message_to_renter="  "))
+    assert mail() == []
+
+
+@pytest.mark.parametrize(("status", "verb"), [("declined", "Decline"), ("cancelled", "Cancel")])
+@pytest.mark.parametrize("paid", [True, False])
+def test_ending_a_reservation_asks_first_and_says_who_is_told(admin_client, mail, status, verb, paid):
+    made = make_reservation(status="pending", payment_status="paid" if paid else "unpaid")
+    url = f"{URL}/reservations/{made['id']}"
+    asked = question(admin_client.patch(url, json={"status": status}))
+    assert asked["title"] == f"{verb} reservation {made['number']}?"
+    assert asked["because"][1:] == [f"pat@example.com is emailed that it is {status}."] + ["The fee is marked paid, and this does not refund it."] * paid
+    assert mail() == [] and sql("SELECT status FROM facility_reservations")[0] == "pending"
+    assert ok(change(admin_client, made, status=status))["told"] == "pat@example.com was emailed."
+    ok(admin_client.patch(url, json={"status": status}))  # Nothing ends a second time, so nothing is asked.
+    assert len(mail()) == 1
+
+
+def test_an_ordinary_approval_asks_nothing_and_says_whether_the_renter_was_emailed(admin_client, mail):
+    for email, told in (("pat@example.com", "pat@example.com was emailed."), ("", "No email address was given, so tell them yourself.")):
+        made = make_reservation(status="pending", email=email)
+        assert ok(admin_client.patch(f"{URL}/reservations/{made['id']}", json={"status": "approved"}))["told"] == told
+        assert ok(admin_client.patch(f"{URL}/reservations/{made['id']}", json={"staff_notes": "Called"}))["told"] == ""
+
+
+def test_what_the_renter_was_told_is_in_the_log(admin_client, mail):
+    ok(change(admin_client, make_reservation(status="pending"), status="declined", message_to_renter="The roof leaks"))
+    assert "told the renter: The roof leaks" in sql("SELECT summary FROM core_audit_log WHERE action = 'calendar.reservation_update'")[0]
 
 def test_a_fee_typed_without_a_dollar_sign_is_shown_as_an_amount(admin_client, anon_client, mail, monkeypatch):
     monkeypatch.setenv("APP_BASE_URL", "https://city.example")
@@ -270,26 +317,53 @@ def test_a_fee_typed_without_a_dollar_sign_is_shown_as_an_amount(admin_client, a
     link = next(word for word in body.split() if "confirm?token=" in word)
     assert "(Fee: $75.00 + $100.00 deposit)" in anon_client.get(link.removeprefix("https://city.example")).text
     ok(change(admin_client, made, status="approved"))
-    assert "Fee: $75.00 + $100.00 deposit (not paid yet)" in mail()[-1][2]
+    assert "Fee: $75.00 + $100.00 deposit (unpaid)" in mail()[-1][2]
 
 
 @pytest.mark.parametrize(("before", "allowed"), [
-    ("unconfirmed", {"pending", "approved", "declined", "cancelled"}), ("pending", {"approved", "declined", "cancelled"}),
-    ("approved", {"cancelled"}), ("declined", {"pending"}), ("cancelled", {"approved"})])
+    ("unconfirmed", {"approved", "declined", "cancelled"}), ("pending", {"approved", "declined", "cancelled"}),
+    ("approved", {"cancelled"}), ("declined", {"restored"}), ("cancelled", {"restored"})])
 def test_a_status_changes_only_to_one_that_makes_sense(admin_client, before, allowed):
-    for after in ("pending", "approved", "declined", "cancelled"):
+    for after in ("restored", "approved", "declined", "cancelled"):
         res = change(admin_client, make_reservation(status=before), status=after)
         assert res.status_code == (200 if after in allowed | {before} else 409), after
+
+
+@pytest.mark.parametrize("end", ["cancelled", "declined"])
+@pytest.mark.parametrize(("before", "after"), [("unconfirmed", "pending"), ("pending", "pending"), ("approved", "approved")])
+def test_a_restored_reservation_gets_the_status_it_had(admin_client, before, after, end):
+    """Restoring used to approve every cancelled one, even a request that nobody had decided."""
+    if (before, end) == ("approved", "declined"):
+        return  # An approved one is cancelled, never declined.
+    made = make_reservation(status=before)
+    ok(change(admin_client, made, status=end))
+    assert ok(change(admin_client, made, status="restored"))["status"] == after
+    ok(change(admin_client, made, status="cancelled"))
+    assert ok(change(admin_client, made, status="restored"))["status"] == after
+
+
+@pytest.mark.parametrize(("taken_by", "known", "restored"), [
+    ("approved", True, False), ("pending", True, False), ("pending", False, True), ("cancelled", True, True)])
+def test_a_reservation_is_not_restored_when_its_time_is_taken(admin_client, taken_by, known, restored):
+    made, other = make_reservation(status="approved"), make_reservation(status=taken_by)
+    ok(change(admin_client, made, status="cancelled"))
+    sql("UPDATE facility_reservations SET contact_verified = %s, facility_id = "
+        "(SELECT facility_id FROM facility_reservations WHERE id = %s) WHERE id = %s", known, made["id"], other["id"])
+    res = change(admin_client, made, status="restored")
+    assert res.status_code == (200 if restored else 409)
+    if not restored:
+        assert res.json()["detail"].startswith("Cannot restore: Hall already has a conflicting reservation")
+        assert sql("SELECT status FROM facility_reservations WHERE id = %s", made["id"])[0] == "cancelled"
 
 
 def test_a_refused_status_says_why(admin_client):
     declined, approved, cancelled = (make_reservation(status=s) for s in ("declined", "approved", "cancelled"))
     assert refusal(change(admin_client, declined, status="approved")) == (
-        409, "This request was declined. Reopen it before you change its status.")
+        409, "This reservation was declined. Restore it before you change its status.")
     assert refusal(change(admin_client, approved, status="declined")) == (
         409, "This reservation is approved, so it cannot be declined.")
-    assert refusal(change(admin_client, cancelled, status="pending")) == (
-        409, "This reservation is cancelled, so it cannot be sent back for review.")
+    assert refusal(change(admin_client, cancelled, status="approved")) == (
+        409, "This reservation was cancelled. Restore it before you change its status.")
     assert ok(change(admin_client, declined, staff_notes="Called back"))["status"] == "declined"
 
 
@@ -328,6 +402,12 @@ def test_without_card_payment_an_approval_gives_the_citys_payment_page(admin_cli
         f"- Online: open https://pay.example/city and check that the amount is $80.00 and the reference number is {number}.\n- In person"
     ) in body
     assert "Pay Rental Fee Online" not in body
+
+
+def test_the_payment_page_is_given_the_fee_and_the_deposit(admin_client, mail):
+    take_payments(enabled=False, page="https://secure.cpteller.com/terminal/portal/?op=X")
+    body, number = approved_mail(admin_client, mail, fee="$80.00 + $50.00 deposit")
+    assert f"portal/?op=X&Account=~{number}&Comments={number}&Amount=130.00 and check that the amount is $130.00" in body.replace("%7E", "~")
 
 
 def test_an_approval_does_not_send_anyone_to_a_page_that_is_hidden(admin_client, mail, monkeypatch):
@@ -410,16 +490,13 @@ def test_facilities_staff_keep(admin_client, anon_client):
     assert [f["id"] for f in ok(anon_client.get(f"{URL}/facilities/public"))["facilities"]] == [made["id"]]
 
     refused = [
-        admin_client.post(f"{URL}/facilities", json={"name": " "}),
         admin_client.post(f"{URL}/facilities", json={"name": "Hall"}),
-        admin_client.patch(url, json={"name": " "}),
         admin_client.patch(url, json={"name": "Annex"}),
         admin_client.patch(f"{URL}/facilities/999999", json={"name": "Barn"}),
         admin_client.delete(f"{URL}/facilities/999999"),
     ]
     assert [refusal(r) for r in refused] == [
-        (400, "Facility name is required"), (409, "Facility 'Hall' already exists"), (400, "Facility name cannot be empty"),
-        (409, "A facility with that name already exists"), (404, "Facility not found"), (404, "Facility not found")]
+        (409, "Facility 'Hall' already exists"), (409, "A facility with that name already exists"), (404, "Facility not found"), (404, "Facility not found")]
 
 
 @pytest.mark.parametrize("typed", ["many", "0", "-5", "12.5", "60 people"])
@@ -437,16 +514,51 @@ def test_a_capacity_saved_in_words_does_not_stop_other_changes(admin_client, hal
     assert ok(admin_client.patch(f"{URL}/facilities/{hall}", json={"capacity": ""}))["capacity"] == ""
 
 
-def test_the_staff_list_counts_the_reservations_that_go_with_a_facility(admin_client, hall):
+def test_deleting_a_facility_names_what_goes_with_it_and_tells_those_still_to_come(admin_client, hall, mail):
     made = [("approved", 0), ("pending", 1), ("unconfirmed", 2), ("declined", 3), ("cancelled", 4), ("approved", -1), ("unconfirmed", 5)]
     for n, (status, days) in enumerate(made):
         sql("INSERT INTO facility_reservations (facility_id, facility_name, reservation_number, event_date, requester_name, status, "
-            "confirm_expires_at) VALUES (%s, 'Hall', %s, %s, 'Kim', %s, now() + interval '1 day')",
-            hall, f"RES-{n}", _city_day(days), status)
+            "requester_email, confirm_expires_at) VALUES (%s, 'Hall', %s, %s, 'Kim', %s, %s, now() + interval '1 day')",
+            hall, f"RES-{n}", _city_day(days), status, "" if n == 2 else f"kim{n}@example.com")
     sql("UPDATE facility_reservations SET confirm_expires_at = now() - interval '1 day' WHERE reservation_number = 'RES-6'")
-    empty = add_hall(admin_client, "Annex")
-    counts = {f["id"]: (f["reservation_count"], f["upcoming_reservation_count"]) for f in ok(admin_client.get(f"{URL}/facilities"))}
-    assert counts == {hall: (6, 3), empty: (0, 0)}
+    asked = question(admin_client.delete(f"{URL}/facilities/{hall}"))
+    assert (asked["title"], asked["because"]) == ("Delete the facility “Hall”?", [
+        "Its reservations are deleted with it: 6, of which 3 still to come.",
+        "2 people are emailed that their reservation is cancelled. 1 gave no email address, so tell them yourself.",
+        "This cannot be undone."])
+    assert mail() == []
+    ok(agree(admin_client, "DELETE", f"{URL}/facilities/{hall}"))
+    assert [(to, subject) for to, subject, _ in mail()] == [
+        ("kim0@example.com", "[DocketHall] Reservation RES-0 Cancelled"), ("kim1@example.com", "[DocketHall] Reservation RES-1 Cancelled")]
+
+
+def test_an_empty_facility_is_deleted_after_one_plain_question(admin_client, hall):
+    make_reservation()  # at another one
+    assert question(admin_client.delete(f"{URL}/facilities/{hall}"))["because"] == ["This cannot be undone."]
+
+
+@pytest.mark.parametrize(("status", "days", "told"), [
+    ("approved", 0, True), ("pending", 3, True), ("unconfirmed", 3, True), ("approved", -1, False), ("declined", 3, False), ("cancelled", 3, False)])
+def test_whoever_still_counts_on_a_deleted_reservation_is_told(admin_client, mail, status, days, told):
+    """Deleting used to tell nobody, though cancelling did."""
+    made = make_reservation(status=status)
+    sql("UPDATE facility_reservations SET event_date = %s WHERE id = %s", _city_day(days), made["id"])
+    asked = question(admin_client.delete(f"{URL}/reservations/{made['id']}"))
+    line = "pat@example.com is emailed that it is cancelled."
+    assert (asked["title"], line in asked["because"]) == (f"Delete reservation {made['number']}?", told)
+    ok(agree(admin_client, "DELETE", f"{URL}/reservations/{made['id']}"))
+    assert [subject for _, subject, _ in mail()] == [f"[DocketHall] Reservation {made['number']} Cancelled"] * told
+
+
+@pytest.mark.parametrize(("email", "on", "line"), [
+    ("", True, "No email address was given, so tell them yourself."),
+    ("pat@example.com", False, "Outgoing email is not set up, so tell them yourself.")])
+def test_the_question_does_not_promise_an_email_that_cannot_go(admin_client, email, on, line):
+    if on:
+        mail_settings()
+    made = make_reservation(email=email)
+    sql("UPDATE facility_reservations SET event_date = %s WHERE id = %s", _city_day(1), made["id"])
+    assert line in question(admin_client.delete(f"{URL}/reservations/{made['id']}"))["because"]
 
 
 def _city_day(days):
@@ -467,7 +579,7 @@ def test_the_bell_shows_requests_that_wait(admin_client):
     make_reservation(status="approved")
     items = [i for i in ok(admin_client.get("/api/notifications/pending"))["items"] if i["key"].startswith("reservation-")]
     assert [(i["key"], i["title"], i["detail"], i["route"]) for i in items] == [
-        (f"reservation-{made['id']}", f"{made['number']} · Hall ({date.today()})", "Requested by Pat", "#calendar-manage/reservations")]
+        (f"reservation-{made['id']}", f"{made['number']} · Hall ({in_words(date.today())})", "Requested by Pat", "#calendar-manage/reservations")]
 
 
 def test_a_search_shows_what_the_list_shows(admin_client):
@@ -504,14 +616,14 @@ def facility_of(made) -> int:
 def test_deleting_a_facility_looks_only_at_its_own_reservations(admin_client):
     paid = make_reservation(payment_status="paid")
     unpaid = make_reservation()
-    ok(admin_client.delete(f"{URL}/facilities/{facility_of(unpaid)}"))
+    ok(agree(admin_client, "DELETE", f"{URL}/facilities/{facility_of(unpaid)}"))
     assert [f["id"] for f in ok(admin_client.get(f"{URL}/facilities"))] == [facility_of(paid)]
 
 
 def test_deleting_a_reservation_looks_only_at_that_one(admin_client):
     paid = make_reservation(payment_status="paid")
     unpaid = make_reservation()
-    ok(admin_client.delete(f"{URL}/reservations/{unpaid['id']}"))
+    ok(agree(admin_client, "DELETE", f"{URL}/reservations/{unpaid['id']}"))
     assert sql("SELECT array_agg(id) FROM facility_reservations")[0] == [paid["id"]]
 
 
@@ -607,3 +719,12 @@ def test_a_holiday_is_still_pointed_out_on_the_day_itself():
 
     july_fourth = date(2031, 7, 4)
     assert _holiday_note({"event_date": july_fourth, "status": "pending"}, july_fourth)
+
+
+@pytest.mark.parametrize("field", ["daily_fee", "hourly_fee", "deposit_amount"])
+@pytest.mark.parametrize(("typed", "status"), [("$75.50", 201), ("Free", 201), ("$50.00 + $20.00 deposit", 400), ("1,23", 400)])
+def test_a_facility_fee_is_an_amount(admin_client, field, typed, status):
+    res = admin_client.post(f"{URL}/facilities", json={"name": "Barn", field: typed})
+    assert res.status_code == status, res.text
+    if status == 400:
+        assert res.json()["detail"][0]["loc"] == ["body", field]

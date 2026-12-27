@@ -24,8 +24,8 @@ Some fields are public. Keep anything that identifies the person who complained 
 2. To record a phone or counter complaint, select **+ Log Oral / Staff Complaint**, choose **Intake Channel**, describe the conduct and select **Save Complaint**. Choose **Anonymous** to keep no name.
 3. On **Complaint Queue**, select a complaint number. **About** starts with what was reported, and **Received** shows the date and how long ago that was. **Date Observed** is the day the person says they saw it, which a violation notice needs.
 4. Fill in **Assigned Staff**, **Assisting Agency** and **Status**, such as **Investigating**. Keep private remarks in **Internal Staff Notes**. Select **Save Case**.
-5. Add files under **Attachments**. Check **Confidential (exclude from public log)** before choosing a private file. Without it, the file is public as soon as it uploads.
-6. For files a resident sent, open the file, then choose **Make Public** or **Make Confidential**. This takes the permission to see who complained, because a photo or letter can show it. Without it, you see how many files are hidden.
+5. Add files under **Attachments**. They stay private, because **Confidential (exclude from public log)** starts checked. To publish a file at once, clear the box first. You are asked to agree before the file is public.
+6. For files a resident sent, open the file, then choose **Make Public** or **Make Confidential**. This takes the permission to see who complained, because a photo or letter can show it. Without it, you see only the files you added yourself, which you may also publish or delete, and how many others are hidden.
    - **Accessibility warning** beside a file means that some people could not read it. Open it to see why. No file is refused for this. **Make Public** repeats the warning before you decide.
 7. Under **Messages & Resident Updates**, write to the person, or check **Internal note (hidden from resident & public)**, and select **Send Message**.
 8. To record a visit, open **Field Inspections & Reinspections**, pick the date and outcome, and select **Log**. The result of a visit can be logged on a closed case, which stays closed. To plan a visit or extend the deadline, reopen the case first.
@@ -33,7 +33,9 @@ Some fields are public. Keep anything that identifies the person who complained 
 
 ## What happens next
 
-- If the complaint has an email address, the person is emailed when the status changes (by **Save Case**, a notice of violation or a visit that closes the case), with the final resolution if there is one, and when you send a message that is not internal.
+- **Enforcement Stage** follows **Status** when a case closes or opens again. A closed case cannot be given another stage by hand.
+- **Create Work Order** sends the problem to a crew. The complaint then shows the order and its status, and a second order for the same complaint asks first.
+- If the complaint has an email address, the person is emailed when the status changes (by **Save Case**, a notice of violation or a visit that closes the case), with the final resolution if there is one, and when you send a message that is not internal. The message on the screen says whether they were emailed.
 - Staff are emailed about at most 20 new complaints and 20 new 311 requests an hour, and 5 of each from one internet connection. Every one is saved: look in **Complaint Queue** and [**Work Orders**](/app/complaints-manage/work_orders).
 - The place and camera saved in a photo are removed when it is added. So is the author's name saved in a PDF, .docx or .xlsx file that a resident sends, or that you add as **Evidence / Photo**. Files you add under another category keep theirs.
 - Files added before this was introduced were not changed. Before you make an old PDF, Office file or HEIC photo public, check its properties for a name or place.
@@ -43,12 +45,12 @@ Some fields are public. Keep anything that identifies the person who complained 
 
 ## How to undo it
 
-Change the fields and save again; set an earlier status to reopen. The old **Final Resolution** is then cleared and kept in the case history, unless you type a new one. Sent email cannot be recalled. A file that was public may already have been copied. **Delete** removes a complaint or file for good.
+Change the fields and save again; set an earlier status to reopen. The old **Final Resolution** is then cleared and kept in the case history, unless you type a new one. Sent email cannot be recalled. A file that was public may already have been copied. **Delete** removes a complaint or file for good, and asks first. Nobody is told that a complaint was deleted.
 
 ## If something goes wrong
 
 - The person's name is hidden: your account lacks the permission to see who complained. An administrator can add it.
-- "Failed to upload document" or a size message: files are limited to 25 MB.
+- "Failed to upload document" or a size message: the largest size is written beside the box.
 - "Confidential document requires complaints.view_private" or "This complaint has confidential attachments": ask someone with that access to do it.
 - A HEIC photo is refused: send it as a JPEG. Evidence in the older .doc and .xls formats must be saved as a PDF, .docx or .xlsx.
 

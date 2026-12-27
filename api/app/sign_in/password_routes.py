@@ -85,7 +85,7 @@ def change_password(body: ChangePasswordIn, request: Request, response: Response
         user_queries.drop_reset_tokens(conn, user["id"])
         new_token = session_queries.start_session(conn, user["id"])
 
-        audit.record_audit(user["username"], "auth.password_changed", "user", str(user["id"]), "User changed password", conn=conn)
+        audit.record_audit(user["username"], "auth.password_changed", "users", str(user["id"]), "User changed password", conn=conn)
     forget_wrong_confirmations(user, request)
 
     set_session_cookie(response, new_token)
@@ -99,7 +99,7 @@ def _reset_email(conn: Conn, base_url: str, account: Row) -> tuple[list[str], st
     reset_url = f"{base_url}/#reset={raw_token}"  # a browser does not send what follows the #
     return (
         [uemail],
-        "[DocketHall] Password Reset Request",
+        "Password Reset Request",
         (
             f"Hello{' ' + first_name if first_name else ''},\n\n"
             "A password reset was requested for your account.\n"
@@ -171,8 +171,6 @@ def _lock_reset_link(conn: Conn, token_hash: str, new_password: str) -> Row:
             status_code=400,
             detail="The email address on this account has changed since this link was sent. Request a new one.",
         )
-    if new_password.strip().lower() == trow["username"].lower():
-        raise HTTPException(status_code=400, detail="New password cannot be the same as your username")
     validate_password_strength(new_password, trow["username"], role=trow["role"] or "applicant")
     return trow
 
@@ -202,8 +200,6 @@ def confirm_password_reset(body: PasswordResetConfirmIn):
     raw_token = (body.token or "").strip()
     if not raw_token:
         raise HTTPException(status_code=400, detail="Reset token is required")
-    if len(body.new_password) < 8:
-        raise HTTPException(status_code=400, detail="New password must be at least 8 characters")
 
     thash = session_token_hash(raw_token)
     with pool.connection() as conn, conn.transaction():
@@ -221,5 +217,5 @@ def confirm_password_reset(body: PasswordResetConfirmIn):
             session_queries.drop_verification_tokens(conn, uid)
         user_queries.end_sessions(conn, uid)
 
-    audit.record_audit(uname, "user.password_reset", "user", str(uid), "Completed self-service password reset")
+    audit.record_audit(uname, "user.password_reset", "users", str(uid), "Completed self-service password reset")
     return {"ok": True, "username": uname}

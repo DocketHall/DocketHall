@@ -16,48 +16,26 @@
  */
 
 import React from 'react';
-import { isAgendaFinalized } from '../backlog/agendaRules.js';
-import type { AgendaCategory, AgendaSummary } from '../types.js';
+import FilterChips from '../../../core/FilterChips.jsx';
 import type useAgendaFilters from './useAgendaFilters.js';
+import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
 interface AgendaFilterBarProps {
   filters: ReturnType<typeof useAgendaFilters>;
-  agendas: AgendaSummary[];
-  categories: AgendaCategory[];
 }
 
-export default function AgendaFilterBar({ filters, agendas, categories }: AgendaFilterBarProps) {
+export default function AgendaFilterBar({ filters }: AgendaFilterBarProps) {
   const {
     stageFilter, setStageFilter, search, setSearch, selectedBodies, setSelectedBodies, selectedCats, setSelectedCats,
-    dateFrom, setDateFrom, dateTo, setDateTo, clearFilters, bodyFilterChoices, catFilterChoices,
+    dateFrom, setDateFrom, dateTo, setDateTo, clearFilters, bodyFilterChoices, catFilterChoices, stages, forStage,
   } = filters;
   return (
     <>
-      <div className="actions gap-below" role="group" aria-label="Agenda status filter">
-        <button type="button" aria-pressed={stageFilter === 'all'} className={`category-chip${stageFilter === 'all' ? ' active' : ''}`} onClick={() => setStageFilter('all')}>
-          All ({agendas.length})
-        </button>
-        <button
-          type="button"
-          aria-pressed={stageFilter === 'in_progress'}
-          className={`category-chip${stageFilter === 'in_progress' ? ' active' : ''}`}
-          onClick={() => setStageFilter('in_progress')}
-        >
-          In Progress ({agendas.filter(a => !isAgendaFinalized(a, categories)).length})
-        </button>
-        <button
-          type="button"
-          aria-pressed={stageFilter === 'finalized'}
-          className={`category-chip${stageFilter === 'finalized' ? ' active' : ''}`}
-          onClick={() => setStageFilter('finalized')}
-        >
-          Finalized ({agendas.filter(a => isAgendaFinalized(a, categories)).length})
-        </button>
-      </div>
+      <FilterChips label="Agenda status filter" className="actions gap-below" choices={stages} rows={forStage} value={stageFilter} onChange={setStageFilter} />
       <div className="row gap-below">
         <div className="field field-md">
           <label htmlFor="filter-agenda-search">Search</label>
-          <input id="filter-agenda-search" type="search" placeholder="Filter by title…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input id="filter-agenda-search" maxLength={SEARCH_LENGTH} type="search" placeholder="Filter by title…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         <div className="field field-md">
           <label>Body</label>

@@ -15,69 +15,62 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useRef } from 'react';
-import type { CSSProperties, ReactNode } from 'react';
+import React, { createContext, useContext, useLayoutEffect, useMemo, useRef } from 'react';
+import DialogShell from './DialogShell.jsx';
+import type { DialogShellProps } from './DialogShell.jsx';
+import { guardDialog, hasEditedFields, useUnsavedChanges, watchFields } from './unsavedChanges.js';
 
-interface ModalDialogProps {
+interface ModalDialogProps extends DialogShellProps {
+  /** Takes the dialog off the screen. Called once nothing is lost by it, so the caller never asks. */
   onClose?: () => void;
-  ariaLabelledBy?: string;
-  ariaDescribedBy?: string;
-  ariaLabel?: string;
-  className?: string;
-  style?: CSSProperties;
-  children?: ReactNode;
+  /** Work is under way: nothing closes the dialog until it ends. */
+  busy?: unknown;
+  /** There are changes that its fields do not show, such as those made with buttons. */
+  unsaved?: boolean;
 }
-import { createPortal } from 'react-dom';
-import { attachDialogA11y } from './a11y.js';
 
-/**
- * Accessible modal dialog overlay providing focus entry, Tab focus trapping,
- * Escape-to-close, focus restoration on unmount, and backdrop dismissal.
- *
- * Rendered through a portal so a dialog opened inside a page <form> is not nested in
- * it, and submit events are stopped here because React bubbles them through portals.
- */
-export default function ModalDialog({
-  onClose,
-  ariaLabelledBy,
-  ariaDescribedBy,
-  ariaLabel = undefined,
-  className,
-  style = undefined,
-  children,
-}: ModalDialogProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  const onCloseRef = useRef(onClose);
-  const pressStartedOnBackdrop = useRef(false);
+interface DialogControls {
+  /** Close the dialog, after asking when that loses changes. Undefined when it cannot be closed. */
+  close?: () => void;
+  /** Do something else that loses what was entered, with the same question. */
+  leave: (go: () => void) => void;
+  busy: unknown;
+}
 
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
+const DialogContext = createContext<DialogControls>({ leave: (go) => go(), busy: false });
 
-  useEffect(() => {
-    return attachDialogA11y(ref.current, () => onCloseRef.current?.());
+/** For what is drawn inside a ModalDialog. The buttons that close it are CloseDialogButton and ModalHeader. */
+export const useDialog = () => useContext(DialogContext);
+
+/** Every dialog but a question. However it is closed, it asks first when a field in it was changed and not saved. */
+export default function ModalDialog({ onClose, busy = false, unsaved = false, children, ...rest }: ModalDialogProps) {
+  const card = useRef<HTMLDivElement>(null);
+  const now = useRef({ onClose, busy, unsaved });
+
+  // With the drawing itself, not after it: a Close button that is on screen must work.
+  useLayoutEffect(() => {
+    now.current = { onClose, busy, unsaved };
+  });
+
+  // For Back and closing the tab. Leaving the page closes the dialog too, if the page itself stays.
+  useUnsavedChanges(() => now.current.unsaved || hasEditedFields(card.current), { discard: () => now.current.onClose?.() });
+
+  // Before the shell moves the focus in, which is when the first field's value is noted.
+  useLayoutEffect(() => watchFields(), []);
+
+  const { leave, requestClose } = useMemo(() => {
+    const leaveDialog = (go: () => void) => {
+      if (!now.current.busy) guardDialog(card.current, now.current.unsaved, go);
+    };
+    return { leave: leaveDialog, requestClose: () => leaveDialog(() => now.current.onClose?.()) };
   }, []);
 
-  return createPortal(
-    <div
-      ref={ref}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={ariaLabelledBy}
-      aria-describedby={ariaDescribedBy}
-      aria-label={ariaLabel}
-      className={className}
-      style={style}
-      onSubmit={(e) => e.stopPropagation()}
-      onMouseDown={(e) => { pressStartedOnBackdrop.current = e.target === e.currentTarget; }}
-      onClick={(e) => {
-        // Ignore a text selection that merely ended on the backdrop.
-        if (e.target === e.currentTarget && pressStartedOnBackdrop.current) onCloseRef.current?.();
-        pressStartedOnBackdrop.current = false;
-      }}
-    >
-      {children}
-    </div>,
-    document.body,
+  const close = onClose ? requestClose : undefined;
+  const controls = useMemo(() => ({ close, leave, busy }), [close, leave, busy]);
+
+  return (
+    <DialogShell onClose={close} fieldsRef={card} {...rest}>
+      <DialogContext.Provider value={controls}>{children}</DialogContext.Provider>
+    </DialogShell>
   );
 }

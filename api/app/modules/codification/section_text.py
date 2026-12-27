@@ -25,6 +25,7 @@ from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadF
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
+from ...file_use import remove_unused_files
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
@@ -33,9 +34,11 @@ from ...separate_process import PdfJobError
 from ...pdf_accessibility import companions as pdf_companions
 from ...pdf_accessibility.companions import mark_companion_stale_if_changed
 from ...rate_limit import is_rate_limiting_enabled, rate_limiter
+from ...two_editors import ask_before_overwriting
 from ...rows import Conn, Row, returned_row
-from ...storage import document_bucket, document_storage, remove_storage_objects, staged_object
+from ...storage import CODE_PDF, document_bucket, document_storage, read_upload, staged_object, validate_document_upload
 from ...tenancy import get_current_tenant_slug, tenant_object_key
+from .queries import insert_revision
 from .import_saving import upsert_section_tree
 from .parser import (
     clean_pdf_pages,
@@ -45,9 +48,11 @@ from .parser import (
     parse_code_pdf,
     split_section_body_into_children,
 )
-from .schema import MAX_CODE_PDF_BYTES, _SAFE_FILENAME_RE
-from .services import require_printable, require_unchanged
+from .schema import _SAFE_FILENAME_RE
+from .services import require_printable
 from .url_discovery import fetch_public_pdf_bytes
+from .questions import ask_to_split
+from ...words import counted
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -110,22 +115,29 @@ def _extract_text(section_id: int, raw: bytes, orig_name: str, split_children: b
     return found
 
 
-def _check_upload(section_id: int, raw: bytes, orig_name: str, override_reason: str, expected_updated_at: str, user: dict) -> Row:
+def _ask_before_new_text(conn: Conn, section_id: int) -> None:
+    """Asked before the PDF is read, which can take minutes, and again when its text is saved. So it says nothing of the
+    new text."""
+    ask_before_overwriting(conn, "code_sections", {"body": ""}, {"id": section_id})
+
+
+def _check_upload(section_id: int, raw: bytes, orig_name: str, replace_text: bool, user: dict) -> tuple[Row, dict[str, Any]]:
+    """The section as it is now, and how the file did."""
     with pool.connection() as pre_conn:
-        current = pre_conn.execute("SELECT body, updated_at FROM code_sections WHERE id = %s", (section_id,)).fetchone()
+        current = pre_conn.execute("SELECT body FROM code_sections WHERE id = %s", (section_id,)).fetchone()
         if not current:
             raise HTTPException(status_code=404, detail="Section not found")
-        require_unchanged(current["updated_at"], expected_updated_at)
-        pdf_companions.enforce_pdf_upload_policy(
+        if replace_text:
+            _ask_before_new_text(pre_conn, section_id)
+        check = pdf_companions.enforce_pdf_upload_policy(
             pre_conn,
             user,
             "codification",
             section_id,
             raw,
             filename=orig_name,
-            override_reason=override_reason,
         )
-    return current
+    return current, check
 
 
 def _keep_existing_text(old: Row, found: _Extracted, replace_text: bool) -> bool:
@@ -151,11 +163,11 @@ def _save_extracted_text(
         "UPDATE code_sections SET object_key = %s, node_type = %s, body = %s, ordinance_ref = %s, effective_date = %s, article = %s, updated_at = now() WHERE id = %s",
         (obj_key, next_ntype, found.body, next_ord, next_eff, next_art, section_id),
     )
-    conn.execute(
-        "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-        (section_id, next_ord, next_eff, f"Uploaded & auto-extracted PDF: {orig_name}", old["body"], found.body, user["username"]),
-    )
+    insert_revision(conn, {
+        "section_id": section_id, "ordinance_number": next_ord, "effective_date": next_eff,
+        "change_summary": f"Uploaded & auto-extracted PDF: {orig_name}", "previous_body": old["body"], "new_body": found.body,
+        "edited_by": user["username"],
+    })
     if not found.children:
         return next_ord, next_eff, 0
     stats: dict[str, Any] = {"sections_created": 0, "sections_updated": 0, "sections_skipped": 0, "children_created": 0, "children_updated": 0, "warnings": []}
@@ -166,10 +178,9 @@ def _save_extracted_text(
 
 def _attach_pdf_only(conn: Conn, section_id: int, obj_key: str, orig_name: str, user: dict) -> None:
     conn.execute("UPDATE code_sections SET object_key = %s, updated_at = now() WHERE id = %s", (obj_key, section_id))
-    conn.execute(
-        "INSERT INTO code_revisions (section_id, change_summary, edited_by) VALUES (%s, %s, %s)",
-        (section_id, f"Uploaded PDF: {orig_name}", user["username"]),
-    )
+    insert_revision(conn, {
+        "section_id": section_id, "change_summary": f"Uploaded PDF: {orig_name}", "edited_by": user["username"],
+    })
 
 
 def _save_section_pdf(
@@ -179,7 +190,7 @@ def _save_section_pdf(
     obj_key: str,
     found: _Extracted,
     replace_text: bool,
-    expected_updated_at: str,
+    check: dict[str, Any],
     user: dict,
 ) -> tuple[dict, str, list[str]]:
     """Attach the stored PDF to the section, with its text if wanted.
@@ -188,17 +199,17 @@ def _save_section_pdf(
     """
     with pool.connection() as conn:
         old = conn.execute(
-            "SELECT chapter_id, object_key, body, ordinance_ref, effective_date, article, node_type, updated_at "
+            "SELECT chapter_id, object_key, body, ordinance_ref, effective_date, article, node_type "
             "FROM code_sections WHERE id = %s FOR UPDATE",
             (section_id,),
         ).fetchone()
         if not old:
             raise HTTPException(status_code=404, detail="Section not found")
-        require_unchanged(old["updated_at"], expected_updated_at)
         final_body = old["body"] or ""
         text_kept = _keep_existing_text(old, found, replace_text)
         children_created = 0
         if found.body or found.children:
+            _ask_before_new_text(conn, section_id)
             final_body = found.body
             next_ord, next_eff, children_created = _save_extracted_text(
                 conn, section_id, obj_key, orig_name, old, found, user
@@ -217,6 +228,7 @@ def _save_section_pdf(
         )
         mark_companion_stale_if_changed(conn, "codification", section_id, hashlib.sha256(raw).hexdigest())
         originals = pdf_companions.forget_originals(conn, "codification", [section_id])
+        pdf_companions.record_override(conn, user, "codification", section_id, check)
         updated_at = returned_row(conn.execute(
             "SELECT updated_at FROM code_sections WHERE id = %s", (section_id,)
         ))[0].isoformat()
@@ -240,22 +252,20 @@ def _store_section_pdf(
     replace_text: bool,
     split_children: bool,
     enable_ocr: bool,
-    override_reason: str,
-    expected_updated_at: str,
     user: dict,
 ) -> dict:
-    current = _check_upload(section_id, raw, orig_name, override_reason, expected_updated_at, user)
+    current, check = _check_upload(section_id, raw, orig_name, replace_text, user)
     obj_key = tenant_object_key(f"codification/{section_id}/{uuid.uuid4().hex[:12]}_{orig_name}")
     with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type="application/pdf"):
         found = _Extracted()
         if auto_extract and (replace_text or not (current["body"] or "").strip()):
             found = _extract_text(section_id, raw, orig_name, split_children, enable_ocr)
         changed, old_key, originals = _save_section_pdf(
-            section_id, raw, orig_name, obj_key, found, replace_text, expected_updated_at, user
+            section_id, raw, orig_name, obj_key, found, replace_text, check, user
         )
-    remove_storage_objects(originals)
+    remove_unused_files(originals)
     if old_key and old_key != obj_key:
-        remove_storage_objects([old_key])
+        remove_unused_files([old_key])
     return {
         "ok": True,
         "has_uploaded_pdf": True,
@@ -277,18 +287,13 @@ async def upload_section_pdf(
     replace_text: bool = Form(False),
     split_children: bool = Form(True),
     enable_ocr: bool = Form(True),
-    override_reason: str = Form("", max_length=500),
-    expected_updated_at: str = Form("", max_length=64),
     user: dict = Depends(require_permission("codification.manage")),
 ):
     """Attach a PDF to a section. Its text fills an empty section; existing text is replaced only with ``replace_text``."""
     # audit-exempt: _save_section_pdf calls record_audit()
     require_not_demo_mode("Uploading code section PDFs")
-    raw = await file.read(MAX_CODE_PDF_BYTES + 1)
-    if len(raw) > MAX_CODE_PDF_BYTES:
-        raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
-    if not raw.startswith(b"%PDF-"):
-        raise HTTPException(status_code=400, detail="Uploaded file must be a valid PDF")
+    raw = await read_upload(file, CODE_PDF)
+    await run_in_threadpool(validate_document_upload, file.filename or "", raw, kind=CODE_PDF)
 
     orig_name = _SAFE_FILENAME_RE.sub("_", (file.filename or "section.pdf").strip()) or "section.pdf"
     return await run_in_threadpool(
@@ -300,8 +305,6 @@ async def upload_section_pdf(
         replace_text=replace_text,
         split_children=split_children,
         enable_ocr=enable_ocr,
-        override_reason=override_reason,
-        expected_updated_at=expected_updated_at,
         user=user,
     )
 
@@ -345,11 +348,11 @@ async def extract_section_pdf_text(
         if obj_key:
             obj = document_storage().get_object(document_bucket(), obj_key)
             try:
-                pdf_bytes = obj.read(MAX_CODE_PDF_BYTES + 1)
+                pdf_bytes = obj.read(CODE_PDF.max_bytes + 1)
             finally:
                 obj.close()
                 obj.release_conn()
-            if len(pdf_bytes) > MAX_CODE_PDF_BYTES:
+            if len(pdf_bytes) > CODE_PDF.max_bytes:
                 raise ValueError("Stored PDF exceeds size limit")
         elif src_url.startswith(("https://", "http://")):
             pdf_bytes = fetch_public_pdf_bytes(src_url)
@@ -399,7 +402,6 @@ def _limit_text_parsing(user: dict) -> None:
 
 class SectionBodyIn(BaseModel):
     body: str | None = Field(default=None, max_length=500000)
-    expected_updated_at: str | None = Field(default=None, max_length=64)
 
 
 @router.post("/sections/{section_id}/reformat")
@@ -422,9 +424,9 @@ def reformat_section_body(
             raise HTTPException(status_code=404, detail="Section not found")
         cur_body, cur_ord, cur_eff = row["body"] or "", row["ordinance_ref"] or "", row["effective_date"] or ""
         updated_at = row["updated_at"]
-        if apply and payload is not None:
-            require_unchanged(updated_at, payload.expected_updated_at)
         source_body = payload.body if (payload is not None and payload.body is not None) else cur_body
+        if apply:
+            ask_before_overwriting(conn, "code_sections", {"body": source_body}, {"id": section_id})
         cleaned = clean_pdf_pages([source_body])
         meta = extract_ordinance_metadata(cleaned)
         next_ord = cur_ord or meta["ordinance_ref"]
@@ -435,11 +437,11 @@ def reformat_section_body(
                 "UPDATE code_sections SET body = %s, ordinance_ref = %s, effective_date = %s, updated_at = now() WHERE id = %s RETURNING updated_at",
                 (cleaned, next_ord, next_eff, section_id),
             ))[0]
-            conn.execute(
-                "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
-                "VALUES (%s, %s, %s, 'Reformatted code text', %s, %s, %s)",
-                (section_id, next_ord, next_eff, cur_body, cleaned, user["username"]),
-            )
+            insert_revision(conn, {
+                "section_id": section_id, "ordinance_number": next_ord, "effective_date": next_eff,
+                "change_summary": "Reformatted code text", "previous_body": cur_body, "new_body": cleaned,
+                "edited_by": user["username"],
+            })
             record_audit(
                 user["username"],
                 "codification.section_reformatted",
@@ -479,9 +481,9 @@ def split_section_into_children_endpoint(
             raise HTTPException(status_code=404, detail="Section not found")
         chap_id, sec_num, cur_body, cur_ord, cur_eff = row["chapter_id"], row["section_number"], row["body"] or "", row["ordinance_ref"] or "", row["effective_date"] or ""
         updated_at = row["updated_at"]
-        if apply and payload is not None:
-            require_unchanged(updated_at, payload.expected_updated_at)
         source_body = payload.body if (payload is not None and payload.body is not None) else cur_body
+        if apply:
+            ask_before_overwriting(conn, "code_sections", {"body": source_body}, {"id": section_id})
         cleaned = clean_pdf_pages([source_body])
         preamble, children, scheme = split_section_body_into_children(cleaned, parent_number=sec_num)
 
@@ -491,16 +493,17 @@ def split_section_into_children_endpoint(
         next_ord = cur_ord or meta["ordinance_ref"]
         next_eff = cur_eff or meta["effective_date"]
         if apply and len(children) >= 2:
+            ask_to_split(sec_num, len(children))
             require_printable(preamble)
             updated_at = returned_row(conn.execute(
                 "UPDATE code_sections SET node_type = 'series', body = %s, ordinance_ref = %s, effective_date = %s, updated_at = now() WHERE id = %s RETURNING updated_at",
                 (preamble, next_ord, next_eff, section_id),
             ))[0]
-            conn.execute(
-                "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                (section_id, next_ord, next_eff, f"Split into {len(children)} child sections ({scheme})", cur_body, preamble, user["username"]),
-            )
+            insert_revision(conn, {
+                "section_id": section_id, "ordinance_number": next_ord, "effective_date": next_eff,
+                "change_summary": f"Split into {len(children)} child sections ({scheme})", "previous_body": cur_body,
+                "new_body": preamble, "edited_by": user["username"],
+            })
             stats: dict[str, Any] = {"sections_created": 0, "sections_updated": 0, "sections_skipped": 0, "children_created": 0, "children_updated": 0, "warnings": []}
             upsert_section_tree(conn, chap_id, children, section_id, True, user, stats, {}, "")
             created = stats["children_created"]
@@ -510,7 +513,7 @@ def split_section_into_children_endpoint(
                 "codification.section_split",
                 "code_sections",
                 section_id,
-                f"Split section {sec_num} into {len(children)} child section(s) (created={created}, updated={updated})",
+                f"Split section {sec_num} into {counted(len(children), 'child section')} (created={created}, updated={updated})",
                 conn=conn,
             )
 

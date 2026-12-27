@@ -16,7 +16,8 @@
  */
 
 import { api } from '../../../core/api.js';
-import { scrollBehavior, handleTabListKeyDown } from '../../../core/a11y.js';
+import TabList from '../../../core/TabList.jsx';
+import { scrollBehavior } from '../../../core/a11y.js';
 import ModuleNotificationsCard from '../../../core/ModuleNotificationsCard.jsx';
 import { pushAppUrl } from '../../../core/useUrlTab.js';
 import { useDetailFromUrl } from '../../../core/useDetailFromUrl.js';
@@ -28,24 +29,25 @@ import { useNoticeEditing } from './manage/useNoticeEditing.js';
 import NoticeForm from './manage/NoticeForm.jsx';
 import PostsCard from './manage/PostsCard.jsx';
 import NoticeResponses from './manage/NoticeResponses.jsx';
+import { useEditAddress } from '../../../core/useEditAddress.js';
 import { guardNavigation } from '../../../core/unsavedChanges.js';
-import type { UserPayload } from '../../../core/types.js';
 import type { Notice, NoticeResponse } from '../types.js';
+import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
+import OpenProblem from '../../../core/OpenProblem.jsx';
 
 interface NoticesManagePageProps {
-  me?: UserPayload | null;
   initialTab?: string;
   initialNoticeId?: number | null;
 }
 
-export default function NoticesManagePage({ me = null, initialTab = '', initialNoticeId = null }: NoticesManagePageProps) {
-  const state = useNoticesState({ me, initialTab });
+export default function NoticesManagePage({ initialTab = '', initialNoticeId = null }: NoticesManagePageProps) {
+  const state = useNoticesState({ initialTab });
   const listed = useNoticesList(state);
   const editing = useNoticeEditing({ ...state, ...listed });
   const vm = { ...state, ...listed, ...editing };
   const {
     tab, setTab, editingId, setEditingId, setBaseForm, setForm, setStoredFile, setRespPanel, showToast, respPanel, responsesHeadingRef,
-    items, list, overrideDialog, clearAttachment, stopEditing,
+    items, list, clearAttachment, stopEditing,
   } = vm;
 
   function startEdit(n: Notice, pushUrl = true) {
@@ -62,7 +64,7 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
     window.scrollTo({ top: 0, behavior: scrollBehavior() });
   }
 
-  useDetailFromUrl({
+  const opened = useDetailFromUrl({
     initialId: initialNoticeId,
     selectedId: editingId,
     items,
@@ -70,8 +72,9 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
     onOpen: (n: Notice) => startEdit(n, false),
     onClose: () => { if (editingId) stopEditing(); },
     fetchOne: (id: number) => api(`/api/notices/${id}`),
-    onError: (err: Error) => showToast(err.message || 'That post could not be opened', 'error'),
   });
+
+  const notOpened = opened.missing || Boolean(opened.failed);
 
   async function openResponses(n: Notice) {
     try {
@@ -81,6 +84,9 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
       showToast((err as Error /* the request throws nothing else */).message || 'Failed to load responses', 'error');
     }
   }
+
+  // Action Items and emails to staff open the answers to a bid or a job posting.
+  useEditAddress('responses', { rows: items, editingId: respPanel?.notice.id, open: openResponses, close: () => setRespPanel(null) });
 
   return (
     <section id="section-notices-manage">
@@ -96,17 +102,20 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
         </div>
       </div>
 
-      <div className="tabs" role="tablist" aria-label="Public notices sections" onKeyDown={handleTabListKeyDown}>
-        <button role="tab" aria-selected={tab !== 'notifications'} tabIndex={tab !== 'notifications' ? 0 : -1} type="button" className={`btn sm${tab !== 'notifications' ? ' active' : ''}`} onClick={() => setTab('list')}>
-          All Posts ({items.length}{list.hasMore ? '+' : ''})
-        </button>
-        <button role="tab" aria-selected={tab === 'notifications'} tabIndex={tab === 'notifications' ? 0 : -1} type="button" className={`btn sm${tab === 'notifications' ? ' active' : ''}`} onClick={() => setTab('notifications')}>
-          Email Notifications
-        </button>
-      </div>
-      {tab === 'create' && <NoticeForm vm={vm} />}
+      <TabList
+        label="Public notices sections"
+        tab={tab === 'notifications' ? tab : 'list'}
+        onTab={setTab}
+        tabs={[
+          ['list', `All Posts (${items.length}${list.hasMore ? '+' : ''})`],
+          ['notifications', 'Email Notifications'],
+        ]}
+      />
+      <OpenProblem opened={opened} what="post" />
+      {tab === 'create' && opened.opening && <LoadingSkeleton label="Loading the post…" />}
+      {tab === 'create' && !opened.opening && !notOpened && <NoticeForm vm={vm} />}
 
-      {tab === 'list' && (
+      {(tab === 'list' || notOpened) && (
       <>
       <PostsCard vm={{ ...vm, startEdit, openResponses }} />
 
@@ -121,7 +130,6 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
         events={NOTICE_NOTIFICATION_EVENTS}
       />
       )}
-      {overrideDialog}
     </section>
   );
 }

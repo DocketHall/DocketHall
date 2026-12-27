@@ -17,7 +17,6 @@
 import json
 import logging
 import os
-import re
 import subprocess
 import sys
 import threading
@@ -32,6 +31,7 @@ from .check_office import OFFICE_EXTENSIONS
 from .check_report import NEEDS_REVIEW as NEEDS_REVIEW
 from .check_report import is_placeholder_alt as is_placeholder_alt
 from .check_report import is_placeholder_title as is_placeholder_title
+from .check_report import pages_said
 from .check_tags import analyze_structure as analyze_structure
 from .check_tags import table_needs_headers as table_needs_headers
 from .check_worker import image_only_pages as image_only_pages
@@ -41,12 +41,12 @@ from .verapdf import validate_pdf_with_verapdf
 from ..child_process import TooMuchOutput, run_limited
 from ..tenancy import get_current_tenant_slug
 from ..untrusted_text import storable
+from ..storage import PDF_TO_CHECK, read_upload
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
 
-_MAX_CHECK_BYTES = 50 * 1024 * 1024
 
 _WORKER_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "check_worker.py")
 _WORKER_SLOTS = threading.BoundedSemaphore(2)  # also covers upload checks, which do not take the semaphore above
@@ -87,9 +87,9 @@ _WARNINGS = {
 
 def problem_in_words(check: dict[str, str]) -> str:
     """One failed check in plain words, with the page numbers its detail gives."""
-    pages = re.search(r"page\(s\) (\d[\d, -]*)", check["detail"], re.I)
+    pages = pages_said(check["detail"])
     text = (_WARNINGS.get(check["id"]) if check["status"] == "warn" else None) or _PROBLEMS.get(check["id"]) or check["detail"]
-    return f"{text} See page {pages.group(1).strip()}." if pages else text
+    return f"{text} See {pages}." if pages else text
 
 
 def plain_problems(report: dict[str, Any]) -> list[str]:
@@ -166,10 +166,8 @@ async def check_uploaded_pdf(
     expected_title: str = Form("", max_length=500),
 ):
     """Check a file. ``expected_title`` is the name of the record it is meant for, to notice a file that belongs to another."""
-    data = await file.read(_MAX_CHECK_BYTES + 1)
     # audit-exempt: stateless uploaded-PDF compliance check
-    if len(data) > _MAX_CHECK_BYTES:
-        raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
+    data = await read_upload(file, PDF_TO_CHECK)
     tenant_slug = get_current_tenant_slug() or "default"
     if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
         raise HTTPException(status_code=429, detail="Too many concurrent PDF compliance checks for this organization. Please retry shortly.")
@@ -197,9 +195,7 @@ async def validate_uploaded_pdf_verapdf(
 ):
     """Run deep PDF/UA-1 structural validation via veraPDF when installed."""
     # audit-exempt: stateless uploaded-PDF veraPDF validation
-    data = await file.read(_MAX_CHECK_BYTES + 1)
-    if len(data) > _MAX_CHECK_BYTES:
-        raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
+    data = await read_upload(file, PDF_TO_CHECK)
     tenant_slug = get_current_tenant_slug() or "default"
     if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
         raise HTTPException(status_code=429, detail="Too many concurrent PDF checks for this organization. Please retry shortly.")

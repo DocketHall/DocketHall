@@ -16,22 +16,22 @@
  */
 
 import { todayIso } from '../../../core/api.js';
+import VisitBadge from '../VisitBadge.jsx';
 import { useConfirmDialog } from '../../../core/ConfirmDialog.jsx';
-import { confirmOpenItems, needsReason } from './openItems.js';
+import { needsReason } from './visitReason.js';
 import type { ChecklistEntry, Inspection, InspectionChanges } from '../detailTypes.js';
+import { inWords } from '../../../core/words.js';
 
 /** How a visit came out. Staff enter it from the day of the visit on, and confirm a day an applicant asked for. */
 export default function VisitResult({ ins, checklist, isManager, patchInspection }: {
   ins: Inspection; checklist: ChecklistEntry[]; isManager?: boolean;
-  patchInspection: (ins: Inspection, body: InspectionChanges) => Promise<void>;
+  patchInspection: (ins: Inspection, body: InspectionChanges, opened?: Partial<Inspection>) => Promise<void>;
 }) {
   const { askConfirm, confirmDialog } = useConfirmDialog();
-  const requested = ins.result === 'scheduled' && Boolean(ins.awaiting_confirmation);
+  const requested = ins.state === 'requested';
   if (!isManager) {
     return (
-      <span className={`badge ${ins.result === 'passed' ? 'active' : (ins.result === 'failed' ? 'disabled' : 'draft')}`}>
-        {requested ? 'Requested — awaiting staff' : ins.result}
-      </span>
+      <VisitBadge ins={ins} />
     );
   }
   const toCome = Boolean(ins.scheduled_date) && ins.scheduled_date > todayIso();
@@ -43,12 +43,13 @@ export default function VisitResult({ ins, checklist, isManager, patchInspection
         aria-describedby="inspection-autosave-hint"
         onChange={async (e) => {
           const result = e.target.value;
-          if (result === 'passed' && !(await confirmOpenItems(ins.inspection_type, checklist))) return;
           // The applicant is emailed at once, so ask for the reason first unless one is already recorded.
           if (!needsReason(result, checklist, ins.notes || '')) {
             await patchInspection(ins, { result });
             return;
           }
+          // As it is now, not when the answer comes.
+          const { notes } = ins;
           const reason = await askConfirm({
             title: 'What must be corrected?',
             message: `The applicant is emailed that ${ins.inspection_type} did not pass, with your answer.`,
@@ -56,19 +57,19 @@ export default function VisitResult({ ins, checklist, isManager, patchInspection
             promptRequired: true,
             confirmLabel: 'Save and Email',
           });
-          if (reason !== null) await patchInspection(ins, { result, notes: ins.notes ? `${reason}\n${ins.notes}` : reason });
+          if (reason !== null) await patchInspection(ins, { result, notes: notes ? `${reason}\n${notes}` : reason }, { notes });
         }}
       >
-        <option value="scheduled">{requested ? 'Requested' : 'Scheduled'}</option>
-        <option value="passed" disabled={toCome}>Passed</option>
-        <option value="failed" disabled={toCome}>Failed</option>
-        <option value="partial" disabled={toCome}>Partial</option>
-        <option value="cancelled">Cancelled</option>
+        <option value="scheduled">{inWords('inspection_result', ins.result === 'scheduled' ? ins.state : 'scheduled')}</option>
+        <option value="passed" disabled={toCome}>{inWords('inspection_result', 'passed')}</option>
+        <option value="failed" disabled={toCome}>{inWords('inspection_result', 'failed')}</option>
+        <option value="partial" disabled={toCome}>{inWords('inspection_result', 'partial')}</option>
+        <option value="cancelled">{inWords('inspection_result', 'cancelled')}</option>
       </select>
       {requested && (
         <div className="gap-above-sm">
           <button type="button" className="btn sm primary" aria-label={`Confirm ${ins.inspection_type} visit`}
-            onClick={() => patchInspection(ins, { confirm: true })}>
+            onClick={() => patchInspection(ins, { accept_request: true })}>
             Confirm
           </button>
         </div>

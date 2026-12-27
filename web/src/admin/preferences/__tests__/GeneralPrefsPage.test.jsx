@@ -19,6 +19,7 @@ import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
+import { stubFetch } from '../../../test/fetch.js';
 import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import GeneralPrefsPage from '../GeneralPrefsPage.jsx';
 
@@ -35,6 +36,7 @@ const spoken = () => document.getElementById('cd-announcer-polite');
 
 beforeEach(() => {
   mockApi.mockReset();
+  stubFetch({ '/api/modules/public': { pages: [] } });
   window.history.replaceState(null, '', '/app');
 });
 
@@ -162,7 +164,7 @@ describe('saving general settings', () => {
     await settle();
     expect(writes()).toEqual([]);
     routes['/api/branding'] = branding;
-    press('Try again');
+    press('Try Again');
     expect(await screen.findByDisplayValue('Oakridge')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save General Preferences' })).not.toHaveAttribute('aria-disabled');

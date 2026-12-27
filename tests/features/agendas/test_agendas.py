@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import uuid
 
+from tests.support.questions import agree
+
 
 def test_public_agenda_and_council_endpoints(anon_client, admin_client):
     assert anon_client.get("/api/agendas/public").status_code == 200
@@ -78,8 +80,8 @@ def test_agenda_and_backlog_crud_lifecycle(anon_client, applicant_client, admin_
     assert patched_item.status_code == 200
 
     # Clean up agenda and backlog item
-    assert admin_client.delete(f"/api/agendas/{ag_id}").status_code in (200, 204)
-    assert admin_client.delete(f"/api/agendas/backlog/{bl_id}").status_code in (200, 204)
+    assert agree(admin_client, "DELETE", f"/api/agendas/{ag_id}").status_code in (200, 204)
+    assert agree(admin_client, "DELETE", f"/api/agendas/backlog/{bl_id}").status_code in (200, 204)
 
 
 def test_legislative_doc_template_and_adopt_to_code(admin_client):
@@ -157,7 +159,7 @@ def test_legislative_doc_template_and_adopt_to_code(admin_client):
         "/api/codification/chapters",
         json={"code_prefix": "880", "title": "Rental Licensing", "is_published": True},
     ).json()
-    adopt_res = admin_client.post(
+    adopt_res = agree(admin_client, "POST",
         f"/api/agendas/{ag_id}/items/{item_id}/adopt-to-code",
         json={
             "chapter_id": ch["id"],
@@ -179,11 +181,11 @@ def test_legislative_doc_template_and_adopt_to_code(admin_client):
     assert tagged_sec["effective_date"] == "2027-01-01"
 
     # Clean up custom template & agenda
-    assert admin_client.delete(f"/api/agendas/doc-templates/{custom_tpl_id}").status_code == 200
-    assert admin_client.delete(f"/api/agendas/{ag_id}").status_code in (200, 204)
+    assert agree(admin_client, "DELETE", f"/api/agendas/doc-templates/{custom_tpl_id}").status_code == 200
+    assert agree(admin_client, "DELETE", f"/api/agendas/{ag_id}").status_code in (200, 204)
 
 
-def test_agenda_whitespace_title_preserved(admin_client):
+def test_a_meeting_keeps_its_title_when_it_is_blanked(admin_client):
     res = admin_client.post(
         "/api/agendas",
         json={"title": "Budget Workshop", "body": "City Council", "meeting_date": "2026-12-15"},
@@ -192,7 +194,7 @@ def test_agenda_whitespace_title_preserved(admin_client):
     ag_id = res.json()["id"]
     try:
         patch = admin_client.patch(f"/api/agendas/{ag_id}", json={"title": "   "})
-        assert patch.status_code == 200
-        assert patch.json()["title"] == "Budget Workshop"
+        assert patch.status_code == 422
+        assert admin_client.get(f"/api/agendas/{ag_id}").json()["title"] == "Budget Workshop"
     finally:
-        admin_client.delete(f"/api/agendas/{ag_id}")
+        agree(admin_client, "DELETE", f"/api/agendas/{ag_id}")

@@ -51,6 +51,11 @@ def period_link_name(link_name: str, period_name: str) -> str:
     return link_name or _link_from(period_name, _first_link_rule)
 
 
+def unpaid_order_path(order_number: str, link_name: str, period_name: str) -> str:
+    """The page of a period with an order that is not paid yet, so that its buyer can pay or cancel it."""
+    return f"/reserve/{period_link_name(link_name, period_name)}?order={order_number}"
+
+
 def new_link_name(conn: Conn, period_name: str) -> str:
     """The link name for a new period: an earlier season's, if it has the same name."""
     before = period_link_name("", period_name)

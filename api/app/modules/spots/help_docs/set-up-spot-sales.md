@@ -38,6 +38,7 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The *
 - Staff can record sales before sales open and after they close, and can sell to anyone. Those sales do not count toward a household's limit.
 - A resident who is holding spots when sales close can still finish.
 - Seasons with the same **Link name** share one page.
+- A season on sale whose maps are all hidden is marked so in the list, because residents see nothing to choose.
 - **Copy to next year**, in the ⋯ menu, makes a copy to review before you turn it on.
 
 ## How to undo it

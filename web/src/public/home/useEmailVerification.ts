@@ -16,8 +16,7 @@
  */
 
 import { useState } from 'react';
-import { formatApiError } from '../../core/api.js';
-import { publicRequest } from '../../core/publicRequest.js';
+import { publicFetch } from '../../core/publicFetch.js';
 
 export type EmailVerification = ReturnType<typeof useEmailVerification>;
 
@@ -29,20 +28,15 @@ export default function useEmailVerification(emailedToken = '') {
   async function confirmEmail() {
     setVerifyBusy(true);
     try {
-      const r = await publicRequest('/api/email-verification/confirm', {
-        method: 'POST',
-        credentials: 'same-origin',
-        json: { token: verifyToken },
+      const payload = await publicFetch('/api/email-verification/confirm', {
+        body: { token: verifyToken }, fallback: 'Your email address could not be confirmed. Please try again.',
       });
-      const payload = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(formatApiError(payload, 'Your email address could not be confirmed. Please try again.'));
       setVerifyBanner({
         ok: true,
         text: `Email address ${payload?.email ? `(${payload.email}) ` : ''}verified successfully.`,
       });
     } catch (err) {
-      const message = err instanceof Error ? err.message : '';
-      setVerifyBanner({ ok: false, text: message || 'Your email address could not be confirmed. Please try again.' });
+      setVerifyBanner({ ok: false, text: (err as Error /* publicFetch throws nothing else */).message });
     } finally {
       setVerifyToken('');
       setVerifyBusy(false);

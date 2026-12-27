@@ -18,21 +18,20 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from ...bounded_types import RequiredText
+from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.sessions import current_user, db_user_id
 from ...auth.config import require_not_demo_mode
 from ...db import pool
 from ...mail import send_notification_email
-from ...public_limits import client_key
+from ...public_limits import client_key, may_email_staff
 from ...public_names import comment_display_name
 from ...rate_limit import get_client_ip
 from ...registry import require_public_card_enabled
-from ...tenancy import get_current_tenant_slug
 from ...rows import Conn, returned_row
-from .helpers import (
-    is_council_finalized,
-    get_staff_user,
-)
+from .finality import is_council_finalized
+from .helpers import get_staff_user
 from .participation import COMMENTS_CLOSED, comments_open, meeting_of
 from .answers import SubmittedCommentOut
 
@@ -43,7 +42,7 @@ class PublicCommentIn(BaseModel):
     agenda_item_id: int | None = None
     author_name: str = Field(default="", max_length=200)
     author_address: str = Field(default="", max_length=300)
-    body: str = Field(..., max_length=5000)
+    body: RequiredText = Field(..., max_length=5000)
 
 
 class CommentStatusPatch(BaseModel):
@@ -58,26 +57,6 @@ _MAX_PUBLIC_COMMENTS_PER_USER_PER_AGENDA = 10
 
 # Several accounts can share one address, as at city hall or a library.
 _MAX_PUBLIC_COMMENTS_PER_CLIENT_PER_AGENDA = 50
-
-
-_COMMENT_NOTIFY_COOLDOWN_SECONDS = 300.0
-
-
-_COMMENT_NOTIFY_LAST: dict[tuple[str, int], float] = {}
-
-
-_COMMENT_NOTIFY_LOCK = __import__("threading").Lock()
-
-
-def _should_send_comment_notification(agenda_id: int) -> bool:
-    now = __import__("time").monotonic()
-    key = (get_current_tenant_slug() or "default", agenda_id)
-    with _COMMENT_NOTIFY_LOCK:
-        last = _COMMENT_NOTIFY_LAST.get(key)
-        if last is not None and now - last < _COMMENT_NOTIFY_COOLDOWN_SECONDS:
-            return False
-        _COMMENT_NOTIFY_LAST[key] = now
-        return True
 
 
 def _require_room(conn: Conn, agenda_id: int, user_id: int, client: str) -> None:
@@ -122,10 +101,7 @@ def submit_public_comment(
         if not comments_open(conn, *meeting_of(conn, agenda_id)):
             raise HTTPException(status_code=409, detail=COMMENTS_CLOSED)
         # The comment is always tied to the signed-in account; the typed name only sets what the public sees.
-        try:
-            author_name = comment_display_name(conn, user, body.author_name)
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        author_name = comment_display_name(conn, user, body.author_name, "author_name")
         conn.execute("SELECT id FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,))
         client = client_key(get_client_ip(request), f"agenda-comment:{agenda_id}")
         _require_room(conn, agenda_id, user["id"], client)
@@ -154,14 +130,14 @@ def submit_public_comment(
                 client,
             ),
         ))
-        if _should_send_comment_notification(agenda_id):
+        if may_email_staff(request, "agendas_public_comment"):
             send_notification_email(
                 "agendas_public_comment",
-                f"[DocketHall] New Public Comment on Agenda #{agenda_id}",
+                f"New Public Comment on Agenda #{agenda_id}",
                 f"Author: {author_name}\nAccount: {user['username']}\nItem: {item_title or 'General Comment'}\nComment: {comment_text}",
                 link_path=f"/app#agendas/{agenda_id}",
                 conn=conn,
-                not_to=user.get("email", ""),
+                actor=user["username"],
             )
     record_audit(user["username"], "agenda.public_comment_submitted", "agendas", agenda_id, f"Submitted public comment #{row['id']}")
     return {
@@ -232,10 +208,11 @@ def delete_agenda_comment(
     require_not_demo_mode("Deleting agenda public comments")
     with pool.connection() as conn:
         row = conn.execute(
-            "DELETE FROM agenda_public_comments WHERE id = %s AND agenda_id = %s RETURNING id",
+            "DELETE FROM agenda_public_comments WHERE id = %s AND agenda_id = %s RETURNING author_name",
             (comment_id, agenda_id),
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Comment not found")
+        ask_to_delete(f"the comment by {row['author_name']}")
     record_audit(user["username"], "agenda.comment_deleted", "agendas", agenda_id, f"Deleted comment #{comment_id}")
     return {"deleted": True}

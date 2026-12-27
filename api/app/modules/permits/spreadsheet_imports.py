@@ -14,91 +14,74 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """CSV imports of parcels, contractors and past permits."""
-import csv
-import io
 import re
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from fastapi.responses import Response
 from psycopg import sql
 
 from ...civic_time import city_today
 from ...dates import parse_optional_date
+from ...ask_first import ask_first
 from ...audit import record_audit
+from ...csv_utils import csv_download, read_csv_upload
+from ...storage import SPREADSHEET, read_upload_now
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...email_addresses import validate_optional_email
 from ...field_errors import error_text
 from ...db import pool
-from ...money import parse_fee_cents
 from ...rows import Conn, require_row, returned_row
+from .activity import log_activity
 from . import queries
+from .contractor_changes import save_contractor
 from .contractors import contractor_update_summary, refuse_approving_expired_license
 from .models import (
     CONTRACTOR_STATUSES,
 )
-from .fees import quoted_fee_for_submission
+from .fees import quoted_fee_cents, quoted_fee_for_submission
 from .licensing_staff import require_licensing_staff
 from .revocation import follow_contractor_status
-from .schema import PERMIT_KINDS, STORED_PAYMENT_STATUSES, STORED_PERMIT_STATUSES, REVOCATION_REASON_LIMIT
+from .schema import PERMIT_KINDS, STORED_PAYMENT_STATUSES, STORED_PERMIT_STATUSES, REVOCATION_REASON_LIMIT, UNDECIDED_PERMIT_STATUSES
 from .workflow import seed_permit_workflow_steps
+from ...words import counted
 
 _PERMIT_NUMBER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
 router = APIRouter()
 
 
-MAX_PERMIT_CSV_ROWS = 5000
 # A draft is an applicant's unfinished application. An imported permit has no applicant, so nobody could finish it,
 # and the review queue does not list drafts.
 _PAST_PERMIT_STATUSES = tuple(s for s in STORED_PERMIT_STATUSES if s != "draft")
 
 
-def _read_csv_dict_rows(file: UploadFile) -> list[dict[str, str]]:
-    raw = file.file.read(10 * 1024 * 1024 + 1)
-    if not raw:
-        raise HTTPException(status_code=400, detail="Uploaded CSV file is empty")
-    if len(raw) > 10 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="CSV file exceeds 10 MB limit")
-    try:
-        text = raw.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        text = raw.decode("latin-1")
-    reader = csv.DictReader(io.StringIO(text))
-    if not reader.fieldnames:
-        raise HTTPException(status_code=400, detail="CSV header row is missing")
-    rows: list[dict[str, str]] = []
-    for row in reader:
-        if len(rows) >= MAX_PERMIT_CSV_ROWS:
-            raise HTTPException(
-                status_code=400,
-                detail=f"CSV import exceeds maximum of {MAX_PERMIT_CSV_ROWS} rows",
-            )
-        # DictReader puts the cells beyond the header in a list under None. Values may have shifted, so do not guess.
-        if any(cell.strip() for cell in row.pop(None, [])):
-            raise HTTPException(
-                status_code=400,
-                detail=f"Row {len(rows) + 2} has more columns than the header. Put quotes around values that contain a comma.",
-            )
-        rows.append({(k or "").strip().lower(): (v or "").strip() for k, v in row.items()})
-    return rows
+def _ask_before_importing(what: str, added: int, changed: int, skipped: int) -> None:
+    """Call it inside the transaction, once every row is written: without a yes, none of them is kept."""
+    if not added + changed:
+        return
+    ask_first(
+        "permits.import", f"Import {counted(added + changed, what)}?",
+        because=[
+            f"New: {added}." if added else "",
+            f"Already on file: {changed}. What the file says replaces their details." if changed else "",
+            f"Rows left out because something in them is wrong: {skipped}." if skipped else "",
+            "An import cannot be undone as a whole.",
+        ],
+        button="Import", danger=bool(changed),
+    )
 
 
 @router.get("/parcels/import-template.csv")
 def download_parcel_import_template(_: dict = Depends(require_permission("permits.manage"))):
-    sample = (
-        "parcel_id,address,building_name,suite_name,owner_name,lot,block,section,notes\n"
-        "12-030-21-01,312 Cedar Lane,,,Jane Doe,4,2,12,Single family residential\n"
-    )
-    return Response(
-        content=sample,
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": 'attachment; filename="parcels_import_template.csv"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
-    )
+    lines = [
+        [
+            "parcel_id", "address", "building_name", "suite_name", "owner_name", "lot", "block", "section", "notes",
+        ],
+        [
+            "12-030-21-01", "312 Cedar Lane", "", "", "Jane Doe", "4", "2", "12", "Single family residential",
+        ],
+    ]
+    return csv_download("parcels_import_template.csv", lines, log=None)
 
 
 @router.post("/parcels/import-csv")
@@ -107,21 +90,22 @@ def import_parcels_csv(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     require_not_demo_mode("Importing parcels CSV")
-    rows = _read_csv_dict_rows(file)
-    imported = 0
+    rows = read_csv_upload(read_upload_now(file, SPREADSHEET))
+    added = changed = 0
     skipped = 0
     errors: list[str] = []
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         for idx, r in enumerate(rows, start=2):
             pid = (r.get("parcel_id") or "").strip()
             if not pid:
                 skipped += 1
                 errors.append(f"Row {idx}: missing parcel_id")
                 continue
+            known = conn.execute("SELECT 1 FROM permit_parcels WHERE LOWER(parcel_id) = LOWER(%s)", (pid,)).fetchone()
             conn.execute(
                 "INSERT INTO permit_parcels (parcel_id, address, building_name, suite_name, owner_name, lot, block, section, notes) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) "
-                "ON CONFLICT (parcel_id) DO UPDATE SET "
+                "ON CONFLICT (LOWER(parcel_id)) WHERE parcel_id <> '' DO UPDATE SET "
                 "address = CASE WHEN EXCLUDED.address <> '' THEN EXCLUDED.address ELSE permit_parcels.address END, "
                 "building_name = CASE WHEN EXCLUDED.building_name <> '' THEN EXCLUDED.building_name ELSE permit_parcels.building_name END, "
                 "suite_name = CASE WHEN EXCLUDED.suite_name <> '' THEN EXCLUDED.suite_name ELSE permit_parcels.suite_name END, "
@@ -142,26 +126,27 @@ def import_parcels_csv(
                     r.get("notes", ""),
                 ),
             )
-            imported += 1
-    record_audit(user["username"], "permits.parcels_import_csv", "permit_parcels", "csv_import", f"Imported {imported} parcel(s), skipped {skipped}")
+            added, changed = (added, changed + 1) if known else (added + 1, changed)
+        _ask_before_importing("parcel", added, changed, skipped)
+    imported = added + changed
+    record_audit(user["username"], "permits.parcels_import_csv", "permit_parcels", "csv_import", f"Imported {counted(imported, 'parcel')}, skipped {skipped}")
     return {"imported": imported, "skipped": skipped, "errors": errors[:25]}
 
 
 @router.get("/contractors/import-template.csv")
 def download_contractor_import_template(_: dict = Depends(require_licensing_staff)):
-    sample = (
-        "license_number,business_name,license_type,contact_name,email,phone,address,license_expires_at,insurance_expires_at,status\n"
-        "BC-10421,North Star Builders,General Contractor,Sam Lee,bids@northstar.example,555-0100,100 Main St,2027-12-31,2027-06-30,active\n"
-    )
-    return Response(
-        content=sample,
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": 'attachment; filename="contractors_import_template.csv"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
-    )
+    next_year = (city_today() + timedelta(days=365)).isoformat()  # the sample must import, and insurance that ended does not
+    lines = [
+        [
+            "license_number", "business_name", "license_type", "contact_name", "email", "phone", "address",
+            "license_expires_at", "insurance_expires_at", "status",
+        ],
+        [
+            "BC-10421", "North Star Builders", "General Contractor", "Sam Lee", "bids@northstar.example", "555-0100",
+            "100 Main St", next_year, next_year, "active",
+        ],
+    ]
+    return csv_download("contractors_import_template.csv", lines, log=None)
 
 
 _IMPORTED_CONTRACTOR_COLS = (
@@ -173,8 +158,8 @@ _IMPORTED_CONTRACTOR_COLS = (
 def _save_contractor_row(
     conn: Conn, r: dict, lic: str, biz: str, st: str, email: str,
     lic_exp: date | None, ins_exp: date | None, username: str,
-) -> None:
-    """Add or update one contractor from a spreadsheet, and record it in that contractor's history."""
+) -> bool:
+    """Add or update one contractor from a spreadsheet, and record it in that contractor's history. Answers whether it is new."""
     columns = sql.SQL(", ").join(map(sql.Identifier, _IMPORTED_CONTRACTOR_COLS))
     existing = conn.execute(
         sql.SQL("SELECT id, {} FROM contractor_licenses WHERE LOWER(license_number) = LOWER(%s) FOR UPDATE").format(columns),
@@ -208,34 +193,14 @@ def _save_contractor_row(
         record_audit(
             username, "permits.contractor_create", "contractor_licenses", str(made["id"]), f"{lic} ({biz})", conn=conn
         )
-        return
+        return True
     # A blank cell, or a column the file does not have, keeps what is stored.
-    saved = returned_row(conn.execute(
-        sql.SQL(
-            "UPDATE contractor_licenses SET business_name = %s, "
-            "license_type = COALESCE(NULLIF(%s, ''), license_type), "
-            "contact_name = COALESCE(NULLIF(%s, ''), contact_name), "
-            "email = COALESCE(NULLIF(%s, ''), email), "
-            "phone = COALESCE(NULLIF(%s, ''), phone), "
-            "address = COALESCE(NULLIF(%s, ''), address), "
-            "license_expires_at = COALESCE(%s, license_expires_at), "
-            "insurance_expires_at = COALESCE(%s, insurance_expires_at), "
-            "status = COALESCE(NULLIF(%s, ''), status), license_checked = TRUE, updated_at = now() WHERE id = %s "
-            "RETURNING {}"
-        ).format(columns),
-        (
-            biz,
-            r.get("license_type", ""),
-            r.get("contact_name", ""),
-            email,
-            r.get("phone", ""),
-            r.get("address", ""),
-            lic_exp,
-            ins_exp,
-            st,
-            existing["id"],
-        ),
-    ))
+    given = {
+        "license_type": r.get("license_type"), "contact_name": r.get("contact_name"), "email": email, "phone": r.get("phone"),
+        "address": r.get("address"), "license_expires_at": lic_exp, "insurance_expires_at": ins_exp, "status": st,
+    }
+    changes = {"business_name": biz, **{column: value for column, value in given.items() if value}, "license_checked": True}
+    saved = save_contractor(conn, existing["id"], changes, ", ".join(_IMPORTED_CONTRACTOR_COLS))
     if st:
         follow_contractor_status(conn, existing["id"], st, actor=username)
     if any(saved[column] != existing[column] for column in _IMPORTED_CONTRACTOR_COLS):
@@ -243,6 +208,7 @@ def _save_contractor_row(
             username, "permits.contractor_update", "contractor_licenses", str(existing["id"]),
             contractor_update_summary(existing["id"], existing["status"], saved["status"]), conn=conn,
         )
+    return False
 
 
 @router.post("/contractors/import-csv")
@@ -251,11 +217,11 @@ def import_contractors_csv(
     user: dict = Depends(require_licensing_staff),
 ):
     require_not_demo_mode("Importing contractors CSV")
-    rows = _read_csv_dict_rows(file)
-    imported = 0
+    rows = read_csv_upload(read_upload_now(file, SPREADSHEET))
+    added = changed = 0
     skipped = 0
     errors: list[str] = []
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         for idx, r in enumerate(rows, start=2):
             lic = (r.get("license_number") or "").strip()
             biz = (r.get("business_name") or "").strip()
@@ -268,21 +234,14 @@ def import_contractors_csv(
                 skipped += 1
                 errors.append(f"Row {idx}: invalid status '{st}', expected one of: {', '.join(CONTRACTOR_STATUSES)}")
                 continue
-            exp_raw = (r.get("license_expires_at") or "").strip()
-            lic_exp = None
-            if exp_raw:
-                try:
-                    lic_exp = date.fromisoformat(exp_raw)
-                except ValueError:
-                    skipped += 1
-                    errors.append(f"Row {idx}: invalid license_expires_at '{exp_raw}'")
-                    continue
-            ins_raw = (r.get("insurance_expires_at") or "").strip()
             try:
-                ins_exp = parse_optional_date(ins_raw)
-            except HTTPException:
+                lic_exp, ins_exp = (
+                    parse_optional_date(r.get(name), f"invalid {name} '{{value}}', expected YYYY-MM-DD")
+                    for name in ("license_expires_at", "insurance_expires_at")
+                )
+            except HTTPException as exc:
                 skipped += 1
-                errors.append(f"Row {idx}: invalid insurance_expires_at '{ins_raw}', expected YYYY-MM-DD")
+                errors.append(f"Row {idx}: {exc.detail}")
                 continue
             try:
                 clean_email = validate_optional_email(r.get("email", ""))
@@ -291,40 +250,39 @@ def import_contractors_csv(
                 errors.append(f"Row {idx}: {exc}")
                 continue
             try:
-                _save_contractor_row(conn, r, lic, biz, st, clean_email, lic_exp, ins_exp, user["username"])
+                new = _save_contractor_row(conn, r, lic, biz, st, clean_email, lic_exp, ins_exp, user["username"])
             except HTTPException as exc:
                 skipped += 1
                 errors.append(f"Row {idx}: {error_text(exc)}")
                 continue
-            imported += 1
-    record_audit(user["username"], "permits.contractors_import_csv", "contractor_licenses", "csv_import", f"Imported {imported} contractor(s), skipped {skipped}")
+            added, changed = (added + 1, changed) if new else (added, changed + 1)
+        _ask_before_importing("contractor", added, changed, skipped)
+    imported = added + changed
+    record_audit(user["username"], "permits.contractors_import_csv", "contractor_licenses", "csv_import", f"Imported {counted(imported, 'contractor')}, skipped {skipped}")
     return {"imported": imported, "skipped": skipped, "errors": errors[:25]}
 
 
 @router.get("/import-template.csv")
 def download_permit_import_template(_: dict = Depends(require_permission("permits.manage"))):
-    sample = (
-        "permit_number,permit_type_name,permit_use_name,applicant_name,applicant_email,applicant_phone,"
-        "property_address,parcel_id,project_description,fee_amount,payment_status,status,permit_kind,revocation_reason\n"
-        "PRM-2024-0012,Building Permit,Residential Remodel,Jane Doe,jane@example.com,555-0101,"
-        "312 Cedar Lane,12-030-21-01,Kitchen remodel,$150.00,paid,closed,construction,\n"
-    )
-    return Response(
-        content=sample,
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": 'attachment; filename="permits_import_template.csv"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
-    )
+    lines = [
+        [
+            "permit_number", "permit_type_name", "permit_use_name", "applicant_name", "applicant_email",
+            "applicant_phone", "property_address", "parcel_id", "project_description", "fee_amount",
+            "payment_status", "status", "permit_kind", "revocation_reason",
+        ],
+        [
+            "PRM-2024-0012", "Building Permit", "Residential Remodel", "Jane Doe", "jane@example.com", "555-0101",
+            "312 Cedar Lane", "12-030-21-01", "Kitchen remodel", "$150.00", "paid", "closed", "construction", "",
+        ],
+    ]
+    return csv_download("permits_import_template.csv", lines, log=None)
 
 
-def _add_review_steps(conn: Conn, number: str, status: str, kind: str) -> None:
+def _add_review_steps(conn: Conn, number: str, status: str) -> None:
     """An imported permit that is still under review gets the usual steps."""
-    if status in ("submitted", "under_review", "needs_info"):
+    if status in UNDECIDED_PERMIT_STATUSES:
         permit_id = require_row(queries.permit_by_number(conn, number))["id"]
-        seed_permit_workflow_steps(conn, permit_id, None, kind, waits_for_applicant=status == "needs_info")
+        seed_permit_workflow_steps(conn, permit_id, None, waits_for_applicant=status == "needs_info")
 
 
 def _permit_choices(r: dict[str, str]) -> list[str]:
@@ -356,10 +314,7 @@ def _revocation_reason(r: dict[str, str], status: str) -> str:
 
 def _record_past_revocation(conn: Conn, number: str, reason: str, username: str) -> None:
     permit_id = require_row(queries.permit_by_number(conn, number))["id"]
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) VALUES (%s, 'Revoked', %s, %s)",
-        (permit_id, username, reason),
-    )
+    log_activity(conn, permit_id, "Revoked", username, reason)
     record_audit(
         username, "permit.status_changed", "permits", number,
         f"{number}: imported as revoked. Reason: {reason}", conn=conn,
@@ -376,7 +331,7 @@ def _paid_fee_cents(r: dict[str, str], payment_status: str) -> int:
     fee = quoted_fee_for_submission(r.get("fee_amount", ""))
     if not fee and (r.get("payment_status") or r.get("fee_amount")):
         raise ValueError("a paid permit needs the amount paid as one plain figure in fee_amount, such as $150.00")
-    return parse_fee_cents(fee)
+    return quoted_fee_cents(fee)
 
 
 def _record_past_payment(conn: Conn, number: str, cents: int, username: str) -> None:
@@ -397,11 +352,11 @@ def import_historical_permits_csv(
     user: dict = Depends(require_permission("permits.manage")),
 ):
     require_not_demo_mode("Importing historical permits CSV")
-    rows = _read_csv_dict_rows(file)
+    rows = read_csv_upload(read_upload_now(file, SPREADSHEET))
     imported = 0
     skipped = 0
     errors: list[str] = []
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
         year = city_today(conn).year
         for idx, r in enumerate(rows, start=2):
             app_name = (r.get("applicant_name") or "").strip()
@@ -465,7 +420,8 @@ def import_historical_permits_csv(
                 _record_past_revocation(conn, pnum, reason, user["username"])
             if paid_cents:
                 _record_past_payment(conn, pnum, paid_cents, user["username"])
-            _add_review_steps(conn, pnum, st, pkind)
+            _add_review_steps(conn, pnum, st)
             imported += 1
-    record_audit(user["username"], "permits.import_csv", "permits", "csv_import", f"Imported {imported} historical permit(s), skipped {skipped}")
+        _ask_before_importing("permit", imported, 0, skipped)
+    record_audit(user["username"], "permits.import_csv", "permits", "csv_import", f"Imported {counted(imported, 'historical permit')}, skipped {skipped}")
     return {"imported": imported, "skipped": skipped, "errors": errors[:25]}

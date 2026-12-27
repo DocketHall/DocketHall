@@ -64,12 +64,19 @@ Screens: [**Citations Ledger**](/app/citations-manage), [**Statements & Ledger**
 | Status | Meaning | Allowed next |
 | --- | --- | --- |
 | Unpaid | Nothing paid | Record payment, waive, or delete if no payments |
-| Partially paid | Part paid | Record payment or refund |
+| Partly paid | Part paid | Record payment or refund |
 | Paid | Paid in full | Refund or reopen |
 | Waived | Forgiven | Reopen |
 | Refunded & cancelled | Returned and closed | Reopen |
 | Rolled over to next statement | Moved to a newer bill | Pay the newer bill |
 | Certified to property tax | Sent to the county for collection | No payments here |
+
+A utility statement also asks for what the account owed before. Deleting, waiving, or refunding and cancelling one takes back only its own charges:
+
+- The earlier statement is open again for what is still unpaid of it. A payment counts for the oldest debt first, and moves to the statement that it paid.
+- An earlier balance that was on no statement, and a credit that the statement used, go back on the account.
+
+Paying too much on a statement gives the account a credit. Refunding that payment takes the credit back. If a later statement used it already, the account owes that amount again on its next statement.
 
 A bill paid online cannot be reopened; record a refund instead. A citation can also be contested, upheld, dismissed or waived.
 

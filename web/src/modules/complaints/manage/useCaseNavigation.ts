@@ -59,7 +59,7 @@ export function useCaseNavigation({ selection, resetCaseDrafts, tab, setTab, que
 
   const fetchCase = (id: number) => api<Complaint>(`/api/complaints/${id}`);
 
-  useDetailFromUrl({
+  const opened = useDetailFromUrl({
     initialId,
     selectedId: selected?.id,
     items,
@@ -67,7 +67,6 @@ export function useCaseNavigation({ selection, resetCaseDrafts, tab, setTab, que
     onOpen: (c: Complaint) => openCase(c, false),
     onClose: () => closeCase(false),
     fetchOne: fetchCase,
-    onError: (err: Thrown) => showToast(err.message || 'That complaint could not be opened', 'error'),
   });
 
   async function openById(id: number) {
@@ -78,5 +77,5 @@ export function useCaseNavigation({ selection, resetCaseDrafts, tab, setTab, que
     }
   }
 
-  return { openCase, closeCase, openById };
+  return { openCase, closeCase, openById, opened };
 }

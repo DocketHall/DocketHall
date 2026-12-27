@@ -346,6 +346,19 @@ class RateLimitsTests(unittest.TestCase):
             tracker.record_failure("admin", f"198.51.100.{i + 1}")
         self.assertGreater(tracker.is_locked("admin", "198.51.100.99"), 0)
 
+    def test_no_limit_is_hidden_behind_an_earlier_one(self):
+        """The first rule that fits an address counts, so a wider rule must come after the ones it covers."""
+        from app import rate_limit
+
+        rules = {(m, address.replace("*", "1")): (limit, window) for m, address, limit, window in rate_limit._RULES}
+        assert len(rules) == len(rate_limit._RULES), "Two rules for one address"
+        for m, start, end, _, limit, window in (*rate_limit._FIRST_PATTERNS, *rate_limit._PATTERNS):
+            rules[m, f"{start}1{end}"] = (limit, window)
+        rules |= rate_limit._EXACT
+        applied = {rule: rate_limit.match_rate_limit_rule(*rule)[1:] for rule in rules}
+        assert applied == rules
+        assert applied["GET", "/api/calendar/public/ics"] == (30, 60)
+
     def test_rate_limit_rules_cover_public_and_payment_endpoints(self):
         from app.rate_limit import _RULES, match_rate_limit_rule
 

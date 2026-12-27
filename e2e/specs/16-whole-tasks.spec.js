@@ -65,7 +65,8 @@ test.describe('Whole tasks by clicking', () => {
     await staff.getByLabel(/^Compliance Deadline/).fill(daysFromNow(14));
     await staff.getByLabel(/^Observed Violation/).fill('Grass over 12 inches');
     await staff.getByLabel(/^Required Compliance Action/).fill('Mow the lawn');
-    await button(staff, 'Confirm & Issue Notice of Violation').click();
+    await button(staff, 'Issue This Notice').click();
+    await staff.getByRole('dialog').getByRole('button', { name: 'Issue Notice' }).click();
     await expect(staff.getByText('Notice of Violation issued')).toBeVisible();
 
     await resident.goto('/complaints');
@@ -138,7 +139,7 @@ test.describe('Whole tasks by clicking', () => {
     await expect(staff.locator('main')).toContainText('Repair the bridge');
     await staff.getByLabel('Agenda Category').selectOption({ label: 'Finalized Agendas' });
     await staff.getByRole('button', { name: 'Save: Agenda Category' }).click();
-    await staff.getByRole('dialog', { name: 'Finalize agenda' }).getByRole('button', { name: 'Finalize' }).click();
+    await staff.getByRole('dialog', { name: `Finalize the agenda "${title}"?` }).getByRole('button', { name: /^Finalize/ }).click();
     await expect(staff.getByText(/^Posted \/ Finalized:/)).toBeVisible();
 
     await resident.reload();
@@ -158,7 +159,7 @@ test.describe('Whole tasks by clicking', () => {
     await staff.getByLabel(/^Lead-In Summary/).fill('Trucks come on Monday');
     await staff.getByLabel(/^Full Post Content/).fill('Rake leaves to the curb by 7 AM.');
     await button(staff, 'Save & Publish Post').click();
-    await staff.getByRole('dialog', { name: /^Email \d+ subscribers?\?$/ }).getByRole('button', { name: /^Publish/ }).click();
+    await staff.getByRole('dialog', { name: `Publish "${title}"?` }).getByRole('button', { name: /^Publish/ }).click();
     await expect(button(staff, `Edit post ${title}`)).toBeVisible();
 
     await resident.goto('/blog');
@@ -167,7 +168,6 @@ test.describe('Whole tasks by clicking', () => {
 
     await button(staff, `More actions for post ${title}`).click();
     await staff.getByRole('menuitem', { name: `Unpublish post ${title}`, exact: true }).click();
-    await staff.getByRole('dialog', { name: `Unpublish "${title}"?` }).getByRole('button', { name: 'Unpublish', exact: true }).click();
     // The row is drawn again once the post is saved; its menu then offers the opposite action.
     await expect(staff.getByRole('row').filter({ hasText: title }).getByText('Published', { exact: true })).toHaveCount(0);
     await button(staff, `More actions for post ${title}`).click();

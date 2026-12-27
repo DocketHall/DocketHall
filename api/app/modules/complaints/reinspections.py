@@ -16,22 +16,23 @@
 """Visits to check whether a violation was put right, and the dates open cases wait for."""
 from __future__ import annotations
 
-from datetime import date
 
 from fastapi import HTTPException
 
+from ...ask_first import ask_to_delete
 from ...audit import record_audit
-from ...auth.roles import has_permission
 from ...civic_time import city_today
-from ...dates import in_words
+from ...dates import in_words, date_text, parse_date
 from ...db import pool
 from ...field_errors import field_error
-from ...rows import Conn
+from ...rows import Conn, require_row
 from . import queries
+from .case_status import CLOSED, status_changes
 from .case_view import load_staff_case
 from .casework import tell_of_status
 from .models import ReinspectionIn
 from .schema import VALID_REINSPECTION_OUTCOMES
+from ...words import in_sentence
 
 
 def waiting_cases(limit: int, offset: int) -> list[dict]:
@@ -58,10 +59,7 @@ def waiting_cases(limit: int, offset: int) -> list[dict]:
 
 def _check_extension(new_deadline: str, today: str, nov_deadline: str, reinspection_date: str) -> str:
     """Validate and normalize the new date for a "Deadline Extended" entry."""
-    try:
-        parsed = date.fromisoformat(new_deadline).isoformat()
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail="Enter the new deadline (YYYY-MM-DD) to extend it") from exc
+    parsed = parse_date(new_deadline, "Enter the new deadline (YYYY-MM-DD) to extend it").isoformat()
     current = nov_deadline or reinspection_date
     if not current:
         raise HTTPException(status_code=400, detail="This case has no deadline or reinspection date to extend")
@@ -72,12 +70,7 @@ def _check_extension(new_deadline: str, today: str, nov_deadline: str, reinspect
 
 def _check_visited(typed: str, today: str) -> str:
     """The day of a visit that was made. Without one, it was today."""
-    if not typed:
-        return today
-    try:
-        visited = date.fromisoformat(typed).isoformat()
-    except ValueError:
-        raise field_error("Enter the date of the visit", "inspect_date") from None
+    visited = date_text(typed, "Enter the date of the visit", field="inspect_date") or today
     if visited > today:
         raise field_error("The result of a visit cannot be dated in the future", "inspect_date")
     return visited
@@ -89,7 +82,10 @@ def _move_case_on(conn: Conn, complaint_id: int, outcome: str, visit_date: str, 
     elif outcome == "extended":
         queries.extend_dates(conn, complaint_id, visit_date)
     elif outcome == "in_compliance" and resolve:
-        queries.close_as_compliant(conn, complaint_id, f"Found in compliance at the reinspection on {in_words(visit_date)}.")
+        prev = require_row(queries.lock_before_change(conn, complaint_id))
+        # A resolution already written is kept; without one, this is what the public log says.
+        how = prev["final_resolution"] or f"Found in compliance at the reinspection on {in_words(visit_date)}."
+        queries.update_case(conn, complaint_id, {**status_changes(prev, "resolved"), "final_resolution": how})
     elif outcome == "non_compliant":
         queries.return_to_reinspection(conn, complaint_id)
 
@@ -105,7 +101,7 @@ def add_visit(complaint_id: int, body: ReinspectionIn, user: dict) -> dict:
         dates = queries.lock_dates(conn, complaint_id)
         if not dates:
             raise HTTPException(status_code=404, detail="Complaint not found")
-        closed = dates["status"] in ("resolved", "dismissed")
+        closed = dates["status"] in CLOSED
         if closed and outcome in ("scheduled", "extended"):
             raise HTTPException(status_code=409, detail="This case is closed. Reopen it to plan a visit or move its deadline.")
         if outcome == "extended":
@@ -121,25 +117,27 @@ def add_visit(complaint_id: int, body: ReinspectionIn, user: dict) -> dict:
         if not closed:
             _move_case_on(conn, complaint_id, outcome, visit_date, resolve=body.resolve_if_compliant)
         queries.add_activity(
-            conn, complaint_id, "reinspection", user["username"], f"Reinspection ({in_words(visit_date)}): {outcome.replace('_', ' ')}"
+            conn, complaint_id, "reinspection", user["username"], f"Reinspection ({in_words(visit_date)}): {in_sentence('reinspection_outcome', outcome)}"
         )
         record_audit(
             user["username"],
-            "complaint.reinspection_added",
+            "complaints.reinspection_added",
             "complaints",
             str(complaint_id),
-            f"Added reinspection ({outcome}) on {in_words(visit_date)}",
+            f"Added reinspection ({in_sentence('reinspection_outcome', outcome)}) on {in_words(visit_date)}",
             conn=conn,
         )
         row = queries.case_row(conn, complaint_id)
-        if row and row["status"] != dates["status"]:
-            tell_of_status(conn, row)
-        return load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"), row=row)
+        told = tell_of_status(conn, row) if row and row["status"] != dates["status"] else ""
+        case = load_staff_case(conn, complaint_id, user, row=row)
+        return {**case, "told": told}
 
 
 def delete_visit(complaint_id: int, reinspection_id: int, user: dict) -> dict:
     with pool.connection() as conn:
-        if queries.delete_reinspection(conn, complaint_id, reinspection_id):
+        inspect_date = queries.delete_reinspection(conn, complaint_id, reinspection_id)
+        if inspect_date is not None:
+            ask_to_delete(f"the reinspection on {in_words(inspect_date)}")
             record_audit(
                 user["username"],
                 "complaints.reinspection_deleted",
@@ -148,4 +146,4 @@ def delete_visit(complaint_id: int, reinspection_id: int, user: dict) -> dict:
                 f"Deleted reinspection #{reinspection_id} from complaint #{complaint_id}",
                 conn=conn,
             )
-        return load_staff_case(conn, complaint_id, has_permission(user, "complaints.view_private"))
+        return load_staff_case(conn, complaint_id, user)

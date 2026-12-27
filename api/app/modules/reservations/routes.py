@@ -47,8 +47,8 @@ router = APIRouter(prefix="/api/calendar", tags=["reservations"])
     response_model=ReservationLookupOut,
     response_model_exclude_unset=True,
 )
-def lookup_public_reservation(reservation_number: str = Query("", max_length=64)):
-    return reservations.look_up(reservation_number)
+def lookup_public_reservation(request: Request, reservation_number: str = Query("", max_length=64)):
+    return reservations.look_up(reservation_number, request)
 
 
 @router.post(
@@ -122,7 +122,7 @@ def list_facilities(_: dict = Depends(require_permission("calendar.manage"))):
 def create_facility(body: FacilityIn, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Creating facilities")
     made = facilities.create_facility(body)
-    record_audit(user["username"], "calendar.facility_create", "facility", str(made["id"]), f"Created facility {made['name']}")
+    record_audit(user["username"], "calendar.facility_create", "reservable_facilities", str(made["id"]), f"Created facility {made['name']}")
     return made
 
 
@@ -130,7 +130,7 @@ def create_facility(body: FacilityIn, user: dict = Depends(require_permission("c
 def update_facility(fac_id: int, body: FacilityPatch, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Updating facilities")
     changed = facilities.update_facility(fac_id, body)
-    record_audit(user["username"], "calendar.facility_update", "facility", str(fac_id), f"Updated facility {changed['name']}")
+    record_audit(user["username"], "calendar.facility_update", "reservable_facilities", str(fac_id), f"Updated facility {changed['name']}")
     return changed
 
 
@@ -138,7 +138,7 @@ def update_facility(fac_id: int, body: FacilityPatch, user: dict = Depends(requi
 def delete_facility(fac_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Deleting facilities")
     name = facilities.delete_facility(fac_id)
-    record_audit(user["username"], "calendar.facility_delete", "facility", str(fac_id), f"Deleted facility {name}")
+    record_audit(user["username"], "calendar.facility_delete", "reservable_facilities", str(fac_id), f"Deleted facility {name}")
     return {"deleted": True, "id": fac_id}
 
 
@@ -167,7 +167,7 @@ def update_reservation(
 def delete_reservation(res_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Deleting reservations")
     number = reservations.delete_reservation(res_id)
-    record_audit(user["username"], "calendar.reservation_delete", "reservation", str(res_id), f"Deleted reservation {number}")
+    record_audit(user["username"], "calendar.reservation_delete", "facility_reservations", str(res_id), f"Deleted reservation {number}")
     return {"deleted": True, "id": res_id}
 
 

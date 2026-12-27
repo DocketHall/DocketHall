@@ -16,35 +16,28 @@
 """What the assistant's tools for this module do. ``tools.py`` says who may use each."""
 from __future__ import annotations
 
-import secrets
-from datetime import date
-from typing import cast
-
 from fastapi import HTTPException
 
-from ...dates import long_date
-from ...email_addresses import validate_optional_email
+from ...dates import in_words
 from ...civic_time import city_today
 from ...db import pool
-from ...money import require_fee, require_plain_amount, shown_fee
+from ...money import shown_fee
 from ...rows import Conn, Row
 from ...tool_call import ToolCall, ToolResult
-from ...tool_helpers import (
-    require_screen_limits,
-    text_arg,
-)
+from ...tool_helpers import text_arg
 from ...untrusted_text import wrap_untrusted
 from . import queries
-from .facilities import require_capacity
 from .models import RESERVATION_STATUSES, FacilityIn, PublicReservationIn, ReservationPatch
-from .reservation_rules import compute_reservation_fee, find_reservation_conflict, parse_hhmm_minutes, require_bookable_hours
+from .reservation_requests import enter_request
 from .reservations import edit_reservation, other_requests
+from .routes import create_facility
+from ...words import in_sentence
 
 
 def find_active_facility(conn: Conn, name: str) -> Row | None:
     """Look up an active reservable facility by its exact name; a near match could book the wrong place."""
     return conn.execute(
-        "SELECT id, name, daily_fee, hourly_fee, deposit_amount FROM reservable_facilities "
+        "SELECT id, name FROM reservable_facilities "
         "WHERE is_active = TRUE AND LOWER(trim(name)) = LOWER(trim(%s)) ORDER BY id LIMIT 1",
         (name,),
     ).fetchone()
@@ -121,118 +114,34 @@ def list_facilities_tool(call: ToolCall) -> ToolResult:
     )
 
 
-def create_facility_tool(call: ToolCall) -> ToolResult:
-    conn, name, args = call.conn, call.name, call.args
-    fac_name = str(args.get("name") or "").strip()
-    if not fac_name:
-        return {"ok": False, "error": "Facility name is required"}, None
-    desc = str(args.get("description") or "").strip()
-    dfee = str(args.get("daily_fee") or "$0.00").strip() or "$0.00"
-    hfee = str(args.get("hourly_fee") or "").strip()
-    cap = str(args.get("capacity") or "").strip()
-    try:
-        require_fee(dfee, "daily_fee")
-        require_plain_amount(hfee, "hourly_fee")
-        require_capacity(cap, "capacity")
-    except HTTPException as exc:
-        # These raise a list of field errors, not the usual string.
-        problems = cast("list[dict[str, str]]", exc.detail)
-        return {"ok": False, "error": problems[0]["msg"]}, None
-    existing = conn.execute("SELECT id, name FROM reservable_facilities WHERE LOWER(name) = LOWER(%s)", (fac_name,)).fetchone()
-    if existing:
-        return {
-            "ok": False,
-            "error": f"A facility named '{existing['name']}' already exists. Change it, or make it active again, in Calendar Settings.",
-        }, None
-    values = {"name": fac_name, "description": desc, "daily_fee": dfee, "hourly_fee": hfee, "capacity": cap}
-    require_screen_limits(FacilityIn, **values)
-    row = queries.insert_facility(conn, {**values, "is_active": True})
+def create_facility_tool(args: dict, user: dict) -> ToolResult:
+    texts = {k: text_arg(args, k) for k in ("name", "description", "daily_fee", "hourly_fee", "capacity")}
+    facility = create_facility(FacilityIn.model_validate(texts), user)
     return (
-        {"ok": True, "facility_id": row["id"], "name": fac_name},
-        {"tool": name, "summary": f"Created reservable facility '{fac_name}'", "route": "/app/preferences-calendar"},
+        {"ok": True, "facility_id": facility["id"], "name": facility["name"]},
+        {"summary": f"Created reservable facility '{facility['name']}'", "route": "/app/preferences-calendar"},
     )
 
 
-def _read_hours(day: date, start: str, end: str) -> tuple[int, int] | str:
-    """The minutes of the day an hourly rental starts and ends, or why it cannot be booked."""
-    if not start or not end:
-        return "Both start_time and end_time (HH:MM) are required for hourly rentals."
-    try:
-        st_min = parse_hhmm_minutes(start, "Start time")
-        en_min = parse_hhmm_minutes(end, "End time")
-        if en_min <= st_min:
-            return "End time must be after start time."
-        require_bookable_hours(day, st_min, en_min)
-    except HTTPException as exc:
-        # require_bookable_hours raises a list of field errors, the others the usual string.
-        return exc.detail[0]["msg"] if isinstance(exc.detail, list) else str(exc.detail)
-    return st_min, en_min
-
-
-def create_facility_reservation_tool(call: ToolCall) -> ToolResult:
-    conn, name, args, username = call.conn, call.name, call.args, call.username
-    fname_req = str(args.get("facility_name") or "").strip()
-    ev_date = date.fromisoformat(str(args["event_date"]).strip())
-    if ev_date < city_today(conn):
-        return {"ok": False, "error": "Reservation date cannot be in the past."}, None
-    ev_title = str(args.get("event_title") or "Park / Facility Reservation").strip()
-    req_name = str(args.get("requester_name") or username).strip() or username
-    st_time = str(args.get("start_time") or "").strip()
-    en_time = str(args.get("end_time") or "").strip()
-    try:
-        req_email = validate_optional_email(str(args.get("requester_email") or ""))
-    except ValueError:
-        return ({"ok": False, "error": "Please enter a valid requester email address"}, None)
-    req_phone = str(args.get("requester_phone") or "").strip()
-    notes = str(args.get("notes") or "").strip()
-    fac = find_active_facility(conn, fname_req)
-    if not fac:
-        return {
-            "ok": False,
-            "error": f"Active facility matching '{fname_req}' not found. Ask the user if they would like to create it first.",
-        }, None
-    rental_mode = "hourly" if (st_time or en_time) else "full_day"
-    st_min = 0
-    en_min = 0
-    if rental_mode == "hourly":
-        if not (fac["hourly_fee"] or "").strip():
-            return {"ok": False, "error": f"{fac['name']} is only available for full-day rentals."}, None
-        read = _read_hours(ev_date, st_time, en_time)
-        if isinstance(read, str):
-            return {"ok": False, "error": read}, None
-        st_min, en_min = read
-        st_time = f"{st_min // 60:02d}:{st_min % 60:02d}"
-        en_time = f"{en_min // 60:02d}:{en_min % 60:02d}"
-    queries.lock_facility(conn, fac["id"])
-    conflict = find_reservation_conflict(
-        conn, fac["id"], ev_date, rental_mode, st_time, en_time, include_pending=True
-    )
-    if conflict:
-        return {"ok": False, "error": f"Cannot reserve: {fac['name']} {conflict[1]}"}, None
-    deposit = fac["deposit_amount"] or ""
-    fee_amt = compute_reservation_fee(rental_mode, st_min, en_min, fac["daily_fee"] or "", fac["hourly_fee"] or "", deposit)
-    year = city_today(conn).year
-    entered = {
-        "event_title": ev_title, "requester_name": req_name, "requester_email": req_email,
-        "requester_phone": req_phone, "notes": notes,
-    }
-    require_screen_limits(PublicReservationIn, facility_id=fac["id"], event_date=ev_date.isoformat(), **entered)
-    rid = queries.insert_reservation(conn, {
-        "reservation_number": f"RES-{year}-{secrets.token_hex(6).upper()}",
-        "facility_id": fac["id"],
-        "facility_name": fac["name"],
-        "event_date": ev_date,
-        **entered,
-        "fee_amount": fee_amt,
-        "rental_mode": rental_mode,
-        "start_time": st_time,
-        "end_time": en_time,
-        "status": "pending",
-    })["id"]
-    rnum = queries.number_reservation(conn, rid, year)["reservation_number"]
+def create_facility_reservation_tool(args: dict, user: dict) -> ToolResult:
+    """The public page's request, with its rules and its emails."""
+    wanted = text_arg(args, "facility_name")
+    fields = ("event_date", "event_title", "requester_name", "requester_email", "requester_phone", "start_time", "end_time", "notes")
+    asked = {field: text_arg(args, field) for field in fields}
+    mode = "hourly" if asked["start_time"] or asked["end_time"] else "full_day"
+    with pool.connection() as conn, conn.transaction():
+        facility = find_active_facility(conn, wanted)
+        if not facility:
+            return {
+                "ok": False,
+                "error": f"Active facility matching '{wanted}' not found. Ask the user if they would like to create it first.",
+            }, None
+        body = PublicReservationIn.model_validate({**asked, "facility_id": facility["id"], "rental_mode": mode})
+        made = enter_request(conn, body, actor=user["username"])
+    number, place = made["reservation_number"], made["facility_name"]
     return (
-        {"ok": True, "reservation_id": rid, "reservation_number": rnum, "facility_name": fac["name"], "event_date": ev_date.isoformat(), "status": "pending"},
-        {"tool": name, "summary": f"Created reservation request {rnum} for {fac['name']} on {long_date(ev_date)}", "route": "/app/calendar-manage"},
+        {"ok": True, "reservation_id": made["id"], "reservation_number": number, "facility_name": place, "event_date": made["event_date"], "status": made["status"]},
+        {"summary": f"Created reservation request {number} for {place} on {in_words(made['event_date'])}", "route": "/app/calendar-manage"},
     )
 
 
@@ -242,6 +151,7 @@ def decide_facility_reservation_tool(args: dict, user: dict) -> tuple[dict, dict
         ReservationPatch.model_validate({
             "status": _asked_status(args),
             "staff_notes": text_arg(args, "staff_notes") or None,
+            "message_to_renter": text_arg(args, "message_to_renter"),
         }),
         user,
     )
@@ -251,7 +161,7 @@ def decide_facility_reservation_tool(args: dict, user: dict) -> tuple[dict, dict
             "city_warning": row.get("city_conflict", ""),
             "other_requests": row.get("other_requests", ""),
         },
-        {"summary": f"Set reservation {row['reservation_number']} to {row['status']}", "route": "/app/calendar-manage"},
+        {"summary": f"Set reservation {row['reservation_number']} to {in_sentence('reservation_status', row['status'])}", "route": "/app/calendar-manage"},
     )
 
 

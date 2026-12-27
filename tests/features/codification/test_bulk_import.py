@@ -207,7 +207,7 @@ class BulkImport2Tests(unittest.TestCase):
     def test_looking_up_links_stops_when_it_takes_too_long(self):
         res, lookups = self._links_to_many_websites(20, seconds=0)
         self.assertEqual((res["items"], lookups), ([], 0))
-        self.assertTrue(any("Skipped 20 link(s)" in w for w in res["warnings"]))
+        self.assertTrue(any("Skipped 20 links" in w for w in res["warnings"]))
 
     def test_import_code_pdfs_rejects_oversized_cumulative_upload_during_read(self):
         up1 = MagicMock(filename="a.pdf")
@@ -219,7 +219,7 @@ class BulkImport2Tests(unittest.TestCase):
             patch.object(bulk_import, "require_not_demo_mode"),
             self.assertRaises(HTTPException) as ctx,
         ):
-            asyncio.run(bulk_import.import_code_pdfs(files=[up1, up2], user={"username": "admin"}))
+            asyncio.run(bulk_import.import_code_pdfs(files=[up1, up2], commit=False, failing_pdfs_reason="", user={"username": "admin"}))
         self.assertEqual(ctx.exception.status_code, 413)
 
     def test_bulk_section_delete_cleans_inline_section_images(self):
@@ -236,8 +236,9 @@ class BulkImport2Tests(unittest.TestCase):
         removed = []
         with (
             patch.object(bulk_actions, "pool", type("_P", (), {"connection": staticmethod(_ctx)})()),
+            patch.object(bulk_actions, "ask_to_change_many"),
             patch.object(bulk_actions, "record_audit"),
-            patch.object(bulk_actions, "remove_storage_objects", side_effect=removed.extend),
+            patch.object(bulk_actions, "remove_unused_files", side_effect=removed.extend),
             patch.object(bulk_actions, "collect_section_image_keys", return_value=["codification/images/11/abc.png"]) as col_mock,
         ):
             res = bulk_actions._bulk_section_action_worker(

@@ -16,13 +16,15 @@
  */
 
 import React from 'react';
+import Field from '../../core/Field.jsx';
+import BusyButton from '../../core/BusyButton.jsx';
 import LiveStatus from '../../core/LiveStatus.jsx';
 import { downloadBackupArchive } from '../../core/api.js';
 import FormError from '../../core/FormError.jsx';
-import RequiredMark from '../../core/RequiredMark.jsx';
 import { useToast } from '../../core/toast.jsx';
 import type { FormErrors } from './types.js';
 import type { ArchiveForms } from './useArchiveForms.js';
+import FileInput from '../../core/FileInput.jsx';
 
 interface ManualTabProps {
   isManagedLocked: boolean;
@@ -33,7 +35,7 @@ interface ManualTabProps {
 }
 
 export default function ManualTab({ isManagedLocked, archive, formErrors, onRefreshBackupBanner, refreshAfterJob }: ManualTabProps) {
-  const { days, setDays, msg, missing, reenter, fileRef, passwordRef, handleReminderSave, handleRestore } = archive;
+  const { days, setDays, msg, missing, reenter, fileRef, passwordRef, savingReminder, handleReminderSave, restoring, handleRestore } = archive;
   const showToast = useToast();
   return (
   <div className="card">
@@ -60,32 +62,28 @@ export default function ManualTab({ isManagedLocked, archive, formErrors, onRefr
     )}
     <form id="backup-reminder-form" data-no-unsaved className="row row-end" onSubmit={handleReminderSave}>
       <FormError error={formErrors.reminder} fields={{ reminder_days: 'backup-days' }} />
-      <div className="field narrow">
-        <label htmlFor="backup-days">Backup Reminder Interval (days, 0 = off)<RequiredMark /></label>
+      <Field label="Backup Reminder Interval (days, 0 = off)" className="narrow" required>
         <input
           id="backup-days"
           type="number"
           min="0"
-          max="3650"
-          required
-          value={days}
+          max="3650" value={days}
           onChange={(e) => setDays(e.target.value)}
         />
-      </div>
-      <button type="submit" className="btn sm">Save Reminder</button>
+      </Field>
+      <BusyButton type="submit" className="btn sm" busy={savingReminder}>{savingReminder ? 'Saving…' : 'Save Reminder'}</BusyButton>
     </form>
     {!isManagedLocked && (
       <form id="backup-restore-form" className="row" onSubmit={handleRestore}>
         <FormError error={formErrors.restore} fields={{ file: 'backup-import-file', archive_password: 'backup-import-password' }} />
-        <div className="field field-lg">
-          <label htmlFor="backup-import-file">Restore from Archive (.zip)<RequiredMark /></label>
-          <input id="backup-import-file" ref={fileRef} type="file" accept=".zip,.enc" required />
-        </div>
+        <Field label="Restore from Archive (.zip)" className="field-lg" required>
+          <FileInput id="backup-import-file" ref={fileRef} kind="backup_archive" />
+        </Field>
         <div className="field narrow">
           <label htmlFor="backup-import-password">Archive Password (if encrypted)</label>
           <input id="backup-import-password" ref={passwordRef} type="password" autoComplete="new-password" maxLength={256} />
         </div>
-        <button type="submit" className="btn danger">Restore Archive</button>
+        <BusyButton type="submit" className="btn danger" busy={restoring}>{restoring ? 'Restoring…' : 'Restore Archive'}</BusyButton>
       </form>
     )}
     <LiveStatus id="backup-msg" className="ok-msg">{msg}</LiveStatus>

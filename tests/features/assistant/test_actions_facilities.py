@@ -16,6 +16,8 @@
 
 """Which facilities the assistant can create and book."""
 
+from datetime import date, timedelta
+
 import pytest
 
 from app.civic_time import city_today
@@ -23,6 +25,8 @@ from app.db import pool
 from app.modules.reservations.handlers import name_facility
 from tests.support.assistant import done, refused, sql
 
+SOON = (date.today() + timedelta(days=30)).isoformat()
+PAT = {"requester_name": "Pat", "requester_phone": "555-0100"}
 pytestmark = pytest.mark.usefixtures("admin_client")
 
 
@@ -33,7 +37,7 @@ def lodge(admin_client):
 
 def test_an_inactive_facility_cannot_be_booked():
     sql("UPDATE reservable_facilities SET is_active = FALSE WHERE name = 'Lodge'")
-    assert refused("create_facility_reservation", facility_name="Lodge", event_date="2099-06-01").startswith(
+    assert refused("create_facility_reservation", facility_name="Lodge", **PAT, event_date=SOON).startswith(
         "Active facility matching 'Lodge' not found"
     )
 
@@ -41,16 +45,16 @@ def test_an_inactive_facility_cannot_be_booked():
 def test_a_facility_can_be_booked_for_today():
     with pool.connection() as conn:
         today = city_today(conn).isoformat()
-    assert done("create_facility_reservation", facility_name="Lodge", event_date=today)["event_date"] == today
+    assert done("create_facility_reservation", facility_name="Lodge", **PAT, event_date=today)["event_date"] == today
 
 
 def test_a_booking_must_end_later_than_it_starts():
-    assert refused("create_facility_reservation", facility_name="Lodge", event_date="2099-06-01",
-                   start_time="10:00", end_time="10:00") == "End time must be after start time."
+    assert refused("create_facility_reservation", facility_name="Lodge", **PAT, event_date=SOON,
+                   start_time="10:00", end_time="10:00") == "end_time: End time must be after start time"
 
 
 def test_a_new_facility_needs_a_name():
-    assert refused("create_facility", name=" ") == "Facility name is required"
+    assert refused("create_facility", name=" ") == "name: This is required"
 
 
 def test_a_facility_with_another_name_can_be_added():
@@ -68,9 +72,9 @@ def test_a_booking_can_be_proposed_with_the_facility_it_needs():
 
 
 def test_the_assistant_books_no_hours_too_short_to_rent():
-    assert refused("create_facility_reservation", facility_name="Lodge", event_date="2099-06-01",
-                   start_time="10:00", end_time="10:29") == "An hourly rental is at least 30 minutes"
+    assert refused("create_facility_reservation", facility_name="Lodge", **PAT, event_date=SOON,
+                   start_time="10:00", end_time="10:29") == "end_time: An hourly rental is at least 30 minutes"
 
 
 def test_a_capacity_in_words_is_not_saved():
-    assert refused("create_facility", name="Barn", capacity="many") == "Enter how many people fit as a whole number, such as 60"
+    assert refused("create_facility", name="Barn", capacity="many") == "capacity: Enter how many people fit as a whole number, such as 60"

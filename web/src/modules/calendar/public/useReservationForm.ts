@@ -15,13 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { publicFetch } from '../../../core/publicFetch.js';
 import { formatDateOnly, formatTime } from '../../../core/api.js';
-import { loadKnownContact, saveKnownContact } from '../../../core/contactPrefill.js';
+import { loadKnownContact, useLateContact, saveKnownContact } from '../../../core/contactPrefill.js';
 import { hasPayableFee } from '../../../core/money.js';
 import { rentalPrice } from './rentalPrice.js';
-import { contactMissing } from './contactMissing.js';
-import { publicJson } from '../../../public/publicJson.js';
 import type { FormEvent } from 'react';
 import type { useCalendarData } from './useCalendarData.js';
 import type { BookedSlot } from '../types.js';
@@ -60,9 +59,11 @@ export function useReservationForm({ me, calendar, busy, setBusy, paymentsEnable
   const [reqEmail, setReqEmail] = useState(initialContact.email);
   const [reqPhone, setReqPhone] = useState(initialContact.phone);
 
-  useEffect(() => {
-    if (me?.email) setReqEmail((prev) => prev || me.email!.trim()); // checked just before
-  }, [me?.email]);
+  useLateContact(me, (known) => {
+    setReqName((typed) => typed || known.name);
+    setReqEmail((typed) => typed || known.email);
+    setReqPhone((typed) => typed || known.phone);
+  });
   const [reqNotes, setReqNotes] = useState('');
   const [msg, setMsg] = useState<{ text: string; isError: boolean; error?: unknown; number?: string }>({ text: '', isError: false });
 
@@ -87,16 +88,10 @@ export function useReservationForm({ me, calendar, busy, setBusy, paymentsEnable
     e.preventDefault();
     if (busy || dateBooked) return;
     setMsg({ text: '', isError: false });
-    if (!reqEmail.trim() && !reqPhone.trim()) {
-      const error = contactMissing('requester_email', 'requester_phone');
-      setMsg({ text: error.message, isError: true, error });
-      return;
-    }
     setBusy(true);
     try {
-      const res = await publicJson('/api/calendar/reservations/public', {
-        method: 'POST',
-        body: JSON.stringify({
+      const res = await publicFetch('/api/calendar/reservations/public', {
+        body: {
           facility_id: Number(facId),
           event_date: evDate,
           rental_mode: effectiveMode,
@@ -107,8 +102,9 @@ export function useReservationForm({ me, calendar, busy, setBusy, paymentsEnable
           requester_email: reqEmail.trim(),
           requester_phone: reqPhone.trim(),
           notes: reqNotes.trim(),
-        }),
-      }, 'Reservation request failed');
+        },
+        fallback: 'Reservation request failed',
+      });
       saveKnownContact({ name: reqName, email: reqEmail, phone: reqPhone });
       setMsg({
         text: res.needs_email_confirmation

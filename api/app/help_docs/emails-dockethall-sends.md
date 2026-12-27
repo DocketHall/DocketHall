@@ -39,7 +39,7 @@ A new permit application is one email for each person. It lists the documents th
 
 Staff who watch a permit also get its updates.
 
-For new complaints, 311 requests and records requests from the public, at most 20 emails of each kind are sent in an hour, and 5 for one internet connection. The rest are saved without an email, so check the list itself after a busy day.
+Each complaint, 311 request, records request, form response, agenda comment, speaker sign-up, blog comment that waits for approval, response to a job or bid, and accessibility request from the public sends its own email. At most 20 emails of each kind are sent in an hour, and 5 for one internet connection. The rest are saved without an email. They wait under the bell and in their own list, so check the list itself after a busy day.
 
 Many emails end with a link. It says that sign-in is required when it opens a page that only signed-in people can see. The pages that an emailed confirmation or unsubscribe link opens show your city's name and logo, as set in your city's branding.
 
@@ -53,12 +53,13 @@ Each new request for an accessible version of a document is emailed to the **Con
 | --- | --- |
 | Account created, or verification resent | The account owner |
 | Password changed | The account owner |
+| Email address of an account changed | The address it had before, if that one was verified |
 | Request for an accessible version received, fulfilled or declined | The person who asked, if they gave an email address |
 | Password reset requested | The account owner. The link lasts 30 minutes |
 | Alert signup | The person, to confirm |
 | Public speaker sign-up | The person, with a link to cancel |
 | Agenda finalized, or withdrawn before its meeting; public record published | Confirmed subscribers |
-| City Code changed, unless its email box is unticked | Confirmed subscribers |
+| City Code section published for the first time, or changed while public, unless its email box is unticked | Confirmed subscribers |
 | Notice or blog post published, while its email box is ticked | Confirmed subscribers |
 | Contractor registration received, or approved. The second says what is missing when permits still cannot be issued | The contractor |
 | Bulletin sent | Confirmed subscribers |
@@ -75,7 +76,8 @@ Each new request for an accessible version of a document is emailed to the **Con
 | Complaint or work order update, staff message | The person who reported it |
 | Reservation request, confirmation or status change | The person booking |
 | Program registration, or a waitlist opening | The person registered |
-| Spot reservation payment due, received or confirmed | The buyer |
+| Spot reservation payment due, received, confirmed, cancelled or released | The buyer |
+| Job application or plan-holder registration received, with its number | The person who sent it, if they gave an email address |
 | Form sent | The submitter, and anyone the form forwards to |
 | New bill entered or utility statement made, late fee or overdue notice. A late fee notice counts as the overdue notice, so one bill does not get both on the same day | The payer, when the bill has an email address |
 | Accessibility request received and answered | The requester |

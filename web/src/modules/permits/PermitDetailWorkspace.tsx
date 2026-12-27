@@ -17,9 +17,10 @@
 
 
 import React from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import { useFeature } from '../../core/features.js';
 import { useToast } from '../../core/toast.jsx';
-import { payableAmount } from '../../core/paymentUrl.js';
+import { amountDue as amountDueOn } from './permitFees.js';
 import ApplicantChangesPanel from './ApplicantChangesPanel.jsx';
 import PermitNextStep from './PermitNextStep.jsx';
 import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
@@ -46,7 +47,7 @@ import type { Me, PermitDetail } from './detailTypes.js';
 
 interface PermitDetailWorkspaceProps {
   permit: PermitDetail;
-  me?: Me | null;
+  me: Me | null | undefined;
   isManager?: boolean;
   inspectionsEnabled?: boolean;
   onUpdated: (permit: PermitDetail) => void;
@@ -56,7 +57,7 @@ interface PermitDetailWorkspaceProps {
 
 const PERMIT_TABS = ['overview', 'planning', 'fees', 'workflow', 'inspections', 'documents'];
 
-export default function PermitDetailWorkspace({ permit, me = null, isManager = false, inspectionsEnabled = true, onUpdated, onDeleted, onBack }: PermitDetailWorkspaceProps) {
+export default function PermitDetailWorkspace({ permit, me, isManager = false, inspectionsEnabled = true, onUpdated, onDeleted, onBack }: PermitDetailWorkspaceProps) {
   // Each tab has its own address under the permit's. `forms` and `drafts` are kept between tabs.
   const section = `${isManager ? 'permits-review' : 'my-permits'}/${permit.id}`;
   const within = `/app/${section}`;
@@ -76,7 +77,7 @@ export default function PermitDetailWorkspace({ permit, me = null, isManager = f
   const { sendReviewOpen, setSendReviewOpen } = drafts;
 
   // A draft's fee is payable once the application is submitted.
-  const amountDue = permit.status === 'draft' ? '' : payableAmount(permit);
+  const amountDue = amountDueOn(permit);
   const outstandingTags = outstandingReviewTags(permit);
   const readyForCloseout = (
     isManager
@@ -103,9 +104,7 @@ export default function PermitDetailWorkspace({ permit, me = null, isManager = f
       />
 
       {data.lookupFailures.length > 0 && (
-        <div role="alert" className="error-msg">
-          Could not load {data.lookupFailures.join(', ')}. Some choices may be missing; reload the page to try again.
-        </div>
+        <LoadError message={`Could not load ${data.lookupFailures.join(', ')}. Some choices may be missing.`} onRetry={data.retryLookups} />
       )}
 
       <FeeStrip

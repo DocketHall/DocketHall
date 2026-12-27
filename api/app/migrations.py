@@ -75,6 +75,12 @@ class Migration:
         else:
             conn.execute(self.up)
 
+    def make_way(self, conn: Conn) -> None:
+        """Take away what would refuse rows from before this migration, just before a restore puts them in.
+
+        Only for one with ``repeat_on_restore``: ``apply`` then puts it back.
+        """
+
 
 def _encrypt_stored_secrets(conn: Conn) -> None:
     """Some earlier versions saved passwords and keys as they were typed."""
@@ -102,6 +108,27 @@ def _encrypt_stored_secrets(conn: Conn) -> None:
         "SELECT id, totp_secret FROM users WHERE btrim(totp_secret) <> '' AND totp_secret NOT LIKE 'enc:v1:%' FOR UPDATE"
     ).fetchall():
         conn.execute("UPDATE users SET totp_secret = %s WHERE id = %s", (encrypt_secret(row["totp_secret"]), row["id"]))
+
+
+# What was public before first publications were noted. A table is missing where the city lacks that module.
+_NOTE_WHAT_IS_PUBLIC = """
+DO $$
+DECLARE place RECORD;
+BEGIN
+    FOR place IN SELECT * FROM (VALUES
+        ('notices', 'city_notices', 'is_published'),
+        ('blog', 'blog_posts', 'is_published AND pending_announcement = '''''),
+        ('records', 'repository_documents', 'is_public'),
+        ('agendas', 'agendas', 'finalized_at IS NOT NULL')
+    ) AS v(topic, tbl, public) LOOP
+        IF to_regclass(place.tbl) IS NOT NULL THEN
+            EXECUTE format(
+                'INSERT INTO first_publications (topic, item_id) SELECT %L, id FROM %I WHERE ' || place.public
+                || ' ON CONFLICT DO NOTHING', place.topic, place.tbl);
+        END IF;
+    END LOOP;
+END $$
+"""
 
 
 # Changes to the shared tables, numbered from "0001". Never change one that has been released: add another.
@@ -341,6 +368,30 @@ MIGRATIONS: tuple[Migration, ...] = (
         "subscription_unsubscribed_at",
         # Tells an address that asked to stop from one that never opened its confirmation link.
         "ALTER TABLE public_subscriptions ADD COLUMN unsubscribed_at TIMESTAMPTZ",
+    ),
+    Migration(
+        "0017",
+        "first_publications",
+        # What the public could once read, so that publishing it again emails nobody a second time (announcements.py).
+        """
+        CREATE TABLE first_publications (
+            topic        TEXT NOT NULL,
+            item_id      BIGINT NOT NULL,
+            published_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+            PRIMARY KEY (topic, item_id)
+        );
+        """,
+    ),
+    Migration("0018", "note_what_is_public_already", _NOTE_WHAT_IS_PUBLIC, repeat_on_restore=True),
+    Migration(
+        "0019",
+        "payments_moved_between_statements",
+        # What was paid of an older statement on a later one, once the later one is undone (payments/carried_debt.py).
+        """
+        ALTER TABLE bill_transactions DROP CONSTRAINT bill_transactions_kind_allowed;
+        ALTER TABLE bill_transactions ADD CONSTRAINT bill_transactions_kind_allowed
+            CHECK (kind IN ('payment', 'refund', 'void', 'moved_out', 'moved_in'));
+        """,
     ),
 )
 

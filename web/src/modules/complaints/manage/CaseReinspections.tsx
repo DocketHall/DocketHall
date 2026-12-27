@@ -16,6 +16,7 @@
  */
 
 import { formatDateOnly } from '../../../core/api.js';
+import StatusBadge from '../../../core/StatusBadge.jsx';
 import ReinspectionForm from './ReinspectionForm.jsx';
 import type { ReinspectionDraft } from './caseForms.js';
 import type { useCaseEntryActions } from './useCaseEntryActions.js';
@@ -49,7 +50,7 @@ export default function CaseReinspections({ selected, canDelete, reinspForm, set
           {selected.reinspections!.map((ri) => (
             <div key={ri.id} className="surface box-pad head-row">
               <span>
-                <strong>{ri.outcome === 'extended' ? 'New deadline ' : ''}{formatDateOnly(ri.inspect_date, 'TBD')}</strong> · <span className="badge draft">{ri.outcome.replace('_', ' ')}</span> ({ri.inspector})
+                <strong>{ri.outcome === 'extended' ? 'New deadline ' : ''}{formatDateOnly(ri.inspect_date, 'TBD')}</strong> · <StatusBadge kind="reinspection_outcome" status={ri.outcome} /> ({ri.inspector})
                 {ri.notes ? ` — ${ri.notes}` : ''}
               </span>
               {canDelete && (

@@ -25,7 +25,7 @@ from fastapi.responses import RedirectResponse
 
 from .. import registry
 from ..civic_time import city_timezone, city_today
-from ..dates import long_date
+from ..dates import long_date, parse_date
 from ..db import pool
 from ..field_errors import field_error
 from ..rows import Conn
@@ -71,10 +71,7 @@ def checked(
     kind = stored_pdf_kind(source_type)
     if refusal := kind.never_exempt(conn, source_id):
         raise HTTPException(status_code=400, detail=refusal)
-    try:
-        made = date.fromisoformat(document_date.strip())
-    except ValueError as exc:
-        raise field_error("Enter the date of the document.", "document_date") from exc
+    made = parse_date(document_date, "Enter the date of the document.", field="document_date")
     limit = compliance_date(conn)
     if made >= limit or made > city_today(conn):
         raise field_error(

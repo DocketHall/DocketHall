@@ -18,8 +18,10 @@
 
 import pytest
 
+from app.modules.permits.printed import last_inspection_text
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.permits import pdf_text, permit_with_status
+from tests.support.questions import agree
 from tests.support.website import audits
 
 CERTIFIED = "substantialcompliance"
@@ -78,11 +80,11 @@ def test_a_manager_must_give_a_reason_and_the_certificate_does_not_say_the_work_
         sql("DELETE FROM permit_inspections WHERE permit_id = %s", permit["id"])
     url = f"/api/permits/{permit['id']}/certificate-of-occupancy"
     assert admin_client.get(f"{url}?force=true").status_code == 400
-    assert admin_client.post(url, json={"reason": "  "}).status_code == 422
-    assert applicant_client.post(url, json={"reason": "Let me in"}).status_code == 403
+    assert admin_client.post(url).status_code == 409
+    assert agree(applicant_client, "POST", url, reason="Let me in").status_code == 403
     assert audits("permits.certificate_override") == []
 
-    assert ok(admin_client.post(url, json={"reason": "Temporary use agreed"}))["certificate_override_at"]
+    assert ok(agree(admin_client, "POST", url, reason="Temporary use agreed"))["certificate_override_at"]
     (who, *_), = audits("permits.certificate_override")
     summary = sql("SELECT summary FROM core_audit_log WHERE action = 'permits.certificate_override'")[0]
     assert who == admin_client.get("/api/me").json()["username"] and "Temporary use agreed" in summary
@@ -98,10 +100,10 @@ def test_a_manager_must_give_a_reason_and_the_certificate_does_not_say_the_work_
 def test_once_every_inspection_passes_the_certificate_says_so(admin_client, applicant_client):
     permit = permit_with_status(admin_client, applicant_client, "issued")
     url = f"/api/permits/{permit['id']}/certificate-of-occupancy"
-    ok(admin_client.post(url, json={"reason": "Temporary use agreed"}))
+    ok(agree(admin_client, "POST", url, reason="Temporary use agreed"))
     inspect(admin_client, permit, "passed")
     assert CERTIFIED in words(applicant_client, permit, "certificate-of-occupancy")
-    assert admin_client.post(url, json={"reason": "Again"}).status_code == 409
+    assert agree(admin_client, "POST", url, reason="Again").status_code == 409
 
 
 def test_the_certificate_lists_the_inspections_that_passed(admin_client, applicant_client):
@@ -135,7 +137,7 @@ def test_the_permit_tells_the_screens_whether_there_is_a_certificate(admin_clien
     assert told() == [state, state]
     assert applicant_client.get(f"{url}/certificate-of-occupancy").status_code == (200 if state == "passed" else 400)
     if state == "needs_reason":
-        ok(admin_client.post(f"{url}/certificate-of-occupancy", json={"reason": "Temporary use agreed"}))
+        ok(agree(admin_client, "POST", f"{url}/certificate-of-occupancy", reason="Temporary use agreed"))
         assert told() == ["override", "override"]
         assert applicant_client.get(f"{url}/certificate-of-occupancy").status_code == 200
 
@@ -148,8 +150,8 @@ def test_a_reinstated_permit_needs_its_cancelled_inspection_done(admin_client, a
     inspect(admin_client, permit, "passed", "Framing")
     inspect(admin_client, permit, "scheduled", "Final")
     url = f"/api/permits/{permit['id']}"
-    ok(admin_client.post(f"{url}/revoke", json={"reason": "Work differs from the plans"}))
-    ok(admin_client.post(f"{url}/reinstate", json={"reason": "Plans corrected"}))
+    ok(agree(admin_client, "POST", f"{url}/revoke", reason="Work differs from the plans"))
+    ok(agree(admin_client, "POST", f"{url}/reinstate", reason="Plans corrected"))
     assert ok(admin_client.get(url))["certificate_of_occupancy"] == "needs_reason"
     refused = admin_client.get(f"{url}/certificate-of-occupancy")
     assert refused.status_code == 400 and "cancelled and not done again" in refused.json()["detail"], refused.text
@@ -168,14 +170,14 @@ def test_giving_a_reason_does_not_wait_for_work_on_another_permit(admin_client, 
     # The other permit is let go before the thread is waited for, so a failure cannot hang the test.
     with ThreadPoolExecutor(1) as thread, psycopg.connect(conninfo()) as someone_else:
         someone_else.execute("SELECT 1 FROM permits WHERE id = %s FOR UPDATE", (other["id"],))
-        sent = thread.submit(admin_client.post, url, json={"reason": "Temporary use agreed"})
+        sent = thread.submit(agree, admin_client, "POST", url, reason="Temporary use agreed")
         assert sent.result(timeout=15).status_code == 200
 
 
 def test_a_permit_that_is_not_issued_gets_no_certificate(admin_client, applicant_client):
     permit = make_permit(admin_client, applicant_client)
     assert permit["certificate_of_occupancy"] == ""
-    assert admin_client.post(f"/api/permits/{permit['id']}/certificate-of-occupancy", json={"reason": "Hurry"}).status_code == 400
+    assert agree(admin_client, "POST", f"/api/permits/{permit['id']}/certificate-of-occupancy", reason="Hurry").status_code == 400
 
 
 # ------------------------------------------------------------------ hearing letters
@@ -246,7 +248,7 @@ def test_the_summary_keeps_typed_lines_and_prints_local_times(admin_client, appl
     permit = make_permit(admin_client, applicant_client)
     sql("UPDATE site_settings SET city_timezone = 'America/Denver'")
     sql("UPDATE permits SET project_description = E'First line\nSecond line', review_notes = E'Note one\nNote two', "
-        "created_at = '2027-01-13T01:05:00Z' WHERE id = %s", permit["id"])
+        "issued_at = '2027-01-13T01:05:00Z' WHERE id = %s", permit["id"])
     import fitz
 
     with fitz.open(stream=applicant_client.get(f"/api/permits/{permit['id']}/pdf").content, filetype="pdf") as doc:
@@ -339,11 +341,11 @@ def test_a_certificate_issued_with_a_reason_ends_when_an_inspection_fails_later(
     permit = permit_with_status(admin_client, applicant_client, "issued")
     url = f"/api/permits/{permit['id']}/certificate-of-occupancy"
     for result in ("failed", "partial"):
-        ok(admin_client.post(url, json={"reason": "Temporary use agreed"}))
+        ok(agree(admin_client, "POST", url, reason="Temporary use agreed"))
         assert applicant_client.get(url).status_code == 200
         inspect(admin_client, permit, result)
         assert applicant_client.get(url).status_code == 400, result
-    ok(admin_client.post(url, json={"reason": "Agreed again"}))
+    ok(agree(admin_client, "POST", url, reason="Agreed again"))
     inspect(admin_client, permit, "scheduled", "Framing")
     assert applicant_client.get(url).status_code == 200
     visit = sql("SELECT max(id) FROM permit_inspections WHERE permit_id = %s", permit["id"])[0]
@@ -358,10 +360,10 @@ def test_only_a_new_bad_result_of_the_same_permit_ends_a_certificate_issued_with
     permit, other = (permit_with_status(admin_client, applicant_client, "issued") for _ in range(2))
     inspect(admin_client, permit, "failed")
     for each in (permit, other):
-        ok(admin_client.post(f"/api/permits/{each['id']}/certificate-of-occupancy", json={"reason": "Temporary use agreed"}))
+        ok(agree(admin_client, "POST", f"/api/permits/{each['id']}/certificate-of-occupancy", reason="Temporary use agreed"))
     visit = sql("SELECT max(id) FROM permit_inspections WHERE permit_id = %s", permit["id"])[0]
     for change in ({"notes": "Rail is loose"}, {"result": "passed"}):
-        ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{visit}", json=change))
+        ok(agree(admin_client, "PATCH", f"/api/permits/{permit['id']}/inspections/{visit}", json=change))
         assert agreed(permit), change
     ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{visit}", json={"result": "failed", "notes": "Handrail"}))
     assert (agreed(permit), agreed(other)) == (False, True)
@@ -373,7 +375,7 @@ def test_what_an_applicant_wrote_is_not_printed_as_an_inspectors_words(admin_cli
                                      json={"inspection_type": "Final", "notes": "Seconddwellingapproved"}), 201)
     [visit] = asked["inspections"]
     assert visit["notes"] == "From the applicant: Seconddwellingapproved"
-    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{visit['id']}", json={"result": "passed"}))
+    ok(agree(admin_client, "PATCH", f"/api/permits/{permit['id']}/inspections/{visit['id']}", json={"result": "passed"}))
     assert "Seconddwelling" not in words(applicant_client, permit, "certificate-of-occupancy")
 
 
@@ -385,3 +387,12 @@ def test_an_owner_name_typed_by_an_applicant_does_not_become_a_property_record(a
     with pool.connection() as conn:
         parcel = find_or_create_parcel_for_permit(conn, permit, allow_create=True)
     assert sql("SELECT owner_name FROM permit_parcels WHERE id = %s", parcel) == ("",)
+
+
+@pytest.mark.parametrize(("day", "result", "text"), [
+    ("May 1, 2027", "passed", "May 1, 2027 (Passed)"),
+    ("", "pending", "Not yet inspected"),
+    ("", "passed", "Passed (date not recorded)"),
+])
+def test_the_last_inspection_of_a_compliance_program(day, result, text):
+    assert last_inspection_text(day, result) == text

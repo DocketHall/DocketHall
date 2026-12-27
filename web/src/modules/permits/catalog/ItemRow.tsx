@@ -15,8 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { moneyText } from '../../../core/money.js';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
+import { centsToAmount } from '../../../core/money.js';
 import { api, formatMoney } from '../../../core/api.js';
 import { upfrontFeeCents } from '../permitFees.js';
 import RowActions from '../../../core/RowActions.jsx';
@@ -26,19 +25,19 @@ import type { PermitCategory } from './usePermitCategory.js';
 export default function ItemRow({ u, vm }: { u: PermitUse; vm: PermitCategory }) {
   const { permitType, setEditingUseId, setUseDraft, onReload } = vm;
   // Only the escrow amount is asked for and collected: one written in the fee text alone is not.
-  const escrowOnlyInText = !u.escrow_cents && /\$[\d,.]+[^$;()]*\bescrow\b/i.test(u.fee_amount || '');
+  const escrowOnlyInText = !u.escrow_cents && /\$[\d,.]+[^$;()]*\bescrow\b/i.test(u.fee_note || '');
   return (
     <tr key={`u-${u.id}`}>
       <td>{u.name}</td>
       <td>
-        {moneyText(u.fee_amount) || '—'}
+        {u.fee_text || '—'}
         <div className="muted help-text">
           Charged on submission: {upfrontFeeCents(permitType, u) == null ? 'nothing; staff set the fee' : formatMoney(upfrontFeeCents(permitType, u)! / 100)}
           {(u.escrow_cents ?? 0) > 0 && ` · Escrow: ${formatMoney(u.escrow_cents! / 100)}`}
         </div>
         {escrowOnlyInText && (
           <div className="help-text text-warn">
-            No escrow is collected: the fee text names one, but Refundable escrow is blank. Edit this item and enter the amount.
+            No escrow is collected: the fee note names one, but Refundable escrow is blank. Edit this item and enter the amount.
           </div>
         )}
       </td>
@@ -57,8 +56,9 @@ export default function ItemRow({ u, vm }: { u: PermitUse; vm: PermitCategory })
               setUseDraft({
                 name: u.name || '',
                 fee_amount: u.fee_amount || '',
-                upfront_fee: u.upfront_fee_cents != null ? (u.upfront_fee_cents / 100).toFixed(2) : '',
-                escrow: u.escrow_cents ? (u.escrow_cents / 100).toFixed(2) : '',
+                fee_note: u.fee_note || '',
+                upfront_fee: u.upfront_fee_cents != null ? centsToAmount(u.upfront_fee_cents) : '',
+                escrow: u.escrow_cents ? centsToAmount(u.escrow_cents) : '',
                 gl_account_code: u.gl_account_code || '',
                 requires_coi: Boolean(u.requires_coi),
                 requires_plans: Boolean(u.requires_plans),
@@ -75,7 +75,6 @@ export default function ItemRow({ u, vm }: { u: PermitUse; vm: PermitCategory })
             className="btn sm danger"
             aria-label={`Delete permit type ${u.name}`}
             onClick={async () => {
-              if (!(await confirmAction({ message: `Delete "${u.name}" from the catalog?`, confirmLabel: 'Delete', danger: true }))) return;
               await api(`/api/permits/admin/uses/${u.id}`, { method: 'DELETE' });
               await onReload();
             }}

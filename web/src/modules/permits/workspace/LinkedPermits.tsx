@@ -17,12 +17,14 @@
 
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
-import StatusBadge, { formatStatusLabel } from '../../../core/StatusBadge.jsx';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
+import StatusBadge from '../../../core/StatusBadge.jsx';
 import { api } from '../../../core/api.js';
 import type { LinkedPermit as Link, PermitDetail, ShowToast } from '../detailTypes.js';
+import { inWords } from '../../../core/words.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 const DIRECTIONS: Record<string, string> = { prerequisite: 'Prerequisite (Must Approve First)', enables: 'Enables Follow-Up Permit' };
 
@@ -48,9 +50,9 @@ function LinkedPermit({ lp, permit, busy, setBusy, onUpdated, showToast }: Panel
       className="item-row"
     >
       <div>
-        <span className="badge neutral tag">{dirLabel}</span>
+        <Tag className="tag">{dirLabel}</Tag>
         <strong>{lp.permit_number}</strong> — {lp.permit_type_name}{lp.permit_use_name ? ` (${lp.permit_use_name})` : ''}{' '}
-        <StatusBadge status={lp.status} />
+        <StatusBadge kind="permit_status" status={lp.status} />
         {lp.project_name && <span className="muted"> · {lp.project_name}</span>}
       </div>
       <BusyButton
@@ -59,7 +61,6 @@ function LinkedPermit({ lp, permit, busy, setBusy, onUpdated, showToast }: Panel
         busy={busy}
         aria-label={`Unlink permit ${lp.permit_number}`}
         onClick={async () => {
-          if (!(await confirmAction({ message: `Remove the link to ${lp.permit_number}?`, confirmLabel: 'Unlink', danger: true }))) return;
           setBusy(true);
           try {
             const updated = await api<PermitDetail>(`/api/permits/${permit.id}/links/${lp.link_id}`, { method: 'DELETE' });
@@ -111,9 +112,7 @@ function LinkForm({
       <div className="field field-wide">
         <label htmlFor="permitdetailworkspace-relationship">Relationship</label>
         <select id="permitdetailworkspace-relationship" name="relationship" value={linkRel} onChange={(e) => setLinkRel(e.target.value)}>
-          <option value="enabled_by">Requires Prerequisite Permit (e.g. Variance)</option>
-          <option value="enables">Enables Follow-Up Permit (e.g. Building Permit)</option>
-          <option value="related">Related Project Permit</option>
+          <WordOptions kind="permit_link" />
         </select>
       </div>
       <div className="field field-wide">
@@ -122,7 +121,7 @@ function LinkForm({
           <option value="">Choose a permit...</option>
           {linkCandidates.map((c) => (
             <option key={c.id} value={String(c.id)}>
-              {c.permit_number} — {c.permit_type_name} ({formatStatusLabel(c.status)}){c.property_address ? ` @ ${c.property_address}` : ''}
+              {c.permit_number} — {c.permit_type_name} ({inWords('permit_status', c.status)}){c.property_address ? ` @ ${c.property_address}` : ''}
             </option>
           ))}
         </select>

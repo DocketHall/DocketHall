@@ -16,13 +16,15 @@
  */
 
 import React, { useEffect, useState, useRef } from 'react';
+import { publicFetch } from '../core/publicFetch.js';
 import type { FormEvent } from 'react';
 import ModalDialog from '../core/ModalDialog.jsx';
+import CloseDialogButton from '../core/CloseDialogButton.jsx';
+import ModalHeader from '../core/ModalHeader.jsx';
 import { safeAppRedirectPath } from '../core/safeUrl.js';
 import BusyButton from '../core/BusyButton.jsx';
 import FormError from '../core/FormError.jsx';
 import LiveStatus from '../core/LiveStatus.jsx';
-import { publicData } from '../core/publicRequest.js';
 import AuthFields from './AuthFields.jsx';
 import AuthStepLinks from './AuthStepLinks.jsx';
 import { DemoSignIn, MicrosoftSignIn } from './AuthOtherSignIns.jsx';
@@ -43,8 +45,8 @@ const SUBMIT_LABELS = {
   reset: 'Save New Password',
 };
 
-export default function AuthModal({ open, initialRegister, initialResetToken, nextUrl, reason, demoMode, onClose }: {
-  open: boolean;
+/** Drawn only while it is open, so that names and passwords go with it. */
+export default function AuthModal({ initialRegister, initialResetToken, nextUrl, reason, demoMode, onClose }: {
   initialRegister?: boolean;
   initialResetToken?: string;
   nextUrl?: string;
@@ -78,15 +80,14 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
 
   // Each step replaces the fields, and often the link that led to it.
   useEffect(() => {
-    if (open) formRef.current?.querySelector('input')?.focus();
-  }, [open, mode, checkingLink]);
+    formRef.current?.querySelector('input')?.focus();
+  }, [mode, checkingLink]);
 
   useEffect(() => {
-    if (!open) return;
-    publicData('/api/auth/sso-providers', {}, { credentials: 'same-origin' })
+    publicFetch('/api/auth/sso-providers')
       .then((d) => setO365Enabled(Boolean(d?.o365_enabled)))
       .catch(() => setO365Enabled(false));
-  }, [open]);
+  }, []);
 
   useEffect(() => {
     if (initialResetToken) {
@@ -97,8 +98,8 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
     }
     setError('');
     setInfo('');
-    setCheckingLink(Boolean(open && initialResetToken));
-    if (!open || !initialResetToken) return undefined;
+    setCheckingLink(Boolean(initialResetToken));
+    if (!initialResetToken) return undefined;
     let gone = false;
     checkResetLink(initialResetToken).then(({ problem, minLength }) => {
       if (gone) return;
@@ -111,9 +112,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
       setError(`${problem} Ask for a new one below.`);
     });
     return () => { gone = true; };
-  }, [initialRegister, initialResetToken, open]);
-
-  if (!open) return null;
+  }, [initialRegister, initialResetToken]);
 
   const rawNext = safeAppRedirectPath(nextUrl);
   const safeNext = rawNext.includes('#') ? rawNext : `${rawNext}${location.hash || ''}`;
@@ -126,7 +125,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
     setBusy(true);
     try {
       if (mode === 'forgot') {
-        await requestPasswordReset(identifier, { setError, setInfo });
+        await requestPasswordReset(identifier, { setInfo });
       } else if (mode === 'reset') {
         await confirmPasswordReset(
           { password, confirmPassword, resetToken },
@@ -138,27 +137,24 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
           { setNeedsCode, setError, setInfo },
         );
       }
-    } catch {
-      setError('Unable to reach the server.');
+    } catch (err) {
+      setError(err as ApiError /* publicFetch throws nothing else */);
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <ModalDialog className="modal-backdrop" ariaLabelledBy="auth-modal-title" onClose={onClose}>
+    <ModalDialog className="modal-backdrop" ariaLabelledBy="auth-modal-title" onClose={onClose} busy={busy}>
       <div className="modal-card sm">
-      <div className="modal-header">
-        <h2 id="auth-modal-title">{HEADINGS[mode]}</h2>
-        <button type="button" className="btn sm" data-dialog-close="" aria-label="Close dialog" onClick={onClose}><span aria-hidden="true">✕</span></button>
-      </div>
+      <ModalHeader id="auth-modal-title">{HEADINGS[mode]}</ModalHeader>
       {reason && mode === 'login' && (
         <p className="muted small-text flush-top">{reason}</p>
       )}
       {demoMode && mode === 'login' && (
         <DemoSignIn busy={busy} setBusy={setBusy} setError={setError} setInfo={setInfo} nextUrl={nextUrl} safeNext={safeNext} />
       )}
-      {checkingLink && mode === 'reset' ? <p role="status">Checking your link…</p> : <form ref={formRef} onSubmit={handleSubmit}>
+      {checkingLink && mode === 'reset' ? <p role="status">Checking your link…</p> : <form ref={formRef} data-no-unsaved={mode !== 'register' || undefined} onSubmit={handleSubmit}>
         <AuthFields
           mode={mode}
           minLength={minLength}
@@ -197,15 +193,12 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         />
         <LiveStatus className="ok-msg">{info}</LiveStatus>
         <div className="dialog-actions gap-above">
-          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <CloseDialogButton />
           <BusyButton type="submit" className="btn primary" busy={busy}>
             {busy ? 'Please wait…' : SUBMIT_LABELS[mode]}
           </BusyButton>
         </div>
       </form>}
-      <div className="muted-small gap-above">
-        Fields marked with * are required.
-      </div>
       {/* Below the form: it is for city accounts, which most people here do not have. */}
       {o365Enabled && mode === 'login' && <MicrosoftSignIn safeNext={safeNext} />}
       <AuthStepLinks

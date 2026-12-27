@@ -16,8 +16,11 @@
  */
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import { toTimeInputValue, formatDate } from '../../../core/api.js';
 import type { Agenda, AgendaLogEntry } from '../types.js';
+import { cityMoment } from '../../../core/cityTime.js';
+import { inWords } from '../../../core/words.js';
 
 interface AgendaStatusSummaryProps {
   agenda: Agenda;
@@ -33,7 +36,7 @@ export default function AgendaStatusSummary({ agenda, showFinalized, logs, defau
   if (showFinalized && agenda.finalized_at && agenda.meeting_date) {
     const finMs = new Date(agenda.finalized_at).getTime();
     const timePart = toTimeInputValue(agenda.meeting_time || defaultMeetingTime) || '00:00';
-    const mtgMs = new Date(`${agenda.meeting_date}T${timePart}:00`).getTime();
+    const mtgMs = cityMoment(`${agenda.meeting_date}T${timePart}`).getTime();
     if (!Number.isNaN(finMs) && !Number.isNaN(mtgMs)) {
       const hrs = Math.floor((mtgMs - finMs) / (1000 * 60 * 60)); // whole hours: 71.5 is not 72
       const meets = postingNoticeHours <= 0 || hrs >= postingNoticeHours;
@@ -44,11 +47,11 @@ export default function AgendaStatusSummary({ agenda, showFinalized, logs, defau
     <div className="muted small-text gap-below cluster-center">
       {showFinalized && <span>Posted / Finalized: {formatDate(agenda.finalized_at)}</span>}
       {noticeAudit && (
-        <span className={`badge ${noticeAudit.meets ? 'active' : 'draft'}`}>
+        <Tag tone={noticeAudit.meets ? 'ok' : 'warn'}>
           {noticeAudit.hrs >= 0
             ? `Posted ${noticeAudit.hrs}h before meeting (${noticeAudit.meets ? `Meets ${postingNoticeHours}h notice` : `Under ${postingNoticeHours}h notice`})`
             : 'Posted after meeting start'}
-        </span>
+        </Tag>
       )}
       {agenda.amended_at && <span>· Amended: {formatDate(agenda.amended_at)}</span>}
       {logs.length > 0 && (
@@ -57,7 +60,7 @@ export default function AgendaStatusSummary({ agenda, showFinalized, logs, defau
           <ul className="indented-list small-text">
             {logs.map((ev, i) => (
               <li key={i}>
-                {ev.created_at ? formatDate(ev.created_at) : ''} — {ev.action}
+                {ev.created_at ? formatDate(ev.created_at) : ''} — {inWords('agenda_log', ev.action)}
                 {ev.actor ? ` by ${ev.actor}` : ''}
                 {ev.note ? ` (${ev.note})` : ''}
               </li>

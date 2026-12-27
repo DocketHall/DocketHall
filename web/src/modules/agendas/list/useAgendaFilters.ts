@@ -16,11 +16,13 @@
  */
 
 import { useMemo, useState } from 'react';
+import { rowsFor } from '../../../core/filterChoices.js';
+import type { FilterChoice } from '../../../core/filterChoices.js';
 import { isAgendaFinalized } from '../backlog/agendaRules.js';
 import type { AgendaCategory, AgendaSummary } from '../types.js';
+import { hasEveryWord } from '../../../core/searchWords.js';
 
 interface Wanted {
-  stageFilter: string;
   q: string;
   selectedBodies: string[];
   selectedCats: string[];
@@ -28,20 +30,19 @@ interface Wanted {
   dateTo: string;
 }
 
-const inStage = (a: AgendaSummary, categories: AgendaCategory[], stageFilter: string) => {
-  if (stageFilter === 'finalized') return isAgendaFinalized(a, categories);
-  return stageFilter !== 'in_progress' || !isAgendaFinalized(a, categories);
-};
+const stageChoices = (categories: AgendaCategory[]): FilterChoice<AgendaSummary>[] => [
+  { id: 'all', label: 'All' },
+  { id: 'in_progress', label: 'In Progress', test: (a) => !isAgendaFinalized(a, categories) },
+  { id: 'finalized', label: 'Finalized', test: (a) => isAgendaFinalized(a, categories) },
+];
 
 const inDates = (a: AgendaSummary, dateFrom: string, dateTo: string) => (
   (!dateFrom || (a.meeting_date && a.meeting_date >= dateFrom))
   && (!dateTo || (a.meeting_date && a.meeting_date <= dateTo))
 );
 
-const hasText = (a: AgendaSummary, q: string) => !q || (a.title || '').toLowerCase().includes(q) || (a.body || '').toLowerCase().includes(q);
-
-function matches(a: AgendaSummary, categories: AgendaCategory[], { stageFilter, q, selectedBodies, selectedCats, dateFrom, dateTo }: Wanted) {
-  if (!inStage(a, categories, stageFilter) || !hasText(a, q)) return false;
+function matches(a: AgendaSummary, { q, selectedBodies, selectedCats, dateFrom, dateTo }: Wanted) {
+  if (!hasEveryWord(q, a.title, a.body)) return false;
   if (selectedBodies.length && !selectedBodies.includes(a.body || '')) return false;
   if (selectedCats.length && !selectedCats.includes(a.status || '')) return false;
   return Boolean(inDates(a, dateFrom, dateTo));
@@ -74,11 +75,13 @@ export default function useAgendaFilters({ agendas, bodies, categories }: Filter
     return Array.from(s);
   }, [categories, agendas]);
 
-  const filteredAgendas = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const wanted = { stageFilter, q, selectedBodies, selectedCats, dateFrom, dateTo };
-    return agendas.filter(a => matches(a, categories, wanted));
-  }, [agendas, categories, stageFilter, search, selectedBodies, selectedCats, dateFrom, dateTo]);
+  const stages = useMemo(() => stageChoices(categories), [categories]);
+  // What the other filters leave for the stages to count.
+  const forStage = useMemo(() => {
+    const wanted = { q: search, selectedBodies, selectedCats, dateFrom, dateTo };
+    return agendas.filter(a => matches(a, wanted));
+  }, [agendas, search, selectedBodies, selectedCats, dateFrom, dateTo]);
+  const filteredAgendas = useMemo(() => rowsFor(forStage, stages, stageFilter), [forStage, stages, stageFilter]);
 
   const groupedSections = useMemo(() => {
     const catNames = categories.map(c => c.name);
@@ -95,6 +98,6 @@ export default function useAgendaFilters({ agendas, bodies, categories }: Filter
 
   return {
     stageFilter, setStageFilter, search, setSearch, selectedBodies, setSelectedBodies, selectedCats, setSelectedCats,
-    dateFrom, setDateFrom, dateTo, setDateTo, clearFilters, bodyFilterChoices, catFilterChoices, groupedSections,
+    dateFrom, setDateFrom, dateTo, setDateTo, clearFilters, bodyFilterChoices, catFilterChoices, groupedSections, stages, forStage,
   };
 }

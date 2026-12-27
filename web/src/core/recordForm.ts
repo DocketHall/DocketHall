@@ -45,10 +45,17 @@ export function editedFields(base: FieldValues, form: FieldValues) {
 
 /**
  * Take newer server values into an open form while keeping whatever the user has
- * typed and not saved yet.
+ * typed and not saved yet. `opened` is for the request that saves: what those fields held before. `sent` is what was
+ * just saved: from then on it is what the person had before them, also in a field they went on typing in.
  */
-export function rebaseEdit<F extends FieldValues>(edit: { base: F; form: F }, nextBase: F): { base: F; form: F } {
-  return { base: nextBase, form: { ...nextBase, ...editedFields(edit.base, edit.form) } };
+export function rebaseEdit<F extends FieldValues>(
+  edit: { base: F; form: F; opened?: F }, nextBase: F, sent: Partial<F> = {},
+): { base: F; form: F; opened: F } {
+  const base = { ...edit.base, ...sent };
+  const opened = { ...(edit.opened ?? edit.base), ...sent };
+  const { form } = edit;
+  // `openedAfterRefresh` gives a value for each field of `nextBase`.
+  return { base: nextBase, form: { ...nextBase, ...editedFields(base, form) }, opened: openedAfterRefresh(form, base, opened, nextBase) as F };
 }
 
 const sameTrimmed = (a: unknown, b: unknown) => (
@@ -62,12 +69,18 @@ export const changedRecordFields = (next: FieldValues, original: FieldValues | n
   changedFields(next, original, (v, was) => sameTrimmed(v, was ?? ''))
 );
 
+/** What the fields count as opened with once `next` has come from the server: with unsaved typing, still the earlier text. */
+export function openedAfterRefresh(form: FieldValues, base: FieldValues, opened: FieldValues, next: FieldValues): FieldValues {
+  const typed = Object.keys(changedFields(form, base, sameTrimmed)).filter((name) => !sameTrimmed(form[name], next[name]));
+  return { ...next, ...Object.fromEntries(typed.map((name) => [name, opened[name]])) };
+}
+
 /**
  * Edit form for a record that other actions on the page may also refresh. When the same
  * record comes back from the server, fields the user has edited are kept and the rest take
  * the new values; a different record starts a fresh form.
  *
- * `changes()` returns only the edited fields, `markSaved()` is called after a successful
+ * `changes()` returns only the edited fields, `opened()` what they held before, `markSaved()` is called after a successful
  * save, and `reset()` discards edits.
  */
 export function useRecordForm<T extends FieldValues>(
@@ -76,13 +89,17 @@ export function useRecordForm<T extends FieldValues>(
   const valuesJson = JSON.stringify(values);
   const [form, setForm] = useState<T>(values);
   const baseRef = useRef({ recordId, values });
+  // What each field held when the person opened it. For a field with typing in it, a refresh does not change that.
+  const openedRef = useRef<FieldValues>(values);
 
   useEffect(() => {
     const prev = baseRef.current;
     const next = JSON.parse(valuesJson);
     baseRef.current = { recordId, values: next };
+    if (prev.recordId !== recordId) openedRef.current = next;
     setForm((cur) => {
       if (prev.recordId !== recordId) return next;
+      openedRef.current = openedAfterRefresh(cur, prev.values, openedRef.current, next);
       // Every field of the form counts, including any it had no value for when opened.
       return { ...next, ...changedFields(cur, prev.values, sameTrimmed) };
     });
@@ -97,7 +114,12 @@ export function useRecordForm<T extends FieldValues>(
     form,
     setForm,
     changes,
-    markSaved: () => { baseRef.current = { ...baseRef.current, values: form }; },
+    /** For `opened` of the request that saves. */
+    opened: () => openedRef.current,
+    markSaved: () => {
+      baseRef.current = { ...baseRef.current, values: form };
+      openedRef.current = form;
+    },
     reset,
   };
 }
@@ -134,8 +156,8 @@ export function useRecordEdits(recordId: string | number, saved: FieldValues, { 
     values: { ...saved, ...edits },
     /** Only the fields that differ from the saved record. */
     changed,
-    /** What each changed field held when the person began to change it. */
-    basedOn: Object.fromEntries(Object.keys(changed).map((name) => [name, (bases[recordId] || NO_EDITS)[name] ?? saved[name]])),
+    /** What each changed field held when the person began to change it, for `opened` of the request that saves. */
+    opened: Object.fromEntries(Object.keys(changed).map((name) => [name, (bases[recordId] || NO_EDITS)[name] ?? saved[name]])),
     /** Ids of all records with unsaved edits. */
     dirtyIds: Object.keys(store),
     setValues: (patch: FieldValues) => {

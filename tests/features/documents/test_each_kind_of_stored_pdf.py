@@ -9,6 +9,7 @@ from tests.features.documents.test_stored_pdf_repair import AGENDA_FILES, AUDIT,
 from tests.support.agendas import finalize, make_agenda
 from tests.support.integrations import audits
 from tests.support.payments import clerk, ok, sql
+from tests.support.questions import agree
 
 WHERE_KEPT = {
     "agenda_document": ("agenda_documents", "object_key"),
@@ -32,7 +33,7 @@ def make_section(admin) -> int:
 
     raw, key = text_pdf(), "codification/fences.pdf"
     chapter = ok(admin.post("/api/codification/chapters", json={"code_prefix": "9", "title": "Land", "is_published": True}), 201)["id"]
-    number = ok(admin.post("/api/codification/sections", json={
+    number = ok(agree(admin, "POST", "/api/codification/sections", json={
         "chapter_id": chapter, "section_number": "9.01", "title": "Fences", "body": "Text", "is_published": True}), 201)["id"]
     document_storage().put_object(document_bucket(), key, io.BytesIO(raw), length=len(raw), content_type="application/pdf")
     sql("UPDATE code_sections SET object_key = %s WHERE id = %s", key, number)
@@ -40,16 +41,16 @@ def make_section(admin) -> int:
 
 
 def make_record(admin) -> int:
-    record = ok(admin.post("/api/records", json={"title": "Lease", "category": "Contract", "is_public": True}), 201)["id"]
-    ok(admin.post(f"/api/records/{record}/files", files={"file": ("lease.pdf", text_pdf(), "application/pdf")},
-                  data={"override_reason": "A test"}), 201)
+    record = ok(agree(admin, "POST", "/api/records", json={"title": "Lease", "category": "Contract", "is_public": True}), 201)["id"]
+    ok(agree(admin, "POST", f"/api/records/{record}/files", files={"file": ("lease.pdf", text_pdf(), "application/pdf")},
+                  reason="A test run"), 201)
     return sql("SELECT max(id) FROM repository_files")[0]
 
 
 @pytest.fixture()
 def documents(admin_client) -> dict[str, int]:
     """One of each kind, by its number."""
-    agenda = make_agenda(admin_client, "Budget", title="Council")
+    agenda = make_agenda(admin_client, "Budget", title="Council", meeting_date="2027-03-01")
     return {
         **{kind: upload(admin_client, agenda, kind) for kind in AGENDA_FILES},
         "notice": make_notice(admin_client),
@@ -79,8 +80,8 @@ def test_the_audit_lists_every_kind_in_a_fixed_order(admin_client, documents):
     ]
     titles = {t["source_type"]: t["title"] for t in listed}
     assert titles["agenda_document"]
-    assert titles["agenda_packet"] == "Council — Packet (2027-03-01)"
-    assert titles["agenda_minutes"] == "Council — Minutes (2027-03-01)"
+    assert titles["agenda_packet"] == "Council — Packet (1 Mar 2027)"
+    assert titles["agenda_minutes"] == "Council — Minutes (1 Mar 2027)"
     assert titles["notice"] == "Hearing" and titles["codification"] == "§9.01 — Fences"
     assert titles["record"]
     for target in listed:
@@ -112,7 +113,7 @@ def test_every_file_is_compared_with_the_name_of_its_record(admin_client, monkey
         ok(admin_client.get(AUDIT, params={"module": "Agendas" if kind == "agenda_document" else "City Notices"}))
         assert asked["a.pdf"] == ("a.pdf" if kind == "agenda_document" else "Hearing")
     ok(admin_client.get(AUDIT))
-    assert asked["packet.pdf"] == "Council — Packet (2027-03-01)" and asked["minutes.pdf"] == "Council — Minutes (2027-03-01)"
+    assert asked["packet.pdf"] == "Council — Packet (1 Mar 2027)" and asked["minutes.pdf"] == "Council — Minutes (1 Mar 2027)"
     assert asked["9.01.pdf"] == "§9.01 — Fences" and asked["lease.pdf"]
 
 

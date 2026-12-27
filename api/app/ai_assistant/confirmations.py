@@ -25,6 +25,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from ..ask_first import AskFirst
 from ..audit import record_audit
 from ..auth.platform_support import platform_signing_key
 from ..tenancy import get_current_tenant_slug
@@ -34,6 +35,7 @@ from .catalog import find_tool
 from .executor import execute_tool
 from .models import AiPendingActionIn
 from .proposals import action_details, resolve_action
+from ..words import counted
 
 logger = logging.getLogger(__name__)
 
@@ -139,7 +141,9 @@ def _verified(pending: list[AiPendingActionIn], user: dict) -> list[tuple[int, s
 
 
 def run_confirmed_actions(pending: list[AiPendingActionIn], user: dict) -> dict:
-    queries.use_confirmations(_verified(pending, user))
+    """Do what the person confirmed. A question the screens ask first (`ask_first`) is asked here too, of one action at a time."""
+    verified = _verified(pending, user)
+    queries.use_confirmations(verified)
     actions: list[dict] = []
     errors: list[str] = []
     for item in pending:
@@ -149,6 +153,11 @@ def run_confirmed_actions(pending: list[AiPendingActionIn], user: dict) -> dict:
                 errors.append(result_obj.get("error") or f"Failed: {item.tool}")
             elif action_card:
                 actions.append(action_card)
+        except AskFirst as question:
+            if len(pending) == 1:
+                queries.release_confirmation(verified[0][1])
+                raise
+            errors.append(str(question.detail))
         except Exception:
             logger.warning("AI confirmed action '%s' failed", item.tool, exc_info=True)
             errors.append(f"Action '{item.tool}' failed")
@@ -157,5 +166,5 @@ def run_confirmed_actions(pending: list[AiPendingActionIn], user: dict) -> dict:
         parts.append("Done: " + "; ".join(a["summary"] for a in actions))
     if errors:
         parts.append("Errors: " + "; ".join(errors))
-    record_audit(user["username"], "ai.confirm", "ai_action", "", f"Confirmed {len(actions)} action(s), {len(errors)} error(s)")
+    record_audit(user["username"], "ai.confirm", "ai_action", "", f"Confirmed {counted(len(actions), 'action')}, {counted(len(errors), 'error')}")
     return {"reply": "\n".join(parts) or "No changes made.", "actions": actions}

@@ -16,6 +16,8 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useLoad } from '../../core/useLoad.js';
+import { useAssistantChanges } from '../../core/assistantChanges.js';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlItemId } from '../../core/useUrlTab.js';
@@ -29,9 +31,10 @@ import DailyInspectionQueue from './DailyInspectionQueue.jsx';
 import ParcelDirectory, { EMPTY_PARCEL } from './ParcelDirectory.jsx';
 import PermitQueueFilters from './PermitQueueFilters.jsx';
 import PermitQueueTable from './PermitQueueTable.jsx';
-import { filterPermits, permitFeeTotals } from './permitQueueFilter.js';
+import { filterPermits, permitFeeTotals, searchPermits } from './permitQueueFilter.js';
 import type { Me, PermitDetail } from './detailTypes.js';
 import type { Parcel, ScheduledInspection } from './types.js';
+import NotFoundNote from '../../core/NotFoundNote.jsx';
 
 interface PermitsReviewPageProps {
   me?: Me | null;
@@ -72,33 +75,26 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
     }
   }, []);
 
-  const loadParcels = useCallback(async (q = '') => {
+  const readParcels = useCallback(async () => {
+    if (!showParcels) return;
     const seq = ++parcelSeqRef.current;
-    const list = await api<Parcel[]>(`/api/permits/parcels?q=${encodeURIComponent(q)}`);
+    const list = await api<Parcel[]>(`/api/permits/parcels?q=${encodeURIComponent(parcelQuery)}`);
     if (seq === parcelSeqRef.current) setParcels(Array.isArray(list) ? list : []);
-  }, []);
+  }, [showParcels, parcelQuery]);
+  const { loadError: parcelsError, reload: loadParcels } = useLoad(readParcels, 'Saved parcels could not be loaded.');
+
+  const readQueue = useCallback(async () => {
+    if (!showInspQueue) return;
+    const rows = await fetchAllPages<ScheduledInspection>('/api/permits/inspections/queue?result=scheduled', { firstPageBare: true });
+    setInspQueue(Array.isArray(rows) ? rows : []);
+  }, [showInspQueue]);
+  const { loadError: queueError, reload: loadQueue } = useLoad(readQueue, 'Scheduled inspections could not be loaded.');
 
   useEffect(() => {
     loadAll();
   }, [loadAll]);
 
-  useEffect(() => {
-    const onAiAction = () => loadAll();
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadAll]);
-
-  useEffect(() => {
-    if (showParcels) loadParcels(parcelQuery).catch((e) => showToast(e.message, 'error'));
-  }, [showParcels, parcelQuery, loadParcels, showToast]);
-
-  useEffect(() => {
-    if (showInspQueue) {
-      fetchAllPages<ScheduledInspection>('/api/permits/inspections/queue?result=scheduled', { firstPageBare: true })
-        .then((rows) => setInspQueue(Array.isArray(rows) ? rows : []))
-        .catch((e) => showToast(e.message, 'error'));
-    }
-  }, [showInspQueue, showToast]);
+  useAssistantChanges(loadAll);
 
 
   const filtered = useMemo(() => filterPermits(permits, statusFilter, search, me), [permits, statusFilter, search, me]);
@@ -122,6 +118,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
       <section ref={keepRef} id="section-permits-review">
         <PermitDetailWorkspace
           permit={selectedPermit}
+          me={me}
           isManager
           inspectionsEnabled={inspectionsEnabled}
           onUpdated={(updated) => setPermits(prev => prev.map(x => (x.id === updated.id ? updated : x)))}
@@ -154,18 +151,19 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
         </div>
       </div>
 
-      {showInspQueue && <DailyInspectionQueue inspQueue={inspQueue} onOpen={setSelectedId} />}
+      {loaded && !loadError && Boolean(selectedId) && <NotFoundNote what="permit" />}
+      {showInspQueue && <DailyInspectionQueue inspQueue={inspQueue} loadError={queueError} onRetry={loadQueue} onOpen={setSelectedId} />}
 
       {showParcels && (
         <ParcelDirectory
           newParcel={newParcel} setNewParcel={setNewParcel} busy={busy} setBusy={setBusy} parcelError={parcelError} setParcelError={setParcelError}
-          parcels={parcels} parcelQuery={parcelQuery} setParcelQuery={setParcelQuery} loadParcels={loadParcels}
+          parcels={parcels} parcelQuery={parcelQuery} setParcelQuery={setParcelQuery} loadParcels={loadParcels} loadError={parcelsError}
         />
       )}
 
       <PermitQueueFilters
         search={search} setSearch={setSearch} statusFilter={statusFilter} setStatusFilter={setStatusFilter} me={me}
-        loaded={loaded} permits={permits} filtered={filtered} feeTotals={feeTotals} exportUrl={exportUrl}
+        loaded={loaded} searched={searchPermits(permits, search)} filtered={filtered} feeTotals={feeTotals} exportUrl={exportUrl}
       />
 
       <PermitQueueTable

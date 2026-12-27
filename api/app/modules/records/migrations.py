@@ -15,6 +15,7 @@
 
 """Changes to the tables of public records since they were first made."""
 from ...migrations import Migration
+from ...unique_names import Name, OneOfEach
 
 MIGRATIONS = (
     # When the file there now was stored (pdf_accessibility/exemptions.py). Only a repair replaces one, so a file from
@@ -29,4 +30,6 @@ MIGRATIONS = (
         CREATE TRIGGER repository_files_file_stored_at BEFORE UPDATE OF object_key ON repository_files
             FOR EACH ROW WHEN (NEW.object_key IS DISTINCT FROM OLD.object_key) EXECUTE FUNCTION repository_files_file_stored_at();
     """),
+    # A number names one record.
+    OneOfEach("0002", "one_record_number_of_each", names=(Name("repository_documents", "doc_number"),)),
 )

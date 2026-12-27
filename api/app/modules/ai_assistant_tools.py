@@ -22,7 +22,7 @@ from ..module_parts import AssistantTool
 TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="search_external_website",
-        description="Search the configured external municipal website(s) for information not found in DocketHall "
+        description="Search the configured external municipal websites for information not found in DocketHall "
                     "(such as services, forms, contacts, or notices hosted on the city's main website).",
         action=web_search.search_city_websites,
         permissions=(),

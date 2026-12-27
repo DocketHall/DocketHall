@@ -54,7 +54,7 @@ MODULE = CivicModule(
     alerts=Alerts(
         groups=("citations",),
         everyone_unless_chosen={"citations_contested": "citations.manage"},
-        bell=BellItems(notifications.action_items, keys=("citation-contested-",)),
+        bell=BellItems(notifications.action_items),
     ),
     billing=Billing(
         bill_kinds=(

@@ -302,6 +302,14 @@ jobs:
     if: github.event_name == 'pull_request'
     uses: ./.github/workflows/planted-bugs-on-changes.yml
 
+  # For a change that touches no code for money, sign-in or who sees what. No required check waits for it.
+  planted-bugs-report:
+    needs: planted-bugs
+    if: needs.planted-bugs.outputs.left-to-report != '0'
+    uses: ./.github/workflows/planted-bugs-on-changes.yml
+    with:
+      only-report: true
+
   # The rules of the main branch require a check of this name.
   planted-bugs-in-changes:
     needs: planted-bugs
@@ -309,7 +317,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Require that the tests passed and no planted bug got past them
+      - name: Require that the tests passed and no planted bug that stops a merge got past them
         env:
           RESULT: ${{ needs.planted-bugs.result }}
         run: |

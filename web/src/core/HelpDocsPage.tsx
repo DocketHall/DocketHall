@@ -193,7 +193,7 @@ export default function HelpDocsPage({ me }: { me?: UserPayload | null }) {
         sort_order: String(form.sort_order).trim() === '' ? 100 : Number(form.sort_order),
       };
       const saved = editingGuide
-        ? await api(`/api/docs/${editingGuide.slug}`, { method: 'PUT', body: JSON.stringify(payload) })
+        ? await api(`/api/docs/${editingGuide.slug}`, { method: 'PUT', body: JSON.stringify(payload), opened: formFromGuide(editingGuide) })
         : await api('/api/docs', { method: 'POST', body: JSON.stringify(payload) });
       showToast('Documentation saved', 'ok');
       setEditing(false);
@@ -210,8 +210,8 @@ export default function HelpDocsPage({ me }: { me?: UserPayload | null }) {
   const handleRemove = async (doc: HelpGuide) => {
     const revert = doc.source === 'customized';
     const ok = await confirmAction(revert
-      ? { message: `Replace your version of "${doc.title}" with the built-in guide? Your changes are deleted.`, confirmLabel: 'Revert', danger: true }
-      : { message: `Delete "${doc.title}"?`, confirmLabel: 'Delete', danger: true });
+      ? { title: `Replace your version of "${doc.title}" with the built-in guide?`, message: 'Your changes are deleted. This cannot be undone.', confirmLabel: 'Revert', danger: true }
+      : { title: `Delete "${doc.title}"?`, message: 'This cannot be undone.', confirmLabel: 'Delete', danger: true });
     if (!ok) return;
     try {
       await api(`/api/docs/${doc.slug}`, { method: 'DELETE' });
@@ -252,6 +252,7 @@ export default function HelpDocsPage({ me }: { me?: UserPayload | null }) {
           onSearch={setSearch}
           audienceFilter={audienceFilter}
           onAudienceFilter={setAudienceFilter}
+          audiences={[...new Set(docs.map((d) => d.audience))]}
           screen={screen}
           onShowAll={() => setScreen('')}
           hasGuides={docs.length > 0}

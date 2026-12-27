@@ -16,19 +16,20 @@
  */
 
 import React, { useState } from 'react';
+import StatusBadge from '../../../core/StatusBadge.jsx';
+import Tag from '../../../core/Tag.jsx';
 import { api, formatDate } from '../../../core/api.js';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
-import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { validationError } from '../../../core/http.js';
+import { centsToAmount, formatCents, readCents } from '../../../core/money.js';
 import RowActions from '../../../core/RowActions.jsx';
-import { FEE_CATEGORY_LABELS, formatLedgerCents as fmt } from './feeLedgerFormat.js';
 import MarkPaidForm from './MarkPaidForm.jsx';
 import type { FeeEntry, PermitDetail } from '../detailTypes.js';
+import { inWords } from '../../../core/words.js';
 
 /** The itemized entries, where staff adjust, waive or remove them. */
 export default function FeeLedgerTable({ permit, entries, isManager, busy, setBusy, onUpdated }: {
@@ -38,8 +39,21 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
   const [editingEntryId, setEditingEntryId] = useState<number | null>(null);
   const [editAmt, setEditAmt] = useState('');
   const [editDesc, setEditDesc] = useState('');
+  const [opened, setOpened] = useState<Partial<FeeEntry>>({});
   const [payingEntryId, setPayingEntryId] = useState<number | null>(null);
   const showToast = useToast();
+
+  async function change(fee: FeeEntry, request: { method: string; body?: unknown }, done: string) {
+    setBusy(true);
+    try {
+      onUpdated(await api<PermitDetail>(`/api/permits/${permit.id}/fees/${fee.id}`, request));
+      showToast(done, 'ok');
+    } catch (err) {
+      showToast((err as Error).message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <>
@@ -64,11 +78,11 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
               <tr key={fe.id}>
                 <td>{formatDate(fe.created_at)}</td>
                 <td>
-                  <span className="badge neutral">{formatStatusLabel(fe.entry_type)}</span>
+                  <Tag>{inWords('fee_entry', fe.entry_type)}</Tag>
                   {fe.entry_type === 'fee' && fe.category && (
-                    <span className="badge gap-left">
-                      {FEE_CATEGORY_LABELS[fe.category] || fe.category}
-                    </span>
+                    <Tag className="gap-left">
+                      {inWords('fee_category', fe.category)}
+                    </Tag>
                   )}
                 </td>
                 <td>
@@ -76,17 +90,16 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
                     <div className="row inline-row">
                       <FormError error={editError} />
                       <input aria-label="Edit fee description" name="description" value={editDesc} onChange={(e) => setEditDesc(e.target.value)} />
-                      <input aria-label="Edit fee amount" name="amount_dollars" type="number" step="0.01" min="0.01" value={editAmt} onChange={(e) => setEditAmt(e.target.value)} />
+                      <input aria-label="Edit fee amount" name="amount_dollars" inputMode="decimal" value={editAmt} onChange={(e) => setEditAmt(e.target.value)} />
                       <BusyButton
                         type="button"
                         className="btn sm primary"
                         aria-label={`Save fee ${fe.description || fe.id}`}
                         busy={busy}
                         onClick={async () => {
-                          const parsed = parseFloat(editAmt);
                           const wrong = [
                             ...(editDesc.trim() ? [] : [{ loc: ['body', 'description'], msg: 'Enter a description' }]),
-                            ...(parsed > 0 ? [] : [{ loc: ['body', 'amount_dollars'], msg: 'Enter an amount above zero. To charge nothing, waive the fee.' }]),
+                            ...(readCents(editAmt) ? [] : [{ loc: ['body', 'amount_dollars'], msg: 'Enter an amount above zero. To charge nothing, waive the fee.' }]),
                           ];
                           setEditError(wrong.length ? validationError(wrong) : null);
                           if (wrong.length) return;
@@ -94,7 +107,8 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
                           try {
                             const updated = await api<PermitDetail>(`/api/permits/${permit.id}/fees/${fe.id}`, {
                               method: 'PATCH',
-                              body: JSON.stringify({ description: editDesc.trim(), amount_dollars: parsed }),
+                              body: JSON.stringify({ description: editDesc.trim(), amount_dollars: editAmt }),
+                              opened,
                             });
                             setEditingEntryId(null);
                             onUpdated(updated);
@@ -119,13 +133,11 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
                 </td>
                 <td>
                   {fe.entry_type === 'fee' ? (
-                    <span className={`badge ${fe.status === 'paid' ? 'ok' : (fe.status === 'waived' ? 'draft' : 'warn')}`}>
-                      {fe.status || 'unpaid'}
-                    </span>
+                    <StatusBadge kind="payment_status" status={fe.status || 'unpaid'} />
                   ) : '—'}
                 </td>
-                <td className="muted">{[fe.payment_method, fe.reference_number].filter(Boolean).join(' · ') || '—'}</td>
-                <td className="amount-cell">{fmt(fe.amount_cents)}</td>
+                <td className="muted">{[fe.payment_method && inWords('payment_method', fe.payment_method), fe.reference_number].filter(Boolean).join(' · ') || '—'}</td>
+                <td className="amount-cell">{formatCents(fe.amount_cents)}</td>
                 {isManager && (
                   <td>
                     <RowActions label={`More actions for ledger entry ${fe.description}`}>
@@ -140,7 +152,8 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
                               setPayingEntryId(null);
                               setEditError(null);
                               setEditDesc(fe.description);
-                              setEditAmt((fe.amount_cents / 100).toFixed(2));
+                              setOpened({ description: fe.description, amount_cents: fe.amount_cents });
+                              setEditAmt(centsToAmount(fe.amount_cents));
                             }}
                           >
                             Adjust
@@ -155,20 +168,7 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
                             className="btn sm"
                             aria-label={`Waive fee ${fe.description}`}
                             busy={busy}
-                            onClick={async () => {
-                              if (!(await confirmAction({ message: `Waive "${fe.description}" (${fmt(fe.amount_cents)})?`, confirmLabel: 'Waive Fee' }))) return;
-                              setBusy(true);
-                              try {
-                                const updated = await api<PermitDetail>(`/api/permits/${permit.id}/fees/${fe.id}`, {
-                                  method: 'PATCH',
-                                  body: JSON.stringify({ status: 'waived' }),
-                                });
-                                onUpdated(updated);
-                                showToast('Fee item waived', 'ok');
-                              } finally {
-                                setBusy(false);
-                              }
-                            }}
+                            onClick={() => change(fe, { method: 'PATCH', body: { status: 'waived' } }, 'Fee item waived')}
                           >
                             Waive
                           </BusyButton>
@@ -180,15 +180,7 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
                           className="btn sm danger"
                           aria-label={`Remove ledger entry ${fe.description}`}
                           busy={busy}
-                          onClick={async () => {
-                            if (!(await confirmAction({ message: `Remove "${fe.description}" (${fmt(fe.amount_cents)}) from the ledger?`, confirmLabel: 'Remove', danger: true }))) return;
-                            setBusy(true);
-                            try {
-                              onUpdated(await api<PermitDetail>(`/api/permits/${permit.id}/fees/${fe.id}`, { method: 'DELETE' }));
-                            } finally {
-                              setBusy(false);
-                            }
-                          }}
+                          onClick={() => change(fe, { method: 'DELETE' }, 'Ledger entry removed')}
                         >
                           Remove
                         </BusyButton>

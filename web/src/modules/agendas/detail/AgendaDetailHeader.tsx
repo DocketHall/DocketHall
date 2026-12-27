@@ -16,9 +16,9 @@
  */
 
 import React from 'react';
-import { api, categoryBadgeClass, formatDate } from '../../../core/api.js';
+import Tag from '../../../core/Tag.jsx';
+import { api, meansFinalized, formatDate } from '../../../core/api.js';
 import { InlineEditable } from '../../../core/InlineEditable.jsx';
-import { confirmCategoryChange } from '../agendaStatus.js';
 import AgendaMoreActions from './AgendaMoreActions.jsx';
 import SelectThenApply from '../../../core/SelectThenApply.jsx';
 import type { ComponentProps, RefObject } from 'react';
@@ -32,13 +32,11 @@ interface OwnProps extends MenuProps {
   headingRef: RefObject<HTMLHeadingElement | null>;
   catNames: string[];
   configuredCategories: AgendaCategory[];
-  postingNoticeHours: number;
-  defaultMeetingTime: string;
 }
 
 /** Title, category, the PDF link for this stage and the More Actions menu. */
 export default function AgendaDetailHeader({
-  me = null, agenda, setAgenda, headingRef, catNames, configuredCategories, postingNoticeHours, defaultMeetingTime,
+  me = null, agenda, setAgenda, headingRef, catNames, configuredCategories,
   activeTab, loadAll, setSaveMsg, runOnce, askConfirm, onNavigate, handleStandalonePdfUpload,
 }: OwnProps) {
   return (
@@ -50,16 +48,16 @@ export default function AgendaDetailHeader({
             value={agenda.title}
             required
             title="Click to edit meeting name"
-            onSave={async (next: string) => setAgenda(await api(`/api/agendas/${agenda.id}`, {
-              method: 'PATCH', body: JSON.stringify({ title: next }),
+            onSave={async (next, was) => setAgenda(await api(`/api/agendas/${agenda.id}`, {
+              method: 'PATCH', body: JSON.stringify({ title: next }), opened: { title: was },
             }))}
           />
         </h1>
         {agenda.status && (
-          <span className={categoryBadgeClass(agenda.status, configuredCategories)}>{agenda.status}</span>
+          <Tag tone={meansFinalized(agenda.status, configuredCategories) ? 'ok' : 'neutral'}>{agenda.status}</Tag>
         )}
         {agenda.amended_at && (
-          <span className="badge draft" title={`Amended ${formatDate(agenda.amended_at)}`}>Amended</span>
+          <Tag tone="warn" title={`Amended ${formatDate(agenda.amended_at)}`}>Amended</Tag>
         )}
       </div>
       <div className="actions">
@@ -70,9 +68,6 @@ export default function AgendaDetailHeader({
           className="btn fit-width"
           value={agenda.status || ''}
           onApply={async (nextStatus: string) => {
-            if (!(await confirmCategoryChange({
-              agenda, nextStatus, categories: configuredCategories, noticeHours: postingNoticeHours, defaultMeetingTime,
-            }))) return;
             await runOnce(async () => setAgenda(await api(`/api/agendas/${agenda.id}`, {
               method: 'PATCH', body: JSON.stringify({ status: nextStatus }),
             })));

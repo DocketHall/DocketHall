@@ -19,6 +19,7 @@ from datetime import date, datetime, timedelta
 import re
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from .dates import require_order
 from .env import settings as env_settings
 from .db import pool
 from .rows import Conn, Cursor
@@ -62,6 +63,11 @@ def city_today(conn: Conn | Cursor | None = None) -> date:
     return city_now(conn).date()
 
 
+def require_day_on_show(conn: Conn, starts: datetime | None, last_day: date | None) -> None:
+    """Refuse a last day that hides a post, notice or photo before anyone could see it. Without `starts` it goes out now."""
+    first_day = starts.astimezone(city_timezone(conn)).date() if starts else city_today(conn)
+    require_order(first_day, last_day, "The last day to show this is before it is published.", "expires_at")
+
 
 # Month, weekday (Monday is 0) and which one in the month: -1 is the last.
 _MOVING_HOLIDAYS = ((1, 0, 3), (2, 0, 3), (5, 0, -1), (9, 0, 1), (10, 0, 2), (11, 3, 4))
@@ -103,6 +109,18 @@ CITY_TIMEZONE_SQL = (
     f"'{_default_timezone()}')"
 )
 CITY_TODAY_SQL = f"(now() AT TIME ZONE {CITY_TIMEZONE_SQL})::date"
+
+
+def on_show(alias: str = "") -> str:
+    """SQL for whether a photo, notice or blog post is published today. Give the table's alias with its dot, such as ``p.``.
+
+    It shows from the minute it is published, through its last day in the city. Whether its album or category is open to
+    the public is another question.
+    """
+    return (
+        f"({alias}is_published AND {alias}publish_at <= now() "
+        f"AND ({alias}expires_at IS NULL OR {alias}expires_at >= {CITY_TODAY_SQL}))"
+    )
 
 
 # A time of day as staff type it.

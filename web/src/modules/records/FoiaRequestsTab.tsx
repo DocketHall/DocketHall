@@ -16,22 +16,21 @@
  */
 
 
-import React, { useState } from 'react';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import React from 'react';
+import { withTold } from '../../core/mailStatus.js';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { api, formatDateOnly } from '../../core/api.js';
-import { downloadCsv } from '../../core/csv.js';
+import CsvLink from '../../core/CsvLink.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import LoadError from '../../core/LoadError.jsx';
-import { fetchAllPages } from '../../core/fetchAllPages.js';
-import BusyButton from '../../core/BusyButton.jsx';
 import RowActions from '../../core/RowActions.jsx';
 import { requestToEdit } from './recordFields.js';
-import { confirmFileToSend } from './confirmFileToSend.js';
 import type { useToast } from '../../core/toast.jsx';
 import type { useRecordLists } from './useRecordLists.js';
-import type { EditingFoia, FoiaRequest, Thrown } from './types.js';
+import type { EditingFoia, FoiaRequest } from './types.js';
+import { FileButton } from '../../core/FileInput.jsx';
+import WordOptions from '../../core/WordOptions.jsx';
 
 export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showToast }: {
   list: ReturnType<typeof useRecordLists>['foiaList'];
@@ -42,39 +41,16 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
   const foiaItems: FoiaRequest[] = list.items;
   const setFoiaItems = list.setItems;
   const pg = usePagination(foiaItems, 25);
-  const [exporting, setExporting] = useState(false);
-
-  async function exportCsv() {
-    setExporting(true);
-    try {
-      const all = await fetchAllPages('/api/records/requests', { maxPages: Infinity });
-      downloadCsv('foia-requests.csv', [
-        ['Request #', 'Requester', 'Email', 'Subject', 'Assigned To', 'Due Date', 'Status', 'Phone'],
-        ...all.map((f: FoiaRequest) => [f.request_number, f.requester_name, f.requester_email, f.subject, f.assigned_to, f.due_date, f.status, f.requester_phone]),
-      ]);
-    } catch (err) {
-      showToast((err as Thrown).message || 'The export failed', 'error');
-    } finally {
-      setExporting(false);
-    }
-  }
 
   return (
         <div className="card">
           <div className="between gap-below">
             <h2 className="card-title">Public Records / FOIA Requests ({foiaItems.length}{list.hasMore ? '+' : ''})</h2>
             {foiaItems.length > 0 && (
-              <BusyButton
-                type="button"
-                className="btn sm"
-                busy={exporting}
-                onClick={exportCsv}
-              >
-                {exporting ? 'Exporting…' : 'Export FOIA CSV'}
-              </BusyButton>
+              <CsvLink className="btn sm" href="/api/records/requests/export.csv">Export FOIA CSV</CsvLink>
             )}
           </div>
-          {canManage && foiaItems.length > 0 && <p id="foia-autosave-hint" className="muted">A request's status saves as soon as you change it.</p>}
+          {canManage && foiaItems.length > 0 && <p id="foia-autosave-hint" className="muted">A request's status saves as soon as you change it. The requester is emailed when it becomes ready, fulfilled or denied. A first file makes an open request ready.</p>}
           {list.error && <LoadError message={list.error} onRetry={list.reload} />}
           {list.loading && !foiaItems.length ? (
             <LoadingSkeleton variant="table" label="Loading requests…" />
@@ -108,31 +84,25 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                         </div>
                       )}
                       {canManage && (
-                        <label className="btn sm">
+                        <FileButton
+                          kind="record_file"
+                          onChange={async (e) => {
+                            const input = e.target;
+                            const f = input.files?.[0];
+                            if (!f) return;
+                            const fd = new FormData();
+                            fd.append('file', f);
+                            try {
+                              const updated = await api<FoiaRequest>(`/api/records/requests/${fr.id}/fulfillment-file`, { method: 'POST', body: fd });
+                              setFoiaItems((prev) => prev.map((x) => (x.id === fr.id ? updated : x)));
+                              showToast(withTold('Fulfillment packet uploaded', updated), 'ok');
+                            } finally {
+                              input.value = '';
+                            }
+                          }}
+                        >
                           {fr.fulfillment_filename ? 'Replace' : 'Upload Packet'}<span className="sr-only"> for {fr.request_number}</span>
-                          <input
-                            type="file"
-                            className="sr-only"
-                            onChange={async (e) => {
-                              const input = e.target;
-                              const f = input.files?.[0];
-                              if (!f) return;
-                              if (!(await confirmFileToSend(f, (reason) => showToast(reason, 'error')))) {
-                                input.value = '';
-                                return;
-                              }
-                              const fd = new FormData();
-                              fd.append('file', f);
-                              try {
-                                const updated = await api<FoiaRequest>(`/api/records/requests/${fr.id}/fulfillment-file`, { method: 'POST', body: fd });
-                                setFoiaItems((prev) => prev.map((x) => (x.id === fr.id ? updated : x)));
-                                showToast('Fulfillment packet uploaded', 'ok');
-                              } finally {
-                                input.value = '';
-                              }
-                            }}
-                          />
-                        </label>
+                        </FileButton>
                       )}
                     </td>
                     <td>
@@ -144,25 +114,15 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                         aria-describedby={canManage ? 'foia-autosave-hint' : undefined}
                         onChange={async (e) => {
                           const status = e.target.value;
-                          if (status === 'denied' && !(fr.response_notes || '').trim() && !(await confirmAction({
-                            title: `Deny ${fr.request_number} without a reason?`,
-                            message: 'The requester sees your Response Notes when they check the request, and there are none yet. To give a reason, go back, select Edit and write it first.',
-                            confirmLabel: 'Deny Without a Reason',
-                            cancelLabel: 'Go Back',
-                          }))) return;
                           const updated = await api<FoiaRequest>(`/api/records/requests/${fr.id}`, {
                             method: 'PATCH',
                             body: JSON.stringify({ status }),
                           });
                           setFoiaItems((prev) => prev.map((x) => (x.id === fr.id ? updated : x)));
-                          showToast('FOIA request updated', 'ok');
+                          showToast(withTold('FOIA request updated', updated), 'ok');
                         }}
                       >
-                        <option value="submitted">Submitted</option>
-                        <option value="in_review">In Review</option>
-                        <option value="ready">Ready for Pickup</option>
-                        <option value="fulfilled">Fulfilled</option>
-                        <option value="denied">Denied / Exempt</option>
+                        <WordOptions kind="records_request_status" />
                       </select>
                       {canManage && (
                         <RowActions label={`More actions for FOIA request ${fr.request_number}`}>
@@ -179,7 +139,6 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                             className="btn sm danger"
                             aria-label={`Delete FOIA request ${fr.request_number}`}
                             onClick={async () => {
-                              if (!(await confirmAction(`Delete ${fr.request_number}?`))) return;
                               await api(`/api/records/requests/${fr.id}`, { method: 'DELETE' });
                               setFoiaItems((prev) => prev.filter((x) => x.id !== fr.id));
                               showToast('FOIA request deleted', 'ok');

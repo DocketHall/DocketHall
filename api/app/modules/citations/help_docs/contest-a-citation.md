@@ -40,7 +40,7 @@ You cannot withdraw a contest online. Contact City Hall.
 ## If something goes wrong
 
 - There is no **Contest** button: the citation may be paid, already contested, or your city takes disputes another way. Contact City Hall.
-- "Enter an email address or a phone number, so the city can reply": fill in at least one of them.
+- "Enter an email address or a phone number, so that the city can reply to you": fill in at least one of them.
 - "Citation has already been contested": the city already has your request.
 
 ## Related

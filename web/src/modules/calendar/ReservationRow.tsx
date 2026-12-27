@@ -15,7 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
 import { api, formatTime, formatDateOnly } from '../../core/api.js';
 import ActionMenu from '../../core/ActionMenu.jsx';
@@ -25,51 +24,31 @@ import { holdFocus } from '../../core/holdFocus.js';
 import type { EditingReservation } from './ReservationEditDialog.jsx';
 import type { useReservationActions } from './useReservationActions.js';
 import type { Reservation } from './types.js';
-import { mailIsSetUp } from '../../core/mailStatus.js';
 import { shownFee } from '../../core/money.js';
+import WordOptions from '../../core/WordOptions.jsx';
 
-const CONSEQUENCE: Record<string, string> = {
-  cancelled: 'The date opens to others at once.',
-  declined: 'The request will not hold the date.',
-};
+type Patch = ReturnType<typeof useReservationActions>['patchReservation'];
+
+/** Back to the status it had before it was declined or cancelled. */
+function restoring(r: Reservation, patchReservation: Patch) {
+  const [label, now] = r.approved_before_end ? ['Restore as Approved', 'approved'] : ['Restore as Pending', 'waiting for review'];
+  return {
+    label,
+    ariaLabel: `Restore reservation ${r.reservation_number}`,
+    hidden: r.status !== 'cancelled' && r.status !== 'declined',
+    onClick: () => patchReservation(r, { status: 'restored' }, `${r.reservation_number} is ${now} again`),
+  };
+}
 
 export default function ReservationRow({ r, busyResId, patchReservation, setEditingRes, loadAll }: {
   r: Reservation;
   busyResId: number | null;
-  patchReservation: ReturnType<typeof useReservationActions>['patchReservation'];
+  patchReservation: Patch;
   setEditingRes: (editing: EditingReservation) => void;
   loadAll: () => Promise<void>;
 }) {
-  // Ending a reservation tells the person who asked for it, so say what is about to end.
-  async function endReservation(status: string, verb: string) {
-    let told = 'No email address was given, so tell them yourself.';
-    if (r.requester_email) {
-      const mail = await mailIsSetUp();
-      if (mail) told = `${r.requester_email} is emailed about it.`;
-      else if (mail === false) told = 'Outgoing email is not set up, so tell them yourself.';
-      else told = 'Whether email is set up could not be checked, so tell them yourself.';
-    }
-    const agreed = await confirmAction({
-      title: `${verb} reservation ${r.reservation_number}?`,
-      message: `${r.facility_name} on ${formatDateOnly(r.event_date)}, for ${r.requester_name}. ${CONSEQUENCE[status]} ${told}${
-        r.payment_status === 'paid' ? ' The fee is marked paid, and this does not refund it.' : ''}`,
-      confirmLabel: `${verb} Reservation`,
-      cancelLabel: 'Go Back',
-    });
-    if (agreed) await patchReservation(r, { status }, `${r.reservation_number} ${status}`);
-  }
-
-  // A clash that staff can still approve is shown once more, at the moment of approving.
-  async function approve() {
-    const warning = [r.city_conflict, r.other_requests, r.holiday_note].filter(Boolean).join(' ');
-    if (warning && !(await confirmAction({
-      title: `Approve reservation ${r.reservation_number}?`,
-      message: warning,
-      confirmLabel: 'Approve Reservation',
-      cancelLabel: 'Go Back',
-    }))) return;
-    await patchReservation(r, { status: 'approved' }, `${r.reservation_number} approved`);
-  }
+  // The server asks before it declines or cancels, and before an approval that clashes with something.
+  const decide = (status: string) => patchReservation(r, { status }, `${r.reservation_number} ${status}`);
 
   return (
     <tr>
@@ -80,7 +59,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
         {r.notes && <div className="muted small-text">Note: {r.notes}</div>}
         {r.staff_notes && <div className="small-text text-link">Staff: {r.staff_notes}</div>}
         {r.city_conflict && <div className="small-text strong text-error">{r.city_conflict}</div>}
-        {r.other_requests && r.status !== 'cancelled' && <div className="small-text strong">{r.other_requests}</div>}
+        {r.other_requests && <div className="small-text strong">{r.other_requests}</div>}
         {r.holiday_note && <div className="small-text strong">{r.holiday_note}</div>}
       </td>
       <td>
@@ -113,14 +92,11 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
           aria-disabled={busyResId === r.id || undefined}
           onChange={(e) => patchReservation(r, { payment_status: e.target.value }, 'Payment status updated')}
         >
-          <option value="unpaid">Unpaid</option>
-          <option value="paid">Paid</option>
-          <option value="waived">Waived</option>
+          <WordOptions kind="payment_status" only={['unpaid', 'paid', 'waived']} />
         </select>
       </td>
       <td>
-        <StatusBadge status={r.status} label={r.status === 'unconfirmed' ? 'Waiting for email confirmation' : undefined}
-          style={r.status === 'unconfirmed' ? { whiteSpace: 'normal' } : undefined} />
+        <StatusBadge kind="reservation_status" status={r.status} wrap={r.status === 'unconfirmed'} />
       </td>
       <td>
         <div className="actions">
@@ -132,7 +108,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
               data-focus-key={`res-approve-${r.id}`}
               data-focus-group="res-approve"
               busy={busyResId === r.id}
-              onClick={approve}
+              onClick={() => decide('approved')}
             >
               Approve
             </BusyButton>
@@ -145,44 +121,32 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
                 ariaLabel: `Decline reservation ${r.reservation_number}`,
                 hidden: r.status !== 'pending',
                 disabled: busyResId === r.id,
-                onClick: () => endReservation('declined', 'Decline'),
+                onClick: () => decide('declined'),
               },
+              { ...restoring(r, patchReservation), disabled: busyResId === r.id },
               {
-                label: 'Reopen Request',
-                ariaLabel: `Reopen reservation request ${r.reservation_number}`,
-                hidden: r.status !== 'declined',
-                disabled: busyResId === r.id,
-                onClick: () => patchReservation(r, { status: 'pending' }, `${r.reservation_number} is waiting for review again`),
-              },
-              {
-                label: 'Restore Reservation',
-                ariaLabel: `Restore reservation ${r.reservation_number}`,
-                hidden: r.status !== 'cancelled',
-                disabled: busyResId === r.id,
-                onClick: approve,
-              },
-              {
-                label: 'Edit Notes & Fee',
+                label: 'Edit or Write to Renter',
                 onClick: () => setEditingRes({
                   original: r,
                   id: r.id,
                   reservation_number: r.reservation_number,
                   fee_amount: r.fee_amount || '',
                   staff_notes: r.staff_notes || '',
+                  status: '',
+                  message_to_renter: '',
                 }),
               },
               {
                 label: 'Cancel Reservation',
                 hidden: r.status === 'cancelled' || r.status === 'declined',
                 disabled: busyResId === r.id,
-                onClick: () => endReservation('cancelled', 'Cancel'),
+                onClick: () => decide('cancelled'),
               },
               {
                 label: 'Delete',
                 danger: true,
                 onClick: async () => {
                   const restore = holdFocus();
-                  if (!(await confirmAction(`Delete reservation ${r.reservation_number}?`))) return;
                   await api(`/api/calendar/reservations/${r.id}`, { method: 'DELETE' });
                   await loadAll();
                   announce(`Deleted reservation ${r.reservation_number}`);

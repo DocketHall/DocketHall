@@ -17,7 +17,7 @@
 
 import { useState } from 'react';
 import { api } from '../../../core/api.js';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
+import { withTold } from '../../../core/mailStatus.js';
 import { focusElement } from '../../../core/useViewFocus.js';
 import { editedFields } from '../../../core/recordForm.js';
 import { emptyNov } from './caseForms.js';
@@ -60,9 +60,10 @@ export function useCaseActions({ me, selection, drafts, closeCase, loadAll, setT
       const updated = await api<Complaint>(`/api/complaints/${selected.id}`, {
         method: 'PATCH',
         body: JSON.stringify(changes),
+        opened: edit.opened ?? edit.base,
       });
       applyCase(updated, changes);
-      showToast('Complaint updated', 'ok');
+      showToast(withTold('Complaint updated', updated), 'ok');
       await loadAll();
     } catch (err) {
       setError('case', err);
@@ -94,7 +95,7 @@ export function useCaseActions({ me, selection, drafts, closeCase, loadAll, setT
         // The notice form, with the pressed button, has just closed.
         setTimeout(() => focusElement(detailHeadingRef.current), 0);
       }
-      showToast('Notice of Violation issued', 'ok');
+      showToast(withTold('Notice of Violation issued', updated), 'ok');
       await loadAll();
     } catch (err) {
       setError('nov', err);
@@ -128,7 +129,6 @@ export function useCaseActions({ me, selection, drafts, closeCase, loadAll, setT
   }
 
   async function handleDeleteCase(c: Complaint) {
-    if (!(await confirmAction(`Delete complaint ${c.complaint_number}?`))) return;
     try {
       await api(`/api/complaints/${c.id}`, { method: 'DELETE' });
       showToast('Complaint deleted', 'ok');

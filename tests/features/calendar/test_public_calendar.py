@@ -24,6 +24,7 @@ from tests.support.agendas import finalize, make_agenda
 from tests.support.complaints import audits
 from tests.support.modules import leave_out, switch_off
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 URL = "/api/calendar"
 
@@ -205,7 +206,7 @@ def test_staff_add_change_and_delete_an_event(admin_client):
         **made, "title": "Big fair", "event_date": "2030-01-16", "start_time": "9 am", "end_time": "5 pm", "location": "Square",
         "category": "Public Works", "description": "Rides", "is_public": False}
     assert ok(admin_client.patch(url, json={"category": "Party"}))["category"] == "Community Event"
-    assert ok(admin_client.delete(url)) == {"deleted": True, "id": made["id"]}
+    assert ok(agree(admin_client, "DELETE", url)) == {"deleted": True, "id": made["id"]}
     assert ok(admin_client.get(f"{URL}/events")) == []
     assert audits("calendar.event") == [
         ("admin", f"calendar.event_{what}", "calendar_events", str(made["id"])) for what in ("created", "updated", "updated", "deleted")]
@@ -214,17 +215,14 @@ def test_staff_add_change_and_delete_an_event(admin_client):
 def test_what_staff_cannot_save(admin_client):
     url = f"{URL}/events/{add_event(admin_client)['id']}"
     refused = [
-        admin_client.post(f"{URL}/events", json={"title": " ", "event_date": "2030-01-15"}),
         admin_client.post(f"{URL}/events", json={"title": "Fair", "event_date": "soon"}),
-        admin_client.patch(url, json={"title": " "}),
         admin_client.patch(url, json={"event_date": "soon"}),
         admin_client.patch(url, json={}),
         admin_client.patch(f"{URL}/events/999999", json={"title": "Fair"}),
         admin_client.delete(f"{URL}/events/999999"),
     ]
     assert [(r.status_code, r.json()["detail"]) for r in refused] == [
-        (400, "Event title is required"), (400, "Event date must be YYYY-MM-DD"), (400, "Event title cannot be empty"),
-        (400, "Event date must be YYYY-MM-DD"), (400, "No fields to update"), (404, "Event not found"), (404, "Event not found")]
+        (400, "Event date must be YYYY-MM-DD"), (400, "Event date must be YYYY-MM-DD"), (400, "No fields to update"), (404, "Event not found"), (404, "Event not found")]
 
 
 def test_the_staff_list_comes_in_pages(admin_client):

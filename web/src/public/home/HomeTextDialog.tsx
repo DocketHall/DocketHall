@@ -20,6 +20,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import ErrorBoundary, { PartMissing } from '../../core/ErrorBoundary.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
+import CloseDialogButton from '../../core/CloseDialogButton.jsx';
 import ModalHeader from '../../core/ModalHeader.jsx';
 import type { HomeTextEditor } from './useHomeTextEditor.js';
 import type { PublicBranding } from '../types.js';
@@ -102,10 +103,11 @@ export default function HomeTextDialog({ editor, branding }: { editor: HomeTextE
     <ModalDialog
       ariaLabelledBy="home-edit-modal-title"
       onClose={() => setHomeEditOpen(false)}
+      busy={homeEditBusy}
       className="modal-backdrop"
     >
       <div className="modal-card md">
-        <ModalHeader id="home-edit-modal-title" onClose={() => setHomeEditOpen(false)}>Edit Public Portal Custom Page Text</ModalHeader>
+        <ModalHeader id="home-edit-modal-title">Edit Public Portal Custom Page Text</ModalHeader>
         <form onSubmit={saveHomeText}>
           <div className="field gap-below">
             <label htmlFor="home-edit-heading">Portal Welcome Heading (blank uses default)</label>
@@ -136,7 +138,7 @@ export default function HomeTextDialog({ editor, branding }: { editor: HomeTextE
             <BusyButton type="submit" className="btn primary" busy={homeEditBusy}>
               {homeEditBusy ? 'Saving…' : 'Save'}
             </BusyButton>
-            <button type="button" className="btn" onClick={() => setHomeEditOpen(false)}>Cancel</button>
+            <CloseDialogButton />
           </div>
         </form>
       </div>

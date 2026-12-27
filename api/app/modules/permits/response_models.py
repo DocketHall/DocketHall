@@ -87,6 +87,8 @@ class PermitUseOut(PublicAnswer):
     name: str | None
     description: str | None
     fee_amount: str | None
+    fee_note: str
+    fee_text: str
     requires_plans: bool
     requires_coi: bool
     requires_survey: bool

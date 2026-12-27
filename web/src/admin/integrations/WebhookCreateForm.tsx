@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import RequiredMark from '../../core/RequiredMark.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import type { WebhookEvent } from './types.js';
@@ -54,11 +55,11 @@ export default function WebhookCreateForm({
       <FormError error={createError} fields={{ name: 'webhook-name', target_url: 'webhook-url', secret: 'webhook-secret' }} />
       <div className="card-grid">
         <div>
-          <label htmlFor="webhook-name" className="muted hint-label">Endpoint Name *</label>
+          <label htmlFor="webhook-name" className="muted hint-label">Endpoint Name<RequiredMark /></label>
           <input id="webhook-name" required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Accounting / Zapier Sync" />
         </div>
         <div>
-          <label htmlFor="webhook-url" className="muted hint-label">Target URL *</label>
+          <label htmlFor="webhook-url" className="muted hint-label">Target URL<RequiredMark /></label>
           <input id="webhook-url" required type="url" value={targetUrl} onChange={(e) => setTargetUrl(e.target.value)} placeholder="https://hooks.example.com/dockethall" />
         </div>
       </div>

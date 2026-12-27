@@ -22,6 +22,8 @@ import { forgetKnownContact } from '../../../core/contactPrefill.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import ProgramsPublicSection from '../ProgramsPublicSection.jsx';
 import { reply, serveFetch } from '../../../test/fetch.js';
+import { refuseWithoutContact } from '../../../test/contact.js';
+import { CONTACT_NEEDED } from '../../../core/contactLimits.js';
 
 const LIST = 'GET /api/calendar/programs/public';
 const REGISTER = 'POST /api/calendar/programs/7/register';
@@ -45,11 +47,12 @@ async function register() {
 beforeEach(() => { sessionStorage.clear(); forgetKnownContact(); });
 afterEach(() => vi.unstubAllGlobals());
 
-/** One of the page's status messages says this. */
-const expectStatus = (text) => waitFor(() => {
-  const said = screen.getAllByRole('status').map((region) => region.textContent.replace(/\s+/g, ' '));
-  expect(said).toContainEqual(typeof text === 'string' ? expect.stringContaining(text) : expect.stringMatching(text));
-});
+/** The confirmation has the focus, and it and what follows say this. */
+const expectSent = async (text) => {
+  const heading = await screen.findByRole('heading', { name: /^REG-2030-0001: / });
+  expect(heading).toHaveFocus();
+  expect(heading.parentElement).toHaveTextContent(text);
+};
 
 describe('ProgramsPublicSection', () => {
   it('shows nothing when the city offers no programs', async () => {
@@ -63,7 +66,7 @@ describe('ProgramsPublicSection', () => {
     const calls = serveFetch({ [LIST]: () => reply([SOCCER]), [REGISTER]: () => reply(DONE, 201) });
     render(<ProgramsPublicSection />);
     await register();
-    await expectStatus('REG-2030-0001: Sam is confirmed for Youth Soccer.');
+    await expectSent('REG-2030-0001: Sam is confirmed for Youth Soccer.');
     expect(JSON.parse(calls.find((c) => c.key === REGISTER).body)).toMatchObject({
       participant_name: 'Sam', contact_email: 'pat@example.com',
     });
@@ -79,8 +82,6 @@ describe('ProgramsPublicSection', () => {
     render(<><ConfirmDialogHost /><ProgramsPublicSection stripeEnabled /></>);
     await register();
     fireEvent.click(await screen.findByRole('button', { name: 'Pay Registration Fee ($25.00)' }));
-    expect(await screen.findByRole('dialog')).toHaveTextContent('pay $25.00 for program registration REG-2030-0001');
-    fireEvent.click(await screen.findByRole('button', { name: 'Continue to payment' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not start checkout');
     expect(JSON.parse(calls.find((c) => c.key === CHECKOUT).body)).toEqual({
       item_type: 'program_registration', item_id: 31, reference_number: 'REG-2030-0001',
@@ -89,17 +90,17 @@ describe('ProgramsPublicSection', () => {
 
   it.each([
     [{ hold_expires_at: '2030-05-02T12:00:00Z' }, /Open the link we emailed you to get more time to pay/],
-    [{ status: 'waitlisted' }, /is waitlisted for Youth Soccer\. Open the link we emailed you within 1 day to keep your turn\./],
+    [{ status: 'waitlisted' }, /is waitlisted for Youth Soccer\.\s*Open the link we emailed you within 1 day to keep your turn\./],
   ])('says to open the emailed link', async (over, text) => {
     serveFetch({ [LIST]: () => reply([SOCCER]), [REGISTER]: () => reply({ ...DONE, confirmation_emailed: true, ...over }, 201) });
     render(<ProgramsPublicSection />);
     await register();
-    await expectStatus(text);
+    await expectSent(text);
   });
 
   it.each([
     [{ status: 'confirmed', hold_expires_at: null }, /your spot in Youth Soccer is confirmed/],
-    [{ status: 'confirmed', hold_expires_at: '2030-05-09T12:00:00Z' }, /is held until .* Pay the fee online or at City Hall/],
+    [{ status: 'confirmed', hold_expires_at: '2030-05-09T12:00:00Z' }, /is held until .*Pay the fee online or at City Hall/],
     [{ status: 'waitlisted', hold_expires_at: null }, /your turn on the waitlist for Youth Soccer is confirmed/],
   ])('says what opening the emailed link did', async (over, text) => {
     const before = window.location.href;
@@ -108,7 +109,7 @@ describe('ProgramsPublicSection', () => {
       serveFetch({ [LIST]: () => reply([SOCCER]), [REGISTER]: () => reply({ id: 31, registration_number: 'REG-2030-0001', program_title: 'Youth Soccer', ...over }, 201) });
       render(<ProgramsPublicSection />);
       fireEvent.click(await screen.findByRole('button', { name: 'Confirm My Spot' }));
-      await expectStatus(text);
+      await expectSent(text);
       expect(screen.getByRole('textbox', { name: 'Registration number' })).toHaveValue('REG-2030-0001');
     } finally {
       window.history.replaceState(null, '', before);
@@ -135,14 +136,14 @@ describe('ProgramsPublicSection', () => {
     render(<ProgramsPublicSection />);
     fireEvent.click(await screen.findByRole('button', { name: 'Register for Youth Soccer' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Participant Name' }), { target: { value: 'Sam' } });
+    refuseWithoutContact('contact_email', 'contact_phone');
     fireEvent.click(screen.getByRole('button', { name: 'Complete Registration' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Enter an email address or a phone number');
+    expect(await screen.findByRole('alert')).toHaveTextContent(CONTACT_NEEDED);
     expect(screen.getByLabelText('Contact Email')).toBeInvalid();
     expect(screen.getByLabelText('Contact Phone')).toBeInvalid();
-    expect(calls.filter((c) => c.key === REGISTER)).toHaveLength(0);
     fireEvent.change(screen.getByLabelText('Contact Phone'), { target: { value: '555-010-0100' } });
     fireEvent.click(screen.getByRole('button', { name: 'Complete Registration' }));
-    await expectStatus('REG-2030-0001');
+    await expectSent('REG-2030-0001');
     expect(JSON.parse(calls.find((c) => c.key === REGISTER).body)).toMatchObject({ contact_email: '', contact_phone: '555-010-0100' });
   });
 
@@ -165,6 +166,6 @@ describe('ProgramsPublicSection', () => {
       target: { value: ' REG-2030-0001 ' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Check Status' }));
-    await expectStatus('Waitlisted');
+    await waitFor(() => expect(screen.getAllByRole('status').map((s) => s.textContent)).toContainEqual(expect.stringContaining('Waitlisted')));
   });
 });

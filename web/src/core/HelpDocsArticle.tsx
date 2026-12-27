@@ -18,6 +18,7 @@
 /* One help guide, with its labels, buttons, table of contents and feedback. */
 
 import React, { useMemo } from 'react';
+import Tag from './Tag.jsx';
 import type { Ref } from 'react';
 import type { HelpGuide } from './componentTypes.js';
 import HelpFeedback from './HelpFeedback.jsx';
@@ -42,14 +43,14 @@ export default function HelpDocsArticle({ doc, guides, canManage, headingRef, on
         <div>
           <h2 ref={headingRef} className="feature-title">{doc.title}</h2>
           <div className="actions">
-            <span className="badge neutral">
+            <Tag>
               {doc.category}
-            </span>
-            <span className="badge tone-neutral">
+            </Tag>
+            <Tag>
               {(AUDIENCE_LABELS as Record<string, string>)[doc.audience] || doc.audience}
-            </span>
-            {!doc.is_published && <span className="badge draft">Draft</span>}
-            {canManage && doc.source === 'customized' && <span className="badge neutral">Your city’s version</span>}
+            </Tag>
+            {!doc.is_published && <Tag tone="warn">Draft</Tag>}
+            {canManage && doc.source === 'customized' && <Tag>Your city’s version</Tag>}
           </div>
         </div>
         <div className="actions help-no-print">

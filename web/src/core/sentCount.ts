@@ -15,10 +15,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { counted } from './words.js';
+
 export type ReminderResult = { sent_count: number; skipped_count?: number; unsent_count?: number };
 
 /** What a batch of reminders did, and whether all of those with an address were queued. */
 export function reminderSummary({ sent_count: sent, skipped_count: skipped, unsent_count: unsent }: ReminderResult) {
+  if (!sent && !unsent) return { message: `There is nobody to email.${skipped ? ` Due, but without an email address: ${skipped}.` : ''}`, type: 'ok' as const };
   const notes = [skipped ? `${skipped} missing email` : '', unsent ? `${unsent} not sent: check outgoing email` : ''].filter(Boolean);
-  return { message: `Sent ${sent} reminder(s)${notes.length ? ` (${notes.join(', ')})` : ''}`, type: unsent ? 'error' as const : 'ok' as const };
+  return { message: `Sent ${counted(sent, 'reminder')}${notes.length ? ` (${notes.join(', ')})` : ''}`, type: unsent ? 'error' as const : 'ok' as const };
 }

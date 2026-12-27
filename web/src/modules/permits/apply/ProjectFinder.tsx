@@ -52,7 +52,7 @@ export default function ProjectFinder({ catalog, form }: { catalog: Catalog; for
     if (best) {
       setTypeId(String(best.permit_type_id));
       setUseId(String(best.id));
-      const also = others.slice(0, 2).map((u) => u.name).join('; ');
+      const also = [...new Set(others.map((u) => u.name))].filter((name) => name !== best.name).slice(0, 2).join('; ');
       setGoalHint(`Matched permit: ${best.name}${also ? `. Also check: ${also}` : ''}`);
     } else {
       setGoalHint('No exact match found — please choose a permit type and use below.');

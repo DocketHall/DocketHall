@@ -119,9 +119,9 @@ def test_the_minutes_item_gives_the_date_once(admin_client, name, said):
 
 
 @pytest.mark.parametrize(("name", "said"), [
-    ("Council", "Council — Packet (2031-01-09)"),
+    ("Council", "Council — Packet (9 Jan 2031)"),
     ("Council — 2031-01-09", "Council — 2031-01-09 — Packet"),
-    ("", "Meeting Agenda — Packet (2031-01-09)"),
+    ("", "Meeting Agenda — Packet (9 Jan 2031)"),
 ])
 def test_a_packet_gives_the_date_once(name, said):
     from app.modules.agendas.agenda_pdf.packet_and_minutes import meeting_title

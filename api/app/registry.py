@@ -212,6 +212,20 @@ def staff_permission_for_unchosen(event_key: str) -> str:
     return next((m.alerts.everyone_unless_chosen[event_key] for m in _REGISTERED.values() if event_key in m.alerts.everyone_unless_chosen), "")
 
 
+# Staff also choose who hears about late work (sla.py), which is not a module.
+SHARED_ALERT_GROUPS = ("sla",)
+
+
+def permissions_for_alerts(group: str) -> set[str]:
+    """The permissions for the work that a group of events is about. Whoever has one can open what an alert links to."""
+    if group in SHARED_ALERT_GROUPS:
+        return {"settings.manage", *(rule.permission for m in modules_shown() for rule in m.alerts.deadlines)}
+    return {f"{group}.manage", *(
+        permission for m in modules_shown() for event, permission in m.alerts.everyone_unless_chosen.items()
+        if event.startswith(f"{group}_")
+    )}
+
+
 def modules_of_city(conn: Conn) -> list[CivicModule]:
     """The modules this city can switch on and off: all but the city-only ones it was not given."""
     given = {r["module_id"] for r in conn.execute("SELECT module_id FROM core_modules").fetchall()}

@@ -24,6 +24,8 @@ from openpyxl import Workbook
 from tests.support.agendas import get_agenda, make_agenda
 from tests.support.complaints import staff
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
+from tests.support.uploads import EMPTY, refusal
 from tests.support.website import audits, outgoing_mail, read_stored, stored
 
 URL = "/api/agendas/council/submissions"
@@ -58,11 +60,11 @@ def address_of(client):
 
 
 def test_staff_and_the_member_open_a_file_and_nobody_else(api_app, admin_client, anon_client, member, proposal):
-    page = f"{file_url(proposal, ok(attach(member, proposal, 'page.txt', b'<script>alert(1)</script>'), 201)['id'])}/download"
+    page = f"{file_url(proposal, ok(attach(member, proposal, 'page.txt', b'Two benches'), 201)['id'])}/download"
     for reader in (admin_client, staff(api_app, "agendas.manage"), member):
         res = reader.get(page)
-        assert (res.status_code, res.content) == (200, b"<script>alert(1)</script>")
-        assert res.headers["content-disposition"] == 'attachment; filename="page.txt"'
+        assert (res.status_code, res.content) == (200, b"Two benches")
+        assert res.headers["content-disposition"] == 'inline; filename="page.txt"'
         assert res.headers["x-content-type-options"] == "nosniff"
         assert res.headers["cache-control"] == "private, no-store"
     another = staff(api_app, "agendas.submit", role="council_member")
@@ -112,7 +114,7 @@ def test_deciding_one_late_file_leaves_the_others_waiting(admin_client, member, 
 
 def test_an_empty_file_is_refused(member, proposal):
     refused = attach(member, proposal, "empty.txt", b"")
-    assert (refused.status_code, refused.json()["detail"]) == (400, "Uploaded file is empty")
+    assert refusal(refused) == EMPTY
 
 
 def test_an_office_file_is_checked_like_a_pdf(admin_client, member, proposal):
@@ -129,7 +131,7 @@ def test_a_member_removes_one_file_while_the_proposal_waits(api_app, admin_clien
     wrong, right = (ok(attach(member, proposal, name), 201)["id"] for name in ("wrong.txt", "right.txt"))
     another = staff(api_app, "agendas.submit", role="council_member")
     assert another.delete(file_url(proposal, wrong)).status_code == 403
-    ok(member.delete(file_url(proposal, wrong)))
+    ok(agree(member, "DELETE", file_url(proposal, wrong)))
     assert sql("SELECT filename FROM council_submission_documents") == ("right.txt",)
     assert len(stored() - before) == 1
     assert [a[1] for a in audits("council_submission.document_removed")] == ["council_submission.document_removed"]
@@ -177,7 +179,7 @@ def test_a_proposal_whose_item_was_removed_says_so_and_takes_no_files(admin_clie
     agenda = accept(admin_client, proposal)
     ok(attach(member, proposal), 201)
     assert ok(member.get(URL))[0]["item_removed"] is False
-    ok(admin_client.delete(f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}"))
+    ok(agree(admin_client, "DELETE", f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}"))
     assert ok(member.get(URL))[0]["item_removed"] is True
     for client in (member, admin_client):
         refused = attach(client, proposal)
@@ -189,6 +191,6 @@ def test_deleting_a_proposal_keeps_the_files_of_the_others(member, proposal):
     other = ok(member.post(URL, json={"title": "Bench"}), 201)["id"]
     ok(attach(member, proposal, "gone.txt"), 201)
     kept = ok(attach(member, other, "bench.txt", b"Bench"), 201)["id"]
-    ok(member.delete(f"{URL}/{proposal}"))
+    ok(agree(member, "DELETE", f"{URL}/{proposal}"))
     assert member.get(f"{file_url(other, kept)}/download").content == b"Bench"
     assert len(stored() - before) == 1

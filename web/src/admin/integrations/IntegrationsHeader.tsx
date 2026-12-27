@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 
 interface IntegrationsHeaderProps {
   user?: { is_platform_support?: boolean } | null;
@@ -29,7 +30,7 @@ export default function IntegrationsHeader({ user, isManagedLocked }: Integratio
       <div className="between wraps-row">
         <h1 className="flush">Email &amp; Integrations</h1>
         {user?.is_platform_support && (
-          <span className="badge active">Platform Support Access</span>
+          <Tag tone="ok">Platform Support Access</Tag>
         )}
       </div>
       {isManagedLocked && (

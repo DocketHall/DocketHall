@@ -20,6 +20,7 @@ import pytest
 
 from tests.support.complaints import limit_rates, staff
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 RULES = {"records": "foia_deadline", "complaints": "complaint_resolution", "permits": "permit_review"}
 LATE = {
@@ -91,7 +92,7 @@ def test_the_digest_leaves_out_a_module_turned_off_meanwhile(admin_client, mail,
         return found
 
     monkeypatch.setattr(sla, "evaluate_sla_alerts", find_then_turn_off)
-    out = ok(admin_client.post("/api/sla/run-digest"))
+    out = ok(agree(admin_client, "POST", "/api/sla/run-digest"))
     assert (out["overdue_count"], out["summary"], mail) == (1, [], [])
 
 
@@ -105,7 +106,7 @@ def test_the_digest_goes_to_the_rules_addresses_and_to_staff_who_chose_it(admin_
     add_late("complaints")
     # An address saved before addresses were checked is skipped.
     sql("UPDATE core_sla_rules SET escalation_email = 'chief@example.com, broken@, clerk@example.com' WHERE rule_key = 'complaint_resolution'")
-    out = ok(admin_client.post("/api/sla/run-digest"))
+    out = ok(agree(admin_client, "POST", "/api/sla/run-digest"))
     assert [to for to, _ in mail] == [["chief@example.com", "clerk@example.com"], "sla_digest"]
     assert all("1 overdue" in subject for _, subject in mail)
     assert (out["sent"], out["recipient_count"], out["emailed_rules"]) == (True, 3, ["complaint_resolution"])
@@ -122,7 +123,65 @@ def test_escalation_addresses_are_checked_when_saved(admin_client, given, status
 
 
 def test_the_digest_can_be_sent_once_in_five_minutes(admin_client, mail, monkeypatch):
+    from app import sla
+
     add_late("complaints")
     limit_rates(monkeypatch)
-    assert [admin_client.post("/api/sla/run-digest").status_code for _ in range(2)] == [200, 429]
+    monkeypatch.setattr(sla, "is_set_up", lambda conn: True)
+    monkeypatch.setattr(sla, "resolve_event_recipients", lambda conn, event: [])
+    ok(admin_client.post("/api/sla/run-digest"))
+    mail.clear()
+    # It told nobody, so it does not count once somebody is chosen.
+    monkeypatch.setattr(sla, "resolve_event_recipients", lambda conn, event: ["clerk@example.com"])
+    assert [agree(admin_client, "POST", "/api/sla/run-digest").status_code for _ in range(2)] == [200, 429]
     assert len(mail) == 1
+
+
+@pytest.mark.parametrize(("sent", "status"), [
+    ({"target_days": 10, "warning_days": 10}, 400), ({"warning_days": 14}, 400), ({"target_days": 3}, 400),
+    ({"target_days": 10, "warning_days": 9}, 200), ({"warning_days": 13}, 200), ({"enabled": False}, 200),
+])
+def test_a_warning_starts_after_the_case_does(admin_client, sent, status):
+    sql("UPDATE core_sla_rules SET target_days = 14, warning_days = 3 WHERE rule_key = 'permit_review'")
+    res = admin_client.patch("/api/sla/rules/permit_review", json=sent)
+    assert res.status_code == status, res.text
+    if status == 400:
+        assert res.json()["detail"][0]["loc"] == ["body", "warning_days"]
+
+
+def test_a_rule_saved_with_a_long_warning_can_still_be_turned_off(admin_client):
+    sql("UPDATE core_sla_rules SET target_days = 5, warning_days = 30 WHERE rule_key = 'permit_review'")
+    ok(admin_client.patch("/api/sla/rules/permit_review", json={"enabled": False}))
+
+
+@pytest.mark.parametrize(("rule", "chosen", "people"), [
+    ("chief@example.com, Clerk@example.com", ["clerk@example.com", "sam@example.com"], "3 people"),
+    ("chief@example.com, broken@", [], "1 person"),
+    ("", [], None),
+])
+def test_the_digest_asks_with_the_number_of_people_who_get_it(admin_client, mail, monkeypatch, rule, chosen, people):
+    from app import sla
+
+    add_late("complaints")
+    sql("UPDATE core_sla_rules SET escalation_email = %s, auto_escalate = TRUE WHERE rule_key = 'complaint_resolution'", rule)
+    monkeypatch.setattr(sla, "resolve_event_recipients", lambda conn, event: chosen)
+    monkeypatch.setattr(sla, "is_set_up", lambda conn: True)
+    res = admin_client.post("/api/sla/run-digest")
+    if people is None:
+        return ok(res)
+    assert res.status_code == 409 and f" to {people} now?" in res.json()["question"]["title"] and mail == []
+    ok(agree(admin_client, "POST", "/api/sla/run-digest"))
+    assert mail
+
+
+def test_the_digest_asks_nothing_about_people_who_would_get_nothing(admin_client, mail, monkeypatch):
+    from app import sla
+
+    monkeypatch.setattr(sla, "is_set_up", lambda conn: True)
+    monkeypatch.setattr(sla, "resolve_event_recipients", lambda conn, event: ["clerk@example.com"])
+    sql("UPDATE core_sla_rules SET escalation_email = 'chief@example.com', auto_escalate = FALSE")
+    assert ok(admin_client.post("/api/sla/run-digest"))["sent"] is False  # nothing is late
+    add_late("complaints")
+    monkeypatch.setattr(sla, "resolve_event_recipients", lambda conn, event: [])
+    ok(admin_client.post("/api/sla/run-digest"))  # something is late, but its rule tells nobody
+    assert mail == []

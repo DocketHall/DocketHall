@@ -24,12 +24,14 @@ import type { ComplaintPayload, UserPayload } from '../../core/types.js';
 export type Resident = UserPayload & { addresses?: SavedAddress[] };
 
 /** What a failed request throws: api and publicFetch throw an Error. The casts in catch blocks rely on it. */
-export type Thrown = Error;
+export type Thrown = Error & { status?: number };
 
 /** An open form and the values it was opened with, so a save sends only edits. */
 export interface Edit<F> {
   base: F;
   form: F;
+  /** What a field with typing in it held before, once a refresh has changed `base`. */
+  opened?: F;
 }
 
 /** Staff and the person who filed get messages; the public log has none (api/app/modules/complaints/case_view.py). */
@@ -135,6 +137,10 @@ export interface Complaint extends ComplaintPayload {
   can_view_private?: boolean;
   /** Sent to staff only. */
   restricted_document_count?: number;
+  /** After a change of status: whether the person who complained was emailed. */
+  told?: string;
+  /** Those made from this complaint. Sent to staff only. */
+  work_orders?: Pick<WorkOrder, 'id' | 'work_order_number' | 'status'>[];
   /** Only in the answer to a public message from staff: whether the person who complained was emailed. */
   complainant_emailed?: boolean;
   /** Given once, to whoever filed without an account, for adding attachments. */
@@ -172,6 +178,8 @@ export interface WorkOrder {
   latitude: number | null;
   longitude: number | null;
   has_photo?: boolean;
+  /** After a change of status: whether whoever reported it was emailed. */
+  told?: string;
 }
 
 /** What the public is told about a service request (WorkOrderStatusOut in answers.py). */

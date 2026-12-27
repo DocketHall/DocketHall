@@ -16,30 +16,34 @@
 """Publishing an agenda: by staff, by the assistant, or at the time it was scheduled for."""
 from __future__ import annotations
 
-from datetime import date
+from collections.abc import Sequence
+from datetime import date, datetime, time, timedelta
 
 from fastapi import HTTPException
 
-from ... import webhooks
+from ...stand_ins import SYSTEM
+from ... import announcements, webhooks
+from ...ask_first import ask_first
 from ...audit import record_audit
 from ...auth.config import is_demo_mode
-from ...civic_time import city_today, clock_in_words
+from ...civic_time import city_now, city_timezone, city_today, clock_in_words, parse_clock
 from ...db import pool
 from ...field_errors import field_error
 from ...mail import send_notification_email
 from ...registry import is_module_enabled
-from ...rows import Conn
+from ...rows import Conn, Row
 from ...site_settings.contact import city_hall
 from ...subscriptions import notify_topic_subscribers
 from ...writes import NOW
 from . import packet_queue, queries
+from .finality import named_finalized
 from .helpers import load_preferences, log_agenda_event, require_image_descriptions, require_media_accessibility
 from .services import loaded_agenda
-from ...dates import in_words, saved_date
+from ...dates import in_words
+from ...words import counted
 
 
-def named_finalized(status: str | None) -> bool:
-    return (status or "").lower().startswith("finalized")
+_TOPIC = "agendas"
 
 
 def _finalized_category(conn: Conn) -> str:
@@ -56,12 +60,40 @@ def require_meeting_date(meeting_date: date | None) -> None:
         raise field_error("Set the meeting date before publishing this agenda.", "meeting_date")
 
 
-def finalize_agenda(
-    conn: Conn, agenda_id: int, user: dict, *, status: str | None = None, require_descriptions: bool = True
-) -> tuple[dict, bool]:
-    """Finalize an agenda in the caller's transaction. Returns (agenda, newly_finalized).
+def _short_notice(conn: Conn, agenda: Row | dict, posted: datetime) -> str:
+    """What the city promises when posting it then gives less notice, or "". A meeting without a time starts at midnight.
 
-    When newly_finalized is True, call notify_agenda_finalized() in the same transaction.
+    It names the start and not the hours left: a question that changes by itself is asked again, and the reason is lost.
+    """
+    settings = load_preferences(conn)
+    hours, day = settings["posting_notice_hours"], agenda["meeting_date"]
+    if hours <= 0 or not day:
+        return ""
+    clock = agenda["meeting_time"] or settings["meeting_time"]
+    starts = datetime.combine(day, time(*(parse_clock(clock) or (0, 0))), city_timezone(conn))
+    if starts - posted >= timedelta(hours=hours):
+        return ""
+    when = ", ".join(part for part in (in_words(day), clock_in_words(clock)) if part)
+    return f"The meeting is on {when}. That is less notice than the {counted(hours, 'hour')} the city gives before a meeting."
+
+
+def ask_to_publish(conn: Conn, agenda: Row | dict, *, goes_out: datetime | None = None) -> str:
+    """Ask before an agenda is finalized, now or on a schedule. Short notice of a meeting still to come needs a reason."""
+    day = agenda["meeting_date"]
+    over = f"The meeting was on {in_words(day)}." if day and day < city_today(conn) else ""
+    late = "" if over else _short_notice(conn, agenda, goes_out or city_now(conn))
+    return announcements.ask_to_publish(
+        conn, _TOPIC, agenda["id"], f'the agenda "{agenda["title"]}"', goes_out=goes_out, verb="Finalize", because=[over or late],
+        reason="Why it is posted with less notice" if late else "",
+    )
+
+
+def finalize_agenda(
+    conn: Conn, agenda_id: int, user: dict, *, status: str | None = None, by_staff: bool = True
+) -> tuple[dict, bool]:
+    """Finalize an agenda and tell its readers, in the caller's transaction. Returns (agenda, newly_finalized).
+
+    Staff are asked first. `by_staff` is False for the schedule, which they agreed to when they set it.
     `status` defaults to the city's finalized category.
     """
     prev = queries.lock_agenda(conn, agenda_id)
@@ -69,23 +101,25 @@ def finalize_agenda(
         raise HTTPException(status_code=404, detail="Agenda not found")
     if prev["finalized_at"] is not None or named_finalized(prev["status"]):
         return loaded_agenda(conn, agenda_id), False
-    if require_descriptions:
-        # Staff are publishing it now. A schedule is checked for a date when it is set.
+    note = ""
+    if by_staff:
         require_meeting_date(prev["meeting_date"])
         require_image_descriptions(conn, agenda_id)
         require_media_accessibility(conn, agenda_id)
+        note = ask_to_publish(conn, prev)
     next_status = status or _finalized_category(conn)
     queries.update_agenda(conn, agenda_id, {"status": next_status, "finalized_at": NOW, "scheduled_publish_at": None})
-    log_agenda_event(conn, agenda_id, f"moved to {next_status}", user["username"])
+    log_agenda_event(conn, agenda_id, f"moved to {next_status}", user["username"], note)
     packet_queue.add(conn, agenda_id)
     loaded = loaded_agenda(conn, agenda_id)
     record_audit(
-        user["username"], "agenda.finalized", "agendas", agenda_id, f"Finalized agenda '{loaded['title']}'", conn=conn
+        user["username"], "agenda.finalized", "agendas", agenda_id, f"Finalized agenda '{loaded['title']}'{f'. Short notice: {note}' if note else ''}", conn=conn
     )
+    _notify_finalized(loaded, user, conn=conn)
     return loaded, True
 
 
-def _when_and_where(conn: Conn, agenda: dict) -> str:
+def _when_and_where(conn: Conn, agenda: Row | dict) -> str:
     """The date, time and place, a line for each that is known."""
     settings = load_preferences(conn)
     known = (
@@ -96,40 +130,44 @@ def _when_and_where(conn: Conn, agenda: dict) -> str:
     return "\n".join(f"{label}: {value}" for label, value in known if value)
 
 
-def notify_agenda_finalized(agenda: dict, user: dict, *, conn: Conn) -> None:
-    """Queue mail and webhooks about a newly finalized agenda. Call inside the transaction that finalized it."""
+def _notify_finalized(agenda: dict, user: dict, *, conn: Conn) -> None:
+    """Queue mail and webhooks about a newly finalized agenda."""
     agenda_id = agenda["id"]
     send_notification_email(
         "agendas_finalized",
-        f"[DocketHall] Agenda Finalized: {agenda['title']}",
+        f"Agenda Finalized: {agenda['title']}",
         f"Agenda '{agenda['title']}' ({agenda['body']}, {in_words(agenda['meeting_date'])}) was finalized by {user['username']}.",
         link_path=f"/app#agendas/{agenda_id}",
         conn=conn,
-        not_to=user.get("email", ""),
+        actor=user["username"],
     )
-    notify_topic_subscribers(
-        "agendas",
-        f"[DocketHall] New Meeting Agenda Published: {agenda['title']}",
+    announcements.announce(
+        conn, _TOPIC, agenda_id,
+        f"New Meeting Agenda Published: {agenda['title']}",
         f"The agenda for {agenda['body']} ({agenda['title']}) has been published.\n\n{_when_and_where(conn, agenda)}",
         link_path=f"/#agendas/{agenda_id}",
-        conn=conn,
     )
     webhooks.dispatch_webhook_event("agenda.finalized", {"agenda_id": agenda_id, "status": "finalized"}, conn=conn)
 
 
-def notify_agenda_withdrawn(conn: Conn, agenda: dict) -> None:
-    """Tell the people who hear of new agendas that this one is no longer public. Call inside the transaction.
+def withdraw_agenda(conn: Conn, agenda: Row, *, title: str, because: Sequence[str], button: str) -> None:
+    """Ask before an agenda, as it was, is reopened or deleted. If subscribers were told of it, tell them it is gone.
 
     Nobody is told about a meeting that is over: staff reopen its agenda to correct the record.
     """
-    day = saved_date(agenda["meeting_date"])
-    if day and day < city_today(conn):
+    day = agenda["meeting_date"]
+    emails = agenda["finalized_at"] is not None and not (day and day < city_today(conn))
+    ask_first(
+        "withdraw-agenda", title, button=button, danger=True,
+        because=[*because, announcements.who_is_emailed(conn, _TOPIC) if emails else ""],
+    )
+    if not emails:
         return
     notify_topic_subscribers(
-        "agendas",
-        f"[DocketHall] Meeting Agenda Withdrawn: {agenda['title']}",
+        _TOPIC,
+        f"Meeting Agenda Withdrawn: {agenda['title']}",
         f"The city has withdrawn the agenda it published for {agenda['body']} ({agenda['title']}). "
-        "A corrected agenda may follow. This does not say that the meeting is cancelled: "
+        "A corrected agenda is not emailed again: look for it on the city's website. This does not say that the meeting is cancelled: "
         f"contact {city_hall(conn)} to ask.\n\n{_when_and_where(conn, agenda)}",
         link_path="/#agendas",
         conn=conn,
@@ -140,20 +178,15 @@ def run_scheduled_publishing() -> int:
     """Auto-finalize agendas whose scheduled_publish_at timestamp has arrived."""
     if is_demo_mode() or not is_module_enabled("agendas"):
         return 0
-    system = {"username": "system"}
-    published = []
+    system = {"username": SYSTEM}
     with pool.connection() as conn, conn.transaction():
         due = queries.lock_agendas_to_publish(conn)
         for agenda_id in due:
             # Never hold back a scheduled posting: meeting notice deadlines apply. Staff are
             # asked for image descriptions when they set the schedule.
-            agenda, newly_finalized = finalize_agenda(conn, agenda_id, system, require_descriptions=False)
-            log_agenda_event(conn, agenda_id, "scheduled_publish", "system", "Auto-published on schedule")
-            if newly_finalized:
-                published.append(agenda)
-            else:
+            _, newly_finalized = finalize_agenda(conn, agenda_id, system, by_staff=False)
+            log_agenda_event(conn, agenda_id, "scheduled_publish", SYSTEM, "Auto-published on schedule")
+            if not newly_finalized:
                 # Already in a finalized category, but never stamped: record it so it is not picked up again.
                 queries.stamp_finalized(conn, agenda_id)
-        for agenda in published:
-            notify_agenda_finalized(agenda, system, conn=conn)
     return len(due)

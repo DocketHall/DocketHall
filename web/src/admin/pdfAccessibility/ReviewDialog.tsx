@@ -20,6 +20,8 @@ import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
+import ModalHeader from '../../core/ModalHeader.jsx';
+import CloseDialogButton from '../../core/CloseDialogButton.jsx';
 import PersonChecks from '../../core/PersonChecks.jsx';
 import type { AuditItem } from './types.js';
 
@@ -35,9 +37,9 @@ interface ReviewDialogProps {
 export default function ReviewDialog({ reviewItem, setReviewItem, reviewBusy, reviewError, markReviewed }: ReviewDialogProps) {
   const [note, setNote] = useState('');
   return (
-    <ModalDialog className="modal-backdrop" ariaLabelledBy="pdf-review-title" onClose={() => setReviewItem(null)}>
+    <ModalDialog className="modal-backdrop" ariaLabelledBy="pdf-review-title" onClose={() => setReviewItem(null)} busy={reviewBusy}>
       <div className="modal-card sm">
-        <div className="modal-header"><h2 id="pdf-review-title">Mark Reviewed</h2></div>
+        <ModalHeader id="pdf-review-title">Mark Reviewed</ModalHeader>
         <p className="gap-below flush-top">{reviewItem.title}</p>
         <PersonChecks />
         <form noValidate onSubmit={(e) => { e.preventDefault(); markReviewed(reviewItem, note); }}>
@@ -46,7 +48,7 @@ export default function ReviewDialog({ reviewItem, setReviewItem, reviewBusy, re
             <textarea name="note" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
           </Field>
           <div className="modal-footer">
-            <button type="button" className="btn" onClick={() => setReviewItem(null)}>Cancel</button>
+            <CloseDialogButton />
             <BusyButton type="submit" className="btn primary" busy={reviewBusy}>{reviewBusy ? 'Saving…' : 'Record Review'}</BusyButton>
           </div>
         </form>

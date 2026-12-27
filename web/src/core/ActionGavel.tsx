@@ -15,15 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import type { ActionItem, Failure } from './componentTypes.js';
-import { api } from './api.js';
-import { useToast } from './toast.jsx';
-import { confirmResolving, resolveActionItems } from './actionItemsUtils.js';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { isUrgent, pendingWords, useActionItems } from './actionItems.js';
+import { categoryChoices } from './ActionItemsFilters.jsx';
+import { rowsFor } from './filterChoices.js';
 import ActionGavelPanel from './ActionGavelPanel.jsx';
-import { announce } from './announce.js';
-import { focusNextAfterRemoval } from './focusNext.js';
-import { confirmAction } from './ConfirmDialog.jsx';
 
 function GavelIcon({ active }: { active: boolean }) {
   return (
@@ -52,49 +48,12 @@ const inDialogOnTop = (el: Element) => Boolean(el.closest?.('[aria-modal="true"]
 
 export default function ActionGavel({ me, onNavigate }: { me?: object | null; onNavigate?: (route: string) => void }) {
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState<ActionItem[]>([]);
-  const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState('all');
-  const [busyKey, setBusyKey] = useState('');
   const wrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
   const popoverId = useId();
-  const showToast = useToast();
-
-  const loadPending = useCallback(async () => {
-    if (!me) {
-      setItems([]);
-      return;
-    }
-    setLoading(true);
-    try {
-      // Background polling must never navigate away from a half-finished form.
-      const data = await api('/api/notifications/pending', { skipAuthRedirect: true });
-      setItems(Array.isArray(data?.items) ? data.items : []);
-    } catch (err) {
-      // Non-blocking header widget: keep existing state on transient errors
-      if ((err as Failure)?.status === 401) window.dispatchEvent(new CustomEvent('dockethall:session-expired'));
-    } finally {
-      setLoading(false);
-    }
-  }, [me]);
-
-  useEffect(() => {
-    loadPending();
-    if (!me) return undefined;
-    const timer = setInterval(loadPending, 45000);
-    const onFocus = () => loadPending();
-    window.addEventListener('focus', onFocus);
-    window.addEventListener('dockethall:ai-action', onFocus);
-    window.addEventListener('dockethall:action-items-changed', onFocus);
-    return () => {
-      clearInterval(timer);
-      window.removeEventListener('focus', onFocus);
-      window.removeEventListener('dockethall:ai-action', onFocus);
-      window.removeEventListener('dockethall:action-items-changed', onFocus);
-    };
-  }, [me, loadPending]);
+  const { items, more, loading, reload, busyKey, resolveOne, resolveAll } = useActionItems(me, () => popoverRef.current ?? triggerRef.current);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -119,20 +78,15 @@ export default function ActionGavel({ me, onNavigate }: { me?: object | null; on
     };
   }, [open]);
 
-  const categories = useMemo(() => {
-    const set = new Set(items.map((it) => it.category));
-    return Array.from(set);
-  }, [items]);
-
-  const visibleItems = useMemo(() => {
-    if (filter === 'all') return items;
-    return items.filter((it) => it.category === filter);
-  }, [items, filter]);
+  const categories = categoryChoices(items, 'All');
+  const visibleItems = rowsFor(items, categories, filter);
 
   if (!me) return null;
 
   const count = items.length;
-  const hasUrgent = items.some((it) => it.severity === 'urgent');
+  const hasUrgent = items.some(isUrgent);
+  const pending = pendingWords(count, more);
+  const badge = count > 99 ? '99+' : `${count}${more ? '+' : ''}`;
 
   const handleOpenRoute = (route: string) => {
     setOpen(false);
@@ -140,45 +94,6 @@ export default function ActionGavel({ me, onNavigate }: { me?: object | null; on
       onNavigate(route);
     } else {
       window.location.href = `/app${route.startsWith('#') ? route : `#${route}`}`;
-    }
-  };
-
-  const handleResolveOne = async (key: string, title: string, button: HTMLButtonElement) => {
-    if (!(await confirmResolving(title))) return;
-    const restoreFocus = focusNextAfterRemoval(button, '[data-resolve]', () => popoverRef.current ?? triggerRef.current);
-    setBusyKey(key);
-    try {
-      await api('/api/notifications/resolve', {
-        method: 'POST',
-        body: JSON.stringify({ item_key: key }),
-      });
-      setItems((prev) => prev.filter((it) => it.key !== key));
-      announce(`Resolved: ${title}`);
-      restoreFocus();
-    } catch (err) {
-      showToast((err as Error).message || 'Could not resolve this item', 'error'); // api() throws errors
-    } finally {
-      setBusyKey('');
-    }
-  };
-
-  const handleResolveAll = async () => {
-    const keys = visibleItems.map((it) => it.key);
-    if (!keys.length) return;
-    if (!(await confirmAction({ message: `Mark ${keys.length} action item(s) shown here as resolved?`, confirmLabel: 'Resolve' }))) return;
-    setBusyKey('__all__');
-    try {
-      await resolveActionItems(keys);
-      setItems((prev) => prev.filter((it) => !keys.includes(it.key)));
-      setFilter('all');
-      announce(`${keys.length} action item(s) resolved.`);
-      // The Resolve All button is removed once nothing is left, and the question may have closed the list.
-      (popoverRef.current ?? triggerRef.current)?.focus();
-    } catch (err) {
-      showToast((err as Error).message || 'Could not resolve these items', 'error');
-      loadPending();
-    } finally {
-      setBusyKey('');
     }
   };
 
@@ -198,24 +113,16 @@ export default function ActionGavel({ me, onNavigate }: { me?: object | null; on
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? popoverId : undefined}
-        aria-label={`Action items, ${count > 99 ? '99+' : count} pending`}
-        title={count > 0 ? `${count} pending action item(s)` : 'Action items (all caught up)'}
+        aria-label={`Action items, ${pending}`}
+        title={count > 0 ? `Action items: ${pending}` : 'Action items (all caught up)'}
         onClick={() => {
           const next = !open;
           setOpen(next);
-          if (next) loadPending();
+          if (next) reload();
         }}
       >
         <GavelIcon active={count > 0} />
-        {count > 0 ? (
-          <>
-            <span className="sr-only">Action items, </span>
-            <span className="strong">{count > 99 ? '99+' : count}</span>
-            <span className="sr-only"> pending</span>
-          </>
-        ) : (
-          <span className="sr-only">Action items, 0 pending</span>
-        )}
+        {count > 0 && <span className="strong">{badge}</span>}
       </button>
 
       {open && (
@@ -235,10 +142,10 @@ export default function ActionGavel({ me, onNavigate }: { me?: object | null; on
             onFilter={setFilter}
             loading={loading}
             busyKey={busyKey}
-            onRefresh={loadPending}
+            onRefresh={reload}
             onOpenRoute={handleOpenRoute}
-            onResolveOne={handleResolveOne}
-            onResolveAll={handleResolveAll}
+            onResolveOne={resolveOne}
+            onResolveAll={() => resolveAll(visibleItems, () => setFilter('all'))}
           />
         </div>
       )}

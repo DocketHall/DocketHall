@@ -15,35 +15,43 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { handleTabListKeyDown } from '../a11y.js';
+import TabList from '../TabList.jsx';
+import { tabPanelAttrs } from '../a11y.js';
 
-describe('tab list keyboard navigation', () => {
-  it('handleTabListKeyDown supports ArrowRight, ArrowLeft, Home, and End navigation', () => {
-    render(
-      <div role="tablist" aria-label="Test tabs" onKeyDown={handleTabListKeyDown}>
-        <button type="button" role="tab" aria-selected="true">Tab 1</button>
-        <button type="button" role="tab" aria-selected="false">Tab 2</button>
-        <button type="button" role="tab" aria-selected="false">Tab 3</button>
-      </div>,
-    );
-    const tabs = screen.getAllByRole('tab');
-    tabs[0].focus();
-    fireEvent.keyDown(tabs[0], { key: 'ArrowRight' });
-    expect(document.activeElement).toBe(tabs[1]);
+const TABS = [['one', 'Bills'], false, ['two', <>Fees <b>2</b></>], null, ['three', 'Late']];
 
-    fireEvent.keyDown(tabs[1], { key: 'End' });
-    expect(document.activeElement).toBe(tabs[2]);
+function Page() {
+  const [tab, setTab] = useState('one');
+  return (
+    <>
+      <TabList label="Money" prefix="money" className="flush" tab={tab} onTab={setTab} tabs={TABS} />
+      <div {...tabPanelAttrs('money', tab)}>{tab}</div>
+    </>
+  );
+}
 
-    fireEvent.keyDown(tabs[2], { key: 'ArrowRight' });
-    expect(document.activeElement).toBe(tabs[0]);
+describe('TabList', () => {
+  it('has one selected tab, which names its panel', () => {
+    render(<Page />);
+    expect(screen.getByRole('tablist', { name: 'Money' })).toHaveClass('tabs', 'flush');
+    expect(screen.getAllByRole('tab').map((t) => [t.textContent, t.tabIndex, t.getAttribute('aria-selected')]))
+      .toEqual([['Bills', 0, 'true'], ['Fees 2', -1, 'false'], ['Late', -1, 'false']]);
+    fireEvent.click(screen.getByRole('tab', { name: 'Fees 2' }));
+    expect(screen.getByRole('tabpanel', { name: 'Fees 2' })).toHaveTextContent('two');
+    expect(screen.getByRole('tab', { name: 'Fees 2' })).toHaveClass('active');
+    expect(screen.getByRole('tab', { selected: true })).toHaveAttribute('aria-controls', 'money-tabpanel');
+  });
 
-    fireEvent.keyDown(tabs[0], { key: 'ArrowLeft' });
-    expect(document.activeElement).toBe(tabs[2]);
-
-    fireEvent.keyDown(tabs[2], { key: 'Home' });
-    expect(document.activeElement).toBe(tabs[0]);
+  it('opens the next, last and first tab with the arrow keys, End and Home', () => {
+    render(<Page />);
+    screen.getByRole('tab', { name: 'Bills' }).focus();
+    for (const [key, opened] of [['ArrowRight', 'two'], ['End', 'three'], ['ArrowRight', 'one'], ['ArrowLeft', 'three'], ['Home', 'one'], ['a', 'one']]) {
+      fireEvent.keyDown(document.activeElement, { key });
+      expect(screen.getByRole('tabpanel')).toHaveTextContent(opened);
+      expect(screen.getByRole('tab', { selected: true })).toHaveFocus();
+    }
   });
 });

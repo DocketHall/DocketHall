@@ -19,7 +19,9 @@ from __future__ import annotations
 from ...mail import send_direct_email
 from ...money import format_cents
 from ...rows import Conn, Row
-from .notices import resolve_applicant_email
+from ...told import was_told
+from .whose_permit import resolve_applicant_email
+from .links import own_permit_link
 
 # entry type: (headline, what happened, what the entry is called when it is corrected or removed)
 _CREDITS = {
@@ -39,11 +41,14 @@ def _what_happened(kind: str, amount: str, change: str) -> tuple[str, str]:
     return headline, added.format(amount=amount)
 
 
-def tell_applicant_of_credit(conn: Conn, permit: dict, kind: str, cents: int, *, change: str = "added") -> None:
-    """Email the applicant what was recorded and what the permit stands at now. Other kinds of entry send nothing here."""
+def tell_applicant_of_credit(conn: Conn, permit: dict, kind: str, cents: int, *, change: str = "added") -> str:
+    """Email the applicant what was recorded and what the permit stands at now, and answer whether they were told.
+
+    Other kinds of entry send nothing here, and answer "".
+    """
     email = resolve_applicant_email(conn, permit)
-    if kind not in _CREDITS or not email:
-        return
+    if kind not in _CREDITS:
+        return ""
     headline, happened = _what_happened(kind, format_cents(cents), change)
     summary = permit["fee_summary"]
     lines = [f"{happened} on permit {permit['permit_number']} ({permit['property_address']}).",
@@ -51,13 +56,13 @@ def tell_applicant_of_credit(conn: Conn, permit: dict, kind: str, cents: int, *,
     if kind.startswith("escrow"):
         lines.append(f"Escrow the city holds now: {format_cents(summary['escrow_held_cents'])}.")
     lines.append("Contact City Hall if you have questions.")
-    send_direct_email(
+    return was_told(email, send_direct_email(
         [email],
-        f"[DocketHall] Permit {permit['permit_number']}: {headline}",
+        f"Permit {permit['permit_number']}: {headline}",
         "\n\n".join(lines),
-        link_path=f"/app#my-permits/{permit['id']}",
+        link_path=f"/app{own_permit_link(permit['id'])}",
         conn=conn,
-    )
+    ))
 
 
 def tell_applicant_of_edit(conn: Conn, permit: dict, before: Row, after: Row) -> None:

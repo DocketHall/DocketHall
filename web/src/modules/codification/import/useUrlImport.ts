@@ -23,6 +23,8 @@ import type { ShowToast } from '../../../core/toast.jsx';
 import type { DiscoveredUrl, ImportPreview } from '../types.js';
 import type { ImportSettings } from './useImportOptions.js';
 import type { ImportRun } from './useImportRun.js';
+import { counted } from '../../../core/words.js';
+import { hasEveryWord } from '../../../core/searchWords.js';
 
 const URLS_PER_REQUEST = 3;
 
@@ -70,7 +72,7 @@ export function useUrlImport({ run, options, showToast, onRefresh }: UrlImportOp
       setDiscoveredUrls(items);
       setSelectedUrls(new Set(items.map((it) => it.url)));
       setDiscoverWarnings(res.warnings || []);
-      showToast(`Found ${items.length} PDF link(s)`, items.length ? 'ok' : 'error');
+      showToast(`Found ${counted(items.length, 'PDF link')}`, items.length ? 'ok' : 'error');
     } catch (err) {
       setImportError(err);
     } finally {
@@ -117,11 +119,12 @@ export function useUrlImport({ run, options, showToast, onRefresh }: UrlImportOp
       return mergePreviewTree(responses);
     };
     const saveAnalyzed = async (merged: ImportPreview) => {
+      const answers = {};
       for (const i of chunks.keys()) {
         const chapters = chaptersFromBatch(merged.chapters, i);
         if (!chapters.length) continue;
         showProgress('Importing', i);
-        addToSummary(summary, await api('/api/codification/import-tree', { method: 'POST', body: JSON.stringify({ chapters, ...saveOptions }) }));
+        addToSummary(summary, await api('/api/codification/import-tree', { method: 'POST', body: JSON.stringify({ chapters, ...saveOptions }), answers }));
         committed = true;
       }
       summary.files_processed = merged.files_processed;
@@ -150,7 +153,7 @@ export function useUrlImport({ run, options, showToast, onRefresh }: UrlImportOp
         setImportPreview(merged);
         setPreviewBatches(null);
         // Without commit, the URLs were analyzed above.
-        showToast(`Preview ready: ${merged!.files_processed} URL PDF(s), ${merged!.total_nodes} node(s)`, 'ok');
+        showToast(`Preview ready: ${counted(merged!.files_processed, 'URL PDF')}, ${counted(merged!.total_nodes, 'node')}`, 'ok');
       } else {
         showToast(`URL import complete: ${summaryText(summary)}`, summary.failed.length ? 'error' : 'ok');
       }
@@ -166,11 +169,7 @@ export function useUrlImport({ run, options, showToast, onRefresh }: UrlImportOp
     }
   };
 
-  const filteredUrls = discoveredUrls.filter((it) => {
-    const term = urlFilter.trim().toLowerCase();
-    if (!term) return true;
-    return `${it.section_number} ${it.title} ${it.link_text} ${it.filename} ${it.url}`.toLowerCase().includes(term);
-  });
+  const filteredUrls = discoveredUrls.filter((it) => hasEveryWord(urlFilter, it.section_number, it.title, it.link_text, it.filename, it.url));
 
   return {
     crawlPageUrl,

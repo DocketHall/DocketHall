@@ -24,32 +24,37 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
+from ...stand_ins import same_person
+from ...file_use import remove_unused_files
+from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...db import pool
 from ...env import settings as env_settings
-from ...mail import send_direct_email
+from ...mail import own_address, send_direct_email
 from ...rows import Conn
 from ...storage import (
-    ALLOWED_PERMIT_DOCUMENT_EXTS,
+    PERMIT_DOCUMENT,
     document_bucket,
     document_storage,
-    remove_storage_objects,
+    read_upload,
     staged_object,
     validate_document_upload,
 )
 from ...tenancy import tenant_object_key
+from .activity import log_activity
 from . import permit_pdf, queries, surveys
 from .file_downloads import send_private_file
 from .loading import check_permit_access, get_permit_or_404
-from .notices import notify_permit_staff, own_address
+from .notices import notify_permit_staff
 from .schema import FINISHED_PERMIT_STATUSES, PERMIT_DOC_CATEGORIES
 from .surveys import find_or_create_parcel_for_permit
-from .workflow import as_built_approver_filter
+from .reviewers import as_built_approvers, reviewers
+from .links import staff_permit_link
+from ...words import in_sentence
 
-MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 MAX_DOCS_PER_PERMIT = env_settings.max_docs_per_permit
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 _CATEGORY_WORDS = (
@@ -57,6 +62,12 @@ _CATEGORY_WORDS = (
 )
 
 router = APIRouter()
+
+
+def _name_of(title: str, filename: str) -> str:
+    """The title starts out as the file's name, which is then said once."""
+    return filename if title in ("", filename) else f"{title} ({filename})"
+
 
 @router.get("/{permit_id}")
 def get_permit(
@@ -101,7 +112,7 @@ def _check_upload_allowed(conn: Conn, permit: dict, user: dict, inspection_id: i
     if not has_permission(user, "permits.manage") and permit["status"] in FINISHED_PERMIT_STATUSES:
         raise HTTPException(
             status_code=400,
-            detail=f"Documents cannot be uploaded to a {permit['status']} permit",
+            detail=f"Documents cannot be uploaded to a {in_sentence('permit_status', permit['status'])} permit",
         )
     doc_count_row = conn.execute(
         "SELECT COUNT(*) FROM permit_documents WHERE permit_id = %s",
@@ -151,11 +162,7 @@ def _record_document(conn: Conn, doc: _Upload, item_name: str, username: str) ->
         (doc.permit_id, doc.category, doc.title, doc.filename, doc.content_type, doc.size, doc.sha256, doc.object_key, username, doc.inspection_id, max(1, doc.revision_round), item_name),
     )
     conn.execute("UPDATE permits SET updated_at = now() WHERE id = %s", (doc.permit_id,))
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-        "VALUES (%s, 'Document Uploaded', %s, %s)",
-        (doc.permit_id, username, f"{doc.category}: {doc.filename}"),
-    )
+    log_activity(conn, doc.permit_id, "Document Uploaded", username, f"{doc.category}: {doc.filename}")
 
 
 def _file_uploaded_survey(conn: Conn, permit: dict, doc: _Upload, user: dict) -> None:
@@ -191,16 +198,10 @@ def _submit_as_built(conn: Conn, permit: dict, doc: _Upload, username: str) -> l
         "UPDATE permits SET as_built_status = 'under_review', updated_at = now() WHERE id = %s",
         (doc.permit_id,),
     )
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-        "VALUES (%s, 'As-Built Submitted', %s, %s)",
-        (doc.permit_id, username, f"As-built drawing uploaded ({doc.filename}); awaiting review."),
+    log_activity(
+        conn, doc.permit_id, "As-Built Submitted", username, f"As-built drawing uploaded ({doc.filename}); awaiting review.",
     )
-    condition, params = as_built_approver_filter(permit.get("as_built_approver_role") or "")
-    approver_rows = conn.execute(
-        f"SELECT email FROM users WHERE is_active = TRUE AND email <> '' AND {condition}", params
-    ).fetchall()
-    return [r["email"].strip() for r in approver_rows if r["email"] and r["email"].strip()]
+    return [u["email"] for u in as_built_approvers(reviewers(conn), permit["as_built_approver_role"]) if u["email"]]
 
 
 def _announce_upload(conn: Conn, updated: dict, doc: _Upload, approver_emails: list[str], user: dict, request: Request) -> None:
@@ -211,19 +212,20 @@ def _announce_upload(conn: Conn, updated: dict, doc: _Upload, approver_emails: l
     if approvers:
         send_direct_email(
             approvers,
-            f"[DocketHall] As-Built Drawing Submitted — Permit {updated['permit_number']}",
+            f"As-Built Drawing Submitted — Permit {updated['permit_number']}",
             f"An As-Built drawing ({doc.filename}) was uploaded for permit {updated['permit_number']} ({updated['property_address']}) and is ready for review.",
-            link_path=f"/app#permits-review/{doc.permit_id}",
+            link_path=f"/app{staff_permit_link(doc.permit_id)}",
             conn=conn,
         )
     notify_permit_staff(
         "permits_documents",
         updated,
         "Document Uploaded",
-        f"Category: {doc.category}\nFile: {doc.title} ({doc.filename}, Round {max(1, doc.revision_round)})",
+        f"Category: {doc.category}\nFile: {_name_of(doc.title, doc.filename)}, Round {max(1, doc.revision_round)}",
         user["username"],
         request=request,
         conn=conn,
+        told=tuple(approvers),
     )
 
 
@@ -250,15 +252,11 @@ async def upload_permit_document(
 
     await run_in_threadpool(_preflight_permit)
 
-    raw = await file.read(MAX_PERMIT_DOC_BYTES + 1)
-    if len(raw) > MAX_PERMIT_DOC_BYTES:
-        raise HTTPException(status_code=413, detail="Uploaded file exceeds 50 MB limit")
-    if not raw:
-        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+    raw = await read_upload(file, PERMIT_DOCUMENT)
     def _store_permit_doc() -> dict:
         orig_name = (file.filename or "document").strip() or "document"
         safe_name = _SAFE_FILENAME_RE.sub("_", orig_name).strip("._") or "document"
-        ctype = validate_document_upload(safe_name, raw, allowed_exts=ALLOWED_PERMIT_DOCUMENT_EXTS)
+        ctype = validate_document_upload(safe_name, raw, kind=PERMIT_DOCUMENT)
         obj_key = tenant_object_key(f"permits/{permit_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
         sha = hashlib.sha256(raw).hexdigest()
         clean_title = title.strip() or orig_name
@@ -346,7 +344,7 @@ def toggle_supersede_document(
             "permits.document_supersede_toggled",
             "permit_documents",
             str(doc_id),
-            f"{'Superseded' if row['is_superseded'] else 'Restored'} {row['title']} ({row['filename']}) on permit #{permit_id}",
+            f"{'Superseded' if row['is_superseded'] else 'Restored'} {_name_of(row['title'], row['filename'])} on permit #{permit_id}",
             conn=conn,
         )
         state_label = "Marked Superseded" if row["is_superseded"] else "Restored from Superseded"
@@ -354,7 +352,7 @@ def toggle_supersede_document(
             "permits_documents",
             updated,
             f"Document {state_label}",
-            f"File: {row['title']} ({row['filename']})",
+            f"File: {_name_of(row['title'], row['filename'])}",
             user["username"],
             request=request,
             conn=conn,
@@ -390,7 +388,7 @@ def delete_permit_document(
             ).fetchone()
             if not doc_owner:
                 raise HTTPException(status_code=404, detail="Document not found")
-            if (doc_owner["uploaded_by"] or "") != user["username"]:
+            if not same_person(doc_owner["uploaded_by"], user["username"]):
                 raise HTTPException(status_code=403, detail="You can only remove documents that you uploaded")
         row = conn.execute(
             "DELETE FROM permit_documents WHERE id = %s AND permit_id = %s "
@@ -399,23 +397,20 @@ def delete_permit_document(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Document not found")
+        ask_to_delete(f"the document {row['title']} from permit {permit['permit_number']}")  # a no, or no answer yet, takes the delete back
         object_key_to_remove = row["object_key"] or ""
         conn.execute(
             "DELETE FROM property_surveys WHERE permit_id = %s AND object_key = %s",
             (permit_id, object_key_to_remove),
         )
         conn.execute("UPDATE permits SET updated_at = now() WHERE id = %s", (permit_id,))
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, 'Document Removed', %s, %s)",
-            (permit_id, user["username"], f"{row['doc_category']}: {row['title']} ({row['filename']})"),
-        )
+        log_activity(conn, permit_id, "Document Removed", user["username"], f"{row['doc_category']}: {_name_of(row['title'], row['filename'])}")
         record_audit(
             user["username"],
             "permits.document_deleted",
             "permits",
             permit_id,
-            f"Deleted {row['doc_category']}: {row['title']} ({row['filename']})",
+            f"Deleted {row['doc_category']}: {_name_of(row['title'], row['filename'])}",
             conn=conn,
         )
         updated = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
@@ -424,13 +419,12 @@ def delete_permit_document(
                 "permits_documents",
                 updated,
                 "Document Removed",
-                f"Category: {row['doc_category']}\nFile: {row['title']} ({row['filename']})",
+                f"Category: {row['doc_category']}\nFile: {_name_of(row['title'], row['filename'])}",
                 user["username"],
                 request=request,
                 conn=conn,
             )
-    if object_key_to_remove:
-        remove_storage_objects([object_key_to_remove])
+    remove_unused_files([object_key_to_remove])
     return updated
 
 

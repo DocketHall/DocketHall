@@ -16,51 +16,43 @@
  */
 
 import React from 'react';
-import RequiredMark from '../../core/RequiredMark.jsx';
+import Field from '../../core/Field.jsx';
 import EmailPasswordField from './EmailPasswordField.jsx';
 import type { EmailSettings } from './useEmailSettings.js';
+import { EMAIL_LENGTH } from '../../core/contactLimits.js';
 
 export default function EmailServerFields({ email }: { email: EmailSettings }) {
   const { smtpHost, setSmtpHost, smtpPort, setSmtpPort, smtpUsername, setSmtpUsername, senderEmail, setSenderEmail, emailEnabled, setEmailEnabled } = email;
   return (
     <>
       <div className="card-grid">
-        <div className="field">
-          <label htmlFor="em-host">SMTP Host<RequiredMark /></label>
+        <Field label="SMTP Host" required>
           <input
-            id="em-host"
-            required
-            placeholder="smtp.gmail.com"
+            id="em-host" placeholder="smtp.gmail.com"
             value={smtpHost}
             onChange={(e) => setSmtpHost(e.target.value)}
           />
-        </div>
-        <div className="field">
-          <label htmlFor="em-port">SMTP Port<RequiredMark /></label>
+        </Field>
+        <Field label="SMTP Port" required>
           <input
             id="em-port"
-            type="number"
-            required
-            min={1}
+            type="number" min={1}
             max={65535}
             value={smtpPort}
             onChange={(e) => setSmtpPort(e.target.value)}
           />
-        </div>
+        </Field>
       </div>
 
-      <div className="field">
-        <label htmlFor="em-sender">Sender Email (From Address)<RequiredMark /></label>
+      <Field label="Sender Email (From Address)" required>
         <input
           id="em-sender"
           type="email"
-          autoComplete="email"
-          required
-          placeholder="e.g. notifications@cityofexample.gov"
+          maxLength={EMAIL_LENGTH} autoComplete="email" placeholder="e.g. notifications@cityofexample.gov"
           value={senderEmail}
           onChange={(e) => setSenderEmail(e.target.value)}
         />
-      </div>
+      </Field>
 
       <div className="field">
         <label htmlFor="em-user">SMTP Username (optional — leave blank if same as Sender Email; required for Amazon SES e.g. AKIA… or SendGrid &ldquo;apikey&rdquo;)</label>

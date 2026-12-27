@@ -21,6 +21,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from unittest.mock import MagicMock
+from urllib.parse import quote
 
 import httpx
 
@@ -74,12 +75,35 @@ def act(tool, args, user):
 def run(tool, /, user=ADMIN, **args):
     """What the model is told after the tool ran."""
     from app import ai_assistant
+    from app.ask_first import AskFirst
 
-    return ai_assistant.execute_tool(tool, args, user)[0]
+    try:
+        return ai_assistant.execute_tool(tool, args, user)[0]
+    except AskFirst as question:
+        return {"ok": False, "error": question.detail, "question": question.question}
 
 
 def done(tool, /, user=ADMIN, **args):
     res = run(tool, user, **args)
+    assert res["ok"], res
+    return res
+
+
+def agreed(tool, /, user=ADMIN, *, reason="", **args):
+    """What it did after the person who confirms it answered every question with yes."""
+    from app import ask_first
+
+    answers: dict = {}
+    headers = {ask_first.HEADER: ""}
+    token = ask_first._headers.set(headers)
+    try:
+        # A question and answer for residents has a "question" of its own, so look at "ok" first.
+        while not (res := run(tool, user, **args))["ok"] and (question := res.get("question")):
+            assert question["key"] not in answers, f"asked again although answered: {res}"
+            answers[question["key"]] = {"seen": question["seen"], "reason": reason}
+            headers[ask_first.HEADER] = quote(json.dumps(answers))
+    finally:
+        ask_first._headers.reset(token)
     assert res["ok"], res
     return res
 

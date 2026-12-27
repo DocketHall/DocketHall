@@ -22,6 +22,7 @@ import io
 from app.storage import document_bucket, document_storage
 from PIL import Image
 from tests.support.pdf_files import small_pdf
+from tests.support.questions import agree
 
 
 def _make_png_bytes() -> bytes:
@@ -43,8 +44,8 @@ def test_admin_storage_list_delete_and_purge(admin_client, applicant_client, ano
     assert ch.status_code in (200, 201), ch.text
     chap_id = ch.json()["id"]
 
-    sec = admin_client.post(
-        "/api/codification/sections",
+    sec = agree(
+        admin_client, "POST", "/api/codification/sections",
         json={
             "chapter_id": chap_id,
             "section_number": "88-1",
@@ -90,21 +91,16 @@ def test_admin_storage_list_delete_and_purge(admin_client, applicant_client, ano
     assert orphan_key in orphan_keys
     assert img_key not in orphan_keys
 
-    # Refuses deleting a referenced file without force=true
-    ref_del = admin_client.delete(f"/api/backup/storage/object?key={img_key}")
-    assert ref_del.status_code == 409
+    # Deleting a file that is in use needs a reason, which is logged
+    asked = admin_client.delete(f"/api/backup/storage/object?key={img_key}")
+    assert asked.status_code == 409 and asked.json()["question"]["reason"]
 
-    # Dry-run purge reports the orphan without deleting it
-    dry = admin_client.post("/api/backup/storage/purge-orphans", json={"grace_hours": 0, "dry_run": True})
-    assert dry.status_code == 200, dry.text
-    assert orphan_key in dry.json()["keys"]
-
-    # Non-dry-run purge with grace_hours=0 is rejected to protect in-flight uploads
-    purge_zero = admin_client.post("/api/backup/storage/purge-orphans", json={"grace_hours": 0, "dry_run": False})
-    assert purge_zero.status_code == 400, purge_zero.text
+    # No grace period is refused, to protect uploads that are not saved yet
+    purge_zero = admin_client.post("/api/backup/storage/purge-orphans", json={"grace_hours": 0})
+    assert purge_zero.status_code == 422, purge_zero.text
 
     # Explicit delete removes the orphan
-    del_orphan = admin_client.delete(f"/api/backup/storage/object?key={orphan_key}")
+    del_orphan = agree(admin_client, "DELETE", f"/api/backup/storage/object?key={orphan_key}")
     assert del_orphan.status_code == 200, del_orphan.text
 
     after = admin_client.get("/api/backup/storage?grace_hours=0")
@@ -146,7 +142,7 @@ def test_contractor_delete_cleans_documents(admin_client):
     ]
     assert len(contractor_keys) == 1
 
-    del_res = admin_client.delete(f"/api/permits/contractors/{cid}")
+    del_res = agree(admin_client, "DELETE", f"/api/permits/contractors/{cid}")
     assert del_res.status_code == 200, del_res.text
 
     after = admin_client.get("/api/backup/storage?grace_hours=0")

@@ -17,6 +17,7 @@
 
 
 import React from 'react';
+import Field from '../../../core/Field.jsx';
 import type { SectionForm } from './useSectionFields.js';
 
 /** Number, title, references and summary. */
@@ -28,14 +29,12 @@ export default function SectionFields({ form }: { form: SectionForm }) {
   return (
     <>
       <div className="row gap-below">
-        <div className="field min-xs">
-          <label htmlFor="sectioneditor-section">Section # (required)</label>
-          <input id="sectioneditor-section" required name="section_number" value={secNum} onChange={(e) => setSecNum(e.target.value)} />
-        </div>
-        <div className="field field-main">
-          <label htmlFor="sectioneditor-section-title">Section Title (required)</label>
-          <input id="sectioneditor-section-title" required name="title" value={title} onChange={(e) => setTitle(e.target.value)} />
-        </div>
+        <Field label="Section #" className="min-xs" required>
+          <input id="sectioneditor-section" name="section_number" value={secNum} onChange={(e) => setSecNum(e.target.value)} />
+        </Field>
+        <Field label="Section Title" className="field-main" required>
+          <input id="sectioneditor-section-title" name="title" value={title} onChange={(e) => setTitle(e.target.value)} />
+        </Field>
         <div className="field field-lg">
           <label htmlFor="sectioneditor-article-division-optional">Article / Division (optional)</label>
           <input id="sectioneditor-article-division-optional" placeholder="e.g. Article I — In General" name="article" value={article} onChange={(e) => setArticle(e.target.value)} />

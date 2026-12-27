@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
@@ -37,6 +38,7 @@ import { useSurveyUpload } from './property/useSurveyUpload.js';
 
 import type { PropertyProfile } from './detailTypes.js';
 import type { EditingParcel } from './property/ProfileHeader.jsx';
+import NotFoundNote from '../../core/NotFoundNote.jsx';
 
 export { pointBounds } from './property/mapGeometry.js';
 
@@ -51,14 +53,14 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
   const [parcelId, setParcelId] = useState(initialParcel);
   const [address, setAddress] = useState(initialAddress);
   const [profile, setProfile] = useState<PropertyProfile | null>(null);
-  const profileHeadingRef = useViewFocus(profile?.parcel?.parcel_id);
+  const profileHeadingRef = useViewFocus(profile?.found ? profile.parcel.parcel_id : null);
   const [editingParcel, setEditingParcel] = useState<EditingParcel | null>(null);
   const parcelHeadingRef = useViewFocus(editingParcel ? editingParcel.original?.parcel_id || 'new' : null);
   const showToast = useToast();
   const { parcels, mapParcels, parcelsError, mapError, loadParcels, mapRegion, setMapRegion } = useParcelDirectory();
   const allParcels = useMemo(() => (mapParcels.length > 0 ? mapParcels : parcels), [mapParcels, parcels]);
   const map = useParcelMap({ mapParcels, mapRegion, parcelId, address });
-  const { loading, loadProfile } = useProfileLoader(setProfile, showToast);
+  const { loading, loadProfile, profileError, retryProfile } = useProfileLoader(setProfile);
 
   useEffect(() => {
     if (initialParcel || initialAddress) {
@@ -68,7 +70,7 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
     }
   }, [initialParcel, initialAddress, loadProfile]);
 
-  usePageTitle(profile?.parcel ? profile.parcel.address || `Parcel ${profile.parcel.parcel_id}` : null);
+  usePageTitle(profile?.found ? profile.parcel.address || `Parcel ${profile.parcel.parcel_id}` : null);
 
   const openParcel = (pid: string, addr: string) => {
     setParcelId(pid);
@@ -135,7 +137,9 @@ export default function PropertyProfilePage({ onNavigate, initialParcel = '', in
         />
       )}
 
-      {profile && (
+      {profileError && <LoadError what="This property" message={profileError} onRetry={retryProfile} />}
+      {profile && !profile.found && <NotFoundNote what="property" hint="The city has no parcel, permit or case with this parcel ID or address. Check it, or add the property." />}
+      {profile?.found && (
         <>
           <ProfileHeader profile={profile} headingRef={profileHeadingRef} onEdit={setEditingParcel} />
           <PermitsCard profile={profile} onNavigate={onNavigate} />

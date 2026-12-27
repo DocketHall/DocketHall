@@ -15,7 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
+import { useAssistantChanges } from '../../core/assistantChanges.js';
+import LoadError from '../../core/LoadError.jsx';
 import { useFeature } from '../../core/features.js';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
@@ -62,17 +64,13 @@ export default function CalendarPrefsPage() {
   }, [rentalsOn]);
   const { loadError, reload: load } = useLoad(fetchFacilities, 'Facilities could not be loaded');
 
-  useEffect(() => {
-    const onAiAction = () => load();
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [load]);
+  useAssistantChanges(load);
 
   const { saveFee, feeErrorProps, feeError } = useFacilityFees(load);
 
   const addFacility = async (e: FormEvent) => {
     e.preventDefault();
-    if (!form.name.trim() || adding) return;
+    if (adding) return;
     setAdding(true);
     setAddErr(null);
     try {
@@ -104,10 +102,7 @@ export default function CalendarPrefsPage() {
         <FacilityAddForm form={form} setForm={setForm} adding={adding} addErr={addErr} onSubmit={addFacility} />
 
         {loadError && (
-          <div role="alert" className="error-msg">
-            Facilities could not be loaded: {loadError}{' '}
-            <button type="button" className="btn sm" onClick={load}>Try Again</button>
-          </div>
+          <LoadError what="Facilities" message={loadError} onRetry={load} />
         )}
         <FacilityTable facilities={facilities} feeErrorProps={feeErrorProps} feeError={feeError} saveFee={saveFee} load={load} />
       </div>

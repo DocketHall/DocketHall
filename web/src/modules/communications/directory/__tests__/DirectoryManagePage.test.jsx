@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../../../core/toast.jsx';
 import DirectoryManagePage from '../DirectoryManagePage.jsx';
@@ -61,7 +61,7 @@ describe('editing', () => {
     expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ email: 'mill@example.com', website_url: 'https://example.com', latitude: null });
   });
 
-  it('lets staff order board seats and asks before removing one', async () => {
+  it('lets staff order board seats and remove one', async () => {
     show('boards');
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Parks Board seat Chair' }));
     fireEvent.change(screen.getByLabelText('Order'), { target: { value: '1' } });
@@ -70,9 +70,6 @@ describe('editing', () => {
     expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ sort_order: 1 });
 
     fireEvent.click(await findRowAction('Delete Parks Board seat Chair'));
-    const dialog = await screen.findByRole('dialog');
-    expect(calls('DELETE')).toHaveLength(0);
-    fireEvent.click(within(dialog).getByRole('button', { name: /remove|delete/i }));
     await waitFor(() => expect(calls('DELETE')).toHaveLength(1));
   });
 

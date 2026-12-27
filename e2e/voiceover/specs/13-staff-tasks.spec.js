@@ -1,6 +1,7 @@
 import { evidenceFor, test, expect } from '../fixture.js';
 import { FOR_A_MESSAGE, hearControl, missing, missingTogether, press } from '../listening.js';
 import { signIn } from '../sign-in.js';
+import { askAboutLateFees } from '../../a11y/states.js';
 import { newAgenda, newBill, newComplaint, newPermit, turnOffLateFees } from '../staff-records.js';
 
 // The app's service worker answers requests itself, past the answers these tests make up.
@@ -100,7 +101,7 @@ test.describe('staff tasks', evidenceFor('4.1.2', '4.1.3'), () => {
     report(await hearControl(page, speech, revision, /Revision status/i, /Ready/i, /button|menu/i));
 
     const remove = page.getByRole('button', { name: 'Remove Item: Road paving' });
-    report(missing('4.1.2', await speech.during(press(page, remove)), /Remove item .*Road paving/i, /dialog/i));
+    report(missing('4.1.2', await speech.during(press(page, remove)), /Delete the item .*Road paving/i, /dialog/i));
     report(missingTogether('4.1.2', await speech.during(() => page.keyboard.press('Escape')), /Remove Item/i, /button/i));
   });
 
@@ -139,8 +140,8 @@ test.describe('staff tasks', evidenceFor('4.1.2', '4.1.3'), () => {
     await page.getByLabel(/^Late Fee \(\$\)/).fill('5.00');
     report(missing('4.1.3', await speech.during(press(page, save), FOR_A_MESSAGE), /Saved\. Automatic late fees are off/i));
 
-    // A preview that says somebody would be charged opens the confirmation. Nothing is saved.
-    await page.route('**/api/payments/automation-settings/preview', (route) => route.fulfill({ json: { dry_run: true, applied: 3, fee_total_cents: 4500, emails: 2 } }));
+    // The server asks before it charges anybody. Nothing is saved.
+    await askAboutLateFees(page);
     await speech.during(press(page, daily, 'Space'));
     report(missing('4.1.2', await speech.during(press(page, save)), /Charge late fees automatically\?/i, /dialog/i));
     report(missingTogether('4.1.2', await speech.during(() => page.keyboard.press('Escape')), /Save Late Fees/i, /button/i));

@@ -15,7 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
+import { useAssistantChanges } from '../../../core/assistantChanges.js';
+import { useLoad } from '../../../core/useLoad.js';
 import { api } from '../../../core/api.js';
 import { useFeature } from '../../../core/features.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
@@ -25,7 +27,6 @@ import type { Agenda, AgendaCategory, AgendaSummary, BacklogItem } from '../type
 /** The agenda on screen, with the preferences, agenda list and backlog matches it needs. */
 export default function useAgendaDetail(agendaId: number, onBadge?: (name: string, count: number) => void) {
   const [agenda, setAgenda] = useState<Agenda | null>(null);
-  const [loadErr, setLoadErr] = useState('');
   const [agendasList, setAgendasList] = useState<AgendaSummary[]>([]);
   const [configuredBodies, setConfiguredBodies] = useState<string[]>([]);
   const [configuredSections, setConfiguredSections] = useState<string[]>([]);
@@ -64,24 +65,14 @@ export default function useAgendaDetail(agendaId: number, onBadge?: (name: strin
     setBacklogMatches(Array.isArray(forAgendaBacklog) ? forAgendaBacklog : []);
     setPopupDismissed(false);
     setAgenda(ag);
-    setLoadErr('');
   }, [agendaId, backlogOn, onBadge]);
 
-  const loadFirst = useCallback(() => loadAll().catch((err) => setLoadErr(err.message || 'The agenda could not be loaded.')), [loadAll]);
-
-  useEffect(() => {
-    loadFirst();
-  }, [loadFirst]);
-
-  useEffect(() => {
-    const onAiAction = () => loadAll().catch(() => {}); // a background refresh: what is on screen stays
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadAll]);
+  const { loading, loadError, reload } = useLoad(loadAll, 'The agenda could not be loaded.');
+  useAssistantChanges(loadAll);
 
   return {
-    agenda, setAgenda, loadErr, setLoadErr, agendasList, configuredBodies, configuredSections,
+    agenda, setAgenda, loading, loadError, reload, agendasList, configuredBodies, configuredSections,
     configuredCategories, defaultMeetingTime, postingNoticeHours, backlogMatches,
-    popupDismissed, setPopupDismissed, loadAll, loadFirst,
+    popupDismissed, setPopupDismissed, loadAll,
   };
 }

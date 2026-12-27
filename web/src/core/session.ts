@@ -16,8 +16,6 @@
  */
 
 import { TAB_USER_KEY, forgetKnownContact, isKnownContactOf } from './contactPrefill.js';
-import { publicRequest } from './publicRequest.js';
-import type { MePayload } from './types.js';
 
 type Who = { id?: number | string | null; email?: string } | null | undefined;
 
@@ -89,18 +87,6 @@ export function forgetOtherUsers(me: Who) {
 }
 
 /**
- * For pages anyone may open: the signed-in user, or null for nobody. Rejects when the server
- * cannot say. Also removes what earlier users of this browser left behind.
- */
-export async function loadSignedInUser(): Promise<MePayload | null> {
-  const r = await publicRequest('/api/me', { credentials: 'same-origin' });
-  if (!r.ok && r.status !== 401) throw new Error(`The server answered ${r.status}.`);
-  const user = r.ok ? await r.json() : null;
-  forgetOtherUsers(user);
-  return user;
-}
-
-/**
  * Clear sensitive client-side session caches (offline inspection queue and parcel
  * copies, permit draft/prefill session storage, and the authenticated app shell
  * cache) on sign-in, sign-out or session expiry. Unsynced inspection drafts are kept.
@@ -114,19 +100,4 @@ export function clearClientSessionCaches({ signingInAs = '' } = {}) {
       Promise.resolve(caches.delete(SHELL_CACHE_NAME)).catch(() => {});
     }
   } catch { /* ignore cache storage errors */ }
-}
-
-/**
- * Sign out. Screens use signOutWithFieldWork(), which calls this. Resolves false (keeping the user signed in on screen) if the server did
- * not confirm, so a shared computer never looks signed out when it is not.
- */
-export async function signOut(): Promise<boolean> {
-  const r = await fetch('/api/logout', {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: { 'X-Requested-With': 'fetch' },
-  }).catch(() => null);
-  if (!r || (!r.ok && r.status !== 401)) return false;
-  clearClientSessionCaches();
-  return true;
 }

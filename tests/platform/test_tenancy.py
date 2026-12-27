@@ -23,6 +23,7 @@ import os
 import unittest
 import uuid
 from contextlib import contextmanager
+from datetime import date, timedelta
 from types import SimpleNamespace
 from unittest import mock
 from unittest.mock import MagicMock, patch
@@ -37,6 +38,7 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from tests.support.payments import sql
 from tests.support.platform import another_city
+from tests.support.questions import agree
 from tests.support.rows import row
 
 class _FakeResult:
@@ -85,8 +87,8 @@ def test_unconfigured_base_url_ignores_request_origin(admin_client, anon_client,
     ch_id = ch.json()["id"]
     try:
         ext_host = "ext.dockethall.test"
-        sec = admin_client.post(
-            "/api/codification/sections",
+        sec = agree(
+            admin_client, "POST", "/api/codification/sections",
             json={
                 "chapter_id": ch_id,
                 "section_number": "1.1",
@@ -221,8 +223,8 @@ def test_multi_tenant_city_a_cannot_read_city_b_data_or_files_and_writes_are_aud
         assert client_b.post("/api/login", json={"username": "admin", "password": rb.json()["initial_admin_password"]}).status_code == 200
 
         # City B creates a public record + uploads a PDF
-        rec_b = client_b.post(
-            "/api/records",
+        rec_b = agree(
+            client_b, "POST", "/api/records",
             json={
                 "title": f"City B Confidential Contract {suffix}",
                 "category": "Contract",
@@ -232,10 +234,11 @@ def test_multi_tenant_city_a_cannot_read_city_b_data_or_files_and_writes_are_aud
         )
         assert rec_b.status_code == 201, rec_b.text
         rec_b_id = rec_b.json()["id"]
-        file_b = client_b.post(
+        file_b = agree(
+            client_b, "POST",
             f"/api/records/{rec_b_id}/files",
             files={"file": ("city_b_contract.pdf", sample_pdf, "application/pdf")},
-            data={"override_reason": "Multi-tenant isolation test fixture"},
+            reason="Multi-tenant isolation test fixture",
         )
         assert file_b.status_code == 201, file_b.text
         file_b_id = file_b.json()["files"][0]["id"]
@@ -270,11 +273,11 @@ def test_multi_tenant_city_a_cannot_read_city_b_data_or_files_and_writes_are_aud
         # City B creates and finalizes an agenda
         ag_b = client_b.post(
             "/api/agendas",
-            json={"title": f"City B Council {suffix}", "body": "City Council", "meeting_date": "2026-12-30"},
+            json={"title": f"City B Council {suffix}", "body": "City Council", "meeting_date": str(date.today() + timedelta(days=60))},
         )
         assert ag_b.status_code == 201, ag_b.text
         ag_b_id = ag_b.json()["id"]
-        assert client_b.patch(f"/api/agendas/{ag_b_id}", json={"status": "Finalized Agendas"}).status_code == 200
+        assert agree(client_b, "PATCH", f"/api/agendas/{ag_b_id}", json={"status": "Finalized Agendas"}).status_code == 200
 
         # City A clerk & public user MUST NOT see City B's records, files, permits, or agendas
         def _as_list(payload, *keys):

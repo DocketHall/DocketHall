@@ -19,7 +19,8 @@ import pytest
 
 from tests.support.clock import set_clock
 from tests.support.payments import make_permit, ok, sql
-from tests.support.permits import pdf_text, permit_with_status
+from tests.support.permits import catch_mail, pdf_text, permit_with_status
+from tests.support.questions import agree
 
 # Wednesday the 11th of March 2026 in the city.
 WEDNESDAY = "2026-03-11T18:00:00+00:00"
@@ -29,7 +30,7 @@ WEDNESDAY = "2026-03-11T18:00:00+00:00"
 def sent(monkeypatch):
     """The emails to applicants about their inspections."""
     mails = []
-    monkeypatch.setattr("app.modules.permits.inspections.send_direct_email", lambda to, subject, body, **_: mails.append(body))
+    monkeypatch.setattr("app.modules.permits.inspections.send_direct_email", lambda to, subject, body, **_: mails.append(body) or 1)
     return mails
 
 
@@ -60,7 +61,7 @@ def test_an_applicant_may_ask_for_a_working_day_or_leave_it_to_staff(applicant_c
     ("2026-03-14", "weekends or federal holidays"),
     ("2026-03-15", "weekends or federal holidays"),
     ("2026-05-25", "weekends or federal holidays"),
-    ("2026-03-10", "today or a later date"),
+    ("2026-03-10", "from today to 11 Mar 2027"),
     ("next week", "YYYY-MM-DD"),
 ])
 def test_a_day_nobody_inspects_is_refused(applicant_client, permit, day, why):
@@ -87,7 +88,7 @@ def test_staff_record_a_visit_that_was_made(admin_client, permit):
     ({"scheduled_date": "2026-03-10", "result": "passed"}, 200), ({"notes": "Gate code 12"}, 200)])
 def test_a_visit_is_not_moved_to_a_day_that_has_passed(admin_client, permit, change, status):
     made = ok(ask(admin_client, permit, "2026-03-12"), 201)["inspections"][-1]
-    res = admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}", json=change)
+    res = agree(admin_client, "PATCH", f"/api/permits/{permit['id']}/inspections/{made['id']}", json=change)
     assert res.status_code == status, res.text
 
 
@@ -126,9 +127,10 @@ def test_the_email_after_a_visit_that_did_not_pass_lists_the_corrections(admin_c
                  {"item": "Forms", "status": "pass", "note": "Good"}]
     made = ok(ask(admin_client, permit, "2026-03-11"), 201)["inspections"][-1]
     sent.clear()
-    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}",
-                          json={"result": result, "checklist": checklist, "notes": "Call when dug."}))
-    ok(ask(admin_client, permit, "2026-03-11", result=result, checklist=checklist, notes="Call when dug."), 201)
+    ok(agree(admin_client, "PATCH", f"/api/permits/{permit['id']}/inspections/{made['id']}",
+             json={"result": result, "checklist": checklist, "notes": "Call when dug."}))
+    past = {"inspection_type": "Framing", "scheduled_date": "2026-03-11", "result": result, "checklist": checklist, "notes": "Call when dug."}
+    ok(agree(admin_client, "POST", f"/api/permits/{permit['id']}/inspections", json=past), 201)
     wanted = "Corrections needed:\n- Footing depth: 12 inches short\n- Rebar\nCall when dug."
     assert len(sent) == 2 and all((wanted in body) == (result != "passed") and "Forms" not in body for body in sent)
 
@@ -148,9 +150,9 @@ def test_the_printed_permit_calls_a_request_a_request(admin_client, applicant_cl
     def printed():
         return pdf_text(admin_client.get(f"/api/permits/{permit['id']}/pdf").content)
 
-    assert "requested,awaitingstaff" in printed()
+    assert "requested,notconfirmed" in printed()
     sql("UPDATE permit_inspections SET awaiting_confirmation = FALSE")
-    assert "requested,awaitingstaff" not in printed() and "scheduled" in printed()
+    assert "requested,notconfirmed" not in printed() and "scheduled" in printed()
 
 
 def test_a_request_waits_in_action_items_until_it_has_an_inspector(admin_client, applicant_client, permit, sent):
@@ -167,7 +169,7 @@ def test_a_request_waits_in_action_items_until_it_has_an_inspector(admin_client,
     sent.clear()
     ok(admin_client.patch(url, json={"inspector": "Lee"}))
     assert (len(requests(admin_client)), sent) == (1, [])  # naming an inspector confirms nothing
-    ok(admin_client.patch(url, json={"confirm": True}))
+    ok(admin_client.patch(url, json={"accept_request": True}))
     assert requests(admin_client) == []
     assert len(sent) == 1 and "is confirmed for 16 Mar 2026" in sent[0]
     # Another inspector, or a note, changes nothing the applicant is waiting for.
@@ -200,7 +202,7 @@ def test_a_visit_has_no_result_before_its_day(admin_client, permit):
 def test_naming_an_inspector_with_a_result_sends_one_email(admin_client, applicant_client, permit, sent):
     number = ok(ask(applicant_client, permit), 201)["inspections"][-1]["id"]
     sent.clear()
-    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{number}", json={"inspector": "Lee", "result": "passed"}))
+    ok(agree(admin_client, "PATCH", f"/api/permits/{permit['id']}/inspections/{number}", json={"inspector": "Lee", "result": "passed"}))
     [body] = sent
     assert "passed" in body
 
@@ -213,7 +215,7 @@ def test_a_change_touches_only_the_inspection_it_names_on_its_own_permit(admin_c
     wrong = admin_client.patch(f"/api/permits/{other['id']}/inspections/{first}", json={"inspector": "Lee"})
     assert wrong.status_code == 404, wrong.text
     # Nothing of another permit's inspection is read either: confirming one with no date would otherwise be a 400.
-    unread = admin_client.patch(f"/api/permits/{other['id']}/inspections/{first}", json={"confirm": True})
+    unread = admin_client.patch(f"/api/permits/{other['id']}/inspections/{first}", json={"accept_request": True})
     assert unread.status_code == 404, unread.text
     ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{second}", json={"inspector": "Sam"}))
 
@@ -224,13 +226,13 @@ def test_a_change_touches_only_the_inspection_it_names_on_its_own_permit(admin_c
 def test_the_email_after_a_visit_is_made_gives_no_date_to_come(admin_client, permit, sent):
     made = ok(ask(admin_client, permit, "2026-03-11"), 201)["inspections"][-1]
     sent.clear()
-    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}", json={"result": "passed"}))
+    ok(agree(admin_client, "PATCH", f"/api/permits/{permit['id']}/inspections/{made['id']}", json={"result": "passed"}))
     assert " passed.\n\nYou do not need to do anything more" in sent[-1]
 
 
 def test_a_visit_cannot_be_confirmed_until_it_has_a_date(admin_client, applicant_client, permit):
     made = ok(ask(applicant_client, permit), 201)["inspections"][-1]
-    res = admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}", json={"confirm": True})
+    res = admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}", json={"accept_request": True})
     assert (res.status_code, res.json()["detail"]) == (400, "Choose the date of the visit before you confirm it.")
 
 
@@ -254,7 +256,7 @@ def test_my_account_calls_an_unconfirmed_visit_requested(api_app, admin_client, 
     owner = sql("SELECT applicant_user_id FROM permits WHERE id = %s", permit["id"])[0]
     with pool.connection() as conn:
         found = account_inspections(AccountPage(conn=conn, user={"id": owner}, email="", limit=10, offset=0))
-    assert {i["inspection_type"]: i["status"] for i in found} == {"Asked": "requested", "Seen": "failed", "Set": "scheduled"}
+    assert {i["inspection_type"]: i["status"] for i in found} == {"Asked": "requested", "Seen": "failed", "Set": "planned"}
 
 
 def test_my_account_lists_only_the_persons_own_permits_and_visits(admin_client, applicant_client, permit):
@@ -313,7 +315,7 @@ def test_an_applicant_asks_for_a_final_inspection_once(admin_client, applicant_c
 @pytest.mark.parametrize(("result", "status"), [("passed", 409), ("failed", 201), ("partial", 201), ("cancelled", 201)])
 def test_a_final_inspection_is_asked_again_unless_it_passed(admin_client, applicant_client, permit, result, status):
     made = ok(final(applicant_client, permit), 201)["inspections"][-1]
-    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}", json={"result": result, "notes": "Seen"}))
+    ok(agree(admin_client, "PATCH", f"/api/permits/{permit['id']}/inspections/{made['id']}", json={"result": result, "notes": "Seen"}))
     again = final(applicant_client, permit)
     assert again.status_code == status, again.text
     if status == 409:
@@ -343,3 +345,58 @@ def test_a_reason_added_to_the_applicants_note_is_sent_without_the_note(admin_cl
     ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{asked['id']}",
                           json={"result": "failed", "checklist": [], "notes": "Too shallow.\nFrom the applicant: Gate is locked"}))
     assert "Corrections needed:\nToo shallow.\n\n" in sent[-1] and "Gate is locked" not in sent[-1]
+
+
+@pytest.mark.parametrize(("result", "awaiting", "day", "state", "words"), [
+    ("scheduled", True, "2026-03-16", "requested", "requested, not confirmed"),
+    ("scheduled", True, "", "requested", "requested, not confirmed"),
+    ("scheduled", False, "", "planned", "planned, no date yet"),
+    ("scheduled", False, "2026-03-16", "scheduled", "scheduled"),
+    ("passed", True, "", "passed", "passed"),
+    ("partial", False, "", "partial", "passed in part"),
+])
+def test_the_state_of_a_visit_in_words(result, awaiting, day, state, words):
+    from app.modules.permits.visit_rules import state_words, visit_state
+
+    visit = {"result": result, "awaiting_confirmation": awaiting, "scheduled_date": day}
+    assert (visit_state(visit), state_words(visit)) == (state, words)
+
+
+def test_moving_an_unconfirmed_request_says_the_same_in_the_subject_the_body_and_to_staff(
+    admin_client, applicant_client, permit, monkeypatch
+):
+    number = ok(ask(applicant_client, permit, "2026-03-16"), 201)["inspections"][-1]["id"]
+    sent = catch_mail(monkeypatch)
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{number}", json={"scheduled_date": "2026-03-17"}))
+    (staff,) = [m for m in sent if m[0] == "permits_activity"]
+    (holder,) = [m for m in sent if m[0] != "permits_activity"]
+    assert "Inspection Updated (Requested)" in holder[1] and "City staff have not confirmed it yet" in holder[2]
+    assert "Inspection Updated (Requested)" in staff[1] and "Framing: requested, not confirmed" in staff[2]
+
+
+@pytest.mark.parametrize(("result", "told"), [("scheduled", True), ("cancelled", False), ("passed", False)])
+def test_taking_a_visit_that_is_still_to_come_off_the_permit_tells_the_applicant(admin_client, permit, monkeypatch, result, told):
+    number = ok(ask(admin_client, permit, "2026-03-11"), 201)["inspections"][-1]["id"]
+    sql("UPDATE permit_inspections SET result = %s WHERE id = %s", result, number)
+    sent = catch_mail(monkeypatch)
+    ok(agree(admin_client, "DELETE", f"/api/permits/{permit['id']}/inspections/{number}"))
+    holder = [m for m in sent if m[0] != "permits_activity"]
+    assert len(holder) == int(told)
+    if told:
+        assert "Inspection Cancelled" in holder[0][1] and "Inspection 'Framing'" in holder[0][2] and "ask for a new inspection" in holder[0][2]
+
+
+@pytest.mark.parametrize(("day", "status"), [("2027-03-11", 201), ("2027-03-12", 400), ("2030-03-11", 400)])
+def test_a_visit_is_asked_for_or_set_within_a_year(admin_client, applicant_client, permit, day, status):
+    for client in (admin_client, applicant_client):
+        res = ask(client, permit, day)
+        assert res.status_code == status, res.text
+        assert status == 201 or "from today to 11 Mar 2027" in res.json()["detail"]
+
+
+def test_a_visit_is_named_once(admin_client, permit):
+    for kind, name in (("Final Inspection", "the Final Inspection"), ("Framing", "the Framing inspection")):
+        ok(ask(admin_client, permit, inspection_type=kind), 201)
+        visit, = sql("SELECT max(id) FROM permit_inspections WHERE permit_id = %s", permit["id"])
+        asked = admin_client.patch(f"/api/permits/{permit['id']}/inspections/{visit}", json={"result": "cancelled"})
+        assert asked.json()["detail"].startswith(f"Cancel {name} for permit")

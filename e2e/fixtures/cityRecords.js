@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { API_CSRF_HEADERS } from './auth.js';
+import { send } from './staffTasks.js';
 
 /**
  * A new city starts without sample records, so a test that needs one adds it here,
@@ -12,11 +12,7 @@ async function read(page, path) {
   return res.json();
 }
 
-async function add(page, path, data) {
-  const res = await page.request.post(path, { data, headers: API_CSRF_HEADERS });
-  expect(res.status(), `POST ${path}`).toBe(201);
-  return res.json();
-}
+const add = (page, path, data) => send(page, 'post', path, data);
 
 export async function ensurePermitUse(page, typeName, useName) {
   const catalog = await read(page, '/api/permits/public/catalog');

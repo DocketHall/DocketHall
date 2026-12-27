@@ -17,7 +17,9 @@
 
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { announce } from '../../core/announce.js';
+import { publicFetch } from '../../core/publicFetch.js';
+import LoadError from '../../core/LoadError.jsx';
+import Tag from '../../core/Tag.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
@@ -30,15 +32,21 @@ import CustomFieldsRenderer, { answersFromContact, contactFromAnswers } from '..
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import NotFoundNote from '../../core/NotFoundNote.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
-import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
+import { loadKnownContact, useLateContact, saveKnownContact } from '../../core/contactPrefill.js';
 import RichTextContent from '../../core/RichTextContent.jsx';
-import { publicJson } from '../../public/publicJson.js';
+import { usePublicResource } from '../../core/usePublicResource.js';
+import { formatDateOnly } from '../../core/format.js';
 import QuickLinks from './pages/QuickLinks.jsx';
 import AccessibilityResults from './pages/AccessibilityResults.jsx';
 import type { Dispatch, FormEvent, RefObject, SetStateAction } from 'react';
 import type { UserPayload } from '../../core/types.js';
 import type { PollResults, PublicForm, PublicPage, QuickLink } from './types.js';
+import SentConfirmation from '../../core/SentConfirmation.jsx';
 import { receiptNote } from '../../core/receiptNote.js';
+import ContactHint from '../../core/ContactHint.jsx';
+import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
+import { counted } from '../../core/words.js';
+import { SEARCH_LENGTH } from '../../core/searchWords.js';
 
 interface TabProps {
   me?: Partial<UserPayload> | null;
@@ -55,7 +63,7 @@ function PageCard({ page: p, isOpen, onToggle }: { page: PublicPage; isOpen: boo
     >
       <div className="between wraps">
         <div className="cluster-center">
-          <span className="badge neutral">{p.category}</span>
+          <Tag>{p.category}</Tag>
           <h2 className="block-title flush-bottom">{p.title}</h2>
         </div>
         <button
@@ -93,10 +101,7 @@ function PageList({ loading, loadError, pages, q, openId, onRetry, onToggle }: P
   if (loading) return <LoadingSkeleton variant="table" label="Loading city info pages…" />;
   if (loadError) {
     return (
-      <div role="alert" className="error-msg">
-        City information could not be loaded: {loadError}{' '}
-        <button type="button" className="btn sm" onClick={onRetry}>Try Again</button>
-      </div>
+      <LoadError what="City information" message={loadError} onRetry={onRetry} />
     );
   }
   if (pages.length === 0) {
@@ -162,7 +167,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }: 
     setLoading(true);
     setLoadError('');
     const qs = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : '';
-    publicJson(`/api/pages/public${qs}`, { signal: ctrl.signal })
+    publicFetch(`/api/pages/public${qs}`, { signal: ctrl.signal })
       .then((d) => {
         if (!ctrl.signal.aborted) {
           setData({ pages: d.pages || [], quick_links: d.quick_links || [] });
@@ -202,6 +207,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }: 
             Browse city guides, resident information, and community resources.
           </p>
           <input
+            maxLength={SEARCH_LENGTH}
             aria-label="Search city info pages"
             placeholder="Search city info…"
             value={q}
@@ -236,13 +242,6 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }: 
   );
 }
 
-const focusOnce = (el: HTMLElement | null) => {
-  if (el && !el.dataset.focused) {
-    el.dataset.focused = '1';
-    el.focus();
-  }
-};
-
 interface FormCardProps {
   form: PublicForm;
   isActive: boolean;
@@ -254,9 +253,9 @@ function FormCard({ form: frm, isActive, onOpen }: FormCardProps) {
     <div className={`${isActive ? 'box-info' : 'panel'} box-pad stack`}>
       <div className="grow">
         <div className="gap-below-sm">
-          <span className="badge neutral">
+          <Tag>
             {frm.form_kind === 'poll' ? 'Opinion Poll' : 'Online Form'}
-          </span>
+          </Tag>
         </div>
         <h2 className="card-title gap-below-sm">{frm.title}</h2>
         {frm.description && <p className="muted flush small-text">{frm.description}</p>}
@@ -288,10 +287,7 @@ function FormList({ loading, loadError, forms, activeFormId, onRetry, onOpen }: 
   if (loading) return <LoadingSkeleton variant="table" label="Loading forms & polls…" />;
   if (loadError) {
     return (
-      <div role="alert" className="error-msg">
-        Forms could not be loaded: {loadError}{' '}
-        <button type="button" className="btn sm" onClick={onRetry}>Try Again</button>
-      </div>
+      <LoadError what="Forms" message={loadError} onRetry={onRetry} />
     );
   }
   if (forms.length === 0) return <EmptyState role="status">No active forms or polls right now.</EmptyState>;
@@ -306,7 +302,7 @@ function PollResultsPanel({ form, results }: { form: PublicForm; results: PollRe
   return (
     <div className="divided">
       <h3 className="panel-title">
-        Current Poll Results ({results.total_votes} {results.total_votes === 1 ? 'vote' : 'votes'})
+        Current Poll Results ({counted(results.total_votes, 'vote')})
       </h3>
       {Object.entries(results.tallies || {}).map(([key, counts]) => (
         <div key={key} className="stack-md gap-below">
@@ -334,12 +330,6 @@ function PollResultsPanel({ form, results }: { form: PublicForm; results: PollRe
   );
 }
 
-interface Message {
-  text: string;
-  isError: boolean;
-  error?: unknown;
-}
-
 /** What the person has typed into the open form. */
 interface Draft {
   subName: string;
@@ -357,12 +347,12 @@ interface ResponseFormProps {
   signedIn: boolean;
   needsSignIn: boolean;
   draft: Draft;
-  msg: Message;
+  error: unknown;
   busy: boolean;
   onSubmit: (e: FormEvent<HTMLFormElement>) => void;
 }
 
-function ResponseForm({ form, signedIn, needsSignIn, draft, msg, busy, onSubmit }: ResponseFormProps) {
+function ResponseForm({ form, signedIn, needsSignIn, draft, error, busy, onSubmit }: ResponseFormProps) {
   const { subName, setSubName, subEmail, setSubEmail, subPhone, setSubPhone, responses, setResponses } = draft;
   const noReply = !form.allow_anonymous && !subEmail.trim() && !subPhone.trim();
   return (
@@ -380,20 +370,20 @@ function ResponseForm({ form, signedIn, needsSignIn, draft, msg, busy, onSubmit 
             <input name="submitter_name" autoComplete="name" maxLength={160} value={subName} onChange={(e) => setSubName(e.target.value)} />
           </Field>
           <Field label={form.allow_anonymous ? 'Email (optional)' : 'Email'}>
-            <input name="submitter_email" type="email" autoComplete="email" maxLength={200} value={subEmail} onChange={(e) => setSubEmail(e.target.value)} />
+            <input name="submitter_email" type="email" autoComplete="email" maxLength={EMAIL_LENGTH} value={subEmail} onChange={(e) => setSubEmail(e.target.value)} />
           </Field>
           <Field label={form.allow_anonymous ? 'Phone (optional)' : 'Phone'}>
-            <input name="submitter_phone" type="tel" autoComplete="tel" maxLength={60} value={subPhone} onChange={(e) => setSubPhone(e.target.value)} />
+            <input name="submitter_phone" type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} value={subPhone} onChange={(e) => setSubPhone(e.target.value)} />
           </Field>
         </div>
       )}
       {form.form_kind !== 'poll' && noReply && (
-        <p className="field-hint">Enter an email or a phone number, so the city can reply to you.</p>
+        <ContactHint />
       )}
 
       <CustomFieldsRenderer fields={form.fields || []} value={responses} onChange={setResponses} />
 
-      <FormError error={msg.isError ? msg.error : null} />
+      <FormError error={error} />
 
       <div className="form-actions">
         <BusyButton type="submit" className="btn primary" busy={busy} disabled={needsSignIn}>
@@ -404,15 +394,28 @@ function ResponseForm({ form, signedIn, needsSignIn, draft, msg, busy, onSubmit 
   );
 }
 
+/** The address names a form that is not open: it has closed, or there is none. */
+function MissingForm({ id }: { id: string }) {
+  const { data: closed, loading } = usePublicResource(`/api/forms/public/${encodeURIComponent(id)}/closed`);
+  if (loading) return null;
+  if (!closed) return <NotFoundNote what="form" />;
+  return (
+    <p className="box-info box-pad" role="status">
+      <strong>{closed.title} is closed.</strong> It took answers until {formatDateOnly(closed.closed_on)}.
+    </p>
+  );
+}
+
 interface ActiveFormPanelProps extends ResponseFormProps {
   headingRef: RefObject<HTMLHeadingElement | null>;
-  submitted: boolean;
+  /** The answer just sent: its number, and whether the email about it was held back. */
+  submitted: { id: number; note: string } | null;
   onAnother: () => void;
   onClose: () => void;
 }
 
 function ActiveFormPanel({ headingRef, submitted, onAnother, onClose, ...formProps }: ActiveFormPanelProps) {
-  const { form, msg } = formProps;
+  const { form } = formProps;
   return (
     <div className="card">
       <div className="between gap-below">
@@ -422,15 +425,22 @@ function ActiveFormPanel({ headingRef, submitted, onAnother, onClose, ...formPro
       {form.description && <p className="muted flush-top">{form.description}</p>}
 
       {submitted ? (
-        <div>
-          {/* The submit button is gone, so take focus. */}
-          <div className="ok-msg" tabIndex={-1} ref={focusOnce}>{msg.text}</div>
+        <SentConfirmation
+          key={submitted.id}
+          heading={(
+            <>
+              Thank you! {form.form_kind === 'poll' ? 'Your vote has been recorded.' : 'Your form has been submitted.'}
+              {' '}Your confirmation number is <span className="reference">#{submitted.id}</span>
+            </>
+          )}
+        >
+          {submitted.note && <p>{submitted.note}</p>}
           {form.form_kind !== 'poll' && (
             <button type="button" className="btn sm" onClick={onAnother}>
               Submit Another Response
             </button>
           )}
-        </div>
+        </SentConfirmation>
       ) : (
         <ResponseForm {...formProps} />
       )}
@@ -450,22 +460,23 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
   const [subName, setSubName] = useState(initialContact.name);
   const [subEmail, setSubEmail] = useState(initialContact.email);
   const [subPhone, setSubPhone] = useState(initialContact.phone);
-  useEffect(() => {
-    const email = me?.email;
-    if (email) setSubEmail((prev) => prev || email.trim());
-  }, [me?.email]);
+  useLateContact(me, (known) => {
+    setSubName((typed) => typed || known.name);
+    setSubEmail((typed) => typed || known.email);
+    setSubPhone((typed) => typed || known.phone);
+  });
   const [responses, setResponses] = useState<Record<string, unknown>>({});
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<Message>({ text: '', isError: false });
+  const [error, setError] = useState<unknown>(null);
   const [loadError, setLoadError] = useState('');
-  const [submitted, setSubmitted] = useState(false);
+  const [submitted, setSubmitted] = useState<ActiveFormPanelProps['submitted']>(null);
   // State updates too late to stop a second click in the same moment.
   const submittingRef = useRef(false);
 
   const loadForms = useCallback(() => {
     setLoading(true);
     setLoadError('');
-    publicJson('/api/forms/public')
+    publicFetch('/api/forms/public')
       .then((rows) => setForms(Array.isArray(rows) ? rows : []))
       .catch((err) => { setForms([]); setLoadError(err.message); })
       .finally(() => setLoading(false));
@@ -479,9 +490,9 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
 
   // A result or thank-you message belongs to one form only.
   useEffect(() => {
-    setSubmitted(false);
+    setSubmitted(null);
     setResponses({});
-    setMsg({ text: '', isError: false });
+    setError(null);
   }, [activeFormId]);
 
   const activeForm = forms.find((f) => f.id === activeFormId) || null;
@@ -502,31 +513,26 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
     if (!activeForm || needsSignIn || submittingRef.current) return;
     submittingRef.current = true;
     setBusy(true);
-    setMsg({ text: '', isError: false });
+    setError(null);
     try {
-      const data = await publicJson(`/api/forms/public/${activeForm.id}/submit`, {
-        method: 'POST',
-        body: JSON.stringify({
+      const data = await publicFetch(`/api/forms/public/${activeForm.id}/submit`, {
+        body: {
           submitter_name: subName.trim(),
           submitter_email: subEmail.trim(),
           submitter_phone: activeForm.form_kind === 'poll' ? '' : subPhone.trim(),
           responses,
-        }),
-      }, 'Submission failed');
-      const done = activeForm.form_kind === 'poll' ? 'Your vote has been recorded.' : 'Your form has been submitted.';
-      const thanks = `Thank you! ${done} Your confirmation number is #${data.id}. ${receiptNote(data.receipt_held_back, subEmail)}`.trim();
-      setMsg({ text: thanks, isError: false });
-      announce(thanks);
+        },
+        fallback: 'Submission failed',
+      });
       saveKnownContact(contactFromAnswers(formFields, responses));
       saveKnownContact({ name: subName, email: subEmail, phone: subPhone });
       setResponses(fillKnown({}));
-      setSubmitted(true);
+      setSubmitted({ id: data.id, note: receiptNote(data.receipt_held_back, subEmail) });
       if (data.poll_results) {
         setForms((prev) => prev.map((f) => (f.id === activeForm.id ? { ...f, poll_results: data.poll_results } : f)));
       }
     } catch (err) {
-      // publicJson throws an Error.
-      setMsg({ text: (err as Error).message, isError: true, error: err });
+      setError(err);
     } finally {
       submittingRef.current = false;
       setBusy(false);
@@ -550,7 +556,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
           Submit city applications, data requests, and vote in community polls.
         </p>
         {initialItemId && !loading && !loadError && !forms.some((f) => String(f.id) === initialItemId) && (
-          <NotFoundNote what="form" />
+          <MissingForm id={initialItemId} />
         )}
         <FormList loading={loading} loadError={loadError} forms={forms} activeFormId={activeFormId} onRetry={loadForms} onOpen={openForm} />
       </div>
@@ -561,12 +567,12 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
           signedIn={Boolean(me)}
           needsSignIn={needsSignIn}
           draft={{ subName, setSubName, subEmail, setSubEmail, subPhone, setSubPhone, responses, setResponses }}
-          msg={msg}
+          error={error}
           busy={busy}
           onSubmit={handleSubmit}
           headingRef={formHeadingRef}
           submitted={submitted}
-          onAnother={() => { setSubmitted(false); setMsg({ text: '', isError: false }); }}
+          onAnother={() => { setSubmitted(null); setError(null); }}
           onClose={() => { setActiveFormId(null); onItemChange?.(''); }}
         />
       )}

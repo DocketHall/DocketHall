@@ -24,14 +24,11 @@ import useVotingBoard from './board/useVotingBoard.js';
 
 interface LiveVotingBoardModalProps {
   agendaId: number | null;
-  open: boolean;
   onClose: () => void;
 }
 
-export default function LiveVotingBoardModal({ agendaId, open, onClose }: LiveVotingBoardModalProps) {
-  const { board, error, paused, setPaused, announcement, loadBoard } = useVotingBoard(agendaId, open);
-
-  if (!open) return null;
+export default function LiveVotingBoardModal({ agendaId, onClose }: LiveVotingBoardModalProps) {
+  const { board, error, paused, setPaused, announcement, loadBoard } = useVotingBoard(agendaId);
 
   const active = board?.active_item;
   return (

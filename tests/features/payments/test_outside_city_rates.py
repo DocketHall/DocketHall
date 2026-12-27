@@ -18,7 +18,7 @@ import pytest
 
 from tests.support.questions import agree
 from tests.support.backup import download_archive, restore
-from tests.support.payments import account, clerk, make_account, ok, sql, upload
+from tests.support.payments import account, clerk, make_account, ok, sql, upload_confirmed
 
 SETTINGS = "/api/utilities/settings"
 ACCOUNTS = "/api/utilities/accounts"
@@ -47,7 +47,7 @@ def lines(bill):
 
 
 def importing(admin, *rows, columns="account_number,customer_name,total_consumption"):
-    return ok(upload(admin, IMPORT, "\n".join([columns, *rows])), 201)
+    return ok(upload_confirmed(admin, IMPORT, "\n".join([columns, *rows])), 201)
 
 
 def audited(action):
@@ -60,9 +60,10 @@ def audited(action):
 def test_every_way_of_billing_uses_the_accounts_own_rates(both_sets, outside, charged, total, late):
     made = make_account(both_sets, "W-1", outside_city=outside)
     preview = ok(both_sets.post(CALCULATE, json={"water_consumption": 3000, "outside_city": outside}))
-    by_id = ok(both_sets.post(GENERATE, json={"account_id": made["id"], "total_consumption": 3000}), 201)
+    by_id = ok(agree(both_sets, "POST", GENERATE, json={"account_id": made["id"], "total_consumption": 3000}), 201)
     sql("UPDATE utility_accounts SET previous_balance = 0")
-    by_number = ok(both_sets.post(GENERATE, json={"account_number": "w-1", "customer_name": "Pat", "total_consumption": 3000}), 201)
+    by_number = ok(agree(both_sets, "POST", GENERATE, json={"account_number": "w-1", "customer_name": "Pat", "total_consumption": 3000}), 201)
+    sql("UPDATE utility_accounts SET previous_balance = 0")
     imported, = importing(both_sets, "w-1,Pat,3000")["bills"]
     assert [lines(bill) for bill in (preview, by_id, by_number, imported)] == [charged] * 4
     assert [preview["total_due_display"], by_id["amount_due"], by_number["amount_due"], imported["amount_due"]] == [total] * 4
@@ -83,7 +84,7 @@ def test_the_printed_statement_names_the_outside_rates(both_sets):
     pages = {}
     for outside in (True, False):
         made = make_account(both_sets, outside_city=outside)
-        pages[outside] = _utility_statement_section_html(ok(both_sets.post(GENERATE, json={"account_id": made["id"]}), 201))
+        pages[outside] = _utility_statement_section_html(ok(agree(both_sets, "POST", GENERATE, json={"account_id": made["id"]}), 201))
     assert "Rates Applied" in pages[True] and "Outside the city" in pages[True]
     assert "Rates Applied" not in pages[False]
 
@@ -101,7 +102,7 @@ def test_an_outside_account_is_not_billed_until_its_rates_are_entered(admin_clie
     assert [(e["row"], e["account_number"]) for e in data["errors"]] == [(2, "W-1")] and NOT_ENTERED in data["errors"][0]["error"]
     assert sql("SELECT count(*) FROM municipal_bills WHERE account_number = 'W-1'")[0] == 0
     # Charges typed by hand need no rates.
-    typed = ok(admin_client.post(GENERATE, json={"account_id": made["id"], "line_items_override": [{"label": "Water", "amount": 20}]}), 201)
+    typed = ok(agree(admin_client, "POST", GENERATE, json={"account_id": made["id"], "line_items_override": [{"label": "Water", "amount": 20}]}), 201)
     assert typed["amount_due"] == "$20.00" and "rates_applied" not in typed["statement_meta"]
 
 
@@ -140,7 +141,7 @@ def test_accounts_are_inside_until_staff_say_otherwise_and_the_change_is_recorde
 @pytest.mark.parametrize("outside", [True, False])
 def test_the_side_stays_with_the_property_when_the_customer_changes(admin_client, outside):
     moved = make_account(admin_client, "W-1", outside_city=outside)
-    new = ok(admin_client.post(f"{ACCOUNTS}/{moved['id']}/transfer", json={"new_customer_name": "New Owner"}), 201)["new_account"]
+    new = ok(agree(admin_client, "POST", f"{ACCOUNTS}/{moved['id']}/transfer", json={"new_customer_name": "New Owner"}), 201)["new_account"]
     assert new["outside_city"] is outside
 
     make_account(admin_client, "W-2", service_address="2 Rural Rd", outside_city=outside)

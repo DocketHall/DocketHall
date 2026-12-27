@@ -35,13 +35,13 @@ from .. import tenancy
 from ..env import settings as env_settings
 from ..tenancy import get_current_tenant_schema, tenant_context
 from ..untrusted_text import storable_text
-from .check_report import format_page_list
 from .extraction import Extraction
 from .limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
 from .reading_order import layout_order
 from ..separate_process import WORKER, PdfJobError, UnreadablePdfError, run_job
 from .stamped_scans import dark_pixels, has_clear_words, is_scanned_text, turn_picture, without_typed
 from .typesetting import normalize_pdf_text
+from .check_report import named_pages
 
 logger = logging.getLogger(__name__)
 
@@ -486,24 +486,24 @@ def _apply_ocr_results(out: Extraction, flagged: list[tuple[int, str]], results:
         turned = sorted(ocr.turned)
         out.unread_pages.extend(turned)
         out.note(
-            f"The scan of page(s) {format_page_list(turned)} is sideways or upside down, so it was not read. "
+            f"The scan of {named_pages(turned)} is sideways or upside down, so it was not read. "
             "Turn it upright, then upload the file again."
         )
     if ocr.dropped:
-        out.note(f"Some words on page(s) {format_page_list(ocr.dropped)} could not be read and were left out.")
+        out.note(f"Some words on {named_pages(ocr.dropped)} could not be read and were left out.")
     if ocr.marks:
         out.note(
-            f"Page(s) {format_page_list(ocr.marks)} have marks beside the text that may be words or numbers, and OCR could not "
+            f"{named_pages(ocr.marks, 'has', 'have', word='Page')} marks beside the text that may be words or numbers, and OCR could not "
             "read them. Compare those pages with the original."
         )
     if ocr.few_words:
-        out.note(f"OCR found few or no clear words in the picture on page(s) {format_page_list(ocr.few_words)}, so it added none.")
+        out.note(f"OCR found few or no clear words in the picture on {named_pages(ocr.few_words)}, so it added none.")
     doubtful = sorted({*out.low_confidence, *out.unsure_words})
     if doubtful:
         words = [storable_text(w) for page in sorted(out.unsure_words) for w in out.unsure_words[page]][:_WORDS_NAMED_IN_WARNING]
         named = f" It may have misread: {', '.join(words)}." if words else ""
         out.warnings.append(
-            f"OCR was not sure of the text on page(s) {format_page_list(doubtful)}.{named} "
+            f"OCR was not sure of the text on {named_pages(doubtful)}.{named} "
             "Compare those pages with the original."
         )
 

@@ -28,6 +28,7 @@ from tests.support.paths import REPO
 from tests.support.payments import ok, sql
 from tests.support.permits import permit_with_status, set_status
 from tests.support.rows import row
+from tests.support.questions import agree
 
 REPO_ROOT = REPO
 
@@ -54,7 +55,7 @@ class _FakeConnBase:
 
 
 def renew(client, permit):
-    return client.post(f"/api/permits/{permit['id']}/renew")
+    return agree(client, "POST", f"/api/permits/{permit['id']}/renew")
 
 
 @pytest.mark.parametrize("status", ["approved", "issued", "closed", "expired", "draft", "submitted", "under_review", "needs_info", "denied", "withdrawn"])
@@ -132,6 +133,7 @@ class LinksAndRenewalsTests(unittest.TestCase):
             "fee_amount": "$50.00",
             "permit_kind": "construction",
             "status": "issued",
+            "expires_at": None,
         }
         t_row = row(
             id=1, name="Building", kind="construction", required_fields=["property_address"], custom_fields=[],
@@ -184,6 +186,7 @@ class LinksAndRenewalsTests(unittest.TestCase):
             patch.object(wf, "build_payment_context", return_value={"payable": False}),
             patch.object(wf, "send_notification_email"),
             patch.object(wf, "send_direct_email"),
+            patch.object(wf, "ask_first"),
         ):
             out = wf.renew_permit(10, user)
         self.assertEqual(out["id"], 42)

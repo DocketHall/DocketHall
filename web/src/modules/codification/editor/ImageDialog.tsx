@@ -17,9 +17,12 @@
 
 
 import React from 'react';
+import Field from '../../../core/Field.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import ModalDialog from '../../../core/ModalDialog.jsx';
+import CloseDialogButton from '../../../core/CloseDialogButton.jsx';
 import type { ImageInsert } from './useImageInsert.js';
+import FileInput from '../../../core/FileInput.jsx';
 
 export default function ImageDialog({ image }: { image: ImageInsert }) {
   const {
@@ -28,21 +31,19 @@ export default function ImageDialog({ image }: { image: ImageInsert }) {
   } = image;
   if (!imgModalOpen) return null;
   return (
-    <ModalDialog className="modal-backdrop" ariaLabel="Insert Image into City Code" onClose={() => setImgModalOpen(false)}>
+    <ModalDialog className="modal-backdrop" ariaLabel="Insert Image into City Code" onClose={() => setImgModalOpen(false)} busy={imgBusy}>
       <div className="modal-card modal-medium">
         <div className="between gap-below">
           <h2 className="flush">Insert Image / Diagram</h2>
-          <button type="button" className="btn sm" onClick={() => setImgModalOpen(false)}>Close</button>
+          <CloseDialogButton className="btn sm">Close</CloseDialogButton>
         </div>
-        <div className="field gap-below">
-          <label htmlFor="code-img-alt">Alternative (Alt) Text (required)</label>
-          <input aria-required="true"
-            id="code-img-alt"
+        <Field label="Alternative (Alt) Text" className="gap-below" required>
+          <input id="code-img-alt"
             placeholder="Describe the diagram, map, or table for screen readers..."
             value={imgAlt}
             onChange={(e) => setImgAlt(e.target.value)}
           />
-        </div>
+        </Field>
         <div className="field gap-below">
           <label htmlFor="code-img-caption">Caption (optional)</label>
           <input
@@ -53,12 +54,11 @@ export default function ImageDialog({ image }: { image: ImageInsert }) {
           />
         </div>
         <div className="box-pad surface gap-below">
-          <strong className="option-title">Upload Image File (PNG, JPEG, GIF, WEBP)</strong>
+          <strong className="option-title">Upload Image File</strong>
           <div className="row">
-            <input
+            <FileInput
               aria-label="Upload image file"
-              type="file"
-              accept="image/png,image/jpeg,image/gif,image/webp"
+              kind="web_picture"
               className="grow"
               onChange={(e) => setImgFile(e.target.files?.[0] || null)}
             />

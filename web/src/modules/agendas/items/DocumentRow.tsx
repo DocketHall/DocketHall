@@ -16,13 +16,14 @@
  */
 
 import React from 'react';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
+import Tag from '../../../core/Tag.jsx';
 import { api, formatSize } from '../../../core/api.js';
 import { InlineEditable } from '../../../core/InlineEditable.jsx';
 import PdfComplianceButton from '../../../core/PdfComplianceButton.jsx';
 import { announce } from '../../../core/announce.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
+import SelectThenApply from '../../../core/SelectThenApply.jsx';
 import { ImageDescription, IMAGE_DOC_RE } from './ImageDescription.jsx';
 import type { RefObject } from 'react';
 import type { UserPayload } from '../../../core/types.js';
@@ -107,14 +108,14 @@ export default function DocumentRow({ me = null, agenda, item, d, docs, docOverI
         >
           &#8942;&#8942;
         </span>
-        <span className={`badge ${String(d.doc_type || '').toLowerCase()}`}>{d.doc_type}</span>{' '}
+        <Tag fileType={d.doc_type}>{d.doc_type}</Tag>{' '}
         <InlineEditable
           value={d.title}
           required
           title={`Click to edit document title ${d.title}`}
           className="strong"
-          onSave={async (next: string) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, {
-            method: 'PATCH', body: JSON.stringify({ title: next }),
+          onSave={async (next, was) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, {
+            method: 'PATCH', body: JSON.stringify({ title: next }), opened: { title: was },
           }))}
         />{' '}
         <span className="muted">({d.filename}, {formatSize(d.size_bytes)})</span>
@@ -157,27 +158,18 @@ export default function DocumentRow({ me = null, agenda, item, d, docs, docOverI
           &darr;
         </BusyButton>
         {(agenda.items || []).length > 1 && (
-          <select
+          <SelectThenApply
             className="btn sm input-sm"
-            aria-label={`Move document "${d.title}" to another agenda item`}
-            defaultValue=""
-            onChange={async (e) => {
-              const targetItemId = Number(e.target.value);
-              if (!targetItemId) return;
-              const targetItem = (agenda.items || []).find((x) => x.id === targetItemId);
-              const nextPos = (targetItem?.documents?.length || 0) + 1;
-              const select = e.target;
+            label={`Move document "${d.title}" to another agenda item`}
+            action="Move"
+            onApply={async (picked, select) => {
+              const target = (agenda.items || []).find((x) => x.id === Number(picked));
               const restore = holdFocus(select);
-              if (!(await confirmAction({
-                message: `Move document "${d.title}" to item ${targetItem?.position}. ${targetItem?.title}?`,
-                confirmLabel: 'Move Document',
-              }))) { select.value = ''; return; }
               onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, {
                 method: 'PATCH',
-                body: JSON.stringify({ target_item_id: targetItemId, position: nextPos }),
+                body: JSON.stringify({ target_item_id: Number(picked), position: (target?.documents?.length || 0) + 1 }),
               }));
-              select.value = '';
-              announce(`Moved document ${d.title} to ${targetItem?.title}`);
+              announce(`Moved document ${d.title} to ${target?.title}`);
               restore();
             }}
           >
@@ -187,7 +179,7 @@ export default function DocumentRow({ me = null, agenda, item, d, docs, docOverI
                 {other.position}. {other.title}
               </option>
             ))}
-          </select>
+          </SelectThenApply>
         )}
         <a className="btn sm" aria-label={`View PDF: ${d.title} (opens in new tab)`} href={`/api/agendas/${agenda.id}/documents/${d.id}/pdf`} target="_blank" rel="noreferrer">View PDF<span className="sr-only"> (opens in new tab)</span></a>
         <PdfComplianceButton me={me} url={`/api/agendas/${agenda.id}/documents/${d.id}/compliance`} title={d.title || d.filename} label="Check PDF" />
@@ -201,7 +193,6 @@ export default function DocumentRow({ me = null, agenda, item, d, docs, docOverI
           data-focus-group={`doc-remove-${item.id}`}
           onClick={async (e) => {
             const restore = holdFocus(e.currentTarget);
-            if (!(await confirmAction(`Remove document "${d.title}"?`))) return;
             onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, { method: 'DELETE' }));
             announce(`Removed document ${d.title}`);
             restore();

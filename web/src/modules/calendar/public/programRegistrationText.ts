@@ -17,7 +17,10 @@
 
 import { formatDate } from '../../../core/api.js';
 import { hasPayableFee } from '../../../core/money.js';
+import { receiptNote } from '../../../core/receiptNote.js';
+import { inSentence } from '../../../core/words.js';
 import type { PublicRegistration } from '../types.js';
+import type { PlaceNotice } from './RegistrationMessage.jsx';
 
 // What a registrant must do before a held spot is released.
 export function holdText(reg: Partial<PublicRegistration> | null) {
@@ -32,11 +35,22 @@ export function holdText(reg: Partial<PublicRegistration> | null) {
   return `Your spot is held until ${until}. Contact the city to confirm it.`;
 }
 
-// What the emailed link did.
-export function confirmedText(d: PublicRegistration) {
-  if (d.status === 'waitlisted') return `${d.registration_number}: your turn on the waitlist for ${d.program_title} is confirmed. We will email you when a spot opens.`;
-  if (d.hold_expires_at) return `${d.registration_number}: your spot in ${d.program_title} is held until ${formatDate(d.hold_expires_at)}. Pay the fee online or at City Hall to keep it.`;
-  return `${d.registration_number}: your spot in ${d.program_title} is confirmed.`;
+/** What the emailed link did, as it follows the registration's number. */
+export function confirmedNotice(d: PublicRegistration): PlaceNotice {
+  const said = (text: string, note = '') => ({ registration: d, text, note });
+  if (d.status === 'waitlisted') return said(`your turn on the waitlist for ${d.program_title} is confirmed.`, 'We will email you when a spot opens.');
+  if (d.hold_expires_at) return said(`your spot in ${d.program_title} is held until ${formatDate(d.hold_expires_at)}.`, 'Pay the fee online or at City Hall to keep it.');
+  return said(`your spot in ${d.program_title} is confirmed.`);
+}
+
+/** What registering did. */
+export function registeredNotice(d: PublicRegistration, email: string): PlaceNotice {
+  const how = d.hold_expires_at ? 'registered' : inSentence('registration_status', d.status);
+  return {
+    registration: d,
+    text: `${d.participant_name} is ${how} for ${d.program_title}.`,
+    note: `${holdText(d)} ${receiptNote(d.receipt_held_back, email)}`.trim(),
+  };
 }
 
 export function pendingConfirmation() {

@@ -21,7 +21,9 @@ import { api, formatDateOnly, todayIso } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
+import { withTold } from '../../../core/mailStatus.js';
 import { holdFocus } from '../../../core/holdFocus.js';
+import { useRowDraft } from '../../../core/useRowDraft.js';
 import RowActions from '../../../core/RowActions.jsx';
 import { isAgendaFinalized } from '../backlog/agendaRules.js';
 import SubmissionFileLink from './SubmissionFileLink.jsx';
@@ -76,7 +78,7 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
   const [chosenAgenda, setSelAgenda] = useState(defaultSel);
   const selAgenda = chosenAgenda === '__new__' || targetOptions.some(a => String(a.id) === chosenAgenda) ? chosenAgenda : defaultSel;
   const [newTitle, setNewTitle] = useState('Regular Meeting');
-  const [newDate, setNewDate] = useState(sub.target_date || '');
+  const newDate = useRowDraft(sub.target_date || '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
 
@@ -131,19 +133,19 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
           </span>
         ) : (
           <>
-            <select aria-label={`Assign agenda for ${sub.title}`} className="min-lg" value={selAgenda} onChange={(e) => setSelAgenda(e.target.value)}>
+            <select aria-label={`Assign agenda for ${sub.title}`} className="min-lg max-lg" value={selAgenda} onChange={(e) => setSelAgenda(e.target.value)}>
               {targetOptions.map(a => (
                 <option key={a.id} value={a.id}>{a.title}{a.meeting_date ? ` (${formatDateOnly(a.meeting_date)})` : ''}</option>
               ))}
               <option value="__new__">+ Create new council agenda…</option>
             </select>
             {selAgenda === '__new__' && (
-              <div className="gap-above-sm inline-group">
+              <div className="gap-above-sm stack-sm">
                 <label className="labelled-field">
                   <span>New agenda title</span>
                   <input name="new_agenda_title" aria-label={`New agenda title for ${sub.title}`} placeholder="New agenda title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
                 </label>
-                <input name="new_agenda_date" aria-label={`New agenda date for ${sub.title}`} type="date" value={newDate} onChange={(e) => setNewDate(e.target.value)} />
+                <input name="new_agenda_date" aria-label={`New agenda date for ${sub.title}`} type="date" value={newDate.value} onChange={(e) => newDate.set(e.target.value)} />
               </div>
             )}
           </>
@@ -162,8 +164,8 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
                     busy={busy}
                     data-focus-group="submission-action"
                     onClick={() => runSubmission(async () => {
-                      await api(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/approve`, { method: 'POST' });
-                      showToast(`Approved "${d.filename}"`, 'ok');
+                      const answer = await api(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/approve`, { method: 'POST' });
+                      showToast(withTold(`Approved "${d.filename}"`, answer), 'ok');
                       await onReloadAll();
                     })}
                   >
@@ -178,16 +180,17 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
                   onClick={() => runSubmission(async () => {
                     const reason = await askConfirm({
                       title: `Decline the attachment "${d.filename}"?`,
-                      promptLabel: 'Reason (optional, sent to the person who proposed it)',
+                      message: 'The person who proposed it is emailed. This cannot be undone. It is not added to the agenda item.',
+                      promptLabel: 'Reason (optional, sent with the email)',
                       confirmLabel: 'Decline',
                       danger: true,
                     });
                     if (reason === null) return;
-                    await api(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/decline`, {
+                    const answer = await api(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/decline`, {
                       method: 'POST',
                       body: JSON.stringify({ review_note: reason.trim() }),
                     });
-                    showToast(`Declined "${d.filename}"`, 'ok');
+                    showToast(withTold(`Declined "${d.filename}"`, answer), 'ok');
                     await onReloadSubs();
                   })}
                 >
@@ -205,13 +208,13 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
                 data-focus-group="submission-action"
                 onClick={() => runSubmission(async () => {
                   const payload = selAgenda === '__new__'
-                    ? { new_agenda_title: newTitle.trim(), new_agenda_date: newDate || null }
+                    ? { new_agenda_title: newTitle.trim(), new_agenda_date: newDate.value || null }
                     : { agenda_id: Number(selAgenda) };
-                  await api(`/api/agendas/council/submissions/${sub.id}/accept`, {
+                  const answer = await api(`/api/agendas/council/submissions/${sub.id}/accept`, {
                     method: 'POST',
                     body: JSON.stringify(payload),
                   });
-                  showToast(`Added "${sub.title}" to agenda`, 'ok');
+                  showToast(withTold(`Added "${sub.title}" to agenda`, answer), 'ok');
                   await onReloadAll();
                 })}
               >
@@ -226,16 +229,17 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
                 onClick={() => runSubmission(async () => {
                   const reason = await askConfirm({
                     title: `Decline the proposal "${sub.title}"?`,
-                    promptLabel: 'Reason (optional, sent to the person who proposed it)',
+                    message: 'The person who proposed it is emailed. This cannot be undone. They would have to send in a new proposal.',
+                    promptLabel: 'Reason (optional, sent with the email)',
                     confirmLabel: 'Decline',
                     danger: true,
                   });
                   if (reason === null) return;
-                  await api(`/api/agendas/council/submissions/${sub.id}/decline`, {
+                  const answer = await api(`/api/agendas/council/submissions/${sub.id}/decline`, {
                     method: 'POST',
                     body: JSON.stringify({ review_note: reason.trim() }),
                   });
-                  showToast(`Declined "${sub.title}"`, 'ok');
+                  showToast(withTold(`Declined "${sub.title}"`, answer), 'ok');
                   await onReloadSubs();
                 })}
               >

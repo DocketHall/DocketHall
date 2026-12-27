@@ -32,11 +32,14 @@ from .auth.config import is_demo_mode, require_not_demo_mode
 from .civic_time import city_timezone, city_today
 from .db import pool
 from .email_addresses import normalize_forward_emails, parse_and_validate_forward_emails
-from .mail import send_direct_email, send_notification_email
+from .mail import is_set_up, resolve_event_recipients, send_direct_email, send_notification_email
 from .module_parts import DeadlineRule
 from .registry import get_all_registered_modules, is_feature_enabled, is_module_enabled, modules_shown
 from . import rate_limit, tenancy
-from .rows import Conn
+from .rows import Conn, returned_row
+from .ask_first import ask_first, counted
+from .field_errors import field_error
+from .two_editors import ask_before_overwriting
 
 logger = logging.getLogger(__name__)
 
@@ -133,11 +136,12 @@ def _alerts_of(conn: Conn, module_id: str, supplied: DeadlineRule, rule: dict, t
             "title": case.title,
             "detail": case.detail,
             "status": case.status,
+            "status_kind": case.status_kind,
             "assigned_to": case.assigned_to,
             "due_date": case.due.isoformat(),
             "days_remaining": days_rem,
             "severity": "overdue" if days_rem < 0 else "warning",
-            "link_hash": supplied.link_hash,
+            "link_hash": supplied.link_to(case.id),
         })
     return alerts
 
@@ -229,6 +233,17 @@ def list_sla_rules(user: dict = Depends(_require_sla_viewer)):
     return {"rules": rules}
 
 
+def _require_warning_inside_target(conn: Conn, rule_key: str, body: SlaRulePatch) -> None:
+    """A warning that starts before the case does says nothing: every case would have one."""
+    if body.target_days is None and body.warning_days is None:
+        return
+    row = returned_row(conn.execute("SELECT target_days, warning_days FROM core_sla_rules WHERE rule_key = %s FOR UPDATE", (rule_key,)))
+    target = row["target_days"] if body.target_days is None else body.target_days
+    warning = row["warning_days"] if body.warning_days is None else body.warning_days
+    if warning >= target:
+        raise field_error(f"Warn fewer days ahead than the target, which is {counted(target, 'day')}", "warning_days")
+
+
 @router.patch("/rules/{rule_key}")
 def update_sla_rule(
     rule_key: str,
@@ -243,6 +258,8 @@ def update_sla_rule(
     if rule_key not in _supplied_rules():
         raise HTTPException(status_code=404, detail="SLA rule not found")
     with pool.connection() as conn:
+        ask_before_overwriting(conn, "core_sla_rules", body.model_dump(exclude_none=True), {"rule_key": rule_key}, logged=("sla_rule", rule_key))
+        _require_warning_inside_target(conn, rule_key, body)
         row = conn.execute(
             "UPDATE core_sla_rules SET "
             "target_days = COALESCE(%s, target_days), "
@@ -277,6 +294,19 @@ def get_sla_alerts(user: dict = Depends(_require_sla_viewer)):
         return evaluate_sla_alerts(conn, allowed_rules=allowed_rules)
 
 
+def _who_gets_the_digest(conn: Conn) -> set[str]:
+    """Everyone the digest would be sent to now, by the rules of `run_sla_escalation_digest`."""
+    alerts = {a["rule_key"] for a in evaluate_sla_alerts(conn)["alerts"]}
+    if not alerts:
+        return set()
+    to = {
+        address.lower() for key, rule in _load_rules_map(conn).items()
+        if key in alerts and rule["enabled"] and rule["auto_escalate"] and is_module_enabled(rule["module_id"])
+        for address in parse_and_validate_forward_emails(rule["escalation_email"], strict=False)
+    }
+    return to | {address.lower() for address in resolve_event_recipients(conn, "sla_digest")}
+
+
 def run_sla_escalation_digest() -> dict:
     if is_demo_mode():
         return {"sent": False, "recipient_count": 0, "overdue_count": 0, "warning_count": 0, "emailed_rules": [], "summary": []}
@@ -309,7 +339,7 @@ def run_sla_escalation_digest() -> dict:
             ]
             queued = send_direct_email(
                 recipients,
-                f"[DocketHall SLA Escalation] {rule['label']} ({len(overdue)} overdue)",
+                f"SLA Escalation: {rule['label']} ({len(overdue)} overdue)",
                 f"{line}\n\n" + "\n".join(detail_lines),
                 link_path="/app#sla-rules",
             )
@@ -320,9 +350,10 @@ def run_sla_escalation_digest() -> dict:
     if summary_lines:
         recipient_count += send_notification_email(
             "sla_digest",
-            f"[DocketHall] Daily SLA & Overdue Escalation Digest ({res['summary']['overdue']} overdue)",
+            f"Daily SLA & Overdue Escalation Digest ({res['summary']['overdue']} overdue)",
             "Cross-module SLA & deadline summary:\n\n" + "\n".join(summary_lines),
             link_path="/app#sla-rules",
+            actor="",
         )
 
     return {
@@ -340,8 +371,16 @@ def trigger_sla_digest(
     user: dict = Depends(require_permission("settings.manage")),
 ):
     require_not_demo_mode("Running SLA escalation digest")
+    with pool.connection() as conn:
+        people = len(_who_gets_the_digest(conn)) if is_set_up(conn) else 0
+    if people:
+        ask_first(
+            "deadline_digest", f"Email the deadline digest to {people} {'person' if people == 1 else 'people'} now?",
+            because="They also get it by themselves every day. A sent email cannot be recalled.", button="Send Digest",
+        )
 
-    if rate_limit.is_rate_limiting_enabled():
+    # A press that emails nobody may be repeated once somebody is chosen.
+    if people and rate_limit.is_rate_limiting_enabled():
         tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
         allowed, _, _ = rate_limit.rate_limiter.check("sla_escalation_digest", tenant, 1, 300)
         if not allowed:

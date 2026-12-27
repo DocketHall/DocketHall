@@ -71,8 +71,6 @@ export const requestToEdit = (fr: FoiaRequest): EditingFoia => ({
   response_notes: fr.response_notes || '',
 });
 
-export const STATUSES = ['active', 'pending', 'expired', 'archived', 'superseded'];
-
 export const EMPTY_FORM: RecordForm = {
   doc_number: '',
   category: 'Contract',
@@ -104,10 +102,3 @@ export const recordToForm = (rec: RepositoryRecord): RecordForm => ({
 });
 
 export const renewalDays = (value: number | string) => (value === '' ? 30 : Number(value));
-
-/** Asked before a record with nothing to read is published, as subscribers are emailed then. */
-export const PUBLISH_WITHOUT_FILE = {
-  message: 'This record has no file attached. Publishing it now emails people who follow public records, with nothing for them to read. '
-    + 'To attach a file first, save it without publishing, add the file, then publish.',
-  confirmLabel: 'Publish without a file',
-};

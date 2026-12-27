@@ -16,13 +16,16 @@
  */
 
 import ModalHeader from '../../core/ModalHeader.jsx';
+import type { ShowToast } from '../../core/toast.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
+import CloseDialogButton from '../../core/CloseDialogButton.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { api } from '../../core/api.js';
+import { withTold } from '../../core/mailStatus.js';
 import { changedFields } from '../../core/formFields.js';
 import type { Dispatch, SetStateAction } from 'react';
-import type { Reservation, ShowToast } from './types.js';
+import type { Reservation, SavedReservation } from './types.js';
 
 /** The reservation in the dialog, with the fee and notes as typed. */
 export interface EditingReservation {
@@ -31,7 +34,19 @@ export interface EditingReservation {
   reservation_number: string;
   fee_amount: string;
   staff_notes: string;
+  /** "" keeps the status. */
+  status: string;
+  message_to_renter: string;
 }
+
+/** What staff may change each status to here. The server owns the rule (reservations.py) and refuses the rest. */
+const DECISIONS: Record<string, [string, string][]> = {
+  unconfirmed: [['approved', 'Approve'], ['declined', 'Decline'], ['cancelled', 'Cancel the reservation']],
+  pending: [['approved', 'Approve'], ['declined', 'Decline'], ['cancelled', 'Cancel the reservation']],
+  approved: [['cancelled', 'Cancel the reservation']],
+  declined: [['restored', 'Restore']],
+  cancelled: [['restored', 'Restore']],
+};
 
 export default function ReservationEditDialog({
   editingRes, setEditingRes, savingRes, setSavingRes, resErr, setResErr, loadAll, showToast,
@@ -49,25 +64,32 @@ export default function ReservationEditDialog({
   return (
     <ModalDialog
       ariaLabelledBy="edit-res-title"
-      onClose={() => { if (!savingRes) { setEditingRes(null); setResErr(null); } }}
+      onClose={() => { setEditingRes(null); setResErr(null); }}
+      busy={savingRes}
       className="modal-backdrop"
     >
       <div className="modal-card sm">
-        <ModalHeader id="edit-res-title" onClose={() => { if (!savingRes) { setEditingRes(null); setResErr(null); } }}>Edit Notes &amp; Fee — {editingRes.reservation_number}</ModalHeader>
+        <ModalHeader id="edit-res-title">Edit Reservation — {editingRes.reservation_number}</ModalHeader>
         <form
           onSubmit={async (e) => {
             e.preventDefault();
             setSavingRes(true);
             setResErr(null);
             try {
-              await api(`/api/calendar/reservations/${editingRes.id}`, {
+              const opened = { fee_amount: editingRes.original.fee_amount || '', staff_notes: editingRes.original.staff_notes || '', status: '', message_to_renter: '' };
+              const saved = await api<SavedReservation>(`/api/calendar/reservations/${editingRes.id}`, {
                 method: 'PATCH',
                 body: JSON.stringify(changedFields(
-                  { fee_amount: editingRes.fee_amount, staff_notes: editingRes.staff_notes },
-                  { fee_amount: editingRes.original.fee_amount || '', staff_notes: editingRes.original.staff_notes || '' },
+                  {
+                    fee_amount: editingRes.fee_amount, staff_notes: editingRes.staff_notes, status: editingRes.status,
+                    message_to_renter: editingRes.status ? editingRes.message_to_renter.trim() : '',
+                  },
+                  opened,
                 )),
+                // The status is not one that the reservation had: the form asks whether to change it.
+                opened: { fee_amount: opened.fee_amount, staff_notes: opened.staff_notes },
               });
-              showToast(`Updated ${editingRes.reservation_number}`, 'ok');
+              showToast(withTold(`Updated ${editingRes.reservation_number}`, saved), 'ok');
               setEditingRes(null);
               await loadAll();
             } catch (err) {
@@ -84,12 +106,27 @@ export default function ReservationEditDialog({
             {paid && <p id="res-edit-fee-paid" className="field-hint">The fee is marked paid. Mark it unpaid before you change the amount.</p>}
           </div>
           <div className="field">
-            <label htmlFor="res-edit-notes">Staff Notes</label>
-            <textarea id="res-edit-notes" rows={3} value={editingRes.staff_notes} onChange={(e) => { const { value } = e.target; setEditingRes((f) => ({ ...f!, staff_notes: value })); }} />
+            <label htmlFor="res-edit-status">Decision</label>
+            <select id="res-edit-status" aria-describedby="res-edit-status-hint" value={editingRes.status} onChange={(e) => { const { value } = e.target; setEditingRes((f) => ({ ...f!, status: value })); }}>
+              <option value="">No change</option>
+              {DECISIONS[editingRes.original.status].map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            <p id="res-edit-status-hint" className="field-hint">The renter is emailed when this changes.</p>
           </div>
-          <FormError error={resErr} fields={{ fee_amount: 'res-edit-fee', staff_notes: 'res-edit-notes' }} />
+          {editingRes.status && (
+            <div className="field">
+              <label htmlFor="res-edit-message">Message to the renter (optional, sent in the email)</label>
+              <textarea id="res-edit-message" rows={3} maxLength={2000} value={editingRes.message_to_renter} onChange={(e) => { const { value } = e.target; setEditingRes((f) => ({ ...f!, message_to_renter: value })); }} />
+            </div>
+          )}
+          <div className="field">
+            <label htmlFor="res-edit-notes">Staff Notes</label>
+            <p id="res-edit-notes-hint" className="field-hint">Only staff see these. To tell the renter something, make a decision above and write the message there.</p>
+            <textarea id="res-edit-notes" aria-describedby="res-edit-notes-hint" rows={3} value={editingRes.staff_notes} onChange={(e) => { const { value } = e.target; setEditingRes((f) => ({ ...f!, staff_notes: value })); }} />
+          </div>
+          <FormError error={resErr} fields={{ status: 'res-edit-status', message_to_renter: 'res-edit-message', fee_amount: 'res-edit-fee', staff_notes: 'res-edit-notes' }} />
           <div className="actions actions-end">
-            <BusyButton type="button" className="btn" busy={savingRes} onClick={() => { setEditingRes(null); setResErr(null); }}>Cancel</BusyButton>
+            <CloseDialogButton />
             <BusyButton type="submit" className="btn primary" busy={savingRes}>{savingRes ? 'Saving…' : 'Save'}</BusyButton>
           </div>
         </form>

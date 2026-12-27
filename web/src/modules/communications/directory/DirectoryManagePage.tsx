@@ -16,6 +16,7 @@
  */
 
 import { useMemo } from 'react';
+import LoadError from '../../../core/LoadError.jsx';
 import { useUrlTab } from '../../../core/useUrlTab.js';
 import { useFeature } from '../../../core/features.js';
 import { useKeepFocus } from '../../../core/useKeepFocus.js';
@@ -50,10 +51,7 @@ export default function DirectoryManagePage({ initialTab = '' }: { initialTab?: 
       </div>
 
       {loadError && (
-        <div role="alert" className="error-msg">
-          Could not load: {loadError}.{' '}
-          <button type="button" className="btn sm" onClick={loadAll}>Try Again</button>
-        </div>
+        <LoadError what="The directory" message={loadError} onRetry={loadAll} />
       )}
 
       <DirectoryTabs vm={vm} />

@@ -17,6 +17,7 @@
 
 import React from 'react';
 import LiveStatus from '../../core/LiveStatus.jsx';
+import RequiredMark from '../../core/RequiredMark.jsx';
 import type { EmailSettings } from './useEmailSettings.js';
 
 export default function EmailPasswordField({ email }: { email: EmailSettings }) {
@@ -29,6 +30,7 @@ export default function EmailPasswordField({ email }: { email: EmailSettings }) 
           : smtpNeedsPassword
             ? 'SMTP Password / App Password (enter it again)'
             : 'Replace SMTP Password / App Password (leave blank to keep current)'}
+        {smtpNeedsPassword && <RequiredMark />}
       </label>
       <input
         id="em-pass"

@@ -15,6 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import FilterChips from '../../../../core/FilterChips.jsx';
+import Tag from '../../../../core/Tag.jsx';
 import React from 'react';
 import { formatDateOnly } from '../../../../core/api.js';
 import EmptyState from '../../../../core/EmptyState.jsx';
@@ -79,27 +81,13 @@ export function ResourceSection({ resources, categories: resourceCategories, res
           <div className="between wraps-row">
             <h2 className="card-title">Local Business &amp; Community Resource Directory</h2>
             {(resourceCategories.length > 1 || resourceCat) && (
-              <div className="cluster">
-                <button
-                  type="button"
-                  aria-pressed={resourceCat === ''}
-                  className={`category-chip${resourceCat === '' ? ' active' : ''}`}
-                  onClick={() => setResourceCat('')}
-                >
-                  All Categories
-                </button>
-                {resourceCategories.map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    aria-pressed={resourceCat === cat}
-                    className={`category-chip${resourceCat === cat ? ' active' : ''}`}
-                    onClick={() => setResourceCat(cat)}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
+              <FilterChips
+                label="Business category"
+                className="cluster"
+                choices={[{ id: '', label: 'All Categories' }, ...resourceCategories.map((cat) => ({ id: cat, label: cat }))]}
+                value={resourceCat}
+                onChange={setResourceCat}
+              />
             )}
           </div>
           {resources.length === 0 ? (
@@ -113,7 +101,7 @@ export function ResourceSection({ resources, categories: resourceCategories, res
                 >
                   <div className="between align-top gap-sm">
                     <h3 className="block-title flush-bottom">{r.name}</h3>
-                    <span className="badge neutral small-text">{r.category}</span>
+                    <Tag className="small-text">{r.category}</Tag>
                   </div>
                   {r.description && (
                     <p className="muted-small gap-below-sm flush-top">{r.description}</p>
@@ -146,14 +134,14 @@ export function LocationSection({ locations }: { locations: CityLocation[] }) {
               <li key={loc.id} className="panel box-pad">
                 <div className="between align-top gap-sm">
                   <h3 className="block-title flush-bottom">{loc.name}</h3>
-                  <span className="badge neutral small-text">{loc.category}</span>
+                  <Tag className="small-text">{loc.category}</Tag>
                 </div>
                 {loc.description && <p className="muted-small gap-below-sm flush-top">{loc.description}</p>}
                 {loc.address && <div className="muted small-text">{loc.address}</div>}
                 {loc.hours && <div className="muted small-text gap-above-sm">Hours: {loc.hours}</div>}
                 {loc.amenities && <div className="muted help-text">Amenities: {loc.amenities}</div>}
                 <div className="cluster-center gap-above-sm small-text">
-                  {loc.ada_accessible && <span className="badge active small-text">ADA Accessible</span>}
+                  {loc.ada_accessible && <Tag tone="ok" className="small-text">ADA Accessible</Tag>}
                   {loc.phone && <a href={`tel:${loc.phone}`} className="tap-link">{loc.phone}</a>}
                   {loc.address && (
                     <a className="tap-link" href={`https://www.openstreetmap.org/search?query=${encodeURIComponent(loc.address)}`} target="_blank" rel="noreferrer">
@@ -181,7 +169,7 @@ export function BoardSection({ boards }: { boards: PublicBoardSeat[] }) {
               <li key={b.id} className={`${b.is_vacant ? 'box-warn' : 'panel'} box-pad`}>
                 <div className="between gap-sm">
                   <h3 className="block-title flush-bottom">{b.board_name}</h3>
-                  {b.is_vacant && <span className="badge draft">Vacant Seat</span>}
+                  {b.is_vacant && <Tag tone="warn">Vacant Seat</Tag>}
                 </div>
                 {b.seat_name && <div className="muted small-text">{b.seat_name}</div>}
                 {!b.is_vacant && b.member_name && <div className="small-text gap-above-sm">{b.member_name}</div>}

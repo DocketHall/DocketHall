@@ -16,7 +16,6 @@
  */
 
 import React from 'react';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import { api, formatTime } from '../../../core/api.js';
 import LoadError from '../../../core/LoadError.jsx';
@@ -65,7 +64,6 @@ export default function MeetingTemplatesCard({ templates, tplLoading, tplErr, lo
                     data-focus-group="meeting-template"
                     onClick={async (e) => {
                       const restore = holdFocus(e.currentTarget);
-                      if (!(await confirmAction(`Delete template "${t.name}"?`))) return;
                       await api(`/api/agendas/templates/${t.id}`, { method: 'DELETE' });
                       await loadTemplates();
                       announce(`Deleted template ${t.name}`);

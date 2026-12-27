@@ -26,8 +26,9 @@ from urllib.parse import unquote, urlparse
 
 from fastapi import HTTPException
 
+from ...storage import CODE_PDF
 from .parser import parse_code_pdf
-from .schema import MAX_CODE_PDF_BYTES, MAX_ZIP_UNCOMPRESSED_BYTES, _SAFE_FILENAME_RE
+from .schema import MAX_ZIP_UNCOMPRESSED_BYTES, _SAFE_FILENAME_RE
 from .url_discovery import fetch_public_pdf_bytes, unpack_pdf_zip
 
 logger = logging.getLogger(__name__)
@@ -67,7 +68,7 @@ class ReadDocuments:
         if parsed.get("used_ocr"):
             self.ocr_files += 1
             self.ocr_pages += len(parsed.get("ocr_pages") or [])
-        self.warnings.extend(parsed.get("warnings") or [])
+        self.warnings.extend([*parsed["number_warnings"], *parsed["warnings"]])
         is_single = parsed.get("kind") == "section"
         source_ref = ""
         if is_single and raw_bytes is not None:
@@ -105,8 +106,8 @@ def _is_zip(label: str, raw: bytes) -> bool:
 def _unusable(label: str, raw: bytes) -> str:
     if not raw.startswith(b"%PDF-") and not label.lower().endswith(".pdf"):
         return "only PDF files can be imported"
-    if len(raw) > MAX_CODE_PDF_BYTES:
-        return "exceeds 50 MB limit"
+    if len(raw) > CODE_PDF.max_bytes:
+        return CODE_PDF.too_large
     return "" if raw.startswith(b"%PDF-") else "not a valid PDF"
 
 

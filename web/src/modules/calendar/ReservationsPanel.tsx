@@ -23,6 +23,7 @@ import ReservationRow from './ReservationRow.jsx';
 import type { EditingReservation } from './ReservationEditDialog.jsx';
 import type { useReservationActions } from './useReservationActions.js';
 import type { Reservation } from './types.js';
+import WordOptions from '../../core/WordOptions.jsx';
 
 export default function ReservationsPanel({
   reservations, reservationsPg, statusFilter, changeStatusFilter, loading, loadError,
@@ -45,14 +46,10 @@ export default function ReservationsPanel({
         <h2 className="card-title">Reservation Requests</h2>
         <select aria-label="Status Filter" value={statusFilter} onChange={(e) => changeStatusFilter(e.target.value)} className="inline-select">
           <option value="all">All Statuses</option>
-          <option value="pending">Pending</option>
-          <option value="approved">Approved</option>
-          <option value="declined">Declined</option>
-          <option value="cancelled">Cancelled</option>
-          <option value="unconfirmed">Waiting for Email Confirmation</option>
+          <WordOptions kind="reservation_status" only={['pending', 'approved', 'declined', 'cancelled', 'unconfirmed']} />
         </select>
       </div>
-      <p className="muted small-text">Changing a payment status saves at once.</p>
+      <p className="muted small-text">Changing a payment status saves at once. Approving, declining, cancelling or restoring emails the person who asked.</p>
       {!reservations.length && (loading || loadError) ? (
         loading && <LoadingSkeleton variant="table" label="Loading reservations…" />
       ) : !reservations.length ? (

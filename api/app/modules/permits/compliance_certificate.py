@@ -29,13 +29,14 @@ from ...pdf.file_names import named_for_title
 from ...pdf.letterhead import letterhead_html
 from ...pdf.ua import esc, kv_table_html, render_pdf_ua
 from ...pdf_accessibility.status import other_format_html
-from ...rows import Row
+from .certificate_rule import ask_to_issue_certificate
 from .certificates import qr_verification_html, verify_url
-from .compliance_rows import row_to_comp_program
+from .compliance_rows import has_passed, row_to_comp_program
 from .licensing_staff import require_licensing_staff
-from .models import CertificateOverrideIn
-from .printed import agent_text, day_text, last_inspection_text, overdue_text
+from .printed import agent_text, last_inspection_text, overdue_text
 from .queries import _COMP_COLS
+from ...words import in_sentence, words_for, counted
+from ...dates import in_words
 
 router = APIRouter()
 
@@ -50,16 +51,12 @@ def new_number(year: int, prog_id: int) -> str:
     return f"COC-{year}-{prog_id:04d}"
 
 
-def _has_passed(p: dict | Row) -> bool:
-    return p["last_result"] == "passed" and p["status"] != "non_compliant"
-
-
 def _warnings(p: dict, today: date) -> str:
     """What has stopped holding since the property passed."""
     due = date.fromisoformat(p["next_inspection_date"]) if p["next_inspection_date"] else None
     text = overdue_text(due, today)
     if p["status"] in ("suspended", "inactive"):
-        text += f" The city's inspection program for this property is {p['status']}."
+        text += f" The city's inspection program for this property is {in_sentence('compliance_status', p['status'])}."
     return f"<p><strong>{esc(text.strip())}</strong></p>" if text else ""
 
 
@@ -69,19 +66,19 @@ def _render_certificate_pdf(p: dict, letterhead: str, check_url: str, today: dat
     tbl_rows = [
         ("Program Type", p["program_type"]),
         ("Property Address", p["property_address"]),
-        ("Parcel ID / Units", f"{p['parcel_id'] or 'Not recorded'} / {p['unit_count']} unit(s)"),
+        ("Parcel ID / Units", f"{p['parcel_id'] or 'Not recorded'} / {counted(p['unit_count'], 'unit')}"),
         ("Property Owner", p["owner_name"] or "Not recorded"),
         ("Local Agent", agent_text(p["local_agent_name"], p["local_agent_phone"])),
-        ("Last Inspection", last_inspection_text(day_text(p["last_inspected_date"]), p["last_result"])),
+        ("Last Inspection", last_inspection_text(in_words(p["last_inspected_date"]), p["last_result"])),
         ("Inspector", p["inspector"] or "Not recorded"),
-        ("Next Inspection Due", day_text(p["next_inspection_date"]) or "No date set"),
-        ("Status", p["status"].replace("_", " ").title()),
+        ("Next Inspection Due", in_words(p["next_inspection_date"]) or "No date set"),
+        ("Status", words_for("compliance_status", p["status"])),
     ]
     verify_label = f"Compliance Certificate {cert_num} — {p['property_address']}"
     body = (
         f"{letterhead}<h1>Certificate of Compliance — {esc(p['program_type'].upper())}</h1>"
         f'<p class="meta">Certificate Number: <strong>{esc(cert_num)}</strong></p>'
-        f"{'' if _has_passed(p) else f'<p>{esc(_NOT_PASSED_TEXT)}</p>'}{_warnings(p, today)}"
+        f"{'' if has_passed(p) else f'<p>{esc(_NOT_PASSED_TEXT)}</p>'}{_warnings(p, today)}"
         f"{kv_table_html(tbl_rows, caption='Compliance Program Details')}"
         f"{qr_verification_html(verify_label, check_url, alt="QR code to verify this certificate online") if check_url else ''}{other_format}"
     )
@@ -90,7 +87,7 @@ def _render_certificate_pdf(p: dict, letterhead: str, check_url: str, today: dat
 
 @router.post("/compliance-programs/{prog_id}/certificate")
 def issue_compliance_certificate_without_passing(
-    prog_id: int, body: CertificateOverrideIn, admin: dict = Depends(require_admin),
+    prog_id: int, admin: dict = Depends(require_admin),
 ):
     """Let the certificate be printed although the property has not passed. The reason goes in the audit log."""
     with pool.connection() as conn:
@@ -100,18 +97,19 @@ def issue_compliance_certificate_without_passing(
         ).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Compliance program not found")
-        if _has_passed(cur):
+        if has_passed(cur):
             raise HTTPException(status_code=409, detail="This property has passed. Open the certificate; no reason is needed.")
+        reason = ask_to_issue_certificate(cur["property_address"], ["The property has not passed its latest inspection."])
         number = cur["certificate_number"] or new_number(city_today(conn).year, prog_id)
         row = conn.execute(
             "UPDATE recurring_compliance_programs SET certificate_number = %s, certificate_override_reason = %s, "
             "certificate_override_by = %s, certificate_override_at = now(), updated_at = now() "
             f"WHERE id = %s RETURNING {_COMP_COLS}",
-            (number, body.reason, admin["username"], prog_id),
+            (number, reason, admin["username"], prog_id),
         ).fetchone()
         record_audit(
             admin["username"], "permits.compliance_certificate_override", "recurring_compliance_programs", str(prog_id),
-            f"Issued compliance certificate {number} for {cur['property_address']} without a passed inspection. Reason: {body.reason}",
+            f"Issued compliance certificate {number} for {cur['property_address']} without a passed inspection. Reason: {reason}",
             conn=conn,
         )
         return row_to_comp_program(row, city_today(conn))
@@ -130,7 +128,7 @@ def get_compliance_certificate_pdf(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Compliance program not found")
-        if not _has_passed(row) and not row["certificate_override_at"]:
+        if not has_passed(row) and not row["certificate_override_at"]:
             raise HTTPException(
                 status_code=400,
                 detail="The property must pass its inspection before it gets a Certificate of Compliance. An administrator can issue one with a reason.",

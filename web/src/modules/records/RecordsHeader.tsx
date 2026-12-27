@@ -15,8 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { handleTabListKeyDown } from '../../core/a11y.js';
 import type { RepositoryRecord } from './types.js';
+import TabList from '../../core/TabList.jsx';
 
 /** Page title and the section tabs. */
 export default function RecordsHeader({ tab, setTab, foiaOn, canManage, items, hasMore }: {
@@ -38,26 +38,17 @@ export default function RecordsHeader({ tab, setTab, foiaOn, canManage, items, h
         </p>
       </div>
 
-      <div className="tabs" role="tablist" aria-label="Public records sections" onKeyDown={handleTabListKeyDown}>
-        <button role="tab" aria-selected={tab === 'repository'} tabIndex={tab === 'repository' ? 0 : -1} type="button" className={`btn sm${tab === 'repository' ? ' active' : ''}`} onClick={() => setTab('repository')}>
-          Document Repository ({items.length}{hasMore ? '+' : ''})
-        </button>
-        {foiaOn && (
-          <button role="tab" aria-selected={tab === 'foia'} tabIndex={tab === 'foia' ? 0 : -1} type="button" className={`btn sm${tab === 'foia' ? ' active' : ''}`} onClick={() => setTab('foia')}>
-            FOIA / Data Requests
-          </button>
-        )}
-        {canManage && (
-          <button role="tab" aria-selected={tab === 'add'} tabIndex={tab === 'add' ? 0 : -1} type="button" className={`btn sm${tab === 'add' ? ' active' : ''}`} onClick={() => setTab('add')}>
-            + Add Record
-          </button>
-        )}
-        {canManage && (
-          <button role="tab" aria-selected={tab === 'notifications'} tabIndex={tab === 'notifications' ? 0 : -1} type="button" className={`btn sm${tab === 'notifications' ? ' active' : ''}`} onClick={() => setTab('notifications')}>
-            Email Notifications
-          </button>
-        )}
-      </div>
+      <TabList
+        label="Public records sections"
+        tab={tab}
+        onTab={setTab}
+        tabs={[
+          ['repository', `Document Repository (${items.length}${hasMore ? '+' : ''})`],
+          foiaOn && ['foia', 'FOIA / Data Requests'],
+          canManage && ['add', '+ Add Record'],
+          canManage && ['notifications', 'Email Notifications'],
+        ]}
+      />
     </>
   );
 }

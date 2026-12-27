@@ -19,8 +19,11 @@ import pytest
 
 from app import ai_assistant
 from app.ai_assistant import confirmations
+from app.words import in_sentence
+from tests.support.days import day
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import catch_mail, make_expiring_license, permit_with_status, set_status, sign_up
+from tests.support.questions import agree, question
 
 WHY = "The work does not match the approved plans."
 BACK = "Inspector read the wrong lot."
@@ -28,11 +31,11 @@ ADMIN = {"id": 1, "username": "admin", "role": "admin", "permissions": ["*"]}
 
 
 def revoke(client, permit, reason=WHY):
-    return client.post(f"/api/permits/{permit['id']}/revoke", json={"reason": reason})
+    return agree(client, "POST", f"/api/permits/{permit['id']}/revoke", reason=reason)
 
 
 def reinstate(client, permit, reason=BACK):
-    return client.post(f"/api/permits/{permit['id']}/reinstate", json={"reason": reason})
+    return agree(client, "POST", f"/api/permits/{permit['id']}/reinstate", reason=reason)
 
 
 def stored(permit):
@@ -87,12 +90,27 @@ def test_a_permit_in_force_is_revoked_and_can_be_reinstated(admin_client, applic
     assert f"{permit['permit_number']}: revoked -> {was}. Reason: {BACK}" in audited(permit)
 
 
-@pytest.mark.parametrize("body", [{}, {"reason": ""}, {"reason": "   \n "}])
-def test_both_need_a_written_reason(admin_client, issued, body):
-    refused(admin_client.post(f"/api/permits/{issued['id']}/revoke", json=body), 400, "Enter a reason for revoking")
+def test_a_reinstated_permit_is_not_issued_anew(admin_client, issued):
+    sql("UPDATE permit_types SET expiration_rule = 'one_year' WHERE id = %s", issued["permit_type_id"])
+    ok(revoke(admin_client, issued))
+    step = sql("SELECT status FROM permit_workflow_steps WHERE permit_id = %s", issued["id"])
+    back = ok(reinstate(admin_client, issued))
+    assert (back["status"], back["expires_at"]) == ("issued", None)
+    assert sql("SELECT status FROM permit_workflow_steps WHERE permit_id = %s", issued["id"]) == step
+
+
+def test_both_need_a_written_reason(admin_client, issued):
+    set_applicant = "UPDATE permits SET applicant_email = 'holder@example.com', applicant_email_set_by = 'admin' WHERE id = %s"
+    sql(set_applicant, issued["id"])
+    ok(admin_client.post(f"/api/permits/{issued['id']}/inspections", json={"inspection_type": "Framing", "scheduled_date": day()}), 201)
+    asked = question(admin_client.post(f"/api/permits/{issued['id']}/revoke"))
+    assert asked["title"] == f"Revoke permit {issued['permit_number']}?" and "the applicant can read it" in asked["reason"]
+    assert "1 inspection still to come will be cancelled." in asked["because"]
+    assert not any("would renew it" in line for line in asked["because"])
     assert stored(issued) == ("issued", "", "")
     ok(revoke(admin_client, issued))
-    refused(admin_client.post(f"/api/permits/{issued['id']}/reinstate", json=body), 400, "Enter a reason for reinstating")
+    asked = question(admin_client.post(f"/api/permits/{issued['id']}/reinstate"))
+    assert "The permit goes back to Issued." in asked["because"][0] and "the applicant cannot" in asked["reason"]
     assert stored(issued) == ("revoked", WHY, "issued")
 
 
@@ -128,16 +146,16 @@ def test_a_missing_permit_is_not_found(admin_client):
 def test_the_status_of_a_revoked_permit_changes_only_by_reinstating(admin_client, issued):
     ok(revoke(admin_client, issued))
     for status in ("submitted", "approved", "issued", "denied", "closed", "withdrawn"):
-        res = admin_client.patch(f"/api/permits/{issued['id']}", json={"status": status, "override_gates": True})
+        res = admin_client.patch(f"/api/permits/{issued['id']}", json={"status": status})
         refused(res, 409, "This permit is revoked.")
-    assert admin_client.patch(f"/api/permits/{issued['id']}", json={"status": "revoked"}).status_code == 400
+    assert agree(admin_client, "PATCH", f"/api/permits/{issued['id']}", json={"status": "revoked"}).status_code == 400
     assert stored(issued) == ("revoked", WHY, "issued")
     ok(admin_client.patch(f"/api/permits/{issued['id']}", json={"review_notes": "Kept on file."}))
 
 
 def test_nobody_is_sent_to_a_revoked_permit(admin_client, applicant_client, issued):
     url = f"/api/permits/{issued['id']}/inspections"
-    ok(admin_client.post(url, json={"inspection_type": "Final", "scheduled_date": "2099-01-02"}), 201)
+    ok(admin_client.post(url, json={"inspection_type": "Final", "scheduled_date": day()}), 201)
     ok(revoke(admin_client, issued))
 
     [visit] = ok(admin_client.get(f"/api/permits/{issued['id']}"))["inspections"]
@@ -203,7 +221,7 @@ def test_an_ordinary_status_email_does_not_speak_of_revocation(admin_client, iss
     sql("UPDATE permits SET applicant_email = 'holder@example.com', applicant_email_set_by = 'admin', "
         "review_notes = 'See the file.' WHERE id = %s", issued["id"])
     sent = catch_mail(monkeypatch)
-    ok(admin_client.patch(f"/api/permits/{issued['id']}", json={"status": "denied"}))
+    ok(agree(admin_client, "PATCH", f"/api/permits/{issued['id']}", json={"status": "denied"}))
     [mail] = [body for to, _, body in sent if to == ["holder@example.com"]]
     assert "Notes from the city:\nSee the file." in mail
     assert "revocation" not in mail
@@ -220,7 +238,7 @@ def test_a_payment_does_not_issue_a_revoked_permit(admin_client, applicant_clien
     assert stored(permit)[0] == "revoked"
     refused(applicant_client.post("/api/payments/checkout", json={"item_type": "permit", "item_id": permit["id"]}), 400, "")
     # The money can still be given back.
-    ok(admin_client.post(f"/api/permits/{permit['id']}/fees",
+    ok(agree(admin_client, "POST", f"/api/permits/{permit['id']}/fees",
                          json={"entry_type": "refund", "description": "Returned", "amount_dollars": 100}), 201)
 
 
@@ -230,12 +248,12 @@ def test_a_payment_does_not_issue_a_revoked_permit(admin_client, applicant_clien
 def billed_license(admin, applicant):
     """A license that is due, with its renewal bill."""
     permit_id, year = make_expiring_license(admin, applicant)
-    ok(admin.post("/api/permits/renewals/generate", json={"send_emails": False}))
+    ok(agree(admin, "POST", "/api/permits/renewals/generate", json={"send_emails": False}))
     return {"id": permit_id}, f"REN-LIC-{permit_id}-{year}"
 
 
 def renewal_of(admin, permit, status="issued"):
-    renewal = ok(admin.post(f"/api/permits/{permit['id']}/renew"), 201)
+    renewal = ok(agree(admin, "POST", f"/api/permits/{permit['id']}/renew"), 201)
     set_status(renewal, status)
     return renewal
 
@@ -280,7 +298,7 @@ def test_revoking_a_renewal_is_final_until_it_is_reinstated(admin_client, applic
 
     ok(revoke(admin_client, renewal))
     assert bill(reference) == "waived"
-    refused(applicant_client.post(f"/api/permits/{license_['id']}/renew"), 403, "Contact City Hall")
+    refused(agree(applicant_client, "POST", f"/api/permits/{license_['id']}/renew"), 403, "Contact City Hall")
 
     ok(reinstate(admin_client, renewal))
     assert bill(reference) == "unpaid"
@@ -321,11 +339,13 @@ def test_a_renewal_waiting_for_a_decision_is_denied_with_the_license(admin_clien
     others = renewal_of(admin_client, other, "submitted")
     renewal = renewal_of(admin_client, license_, "submitted")
     url = f"/api/permits/{renewal['id']}"
-    ok(admin_client.post(f"{url}/inspections", json={"inspection_type": "Premises", "scheduled_date": "2099-01-02"}), 201)
-    ok(admin_client.post(f"{url}/fees", json={"entry_type": "payment", "description": "Check", "amount_dollars": 100}), 201)
+    ok(admin_client.post(f"{url}/inspections", json={"inspection_type": "Premises", "scheduled_date": day()}), 201)
+    ok(agree(admin_client, "POST", f"{url}/fees", json={"entry_type": "payment", "description": "Check", "amount_dollars": 100}), 201)
     set_status(renewal, waiting)
     sent = catch_mail(monkeypatch)
 
+    asked = question(admin_client.post(f"/api/permits/{license_['id']}/revoke"))["because"]
+    assert f"{renewal['permit_number']} would renew it and will be denied." in asked
     ok(revoke(admin_client, license_))
 
     note = f"The license that this application renews, {sql('SELECT permit_number FROM permits WHERE id = %s', license_['id'])[0]}, was revoked."
@@ -333,11 +353,12 @@ def test_a_renewal_waiting_for_a_decision_is_denied_with_the_license(admin_clien
     assert (denied["status"], denied["review_notes"]) == ("denied", note)
     assert [i["result"] for i in denied["inspections"]] == ["cancelled"]
     assert [e["amount_cents"] for e in denied["fee_entries"] if e["entry_type"] == "payment"] == [10000]
-    assert f"{renewal['permit_number']}: {waiting} -> denied" in audited(renewal)
+    assert f"{renewal['permit_number']}: {in_sentence('permit_status', waiting)} -> denied" in audited(renewal)
     assert logged(renewal, "Status -> denied") == [("admin", note)]
     [mail] = [body for _, subject, body in sent if subject.endswith(f"Permit {renewal['permit_number']}: Denied")]
     assert f"Notes from the city:\n{note}" in mail
     assert stored(others)[0] == "submitted"
+    assert ok(admin_client.get(f"/api/permits/{others['id']}"))["review_notes"] == ""
 
     # Reinstating does not bring the application back. The license is due again instead.
     ok(reinstate(admin_client, license_))
@@ -345,13 +366,15 @@ def test_a_renewal_waiting_for_a_decision_is_denied_with_the_license(admin_clien
     assert bill(reference) == "unpaid"
     due = ok(admin_client.get("/api/permits/renewals/upcoming"))["items"]
     assert license_["id"] in [i["source_id"] for i in due if i["category"] == "business_license"]
-    ok(applicant_client.post(f"/api/permits/{license_['id']}/renew"), 201)
+    ok(agree(applicant_client, "POST", f"/api/permits/{license_['id']}/renew"), 201)
 
 
 @pytest.mark.parametrize("decided", ["approved", "issued", "closed", "withdrawn", "expired", "cancelled"])
 def test_a_renewal_already_decided_is_left_as_it_is(admin_client, applicant_client, decided):
     license_, _ = billed_license(admin_client, applicant_client)
     renewal = renewal_of(admin_client, license_, decided)
+    asked = question(admin_client.post(f"/api/permits/{license_['id']}/revoke"))["because"]
+    assert not any("would renew it" in line for line in asked)
     ok(revoke(admin_client, license_))
     assert stored(renewal)[0] == decided
 

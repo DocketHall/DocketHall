@@ -84,6 +84,8 @@ export interface FoiaRequest {
   fulfilled_at: string | null;
   created_at: string;
   updated_at: string;
+  /** After an answer: whether the requester was emailed. */
+  told?: string;
 }
 
 /** A request as My Account lists it. */

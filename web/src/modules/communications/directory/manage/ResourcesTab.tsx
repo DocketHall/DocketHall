@@ -15,8 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction } from '../../../../core/ConfirmDialog.jsx';
 import DataTable from '../../../../core/DataTable.jsx';
+import Field from '../../../../core/Field.jsx';
+import Tag from '../../../../core/Tag.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
 import { api } from '../../../../core/api.js';
 import CreatePanel from '../../../../core/CreatePanel.jsx';
@@ -26,6 +27,7 @@ import FormError from '../../../../core/FormError.jsx';
 import RowActions from '../../../../core/RowActions.jsx';
 import { EMPTY_RESOURCE, RESOURCE_CATEGORIES, withCurrent } from './constants.js';
 import type { DirectoryVm } from './useDirectoryEditors.js';
+import { EMAIL_LENGTH } from '../../../../core/contactLimits.js';
 
 export default function ResourcesTab({ vm }: { vm: DirectoryVm }) {
   const { editResourceId, resources, resourceHeadingRef, saveResource, resourceError, resourceForm, setResourceForm, busy, setEditResourceId, loadError, openResource, loadAll } = vm;
@@ -37,10 +39,9 @@ export default function ResourcesTab({ vm }: { vm: DirectoryVm }) {
           <form onSubmit={saveResource}>
             <FormError error={resourceError} fields={{ name: 'res-name', category: 'res-cat', sort_order: 'res-sort', description: 'res-desc', address: 'res-addr', phone: 'res-phone', email: 'res-email', website_url: 'res-url', hours: 'res-hours' }} />
             <div className="row gap-below">
-              <div className="field field-main">
-                <label htmlFor="res-name">Business or Organization Name (required)</label>
-                <input id="res-name" required placeholder="e.g. Lakeview Hardware & Supply" value={resourceForm.name} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, name: value })); }} />
-              </div>
+              <Field label="Business or Organization Name" className="field-main" required>
+                <input id="res-name" placeholder="e.g. Lakeview Hardware & Supply" value={resourceForm.name} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, name: value })); }} />
+              </Field>
               <div className="field field-md">
                 <label htmlFor="res-cat">Category</label>
                 <select id="res-cat" value={resourceForm.category} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, category: value })); }}>
@@ -69,7 +70,7 @@ export default function ResourcesTab({ vm }: { vm: DirectoryVm }) {
               </div>
               <div className="field field-md">
                 <label htmlFor="res-email">Email</label>
-                <input id="res-email" type="email" autoComplete="email" value={resourceForm.email} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, email: value })); }} />
+                <input id="res-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={resourceForm.email} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, email: value })); }} />
               </div>
             </div>
             <div className="row gap-below">
@@ -121,17 +122,17 @@ export default function ResourcesTab({ vm }: { vm: DirectoryVm }) {
                 <tr key={r.id}>
                   <td>
                     <strong>{r.name}</strong>
-                    {r.is_featured && <span className="badge neutral gap-left">Featured</span>}
+                    {r.is_featured && <Tag className="gap-left">Featured</Tag>}
                     {r.description && <div className="muted small-text">{r.description}</div>}
                     {r.address && <div className="muted small-text">{r.address}</div>}
                   </td>
-                  <td><span className="badge neutral">{r.category}</span></td>
+                  <td><Tag>{r.category}</Tag></td>
                   <td className="small-text">
                     {r.phone && <div>{r.phone}</div>}
                     {r.email && <div>{r.email}</div>}
                     {safeHttpUrl(r.website_url) && <div><a href={safeHttpUrl(r.website_url)} target="_blank" rel="noreferrer">Website<span className="sr-only"> (opens in new tab)</span></a></div>}
                   </td>
-                  <td><span className={`badge ${r.is_public ? 'active' : 'disabled'}`}>{r.is_public ? 'Public' : 'Hidden'}</span></td>
+                  <td><Tag tone={r.is_public ? 'ok' : 'danger'}>{r.is_public ? 'Public' : 'Hidden'}</Tag></td>
                   <td>
                     <RowActions label={`More actions for resource ${r.name}`}>
                       <button type="button" className="btn sm" aria-label={`Edit resource ${r.name}`} onClick={() => openResource(r)}>Edit</button>
@@ -140,7 +141,6 @@ export default function ResourcesTab({ vm }: { vm: DirectoryVm }) {
                         className="btn sm danger"
                         aria-label={`Delete resource ${r.name}`}
                         onClick={async () => {
-                          if (!(await confirmAction(`Delete "${r.name}"?`))) return;
                           await api(`/api/directory/resources/${r.id}`, { method: 'DELETE' });
                           await loadAll();
                         }}

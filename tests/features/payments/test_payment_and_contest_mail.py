@@ -24,6 +24,7 @@ from tests.support.mailbox import working_mail
 from tests.support.payments import (
     WEBHOOK_SECRET, deliver, event, make_bill, make_permit, make_registration, make_reservation, ok, sql,
 )
+from tests.support.questions import agree
 
 CONTEST = "/api/payments/public/bills/contest"
 
@@ -86,7 +87,7 @@ def test_permits_reservations_and_programs_are_receipted(admin_client, applicant
     paid(anon_client, "program_registration", camp["id"], 5000)
     assert [(m[0], m[1]) for m in receipts(mail)] == [
         (me["email"], f"[DocketHall] Payment receipt: permit {permit['permit_number']}"),
-        ("renter@example.com", f"[DocketHall] Payment receipt: reservation {hall['number']}"),
+        ("renter@example.com", f"[DocketHall] Payment receipt: facility reservation {hall['number']}"),
         ("parent@example.com", f"[DocketHall] Payment receipt: program registration {camp['number']}"),
     ]
 
@@ -171,8 +172,8 @@ def test_the_decision_on_a_contest_is_emailed(admin_client, anon_client, mail, d
     ok(admin_client.patch(url, json={"dispute_notes": "Heard on Monday"}))
     ok(admin_client.patch(url, json={"dispute_status": "contested"}))
     assert decisions(mail) == []
-    ok(admin_client.patch(url, json={"dispute_status": decision}))
-    ok(admin_client.patch(url, json={"dispute_status": decision}))
+    ok(agree(admin_client, "PATCH", url, json={"dispute_status": decision}))
+    ok(agree(admin_client, "PATCH", url, json={"dispute_status": decision}))
     [(to, subject, text)] = decisions(mail)
     assert (to, subject) == ("pat@example.com", f"[DocketHall] Decision on your contest: {ref}")
     assert f"Citation {ref} {words}." in text and "Heard on Monday" not in text
@@ -187,7 +188,7 @@ def test_the_decision_goes_to_the_payer_when_the_contest_gave_only_a_phone_numbe
 
 def test_no_decision_is_announced_for_a_bill_nobody_contested(admin_client, mail):
     bill = make_bill(admin_client, payer_email="owner@example.com")
-    ok(admin_client.patch(f"/api/payments/bills/{bill['id']}", json={"dispute_status": "dismissed"}))
+    ok(agree(admin_client, "PATCH", f"/api/payments/bills/{bill['id']}", json={"dispute_status": "dismissed"}))
     assert decisions(mail) == []
 
 
@@ -195,5 +196,5 @@ def test_a_contested_bill_that_is_not_a_citation_is_called_a_bill(admin_client, 
     bill = make_bill(admin_client, bill_type="utility", payer_email="owner@example.com")
     url = f"/api/payments/bills/{bill['id']}"
     ok(admin_client.patch(url, json={"dispute_status": "contested"}))
-    ok(admin_client.patch(url, json={"dispute_status": "dismissed"}))
+    ok(agree(admin_client, "PATCH", url, json={"dispute_status": "dismissed"}))
     assert f"Bill {bill['reference_number']} was dismissed." in decisions(mail)[0][2]

@@ -22,9 +22,9 @@ import RepairResult from '../RepairResult.jsx';
 
 describe('a repair that saved nothing', () => {
   it('says why, and not that no page needed text recognition', () => {
-    const result = { changed: false, title: 'Notice', actions_taken: ['The scan of page(s) 1 is sideways.'] };
+    const result = { changed: false, title: 'Notice', actions_taken: ['The scan of page 1 is sideways.'] };
     render(<RepairResult repairResult={result} setRepairResult={() => {}} />);
-    expect(screen.getByText('The scan of page(s) 1 is sideways.')).toBeTruthy();
+    expect(screen.getByText('The scan of page 1 is sideways.')).toBeTruthy();
     expect(screen.queryByText(/no page needed text recognition/)).toBeNull();
   });
 });

@@ -15,16 +15,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction } from '../../../../core/ConfirmDialog.jsx';
 import { api, formatDate, formatDateOnly } from '../../../../core/api.js';
+import Tag from '../../../../core/Tag.jsx';
 import { announce } from '../../../../core/announce.js';
 import { holdFocus } from '../../../../core/holdFocus.js';
 import RowActions from '../../../../core/RowActions.jsx';
 import FileCheckNote from '../../../../core/FileCheckNote.jsx';
 import { isOfficeFile } from '../../../../core/fileProblems.js';
-import { confirmEmailing } from '../../confirmEmailing.js';
-import { CATEGORY_LABELS } from './constants.js';
 import type { Notice } from '../../types.js';
+import { inWords } from '../../../../core/words.js';
 
 interface PostRowProps {
   n: Notice;
@@ -38,23 +37,23 @@ export default function PostRow({ n, startEdit, openResponses, loadItems }: Post
     <tr key={n.id}>
       <td>
         <strong>{n.title}</strong>
-        {n.is_pinned && <span className="badge gap-left tone-warn">Pinned</span>}
+        {n.is_pinned && <Tag tone="warn" className="gap-left">Pinned</Tag>}
         {n.summary && <div className="muted small-text">{n.summary}</div>}
         {/* The address changes when the post does, so a replaced file of the same name is checked again. */}
         {n.attachment_url === `/api/notices/public/${n.id}/attachment` && isOfficeFile(n.attachment_filename) && (
           <FileCheckNote url={`/api/notices/${n.id}/attachment/accessibility?v=${encodeURIComponent(n.updated_at || '')}`} name={n.attachment_filename!} />
         )}
       </td>
-      <td><span className="badge neutral">{CATEGORY_LABELS[n.category] || n.category}</span></td>
+      <td><Tag>{inWords('notice_category', n.category)}</Tag></td>
       <td className="muted small-text">
         {n.deadline_at ? `Due: ${formatDateOnly(n.deadline_at)}` : '—'}
         {n.expires_at ? ` · Hides: ${formatDateOnly(n.expires_at)}` : ''}
         <div>Posted {formatDate(n.publish_at)}</div>
       </td>
       <td>
-        <span className={`badge ${n.is_published && !n.past_hide_date ? 'active' : 'disabled'}`}>
+        <Tag tone={n.is_published && !n.past_hide_date ? 'ok' : 'danger'}>
           {!n.is_published ? 'Draft' : n.past_hide_date ? 'Past Hide Date' : 'Published'}
-        </span>
+        </Tag>
       </td>
       <td>
         <RowActions label={`More actions for notice ${n.title}`} focusGroup="notice-delete">
@@ -77,16 +76,9 @@ export default function PostRow({ n, startEdit, openResponses, loadItems }: Post
             data-focus-key={`notice-publish-${n.id}`}
             onClick={async (e) => {
               const restore = holdFocus(e.currentTarget);
-              const confirmed = !n.is_published && n.notify_subscribers ? await confirmEmailing('notices') : 0;
-              if (confirmed === null) return;
-              if (n.is_published && !(await confirmAction({
-                title: `Unpublish "${n.title}"?`,
-                message: 'Residents can no longer see it until you publish it again.',
-                confirmLabel: 'Unpublish',
-              }))) return;
               await api(`/api/notices/${n.id}`, {
                 method: 'PATCH',
-                body: JSON.stringify({ is_published: !n.is_published, ...(confirmed && { confirmed_recipients: confirmed }) }),
+                body: JSON.stringify({ is_published: !n.is_published }),
               });
               await loadItems();
               announce(`${n.title} ${n.is_published ? 'unpublished' : 'published'}`);
@@ -102,7 +94,6 @@ export default function PostRow({ n, startEdit, openResponses, loadItems }: Post
             data-focus-group="notice-delete"
             onClick={async (e) => {
               const restore = holdFocus(e.currentTarget);
-              if (!(await confirmAction(`Delete "${n.title}"?`))) return;
               await api(`/api/notices/${n.id}`, { method: 'DELETE' });
               await loadItems();
               announce(`Deleted ${n.title}`);

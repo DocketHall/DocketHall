@@ -22,6 +22,7 @@ import AddressesCard from '../myAccount/AddressesCard.jsx';
 import { canAsk } from '../myAccount/addressChecks.js';
 import { ConfirmDialogHost } from '../ConfirmDialog.jsx';
 import { ApiError } from '../api.js';
+import { fileOf, pick, serveUploadKind } from '../../test/uploadKinds.js';
 
 const mockApi = vi.fn();
 vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -74,14 +75,12 @@ it('asks for no file when proof is shown at City Hall, and keeps the form when i
 });
 
 it('says the limit for a file that is too big, without sending it', async () => {
+  serveUploadKind('address_proof');
   show();
   fireEvent.click(button('Verify Home'));
-  fireEvent.change(screen.getByLabelText(/^What shows/), { target: { value: 'lease' } });
-  const file = new File(['%PDF-'], 'lease.pdf', { type: 'application/pdf' });
-  Object.defineProperty(file, 'size', { value: 8 * 1024 * 1024 + 1 });
-  fireEvent.change(screen.getByLabelText(/^File/), { target: { files: [file] } });
-  fireEvent.submit(button('Send to the City').closest('form'));
+  pick(screen.getByLabelText(/^File/), fileOf('lease.pdf', 8, 1));
   expect(await screen.findByText(/The file must be 8 MB or smaller/)).toBeInTheDocument();
+  expect(screen.getByLabelText(/^File/)).toBeInvalid();
   expect(mockApi).not.toHaveBeenCalled();
 });
 

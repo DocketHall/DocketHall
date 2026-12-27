@@ -13,6 +13,7 @@ from tests.support.outbox import mail_settings
 from tests.support.payments import ok, sql, uid
 from tests.support.pdf_files import small_pdf
 from tests.support.permits import sign_up
+from tests.support.questions import agree
 
 SPOTS = "/api/calendar/spots"
 ORDERS = f"{SPOTS}/public/orders"
@@ -293,7 +294,9 @@ def test_a_buyer_opens_the_emailed_link_before_spots_are_kept_for_days(anon_clie
     assert done.status_code == 200 and order["order_number"] in done.text
     kept = ok(anon_client.get(f"{ORDERS}/{order['order_number']}"))
     assert (kept["status"], kept["needs_email_confirmation"], bool(kept["pay_by"])) == ("awaiting_payment", False, True)
-    subject = mail()[-1][1]
+    _, subject, body = mail()[-1]
+    assert body.count(kept["other_ways_to_pay"]) == 1, "the sale has no instructions of its own"
+    assert kept["other_ways_to_pay"] == f"In person or by mail: contact City Hall and give reference number {order['order_number']}."
     assert subject.startswith("[DocketHall] Pay by ")
     pay_by = subject.removeprefix("[DocketHall] Pay by ").split(" to keep")[0]
     assert f"by {pay_by}, or the spots" in done.text, "the page and the email give the date in the same words"
@@ -375,18 +378,22 @@ def test_staff_release_everyone_who_has_not_paid(admin_client, anon_client, rack
     checking_out = ok(hold(anon_client, period, [spots[5]]), 201)
     elsewhere = staff("permits.manage")
     sent = len(mail())
+    # An order for another season is not touched.
+    later = sql("INSERT INTO spot_periods (name, sales_open_at, starts_at, ends_at) VALUES ('Next', now(), now(), now() + interval '1 year') RETURNING id")[0]
+    sql("INSERT INTO spot_orders (order_number, period_id, buyer_name, status) VALUES ('SPT-NEXT', %s, 'Pat', 'awaiting_payment')", later)
 
     url = f"{SPOTS}/periods/{period}/release-unpaid"
-    assert anon_client.post(url).status_code == 401
-    assert elsewhere.post(url).status_code == 403
-    assert ok(admin_client.post(url)) == {"released": 2}
+    assert agree(anon_client, "POST", url).status_code == 401
+    assert agree(elsewhere, "POST", url).status_code == 403
+    assert ok(agree(admin_client, "POST", url)) == {"released": 2}
     assert [order_row(o)[0] for o in (*waiting, paid, checking_out)] == ["cancelled", "cancelled", "confirmed", "held"]
+    assert sql("SELECT status FROM spot_orders WHERE order_number = 'SPT-NEXT'") == ("awaiting_payment",)
     assert [entry[3] for entry in audits("spot_order.released")] == [str(o["id"]) for o in waiting]
-    assert len(mail()) == sent, "releasing one order sends no mail either"
+    assert [subject for _, subject, _ in mail()[sent:]] == [f"[DocketHall] Reservation cancelled: {o['order_number']}" for o in waiting]
     assert stored() == {order_row(paid)[2]}
     ok(hold(anon_client, period, [spots[0], spots[1]]), 201)
-    assert ok(admin_client.post(url)) == {"released": 0}
-    assert admin_client.post(f"{SPOTS}/periods/999999/release-unpaid").status_code == 404
+    assert ok(agree(admin_client, "POST", url)) == {"released": 0}
+    assert agree(admin_client, "POST", f"{SPOTS}/periods/999999/release-unpaid").status_code == 404
 
 
 # ------------------------------------------------------------------ the files of orders that were never paid
@@ -401,7 +408,7 @@ def test_releasing_an_order_deletes_its_file(admin_client, anon_client, rack, wh
         ok(anon_client.delete(f"{ORDERS}/{order['order_number']}"))
     else:
         ok(pay_later(anon_client, order))
-        ok(admin_client.post(f"{SPOTS}/orders/{order['id']}/release"))
+        ok(agree(admin_client, "POST", f"{SPOTS}/orders/{order['id']}/release"))
     assert order_row(order)[2] == ""
     assert stored() == {order_row(other)[2]}
 
@@ -427,7 +434,7 @@ def test_the_file_of_an_expired_order_goes_once_no_payment_can_arrive(admin_clie
 def test_deleting_a_period_deletes_the_files_of_abandoned_orders(admin_client, anon_client, rack):
     period, spots = rack
     run_out(ready(anon_client, period, [spots[0]], file=True), "1 minute")
-    ok(admin_client.delete(f"{SPOTS}/periods/{period}"))
+    ok(agree(admin_client, "DELETE", f"{SPOTS}/periods/{period}"))
     assert stored() == set()
 
 
@@ -537,3 +544,48 @@ def test_the_date_to_pay_by_is_emailed_within_the_limit(anon_client, rack, limit
         use_up("pat@example.com", "spot")
     ok(pay_later(anon_client, order))  # the city sends no mail, so nobody is asked to confirm
     assert sent == ([] if used_up else ["pat@example.com"])
+
+
+def test_a_buyer_whose_unpaid_spots_are_released_is_told(admin_client, anon_client, rack, mail):
+    period, spots = rack
+    orders = [ready(anon_client, period, [spot], email) for spot, email in zip(spots, ("one@example.com", "two@example.com", "three@example.com"), strict=False)]
+    sql("UPDATE spot_orders SET status = 'awaiting_payment' WHERE id = ANY(%s)", [o["id"] for o in orders[:2]])
+    before = len(mail())
+    ok(agree(admin_client, "POST", f"{SPOTS}/orders/{orders[0]['id']}/release"))
+    ok(agree(admin_client, "POST", f"{SPOTS}/periods/{period}/release-unpaid"))
+    assert [(to, subject) for to, subject, _ in mail()[before:]] == [
+        (f"{who}@example.com", f"[DocketHall] Reservation cancelled: {order['order_number']}") for who, order in zip(("one", "two"), orders, strict=False)]
+
+
+def test_a_buyer_who_paid_at_city_hall_gets_the_proof(admin_client, rack, mail):
+    period, spots = rack
+    paper = {"period_id": period, "name": "Pat", "payment_method": "cash", "application_received": True}
+    made = ok(admin_client.post(f"{SPOTS}/orders", json={**paper, "spot_ids": spots[:1], "email": "pat@example.com"}), 201)
+    ok(admin_client.post(f"{SPOTS}/orders", json={**paper, "spot_ids": spots[1:2]}), 201)
+    [(to, subject, body)] = mail()
+    assert (to, subject) == ("pat@example.com", f"[DocketHall] Payment received: {made['order_number']}")
+    assert "Amount paid: $40.00" in body
+
+
+def test_an_unpaid_reservation_opens_from_the_account_and_the_email(api_app, anon_client, rack, mail):
+    period, spots = rack
+    buyer = sign_up(api_app)
+    sql("UPDATE users SET email = 'buyer@example.com', email_verified = TRUE WHERE id = %s", buyer.user["id"])
+    order = ready(buyer, period, spots[:1], "buyer@example.com")
+    ok(pay_later(buyer, order))
+    link = f"?order={order['order_number']}"
+    items = [i for part in ok(buyer.get("/api/my-account/summary"))["module_lists"] for i in part["items"]]
+    assert [i["href"].endswith(link) for i in items] == [True]
+    assert any(link in body for to, _, body in mail() if to == "buyer@example.com")
+
+
+def test_staff_see_that_a_season_without_a_shown_map_is_hidden(admin_client, rack):
+    period, _ = rack
+    shown = lambda: next(p for p in ok(admin_client.get(f"{SPOTS}/periods")) if p["id"] == period)["has_shown_map"]  # noqa: E731
+    assert shown() is True
+    sql("UPDATE spot_maps SET is_active = FALSE")
+    other = ok(admin_client.post(f"{SPOTS}/maps", json={"name": f"Marina {uid()}"}), 201)["id"]
+    ok(admin_client.post(f"{SPOTS}/periods", json={
+        "name": "Next season", "sales_open_at": "2020-03-01T08:00", "starts_at": "2031-04-01T00:00", "ends_at": "2031-10-31T23:59",
+        "price_cents": 4000, "map_ids": [other]}), 201)
+    assert shown() is False  # the map of another season does not count

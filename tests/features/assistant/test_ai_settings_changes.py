@@ -19,6 +19,7 @@ import pytest
 
 from app.ai_assistant import providers
 from tests.support.assistant import fake_provider
+from tests.support.questions import agree
 
 SITES = ["https://1.1.1.1/"]
 
@@ -28,7 +29,7 @@ def configure(admin_client, monkeypatch):
     fake_provider(monkeypatch, "OK")
     for name in ("GEMINI_API_KEY", "META_API_KEY", "META_AI_API_KEY", "AI_DAILY_SPEND_LIMIT_USD"):
         monkeypatch.delenv(name, raising=False)
-    return lambda **body: admin_client.put("/api/ai/config", json={"model": "gemini-3.8-flash", **body})
+    return lambda **body: agree(admin_client, "PUT", "/api/ai/config", json={"model": "gemini-3.8-flash", **body})
 
 
 def status(client):
@@ -61,7 +62,7 @@ def test_the_public_assistant_is_told_which_websites_it_may_link_to(admin_client
 @pytest.mark.parametrize("removed,left", [("meta", (True, False)), ("gemini", (False, True))])
 def test_removing_one_providers_key_keeps_the_others(admin_client, configure, removed, left):
     assert configure(api_key="gemini-key-12345", meta_api_key="meta-key-12345").status_code == 200
-    assert admin_client.delete(f"/api/ai/config?provider={removed}").status_code == 200
+    assert agree(admin_client, "DELETE", f"/api/ai/config?provider={removed}").status_code == 200
     shown = status(admin_client)
     assert (shown["gemini_configured"], shown["meta_configured"]) == left
 

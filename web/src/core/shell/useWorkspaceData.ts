@@ -16,7 +16,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { api, hasPermission } from '../api.js';
+import { api, hasPermission, isAdministrator } from '../api.js';
 import { expireFieldWork } from '../fieldWork.js';
 import { saveKnownContact } from '../contactPrefill.js';
 import { forgetOtherUsers } from '../session.js';
@@ -121,7 +121,7 @@ export function useWorkspaceData() {
       const loaded = await loadEnabledFrontendModules(mods.map(m => m.id));
       setFrontendMods(loaded);
 
-      if (user.role === 'admin') {
+      if (isAdministrator(user)) {
         refreshBackupBanner();
       }
       const features = featuresFromModules(mods);

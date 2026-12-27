@@ -21,6 +21,7 @@ import { useToast } from '../../../core/toast.jsx';
 import { useLoad } from '../../../core/useLoad.js';
 import { DEFAULT_LEDGER_CFG } from './constants.js';
 import type { LedgerConfig } from './constants.js';
+import { todayIso } from '../../../core/cityTime.js';
 
 export interface LedgerRowData {
   permit_number: string;
@@ -128,7 +129,7 @@ export interface ReportSummary {
 export type PermitReports = ReturnType<typeof usePermitReports>;
 
 export function usePermitReports() {
-  const currentYear = new Date().getFullYear();
+  const currentYear = Number(todayIso().slice(0, 4));
   const [data, setData] = useState<ReportSummary | null>(null);
   const [doliYear, setDoliYear] = useState(currentYear);
   const [doliQuarter, setDoliQuarter] = useState('0');
@@ -141,6 +142,7 @@ export function usePermitReports() {
   const [assessorStatus, setAssessorStatus] = useState('all');
   const [assessorRows, setAssessorRows] = useState<AssessorRow[]>([]);
   const [assessorTotalValue, setAssessorTotalValue] = useState(0);
+  const [assessorCut, setAssessorCut] = useState(false);
   const [assessorLoading, setAssessorLoading] = useState(false);
   const [listErrors, setListErrors] = useState({ assessor: '', inspector: '', doli: '' });
   const seqRef = useRef({ assessor: 0, inspector: 0, doli: 0 }); // a slow older answer never replaces a newer one
@@ -149,6 +151,7 @@ export function usePermitReports() {
   const [inspStart, setInspStart] = useState('');
   const [inspEnd, setInspEnd] = useState('');
   const [inspRows, setInspRows] = useState<InspectionRow[]>([]);
+  const [inspCut, setInspCut] = useState(false);
   const [inspLoading, setInspLoading] = useState(false);
 
   const assessorQs = new URLSearchParams({
@@ -169,10 +172,11 @@ export function usePermitReports() {
     const seq = ++seqRef.current.assessor;
     setAssessorLoading(true);
     try {
-      const res = await api<{ rows: AssessorRow[]; total_project_value: number }>(`/api/permits/reports/assessor?${assessorQs}`);
+      const res = await api<{ rows: AssessorRow[]; total_project_value: number; cut_short: boolean }>(`/api/permits/reports/assessor?${assessorQs}`);
       if (seq !== seqRef.current.assessor) return;
       setAssessorRows(Array.isArray(res?.rows) ? res.rows : []);
       setAssessorTotalValue(Number(res?.total_project_value) || 0);
+      setAssessorCut(Boolean(res?.cut_short));
       setListErrors((prev) => ({ ...prev, assessor: '' }));
     } catch (err) {
       if (seq !== seqRef.current.assessor) return;
@@ -188,9 +192,10 @@ export function usePermitReports() {
     const seq = ++seqRef.current.inspector;
     setInspLoading(true);
     try {
-      const res = await api<{ rows: InspectionRow[] }>(`/api/permits/reports/inspector?${inspectorQs}`);
+      const res = await api<{ rows: InspectionRow[]; cut_short: boolean }>(`/api/permits/reports/inspector?${inspectorQs}`);
       if (seq !== seqRef.current.inspector) return;
       setInspRows(Array.isArray(res?.rows) ? res.rows : []);
+      setInspCut(Boolean(res?.cut_short));
       setListErrors((prev) => ({ ...prev, inspector: '' }));
     } catch (err) {
       if (seq !== seqRef.current.inspector) return;
@@ -265,5 +270,5 @@ export function usePermitReports() {
   const { loading, loadError, reload: load } = useLoad(fetchReport, 'The report could not be loaded.');
   useEffect(() => { loadDoli(doliYear, doliQuarter); }, [doliYear, doliQuarter, loadDoli]);
 
-  return { ledgerCfgError, currentYear, seqRef, assessorQs, inspectorQs, loadAssessor, loadInspector, ledgerCfgEditedRef, showToast, editLedgerCfg, loadDoli, saveLedgerCfg, fetchReport, data, setData, doliYear, setDoliYear, doliQuarter, setDoliQuarter, doliData, setDoliData, doliLoading, setDoliLoading, ledgerCfg, setLedgerCfg, assessorDateField, setAssessorDateField, assessorStart, setAssessorStart, assessorEnd, setAssessorEnd, assessorStatus, setAssessorStatus, assessorRows, setAssessorRows, assessorTotalValue, setAssessorTotalValue, assessorLoading, setAssessorLoading, listErrors, setListErrors, inspFilter, setInspFilter, inspStatus, setInspStatus, inspStart, setInspStart, inspEnd, setInspEnd, inspRows, setInspRows, inspLoading, setInspLoading, showLedgerCfg, setShowLedgerCfg, savingLedgerCfg, setSavingLedgerCfg, loading, loadError, load };
+  return { ledgerCfgError, currentYear, seqRef, assessorQs, inspectorQs, loadAssessor, loadInspector, ledgerCfgEditedRef, showToast, editLedgerCfg, loadDoli, saveLedgerCfg, fetchReport, data, setData, doliYear, setDoliYear, doliQuarter, setDoliQuarter, doliData, setDoliData, doliLoading, setDoliLoading, ledgerCfg, setLedgerCfg, assessorDateField, setAssessorDateField, assessorStart, setAssessorStart, assessorEnd, setAssessorEnd, assessorStatus, setAssessorStatus, assessorRows, setAssessorRows, assessorTotalValue, setAssessorTotalValue, assessorCut, assessorLoading, setAssessorLoading, listErrors, setListErrors, inspFilter, setInspFilter, inspStatus, setInspStatus, inspStart, setInspStart, inspEnd, setInspEnd, inspRows, setInspRows, inspCut, inspLoading, setInspLoading, showLedgerCfg, setShowLedgerCfg, savingLedgerCfg, setSavingLedgerCfg, loading, loadError, load };
 }

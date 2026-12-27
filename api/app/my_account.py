@@ -26,19 +26,18 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field, field_validator
 
+from .bounded_types import Email, Phone, RequiredText
 from .paging import Limit, Offset, cut_pages
 from .audit import record_audit
 from .auth.sessions import verify_recent_reauth_for_user, issue_email_verification_token, require_authenticated
 from .auth.config import require_not_demo_mode
 from .auth.session_queries import drop_verification_tokens, verification_waiting
+from .sign_in import account_writes
 from .user_queries import drop_reset_tokens
-from .email_addresses import validate_optional_email
 from .crypto import decrypt_secret
-from .phone_numbers import validate_phone_field
 from .db import pool
 from .module_answers import answer_of
 from .module_parts import AccountItem, AccountPage
-from .money import parse_fee_cents
 from .payments.my_bills import bills_for_email
 from .rows import require_row, returned_row
 from .stripe_api import get_external_payment_url, key_rejected
@@ -51,32 +50,23 @@ router = APIRouter(prefix="/api/my-account", tags=["my-account"])
 
 
 class ProfileUpdateIn(BaseModel):
-    email: str | None = Field(None, max_length=254)
-    first_name: str | None = Field(None, max_length=100)
+    email: Email | None = None
+    first_name: RequiredText | None = Field(None, max_length=100)
     last_name: str | None = Field(None, max_length=100)
-    phone: str | None = Field(None, max_length=40)
+    phone: Phone | None = None
 
-    _phone = field_validator("phone")(validate_phone_field)
-
-
-def _filled(value: str) -> str:
-    if not value.strip():
-        raise ValueError("This is required")
-    return value.strip()
 
 
 class AddressIn(BaseModel):
-    label: str = Field(..., max_length=60)
+    label: RequiredText = Field(..., max_length=60)
     # Together they fit the 300 characters that forms take for an address.
-    line1: str = Field(..., max_length=100)
+    line1: RequiredText = Field(..., max_length=100)
     line2: str = Field("", max_length=60)
-    city: str = Field(..., max_length=60)
-    state: str = Field(..., max_length=2)
-    zip_code: str = Field(..., max_length=10)
+    city: RequiredText = Field(..., max_length=60)
+    state: RequiredText = Field(..., max_length=2)
+    zip_code: RequiredText = Field(..., max_length=10)
     connection: Literal["owner", "renter", "manager", "business", "other"]
     is_mailing: bool = False
-
-    _required = field_validator("label", "line1", "city", "state", "zip_code")(_filled)
 
     @field_validator("line2")
     @classmethod
@@ -110,20 +100,15 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
     if not body.model_dump(exclude_none=True):
         raise HTTPException(status_code=400, detail="No profile fields to update")
     user_id = _own_account(user)
-    new_email: str | None = None
-    if body.email is not None:
-        try:
-            new_email = validate_optional_email(body.email or "")
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
-    new_first = body.first_name.strip() if body.first_name is not None else None
+    new_email = body.email
+    new_first = body.first_name
     new_last = body.last_name.strip() if body.last_name is not None else None
 
     try:
         with pool.connection() as conn, conn.transaction():
             # Locked until the update commits, so the comparison cannot go stale.
             saved = require_row(conn.execute(
-                "SELECT email FROM users WHERE id = %s FOR UPDATE", (user_id,)
+                "SELECT username, email, email_verified FROM users WHERE id = %s FOR UPDATE", (user_id,)
             ).fetchone())
             cur_email = saved["email"] or ""
             email_changed = new_email is not None and new_email.lower() != cur_email.strip().lower()
@@ -149,6 +134,7 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
             if email_changed:
                 drop_verification_tokens(conn, user_id)
                 drop_reset_tokens(conn, user_id)
+                account_writes.tell_email_changed(conn, saved)
     except UniqueViolation as exc:
         raise HTTPException(status_code=409, detail="Email address is already in use") from exc
     record_audit(user["username"], "user.profile_updated", "users", user["id"], "Updated account profile")
@@ -290,7 +276,6 @@ def _account_lists(page: AccountPage, failed: list[str]) -> dict[str, list[dict]
 def _account_counts(lists: dict[str, list[dict]], failed: list[str]) -> dict[str, int]:
     """The totals shown above the lists."""
     counts = Counter({
-        "unpaid_items": sum(1 for b in lists["bills"] if parse_fee_cents(b["balance_due"]) > 0),
         "subscriptions": len(lists["subscriptions"]),
         "bills": len(lists["bills"]),
     })

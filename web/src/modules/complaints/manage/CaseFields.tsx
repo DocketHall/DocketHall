@@ -15,19 +15,23 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { ASSISTING_AGENCIES, COMPLAINT_STATUSES, ENFORCEMENT_STAGES } from '../constants.jsx';
+import { ASSISTING_AGENCIES } from '../constants.jsx';
+import LoadError from '../../../core/LoadError.jsx';
+import type { useLoad } from '../../../core/useLoad.js';
 import type { CaseEditForm } from './caseForms.js';
 import type { CodeSection } from '../types.js';
+import { wordChoices } from '../../../core/words.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 /** Stages that only say again what the status says, so they are not chosen by hand. */
 const STAGES_SET_BY_STATUS = ['formal_nov', 'closed'];
 
 /** The short fields of a case. */
-export default function CaseFields({ editForm, setEditForm, codeSections, codeSectionsFailed }: {
+export default function CaseFields({ editForm, setEditForm, codeSections, codeLoad }: {
   editForm: CaseEditForm;
   setEditForm: (form: CaseEditForm) => void;
   codeSections: CodeSection[];
-  codeSectionsFailed: boolean;
+  codeLoad: ReturnType<typeof useLoad>;
 }) {
   const linked = codeSections.find((s) => s.id === editForm.code_section_id);
   return (
@@ -43,7 +47,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
         />
       </label>
       <label>
-        <div className="muted small-text">Person(s) Involved</div>
+        <div className="muted small-text">People Involved</div>
         <input
           className="input"
           maxLength={200}
@@ -83,9 +87,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
           value={editForm.status}
           onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
         >
-          {COMPLAINT_STATUSES.map((s) => (
-            <option key={s.value} value={s.value}>{s.label}</option>
-          ))}
+          <WordOptions kind="complaint_status" />
         </select>
       </label>
       <label>
@@ -128,7 +130,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
             value={editForm.enforcement_stage}
             onChange={(e) => setEditForm({ ...editForm, enforcement_stage: e.target.value })}
           >
-            {ENFORCEMENT_STAGES.filter((st) => !STAGES_SET_BY_STATUS.includes(st.value) || st.value === editForm.enforcement_stage).map((st) => (
+            {wordChoices('enforcement_stage').filter((st) => !STAGES_SET_BY_STATUS.includes(st.value) || st.value === editForm.enforcement_stage).map((st) => (
               <option key={st.value} value={st.value}>{st.value === 'intake' ? 'No step taken yet' : st.label}</option>
             ))}
           </select>
@@ -155,10 +157,8 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
           onChange={(e) => setEditForm({ ...editForm, citation_amount: e.target.value })}
         />
       </label>
-      {codeSectionsFailed && (
-        <div role="status" className="muted row-full">
-          City code sections could not be loaded, so none can be searched. Reload the page to try again.
-        </div>
+      {codeLoad.loadError && (
+        <div className="row-full"><LoadError what="City code sections" onRetry={codeLoad.reload}>None can be searched until then.</LoadError></div>
       )}
     </div>
   );

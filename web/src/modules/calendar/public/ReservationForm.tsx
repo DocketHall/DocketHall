@@ -25,6 +25,8 @@ import FacilityAvailability from './FacilityAvailability.jsx';
 import type { useCalendarData } from './useCalendarData.js';
 import type { useReservationForm } from './useReservationForm.js';
 import type { Facility } from '../types.js';
+import ContactHint from '../../../core/ContactHint.jsx';
+import { EMAIL_LENGTH, PHONE_LENGTH } from '../../../core/contactLimits.js';
 
 type Calendar = ReturnType<typeof useCalendarData>;
 type Request = ReturnType<typeof useReservationForm>;
@@ -121,16 +123,16 @@ function ContactFields({ request }: { request: Request }) {
   return (
     <fieldset className="form-section">
       <legend>How to reach you</legend>
-      <p className="field-hint">Give an email address or a phone number, so staff can answer you.</p>
+      <ContactHint />
       <Field label="Your Name" required>
         <input name="requester_name" autoComplete="name" maxLength={160} value={reqName} onChange={(e) => setReqName(e.target.value)} />
       </Field>
       <div className="field-row">
         <Field label="Email">
-          <input name="requester_email" type="email" autoComplete="email" maxLength={254} value={reqEmail} onChange={(e) => setReqEmail(e.target.value)} />
+          <input name="requester_email" type="email" autoComplete="email" maxLength={EMAIL_LENGTH} value={reqEmail} onChange={(e) => setReqEmail(e.target.value)} />
         </Field>
         <Field label="Phone">
-          <input name="requester_phone" type="tel" autoComplete="tel" maxLength={60} value={reqPhone} onChange={(e) => setReqPhone(e.target.value)} />
+          <input name="requester_phone" type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} value={reqPhone} onChange={(e) => setReqPhone(e.target.value)} />
         </Field>
       </div>
     </fieldset>

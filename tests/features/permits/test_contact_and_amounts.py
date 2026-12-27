@@ -21,6 +21,7 @@ import pytest
 
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.permits import make_contractor, set_status
+from tests.support.questions import agree
 
 
 def blamed(res):
@@ -73,8 +74,9 @@ def test_a_new_quoted_fee_must_say_what_is_charged(admin_client, applicant_clien
     sql("UPDATE permits SET fee_amount = 'Call us' WHERE id = %s", permit["id"])
     url = f"/api/permits/{permit['id']}"
     assert ok(admin_client.patch(url, json={"fee_amount": "Call us", "review_notes": "Seen"}))["fee_amount"] == "Call us"
-    assert blamed(admin_client.patch(url, json={"fee_amount": "To be decided"})) == ["fee_amount"]
-    for fee in ("$120 + $3,500 refundable escrow", "Free", ""):
+    for fee in ("To be decided", "$120 + $3,500 refundable escrow", "$150 + $100/hr after 1 hr"):
+        assert blamed(admin_client.patch(url, json={"fee_amount": fee})) == ["fee_amount"]
+    for fee in ("$1,120", "Free", ""):
         assert ok(admin_client.patch(url, json={"fee_amount": fee}))["fee_amount"] == fee
 
 
@@ -84,7 +86,7 @@ def test_contractors_and_property_agents_need_a_phone_that_can_be_dialed(admin_c
     assert blamed(admin_client.post("/api/permits/contractors", json=body)) == ["phone"]
     assert blamed(admin_client.patch(f"/api/permits/contractors/{contractor['id']}", json={"phone": "none"})) == ["phone"]
     assert blamed(applicant_client.post("/api/permits/contractors/mine", json=body)) == ["phone"]
-    assert blamed(applicant_client.patch("/api/permits/contractors/mine", json={"phone": "none"})) == ["phone"]
+    assert blamed(agree(applicant_client, "PATCH", "/api/permits/contractors/mine", json={"phone": "none"})) == ["phone"]
     program = {"property_address": "1 Main St", "local_agent_phone": "ask at desk"}
     assert blamed(admin_client.post("/api/permits/compliance-programs", json=program)) == ["local_agent_phone"]
 
@@ -114,4 +116,4 @@ def test_the_assistant_repeats_a_refusal_in_words(admin_client):
     use = make_permit(admin_client, admin_client)
     args = {"permit_type_name": use["permit_type_name"], "permit_use_name": use["permit_use_name"], "accepted_terms": True}
     me = admin_client.get("/api/me").json()
-    assert rest_action("create_permit", create_permit_tool)(args, me)[0] == {"ok": False, "error": "applicant_name: Applicant name is required"}
+    assert rest_action("create_permit", create_permit_tool)(args, me)[0] == {"ok": False, "error": "applicant_name: This is required"}

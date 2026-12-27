@@ -15,8 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { handleTabListKeyDown } from '../../core/a11y.js';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
+import LoadError from '../../core/LoadError.jsx';
+import TabList from '../../core/TabList.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { PERMIT_NOTIFICATION_EVENTS } from './catalog/constants.js';
 import { useCatalogAdmin } from './catalog/useCatalogAdmin.js';
@@ -36,24 +37,20 @@ export default function PermitCatalogAdminPage({ initialTab = '' }: { initialTab
         <a href="/permits" target="_blank" rel="noreferrer" className="btn sm">Open Public Permits Page<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
-      <div className="tabs" role="tablist" aria-label="Permit catalog sections" onKeyDown={handleTabListKeyDown}>
-        <button role="tab" aria-selected={tab === 'catalog'} tabIndex={tab === 'catalog' ? 0 : -1} type="button" className={`btn sm${tab === 'catalog' ? ' active' : ''}`} onClick={() => setTab('catalog')}>
-          Permit Catalog &amp; Fees ({types.length})
-        </button>
-        <button role="tab" aria-selected={tab === 'portal'} tabIndex={tab === 'portal' ? 0 : -1} type="button" className={`btn sm${tab === 'portal' ? ' active' : ''}`} onClick={() => setTab('portal')}>
-          Portal Instructions &amp; Links
-        </button>
-        <button role="tab" aria-selected={tab === 'notifications'} tabIndex={tab === 'notifications' ? 0 : -1} type="button" className={`btn sm${tab === 'notifications' ? ' active' : ''}`} onClick={() => setTab('notifications')}>
-          Email Notifications
-        </button>
-      </div>
+      <TabList
+        label="Permit catalog sections"
+        tab={tab}
+        onTab={setTab}
+        tabs={[
+          ['catalog', `Permit Catalog & Fees (${types.length})`],
+          ['portal', 'Portal Instructions & Links'],
+          ['notifications', 'Email Notifications'],
+        ]}
+      />
 
       {/* Settings that were not read must not be saved over. */}
       {loadError && tab !== 'notifications' && (
-        <div role="alert" className="error-msg">
-          {loadError}{' '}
-          <button type="button" className="btn sm" onClick={loadFirst}>Try Again</button>
-        </div>
+        <LoadError message={loadError} onRetry={loadFirst} />
       )}
       {tab === 'portal' && !loadError && <PortalSettingsForm vm={vm} />}
 

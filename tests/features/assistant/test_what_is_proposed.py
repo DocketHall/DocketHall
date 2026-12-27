@@ -77,11 +77,11 @@ def test_a_name_that_two_records_have_is_not_guessed_at():
 
 def test_a_new_page_needs_a_title_before_it_is_proposed():
     told, pending = propose("create_page", title="  ", body="Plow")
-    assert (told, pending) == ({"ok": False, "error": "A title is required for the page"}, [])
+    assert (told, pending) == ({"ok": False, "error": "title: This is required"}, [])
 
 
 def test_a_page_with_a_blank_title_is_not_created():
-    assert refused("create_page", title="  ", body="Plow") == "Page title is required"
+    assert refused("create_page", title="  ", body="Plow") == "title: This is required"
     assert sql("SELECT 1 FROM city_pages WHERE body = 'Plow'") == []
 
 

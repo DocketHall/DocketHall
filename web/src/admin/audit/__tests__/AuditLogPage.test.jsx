@@ -50,4 +50,13 @@ describe('AuditLogPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('No connection');
     expect(screen.queryByText(/No audit events/)).not.toBeInTheDocument();
   });
+
+  it('names a category as the server does', async () => {
+    const ev = { id: 1, action: 'ai.save', actor_username: 'admin', summary: 'Saved', target_type: 'ai_config', target_id: '' };
+    serve({ '/api/audit': { items: [ev, { ...ev, id: 2, target_type: 'city_pages' }], target_types: ['ai_config', 'city_pages'], category_names: { ai_config: 'AI Settings' }, has_more: false } });
+    render(<AuditLogPage />);
+    expect(await screen.findByRole('option', { name: 'AI Settings' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'City Pages' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'AI Settings' })).toBeInTheDocument();
+  });
 });

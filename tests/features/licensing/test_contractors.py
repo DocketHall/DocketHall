@@ -27,6 +27,7 @@ from app.db import pool
 from tests.support.accounts import choose_own_password
 from tests.support.pdf_files import small_pdf
 from tests.support.rows import row
+from tests.support.questions import agree
 
 
 @pytest.mark.usefixtures("sample_city")
@@ -134,13 +135,14 @@ def test_contractor_self_service_registration_and_coi_update(admin_client, appli
     assert act.json()["status"] == "active"
 
     # 4. Contact-only update keeps status 'active'
-    c_upd = applicant_client.patch("/api/permits/contractors/mine", json={"phone": "555-0200"})
+    c_upd = agree(applicant_client, "PATCH", "/api/permits/contractors/mine", json={"phone": "555-0200"})
     assert c_upd.status_code == 200, c_upd.text
     assert c_upd.json()["contractor"]["phone"] == "555-0200"
     assert c_upd.json()["contractor"]["status"] == "active"
 
     # 5. Compliance-field update moves status back to 'pending' for review
-    comp_upd = applicant_client.patch(
+    comp_upd = agree(
+        applicant_client, "PATCH",
         "/api/permits/contractors/mine",
         json={"insurance_expires_at": "2029-01-01"},
     )
@@ -148,7 +150,7 @@ def test_contractor_self_service_registration_and_coi_update(admin_client, appli
     assert comp_upd.json()["contractor"]["status"] == "pending"
 
     # 6. Upload COI via self-service endpoint
-    coi = applicant_client.post(
+    coi = agree(applicant_client, "POST",
         "/api/permits/contractors/mine/coi",
         files={"file": ("coi-2029.pdf", small_pdf("mock coi"), "application/pdf")},
     )
@@ -164,7 +166,7 @@ def test_bulk_csv_importers_parcels_contractors_and_permits(admin_client):
     assert tpl_p.status_code == 200
     pid = f"PAR-{uuid.uuid4().hex[:6].upper()}"
     csv_p = f"parcel_id,address,owner_name\n{pid},500 Import Rd,Jane Owner\n".encode()
-    imp_p = admin_client.post("/api/permits/parcels/import-csv", files={"file": ("parcels.csv", csv_p, "text/csv")})
+    imp_p = agree(admin_client, "POST", "/api/permits/parcels/import-csv", files={"file": ("parcels.csv", csv_p, "text/csv")})
     assert imp_p.status_code == 200
     assert imp_p.json()["imported"] == 1
 
@@ -173,7 +175,7 @@ def test_bulk_csv_importers_parcels_contractors_and_permits(admin_client):
     assert tpl_c.status_code == 200
     lic = f"LIC-{uuid.uuid4().hex[:6].upper()}"
     csv_c = f"license_number,business_name,license_type,status\n{lic},CSV Builders LLC,Electrical,active\n".encode()
-    imp_c = admin_client.post("/api/permits/contractors/import-csv", files={"file": ("contractors.csv", csv_c, "text/csv")})
+    imp_c = agree(admin_client, "POST", "/api/permits/contractors/import-csv", files={"file": ("contractors.csv", csv_c, "text/csv")})
     assert imp_c.status_code == 200
     assert imp_c.json()["imported"] == 1
 
@@ -185,7 +187,7 @@ def test_bulk_csv_importers_parcels_contractors_and_permits(admin_client):
         "permit_number,permit_type_name,applicant_name,property_address,fee_amount,payment_status,status\n"
         f"{pnum},Building Permit,Old Owner,100 Legacy Way,$100.00,paid,closed\n"
     ).encode()
-    imp_h = admin_client.post("/api/permits/import-csv", files={"file": ("permits.csv", csv_h, "text/csv")})
+    imp_h = agree(admin_client, "POST", "/api/permits/import-csv", files={"file": ("permits.csv", csv_h, "text/csv")})
     assert imp_h.status_code == 200
     assert imp_h.json()["imported"] == 1
 
@@ -292,7 +294,7 @@ def test_staff_can_revoke_a_contractor_and_restore_it(admin_client, monkeypatch)
     monkeypatch.setattr(reminder_routes, "send_direct_email", lambda *args, **kwargs: 1)
 
     def reminded():
-        return admin_client.post("/api/permits/contractors/send-reminders").json()["recipients"]
+        return agree(admin_client, "POST", "/api/permits/contractors/send-reminders").json()["recipients"]
 
     made = admin_client.post(
         "/api/permits/contractors",
@@ -308,4 +310,4 @@ def test_staff_can_revoke_a_contractor_and_restore_it(admin_client, monkeypatch)
     restored = admin_client.patch(url, json={"status": "active"})
     assert restored.json()["status"] == "active", restored.text
     assert reminded() == ["elm@example.com"]  # still without insurance
-    assert admin_client.patch(url, json={"status": "Revoked"}).json()["status"] == "revoked"
+    assert agree(admin_client, "PATCH", url, json={"status": "Revoked"}).json()["status"] == "revoked"

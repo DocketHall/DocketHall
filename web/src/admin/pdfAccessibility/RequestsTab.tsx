@@ -16,16 +16,14 @@
  */
 
 import React from 'react';
+import StatusBadge from '../../core/StatusBadge.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import { formatDateOnly } from '../../core/format.js';
-import { REQUEST_LABELS } from './constants.js';
 import LoadError from '../../core/LoadError.jsx';
 import type { RemediationRequest } from './types.js';
 import type { useRequests } from './useRequests.js';
-
-const BADGES: Partial<Record<string, string>> = { fulfilled: 'active', open: 'disabled' };
 
 type Requests = ReturnType<typeof useRequests>;
 
@@ -69,9 +67,7 @@ function Request({ r, reqNoteById, setReqNoteById, updateRequestStatus }: Reques
     <div className="panel box-pad">
       <div className="between wraps">
         <strong>{r.document_title}</strong>
-        <span className={`badge ${BADGES[r.status] || 'draft'}`}>
-          {REQUEST_LABELS[r.status] || r.status}
-        </span>
+        <StatusBadge kind="document_request_status" status={r.status} />
       </div>
       <ReplyTo r={r} />
       {r.document_url?.startsWith('/') && safeHttpUrl(r.document_url) && (
@@ -89,8 +85,8 @@ function Request({ r, reqNoteById, setReqNoteById, updateRequestStatus }: Reques
             type="text"
             aria-label={`Resolution note for request ${r.id}`}
             placeholder="Resolution note (optional)"
-            value={reqNoteById[r.id] ?? r.resolution_note ?? ''}
-            onChange={(e) => { const { value } = e.target; setReqNoteById((prev) => ({ ...prev, [r.id]: value })); }}
+            value={reqNoteById[r.id]?.text ?? r.resolution_note ?? ''}
+            onChange={(e) => { const { value } = e.target; setReqNoteById((prev) => ({ ...prev, [r.id]: { text: value, was: prev[r.id]?.was ?? r.resolution_note ?? '' } })); }}
             className="field-md small-text"
           />
         </label>

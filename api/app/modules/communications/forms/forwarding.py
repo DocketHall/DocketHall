@@ -30,6 +30,7 @@ from ....public_limits import within_limit
 from ....rate_limit import check_form_forward_email_rate_limit
 from ....rows import Conn, Row, require_row
 from .questions import answer_text, questions_on
+from ....words import counted
 
 _COMBINED_EVERY_SECONDS = 600
 _MOST_IN_ONE_MESSAGE = 100
@@ -59,7 +60,7 @@ def _send(conn: Conn, form: Row, recipients: list[str], about: str, text: str) -
     """Queue one message. Returns the status of the answers in it."""
     queued = mail.send_direct_email(
         recipients,
-        f"[DocketHall] Form Submission: {form['title']} ({about})",
+        f"Form Submission: {form['title']} ({about})",
         f"Form: {form['title']}\n{text}",
         link_path=f"/app#forms-manage/{form['id']}/submissions",
         conn=conn,
@@ -95,7 +96,7 @@ def _send_together(conn: Conn, form: Row) -> None:
         texts.append(text)
     count = len(texts)
     status = _send(
-        conn, form, recipients, f"{count} response{'' if count == 1 else 's'}",
+        conn, form, recipients, counted(count, "response"),
         "Many responses arrived at once, so these are sent together.\n\n" + "\n\n----------\n\n".join(texts),
     )
     queries.set_forward_status(conn, [a["id"] for a in waiting[:count]], status)

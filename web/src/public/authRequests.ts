@@ -17,8 +17,8 @@
 
 /* What the sign-in dialog sends to the server at each step, and what it does with the answer. */
 
-import { ApiError, clearClientSessionCaches, formatApiError } from '../core/api.js';
-import { publicData, publicRequest } from '../core/publicRequest.js';
+import { ApiError, clearClientSessionCaches,  } from '../core/api.js';
+import { publicFetch } from '../core/publicFetch.js';
 import type { AuthMode } from './types.js';
 
 /** What every account needs. Staff need more, which the server says for the link they opened. */
@@ -32,18 +32,11 @@ interface Report {
   setInfo: Setter<string>;
 }
 
-export async function requestPasswordReset(identifier: string, { setError, setInfo }: Report) {
-  const r = await publicRequest('/api/password-reset/request', {
-    method: 'POST',
-    credentials: 'same-origin',
-    json: { identifier: identifier.trim() },
+export async function requestPasswordReset(identifier: string, { setInfo }: Pick<Report, 'setInfo'>) {
+  const data = await publicFetch('/api/password-reset/request', {
+    body: { identifier: identifier.trim() }, fallback: 'Unable to request password reset.',
   });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) {
-    setError(new ApiError(formatApiError(data, 'Unable to request password reset.'), r.status, data?.detail));
-  } else {
-    setInfo(data.message || 'If an active account matches, a reset link has been sent.');
-  }
+  setInfo(data.message || 'If an active account matches, a reset link has been sent.');
 }
 
 /**
@@ -52,7 +45,7 @@ export async function requestPasswordReset(identifier: string, { setError, setIn
  */
 export async function checkResetLink(token: string): Promise<{ problem: string; minLength: number }> {
   try {
-    const answer = await publicData('/api/password-reset/check', {}, { method: 'POST', credentials: 'same-origin', json: { token } });
+    const answer = await publicFetch('/api/password-reset/check', { body: { token }, saves: false });
     return { problem: answer?.problem || '', minLength: answer?.min_length || MIN_PASSWORD_LENGTH };
   } catch {
     return { problem: '', minLength: MIN_PASSWORD_LENGTH };
@@ -73,26 +66,15 @@ export async function confirmPasswordReset(
     setError(new ApiError('Passwords do not match.', 400, [{ loc: ['body', 'confirm_password'], msg: 'Passwords do not match.' }]));
     return;
   }
-  const r = await publicRequest('/api/password-reset/confirm', {
-    method: 'POST',
-    credentials: 'same-origin',
-    json: { token: resetToken, new_password: password },
+  const data = await publicFetch('/api/password-reset/confirm', {
+    body: { token: resetToken, new_password: password }, fallback: 'Invalid or expired reset link.',
   });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) {
-    setError(new ApiError(formatApiError(data, 'Invalid or expired reset link.'), r.status, data?.detail));
-    return;
-  }
   setUsername(data.username || '');
   setPassword('');
   setConfirmPassword('');
   setResetToken('');
   setMode('login');
   setInfo('Password updated. You can now sign in with your new password.');
-}
-
-function asksForCode(r: Response, data: { detail?: unknown }) {
-  return r.headers?.get?.('X-TOTP-Required') || /TOTP verification code required/i.test(String(data.detail || ''));
 }
 
 export async function signInOrRegister(
@@ -110,30 +92,37 @@ export async function signInOrRegister(
   { setNeedsCode, setError, setInfo }: Report & { setNeedsCode: Setter<boolean> },
 ) {
   const endpoint = registerMode ? '/api/register' : '/api/login';
-  const r = await publicRequest(endpoint, {
-    method: 'POST',
-    credentials: 'same-origin',
-    json: registerMode
-      ? { first_name: firstName.trim(), last_name: lastName.trim(), email: email.trim(), password }
-      : { username: username.trim(), password, ...(needsCode ? { totp_code: totpCode.trim() } : {}) },
-  });
-  if (r.ok) {
+  try {
+    await publicFetch(endpoint, {
+      body: registerMode
+        ? { first_name: firstName.trim(), last_name: lastName.trim(), email: email.trim(), password }
+        : { username: username.trim(), password, ...(needsCode ? { totp_code: totpCode.trim() } : {}) },
+      fallback: registerMode ? 'Registration failed.' : 'Invalid username or password',
+    });
     clearClientSessionCaches({ signingInAs: registerMode ? email : username });
     location.replace(safeNext);
-    return;
+  } catch (err) {
+    showRefusal(err as ApiError /* publicFetch throws nothing else */, { registerMode, needsCode, setNeedsCode, setError, setInfo });
   }
-  const data = await r.json().catch(() => ({}));
-  if (r.status === 429) {
+}
+
+function showRefusal(
+  err: ApiError,
+  { registerMode, needsCode, setNeedsCode, setError, setInfo }: Report & {
+    registerMode: boolean; needsCode: boolean; setNeedsCode: Setter<boolean>;
+  },
+) {
+  if (err.status === 429) {
     setError('Too many attempts. Please wait a minute.');
-  } else if (!registerMode && asksForCode(r, data)) {
+  } else if (!registerMode && err.needsCode) {
     setNeedsCode(true);
     setError(needsCode ? 'Enter the code from your authenticator app.' : '');
     setInfo('Enter the 6-digit code from your authenticator app to finish signing in.');
   } else {
     // A rejected sign-in concerns both credentials; other errors name their own field.
-    const detail = !registerMode && r.status === 401 && !needsCode
+    const detail = !registerMode && err.status === 401 && !needsCode
       ? [{ loc: ['body', 'username'] }, { loc: ['body', 'password'] }]
-      : data?.detail;
-    setError(new ApiError(formatApiError(data, registerMode ? 'Registration failed.' : 'Invalid email or password.'), r.status, detail));
+      : err.detail;
+    setError(new ApiError(err.message, err.status, detail));
   }
 }

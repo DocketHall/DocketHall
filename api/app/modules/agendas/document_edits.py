@@ -22,12 +22,16 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
 
+from ...file_use import remove_unused_files
 from ...auth.config import require_not_demo_mode
 from ...db import pool
 from ...rows import Conn, Row, returned_row
-from ...storage import document_bucket, document_storage, remove_storage_objects, staged_object
+from ...storage import document_bucket, document_storage, staged_object
 from ...tenancy import tenant_object_key
-from .helpers import get_staff_user, load_agenda, renumber_docs, require_agenda_not_finalized, touch_agenda
+from ...two_editors import NOT_NAMED
+from ...writes import update_row
+from .finality import require_agenda_not_finalized
+from .helpers import get_staff_user, load_agenda, renumber_docs, touch_agenda
 from .models import DocPatch
 from .schema import _SAFE_NAME_RE
 
@@ -110,20 +114,8 @@ def _destination_item(conn: Conn, agenda_id: int, item_id: int, target_item_id: 
 
 def _save_description(conn: Conn, doc_id: int, body: DocPatch) -> None:
     """The title and alternative text, when sent."""
-    if body.title is not None:
-        new_title = body.title.strip()
-        if not new_title:
-            raise HTTPException(status_code=400, detail="Document title cannot be empty")
-        conn.execute(
-            "UPDATE agenda_documents SET title = %s WHERE id = %s",
-            (new_title, doc_id),
-        )
-
-    if body.alt_text is not None:
-        conn.execute(
-            "UPDATE agenda_documents SET alt_text = %s WHERE id = %s",
-            (body.alt_text.strip(), doc_id),
-        )
+    given = {name: text.strip() for name, text in (("title", body.title), ("alt_text", body.alt_text)) if text is not None}
+    update_row(conn, "agenda_documents", given, {"id": doc_id}, logged=NOT_NAMED)
 
 
 def _move_to_item(conn: Conn, doc_id: int, item_id: int, dest_item_id: int) -> None:
@@ -201,5 +193,5 @@ def update_document(
             agenda = load_agenda(conn, agenda_id)
 
     if new_text and old_key and old_key != new_text.key:
-        remove_storage_objects([old_key])
+        remove_unused_files([old_key])
     return agenda

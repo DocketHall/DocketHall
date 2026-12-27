@@ -17,7 +17,7 @@
 
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { handleTabListKeyDown } from '../../core/a11y.js';
+import TabList from '../../core/TabList.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { buildSectionMap, flattenTreeSections } from './codeHelpers.jsx';
 import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
@@ -57,7 +57,6 @@ function sectionIdFromUrl() {
 export default function CodificationAdminPage({ me, initialTab = '', initialSectionId = null }: CodificationAdminPageProps) {
   const keepRef = useKeepFocus();
   const [editingId, setEditingId] = useState(() => initialSectionId || sectionIdFromUrl());
-  const [editorKey, setEditorKey] = useState(0);
   const [newSecChapId, setNewSecChapId] = useState('');
 
   // Studio tabs & shared options
@@ -109,16 +108,11 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
   if (editingSec) {
     return (
       <SectionEditor
-        key={`${editingSec.id}:${editorKey}`}
+        key={editingSec.id}
         section={editingSec}
-        me={me}
         allSectionsMap={sectionMap}
         onBack={() => askThenOpen(null)}
         onSaved={loadCode}
-        onReload={async () => {
-          await loadCode();
-          setEditorKey((k) => k + 1);
-        }}
       />
     );
   }
@@ -142,14 +136,15 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
         <a href="/code" target="_blank" rel="noreferrer" className="btn sm">Open Public Code Reader<span className="sr-only"> (opens in new tab)</span></a>
       </div>
 
-      <div className="tabs" role="tablist" aria-label="City code administration sections" onKeyDown={handleTabListKeyDown}>
-        <button role="tab" aria-selected={tab === 'tree'} tabIndex={tab === 'tree' ? 0 : -1} type="button" className={`btn sm${tab === 'tree' ? ' active' : ''}`} onClick={() => setTab('tree')}>
-          Code Tree &amp; Editor ({allChapters.length})
-        </button>
-        <button role="tab" aria-selected={tab === 'import'} tabIndex={tab === 'import' ? 0 : -1} type="button" className={`btn sm${tab === 'import' ? ' active' : ''}`} onClick={() => setTab('import')}>
-          Bulk Import &amp; Codify Studio
-        </button>
-      </div>
+      <TabList
+        label="City code administration sections"
+        tab={tab}
+        onTab={setTab}
+        tabs={[
+          ['tree', `Code Tree & Editor (${allChapters.length})`],
+          ['import', 'Bulk Import & Codify Studio'],
+        ]}
+      />
 
       {loadErr && (
         <LoadError message={`The City Code could not be loaded. ${loadErr}`} onRetry={loadCode} />

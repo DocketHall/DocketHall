@@ -27,9 +27,11 @@ Record the payments you have received. Citations should have a **GL Account Code
 
 ## What happens next
 
-Choosing **All city billing** under **Bill type** also counts permit, rental, program and spot fees. They have no accounting code. A rental or program fee paid by check or cash is dated the day it was requested.
+Choosing **All city billing** under **Bill type** also counts permit, rental, program and spot fees. Only permits can have an accounting code. A permit that came with a spot is counted once, as the spot. A draft permit is not counted. A rental or program fee paid by check or cash is dated the day it was requested.
 
 Nothing is changed. The date range, and the "Paid At" column of the file, use the date a bill was paid. For a partly paid bill that is its latest payment. A bill with no payment counts on the date it was created. It is not a report of each payment by the day it arrived, so check it against your bank deposits.
+
+**Total Billed** is all that was charged. **Outstanding** is what the city still asks for. A fee that was waived or refunded, belongs to a denied permit, or was moved to property taxes stays in the first and is not in the second, so **Collected** and **Outstanding** may add up to less than **Total Billed**. Paying one bill too much does not lower what another owes. The file has the same three amounts for each record, and they add up to the totals on the screen.
 
 ## How to undo it
 

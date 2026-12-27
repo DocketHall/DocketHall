@@ -15,20 +15,25 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { formatCents } from '../../core/money.js';
 import { permitExpiryInfo } from './MyPermitsPage.jsx';
 import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
-import { DECIDED_STATUSES, FINISHED_STATUSES } from './statuses.js';
+import { rowsFor } from '../../core/filterChoices.js';
+import type { FilterChoice } from '../../core/filterChoices.js';
+import { CITY_ACTION_STATUSES, DECIDED_STATUSES, FINISHED_STATUSES } from './statuses.js';
 import type { UserPayload } from '../../core/types.js';
 import type { PermitRecord, ReviewTag } from './types.js';
+import { inWords } from '../../core/words.js';
+import { hasEveryWord } from '../../core/searchWords.js';
 
-/** Statuses where the city has something to do; keep in step with _QUEUE_FILTER_SQL in routes.py. */
-export const NEEDS_ACTION = ['submitted', 'under_review', 'approved'];
+const STATUSES = [
+  'submitted', 'under_review', 'needs_info', 'approved', 'issued', 'denied', 'closed', 'revoked', 'withdrawn', 'expired', 'cancelled',
+];
 
 type Viewer = Pick<UserPayload, 'username'> | null | undefined;
 
 function isExpiring(p: PermitRecord) {
-  const exp = permitExpiryInfo(p.expires_at);
-  return Boolean(exp && exp.cls !== 'muted');
+  return Boolean(permitExpiryInfo(p.expires_at)?.tone);
 }
 
 /** The reviews still wanted: a finished permit wants none, whatever its steps say. */
@@ -44,34 +49,30 @@ function isWaitingOn(p: PermitRecord, me?: Viewer) {
   return Boolean(matchesStep || matchesAssigned);
 }
 
-/** The queue filters that are not permit statuses. */
-const QUEUE_FILTERS: Record<string, (p: PermitRecord, me?: Viewer) => boolean> = {
-  expiring: isExpiring,
-  statutory_clock: (p) => Boolean(p.statutory_clock?.started),
-  annual_license: (p) => p.permit_kind === 'annual_license',
-  waiting_on_me: isWaitingOn,
-  needs_action: (p) => NEEDS_ACTION.includes(p.status),
-  outstanding_review: (p) => openReviews(p).length > 0,
-};
+/** The queue's filters: what is asked of a permit beyond its status, then the statuses. The server's are tested against the same tests/fixtures/permit_queue_filters.json. */
+export const queueChoices = (me?: Viewer): FilterChoice<PermitRecord>[] => [
+  { id: 'needs_action', label: 'Needs City Action', test: (p) => CITY_ACTION_STATUSES.includes(p.status) },
+  { id: 'all', label: 'All' },
+  ...(me?.username ? [{ id: 'waiting_on_me', label: 'Waiting on Me', test: (p: PermitRecord) => isWaitingOn(p, me) }] : []),
+  { id: 'outstanding_review', label: 'Has Outstanding Review', test: (p) => openReviews(p).length > 0 },
+  { id: 'statutory_clock', label: 'Planning / Statutory Clocks', test: (p) => Boolean(p.statutory_clock?.started) },
+  { id: 'expiring', label: 'Expiring Soon / Expired', test: isExpiring },
+  { id: 'annual_license', label: 'Annual Licenses Only', test: (p) => p.permit_kind === 'annual_license' },
+  ...STATUSES.map((id) => ({ id, label: inWords('permit_status', id), test: (p: PermitRecord) => p.status === id })),
+];
 
-function matchesStatus(p: PermitRecord, statusFilter: string, me?: Viewer) {
-  if (Object.hasOwn(QUEUE_FILTERS, statusFilter)) return QUEUE_FILTERS[statusFilter](p, me);
-  return statusFilter === 'all' || p.status === statusFilter;
+/** The permits that the search box leaves. */
+export function searchPermits(permits: PermitRecord[], search: string) {
+  return permits.filter((p) => (
+    hasEveryWord(search, p.permit_number, p.permit_type_name, p.permit_use_name, p.applicant_name, p.property_address, p.parcel_id)
+  ));
 }
 
 /** The permits the queue shows, in the order it shows them. */
-export function filterPermits<T extends PermitRecord>(permits: T[], statusFilter: string, search: string, me?: Viewer) {
-  const q = search.trim().toLowerCase();
-  const rows = permits.filter((p) => {
-    if (!matchesStatus(p, statusFilter, me)) return false;
-    if (q) {
-      const hay = `${p.permit_number} ${p.permit_type_name} ${p.permit_use_name} ${p.applicant_name} ${p.property_address} ${p.parcel_id}`.toLowerCase();
-      if (!hay.includes(q)) return false;
-    }
-    return true;
-  });
+export function filterPermits(permits: PermitRecord[], statusFilter: string, search: string, me?: Viewer) {
+  const rows = rowsFor(searchPermits(permits, search), queueChoices(me), statusFilter);
   // The server lists newest first; work is done oldest first.
-  return ['needs_action', 'waiting_on_me'].includes(statusFilter) ? rows.reverse() : rows;
+  return ['needs_action', 'waiting_on_me'].includes(statusFilter) ? [...rows].reverse() : rows;
 }
 
 /**
@@ -81,18 +82,16 @@ export function filterPermits<T extends PermitRecord>(permits: T[], statusFilter
 export function permitFeeTotals(filtered: Pick<PermitRecord, 'fee_summary'>[]) {
   let [total, paid, waived, unpaid, notCollected, overpaid] = [0, 0, 0, 0, 0, 0];
   for (const { fee_summary: s } of filtered) {
-    const assessed = Number(s?.fees_assessed_cents) || 0;
-    total += assessed;
+    total += Number(s?.fees_assessed_cents) || 0;
     paid += Number(s?.payments_cents) || 0;
-    waived += Math.min(Number(s?.waivers_cents) || 0, assessed);
+    waived += Number(s?.waivers_cents) || 0;
     unpaid += Number(s?.balance_due_cents) || 0;
     notCollected += Number(s?.not_collected_cents) || 0;
     overpaid += Number(s?.overpaid_cents) || 0;
   }
-  const fmt = (cents: number) => (cents / 100).toLocaleString(undefined, { style: 'currency', currency: 'USD' });
-  const parts = [`Paid: ${fmt(paid)}`, `Unpaid: ${fmt(unpaid)}`];
-  if (waived) parts.push(`Waived: ${fmt(waived)}`);
-  if (notCollected) parts.push(`Not collected: ${fmt(notCollected)}`);
-  if (overpaid) parts.push(`Less overpaid: ${fmt(overpaid)}`);
-  return { total: fmt(total), parts: parts.join(' · ') };
+  const parts = [`Paid: ${formatCents(paid)}`, `Unpaid: ${formatCents(unpaid)}`];
+  if (waived) parts.push(`Waived: ${formatCents(waived)}`);
+  if (notCollected) parts.push(`Not collected: ${formatCents(notCollected)}`);
+  if (overpaid) parts.push(`Less overpaid: ${formatCents(overpaid)}`);
+  return { total: formatCents(total), parts: parts.join(' · ') };
 }

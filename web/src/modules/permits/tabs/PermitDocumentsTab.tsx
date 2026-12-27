@@ -16,15 +16,18 @@
  */
 
 import React, { useState } from 'react';
+import Tag from '../../../core/Tag.jsx';
 import { api, formatSize } from '../../../core/api.js';
 import EmptyState from '../../../core/EmptyState.jsx';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import DocumentChecklist from '../DocumentChecklist.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FileCheckNote from '../../../core/FileCheckNote.jsx';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 import type { ChecklistItem, Me, PermitDetail, PermitDocument } from '../detailTypes.js';
+import FileInput from '../../../core/FileInput.jsx';
+import { nameFailed, sendEach } from '../../../core/sendEach.js';
+import { counted } from '../../../core/words.js';
 
 /** The round a new file most likely belongs to: the next one after a request for changes, once something was sent. */
 function suggestedRound(permit: PermitDetail) {
@@ -59,24 +62,19 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
   };
 
   const upload = async (files: File[], category: string, item = '') => {
-    const failed: string[] = [];
     setUploading(true);
     setUploadError('');
-    for (const file of files) {
+    const failed = await sendEach(files, async (file) => {
       const fd = new FormData();
       fd.append('file', file);
       fd.append('doc_category', category);
       fd.append('revision_round', String(docRound));
       if (item) fd.append('checklist_item', item);
-      try {
-        onUpdated(await api<PermitDetail>(`/api/permits/${permit.id}/documents`, { method: 'POST', body: fd }));
-      } catch (err) {
-        failed.push(`${file.name}: ${(err as Error).message}`);
-      }
-    }
+      onUpdated(await api<PermitDetail>(`/api/permits/${permit.id}/documents`, { method: 'POST', body: fd }));
+    });
     setUploading(false);
-    if (failed.length) setUploadError(`Not uploaded: ${failed.join('; ')}`);
-    if (files.length > failed.length) showToast(`${files.length - failed.length} document(s) uploaded`, 'ok');
+    if (failed.length) setUploadError(`Not uploaded: ${nameFailed(failed)}`);
+    if (files.length > failed.length) showToast(`${counted(files.length - failed.length, 'document')} uploaded`, 'ok');
   };
 
   return (
@@ -92,9 +90,9 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
           {docs.map((d) => (
             <li key={d.id} className={d.is_superseded ? 'muted' : undefined}>
               <span>
-                <span className="badge text">{d.doc_category === 'Other' && d.checklist_item ? d.checklist_item : d.doc_category}</span>{' '}
-                <span className="badge neutral">v{d.revision_round || 1}</span>{' '}
-                {d.is_superseded && <span className="badge disabled">Superseded</span>}{' '}
+                <Tag tone="info">{d.doc_category === 'Other' && d.checklist_item ? d.checklist_item : d.doc_category}</Tag>{' '}
+                <Tag>v{d.revision_round || 1}</Tag>{' '}
+                {d.is_superseded && <Tag tone="danger">Superseded</Tag>}{' '}
                 <span>{d.is_superseded ? <s>{d.title}</s> : d.title}</span>{' '}
                 <span className="muted">({formatSize(d.size_bytes)}, by {d.uploaded_by})</span>
                 {isManager && <FileCheckNote url={`/api/permits/${permit.id}/documents/${d.id}/accessibility`} name={d.filename} />}
@@ -119,10 +117,7 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
                     type="button"
                     className="btn sm danger"
                     aria-label={`Remove ${d.title}`}
-                    onClick={async () => {
-                      if (!(await confirmAction({ message: `Remove "${d.title}"? The file is deleted permanently.`, confirmLabel: 'Remove', danger: true }))) return;
-                      await change(d.id, 'DELETE');
-                    }}
+                    onClick={() => change(d.id, 'DELETE')}
                   >
                     Remove
                   </button>
@@ -152,9 +147,9 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
           <option value={3}>Round 3 (v3)</option>
           <option value={4}>Round 4 (v4)</option>
         </select>
-        <input
+        <FileInput
           id={`ws-doc-file-${permit.id}`}
-          type="file"
+          kind="permit_document"
           multiple
           hidden
           onChange={async (e) => {

@@ -18,6 +18,7 @@
 import React from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
+import CloseDialogButton from '../../core/CloseDialogButton.jsx';
 import type { AlbumDetail, Photo } from './types.js';
 
 interface GallerySlideshowProps {
@@ -59,9 +60,7 @@ export default function GallerySlideshow({
               <strong>
                 {activePhoto.title} ({slideIdx + 1} / {photos.length})
               </strong>
-              <button type="button" className="btn sm" onClick={() => setSlideIdx(null)}>
-                Close (Esc)
-              </button>
+              <CloseDialogButton className="btn sm">Close (Esc)</CloseDialogButton>
             </div>
             <div className="gap-below-sm">
               <img

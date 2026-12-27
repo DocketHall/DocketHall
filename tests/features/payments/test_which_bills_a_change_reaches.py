@@ -15,9 +15,12 @@
 
 """Which bills and accounts a change to the ledger reaches, and which it leaves alone."""
 
+from decimal import Decimal
+
 import pytest
 
 from tests.support.payments import account, clerk, make_account, make_bill, meanwhile, ok, sql, uid, upload_confirmed
+from tests.support.questions import agree
 
 BILLS = "/api/payments/bills"
 
@@ -61,7 +64,7 @@ def test_only_utility_bills_name_utility_accounts(admin_client):
 def test_closing_an_accounts_statements_closes_only_its_open_utility_bills(admin_client, close, status):
     from app.civic_time import city_today
     from app.db import pool
-    from app.payments.bill_queries import certify_open_statements, roll_over_earlier_statements
+    from app.payments.carried_debt import certify_open_statements, roll_over_earlier_statements
 
     mine = make_bill(admin_client, bill_type="utility", account_number="W-1")
     newest = make_bill(admin_client, bill_type="utility", account_number="W-1")
@@ -69,12 +72,13 @@ def test_closing_an_accounts_statements_closes_only_its_open_utility_bills(admin
     ok(pay(admin_client, paid))
     neighbour = make_bill(admin_client, bill_type="utility", account_number="W-2")
     fine = make_bill(admin_client, account_number="W-1")
-    sql("UPDATE municipal_bills SET due_date = '2000-01-01' WHERE bill_type = 'utility'")
+    sql("UPDATE municipal_bills SET due_date = '2000-01-01'")
     with pool.connection() as conn:
         if close == "certify":
             certify_open_statements(conn, "w-1", city_today(), lambda _owed: "")
         else:
-            roll_over_earlier_statements(conn, "w-1", newest["id"])
+            roll_over_earlier_statements(
+                conn, {**newest, "account_number": "w-1"}, balance=Decimal(0), credit_left=Decimal(0), off=Decimal(0))
     assert column(mine, "payment_status") == status
     assert column(paid, "payment_status") == "paid"
     assert column(neighbour, "payment_status") == column(fine, "payment_status") == "unpaid"
@@ -123,21 +127,22 @@ def test_a_bill_of_another_type_leaves_the_utility_balance_alone(admin_client):
     assert account(made["id"])["previous_balance"] == 0
 
 
-def test_a_waived_bill_moved_by_an_import_moves_no_balance(admin_client):
+def test_an_import_moves_no_waived_bill_and_no_balance(admin_client):
     old, new = make_account(admin_client), make_account(admin_client)
     bill = make_bill(admin_client, bill_type="utility", account_number=old["account_number"])
-    ok(admin_client.patch(f"{BILLS}/{bill['id']}", json={"payment_status": "waived"}))
+    ok(agree(admin_client, "PATCH", f"{BILLS}/{bill['id']}", json={"payment_status": "waived"}))
     text = f"reference_number,bill_type,account_number,amount_due\n{bill['reference_number']},utility,{new['account_number']},100.00\n"
-    assert ok(upload_confirmed(admin_client, f"{BILLS}/import-csv", text))["updated"] == 1
+    assert ok(upload_confirmed(admin_client, f"{BILLS}/import-csv", text))["updated"] == 0
+    assert column(bill, "account_number") == old["account_number"]
     assert (account(old["id"])["previous_balance"], account(new["id"])["previous_balance"]) == (0, 0)
 
 
 def test_when_a_bill_was_paid_follows_its_status(admin_client):
     bill, waived = make_bill(admin_client), make_bill(admin_client)
-    ok(admin_client.patch(f"{BILLS}/{bill['id']}", json={"payment_status": "paid"}))
+    ok(agree(admin_client, "PATCH", f"{BILLS}/{bill['id']}", json={"payment_status": "paid"}))
     assert column(bill, "paid_at") is not None
     assert [t["reason"] for t in ok(transactions(admin_client, bill))] == ["Marked paid"]
-    ok(admin_client.patch(f"{BILLS}/{waived['id']}", json={"payment_status": "waived"}))
+    ok(agree(admin_client, "PATCH", f"{BILLS}/{waived['id']}", json={"payment_status": "waived"}))
     assert column(waived, "paid_at") is None
 
     reopened = make_bill(admin_client)
@@ -183,14 +188,14 @@ def test_a_payment_on_a_bill_deleted_meanwhile_finds_no_bill(admin_client):
 def test_a_closed_bill_says_why_it_cannot_be_deleted(admin_client):
     bill = make_bill(admin_client)
     ok(pay(admin_client, bill))
-    res = admin_client.delete(f"{BILLS}/{bill['id']}")
-    assert (res.status_code, res.json()["detail"]) == (409, "Cannot delete a paid, rolled-over, or tax-certified bill")
+    res = agree(admin_client, "DELETE", f"{BILLS}/{bill['id']}")
+    assert (res.status_code, res.json()["detail"]) == (409, "Cannot delete a bill that is paid, rolled over, or certified to property taxes in whole or in part")
 
 
-def test_a_bill_for_nothing_is_never_marked_paid_by_a_payment(admin_client):
-    from app.payments.bills import open_status
+def test_a_bill_for_nothing_is_paid_only_by_a_payment(admin_client):
+    from app.payments.bill_status import open_status
 
     assert open_status(0, 0) == "unpaid"
     bill = make_bill(admin_client, reference_number=f"ZERO-{uid()}")
     sql("UPDATE municipal_bills SET amount_due_cents = 0 WHERE id = %s", bill["id"])
-    assert ok(pay(admin_client, bill, "5.00"))["payment_status"] == "partial"
+    assert ok(pay(admin_client, bill, "5.00"))["payment_status"] == "paid"

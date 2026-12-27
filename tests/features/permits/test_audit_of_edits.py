@@ -114,9 +114,9 @@ def test_review_requests_revisions_and_replies_record_the_status(admin_client, a
     ok(applicant_client.patch(f"/api/permits/{permit['id']}/draft", json={"project_description": "Corrected"}))
     ok(applicant_client.post(f"/api/permits/{permit['id']}/resubmit"))
     assert summaries("permit.status_changed") == [
-        f"{number}: submitted -> under_review",
-        f"{number}: under_review -> needs_info",
-        f"{number}: needs_info -> under_review (applicant sent it back)",
+        f"{number}: submitted -> under review",
+        f"{number}: under review -> needs info",
+        f"{number}: needs info -> under review (applicant sent it back)",
     ]
 
 
@@ -172,8 +172,8 @@ def test_a_workflow_step_is_recorded_only_when_it_changes_and_without_the_note(a
     assert summaries("permits.workflow_step_updated") == [
         "Plan check -> pending; notes changed",
         "Plan check -> pending; assigned to admin",
-        "Plan check -> in_progress",
-        "Plan check -> in_progress; assigned to (nobody)",
+        "Plan check -> in progress",
+        "Plan check -> in progress; assigned to (nobody)",
     ]
     assert sql("SELECT status, assigned_to, notes FROM permit_workflow_steps WHERE id = %s", other_step) == ("pending", "", "")
     assert admin_client.patch(f"{url}/999999", json={"notes": "x"}).status_code == 404
@@ -196,3 +196,9 @@ def test_staff_are_told_only_of_what_really_changed(admin_client, permit, monkey
     assert "owner name" in told()[1] and not any(line in told()[1] for line in lines)
     edit(admin_client, permit, expires_at="")
     assert "Expiration Date: (cleared)" in told()[2]
+
+
+def test_a_link_between_permits_is_recorded_in_words(admin_client, applicant_client):
+    permit, other = (make_permit(admin_client, applicant_client) for _ in range(2))
+    ok(admin_client.post(f"/api/permits/{permit['id']}/links", json={"related_permit_id": other["id"], "relationship": "related"}))
+    assert summaries("permits.link_added") == [f"Related Project Permit -> {other['permit_number']}"]

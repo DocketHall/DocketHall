@@ -24,6 +24,7 @@ from datetime import date, timedelta
 import pytest
 
 from tests.support.outbox import deliver, deliver_after_requests
+from tests.support.questions import agree
 SMTP = ("smtp.example.com", 587, "city@example.com", "app-password", "")
 
 @pytest.fixture()
@@ -96,7 +97,7 @@ def _book(client, facility_id, days=30, **extra):
 
 def _poll(admin_client, **extra):
     fields = [{"key": "pick", "label": "Pick", "type": "radio", "required": True, "options": ["A", "B"]}]
-    res = admin_client.post(
+    res = agree(admin_client, "POST",
         "/api/forms", json={"title": f"Poll {uuid.uuid4().hex[:6]}", "form_kind": "poll", "fields": fields, **extra}
     )
     assert res.status_code == 201, res.text
@@ -168,7 +169,7 @@ def test_alert_mail_offers_one_click_unsubscribe(anon_client, browser, outbox, m
     with tenant_context("default", "public"):
         subscriptions.notify_topic_subscribers("notices", "Subject", "Body")
     deliver()
-    mail = next(m for m in outbox if m["to"] == [email] and m["subject"] == "Subject")
+    mail = next(m for m in outbox if m["to"] == [email] and m["subject"] == "[DocketHall] Subject")
     token = _sql("SELECT token FROM public_subscriptions WHERE email = %s", (email,))[0][0]
     assert mail["headers"] == {
         "List-Unsubscribe": f"<https://city.example/api/subscriptions/unsubscribe?token={token}>",
@@ -218,7 +219,9 @@ def test_unverified_requests_never_hold_the_slot_without_mail(admin_client, anon
     assert _book(admin_client, facility).status_code == 201
     assert _book(anon_client, facility).status_code == 409
 
-    approved = admin_client.patch(f"/api/calendar/reservations/{res.json()['id']}", json={"status": "approved"})
+    approved = agree(
+        admin_client, "PATCH", f"/api/calendar/reservations/{res.json()['id']}", reason="The others withdrew", json={"status": "approved"},
+    )
     assert approved.status_code == 200
     assert approved.json()["contact_verified"] is True
 
@@ -293,7 +296,7 @@ def test_public_lists_do_not_name_staff(admin_client, anon_client):
         "INSERT INTO photo_items (album_id, title, alt_text, object_key, uploaded_by) VALUES (%s, 'P', 'P', '', 'staffer')",
         (album,),
     )
-    assert admin_client.post("/api/notices", json={"title": "Hydrant flushing", "is_published": True}).status_code == 201
+    assert agree(admin_client, "POST", "/api/notices", json={"title": "Hydrant flushing", "is_published": True}).status_code == 201
     _poll(admin_client)
     for path in (
         "/api/notices/public", "/api/forms/public", "/api/docs/public", "/api/gallery/public/albums",
@@ -316,10 +319,12 @@ def test_smtp_password_must_be_retyped_for_a_new_server(admin_client, monkeypatc
     try:
         assert admin_client.put(url, json={**base, "app_password": "first-secret"}).status_code == 200
         assert admin_client.put(url, json={**base, "sender_email": "clerk@example.com"}).status_code == 200
+        assert admin_client.put(url, json={"enabled": True}).status_code == 200
+        assert _sql("SELECT project_id FROM core_integrations WHERE provider = 'gmail_smtp' AND project_id = 'clerk@example.com'")
         for change in ({"smtp_host": "mail.example.net"}, {"smtp_port": 2525}, {"smtp_username": "other"}):
             res = admin_client.put(url, json={**base, **change})
             assert res.status_code == 400 and "password again" in res.json()["detail"], change
-        moved = admin_client.put(url, json={**base, "smtp_host": "mail.example.net", "app_password": "second-secret"})
+        moved = agree(admin_client, "PUT", url, json={**base, "smtp_host": "mail.example.net", "app_password": "second-secret"})
         assert moved.status_code == 200, moved.text
     finally:
         _sql("DELETE FROM core_integrations WHERE provider = 'gmail_smtp'")
@@ -336,7 +341,7 @@ def test_print_mail_key_must_be_retyped_for_a_new_vendor(admin_client, monkeypat
         assert admin_client.put(url, json={"vendor": "postgrid"}).status_code == 400
         custom = {"vendor": "custom_webhook", "api_url": "https://print.example.net/send"}
         assert admin_client.put(url, json=custom).status_code == 400
-        assert admin_client.put(url, json={**custom, "api_key": "second-key"}).status_code == 200
+        assert agree(admin_client, "PUT", url, json={**custom, "api_key": "second-key"}).status_code == 200
         assert admin_client.put(url, json={**custom, "api_url": "https://other.example.net/send"}).status_code == 400
         assert admin_client.put(url, json={**custom, "api_url": "https://print.example.net/v2"}).status_code == 200
     finally:

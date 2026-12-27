@@ -16,6 +16,7 @@
  */
 
 import BusyButton from '../../core/BusyButton.jsx';
+import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import type { FormEvent } from 'react';
 import type { PhotoEditor } from './useGalleryState.js';
@@ -53,15 +54,12 @@ export default function PhotoEditForm({ editor, busy, savePhotoEdit }: PhotoEdit
           />
         </div>
       </div>
-      <div className="field">
-        <label htmlFor="edit-photo-alt">Alt Text (required)</label>
+      <Field label="Alt Text" required>
         <input
-          id="edit-photo-alt"
-          required
-          value={editingPhoto.alt_text}
+          id="edit-photo-alt" value={editingPhoto.alt_text}
           onChange={(e) => { const { value } = e.target; setEditingPhoto((p) => ({ ...p!, alt_text: value })); }}
         />
-      </div>
+      </Field>
       <div className="row">
         <div className="field field-wide">
           <label htmlFor="edit-photo-caption">Caption</label>

@@ -18,7 +18,7 @@
 import DataTable from '../../../../core/DataTable.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
 import { formatDate } from '../../../../core/api.js';
-import { downloadCsv } from '../../../../core/csv.js';
+import CsvLink from '../../../../core/CsvLink.jsx';
 import type { Ref } from 'react';
 import type { Notice, NoticeResponse } from '../../types.js';
 
@@ -43,16 +43,7 @@ export default function NoticeResponses({ respPanel, setRespPanel, responsesHead
         </h2>
         <div className="actions">
           {respPanel.items.length > 0 && (
-            <button
-              type="button"
-              className="btn sm"
-              onClick={() => downloadCsv(`notice-${respPanel.notice.id}-responses.csv`, [
-                ['Name', 'Email', 'Phone', 'Organization', 'Note', 'Submitted'],
-                ...respPanel.items.map((r) => [r.applicant_name, r.applicant_email, r.applicant_phone, r.organization, r.cover_note, r.created_at]),
-              ])}
-            >
-              Export CSV
-            </button>
+            <CsvLink className="btn sm" href={`/api/notices/${respPanel.notice.id}/responses.csv`}>Export CSV</CsvLink>
           )}
           <button type="button" className="btn sm" aria-label="Close responses" onClick={() => setRespPanel(null)}>Close</button>
         </div>
@@ -63,11 +54,12 @@ export default function NoticeResponses({ respPanel, setRespPanel, responsesHead
         <div role="region" tabIndex={0} aria-label={respPanel.notice.category === 'job' ? 'Job Applications' : 'Registered Bid Plan-Holders'} className="scroll-x">
         <DataTable aria-label={respPanel.notice.category === 'job' ? 'Job Applications' : 'Registered Bid Plan-Holders'}>
           <thead>
-            <tr><th scope="col">Name</th><th scope="col">Contact</th><th scope="col">Organization</th><th scope="col">Note</th><th scope="col">Submitted</th></tr>
+            <tr><th scope="col">Number</th><th scope="col">Name</th><th scope="col">Contact</th><th scope="col">Organization</th><th scope="col">Note</th><th scope="col">Submitted</th></tr>
           </thead>
           <tbody>
             {respPanel.items.map((r) => (
               <tr key={r.id}>
+                <td>#{r.id}</td>
                 <td><strong>{r.applicant_name}</strong></td>
                 <td>{[r.applicant_email, r.applicant_phone].filter(Boolean).join(' · ') || '—'}</td>
                 <td>{r.organization || '—'}</td>

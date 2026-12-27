@@ -16,6 +16,8 @@
  */
 
 import React from 'react';
+import LoadError from '../../../core/LoadError.jsx';
+import Tag from '../../../core/Tag.jsx';
 import { formatDateOnly, formatTime } from '../../../core/api.js';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
@@ -100,7 +102,7 @@ function AgendaItemList({ agenda: agendaDetail, onJump: jumpToTimestamp }: Agend
             <li key={it.id}>
               <div className="cluster-between">
                 <div>
-                  {it.section && <span className="badge gap-right">{it.section}</span>}
+                  {it.section && <Tag className="gap-right">{it.section}</Tag>}
                   <strong>{it.title}</strong>
                   {it.description && <div className="muted small-text">{it.description}</div>}
                 </div>
@@ -142,10 +144,7 @@ export default function AgendaDetailView({ me, onRequireAuth, detail, draft, hea
       {detailLoading ? (
         <LoadingSkeleton variant="table" label="Loading agenda items…" />
       ) : !agendaDetail ? (
-        <div role="alert">
-          <p className="text-error flush-top gap-below-sm">{detailErr || 'Unable to load agenda.'}</p>
-          <button type="button" className="btn sm" onClick={() => openAgendaDetail(selectedAgendaId!)}>Try Again</button>
-        </div>
+        <LoadError message={detailErr || 'Unable to load agenda.'} onRetry={() => openAgendaDetail(selectedAgendaId!)} />
       ) : (
         <div className="stack-lg">
           <AgendaItemList agenda={agendaDetail} onJump={jumpToTimestamp} />

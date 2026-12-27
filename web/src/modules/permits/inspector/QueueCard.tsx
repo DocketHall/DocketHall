@@ -16,10 +16,12 @@
  */
 
 import { formatDateOnly, todayIso } from '../../../core/api.js';
+import VisitBadge from '../VisitBadge.jsx';
+import Tag from '../../../core/Tag.jsx';
 import type { QueuedInspection } from './storage.js';
 
-export default function QueueCard({ ins, hasDraft, openInspection }: {
-  ins: QueuedInspection; hasDraft?: boolean; openInspection: (ins: QueuedInspection) => void;
+export default function QueueCard({ ins, hasDraft, waiting, openInspection }: {
+  ins: QueuedInspection; hasDraft?: boolean; waiting?: boolean; openInspection: (ins: QueuedInspection) => void;
 }) {
   const overdue = ins.result === 'scheduled' && Boolean(ins.scheduled_date) && ins.scheduled_date! < todayIso();
   return (
@@ -31,7 +33,7 @@ export default function QueueCard({ ins, hasDraft, openInspection }: {
         border: '1px solid var(--cd-slate-500)',
         borderRadius: 8,
         cursor: 'pointer',
-        background: hasDraft ? 'var(--cd-amber-50)' : 'var(--cd-white)',
+        background: hasDraft || waiting ? 'var(--cd-amber-50)' : 'var(--cd-white)',
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
@@ -50,11 +52,10 @@ export default function QueueCard({ ins, hasDraft, openInspection }: {
         </div>
       </div>
       <div className="actions">
-        {overdue && <span className="badge disabled">Overdue</span>}
-        {hasDraft && <span className="badge draft">Offline Draft</span>}
-        <span className={`badge ${ins.result === 'passed' ? 'final' : ins.result === 'failed' ? 'disabled' : ''}`}>
-          {ins.result === 'scheduled' && ins.awaiting_confirmation ? 'requested' : ins.result}
-        </span>
+        {overdue && <Tag tone="danger">Overdue</Tag>}
+        {hasDraft && <Tag tone="warn">Offline Draft</Tag>}
+        {waiting && <Tag tone="warn">Waiting to Sync</Tag>}
+        <VisitBadge ins={ins} />
         <button
           type="button"
           className="btn sm primary"

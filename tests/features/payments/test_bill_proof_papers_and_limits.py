@@ -137,11 +137,11 @@ def test_each_water_tier_covers_the_usage_between_its_limit_and_the_one_before()
     assert charged["line_items"] == [{"label": "WATER CONSUMPTION", "amount": "$15.00"}]
 
 
-@pytest.mark.parametrize("amount", [1_000_000, -1_000_000])
-def test_a_line_item_may_be_exactly_a_million(amount):
+@pytest.mark.parametrize(("amount", "kept"), [(1_000_000, "$1,000,000.00"), (-1_000_000, "-$1,000,000.00")])
+def test_a_line_item_may_be_exactly_a_million(amount, kept):
     from app.modules.utilities.rates import LineItemOverrideIn
 
-    assert LineItemOverrideIn(label="Main replacement", amount=amount).amount == amount
+    assert LineItemOverrideIn(label="Main replacement", amount=amount).amount == kept
 
 
 @pytest.mark.parametrize(("rows", "status"), [(5000, 200), (5001, 400)])

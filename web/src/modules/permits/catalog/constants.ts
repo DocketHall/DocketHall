@@ -67,7 +67,7 @@ export const PERMIT_NOTIFICATION_EVENTS = [
 
 export const VARIANCE_TEMPLATE_FIELDS = [
   { key: 'legal_description', section: 'E. Legal Description', label: 'Legal Description of Property', type: 'textarea', required: false, help_text: 'Lot, Block, Subdivision, or metes & bounds from deed/survey.' },
-  { key: 'city_code_sections', section: 'G. Applicable City Code Sections', label: 'City Code Section(s) from which variance is requested', type: 'text', required: true, help_text: 'List the specific zoning or city code section numbers.' },
+  { key: 'city_code_sections', section: 'G. Applicable City Code Sections', label: 'City Code sections from which variance is requested', type: 'text', required: true, help_text: 'List the specific zoning or city code section numbers.' },
   { key: 'variance_request_details', section: 'H. Variance Request', label: 'State how you wish to vary from the City Code', type: 'textarea', required: true, help_text: 'Describe exact dimensions, setbacks, height, or impervious surface relief requested.' },
   { key: 'practical_difficulties_unique', section: 'J. Variance Criteria', label: '1. Are there practical difficulties or particular hardships due to unique circumstances of the property?', type: 'yes_no_explain', required: true, help_text: '' },
   { key: 'strict_interpretation_hardship', section: 'J. Variance Criteria', label: '2. Would strict interpretation of the Zoning Ordinance deprive the property of reasonable use?', type: 'yes_no_explain', required: true, help_text: '' },

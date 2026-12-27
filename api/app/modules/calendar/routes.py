@@ -20,8 +20,8 @@ Each checks the request and the permission. The rules are in ``public_month``, `
 """
 from fastapi import APIRouter, Depends, Query, Response
 
-from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
+from ...db import pool
 from ...paging import cut_page
 from ...registry import require_public_card_enabled
 from . import editing
@@ -73,21 +73,19 @@ def list_calendar_events(
 
 @router.post("/events", status_code=201)
 def create_calendar_event(body: CalendarEventIn, user: dict = Depends(require_permission("calendar.manage"))):
-    require_not_demo_mode("Creating calendar events")
     # audit-exempt: editing.create_event calls record_audit()
     return editing.create_event(body, user["username"])
 
 
 @router.patch("/events/{ev_id}")
 def update_calendar_event(ev_id: int, body: CalendarEventPatch, user: dict = Depends(require_permission("calendar.manage"))):
-    require_not_demo_mode("Updating calendar events")
     # audit-exempt: editing.update_event calls record_audit()
     return editing.update_event(ev_id, body, user["username"])
 
 
 @router.delete("/events/{ev_id}")
 def delete_calendar_event(ev_id: int, user: dict = Depends(require_permission("calendar.manage"))):
-    require_not_demo_mode("Deleting calendar events")
     # audit-exempt: editing.delete_event calls record_audit()
-    editing.delete_event(ev_id, user["username"])
+    with pool.connection() as conn:
+        editing.delete_event(conn, ev_id, user["username"])
     return {"deleted": True, "id": ev_id}

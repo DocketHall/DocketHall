@@ -16,14 +16,16 @@
  */
 
 import React, { type Dispatch, type SetStateAction } from 'react';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import LoadError from '../../core/LoadError.jsx';
+import Field from '../../core/Field.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
-import { api, type ApiError } from '../../core/api.js';
+import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import type { Parcel, ParcelDraft } from './types.js';
+import { SEARCH_LENGTH } from '../../core/searchWords.js';
 
 export const EMPTY_PARCEL: ParcelDraft = {
   parcel_id: '', address: '', building_name: '', suite_name: '', owner_name: '', zoning_district: '', latitude: '', longitude: '',
@@ -39,12 +41,13 @@ interface ParcelDirectoryProps {
   parcels?: Parcel[] | null;
   parcelQuery: string;
   setParcelQuery: (query: string) => void;
-  loadParcels: (query: string) => unknown;
+  loadParcels: () => unknown;
+  loadError: string;
 }
 
-/** The saved parcels, with a form that adds or updates one. */
+/** The saved parcels, with a form that adds one. */
 export default function ParcelDirectory({
-  newParcel, setNewParcel, busy, setBusy, parcelError, setParcelError, parcels, parcelQuery, setParcelQuery, loadParcels,
+  newParcel, setNewParcel, busy, setBusy, parcelError, setParcelError, parcels, parcelQuery, setParcelQuery, loadParcels, loadError,
 }: ParcelDirectoryProps) {
   const showToast = useToast();
   return (
@@ -56,7 +59,7 @@ export default function ParcelDirectory({
           e.preventDefault();
           if (busy) return;
           setParcelError(null);
-          // Blank fields are left out, so saving a parcel that already exists keeps its values.
+          // An empty latitude is not a number.
           const body: Record<string, unknown> = Object.fromEntries(Object.entries(newParcel).filter(([, v]) => String(v).trim() !== ''));
           for (const k of ['latitude', 'longitude']) if (k in body) body[k] = Number(body[k]);
           setBusy(true);
@@ -69,15 +72,14 @@ export default function ParcelDirectory({
             setBusy(false);
           }
           setNewParcel(EMPTY_PARCEL);
-          showToast('Parcel saved', 'ok');
-          await loadParcels(parcelQuery);
+          showToast('Parcel added', 'ok');
+          await loadParcels();
         }}
       >
         <FormError error={parcelError} fields={{ parcel_id: 'permitsreviewpage-parcel-id', address: 'permitsreviewpage-address', owner_name: 'permitsreviewpage-owner-name', building_name: 'permitsreviewpage-building', suite_name: 'permitsreviewpage-suite-unit', zoning_district: 'permitsreviewpage-zoning', latitude: 'permitsreviewpage-lat', longitude: 'permitsreviewpage-lon' }} />
-        <div className="field field-sm">
-          <label htmlFor="permitsreviewpage-parcel-id">Parcel ID (required)</label>
-          <input id="permitsreviewpage-parcel-id" required placeholder="e.g. 12-030-21" value={newParcel.parcel_id} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, parcel_id: value })); }} />
-        </div>
+        <Field label="Parcel ID" className="field-sm" required>
+          <input id="permitsreviewpage-parcel-id" placeholder="e.g. 12-030-21" value={newParcel.parcel_id} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, parcel_id: value })); }} />
+        </Field>
         <div className="field field-main">
           <label htmlFor="permitsreviewpage-address">Address</label>
           <input id="permitsreviewpage-address" placeholder="101 Main St" value={newParcel.address} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, address: value })); }} />
@@ -106,13 +108,15 @@ export default function ParcelDirectory({
           <label htmlFor="permitsreviewpage-lon">Lon</label>
           <input id="permitsreviewpage-lon" type="number" step="any" placeholder="-92.9" value={newParcel.longitude} onChange={(e) => { const { value } = e.target; setNewParcel(p => ({ ...p, longitude: value })); }} />
         </div>
-        <BusyButton type="submit" className="btn sm primary" busy={busy}>Save Parcel</BusyButton>
+        <BusyButton type="submit" className="btn sm primary" busy={busy}>Add Parcel</BusyButton>
       </form>
       <div className="field narrow gap-below-sm">
         <label htmlFor="perm-parcel-search">Search parcels</label>
-        <input id="perm-parcel-search" type="search" placeholder="Parcel ID, address or owner" value={parcelQuery} onChange={(e) => setParcelQuery(e.target.value)} />
+        <input id="perm-parcel-search" maxLength={SEARCH_LENGTH} type="search" placeholder="Parcel ID, address or owner" value={parcelQuery} onChange={(e) => setParcelQuery(e.target.value)} />
       </div>
-      {!parcels ? (
+      {loadError ? (
+        <LoadError what="Saved parcels" message={loadError} onRetry={loadParcels} />
+      ) : !parcels ? (
         <p role="status" className="muted">Loading parcels…</p>
       ) : !parcels.length ? (
         <EmptyState>{parcelQuery.trim() ? 'No saved parcels match.' : 'No saved parcels yet.'}</EmptyState>
@@ -135,16 +139,8 @@ export default function ParcelDirectory({
                     className="btn sm danger"
                     aria-label={`Delete parcel ${pr.parcel_id}`}
                     onClick={async () => {
-                      if (!(await confirmAction({ message: `Delete parcel ${pr.parcel_id} from the directory?`, confirmLabel: 'Delete', danger: true }))) return;
-                      try {
-                        await api(`/api/permits/parcels/${pr.id}`, { method: 'DELETE' });
-                      } catch (caught) {
-                        const err = caught as ApiError; // what api() rejects with
-                        if (err.status !== 409) throw err;
-                        if (!(await confirmAction({ message: err.message, confirmLabel: 'Delete Parcel and Surveys', danger: true }))) return;
-                        await api(`/api/permits/parcels/${pr.id}?delete_surveys=true`, { method: 'DELETE' });
-                      }
-                      await loadParcels(parcelQuery);
+                      await api(`/api/permits/parcels/${pr.id}`, { method: 'DELETE' });
+                      await loadParcels();
                     }}
                   >
                     Delete

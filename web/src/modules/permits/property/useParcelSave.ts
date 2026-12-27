@@ -17,7 +17,6 @@
 
 import { useState } from 'react';
 import { api } from '../../../core/api.js';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { changedRecordFields } from '../../../core/recordForm.js';
 import type { FormEvent } from 'react';
 import type { Parcel, ShowToast } from '../detailTypes.js';
@@ -36,23 +35,15 @@ export function useParcelSave({ editingParcel, setEditingParcel, openParcel, loa
     setParcelError(null);
     if (!editingParcel) return;
     const pid = (editingParcel.parcel_id || '').trim();
-    if (!pid) {
-      setParcelError({ message: 'Parcel ID is required', detail: [{ loc: ['parcel_id'], msg: 'Parcel ID is required' }] });
-      return;
-    }
     const { original, ...values } = editingParcel;
-    // Saving under another ID creates or updates that parcel; it does not rename this one.
-    if (original && pid !== original.parcel_id && !(await confirmAction({
-      message: `Save these details as parcel ${pid}? Parcel ${original.parcel_id} stays unchanged.`,
-      confirmLabel: 'Save Parcel',
-    }))) return;
+    // Another ID adds another parcel; it does not rename this one. The server refuses an ID that exists.
+    const changed = original && pid === original.parcel_id ? original : null;
     setSavingParcel(true);
     try {
-      const saved = await api<Parcel>('/api/permits/parcels', {
-        method: 'POST',
-        body: JSON.stringify({ ...changedRecordFields(values, original && pid === original.parcel_id ? original : {}), parcel_id: pid }),
-      });
-      showToast(`Saved parcel ${saved.parcel_id}`, 'ok');
+      const saved = changed
+        ? await api<Parcel>(`/api/permits/parcels/${changed.id}`, { method: 'PATCH', body: JSON.stringify(changedRecordFields(values, changed)), opened: changed })
+        : await api<Parcel>('/api/permits/parcels', { method: 'POST', body: JSON.stringify({ ...values, parcel_id: pid }) });
+      showToast(`Saved parcel ${saved.parcel_id}${original && !changed ? `. Parcel ${original.parcel_id} is unchanged.` : ''}`, 'ok');
       setEditingParcel(null);
       loadParcels();
       openParcel(saved.parcel_id || '', saved.address || '');

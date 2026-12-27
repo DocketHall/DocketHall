@@ -30,4 +30,6 @@ export interface CitationBill extends BillPayload {
   dispute_notes: string;
   dispute_contact_email: string;
   dispute_contact_phone: string;
+  /** Only in the answer to a decision. */
+  told?: string;
 }

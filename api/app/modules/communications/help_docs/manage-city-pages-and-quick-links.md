@@ -24,7 +24,7 @@ To add a page:
 
 1. Open [**City Pages & Quick Links**](/app/pages-manage) and select **+ Add Page**.
 2. Enter **Page Title**, **Category**, **Short Summary** and **Page Content (Rich Custom Formatting)**.
-3. Leave **Published on Public Portal** checked, or clear it for a draft. A page needs content before it can be published. Select **Publish Page**.
+3. Leave **Published on Public Portal** checked, or clear it for a draft. A page needs content before it can be published. Select **Publish Page** and agree to the question.
 
 To add a quick link:
 
@@ -32,7 +32,7 @@ To add a quick link:
 2. Enter **Button Label** and **Target URL or Portal Path**, such as `/permits`. Use a label that says where the link goes.
 3. Select **Add Quick Link**.
 
-To start your legal and accessibility pages, select **Seed Legal & Accessibility Templates**, then **Add Drafts**. Review each draft, fill in the gaps, have it checked, then edit it and publish it.
+To start your legal and accessibility pages, select **Seed Legal & Accessibility Templates**. It adds a hidden draft of each page that you do not have yet. Review each draft, fill in the gaps, have it checked, then edit it and publish it.
 
 ## What happens next
 

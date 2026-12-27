@@ -16,13 +16,26 @@
  */
 
 import React from 'react';
+import RequiredMark from '../../../../core/RequiredMark.jsx';
 import BusyButton from '../../../../core/BusyButton.jsx';
 import FormError from '../../../../core/FormError.jsx';
+import SentConfirmation from '../../../../core/SentConfirmation.jsx';
 import type { Notice } from '../../types.js';
 import type { NoticeResponseState } from './useNoticeResponse.js';
+import ContactHint from '../../../../core/ContactHint.jsx';
+import { EMAIL_LENGTH, PHONE_LENGTH } from '../../../../core/contactLimits.js';
 
 export default function NoticeResponseForm({ n, response }: { n: Notice; response: NoticeResponseState }) {
-  const { respForm, setRespForm, respMsg, respErr, responding, submitResponse } = response;
+  const { respForm, setRespForm, sent, respErr, responding, submitResponse } = response;
+  const what = n.category === 'job' ? 'application' : 'registration';
+
+  if (sent) {
+    return (
+      <SentConfirmation key={sent.id} heading={<>Your {what} was received. Its number is <span className="reference">#{sent.id}</span></>}>
+        <p>You do not need to send it again. Keep the number: City Hall can find your {what} by it. {sent.note}</p>
+      </SentConfirmation>
+    );
+  }
 
   return (
     <form
@@ -30,19 +43,19 @@ export default function NoticeResponseForm({ n, response }: { n: Notice; respons
       onSubmit={(e) => submitResponse(e, n)}
     >
       <strong>{n.category === 'job' ? 'Online Job Application' : 'Vendor / Plan-Holder Registration'}</strong>
-      <p className="field-hint">Give an email address or a phone number, so the city can reach you.</p>
+      <ContactHint />
       <div className="row gap-sm">
         <label className="labelled-field">
-          <span>Full Name *</span>
+          <span>Full Name<RequiredMark /></span>
           <input name="applicant_name" maxLength={200} required autoComplete="name" value={respForm.applicant_name} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_name: value })); }} />
         </label>
         <label className="labelled-field">
           <span>Email</span>
-          <input name="applicant_email" type="email" maxLength={254} autoComplete="email" value={respForm.applicant_email} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_email: value })); }} />
+          <input name="applicant_email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={respForm.applicant_email} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_email: value })); }} />
         </label>
         <label className="labelled-field">
           <span>Phone</span>
-          <input name="applicant_phone" type="tel" maxLength={40} autoComplete="tel" value={respForm.applicant_phone} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_phone: value })); }} />
+          <input name="applicant_phone" type="tel" maxLength={PHONE_LENGTH} autoComplete="tel" value={respForm.applicant_phone} onChange={(e) => { const { value } = e.target; setRespForm((f) => ({ ...f, applicant_phone: value })); }} />
         </label>
       </div>
       {n.category === 'bid' && (
@@ -57,7 +70,6 @@ export default function NoticeResponseForm({ n, response }: { n: Notice; respons
       </label>
       <div className="actions">
         <BusyButton type="submit" className="btn sm primary" busy={responding}>{responding ? 'Submitting…' : 'Submit'}</BusyButton>
-        {respMsg && <span className="muted small-text">{respMsg}</span>}
       </div>
       <FormError error={respErr} />
     </form>

@@ -46,6 +46,7 @@ export default {
   tabs: [
     {
       id: 'agendas',
+      opensItems: true,
       order: 10,
       label: 'Meeting Agendas & Minutes',
       description: 'Browse finalized meeting agendas, full packets, and approved minutes.',

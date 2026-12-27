@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import LiveStatus from '../../core/LiveStatus.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
@@ -41,9 +42,9 @@ export function StripePaymentsCard({ showToast }: { showToast: ShowToast }) {
           </p>
         </div>
         {cfg && (
-          <span className={`badge ${on && !unconfirmed ? 'active' : 'disabled'}`}>
+          <Tag tone={on && !unconfirmed ? 'ok' : 'danger'}>
             {!on ? 'Not Configured' : unconfirmed ? 'Key Not Confirmed' : 'Enabled'}
-          </span>
+          </Tag>
         )}
       </div>
 

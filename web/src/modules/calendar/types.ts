@@ -29,8 +29,6 @@ export interface Facility {
   is_active: boolean;
   sort_order: number;
   /** These two are in the staff list only. Deleting the facility deletes its reservations. */
-  reservation_count?: number;
-  upcoming_reservation_count?: number;
 }
 
 /** A time a facility is taken. */
@@ -109,6 +107,7 @@ export interface Reservation {
   created_at: string;
   updated_at: string;
   contact_verified: boolean;
+  approved_before_end?: boolean;
   /** The staff list names the meeting or event that this request or booking collides with. */
   city_conflict?: string;
   holiday_note?: string;
@@ -117,11 +116,18 @@ export interface Reservation {
 }
 
 /** The body of a change to a reservation. The server takes only the values that `Reservation` lists. */
+export interface SavedReservation extends Reservation {
+  /** Whether the renter was emailed. Only with a new status. */
+  told?: string;
+}
+
 export interface ReservationChange {
   status?: string;
   payment_status?: string;
   fee_amount?: string;
   staff_notes?: string;
+  /** Sent in the email about the new status, so only with one. */
+  message_to_renter?: string;
 }
 
 /** What looking a reservation up by its number answers. */
@@ -226,4 +232,3 @@ export interface RegistrationChange {
   staff_notes?: string;
 }
 
-export type ShowToast = (message: string, type?: string) => void;

@@ -13,6 +13,7 @@ from PIL import Image
 from tests.support.agendas import make_agenda
 from tests.support.payments import import_batch, make_bill, make_permit, ok, sql, uid
 from tests.support.permits import permit_with_status
+from tests.support.questions import agree
 
 SITE = "https://oakridge.example.gov"
 
@@ -54,7 +55,7 @@ def permit_papers(admin, applicant) -> dict[str, bytes]:
     _inspect(admin, failed, "passed", "Framing")
     _inspect(admin, failed, "failed")
     url = f"/api/permits/{failed['id']}/certificate-of-occupancy"
-    ok(admin.post(url, json={"reason": "Temporary use agreed"}))
+    ok(agree(admin, "POST", url, reason="Temporary use agreed"))
     found["certificate_of_occupancy_without_passing.pdf"] = _pdf(applicant, url)
 
     heard = make_permit(admin, applicant)
@@ -78,7 +79,7 @@ def permit_reports(admin, applicant) -> dict[str, bytes]:
 def compliance_certificate_without_passing(admin) -> dict[str, bytes]:
     program = ok(admin.post("/api/permits/compliance-programs", json={"property_address": "1 Main St", "owner_name": "Kim Owner"}), 201)
     url = f"/api/permits/compliance-programs/{program['id']}/certificate"
-    ok(admin.post(url, json={"reason": "Sale closes before the inspection"}))
+    ok(agree(admin, "POST", url, reason="Sale closes before the inspection"))
     return {"compliance_certificate_without_passing.pdf": _pdf(admin, url)}
 
 
@@ -113,7 +114,7 @@ def bills(admin) -> dict[str, bytes]:
 
 
 def form_submission(admin, anon) -> dict[str, bytes]:
-    form = ok(admin.post("/api/forms", json={"title": "Park survey", "fields": [
+    form = ok(agree(admin, "POST", "/api/forms", json={"title": "Park survey", "fields": [
         {"key": "name", "label": "Name", "type": "text"}, {"key": "story", "label": "Story", "type": "textarea"}]}), 201)["id"]
     made = ok(anon.post(f"/api/forms/public/{form}/submit", json={
         "responses": {"name": "Pat", "story": "We walk there.\nEvery day."}, "submitter_name": "Pat"}), 201)
@@ -124,7 +125,7 @@ def code_section(admin) -> dict[str, bytes]:
     chapter = ok(admin.post("/api/codification/chapters", json={"code_prefix": uid(), "title": "Streets"}), 201)["id"]
 
     def add(number, title, **over):
-        return ok(admin.post("/api/codification/sections", json={
+        return ok(agree(admin, "POST", "/api/codification/sections", json={
             "chapter_id": chapter, "section_number": number, "title": title, "is_published": True,
             "body": "1. Signs need a permit.\na. Temporary signs too.", **over}), 201)["id"]
 
@@ -133,7 +134,7 @@ def code_section(admin) -> dict[str, bytes]:
     picture = io.BytesIO()
     Image.new("RGB", (200, 120), "#2563eb").save(picture, format="PNG")
     url = ok(admin.post(f"/api/codification/sections/{size}/images", files={"file": ("sign.png", picture.getvalue(), "image/png")}))["url"]
-    ok(admin.patch(f"/api/codification/sections/{size}", json={"body": f"A sign may be this big.\n\n![Sign 4 feet wide and 2 feet high]({url})"}))
+    ok(agree(admin, "PATCH", f"/api/codification/sections/{size}", json={"body": f"A sign may be this big.\n\n![Sign 4 feet wide and 2 feet high]({url})"}))
     return {"code_section.pdf": _pdf(admin, f"/api/codification/sections/{top}/pdf")}
 
 

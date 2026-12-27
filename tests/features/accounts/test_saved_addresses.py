@@ -358,11 +358,11 @@ def test_the_account_page_gives_as_many_as_asked_for_and_says_if_there_are_more(
     assert (len(ok(page)["subscriptions"]), page.headers["x-has-more"]) == (2, "true")
 
 
-def test_a_bill_with_nothing_left_to_pay_is_not_counted_as_unpaid(proven, admin_client):
+def test_the_account_page_says_what_is_left_of_a_bill(proven, admin_client):
     make_bill(admin_client, payer_email="pat.lee@example.com")
-    assert ok(proven.get(SUMMARY))["counts"]["unpaid_items"] == 1
+    assert [b["balance_due"] for b in ok(proven.get(SUMMARY))["bills"]] == ["$100.00"]
     sql("UPDATE municipal_bills SET amount_paid_cents = amount_due_cents, payment_status = 'partial'")
-    assert ok(proven.get(SUMMARY))["counts"]["unpaid_items"] == 0
+    assert [b["balance_due"] for b in ok(proven.get(SUMMARY))["bills"]] == ["$0.00"]
 
 
 def test_another_services_key_does_not_turn_on_card_payments(resident):

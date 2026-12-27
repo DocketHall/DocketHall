@@ -16,27 +16,19 @@
  */
 
 
+import { withTold } from '../../../core/mailStatus.js';
+import StatusBadge from '../../../core/StatusBadge.jsx';
 import React, { useState } from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { api, formatDate } from '../../../core/api.js';
 import type { Me, PermitDetail, ShowToast } from '../detailTypes.js';
+import FileInput from '../../../core/FileInput.jsx';
 
 interface Card {
   permit: PermitDetail; busy: boolean; setBusy: (busy: boolean) => void; onUpdated: (permit: PermitDetail) => void; showToast: ShowToast;
 }
 interface Note { asBuiltNote: string; setAsBuiltNote: (note: string) => void }
-
-/** The server's `require_as_built_approver`, in modules/permits/workflow.py. */
-function canDecide(me: Me | null | undefined, approverRole: string) {
-  if (!me || me.role === 'admin') return true;
-  const role = approverRole || 'city_engineer';
-  return (me.title || '').toLowerCase().includes(role.replace(/_/g, ' ')) || (role === 'clerk' && me.role === 'admin_staff');
-}
-
-const APPROVERS: Record<string, string> = {
-  building_inspector: 'Building Inspector', city_engineer: 'City Engineer', zoning_admin: 'Zoning Admin', clerk: 'clerk',
-};
 
 const hasDrawing = (permit: PermitDetail) => (permit.documents || []).some((d) => d.doc_category === 'As-Built' && !d.is_superseded);
 
@@ -45,9 +37,9 @@ function ApplicantUpload({ permit, busy, setBusy, onUpdated, showToast }: Card) 
   return (
     <div>
       <FormError error={uploadError} />
-      <input
+      <FileInput
         id={`as-built-upload-${permit.id}`}
-        type="file"
+        kind="permit_document"
         hidden
         onChange={async (e) => {
           const file = e.target.files?.[0];
@@ -94,7 +86,7 @@ function StaffReview({ permit, busy, setBusy, onUpdated, showToast, asBuiltNote,
       });
       setAsBuiltNote('');
       onUpdated(updated);
-      showToast(done, 'ok');
+      showToast(withTold(done, updated), 'ok');
     } catch (err) {
       setReviewError(err);
     } finally {
@@ -128,9 +120,7 @@ export default function AsBuiltCard({ permit, me = null, isManager, busy, setBus
       <div className="between">
         <div>
           <strong>As-Built Drawing Verification:</strong>{' '}
-          <span className={`badge ${permit.as_built_status === 'approved' ? 'ok' : (permit.as_built_status === 'under_review' ? 'review' : 'warn')}`}>
-            {(permit.as_built_status || 'pending_submission').replace('_', ' ')}
-          </span>
+          <StatusBadge kind="as_built_status" status={permit.as_built_status || 'pending_submission'} />
           {permit.as_built_approved_by && (
             <span className="muted aside-link fine-print">
               Approved by @{permit.as_built_approved_by} on {formatDate(permit.as_built_approved_at)}
@@ -150,10 +140,10 @@ export default function AsBuiltCard({ permit, me = null, isManager, busy, setBus
         {!isManager && ['pending_submission', 'revision_requested'].includes(permit.as_built_status) && (
           <ApplicantUpload permit={permit} busy={busy} setBusy={setBusy} onUpdated={onUpdated} showToast={showToast} />
         )}
-        {isManager && permit.as_built_status !== 'approved' && (canDecide(me, permit.as_built_approver_role) ? (
+        {isManager && permit.as_built_status !== 'approved' && (permit.as_built_deciders.includes(me?.username || '') ? (
           <StaffReview permit={permit} busy={busy} setBusy={setBusy} onUpdated={onUpdated} showToast={showToast} asBuiltNote={asBuiltNote} setAsBuiltNote={setAsBuiltNote} />
         ) : (
-          <span className="muted">The {APPROVERS[permit.as_built_approver_role] || permit.as_built_approver_role} or an administrator reviews this drawing.</span>
+          <span className="muted">The {permit.as_built_approver_job} or an administrator reviews this drawing.</span>
         ))}
       </div>
     </div>

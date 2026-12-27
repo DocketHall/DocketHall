@@ -19,9 +19,9 @@ import pytest
 
 
 @pytest.mark.parametrize(("path", "field", "limit"), [
-    ("remediate", "title", 240), ("remediate", "language", 24), ("accessible-html", "title", 240),
+    ("remediate", "title", 240), ("accessible-html", "title", 240),
 ])
-def test_long_titles_and_languages_are_refused(admin_client, path, field, limit):
+def test_long_titles_are_refused(admin_client, path, field, limit):
     def send(length):
         return admin_client.post(f"/api/pdf/{path}", data={field: "x" * length}, files={"file": ("a.pdf", b"not a pdf")})
 

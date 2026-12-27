@@ -17,8 +17,8 @@
 
 import { useState } from 'react';
 import { announce } from '../../../core/announce.js';
-import { api, formatDateOnly } from '../../../core/api.js';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
+import { api } from '../../../core/api.js';
+import { withTold } from '../../../core/mailStatus.js';
 import { holdFocus } from '../../../core/holdFocus.js';
 import { emptyReinspection } from './caseForms.js';
 import type { FormEvent, MouseEvent } from 'react';
@@ -55,7 +55,7 @@ export function useCaseEntryActions({ me, selection, drafts, loadAll, showToast 
         applyCase(updated);
         setReinspForm(emptyReinspection(me));
       }
-      showToast('Reinspection recorded', 'ok');
+      showToast(withTold('Reinspection recorded', updated), 'ok');
       await loadAll();
     } catch (err) {
       setError('reinsp', err);
@@ -66,7 +66,6 @@ export function useCaseEntryActions({ me, selection, drafts, loadAll, showToast 
 
   async function handleRemoveReinspection(e: MouseEvent<HTMLButtonElement>, ri: Reinspection) {
     const restore = holdFocus(e.currentTarget);
-    if (!(await confirmAction({ message: `Remove the reinspection on ${formatDateOnly(ri.inspect_date, 'TBD')}?`, confirmLabel: 'Remove', danger: true }))) return;
     const updated = await api<Complaint>(`/api/complaints/${selected!.id}/reinspections/${ri.id}`, { method: 'DELETE' });
     applyCase(updated);
     await loadAll();
@@ -76,7 +75,6 @@ export function useCaseEntryActions({ me, selection, drafts, loadAll, showToast 
 
   async function handleSendMessage(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!msgText.trim()) return;
     setSendingMsg(true);
     setError('msg', null);
     try {

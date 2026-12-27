@@ -18,6 +18,8 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
+from ...auth.config import require_not_demo_mode
+from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...civic_time import parse_clock
 from ...dates import parse_date
@@ -55,8 +57,10 @@ def _known_category(typed: str) -> str:
 
 
 def _check_times(start: str, end: str) -> None:
-    """Refuse an end before the start, except for an evening that runs past midnight."""
+    """Refuse an end without a start, and one before it, except for an evening that runs past midnight."""
     first, last = parse_clock(start), parse_clock(end)
+    if end and not start:
+        raise field_error("Enter when the event starts, or leave out when it ends.", "start_time")
     if first and last and last < first and not (first >= (18, 0) and last <= (6, 0)):
         raise field_error("The event ends before it starts.", "end_time")
 
@@ -74,9 +78,8 @@ def rental_warning(conn: Conn, r: Row) -> str:
 
 
 def create_event(body: CalendarEventIn, username: str) -> dict:
+    require_not_demo_mode("Creating calendar events")
     values = {name: text.strip() for name, text in body.model_dump(include=_TEXTS).items()}
-    if not values["title"]:
-        raise HTTPException(status_code=400, detail="Event title is required")
     _check_times(values["start_time"], values["end_time"])
     values |= {
         "event_date": parse_date(body.event_date, _BAD_DATE),
@@ -93,8 +96,6 @@ def create_event(body: CalendarEventIn, username: str) -> dict:
 
 def _read_changes(body: CalendarEventPatch) -> dict:
     changes: dict = {name: text.strip() for name, text in body.model_dump(include=_TEXTS, exclude_none=True).items()}
-    if changes.get("title") == "":
-        raise HTTPException(status_code=400, detail="Event title cannot be empty")
     if body.event_date is not None:
         changes["event_date"] = parse_date(body.event_date, _BAD_DATE)
     if "category" in changes:
@@ -107,6 +108,7 @@ def _read_changes(body: CalendarEventPatch) -> dict:
 
 
 def update_event(event_id: int, body: CalendarEventPatch, username: str) -> dict:
+    require_not_demo_mode("Updating calendar events")
     changes = _read_changes(body)
     with pool.connection() as conn:
         row = queries.update_event(conn, event_id, changes)
@@ -119,9 +121,12 @@ def update_event(event_id: int, body: CalendarEventPatch, username: str) -> dict
     return {**_event_dict(row), "rental_warning": warning}
 
 
-def delete_event(event_id: int, username: str) -> None:
-    with pool.connection() as conn:
-        title = queries.delete_event(conn, event_id)
-        if title is None:
-            raise HTTPException(status_code=404, detail="Event not found")
-        record_audit(username, "calendar.event_deleted", "calendar_events", event_id, f"Deleted event '{title}'", conn=conn)
+def delete_event(conn: Conn, event_id: int, username: str) -> str:
+    """Returns the title of the event that is gone."""
+    require_not_demo_mode("Deleting calendar events")
+    title = queries.delete_event(conn, event_id)
+    if title is None:
+        raise HTTPException(status_code=404, detail="Event not found")
+    ask_to_delete(f"“{title}” from the calendar")
+    record_audit(username, "calendar.event_deleted", "calendar_events", event_id, f"Deleted event '{title}'", conn=conn)
+    return title

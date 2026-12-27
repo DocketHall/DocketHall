@@ -15,25 +15,25 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { OPEN_BILL_STATUSES, remainingCents } from '../billPayments.js';
-import { formatCents } from '../money.js';
+import { billPagePath, remainingCents } from '../billPayments.js';
 
 import type { AccountPart } from '../componentTypes.js';
 import type { AccountData, UnpaidItem } from './types.js';
+import { inWords } from '../words.js';
 
 const billItems = (data: AccountData): UnpaidItem[] => (data.bills || [])
-  .filter((b) => OPEN_BILL_STATUSES.includes(b.payment_status) && remainingCents(b) > 0)
+  .filter((b) => remainingCents(b) > 0)
   .map((b) => ({
     key: `bill-${b.id}`,
     item_type: 'bill',
     item_id: b.id,
     bill_type: b.bill_type,
     reference_number: b.reference_number,
-    label: `${b.bill_type.toUpperCase()} ${b.reference_number}`,
+    label: `${inWords('bill_type', b.bill_type)} ${b.reference_number}`,
     detail: b.description || b.service_address || (b.account_number ? `Account ${b.account_number}` : ''),
-    fee_amount: `${formatCents(remainingCents(b))}`,
+    amount_cents: remainingCents(b),
     service_address: b.service_address || '',
-    view: { label: 'View / Pay', href: b.reference_number ? `/pay?ref=${encodeURIComponent(b.reference_number)}` : '/pay' },
+    view: { label: 'View / Pay', href: billPagePath(b.reference_number) },
   }));
 
 /** Everything on the account that checkout would take payment for. */

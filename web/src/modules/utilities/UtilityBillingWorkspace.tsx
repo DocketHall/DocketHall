@@ -39,7 +39,7 @@ export default function UtilityBillingWorkspace({ initialTab = '' }: { initialTa
         <BillingManagePage
           fixedBillType="utility"
           pageTitle="Statements & Ledger"
-          pageSubtitle="Manage water, sewer, and trash utility statements, late fees, and GL reconciliation."
+          pageSubtitle="Manage water, sewer, and trash utility statements and late fees."
           sectionKey="utilities-manage"
           lateFeesOn={lateFeesOn}
           hideTabs

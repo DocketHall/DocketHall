@@ -18,7 +18,7 @@
 
 import pytest
 
-from tests.support.assistant import done, refused, sql
+from tests.support.assistant import agreed, done, refused, sql
 from tests.support.payments import make_permit
 
 
@@ -45,7 +45,7 @@ def test_a_permit_that_does_not_exist_is_named_in_the_refusal(admin_client, tool
 
 
 def test_a_fee_of_exactly_a_million_dollars_is_accepted(permit):
-    added = done("add_permit_fee", permit_number=permit["permit_number"], description="Impact", amount_dollars=1_000_000)
+    added = agreed("add_permit_fee", permit_number=permit["permit_number"], description="Impact", amount_dollars=1_000_000)
     assert added["amount_cents"] == 100_000_000
 
 

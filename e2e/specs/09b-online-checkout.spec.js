@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import { attachErrorListeners } from '../fixtures/assertions.js';
-import { API_CSRF_HEADERS } from '../fixtures/auth.js';
+import { send } from '../fixtures/staffTasks.js';
 
 /**
  * Paying a citation online, from the lookup to the receipt. Stripe is the stand-in in fake-stripe/;
@@ -10,12 +10,6 @@ import { API_CSRF_HEADERS } from '../fixtures/auth.js';
 
 const STRIPE_URL = process.env.FAKE_STRIPE_URL;
 const WEBHOOK_SECRET = 'whsec_browser_tests';
-
-async function send(page, method, path, data) {
-  const res = await page.request[method](path, { data, headers: API_CSRF_HEADERS });
-  expect(res.ok(), `${method} ${path}: ${res.status()} ${await res.text()}`).toBe(true);
-  return res.json();
-}
 
 test.describe('Online checkout', () => {
   test.skip(!STRIPE_URL, 'Needs the stand-in for Stripe: see e2e/fake-stripe/start.sh');
@@ -53,10 +47,10 @@ test.describe('Online checkout', () => {
     await page.getByLabel('Second detail from your bill').fill('Payer');
     await page.getByRole('button', { name: 'Look Up Balance' }).click();
     await page.getByRole('button', { name: `Pay Online for bill ${ref}` }).click();
-    await expect(page.getByRole('dialog')).toContainText(`$75.00 for citation ${ref}`);
-    await page.getByRole('button', { name: 'Continue to payment' }).click();
+    // Nothing is charged until the payer agrees on the card page, which names the bill and the amount.
     await page.waitForURL(`${STRIPE_URL}/pay/**`);
     await expect(page.getByText(ref)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Pay $75.00' })).toBeVisible();
   }
 
   test('a resident pays a citation and it is settled once', async ({ page }) => {

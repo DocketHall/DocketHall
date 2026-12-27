@@ -15,7 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
 import CategoryBadges from './CategoryBadges.jsx';
 import type { PermitCategory } from './usePermitCategory.js';
@@ -65,7 +64,6 @@ export default function CategoryHeader({ vm }: { vm: PermitCategory }) {
           className="btn sm danger"
           aria-label={`Remove Category ${permitType.name}`}
           onClick={async () => {
-            if (!(await confirmAction(`Remove category "${permitType.name}" and its items?`))) return;
             try {
               await api(`/api/permits/admin/types/${permitType.id}`, { method: 'DELETE' });
               await onReload();

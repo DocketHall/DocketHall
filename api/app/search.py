@@ -24,7 +24,8 @@ import urllib.parse
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import HTMLResponse, Response
 
-from .csv_utils import safe_csv_writer
+from .paging import Search
+from .csv_utils import csv_download
 from .db import pool
 from .module_answers import answer_of
 from .module_parts import PerformanceReport
@@ -45,19 +46,17 @@ logger = logging.getLogger(__name__)
 
 
 @router.get("/search", response_model=SearchOut, response_model_exclude_unset=True)
-def global_public_search(q: str = Query("", max_length=200)):
+def global_public_search(q: Search = ""):
     term = q.strip()
     if len(term) < 2:
         return {"query": term, "results": []}
     found: dict[tuple, dict] = {}
     searches = variants(term)
-    # The first search is what was typed, as it was typed.
-    patterns = [f"%{term}%", *(f"%{words}%" for words in searches[1:])]
     with pool.connection() as conn:
         for module in get_enabled_modules():
             if module.public.search and is_public_card_enabled(module.id):
-                for like in patterns:
-                    for hit in answer_of(conn, module.id, "search results", partial(module.public.search, conn, like), []):
+                for words in searches:
+                    for hit in answer_of(conn, module.id, "search results", partial(module.public.search, conn, words), []):
                         found.setdefault(identity(hit), {"tier": module.public.search_tier, **hit})
     results = ranked(list(found.values()), searches)
     return {"query": term, "results": results[:40]}
@@ -113,20 +112,11 @@ def public_performance_dashboard(download: int = 0):
 def public_performance_csv():
     """Export public performance metrics as an open-data CSV file."""
     data = _build_performance_metrics()
-    buf = io.StringIO()
-    w = safe_csv_writer(buf)
-    w.writerow(["Dataset", "Group / Category", "Total", "Completed / Resolved", "On-Time / Rate", "Avg Days"])
+    lines: list[list] = [["Dataset", "Group / Category", "Total", "Completed / Resolved", "On-Time / Rate", "Avg Days"]]
     for report in _performance_reports():
         for r in data[report.key]:
-            w.writerow([report.csv_label, *("" if value is None else value for value in report.csv_row(r))])
-    return Response(
-        content=buf.getvalue(),
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": 'attachment; filename="dockethall-performance-metrics.csv"',
-            "X-Content-Type-Options": "nosniff",
-        },
-    )
+            lines.append([report.csv_label, *report.csv_row(r)])
+    return csv_download("dockethall-performance-metrics.csv", lines, log=None)
 
 
 @router.get("/share-card", response_class=HTMLResponse)

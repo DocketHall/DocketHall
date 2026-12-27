@@ -25,7 +25,9 @@ Nothing to do.
 3. Select **Open** on an item to go to the screen where you handle it.
 4. Do the work there.
 5. Come back, select **Resolve**, and select **Resolve** again to confirm. The item leaves your list.
-6. Select **Refresh** to load new items.
+6. Select **Refresh** to load new items. They also load by themselves every minute or so.
+
+The number in the page header counts the same items as this page. "At least" or a plus sign means that there are more than could be read. You can also ask the AI assistant what is waiting for you: it reads the same list.
 
 ## What happens next
 
@@ -41,7 +43,7 @@ You cannot bring a resolved item back from this screen. The record itself is unc
 
 - "No matching action items": select **Clear Filters**.
 - You expected a notice and it is missing: the notification settings for that module may send it to other people. An administrator or module manager can check.
-- **Resolve All** clears only the items shown with your current filters, after you confirm.
+- **Resolve All** clears only the items shown with your current filters, after it shows how many and you confirm.
 
 ## Related
 

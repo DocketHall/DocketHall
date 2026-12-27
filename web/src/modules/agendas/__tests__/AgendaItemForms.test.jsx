@@ -81,7 +81,7 @@ describe('drafting a document from a template', () => {
     render(<InlineTemplateDocForm agenda={agenda} item={item} onGenerated={onGenerated} />);
     expect(mockApi).not.toHaveBeenCalled();
     fireEvent.focus(screen.getByLabelText('Template'));
-    await screen.findByRole('option', { name: 'Street ordinance (ordinance)' });
+    await screen.findByRole('option', { name: 'Street ordinance (Ordinance)' });
     return onGenerated;
   };
   const body = () => screen.getByLabelText(/^Body \(supports/);
@@ -111,6 +111,41 @@ describe('drafting a document from a template', () => {
     expect(onGenerated).not.toHaveBeenCalled();
   });
 
+  const BODY = /^Body \(supports/;
+
+  it('keeps what was typed while the templates were loading', async () => {
+    let loaded;
+    routes[TEMPLATES] = () => new Promise((resolve) => { loaded = () => resolve(templates); });
+    render(<InlineTemplateDocForm agenda={agenda} item={item} onGenerated={vi.fn()} />);
+    const body = screen.getByLabelText(BODY);
+    fireEvent.focus(body);
+    fireEvent.change(body, { target: { value: 'My own words' } });
+    await waitFor(() => expect(loaded).toBeTruthy());
+    loaded();
+    await screen.findByRole('option', { name: 'Plain resolution (Resolution)' });
+    expect(body).toHaveValue('My own words');
+    expect(screen.getByLabelText('Template')).toHaveValue('');
+  });
+
+  it('asks before a template replaces typed text, and not when nothing was typed', async () => {
+    routes[TEMPLATES] = templates;
+    render(<InlineTemplateDocForm agenda={agenda} item={item} onGenerated={vi.fn()} />);
+    const body = screen.getByLabelText(BODY);
+    fireEvent.focus(body);
+    await waitFor(() => expect(body).toHaveValue('WHEREAS {{title}}'));
+    fill('Template', '2');
+    await waitFor(() => expect(body).toHaveValue('BE IT ORDAINED'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.change(body, { target: { value: 'My own words' } });
+    fill('Template', '1');
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(body).toHaveValue('My own words');
+    fill('Template', '1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Replace Text' }));
+    await waitFor(() => expect(body).toHaveValue('WHEREAS {{title}}'));
+  });
+
   it('shows why the templates did not load and tries again on the next visit', async () => {
     routes[TEMPLATES] = new Error('Templates offline');
     render(<InlineTemplateDocForm agenda={agenda} item={item} onGenerated={vi.fn()} />);
@@ -120,7 +155,7 @@ describe('drafting a document from a template', () => {
     // Showing the error moves focus into the form, which may already have started another try.
     await waitFor(() => {
       fireEvent.click(screen.getByLabelText('Template'));
-      expect(screen.getByRole('option', { name: 'Plain resolution (resolution)' })).toBeInTheDocument();
+      expect(screen.getByRole('option', { name: 'Plain resolution (Resolution)' })).toBeInTheDocument();
     });
   });
 
@@ -223,8 +258,8 @@ describe('archiving to public records', () => {
     fireEvent.click(screen.getByLabelText('Publish to Public Records portal'));
     routes[`POST ${PATH}`] = { record_id: 9, title: 'Elm St paving', category: 'Contract', copied_files: 2 };
     click('Archive to Public Records');
-    expect(await screen.findByText('Archived "Elm St paving" to Public Records (Contract, 2 attached file(s) copied).', onPage)).toBeInTheDocument();
-    await waitFor(() => expect(spoken()).toHaveTextContent('Archived "Elm St paving" to Public Records (Contract, 2 attached file(s) copied).'));
+    expect(await screen.findByText('Archived "Elm St paving" to Public Records (Contract, 2 attached files copied).', onPage)).toBeInTheDocument();
+    await waitFor(() => expect(spoken()).toHaveTextContent('Archived "Elm St paving" to Public Records (Contract, 2 attached files copied).'));
     expect(sentBodies(mockApi, 'POST', PATH)).toEqual([{
       category: 'Contract', doc_number: 'ORD-1', title: 'Elm St paving', counterparty: 'Oakridge Paving',
       effective_date: '2030-06-04', expiration_date: '2031-06-04', is_public: false,

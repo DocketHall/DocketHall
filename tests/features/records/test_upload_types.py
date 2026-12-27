@@ -18,6 +18,7 @@ import pytest
 
 from tests.support.payments import ok, sql, uid
 from tests.support.permits import make_contractor
+from tests.support.website import picture
 
 
 @pytest.fixture(params=["record", "request", "contractor"])
@@ -51,5 +52,5 @@ def test_the_stored_type_comes_from_the_file_not_the_sender(upload, monkeypatch)
         return real(self, *args, content_type=content_type, **kwargs)
 
     monkeypatch.setattr(storage.LocalStorageClient, "put_object", put_object)
-    assert upload("list.csv", b"a,b", "text/html") in (200, 201)
-    assert kept == ["text/csv"]
+    assert upload("scan.png", picture(), "text/html") in (200, 201)
+    assert kept == ["image/png"]

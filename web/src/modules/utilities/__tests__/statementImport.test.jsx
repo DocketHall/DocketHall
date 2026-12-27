@@ -73,6 +73,14 @@ it('names the accounts the file created', async () => {
   expect(await screen.findByText(/New customer accounts created: A-100, A-101\./)).toBeInTheDocument();
 });
 
+it('shows what was billed otherwise than the file said', async () => {
+  answers['/api/utilities/import-csv'] = {
+    batch_id: 'B2', created_count: 1, pdf_url: '/b2.pdf', notes: [{ row: 2, account_number: 'A-1', error: 'The credit was used.' }],
+  };
+  importReadings();
+  expect(await screen.findByRole('list', { name: 'Billed, but not as the file said' })).toHaveTextContent('Row 2 (A-1): The credit was used.');
+});
+
 it('offers no download or mailing when no bill was made', async () => {
   answers['/api/utilities/import-csv'] = {
     batch_id: 'B2', created_count: 0, pdf_url: '/b2.pdf', errors: [{ row: 2, account_number: 'A-1', error: 'Invalid due_date' }],

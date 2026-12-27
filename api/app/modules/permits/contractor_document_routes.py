@@ -17,16 +17,18 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from psycopg import sql
 
+from ...file_use import remove_unused_files
+from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...civic_time import city_today
 from ...db import pool
-from ...storage import remove_storage_objects
+from .contractor_changes import NO_COI, save_contractor, sync_contractor_active_coi
 from .contractor_uploads import store_contractor_document
 from .file_downloads import send_private_file
-from .contractors import _CONTRACTOR_COLS, attach_contractor_documents, row_to_contractor, sync_contractor_active_coi
+from .contractors import _CONTRACTOR_COLS, attach_contractor_documents, row_to_contractor
 from .licensing_staff import require_licensing_staff
 
 router = APIRouter()
@@ -119,6 +121,7 @@ def delete_contractor_document(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Contractor document not found")
+        ask_to_delete(f"the file {row['filename']}")  # a no, or no answer yet, takes the delete back
         sync_contractor_active_coi(conn, contractor_id)
         crow = conn.execute(
             sql.SQL("SELECT {} FROM contractor_licenses WHERE id = %s").format(sql.SQL(_CONTRACTOR_COLS)),
@@ -126,8 +129,7 @@ def delete_contractor_document(
         ).fetchone()
         c = row_to_contractor(crow, city_today(conn))
         attach_contractor_documents(conn, [c])
-    if row["object_key"]:
-        remove_storage_objects([row["object_key"]])
+    remove_unused_files([row["object_key"]])
     record_audit(user["username"], "permits.contractor_coi_delete", "contractor_licenses", str(contractor_id), f"Deleted {row['filename']} from contractor #{contractor_id}")
     return c
 
@@ -159,13 +161,14 @@ def delete_contractor_coi(
     require_not_demo_mode("Deleting contractor certificates of insurance")
     with pool.connection() as conn, conn.transaction():
         cur = conn.execute(
-            "SELECT coi_object_key FROM contractor_licenses WHERE id = %s FOR UPDATE",
+            "SELECT coi_object_key, business_name FROM contractor_licenses WHERE id = %s FOR UPDATE",
             (contractor_id,),
         ).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Contractor license not found")
         old_key = cur["coi_object_key"] or ""
         if old_key:
+            ask_to_delete(f"the insurance certificate of {cur['business_name']}")
             conn.execute(
                 "DELETE FROM contractor_documents WHERE contractor_id = %s AND object_key = %s",
                 (contractor_id, old_key),
@@ -175,17 +178,9 @@ def delete_contractor_coi(
             "WHERE contractor_id = %s AND doc_category IN ('COI', 'Certificate of Insurance') AND is_superseded = FALSE",
             (contractor_id,),
         )
-        row = conn.execute(
-            sql.SQL(
-                "UPDATE contractor_licenses SET "
-                "coi_filename = '', coi_content_type = '', coi_size_bytes = 0, coi_object_key = '', updated_at = now() "
-                "WHERE id = %s RETURNING {}"
-            ).format(sql.SQL(_CONTRACTOR_COLS)),
-            (contractor_id,),
-        ).fetchone()
+        row = save_contractor(conn, contractor_id, NO_COI)
         c = row_to_contractor(row, city_today(conn))
         attach_contractor_documents(conn, [c])
         record_audit(user["username"], "permits.contractor_coi_delete", "contractor_licenses", str(contractor_id), f"Removed COI for contractor #{contractor_id}", conn=conn)
-    if old_key:
-        remove_storage_objects([old_key])
+    remove_unused_files([old_key])
     return c

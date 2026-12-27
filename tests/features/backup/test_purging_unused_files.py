@@ -23,6 +23,7 @@ import time
 import pytest
 from fastapi import HTTPException
 
+from tests.support.questions import agree
 from tests.support.agendas import make_agenda
 from tests.support.payments import ok, sql
 from tests.support.platform import another_city, store, stored
@@ -44,21 +45,20 @@ def test_only_old_unused_files_are_deleted(admin_client, test_storage_dir):
     for key in (*used, "agendas/9999/old.txt"):
         _age(test_storage_dir, key, 3)
     url, wish = "/api/backup/storage/purge-orphans", {"grace_hours": 2}
-    preview = ok(admin_client.post(url, json={**wish, "dry_run": True}))
-    assert (preview["keys"], preview["total_bytes"]) == (["agendas/9999/old.txt"], 6)
+    asked = admin_client.post(url, json=wish)
+    assert asked.status_code == 409 and asked.json()["question"]["title"] == "Delete 1 unused file?"
     assert len(stored()) == len(used) + 2
-    done = ok(admin_client.post(url, json={**wish, "dry_run": False}))
-    assert done == {"dry_run": False, "deleted_count": 1, "freed_bytes": 6, "failed_count": 0}
+    done = ok(agree(admin_client, "POST", url, json=wish))
+    assert done == {"deleted_count": 1, "freed_bytes": 6, "failed_count": 0}
     assert stored() == used | {"agendas/9999/new.txt"}
 
 
-def test_deleting_needs_a_recently_confirmed_password_but_looking_does_not(admin_client, test_storage_dir):
+def test_deleting_needs_a_recently_confirmed_password(admin_client, test_storage_dir):
     store("agendas/9999/old.txt", b"unused")
     _age(test_storage_dir, "old.txt", 3)
     sql("UPDATE sessions SET reauthenticated_at = now() - interval '1 day' RETURNING 1")
     url = "/api/backup/storage/purge-orphans"
-    assert ok(admin_client.post(url, json={"grace_hours": 2, "dry_run": True}))["count"] == 1
-    assert admin_client.post(url, json={"grace_hours": 2, "dry_run": False}).status_code == 403
+    assert admin_client.post(url, json={"grace_hours": 2}).status_code == 403
     assert stored() == {"agendas/9999/old.txt"}
 
 
@@ -69,7 +69,7 @@ def test_backups_are_never_cleaned_up_as_unused(admin_client, test_storage_dir):
     (item,) = ok(admin_client.get("/api/backup/storage?grace_hours=0"))["items"]
     assert (item["status"], item["references"]) == ("referenced", ["Offsite backup snapshot"])
     assert admin_client.delete("/api/backup/storage/object", params={"key": key}).status_code == 409
-    done = ok(admin_client.post("/api/backup/storage/purge-orphans", json={"grace_hours": 2, "dry_run": False}))
+    done = ok(agree(admin_client, "POST", "/api/backup/storage/purge-orphans", json={"grace_hours": 2}))
     assert done["deleted_count"] == 0
     assert stored() == {key}
 
@@ -85,10 +85,10 @@ def test_saved_agenda_pdfs_are_in_use_while_their_agenda_exists(admin_client):
     }
     url = "/api/backup/storage/object"
     refused = admin_client.delete(url, params={"key": kept})
-    assert (refused.status_code, refused.json()["detail"]) == (409, "File is still referenced by: Finalized agenda PDF cache")
-    assert ok(admin_client.delete(url, params={"key": gone}))["was_referenced"] is False
+    assert refused.status_code == 409 and "It is used by: Finalized agenda PDF cache." in refused.json()["detail"]
+    assert ok(agree(admin_client, "DELETE", url, params={"key": gone}))["was_referenced"] is False
     assert {kept, other} <= stored() and gone not in stored()
-    assert ok(admin_client.delete(url, params={"key": kept, "force": True}))["was_referenced"] is True
+    assert ok(agree(admin_client, "DELETE", url, params={"key": kept}, reason="A test run"))["was_referenced"] is True
 
 
 def _listed(admin, **asked):
@@ -127,14 +127,29 @@ def test_files_are_found_by_name_owner_or_use(admin_client, words, key):
 def test_files_unused_for_one_hour_may_be_purged(admin_client, test_storage_dir):
     store("agendas/9999/old.txt", b"unused")
     _age(test_storage_dir, "old.txt", 3)
-    done = ok(admin_client.post("/api/backup/storage/purge-orphans", json={"grace_hours": 1, "dry_run": False}))
+    done = ok(agree(admin_client, "POST", "/api/backup/storage/purge-orphans", json={"grace_hours": 1}))
     assert done["deleted_count"] == 1
+
+
+def test_the_reason_for_deleting_a_used_file_is_logged(admin_client):
+    album = ok(admin_client.post("/api/gallery/albums", json={"title": "Parks"}), 201)["id"]
+    ok(admin_client.post(f"/api/gallery/albums/{album}/photos", data={"alt_text": "A park"}, files={"file": ("park.png", picture(), "image/png")}), 201)
+    key = sorted(stored())[0]
+    url = "/api/backup/storage/object"
+    asked = admin_client.delete(url, params={"key": key})
+    assert asked.status_code == 409 and key in asked.json()["question"]["title"]
+    sql("UPDATE sessions SET reauthenticated_at = now() - interval '1 day' RETURNING 1")
+    assert admin_client.delete(url, params={"key": key}).status_code == 403
+    sql("UPDATE sessions SET reauthenticated_at = now() RETURNING 1")
+    ok(agree(admin_client, "DELETE", url, params={"key": key}, reason="Shows a private garden"))
+    assert key not in stored()
+    assert "Shows a private garden" in sql("SELECT summary FROM core_audit_log WHERE action = 'backup.storage_delete' ORDER BY id DESC LIMIT 1")[0]
 
 
 def test_a_file_with_a_space_in_its_name_can_be_deleted(admin_client):
     key = "agendas/9999/council minutes.txt"
     store(key, b"unused")
-    ok(admin_client.delete("/api/backup/storage/object", params={"key": key}))
+    ok(agree(admin_client, "DELETE", "/api/backup/storage/object", params={"key": key}))
     assert stored() == set()
 
 

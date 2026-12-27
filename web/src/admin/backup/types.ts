@@ -118,16 +118,8 @@ export interface WaitingRemoval {
 }
 
 /** `POST /api/backup/storage/purge-orphans` when only counting. */
-export interface PurgePreview {
-  dry_run: true;
-  count: number;
-  total_bytes: number;
-  keys: string[];
-}
-
 /** The same when deleting. */
 export interface PurgeResult {
-  dry_run: false;
   deleted_count: number;
   freed_bytes: number;
   failed_count: number;

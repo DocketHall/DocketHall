@@ -23,6 +23,7 @@ import pytest
 
 from app.modules.permits.models import validate_estimate
 from tests.support.payments import ok, sql, uid
+from tests.support.questions import agree
 
 URL = "/api/permits"
 VALUES = json.loads((Path(__file__).parents[2] / "fixtures/project_values.json").read_text())
@@ -42,7 +43,7 @@ def choice(admin, *, use=None, **kind):
     kind = ok(admin.post(f"{URL}/admin/types", json={
         "name": f"Type {tag}", "pricing_mode": "valuation", "base_fee_cents": 2950, "state_surcharge_cents": 100, **kind}), 201)
     use = ok(admin.post(f"{URL}/admin/uses", json={
-        "permit_type_id": kind["id"], "name": f"Use {tag}", "fee_amount": BY_VALUE_TEXT, "requires_plans": True, **(use or {})}), 201)
+        "permit_type_id": kind["id"], "name": f"Use {tag}", "fee_note": BY_VALUE_TEXT, "requires_plans": True, **(use or {})}), 201)
     return {"permit_type_id": kind["id"], "permit_use_id": use["id"]}
 
 
@@ -75,9 +76,9 @@ def test_the_bill_is_the_calculators(admin_client, applicant_client):
     assert fee_lines(permit) == BILL
     assert "Fees Replaced" not in [a["action"] for a in seen(admin_client, permit)["activity_log"]]
     assert (permit["fee_amount"], permit["payment_status"], permit["fee_summary"]["balance_due_cents"]) == ("$256.86", "unpaid", 25686)
-    quote = ok(admin_client.post(f"{URL}/{permit['id']}/fees/calculate", json={"valuation_dollars": 8000}))
+    quote = ok(agree(admin_client, "POST", f"{URL}/{permit['id']}/fees/calculate", json={"valuation_dollars": 8000}))
     assert (quote["base_fee_dollars"], quote["plan_review_fee_dollars"]) == (153.25, 99.61)
-    again = ok(admin_client.post(f"{URL}/{permit['id']}/fees/calculate", json={"valuation_dollars": 8000, "add_to_ledger": True}))
+    again = ok(agree(admin_client, "POST", f"{URL}/{permit['id']}/fees/calculate", json={"valuation_dollars": 8000, "add_to_ledger": True}))
     assert fee_lines(again) == BILL
 
 
@@ -101,10 +102,10 @@ def test_recalculating_keeps_what_the_calculator_did_not_charge(admin_client, ap
     permit = apply(applicant_client, choice(admin_client))
     url = f"{URL}/{permit['id']}/fees"
     review = next(e for e in permit["fee_entries"] if e["description"].startswith("Plan Review"))
-    ok(admin_client.patch(f"{url}/{review['id']}", json={"status": "waived"}))
+    ok(agree(admin_client, "PATCH", f"{url}/{review['id']}", json={"status": "waived"}))
     ok(admin_client.post(url, json={"entry_type": "fee", "description": "Records fee", "amount_dollars": 5}), 201)
-    ok(admin_client.post(url, json={"entry_type": "waiver", "description": "Plan Review Fee (goodwill)", "amount_dollars": 1}), 201)
-    again = ok(admin_client.post(f"{url}/calculate", json={"valuation_dollars": 8000, "plan_review_pct": 0, "add_to_ledger": True}))
+    ok(agree(admin_client, "POST", url, json={"entry_type": "waiver", "description": "Plan Review Fee (goodwill)", "amount_dollars": 1}), 201)
+    again = ok(agree(admin_client, "POST", f"{url}/calculate", json={"valuation_dollars": 8000, "plan_review_pct": 0, "add_to_ledger": True}))
     assert sorted(e["description"] for e in again["fee_entries"]) == [
         "Calculated Permit Fee (Valuation $8,000)", "Plan Review Fee (65%)", "Plan Review Fee (goodwill)",
         "Records fee", "State Building Permit Surcharge"]
@@ -200,12 +201,12 @@ def _adjusted(admin, permit):
 
 
 def _waiver(admin, permit):
-    ok(admin.post(f"{URL}/{permit['id']}/fees", json={"entry_type": "waiver", "description": "Hardship", "amount_dollars": 10}), 201)
+    ok(agree(admin, "POST", f"{URL}/{permit['id']}/fees", json={"entry_type": "waiver", "description": "Hardship", "amount_dollars": 10}), 201)
 
 
 def _waived_line(admin, permit):
     line = next(e for e in seen(admin, permit)["fee_entries"] if e["description"].startswith("Plan Review"))
-    ok(admin.patch(f"{URL}/{permit['id']}/fees/{line['id']}", json={"status": "waived"}))
+    ok(agree(admin, "PATCH", f"{URL}/{permit['id']}/fees/{line['id']}", json={"status": "waived"}))
 
 
 def _no_longer_by_value(admin, permit):
@@ -244,6 +245,11 @@ def test_the_surcharge_follows_the_value(admin_client, applicant_client, value, 
     assert dict(fee_lines(permit))["State Building Permit Surcharge"] == cents
 
 
+def test_an_application_whose_value_is_taken_away_keeps_its_fee(admin_client, applicant_client):
+    permit = apply(applicant_client, choice(admin_client))
+    assert fee_lines(edit(admin_client, permit, estimated_value="")) == BILL
+
+
 def test_a_corrected_value_leaves_other_surcharges_alone(admin_client, applicant_client):
     permit = apply(applicant_client, choice(admin_client))
     sql("INSERT INTO permit_fee_entries (permit_id, entry_type, category, description, amount_cents, status) "
@@ -262,3 +268,31 @@ def test_a_corrected_value_changes_only_the_surcharge_itself(admin_client, appli
     lines = sql("SELECT array_agg(entry_type || ' ' || category || ' ' || amount_cents ORDER BY id) FROM permit_fee_entries "
                 "WHERE permit_id = %s AND description = %s", permit["id"], name)[0]
     assert lines == ["fee state_surcharge 150", "fee other 100", "payment state_surcharge 100"]
+
+
+@pytest.mark.parametrize(("value", "more", "shown"), [
+    ("$8,000", {}, "{total}"), ("$8,000", {"escrow_cents": 50000}, "{total} + $500.00 refundable escrow"),
+    ("", {}, ""), ("a lot", {}, ""), ("$8,000", {"fee_amount": "$40"}, ""),
+])
+def test_the_form_shows_what_will_be_billed(admin_client, applicant_client, value, more, shown):
+    choice(admin_client)
+    chosen = choice(admin_client, use=more)
+    url = f"{URL}/uses/{chosen['permit_use_id']}/price"
+    text = ok(applicant_client.get(url, params={"estimated_value": value}))["fee_text"]
+    billed = apply(applicant_client, chosen, estimated_value="$8,000")["fee_amount"]
+    assert text == shown.format(total=billed)
+
+
+def test_an_item_that_is_gone_has_no_price(applicant_client, anon_client):
+    assert applicant_client.get(f"{URL}/uses/999999/price?estimated_value=5").status_code == 404
+    assert anon_client.get(f"{URL}/uses/999999/price?estimated_value=5").status_code == 401
+
+
+@pytest.mark.parametrize("off", ["permit_types", "permit_uses"])
+def test_an_item_that_is_not_offered_has_a_price_for_staff_only(admin_client, applicant_client, off):
+    chosen = choice(admin_client)
+    url = f"{URL}/uses/{chosen['permit_use_id']}/price?estimated_value=8000"
+    priced = ok(applicant_client.get(url))
+    sql(f"UPDATE {off} SET is_active = FALSE WHERE id = %s", chosen["permit_type_id" if off == "permit_types" else "permit_use_id"])
+    assert applicant_client.get(url).status_code == 404
+    assert ok(admin_client.get(url)) == priced and priced["fee_text"]

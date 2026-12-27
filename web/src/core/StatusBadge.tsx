@@ -16,17 +16,24 @@
  */
 
 import React from 'react';
-import type { CSSProperties, ReactNode } from 'react';
+import type { ReactNode } from 'react';
+import Tag from './Tag.jsx';
+import type { Tone } from './Tag.jsx';
+import { inWords } from './words.js';
+import type { WordKind } from './words.js';
 
 interface StatusBadgeProps {
+  /** Which list of words the status comes from. */
+  kind: WordKind;
   status?: unknown;
-  variant?: string;
+  variant?: Tone;
   label?: ReactNode;
   className?: string;
-  style?: CSSProperties;
+  /** For words too long for their column. */
+  wrap?: boolean;
 }
 
-const STATUS_VARIANT_MAP: Record<string, string> = {
+const STATUS_VARIANT_MAP: Partial<Record<string, Tone>> = {
   // OK / Green
   approved: 'ok',
   paid: 'ok',
@@ -45,6 +52,9 @@ const STATUS_VARIANT_MAP: Record<string, string> = {
   confirmed: 'ok',
   operational: 'ok',
   signed: 'ok',
+  pass: 'ok',
+  in_compliance: 'ok',
+  delivered: 'ok',
   // Info / Blue
   new: 'info',
   received: 'info',
@@ -59,6 +69,9 @@ const STATUS_VARIANT_MAP: Record<string, string> = {
   in_progress: 'info',
   assigned: 'info',
   informal_resolution: 'info',
+  sending: 'info',
+  mailed: 'info',
+  in_transit: 'info',
   // Warn / Amber
   pending: 'warn',
   draft: 'warn',
@@ -74,6 +87,11 @@ const STATUS_VARIANT_MAP: Record<string, string> = {
   due_soon: 'warn',
   expiring: 'warn',
   waitlisted: 'warn',
+  waiting: 'warn',
+  pending_submission: 'warn',
+  extended: 'warn',
+  upheld: 'warn',
+  hidden: 'warn',
   // Danger / Red
   declined: 'danger',
   delinquent: 'danger',
@@ -88,6 +106,12 @@ const STATUS_VARIANT_MAP: Record<string, string> = {
   canceled: 'danger',
   rejected: 'danger',
   notice_of_violation: 'danger',
+  fail: 'danger',
+  revisions_required: 'danger',
+  revision_requested: 'danger',
+  suspended: 'danger',
+  non_compliant: 'danger',
+  returned: 'danger',
   // Neutral / Slate
   dismissed: 'neutral',
   archived: 'neutral',
@@ -96,26 +120,11 @@ const STATUS_VARIANT_MAP: Record<string, string> = {
   withdrawn: 'neutral',
 };
 
-export function formatStatusLabel(status: unknown) {
-  if (!status) return 'Unknown';
-  return String(status)
-    .replace(/[_-]+/g, ' ')
-    .replace(/\b\w/g, (ch) => ch.toUpperCase());
-}
-
 /**
  * Semantic status pill mapping domain statuses to accessible CSS badge variants.
  */
-export default function StatusBadge({ status, variant, label, className = '', style }: StatusBadgeProps) {
+export default function StatusBadge({ kind, status, variant, label, className = '', wrap = false }: StatusBadgeProps) {
   const key = String(status || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-  const resolvedVariant = variant || STATUS_VARIANT_MAP[key] || 'neutral';
-  const text = label ?? formatStatusLabel(status);
-  return (
-    <span
-      className={`badge ${resolvedVariant}${className ? ` ${className}` : ''}`}
-      style={{ whiteSpace: 'nowrap', ...style }}
-    >
-      {text}
-    </span>
-  );
+  const text = label ?? (status ? inWords(kind, status) : 'Unknown');
+  return <Tag tone={variant || STATUS_VARIANT_MAP[key] || 'neutral'} className={`${wrap ? '' : 'one-line '}${className}`.trim()}>{text}</Tag>;
 }

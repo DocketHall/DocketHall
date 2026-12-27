@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import RequiredMark from '../../core/RequiredMark.jsx';
+import Field from '../../core/Field.jsx';
 import type { PrintMail } from './usePrintMail.js';
 
 export default function ReturnAddressFields({ mail }: { mail: PrintMail }) {
@@ -30,22 +30,18 @@ export default function ReturnAddressFields({ mail }: { mail: PrintMail }) {
         <label htmlFor="mail-from-name">Return Name (City / Utility)</label>
         <input id="mail-from-name" placeholder="City Hall Utility Billing" value={fromName} onChange={(e) => setFromName(e.target.value)} />
       </div>
-      <div className="field field-main">
-        <label htmlFor="mail-from-line1">Return Street Address<RequiredMark /></label>
-        <input aria-required="true" id="mail-from-line1" placeholder="100 Main St" value={fromLine1} onChange={(e) => setFromLine1(e.target.value)} />
-      </div>
-      <div className="field field-sm">
-        <label htmlFor="mail-from-city">City<RequiredMark /></label>
-        <input aria-required="true" id="mail-from-city" placeholder="City" value={fromCity} onChange={(e) => setFromCity(e.target.value)} />
-      </div>
-      <div className="field input-xs">
-        <label htmlFor="mail-from-state">State<RequiredMark /></label>
-        <input aria-required="true" id="mail-from-state" maxLength={2} placeholder="MN" value={fromState} onChange={(e) => setFromState(e.target.value)} />
-      </div>
-      <div className="field input-xs">
-        <label htmlFor="mail-from-zip">ZIP<RequiredMark /></label>
-        <input aria-required="true" id="mail-from-zip" placeholder="55110" value={fromZip} onChange={(e) => setFromZip(e.target.value)} />
-      </div>
+      <Field label="Return Street Address" className="field-main" required>
+        <input id="mail-from-line1" placeholder="100 Main St" value={fromLine1} onChange={(e) => setFromLine1(e.target.value)} />
+      </Field>
+      <Field label="City" className="field-sm" required>
+        <input id="mail-from-city" placeholder="City" value={fromCity} onChange={(e) => setFromCity(e.target.value)} />
+      </Field>
+      <Field label="State" className="input-xs" required>
+        <input id="mail-from-state" maxLength={2} placeholder="MN" value={fromState} onChange={(e) => setFromState(e.target.value)} />
+      </Field>
+      <Field label="ZIP" className="input-xs" required>
+        <input id="mail-from-zip" placeholder="55110" value={fromZip} onChange={(e) => setFromZip(e.target.value)} />
+      </Field>
     </div>
   );
 }

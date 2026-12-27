@@ -28,18 +28,18 @@ Staff with the **Manage Blog Categories, Posts & Comments** permission. The webs
 5. For a picture, choose a file under **Featured Cover Image**. Then choose **Describe this image** and write the description, or **Decorative (adds no information)**.
 6. Choose **Comment Setting Override** if this article needs different comment rules.
 7. **Notify Blog Subscribers When Published** is checked for a new article. Clear it if subscribers should not be emailed.
-8. Leave **Published on Public Portal** checked and select **Save & Publish Post**. If subscribers will be emailed, you are told how many there are: select **Publish and Email**, or **Go Back** to change something. To keep it private, clear the box and select **Save Draft**.
+8. Leave **Published on Public Portal** checked and select **Save & Publish Post**. You are asked to agree first, and told how many subscribers are emailed. To keep it private, clear the box and select **Save Draft**.
 
 ## What happens next
 
 - The home page lists the newest articles first, so a featured older one does not come before them there. An article with no summary shows the start of its text, or its picture.
-- A published article appears on the [public blog](/blog), at once or at its start date. A category that is not **Visible on Public Portal** stays hidden.
-- Staff chosen for **Blog Post Published** are told when it goes live. Subscribers are emailed only if the box is checked and the category allows subscriptions.
+- A published article appears on the [public blog](/blog), at once or at its start date. A category that is not **Visible on Public Portal** stays hidden, with its articles. When you make it visible, you are first told how many articles become public. Subscribers are not emailed about those.
+- Staff chosen for **Blog Post Published** are told when it goes live. Subscribers are emailed only if the box is checked and the category allows subscriptions, and only the first time an article is published. Publishing it again after **Unpublish** emails nobody.
 - Email must be set up for any email to be sent.
 
 ## How to undo it
 
-In the list, open the article's ⋯ menu and select **Unpublish**, then confirm, to hide it. Sent emails cannot be recalled. **Delete**, in the same menu, removes it for good.
+In the list, open the article's ⋯ menu and select **Unpublish** to hide it. **Publish** puts it back. Sent emails cannot be recalled. **Delete**, in the same menu, removes it for good.
 
 Deleting a category also deletes all of its posts and comments.
 

@@ -11,6 +11,7 @@ from app.civic_time import is_business_day, is_federal_holiday
 from app.pdf.ua import render_pdf_ua
 from app.pdf_accessibility import remediate, web_version_routes
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 CHECKLIST = {"numbers_dates_checked": True, "headings_tables_order_checked": True, "alt_text_checked": True}
 REQUESTS = "/api/pdf/public/remediation-requests"
@@ -32,20 +33,20 @@ def scan(text="Water rates for the coming year") -> bytes:
 
 
 def attach(admin, notice, raw):
-    ok(admin.post(f"/api/notices/{notice}/attachment", files={"file": ("a.pdf", raw, "application/pdf")}, data={"override_reason": "A test"}))
+    ok(agree(admin, "POST", f"/api/notices/{notice}/attachment", files={"file": ("a.pdf", raw, "application/pdf")}, reason="A test run"))
 
 
 @pytest.fixture
 def notice(admin_client):
     """A published notice with an untagged PDF."""
-    number = ok(admin_client.post(
+    number = ok(agree(admin_client, "POST",
         "/api/notices", json={"title": "Water rates", "category": "public_notice", "body": "Rates.", "is_published": True}
     ), 201)["id"]
     attach(admin_client, number, plain_pdf())
     yield number
     sql("DELETE FROM pdf_triage_status WHERE source_type = 'notice' AND source_id = %s", number)
     sql("DELETE FROM accessible_html_companions WHERE source_type = 'notice' AND source_id = %s", number)
-    admin_client.delete(f"/api/notices/{number}")
+    agree(admin_client, "DELETE", f"/api/notices/{number}")
 
 
 def web_version(notice):
@@ -57,8 +58,8 @@ def publish(admin, notice, publication="web_only"):
     return ok(admin.post(f"{web_version(notice)}/approve", json={**CHECKLIST, "publication": publication}))
 
 
-def repair(admin, notice, **extra):
-    return admin.post("/api/pdf/audit/remediate", json={"source_type": "notice", "source_id": notice, "title": "Water rates", **extra})
+def repair(admin, notice):
+    return agree(admin, "POST", "/api/pdf/audit/remediate", json={"source_type": "notice", "source_id": notice, "title": "Water rates"})
 
 
 def exempt(admin, notice, **extra):
@@ -153,7 +154,7 @@ def test_a_review_needs_a_note_and_a_file_that_passes_and_can_be_undone(admin_cl
     attach(admin_client, notice, render_pdf_ua("Water rates", "<h2>Rates</h2><p>Enough words to count as text on this page.</p>"))
     ok(admin_client.post(url, json={"note": "Read it with a screen reader"}))
     assert audited(admin_client, notice)["human_review"]["note"] == "Read it with a screen reader"
-    ok(admin_client.delete(url))
+    ok(agree(admin_client, "DELETE", url))
     assert audited(admin_client, notice)["human_review"] is None
 
 
@@ -192,7 +193,7 @@ def test_a_repair_that_changes_nothing_leaves_the_file_alone(admin_client, notic
     assert first["changed"] and first["original_kept"] and first["actions_taken"]
     key = sql("SELECT attachment_key FROM city_notices WHERE id = %s", notice)[0]
     publish(admin_client, notice)
-    again = ok(repair(admin_client, notice))
+    again = ok(admin_client.post("/api/pdf/audit/remediate", json={"source_type": "notice", "source_id": notice, "title": "Water rates"}))
     assert not again["changed"] and not again["original_kept"] and again["object_key"] == key
     assert sql("SELECT attachment_key FROM city_notices WHERE id = %s", notice)[0] == key
     assert ok(admin_client.get(web_version(notice)))["status"] == "approved"
@@ -201,12 +202,12 @@ def test_a_repair_that_changes_nothing_leaves_the_file_alone(admin_client, notic
 def test_a_repair_that_withdraws_something_asks_first_and_says_so(admin_client, notice):
     publish(admin_client, notice)
     ok(exempt(admin_client, notice))
-    refused = repair(admin_client, notice)
-    assert refused.status_code == 409
-    assert "web version goes offline" in refused.json()["detail"] and "exemption is removed" in refused.json()["detail"]
+    asked = admin_client.post("/api/pdf/audit/remediate", json={"source_type": "notice", "source_id": notice, "title": "Water rates"})
+    assert asked.status_code == 409
+    assert "web version goes offline" in asked.json()["detail"] and "exemption is removed" in asked.json()["detail"]
     assert ok(admin_client.get(web_version(notice)))["status"] == "approved"
 
-    done = ok(repair(admin_client, notice, confirm_withdrawal=True))
+    done = ok(repair(admin_client, notice))
     assert done["changed"] and done["web_version_withdrawn"] and done["exemption_revoked"]
     assert audited(admin_client, notice)["triage_status"] == "active"
 

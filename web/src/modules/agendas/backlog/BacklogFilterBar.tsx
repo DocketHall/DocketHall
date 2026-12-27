@@ -17,6 +17,7 @@
 
 import React from 'react';
 import type useBacklogFilters from './useBacklogFilters.js';
+import { SEARCH_LENGTH } from '../../../core/searchWords.js';
 
 interface BacklogFilterBarProps {
   filters: ReturnType<typeof useBacklogFilters>;
@@ -32,7 +33,7 @@ export default function BacklogFilterBar({ filters, bodies }: BacklogFilterBarPr
     <div className="row gap-below">
       <div className="field field-md">
         <label htmlFor="backlog-search">Search</label>
-        <input id="backlog-search" type="search" placeholder="Filter todos &amp; backlog…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input id="backlog-search" maxLength={SEARCH_LENGTH} type="search" placeholder="Filter todos &amp; backlog…" value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
       <div className="field field-sm">
         <label htmlFor="backlog-filter-status">Status</label>

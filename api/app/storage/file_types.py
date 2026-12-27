@@ -20,9 +20,11 @@ from collections.abc import Callable
 import io
 import os
 import threading
+from typing import Any
 
 from fastapi import HTTPException
 
+from ..env import settings as env_settings
 
 _ACTIVE_TEXT_MARKERS = (
     b"<html",
@@ -64,32 +66,94 @@ def safe_inline_media_type(data: bytes, declared_ctype: str) -> tuple[str, str]:
     return ("application/octet-stream", "attachment")
 
 
-ALLOWED_DOCUMENT_EXTS: frozenset[str] = frozenset({
-    ".pdf",
-    ".png",
-    ".jpg",
-    ".jpeg",
-    ".webp",
-    ".gif",
-    ".txt",
-    ".csv",
-    ".doc",
-    ".docx",
-    ".xls",
-    ".xlsx",
-    ".heic",
-})
+_MIB = 1024 * 1024
 
-ALLOWED_PERMIT_DOCUMENT_EXTS: frozenset[str] = ALLOWED_DOCUMENT_EXTS | frozenset({
-    ".dwg",
-    ".dxf",
-})
 
-ALLOWED_RECORDS_DOCUMENT_EXTS: frozenset[str] = ALLOWED_DOCUMENT_EXTS | frozenset({
-    ".zip",
-})
+class UploadKind:
+    """The files that one kind of upload takes, how large they may be, and what is said about any other."""
 
-_CANONICAL_EXT_MIME: dict[str, str] = {
+    def __init__(self, *exts: str, max_bytes: int, not_offered: tuple[str, ...] = (), smaller: UploadKind | None = None) -> None:
+        self.exts = exts
+        self.max_bytes = max_bytes
+        # Some of the endings have the lower limit of this kind.
+        self.smaller = smaller
+        # Taken only to say what to send instead (document_privacy.py).
+        self.not_offered = not_offered
+
+    @staticmethod
+    def _names(exts: list[str]) -> str:
+        names = [ext[1:].upper() for ext in exts if ext != ".jpeg"]
+        return f"{', '.join(names[:-1])} or {names[-1]}" if len(names) > 1 else names[0]
+
+    @property
+    def refusal(self) -> str:
+        return f"Send a {self._names(list(self.exts))} file"
+
+    def limit_for(self, filename: str) -> int:
+        """How large a file of this name may be."""
+        smaller = self.smaller
+        return smaller.max_bytes if smaller and filename.lower().endswith(smaller.exts) else self.max_bytes
+
+    @property
+    def size(self) -> str:
+        return f"{self.max_bytes // _MIB} MB or smaller"
+
+    @property
+    def too_large(self) -> str:
+        return f"The file must be {self.size}"
+
+    def for_the_browser(self) -> dict[str, Any]:
+        """What a file box needs, to offer these files, say what it takes and refuse a larger one before it is sent."""
+        offered = [ext for ext in self.exts if ext not in self.not_offered]
+        size, smaller = self.size, self.smaller
+        if smaller:
+            size = f"{self._names(list(smaller.exts))} {smaller.size}, {self._names([e for e in offered if e not in smaller.exts])} {size}"
+        return {
+            "accept": ",".join(offered), "types": self._names(offered), "size": size,
+            "max_bytes": self.max_bytes, "too_large": self.too_large,
+            # The server says of the last what to send instead.
+            "wrong_type": self.refusal, "not_offered": ",".join(self.not_offered),
+            "smaller": smaller and {"accept": ",".join(smaller.exts), "max_bytes": smaller.max_bytes, "too_large": smaller.too_large},
+        }
+
+
+_PICTURES = (".png", ".jpg", ".jpeg", ".webp", ".gif")
+_GENERAL = (".pdf", *_PICTURES, ".heic", ".doc", ".docx", ".xls", ".xlsx", ".csv", ".txt")
+
+# The only list of what may be uploaded. Every file box of the web app gets its kind from here, by /api/branding.
+ADDRESS_PROOF = UploadKind(".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic", max_bytes=8 * _MIB)
+AGENDA_FILE = UploadKind(".pdf", ".docx", ".xlsx", ".pptx", ".csv", ".png", ".jpg", ".jpeg", ".txt", ".md", max_bytes=100 * _MIB)
+AGENDA_PDF = UploadKind(".pdf", max_bytes=100 * _MIB)
+BACKUP_ARCHIVE = UploadKind(".zip", ".enc", max_bytes=512 * _MIB)
+CAPTIONS = UploadKind(".vtt", max_bytes=2 * _MIB)
+CODE_PDF = UploadKind(".pdf", max_bytes=env_settings.max_code_pdf_bytes)
+CODE_IMPORT = UploadKind(".pdf", ".zip", max_bytes=100 * _MIB, smaller=CODE_PDF)
+COMPLAINT_FILE = UploadKind(*_GENERAL, max_bytes=25 * _MIB)
+# From residents: private details cannot be removed from these.
+COMPLAINT_EVIDENCE = UploadKind(*_GENERAL, max_bytes=25 * _MIB, not_offered=(".heic", ".doc", ".xls"))
+CONTRACTOR_INSURANCE = UploadKind(".pdf", ".png", ".jpg", ".jpeg", max_bytes=env_settings.max_permit_doc_bytes)
+NOTICE_FILE = UploadKind(
+    ".pdf", ".png", ".jpg", ".jpeg", ".webp", ".doc", ".docx", ".xls", ".xlsx", ".csv", ".txt", max_bytes=25 * _MIB,
+)
+PDF_TO_CHECK = UploadKind(".pdf", max_bytes=50 * _MIB)
+PERMIT_DOCUMENT = UploadKind(*_GENERAL, ".dwg", ".dxf", max_bytes=env_settings.max_permit_doc_bytes)
+RECORD_FILE = UploadKind(*_GENERAL, ".zip", max_bytes=env_settings.max_repo_file_bytes)
+SPOT_APPLICATION = UploadKind(".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic", max_bytes=8 * _MIB)
+SPREADSHEET = UploadKind(".csv", max_bytes=5 * _MIB)
+# A phone sends .jpg when .heic is not offered.
+WORK_ORDER_PHOTO = UploadKind(".jpg", ".jpeg", ".png", ".webp", ".heic", max_bytes=8 * _MIB, not_offered=(".heic",))
+# Pictures are known by their content, so a wrong file name does not matter.
+WEB_PICTURE = UploadKind(*_PICTURES, max_bytes=10 * _MIB)
+CITY_LOGO = UploadKind(*_PICTURES, ".bmp", ".tif", ".tiff", max_bytes=5 * _MIB)
+CITY_BANNER = UploadKind(*_PICTURES, ".bmp", ".tif", ".tiff", max_bytes=10 * _MIB)
+
+
+def kinds_for_the_browser() -> dict[str, dict[str, Any]]:
+    """Every kind, by its name in small letters."""
+    return {name.lower(): kind.for_the_browser() for name, kind in globals().items() if isinstance(kind, UploadKind)}
+
+
+_MEDIA_TYPES: dict[str, str] = {
     ".pdf": "application/pdf",
     ".png": "image/png",
     ".jpg": "image/jpeg",
@@ -106,6 +170,8 @@ _CANONICAL_EXT_MIME: dict[str, str] = {
     ".dwg": "application/acad",
     ".dxf": "application/dxf",
     ".zip": "application/zip",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    ".md": "text/markdown",
 }
 
 
@@ -117,6 +183,7 @@ _PREFIX_CHECKS: dict[str, tuple[bytes | tuple[bytes, ...], str]] = {
     ".gif": ((b"GIF87a", b"GIF89a"), "File is not a valid GIF"),
     ".docx": (b"PK\x03\x04", "File is not a valid DOCX"),
     ".xlsx": (b"PK\x03\x04", "File is not a valid XLSX"),
+    ".pptx": (b"PK\x03\x04", "File is not a valid PPTX"),
     ".zip": ((b"PK\x03\x04", b"PK\x05\x06"), "File is not a valid ZIP archive"),
     ".doc": (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", "File is not a valid DOC"),
     ".xls": (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", "File is not a valid XLS"),
@@ -134,6 +201,7 @@ _CONTENT_CHECKS: dict[str, tuple[Callable[[bytes], bool], str]] = {
     ".heic": (lambda raw: len(raw) >= 12 and raw[4:8] == b"ftyp", "File is not a valid HEIC image"),
     ".txt": (_is_plain_text, "File is not valid plain text"),
     ".csv": (_is_plain_text, "File is not valid plain text"),
+    ".md": (_is_plain_text, "File is not valid plain text"),
     ".dxf": (lambda raw: b"\x00" not in raw[:4096], "File is not a valid DXF drawing"),
 }
 
@@ -151,7 +219,6 @@ def _content_problem(ext: str, raw: bytes) -> str | None:
 
 _DAMAGED_PDF = "This PDF is damaged and cannot be opened. Save or export it again, then add the new copy."
 _DAMAGED_PICTURE = "This picture is damaged or too large to open. Save it again, or take a new photo."
-_PICTURE_EXTS = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp"})
 
 
 # Held while Pillow is told not to forgive a cut-short picture, which is a setting of the whole process.
@@ -180,7 +247,7 @@ def _picture_opens(raw: bytes) -> bool:
 
 def _damage(ext: str, raw: bytes) -> str | None:
     """Why a file that starts as it should still cannot be opened, or None."""
-    if ext in _PICTURE_EXTS:
+    if ext in _PICTURES:
         return None if _picture_opens(raw) else _DAMAGED_PICTURE
     if ext != ".pdf":
         return None
@@ -193,24 +260,16 @@ def _damage(ext: str, raw: bytes) -> str | None:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
 
-def validate_document_upload(
-    filename: str,
-    raw: bytes,
-    *,
-    allowed_exts: frozenset[str] | set[str] | None = None,
-) -> str:
-    """Validate uploaded document extension and leading magic bytes, and that a PDF or picture opens.
+def validate_document_upload(filename: str, raw: bytes, *, kind: UploadKind) -> str:
+    """The media type of an uploaded file, once its name and content are found to be of this kind.
 
-    Returns a canonical MIME type derived from the verified extension, or raises
-    HTTP 400 if the file extension is disallowed, magic bytes do not match or the file is damaged. A PDF is opened
-    in a separate process, so call this from a thread, not from an ``async`` function.
+    A PDF or picture must also open. A PDF is opened in a separate process, so call this from a thread, not from an
+    ``async`` function.
     """
-
-    exts = allowed_exts if allowed_exts is not None else ALLOWED_DOCUMENT_EXTS
     ext = os.path.splitext(os.path.basename(filename or ""))[1].lower()
-    if not ext or ext not in exts:
-        raise HTTPException(status_code=400, detail="Unsupported document file type")
+    if ext not in kind.exts:
+        raise HTTPException(status_code=400, detail=kind.refusal)
     problem = _content_problem(ext, raw) or _damage(ext, raw)
     if problem:
         raise HTTPException(status_code=400, detail=problem)
-    return _CANONICAL_EXT_MIME.get(ext, "application/octet-stream")
+    return _MEDIA_TYPES[ext]

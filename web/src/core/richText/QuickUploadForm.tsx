@@ -16,7 +16,10 @@
  */
 
 import React from 'react';
+import Field from '../Field.jsx';
+import BusyButton from '../BusyButton.jsx';
 import type { GalleryPicker } from '../componentTypes.js';
+import FileInput from '../FileInput.jsx';
 
 export default function QuickUploadForm({ fieldId, picker }: { fieldId: string; picker: GalleryPicker }) {
   const {
@@ -37,27 +40,24 @@ export default function QuickUploadForm({ fieldId, picker }: { fieldId: string; 
         </div>
         <div className="field grow">
           <label htmlFor={`${fieldId}-gal-file`}>Image File</label>
-          <input
+          <FileInput
             id={`${fieldId}-gal-file`}
-            type="file"
-            accept="image/png,image/jpeg,image/gif,image/webp"
+            kind="web_picture"
             onChange={(e) => setQuickUploadFile(e.target.files?.[0] || null)}
           />
         </div>
       </div>
-      <div className="field">
-        <label htmlFor={`${fieldId}-gal-alt`}>Alternative (Alt) Text *</label>
-        <input aria-required="true"
-          id={`${fieldId}-gal-alt`}
+      <Field label="Alternative (Alt) Text" required>
+        <input id={`${fieldId}-gal-alt`}
           placeholder="Describe the picture for screen readers..."
           value={quickAlt}
           onChange={(e) => setQuickAlt(e.target.value)}
         />
-      </div>
+      </Field>
       {quickErr && <div role="alert" className="text-error help-text">{quickErr}</div>}
-      <button type="submit" className="btn sm primary" disabled={quickBusy}>
+      <BusyButton type="submit" className="btn sm primary" busy={quickBusy}>
         {quickBusy ? 'Uploading…' : 'Upload & Insert'}
-      </button>
+      </BusyButton>
     </form>
   );
 }

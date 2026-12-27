@@ -21,40 +21,51 @@ from datetime import date, datetime
 from ...auth.roles import has_permission
 from ...civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL, city_today
 from ...module_parts import AccountPage, DeadlineRule, OpenCase, PerformanceReport
-from ...money import money_text, parse_fee_cents
-from ...notification_items import Bell, table_exists
+from ...money import format_cents
+from ...notification_items import ActionItem, Bell, table_exists
 from ...registry import is_feature_enabled
 from ...rows import Conn, returned_row
+from .visit_rules import STATES_TO_COME, visit_state
 from ...search_words import each_word
-from .fees import asked_for, compute_permit_ledger_cents
-from .loading import link_counter_applications
+from .fees import fee_totals_by_permit
 from .notifications import (
     as_built_items,
+    pending_contractor_items,
     permit_feedback_items,
     resident_permit_items,
     routed_step_items,
     submitted_permit_items,
     unassigned_inspection_items,
+    unassigned_review_items,
 )
-from .schema import FINISHED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
+from .schema import FINISHED_PERMIT_STATUSES, UNDECIDED_PERMIT_STATUSES
+from .fees import listed_fee_words
+from .value_fees import catalog_price
+from .whose_permit import OWN_ADDRESS_SQL, link_counter_applications
+from .links import staff_permit_link
 
 
-def search(conn: Conn, like: str) -> list[dict]:
+def search(conn: Conn, words: str) -> list[dict]:
     """Permit types and uses open for application."""
     results: list[dict] = []
     for r in conn.execute(
-        "SELECT t.name AS type_name, u.name AS use_name, u.fee_amount FROM permit_uses u "
+        "SELECT u.id, t.name AS type_name, u.name AS use_name, u.fee_amount, u.fee_note, u.upfront_fee_cents, u.requires_plans, "
+        "t.pricing_mode, t.base_fee_cents, t.state_surcharge_cents FROM permit_uses u "
         "JOIN permit_types t ON t.id = u.permit_type_id "
         "WHERE t.is_active = TRUE AND u.is_active = TRUE AND concat_ws(' ', t.name, u.name) ILIKE ALL(%s) "
         "ORDER BY t.sort_order ASC, u.sort_order ASC LIMIT 6",
-        (each_word(like),),
+        (each_word(words),),
     ).fetchall():
+        price = catalog_price(conn, r, r, None)
+        # What applying costs, or else what the city says about the fee.
+        fee = format_cents(price.total_cents) if price.base_cents else listed_fee_words(r["fee_amount"], r["fee_note"])
         results.append({
             "module_id": "permits",
             "module_label": "Permit",
             "title": f"{r['type_name']} — {r['use_name']}",
-            "subtitle": f"Fee: {money_text(r['fee_amount'])}" if r["fee_amount"] else "Apply online",
+            "subtitle": f"Fee: {fee}" if fee else "Apply online",
             "tab": "permits",
+            "slug": str(r["id"]),
         })
     return results
 
@@ -129,8 +140,9 @@ def _open_reviews(conn: Conn, last_day: Callable[[datetime], date]) -> list[Open
         "SELECT id, permit_number, property_address, permit_type_name, status, "
         "COALESCE(updated_at, created_at) AS touched_at "
         "FROM permits "
-        "WHERE status IN ('submitted', 'under_review', 'in_review', 'needs_info', 'pending', 'incomplete', 'corrections_required') "
-        "ORDER BY COALESCE(updated_at, created_at) ASC LIMIT 500"
+        "WHERE status = ANY(%s) "
+        "ORDER BY COALESCE(updated_at, created_at) ASC LIMIT 500",
+        (list(UNDECIDED_PERMIT_STATUSES),),
     ).fetchall()
     return [
         OpenCase(
@@ -140,6 +152,7 @@ def _open_reviews(conn: Conn, last_day: Callable[[datetime], date]) -> list[Open
             detail=r["permit_type_name"] or "Permit Review",
             status=r["status"],
             due=last_day(r["touched_at"]),
+            status_kind="permit_status",
         )
         for r in rows
     ]
@@ -151,68 +164,56 @@ DEADLINE = DeadlineRule(
     target_days=14,
     warning_days=3,
     permission="permits.manage",
-    link_hash="#permits-review",
+    link_to=staff_permit_link,
     open_cases=_open_reviews,
 )
 
 
-def action_items(bell: Bell) -> list[dict]:
+def action_items(bell: Bell) -> list[ActionItem]:
     """A person's own permits, steps routed to them, and the clerk queue."""
     if not table_exists(bell.cur, "permits"):
         return []
     can_manage = has_permission(bell.user, "permits.manage")
     has_messages = table_exists(bell.cur, "permit_messages")
-    items: list[dict] = []
+    items: list[ActionItem] = []
     if bell.is_resident or not can_manage:
-        items += resident_permit_items(bell.cur, bell.uid, bell.username, has_messages)
+        items += resident_permit_items(bell, has_messages)
     if bell.is_resident:
         return items
     if can_manage and table_exists(bell.cur, "permit_workflow_steps"):
-        items += routed_step_items(bell.cur, bell.username, bell.user_title)
+        items += routed_step_items(bell)
     if bell.shows("permits_submitted", "permits.manage"):
-        items += submitted_permit_items(bell.cur)
+        items += submitted_permit_items(bell)
+        # Not again those listed above for the person's department.
+        listed = {item["route"] for item in items}
+        items += [item for item in unassigned_review_items(bell) if item["route"] not in listed]
+        items += pending_contractor_items(bell)
     if bell.shows("permits_updated", "permits.manage"):
-        items += as_built_items(bell.cur)
+        items += as_built_items(bell)
         if is_feature_enabled("permits", "inspections"):
-            items += unassigned_inspection_items(bell.cur)
+            items += unassigned_inspection_items(bell)
         if has_messages:
-            items += permit_feedback_items(bell.cur, bell.username)
+            items += permit_feedback_items(bell)
     return items
 
 
-def _fee_balances(conn: Conn, statuses: dict[int, str]) -> dict[int, dict[str, int]]:
-    """What each permit's ledger charges and still owes, as a part payment leaves ``fee_amount`` whole."""
-    entries: dict[int, list] = {permit_id: [] for permit_id in statuses}
-    for row in conn.execute(
-        "SELECT permit_id, entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = ANY(%s)",
-        (list(statuses),),
-    ).fetchall():
-        entries[row["permit_id"]].append(row)
-    balances = {}
-    for permit_id, rows in entries.items():
-        summary = asked_for(compute_permit_ledger_cents(rows), statuses[permit_id])
-        balances[permit_id] = {key: summary[key] for key in ("fees_assessed_cents", "balance_due_cents")}
-    return balances
-
-
-# Permits that staff entered at the counter belong to somebody else, unless they carry the staff member's own address.
-_OWN_PERMIT_SQL = "(NOT %s OR LOWER(TRIM(applicant_email)) = NULLIF(LOWER(TRIM(%s)), ''))"
-
-
-def _own_permit_params(page: AccountPage) -> tuple[bool, str]:
-    return has_permission(page.user, "permits.manage"), page.user.get("email") or ""
+# Not the permits that staff entered for somebody else.
+_OWN_PERMITS = (
+    "FROM permits p JOIN users u ON u.id = p.applicant_user_id {} "
+    f"WHERE p.applicant_user_id = %s AND (NOT %s OR {OWN_ADDRESS_SQL}) "
+)
 
 
 def account_permits(page: AccountPage) -> list[dict]:
     """The person's own permit applications."""
     p_rows = page.conn.execute(
-        "SELECT id, permit_number, permit_type_name, permit_use_name, property_address, "
-        "status, fee_amount, payment_status, created_at, updated_at "
-        f"FROM permits WHERE applicant_user_id = %s AND {_OWN_PERMIT_SQL} "
-        "ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s",
-        (page.user["id"], *_own_permit_params(page), page.limit, page.offset),
+        "SELECT p.id, p.permit_number, p.permit_type_name, p.permit_use_name, p.property_address, "
+        "p.status, p.fee_amount, p.payment_status, p.created_at, p.updated_at "
+        + _OWN_PERMITS.format("") +
+        "ORDER BY p.created_at DESC, p.id DESC LIMIT %s OFFSET %s",
+        (page.user["id"], has_permission(page.user, "permits.manage"), page.limit, page.offset),
     ).fetchall()
-    balances = _fee_balances(page.conn, {r["id"]: r["status"] for r in p_rows})
+    totals = fee_totals_by_permit(page.conn, p_rows)
     return [
         {
             "id": r["id"],
@@ -223,7 +224,7 @@ def account_permits(page: AccountPage) -> list[dict]:
             "status": r["status"],
             "fee_amount": r["fee_amount"] or "",
             "payment_status": r["payment_status"] or "unpaid",
-            "fee_summary": balances[r["id"]],
+            "fee_summary": {key: totals[r["id"]][key] for key in ("fees_assessed_cents", "balance_due_cents")},
             "created_at": r["created_at"].isoformat() if r["created_at"] else None,
             "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
         }
@@ -236,10 +237,9 @@ def account_inspections(page: AccountPage) -> list[dict]:
     i_rows = page.conn.execute(
         "SELECT i.id, i.permit_id, p.permit_number, p.property_address, i.inspection_type, "
         "i.scheduled_date, i.requested_window, i.result, i.inspector, i.awaiting_confirmation "
-        "FROM permit_inspections i JOIN permits p ON p.id = i.permit_id "
-        f"WHERE p.applicant_user_id = %s AND {_OWN_PERMIT_SQL} "
+        + _OWN_PERMITS.format("JOIN permit_inspections i ON i.permit_id = p.id") +
         "ORDER BY (i.scheduled_date = ''), i.scheduled_date DESC, i.id DESC LIMIT %s OFFSET %s",
-        (page.user["id"], *_own_permit_params(page), page.limit, page.offset),
+        (page.user["id"], has_permission(page.user, "permits.manage"), page.limit, page.offset),
     ).fetchall()
     return [
         {
@@ -250,7 +250,7 @@ def account_inspections(page: AccountPage) -> list[dict]:
             "inspection_type": r["inspection_type"],
             "scheduled_date": r["scheduled_date"] or "",
             "scheduled_time": r["requested_window"] or "",
-            "status": "requested" if r["awaiting_confirmation"] and r["result"] == "scheduled" else r["result"] or "scheduled",
+            "status": visit_state(r),
             "inspector_name": r["inspector"] or "",
         }
         for r in i_rows
@@ -261,12 +261,6 @@ def permit_totals(permits: list[dict]) -> dict[str, int]:
     return {
         "open_permits": sum(1 for p in permits if p["status"] not in FINISHED_PERMIT_STATUSES),
         "total_permits": len(permits),
-        "unpaid_items": sum(
-            1 for p in permits
-            if p["payment_status"] == "unpaid"
-            and p["status"] not in UNPAYABLE_PERMIT_STATUSES
-            and parse_fee_cents(p["fee_amount"]) > 0
-        ),
     }
 
 
@@ -275,6 +269,6 @@ def inspection_totals(inspections: list[dict]) -> dict[str, int]:
     return {
         "upcoming_inspections": sum(
             1 for i in inspections
-            if i["status"] in ("scheduled", "requested", "pending") and (not i["scheduled_date"] or i["scheduled_date"] >= today)
+            if i["status"] in STATES_TO_COME and (not i["scheduled_date"] or i["scheduled_date"] >= today)
         ),
     }

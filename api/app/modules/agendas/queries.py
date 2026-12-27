@@ -16,22 +16,17 @@
 """Agenda, item and council submission queries, shared by the staff screens and the assistant."""
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date
 
 from psycopg.types.json import Jsonb
 
-from ...offers import CityGathering, CityGatherings, AgendaBacklog, BacklogItem, MeetingDefaults, MeetingItem, MeetingItems, PublicMeeting, PublicMeetings
-from ...tool_helpers import require_screen_limits
+from ...search_words import each_word
+from ...offers import CityGathering, CityGatherings, PublicMeeting, PublicMeetings
+from ...two_editors import NOT_NAMED
 from ...writes import NOW, insert_row, update_row, upsert_row
 from ...rows import Conn, Row, returned_row
-from .helpers import (
-    AGENDA_IS_FINALIZED,
-    next_item_position,
-    require_agenda_not_finalized,
-    require_minutes_editable,
-    touch_agenda,
-)
-from .models import AgendaPreferencesIn, ItemIn
+from .finality import AGENDA_IS_FINALIZED
 
 _ANY_AGENDA = object()
 
@@ -40,10 +35,10 @@ def _item_where(item_id: int, agenda_id) -> dict:
     return {"id": item_id} if agenda_id is _ANY_AGENDA else {"id": item_id, "agenda_id": agenda_id}
 
 
-def save_agenda_settings(conn: Conn, changes: dict) -> None:
+def save_agenda_settings(conn: Conn, changes: dict, *, shown: Callable[[Row], dict]) -> None:
     """Write only the named columns. Keys come from the request models, never from raw input."""
     if changes:
-        upsert_row(conn, "agenda_preferences", "id", {"id": 1, **changes, "updated_at": NOW})
+        upsert_row(conn, "agenda_preferences", "id", {"id": 1, **changes, "updated_at": NOW}, shown=shown)
 
 
 def insert_agenda(conn: Conn, values: dict, returning: str = "id") -> Row:
@@ -53,8 +48,8 @@ def insert_agenda(conn: Conn, values: dict, returning: str = "id") -> Row:
 def lock_agenda(conn: Conn, agenda_id: int) -> Row | None:
     """The agenda's own columns, locked until the transaction ends."""
     return conn.execute(
-        "SELECT title, body, meeting_date, meeting_time, status, finalized_at, minutes_status, "
-        "       uploaded_packet_key, uploaded_minutes_key "
+        "SELECT id, title, body, meeting_date, meeting_time, status, finalized_at, scheduled_publish_at, minutes_status, "
+        "       media_captions_name, uploaded_packet_key, uploaded_minutes_key "
         "FROM agendas WHERE id = %s FOR UPDATE",
         (agenda_id,),
     ).fetchone()
@@ -184,10 +179,6 @@ def template(conn: Conn, template_id: int) -> Row | None:
     return conn.execute("SELECT name, items FROM agenda_templates WHERE id = %s", (template_id,)).fetchone()
 
 
-def template_name_in_use(conn: Conn, name: str) -> bool:
-    return conn.execute("SELECT 1 FROM agenda_templates WHERE LOWER(name) = LOWER(%s)", (name,)).fetchone() is not None
-
-
 def insert_template(conn: Conn, *, name: str, body: str, meeting_time: str, items: list[dict]) -> int:
     values = {"name": name, "body": body, "meeting_time": meeting_time, "items": Jsonb(items)}
     return insert_row(conn, "agenda_templates", values)["id"]
@@ -267,7 +258,7 @@ def insert_item(conn: Conn, values: dict) -> int:
 
 def update_item(conn: Conn, item_id: int, changes: dict, *, agenda_id=_ANY_AGENDA, returning: str = "id") -> Row | None:
     """Pass `agenda_id=None` to change only a backlog item."""
-    return update_row(conn, "agenda_items", changes, _item_where(item_id, agenda_id), returning)
+    return update_row(conn, "agenda_items", changes, _item_where(item_id, agenda_id), returning, logged=NOT_NAMED)
 
 
 def delete_item(conn: Conn, item_id: int, agenda_id: int) -> Row | None:
@@ -283,54 +274,26 @@ def next_backlog_position(conn: Conn) -> int:
 
 def find_backlog_items(conn: Conn, text: str, status: str, limit: int) -> list[Row]:
     """The newest backlog items with these words and this status in small letters. Either may be ""."""
-    like = f"%{text}%"
     return conn.execute(
         "SELECT id, title, description, target_body, target_date, todo_status, assigned_to "
         "FROM agenda_items WHERE agenda_id IS NULL "
-        "AND (%s = '' OR title ILIKE %s OR description ILIKE %s) "
+        "AND concat_ws(' ', title, description) ILIKE ALL(%s) "
         "AND (%s = '' OR LOWER(todo_status) = %s) ORDER BY id DESC LIMIT %s",
-        (text, like, like, status, status, limit),
+        (each_word(text), status, status, limit),
     ).fetchall()
 
 
-def add_backlog_item(conn: Conn, values: dict) -> int:
-    """Add an item at the end of the backlog, on no agenda."""
-    return insert_item(conn, {**values, "agenda_id": None, "position": next_backlog_position(conn)})
-
-
-def _add_offered_item(conn: Conn, item: BacklogItem) -> int:
-    return add_backlog_item(conn, item._asdict())
-
-
-AGENDA_BACKLOG = AgendaBacklog(add=_add_offered_item)
-
-
-def _add_offered_meeting_item(conn: Conn, agenda_id: int, item: MeetingItem, user: dict) -> int:
-    require_agenda_not_finalized(conn, agenda_id, f"Agenda #{agenda_id} not found")
-    require_minutes_editable(conn, agenda_id, user)
-    values = item._asdict()
-    require_screen_limits(ItemIn, **values)
-    position = next_item_position(conn, agenda_id, item.section, item.title)
-    item_id = insert_item(conn, {"agenda_id": agenda_id, "position": position, **values})
-    touch_agenda(conn, agenda_id)
-    return item_id
-
-
-MEETING_ITEMS = MeetingItems(add=_add_offered_meeting_item)
+def count_files(conn: Conn, agenda_id: int) -> int:
+    """How many files the items of an agenda have."""
+    return returned_row(conn.execute(
+        "SELECT COUNT(*) FROM agenda_documents d JOIN agenda_items i ON i.id = d.agenda_item_id WHERE i.agenda_id = %s", (agenda_id,)
+    ))[0]
 
 
 def lock_item_documents(conn: Conn, item_id: int) -> list[Row]:
     return conn.execute(
         "SELECT id, object_key FROM agenda_documents WHERE agenda_item_id = %s FOR UPDATE", (item_id,)
     ).fetchall()
-
-
-def object_keys_in_use(conn: Conn, object_keys: list[str]) -> set[str]:
-    """Which of these stored files an agenda document still uses."""
-    rows = conn.execute(
-        "SELECT object_key FROM agenda_documents WHERE object_key = ANY(%s)", (object_keys,)
-    ).fetchall()
-    return {r["object_key"] for r in rows}
 
 
 def move_item_documents(conn: Conn, from_item_id: int, to_item_id: int) -> None:
@@ -373,7 +336,7 @@ def submissions_to_review(conn: Conn, limit: int, offset: int) -> list[Row]:
     ).fetchall()
 
 
-def own_submissions(conn: Conn, user_id: int, limit: int, offset: int) -> list[Row]:
+def own_submissions(conn: Conn, user_id: int | None, limit: int, offset: int) -> list[Row]:
     return conn.execute(
         f"{_SUBMISSION_LIST}WHERE s.submitted_by = %s ORDER BY s.created_at DESC, s.id DESC LIMIT %s OFFSET %s",
         (user_id, limit, offset),
@@ -407,7 +370,7 @@ def lock_submission(conn: Conn, submission_id: int) -> Row | None:
 
 
 def update_submission(conn: Conn, submission_id: int, changes: dict) -> None:
-    update_row(conn, "council_submissions", changes, {"id": submission_id})
+    update_row(conn, "council_submissions", changes, {"id": submission_id}, logged=NOT_NAMED)
 
 
 def submission_document(conn: Conn, submission_id: int, document_id: int) -> Row | None:
@@ -468,10 +431,3 @@ def gatherings_between(conn: Conn, first: date, last: date | None) -> list[CityG
 
 
 CITY_GATHERINGS = CityGatherings(between=gatherings_between)
-
-
-def check_meeting_defaults(values: dict[str, str]) -> None:
-    require_screen_limits(AgendaPreferencesIn, **values)
-
-
-MEETING_DEFAULTS = MeetingDefaults(check=check_meeting_defaults, save=save_agenda_settings)

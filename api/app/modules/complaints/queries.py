@@ -17,14 +17,17 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable
 from datetime import date
 from typing import Any
 
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
+from ...stand_ins import person
+from ...search_words import each_word
 from ...offers import CaseTotals, CodeCase, CodeCases
-from ...rows import Conn, Row, returned_row
+from ...rows import Conn, Row, require_row, returned_row
 from ...writes import NOW, insert_row, update_row, upsert_row
 
 _CASE_COLS = (
@@ -53,7 +56,7 @@ def now_unless_set(column: str) -> sql.Composable:
 
 def save_settings(
     conn: Conn, *, code_citation: str, privacy_statute: str, max_compliance_days: int, presets: list[str],
-    hearing_body: str, hearing_request_days: int, hearing_instructions: str,
+    hearing_body: str, hearing_request_days: int, hearing_instructions: str, shown: Callable[[Row], dict],
 ) -> None:
     upsert_row(conn, "complaint_settings", "id", {
         "id": 1,
@@ -65,7 +68,7 @@ def save_settings(
         "hearing_request_days": hearing_request_days,
         "hearing_instructions": hearing_instructions,
         "updated_at": NOW,
-    })
+    }, shown=shown)
 
 
 # ------------------------------------------------------------------ cases
@@ -87,7 +90,7 @@ def find_cases(
     text: str = "", text_columns: tuple[str, ...] = (), status: str = "", ordinance: str = "",
     filed_by: int | None = None, acted_on: bool = False,
 ) -> list[Row]:
-    """Cases with `text` in one of the columns, newest first.
+    """Cases with each word of `text` in one of the columns, newest first.
 
     `filed_by` is the ID of the account that filed them. With `acted_on`, only those staff have moved on.
     """
@@ -99,15 +102,14 @@ def find_cases(
         clauses.append(sql.SQL("complainant_user_id = %s"))
         params.append(filed_by)
     if text:
-        matches = [sql.SQL("{} ILIKE %s").format(sql.Identifier(column)) for column in text_columns]
-        clauses.append(sql.SQL("({})").format(sql.SQL(" OR ").join(matches)))
-        params += [f"%{text}%"] * len(text_columns)
+        clauses.append(sql.SQL("concat_ws(' ', {}) ILIKE ALL(%s)").format(sql.SQL(", ").join(map(sql.Identifier, text_columns))))
+        params.append(each_word(text))
     if status:
         clauses.append(sql.SQL("status = %s"))
         params.append(status)
     if ordinance:
-        clauses.append(sql.SQL("ordinance_section ILIKE %s"))
-        params.append(f"%{ordinance}%")
+        clauses.append(sql.SQL("ordinance_section ILIKE ALL(%s)"))
+        params.append(each_word(ordinance))
     return conn.execute(
         sql.SQL("SELECT {} FROM complaints WHERE {} ORDER BY id DESC LIMIT %s OFFSET %s").format(
             sql.SQL(_CASE_COLS), sql.SQL(" AND ").join(clauses)
@@ -149,38 +151,9 @@ def lock_before_change(conn: Conn, complaint_id: int) -> Row | None:
     ).fetchone()
 
 
-def update_case(conn: Conn, complaint_id: int, changes: list[tuple[str, Any]]) -> Row:
-    """Set each (column, value). A value that is SQL is written into the statement as it is."""
-    sets: list[sql.Composable] = [sql.SQL("updated_at = now()")]
-    params: list = []
-    for column, value in changes:
-        if isinstance(value, sql.Composable):
-            sets.append(sql.SQL("{} = {}").format(sql.Identifier(column), value))
-        else:
-            sets.append(sql.SQL("{} = %s").format(sql.Identifier(column)))
-            params.append(value)
-    return returned_row(conn.execute(
-        sql.SQL("UPDATE complaints SET {} WHERE id = %s RETURNING {}").format(sql.SQL(", ").join(sets), sql.SQL(_CASE_COLS)),
-        (*params, complaint_id),
-    ))
-
-
-def record_notice(
-    conn: Conn, complaint_id: int, *,
-    official: str, happened: str, observed: str, action: str, deadline: str, hearing_days: int,
-) -> Row | None:
-    return update_row(conn, "complaints", {
-        "status": "notice_of_violation",
-        "enforcement_stage": "formal_nov",
-        "nov_issued_at": NOW,
-        "nov_issuing_official": official,
-        "nov_violation_datetime": happened,
-        "nov_observed_violation": observed,
-        "nov_required_action": action,
-        "nov_compliance_deadline": deadline,
-        "nov_hearing_days": hearing_days,
-        "updated_at": NOW,
-    }, {"id": complaint_id}, _CASE_COLS)
+def update_case(conn: Conn, complaint_id: int, changes: dict[str, Any]) -> Row:
+    """Set each column. A value that is SQL is written into the statement as it is."""
+    return require_row(update_row(conn, "complaints", {**changes, "updated_at": NOW}, {"id": complaint_id}, _CASE_COLS))
 
 
 def account_name(conn: Conn, user_id: int) -> Row | None:
@@ -260,6 +233,10 @@ def add_message(conn: Conn, complaint_id: int, user: dict, text: str, *, is_inte
 # ------------------------------------------------------------------ documents
 
 
+# `same_person` as a condition; its two values are `person(username)`.
+_ADDED_BY = "(%s <> '' AND uploaded_by = %s)"
+
+
 def document_rows(
     conn: Conn, complaint_ids: list[int], include_confidential: bool, include_pending: bool, own_uploader: str
 ) -> list[Row]:
@@ -271,18 +248,20 @@ def document_rows(
     params: list = [complaint_ids]
     if not include_confidential:
         # Someone may always see what they uploaded themselves.
-        query += "AND (is_confidential = FALSE OR (%s <> '' AND uploaded_by = %s)) "
-        params += [own_uploader, own_uploader]
+        query += f"AND (is_confidential = FALSE OR {_ADDED_BY}) "
+        params += [person(own_uploader)] * 2
     if not include_pending:
-        query += "AND pending_review = FALSE "
+        query += f"AND (pending_review = FALSE OR {_ADDED_BY}) "
+        params += [person(own_uploader)] * 2
     return conn.execute(query + "ORDER BY id ASC", params).fetchall()
 
 
-def count_restricted_documents(conn: Conn, complaint_ids: list[int]) -> dict[int, int]:
+def count_restricted_documents(conn: Conn, complaint_ids: list[int], own_uploader: str) -> dict[int, int]:
+    """How many files on each case are hidden from staff who may not see who complained, and did not add them."""
     rows = conn.execute(
         "SELECT complaint_id, COUNT(*) AS n FROM complaint_documents "
-        "WHERE complaint_id = ANY(%s) AND (is_confidential OR pending_review) GROUP BY complaint_id",
-        (complaint_ids,),
+        f"WHERE complaint_id = ANY(%s) AND (is_confidential OR pending_review) AND NOT {_ADDED_BY} GROUP BY complaint_id",
+        (complaint_ids, person(own_uploader), person(own_uploader)),
     ).fetchall()
     return {r["complaint_id"]: r["n"] for r in rows}
 
@@ -319,7 +298,7 @@ def document_to_download(conn: Conn, doc_id: int) -> Row | None:
 
 def lock_document(conn: Conn, complaint_id: int, doc_id: int) -> Row | None:
     return conn.execute(
-        "SELECT is_confidential, filename, object_key, pending_review FROM complaint_documents "
+        "SELECT is_confidential, filename, object_key, pending_review, uploaded_by FROM complaint_documents "
         "WHERE id = %s AND complaint_id = %s FOR UPDATE",
         (doc_id, complaint_id),
     ).fetchone()
@@ -337,7 +316,7 @@ def delete_document(conn: Conn, doc_id: int) -> None:
 
 def lock_files(conn: Conn, complaint_id: int) -> list[Row]:
     return conn.execute(
-        "SELECT object_key, is_confidential, pending_review FROM complaint_documents WHERE complaint_id = %s FOR UPDATE", (complaint_id,)
+        "SELECT object_key, is_confidential, pending_review, uploaded_by FROM complaint_documents WHERE complaint_id = %s FOR UPDATE", (complaint_id,)
     ).fetchall()
 
 
@@ -398,27 +377,19 @@ def extend_dates(conn: Conn, complaint_id: int, new_date: str) -> None:
     )
 
 
-def close_as_compliant(conn: Conn, complaint_id: int, explanation: str) -> None:
-    """Close the case. A resolution already written is kept; without one, ``explanation`` is the public one."""
-    conn.execute(
-        "UPDATE complaints SET status = 'resolved', enforcement_stage = 'closed', "
-        "final_resolution = COALESCE(NULLIF(final_resolution, ''), %s), "
-        "resolved_at = COALESCE(resolved_at, now()), updated_at = now() WHERE id = %s",
-        (explanation, complaint_id),
-    )
-
-
 def return_to_reinspection(conn: Conn, complaint_id: int) -> None:
     conn.execute(
         "UPDATE complaints SET enforcement_stage = 'reinspection', updated_at = now() WHERE id = %s", (complaint_id,)
     )
 
 
-def delete_reinspection(conn: Conn, complaint_id: int, reinspection_id: int) -> bool:
-    return conn.execute(
-        "DELETE FROM complaint_reinspections WHERE id = %s AND complaint_id = %s RETURNING id",
+def delete_reinspection(conn: Conn, complaint_id: int, reinspection_id: int) -> str | None:
+    """Delete it and return the day it was on."""
+    row = conn.execute(
+        "DELETE FROM complaint_reinspections WHERE id = %s AND complaint_id = %s RETURNING inspect_date",
         (reinspection_id, complaint_id),
-    ).fetchone() is not None
+    ).fetchone()
+    return row["inspect_date"] if row else None
 
 
 # ------------------------------------------------------------------ for other modules

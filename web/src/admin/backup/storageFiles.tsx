@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 
 export function formatBytes(bytes: number | string | null | undefined) {
   const n = Number(bytes || 0);
@@ -26,7 +27,7 @@ export function formatBytes(bytes: number | string | null | undefined) {
 }
 
 export function FileStatus({ status }: { status: string }) {
-  if (status === 'referenced') return <span className="badge ok">Referenced</span>;
-  if (status === 'recent') return <span className="badge info">Recent</span>;
-  return <span className="badge danger">Orphaned</span>;
+  if (status === 'referenced') return <Tag tone="ok">Referenced</Tag>;
+  if (status === 'recent') return <Tag tone="info">Recent</Tag>;
+  return <Tag tone="danger">Orphaned</Tag>;
 }

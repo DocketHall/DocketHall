@@ -17,6 +17,7 @@
 
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAssistantChanges } from '../../../core/assistantChanges.js';
 import { api } from '../../../core/api.js';
 import { collectChapterSectionIds } from './bulkBatches.js';
 import type { Dispatch, SetStateAction } from 'react';
@@ -93,10 +94,7 @@ export function useCodeData({ showToast, setNewSecChapId, setBulkMoveChapId, set
     return () => clearTimeout(t);
   }, [runSearch, search]);
 
-  useEffect(() => {
-    window.addEventListener('dockethall:ai-action', loadCode);
-    return () => window.removeEventListener('dockethall:ai-action', loadCode);
-  }, [loadCode]);
+  useAssistantChanges(loadCode);
 
   return { allChapters, chapters, loading, loadErr, search, setSearch, loadCode };
 }

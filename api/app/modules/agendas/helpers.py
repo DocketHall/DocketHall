@@ -18,28 +18,29 @@
 import os
 import re
 from datetime import date
-from urllib.parse import urlsplit
 
 from fastapi import HTTPException, Request
-from psycopg import sql
 
+from ...web_addresses import web_address
 from ...dates import add_months
 from ...civic_time import city_timezone
 from ...auth.sessions import current_user
 from ...auth.roles import has_permission
+from ...pdf.check_office import OFFICE_EXTENSIONS
 from ...pdf.ua import is_placeholder_alt
 from ...rows import Conn, returned_row
 from ...site_settings.queries import load_city_name, load_site_settings
+from ...storage import AGENDA_FILE, validate_document_upload
+from .finality import is_council_finalized
 from .office_files import MAX_PART_BYTES, MAX_PARTS, MAX_TOTAL_BYTES, OfficeFileTooLarge, is_readable_office_file
 from .schema import (
-    ALLOWED_DOCS,
     DEFAULT_BODIES,
     DEFAULT_CATEGORIES,
     DEFAULT_SECTIONS,
     _SAFE_NAME_RE,
-    _TEXT_EXTS,
-    _ZIP_EXTS,
 )
+
+from .vote_rules import roll_call_words
 
 
 def _is_agenda_staff(user: dict) -> bool:
@@ -75,63 +76,12 @@ def get_council_or_staff_user(request: Request) -> dict:
     return user
 
 
-# What people who do not manage agendas may see. Both name the agendas table "a".
-AGENDA_IS_FINALIZED = "(a.finalized_at IS NOT NULL OR STARTS_WITH(LOWER(a.status), 'finalized'))"
-MINUTES_ARE_APPROVED = "COALESCE(a.minutes_status, 'draft') = 'approved'"
-
-
-def is_council_finalized(conn: Conn, agenda_id: int) -> bool:
-    """Return True if agenda_id is a finalized agenda."""
-    row = conn.execute(
-        sql.SQL("SELECT 1 FROM agendas a WHERE a.id = %s AND {}").format(
-            sql.SQL(AGENDA_IS_FINALIZED)
-        ),
-        (agenda_id,),
-    ).fetchone()
-    return row is not None
-
-
 def first_category_name(conn: Conn) -> str:
     """The status a new agenda starts with: the city's first category."""
     row = conn.execute("SELECT categories FROM agenda_preferences WHERE id = 1").fetchone()
     categories = row["categories"] if row and isinstance(row["categories"], list) else []
     first = categories[0] if categories else None
     return (first.get("name") if isinstance(first, dict) else "") or "In Progress"
-
-
-def final_category_names(conn: Conn) -> list[str]:
-    """Return the configured category names that mean an agenda is final."""
-    row = conn.execute("SELECT categories FROM agenda_preferences WHERE id = 1").fetchone()
-    return [
-        c["name"]
-        for c in (row["categories"] if row and isinstance(row["categories"], list) else [])
-        if isinstance(c, dict) and (c.get("warn_on_leave") or c.get("is_final")) and c.get("name")
-    ]
-
-
-def require_agenda_not_finalized(
-    conn: Conn,
-    agenda_id: int,
-    not_found_detail: str = "Agenda not found",
-    conflict_detail: str = "This agenda is finalized and cannot be changed. An administrator can reopen it.",
-) -> None:
-    """Raise 404 if agenda does not exist, or 400 if it is finalized. Locks the agenda row."""
-    ag = conn.execute(
-        "SELECT status, finalized_at FROM agendas WHERE id = %s FOR UPDATE",
-        (agenda_id,),
-    ).fetchone()
-    if not ag:
-        raise HTTPException(status_code=404, detail=not_found_detail)
-    ag_status = str(ag["status"] or "")
-    if ag["finalized_at"] is not None or ag_status.lower().startswith("finalized") or ag_status in final_category_names(conn):
-        raise HTTPException(status_code=400, detail=conflict_detail)
-
-
-def require_minutes_editable(conn: Conn, agenda_id: int, user: dict) -> None:
-    """Raise 403 if the agenda's minutes are approved and the user is not an administrator."""
-    row = conn.execute("SELECT minutes_status FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
-    if row and row["minutes_status"] == "approved" and user.get("role") != "admin":
-        raise HTTPException(status_code=403, detail="Only an administrator can modify approved minutes")
 
 
 def clear_item_minutes(conn: Conn, item_id: int) -> str:
@@ -154,9 +104,8 @@ def clear_item_minutes(conn: Conn, item_id: int) -> str:
         for label, value in zip(("Action", "Vote", "Motion", "Second", "Notes"), row[:5], strict=True)
         if value
     ]
-    roll_call = row["minutes_roll_call"] if isinstance(row["minutes_roll_call"], list) else []
-    if roll_call:
-        parts.append("Roll call: " + ", ".join(f"{e.get('member')} {e.get('vote')}" for e in roll_call))
+    if roll_call := roll_call_words(row["minutes_roll_call"]):
+        parts.append(f"Roll call: {roll_call}")
     return "Recorded outcome cleared on move. " + "; ".join(parts) if parts else ""
 
 
@@ -192,26 +141,12 @@ def _require_office_file_for_packet(ext: str, data: bytes) -> None:
 
 
 def validate_doc(filename: str, data: bytes) -> tuple[str, str]:
+    """The name to store an agenda attachment under, and its media type."""
+    media_type = validate_document_upload(filename, data, kind=AGENDA_FILE)
     ext = os.path.splitext(filename.lower())[1]
-    if ext not in ALLOWED_DOCS:
-        raise HTTPException(
-            status_code=400,
-            detail="Allowed formats: PDF, DOCX, XLSX, PPTX, CSV, PNG, JPG, TXT, MD",
-        )
-    if ext == ".pdf" and not data.startswith(b"%PDF-"):
-        raise HTTPException(status_code=400, detail="File is not a valid PDF")
-    if ext in _ZIP_EXTS and not data.startswith(b"PK\x03\x04"):
-        raise HTTPException(status_code=400, detail=f"File is not a valid {ext.upper()[1:]}")
-    if ext in _ZIP_EXTS:
+    if ext in OFFICE_EXTENSIONS:
         _require_office_file_for_packet(ext, data)
-    if ext == ".png" and not data.startswith(b"\x89PNG\r\n\x1a\n"):
-        raise HTTPException(status_code=400, detail="File is not a valid PNG")
-    if ext in (".jpg", ".jpeg") and not data.startswith(b"\xff\xd8\xff"):
-        raise HTTPException(status_code=400, detail="File is not a valid JPEG")
-    if ext in _TEXT_EXTS and b"\x00" in data[:4096]:
-        raise HTTPException(status_code=400, detail="File is not valid text")
-    safe = _SAFE_NAME_RE.sub("_", os.path.basename(filename)).strip("._") or f"doc{ext}"
-    return safe, ALLOWED_DOCS[ext]
+    return _SAFE_NAME_RE.sub("_", os.path.basename(filename)).strip("._") or f"doc{ext}", media_type
 
 
 def require_image_descriptions(conn: Conn, agenda_id: int) -> None:
@@ -495,32 +430,14 @@ def load_agenda(conn: Conn, agenda_id: int) -> dict | None:
 
 
 
-def validate_media(media_url: str | None, media_type: str | None) -> tuple[str | None, str | None]:
-    if media_url is not None and (
-        any(ord(c) < 32 or c == "\x7f" for c in media_url)
-        or "\\" in media_url
-        or "%5c" in media_url.lower()
-    ):
-        raise HTTPException(status_code=400, detail="Media URL contains invalid characters")
-    url = media_url.strip() if media_url is not None else None
-    mtype = media_type.strip().lower() if media_type is not None else None
-    if mtype is not None and mtype not in ("", "video", "audio"):
-        raise HTTPException(status_code=400, detail="Media type must be video, audio, or blank")
-    if url is not None:
-        if len(url) > 500:
-            raise HTTPException(status_code=400, detail="Media URL cannot exceed 500 characters")
-        if url:
-            if any(c.isspace() for c in url):
-                raise HTTPException(status_code=400, detail="Media URL cannot contain whitespace")
-            parsed = urlsplit(url)
-            if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
-                raise HTTPException(status_code=400, detail="Media URL must be a valid http:// or https:// URL")
-        if not url and mtype is None:
-            mtype = ""
-        elif url and (mtype is None or mtype == ""):
-            mtype = "video"
+def validate_media(media_url: str | None, mtype: str | None) -> tuple[str | None, str | None]:
+    """The address and the type to save. None stays as it is, and an address without a type is a video."""
+    url = None if media_url is None else web_address(media_url, "media_url")
+    if url and not mtype:
+        mtype = "video"
+    elif url == "" and mtype is None:
+        mtype = ""
     return url, mtype
-
 
 
 def load_preferences(conn: Conn) -> dict:

@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import LoadError from '../../../core/LoadError.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import ParcelAutocompleteInput from '../ParcelAutocompleteInput.jsx';
 import SavedParcels from './SavedParcels.jsx';
@@ -75,9 +76,7 @@ export default function PropertySearchCard({
       </form>
 
       {parcelsError && (
-        <div className="error-msg gap-above-sm" role="alert">
-          {parcelsError} <button type="button" className="btn sm" onClick={loadParcels}>Try Again</button>
-        </div>
+        <LoadError message={parcelsError} onRetry={loadParcels} />
       )}
 
       <SavedParcels allParcels={allParcels} parcelId={parcelId} address={address} openParcel={openParcel} />

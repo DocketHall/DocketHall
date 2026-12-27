@@ -29,6 +29,7 @@ import argparse
 from collections.abc import Sequence
 import sys
 
+from .stand_ins import SERVER
 from . import registry, tenancy
 from .audit import record_audit
 from .db import open_pool, pool
@@ -63,7 +64,7 @@ def change(action: str, module_id: str, city: str) -> str:
         if not changed:
             return f"No change: {city} {'already has' if give else 'does not have'} {module_id}"
         done = "Given to" if give else "Taken from"
-        record_audit("server", f"module.{'given' if give else 'taken'}", "modules", module_id, f"{done} the city", conn=conn)
+        record_audit(SERVER, f"module.{'given' if give else 'taken'}", "modules", module_id, f"{done} the city", conn=conn)
     return f"{done} {city}: {module_id}"
 
 

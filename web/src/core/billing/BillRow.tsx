@@ -16,12 +16,13 @@
  */
 
 import React from 'react';
+import Tag from '../Tag.jsx';
 import type { BillRecord } from '../componentTypes.js';
 import ActionMenu from '../ActionMenu.jsx';
 import StatusBadge from '../StatusBadge.jsx';
 import { formatDateOnly } from '../api.js';
-import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, billPdfLabel } from '../billPayments.js';
-import { BILL_TYPE_LABELS } from './constants.js';
+import { OPEN_BILL_STATUSES, billPdfLabel, takesPayment } from '../billPayments.js';
+import { inWords } from '../words.js';
 
 interface BillRowProps {
   bill: BillRecord;
@@ -37,11 +38,11 @@ export default function BillRow({ bill: b, onRecordPayment: handleRecordPayment,
   <tr>
     <td>
       <strong>{b.reference_number}</strong>
-      {b.late_fee_applied && <div><span className="badge draft">Late Fee</span></div>}
-      {b.dispute_status === 'contested' && <div><span className="badge draft">Contested</span></div>}
+      {b.late_fee_applied && <div><Tag tone="warn">Late Fee</Tag></div>}
+      {b.dispute_status === 'contested' && <div><Tag tone="warn">Contested</Tag></div>}
     </td>
     <td>
-      <div>{(BILL_TYPE_LABELS as Record<string, string>)[b.bill_type] || b.bill_type}</div>
+      <div>{inWords('bill_type', b.bill_type)}</div>
       {b.account_number && <div className="muted small-text">Acct: {b.account_number}</div>}
       {b.gl_account_code && <div className="muted small-text">GL: <code>{b.gl_account_code}</code></div>}
     </td>
@@ -56,7 +57,7 @@ export default function BillRow({ bill: b, onRecordPayment: handleRecordPayment,
     </td>
     <td>{formatDateOnly(b.due_date, '—')}</td>
     <td>
-      <StatusBadge status={b.payment_status} label={(BILL_STATUS_LABELS as Record<string, string>)[b.payment_status]} />
+      <StatusBadge kind="bill_status" status={b.payment_status} />
     </td>
     <td>
       <div className="actions">
@@ -66,7 +67,7 @@ export default function BillRow({ bill: b, onRecordPayment: handleRecordPayment,
             <span className="sr-only"> (opens in new tab)</span>
           </a>
         )}
-        {OPEN_BILL_STATUSES.includes(b.payment_status) && (
+        {takesPayment(b) && (
           <button type="button" className="btn sm" aria-label={`Record Payment for bill ${b.reference_number}`} onClick={() => handleRecordPayment(b, 'payment')}>
             Record Payment
           </button>

@@ -16,6 +16,9 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import type { ApiError } from './http.js';
+import { publicFetch } from './publicFetch.js';
+import Tag from './Tag.jsx';
 import type { ComponentProps, FormEvent, MouseEvent, MouseEventHandler, ReactNode } from 'react';
 import type { App } from './CivicAppLauncher.jsx';
 import type { ChromeBranding, SearchResult } from './componentTypes.js';
@@ -24,8 +27,10 @@ import BusyButton from './BusyButton.jsx';
 import AccountMenu from './AccountMenu.jsx';
 import CivicAppLauncher from './CivicAppLauncher.jsx';
 import { safeHttpUrl } from './safeUrl.js';
-import { publicRequest } from './publicRequest.js';
 import { FOOTER_LINKS } from './siteParts.js';
+import { todayIso } from './cityTime.js';
+import { counted } from './words.js';
+import { SEARCH_LENGTH } from './searchWords.js';
 
 const ALERT_THEMES: Record<string, { bg: string; border: string; color: string }> = {
   danger: { bg: 'var(--cd-red-50)', border: 'var(--cd-red-500)', color: 'var(--cd-red-800)' },
@@ -192,7 +197,7 @@ export function PublicFooter({ branding, onSelectTab, isTabAllowed, features = {
       </div>
       <div className="doormat-legal">
         <div className="keep-lines">
-          <div>&copy; {new Date().getFullYear()} {cityTitle || 'DocketHall Public Portal'}</div>
+          <div>&copy; {todayIso().slice(0, 4)} {cityTitle || 'DocketHall Public Portal'}</div>
           {footerText && <div>{footerText}</div>}
         </div>
         <ul>
@@ -394,15 +399,13 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }: HeaderSea
     setHint('');
     setBusy(true);
     try {
-      const r = await publicRequest(`/api/public/search?q=${encodeURIComponent(term)}`);
-      if (!r.ok) throw new Error(String(r.status));
-      const d = await r.json();
+      const d = await publicFetch(`/api/public/search?q=${encodeURIComponent(term)}`);
       setSearchError('');
       setSearched(term);
       setResults(Array.isArray(d.results) ? d.results : []);
     } catch (err) {
       setResults(null);
-      setSearchError((err as Error).message === '429' // fetch and json() throw errors
+      setSearchError((err as ApiError).status === 429 // publicFetch throws nothing else
         ? 'Too many searches. Please wait a minute and try again.'
         : 'Search is unavailable right now. Please try again.');
     } finally {
@@ -418,6 +421,7 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }: HeaderSea
           <input
             ref={inputRef}
             id="header-omnibox-input"
+            maxLength={SEARCH_LENGTH}
             type="search"
             placeholder="Search permits, agendas, city code, bills, or records…"
             value={q}
@@ -432,7 +436,7 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }: HeaderSea
         {/* Mounted before any result so that screen readers pick up changes. */}
         <div className="sr-only" role="status">
           {Array.isArray(results)
-            ? (results.length === 0 ? `No results found for “${searched}”.` : `${Math.min(results.length, 8)} result${results.length === 1 ? '' : 's'} shown`)
+            ? (results.length === 0 ? `No results found for “${searched}”.` : `${counted(Math.min(results.length, 8), 'result')} shown`)
             : ''}
         </div>
         {hint && <p id="header-omnibox-hint" role="alert" className="gap-above flush-bottom">{hint}</p>}
@@ -453,7 +457,7 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }: HeaderSea
                 }}
               >
                 <span><strong>{item.title}</strong></span>
-                <span className="badge neutral">{item.module_label}</span>
+                <Tag>{item.module_label}</Tag>
               </button>
             ))}
           </div>

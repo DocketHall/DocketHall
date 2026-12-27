@@ -32,24 +32,26 @@ import pymupdf as fitz
 from pypdf import PdfReader
 
 if not __package__:
-    # check.py runs this file as a program. Name its folder as a package, so that the files beside it load
-    # without the application's own packages.
-    _package = types.ModuleType("pdf_checks")
-    _package.__path__ = [os.path.dirname(os.path.abspath(__file__))]
+    # check.py runs this file as a program. Name the folder of the application as a package, so that the files used
+    # here load without it.
+    _package = types.ModuleType("without_the_app")
+    _package.__path__ = [os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
     sys.modules[_package.__name__] = _package
-    __package__ = _package.__name__
+    __package__ = f"{_package.__name__}.pdf"
 
+from ..words import counted
 from .check_office import check_office_compliance
 from .check_report import (
     STAND_IN_ALT_RE,
     check_result,
-    format_page_list,
     is_placeholder_alt,
     is_placeholder_title,
+    named_pages,
     score_report,
     with_strict_result,
 )
 from .check_tags import analyze_structure, resolve_object, table_needs_headers, untagged_pages
+from .languages import is_language_tag
 from .picture_pages import is_mostly_picture, is_picture_with_typing
 
 logger = logging.getLogger("pdf_check_worker")
@@ -77,7 +79,8 @@ _TITLE_DATE_RE = re.compile(
     r"(?<!\d)(?:(?P<y1>(?:19|20)\d\d)[-_./](?P<m1>\d{1,2})[-_./](?P<d1>\d{1,2})"
     r"|(?P<m2>\d{1,2})[-_./](?P<d2>\d{1,2})[-_./](?P<y2>(?:19|20)\d\d)"
     r"|(?P<m3>[01]\d)(?P<d3>[0-3]\d)(?P<y3>(?:19|20)\d\d)"
-    rf"|\b(?P<m4>{_MONTH})\.?\s+(?P<d4>\d{{1,2}})(?:st|nd|rd|th)?,?\s+(?P<y4>(?:19|20)\d\d))(?!\d)",
+    rf"|\b(?P<m4>{_MONTH})\.?\s+(?P<d4>\d{{1,2}})(?:st|nd|rd|th)?,?\s+(?P<y4>(?:19|20)\d\d)"
+    rf"|(?P<d5>\d{{1,2}})\s+(?P<m5>{_MONTH})\.?\s+(?P<y5>(?:19|20)\d\d))(?!\d)",
     re.IGNORECASE,
 )
 _MEETING_PAPER_RE = re.compile(r"\b(?:agenda|packet|minutes|meeting)\b", re.IGNORECASE)
@@ -87,7 +90,7 @@ def _title_dates(value: str) -> tuple[set[tuple[int, int, int]], str]:
     """The full dates in a title, and the title without them."""
     dates = set()
     for match in _TITLE_DATE_RE.finditer(value):
-        year, month, day = next((match[f"y{n}"], match[f"m{n}"], match[f"d{n}"]) for n in "1234" if match[f"y{n}"])
+        year, month, day = next((match[f"y{n}"], match[f"m{n}"], match[f"d{n}"]) for n in "12345" if match[f"y{n}"])
         number = int(month) if month.isdigit() else [m[:3] for m in _MONTHS].index(month[:3].lower()) + 1
         dates.add((int(year), number, int(day)))
     return dates, _TITLE_DATE_RE.sub(" ", value)
@@ -198,6 +201,8 @@ def _language_check(root: Any) -> dict[str, str]:
     """Document Language (WCAG 3.1.1)."""
     lang = str(root.get("/Lang") or "").strip()[:80]
     label = "Document Language (WCAG 3.1.1)"
+    if lang and not is_language_tag(lang):
+        return check_result("language", label, "fail", f'"{lang}" is not a language code. Screen readers need one such as en-US.')
     if lang:
         return check_result("language", label, "pass", f'Document language tag is set ("{lang}").')
     return check_result("language", label, "fail", "Missing /Lang tag on PDF catalog. Screen readers need a primary language (e.g. en-US).")
@@ -239,16 +244,16 @@ def _text_check(pdf_bytes: bytes, page_count: int, barely_typed: list[int]) -> d
     if with_text < 0:
         return check_result("text", label, "fail", "The page text could not be read.")
     if pictures:
-        return check_result("text", label, "fail", f"Page(s) {format_page_list(pictures)} are pictures with no selectable text.")
+        return check_result("text", label, "fail", f"{named_pages(pictures, 'is a picture', 'are pictures', word='Page')} with no selectable text.")
     if not with_text:
         return check_result("text", label, "fail", "No selectable text found on any page.")
     if recognised or stamped:
         found = []
         if recognised:
-            found.append(f"Page(s) {format_page_list(recognised)} are pictures with text added by OCR, "
+            found.append(f"{named_pages(recognised, 'is a picture', 'are pictures', word='Page')} with text added by OCR, "
                          "which can be wrong or leave words out. Compare names, amounts and dates with the picture.")
         if stamped:
-            found.append(f"Page(s) {format_page_list(stamped)} are almost all picture, with very little text. "
+            found.append(f"{named_pages(stamped, 'is', 'are', word='Page')} almost all picture, with very little text. "
                          "If a page is a scan, a screen reader cannot read its words until OCR adds them.")
         return check_result("text", label, "warn", " ".join(found))
     return check_result("text", label, "pass", "Checked the one page; it is not an image without text." if page_count == 1 else f"Checked all {page_count} pages; none is an image without text.")
@@ -279,7 +284,7 @@ def _tag_content_check(structure: dict[str, Any], loose: list[int], complete: bo
     if not structure["content_refs"]:
         return check_result("tag_content", label, "fail", "The tag tree is empty: no page content is tagged.")
     if loose:
-        return check_result("tag_content", label, "fail", f"Page(s) {format_page_list(loose)} have text or images outside the tags.")
+        return check_result("tag_content", label, "fail", f"{named_pages(loose, 'has', 'have', word='Page')} text or images outside the tags.")
     if not complete:
         return check_result("tag_content", label, "warn", "The document is too large to check every page for untagged content.")
     return check_result("tag_content", label, "pass", "Page text and images are inside tags or marked as decoration.")
@@ -293,12 +298,12 @@ def _alt_text_checks(figures: list[dict[str, Any]]) -> list[dict[str, str]]:
     if missing:
         where = [f["page"] for f in missing if f["page"]]
         return [check_result("alt_text", label, "fail",
-            f"{len(missing)} of {len(figures)} image(s) have no description"
-            + (f" (page(s) {format_page_list(where)})." if where else "."))]
+            f"{len(missing)} of {counted(len(figures), 'image has', 'images have')} no description"
+            + (f" ({named_pages(where)})." if where else "."))]
     if vague:
         return [check_result("alt_text", label, "warn",
-            f'{len(vague)} image description(s) are placeholders such as "{vague[0]["alt"][:40]}".')]
-    passed = f"All {len(figures)} tagged image(s) have a description. Check that each is accurate."
+            f'{counted(len(vague), "image description is a placeholder", "image descriptions are placeholders")} such as "{vague[0]["alt"][:40]}".')]
+    passed = f"Every tagged image has a description. Images: {len(figures)}. Check that each is accurate."
     return [check_result("alt_text", label, "pass", passed)] if figures else []
 
 
@@ -310,10 +315,10 @@ def _table_header_checks(tables: list[dict[str, Any]]) -> list[dict[str, str]]:
     if serious:
         where = [t["page"] for t in serious if t["page"]]
         return [check_result("table_headers", label, "fail",
-            f"{len(serious)} table(s) have no header cells" + (f" (page(s) {format_page_list(where)})." if where else "."))]
+            f"{counted(len(serious), 'table has', 'tables have')} no header cells" + (f" ({named_pages(where)})." if where else "."))]
     if headless:
         return [check_result("table_headers", label, "warn",
-            f"{len(headless)} small table(s) have no header cells. Confirm they are used only for layout.")]
+            f"{counted(len(headless), 'small table has', 'small tables have')} no header cells. Confirm that this is used only for layout.")]
     if tables:
         return [check_result("table_headers", label, "pass", "Tagged tables have header cells.")]
     return []
@@ -355,7 +360,7 @@ def _form_label_checks(root: Any) -> list[dict[str, str]]:
             missing_tu += 1
     label = "Interactive Form Field Tooltips (WCAG 4.1.2)"
     if missing_tu:
-        return [check_result("forms", label, "fail", f"{missing_tu} PDF form field(s) are missing accessible /TU tooltip labels.")]
+        return [check_result("forms", label, "fail", f"{counted(missing_tu, 'PDF form field is', 'PDF form fields are')} missing accessible /TU tooltip labels.")]
     status, detail = ("warn", "There are too many form fields to check every one.") if stack else ("pass", "All PDF form fields include accessible /TU tooltips.")
     return [check_result("forms", label, status, detail)]
 

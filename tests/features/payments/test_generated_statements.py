@@ -20,13 +20,14 @@ import pytest
 from psycopg.errors import NumericValueOutOfRange
 
 from tests.support.payments import account, clerk, make_account, ok, sql
+from tests.support.questions import agree
 
 GENERATE = "/api/utilities/generate-bill"
 WATER = [{"label": "Water", "amount": "20.00"}]
 
 
 def generate(admin, made=None, status=201, **over):
-    return ok(admin.post(GENERATE, json={**({"account_id": made["id"]} if made else {}), **over}), status)
+    return ok(agree(admin, "POST", GENERATE, json={**({"account_id": made["id"]} if made else {}), **over}), status)
 
 
 def rates(admin, **settings):
@@ -68,14 +69,14 @@ def test_sewer_can_be_charged_for_less_than_the_water_used(admin_client):
 
 def test_typed_charges_replace_the_rate_schedule(admin_client):
     rates(admin_client, water_rate_per_unit=1, late_penalty_pct=10)
-    items = [{"label": "Water", "amount": "$1,234.50"}, {"label": "Credit", "amount": -4.495}]
+    items = [{"label": "Water", "amount": "$1,234.50"}, {"label": "Credit", "amount": "-$4.49"}]
     bill = generate(admin_client, make_account(admin_client), total_consumption=9000, line_items_override=items,
                     previous_balance=10, payments=5.25, adjustments=-1)
     assert bill["line_items"] == items
-    assert bill["amount_due"] == "$1,233.76"  # 1,233.755, rounded once
+    assert bill["amount_due"] == "$1,233.76"
     meta = bill["statement_meta"]
     assert [meta[f"{k}_display"] for k in ("previous_balance", "payments", "adjustments", "total_consumption")] == [
-        "$10.00", "$5.25CR", "$-1.00", "9,000"]
+        "$10.00", "$5.25CR", "-$1.00", "9,000"]
     assert meta["after_due_date_amount"] == "$1,357.14"
 
 
@@ -104,7 +105,7 @@ def test_the_account_fills_in_what_is_not_typed(admin_client):
     assert {k: saved[k] for k in ("bill_type", "account_number", "payer_name", "payer_email", "service_address", "description",
                                   "amount_due_cents", "due_date", "payment_status", "gl_account_code", "created_by")} == {
         "bill_type": "utility", "account_number": "A-77", "payer_name": "Pat Payer", "payer_email": "pat@example.com",
-        "service_address": "1 Main St", "description": f"Utility Statement ({period})", "amount_due_cents": 2000,
+        "service_address": "1 Main St", "description": "Utility Statement (From: 1 Sep 2026 To: 30 Nov 2026)", "amount_due_cents": 2000,
         "due_date": "2027-01-05", "payment_status": "unpaid", "gl_account_code": "GL-CITY", "created_by": "admin",
     }
     assert saved["statement_meta"] == {
@@ -116,7 +117,7 @@ def test_the_account_fills_in_what_is_not_typed(admin_client):
         "paperless_only": True, "billing_date": "2026-12-01", "due_date": "2027-01-05", "account_number": "A-77",
         "billing_cycle": "Q3", "service_address": "1 Main St", "service_period": period, "previous_balance_display": "$0.00",
         "payments_display": "$0.00", "adjustments_display": "\u2014", "meter_readings": [], "total_consumption_display": "0",
-        "after_due_date_amount": "$21.00",
+        "after_due_date_amount": "$21.00", "brought_forward": {"account": "A-77", "debt": 0, "credit": 0, "off": 0},
     }
     assert audits() == [["admin", "municipal_bills", bill["reference_number"],
                          f"Generated utility bill {bill['reference_number']} for A-77 ($20.00)"]]
@@ -146,14 +147,19 @@ def test_a_statement_needs_no_account(admin_client):
 
 @pytest.mark.parametrize(("body", "status", "problem"), [
     ({"due_date": "soon", "account_id": 999999}, 400, "Invalid due_date; expected YYYY-MM-DD or MM/DD/YYYY"),
-    ({"account_id": 999999, "customer_email": "bad"}, 404, "Utility account not found"),
-    ({"customer_email": "bad"}, 400, "Please enter a valid email address"),
+    ({"account_id": 999999}, 404, "Utility account not found"),
     ({"customer_name": "Pat", "payments": 5}, 400, "account_number and customer_name are required"),
     ({"account_number": "A-1", "customer_name": "  "}, 400, "account_number and customer_name are required"),
     ({"account_number": "A-1", "customer_name": "Pat", "payments": 0.01}, 400, "Calculated total due cannot be negative"),
 ])
 def test_a_refused_statement_saves_nothing(admin_client, body, status, problem):
     assert generate(admin_client, status=status, **body)["detail"] == problem
+    assert bills() == 0 and audits() is None
+
+
+def test_a_statement_is_not_made_for_a_wrong_email_address(admin_client):
+    problem, = generate(admin_client, status=422, account_number="A-1", customer_name="Pat", customer_email="bad")["detail"]
+    assert problem["loc"] == ["body", "customer_email"]
     assert bills() == 0 and audits() is None
 
 
@@ -226,13 +232,20 @@ def test_a_statement_cannot_name_another_account(admin_client):
 def test_a_credit_on_the_account_is_taken_off_the_statement(admin_client):
     made = make_account(admin_client, previous_balance=-5)
     bill = generate(admin_client, made, line_items_override=WATER)
-    assert (bill["amount_due"], bill["statement_meta"]["previous_balance_display"]) == ("$15.00", "$-5.00")
+    assert (bill["amount_due"], bill["statement_meta"]["previous_balance_display"]) == ("$15.00", "-$5.00")
     assert account(made["id"])["previous_balance"] == 15
 
 
 def test_a_credit_larger_than_the_charges_is_kept(admin_client):
     made = make_account(admin_client, previous_balance=-50)
-    refused = generate(admin_client, made, status=400, line_items_override=WATER)
+    bill = generate(admin_client, made, line_items_override=WATER)
+    assert (bill["amount_due"], bill["payment_status"]) == ("$0.00", "paid")
+    assert account(made["id"])["previous_balance"] == -30
+
+
+def test_a_payment_typed_larger_than_what_is_owed_is_refused(admin_client):
+    made = make_account(admin_client, previous_balance=-50)
+    refused = generate(admin_client, made, status=400, line_items_override=WATER, payments=30)
     assert refused["detail"] == "Calculated total due cannot be negative"
     assert (account(made["id"])["previous_balance"], bills()) == (-50, 0)
 
@@ -240,4 +253,13 @@ def test_a_credit_larger_than_the_charges_is_kept(admin_client):
 @pytest.mark.parametrize("given", ["service_period_from", "service_period_to"])
 def test_a_service_period_with_one_end_is_still_printed(admin_client, given):
     bill = generate(admin_client, make_account(admin_client), line_items_override=WATER, **{given: "2026-09-01"})
-    assert "2026-09-01" in stored(bill)["statement_meta"]["service_period"]
+    assert stored(bill)["statement_meta"]["service_period"] == "From: 2026-09-01 To: 2026-09-01"
+
+
+@pytest.mark.parametrize(("dates", "field"), [
+    ({"service_period_from": "2026-09-02", "service_period_to": "2026-09-01"}, "service_period_to"),
+    ({"service_period_from": "last fall"}, "service_period_from"),
+])
+def test_a_statement_made_alone_has_a_real_service_period(admin_client, dates, field):
+    res = admin_client.post(GENERATE, json={"account_id": make_account(admin_client)["id"], "line_items_override": WATER, **dates})
+    assert (res.status_code, [d["loc"][-1] for d in res.json()["detail"]]) == (400, [field])

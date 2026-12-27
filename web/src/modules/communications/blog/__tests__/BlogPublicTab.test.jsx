@@ -47,9 +47,9 @@ describe('BlogPublicTab', () => {
     };
     render(<BlogPublicTab initialPostSlug="post-1" />);
     // announce() copies the message into a screen reader region 50ms later; look only at the page.
-    const onPage = { ignore: 'script, style, [id^="cd-announcer-"]' };
-    fireEvent.change(await screen.findByLabelText('Your Name *'), { target: { value: 'Pat' } });
-    fireEvent.change(screen.getByLabelText('Comment *'), { target: { value: 'Hello' } });
+    const onPage = { ignore: 'script, style, [id^="cd-announcer-"], [id^="cd-announcer-"] *' };
+    fireEvent.change(await screen.findByLabelText('Your Name (required)'), { target: { value: 'Pat' } });
+    fireEvent.change(screen.getByLabelText('Comment (required)'), { target: { value: 'Hello' } });
     fireEvent.click(screen.getByRole('button', { name: 'Submit Comment' }));
     expect(await screen.findByText('Thank you. Staff will review your comment.', onPage)).toBeInTheDocument();
     await waitFor(() => expect(calls().filter((c) => c.url.includes('/public/posts/post-1') && c.method === 'GET')).toHaveLength(2));
@@ -102,40 +102,19 @@ describe('BlogPublicTab', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Live Edit: OFF' }));
 
     fireEvent.click(await screen.findByRole('button', { name: 'Edit: Post 3' }));
-    fireEvent.change(screen.getByLabelText('Post Title *'), { target: { value: 'New title' } });
-    fireEvent.submit(screen.getByLabelText('Post Title *').closest('form'));
+    fireEvent.change(screen.getByLabelText('Post Title (required)'), { target: { value: 'New title' } });
+    fireEvent.submit(screen.getByLabelText('Post Title (required)').closest('form'));
     await waitFor(() => expect(calls().filter((c) => c.method === 'PATCH')).toHaveLength(1));
     expect(calls().find((c) => c.method === 'PATCH').body).toEqual({ title: 'New title' });
-    await waitFor(() => expect(screen.queryByLabelText('Post Title *')).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText('Post Title (required)')).toBeNull());
 
     fireEvent.click(await screen.findByRole('button', { name: 'Edit: Post 3' }));
     fireEvent.click(screen.getByLabelText('Publish Now Instead of on Schedule'));
-    fireEvent.submit(screen.getByLabelText('Post Title *').closest('form'));
+    fireEvent.submit(screen.getByLabelText('Post Title (required)').closest('form'));
     await waitFor(() => expect(calls().filter((c) => c.method === 'PATCH')).toHaveLength(2));
     expect(calls().filter((c) => c.method === 'PATCH')[1].body).toEqual({ is_published: true, publish_at: null });
   });
 
-  it('asks before a new post emails subscribers', async () => {
-    routes = (url) => {
-      if (url.startsWith('/api/blog/recipients')) return reply({ recipients: 3 });
-      if (url.startsWith('/api/blog/categories')) return reply([category]);
-      if (url.startsWith('/api/blog/posts')) return reply([]);
-      return reply({ categories: [category], posts: [], tags: [] });
-    };
-    const confirm = vi.fn(() => false);
-    vi.stubGlobal('confirm', confirm);
-    render(<BlogPublicTab me={manager} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Live Edit: OFF' }));
-    fireEvent.click(await screen.findByRole('button', { name: /New Blog Post/ }));
-    fireEvent.change(screen.getByLabelText('Post Title *'), { target: { value: 'Parade' } });
-    fireEvent.submit(screen.getByLabelText('Post Title *').closest('form'));
-    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
-    expect(calls().filter((c) => c.method === 'POST')).toHaveLength(0);
-    confirm.mockReturnValue(true);
-    await waitFor(() => expect(screen.getByLabelText('Post Title *').closest('form').querySelector('[type=submit]')).toBeEnabled());
-    fireEvent.submit(screen.getByLabelText('Post Title *').closest('form'));
-    await waitFor(() => expect(calls().filter((c) => c.method === 'POST')).toHaveLength(1));
-  });
 });
 
 describe('focus', () => {

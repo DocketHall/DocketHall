@@ -17,7 +17,8 @@
 
 import React, { useState } from 'react';
 import { useFeature } from '../../../core/features.js';
-import { api } from '../../../core/api.js';
+import { openedParts } from '../../../core/openedText.js';
+import { api, missingError } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import { useRecordForm } from '../../../core/recordForm.js';
 import BusyButton from '../../../core/BusyButton.jsx';
@@ -98,12 +99,8 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }: {
             try {
               const updated = await api<PermitDetail>(`/api/permits/${permit.id}`, {
                 method: 'PATCH',
-                body: JSON.stringify({
-                  planning_data: {
-                    ...planForm,
-                    agenda_backlog_id: permit.planning_data?.agenda_backlog_id || undefined,
-                  },
-                }),
+                body: JSON.stringify({ planning_data: plan.changes() }),
+                opened: openedParts('planning_data', plan.changes(), plan.opened()),
               });
               plan.markSaved();
               onUpdated(updated);
@@ -218,7 +215,11 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }: {
                 type="button"
                 className="btn sm"
                 onClick={() => {
-                  if (!newAbutting.name.trim() && !newAbutting.address.trim()) return;
+                  setPlanError(null);
+                  if (!newAbutting.name.trim() && !newAbutting.address.trim()) {
+                    setPlanError(missingError('name'));
+                    return;
+                  }
                   setPlanForm((f) => ({ ...f, abutting_owners: [...(f.abutting_owners || []), { ...newAbutting }] }));
                   setNewAbutting({ name: '', address: '', parcel_id: '' });
                 }}

@@ -19,20 +19,14 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from ...file_use import remove_unused_files
 from ...dates import long_date
 from ...audit import record_audit
 from ...db import pool
 from ...rows import Conn, Row, returned_row
 from ...storage import remove_storage_objects
-from .helpers import (
-    get_staff_user,
-    load_preferences,
-    log_agenda_event,
-    next_item_position,
-    require_agenda_not_finalized,
-    require_minutes_editable,
-    touch_agenda,
-)
+from .finality import require_agenda_not_finalized, require_minutes_editable
+from .helpers import get_staff_user, load_preferences, log_agenda_event, next_item_position, touch_agenda
 from .member_names import account_name
 from .queries import submitter_name
 from .submission_rules import (
@@ -129,8 +123,8 @@ def _add_item_from_submission(conn: Conn, agenda_id: int, sub: Row) -> int:
     return irow["id"]
 
 
-def _attach_files(conn: Conn, sub_id: int, item_id: int, copied_keys: dict[int, str], user: dict) -> set[int]:
-    """Put the copied attachments on the new item and mark them approved. Returns the ones attached."""
+def _attach_files(conn: Conn, sub_id: int, item_id: int, copied_keys: dict[int, str], user: dict) -> None:
+    """Put the copied attachments on the new item and mark them approved."""
     sub_docs = conn.execute(
         "SELECT id, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by "
         "FROM council_submission_documents "
@@ -151,12 +145,11 @@ def _attach_files(conn: Conn, sub_id: int, item_id: int, copied_keys: dict[int, 
             "WHERE id = %s",
             (user["id"], user["username"], sd["id"]),
         )
-    return {sd["id"] for sd in sub_docs}
 
 
 def _mark_accepted(
     conn: Conn, sub_id: int, sub: Row, agenda_id: int, item_id: int, user: dict
-) -> None:
+) -> str:
     conn.execute(
         "UPDATE council_submissions "
         "SET status = 'accepted', accepted_agenda_id = %s, accepted_item_id = %s, "
@@ -172,9 +165,9 @@ def _mark_accepted(
         f"Accepted submission '{sub['title']}' onto agenda #{agenda_id} (item #{item_id})",
         conn=conn,
     )
-    email_submitter(
+    return email_submitter(
         conn, sub["submitted_by"],
-        f"[DocketHall] Agenda Item Proposal Accepted: {sub['title']}",
+        f"Agenda Item Proposal Accepted: {sub['title']}",
         f"Your proposed agenda item '{sub['title']}' has been accepted by {user['username']} "
         f"onto the agenda for {_meeting_named(conn, agenda_id)}. "
         "You do not need to do anything more. To add a file to it, open it under My Submissions.",
@@ -208,16 +201,16 @@ def accept_submission(
             sub = _lock_pending_submission(conn, sub_id)
             agenda_id = _agenda_for_submission(conn, body, sub, user)
             item_id = _add_item_from_submission(conn, agenda_id, sub)
-            attached = _attach_files(conn, sub_id, item_id, copied_keys, user)
+            _attach_files(conn, sub_id, item_id, copied_keys, user)
             touch_agenda(conn, agenda_id)
-            _mark_accepted(conn, sub_id, sub, agenda_id, item_id, user)
+            told = _mark_accepted(conn, sub_id, sub, agenda_id, item_id, user)
     except Exception:
         if copied_keys:
             remove_storage_objects(list(copied_keys.values()))
         raise
-    # A file that its owner removed while the copies were made
-    remove_storage_objects([key for doc_id, key in copied_keys.items() if doc_id not in attached])
-    return {"status": "accepted", "agenda_id": agenda_id, "item_id": item_id}
+    # The owner may have removed a file while the copies were made, and then nothing names its copy.
+    remove_unused_files(list(copied_keys.values()))
+    return {"status": "accepted", "agenda_id": agenda_id, "item_id": item_id, "told": told}
 
 
 @router.post("/council/submissions/{sub_id}/accept")
@@ -258,11 +251,11 @@ def decline_submission(sub_id: int, body: DeclineSubmissionIn, user: dict) -> di
         if note:
             msg += f"\n\nReview note: {note}"
         msg += "\n\nYou can send in a new proposal, or ask the clerk if you have questions."
-        email_submitter(
-            conn, sub["submitted_by"], f"[DocketHall] Agenda Item Proposal Declined: {sub['title']}", msg,
+        told = email_submitter(
+            conn, sub["submitted_by"], f"Agenda Item Proposal Declined: {sub['title']}", msg,
             link_path="/app#council",
         )
-    return {"status": "declined"}
+    return {"status": "declined", "told": told}
 
 
 @router.post("/council/submissions/{sub_id}/decline")

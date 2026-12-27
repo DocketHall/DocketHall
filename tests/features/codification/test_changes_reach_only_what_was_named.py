@@ -5,6 +5,7 @@ from app.modules.codification import services
 from tests.support.agendas import make_agenda
 from tests.support.backup import make_chapter, make_section
 from tests.support.payments import ok, sql, uid
+from tests.support.questions import agree
 
 URL = "/api/codification"
 
@@ -17,7 +18,7 @@ def test_publishing_one_section_adds_nothing_to_another_ones_history(admin_clien
         return sql("SELECT count(*) FROM code_revisions WHERE section_id = %s", other)[0]
 
     before = revisions()
-    ok(admin_client.post(f"{URL}/sections/bulk-action", json={"section_ids": [named], "action": "publish"}))
+    ok(agree(admin_client, "POST", f"{URL}/sections/bulk-action", json={"section_ids": [named], "action": "publish"}))
     assert revisions() == before
 
 
@@ -34,7 +35,7 @@ def test_subscribers_hear_the_number_of_the_section_that_was_adopted(admin_clien
     agenda = make_agenda(admin_client, "Ordinance on dogs")
     item = f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}"
     ok(admin_client.patch(item, json={"minutes_action": "Passed"}))
-    ok(admin_client.post(f"{item}/adopt-to-code", json={
+    ok(agree(admin_client, "POST", f"{item}/adopt-to-code", json={
         "chapter_id": chapter, "section_number": number, "ordinance_number": "7", "body": "Leash dogs."}))
     [subject] = sent
     assert f"City Code Added: § {number} —" in subject

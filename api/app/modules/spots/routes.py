@@ -28,6 +28,7 @@ import urllib.parse
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
 
+from ...money import format_cents
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
@@ -37,9 +38,9 @@ from ...dates import shown_date
 from ...db import pool
 from ...field_errors import field_error
 from ...offers import PermitSales
-from ...paging import Limit, Offset, cut_page
+from ...paging import Limit, Offset, Search, cut_page
 from ...registry import find_offer, get_hidden_home_cards
-from ...storage import validate_document_upload
+from ...storage import SPOT_APPLICATION, read_upload_now, validate_document_upload
 from . import buying, layout, periods, staff_orders
 from .answers import PublicSpotMapOut, PublicSpotOrderOut, ReleasedOut, SpotPeriodsOut
 from .models import (
@@ -48,7 +49,6 @@ from .models import (
 
 router = APIRouter(prefix="/api/calendar/spots", tags=["spots"])
 
-ATTACHMENT_EXTS = frozenset({".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic"})
 
 
 def _require_shown() -> None:
@@ -134,15 +134,13 @@ def _read_application(payload: str) -> buying.Application:
 def _read_attachment(file: UploadFile | None) -> buying.Attachment | None:
     if file is None or not file.filename:
         return None
-    raw = file.file.read(staff_orders.MAX_ATTACHMENT_BYTES + 1)
-    if len(raw) > staff_orders.MAX_ATTACHMENT_BYTES:
-        raise field_error("The file must be 8 MB or smaller", "file", status_code=413)
+    raw = read_upload_now(file, SPOT_APPLICATION)
     filename = os.path.basename(file.filename)[:200]
     try:
-        content_type = validate_document_upload(filename, raw, allowed_exts=ATTACHMENT_EXTS)
+        content_type = validate_document_upload(filename, raw, kind=SPOT_APPLICATION)
     except HTTPException as exc:
         raise field_error(str(exc.detail), "file", status_code=exc.status_code) from None
-    return buying.Attachment(filename, raw, content_type) if raw else None
+    return buying.Attachment(filename, raw, content_type)
 
 
 @router.post(
@@ -188,7 +186,7 @@ def confirm_order_page(token: str = Query("", max_length=128)):
         return _confirm_link_invalid()
     return email_link_page(
         "Keep Your Spots",
-        f"Reserve {_spots_in(order)}, and pay ${order['total_cents'] / 100:,.2f} {'online, ' if order['online_payment'] else ''}by check or in person?",
+        f"Reserve {_spots_in(order)}, and pay {format_cents(order['total_cents'])} {'online, ' if order['online_payment'] else ''}by check or in person?",
         action=buying.confirm_link(token.strip()),
         button="Keep My Spots",
     )
@@ -205,11 +203,11 @@ def confirm_order(token: str = Query("", max_length=128)):
         return _confirm_link_invalid()
     return email_link_page(
         "Spots Reserved",
-        f"{_spots_in(order)}. Pay ${order['total_cents'] / 100:,.2f} by {shown_date(order['pay_by'])}, or the spots go back on sale. "
+        f"{_spots_in(order)}. Pay {format_cents(order['total_cents'])} by {shown_date(order['pay_by'])}, or the spots go back on sale. "
         f"Your reference number is {order['order_number']}."
         + (" We have also emailed you the payment link." if order["emails_payment_link"] else ""),
         link=order["payment_url"],
-        link_text=f"Pay ${order['total_cents'] / 100:,.2f} Online",
+        link_text=f"Pay {format_cents(order['total_cents'])} Online",
     )
 
 
@@ -337,7 +335,7 @@ def release_unpaid_orders(period_id: int, user: dict = Depends(require_permissio
 def list_orders(
     response: Response,
     period_id: int,
-    q: str = Query("", max_length=100),
+    q: Search = "",
     limit: int = Query(500, ge=1, le=2000),
     offset: int = Query(0, ge=0),
     _: dict = Depends(require_permission("calendar.manage")),
@@ -399,6 +397,6 @@ def cancel_booking(booking_id: int, body: CancelIn, user: dict = Depends(require
     result, refunded = staff_orders.cancel_booking(booking_id, body, user["username"])
     record_audit(
         user["username"], "spot_booking.cancelled", "spot_bookings", booking_id,
-        f"{result['order_number']}: refunded ${refunded / 100:,.2f}" if refunded else result["order_number"],
+        f"{result['order_number']}: refunded {format_cents(refunded)}" if refunded else result["order_number"],
     )
     return result

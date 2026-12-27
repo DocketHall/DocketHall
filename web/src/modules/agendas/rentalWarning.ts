@@ -16,6 +16,8 @@
  */
 
 import { useCallback } from 'react';
+import { api } from '../../core/api.js';
+import { counted } from '../../core/words.js';
 import { useToast } from '../../core/toast.jsx';
 
 /** Says so when a meeting that was just saved takes a place that is rented then. The server sends the words. */
@@ -24,4 +26,16 @@ export function useRentalWarning() {
   return useCallback((saved: { rental_warning?: string } | undefined) => {
     if (saved?.rental_warning) showToast(`Saved, but ${saved.rental_warning}. Contact the renter or move the meeting.`, 'error');
   }, [showToast]);
+}
+
+/** Copy an agenda and open the copy, saying which of the original's files it does not have. */
+export function useCloneAgenda(onNavigate: (hash: string) => void) {
+  const showToast = useToast();
+  const warnOfRental = useRentalWarning();
+  return async (agendaId: number) => {
+    const copy = await api(`/api/agendas/${agendaId}/clone`, { method: 'POST' });
+    warnOfRental(copy);
+    if (copy.files_left) showToast(`The items were copied without their files. ${counted(copy.files_left, 'file')} stayed with the original agenda.`, 'ok');
+    onNavigate(`#agendas/${copy.id}`);
+  };
 }

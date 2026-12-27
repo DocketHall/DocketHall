@@ -5,6 +5,7 @@
 
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { api } from '../../core/api.js';
+import { hasEveryWord } from '../../core/searchWords.js';
 
 /** What a suggestion needs to be listed and found. */
 export interface ParcelSuggestion {
@@ -78,11 +79,7 @@ export default function ParcelAutocompleteInput<T extends ParcelSuggestion = Par
     if (q.length < minChars) return [];
     const source = parcels !== null ? parcels : remoteMatches;
     return source
-      .filter((pr) => (
-        (pr.address || '').toLowerCase().includes(q)
-        || (pr.parcel_id || '').toLowerCase().includes(q)
-        || (pr.owner_name || '').toLowerCase().includes(q)
-      ))
+      .filter((pr) => hasEveryWord(q, pr.address, pr.parcel_id, pr.owner_name))
       .sort((a, b) => {
         const aStarts = (a.address || '').toLowerCase().startsWith(q) ? 0 : 1;
         const bStarts = (b.address || '').toLowerCase().startsWith(q) ? 0 : 1;

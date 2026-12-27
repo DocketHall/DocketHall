@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import type { AgendaItem } from '../types.js';
 
@@ -33,7 +34,7 @@ export default function CurrentItemCard({ item, idx, itemCount }: CurrentItemCar
       ) : (
         <>
           <div className="between wraps-row">
-            <span className="badge neutral">{item.section || 'Agenda Item'}</span>
+            <Tag>{item.section || 'Agenda Item'}</Tag>
             <span className="muted small-text">Item {idx + 1} of {itemCount}</span>
           </div>
           <h2 className="flush-top gap-below-sm">{item.position}. {item.title}</h2>

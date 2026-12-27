@@ -18,14 +18,52 @@ from datetime import date, timedelta
 from fastapi import HTTPException
 from psycopg import sql
 
+from ...ask_first import ask_first
 from ...auth.roles import has_permission
 from ...civic_time import city_today
 from ...dates import long_date
 from ...field_errors import field_error
-from ...rows import Conn
+from ...rows import Conn, Row, returned_row
+from .schema import UNDECIDED_PERMIT_STATUSES
+from ...words import in_sentence
 
 def _insurance_expired(expires: date | None, today: date) -> bool:
     return expires is not None and expires < today
+
+
+def ask_before_stopping(conn: Conn, contractor: Row, new_status: str | None) -> None:
+    """Suspending or revoking stops somebody's work. `contractor` is as it was before."""
+    if new_status not in ("suspended", "revoked") or contractor["status"] in (new_status, "revoked"):
+        return
+    waiting = returned_row(conn.execute(
+        "SELECT COUNT(*) FROM permits WHERE contractor_id = %s AND status = ANY(%s)",
+        (contractor["id"], list(UNDECIDED_PERMIT_STATUSES)),
+    ))[0]
+    revoked = new_status == "revoked"
+    ask_first(
+        "permits.stop_contractor",
+        f"{'Revoke' if revoked else 'Suspend'} the registration of {contractor['business_name']} ({contractor['license_number']})?",
+        because=[
+            f"Permits still waiting for a decision that name this contractor: {waiting}. They are held back." if waiting else "",
+            "Unpaid registration renewal bills are waived until the registration is reinstated." if revoked else "",
+            "The contractor is not emailed.",
+        ],
+        button=f"{'Revoke' if revoked else 'Suspend'} Registration", danger=True,
+    )
+
+
+def ask_before_back_to_review(contractor: Row, what: str) -> None:
+    """A contractor whose registration is approved loses that by changing what the city checked, until staff look again."""
+    if contractor["status"] != "active":
+        return
+    ask_first(
+        "permits.contractor_back_to_review", f"Send {what} for review?",
+        because=[
+            f"The registration of {contractor['business_name']} is approved now. It goes back to pending until city staff approve it again.",
+            "You cannot take this back yourself.",
+        ],
+        button="Send for Review",
+    )
 
 
 def refuse_expired_insurance(conn: Conn, contractor_id: int | None) -> None:
@@ -65,12 +103,6 @@ _CONTRACTOR_COLS = (
 )
 
 
-def refuse_blank_names(license_number: str | None, business_name: str | None) -> None:
-    """A change may leave either out, but may not empty it."""
-    if any(value is not None and not value.strip() for value in (license_number, business_name)):
-        raise HTTPException(status_code=400, detail="License number and business name are required")
-
-
 def _approval_refusal(license_expires: date | None, was: str, becomes: str, today: date) -> str:
     """Why a registration may not become active, or "". One that already is active may still be corrected."""
     if becomes != "active" or was == "active" or license_expires is None or license_expires >= today:
@@ -97,13 +129,13 @@ def approval_email(contractor: dict) -> tuple[str, str]:
     who = f"{contractor['business_name']} (license {contractor['license_number']})"
     if contractor["compliant"]:
         return (
-            "[DocketHall] Your contractor registration is approved",
+            "Your contractor registration is approved",
             f"The city approved the contractor registration for {who}. "
             "You can now be chosen as the contractor on permit applications.",
         )
     issues = "\n".join(f"- {issue}" for issue in contractor["compliance_issues"])
     return (
-        "[DocketHall] Your contractor registration still needs something",
+        "Your contractor registration still needs something",
         f"The city reviewed the contractor registration for {who}, but permits cannot be issued to you yet:\n{issues}\n\n"
         "Open your registration to correct the dates or upload a current certificate. City staff will then review it again.",
     )
@@ -112,7 +144,7 @@ def approval_email(contractor: dict) -> tuple[str, str]:
 def contractor_update_summary(contractor_id: int, was: str, became: str) -> str:
     """What the audit log says about a changed registration."""
     summary = f"Updated contractor #{contractor_id}"
-    return summary if was == became else f"{summary}: status {was} -> {became}"
+    return summary if was == became else f"{summary}: status {in_sentence('contractor_status', was)} -> {in_sentence('contractor_status', became)}"
 
 
 def row_to_contractor(r, today: date) -> dict:
@@ -122,7 +154,7 @@ def row_to_contractor(r, today: date) -> dict:
     ins_exp = r["insurance_expires_at"]
     bond_exp = r["bond_expires_at"]
     if status != "active":
-        issues.append("The registration is waiting for city review" if status == "pending" else f"The registration is {status}")
+        issues.append("The registration is waiting for city review" if status == "pending" else f"The registration is {in_sentence('contractor_status', status)}")
     if lic_exp is not None and lic_exp < today:
         issues.append(f"License expired on {long_date(lic_exp)}")
     if _insurance_expired(ins_exp, today):
@@ -327,27 +359,3 @@ def attach_contractor_documents(conn: Conn, contractors: list[dict]) -> list[dic
     for c in contractors:
         c["documents"] = by_cid.get(c["id"], [])
     return contractors
-
-
-def sync_contractor_active_coi(conn: Conn, contractor_id: int) -> None:
-    active = conn.execute(
-        "SELECT filename, content_type, size_bytes, object_key "
-        "FROM contractor_documents "
-        "WHERE contractor_id = %s AND doc_category = 'Certificate of Insurance' AND COALESCE(is_superseded, FALSE) = FALSE "
-        "ORDER BY id DESC LIMIT 1",
-        (contractor_id,),
-    ).fetchone()
-    if active:
-        conn.execute(
-            "UPDATE contractor_licenses SET "
-            "coi_filename = %s, coi_content_type = %s, coi_size_bytes = %s, coi_object_key = %s, updated_at = now() "
-            "WHERE id = %s",
-            (active["filename"], active["content_type"], active["size_bytes"], active["object_key"], contractor_id),
-        )
-    else:
-        conn.execute(
-            "UPDATE contractor_licenses SET "
-            "coi_filename = '', coi_content_type = '', coi_size_bytes = 0, coi_object_key = '', updated_at = now() "
-            "WHERE id = %s",
-            (contractor_id,),
-        )

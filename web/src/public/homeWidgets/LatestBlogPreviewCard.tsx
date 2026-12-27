@@ -15,12 +15,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
+import { publicFetch } from '../../core/publicFetch.js';
+import Tag from '../../core/Tag.jsx';
 import { formatDate } from '../../core/api.js';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
 import RichTextContent from '../../core/RichTextContent.jsx';
-import { publicOptionalData } from '../../core/publicRequest.js';
-import MissingPart from './MissingPart.jsx';
+import LoadError from '../../core/LoadError.jsx';
+import { useLoad } from '../../core/useLoad.js';
+import { counted } from '../../core/words.js';
 
 /** A post as `/api/blog/public` sends it, with what this card shows. */
 interface PreviewPost {
@@ -62,26 +65,15 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
   onViewAll: () => void;
 }) {
   const [posts, setPosts] = useState<PreviewPost[]>([]);
-  const [failed, setFailed] = useState(false);
   const safeLimit = Math.max(1, Math.min(20, Number(limit) || 3));
 
-  useEffect(() => {
-    if (!enabled) {
-      setPosts([]);
-      return;
-    }
-    publicOptionalData(`/api/blog/public?home_only=true&limit=${safeLimit}`, { posts: [] })
-      .then((d) => {
-        setPosts(Array.isArray(d?.posts) ? d.posts : []);
-        setFailed(false);
-      })
-      .catch(() => {
-        setPosts([]);
-        setFailed(true);
-      });
+  const load = useCallback(async () => {
+    const d = enabled ? await publicFetch(`/api/blog/public?home_only=true&limit=${safeLimit}`, { ifRefused: { posts: [] } }) : null;
+    setPosts(Array.isArray(d?.posts) ? d.posts : []);
   }, [enabled, safeLimit]);
+  const { loadError, reload } = useLoad(load);
 
-  if (enabled && failed) return <MissingPart>Recent blog posts could not be loaded.</MissingPart>;
+  if (enabled && loadError) return <LoadError what="Recent blog posts" onRetry={reload} />;
   if (!enabled || posts.length === 0) return null;
   const sectionTitle = (heading || '').trim() || 'Latest from the Blog';
 
@@ -113,9 +105,9 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                 />
               )}
               <div className="cluster-center gap-below-sm">
-                <span className="badge neutral">{p.category_name}</span>
+                <Tag>{p.category_name}</Tag>
                 {p.is_featured && (
-                  <span className="badge neutral">Featured</span>
+                  <Tag>Featured</Tag>
                 )}
                 <span className="muted small-text">
                   {formatDate(p.publish_at)}
@@ -143,11 +135,11 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
               >
                 <div className="cluster-center">
                   {Array.isArray(p.tags) && p.tags.map((t) => (
-                    <span key={t} className="badge neutral small-text">#{t}</span>
+                    <Tag key={t} className="small-text">#{t}</Tag>
                   ))}
                   {p.effective_comment_policy !== 'disabled' && (
                     <span className="muted small-text">
-                      {p.approved_comment_count} comment{p.approved_comment_count === 1 ? '' : 's'}
+                      {counted(p.approved_comment_count, 'comment')}
                     </span>
                   )}
                 </div>
@@ -180,7 +172,7 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                   />
                 )}
                 <div className="cluster gap-below-sm">
-                  <span className="badge neutral">{p.category_name}</span>
+                  <Tag>{p.category_name}</Tag>
                   <span className="muted small-text">{formatDate(p.publish_at)}</span>
                 </div>
                 <h3 className="block-title">

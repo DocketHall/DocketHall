@@ -23,6 +23,7 @@ from pypdf import PdfWriter
 from tests.support.accounts import choose_own_password
 from tests.support.agendas import make_agenda, patch_agenda
 from tests.support.payments import ok
+from tests.support.questions import agree
 
 
 def name_categories(admin, *, final):
@@ -45,7 +46,7 @@ def test_agendas_already_in_a_category_that_becomes_final_keep_their_packet(admi
     url = f"/api/agendas/{agenda}/packet-pdf"
 
     def upload(client):
-        return client.post(url, files={"file": ("packet.pdf", out.getvalue(), "application/pdf")})
+        return agree(client, "POST", url, files={"file": ("packet.pdf", out.getvalue(), "application/pdf")})
 
     name_categories(admin_client, final=False)
     patch_agenda(admin_client, agenda, status="Adopted")
@@ -56,4 +57,4 @@ def test_agendas_already_in_a_category_that_becomes_final_keep_their_packet(admi
     assert clerk.delete(url).status_code == 409
     assert anon_client.get(f"/api/agendas/public/{agenda}").status_code == before  # still not published
     ok(upload(admin_client))
-    ok(admin_client.delete(url))
+    ok(agree(admin_client, "DELETE", url))

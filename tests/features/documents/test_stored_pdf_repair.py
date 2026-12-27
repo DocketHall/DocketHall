@@ -23,6 +23,8 @@ from app import storage
 from tests.support.agendas import finalize, make_agenda
 from tests.support.integrations import during, stored
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
+from tests.support.uploads import limit_size
 
 AUDIT = "/api/pdf/audit"
 FINALIZE = "UPDATE agendas SET status = 'Finalized Agendas', finalized_at = now() WHERE id = %s"
@@ -39,23 +41,23 @@ def text_pdf(text="Water rates") -> bytes:
 
 
 def make_notice(admin) -> int:
-    number = ok(admin.post("/api/notices", json={"title": "Hearing", "body": "Text"}), 201)["id"]
-    ok(admin.post(f"/api/notices/{number}/attachment", files={"file": ("a.pdf", text_pdf(), "application/pdf")}, data={"override_reason": "A test"}))
+    number = ok(agree(admin, "POST", "/api/notices", json={"title": "Hearing", "body": "Text"}), 201)["id"]
+    ok(agree(admin, "POST", f"/api/notices/{number}/attachment", files={"file": ("a.pdf", text_pdf(), "application/pdf")}, reason="A test run"))
     return number
 
 
 def repair(client, kind, number):
-    return client.post(f"{AUDIT}/remediate", json={"source_type": kind, "source_id": number, "run_ocr": False})
+    return agree(client, "POST", f"{AUDIT}/remediate", json={"source_type": kind, "source_id": number, "run_ocr": False})
 
 
 def upload(admin, agenda, kind):
     if kind == "agenda_document":
         item = agenda["items"][0]["id"]
-        ok(admin.post(f"/api/agendas/{agenda['id']}/items/{item}/documents", files={"file": ("a.pdf", text_pdf(), "application/pdf")},
-                      data={"override_reason": "A test"}), 201)
+        ok(agree(admin, "POST", f"/api/agendas/{agenda['id']}/items/{item}/documents", files={"file": ("a.pdf", text_pdf(), "application/pdf")},
+                      reason="A test run"), 201)
         return sql("SELECT max(id) FROM agenda_documents")[0]
     part = kind.removeprefix("agenda_")
-    ok(admin.post(f"/api/agendas/{agenda['id']}/{part}-pdf", files={"file": ("a.pdf", text_pdf(), "application/pdf")}, data={"override_reason": "A test"}))
+    ok(agree(admin, "POST", f"/api/agendas/{agenda['id']}/{part}-pdf", files={"file": ("a.pdf", text_pdf(), "application/pdf")}, reason="A test run"))
     return agenda["id"]
 
 
@@ -110,7 +112,7 @@ def endless_file(monkeypatch):
         def close(self):
             pass
 
-    monkeypatch.setattr("app.pdf_accessibility.stored_files.MAX_PDF_BYTES", 1000)
+    limit_size(monkeypatch, "PDF_TO_CHECK", 1000)
     monkeypatch.setattr("app.storage.get_object_or_404", lambda *_, **__: Endless())
     return asked
 
@@ -131,7 +133,7 @@ def test_a_stored_file_over_the_limit_is_not_sent(admin_client, monkeypatch, use
     key = sql("SELECT attachment_key FROM city_notices WHERE id = %s", number)[0]
     sql("INSERT INTO pdf_original_versions (source_type, source_id, object_key, sha256, size_bytes) VALUES ('notice', %s, %s, '', 1)", number, key)
     storage.document_storage().put_object(storage.document_bucket(), key, io.BytesIO(b"x" * size), length=size)
-    monkeypatch.setattr("app.pdf_accessibility.stored_files.MAX_PDF_BYTES", 1000)
+    limit_size(monkeypatch, "PDF_TO_CHECK", 1000)
     assert admin_client.get(f"{AUDIT}/notice/{number}/{use}").status_code == status
 
 

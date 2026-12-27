@@ -67,6 +67,7 @@ export default {
   tabs: [
     {
       id: 'complaints',
+      opensItems: true,
       order: 50,
       label: 'Report an Issue',
       description: 'Request a city service, such as a pothole or streetlight repair, or file a code complaint. No account required.',

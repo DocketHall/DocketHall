@@ -19,15 +19,14 @@ import { useRef, useState } from 'react';
 import { useFeature } from '../../../../core/features.js';
 import { useToast } from '../../../../core/toast.jsx';
 import { useUrlTab } from '../../../../core/useUrlTab.js';
-import { usePdfUpload } from '../../../../core/usePdfUpload.js';
+import { uploadFile } from '../../../../core/uploadFile.js';
 import { usePageTitle } from '../../../../core/pageTitle.js';
 import { useViewFocus } from '../../../../core/useViewFocus.js';
 import { NOTICE_TABS, NOTICE_CATEGORIES, EMPTY_FORM } from './constants.js';
-import type { UserPayload } from '../../../../core/types.js';
 import type { NoticeDraft } from '../../types.js';
 import type { ResponsePanel } from './NoticeResponses.jsx';
 
-export function useNoticesState({ me, initialTab }: { me: UserPayload | null; initialTab: string }) {
+export function useNoticesState({ initialTab }: { initialTab: string }) {
   const [catFilter, setCatFilter] = useState('');
   const bidsOn = useFeature('communications', 'bids');
   const jobsOn = useFeature('communications', 'jobs');
@@ -47,7 +46,6 @@ export function useNoticesState({ me, initialTab }: { me: UserPayload | null; in
   const [saving, setSaving] = useState(false);
   const [respPanel, setRespPanel] = useState<ResponsePanel | null>(null);
   const showToast = useToast();
-  const { uploadFile, overrideDialog } = usePdfUpload(me);
   const [saveErr, setSaveErr] = useState<unknown>(null);
   const editHeadingRef = useViewFocus(tab === 'create' ? editingId || 'new' : null);
   const responsesHeadingRef = useViewFocus(respPanel?.notice.id);
@@ -55,5 +53,5 @@ export function useNoticesState({ me, initialTab }: { me: UserPayload | null; in
     : tab === 'notifications' ? 'Email Notifications'
       : respPanel ? `Responses: ${respPanel.notice.title}` : '');
 
-  return { bidsOn, jobsOn, categories, attachFileRef, showToast, editHeadingRef, responsesHeadingRef, catFilter, setCatFilter, q, setQ, form, setForm, baseForm, setBaseForm, editingId, setEditingId, storedFile, setStoredFile, tab, setTab, attachFile, setAttachFile, fileInputKey, setFileInputKey, pdfWarn, setPdfWarn, saving, setSaving, respPanel, setRespPanel, uploadFile, overrideDialog, saveErr, setSaveErr };
+  return { bidsOn, jobsOn, categories, attachFileRef, showToast, editHeadingRef, responsesHeadingRef, catFilter, setCatFilter, q, setQ, form, setForm, baseForm, setBaseForm, editingId, setEditingId, storedFile, setStoredFile, tab, setTab, attachFile, setAttachFile, fileInputKey, setFileInputKey, pdfWarn, setPdfWarn, saving, setSaving, respPanel, setRespPanel, uploadFile, saveErr, setSaveErr };
 }

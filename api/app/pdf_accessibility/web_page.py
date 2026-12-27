@@ -27,6 +27,7 @@ from ..dates import shown_date
 from .br_paragraphs import rewrite_paragraphs
 from .safe_html import TAG_STRIP_RE, sanitize_accessible_html
 from .web_versions import own_headings_and_links, scrollable_tables
+from ..words import counted
 
 _OUTER_ARTICLE_RE = re.compile(r"^\s*<article[^>]*>(.*)</article>\s*$", re.I | re.S)
 _LEADING_H1_RE = re.compile(r"^\s*<h1[^>]*>(.*?)</h1>\s*", re.I | re.S)
@@ -56,7 +57,7 @@ def _render_companion_html_page(payload: dict[str, Any]) -> str:
     pages = int(payload.get("source_page_count") or 0)
     meta_parts = []
     if pages:
-        meta_parts.append(f"{pages} page{'' if pages == 1 else 's'}")
+        meta_parts.append(counted(pages, 'page'))
     if payload.get("used_ocr"):
         meta_parts.append("Text recognized from a scan")
     if payload.get("reviewed_at"):

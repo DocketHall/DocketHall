@@ -26,7 +26,7 @@ Have the dates, capacity and fee.
 4. Set **Capacity**, or check **No limit**. Set **Fee Amount** and **Status**.
 5. Write **Description**, leave **Visible on the recreation portal** checked, and select **Create Program**.
 6. In the program's ⋯ menu, select **View page** or **Copy link** to check or share the sign-up page.
-7. Select **Roster** on the program to see who registered. Change **Status** (**Confirmed**, **Waitlisted**, **Cancelled**) or **Payment** (**Unpaid**, **Paid**, **Waived**) as needed.
+7. Select **Roster** on the program to see who registered. Change **Status** (**Confirmed**, **Waitlisted**, **Cancelled**) or **Payment** (**Unpaid**, **Paid**, **Waived**) as needed. **Paid** and **Waived** ask you to confirm the amount.
 
 ## What happens next
 
@@ -38,12 +38,12 @@ Have the dates, capacity and fee.
 - Cancelling a confirmed person, setting them back to **Waitlisted**, or raising capacity moves people up from the waitlist. They are emailed if they gave an address.
 - Someone set back to **Waitlisted** keeps their turn by the date they registered, so they may get the next place that opens.
 - Staff chosen for **New Program Registration** under [**Calendar & Rental Settings**](/app/preferences-calendar) are told.
-- Payment changes save at once. A **Status** change asks first and says what will happen. The person whose status you change is not emailed, so tell them yourself.
+- Payment changes save at once. The person whose **Status** you change is emailed, if they gave an address. Taking a place away asks first and says who is told.
 - **Export CSV** downloads the roster. It holds personal and emergency details, so keep it safe.
 
 ## How to undo it
 
-Set the program's **Status** to **Closed** to stop registrations or **Cancelled** if it will not run. Saving **Cancelled** asks first, then emails everyone on the roster who gave an address. Tell the others yourself. Nobody can pay for a cancelled program, and looking up a registration says it was cancelled. Fees already paid are not refunded, so refund them yourself. **Delete**, in the ⋯ menu, removes the program and its registrations, and is refused if anyone has paid.
+Set the program's **Status** to **Closed** to stop registrations or **Cancelled** if it will not run. Saving **Cancelled** asks first, then emails everyone on the roster who gave an address. Tell the others yourself. Setting it back to **Open** or **Closed** asks and tells them too, and those with a held spot get 7 days again. Nobody can pay for a cancelled program, and looking up a registration says it was cancelled. Fees already paid are not refunded, so refund them yourself. **Delete**, in the ⋯ menu, removes the program and its registrations, emails those on the roster as cancelling does, and is refused if anyone has paid.
 
 ## If something goes wrong
 

@@ -17,8 +17,10 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import type { Readiness } from './types.js';
+import { counted } from '../../core/words.js';
 
 /** The launch checklist and the sample data loader. */
 export function useReadiness() {
@@ -40,11 +42,16 @@ export function useReadiness() {
   useEffect(() => { loadReadiness(); }, [loadReadiness]);
 
   const seedDemo = async () => {
+    if (!(await confirmAction({
+      title: 'Load the sample data?',
+      message: 'Made-up agendas, notices and other records are added, and residents can see the public ones. Nothing you have is changed. To remove them, delete each one.',
+      confirmLabel: 'Load Sample Data',
+    }))) return;
     setSeedingDemo(true);
     try {
       const res = await api<{ seeded: Record<string, number> }>('/api/backup/seed-demo', { method: 'POST' });
       const total = Object.values(res.seeded || {}).reduce((a, b) => a + b, 0);
-      showToast(total > 0 ? `Loaded ${total} sample item group(s)` : 'Sample data already present (nothing overwritten)', 'ok');
+      showToast(total > 0 ? `Loaded ${counted(total, 'sample item group')}` : 'Sample data already present (nothing overwritten)', 'ok');
       await loadReadiness();
     } catch (err) {
       showToast((err as Error).message || 'Failed to seed demo data', 'error');
@@ -53,5 +60,5 @@ export function useReadiness() {
     }
   };
 
-  return { readiness, readinessErr, seedingDemo, seedDemo };
+  return { readiness, readinessErr, loadReadiness, seedingDemo, seedDemo };
 }

@@ -9,6 +9,7 @@ from app.storage import document_bucket, document_storage, staged_object
 from tests.support.backup import store
 from tests.support.payments import ok, sql, uid
 from tests.support.pdf_files import small_pdf
+from tests.support.questions import agree
 from tests.support.website import picture
 
 ADDRESSES = "/api/my-account/addresses"
@@ -77,15 +78,15 @@ def test_deleting_a_records_request_queues_its_file(admin_client, broken):
     request_id = ok(admin_client.get("/api/records/requests", params={"q": number}))[0]["id"]
     key = store(f"records/{uid()}.txt", b"records")
     sql("UPDATE public_records_requests SET fulfillment_object_key = %s WHERE id = %s", key, request_id)
-    ok(admin_client.delete(f"/api/records/requests/{request_id}"))
+    ok(agree(admin_client, "DELETE", f"/api/records/requests/{request_id}"))
     assert waiting(admin_client) == [key]
 
 
 def test_deleting_a_notice_queues_its_attachment(admin_client, broken):
-    notice = ok(admin_client.post("/api/notices", json={"title": "Bid", "category": "bid"}), 201)["id"]
+    notice = ok(agree(admin_client, "POST", "/api/notices", json={"title": "Bid", "category": "bid"}), 201)["id"]
     key = store(f"notices/{uid()}.pdf", b"%PDF-1.4")
     sql("UPDATE city_notices SET attachment_key = %s WHERE id = %s", key, notice)
-    ok(admin_client.delete(f"/api/notices/{notice}"))
+    ok(agree(admin_client, "DELETE", f"/api/notices/{notice}"))
     assert waiting(admin_client) == [key]
 
 
@@ -116,7 +117,7 @@ def test_a_web_version_does_not_keep_a_removed_file(admin_client):
 def test_purging_takes_a_file_off_the_list(admin_client):
     key = store(f"records/{uid()}.txt", b"x")
     sql("INSERT INTO storage_removals (object_key) VALUES (%s)", key)
-    ok(admin_client.delete("/api/backup/storage/object", params={"key": key}))
+    ok(agree(admin_client, "DELETE", "/api/backup/storage/object", params={"key": key}))
     assert waiting(admin_client) == []
 
 
@@ -132,7 +133,7 @@ def test_the_resident_is_not_told_that_proof_is_gone_while_it_is_still_stored(ad
                          files={"file": ("bill.pdf", small_pdf("a water bill"), "application/pdf")}), 201)
     request_id, key = sql("SELECT id, proof_file_key FROM address_verifications")
 
-    ok(admin_client.post(f"{RESIDENCY}/requests/{request_id}/{decision}", json=body))
+    ok(agree(admin_client, "POST", f"{RESIDENCY}/requests/{request_id}/{decision}", json=body))
     assert is_stored(key) and waiting(admin_client) == [key]
     [text] = sent
     assert "is now being deleted" in text and "has been deleted" not in text

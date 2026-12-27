@@ -20,10 +20,8 @@ Each checks the request and the permission, and records staff changes. The rules
 ``program_queries``.
 """
 
-import re
 
 from fastapi import APIRouter, Depends, Query, Request, Response
-from fastapi.responses import StreamingResponse
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
@@ -70,9 +68,9 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
     response_model=RegistrationLookupOut,
     response_model_exclude_unset=True,
 )
-def lookup_public_registration(registration_number: str = Query(..., min_length=3, max_length=64)):
+def lookup_public_registration(request: Request, registration_number: str = Query(..., min_length=3, max_length=64)):
     """Look up a program registration by registration number (PII & staff notes redacted)."""
-    return program_registration.look_up(registration_number)
+    return program_registration.look_up(registration_number, request)
 
 
 # ------------------------------------------------------------------ staff
@@ -133,24 +131,7 @@ def export_program_roster_csv(
     program_id: int,
     user: dict = Depends(require_permission("calendar.manage")),
 ):
-    title, csv_text, count = program_roster.roster_csv(program_id)
-    record_audit(
-        user["username"],
-        "calendar.program_roster_export",
-        "recreation_programs",
-        str(program_id),
-        f"Exported roster CSV ({count} row(s)) for '{title}'",
-    )
-    safe_slug = re.sub(r"[^A-Za-z0-9_-]+", "_", title).strip("_") or f"program_{program_id}"
-    return StreamingResponse(
-        iter([csv_text]),
-        media_type="text/csv; charset=utf-8",
-        headers={
-            "Content-Disposition": f'attachment; filename="{safe_slug}_roster.csv"',
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "private, no-store",
-        },
-    )
+    return program_roster.roster_csv(program_id, user["username"])
 
 
 @router.patch("/programs/registrations/{reg_id}")

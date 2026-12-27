@@ -42,7 +42,7 @@ export default function ProgramsManageTab({ onCountChange }: { onCountChange?: (
   const { loading, loadError, reload: loadPrograms } = useLoad(fetchPrograms, 'Programs could not be loaded', { quiet: true });
   const {
     rosterProg, setRosterProg, roster, rosterPg, loadingRoster, rosterError, busyRegId,
-    loadRoster, openRoster, updateRegistration, changeStatus,
+    loadRoster, openRoster, updateRegistration,
   } = useProgramRoster(loadPrograms);
 
   const {
@@ -57,6 +57,8 @@ export default function ProgramsManageTab({ onCountChange }: { onCountChange?: (
   );
 
   useEditAddress('program', { rows: programs, editingId, open: startEdit, close: closeEditor });
+  // Action Items and emails to staff open the roster of a program.
+  useEditAddress('roster', { rows: programs, editingId: rosterProg?.id, open: openRoster, close: () => setRosterProg(null) });
 
   return (
     <div className="stack-lg">
@@ -93,7 +95,6 @@ export default function ProgramsManageTab({ onCountChange }: { onCountChange?: (
           loadingRoster={loadingRoster}
           busyRegId={busyRegId}
           loadRoster={loadRoster}
-          changeStatus={changeStatus}
           updateRegistration={updateRegistration}
           onClose={() => setRosterProg(null)}
         />

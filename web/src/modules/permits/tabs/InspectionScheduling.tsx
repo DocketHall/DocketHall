@@ -15,6 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { withTold } from '../../../core/mailStatus.js';
+import RequiredMark from '../../../core/RequiredMark.jsx';
 import React, { useState } from 'react';
 import { api, todayIso } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
@@ -62,7 +64,7 @@ export default function InspectionScheduling({ permit, isManager, busy, setBusy,
               setInspDate('');
               setInspWindow('');
               setInspNotes('');
-              showToast(isManager ? 'Inspection scheduled with field checklist' : 'Inspection requested. City staff will confirm it.', 'ok');
+              showToast(isManager ? withTold('Inspection scheduled with field checklist', updated) : 'Inspection requested. City staff will confirm it.', 'ok');
               onUpdated(updated);
             } catch (err) {
               setScheduleError(err);
@@ -73,7 +75,7 @@ export default function InspectionScheduling({ permit, isManager, busy, setBusy,
         >
           <FormError error={scheduleError} />
           <div className="field field-wide">
-            <label htmlFor="permitinspectionstab-inspection-type">Inspection Type (required)</label>
+            <label htmlFor="permitinspectionstab-inspection-type">Inspection Type<RequiredMark /></label>
             <input id="permitinspectionstab-inspection-type"
               list="dockethall-insp-types"
               required

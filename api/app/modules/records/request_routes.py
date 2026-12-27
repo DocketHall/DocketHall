@@ -21,15 +21,16 @@ from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
 from ...lookup_guard import NumberGuard
-from ...paging import cut_page
+from ...paging import Search, cut_page
 from ...public_limits import enforce_visitor_limit
 from ...registry import require_public_card_enabled
 from ...rows import Row
+from ...storage import RECORD_FILE, read_upload
 from .queries import find_request, find_request_by_number, matching_requests
 from .answers import RecordsRequestReceiptOut, RecordsRequestStatusOut
-from .files import MAX_REPO_FILE_BYTES, check_request_file, send_request_file, store_request_file
+from .files import send_request_file, store_request_file
 from .models import FoiaRequestIn, FoiaRequestPatch
-from .requests import edit_foia_request, remove_request, request_answer, submit_request
+from .requests import edit_foia_request, remove_request, request_answer, requests_as_csv, submit_request
 
 router = APIRouter(prefix="/api/records", tags=["records"])
 
@@ -79,20 +80,6 @@ def lookup_public_foia_request(request: Request, request_number: str = Query("",
     }
 
 
-@router.post("/requests/fulfillment-file/check")
-async def check_foia_fulfillment_file(
-    file: UploadFile = File(...),
-    _: dict = Depends(require_permission("records.manage")),
-):
-    """Whether this file would be taken as an answer, and what some people could not read in it. Nothing is kept."""
-    require_not_demo_mode("Uploading FOIA fulfillment files")
-    raw = await file.read(MAX_REPO_FILE_BYTES + 1)
-    # audit-exempt: the file is read and thrown away
-    if not raw or len(raw) > MAX_REPO_FILE_BYTES:
-        return {"refused": "File empty or too large", "problems": []}
-    return await run_in_threadpool(check_request_file, file.filename or "", raw)
-
-
 @router.post("/requests/{req_id}/fulfillment-file")
 async def upload_foia_fulfillment_file(
     req_id: int,
@@ -100,9 +87,7 @@ async def upload_foia_fulfillment_file(
     user: dict = Depends(require_permission("records.manage")),
 ):
     require_not_demo_mode("Uploading FOIA fulfillment files")
-    raw = await file.read(MAX_REPO_FILE_BYTES + 1)
-    if not raw or len(raw) > MAX_REPO_FILE_BYTES:
-        raise HTTPException(status_code=400, detail="File empty or too large")
+    raw = await read_upload(file, RECORD_FILE)
     # audit-exempt: store_request_file calls record_audit()
     return await run_in_threadpool(store_request_file, req_id, file.filename, raw, user)
 
@@ -126,11 +111,16 @@ def download_foia_fulfillment_file_staff(
     return send_request_file(row)
 
 
+@router.get("/requests/export.csv")
+def export_foia_requests(user: dict = Depends(require_permission("records.manage"))):
+    return requests_as_csv(user["username"])
+
+
 @router.get("/requests")
 def list_foia_requests(
     response: Response,
     status: str = Query("", max_length=64),
-    q: str = Query("", max_length=120),
+    q: Search = "",
     limit: int = Query(default=200, ge=1, le=500),
     offset: int = Query(default=0, ge=0),
     _: dict = Depends(require_permission("records.manage")),

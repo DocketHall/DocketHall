@@ -16,6 +16,7 @@
 
 """Booking city facilities through the assistant."""
 
+from datetime import date, timedelta
 import re
 
 import pytest
@@ -23,7 +24,7 @@ import pytest
 from tests.support.assistant import done, refused, sql, while_uncommitted
 
 pytestmark = pytest.mark.usefixtures("admin_client")
-DAY = {"facility_name": "Pavilion", "event_date": "2099-06-01"}
+DAY = {"facility_name": "Pavilion", "event_date": (date.today() + timedelta(days=30)).isoformat(), "requester_name": "Pat", "requester_phone": "555-0100"}
 
 
 @pytest.fixture(autouse=True)
@@ -37,7 +38,7 @@ def pavilion(admin_client):
 def book(facility, status="approved", number="RES-OTHER"):
     return (
         "INSERT INTO facility_reservations (reservation_number, facility_id, facility_name, event_date, requester_name, status) "
-        "VALUES (%s, %s, 'Pavilion', '2099-06-01', 'Sam', %s)", (number, facility, status),
+        "VALUES (%s, %s, 'Pavilion', %s, 'Sam', %s)", (number, facility, DAY["event_date"], status),
     )
 
 
@@ -54,9 +55,14 @@ def test_a_booking_gets_the_posted_fee_and_a_number_nobody_can_guess(times, fee)
 @pytest.mark.parametrize("change,problem", [
     ({"event_date": "2020-01-01"}, "past"),
     ({"requester_email": "not-an-email"}, "email"),
-    ({"start_time": "10:00"}, "Both start_time and end_time"),
+    ({"start_time": "10:00"}, "Start time and end time are required"),
     ({"start_time": "12:00", "end_time": "10:00"}, "after start"),
     ({"start_time": "noon", "end_time": "13:00"}, "time"),
+    ({"requester_name": " "}, "name"),
+    ({"requester_phone": ""}, "email address or a phone number"),
+    ({"requester_phone": "abc"}, "phone"),
+    ({"event_date": "2099-06-01"}, "365 days"),
+    ({"notes": "x" * 2001}, "2000"),
 ])
 def test_impossible_bookings_are_refused(change, problem):
     assert problem in refused("create_facility_reservation", **{**DAY, **change})
@@ -114,10 +120,10 @@ def test_two_bookings_at_the_same_moment_do_not_both_succeed(pavilion):
     error = while_uncommitted(
         "WITH held AS (SELECT id FROM reservable_facilities WHERE id = %s FOR UPDATE) "
         + query.replace("VALUES (%s, %s,", "SELECT %s, held.id,").replace("%s)", "%s FROM held"),
-        (pavilion, params[0], params[2]),
+        (pavilion, params[0], *params[2:]),
         lambda: refused("create_facility_reservation", **DAY),
     )
-    assert "Cannot reserve" in error
+    assert "Pavilion already has a conflicting reservation (RES-OTHER)" in error
     assert sql("SELECT reservation_number FROM facility_reservations") == [("RES-OTHER",)]
 
 

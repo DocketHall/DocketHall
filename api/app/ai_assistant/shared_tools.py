@@ -49,7 +49,7 @@ SHARED_TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="toggle_module",
         description="Enable or disable a DocketHall module (agendas, permits, codification, records, complaints, calendar, reservations, communications, licensing, citations, utilities).",
-        handler=admin_tools.TOOLS["toggle_module"],
+        action=rest_action("toggle_module", admin_tools.toggle_module),
         permissions=(),
         admin_only=True,
         parameters={
@@ -62,12 +62,11 @@ SHARED_TOOLS: list[AssistantTool] = [
         },
         title=lambda a: f"{'Enable' if a.get('enabled', True) else 'Disable'} module '{a.get('module_id', '')}'",
         defaults={"enabled": True},
-        records_own_audit=True,
     ),
     AssistantTool(
         name="update_branding",
         description="Update general city preferences (city title, default meeting time, meeting location, footer text).",
-        handler=admin_tools.TOOLS["update_branding"],
+        action=rest_action("update_branding", admin_tools.update_branding),
         permissions=(),
         admin_only=True,
         parameters={
@@ -85,7 +84,7 @@ SHARED_TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="record_bill_payment",
         description="Record an offline/check/cash/card payment on a utility bill, citation, license fee or other bill.",
-        handler=billing_tools.TOOLS["record_bill_payment"],
+        action=rest_action("record_bill_payment", billing_tools.record_bill_payment),
         permissions=_ANY_BILL,
         parameters={
             "type": "OBJECT",
@@ -101,7 +100,6 @@ SHARED_TOOLS: list[AssistantTool] = [
         open_in_demo=True,
         title=lambda a: f"Record ${a.get('amount_paid', '')} payment on {a.get('reference_number', '')}",
         defaults={"payment_method": "check"},
-        records_own_audit=True,
     ),
     AssistantTool(
         name="update_bill",
@@ -125,7 +123,7 @@ SHARED_TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="list_users",
         description="List DocketHall user accounts (admin only).",
-        handler=admin_tools.TOOLS["list_users"],
+        handler=admin_tools.list_users,
         permissions=(),
         admin_only=True,
         parameters={
@@ -139,7 +137,7 @@ SHARED_TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="update_user_role",
         description="Update a user's role or active status (admin only).",
-        handler=admin_tools.TOOLS["update_user_role"],
+        action=rest_action("update_user_role", admin_tools.update_user_role),
         permissions=(),
         admin_only=True,
         parameters={
@@ -152,12 +150,27 @@ SHARED_TOOLS: list[AssistantTool] = [
             "required": ["username"],
         },
         title=lambda a: f"Update user '{a.get('username', '')}'",
-        records_own_audit=True,
+    ),
+    AssistantTool(
+        name="list_action_items",
+        description=(
+            "Count and list the person's own pending action items: what waits for them, as on the Action Items page and in "
+            "the header. Use this, and not other lists, for how many action items there are and what needs attention."
+        ),
+        handler=admin_tools.list_action_items,
+        permissions=(),
+        parameters={
+            "type": "OBJECT",
+            "properties": {
+                "limit": {"type": "INTEGER", "description": "Most items to list, 25 unless given, at most 50. The count is always whole."},
+            },
+        },
+        changes_data=False,
     ),
     AssistantTool(
         name="list_audit_log",
         description="View recent entries from the DocketHall admin audit log.",
-        handler=admin_tools.TOOLS["list_audit_log"],
+        handler=admin_tools.list_audit_log,
         permissions=(),
         admin_only=True,
         parameters={

@@ -31,13 +31,14 @@ from ..integration_queries import merge_provider_config
 from ..module_parts import ReadableCopy
 from ..registry import get_all_registered_modules
 from ..rows import Conn
-from ..storage import document_bucket, document_storage
+from ..storage import BACKUP_ARCHIVE, document_bucket, document_storage
 from ..tenancy import get_current_tenant_slug, tenant_object_key
 from .. import storage
 from . import zip_reading
 from .kept_secrets import SECRET_KEY_RE, note_left_out
 from .spool import SPOOL_PREFIX, spool_dir
 from .tables import _ACCOUNT_TABLES, BACKUP_FORMAT, get_export_tables
+from ..words import counted
 
 
 logger = logging.getLogger(__name__)
@@ -354,9 +355,9 @@ def restore_problems(zip_path: str) -> list[str]:
         unpacked = sum(i.file_size for i in infos)
         manifest = json.loads(zip_reading.read_zip_member_bounded(zf, "manifest.json", zip_reading.MAX_IMPORT_TABLE_JSON_BYTES))
         size = os.path.getsize(zip_path)
-        if size > zip_reading.MAX_IMPORT_UPLOAD_BYTES:
+        if size > BACKUP_ARCHIVE.max_bytes:
             problems.append(
-                f"The archive is {size // mib} MB, over the {zip_reading.MAX_IMPORT_UPLOAD_BYTES // mib} MB limit for a restore."
+                f"The archive is {size // mib} MB, over the {BACKUP_ARCHIVE.max_bytes // mib} MB limit for a restore."
             )
         if unpacked > zip_reading.MAX_IMPORT_DECOMPRESSED_BYTES:
             problems.append(
@@ -372,9 +373,9 @@ def restore_problems(zip_path: str) -> list[str]:
     warnings = manifest.get("warnings") or []
     unlisted = sum(1 for w in warnings if str(w).startswith(_NOT_LISTED))
     if unlisted:
-        problems.append(f"{unlisted} folder(s) of stored files could not be listed, so their files may be missing; manifest.json names them.")
+        problems.append(f"{counted(unlisted, 'folder')} of stored files could not be listed, so their files may be missing; manifest.json names them.")
     if skipped := len(warnings) - unlisted:
-        problems.append(f"{skipped} stored file(s) could not be included; manifest.json lists them.")
+        problems.append(f"{counted(skipped, 'stored file')} could not be included; manifest.json lists them.")
     return problems
 
 

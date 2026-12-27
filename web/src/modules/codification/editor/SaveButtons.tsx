@@ -18,6 +18,7 @@
 
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
+import FileInput from '../../../core/FileInput.jsx';
 
 interface SaveButtonsProps {
   sectionId: number;
@@ -39,10 +40,9 @@ export default function SaveButtons({ sectionId, busy, onExtract, onPdfUpload }:
         >
           Import Text from PDF (OCR fallback)
         </BusyButton>
-        <input
+        <FileInput
           id={`sec-pdf-up-${sectionId}`}
-          type="file"
-          accept="application/pdf,.pdf"
+          kind="code_pdf"
           hidden
           onChange={(e) => {
             const f = e.target.files?.[0];

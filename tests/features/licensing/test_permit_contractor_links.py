@@ -20,6 +20,7 @@ import pytest
 
 from tests.support.payments import make_permit, ok, uid
 from tests.support.permits import make_contractor
+from tests.support.questions import agree
 
 
 def named(permit):
@@ -92,8 +93,8 @@ def test_a_license_number_somebody_registered_does_not_hold_up_permits_until_sta
     assert names_the_number() == ((None, "Real Builders", number.lower()), 200)
     ok(admin_client.patch(f"{REGISTRY}/{taken['id']}", json={"notes": "Called them", "status": "pending"}))
     assert names_the_number() == ((None, "Real Builders", number.lower()), 200)
-    ok(admin_client.patch(f"{REGISTRY}/{taken['id']}", json={"status": "suspended"}))
-    assert names_the_number() == ((taken["id"], "Not Them", number), 400)
+    ok(agree(admin_client, "PATCH", f"{REGISTRY}/{taken['id']}", json={"status": "suspended"}))
+    assert names_the_number() == ((taken["id"], "Not Them", number), 409)
 
 
 def test_a_reviewed_contractor_cannot_leave_the_check_by_changing_something(admin_client, applicant_client, taken):
@@ -103,14 +104,14 @@ def test_a_reviewed_contractor_cannot_leave_the_check_by_changing_something(admi
     ok(admin_client.patch(f"{REGISTRY}/{taken['id']}", json={"status": "active"}))
     number = taken["license_number"]
     # Lapsed insurance still shows on permits while the change waits for review.
-    ok(applicant_client.patch(MINE, json={"insurance_expires_at": "2020-01-01", "license_number": number.lower()}))
+    ok(agree(applicant_client, "PATCH", MINE, json={"insurance_expires_at": "2020-01-01", "license_number": number.lower()}))
     assert found(number)
     # Another number is one nobody has reviewed.
-    ok(applicant_client.patch(MINE, json={"license_number": f"{number}-2"}))
+    ok(agree(applicant_client, "PATCH", MINE, json={"license_number": f"{number}-2"}))
     assert not found(f"{number}-2")
-    ok(applicant_client.patch(MINE, json={"phone": "555-010-0100"}))
+    ok(agree(applicant_client, "PATCH", MINE, json={"phone": "555-010-0100"}))
     assert not found(f"{number}-2")
     # The city's own list vouches for the numbers in it.
     file = {"file": ("c.csv", f"license_number,business_name\n{number}-2,Oakridge Builders\n".encode(), "text/csv")}
-    ok(admin_client.post(f"{REGISTRY}/import-csv", files=file))
+    ok(agree(admin_client, "POST", f"{REGISTRY}/import-csv", files=file))
     assert found(f"{number}-2")

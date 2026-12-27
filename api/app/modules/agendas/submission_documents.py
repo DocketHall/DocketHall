@@ -18,12 +18,15 @@ from dataclasses import dataclass
 import hashlib
 import io
 import os
+from typing import Any
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 
+from ...file_use import remove_unused_files
+from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
@@ -32,9 +35,10 @@ from ...mail import send_notification_email
 from ...pdf_accessibility import companions as pdf_companions
 from ...rows import Conn, Row, returned_row
 from ...storage import (
+    AGENDA_FILE,
     document_bucket,
     document_storage,
-    read_upload_limited,
+    read_upload,
     remove_storage_objects,
     safe_inline_media_type,
     staged_object,
@@ -42,7 +46,7 @@ from ...storage import (
 from ...tenancy import tenant_object_key
 from .helpers import get_council_or_staff_user, get_staff_user, touch_agenda, validate_doc
 from .queries import delete_submission_document, lock_submission, submission_document
-from .schema import MAX_DOC_BYTES, _SAFE_NAME_RE
+from .schema import _SAFE_NAME_RE
 from .submission_rules import (
     DeclineSubmissionIn,
     attach_submission_doc_to_item,
@@ -69,7 +73,7 @@ class _Attachment:
     sha256: str
 
 
-def _check_attachment(sub_id: int, file: _Attachment, override_reason: str, user: dict) -> tuple[str, bool, object]:
+def _check_attachment(sub_id: int, file: _Attachment, user: dict) -> tuple[str, bool, dict[str, Any] | None]:
     """Before the file is stored: may this person add it? Returns its approval status, whether it goes onto the
     agenda item now, and the result of the upload check."""
     with pool.connection() as conn:
@@ -88,7 +92,7 @@ def _check_attachment(sub_id: int, file: _Attachment, override_reason: str, user
             lock_accepted_item(conn, sub["accepted_item_id"])
         is_pdf = file.content_type == "application/pdf"
         enforce = pdf_companions.enforce_pdf_upload_policy if is_pdf else pdf_companions.enforce_document_upload_policy
-        check = enforce(conn, user, "agenda_document", 0, file.data, filename=file.filename, override_reason=override_reason)
+        check = enforce(conn, user, "agenda_document", 0, file.data, filename=file.filename)
     return approval_status, attach_now, check
 
 
@@ -146,18 +150,18 @@ def _record_attachment(
     if approval_status == "pending":
         send_notification_email(
             "agendas_council_submission",
-            f"[DocketHall] File Waiting for Approval: {sub_locked['title']}",
+            f"File Waiting for Approval: {sub_locked['title']}",
             f"{user['username']} added the file '{file.filename}' to the accepted proposal '{sub_locked['title']}'. "
             "It is not on the agenda until staff approve it.",
             link_path="/app#agendas/queue",
             conn=conn,
-            not_to=user.get("email", ""),
+            actor=user["username"],
         )
     return row
 
 
-def _store_attachment(sub_id: int, file: _Attachment, override_reason: str, user: dict) -> dict:
-    approval_status, attach_now, check = _check_attachment(sub_id, file, override_reason, user)
+def _store_attachment(sub_id: int, file: _Attachment, user: dict) -> dict:
+    approval_status, attach_now, check = _check_attachment(sub_id, file, user)
     obj_key = tenant_object_key(f"submissions/{sub_id}/{uuid.uuid4().hex[:12]}_{file.filename}")
     with staged_object(
         document_storage(), document_bucket(), obj_key, io.BytesIO(file.data), length=len(file.data),
@@ -171,6 +175,7 @@ def _store_attachment(sub_id: int, file: _Attachment, override_reason: str, user
                 row = _record_attachment(
                     conn, sub_id, file, obj_key, approval_status, copied_dst_key, user
                 )
+                pdf_companions.record_override(conn, user, "council_submission_document", row["id"], check)
                 return {
                     "id": row["id"],
                     "title": file.title,
@@ -192,18 +197,15 @@ async def upload_council_submission_document(
     sub_id: int,
     file: UploadFile = File(...),
     title: str = Form("", max_length=300),
-    override_reason: str = Form("", max_length=500),
     user: dict = Depends(get_council_or_staff_user),
 ):
     """Attach a document to a council submission (requires staff approval if already accepted)."""
     require_not_demo_mode("Uploading council submission documents")
-    data = await read_upload_limited(file, MAX_DOC_BYTES, "100 MB")
-    if not data:
-        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+    data = await read_upload(file, AGENDA_FILE)
     safe_name, content_type = await run_in_threadpool(validate_doc, file.filename or "document", data)
     doc_title = title.strip() or os.path.splitext(safe_name)[0].replace("_", " ").strip() or safe_name
     attachment = _Attachment(data, safe_name, content_type, doc_title, hashlib.sha256(data).hexdigest())
-    return await run_in_threadpool(_store_attachment, sub_id, attachment, override_reason, user)
+    return await run_in_threadpool(_store_attachment, sub_id, attachment, user)
 
 
 @router.get("/council/submissions/{sub_id}/documents/{doc_id}/download")
@@ -259,6 +261,7 @@ def remove_council_submission_document(sub_id: int, doc_id: int, user: dict = De
         removed = delete_submission_document(conn, sub_id, doc_id)
         if not removed:
             raise HTTPException(status_code=404, detail="Document not found")
+        ask_to_delete(f"the file {removed['filename']}")
         record_audit(
             user["username"],
             "council_submission.document_removed",
@@ -267,7 +270,7 @@ def remove_council_submission_document(sub_id: int, doc_id: int, user: dict = De
             f"Removed '{removed['filename']}' from council submission #{sub_id}",
             conn=conn,
         )
-    remove_storage_objects([removed["object_key"]])
+    remove_unused_files([removed["object_key"]])
     return {"status": "deleted"}
 
 
@@ -330,16 +333,16 @@ def approve_council_submission_document(
                 f"Approved submission document #{doc_id} onto {destination}",
                 conn=conn,
             )
-            email_submitter(
+            told = email_submitter(
                 conn, locked["submitted_by"],
-                f"[DocketHall] File Approved: {locked['proposal']}",
+                f"File Approved: {locked['proposal']}",
                 f"The file '{locked['filename']}' was approved and added to your agenda item '{locked['proposal']}'.",
                 link_path="/app#council",
             )
     except Exception:
         remove_storage_objects([dst_key])
         raise
-    return {"status": "approved", "agenda_doc_id": agenda_doc_id}
+    return {"status": "approved", "agenda_doc_id": agenda_doc_id, "told": told}
 
 
 @router.post("/council/submissions/{sub_id}/documents/{doc_id}/decline")
@@ -373,11 +376,11 @@ def decline_council_submission_document(
             f"Declined submission document #{doc_id} (submission #{sub_id})",
             conn=conn,
         )
-        email_submitter(
+        told = email_submitter(
             conn, row["submitted_by"],
-            f"[DocketHall] File Declined: {row['proposal']}",
+            f"File Declined: {row['proposal']}",
             f"The file '{row['filename']}' was not added to your agenda item '{row['proposal']}'."
             + (f"\n\nReason: {note}" if note else " Ask the clerk if you need to know why."),
             link_path="/app#council",
         )
-    return {"status": "declined"}
+    return {"status": "declined", "told": told}

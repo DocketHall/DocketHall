@@ -16,16 +16,18 @@
  */
 
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
-import type { ShowToast } from '../../../core/toast.jsx';
+import { useAssistantChanges } from '../../../core/assistantChanges.js';
 import type { BlogCategory, BlogPost, CommentQueue, PostForm, QueuedComment } from './types.js';
+import { useLoad } from '../../../core/useLoad.js';
 import { api } from '../../../core/api.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import { usePagination } from '../../../core/Pagination.jsx';
 
 /** Categories, posts and comments with their filters, reloaded after assistant actions. */
-export function useBlogData(setPostForm: Dispatch<SetStateAction<PostForm>>, showToast: ShowToast) {
+export function useBlogData(setPostForm: Dispatch<SetStateAction<PostForm>>) {
   const [categories, setCategories] = useState<BlogCategory[]>([]);
   const [posts, setPosts] = useState<BlogPost[]>([]);
+  const [loaded, setLoaded] = useState({ posts: false, categories: false });
   const postsPg = usePagination(posts, 25);
   const [postsError, setPostsError] = useState('');
   const [commentsError, setCommentsError] = useState('');
@@ -39,6 +41,7 @@ export function useBlogData(setPostForm: Dispatch<SetStateAction<PostForm>>, sho
     const rows = await api('/api/blog/categories');
     const list = Array.isArray(rows) ? rows : [];
     setCategories(list);
+    setLoaded((prev) => ({ ...prev, categories: true }));
     setPostForm((f) => {
       if (f.category_id || !list.length) return f;
       return { ...f, category_id: String(list[0].id) };
@@ -57,6 +60,7 @@ export function useBlogData(setPostForm: Dispatch<SetStateAction<PostForm>>, sho
       const rows = await fetchAllPages(`/api/blog/posts${qs}`);
       if (seq !== postsSeqRef.current) return;
       setPosts(rows);
+      setLoaded((prev) => ({ ...prev, posts: true }));
       setPostsError('');
     } catch (err) {
       if (seq !== postsSeqRef.current) return;
@@ -89,9 +93,7 @@ export function useBlogData(setPostForm: Dispatch<SetStateAction<PostForm>>, sho
     }
   }, [commentFilter]);
 
-  useEffect(() => {
-    loadCategories().catch((e: Error) => showToast(e.message, 'error'));
-  }, [loadCategories, showToast]);
+  const { loadError: categoriesError, reload: retryCategories } = useLoad(loadCategories);
 
   useEffect(() => {
     loadPosts();
@@ -101,18 +103,10 @@ export function useBlogData(setPostForm: Dispatch<SetStateAction<PostForm>>, sho
     loadComments();
   }, [loadComments]);
 
-  useEffect(() => {
-    const onAiAction = () => {
-      loadPosts();
-      loadCategories().catch(() => {});
-      loadComments();
-    };
-    window.addEventListener('dockethall:ai-action', onAiAction);
-    return () => window.removeEventListener('dockethall:ai-action', onAiAction);
-  }, [loadPosts, loadCategories, loadComments]);
+  useAssistantChanges(() => Promise.all([loadPosts(), loadCategories(), loadComments()]));
 
   return {
-    categories, posts, postsPg, postsError, commentsError, commentData,
+    categories, categoriesError, retryCategories, posts, loaded, postsPg, postsError, commentsError, commentData,
     catFilter, setCatFilter, statusFilter, setStatusFilter, q, setQ,
     commentFilter, setCommentFilter, loadCategories, loadPosts, loadComments,
   };

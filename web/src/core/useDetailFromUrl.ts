@@ -15,16 +15,27 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { JsonAnswer } from './types.js';
+
+export interface OpenedByAddress {
+  /** There is no such item. */
+  missing: boolean;
+  /** Why it could not be read. */
+  failed: string;
+  /** It is still being read. */
+  opening: boolean;
+  retry: () => void;
+}
 
 /**
  * Open the item named in the URL once per navigation, and close it when the URL goes
  * back to the list. An item the user has closed is not reopened by a list refresh.
  * Items missing from the loaded list (filtered out or on a later page) are fetched.
+ * Give what it returns to OpenProblem.
  */
 export function useDetailFromUrl<T extends { id: number }>({
-  initialId, selectedId, items, ready, onOpen, onClose, fetchOne, onError,
+  initialId, selectedId, items, ready, onOpen, onClose, fetchOne,
 }: {
   initialId?: number | string | null;
   selectedId?: number | null;
@@ -33,39 +44,62 @@ export function useDetailFromUrl<T extends { id: number }>({
   onOpen: (item: T) => void;
   onClose: () => void;
   fetchOne: (id: number) => Promise<T>;
-  onError: (err: JsonAnswer) => void;  // whatever was thrown
-}) {
+}): OpenedByAddress {
+  const [problem, setProblem] = useState({ missing: false, failed: '' });
+  // The item last dealt with, whether it was opened or not.
+  const [settled, setSettled] = useState<number | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const handledRef = useRef<number | null>(null);
   const actionsRef = useRef<{
-    onOpen: (item: T) => void; onClose: () => void; fetchOne: (id: number) => Promise<T>; onError: (err: JsonAnswer) => void;
+    onOpen: (item: T) => void; onClose: () => void; fetchOne: (id: number) => Promise<T>;
   } | null>(null);
 
   useEffect(() => {
-    actionsRef.current = { onOpen, onClose, fetchOne, onError };
+    actionsRef.current = { onOpen, onClose, fetchOne };
   });
 
   useEffect(() => {
     const target = Number(initialId) || null;
     if (target === handledRef.current) return;
+    setProblem({ missing: false, failed: '' });
     if (!target) {
       handledRef.current = null;
+      setSettled(null);
       actionsRef.current!.onClose();  // the effect above has run first
       return;
     }
     if (selectedId === target) {
       handledRef.current = target;
+      setSettled(target);
       return;
     }
     if (!ready) return;
     handledRef.current = target;
     const found = items.find((r) => r.id === target);
     if (found) {
+      setSettled(target);
       actionsRef.current!.onOpen(found);
       return;
     }
     actionsRef.current!.fetchOne(target).then(
-      (rec) => { if (handledRef.current === target) actionsRef.current!.onOpen(rec); },
-      (err) => { if (handledRef.current === target) actionsRef.current!.onError(err); },
+      (rec) => {
+        if (handledRef.current !== target) return;
+        setSettled(target);
+        actionsRef.current!.onOpen(rec);
+      },
+      (err: JsonAnswer) => { // whatever was thrown
+        if (handledRef.current !== target) return;
+        setSettled(target);
+        setProblem(err?.status === 404 ? { missing: true, failed: '' } : { missing: false, failed: err?.message || 'the city did not answer' });
+      },
     );
-  }, [initialId, items, ready, selectedId]);
+  }, [initialId, items, ready, selectedId, attempt]);
+
+  const wanted = Number(initialId) || null;
+  const retry = () => {
+    handledRef.current = null;
+    setSettled(null);
+    setAttempt((n) => n + 1);
+  };
+  return { ...problem, opening: wanted !== null && settled !== wanted, retry };
 }

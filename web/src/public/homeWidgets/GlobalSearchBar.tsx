@@ -16,21 +16,23 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { publicFetch } from '../../core/publicFetch.js';
+import Tag from '../../core/Tag.jsx';
 import type { FormEvent } from 'react';
-import { formatApiError } from '../../core/api.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
 import { safeHttpUrl, isExternalHttpUrl } from '../../core/safeUrl.js';
-import { publicRequest } from '../../core/publicRequest.js';
 import { announce } from '../../core/announce.js';
 import { replaceUrl } from '../../core/router.js';
 import type { SelectTab } from '../types.js';
 import type { SearchResult } from '../../core/componentTypes.js';
+import { counted } from '../../core/words.js';
+import { SEARCH_LENGTH } from '../../core/searchWords.js';
 
 const PARAM = 'search';
 
 /** The search is kept in the address, so that Back and a refresh show it again. */
-const searchInAddress = () => (new URLSearchParams(location.search).get(PARAM) || '').trim();
+const searchInAddress = () => (new URLSearchParams(location.search).get(PARAM) || '').trim().slice(0, SEARCH_LENGTH);
 
 function keepInAddress(term: string) {
   const query = new URLSearchParams(location.search);
@@ -53,13 +55,11 @@ export default function GlobalSearchBar({ onSelectTab }: { onSelectTab: SelectTa
     setHint('');
     setBusy(true);
     try {
-      const r = await publicRequest(`/api/public/search?q=${encodeURIComponent(term)}`);
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(formatApiError(d, 'Please try again in a moment.'));
+      const d = await publicFetch(`/api/public/search?q=${encodeURIComponent(term)}`, { fallback: 'Please try again in a moment.' });
       const found = Array.isArray(d.results) ? d.results : [];
       setSearched(term);
       setResults(found);
-      announce(`${found.length} search result${found.length === 1 ? '' : 's'}`, { topic: 'results' });
+      announce(counted(found.length, 'search result'), { topic: 'results' });
     } catch (err) {
       setResults(null);
       setHint(`Search is not available right now: ${err instanceof Error ? err.message : undefined}`);
@@ -96,6 +96,7 @@ export default function GlobalSearchBar({ onSelectTab }: { onSelectTab: SelectTa
       <form onSubmit={runSearch} className="row inline-row">
         <input
             ref={inputRef}
+            maxLength={SEARCH_LENGTH}
             type="search"
             aria-label="Search all public services"
             placeholder="Search everything: agendas, City Code, permits, trash, directory, notices…"
@@ -166,7 +167,7 @@ export default function GlobalSearchBar({ onSelectTab }: { onSelectTab: SelectTa
                       {item.subtitle && <div className="muted small-text">{item.subtitle}</div>}
                     </div>
                   </div>
-                  <span className="badge neutral nowrap">{item.module_label}</span>
+                  <Tag className="nowrap">{item.module_label}</Tag>
                   </div>
                 </button>
               ))}

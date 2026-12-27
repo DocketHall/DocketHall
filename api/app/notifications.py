@@ -29,12 +29,14 @@ from . import mail, outbox, residency
 from .backup.offsite import offsite_failure_items
 from .db import pool
 from .module_answers import answer_of
-from .notification_items import Bell, snippet, table_exists
+from .notification_items import MOST_OF_A_KIND, ActionItem, Bell, snippet, table_exists
 from .payments.notifications import card_refund_items, payment_reversal_items, stripe_key_items, unapplied_payment_items
 from .pdf_accessibility.companions import stale_companion_items
 from .pdf_accessibility.remediation_requests import remediation_request_items
-from .registry import get_all_registered_modules, get_enabled_modules
-from .rows import Cursor
+from .registry import get_enabled_modules
+from .rows import Conn, Cursor
+from .ask_first import ask_first
+from .words import counted
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
 
@@ -52,8 +54,12 @@ class ResolveOneIn(BaseModel):
     item_key: str = Field(..., max_length=120)
 
 
+# As many as one person's list remembers
+_MAX_USER_RESOLUTIONS = 1000
+
+
 class ResolveManyIn(BaseModel):
-    item_keys: list[Annotated[str, Field(max_length=120)]] = Field(default_factory=list, max_length=200)
+    item_keys: list[Annotated[str, Field(max_length=120)]] = Field(default_factory=list, max_length=_MAX_USER_RESOLUTIONS)
 
 
 def _require_user(request: Request) -> dict:
@@ -70,42 +76,42 @@ def mail_status(_: dict = Depends(auth_sessions.require_authenticated)) -> dict[
         return {"configured": mail.is_set_up(conn), "has_site_address": bool(mail.email_base_url())}
 
 
-def _payment_items(bell: Bell) -> list[dict]:
+def _payment_items(bell: Bell) -> list[ActionItem]:
     """Card payments that staff have something to do about."""
     if bell.is_resident or not table_exists(bell.cur, "unapplied_payments"):
         return []
     items = [
-        *unapplied_payment_items(bell.cur, bell.user),
-        *payment_reversal_items(bell.cur, bell.user),
-        *card_refund_items(bell.cur, bell.user),
+        *unapplied_payment_items(bell),
+        *payment_reversal_items(bell),
+        *card_refund_items(bell),
     ]
     if (bell.user.get("role") or "") == "admin":  # only an administrator can change the Stripe settings
-        items += stripe_key_items(bell.cur)
+        items += stripe_key_items(bell)
     return items
 
 
-def _accessibility_items(bell: Bell) -> list[dict]:
+def _accessibility_items(bell: Bell) -> list[ActionItem]:
     """Stale accessible companions and open accessibility requests."""
     if not (auth_roles.has_permission(bell.user, "settings.manage") or auth_roles.has_permission(bell.user, "agendas.manage")):
         return []
-    items: list[dict] = []
+    items: list[ActionItem] = []
     if table_exists(bell.cur, "accessible_html_companions"):
-        items += stale_companion_items(bell.cur, bell.user)
+        items += stale_companion_items(bell)
     if table_exists(bell.cur, "pdf_remediation_requests"):
-        items += remediation_request_items(bell.cur)
+        items += remediation_request_items(bell)
     return items
 
 
-def _backup_items(bell: Bell) -> list[dict]:
+def _backup_items(bell: Bell) -> list[ActionItem]:
     """A failing offsite backup, for those who can open the backup screen's settings."""
     return offsite_failure_items(bell.cur.connection) if auth_sessions.can_manage_infra(bell.user) else []
 
 
-def _mail_items(bell: Bell) -> list[dict]:
+def _mail_items(bell: Bell) -> list[ActionItem]:
     """Emails that go out without links, or not at all, for administrators."""
     if (bell.user.get("role") or "") != "admin":
         return []
-    items: list[dict] = []
+    items: list[ActionItem] = []
     if not mail.email_base_url():
         now = datetime.now(UTC)
         items.append({
@@ -127,7 +133,7 @@ def _mail_items(bell: Bell) -> list[dict]:
             "category": "mail",
             "badge": "Email not sent",
             "severity": "urgent",
-            "title": f"{failed['count']} email{'' if failed['count'] == 1 else 's'} could not be sent",
+            "title": f"{counted(failed['count'], 'email')} could not be sent",
             "detail": failed["last_error"],
             "route": "#integrations",
             "created_at": failed["created_at"].isoformat(),
@@ -135,7 +141,7 @@ def _mail_items(bell: Bell) -> list[dict]:
     return items
 
 
-def _residency_items(bell: Bell) -> list[dict]:
+def _residency_items(bell: Bell) -> list[ActionItem]:
     """Residents waiting for their address to be verified."""
     if not auth_roles.has_permission(bell.user, "residents.verify"):
         return []
@@ -144,66 +150,65 @@ def _residency_items(bell: Bell) -> list[dict]:
             "key": f"residency-{row['id']}",
             "category": "residency",
             "badge": "Address to verify",
-            "severity": "normal",
+            "severity": "standard",
             "title": snippet(row["address_text"], 64),
             "detail": "A resident asked the city to verify this address.",
             "route": "#resident-addresses",
             "created_at": row["requested_at"].isoformat(),
         }
-        for row in residency.requests_waiting(bell.cur.connection, 25, 0)
+        for row in bell.no_more_than_most(residency.requests_waiting(bell.cur.connection, MOST_OF_A_KIND + 1, 0))
     ]
+
+
+def pending_action_items(conn: Conn, user: dict) -> tuple[list[ActionItem], bool]:
+    """Everything that waits for this person, urgent first and then newest first, and whether there is more.
+
+    The page, the bell and the assistant all read this, so that they give the same number.
+    """
+    uid = int(user["id"])
+    is_resident = (user.get("role") or "").strip() in ("applicant", "read_only")
+    routing = mail.load_notification_routing(conn)
+    failed: list[str] = []
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT item_key FROM user_notification_resolutions "
+            "WHERE user_id = %s AND resolved_at >= now() - interval '90 days' "
+            "ORDER BY resolved_at DESC, item_key DESC LIMIT %s",
+            (uid, _MAX_USER_RESOLUTIONS),
+        )
+        resolved_keys = {r[0] for r in cur.fetchall()}
+
+        cur.execute("SELECT title FROM users WHERE id = %s", (uid,))
+        title_row = cur.fetchone()
+        user_title = (title_row[0] if title_row else "") or ""
+
+        def shows(event: str, permission: str) -> bool:
+            return mail.should_show_gavel_event(routing, event, uid, auth_roles.has_permission(user, permission))
+
+        bell = Bell(cur, user, user_title, is_resident, shows)
+        items = _payment_items(bell) + _accessibility_items(bell) + _residency_items(bell) + _backup_items(bell) + _mail_items(bell)
+        for module in get_enabled_modules():
+            if module.alerts.bell:
+                items += answer_of(conn, module.id, "action items", partial(module.alerts.bell.waiting, bell), [], failed)
+
+    visible = [it for it in items if it["key"] not in resolved_keys]
+    visible.sort(key=lambda x: x["created_at"], reverse=True)
+    visible.sort(key=lambda x: x["severity"] != "urgent")
+    return visible, bell.cut_short or bool(failed)
 
 
 @router.get("/pending")
 def list_pending_notifications(request: Request):
     """Return unresolved action items tailored to the signed-in user's role & permissions."""
     user = _require_user(request)
-    uid = int(user["id"])
-    is_resident = (user.get("role") or "").strip() in ("applicant", "read_only")
-
     with pool.connection() as conn:
-        routing = mail.load_notification_routing(conn)
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT item_key FROM user_notification_resolutions "
-                "WHERE user_id = %s AND resolved_at >= now() - interval '90 days' "
-                "ORDER BY resolved_at DESC, item_key DESC LIMIT %s",
-                (uid, _MAX_USER_RESOLUTIONS),
-            )
-            resolved_keys = {r[0] for r in cur.fetchall()}
-
-            cur.execute("SELECT title FROM users WHERE id = %s", (uid,))
-            title_row = cur.fetchone()
-            user_title = (title_row[0] if title_row else "") or ""
-
-            def shows(event: str, permission: str) -> bool:
-                return mail.should_show_gavel_event(routing, event, uid, auth_roles.has_permission(user, permission))
-
-            bell = Bell(cur, user, user_title, is_resident, shows)
-            items = _payment_items(bell) + _accessibility_items(bell) + _residency_items(bell) + _backup_items(bell) + _mail_items(bell)
-            for module in get_enabled_modules():
-                if module.alerts.bell:
-                    items += answer_of(conn, module.id, "action items", partial(module.alerts.bell.waiting, bell), [])
-
-    visible = [it for it in items if it["key"] not in resolved_keys]
-    visible.sort(key=lambda x: (0 if x["severity"] == "urgent" else 1, x["created_at"]), reverse=False)
-    # Sort urgent first, then newest first within each severity
-    visible.sort(key=lambda x: x["created_at"], reverse=True)
-    visible.sort(key=lambda x: 0 if x["severity"] == "urgent" else 1)
-    return {"items": visible, "count": len(visible)}
+        items, more = pending_action_items(conn, user)
+    return {"items": items, "count": len(items), "at_least": more}
 
 
-_MAX_USER_RESOLUTIONS = 1000
-# Of the items above. Each module adds its own.
-_SHARED_KEYS = ("pdf-stale-", "pdf-req-", "residency-", "backup-", "payment-", "mail-")
-_NOTIFICATION_KEY_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,120}$")
-
-
-def _is_valid_notification_key(key: str) -> bool:
-    of_modules = [
-        k for m in get_all_registered_modules() if m.alerts.bell for k in (f"{m.id}-", *m.alerts.bell.keys)
-    ]
-    return bool(_NOTIFICATION_KEY_RE.fullmatch(key or "") and key.startswith((*_SHARED_KEYS, *of_modules)))
+# Any key of this form will do: it is only ever compared with the items of the person who resolved it. A list of the
+# known kinds once left one out, and its items could not be resolved.
+_KEY_RE = re.compile(r"[A-Za-z0-9_.:-]{1,120}")
 
 
 def _prune_user_resolutions(cur: Cursor, uid: int) -> None:
@@ -225,7 +230,7 @@ def resolve_notification(body: ResolveOneIn, request: Request):
     """Mark a single notification item key as resolved for the current user."""
     user = _require_user(request)
     key = (body.item_key or "").strip()
-    if not _is_valid_notification_key(key):
+    if not _KEY_RE.fullmatch(key):
         raise HTTPException(status_code=400, detail="Valid item_key is required")
     uid = int(user["id"])
     if uid <= 0 or user.get("is_platform_support"):
@@ -249,15 +254,17 @@ def resolve_notification(body: ResolveOneIn, request: Request):
 def resolve_all_notifications(body: ResolveManyIn, request: Request):
     """Mark multiple notification item keys as resolved for the current user."""
     user = _require_user(request)
-    # The request model refuses more than 200 keys, so everything accepted is processed.
-    keys = list(dict.fromkeys(str(k).strip() for k in (body.item_keys or []) if str(k).strip()))
+    # One that cannot be a key does not keep the others on the list.
+    keys = list(dict.fromkeys(k.strip() for k in body.item_keys if _KEY_RE.fullmatch(k.strip())))
     if not keys:
         return {"ok": True, "resolved": 0}
-    if any(not _is_valid_notification_key(k) for k in keys):
-        raise HTTPException(status_code=400, detail="Invalid item_key in item_keys")
     uid = int(user["id"])
     if uid <= 0 or user.get("is_platform_support"):
         return {"ok": True, "resolved": len(keys)}
+    ask_first(
+        "resolve_all", f"Resolve {counted(len(keys), 'action item')}?", button="Resolve",
+        because="They leave your list and cannot be put back there. The records themselves do not change.",
+    )
     with pool.connection() as conn:
         with conn.cursor() as cur:
             for key in keys:

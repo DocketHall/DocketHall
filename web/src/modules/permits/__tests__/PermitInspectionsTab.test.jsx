@@ -50,13 +50,13 @@ const patched = (o) => ({ ...permit, inspections: [{ ...framing, ...JSON.parse(o
 beforeEach(() => { mockApi.mockReset(); });
 
 describe('naming an inspector', () => {
-  const staffUsers = [{ id: 1, username: 'pat', can_manage_permits: true }, { id: 2, username: 'sam', can_manage_permits: false }];
+  const staffUsers = [{ id: 1, username: 'pat' }];
 
-  it.each([['Pat', false], ['Pta', true]])('warns of a name no account has: %s', async (inspector, warned) => {
+  it.each([['Pat', false], ['Pta', true]])('warns of a name no permit staff have: %s', async (inspector, warned) => {
     serveApi(mockApi, {});
     render(<ToastProvider><Tab initial={{ ...permit, inspections: [{ ...framing, inspector }] }} staffUsers={staffUsers} isManager /></ToastProvider>);
     await act(async () => {});
-    expect(Boolean(screen.queryByText(/No staff account has this name/))).toBe(warned);
+    expect(Boolean(screen.queryByText(/Nobody who can manage permits has this name/))).toBe(warned);
     expect([...document.querySelectorAll('#permit-inspector-names option')].map((o) => o.value)).toEqual(['pat']);
   });
 });
@@ -111,7 +111,6 @@ describe('inspection results', () => {
   it('saves a result at once', async () => {
     await show({ [`PATCH ${INSPECTIONS}/1`]: patched });
     type('Result of Framing', 'passed');
-    await answer('Mark Passed Anyway');
     await waitFor(() => expect(screen.getByLabelText('Result of Framing')).toHaveValue('passed'));
     expect(sentBodies(mockApi, 'PATCH', `${INSPECTIONS}/1`)).toEqual([{ result: 'passed' }]);
   });
@@ -127,10 +126,10 @@ describe('inspection results', () => {
   });
 
   it('confirms a request only when staff say so', async () => {
-    await show({ [`PATCH ${INSPECTIONS}/1`]: patched }, { ...permit, inspections: [{ ...framing, awaiting_confirmation: true }] });
+    await show({ [`PATCH ${INSPECTIONS}/1`]: patched }, { ...permit, inspections: [{ ...framing, state: 'requested', state_words: 'requested, not confirmed' }] });
     expect(screen.getByRole('option', { name: 'Requested' })).toBeInTheDocument();
     click('Confirm Framing visit');
-    await waitFor(() => expect(sentBodies(mockApi, 'PATCH', `${INSPECTIONS}/1`)).toEqual([{ confirm: true }]));
+    await waitFor(() => expect(sentBodies(mockApi, 'PATCH', `${INSPECTIONS}/1`)).toEqual([{ accept_request: true }]));
   });
 
   it('takes no result before the day of the visit', async () => {
@@ -139,19 +138,14 @@ describe('inspection results', () => {
   });
 
   it('tells an applicant that a request still waits for staff', async () => {
-    await show({}, { ...permit, inspections: [{ ...framing, awaiting_confirmation: true }] }, false);
-    expect(screen.getByText('Requested — awaiting staff')).toBeInTheDocument();
+    await show({}, { ...permit, inspections: [{ ...framing, state: 'requested', state_words: 'requested, not confirmed' }] }, false);
+    expect(screen.getByText('Requested, not confirmed')).toBeInTheDocument();
   });
 
-  it('removes an inspection only after confirmation', async () => {
-    await show({ [`DELETE ${INSPECTIONS}/1`]: { ...permit, inspections: [] } });
+  it('removes an inspection, and says whether the applicant was emailed', async () => {
+    await show({ [`DELETE ${INSPECTIONS}/1`]: { ...permit, inspections: [], told: 'pat@example.com was emailed.' } });
     click('Remove inspection Framing');
-    expect(await screen.findByRole('dialog', { name: 'Remove the Framing inspection and its checklist?' })).toBeInTheDocument();
-    await answer('Cancel');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(mockApi).not.toHaveBeenCalled();
-    click('Remove inspection Framing');
-    await answer('Remove');
+    await message('Framing removed. pat@example.com was emailed.');
     expect(await screen.findByText('No inspections scheduled yet.')).toBeInTheDocument();
     expect(apiCalls(mockApi, 'DELETE', `${INSPECTIONS}/1`)).toHaveLength(1);
   });
@@ -177,24 +171,41 @@ describe('the field checklist', () => {
     await act(async () => {});
   });
 
+  it('says what a note held when the person began to type, not what was loaded since', async () => {
+    const theirs = { ...permit, inspections: [{ ...framing, checklist: [{ ...checklist[0], note: 'Their note' }, checklist[1]] }] };
+    await show({ [`PATCH ${INSPECTIONS}/1`]: (o) => (JSON.parse(o.body).inspector ? theirs : patched(o)) });
+    click(/^Checklist/);
+    const note = screen.getByLabelText('Field note for Ties (optional)');
+    fireEvent.change(note, { target: { value: 'My note' } });
+    const inspector = screen.getByLabelText('Inspector of Framing');
+    fireEvent.change(inspector, { target: { value: 'Lee' } });
+    fireEvent.blur(inspector);
+    await act(async () => {});
+    fireEvent.blur(note);
+    await act(async () => {});
+    const [, [, last]] = apiCalls(mockApi, 'PATCH', `${INSPECTIONS}/1`);
+    expect(JSON.parse(last.body).checklist[0].note).toBe('My note');
+    expect(last.opened.checklist).toEqual(checklist);
+  });
+
   it('adds an item', async () => {
     await show({ [`PATCH ${INSPECTIONS}/1`]: patched });
     click(/^Checklist/);
-    click('Add Item to Framing checklist');
+    await act(async () => click('Add Item to Framing checklist'));
     expect(mockApi).not.toHaveBeenCalled();
-    type('Add custom checklist item', ' Straps ');
+    type('Add custom checklist item (required)', ' Straps ');
     click('Add Item to Framing checklist');
     expect(await screen.findByLabelText('Status of Straps')).toBeInTheDocument();
     expect(sent()).toEqual([[...checklist, { item: 'Straps', status: 'pending', note: '' }]]);
-    await waitFor(() => expect(screen.getByLabelText('Add custom checklist item')).toHaveValue(''));
+    await waitFor(() => expect(screen.getByLabelText('Add custom checklist item (required)')).toHaveValue(''));
   });
 
   it('can only be read by applicants', async () => {
     await show({}, permit, false);
     click(/^Checklist/);
-    expect(screen.getByText('Anchors').parentElement).toHaveTextContent('Anchorspending');
+    expect(screen.getByText('Anchors').parentElement).toHaveTextContent('AnchorsPending');
     expect(screen.queryByLabelText('Status of Anchors')).toBeNull();
-    expect(screen.queryByLabelText('Add custom checklist item')).toBeNull();
+    expect(screen.queryByLabelText('Add custom checklist item (required)')).toBeNull();
     expect(screen.queryByLabelText('Result of Framing')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Remove inspection Framing' })).toBeNull();
   });
@@ -234,7 +245,7 @@ describe('a visit that did not pass', () => {
   ])('asks for the reason before saving, keeping the note %j', async (notes, saved) => {
     await show({ [`PATCH ${INSPECTIONS}/1`]: patched }, initial(notes));
     type('Result of Framing', 'failed');
-    fireEvent.change(await screen.findByLabelText('Reason'), { target: { value: 'Studs too far apart' } });
+    fireEvent.change(await screen.findByLabelText(/^Reason/), { target: { value: 'Studs too far apart' } });
     await answer('Save and Email');
     await waitFor(() => expect(sentBodies(mockApi, 'PATCH', `${INSPECTIONS}/1`)).toEqual([{ result: 'failed', notes: saved }]));
   });

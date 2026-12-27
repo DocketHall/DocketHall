@@ -22,6 +22,7 @@ import pytest
 
 from tests.support.complaints import file_complaint, staff
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 BASE = "/api/complaints"
 ALERTS = "/api/integrations/notifications/complaints"
@@ -61,7 +62,7 @@ def test_deleting_for_good_takes_its_own_permission_and_the_one_for_the_record(a
     assert sql("SELECT (SELECT count(*) FROM public_works_orders), (SELECT count(*) FROM municipal_assets)") == (1, 1)
     trusted = staff(api_app, "complaints.work_orders", "complaints.delete")
     for url in urls:
-        ok(trusted.delete(url))
+        ok(agree(trusted, "DELETE", url))
 
 
 def test_only_the_settings_permission_changes_settings_and_alerts(api_app):

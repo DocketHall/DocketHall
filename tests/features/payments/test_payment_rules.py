@@ -91,7 +91,7 @@ def _sql(query, *params):
 def _paid_draft(admin, client, catalog):
     draft = _draft(client, catalog)
     payment = {"entry_type": "payment", "description": "Counter", "amount_dollars": 20}
-    assert admin.post(f"/api/permits/{draft['id']}/fees", json=payment).status_code == 201
+    assert agree(admin, "POST", f"/api/permits/{draft['id']}/fees", json=payment).status_code == 201
     return draft
 
 PDF = small_pdf()
@@ -170,7 +170,7 @@ def test_paid_draft_keeps_its_type_and_owes_only_the_difference(admin_client, ap
     draft = _paid_draft(admin_client, applicant_client, cheap)
     refused = applicant_client.patch(f"/api/permits/{draft['id']}/draft", json=dear)
     assert refused.status_code == 409, refused.text
-    assert applicant_client.delete(f"/api/permits/{draft['id']}").status_code == 409
+    assert agree(applicant_client, "DELETE", f"/api/permits/{draft['id']}").status_code == 409
 
     # The payment counts once: the fee is settled and is not asked for again.
     done = _ok(applicant_client.post(f"/api/permits/{draft['id']}/submit", json={"accepted_terms": True}))
@@ -213,7 +213,7 @@ def test_survey_access_needs_staff_to_confirm_the_parcel(admin_client, applicant
     ), 201)
     assert _sql("SELECT COUNT(*) FROM property_surveys WHERE property_id = %s", parcel["id"])[0] == 1
 
-    confirmed = _ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"parcel_verified": True}))
+    confirmed = _ok(agree(admin_client, "PATCH", f"/api/permits/{permit['id']}", json={"parcel_verified": True}))
     assert confirmed["parcel_verified"] is True
     assert _ok(applicant_client.get(lookup))["count"] == 2  # the applicant's own survey is now on file too
     assert applicant_client.get(f"/api/permits/surveys/{survey_id}/download").status_code == 200
@@ -247,7 +247,7 @@ def test_permit_mail_goes_only_to_a_verified_or_staff_entered_address(admin_clie
 def test_staff_only_fields_are_hidden_from_the_applicant(admin_client, applicant_client):
     permit = _permit(applicant_client, _catalog(admin_client))
     pid = permit["id"]
-    _ok(admin_client.post(f"/api/permits/{pid}/fees", json={"entry_type": "fee", "description": "Extra", "amount_dollars": 5, "notes": "internal note"}), 201)
+    _ok(agree(admin_client, "POST", f"/api/permits/{pid}/fees", json={"entry_type": "fee", "description": "Extra", "amount_dollars": 5, "notes": "internal note"}), 201)
     _sql(
         "UPDATE permits SET assigned_to = 'reviewer1', "
         "planning_data = '{\"abutting_owners\": [{\"name\": \"Neighbor\"}], \"agenda_backlog_id\": 4, \"zone\": \"R1\"}' WHERE id = %s", pid,
@@ -272,7 +272,7 @@ def test_as_built_decision_needs_the_configured_role(admin_client, applicant_cli
     refused = applicant_client.post(url, json={"action": "approve"})
     assert refused.status_code == 403 and "City Engineer" in refused.json()["detail"]
     _staff(admin_client, applicant_client, title="Assistant City Engineer")
-    assert _ok(applicant_client.post(url, json={"action": "approve"}))["as_built_status"] == "approved"
+    assert _ok(agree(applicant_client, "POST", url, json={"action": "approve"}))["as_built_status"] == "approved"
 
 
 def test_account_lookup_needs_a_reference_street_number_or_name(admin_client, anon_client):
@@ -369,7 +369,7 @@ def test_bill_with_payment_history_cannot_be_deleted(admin_client):
     _ok(admin_client.post(f"{url}/record-payment", json={"payment_amount": "10.00", "payment_method": "cash"}))
     assert admin_client.delete(url).status_code == 409
     assert _sql("SELECT COUNT(*) FROM bill_transactions WHERE bill_id = %s", bill["id"])[0] == 1
-    assert admin_client.delete(f"/api/payments/bills/{_bill(admin_client, bill_type='citation')['id']}").status_code == 200
+    assert agree(admin_client, "DELETE", f"/api/payments/bills/{_bill(admin_client, bill_type='citation')['id']}").status_code == 200
 
 
 def test_payment_on_a_refunded_bill_is_held(admin_client, pay):

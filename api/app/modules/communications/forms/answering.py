@@ -15,22 +15,18 @@
 
 """Taking an answer to a form or poll from the public, and telling the people who should know."""
 import json
-import threading
-import time
 from dataclasses import dataclass
 from typing import Any
 
 from fastapi import HTTPException, Request
 
 from . import forwarding, queries
-from .... import mail
 from ....db import pool
-from ....field_errors import field_error
+from ....field_errors import REQUIRED, field_error, require_contact
 from ....mail import send_notification_email
-from ....public_limits import enforce_visitor_limit, may_add_when_full
-from ....rate_limit import check_public_confirm_email_rate_limit
+from ....public_limits import enforce_visitor_limit, may_add_when_full, may_email_staff
+from ....receipts import send_receipt
 from ....rows import Conn, Row
-from ....tenancy import get_current_tenant_slug
 from .definitions import lock_open_form, shown_results
 from .models import FormSubmitIn
 from .polls import check_voter
@@ -38,20 +34,6 @@ from .questions import known_answers, questions_on, refuse_oversized, require_an
 
 _MAX_SUBMISSIONS_PER_FORM = 10000
 _MAX_ANSWERS_PER_VISITOR_AN_HOUR = 100  # people at a library or City Hall share one address
-_FORM_NOTIFY_COOLDOWN_SECONDS = 300.0
-_FORM_NOTIFY_LAST: dict[tuple[str, int], float] = {}
-_FORM_NOTIFY_LOCK = threading.Lock()
-
-
-def _should_send_form_notification(form_id: int) -> bool:
-    now = time.monotonic()
-    key = (get_current_tenant_slug() or "default", form_id)
-    with _FORM_NOTIFY_LOCK:
-        last = _FORM_NOTIFY_LAST.get(key)
-        if last is not None and now - last < _FORM_NOTIFY_COOLDOWN_SECONDS:
-            return False
-        _FORM_NOTIFY_LAST[key] = now
-        return True
 
 
 @dataclass(frozen=True)
@@ -70,21 +52,22 @@ def _check_sender(conn: Conn, form: Row, name: str, email: str, phone: str, user
     if form["form_kind"] == "poll":
         return check_voter(conn, form["id"], allow_anonymous, user)
     if not allow_anonymous and not name:
-        raise field_error("Enter your name", "submitter_name")
-    if not allow_anonymous and not (email or phone):
-        raise field_error("Enter an email or a phone number, so the city can reply to you", "submitter_email", "submitter_phone")
+        raise field_error(REQUIRED, "submitter_name")
+    if not allow_anonymous:
+        require_contact(email, phone, "submitter_email", "submitter_phone")
     return "", ""
 
 
-def _tell_staff(conn: Conn, form: Row, answer: _Answer) -> None:
-    if not _should_send_form_notification(form["id"]):
+def _tell_staff(conn: Conn, form: Row, answer: _Answer, request: Request) -> None:
+    if not may_email_staff(request, "forms_submitted"):
         return
     send_notification_email(
         "forms_submitted",
-        f"[DocketHall] New Submission: {form['title']}",
+        f"New Submission: {form['title']}",
         f"A new response was submitted for '{form['title']}' by {answer.name or 'Anonymous'}.",
         link_path=f"/app#forms-manage/{form['id']}/submissions",
         conn=conn,
+        actor="",
     )
 
 
@@ -93,29 +76,21 @@ def _forward(conn: Conn, form: Row, answer: _Answer) -> None:
 
 
 def _confirm(conn: Conn, form: Row, answer: _Answer) -> bool:
-    """Thank the sender. Anyone can type someone else's address, so this repeats nothing that was typed.
-
-    True when the limit for one address held the message back.
-    """
-    if "@" not in answer.email:
-        return False
-    if not check_public_confirm_email_rate_limit(answer.email, "form"):
-        return True
     did = "voting in" if form["form_kind"] == "poll" else "submitting"
-    mail.send_direct_email(
-        [answer.email],
-        f"[DocketHall] Confirmation: {form['title']}",
+    return send_receipt(
+        conn,
+        answer.email,
+        f"Confirmation: {form['title']}",
         f"Hello,\n\nThank you for {did} '{form['title']}'. Your confirmation ID is #{answer.number}. "
         "You do not need to do anything more. If you have questions, contact City Hall and give that ID.",
-        link_path=f"/#forms/{form['id']}",
-        conn=conn,
+        f"/#forms/{form['id']}",
+        purpose="form",
     )
-    return False
 
 
 def submit(form_id: int, body: FormSubmitIn, user: dict | None, *, request: Request) -> dict:
     """Check and save an answer, and queue the emails about it with it."""
-    name, email = body.submitter_name.strip(), body.submitter_email.strip()
+    name, email = body.submitter_name.strip(), body.submitter_email
     phone = body.submitter_phone
     with pool.connection() as conn, conn.transaction():
         form = lock_open_form(conn, form_id)
@@ -140,7 +115,7 @@ def submit(form_id: int, body: FormSubmitIn, user: dict | None, *, request: Requ
         })
         results = shown_results(conn, form)
         answer = _Answer(saved["id"], name, email, responses)
-        _tell_staff(conn, form, answer)
+        _tell_staff(conn, form, answer, request)
         _forward(conn, form, answer)
         held = _confirm(conn, form, answer)
     return {

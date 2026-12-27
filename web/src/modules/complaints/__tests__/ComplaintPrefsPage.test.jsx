@@ -42,7 +42,7 @@ describe('ComplaintPrefsPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Database unavailable');
     expect(container.querySelector('form')).toBeNull();
     routes['GET /api/complaints/settings'] = load;
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     const days = await screen.findByDisplayValue('60');
     fireEvent.change(days, { target: { value: '45' } });
     fireEvent.submit(days.closest('form'));

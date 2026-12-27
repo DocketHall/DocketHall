@@ -20,6 +20,7 @@ import pytest
 from tests.support.outbox import mail_settings
 from tests.support.payments import ok, sql
 from tests.support.website import limit_visitors
+from tests.support.questions import agree
 
 COMBINED = "Many responses arrived at once"
 
@@ -39,7 +40,7 @@ def mail(monkeypatch):
 
 
 def make_form(admin, **over):
-    return ok(admin.post("/api/forms", json={
+    return ok(agree(admin, "POST", "/api/forms", json={
         "title": "Survey", "fields": [{"key": "note", "label": "Note"}], "forward_emails": "clerk@example.com", **over}), 201)["id"]
 
 

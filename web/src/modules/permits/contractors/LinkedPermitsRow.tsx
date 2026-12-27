@@ -15,9 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 import type { Contractor } from '../detailTypes.js';
 import type { ContractorPermit } from './useContractors.js';
+import { inWords } from '../../../core/words.js';
 
 export default function LinkedPermitsRow({ c, permitsByCid }: { c: Contractor; permitsByCid: Record<number, ContractorPermit[]> }) {
   return (
@@ -38,7 +38,7 @@ export default function LinkedPermitsRow({ c, permitsByCid }: { c: Contractor; p
                 href={`/app/permits-review/${p.id}`}
                 className="btn sm"
               >
-                {p.permit_number} · {p.property_address || p.permit_type_name} ({formatStatusLabel(p.status)})
+                {p.permit_number} · {p.property_address || p.permit_type_name} ({inWords('permit_status', p.status)})
               </a>
             ))}
           </div>

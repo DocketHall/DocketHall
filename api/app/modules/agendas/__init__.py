@@ -19,7 +19,9 @@ from ...module_parts import (
 )
 from ...registry import CivicModule
 from ...search_words import RECORD
-from .queries import CITY_GATHERINGS, AGENDA_BACKLOG, MEETING_DEFAULTS, MEETING_ITEMS, PUBLIC_MEETINGS
+from .preferences import MEETING_DEFAULTS
+from .queries import CITY_GATHERINGS, PUBLIC_MEETINGS
+from .services import AGENDA_BACKLOG, MEETING_ITEMS
 from .migrations import MIGRATIONS
 from .stored_pdfs import STORED_PDFS
 from .readable_copy import READABLE_COPY
@@ -205,10 +207,7 @@ MODULE = CivicModule(
         webhooks={"agenda.finalized": "Agenda Finalized / Published"},
         own_events=("agendas_", "agenda."),
         everyone_unless_chosen={"agendas_council_submission": "agendas.manage"},
-        bell=BellItems(
-            pages.action_items,
-            keys=("agenda-proposal-", "agenda-comment-", "agenda-speaker-", "agenda-packet-"),
-        ),
+        bell=BellItems(pages.action_items),
     ),
     files=Files(
         stored=(

@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import type { SystemUpdateInfo } from './types.js';
 
 export default function UpdateDetails({ info }: { info: SystemUpdateInfo }) {
@@ -26,9 +27,9 @@ export default function UpdateDetails({ info }: { info: SystemUpdateInfo }) {
         <div><strong>Latest on GitHub:</strong> <code>{info.latest_commit}</code></div>
         <div>
           {info.update_available ? (
-            <span className="badge tone-warn">Update Available</span>
+            <Tag tone="warn">Update Available</Tag>
           ) : info.current_commit !== 'unknown' && info.latest_commit !== 'unknown' ? (
-            <span className="badge active">Up to Date</span>
+            <Tag tone="ok">Up to Date</Tag>
           ) : null}
         </div>
       </div>

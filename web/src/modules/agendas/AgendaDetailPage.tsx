@@ -19,13 +19,12 @@ import React, { useState } from 'react';
 import { api } from '../../core/api.js';
 import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
-import { isAgendaFinalized } from './BacklogPage.jsx';
+import { isAgendaFinalized, isFinalCategory } from './backlog/agendaRules.js';
 import AgendaItemsTab from './AgendaItemsTab.jsx';
 import ImportAgendaDialog from './ImportAgendaDialog.jsx';
 import { announce } from '../../core/announce.js';
-import { confirmCategoryChange } from './agendaStatus.js';
 import { holdFocus } from '../../core/holdFocus.js';
-import { usePdfUpload } from '../../core/usePdfUpload.js';
+import { uploadFile } from '../../core/uploadFile.js';
 import { warnUploadCheck } from '../../core/warnPdf.js';
 import AgendaCommentsPanel from './detail/AgendaCommentsPanel.jsx';
 import AgendaDetailHeader from './detail/AgendaDetailHeader.jsx';
@@ -58,23 +57,22 @@ export default function AgendaDetailPage(props: PageProps) {
 
 function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }: PageProps) {
   const {
-    agenda, setAgenda, loadErr, setLoadErr, agendasList, configuredBodies, configuredSections,
+    agenda, setAgenda, loading, loadError, reload, agendasList, configuredBodies, configuredSections,
     configuredCategories, defaultMeetingTime, postingNoticeHours, backlogMatches,
-    popupDismissed, setPopupDismissed, loadAll, loadFirst,
+    popupDismissed, setPopupDismissed, loadAll,
   } = useAgendaDetail(agendaId, onBadge);
   const [busy, setBusy] = useState(false);
 
   const {
-    details, changed, setDetails, markSaved, saveMsg, setSaveMsg, changeCaptions,
+    details, changed, opened, setDetails, markSaved, saveMsg, setSaveMsg, changeCaptions,
   } = useMeetingDetails(agendaId, agenda, setAgenda);
   const headingRef = useAgendaPageFocus(agendaId, agenda, tab);
   const [importOpen, setImportOpen] = useState(false);
   const showToast = useToast();
   const { askConfirm, confirmDialog } = useConfirmDialog();
-  const { uploadFile, overrideDialog } = usePdfUpload(me);
 
   if (!agenda) {
-    return <AgendaLoading loadErr={loadErr} onRetry={() => { setLoadErr(''); loadFirst(); }} onNavigate={onNavigate} />;
+    return <AgendaLoading loadError={loadError} busy={loading} onRetry={reload} onNavigate={onNavigate} />;
   }
 
   /** Run one action at a time, so a double click never creates things twice. */
@@ -118,11 +116,8 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }
   };
 
   const publish = async () => {
-    const nextStatus = configuredCategories.find((c) => c.warn_on_leave || c.name.toLowerCase().startsWith('finalized'))?.name
+    const nextStatus = configuredCategories.find((c) => isFinalCategory(c.name, configuredCategories))?.name
       || 'Finalized Agendas';
-    if (!(await confirmCategoryChange({
-      agenda, nextStatus, categories: configuredCategories, noticeHours: postingNoticeHours, defaultMeetingTime,
-    }))) return;
     await runOnce(async () => {
       setAgenda(await api(`/api/agendas/${agenda.id}`, { method: 'PATCH', body: JSON.stringify({ status: nextStatus }) }));
       announce('Agenda published');
@@ -147,8 +142,6 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }
         headingRef={headingRef}
         catNames={catNames}
         configuredCategories={configuredCategories}
-        postingNoticeHours={postingNoticeHours}
-        defaultMeetingTime={defaultMeetingTime}
         activeTab={activeTab}
         loadAll={loadAll}
         setSaveMsg={setSaveMsg}
@@ -175,6 +168,7 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }
         changed={changed}
         setDetails={setDetails}
         markSaved={markSaved}
+        opened={opened}
         busy={busy}
         setBusy={setBusy}
         saveMsg={saveMsg}
@@ -211,7 +205,6 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }
       {activeTab === 'contents' && <PacketStage agenda={agenda} me={me} setAgenda={setAgenda} onPublish={publish} />}
       {isMeetingStage && (
         <MeetingStage
-          me={me}
           agenda={agenda}
           setAgenda={setAgenda}
           loadAll={loadAll}
@@ -223,14 +216,8 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }
 
       <AgendaCommentsPanel agendaId={agenda.id} />
 
-      <ImportAgendaDialog
-        open={importOpen}
-        currentAgendaId={agenda.id}
-        onClose={() => setImportOpen(false)}
-        onImported={loadAll}
-      />
+      {importOpen && <ImportAgendaDialog currentAgendaId={agenda.id} onClose={() => setImportOpen(false)} onImported={loadAll} />}
       {confirmDialog}
-      {overrideDialog}
     </section>
   );
 }

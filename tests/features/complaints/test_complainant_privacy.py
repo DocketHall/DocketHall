@@ -22,6 +22,7 @@ import pytest
 
 from tests.support.complaints import attach, file_complaint, say, staff
 from tests.support.payments import ok
+from tests.support.questions import agree
 
 SOON = (date.today() + timedelta(days=10)).isoformat()
 WHO = {"complainant_name": "Robin Vale", "complainant_email": "robin@example.com", "complainant_phone": "555-0142",
@@ -42,8 +43,8 @@ ACTIONS = {
     "list": lambda c, case, url: c.get("/api/complaints"),
     "change": lambda c, case, url: c.patch(url, json={"internal_notes": "Called"}),
     "message": lambda c, case, url: say(c, case),
-    "add a file": lambda c, case, url: attach(c, case),
-    "notice of violation": lambda c, case, url: c.post(
+    "add a file": lambda c, case, url: attach(c, case, is_confidential="false"),
+    "notice of violation": lambda c, case, url: agree(c, "POST",
         f"{url}/nov", json={"issuing_official": "Clerk", "required_action": "Mow", "observed_violation": "Grass over 12 inches", "compliance_deadline": SOON, "violation_datetime": "2026-01-05"}),
     "reinspection": lambda c, case, url: c.post(f"{url}/reinspections", json={"outcome": "scheduled", "inspect_date": SOON}),
     "delete a reinspection": lambda c, case, url: c.delete(f"{url}/reinspections/999999"),

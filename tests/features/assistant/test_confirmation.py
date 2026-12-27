@@ -26,6 +26,8 @@ import pytest
 from fastapi import HTTPException
 
 from tests.support.assistant import ADMIN, sql
+from tests.support.payments import uid
+from tests.support.questions import agree
 
 
 class ConfirmationTests(unittest.TestCase):
@@ -141,3 +143,56 @@ def test_modules_and_accounts_need_a_recent_password_check(admin_client, tool, a
     assert confirm("create_todo", {"title": "Order salt"}).json()["actions"]
     sql("UPDATE sessions SET reauthenticated_at = now()")
     assert confirm(tool, args).json()["actions"]
+
+
+@pytest.fixture()
+def asking_tool(monkeypatch):
+    """A tool that asks one question, and the times it went on."""
+    from app.ai_assistant import confirmations
+    from app.ask_first import ask_first
+
+    went_on = []
+
+    def execute(tool, args, user):
+        ask_first("publish", "Publish the notice?", because="This emails 3 people.", button="Publish")
+        went_on.append(tool)
+        return {"ok": True}, {"summary": "Published"}
+
+    monkeypatch.setattr(confirmations, "execute_tool", execute)
+    return went_on
+
+
+def _proposed(title, admin_client):
+    from app.ai_assistant.confirmations import sign_action
+
+    me = admin_client.get("/api/me").json()
+    return {"tool": "create_todo", "args": {"title": title}, "confirm_token": sign_action("create_todo", {"title": title}, me)}
+
+
+def test_a_question_reaches_the_person_who_confirms_and_the_same_confirmation_answers_it(admin_client, asking_tool):
+    sent = {"pending_actions": [_proposed("a", admin_client)]}
+    asked = admin_client.post("/api/ai/confirm", json=sent)
+    assert asked.status_code == 409 and asked.json()["question"]["title"] == "Publish the notice?"
+    assert asking_tool == []
+    assert agree(admin_client, "POST", "/api/ai/confirm", json=sent).json()["reply"] == "Done: Published"
+    assert asking_tool == ["create_todo"]
+    assert "already been used" in admin_client.post("/api/ai/confirm", json=sent).json()["detail"]
+
+
+def test_a_question_gives_back_only_the_action_it_is_about(admin_client, asking_tool):
+    from app.ai_assistant.queries import release_confirmation, use_confirmations
+
+    used, asked = ((9999999999, uid()) for _ in range(2))
+    use_confirmations([used, asked])
+    release_confirmation(asked[1])
+    use_confirmations([asked])
+    with pytest.raises(HTTPException, match="already been used"):
+        use_confirmations([used])
+
+
+def test_a_question_about_one_of_several_actions_is_reported_and_does_nothing(admin_client, asking_tool):
+    sent = {"pending_actions": [_proposed("a", admin_client), _proposed("b", admin_client)]}
+    res = admin_client.post("/api/ai/confirm", json=sent)
+    assert res.json()["reply"] == "Errors: " + "; ".join(["Publish the notice? This emails 3 people."] * 2)
+    assert asking_tool == []
+    assert "already been used" in admin_client.post("/api/ai/confirm", json=sent).json()["detail"]

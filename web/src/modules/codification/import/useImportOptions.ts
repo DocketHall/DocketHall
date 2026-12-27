@@ -27,7 +27,7 @@ export function useImportOptions() {
   const [importSplitChildren, setImportSplitChildren] = useState(true);
   const [importEnableOcr, setImportEnableOcr] = useState(true);
   const [importPublishImmediately, setImportPublishImmediately] = useState(false);
-  const [overrideReason, setOverrideReason] = useState('');
+  const [failingPdfsReason, setFailingPdfsReason] = useState('');
 
   const uploadForm = (files: File[], commit: boolean) => {
     const fd = new FormData();
@@ -38,7 +38,7 @@ export function useImportOptions() {
     fd.append('enable_ocr', String(importEnableOcr));
     fd.append('publish_immediately', String(importPublishImmediately));
     if (importTargetChapId) fd.append('target_chapter_id', importTargetChapId);
-    if (overrideReason.trim()) fd.append('override_reason', overrideReason.trim());
+    if (failingPdfsReason.trim()) fd.append('failing_pdfs_reason', failingPdfsReason.trim());
     return fd;
   };
 
@@ -53,8 +53,8 @@ export function useImportOptions() {
     setImportEnableOcr,
     importPublishImmediately,
     setImportPublishImmediately,
-    overrideReason,
-    setOverrideReason,
+    failingPdfsReason,
+    setFailingPdfsReason,
     uploadForm,
   };
 }

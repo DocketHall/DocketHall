@@ -21,6 +21,7 @@ import uuid
 
 import pytest
 
+from tests.support.questions import agree
 from tests.support.payments import ok
 from tests.support.waiting import blocked_sessions, wait_until
 
@@ -120,7 +121,7 @@ def test_mail_webhook_secret_can_be_saved_and_is_never_returned(admin_client):
     out = _ok(admin_client.put("/api/integrations/print-mail", json={"vendor": "lob", "webhook_secret": "delivery-secret-value"}))
     assert out["has_webhook_secret"] is True
     assert "delivery-secret-value" not in str(_ok(admin_client.get("/api/integrations/print-mail")))
-    admin_client.delete("/api/integrations/print-mail")
+    _ok(agree(admin_client, "DELETE", "/api/integrations/print-mail"))
 
 
 def test_feature_toggles_do_not_undo_each_other(admin_client):
@@ -224,8 +225,18 @@ def test_digest_says_when_nobody_would_receive_it(admin_client, db, smtp, monkey
 
 def test_resolve_all_handles_every_key_it_accepts(admin_client):
     keys = [f"foia-{900000 + i}" for i in range(150)]
-    res = admin_client.post("/api/notifications/resolve-all", json={"item_keys": keys})
+    asked = admin_client.post("/api/notifications/resolve-all", json={"item_keys": keys})
+    assert asked.status_code == 409 and asked.json()["question"]["title"] == "Resolve 150 action items?"
+    res = agree(admin_client, "POST", "/api/notifications/resolve-all", json={"item_keys": keys})
     assert _ok(res)["resolved"] == 150
+
+
+def test_a_key_that_cannot_be_one_does_not_keep_the_others(admin_client):
+    url = "/api/notifications/resolve"
+    keys = ["foia-1", "no such key", " ", "permit-unassigned-7"]
+    assert _ok(agree(admin_client, "POST", f"{url}-all", json={"item_keys": keys}))["resolved"] == 2
+    assert _ok(admin_client.post(f"{url}-all", json={"item_keys": ["no such key"]}))["resolved"] == 0
+    assert admin_client.post(url, json={"item_key": "no such key"}).status_code == 400
 
 
 def test_release_check_is_not_repeated_on_every_poll(monkeypatch):

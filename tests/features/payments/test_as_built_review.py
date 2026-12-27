@@ -17,10 +17,12 @@
 import pytest
 
 from tests.support.payments import clerk, make_permit, meanwhile, ok, sql
+from tests.support.permits import sign_up
+from tests.support.questions import agree
 
 
 def review(client, permit, action="approve"):
-    return client.post(f"/api/permits/{permit['id']}/as-built/review", json={"action": action})
+    return agree(client, "POST", f"/api/permits/{permit['id']}/as-built/review", json={"action": action})
 
 
 def drawing(permit, category="As-Built", superseded=False):
@@ -42,7 +44,7 @@ def test_the_applicant_reads_what_to_revise_until_a_new_drawing_arrives(admin_cl
     permit = make_permit(admin_client, applicant_client)
     url = f"/api/permits/{permit['id']}"
     for note in ("Show the culvert.", "Show both culverts."):
-        ok(admin_client.post(f"{url}/as-built/review", json={"action": "request_revisions", "notes": note}))
+        ok(agree(admin_client, "POST", f"{url}/as-built/review", json={"action": "request_revisions", "notes": note}))
     assert ok(applicant_client.get(url))["as_built_note"] == "Show both culverts."
     drawing(permit)
     assert ok(review(admin_client, permit))["as_built_note"] == ""
@@ -75,3 +77,22 @@ def test_a_decision_that_is_undone_leaves_no_audit_entry(admin_client, applicant
     assert sql(logged, str(permit["id"]))[0] == 0
     ok(review(admin_client, permit, action))
     assert sql(logged, str(permit["id"]))[0] == 1
+
+
+@pytest.mark.parametrize(("role", "title", "job", "may"), [
+    ("admin", "", "city_engineer", True),
+    ("admin_staff", "Assistant City Engineer", "city_engineer", True),
+    ("admin_staff", "Planner", "city_engineer", False),
+    ("admin_staff", "", "clerk", True),
+    ("non_admin_staff", "", "clerk", False),
+])
+def test_the_screen_names_exactly_those_who_may_decide(admin_client, applicant_client, api_app, role, title, job, may):
+    """The review queue offered the decision to everyone, and the server then refused them."""
+    permit = make_permit(admin_client, applicant_client)
+    sql("UPDATE permit_types SET as_built_approver_role = %s WHERE id = %s", job, permit["permit_type_id"])
+    drawing(permit)
+    person = sign_up(api_app, role, "permits.manage", title=title)
+    url = f"/api/permits/{permit['id']}"
+    assert (person.user["username"] in ok(person.get(url))["as_built_deciders"]) is may
+    assert review(person, permit).status_code == (200 if may else 403)
+    assert ok(applicant_client.get(url))["as_built_deciders"] == []

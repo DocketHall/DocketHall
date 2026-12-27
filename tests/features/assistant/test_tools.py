@@ -21,7 +21,8 @@ import pytest
 
 from app.ai_assistant import conversation, provider_settings
 from app.ai_assistant import providers as ai_providers
-from tests.support.assistant import command, plain, streamed
+from tests.support.assistant import agreed, command, plain, streamed
+from tests.support.questions import agree
 
 
 def test_ai_blog_notice_page_publish_without_duplication(admin_client):
@@ -45,12 +46,7 @@ def test_ai_blog_notice_page_publish_without_duplication(admin_client):
     assert listed["ok"] is True
     assert any(p["id"] == post_id and p["is_published"] is False for p in listed["posts"])
 
-    res_pub, _ = ai_assistant.execute_tool(
-        "update_blog_post",
-        {"post_id": post_id, "is_published": True},
-        user,
-    )
-    assert res_pub["ok"] is True
+    res_pub = agreed("update_blog_post", user, post_id=post_id, is_published=True)
     assert res_pub["post_id"] == post_id
     assert res_pub["is_published"] is True
 
@@ -89,11 +85,7 @@ def test_ai_blog_notice_page_publish_without_duplication(admin_client):
     assert n_draft["is_published"] is False
     n_list, _ = ai_assistant.execute_tool("list_notices", {"status": "draft"}, user)
     assert any(n["id"] == n_draft["notice_id"] for n in n_list["notices"])
-    n_pub, _ = ai_assistant.execute_tool(
-        "update_notice",
-        {"title_match": "Water Main Flushing", "is_public": True},
-        user,
-    )
+    n_pub = agreed("update_notice", user, title_match="Water Main Flushing", is_public=True)
     assert n_pub["ok"] is True
     assert n_pub["notice_id"] == n_draft["notice_id"]
     assert n_pub["is_published"] is True
@@ -107,11 +99,7 @@ def test_ai_blog_notice_page_publish_without_duplication(admin_client):
     assert pg_draft["ok"] is True
     pg_list, _ = ai_assistant.execute_tool("list_pages", {"search": "Animal Control"}, user)
     assert any(p["id"] == pg_draft["page_id"] for p in pg_list["pages"])
-    pg_pub, _ = ai_assistant.execute_tool(
-        "update_page",
-        {"title_match": "Animal Control Policy", "is_public": True},
-        user,
-    )
+    pg_pub = agreed("update_page", user, title_match="Animal Control Policy", is_public=True)
     assert pg_pub["ok"] is True
     assert pg_pub["page_id"] == pg_draft["page_id"]
     assert pg_pub["is_public"] is True
@@ -173,7 +161,7 @@ def test_ai_allowed_in_demo_mode_while_config_blocked(admin_client, monkeypatch)
 
     r_put = admin_client.put("/api/ai/config", json={"model": "gemini-3.8-flash", "daily_spend_limit_usd": 100})
     assert r_put.status_code == 403
-    r_del = admin_client.delete("/api/ai/config")
+    r_del = agree(admin_client, "DELETE", "/api/ai/config")
     assert r_del.status_code == 403
 
     # Asking is allowed in demo mode and still enforces daily budget
@@ -329,18 +317,10 @@ def test_ai_merge_agenda_items(admin_client):
     it1, _ = ai_assistant.execute_tool("add_agenda_item", {"agenda_id": ag_id, "title": "Road Salt"}, user)
     it2, _ = ai_assistant.execute_tool("add_agenda_item", {"agenda_id": ag_id, "title": "Lake Runoff"}, user)
 
-    m_res, _ = ai_assistant.execute_tool(
-        "merge_agenda_items",
-        {
-            "agenda_id": ag_id,
-            "keep_item_id": it1["item_id"],
-            "remove_item_id": it2["item_id"],
-            "title": "Road Salt Management and Lake Runoff Proposal",
-            "description": "Combined proposal.",
-        },
-        user,
+    agreed(
+        "merge_agenda_items", user, agenda_id=ag_id, keep_item_id=it1["item_id"], remove_item_id=it2["item_id"],
+        title="Road Salt Management and Lake Runoff Proposal", description="Combined proposal.",
     )
-    assert m_res["ok"] is True, m_res
     ag = admin_client.get(f"/api/agendas/{ag_id}").json()
     assert len(ag["items"]) == 1
     assert ag["items"][0]["id"] == it1["item_id"]
@@ -457,11 +437,7 @@ def test_public_ai_feature_toggle_and_data_isolation(admin_client, anon_client, 
     admin_client.patch("/api/modules/admin/communications", json={"enabled": True})
     admin_client.patch("/api/modules/admin/agendas", json={"enabled": True})
 
-    pub_notice, _ = ai_assistant.execute_tool(
-        "create_notice",
-        {"title": "Public Water Flush", "body": "Hydrant flushing Friday.", "is_public": True},
-        admin_user,
-    )
+    pub_notice = agreed("create_notice", admin_user, title="Public Water Flush", body="Hydrant flushing Friday.", is_public=True)
     priv_notice, _ = ai_assistant.execute_tool(
         "create_notice",
         {"title": "Secret Draft Notice", "body": "Internal only.", "is_public": False},
@@ -470,11 +446,7 @@ def test_public_ai_feature_toggle_and_data_isolation(admin_client, anon_client, 
     assert pub_notice["ok"] and priv_notice["ok"]
     assert priv_notice["is_published"] is False
 
-    pub_blog, _ = ai_assistant.execute_tool(
-        "create_blog_post",
-        {"title": "Public Park Opening", "summary": "Park opens.", "body": "Join us.", "is_published": True},
-        admin_user,
-    )
+    pub_blog = agreed("create_blog_post", admin_user, title="Public Park Opening", summary="Park opens.", body="Join us.", is_published=True)
     priv_blog, _ = ai_assistant.execute_tool(
         "create_blog_post",
         {"title": "Secret Draft Blog", "summary": "Draft.", "body": "Unpublished.", "is_published": False},
@@ -621,7 +593,7 @@ def test_muse_spark_config_and_openai_translation(admin_client, monkeypatch):
         assert fc["args"] == {"q": "mascot"}
         assert fc["id"] == "call_1"
     finally:
-        admin_client.delete("/api/ai/config")
+        agree(admin_client, "DELETE", "/api/ai/config")
 
 
 def test_ai_revise_council_submission_updates_without_duplicating(admin_client):

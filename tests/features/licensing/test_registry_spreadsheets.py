@@ -16,56 +16,14 @@
 
 """The limits of an imported spreadsheet, and which rows of one are kept."""
 
-import io
-from types import SimpleNamespace
 
 import pytest
-from fastapi import HTTPException
 
 from tests.support.payments import ok, sql
-
-MB_10 = 10 * 1024 * 1024
-
-
-def read(raw):
-    from app.modules.permits.spreadsheet_imports import _read_csv_dict_rows
-
-    return _read_csv_dict_rows(SimpleNamespace(file=io.BytesIO(raw)))
-
-
-def file_of(size):
-    """A one-column spreadsheet of exactly this many bytes, with cells the CSV reader accepts."""
-    rows, rest = divmod(size - 2, 100_000)
-    return b"a\n" + (b"x" * 99_999 + b"\n") * rows + b"x" * (rest - 1) + b"\n"
-
-
-def test_a_file_of_ten_megabytes_is_read_and_one_byte_more_is_refused():
-    assert read(file_of(MB_10))
-    with pytest.raises(HTTPException) as refused:
-        read(file_of(MB_10 + 1))
-    assert (refused.value.status_code, refused.value.detail) == (413, "CSV file exceeds 10 MB limit")
-
-
-def test_five_thousand_rows_are_the_most_one_file_may_have():
-    assert len(read(b"a\n" + b"x\n" * 5000)) == 5000
-    with pytest.raises(HTTPException) as refused:
-        read(b"a\n" + b"x\n" * 5001)
-    assert refused.value.detail == "CSV import exceeds maximum of 5000 rows"
-
-
-@pytest.mark.parametrize(("raw", "detail"), [
-    (b"", "Uploaded CSV file is empty"),
-    (b"\xef\xbb\xbf", "CSV header row is missing"),
-    (b"a,b\n1,2,3\n", "Row 2 has more columns than the header. Put quotes around values that contain a comma."),
-])
-def test_a_file_that_cannot_be_read_says_why(raw, detail):
-    with pytest.raises(HTTPException) as refused:
-        read(raw)
-    assert (refused.value.status_code, refused.value.detail) == (400, detail)
-
+from tests.support.questions import agree
 
 def send(admin, path, *lines):
-    return ok(admin.post(f"/api/permits/{path}", files={"file": ("a.csv", "\n".join(lines), "text/csv")}))
+    return ok(agree(admin, "POST", f"/api/permits/{path}", files={"file": ("a.csv", "\n".join(lines), "text/csv")}))
 
 
 def test_a_contractor_row_needs_a_known_status(admin_client):

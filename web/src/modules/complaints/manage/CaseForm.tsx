@@ -16,7 +16,10 @@
  */
 
 import BusyButton from '../../../core/BusyButton.jsx';
+import type { useLoad } from '../../../core/useLoad.js';
+import RequiredMark from '../../../core/RequiredMark.jsx';
 import FormError from '../../../core/FormError.jsx';
+import StatusBadge from '../../../core/StatusBadge.jsx';
 import CaseFields from './CaseFields.jsx';
 import { isClosedStatus } from '../constants.jsx';
 import type { Dispatch, SetStateAction } from 'react';
@@ -25,13 +28,13 @@ import type { useCaseActions } from './useCaseActions.js';
 import type { CodeSection, Complaint } from '../types.js';
 
 export default function CaseForm({
-  selected, editForm, setEditForm, codeSections, codeSectionsFailed, error, novOn, workOrdersOn, canDelete, showNov, setShowNov, actions,
+  selected, editForm, setEditForm, codeSections, codeLoad, error, novOn, workOrdersOn, canDelete, showNov, setShowNov, actions,
 }: {
   selected: Complaint;
   editForm: CaseEditForm;
   setEditForm: (form: CaseEditForm) => void;
   codeSections: CodeSection[];
-  codeSectionsFailed: boolean;
+  codeLoad: ReturnType<typeof useLoad>;
   error: unknown;
   novOn: boolean;
   workOrdersOn: boolean;
@@ -47,7 +50,7 @@ export default function CaseForm({
   const closing = isClosedStatus(editForm.status) && editForm.status !== selected.status;
   return (
     <form onSubmit={handleSaveCase} className="stack">
-      <CaseFields editForm={editForm} setEditForm={setEditForm} codeSections={codeSections} codeSectionsFailed={codeSectionsFailed} />
+      <CaseFields editForm={editForm} setEditForm={setEditForm} codeSections={codeSections} codeLoad={codeLoad} />
       {selected.linked_code_section && (
         <div className="surface box-pad small-text">
           <strong>Cited Code § {selected.linked_code_section.section_number} ({selected.linked_code_section.title}):</strong>{' '}
@@ -83,7 +86,7 @@ export default function CaseForm({
 
       <label>
         <div className="muted small-text">
-          Final Resolution (PUBLIC Log Book){closing && ' (required)'}
+          Final Resolution (PUBLIC Log Book){closing && <RequiredMark />}
         </div>
         <textarea
           className="input"
@@ -117,6 +120,18 @@ export default function CaseForm({
       )}
 
       <FormError error={error} />
+      {workOrdersOn && Boolean(selected.work_orders?.length) && (
+        <p className="muted small-text">
+          Work orders from this complaint:{' '}
+          {selected.work_orders!.map((order, n) => (
+            <span key={order.id}>
+              {n > 0 && ', '}
+              <a href={`/app/complaints-manage/work_orders?edit=order-${order.id}`}>{order.work_order_number}</a>
+              {' '}<StatusBadge kind="work_order_status" status={order.status} />
+            </span>
+          ))}
+        </p>
+      )}
       <div className="cluster-between">
         <div className="cluster">
           <BusyButton type="submit" className="btn primary" busy={saving}>

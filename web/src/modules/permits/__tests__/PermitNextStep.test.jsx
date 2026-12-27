@@ -31,29 +31,23 @@ describe('staff next step', () => {
     render(<PermitNextStep permit={{ id: 5, status: 'under_review', workflow_steps: [step(2, 'in_progress')], fee_summary: { balance_due_cents: 5000 } }} onUpdated={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Approve and Request Payment' }));
     await waitFor(() => expect(bodies()).toEqual([
-      // The permit's own email says it was approved, so the step does not send a second one.
-      ['/api/permits/5/workflow/2', { status: 'approved', notify_staff: false }],
-      ['/api/permits/5', { status: 'approved' }],
+      ['/api/permits/5', { status: 'approved', approves_step: 2 }],
     ]));
-  });
-
-  it.each([
-    ['under_review', [step(2, 'in_progress')], 'Approve Application'],
-    ['approved', [], 'Issue Permit'],
-  ])('offers neither approval nor issue of a %s permit while documents are missing', (status, steps, button) => {
-    const at = { id: 5, status, workflow_steps: steps, missing_documents: ['Design Plans', 'Land Survey / Photos'] };
-    const { rerender } = render(<PermitNextStep permit={at} onUpdated={vi.fn()} />);
-    expect(screen.queryByRole('button', { name: button })).toBeNull();
-    expect(screen.getByText(/Missing required documents: Design Plans, Land Survey \/ Photos\./)).toBeInTheDocument();
-    rerender(<PermitNextStep permit={{ ...at, missing_documents: [] }} onUpdated={vi.fn()} />);
-    expect(screen.getByRole('button', { name: button })).toBeInTheDocument();
-    expect(screen.queryByText(/Missing required documents/)).toBeNull();
   });
 
   it('says when the listed fee has not been assessed', () => {
     render(<PermitNextStep permit={{ id: 5, status: 'approved', workflow_steps: [], unassessed_listed_fee: '$100.00' }} onUpdated={vi.fn()} />);
     expect(screen.getByText(/This item lists a fee of \$100\.00, and none has been assessed\./)).toBeInTheDocument();
     expect(screen.queryByText(/Ready to issue/)).toBeNull();
+  });
+
+  it.each([[8000, 'Approved. Ready to issue.'], [0, 'Approved, with nothing left to pay. Ready to issue.']])('names the bill that the fee is on, with %i cents owed', (owed, says) => {
+    const text = 'The fee is on bill REN-LIC-7-2030, and so on.';
+    render(<PermitNextStep permit={{ id: 5, status: 'approved', workflow_steps: [], fee_on_bill: { owed_cents: owed, text } }} onUpdated={vi.fn()} />);
+    const box = screen.getByRole('region', { name: 'Next step' });
+    expect(box).toHaveTextContent(text);
+    expect(box).toHaveTextContent(says);
+    expect(box).not.toHaveTextContent('Add it under');
   });
 
   it('lets the step send its own email when more steps wait', async () => {

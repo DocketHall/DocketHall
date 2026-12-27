@@ -16,6 +16,7 @@
  */
 
 import { useRef, useState } from 'react';
+import LoadError from '../../../core/LoadError.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import { pushAppUrl, useUrlTab } from '../../../core/useUrlTab.js';
 import { usePageTitle } from '../../../core/pageTitle.js';
@@ -32,8 +33,8 @@ import { useOpenBlogItem } from './useOpenBlogItem.js';
 import { usePostActions } from './usePostActions.js';
 import {
   BLOG_NOTIFICATION_EVENTS, BLOG_TABS, COMMENT_POLICY_OPTIONS, ITEM_PATH_RE, POLICY_LABELS, RSS_POLICY_OPTIONS,
-  STATUS_BADGE,
 } from './blogFields.js';
+import NotFoundNote from '../../../core/NotFoundNote.jsx';
 
 export default function BlogManagePage({ initialTab = '', initialItemId = null }: { initialTab?: string; initialItemId?: number | null }) {
   const keepRef = useKeepFocus();
@@ -43,7 +44,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
   const [saving, setSaving] = useState(false);
   const showToast = useToast();
 
-  const data = useBlogData(post.setPostForm, showToast);
+  const data = useBlogData(post.setPostForm);
   const home = useHomeBlogSettings(showToast);
 
   // The item address already acted on, so that later list reloads do not open a form again.
@@ -65,8 +66,8 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
   const { categories, posts, commentData, loadCategories, loadPosts, loadComments } = data;
   const { editPostId, postForm } = post;
 
-  useOpenBlogItem({
-    categories, posts, editCatId: category.editCatId, editPostId, initialItemId, initialTab, setTab,
+  const missing = useOpenBlogItem({
+    categories, posts, loaded: data.loaded, editCatId: category.editCatId, editPostId, initialItemId, initialTab, setTab,
     startEditCategory, startEditPost, openedItemRef,
   });
 
@@ -79,11 +80,15 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
     <section ref={keepRef} id="section-blog-manage">
       <BlogManageHeader tab={tab} setTab={setTab} postCount={posts.length} categoryCount={categories.length} pendingCount={pendingCount} />
 
+      {missing && <NotFoundNote what={missing} />}
+      {(tab === 'posts' || tab === 'categories') && data.categoriesError && (
+        <LoadError what="Blog categories" message={data.categoriesError} onRetry={data.retryCategories} />
+      )}
       {tab === 'posts' && (
         <BlogPostsTab post={post} data={data} saving={saving} showToast={showToast} actions={postActions} />
       )}
 
-      {tab === 'categories' && (
+      {tab === 'categories' && data.loaded.categories && (
         <BlogCategoriesTab
           headingRef={category.catHeadingRef}
           categories={categories} editCatId={category.editCatId}
@@ -99,7 +104,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
       {tab === 'comments' && (
         <BlogCommentsTab
           commentsError={data.commentsError} commentData={commentData} commentFilter={data.commentFilter} setCommentFilter={data.setCommentFilter}
-          STATUS_BADGE={STATUS_BADGE} loadComments={loadComments} loadPosts={loadPosts}
+          loadComments={loadComments} loadPosts={loadPosts}
         />
       )}
       {tab === 'settings' && (

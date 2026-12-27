@@ -37,15 +37,15 @@ describe('payment links and contractor view', () => {
     enabled_modules: ['permits', 'complaints', 'calendar', 'reservations', 'records', 'communications'],
     stripe_enabled: false,
     external_payment_url: 'https://secure.cpteller.com/terminal/portal/?op=DEMO_PORTAL_OP',
-    counts: { unpaid_items: 2, open_permits: 1, total_permits: 1, upcoming_inspections: 0, open_complaints: 1, total_complaints: 1 },
+    counts: { open_permits: 1, total_permits: 1, upcoming_inspections: 0, open_complaints: 1, total_complaints: 1 },
     permits: [
-      { id: 42, permit_number: 'PRM-2026-0042', permit_type_name: 'Fence', property_address: '10 Oak St', payment_status: 'unpaid', fee_amount: '$120.00' },
+      { id: 42, permit_number: 'PRM-2026-0042', permit_type_name: 'Fence', property_address: '10 Oak St', payment_status: 'unpaid', fee_amount: '$120.00', fee_summary: { balance_due_cents: 12000 } },
     ],
     reservations: [
-      { id: 5, reservation_number: 'RES-2026-0005', facility_name: 'Pavilion', event_date: '2026-08-01', status: 'confirmed', payment_status: 'unpaid', fee_amount: '$50.00' },
+      { id: 5, reservation_number: 'RES-2026-0005', facility_name: 'Pavilion', event_date: '2026-08-01', status: 'confirmed', payment_status: 'unpaid', fee_amount: '$50.00 + $100.00 deposit' },
     ],
     bills: [
-      { id: 9, bill_type: 'citation', reference_number: 'CIT-2026-0009', description: 'Parking', payment_status: 'unpaid', amount_due: '$35.00', service_address: '10 Oak St' },
+      { id: 9, bill_type: 'citation', reference_number: 'CIT-2026-0009', description: 'Parking', payment_status: 'partial', amount_due: '$59.90', balance_due: '$19.80', amount_paid: '$40.10', service_address: '10 Oak St' },
     ],
     complaints: [{ id: 1, complaint_number: 'CMP-1' }],
     inspections: [],
@@ -60,7 +60,7 @@ describe('payment links and contractor view', () => {
     render(<MyAccountPage me={sampleAccount.user} onNavigate={vi.fn()} />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/may be incomplete: Permits & Inspections/);
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
   });
 
@@ -83,22 +83,27 @@ describe('payment links and contractor view', () => {
     // Pre-filled CPTeller Pay Online links exist when Stripe is disabled
     const payLinks = screen.getAllByRole('link', { name: /^Pay Online/i });
     expect(payLinks.length).toBe(3);
-    expect(payLinks[0].getAttribute('href')).toContain('Comments=PRM-2026-0042');
-    expect(payLinks[2].getAttribute('href')).toContain('Comments=CIT-2026-0009');
+    expect(payLinks[0].getAttribute('href')).toContain('Comments=PRM-2026-0042&Amount=120.00');
+    expect(payLinks[1].getAttribute('href')).toContain('Comments=RES-2026-0005&Amount=150.00');
+    expect(payLinks[2].getAttribute('href')).toContain('Comments=CIT-2026-0009&Amount=19.80');
   });
 
   it('renders standalone Contractor Registration view when initialTab=contractor', async () => {
     mockApi.mockResolvedValue(sampleAccount);
-    render(<MyAccountPage me={sampleAccount.user} onNavigate={vi.fn()} initialTab="contractor" />);
+    const { rerender } = render(<MyAccountPage me={sampleAccount.user} onNavigate={vi.fn()} initialTab="contractor" />);
 
     expect(await screen.findByText('Contractor Registration')).toBeInTheDocument();
-    expect(screen.getByTestId('contractor-profile-card')).toHaveTextContent('res@example.com');
+    // Only a confirmed address may be a contractor's, so another one is not filled in.
+    expect(screen.getByTestId('contractor-profile-card')).not.toHaveTextContent('res@example.com');
+    mockApi.mockResolvedValue({ ...sampleAccount, user: { ...sampleAccount.user, email_verified: true } });
+    rerender(<MyAccountPage key="again" me={sampleAccount.user} onNavigate={vi.fn()} initialTab="contractor" />);
+    await waitFor(() => expect(screen.getByTestId('contractor-profile-card')).toHaveTextContent('res@example.com'));
   });
 });
 
 describe('fees, profile and forms', () => {
   const BILL = {
-    id: 1, bill_type: 'utility', reference_number: 'UTIL-1', amount_due: '$1,100.00', amount_paid: '$40.00',
+    id: 1, bill_type: 'utility', reference_number: 'UTIL-1', amount_due: '$1,100.00', balance_due: '$1,060.00', amount_paid: '$40.00',
     payment_status: 'partial', due_date: '2026-12-01', payer_name: 'Pat', dispute_status: '',
   };
   const calls = (path) => mockApi.mock.calls.filter(([p]) => p === path).map(([, o]) => JSON.parse(o.body));
@@ -117,7 +122,7 @@ describe('fees, profile and forms', () => {
       { id: 1, reservation_number: 'R-1', status: 'pending', payment_status: 'unpaid', fee_amount: '$20', event_date: '2026-12-24' },
       { id: 2, reservation_number: 'R-2', status: 'approved', payment_status: 'waived', fee_amount: '$20', event_date: '2026-12-24' },
     ],
-    bills: [BILL, { ...BILL, id: 2, reference_number: 'UTIL-2', payment_status: 'waived' }],
+    bills: [BILL, { ...BILL, id: 2, reference_number: 'UTIL-2', payment_status: 'waived', balance_due: '$0.00' }],
     form_submissions: [{ id: 1, form_title: 'Block Party Form', form_kind: 'form', status: 'new', created_at: '2026-12-01T12:00:00Z' }],
   };
 
@@ -150,7 +155,7 @@ describe('fees, profile and forms', () => {
     mockApi.mockRejectedValueOnce(new Error('Server unavailable')).mockResolvedValue(account);
     render(<MyAccountPage onNavigate={vi.fn()} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Server unavailable');
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(await screen.findByText('Action Required: Unpaid Fees (1)')).toBeInTheDocument();
   });
 });

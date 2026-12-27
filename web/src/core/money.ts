@@ -67,21 +67,35 @@ export function hasPayableFee(text: string | null | undefined) {
   return feeCents(text) > 0;
 }
 
-// The browser's copy of `read_cents`: digits, with commas in threes or none, and whole cents.
-const ONE_AMOUNT = /^(?:\$?\s*(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2}0*)?|\.\d{1,2}0*))?$/;
+const ONE_AMOUNT = /^\$?\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2}0*)?|\.\d{1,2}0*)$/;
+
+/**
+ * Whole cents of one typed or stored amount such as "$1,234.50": null when blank, NaN when it is anything else.
+ * The browser's copy of `read_cents`; both are tested against tests/fixtures/amount_texts.json.
+ */
+export function readCents(text: unknown) {
+  const clean = String(text ?? '').trim();
+  if (!clean) return null;
+  const match = ONE_AMOUNT.exec(clean);
+  const cents = match ? Math.round(Number(match[1]!.replace(/,/g, '')) * 100) : NaN;
+  return cents < 1e15 ? cents : NaN;
+}
 
 /** True for one dollar amount such as "$1,234.50", or nothing. */
 export function isOneAmount(text: string | null | undefined) {
-  return ONE_AMOUNT.test(String(text || '').trim());
+  return !Number.isNaN(readCents(text));
 }
 
 /** An amount somebody typed, such as "12000", as "$12,000.00". Other text, such as "$50 per hour", stays as written. */
 export function moneyText(text: string | null | undefined) {
   const clean = String(text || '').trim();
-  return clean && isOneAmount(clean) ? formatMoney(clean.replace(/[$,\s]/g, '')) : clean;
+  return clean && isOneAmount(clean) ? formatCents(readCents(clean)) : clean;
 }
 
-export const ONE_AMOUNT_MESSAGE = 'Enter one amount, such as $1,500, or leave it empty';
+/** "1234.50" from 123450, as an amount field holds it. */
+export function centsToAmount(cents: number) {
+  return (cents / 100).toFixed(2);
+}
 
 /** "$1,234.50" from 123450. */
 export function formatCents(cents: number | string | null | undefined) {

@@ -18,10 +18,9 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 
-from ...email_addresses import validate_email_field
-from ...phone_numbers import validate_phone_field
+from ...bounded_types import Email, Phone, RequiredText
 
 
 # A request waits as "unconfirmed" until its emailed link is opened. Staff choose among the others.
@@ -29,7 +28,7 @@ RESERVATION_STATUSES = ("unconfirmed", "pending", "approved", "declined", "cance
 
 
 class FacilityIn(BaseModel):
-    name: str = Field(..., max_length=200)
+    name: RequiredText = Field(..., max_length=200)
     description: str = Field("", max_length=5000)
     daily_fee: str = Field("$0.00", max_length=32)
     hourly_fee: str = Field("", max_length=32)
@@ -41,7 +40,7 @@ class FacilityIn(BaseModel):
 
 
 class FacilityPatch(BaseModel):
-    name: str | None = Field(None, max_length=200)
+    name: RequiredText | None = Field(None, max_length=200)
     description: str | None = Field(None, max_length=5000)
     daily_fee: str | None = Field(None, max_length=32)
     hourly_fee: str | None = Field(None, max_length=32)
@@ -59,17 +58,19 @@ class PublicReservationIn(BaseModel):
     start_time: str = Field("", max_length=16)
     end_time: str = Field("", max_length=16)
     event_title: str = Field("", max_length=200)
-    requester_name: str = Field(..., min_length=1, max_length=160)
-    requester_email: str = Field("", max_length=254)
-    requester_phone: str = Field("", max_length=60)
+    requester_name: RequiredText = Field(..., max_length=160)
+    requester_email: Email = ""
+    requester_phone: Phone = ""
     notes: str = Field("", max_length=2000)
 
-    _validate_requester_email = field_validator("requester_email")(validate_email_field)
-    _validate_requester_phone = field_validator("requester_phone")(validate_phone_field)
 
 
 class ReservationPatch(BaseModel):
-    status: Literal["pending", "approved", "declined", "cancelled"] | None = None
+    # "restored" is not stored: it gives a declined or cancelled one the status it had before.
+    status: Literal["approved", "declined", "cancelled", "restored"] | None = None
     payment_status: Literal["unpaid", "paid", "waived"] | None = None
     fee_amount: str | None = Field(None, max_length=64)
+    # Only staff read this one.
     staff_notes: str | None = Field(None, max_length=5000)
+    # Goes in the email about the new status, and nowhere else.
+    message_to_renter: str = Field("", max_length=2000)

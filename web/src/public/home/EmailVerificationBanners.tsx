@@ -35,7 +35,7 @@ export default function EmailVerificationBanners({ verification, me, setAuthModa
         >
           <span>
             {me
-              ? <>Confirm {me.email ? <strong>{me.email}</strong> : 'your email address'} for the account <strong>{me.username}</strong>? Only confirm if this is your account.</>
+              ? <>The link you opened confirms an email address. Confirm it for the account <strong>{me.username}</strong>? Only confirm if this is your account.</>
               : 'To confirm your email address, sign in to the account you created. If you did not create one, you can ignore the email.'}
           </span>
           <span className="inline-group">

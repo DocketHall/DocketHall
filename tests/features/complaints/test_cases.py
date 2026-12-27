@@ -31,6 +31,7 @@ from pydantic import ValidationError
 from tests.support.complaints import start_work
 from tests.support.modules import leave_out, switch_off
 from tests.support.payments import sql
+from tests.support.questions import agree
 from tests.support.rows import row
 
 SECRET = "Private sentence from the complainant"
@@ -67,8 +68,8 @@ def _upload(client, c, *, token="", confidential=None, name="photo.txt"):
     data = {"upload_token": token}
     if confidential is not None:
         data["is_confidential"] = str(confidential).lower()
-    return client.post(
-        f"/api/complaints/{c['id']}/documents", data=data, files={"file": (name, b"evidence", "text/plain")}
+    return agree(
+        client, "POST", f"/api/complaints/{c['id']}/documents", data=data, files={"file": (name, b"evidence", "text/plain")}
     )
 
 @pytest.fixture()
@@ -162,7 +163,7 @@ def test_a_fine_is_saved_while_citations_are_off_or_gone(admin_client, anon_clie
 def test_a_fine_is_kept_to_the_cent_and_can_be_cleared(admin_client, anon_client):
     url = f"/api/complaints/{_file(anon_client)['id']}"
     for typed, shown in (("1250.5", "$1,250.50"), ("$1,000,000", "$1,000,000.00"), ("0", "$0.00"), (" ", "")):
-        saved = admin_client.patch(url, json={"citation_amount": typed})
+        saved = agree(admin_client, "PATCH", url, json={"citation_amount": typed})
         assert (saved.status_code, saved.json()["citation_amount"]) == (200, shown), typed
     admin_client.patch(url, json={"citation_amount": "20"})
     for refused in ("-5", "50.005", "1e3", "nan", "fifty", "1,00", "1000000.01"):
@@ -192,11 +193,12 @@ def test_signed_in_resident_filing_anonymously_is_not_named_on_uploads(admin_cli
     assert _upload(applicant_client, c, token=c["upload_token"]).status_code == 200
     assert username not in admin_client.get(f"/api/complaints/{c['id']}").text
     with pool.connection() as conn:
-        audited = conn.execute(
-            "SELECT COUNT(*) FROM core_audit_log WHERE actor_username = %s AND target_id = %s AND target_type <> 'user'",
-            (username, str(c["id"])),
-        ).fetchone()[0]
-    assert audited == 0
+        # Their own account is all that the log may name them for.
+        named = conn.execute(
+            "SELECT action FROM core_audit_log WHERE (actor_username = %s OR position(%s IN summary) > 0) AND target_type <> 'users'",
+            (username, username),
+        ).fetchall()
+    assert named == []
 
 
 def test_resident_upload_awaits_review_and_is_hidden_from_the_public(admin_client, anon_client, staff_client):
@@ -224,7 +226,7 @@ def test_resident_upload_awaits_review_and_is_hidden_from_the_public(admin_clien
     assert staff_client.delete(url).status_code == 403
     assert staff_client.delete(f"/api/complaints/{c['id']}").status_code == 403
 
-    released = admin_client.patch(url, json={"is_confidential": False})
+    released = agree(admin_client, "PATCH", url, json={"is_confidential": False})
     assert released.status_code == 200, released.text
     assert staff_client.get(download).content == b"evidence"
     assert _case(staff_client, c["id"])["restricted_document_count"] == 0
@@ -249,7 +251,7 @@ def test_hidden_files_are_counted_for_the_asked_cases_only(anon_client):
     for c in (asked, asked, other):
         assert _upload(anon_client, c, token=c["upload_token"]).status_code == 200
     with pool.connection() as conn:
-        assert count_restricted_documents(conn, [asked["id"]]) == {asked["id"]: 2}
+        assert count_restricted_documents(conn, [asked["id"]], "clerk") == {asked["id"]: 2}
 
 
 def test_staff_can_mark_a_pending_file_confidential_or_delete_it(admin_client, anon_client, staff_client):
@@ -262,7 +264,7 @@ def test_staff_can_mark_a_pending_file_confidential_or_delete_it(admin_client, a
     case = _case(staff_client, c["id"])
     assert (case["documents"], case["restricted_document_count"]) == ([], 2)
     url, download = _doc_urls(c, second)
-    assert admin_client.delete(url).status_code == 200
+    assert agree(admin_client, "DELETE", url).status_code == 200
     assert admin_client.get(download).status_code == 404
     left = _case(admin_client, c["id"])["documents"]
     assert [(d["filename"], d["pending_review"], d["is_confidential"]) for d in left] == [("a.txt", False, True)]
@@ -300,7 +302,7 @@ def test_staff_without_private_access_are_told_but_cannot_release(staff_client, 
     assert staff_client.patch(url, json={"is_confidential": False}).status_code == 403
     assert staff_client.delete(url).status_code == 403
     assert anon_client.get(download, params={"complaint_number": c["complaint_number"]}).status_code in (403, 404)
-    assert admin_client.patch(url, json={"is_confidential": False}).status_code == 200
+    assert agree(admin_client, "PATCH", url, json={"is_confidential": False}).status_code == 200
     assert "photo.txt" in _public_json(anon_client, c["complaint_number"])
 
 
@@ -312,7 +314,7 @@ def test_document_and_case_routes_require_complaint_managers(applicant_client, a
     for client, status in ((anon_client, 401), (applicant_client, 403)):
         assert client.get(f"/api/complaints/{c['id']}").status_code == status
         assert client.patch(url, json={"is_confidential": False}).status_code == status
-        assert client.delete(url).status_code == status
+        assert agree(client, "DELETE", url).status_code == status
 
 
 def test_extending_a_deadline_moves_it(admin_client, anon_client):
@@ -321,7 +323,7 @@ def test_extending_a_deadline_moves_it(admin_client, anon_client):
     day = lambda n: (date.today() + timedelta(days=n)).isoformat()  # noqa: E731
     none_set = admin_client.post(f"{url}/reinspections", json={"outcome": "extended", "inspect_date": day(20)})
     assert none_set.status_code == 400
-    nov = admin_client.post(
+    nov = agree(admin_client, "POST",
         f"{url}/nov", json={"issuing_official": "A", "required_action": "Mow", "observed_violation": "Grass over 12 inches", "compliance_deadline": day(10), "violation_datetime": "2026-01-05"}
     )
     assert nov.status_code == 200, nov.text
@@ -437,7 +439,7 @@ def test_public_311_strips_staff_fields(admin_client, anon_client):
         assert wo["asset_record_id"] is None
         assert wo["source_complaint_id"] is None
     finally:
-        admin_client.delete(f"/api/complaints/work-orders/{wo['id']}")
+        agree(admin_client, "DELETE", f"/api/complaints/work-orders/{wo['id']}")
 
 
 class CasesTests(unittest.TestCase):
@@ -585,7 +587,7 @@ def test_issuing_a_notice_of_violation_advances_the_enforcement_stage(admin_clie
     assert filed.status_code == 200, filed.text
     deadline = (date.today() + timedelta(days=14)).isoformat()
 
-    res = admin_client.post(f"/api/complaints/{filed.json()['id']}/nov", json={
+    res = agree(admin_client, "POST", f"/api/complaints/{filed.json()['id']}/nov", json={
         "issuing_official": "Code Officer", "required_action": "Remove debris", "observed_violation": "Debris by the curb", "compliance_deadline": deadline,
         "violation_datetime": "2026-01-05",
     })

@@ -25,8 +25,12 @@ import uuid
 import pytest
 from app import ai_assistant
 from app.ai_assistant import confirmations, conversation, providers
+from app.ask_first import AskFirst
 from app.db import pool
 from app.modules.permits import ai_reviews
+
+from tests.support.assistant import agreed
+from tests.support.days import day
 
 GEMINI = "gemini-3.8-flash"
 
@@ -246,9 +250,9 @@ def test_confirmation_shows_everything_and_signs_what_it_shows(propose, me):
     )
 
 
-def test_an_update_names_the_record_and_its_visibility(propose, run):
+def test_an_update_names_the_record_and_its_visibility(propose, me):
     title = f"Flushing {uuid.uuid4().hex[:8]}"
-    notice = run("create_notice", title=title, body="b", is_public=True)
+    notice = agreed("create_notice", me, title=title, body="b", is_public=True)
     told, pending = propose("update_notice", notice_id=notice["notice_id"], body="new")
     assert title in told["proposed"]
     assert pending[0]["visibility"].startswith("Already public")
@@ -370,10 +374,13 @@ def test_inspections_and_messages_are_in_the_permit_history(admin_client, run):
     listed = run("list_inspections", permit_number=number)["inspections"]
     assert [i["id"] for i in listed] == [insp["inspection_id"]]
     _sql("UPDATE permits SET status = 'issued' WHERE id = %s", (permit["id"],))
+    with pytest.raises(AskFirst, match="checklist items open"):
+        run("update_inspection", inspection_id=insp["inspection_id"], result="pass")
+    _sql("UPDATE permit_inspections SET checklist = '[]' WHERE id = %s", (insp["inspection_id"],))
     assert run("update_inspection", inspection_id=insp["inspection_id"], result="pass")["result"] == "passed"
     assert run("send_permit_message", permit_number=number, body="Hello")["ok"]
     actions = {r[0] for r in _sql("SELECT action FROM permit_activity_log WHERE permit_id = %s", (permit["id"],))}
-    assert {"Inspection Scheduled", "Inspection Updated", "Message Sent"} <= actions
+    assert {"Inspection Planned", "Inspection Updated", "Message Sent"} <= actions
 
 
 def test_complaint_changes_are_in_the_case_history(run):
@@ -400,17 +407,17 @@ def test_paid_bill_cannot_be_changed(run):
     assert res["ok"] is False and "paid" in res["error"]
 
 
-def test_reservation_decision_uses_the_calendar_rules(run):
+def test_reservation_decision_uses_the_calendar_rules(run, me):
     name = f"Shelter {uuid.uuid4().hex[:8]}"
     run("create_facility", name=name)
-    made = run("create_facility_reservation", facility_name=name, event_date="2027-07-04", requester_name="Pat")
+    made = run("create_facility_reservation", facility_name=name, event_date=day(60), requester_name="Pat", requester_phone="555-0100")
     listed = run("list_facility_reservations", query=name)["reservations"]
     assert [r["id"] for r in listed] == [made["reservation_id"]]
-    assert run("decide_facility_reservation", reservation_id=made["reservation_id"], status="denied")["status"] == "declined"
+    assert agreed("decide_facility_reservation", me, reservation_id=made["reservation_id"], status="denied")["status"] == "declined"
     assert run("decide_facility_reservation", reservation_id=made["reservation_id"], status="unconfirmed")["ok"] is False
 
 
-def test_other_actions_run_through_the_normal_routes(run):
+def test_other_actions_run_through_the_normal_routes(run, me):
     tag = uuid.uuid4().hex[:8]
     order = run("create_work_order", location="Main", description="Hole", priority="urgent")
     assert _sql("SELECT priority FROM public_works_orders WHERE id = %s", (order["work_order_id"],)) == [("emergency",)]
@@ -421,8 +428,9 @@ def test_other_actions_run_through_the_normal_routes(run):
     assert _sql("SELECT address FROM permit_parcels WHERE parcel_id = %s", (f"P-{tag}",)) == [("1 Main",)]
     lic = run("add_contractor_license", business_name="Bo Builders", license_number=f"L-{tag}")
     assert lic["ok"] and run("add_contractor_license", business_name="Bo", license_number=f"L-{tag}")["ok"] is False
-    assert run("update_contractor_license", license_number=f"L-{tag}", status="suspended")["status"] == "suspended"
-    assert run("update_contractor_license", license_number=f"L-{tag}", status="revoked")["status"] == "revoked"
+    with pytest.raises(AskFirst, match="Suspend the registration"):
+        run("update_contractor_license", license_number=f"L-{tag}", status="suspended")
+    assert run("update_contractor_license", license_number=f"L-{tag}", status="active")["status"] == "active"
     insured = run("add_contractor_license", business_name="Ins", license_number=f"I-{tag}", insurance_expires_at="2099-12-31")
     assert _sql("SELECT insurance_expires_at::text FROM contractor_licenses WHERE id = %s", (insured["contractor_id"],)) == [("2099-12-31",)]
     refused = run("add_contractor_license", business_name="Ins", license_number=f"J-{tag}", insurance_expires_at="next June")
@@ -430,7 +438,7 @@ def test_other_actions_run_through_the_normal_routes(run):
     prog = run("create_compliance_program", program_type="Fire", property_address="1 Main")
     assert run("record_compliance_inspection", program_id=prog["program_id"], result="pass")["result"] == "passed"
     rec = run("create_public_record", title=f"Rec {tag}", category="Policy")
-    assert run("update_public_record", doc_id=rec["record_id"], is_public=True)["is_public"] is True
+    assert agreed("update_public_record", me, doc_id=rec["record_id"], is_public=True)["is_public"] is True
 
 
 def test_permit_check_prompt_holds_only_the_permit_number(admin_client, me):

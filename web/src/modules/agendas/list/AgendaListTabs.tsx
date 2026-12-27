@@ -16,7 +16,8 @@
  */
 
 import React from 'react';
-import { handleTabListKeyDown } from '../../../core/a11y.js';
+import TabList from '../../../core/TabList.jsx';
+import Tag from '../../../core/Tag.jsx';
 
 interface AgendaListTabsProps {
   tab: string;
@@ -29,28 +30,16 @@ interface AgendaListTabsProps {
 
 export default function AgendaListTabs({ tab, setTab, agendaCount, queueOn, queueLabel, queueCount }: AgendaListTabsProps) {
   return (
-    <div className="tabs" role="tablist" aria-label="Agendas filter tabs" onKeyDown={handleTabListKeyDown}>
-      <button role="tab" aria-selected={tab === 'agendas'} tabIndex={tab === 'agendas' ? 0 : -1} type="button" className={`btn sm${tab === 'agendas' ? ' active' : ''}`} onClick={() => setTab('agendas')}>
-        Agendas ({agendaCount})
-      </button>
-      {queueOn && (
-      <button role="tab" aria-selected={tab === 'queue'} tabIndex={tab === 'queue' ? 0 : -1}
-        type="button"
-        className={`btn sm${tab === 'queue' ? ' active' : ''} icon-label`}
-        onClick={() => setTab('queue')}
-      >
-          <span>{queueLabel}</span>
-        {queueCount > 0 && (
-          <span className="badge tone-warn">
-            {queueCount}
-          </span>
-        )}
-      </button>
-      )}
-      <button role="tab" aria-selected={tab === 'create'} tabIndex={tab === 'create' ? 0 : -1} type="button" className={`btn sm${tab === 'create' ? ' active' : ''}`} onClick={() => setTab('create')}>
-        + New Agenda
-      </button>
-    </div>
+    <TabList
+      label="Agendas filter tabs"
+      tab={tab}
+      onTab={setTab}
+      tabs={[
+        ['agendas', `Agendas (${agendaCount})`],
+        queueOn && ['queue', <><span>{queueLabel}</span>{queueCount > 0 && (<Tag tone="warn">{queueCount}</Tag>)}</>],
+        ['create', '+ New Agenda'],
+      ]}
+    />
 
   );
 }

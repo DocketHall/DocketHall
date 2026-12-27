@@ -16,16 +16,18 @@
  */
 
 // The common way in for screens and their test stand-ins. Each part lives in its own file.
-export { ROLE_LABELS, hasPermission } from './roles.js';
+export { ROLE_LABELS, hasPermission, isAdministrator } from './roles.js';
 export {
-  INSPECTOR_DRAFTS_KEY_PREFIX, PERMIT_PREFILL_STORAGE_KEY, clearClientSessionCaches, signOut,
+  INSPECTOR_DRAFTS_KEY_PREFIX, PERMIT_PREFILL_STORAGE_KEY, clearClientSessionCaches,
 } from './session.js';
+export { signOut } from './signedIn.js';
 export {
-  ApiError, NotConfirmed, api, apiFetch, formatApiError, holdSignInRedirect, setAfterWrite, setQuestionHandler, setReauthHandler,
+  ApiError, NotConfirmed, api, apiFetch, formatApiError, holdSignInRedirect, missingError, setAfterWrite, setQuestionHandler, setReauthHandler,
 } from './http.js';
 export {
-  categoryBadgeClass, formatDate, formatDateOnly, formatLocalDate, formatSize, formatTime, readableDates,
-  todayIso, toTimeInputValue,
+  meansFinalized, formatDate, formatDateOnly, formatLocalDate, formatSize, formatTime, readableDates,
+  toTimeInputValue,
 } from './format.js';
 export { formatMoney } from './money.js';
 export { downloadBackupArchive, downloadOffsiteSnapshot } from './downloads.js';
+export { todayIso } from './cityTime.js';

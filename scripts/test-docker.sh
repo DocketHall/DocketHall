@@ -12,13 +12,29 @@ cleanup() {
 trap cleanup EXIT
 
 cd "$ROOT"
+docker build -q -t civicdesk-api-test:latest --target dev api >/dev/null
+API_IMAGE=civicdesk-api-test:latest
+PG_IMAGE=postgres:16-alpine
+CLOCK=()
+# TEST_DAYS_AHEAD=400 runs the tests as they will run in 400 days, to find dates that stop working.
+if [ -n "${TEST_DAYS_AHEAD:-}" ]; then
+  docker build -q -t dockethall-test-later-api - >/dev/null <<< "FROM $API_IMAGE
+USER root
+RUN apt-get update -qq && apt-get install -qq -y libfaketime && ln -s /usr/lib/*/faketime/libfaketimeMT.so.1 /libfaketime.so"
+  docker build -q -t dockethall-test-later-db - >/dev/null <<< "FROM $PG_IMAGE
+RUN apk add -q libfaketime && ln -s /usr/lib/faketime/libfaketimeMT.so.1 /libfaketime.so"
+  API_IMAGE=dockethall-test-later-api PG_IMAGE=dockethall-test-later-db
+  CLOCK=(-e LD_PRELOAD=/libfaketime.so -e "FAKETIME=+${TEST_DAYS_AHEAD}d" -e FAKETIME_DONT_FAKE_MONOTONIC=1
+    -e NO_FAKE_STAT=1 -e FAKETIME_DISABLE_SHM=1)  # PostgreSQL ends when its processes share the lock for these
+fi
 docker rm -f "$PG_NAME" >/dev/null 2>&1 || true
 docker network create "$NET_NAME" >/dev/null 2>&1 || true
 docker run -d --rm --name "$PG_NAME" --network "$NET_NAME" \
   -e POSTGRES_DB=civicdesk_test \
   -e POSTGRES_USER=civicdesk \
   -e POSTGRES_PASSWORD=testpassword \
-  postgres:16-alpine -c max_locks_per_transaction=256 >/dev/null  # each test city takes thousands of locks to make or drop
+  ${CLOCK[@]+"${CLOCK[@]}"} \
+  "$PG_IMAGE" -c max_locks_per_transaction=256 >/dev/null  # each test city takes thousands of locks to make or drop
 
 pg_ready=0
 for _ in $(seq 1 20); do
@@ -43,8 +59,6 @@ if [ "${1:-}" = "plant-bugs" ]; then
   COMMAND=(python scripts/plant_bugs.py --processes "$WORKERS")
 fi
 
-docker build -q -t civicdesk-api-test:latest --target dev api >/dev/null
-
 docker run --rm --user root --network "$NET_NAME" \
   -v "$ROOT:/workspace" -w /workspace \
   -e CIVICDESK_TEST_PG=1 \
@@ -53,5 +67,6 @@ docker run --rm --user root --network "$NET_NAME" \
   -e POSTGRES_DB=civicdesk_test \
   -e POSTGRES_USER=civicdesk \
   -e POSTGRES_PASSWORD=testpassword \
-  civicdesk-api-test:latest \
+  ${CLOCK[@]+"${CLOCK[@]}"} \
+  "$API_IMAGE" \
   "${COMMAND[@]}" "$@"

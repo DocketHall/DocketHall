@@ -23,8 +23,8 @@ import time
 import urllib.error
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
 
+from tests.support.questions import agree
 from tests.support.waiting import blocked_sessions, wait_until
 
 WEBHOOK_SECRET = "whsec_test"
@@ -83,7 +83,7 @@ def make_permit(admin, applicant, fee="$100.00", **over) -> dict:
 
 def make_reservation(fee="$80.00", status="approved", payment_status="unpaid", email="pat@example.com") -> dict:
     hall = sql("INSERT INTO reservable_facilities (name) VALUES (%s) RETURNING id", f"Hall {uid()}")[0]
-    number = f"RES-{uid()}"
+    number = f"RES-2026-0001-{uuid.uuid4().hex[:8].upper()}"
     row = sql(
         "INSERT INTO facility_reservations (facility_id, reservation_number, facility_name, event_date, requester_name, "
         "requester_email, fee_amount, payment_status, status) "
@@ -152,22 +152,13 @@ def account(account_id) -> dict:
     return row and row[0]
 
 
-def days_ago(days) -> str:
-    """A day counted from today in the city, as the site does: UTC is already on tomorrow in the evening."""
-    from app.civic_time import city_today
-
-    return (city_today() - timedelta(days=days)).isoformat()
-
-
 def upload(client, url, text, **form):
     return client.post(url, files={"file": ("rows.csv", text, "text/csv")}, data=form)
 
 
 def upload_confirmed(client, url, text, **form):
-    """Import bills and agree to the changes to existing ones, which the first try must ask about."""
-    asked = upload(client, url, text, **form)
-    assert asked.status_code == 409, asked.text
-    return upload(client, url, text, confirm=asked.json()["detail"]["confirm"], **form)
+    """Import a file and agree to what it asks about."""
+    return agree(client, "POST", url, files={"file": ("rows.csv", text, "text/csv")}, data=form)
 
 
 def import_batch(admin, rows=1, **fields) -> dict:
@@ -176,7 +167,7 @@ def import_batch(admin, rows=1, **fields) -> dict:
                "previous_balance": "10", **fields}
     lines = [",".join(["account_number", *(k for k in columns)])]
     lines += [",".join([f"B-{uid()}", *(f'"{v}"' for v in columns.values())]) for _ in range(rows)]
-    return ok(upload(admin, "/api/utilities/import-csv", "\n".join(lines)), 201)
+    return ok(upload_confirmed(admin, "/api/utilities/import-csv", "\n".join(lines)), 201)
 
 
 def meanwhile(change, params, request):

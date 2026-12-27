@@ -20,7 +20,6 @@ import type { FormEvent } from 'react';
 import type { FieldValues } from '../formFields.js';
 import type { AccountData, UnpaidItem } from './types.js';
 import { api } from '../api.js';
-import { confirmPayment } from '../billPayments.js';
 import { saveKnownContact } from '../contactPrefill.js';
 import { changedFields, formPayload } from '../formFields.js';
 import { safeHttpUrl } from '../safeUrl.js';
@@ -36,7 +35,6 @@ export function useAccountActions({ data, load, profile }: {
   const [payingKey, setPayingKey] = useState('');
 
   const handlePayOnline = async (item: UnpaidItem) => {
-    if (!(await confirmPayment(item.label, item.fee_amount))) return;
     setPayingKey(item.key);
     try {
       const res = await api('/api/payments/checkout', {
@@ -78,7 +76,7 @@ export function useAccountActions({ data, load, profile }: {
         phone: clean.phone,
       });
       window.dispatchEvent(new CustomEvent('dockethall:me-updated', { detail: clean }));
-      showToast('Profile updated', 'success');
+      showToast('Profile updated', 'ok');
       await load();
     } catch (err) {
       setProfileError(err);
@@ -91,7 +89,7 @@ export function useAccountActions({ data, load, profile }: {
     setSendingVerify(true);
     try {
       const res = await api('/api/my-account/verify-email/request', { method: 'POST' });
-      showToast(res?.message || 'Verification email sent', 'success');
+      showToast(res?.message || 'Verification email sent', 'ok');
       if (res?.already_verified) {
         await load();
       }

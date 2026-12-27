@@ -18,10 +18,11 @@
 
 from tests.support.complaints import audits
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 
 def test_a_changed_answer_is_recorded(admin_client):
-    form = ok(admin_client.post("/api/forms", json={"title": "Survey", "fields": [{"label": "Note"}]}), 201)["id"]
+    form = ok(agree(admin_client, "POST", "/api/forms", json={"title": "Survey", "fields": [{"label": "Note"}]}), 201)["id"]
     answer = sql("INSERT INTO city_form_submissions (form_id) VALUES (%s) RETURNING id", form)[0]
     ok(admin_client.patch(f"/api/forms/submissions/{answer}", json={"staff_notes": "Called back"}))
-    assert audits("form.submission") == [("admin", "form.submission_update", "form_submission", str(answer))]
+    assert audits("form.submission") == [("admin", "form.submission_update", "city_form_submissions", str(answer))]

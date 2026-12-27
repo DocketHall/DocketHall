@@ -37,17 +37,6 @@ function sameJson(a: unknown, b: unknown) {
 }
 
 /**
- * Value for `<input type="datetime-local">` (the viewer's local time) from an ISO timestamp.
- */
-export function toDatetimeLocalValue(iso: string | null | undefined): string {
-  if (!iso) return '';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return '';
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-
-/**
  * Values to save for a form: the fields of `empty` only, with text trimmed and numbers
  * converted. Server-managed fields of an opened record (id, dates) are left out.
  * @param empty Blank form, which also gives each field its type

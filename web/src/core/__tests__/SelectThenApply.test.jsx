@@ -16,14 +16,16 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import SelectThenApply from '../SelectThenApply.jsx';
+import { KEEP_DRAFT } from '../useRowDraft.js';
 
 const show = (onApply, value = 'clerk') => (
   <SelectThenApply label="User type" action="Change" value={value} onApply={onApply}>
     <option value="clerk">Clerk</option>
     <option value="council">Council</option>
+    <option value="mayor">Mayor</option>
   </SelectThenApply>
 );
 
@@ -45,8 +47,38 @@ describe('SelectThenApply', () => {
 
   it('follows a value that was changed somewhere else', () => {
     const { rerender } = render(show(vi.fn()));
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'mayor' } }); // not applied yet
     rerender(show(vi.fn(), 'council'));
     expect(screen.getByRole('combobox').value).toBe('council');
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  const pick = (value) => fireEvent.change(screen.getByRole('combobox'), { target: { value } });
+  const press = () => fireEvent.click(screen.getByRole('button', { name: 'Change: User type' }));
+
+  it('shows the saved value again after it was called off, and what was chosen when it is kept', async () => {
+    const onApply = vi.fn().mockResolvedValueOnce(KEEP_DRAFT).mockResolvedValueOnce(undefined);
+    render(show(onApply));
+    pick('council');
+    press();
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('combobox')));
+    expect(screen.getByRole('combobox').value).toBe('council');
+    press();
+    await waitFor(() => expect(screen.getByRole('combobox').value).toBe('clerk'));
+    expect(onApply).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps what was chosen while an earlier choice was being saved', async () => {
+    let finish;
+    const onApply = vi.fn(() => new Promise((resolve) => { finish = resolve; }));
+    const { rerender } = render(show(onApply));
+    pick('council');
+    press();
+    pick('mayor');
+    rerender(show(onApply, 'council')); // the first one is saved
+    await act(async () => finish());
+    expect(screen.getByRole('combobox').value).toBe('mayor');
+    press();
+    expect(onApply).toHaveBeenLastCalledWith('mayor', screen.getByRole('combobox'));
   });
 });

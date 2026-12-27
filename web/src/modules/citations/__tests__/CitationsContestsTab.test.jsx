@@ -26,7 +26,7 @@ vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), ap
 vi.mock('../../../core/ModuleNotificationsCard.jsx', () => ({ default: () => null }));
 
 describe('contested citations', () => {
-  const CITATION = { id: 1, reference_number: 'CIT-1', payer_name: 'Pat', amount_due: '$1,050.00', dispute_status: 'contested', dispute_notes: '' };
+  const CITATION = { id: 1, reference_number: 'CIT-1', payer_name: 'Pat', amount_due: '$1,050.00', balance_due: '$1,050.00', dispute_status: 'contested', dispute_notes: '' };
 
   beforeEach(() => {
     mockApi.mockReset();
@@ -37,10 +37,10 @@ describe('contested citations', () => {
     render(<CitationsContestsTab />);
     expect(await screen.findByText('$1,050.00')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Review/ }));
-    expect(screen.getByLabelText(/Adjusted Fine Amount/)).toHaveValue(1050);
+    expect(screen.getByLabelText(/Adjusted Fine Amount/)).toHaveValue('1050.00');
     fireEvent.click(screen.getByRole('button', { name: 'Uphold Citation' }));
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/api/payments/bills/1', {
-      method: 'PATCH', body: JSON.stringify({ dispute_status: 'upheld', dispute_notes: '' }),
+      method: 'PATCH', body: JSON.stringify({ dispute_status: 'upheld', dispute_notes: '' }), opened: { dispute_notes: expect.any(String), amount_due: expect.any(String) },
     }));
   });
 
@@ -58,7 +58,7 @@ describe('contested citations', () => {
     expect(screen.getByLabelText(/Hearing Decision/)).toHaveValue('');
     fireEvent.click(screen.getByRole('button', { name: 'Uphold Citation' }));
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/api/payments/bills/1', {
-      method: 'PATCH', body: JSON.stringify({ dispute_status: 'upheld' }),
+      method: 'PATCH', body: JSON.stringify({ dispute_status: 'upheld' }), opened: { dispute_notes: expect.any(String), amount_due: expect.any(String) },
     }));
   });
 
@@ -69,7 +69,7 @@ describe('contested citations', () => {
     fireEvent.change(screen.getByLabelText(/Hearing Decision/), { target: { value: 'Upheld' } });
     fireEvent.click(screen.getByRole('button', { name: 'Uphold Citation' }));
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/api/payments/bills/1', {
-      method: 'PATCH', body: JSON.stringify({ dispute_status: 'upheld', dispute_notes: 'Resident: Meter was broken\nDecision: Upheld' }),
+      method: 'PATCH', body: JSON.stringify({ dispute_status: 'upheld', dispute_notes: 'Resident: Meter was broken\nDecision: Upheld' }), opened: { dispute_notes: expect.any(String), amount_due: expect.any(String) },
     }));
   });
 
@@ -85,17 +85,6 @@ describe('contested citations', () => {
     render(<><ConfirmDialogHost /><CitationsContestsTab /></>);
     fireEvent.click(await screen.findByRole('button', { name: /Review/ }));
     expect(screen.getByLabelText(/Hearing Decision/)).toHaveAccessibleDescription(/emailed the decision, a changed amount and these notes/);
-    fireEvent.click(screen.getByRole('button', { name: /Dismiss & Waive Citation/ }));
-    expect(await screen.findByRole('dialog')).toHaveTextContent('emailed to the resident');
-  });
-
-  it('leaves the citation alone when the dismissal is not confirmed', async () => {
-    render(<><ConfirmDialogHost /><CitationsContestsTab /></>);
-    fireEvent.click(await screen.findByRole('button', { name: /Review/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Dismiss & Waive Citation/ }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(mockApi).not.toHaveBeenCalledWith('/api/payments/bills/1', expect.anything());
   });
 
   it('asks the server for the chosen dispute status', async () => {
@@ -110,7 +99,7 @@ describe('contested citations', () => {
     render(<CitationsContestsTab />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Server unavailable');
     expect(screen.queryByText('No citations match this filter.')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(await screen.findByText('CIT-1')).toBeInTheDocument();
   });
 });
@@ -128,7 +117,7 @@ describe('hearing outcomes', () => {
         payer_name: 'Jordan Driver',
         payer_email: 'jordan@example.com',
         description: 'Overnight Parking',
-        amount_due: '50.00',
+        amount_due: '50.00', balance_due: '$50.00',
         dispute_status: 'contested',
         dispute_notes: 'Pass fell off mirror.',
       },
@@ -169,10 +158,6 @@ describe('hearing outcomes', () => {
     // Also test Dismiss & Waive outcome
     fireEvent.click(screen.getByRole('button', { name: /Review \/ Resolve/i }));
     fireEvent.click(screen.getByRole('button', { name: /Dismiss & Waive Citation/i }));
-    const ask = await screen.findByRole('dialog', { name: 'Dismiss citation CIT-2026-0011?' });
-    expect(ask).toHaveTextContent('The $50.00 still owed will be waived.');
-    expect(mockApi).not.toHaveBeenCalledWith('/api/payments/bills/11', expect.objectContaining({ body: expect.stringContaining('dismissed') }));
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss and waive' }));
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith(
         '/api/payments/bills/11',
@@ -204,7 +189,7 @@ describe('a refused decision', () => {
           detail: [{ loc: ['body', 'amount_due'], msg: 'Fine must be positive' }],
         });
       }
-      return [{ id: 1, reference_number: 'CIT-1', payer_name: 'Ann', amount_due: '50.00', dispute_status: 'contested' }];
+      return [{ id: 1, reference_number: 'CIT-1', payer_name: 'Ann', amount_due: '50.00', balance_due: '$50.00', dispute_status: 'contested' }];
     });
     render(<CitationsContestsTab />);
     fireEvent.click(await screen.findByRole('button', { name: 'Review / Resolve citation CIT-1' }));
@@ -218,7 +203,7 @@ describe('a refused decision', () => {
 
   it('keeps a long decision whole under a long reason, and stops at what fits', async () => {
     const bill = {
-      id: 12, reference_number: 'CIT-2026-0012', payer_name: 'Sam Roe', description: 'Parking', amount_due: '$50.00',
+      id: 12, reference_number: 'CIT-2026-0012', payer_name: 'Sam Roe', description: 'Parking', amount_due: '$50.00', balance_due: '$50.00',
       amount_paid: '$0.00', dispute_status: 'contested', dispute_notes: 'r'.repeat(2000), payment_status: 'unpaid',
     };
     mockApi.mockImplementation(async (url, opts) => (opts?.method === 'PATCH' ? {} : url.startsWith('/api/payments/bills?') ? [bill] : {}));

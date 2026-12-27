@@ -20,7 +20,6 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import sys
 import types
 import unittest
 import uuid
@@ -32,6 +31,7 @@ from pydantic import ValidationError
 from starlette.responses import Response
 
 from tests.support.paths import REPO
+from tests.support.questions import agree
 
 REPO_ROOT = REPO
 
@@ -47,7 +47,7 @@ def test_nonexistent_ids_return_404_not_500(admin_client):
     assert admin_client.get(f"/api/agendas/{missing}/minutes.pdf").status_code == 404
     assert admin_client.delete(f"/api/agendas/{missing}/minutes-pdf").status_code == 404
     assert admin_client.get(f"/api/permits/{missing}").status_code == 404
-    assert admin_client.delete(f"/api/permits/{missing}").status_code == 404
+    assert agree(admin_client, "DELETE", f"/api/permits/{missing}").status_code == 404
     assert admin_client.patch(f"/api/complaints/{missing}", json={"status": "resolved"}).status_code == 404
     assert admin_client.patch(f"/api/records/requests/{missing}", json={"status": "fulfilled"}).status_code == 404
     assert admin_client.patch(f"/api/calendar/reservations/{missing}", json={"status": "approved"}).status_code == 404
@@ -86,7 +86,7 @@ def test_malformed_dates_and_empty_uploads_rejected_cleanly(admin_client, anon_c
 
 def test_csv_exports_neutralize_formula_injection(admin_client, anon_client):
     """Formula-like user inputs in permits and forms are neutralized in CSV exports."""
-    fid = admin_client.post(
+    fid = agree(admin_client, "POST",
         "/api/forms",
         json={
             "title": "CSV Safety Form",
@@ -117,7 +117,7 @@ def test_double_delete_is_safe_404(admin_client):
     assert ag.status_code == 201
     aid = ag.json()["id"]
 
-    assert admin_client.delete(f"/api/agendas/{aid}").status_code == 200
+    assert agree(admin_client, "DELETE", f"/api/agendas/{aid}").status_code == 200
     assert admin_client.delete(f"/api/agendas/{aid}").status_code == 404
 
 
@@ -272,13 +272,6 @@ class RequestHandlingTests(unittest.TestCase):
         self.assertEqual(csv_safe(" =1+1"), "' =1+1")
         self.assertEqual(csv_safe("-123.45"), "-123.45")
         self.assertEqual(csv_safe("Normal Text"), "Normal Text")
-
-    def test_escape_like_escapes_wildcards_and_backslash(self):
-        if str(API_ROOT) not in sys.path:
-            pass
-        from app.modules.permits.notifications import _escape_like
-
-        self.assertEqual(_escape_like("100%_test\\dir"), "100\\%\\_test\\\\dir")
 
     def test_get_client_ip_rejects_wildcard_proxy_and_normalizes_xff_hops(self):
         with patch.dict(os.environ, {"TRUSTED_PROXIES": "*"}):
