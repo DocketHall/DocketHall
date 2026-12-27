@@ -46,6 +46,7 @@ import type { HomeData } from './public/home/useHomeData.js';
 import type { HomeContentProps } from './public/home/PublicTabContent.jsx';
 import type { AuthModalState, OpenAuth, PublicBranding, PublicFeatures, PublicUser, SelectTab } from './public/types.js';
 import { hasPermission } from './core/roles.js';
+import { guardNavigation, useUnsavedWarning } from './core/unsavedChanges.js';
 
 // Before anything reads the address.
 const emailed = takeEmailedCode();
@@ -166,13 +167,13 @@ function useSiteNavigation({ enabledModules, publicFeatures, hiddenCards, catalo
 
   function selectTab(tabId: string, slug = '') {
     if (tabId !== 'overview' && !isPublicTabAllowed(tabId, enabledModules, publicFeatures)) return;
-    setNotFound(false);
-    setActiveTab(tabId);
-    setActiveItemSlug(slug || '');
     const targetPath = publicPath(tabId, slug);
-    if (location.pathname !== targetPath || location.hash) {
-      pushUrl(targetPath);
-    }
+    guardNavigation(() => {
+      setNotFound(false);
+      setActiveTab(tabId);
+      setActiveItemSlug(slug || '');
+      if (location.pathname !== targetPath || location.hash) pushUrl(targetPath);
+    }, { to: targetPath });
   }
 
   return { tabAllowed, selectTab };
@@ -234,6 +235,7 @@ function HomeHeader({ branding, activeTab, me, setMe, searchOpen, setSearchOpen,
 }
 
 function PublicHomePage() {
+  useUnsavedWarning();
   const params = useMemo(() => new URLSearchParams(location.search), []);
   const lang = 'en';
   const t = useCallback((key: string) => (PUBLIC_I18N[lang]?.[key]) || key, [lang]);

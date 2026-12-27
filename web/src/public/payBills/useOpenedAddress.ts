@@ -47,7 +47,7 @@ export function useOpenedAddress({ openNamedBill, setPayMsg, setPayErr }: {
     const ref = (params.get('ref') || '').trim();
     let paymentChecked = Promise.resolve();
     if (params.get('payment') === 'success' && sid) {
-      paymentChecked = publicFetch('/api/payments/verify-session', { body: { session_id: sid } })
+      paymentChecked = publicFetch('/api/payments/verify-session', { body: { session_id: sid }, saves: false })
         .then((res) => {
           if (res?.paid && res.credited === false) setPayErr(PAYMENT_NOT_APPLIED);
           else {

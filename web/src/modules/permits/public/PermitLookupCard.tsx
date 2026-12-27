@@ -70,7 +70,7 @@ export default function PermitLookupCard() {
       <p className="muted flush-top">
         Look up public permit status by Permit # (e.g. <code>PRM-2026-0001</code>) or street address.
       </p>
-      <form onSubmit={searchPermits} className="row row-end">
+      <form data-no-unsaved onSubmit={searchPermits} className="row row-end">
         <div className="field field-main">
           <label htmlFor="permit-lookup-q">Permit # or Property Address</label>
           <input

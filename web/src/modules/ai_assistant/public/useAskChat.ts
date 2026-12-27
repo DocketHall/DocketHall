@@ -29,6 +29,7 @@ type UpdateReply = (change: (m: ChatTurn) => ChatTurn) => void;
 async function streamAnswer({ text, history, embedded, activeTab, signal }: Question, update: UpdateReply) {
     const res = await publicStream('/api/ai/public/command/stream', {
       signal,
+      saves: false,
       body: {
         prompt: text,
         history,

@@ -28,7 +28,7 @@ export function useCheckoutReturn(verify = true) {
       replaceUrl(window.location.pathname + window.location.hash, {});
     }
     if (verify && params.get('payment') === 'success' && sid) {
-      publicFetch('/api/payments/verify-session', { body: { session_id: sid } })
+      publicFetch('/api/payments/verify-session', { body: { session_id: sid }, saves: false })
         .then((res) => {
           if (res?.paid && res.credited === false) setPayMsg({ text: PAYMENT_NOT_APPLIED, isError: true });
           else {

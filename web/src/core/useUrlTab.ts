@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { APP_NAVIGATED_EVENT, announceNavigation, onLocationChange, pushUrl, replaceUrl } from './router.js';
-import { guardNavigation, rememberUrl } from './unsavedChanges.js';
+import { guardNavigation } from './unsavedChanges.js';
 
 export { APP_NAVIGATED_EVENT };
 
@@ -16,7 +16,6 @@ export { APP_NAVIGATED_EVENT };
 export function pushAppUrl(url: string, { replace = false } = {}) {
   if (typeof history === 'undefined') return;
   (replace ? replaceUrl : pushUrl)(url);
-  rememberUrl();
   announceNavigation();
 }
 

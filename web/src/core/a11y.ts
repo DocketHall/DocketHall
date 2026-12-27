@@ -84,7 +84,7 @@ export async function checkPdfFileBeforeUpload(file: File | null | undefined) {
   try {
     const fd = new FormData();
     fd.append('file', file);
-    return await publicFetch('/api/pdf/check', { body: fd });
+    return await publicFetch('/api/pdf/check', { body: fd, saves: false });
   } catch {
     return null;
   }

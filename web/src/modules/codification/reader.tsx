@@ -29,9 +29,11 @@ import { fetchBrandingWithRetry, loadCachedBranding } from '../../core/theme.js'
 import CodeLibraryViewer from './CodeLibraryViewer.jsx';
 import AuthModal from '../../public/AuthModal.jsx';
 import { loadSignedInUser } from '../../core/signedIn.js';
+import { useUnsavedWarning } from '../../core/unsavedChanges.js';
 import type { BrandingPayload, UserPayload } from '../../core/types.js';
 
 function PublicCityCode() {
+  useUnsavedWarning();
   const [branding, setBranding] = useState(() => loadCachedBranding());
   const [me, setMe] = useState<UserPayload | null>(null);
   const [authState, setAuthState] = useState({ open: false, register: false, nextUrl: '/code', reason: '' });

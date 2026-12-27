@@ -46,6 +46,7 @@ beforeEach(() => {
     if (p === '/api/payments/verify-session') return jsonResponse({ paid: true, item_type: 'bill', item_id: 1 });
     if (p.startsWith('/api/calendar/public')) return jsonResponse({ month: '2026-12', facilities: [], items: [], booked_slots: [] });
     if (p === '/api/auth/sso-providers') return jsonResponse({ o365_enabled: true });
+    if (p === '/api/docs/public') return jsonResponse([{ slug: 'pay-a-bill', title: 'Pay a bill', body: 'How to pay.' }]);
     if (p === '/api/branding') return jsonResponse({ city_title: 'Testville' });
     return jsonResponse({});
   }));
@@ -184,6 +185,56 @@ describe('public entry page', () => {
     modules = () => jsonResponse({ detail: 'x' }, 500);
     await openHome('/');
     expect(await screen.findByText(/City services could not be loaded/)).toBeInTheDocument();
+  });
+
+  it('opens one help guide by its address', async () => {
+    await openHome('/help/pay-a-bill');
+    expect(await screen.findByRole('heading', { name: 'Pay a bill' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Page not found' })).toBeNull();
+  });
+
+  it('asks before Back or a link of the site loses what was typed', async () => {
+    modules = () => jsonResponse({ enabled: ['complaints'], features: {} });
+    await openHome('/complaints');
+    const type = async (value) => {
+      const field = await screen.findByLabelText(/^Maintenance Issue Description/, {}, { timeout: 5000 });
+      field.focus();
+      fireEvent.change(field, { target: { value } });
+    };
+    const asked = () => screen.findByRole('dialog', { name: 'Leave without saving?' });
+    const home = () => fireEvent.click(document.querySelector('header a[href="/"]'));
+    await type('Tall grass');
+    home();
+    fireEvent.click(within(await asked()).getByRole('button', { name: 'Keep editing' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(location.pathname).toBe('/complaints');
+
+    act(() => { history.replaceState(null, '', '/'); window.dispatchEvent(new PopStateEvent('popstate')); });
+    fireEvent.click(within(await asked()).getByRole('button', { name: 'Keep editing' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(location.pathname).toBe('/complaints');
+    const leaving = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(leaving);
+    expect(leaving.defaultPrevented).toBe(true);
+
+    home();
+    fireEvent.click(within(await asked()).getByRole('button', { name: 'Discard changes' }));
+    await waitFor(() => expect(location.pathname).toBe('/'));
+  }, 20000);
+
+  it('does not ask about a number that was only looked up', async () => {
+    modules = () => jsonResponse({ enabled: ['permits'], features: {} });
+    await openHome('/permits#permit-status');
+    const field = await waitFor(() => {
+      const found = document.querySelector('#permit-status input');
+      expect(found).not.toBeNull();
+      return found;
+    }, { timeout: 5000 });
+    field.focus();
+    fireEvent.change(field, { target: { value: 'PRM-1' } });
+    fireEvent.click(document.querySelector('header a[href="/"]'));
+    await waitFor(() => expect(location.pathname).toBe('/'));
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('explains an address that does not exist', async () => {

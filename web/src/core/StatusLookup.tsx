@@ -49,7 +49,7 @@ export default function StatusLookup<T extends { status?: string | null }>({
 }: StatusLookupProps<T>) {
   const { param, number, setNumber, found, error, busy, lookUp } = lookup;
   return (
-    <form className={`form-stack ${className}`.trim()} onSubmit={(e) => { e.preventDefault(); lookUp(); }} noValidate>
+    <form data-no-unsaved className={`form-stack ${className}`.trim()} onSubmit={(e) => { e.preventDefault(); lookUp(); }} noValidate>
       {heading}
       <Field label={label} hint={hint} required>
         <input name={param} autoComplete="off" spellCheck={false} maxLength={64} value={number} onChange={(e) => setNumber(e.target.value)} />

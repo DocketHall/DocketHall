@@ -16,9 +16,8 @@
  */
 
 import { useEffect, useState } from 'react';
-import { setAfterWrite } from '../api.js';
 import { onLocationChange, replaceUrl } from '../router.js';
-import { markSaved, watchUnsavedChanges } from '../unsavedChanges.js';
+import { useUnsavedWarning } from '../unsavedChanges.js';
 import { getWorkspaceRoute } from './routes.js';
 
 /** The current address inside the workspace, updated on Back, links and in-app navigation. */
@@ -26,14 +25,7 @@ export function useRouteHash() {
   const [hash, setHash] = useState(() => getWorkspaceRoute());
 
   // Registered first so an unsaved form can stop Back before any page reacts to it.
-  useEffect(() => {
-    const stop = watchUnsavedChanges();
-    setAfterWrite(markSaved);
-    return () => {
-      setAfterWrite(null);
-      stop();
-    };
-  }, []);
+  useUnsavedWarning();
 
   useEffect(() => {
     if (location.pathname === '/app' && location.hash) {

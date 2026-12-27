@@ -114,7 +114,7 @@ export default function ReauthDialogHost() {
     setBusy(true);
     setError('');
     try {
-      await publicFetch('/api/reauth', { body: { password, totp_code: code.trim() }, fallback: 'Could not confirm your password.' });
+      await publicFetch('/api/reauth', { body: { password, totp_code: code.trim() }, saves: false, fallback: 'Could not confirm your password.' });
       finish(true);
     } catch (err) {
       const { message, needsCode: asksForCode } = err as ApiError; // publicFetch throws nothing else

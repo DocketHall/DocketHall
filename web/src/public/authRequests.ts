@@ -45,7 +45,7 @@ export async function requestPasswordReset(identifier: string, { setInfo }: Pick
  */
 export async function checkResetLink(token: string): Promise<{ problem: string; minLength: number }> {
   try {
-    const answer = await publicFetch('/api/password-reset/check', { body: { token } });
+    const answer = await publicFetch('/api/password-reset/check', { body: { token }, saves: false });
     return { problem: answer?.problem || '', minLength: answer?.min_length || MIN_PASSWORD_LENGTH };
   } catch {
     return { problem: '', minLength: MIN_PASSWORD_LENGTH };

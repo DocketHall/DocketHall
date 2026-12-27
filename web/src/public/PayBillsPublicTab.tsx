@@ -184,7 +184,7 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
         </SentConfirmation>
       )}
       {payErr && <div className="error-msg gap-below" role="alert">{payErr}</div>}
-      <form onSubmit={lookup} className="form-stack gap-below">
+      <form data-no-unsaved onSubmit={lookup} className="form-stack gap-below">
         <div className="field-row">
           <Field label="Account # or Reference / Citation #" hint="Printed on your bill or citation." required>
             <input name="q" maxLength={64} value={query} onChange={(e) => setQuery(e.target.value)} />

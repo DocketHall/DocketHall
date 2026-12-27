@@ -53,17 +53,29 @@ export function beforeBackForward(handler: (event: PopStateEvent) => void): () =
   return () => window.removeEventListener('popstate', handler, true);
 }
 
+let shown = '';
+
+/** The address of what is on screen. Back changes the address bar first, and the screen only if nothing holds it. */
+export const addressOnScreen = () => shown;
+
+/** Say that the screen shows what the address bar names. Both functions below do so themselves. */
+export function noteAddress() {
+  shown = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+}
+
 /** Add a history entry. Nothing is told; see `announceNavigation`. */
 export const URL_PUSHED_EVENT = 'dockethall:url-pushed';
 
 export function pushUrl(url: string) {
   window.history.pushState(null, '', url);
+  noteAddress();
   window.dispatchEvent(new CustomEvent(URL_PUSHED_EVENT));
 }
 
 /** Change the address of the current history entry. */
 export function replaceUrl(url: string, state: unknown = null) {
   window.history.replaceState(state, '', url);
+  noteAddress();
 }
 
 export function announceNavigation() {

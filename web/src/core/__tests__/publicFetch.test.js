@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { publicFetch, publicStream } from '../publicFetch.js';
+import { setAfterWrite } from '../http.js';
 import { reply } from '../../test/fetch.js';
 
 const answer = (what) => {
@@ -24,6 +25,20 @@ describe('publicFetch', () => {
     expect(sent(asked)).toMatchObject({
       method: 'POST', body: '{"a":1}', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'fetch' },
     });
+  });
+
+  it.each([
+    ['an accepted request', reply({}), { body: { a: 1 } }, 1],
+    ['a refused request', reply({ detail: 'No' }, 400), { body: { a: 1 } }, 0],
+    ['a question', reply({}), {}, 0],
+    ['a check that saves nothing', reply({}), { body: { a: 1 }, saves: false }, 0],
+  ])('says after %s whether what was typed is saved', async (_name, back, options, times) => {
+    answer(back);
+    const saved = vi.fn();
+    setAfterWrite(saved);
+    await publicFetch('/api/x', options).catch(() => {});
+    setAfterWrite(null);
+    expect(saved).toHaveBeenCalledTimes(times);
   });
 
   it('keeps another method', async () => {

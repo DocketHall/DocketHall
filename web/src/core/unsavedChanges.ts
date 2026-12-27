@@ -16,11 +16,11 @@
  */
 
 /**
- * Protects half-filled forms. Every field the user edits inside the workspace's <main>, or in a
- * dialog, is compared with the value it had when they first focused it, so no page has to opt in.
- * ModalDialog asks guardDialog() before it closes, on the public site too.
+ * Protects half-filled forms, in the workspace and on the public site. Every field the user edits
+ * inside <main>, or in a dialog, is compared with the value it had when they first focused it, so
+ * no page has to opt in. ModalDialog asks guardDialog() before it closes.
  *
- * A successful save clears the fields it covered: api.js calls markSaved() after every
+ * A successful save clears the fields it covered: api() and publicFetch() call markSaved() after every
  * accepted write, and the last form or button used decides which fields those were. Give
  * each thing that is saved on its own a <form>, so saving one leaves edits in the others.
  *
@@ -28,13 +28,14 @@
  * buttons, and drafts the page keeps while their fields are off screen. A dialog declares them
  * with its `unsaved` prop.
  *
- * - `data-no-unsaved` on a control or wrapper: never worth a warning, or declared by its screen.
+ * - `data-no-unsaved` on a control or wrapper: never worth a warning, such as a number to look up, or declared by its screen.
  * - `data-unsaved-within="/app/x"` on a wrapper: its fields stay on screen at every address
  *   under /app/x, so moving between those addresses does not ask about them.
  */
 import { useEffect, useRef } from 'react';
 import { confirmAction } from './ConfirmDialog.jsx';
-import { beforeBackForward, pushUrl } from './router.js';
+import { setAfterWrite } from './http.js';
+import { addressOnScreen, beforeBackForward, noteAddress, pushUrl } from './router.js';
 
 /** A field somebody can type in: a form control, or an element with `contenteditable`. */
 type Field = HTMLElement & Partial<Pick<HTMLInputElement, 'type' | 'checked' | 'files' | 'value' | 'labels'>>;
@@ -50,7 +51,6 @@ const baselines = new Map<Field, { value: unknown; edited: boolean }>();
 /** What screens declare with useUnsavedChanges. */
 const declared = new Set<Declared>();
 let saveScope: Element | null = null;
-let lastUrl = '';
 let bypass = false;
 
 /** A ModalDialog. A question is not one: what is typed there is an answer. */
@@ -239,21 +239,16 @@ export async function guardDialog(dialog: Element | null, unsaved: boolean, go: 
   go();
 }
 
-/** Remember the address on screen so Back can be undone while the user decides. */
-export function rememberUrl() {
-  lastUrl = `${location.pathname}${location.search}${location.hash}`;
-}
-
 function onPopState(e: PopStateEvent) {
   const to = location.pathname;
   if (bypass || !hasUnsavedChanges(to)) {
     bypass = false;
     discardUnsavedChanges(to);
-    rememberUrl();
+    noteAddress();
     return;
   }
   e.stopImmediatePropagation();
-  pushUrl(lastUrl);
+  pushUrl(addressOnScreen()); // Back is undone while the person decides
   guardNavigation(() => {
     bypass = true;
     history.back();
@@ -268,7 +263,7 @@ function onBeforeUnload(e: BeforeUnloadEvent) {
 
 let watchers = 0;
 
-/** Notice what is typed. The workspace does so all the time, and any page while a dialog is open. */
+/** Notice what is typed. Both sites do so all the time, and a ModalDialog while it is open. */
 export function watchFields() {
   watchers += 1;
   // Adding the same listener again changes nothing.
@@ -291,7 +286,7 @@ export function watchFields() {
 
 /** Start watching. Call before anything else listens for popstate; returns a stop function. */
 export function watchUnsavedChanges() {
-  rememberUrl();
+  noteAddress();
   const stopFields = watchFields();
   const stopHoldingBack = beforeBackForward(onPopState);
   window.addEventListener('beforeunload', onBeforeUnload);
@@ -300,4 +295,16 @@ export function watchUnsavedChanges() {
     stopHoldingBack();
     window.removeEventListener('beforeunload', onBeforeUnload);
   };
+}
+
+/** For whatever draws a whole site: typed text is not lost by Back, a link or closing the tab without a question. */
+export function useUnsavedWarning() {
+  useEffect(() => {
+    const stop = watchUnsavedChanges();
+    setAfterWrite(markSaved);
+    return () => {
+      setAfterWrite(null);
+      stop();
+    };
+  }, []);
 }
