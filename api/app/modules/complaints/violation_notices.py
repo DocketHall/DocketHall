@@ -43,6 +43,7 @@ from .casework import COMPLAINANT, tell_of_status
 from .city_code import linked_section
 from .models import NoticeOfViolationIn
 from .schema import load_complaint_settings
+from .links import staff_complaint_link
 
 VIOLATION_TIME_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(T[0-9]{2}:[0-9]{2})?")
 
@@ -168,7 +169,7 @@ def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict) -> di
                 "complaints_escalated",
                 f"[DocketHall] Notice of Violation Issued: {case['complaint_number']}",
                 f"A Notice of Violation was issued for complaint {case['complaint_number']} by {official}. Compliance deadline: {in_words(deadline)}.",
-                link_path=f"/app#complaints-manage/{complaint_id}",
+                link_path=f"/app{staff_complaint_link(complaint_id)}",
                 conn=conn,
                 not_to=user.get("email", ""),
             )

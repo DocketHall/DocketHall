@@ -20,6 +20,7 @@ from ...mail import send_direct_email
 from ...money import format_cents
 from ...rows import Conn, Row
 from .whose_permit import resolve_applicant_email
+from .links import own_permit_link
 
 # entry type: (headline, what happened, what the entry is called when it is corrected or removed)
 _CREDITS = {
@@ -55,7 +56,7 @@ def tell_applicant_of_credit(conn: Conn, permit: dict, kind: str, cents: int, *,
         [email],
         f"[DocketHall] Permit {permit['permit_number']}: {headline}",
         "\n\n".join(lines),
-        link_path=f"/app#my-permits/{permit['id']}",
+        link_path=f"/app{own_permit_link(permit['id'])}",
         conn=conn,
     )
 

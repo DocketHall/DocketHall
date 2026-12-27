@@ -29,6 +29,7 @@ from ... import mail
 from ... import rate_limit
 from ...auth.staff import staff_who_may
 from ...rows import Conn
+from .links import own_permit_link, staff_permit_link
 
 
 logger = logging.getLogger(__name__)
@@ -78,7 +79,7 @@ def notify_permit_staff(
         body_lines.append(details)
     subject = f"[DocketHall] Permit {pnum} — {action_label}"
     body_text = "\n".join(body_lines)
-    link = f"/app#permits-review/{permit['id']}"
+    link = f"/app{staff_permit_link(permit['id'])}"
     # Nobody needs an email about what they have just done themselves.
     actor_email = own_address(conn, actor)
     send_notification_email(
@@ -215,6 +216,6 @@ def send_permit_payment_request(
         [applicant_email],
         f"[DocketHall] Payment Request for Permit {pnum}: {amt_label}",
         "\n\n".join(lines),
-        link_path=f"/app#my-permits/{permit['id']}",
+        link_path=f"/app{own_permit_link(permit['id'])}",
         conn=conn,
     )

@@ -29,6 +29,7 @@ from ...payments.models import PublicBillOut
 from ...rate_limit import check_public_confirm_email_rate_limit
 from ...registry import require_public_card_enabled
 from .queries import was_contested
+from .links import contest_link
 
 router = APIRouter(prefix="/api/payments", tags=["payments"])
 
@@ -62,7 +63,7 @@ def contest_public_citation(body: ContestCitationIn, request: Request):
             "citations_contested",
             f"[DocketHall] Citation Contested: {ref}",
             f"Citation {ref} was contested online.\nReason: {reason}\nReply to: {contact}",
-            link_path=f"/app#citations-manage/contests?edit=contest-{row['id']}",
+            link_path=f"/app{contest_link(row['id'])}",
             conn=conn,
         )
         held = bool(body.contact_email) and not check_public_confirm_email_rate_limit(body.contact_email, "citation_contest")

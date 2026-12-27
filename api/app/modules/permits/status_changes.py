@@ -37,6 +37,7 @@ from .holds import ask_to_go_past, holding_back
 from .workflow import clear_answered_request, end_open_steps, maybe_trigger_as_built_pending, resume_steps_after_revisions
 from ... import webhooks
 from ...rows import Conn
+from .links import own_permit_link
 
 logger = logging.getLogger(__name__)
 
@@ -233,7 +234,7 @@ def notify_permit_status_change(change: dict, *, payment_text: str = "", conn: C
             [change["applicant_email"]],
             f"[DocketHall] Permit {change['permit_number']}: {headline}",
             "\n\n".join(paragraphs),
-            link_path=f"/app#my-permits/{change['id']}",
+            link_path=f"/app{own_permit_link(change['id'])}",
             conn=conn,
         )
 
@@ -263,7 +264,7 @@ def _tell_applicant_about_missing_documents(conn: Conn, permit: dict) -> None:
         f"We received your payment for permit {number}, but the permit has not been issued yet.\n\n"
         f"Still needed: {', '.join(permit['missing_documents'])}.\n\n"
         "Add these on the permit's Documents tab. City staff will then review them and issue the permit.",
-        link_path=f"/app#my-permits/{permit['id']}",
+        link_path=f"/app{own_permit_link(permit['id'])}",
         conn=conn,
     )
 

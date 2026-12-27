@@ -35,6 +35,7 @@ from .case_view import (
     serialize_private,
 )
 from .models import ComplaintMessageIn
+from .links import staff_complaint_link
 
 MAX_PUBLIC_COMPLAINT_MESSAGES = 50
 
@@ -99,7 +100,7 @@ def _tell_staff(conn: Conn, row: Row, text: str) -> None:
         "complaints_submitted",
         f"[DocketHall] Resident Reply on Complaint {row['complaint_number']}",
         f"The complainant posted a reply on complaint {row['complaint_number']}:\n\n{text}",
-        link_path=f"/app#complaints-manage/{row['id']}",
+        link_path=f"/app{staff_complaint_link(row['id'])}",
         conn=conn,
     )
 

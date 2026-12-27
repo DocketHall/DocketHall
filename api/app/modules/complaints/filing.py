@@ -33,6 +33,7 @@ from .messages import confirm_receipt
 from .case_view import fetch_activity, fetch_docs, serialize_private
 from .models import ComplaintCreateIn
 from .schema import VALID_CHANNELS
+from .links import staff_complaint_link
 
 
 def hash_upload_token(token: str) -> str:
@@ -122,7 +123,7 @@ def create_complaint_row(
                 f"Complaint {number} ({shown_channel}) was filed"
                 + (f" regarding {address}" if address else "")
                 + ".\n\n(Complainant identity is kept confidential per applicable public-records law.)",
-                link_path=f"/app#complaints-manage/{cid}",
+                link_path=f"/app{staff_complaint_link(cid)}",
                 conn=conn,
                 not_to=(user or {}).get("email", ""),
             )

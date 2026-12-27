@@ -16,6 +16,7 @@
 """What citations add to the staff bell."""
 from ...notification_items import Bell, snippet, table_exists
 from . import queries
+from .links import contest_link
 
 
 def action_items(bell: Bell) -> list[dict]:
@@ -32,7 +33,7 @@ def action_items(bell: Bell) -> list[dict]:
             "severity": "urgent",
             "title": f"{r['reference_number']} · {snippet(r['description'], 50)}" if (r["description"] or "").strip() else r["reference_number"],
             "detail": snippet(r["dispute_notes"]) or "Contested online — hearing/review requested.",
-            "route": "#citations-manage",
+            "route": contest_link(r["id"]),
             "created_at": r["updated_at"].isoformat() if r["updated_at"] else "",
         }
         for r in queries.waiting_for_a_hearing(bell.cur)

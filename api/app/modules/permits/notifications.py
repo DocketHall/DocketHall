@@ -23,6 +23,7 @@ from ...notification_items import permit_label, snippet
 from ...rows import Cursor
 from .visit_rules import visit_state
 from .schema import FINISHED_PERMIT_STATUSES
+from .links import own_permit_link, staff_permit_link
 
 
 def resident_permit_items(cur: Cursor, uid: int, username: str, has_messages: bool) -> list[dict]:
@@ -64,7 +65,7 @@ def resident_permit_items(cur: Cursor, uid: int, username: str, has_messages: bo
                 "severity": "urgent",
                 "title": label,
                 "detail": f"Approved — fee payment{fee_txt} required to issue permit.",
-                "route": f"#my-permits/{pid}",
+                "route": own_permit_link(pid),
                 "created_at": ts,
             })
         elif status == "needs_info":
@@ -75,7 +76,7 @@ def resident_permit_items(cur: Cursor, uid: int, username: str, has_messages: bo
                 "severity": "urgent",
                 "title": label,
                 "detail": "Staff requested additional information or revisions.",
-                "route": f"#my-permits/{pid}",
+                "route": own_permit_link(pid),
                 "created_at": ts,
             })
         elif status in ("approved", "issued"):
@@ -86,7 +87,7 @@ def resident_permit_items(cur: Cursor, uid: int, username: str, has_messages: bo
                 "severity": "action",
                 "title": label,
                 "detail": f"Your permit has been {status}.",
-                "route": f"#my-permits/{pid}",
+                "route": own_permit_link(pid),
                 "created_at": ts,
             })
 
@@ -126,7 +127,7 @@ def resident_permit_items(cur: Cursor, uid: int, username: str, has_messages: bo
                 "severity": "action",
                 "title": permit_label(pnum, addr, ptype),
                 "detail": f"From @{sender}: {snippet(body)}",
-                "route": f"#my-permits/{pid}",
+                "route": own_permit_link(pid),
                 "created_at": created_at.isoformat() if created_at else "",
             })
     return items
@@ -176,7 +177,7 @@ def routed_step_items(cur: Cursor, username: str, user_title: str) -> list[dict]
             "severity": "urgent" if st == "pending" else "action",
             "title": permit_label(pnum, addr, ptype),
             "detail": f"{step_name}{dept_info} — awaiting your review.",
-            "route": f"#permits-review/{pid}",
+            "route": staff_permit_link(pid),
             "created_at": created_at.isoformat() if created_at else "",
         })
     return items
@@ -210,7 +211,7 @@ def submitted_permit_items(cur: Cursor) -> list[dict]:
             "severity": "action",
             "title": permit_label(pnum, addr, ptype),
             "detail": f"Submitted by {who} — ready for intake.",
-            "route": f"#permits-review/{pid}",
+            "route": staff_permit_link(pid),
             "created_at": created_at.isoformat() if created_at else "",
         })
     return items
@@ -241,7 +242,7 @@ def unassigned_inspection_items(cur: Cursor) -> list[dict]:
             "severity": "action",
             "title": permit_label(row["permit_number"], row["property_address"], row["permit_type_name"]),
             "detail": f"{row['inspection_type']}{when} — {waiting}.",
-            "route": f"#permits-review/{row['permit_id']}",
+            "route": staff_permit_link(row['permit_id']),
             "created_at": row["created_at"].isoformat() if row["created_at"] else "",
         })
     return items
@@ -272,7 +273,7 @@ def as_built_items(cur: Cursor) -> list[dict]:
             "severity": "urgent",
             "title": permit_label(pnum, addr, ptype),
             "detail": "As-Built drawing submitted — awaiting sign-off before closing.",
-            "route": f"#permits-review/{pid}",
+            "route": staff_permit_link(pid),
             "created_at": updated_at.isoformat() if updated_at else "",
         })
     return items
@@ -317,7 +318,7 @@ def permit_feedback_items(cur: Cursor, username: str) -> list[dict]:
             "severity": "action",
             "title": permit_label(pnum, addr, ptype),
             "detail": f"From @{sender}{role_tag}: {snippet(body)}",
-            "route": f"#permits-review/{pid}",
+            "route": staff_permit_link(pid),
             "created_at": created_at.isoformat() if created_at else "",
         })
     return items

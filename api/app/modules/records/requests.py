@@ -40,6 +40,7 @@ from .queries import change_request, delete_request_row, insert_request, lock_re
 from .documents import optional_iso_date
 from .models import FoiaRequestIn, FoiaRequestPatch
 from ...dates import in_words
+from .links import request_link
 
 FOIA_STATUSES = ("submitted", "in_review", "ready", "fulfilled", "denied")
 
@@ -95,7 +96,7 @@ def submit_request(body: FoiaRequestIn, request: Request) -> dict:
                 "records_foia",
                 f"[DocketHall] New FOIA Request {full['request_number']}: {subj}",
                 f"Requester: {name or 'No name given'} ({body.requester_email or body.requester_phone or 'no contact details'})\nDue: {in_words(due)}\n\n{body.description.strip()}",
-                link_path=f"/app#records-repo/foia?edit=request-{req_id}",
+                link_path=f"/app{request_link(req_id)}",
                 conn=conn,
             )
         held = _acknowledge(full, conn=conn)

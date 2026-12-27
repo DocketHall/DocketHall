@@ -44,6 +44,7 @@ from .review_steps import change_step, sync_assigned_to_from_workflow
 from .schema import DECIDED_PERMIT_STATUSES, FINISHED_PERMIT_STATUSES, PAYMENT_STATUSES, PERMIT_STATUSES
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 from .response_models import PermitStatusOut
+from .links import own_permit_link
 from .edits import (
     without_paid_status,
     audited_changes,
@@ -359,7 +360,7 @@ def review_as_built(
                 [applicant_email],
                 f"[DocketHall] {subj_action} — Permit {updated['permit_number']}",
                 told + (f"\n\nNotes from the city:\n{notes_txt}" if notes_txt else ""),
-                link_path=f"/app#my-permits/{permit_id}",
+                link_path=f"/app{own_permit_link(permit_id)}",
                 conn=conn,
             )
     return updated

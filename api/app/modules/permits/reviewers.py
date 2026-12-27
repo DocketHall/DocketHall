@@ -22,6 +22,7 @@ from ...field_errors import field_error
 from ...mail import send_direct_email
 from ...rows import Conn, Row
 from .notices import own_address
+from .links import staff_permit_link
 
 _STAFF_ROLE_LABELS = {
     "admin": "Admin",
@@ -87,6 +88,6 @@ def send_review_request_email(
         [target_email],
         f"[DocketHall] Permit {pnum} — Review Requested",
         "\n".join(lines),
-        link_path=f"/app#permits-review/{permit['id']}",
+        link_path=f"/app{staff_permit_link(permit['id'])}",
         conn=conn,
     )

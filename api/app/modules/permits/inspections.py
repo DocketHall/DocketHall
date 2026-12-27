@@ -47,6 +47,7 @@ from .visit_rules import (
     require_reason, state_words, visit_state,
 )
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
+from .links import own_permit_link
 
 router = APIRouter()
 
@@ -331,7 +332,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
                     f"{' for' if result == 'scheduled' else ' on'} {in_words(body.scheduled_date.strip())}" if body.scheduled_date.strip() else "",
                     checklist, notes,
                 ),
-                link_path=f"/app#my-permits/{permit_id}",
+                link_path=f"/app{own_permit_link(permit_id)}",
                 conn=conn,
             )
     return updated
@@ -431,7 +432,7 @@ def edit_inspection(
                 [applicant_email],
                 f"[DocketHall] Inspection {'Confirmed' if confirmed else 'Updated (' + visit_state(row).title() + ')'} — Permit {permit['permit_number']}",
                 notice,
-                link_path=f"/app#my-permits/{permit_id}",
+                link_path=f"/app{own_permit_link(permit_id)}",
                 conn=conn,
             )
     return updated
@@ -456,7 +457,7 @@ def _tell_applicant_of_removal(conn: Conn, permit: dict, visit: Row) -> None:
             [address],
             f"[DocketHall] Inspection Cancelled — Permit {permit['permit_number']}",
             _result_text(_named(permit, visit), "cancelled", "", [], ""),
-            link_path=f"/app#my-permits/{permit['id']}",
+            link_path=f"/app{own_permit_link(permit['id'])}",
             conn=conn,
         )
 

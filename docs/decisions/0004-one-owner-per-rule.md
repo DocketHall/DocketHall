@@ -48,6 +48,7 @@ A rule is written once, on the server where that is possible, and everything els
 | Changing a permit's status, and the logs, email and webhook that go with it | `move_permit` in `api/app/modules/permits/status_changes.py` |
 | Which staff may be told about a piece of work, or given it | `api/app/auth/staff.py`; permits ask it through `permits/reviewers.py` |
 | What an inspection is called: requested, planned, scheduled or its result | `visit_state` and `state_words` in `api/app/modules/permits/visit_rules.py` |
+| The address that opens one record for staff, in emails, Action Items and deadline alerts | `links.py` in each module |
 | When a certificate needs a reason, and asking for it | `api/app/modules/permits/certificate_rule.py` |
 
 When you change a rule:

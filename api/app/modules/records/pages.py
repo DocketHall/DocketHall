@@ -21,6 +21,7 @@ from ...notification_items import Bell, snippet, table_exists
 from ...registry import is_feature_enabled
 from ...rows import Conn, Cursor, returned_row
 from ...search_words import each_word
+from .links import request_link
 from .queries import PUBLIC_RECORDS
 
 
@@ -72,7 +73,7 @@ def _new_request_items(cur: Cursor) -> list[dict]:
             "severity": "urgent",
             "title": f"{req_num} · {snippet(subj, 60)}",
             "detail": f"Submitted by {req_name or 'someone who gave no name'} — awaiting review.",
-            "route": "#records-repo/foia",
+            "route": request_link(req_id),
             "created_at": created_at.isoformat() if created_at else "",
         })
     return items

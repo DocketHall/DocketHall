@@ -30,6 +30,7 @@ from .notices import (
 from .whose_permit import resolve_applicant_email
 from .loading import check_permit_access, get_permit_or_404
 from .schema import FINISHED_PERMIT_STATUSES
+from .links import own_permit_link
 from .models import (
     PermitMessageIn,
 )
@@ -95,7 +96,7 @@ def add_permit_message(permit_id: int, body: PermitMessageIn, user: dict, *, req
                 [applicant_email],
                 f"[DocketHall] New Message on Permit {permit['permit_number']}",
                 f"{staff_name(conn, user['id'])} sent a message about permit {permit['permit_number']} ({permit['property_address']}):\n\n{text}",
-                link_path=f"/app#my-permits/{permit_id}",
+                link_path=f"/app{own_permit_link(permit_id)}",
                 conn=conn,
             ) > 0
     return updated

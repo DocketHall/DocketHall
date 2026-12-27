@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from ...notification_items import snippet
 from ...rows import Cursor
+from .links import staff_complaint_link, work_order_link
 
 
 def complaint_items(cur: Cursor, can_view_private_complaints: bool) -> list[dict]:
@@ -50,7 +51,7 @@ def complaint_items(cur: Cursor, can_view_private_complaints: bool) -> list[dict
             "severity": "action",
             "title": title,
             "detail": f"Filed by {who}: {snippet(desc)}",
-            "route": f"#complaints-manage/{cid}",
+            "route": staff_complaint_link(cid),
             "created_at": created_at.isoformat() if created_at else "",
         })
     return items
@@ -84,7 +85,7 @@ def work_order_items(cur: Cursor) -> list[dict]:
             "severity": "urgent" if prio in ("urgent", "high", "emergency") else "action",
             "title": title,
             "detail": snippet(desc),
-            "route": "#complaints-manage/work_orders",
+            "route": work_order_link(woid),
             "created_at": created_at.isoformat() if created_at else "",
         })
     return items

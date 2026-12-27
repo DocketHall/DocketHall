@@ -71,7 +71,7 @@ def test_a_late_request_is_listed_with_its_details(admin_client):
     assert ok(admin_client.get("/api/sla/alerts"))["alerts"] == [{
         "rule_key": "foia_deadline", "module_id": "records", "record_id": record, "reference": "PRR-1", "title": "Minutes",
         "detail": "Police", "status": "submitted", "assigned_to": "clerk", "due_date": day(-2), "days_remaining": -2,
-        "severity": "overdue", "link_hash": "#records-repo/foia",
+        "severity": "overdue", "link_hash": f"#records-repo/foia?edit=request-{record}",
     }]
 
 
@@ -80,7 +80,7 @@ def test_a_late_complaint_is_listed_with_its_details(admin_client):
     listed = {
         "rule_key": "complaint_resolution", "module_id": "complaints", "record_id": record, "reference": "C-1",
         "title": "1 Elm St", "detail": "5.1", "status": "submitted", "assigned_to": "clerk", "due_date": day(2),
-        "days_remaining": 2, "severity": "warning", "link_hash": "#complaints-manage",
+        "days_remaining": 2, "severity": "warning", "link_hash": f"#complaints-manage/{record}",
     }
     assert ok(admin_client.get("/api/sla/alerts"))["alerts"] == [listed]
 
@@ -90,7 +90,7 @@ def test_a_stalled_permit_is_listed_with_its_details(admin_client):
     assert ok(admin_client.get("/api/sla/alerts"))["alerts"] == [{
         "rule_key": "permit_review", "module_id": "permits", "record_id": record, "reference": "P-1", "title": "1 Elm St",
         "detail": "Fence", "status": "submitted", "assigned_to": "", "due_date": day(-6), "days_remaining": -6,
-        "severity": "overdue", "link_hash": "#permits-review",
+        "severity": "overdue", "link_hash": f"#permits-review/{record}",
     }]
 
 

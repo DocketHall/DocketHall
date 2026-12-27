@@ -45,6 +45,7 @@ from .models import PermitCreateIn
 from ... import webhooks
 from ...phone_numbers import validate_optional_phone
 from ...rows import Conn, Row
+from .links import own_permit_link, staff_permit_link
 
 _MAX_DRAFTS_PER_USER = env_settings.max_permit_drafts_per_user
 _MAX_ACTIVE_PERMITS_PER_USER = env_settings.max_active_permits_per_user
@@ -201,14 +202,14 @@ def send_submission_emails(
             [r_email],
             f"[DocketHall] Permit {final_num} — Review Requested",
             f"New permit {final_num} ({property_address}) was assigned to you ({r_dept}) for review.\n\n{about}",
-            link_path=f"/app#permits-review/{permit_id}",
+            link_path=f"/app{staff_permit_link(permit_id)}",
             conn=conn,
         )
     send_notification_email(
         "permits_submitted",
         f"[DocketHall] New Permit Application {final_num}",
         about,
-        link_path=f"/app#permits-review/{permit_id}",
+        link_path=f"/app{staff_permit_link(permit_id)}",
         conn=conn,
         not_to=(own, *(address for address, _ in initial_reviewer_emails)),
     )
@@ -218,7 +219,7 @@ def send_submission_emails(
             [applicant_email],
             f"[DocketHall] Permit Application Received: {final_num}",
             _receipt_text(final_num, f"{type_name} — {use_name}", property_address, result, pay_ctx),
-            link_path=f"/app#my-permits/{permit_id}",
+            link_path=f"/app{own_permit_link(permit_id)}",
             conn=conn,
         )
 

@@ -50,6 +50,7 @@ from .reviewers import send_review_request_email
 from ...money import format_cents, parse_fee_cents
 from ...rows import Conn, returned_row
 from ...dates import in_words
+from .links import own_permit_link, staff_permit_link
 
 permit_router = APIRouter()
 router = APIRouter()
@@ -182,7 +183,7 @@ def renew_permit(
             "permits_submitted",
             f"[DocketHall] Renewal Application {final_num} (from {src['permit_number']})",
             f"Renewal {final_num} ({t_row['name']} — {u_row['name']}) was submitted by {user['username']}.",
-            link_path=f"/app#permits-review/{new_id}",
+            link_path=f"/app{staff_permit_link(new_id)}",
             conn=conn,
             not_to=(user.get("email", ""), *(address for address, _ in initial_reviewer_emails)),
         )
@@ -196,7 +197,7 @@ def renew_permit(
                 [applicant_email],
                 f"[DocketHall] Renewal Application Received: {final_num}",
                 email_body,
-                link_path=f"/app#my-permits/{new_id}",
+                link_path=f"/app{own_permit_link(new_id)}",
                 conn=conn,
             )
     return result

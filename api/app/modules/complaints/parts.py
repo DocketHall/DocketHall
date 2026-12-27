@@ -31,6 +31,7 @@ from ...notification_items import Bell, table_exists
 from ...registry import is_feature_enabled
 from ...rows import Conn, returned_row
 from ...performance_groups import OTHER_GROUP, group_key
+from .links import staff_complaint_link
 
 _SECTION_NUMBER_RE = re.compile(r"[0-9A-Za-z]{1,12}(?:[.\-:][0-9A-Za-z]{1,12}){1,6}")
 
@@ -154,7 +155,7 @@ DEADLINE = DeadlineRule(
     target_days=14,
     warning_days=3,
     permission="complaints.manage",
-    link_hash="#complaints-manage",
+    link_to=staff_complaint_link,
     open_cases=_open_cases,
 )
 

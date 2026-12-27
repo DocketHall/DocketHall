@@ -137,7 +137,7 @@ def _alerts_of(conn: Conn, module_id: str, supplied: DeadlineRule, rule: dict, t
             "due_date": case.due.isoformat(),
             "days_remaining": days_rem,
             "severity": "overdue" if days_rem < 0 else "warning",
-            "link_hash": supplied.link_hash,
+            "link_hash": supplied.link_to(case.id),
         })
     return alerts
 

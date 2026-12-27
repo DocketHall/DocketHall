@@ -38,6 +38,7 @@ from .notifications import (
 )
 from .schema import FINISHED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
 from .whose_permit import OWN_ADDRESS_SQL, link_counter_applications
+from .links import staff_permit_link
 
 
 def search(conn: Conn, words: str) -> list[dict]:
@@ -152,7 +153,7 @@ DEADLINE = DeadlineRule(
     target_days=14,
     warning_days=3,
     permission="permits.manage",
-    link_hash="#permits-review",
+    link_to=staff_permit_link,
     open_cases=_open_reviews,
 )
 

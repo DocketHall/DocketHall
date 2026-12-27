@@ -11,9 +11,9 @@ STAFF = [
     ("accessibility", "Overdue a11y request", "urgent", "Accessible version of Code book", "Requested from Mo (due 2 Jan 2020) · status: open", "#pdf-accessibility?tab=requests"),
     ("accessibility", "Web version out of date", "urgent", "Budget", "The PDF changed, so its web version is offline. Review it again and approve it.", "#pdf-accessibility"),
     ("billing", "Payment Not Credited", "urgent", "$12.50 · T-9", "Already paid", "#citations-manage"),
-    ("citations", "Citation Contested", "urgent", "T-1 · Parking", "Not mine", "#citations-manage"),
-    ("records", "FOIA Request", "urgent", "F-1 · Minutes", "Submitted by Lee — awaiting review.", "#records-repo/foia"),
-    ("complaints", "311 / Work Order", "urgent", "W-1 · Road (Main)", "Pothole", "#complaints-manage/work_orders"),
+    ("citations", "Citation Contested", "urgent", "T-1 · Parking", "Not mine", "#citations-manage/contests?edit=contest-1"),
+    ("records", "FOIA Request", "urgent", "F-1 · Minutes", "Submitted by Lee — awaiting review.", "#records-repo/foia?edit=request-1"),
+    ("complaints", "311 / Work Order", "urgent", "W-1 · Road (Main)", "Pothole", "#complaints-manage/work_orders?edit=order-1"),
     ("agendas", "Agenda Proposal", "urgent", "Sidewalk", "Proposed by @pat — awaiting assignment.", "#agendas/queue"),
     ("permits", "As-Built Review", "urgent", "P-4 · 4 A St", "As-Built drawing submitted — awaiting sign-off before closing.", "#permits-review/4"),
     ("notices", "Job Application", "action", "Clerk wanted", "Submitted by Al.", "#notices-manage/1"),
@@ -90,7 +90,7 @@ def seed(resident):
 
 
 def _without_ids(row):
-    return (*row[:-1], re.sub(r"/\d+", "/N", row[-1]))
+    return (*row[:-1], re.sub(r"([/-])\d+", r"\1N", row[-1]))
 
 
 def bell(client):

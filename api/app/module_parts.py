@@ -367,8 +367,8 @@ class DeadlineRule:
     warning_days: int
     # Who sees the rule and what is late, besides those who manage the settings.
     permission: str
-    # The staff screen that lists the work.
-    link_hash: str
+    # Where staff open one piece of the work, by its id.
+    link_to: Callable[[int], str]
     # Unfinished work, oldest first and at most 500. It is given a function that turns the time something started
     # into the last day the rule allows.
     open_cases: Callable[[Conn, Callable[[datetime], date]], list[OpenCase]]

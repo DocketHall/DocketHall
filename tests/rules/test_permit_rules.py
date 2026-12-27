@@ -76,3 +76,11 @@ def test_what_a_visit_is_called_is_decided_in_one_place():
     # inspections.py asks whether staff have just answered the request.
     assert files_with(PERMITS, reads) == {"visit_rules.py", "inspections.py"}
     assert files_with(WEB, r"awaiting_confirmation", "*.ts*") == set()
+
+
+def test_the_address_of_a_record_is_written_once():
+    """The email about a record opened it, while Action Items and deadline alerts opened only the list it is in."""
+    address = r"""["'](/app/?)?#(permits-review|my-permits|complaints-manage|complaints-manage/work_orders|records-repo/foia""" \
+              r"""|citations-manage|citations-manage/contests|contractors)(/\{|\?edit=)"""
+    owners = {f"modules/{name}/links.py" for name in ("permits", "complaints", "records", "citations")}
+    assert files_with(APP, address) == owners

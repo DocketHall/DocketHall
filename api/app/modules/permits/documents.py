@@ -49,6 +49,7 @@ from .notices import notify_permit_staff, own_address
 from .schema import FINISHED_PERMIT_STATUSES, PERMIT_DOC_CATEGORIES
 from .surveys import find_or_create_parcel_for_permit
 from .workflow import as_built_approvers
+from .links import staff_permit_link
 
 MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 MAX_DOCS_PER_PERMIT = env_settings.max_docs_per_permit
@@ -204,7 +205,7 @@ def _announce_upload(conn: Conn, updated: dict, doc: _Upload, approver_emails: l
             approvers,
             f"[DocketHall] As-Built Drawing Submitted — Permit {updated['permit_number']}",
             f"An As-Built drawing ({doc.filename}) was uploaded for permit {updated['permit_number']} ({updated['property_address']}) and is ready for review.",
-            link_path=f"/app#permits-review/{doc.permit_id}",
+            link_path=f"/app{staff_permit_link(doc.permit_id)}",
             conn=conn,
         )
     notify_permit_staff(
