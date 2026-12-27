@@ -134,20 +134,20 @@ describe('the second press of whoever clicks or presses Enter twice', () => {
     expect(closed).toHaveBeenCalledTimes(1);
   });
 
-  it('is meant when a field was filled in between, as a password manager does without any key', () => {
-    render(<ModalDialog ariaLabel="D" onClose={() => {}}><input aria-label="Password" /></ModalDialog>);
-    const field = screen.getByLabelText('Password');
-    expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(false);
-    fireEvent.input(field, { target: { value: 'secret' } });
-    expect(fireEvent.keyDown(field, { key: 'Enter' })).toBe(true);
-  });
-
   it('is meant when another key came in between, such as Tab', () => {
     render(<ModalDialog ariaLabel="D" onClose={() => {}}><button type="button">Do it</button></ModalDialog>);
     const button = screen.getByRole('button', { name: 'Do it' });
     expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(false);
     fireEvent.keyDown(button, { key: 'Tab' });
     expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true);
+  });
+
+  it('is meant once a field was filled in, as by a password manager', () => {
+    render(<ModalDialog ariaLabel="D" onClose={() => {}}><input aria-label="Name" /></ModalDialog>);
+    const input = screen.getByLabelText('Name');
+    expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(false);
+    fireEvent.input(input, { target: { value: 'someone' } });
+    expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(true);
   });
 
   it('is a press like any other when it is a single one, and writes a new line in a long box', () => {
