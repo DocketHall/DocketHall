@@ -316,6 +316,8 @@ def test_smtp_password_must_be_retyped_for_a_new_server(admin_client, monkeypatc
     try:
         assert admin_client.put(url, json={**base, "app_password": "first-secret"}).status_code == 200
         assert admin_client.put(url, json={**base, "sender_email": "clerk@example.com"}).status_code == 200
+        assert admin_client.put(url, json={"enabled": True}).status_code == 200
+        assert _sql("SELECT project_id FROM core_integrations WHERE provider = 'gmail_smtp' AND project_id = 'clerk@example.com'")
         for change in ({"smtp_host": "mail.example.net"}, {"smtp_port": 2525}, {"smtp_username": "other"}):
             res = admin_client.put(url, json={**base, **change})
             assert res.status_code == 400 and "password again" in res.json()["detail"], change

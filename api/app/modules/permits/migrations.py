@@ -42,7 +42,7 @@ _PARCEL_TEXTS = ("address", "building_name", "suite_name", "owner_name", "lot", 
 def _merge_parcels(conn: Conn) -> None:
     """Join parcels whose IDs differ only in capitals: the oldest stays, and takes what it lacks from the others."""
     for ids in conn.execute(
-        "SELECT array_agg(id ORDER BY id) AS ids FROM permit_parcels GROUP BY LOWER(parcel_id) HAVING count(*) > 1"
+        "SELECT array_agg(id ORDER BY id) AS ids FROM permit_parcels GROUP BY LOWER(parcel_id)"
     ).fetchall():
         kept, *others = ids["ids"]
         for other in others:

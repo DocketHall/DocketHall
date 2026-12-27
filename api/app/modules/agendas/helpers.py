@@ -480,12 +480,9 @@ def load_agenda(conn: Conn, agenda_id: int) -> dict | None:
 
 
 
-def validate_media(media_url: str | None, media_type: str | None) -> tuple[str | None, str | None]:
+def validate_media(media_url: str | None, mtype: str | None) -> tuple[str | None, str | None]:
     """The address and the type to save. None stays as it is, and an address without a type is a video."""
     url = None if media_url is None else web_address(media_url, "media_url")
-    mtype = None if media_type is None else media_type.strip().lower()
-    if mtype not in (None, "", "video", "audio"):
-        raise HTTPException(status_code=400, detail="Media type must be video, audio, or blank")
     if url and not mtype:
         mtype = "video"
     elif url == "" and mtype is None:

@@ -140,11 +140,14 @@ def test_the_update_joins_parcels_with_one_id(conn):
         conn.execute("INSERT INTO permit_parcels (parcel_id, owner_name, notes, latitude) VALUES (%s, %s, %s, %s) RETURNING id", row).fetchone()["id"]
         for row in (("R-12", "Pat", "", None), ("r-12", "Sam", "Corner", 45.5), ("R-13", "", "", None))
     )
-    survey = conn.execute("INSERT INTO property_surveys (property_id) VALUES (%s) RETURNING id", (other,)).fetchone()["id"]
+    survey, apart = (
+        conn.execute("INSERT INTO property_surveys (property_id) VALUES (%s) RETURNING id", (parcel,)).fetchone()["id"] for parcel in (other, third)
+    )
     _run(conn, PERMITS, "one_parcel_and_permit_type_of_each")
     rows = conn.execute("SELECT id, parcel_id, owner_name, notes, latitude FROM permit_parcels ORDER BY id").fetchall()
     assert [tuple(row) for row in rows] == [(kept, "R-12", "Pat", "Corner", 45.5), (third, "R-13", "", "", None)]
-    assert conn.execute("SELECT property_id FROM property_surveys WHERE id = %s", (survey,)).fetchone()["property_id"] == kept
+    surveys = conn.execute("SELECT id, property_id FROM property_surveys ORDER BY id").fetchall()
+    assert [tuple(row) for row in surveys] == [(survey, kept), (apart, third)]
     said = conn.execute("SELECT summary FROM core_audit_log WHERE action = 'permits.parcel_merged'").fetchone()["summary"]
     assert said == "Joined parcel r-12 into this one. It had owner name: Sam; notes: Corner"
 

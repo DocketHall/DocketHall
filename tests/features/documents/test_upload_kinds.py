@@ -17,6 +17,7 @@
 
 import pytest
 
+from app.storage.file_types import PDF_FILE
 from tests.support.agendas import make_agenda
 from tests.support.assistant import sql
 from tests.support.payments import ok
@@ -33,6 +34,10 @@ def test_proof_of_insurance_is_a_document_or_a_picture(admin_client, name):
         res = admin_client.post(f"/api/permits/contractors/{contractor}/{path}", files={"file": (name, b"Insured", "text/plain")})
         assert (res.status_code, res.json()["detail"]) == (400, INSURANCE)
     assert sql("SELECT count(*) FROM contractor_documents") == [(0,)]
+
+
+def test_one_kind_of_file_is_named_alone():
+    assert PDF_FILE.refusal == "Send a PDF file"
 
 
 def test_a_photo_of_the_policy_is_taken(admin_client):

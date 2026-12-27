@@ -230,6 +230,11 @@ def test_a_permit_finds_its_parcel_by_number_or_address_alone(admin_client):
     second = make_parcel(admin_client, "B-2", "2 Second Rd")
     assert call(find, {"property_address": "2 SECOND RD"}) == second
     assert call(find, {"parcel_id": "b-2"}) == second
+    profile = ok(admin_client.get("/api/permits/parcels/profile", params={"parcel_id": "b-2"}))
+    assert profile["parcel"]["parcel_id"] == "B-2"
+    # The ID made for a permit without one is taken by a parcel at another address.
+    made = make_parcel(admin_client, "addr-7", "7 Third Rd")
+    assert call(lambda conn: find(conn, {"id": 7, "property_address": "8 Fourth Rd"}, allow_create=True)) == made
     assert call(find, {}) is None
 
 

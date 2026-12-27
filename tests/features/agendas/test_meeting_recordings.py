@@ -46,6 +46,13 @@ def test_a_recording_is_checked_before_the_agenda_is_published(admin_client, ste
     assert saved["media_transcript"] == text.get("media_transcript", "").strip()
 
 
+def test_a_recording_is_video_or_audio(admin_client):
+    agenda = make_agenda(admin_client)["id"]
+    res = admin_client.patch(f"/api/agendas/{agenda}", json={"media_url": VIDEO, "media_type": "podcast"})
+    assert (res.status_code, res.json()["detail"][0]["loc"][-1]) == (422, "media_type")
+    assert get_agenda(admin_client, agenda)["media_url"] == ""
+
+
 @pytest.mark.parametrize("public", ["finalized", "scheduled"])
 def test_a_public_recording_stays_ready(admin_client, public):
     agenda = make_agenda(admin_client)["id"]

@@ -68,3 +68,10 @@ def test_a_city_without_permits_still_cancels_a_spot_and_draws_a_map(admin_clien
     assert ok(admin_client.get(f"{SPOTS}/permit-types")) == []
     assert admin_client.patch(f"{SPOTS}/maps/{made}", json={"permit_type_id": kind}).status_code == 400
     ok(admin_client.patch(f"{SPOTS}/maps/{made}", json={"description": "By the pier"}))
+
+
+@pytest.mark.parametrize("field", ["sales_open_at", "starts_at", "ends_at"])
+def test_a_season_needs_its_times(admin_client, season, field):
+    times = {"sales_open_at": "2020-03-01T08:00", "starts_at": "2032-04-01T00:00", "ends_at": "2032-10-31T23:59"}
+    res = admin_client.post(f"{SPOTS}/periods", json={"name": "2032", "price_cents": 4000, "map_ids": [season[1]], **times, field: " "})
+    assert (res.status_code, [problem["loc"][-1] for problem in res.json()["detail"]]) == (400, [field])

@@ -107,6 +107,7 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
         _check_hearing_dates(conn, clean_planning_data(body.planning_data), clean_planning_data(cur["planning_data"]))
     next_cid, next_cname, next_clicense = next_contractor_link(conn, body, cur, user)
     exp_clause, exp_params = _expiry_assignment(body.expires_at)
+    email_changed = body.applicant_email is not None and body.applicant_email != (cur.get("applicant_email") or "")
     if body.assessment_final_date is not None:
         final_date = parse_optional_date(body.assessment_final_date, "Assessment final date must be YYYY-MM-DD")
         conn.execute("UPDATE permits SET assessment_final_date = %s WHERE id = %s", (final_date, permit_id))
@@ -154,7 +155,7 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
             body.assigned_to.strip() if body.assigned_to is not None else None,
             body.applicant_name.strip() if body.applicant_name is not None else None,
             body.applicant_email,
-            body.applicant_email is not None and body.applicant_email != (cur.get("applicant_email") or ""),
+            email_changed,
             user["username"],
             body.applicant_phone.strip() if body.applicant_phone is not None else None,
             body.property_address.strip() if body.property_address is not None else None,
@@ -175,7 +176,7 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
             permit_id,
         ),
     )
-    if body.applicant_email is not None and body.applicant_email != (cur.get("applicant_email") or ""):
+    if email_changed:
         link_counter_applications(conn, permit_id=permit_id)
     if body.estimated_value is not None and body.estimated_value.strip() != cur["estimated_value"]:
         recharge_after_value_change(conn, permit_id, user["username"])

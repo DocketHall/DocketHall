@@ -114,7 +114,7 @@ def test_every_form_checks_the_email_address(admin_client, applicant_client):
     assert [r.status_code for r in answers] == [422] * 5
     said = [(problem["loc"][-1], problem["msg"]) for r in answers for problem in r.json()["detail"]]
     words = "Value error, Please enter a valid email address"
-    assert said == [(name, words) for name in ("email", "new_customer_email", "customer_email", "customer_email", "customer_email")]
+    assert said == [(name, words) for name in ("customer_email", "new_customer_email", *["customer_email"] * 3)]
     assert account(made["id"])["status"] == "active"
 
 

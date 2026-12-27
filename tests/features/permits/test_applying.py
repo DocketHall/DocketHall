@@ -222,6 +222,20 @@ def test_an_address_staff_enter_gives_only_a_counter_application_to_its_owner(ad
     ok(applicant_client.get(f"{URL}/{theirs}"))
 
 
+def test_only_an_address_that_staff_change_counts_as_theirs(admin_client, applicant_client):
+    mine = ok(applicant_client.post(URL, json=application(choice(admin_client))), 201)
+
+    def entered_by():
+        return sql("SELECT applicant_email_set_by FROM permits WHERE id = %s", mine["id"])[0]
+
+    before = entered_by()
+    for change in ({"review_notes": "Seen"}, {"applicant_email": mine["applicant_email"]}):
+        ok(admin_client.patch(f"{URL}/{mine['id']}", json=change))
+        assert entered_by() == before == ""
+    ok(admin_client.patch(f"{URL}/{mine['id']}", json={"applicant_email": "other@example.com"}))
+    assert entered_by() == "admin"
+
+
 def test_a_draft_may_be_incomplete_and_starts_nothing(admin_client, applicant_client, mail):
     chosen = choice(admin_client, required_fields=["parcel_id"], pricing_mode="fixed_instant", base_fee_cents=5000,
                     custom_fields=[{"key": "q", "label": "Q", "required": True}])

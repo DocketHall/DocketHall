@@ -13,9 +13,12 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """The one rule for a web address that staff type in and the site then shows as a link."""
+import re
 from urllib.parse import urlsplit
 
 from .field_errors import field_error
+
+_NEVER_IN_ONE = re.compile(r"[\s\x00-\x1f\x7f\\]|%5c", re.IGNORECASE)
 
 
 def is_web_address(text: str, *, or_page: bool = False) -> bool:
@@ -23,7 +26,7 @@ def is_web_address(text: str, *, or_page: bool = False) -> bool:
 
     Browsers read ``//host`` and ``/\\host`` as another site, and drop line breaks inside an address.
     """
-    if any(c.isspace() or ord(c) < 32 or c in "\x7f\\" for c in text) or "%5c" in text.lower():
+    if _NEVER_IN_ONE.search(text):
         return False
     try:
         parts = urlsplit(text)

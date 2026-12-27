@@ -65,7 +65,7 @@ def add_post(body: PostIn, user: dict) -> dict:
     title = body.title
     publish_at = _publish_time(body.publish_at)
     pending = ""
-    if body.is_published and publish_at > datetime.now(UTC):
+    if body.is_published and publish_at > datetime.now(UTC):  # harmless: the clock never gives the same moment
         pending = "subscribers" if body.notify_subscribers else "staff"
     values = {
         "category_id": body.category_id,

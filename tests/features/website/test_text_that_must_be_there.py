@@ -16,7 +16,10 @@
 """Text that must be there is not only spaces, is stored without them around it, and may be left out of a change."""
 
 import pytest
+from pydantic import BaseModel, ValidationError
 
+from app.bounded_types import Email, RequiredText
+from app.field_errors import first_problem
 from tests.support.payments import ok
 
 # Where it used to be saved, or refused in words of its own.
@@ -43,3 +46,18 @@ def test_a_name_of_only_spaces_is_refused_the_same_way_everywhere(admin_client, 
     assert made[field] == body[field]
     changed = admin_client.patch(f"{path}/{made['id']}", json={field: "   "})
     assert (changed.status_code, changed.json()["detail"]) == (422, [problem])
+
+
+class _Form(BaseModel):
+    title: RequiredText
+    email: Email = ""
+
+
+@pytest.mark.parametrize(("sent", "words"), [
+    ({}, "title: This is required"), ({"title": " "}, "title: This is required"),
+    ({"title": "Trails", "email": "pat"}, "email: Please enter a valid email address"),
+])
+def test_the_assistant_hears_which_text_is_missing_in_plain_words(sent, words):
+    with pytest.raises(ValidationError) as refused:
+        _Form(**sent)
+    assert first_problem(refused.value) == words
