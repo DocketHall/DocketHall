@@ -18,13 +18,12 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
-from ...money import parse_fee_cents
 from ...payable import UNDERPAID, Charge, PayableItem, PayableKind
 from ...registry import is_module_enabled
 from ...rows import Conn
 from .activity import log_activity
 from . import status_changes
-from .fees import compute_permit_ledger_cents
+from .fees import compute_permit_ledger_cents, with_quoted_fee
 from .loading import check_permit_access
 from .whose_permit import resolve_applicant_email
 from .schema import UNCREDITED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
@@ -37,10 +36,7 @@ def permit_balance_cents(conn: Conn, permit_id: int, fallback_fee_amount: str) -
         (permit_id,),
     ).fetchall()
 
-    summary = compute_permit_ledger_cents(rows)
-    if summary["fees_assessed_cents"] > 0:
-        return summary["balance_due_cents"]
-    return parse_fee_cents(fallback_fee_amount)
+    return compute_permit_ledger_cents(with_quoted_fee(rows, fallback_fee_amount, "unpaid"))["balance_due_cents"]
 
 
 def _record_full_permit_payment(

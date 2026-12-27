@@ -17,6 +17,8 @@
 
 from __future__ import annotations
 
+import csv
+import io
 import uuid
 
 import pytest
@@ -88,6 +90,43 @@ def test_reconciliation_does_not_count_rolled_over_balances_twice(admin_client):
     assert second["amount_due"] == "$80.00"
     row = _reconciliation_row(admin_client, gl)
     assert (row["billed"], row["collected"], row["outstanding"]) == ("$100.00", "$20.00", "$80.00")
+
+
+def _bill(gl: str, status: str, due: int, paid: int) -> None:
+    with pool.connection() as conn:
+        conn.execute(
+            "INSERT INTO municipal_bills (reference_number, bill_type, amount_due_cents, amount_paid_cents, payment_status, gl_account_code) "
+            "VALUES (%s, 'misc', %s, %s, %s, %s)", (_uid(), due, paid, status, gl),
+        )
+
+
+@pytest.mark.parametrize(("status", "paid", "billed", "outstanding"), [
+    ("unpaid", 0, "$100.00", "$100.00"),
+    ("partial", 4000, "$100.00", "$60.00"),
+    ("paid", 10000, "$100.00", "$0.00"),
+    ("waived", 0, "$100.00", "$0.00"),
+    ("waived", 4000, "$100.00", "$0.00"),
+    ("refunded", 0, "$100.00", "$0.00"),
+    ("certified_to_tax", 0, "$100.00", "$0.00"),
+    ("rolled_over", 4000, "$40.00", "$0.00"),
+])
+def test_only_what_the_payer_still_owes_is_outstanding(admin_client, status, paid, billed, outstanding):
+    """In the totals and in the file alike."""
+    gl = f"GL-{_uid()}"
+    _bill(gl, status, 10000, paid)
+    row = _reconciliation_row(admin_client, gl)
+    assert (row["billed"], row["collected"], row["outstanding"]) == (billed, f"${paid / 100:.2f}", outstanding)
+    lines = csv.DictReader(io.StringIO(admin_client.get("/api/payments/reconciliation.csv").text))
+    [line] = [r for r in lines if r["GL Account Code"] == gl]
+    assert (line["Total Billed"], line["Collected"], line["Outstanding"]) == (row["billed"], row["collected"], row["outstanding"])
+
+
+def test_paying_one_bill_too_much_does_not_hide_what_another_owes(admin_client):
+    gl = f"GL-{_uid()}"
+    _bill(gl, "paid", 10000, 15000)
+    _bill(gl, "unpaid", 10000, 0)
+    row = _reconciliation_row(admin_client, gl)
+    assert (row["count"], row["billed"], row["collected"], row["outstanding"]) == (2, "$200.00", "$150.00", "$100.00")
 
 
 @pytest.mark.parametrize("path", ["reconciliation", "reconciliation.csv"])

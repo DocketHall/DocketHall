@@ -15,6 +15,7 @@
 
 """The operational report over permits, fees and compliance, and the daily digest drawn from it."""
 import logging
+from collections import Counter
 from datetime import date
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -36,7 +37,7 @@ from ...registry import find_offer, is_feature_enabled, is_module_enabled
 from ...rows import Conn, Row
 from .compliance_rows import row_to_comp_program
 from .contractors import _CONTRACTOR_COLS, row_to_contractor
-from .fees import asked_for, compute_permit_ledger_cents
+from .fees import fee_totals_by_permit, permit_fee_totals
 from .loading import compute_statutory_clock
 from .notices import refuse_repeat
 from .queries import _COMP_COLS
@@ -89,18 +90,12 @@ def _permit_summary(rows: list[Row], today: date, tz: ZoneInfo) -> dict:
 
 
 def _revenue(conn: Conn) -> dict[str, int]:
-    # Per permit, so that a waived fee is not outstanding and an overpayment does not hide another balance.
-    ledgers: dict[int, list[Row]] = {}
-    for entry in conn.execute(
-        "SELECT permit_id, entry_type, amount_cents, status FROM permit_fee_entries ORDER BY id"
-    ).fetchall():
-        ledgers.setdefault(entry["permit_id"], []).append(entry)
-    statuses = {r["id"]: r["status"] for r in conn.execute("SELECT id, status FROM permits").fetchall()}
-    revenue: dict[str, int] = dict.fromkeys(compute_permit_ledger_cents([]), 0) | {"not_collected_cents": 0}
-    for permit_id, entries in ledgers.items():
-        for key, cents in asked_for(compute_permit_ledger_cents(entries), statuses[permit_id]).items():
-            revenue[key] += cents
-    return revenue
+    """The same money as the permit queue shows: of every permit the city has received, added up permit by permit."""
+    revenue = Counter(permit_fee_totals({"status": "", "fee_amount": "", "payment_status": ""}, []))
+    received = conn.execute("SELECT id, status, fee_amount, payment_status FROM permits WHERE status <> 'draft'").fetchall()
+    for totals in fee_totals_by_permit(conn, received).values():
+        revenue.update(totals)
+    return dict(revenue)
 
 
 def _inspection_counts(conn: Conn) -> dict:

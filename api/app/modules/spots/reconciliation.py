@@ -17,22 +17,22 @@
 from psycopg import sql
 
 from ...civic_time import CITY_TIMEZONE_SQL
-from ...money import format_cents
-from ...payable import FeeLines
-from ...rows import Conn
+from ...payable import FeeLines, LedgerLine
+from ...rows import Conn, Row
 
-# Orders that were paid, and those waiting for a check or cash. A refunded spot is no longer owed or collected.
+# Orders that were paid, and those waiting for a check or cash.
 _ORDERS = (
     "SELECT o.order_number, o.buyer_name, o.buyer_address, p.name AS season, o.payment_status, o.payment_method, "
     "o.payment_ref, o.paid_at, COALESCE(o.paid_at, o.created_at) AS counted_at, "
-    "o.total_cents - COALESCE((SELECT SUM(b.refunded_cents) FROM spot_bookings b WHERE b.order_id = o.id), 0) AS cents "
+    "o.total_cents, "
+    "COALESCE((SELECT SUM(b.refunded_cents) FROM spot_bookings b WHERE b.order_id = o.id), 0)::bigint AS refunded_cents "
     "FROM spot_orders o JOIN spot_periods p ON p.id = o.period_id "
     "WHERE o.payment_status <> 'unpaid' OR o.status = 'awaiting_payment'"
 )
 
 
-def _fee_lines(conn: Conn, date_from: str, date_to: str, payment_status: str, _totals: bool) -> list[dict]:
-    """Every spot order, one by one, with totals too. See ``FeeLines.lines``."""
+def _fee_lines(conn: Conn, date_from: str, date_to: str, payment_status: str) -> list[LedgerLine]:
+    """Every spot order. See ``FeeLines.lines``."""
     clauses = [sql.SQL("TRUE")]
     params: list = []
     if payment_status:
@@ -50,25 +50,25 @@ def _fee_lines(conn: Conn, date_from: str, date_to: str, payment_status: str, _t
         ),
         tuple(params),
     ).fetchall()
-    return [
-        {
-            "reference_number": r["order_number"],
-            "bill_type": "spot",
-            "gl_account_code": "",
-            "account_number": "",
-            "payer_name": r["buyer_name"],
-            "service_address": r["buyer_address"],
-            "description": r["season"],
-            "amount_due": format_cents(int(r["cents"])),
-            "amount_paid": "" if r["payment_status"] == "unpaid" else format_cents(int(r["cents"])),
-            "payment_status": r["payment_status"],
-            "paid_at": r["paid_at"].isoformat() if r["paid_at"] else None,
-            "payment_method": r["payment_method"],
-            "payment_ref": r["payment_ref"],
-            "count": 1,
-        }
-        for r in rows if r["cents"]
-    ]
+    return [_line(r) for r in rows if r["total_cents"]]
+
+
+def _line(r: Row) -> LedgerLine:
+    owed = r["payment_status"] == "unpaid"
+    return LedgerLine(
+        reference_number=r["order_number"],
+        bill_type="spot",
+        payer_name=r["buyer_name"],
+        service_address=r["buyer_address"],
+        description=r["season"],
+        billed_cents=r["total_cents"],
+        collected_cents=0 if owed else r["total_cents"] - r["refunded_cents"],
+        outstanding_cents=r["total_cents"] if owed else 0,
+        payment_status=r["payment_status"],
+        paid_at=r["paid_at"],
+        payment_method=r["payment_method"],
+        payment_ref=r["payment_ref"],
+    )
 
 
 SPOT_FEE_LINES = FeeLines("spot", "calendar.manage", _fee_lines)

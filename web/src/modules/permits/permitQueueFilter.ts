@@ -78,10 +78,9 @@ export function filterPermits<T extends PermitRecord>(permits: T[], statusFilter
 export function permitFeeTotals(filtered: Pick<PermitRecord, 'fee_summary'>[]) {
   let [total, paid, waived, unpaid, notCollected, overpaid] = [0, 0, 0, 0, 0, 0];
   for (const { fee_summary: s } of filtered) {
-    const assessed = Number(s?.fees_assessed_cents) || 0;
-    total += assessed;
+    total += Number(s?.fees_assessed_cents) || 0;
     paid += Number(s?.payments_cents) || 0;
-    waived += Math.min(Number(s?.waivers_cents) || 0, assessed);
+    waived += Number(s?.waivers_cents) || 0;
     unpaid += Number(s?.balance_due_cents) || 0;
     notCollected += Number(s?.not_collected_cents) || 0;
     overpaid += Number(s?.overpaid_cents) || 0;

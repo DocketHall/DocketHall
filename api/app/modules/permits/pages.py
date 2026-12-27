@@ -21,13 +21,13 @@ from datetime import date, datetime
 from ...auth.roles import has_permission
 from ...civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL, city_today
 from ...module_parts import AccountPage, DeadlineRule, OpenCase, PerformanceReport
-from ...money import money_text, parse_fee_cents
+from ...money import money_text
 from ...notification_items import Bell, table_exists
 from ...registry import is_feature_enabled
 from ...rows import Conn, returned_row
 from .visit_rules import STATES_TO_COME, visit_state
 from ...search_words import each_word
-from .fees import asked_for, compute_permit_ledger_cents
+from .fees import fee_totals_by_permit
 from .notifications import (
     as_built_items,
     permit_feedback_items,
@@ -37,7 +37,7 @@ from .notifications import (
     unassigned_inspection_items,
     unassigned_review_items,
 )
-from .schema import FINISHED_PERMIT_STATUSES, UNDECIDED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
+from .schema import FINISHED_PERMIT_STATUSES, UNDECIDED_PERMIT_STATUSES
 from .whose_permit import OWN_ADDRESS_SQL, link_counter_applications
 from .links import staff_permit_link
 
@@ -187,21 +187,6 @@ def action_items(bell: Bell) -> list[dict]:
     return items
 
 
-def _fee_balances(conn: Conn, statuses: dict[int, str]) -> dict[int, dict[str, int]]:
-    """What each permit's ledger charges and still owes, as a part payment leaves ``fee_amount`` whole."""
-    entries: dict[int, list] = {permit_id: [] for permit_id in statuses}
-    for row in conn.execute(
-        "SELECT permit_id, entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = ANY(%s)",
-        (list(statuses),),
-    ).fetchall():
-        entries[row["permit_id"]].append(row)
-    balances = {}
-    for permit_id, rows in entries.items():
-        summary = asked_for(compute_permit_ledger_cents(rows), statuses[permit_id])
-        balances[permit_id] = {key: summary[key] for key in ("fees_assessed_cents", "balance_due_cents")}
-    return balances
-
-
 # Not the permits that staff entered for somebody else.
 _OWN_PERMITS = (
     "FROM permits p JOIN users u ON u.id = p.applicant_user_id {} "
@@ -218,7 +203,7 @@ def account_permits(page: AccountPage) -> list[dict]:
         "ORDER BY p.created_at DESC, p.id DESC LIMIT %s OFFSET %s",
         (page.user["id"], has_permission(page.user, "permits.manage"), page.limit, page.offset),
     ).fetchall()
-    balances = _fee_balances(page.conn, {r["id"]: r["status"] for r in p_rows})
+    totals = fee_totals_by_permit(page.conn, p_rows)
     return [
         {
             "id": r["id"],
@@ -229,7 +214,7 @@ def account_permits(page: AccountPage) -> list[dict]:
             "status": r["status"],
             "fee_amount": r["fee_amount"] or "",
             "payment_status": r["payment_status"] or "unpaid",
-            "fee_summary": balances[r["id"]],
+            "fee_summary": {key: totals[r["id"]][key] for key in ("fees_assessed_cents", "balance_due_cents")},
             "created_at": r["created_at"].isoformat() if r["created_at"] else None,
             "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
         }
@@ -268,9 +253,7 @@ def permit_totals(permits: list[dict]) -> dict[str, int]:
         "total_permits": len(permits),
         "unpaid_items": sum(
             1 for p in permits
-            if p["payment_status"] == "unpaid"
-            and p["status"] not in UNPAYABLE_PERMIT_STATUSES
-            and parse_fee_cents(p["fee_amount"]) > 0
+            if p["payment_status"] == "unpaid" and p["fee_summary"]["balance_due_cents"] > 0
         ),
     }
 

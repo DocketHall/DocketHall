@@ -29,7 +29,11 @@ from ...money import parse_fee_cents
 from . import related_records as related
 from .certificate_rule import certificate_state
 from .contractors import contractors_with_insurance
-from .fees import asked_for, normalize_valuation_brackets, with_quoted_fee, compute_permit_ledger_cents, owed_on_fee_line
+from .fees import (
+    normalize_valuation_brackets,
+    owed_on_fee_line,
+    permit_fee_totals,
+)
 from .schema import _DEFAULT_PORTAL_SETTINGS, FINISHED_PERMIT_STATUSES, RENEWABLE_PERMIT_STATUSES, UNCOLLECTED_PERMIT_STATUSES
 from .visit_rules import closing_issues
 from .whose_permit import entered_for_others
@@ -155,10 +159,7 @@ def _document_checklist(r: Row, documents: list[dict], wanted: list[dict], insur
 
 def _fee_summary(r: Row, f_entries: list[dict]) -> dict:
     """Ledger totals, including what is still owed into escrow."""
-    totals = compute_permit_ledger_cents(
-        f_entries if r["status"] == "draft" else with_quoted_fee(f_entries, r["fee_amount"], r["payment_status"])
-    )
-    fee_summary = asked_for(totals, r["status"])
+    fee_summary = permit_fee_totals(r, f_entries)
     escrow_required = int(r["escrow_required_cents"] or 0)
     fee_summary["escrow_required_cents"] = escrow_required
     # Counts deposits, not the balance held, so releasing escrow does not ask for it again.

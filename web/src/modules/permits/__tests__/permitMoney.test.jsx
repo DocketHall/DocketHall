@@ -41,10 +41,6 @@ describe('the totals above the permit list', () => {
   it('leave out what no permit has', () => {
     expect(permitFeeTotals([fees({ payments_cents: 10000 })]).parts).toBe('Paid: $100.00 · Unpaid: $0.00');
   });
-
-  it('count no more waived than was charged', () => {
-    expect(permitFeeTotals([fees({ waivers_cents: 12000 })]).parts).toBe('Paid: $0.00 · Unpaid: $0.00 · Waived: $100.00');
-  });
 });
 
 describe('the fees on an open permit', () => {

@@ -44,16 +44,16 @@ def test_rental_and_program_fees_are_counted(admin_client):
 
     assert set(found) == {paid["number"], owed["number"], waived["number"], child["registration_number"]}
     assert asked["number"] not in found and dropped["number"] not in found
-    assert (found[paid["number"]]["Amount Due"], found[paid["number"]]["Amount Paid"]) == ("$80.00", "$80.00")
-    assert (found[owed["number"]]["Amount Due"], found[owed["number"]]["Amount Paid"]) == ("$80.00", "")
-    assert found[waived["number"]]["Amount Due"] == "$0.00"
+    assert (found[paid["number"]]["Total Billed"], found[paid["number"]]["Collected"]) == ("$80.00", "$80.00")
+    assert (found[owed["number"]]["Total Billed"], found[owed["number"]]["Collected"]) == ("$80.00", "$0.00")
+    assert (found[waived["number"]]["Total Billed"], found[waived["number"]]["Outstanding"]) == ("$80.00", "$0.00")
     assert found[child["registration_number"]]["Description"] == "Swim"
     assert found[paid["number"]]["Paid At"] and not found[owed["number"]]["Paid At"]
     assert set(lines(admin_client, bill_type="reservation", payment_status="paid")) == {paid["number"]}
     assert lines(admin_client, bill_type="reservation", date_to="2000-01-01") == {}
     assert len(lines(admin_client, bill_type="reservation", date_from="2000-01-01")) == 4
     [total] = ok(admin_client.get(REPORT, params={"bill_type": "reservation"}))["summary"]
-    assert (total["billed"], total["collected"]) == ("$185.00", "$80.00")
+    assert (total["billed"], total["collected"], total["outstanding"]) == ("$265.00", "$80.00", "$105.00")
     # A card payment is shown as one, and counts on the day it was made.
     sql("INSERT INTO stripe_processed_sessions (session_id, item_type, item_id) "
         "SELECT 'cs_hall', 'reservation', id FROM facility_reservations WHERE reservation_number = %s", paid["number"])
@@ -75,14 +75,31 @@ def test_spot_sales_are_counted_less_what_was_refunded(admin_client):
         "period_id": period, "spot_ids": ids, "name": "Walk In", "payment_method": "check", "payment_ref": "7",
         "application_received": True}), 201)
     line = lines(admin_client, bill_type="spot")[sold["order_number"]]
-    assert (line["Amount Due"], line["Amount Paid"], line["Payment Ref"]) == ("$80.00", "$80.00", "7")
+    assert (line["Total Billed"], line["Collected"], line["Payment Ref"]) == ("$80.00", "$80.00", "7")
     ok(admin_client.post(f"/api/calendar/spots/bookings/{sold['bookings'][0]['id']}/cancel", json={"refund": True, "refund_ref": "8"}))
     line = lines(admin_client, bill_type="spot")[sold["order_number"]]
-    assert (line["Amount Paid"], line["Payment Status"]) == ("$40.00", "partial_refund")
+    assert (line["Total Billed"], line["Collected"], line["Outstanding"]) == ("$80.00", "$40.00", "$0.00")
+    assert line["Payment Status"] == "partial_refund"
+    # Each spot came with a permit, which is not a second sale.
+    assert sql("SELECT count(*) FROM permits WHERE payment_status IN ('paid', 'refunded')") == (2,)
+    assert lines(admin_client, bill_type="permit") == {}
+    [total] = ok(admin_client.get(REPORT))["summary"]
+    assert (total["count"], total["billed"], total["collected"], total["outstanding"]) == (1, "$80.00", "$40.00", "$0.00")
     assert lines(admin_client, bill_type="spot", payment_status="paid") == {}
     assert lines(admin_client, bill_type="spot", date_to="2000-01-01") == {}
     assert sold["order_number"] in lines(admin_client, bill_type="spot", date_from="2000-01-01")
     assert sql("SELECT count(*) FROM spot_orders") == (1,)
+
+
+def test_an_unpaid_spot_order_is_outstanding_and_a_refunded_one_is_not():
+    from app.modules.spots.reconciliation import _line
+
+    order = {"order_number": "SP-1", "buyer_name": "", "buyer_address": "", "season": "Summer", "payment_method": "",
+             "payment_ref": "", "paid_at": None, "total_cents": 4000}
+    unpaid = _line({**order, "payment_status": "unpaid", "refunded_cents": 0})
+    refunded = _line({**order, "payment_status": "refunded", "refunded_cents": 4000})
+    assert (unpaid.billed_cents, unpaid.collected_cents, unpaid.outstanding_cents) == (4000, 0, 4000)
+    assert (refunded.billed_cents, refunded.collected_cents, refunded.outstanding_cents) == (4000, 0, 0)
 
 
 def test_only_the_asked_kinds_of_card_payment_are_read(admin_client):

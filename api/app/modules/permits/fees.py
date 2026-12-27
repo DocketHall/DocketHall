@@ -23,7 +23,7 @@ from typing import Any
 from ...money import exact, parse_fee_cents, round_dollars
 from .activity import log_activity
 from .schema import DEFAULT_VALUATION_BRACKETS, FINISHED_PERMIT_STATUSES, UNCOLLECTED_PERMIT_STATUSES
-from ...rows import Conn
+from ...rows import Conn, Row
 
 def normalize_valuation_brackets(raw: Any) -> list[dict]:
     """Normalize and sort configurable valuation fee brackets, falling back to defaults when empty."""
@@ -168,10 +168,11 @@ def compute_permit_ledger_cents(entries) -> dict[str, int]:
     only what payment entries record.
     """
     totals = _sum_ledger(entries)
-    waivers, refunds = totals["waiver"], totals["refund"]
+    refunds = totals["refund"]
     escrow_dep, escrow_ref = totals["escrow_deposit"], totals["escrow_refund"]
 
     fees_assessed = max(0, totals["fee"] + totals["adjustment"])
+    waivers = min(totals["waiver"], fees_assessed)  # a fee lowered since cannot have more than all of it waived
     net_payments = max(0, totals["payment"] - refunds)
     balance_due = max(0, fees_assessed - waivers - net_payments)
     return {
@@ -180,7 +181,7 @@ def compute_permit_ledger_cents(entries) -> dict[str, int]:
         "payments_cents": net_payments,
         "refunds_cents": refunds,
         "balance_due_cents": balance_due,
-        "overpaid_cents": max(0, net_payments - max(0, fees_assessed - waivers)),
+        "overpaid_cents": max(0, net_payments - (fees_assessed - waivers)),
         "escrow_deposited_cents": escrow_dep,
         "escrow_refunded_cents": escrow_ref,
         "escrow_held_cents": max(0, escrow_dep - escrow_ref),
@@ -193,15 +194,35 @@ def asked_for(summary: dict[str, int], status: str) -> dict[str, int]:
     return {**summary, "balance_due_cents": summary["balance_due_cents"] - dropped, "not_collected_cents": dropped}
 
 
-def with_quoted_fee(entries: list[dict], fee_amount: str, payment_status: str) -> list[dict]:
+def with_quoted_fee(entries: list, fee_amount: str, payment_status: str) -> list:
     """Add the fee held only in `permits.fee_amount` when the ledger has no fee entry yet."""
-    if any((e.get("entry_type") or "") == "fee" for e in entries):
+    if any(e["entry_type"] == "fee" for e in entries):
         return entries
     cents = parse_fee_cents(fee_amount or "")
     if cents <= 0:
         return entries
     status = "waived" if payment_status == "waived" else "unpaid"
     return [*entries, {"entry_type": "fee", "amount_cents": cents, "status": status}]
+
+
+def permit_fee_totals(permit: Row | dict, entries: list) -> dict[str, int]:
+    """What a permit charges, received and still asks for. Every screen, report and email uses this.
+
+    `permit` has its status, fee_amount and payment_status, and `entries` its ledger. What a draft quotes is not charged yet.
+    """
+    charged = entries if permit["status"] == "draft" else with_quoted_fee(entries, permit["fee_amount"], permit["payment_status"])
+    return asked_for(compute_permit_ledger_cents(charged), permit["status"])
+
+
+def fee_totals_by_permit(conn: Conn, permits: list[Row]) -> dict[int, dict[str, int]]:
+    """`permit_fee_totals` of each of these permits, by ID."""
+    entries: dict[int, list] = {p["id"]: [] for p in permits}
+    for entry in conn.execute(
+        "SELECT permit_id, entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = ANY(%s)",
+        (list(entries),),
+    ).fetchall():
+        entries[entry["permit_id"]].append(entry)
+    return {p["id"]: permit_fee_totals(p, entries[p["id"]]) for p in permits}
 
 
 _PLAIN_FEE_RE = re.compile(r"\s*\$?\s*\d[\d,]*(\.\d{1,2})?\s*(/\s*(yr|year)|per year|annually)?\s*", re.IGNORECASE)

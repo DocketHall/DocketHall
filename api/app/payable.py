@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 from typing import NamedTuple
 
@@ -98,6 +99,31 @@ class LateFeeRule(NamedTuple):
     combine: bool = False
 
 
+@dataclass(frozen=True, kw_only=True)
+class LedgerLine:
+    """One charge in the reconciliation report, reckoned by whatever keeps the record: the report only adds up.
+
+    ``billed_cents`` is what was charged, also when it was waived or refunded later. ``outstanding_cents`` is what the
+    city still asks for, so the two amounts and what was collected need not add up.
+    """
+
+    reference_number: str
+    bill_type: str
+    billed_cents: int
+    collected_cents: int
+    outstanding_cents: int
+    payment_status: str
+    gl_account_code: str = ""
+    account_number: str = ""
+    payer_name: str = ""
+    service_address: str = ""
+    description: str = ""
+    paid_at: datetime | None = None
+    payment_method: str = ""
+    payment_ref: str = ""
+    count: int = 1  # equal bills that this line stands for, in the totals
+
+
 @dataclass(frozen=True)
 class FeeLines:
     """Fees a module charges without a bill, for the reconciliation report (``Billing.fee_lines``).
@@ -109,9 +135,9 @@ class FeeLines:
     bill_type: str
     # Staff need this, or ``billing.manage``.
     permission: str
-    # (conn, first day or "", last day or "", payment status or "", totals). A dict for each fee with the columns of
-    # the report and a ``count`` of 1, or with totals one for each account code, status and amount with its count.
-    lines: Callable[[Conn, str, str, str, bool], list[dict]]
+    # (conn, first day or "", last day or "", payment status or ""). A sale that has a line of its own elsewhere, such
+    # as a permit that came with a spot, is left out.
+    lines: Callable[[Conn, str, str, str], list[LedgerLine]]
 
 
 @dataclass(frozen=True)

@@ -54,6 +54,9 @@ A rule is written once, on the server where that is possible, and everything els
 | Who may decide on an as-built drawing, and what can be renewed | the server sends `as_built_deciders` (`permits/reviewers.py`) and `renewable` with the permit |
 | A contractor's license number is used once | `unused_license_number` in `api/app/modules/permits/contractor_changes.py` |
 | When a certificate needs a reason, and asking for it | `api/app/modules/permits/certificate_rule.py` |
+| What a permit charges, received and still asks for | `permit_fee_totals` in `api/app/modules/permits/fees.py` |
+| What a bill still asks for, and which statuses are open | `api/app/payments/bill_status.py` |
+| Billed, collected and outstanding in the accounting report | Whoever keeps the record, as a `LedgerLine` (`api/app/payable.py`); the report only adds up |
 
 When you change a rule:
 
