@@ -21,6 +21,7 @@ import ModalDialog from '../../core/ModalDialog.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { api } from '../../core/api.js';
+import { withTold } from '../../core/mailStatus.js';
 import { editedFields } from '../../core/recordForm.js';
 import { guardNavigation, useUnsavedChanges } from '../../core/unsavedChanges.js';
 import type { Dispatch, SetStateAction } from 'react';
@@ -67,7 +68,7 @@ export default function FoiaEditDialog({ editingFoia, setEditingFoia, savingFoia
               });
               setFoiaItems((prev) => prev.map((x) => (x.id === editingFoia.id ? updated : x)));
               setEditingFoia(null);
-              showToast('FOIA details saved', 'ok');
+              showToast(withTold('FOIA details saved', updated), 'ok');
             } catch (err) {
               setError(err);
             } finally {

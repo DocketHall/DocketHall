@@ -43,6 +43,7 @@ from PIL import Image
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import BooleanObject, DictionaryObject, NameObject
 
+from tests.support.questions import agree
 from tests.support.rows import row as db_row
 
 
@@ -305,7 +306,7 @@ def test_word_files_are_checked_and_old_formats_refused(admin_client):
             assert admin_client.post(url, files={"file": (name, old, kind)}).status_code == 422
         assert admin_client.post(url, files={"file": ("ok.docx", docx(3), word)}).status_code == 201
     finally:
-        admin_client.delete(f"/api/records/{record}")
+        agree(admin_client, "DELETE", f"/api/records/{record}")
 
 
 def test_exemption_needs_an_old_date_and_every_condition(admin_client):
@@ -341,7 +342,7 @@ def test_exemption_needs_an_old_date_and_every_condition(admin_client):
     finally:
         with pool.connection() as conn:
             conn.execute("DELETE FROM pdf_triage_status WHERE source_type = 'record'")
-        admin_client.delete(f"/api/records/{record}")
+        agree(admin_client, "DELETE", f"/api/records/{record}")
 
 
 # ------------------------------------------------------------------ DOC-20
@@ -451,7 +452,7 @@ def test_the_ready_email_links_to_the_published_web_version(admin_client, anon_c
     finally:
         with pool.connection() as conn:
             conn.execute("DELETE FROM accessible_html_companions WHERE source_type = 'record'")
-        admin_client.delete(f"/api/records/{record}")
+        agree(admin_client, "DELETE", f"/api/records/{record}")
 
 
 # ------------------------------------------------------------------ DOC-22

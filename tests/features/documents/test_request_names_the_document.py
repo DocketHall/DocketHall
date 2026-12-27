@@ -20,6 +20,7 @@ from app.pdf_accessibility.request_emails import _document_lines
 from tests.features.documents.test_accessible_versions import plain_pdf, set_policy
 from tests.support.mail import SITE, collect, to
 from tests.support.payments import ok
+from tests.support.questions import agree
 
 REQUESTS = "/api/pdf/public/remediation-requests"
 CONTACT = "ada@city.example"
@@ -57,4 +58,4 @@ def test_a_stored_document_or_the_page_is_named(admin_client, anon_client, monke
             assert _document_lines(conn, "record", fid, "") == "The request itself names the document."
     finally:
         set_policy(admin_client, contact_email="")
-        admin_client.delete(f"/api/records/{record}")
+        agree(admin_client, "DELETE", f"/api/records/{record}")

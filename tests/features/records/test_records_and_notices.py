@@ -34,6 +34,7 @@ from pydantic import ValidationError
 
 from tests.support.payments import sql
 from tests.support.pdf_files import small_pdf
+from tests.support.questions import agree
 from tests.support.rows import row
 
 
@@ -129,7 +130,7 @@ def test_foia_created_at_and_whitespace_fulfilled(admin_client):
         assert upd.json()["status"] == "fulfilled"
         assert upd.json()["fulfilled_at"] is not None
     finally:
-        admin_client.delete(f"/api/records/requests/{req_id}")
+        agree(admin_client, "DELETE", f"/api/records/requests/{req_id}")
 
 
 def test_scheduled_notice_and_agenda_auto_publishing(admin_client):

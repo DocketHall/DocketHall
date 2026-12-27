@@ -19,6 +19,7 @@ import pytest
 
 from tests.support.mail import SITE, collect, to
 from tests.support.payments import ok, sql, uid
+from tests.support.questions import agree
 from tests.support.website import subscribe
 
 
@@ -89,7 +90,7 @@ def test_a_denial_gives_the_reason_and_whom_to_contact(admin_client, anon_client
     monkeypatch.setattr("app.modules.records.requests.city_hall", lambda conn: "City Hall (5 Elm St, 555-0100)")
     request_id, _ = ask(anon_client)
     sent.clear()
-    ok(admin_client.patch(f"/api/records/requests/{request_id}", json={"status": "denied", "response_notes": notes}))
+    ok(agree(admin_client, "PATCH", f"/api/records/requests/{request_id}", json={"status": "denied", "response_notes": notes}))
     (mail,) = to(sent, "noor@example.com")
     assert said in mail["body"]
     assert "Contact City Hall (5 Elm St, 555-0100) if you have questions about this decision." in mail["body"]
@@ -99,7 +100,7 @@ def test_a_denial_does_not_offer_a_file(admin_client, anon_client, sent):
     request_id, _ = ask(anon_client)
     sql("UPDATE public_records_requests SET fulfillment_filename = 'packet.pdf' WHERE id = %s", request_id)
     sent.clear()
-    ok(admin_client.patch(f"/api/records/requests/{request_id}", json={"status": "denied"}))
+    ok(agree(admin_client, "PATCH", f"/api/records/requests/{request_id}", json={"status": "denied"}))
     (mail,) = to(sent, "noor@example.com")
     assert "file is waiting" not in mail["body"]
 

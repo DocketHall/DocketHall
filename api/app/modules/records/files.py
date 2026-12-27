@@ -24,6 +24,7 @@ from fastapi.responses import RedirectResponse, Response
 
 from ... import tenancy
 from ...file_use import remove_unused_files
+from ...ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
 from ...db import pool
 from ...env import settings as env_settings
@@ -185,6 +186,7 @@ def remove_file(doc_id: int, file_id: int, user: dict) -> dict:
         row = delete_file_row(conn, doc_id, file_id)
         if not row:
             raise HTTPException(status_code=404, detail="File not found")
+        ask_to_delete(f"the file {row['filename']}")
         originals = pdf_companions.forget_originals(conn, "record", [file_id])
         record_audit(user["username"], "records.file_deleted", "repository_documents", doc_id, f"Deleted file '{row['filename']}' from record #{doc_id}", conn=conn)
         rec = get_record_or_404(conn, doc_id)
@@ -193,18 +195,22 @@ def remove_file(doc_id: int, file_id: int, user: dict) -> dict:
     return rec
 
 
-def _replace_request_file(req_id: int, object_key: str, filename: str) -> tuple[Row, str]:
-    """The changed request, and where its earlier file is stored."""
+def _replace_request_file(req_id: int, object_key: str, filename: str) -> tuple[Row, str, str]:
+    """The changed request, where its earlier file is stored, and whether the requester was emailed."""
     with pool.connection() as conn, conn.transaction():
         locked = lock_request(conn, req_id)
         if not locked:
             raise HTTPException(status_code=404, detail="Records request not found")
+        if locked["fulfillment_object_key"]:
+            ask_first(
+                "replace_answer", f"Replace {locked['fulfillment_filename']} with {filename}?", button="Replace", danger=True,
+                because="The earlier file is deleted. This cannot be undone. The requester is not emailed about the new one.",
+            )
         row = save_request_file(conn, req_id, object_key, filename)
         # A first file for a request already answered is news too. A replacement is not.
         first_file = row["status"] in ("ready", "fulfilled") and not locked["fulfillment_object_key"]
-        if row["status"] != locked["status"] or first_file:
-            email_requester(row, conn=conn)
-        return row, locked["fulfillment_object_key"]
+        told = email_requester(row, conn=conn) if row["status"] != locked["status"] or first_file else ""
+        return row, locked["fulfillment_object_key"], told
 
 
 def check_request_file(filename: str, raw: bytes) -> dict:
@@ -229,11 +235,11 @@ def store_request_file(req_id: int, filename: str | None, raw: bytes, user: dict
     ctype = validate_document_upload(orig_name, raw, kind=RECORD_FILE)
     obj_key = tenancy.tenant_object_key(f"foia/{req_id}/{uuid.uuid4().hex[:12]}_{_safe_name(orig_name, 'fulfillment')}")
     with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
-        row, old_key = _replace_request_file(req_id, obj_key, orig_name)
+        row, old_key, told = _replace_request_file(req_id, obj_key, orig_name)
     if old_key and old_key != obj_key:
         remove_unused_files([old_key])
     record_audit(user["username"], "records.foia_upload", "public_records_requests", row["id"], f"{row['request_number']}: {orig_name}")
-    return request_answer(row)
+    return {**request_answer(row), "told": told}
 
 
 def send_request_file(row: Row | None) -> Response:

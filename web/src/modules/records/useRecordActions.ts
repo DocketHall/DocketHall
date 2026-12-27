@@ -17,7 +17,6 @@
 
 import { useState } from 'react';
 import { api } from '../../core/api.js';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { editedFields } from '../../core/recordForm.js';
 import { warnPdf } from '../../core/warnPdf.js';
 import { renewalDays } from './recordFields.js';
@@ -69,7 +68,6 @@ export function useRecordActions({ record, loadRecords, closeDetail, uploadFile,
   }
 
   async function handleDeleteRecord(rec: RepositoryRecord) {
-    if (!(await confirmAction(`Delete "${rec.title}" and all attached files?`))) return;
     try {
       await api(`/api/records/${rec.id}`, { method: 'DELETE' });
       showToast('Record deleted', 'ok');
@@ -99,7 +97,6 @@ export function useRecordActions({ record, loadRecords, closeDetail, uploadFile,
 
   async function handleDeleteFile(fileId: number) {
     if (!selected) return;
-    if (!(await confirmAction('Remove this attached file?'))) return;
     try {
       const updated = await api<RepositoryRecord>(`/api/records/${selected.id}/files/${fileId}`, {
         method: 'DELETE',

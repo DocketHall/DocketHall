@@ -17,7 +17,7 @@
 
 
 import React from 'react';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { withTold } from '../../core/mailStatus.js';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { api, formatDateOnly } from '../../core/api.js';
@@ -50,7 +50,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
               <CsvLink className="btn sm" href="/api/records/requests/export.csv">Export FOIA CSV</CsvLink>
             )}
           </div>
-          {canManage && foiaItems.length > 0 && <p id="foia-autosave-hint" className="muted">A request's status saves as soon as you change it.</p>}
+          {canManage && foiaItems.length > 0 && <p id="foia-autosave-hint" className="muted">A request's status saves as soon as you change it. The requester is emailed when it becomes ready, fulfilled or denied. A first file makes an open request ready.</p>}
           {list.error && <LoadError message={list.error} onRetry={list.reload} />}
           {list.loading && !foiaItems.length ? (
             <LoadingSkeleton variant="table" label="Loading requests…" />
@@ -103,7 +103,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                               try {
                                 const updated = await api<FoiaRequest>(`/api/records/requests/${fr.id}/fulfillment-file`, { method: 'POST', body: fd });
                                 setFoiaItems((prev) => prev.map((x) => (x.id === fr.id ? updated : x)));
-                                showToast('Fulfillment packet uploaded', 'ok');
+                                showToast(withTold('Fulfillment packet uploaded', updated), 'ok');
                               } finally {
                                 input.value = '';
                               }
@@ -121,18 +121,12 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                         aria-describedby={canManage ? 'foia-autosave-hint' : undefined}
                         onChange={async (e) => {
                           const status = e.target.value;
-                          if (status === 'denied' && !(fr.response_notes || '').trim() && !(await confirmAction({
-                            title: `Deny ${fr.request_number} without a reason?`,
-                            message: 'The requester sees your Response Notes when they check the request, and there are none yet. To give a reason, go back, select Edit and write it first.',
-                            confirmLabel: 'Deny Without a Reason',
-                            cancelLabel: 'Go Back',
-                          }))) return;
                           const updated = await api<FoiaRequest>(`/api/records/requests/${fr.id}`, {
                             method: 'PATCH',
                             body: JSON.stringify({ status }),
                           });
                           setFoiaItems((prev) => prev.map((x) => (x.id === fr.id ? updated : x)));
-                          showToast('FOIA request updated', 'ok');
+                          showToast(withTold('FOIA request updated', updated), 'ok');
                         }}
                       >
                         <option value="submitted">Submitted</option>
@@ -156,7 +150,6 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                             className="btn sm danger"
                             aria-label={`Delete FOIA request ${fr.request_number}`}
                             onClick={async () => {
-                              if (!(await confirmAction(`Delete ${fr.request_number}?`))) return;
                               await api(`/api/records/requests/${fr.id}`, { method: 'DELETE' });
                               setFoiaItems((prev) => prev.filter((x) => x.id !== fr.id));
                               showToast('FOIA request deleted', 'ok');

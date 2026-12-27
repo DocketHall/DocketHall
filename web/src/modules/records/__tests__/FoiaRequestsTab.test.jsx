@@ -61,24 +61,14 @@ describe('FoiaRequestsTab', () => {
     expect(status).toHaveValue('fulfilled');
   });
 
-  it('asks before a request is denied with no reason written', async () => {
-    vi.mocked(api).mockResolvedValue({ ...REQUEST, status: 'denied' });
-    render(<><Tab /><ConfirmDialogHost /></>);
+  it('says whether the requester was emailed about a new status', async () => {
+    vi.mocked(api).mockResolvedValue({ ...REQUEST, status: 'denied', told: 'lee@example.com was emailed.' });
+    const showToast = vi.fn();
+    render(<Tab showToast={showToast} />);
     const status = screen.getByRole('combobox', { name: 'Status for FOIA request PRR-3' });
     fireEvent.change(status, { target: { value: 'denied' } });
-    fireEvent.click(await screen.findByRole('button', { name: 'Go Back' }));
-    expect(status).toHaveValue('submitted');
-    expect(api).not.toHaveBeenCalled();
-    fireEvent.change(status, { target: { value: 'denied' } });
-    fireEvent.click(await screen.findByRole('button', { name: 'Deny Without a Reason' }));
     await waitFor(() => expect(status).toHaveValue('denied'));
-  });
-
-  it('denies at once when the reason is written', async () => {
-    vi.mocked(api).mockResolvedValue({ ...REQUEST, status: 'denied' });
-    render(<Tab initial={[{ ...REQUEST, response_notes: 'Not a city record.' }]} />);
-    fireEvent.change(screen.getByRole('combobox', { name: 'Status for FOIA request PRR-3' }), { target: { value: 'denied' } });
-    await waitFor(() => expect(api).toHaveBeenCalled());
+    expect(showToast).toHaveBeenCalledWith('FOIA request updated. lee@example.com was emailed.', 'ok');
   });
 
   it('uploads a fulfillment packet and links to it', async () => {
@@ -138,14 +128,9 @@ describe('FoiaRequestsTab', () => {
     expect(await screen.findByRole('link', { name: /^packet\.pdf/ })).toBeInTheDocument();
   });
 
-  it('deletes only after the question is answered yes', async () => {
+  it('takes a deleted request out of the list', async () => {
     vi.mocked(api).mockResolvedValue({});
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     render(<Tab />);
-    fireEvent.click(rowAction('Delete FOIA request PRR-3'));
-    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
-    expect(api).not.toHaveBeenCalled();
-    confirm.mockReturnValue(true);
     fireEvent.click(rowAction('Delete FOIA request PRR-3'));
     expect(await screen.findByText('No FOIA / public data requests submitted yet.')).toBeInTheDocument();
     expect(api).toHaveBeenCalledWith('/api/records/requests/3', { method: 'DELETE' });

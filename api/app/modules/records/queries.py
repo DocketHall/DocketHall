@@ -245,7 +245,7 @@ def matching_requests(conn: Conn, *, status: str, words: str, limit: int, offset
 
 def lock_request(conn: Conn, req_id: int) -> Row | None:
     return conn.execute(
-        "SELECT fulfillment_object_key, status, due_date, created_at FROM public_records_requests WHERE id = %s FOR UPDATE", (req_id,)
+        "SELECT fulfillment_object_key, fulfillment_filename, status, due_date, created_at FROM public_records_requests WHERE id = %s FOR UPDATE", (req_id,)
     ).fetchone()
 
 
@@ -271,7 +271,7 @@ def save_request_file(conn: Conn, req_id: int, object_key: str, filename: str) -
 
 def delete_request_row(conn: Conn, req_id: int) -> Row | None:
     return conn.execute(
-        "DELETE FROM public_records_requests WHERE id = %s RETURNING request_number, fulfillment_object_key", (req_id,)
+        "DELETE FROM public_records_requests WHERE id = %s RETURNING request_number, status, due_date, fulfillment_object_key", (req_id,)
     ).fetchone()
 
 

@@ -18,6 +18,7 @@
 import pytest
 
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 from tests.support.website import SECRET, audits, picture, read_stored, stored
 
 OLE2 = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 512
@@ -91,7 +92,7 @@ def test_a_deleted_file_leaves_storage_once_the_deletion_is_saved(admin_client, 
         remove(keys)
 
     monkeypatch.setattr(files, "remove_unused_files", watch)
-    assert ok(admin_client.delete(f"/api/records/{record}/files/{file_id}"))["files"] == []
+    assert ok(agree(admin_client, "DELETE", f"/api/records/{record}/files/{file_id}"))["files"] == []
     assert set(rows_left) == {0}
     assert key not in stored()
     assert audits("records.file_deleted") == [("admin", "records.file_deleted", "repository_documents", str(record))]
@@ -107,7 +108,7 @@ def test_a_file_survives_a_deletion_that_fails(admin_client, record_file, monkey
 
     monkeypatch.setattr(files, "record_audit", fail)
     with pytest.raises(RuntimeError):
-        admin_client.delete(f"/api/records/{record}/files/{file_id}")
+        agree(admin_client, "DELETE", f"/api/records/{record}/files/{file_id}")
     assert key in stored()
     assert admin_client.get(f"/api/records/files/{file_id}/download").content == b"text"
 

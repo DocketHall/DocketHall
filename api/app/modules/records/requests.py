@@ -22,6 +22,8 @@ from fastapi import HTTPException, Request, Response
 
 from ... import mail
 from ...file_use import remove_unused_files
+from ...announcements import was_told, who_is_told
+from ...ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_timezone, city_today
@@ -150,10 +152,10 @@ def _explanation(row: Row) -> str:
     return "The city did not write down a reason. You can ask for one." if row["status"] == "denied" else ""
 
 
-def email_requester(row: Row, *, conn: Conn) -> None:
-    """Tell the requester their request was answered (packet ready, fulfilled or denied)."""
-    if not row["requester_email"] or "@" not in row["requester_email"]:
-        return
+def email_requester(row: Row, *, conn: Conn) -> str:
+    """Tell the requester their request was answered (packet ready, fulfilled or denied). Says whether they were emailed."""
+    if not row["requester_email"]:
+        return was_told("", None)
     headline, happened, reason_to_ask = _ANSWERS[row["status"]]
     parts = (
         f"Hello{' ' + row['requester_name'] if row['requester_name'] else ''},",
@@ -161,12 +163,25 @@ def email_requester(row: Row, *, conn: Conn) -> None:
         _explanation(row),
         _next_step(conn, row, reason_to_ask),
     )
-    mail.send_direct_email(
+    sent = mail.send_direct_email(
         [row["requester_email"]],
         f"[DocketHall] Public Records Request {row['request_number']} — {headline}",
         "\n\n".join(part for part in parts if part),
         link_path=f"/#records/{row['request_number']}",
         conn=conn,
+    )
+    return was_told(row["requester_email"], sent)
+
+
+def _ask_to_deny(conn: Conn, row: Row) -> None:
+    ask_first(
+        "deny_request", f"Deny records request {row['request_number']}?", button="Deny Request", danger=True,
+        because=[
+            f"{row['requester_name'] or 'Somebody who gave no name'} asked for “{row['subject']}”.",
+            who_is_told(conn, [row["requester_email"]], "that it is denied"),
+            "" if row["response_notes"].strip() else
+            "There are no Response Notes, so they are told that no reason was written down. To give one, write it there first.",
+        ],
     )
 
 
@@ -213,10 +228,13 @@ def edit_foia_request(req_id: int, body: FoiaRequestPatch, user: dict) -> dict:
         row = change_request(conn, req_id, {name: value for name, value in changes.items() if value is not None})
         if norm_status is not None or body.response_notes is not None:
             _require_answer(row)
-        if norm_status is not None and norm_status != prev_status and norm_status in ("ready", "fulfilled", "denied"):
-            email_requester(row, conn=conn)
+        told = ""
+        if norm_status != prev_status and norm_status in ("ready", "fulfilled", "denied"):
+            if norm_status == "denied":
+                _ask_to_deny(conn, row)
+            told = email_requester(row, conn=conn)
     record_audit(user["username"], "records.foia_update", "public_records_requests", req_id, f"Updated {row['request_number']} -> {row['status']}")
-    return request_answer(row)
+    return {**request_answer(row), "told": told}
 
 
 def requests_as_csv(username: str) -> Response:
@@ -240,5 +258,10 @@ def remove_request(req_id: int, user: dict) -> None:
         row = delete_request_row(conn, req_id)
         if not row:
             raise HTTPException(status_code=404, detail="Records request not found")
+        ask_to_delete(f"records request {row['request_number']}", because=[
+            "Its answer file is deleted too." if row["fulfillment_object_key"] else "",
+            "" if row["status"] in ("fulfilled", "denied") else
+            f"It is not answered yet, and an answer is due by {in_words(row['due_date'])}. The requester is not told.",
+        ])
     remove_unused_files([row["fulfillment_object_key"]])
     record_audit(user["username"], "records.foia_delete", "public_records_requests", req_id, f"Deleted {row['request_number']}")

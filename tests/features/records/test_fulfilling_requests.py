@@ -2,7 +2,9 @@
 
 import pytest
 
+from tests.support.outbox import mail_settings
 from tests.support.payments import ok, sql
+from tests.support.questions import agree, question
 
 URL = "/api/records/requests"
 
@@ -71,7 +73,7 @@ def test_a_first_file_added_after_the_answer_is_emailed_once(admin_client, monke
     sent.clear()
 
     for _ in range(2):
-        ok(admin_client.post(f"{url}/fulfillment-file", files={"file": ("wells.txt", b"Safe to drink", "text/plain")}))
+        ok(agree(admin_client, "POST", f"{url}/fulfillment-file", files={"file": ("wells.txt", b"Safe to drink", "text/plain")}))
 
     assert ["A file is waiting for you" in body for body in sent] == [True] * told
 
@@ -118,3 +120,39 @@ def test_staff_are_told_what_some_people_could_not_read(admin_client, monkeypatc
     monkeypatch.setattr(files, "validate_document_upload", busy)
     res = admin_client.post("/api/records/requests/fulfillment-file/check", files={"file": ("a.pdf", small_pdf())})
     assert res.status_code == 503  # not a reason to refuse the file
+
+
+def test_a_denial_asks_first_and_every_answer_says_who_was_emailed(admin_client):
+    mail_settings()
+    url = new_request(admin_client)
+    sql("UPDATE public_records_requests SET requester_email = 'pat@example.com'")
+    assert ok(admin_client.patch(url, json={"status": "in_review"}))["told"] == ""
+    assert ok(admin_client.patch(url, json={"status": "ready"}))["told"] == "pat@example.com was emailed."
+    asked = question(admin_client.patch(url, json={"status": "denied"}))
+    assert asked["title"].startswith("Deny records request ")
+    assert asked["because"][1:] == [
+        "pat@example.com is emailed that it is denied.",
+        "There are no Response Notes, so they are told that no reason was written down. To give one, write it there first."]
+    assert len(question(admin_client.patch(url, json={"status": "denied", "response_notes": "Exempt"}))["because"]) == 2
+    assert sql("SELECT status FROM public_records_requests") == ("ready",)
+    assert ok(agree(admin_client, "PATCH", url, json={"status": "denied"}))["told"] == "pat@example.com was emailed."
+    assert ok(admin_client.patch(url, json={"status": "denied"}))["told"] == ""
+
+
+def test_only_replacing_an_answer_asks_because_the_earlier_file_is_gone(admin_client):
+    url = new_request(admin_client)
+
+    def send(name):
+        return admin_client.post(f"{url}/fulfillment-file", files={"file": (name, b"Safe", "text/plain")})
+
+    assert ok(send("one.txt"))["told"] == "No email address was given, so tell them yourself."
+    assert question(send("two.txt"))["title"] == "Replace one.txt with two.txt?"
+    assert sql("SELECT fulfillment_filename FROM public_records_requests") == ("one.txt",)
+
+
+@pytest.mark.parametrize(("status", "open_still"), [("in_review", True), ("fulfilled", False), ("denied", False)])
+def test_deleting_a_request_says_when_it_is_not_answered(admin_client, status, open_still):
+    url = new_request(admin_client)
+    sql("UPDATE public_records_requests SET status = %s, due_date = '2027-01-05'", status)
+    lines = question(admin_client.delete(url))["because"]
+    assert lines == ["It is not answered yet, and an answer is due by 5 Jan 2027. The requester is not told."] * open_still + ["This cannot be undone."]

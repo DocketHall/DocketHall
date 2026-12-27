@@ -34,6 +34,7 @@ from tests.support.platform import (
     unstore,
     while_changing,
 )
+from tests.support.questions import agree
 from tests.support.website import read_stored
 
 PAGE = b"<html><script>alert(1)</script></html>"
@@ -310,7 +311,7 @@ def test_a_deletion_that_fails_keeps_the_files(admin_client):
     assert KINDS["record"].send(admin_client, record).status_code == 201
     fail_writes_to("repository_documents")
     with pytest.raises(RaiseException, match="disk full"):
-        admin_client.delete(f"/api/records/{record}")
+        agree(admin_client, "DELETE", f"/api/records/{record}")
     assert KINDS["record"].newest("object_key") in stored()
 
 

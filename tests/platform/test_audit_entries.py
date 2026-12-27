@@ -20,6 +20,7 @@ import pytest
 
 from tests.support.payments import ok, sql
 from tests.support.platform import PDF, picture
+from tests.support.questions import agree
 
 
 def entries(prefix):
@@ -60,7 +61,7 @@ def test_records_requests(admin_client, anon_client):
     number = sql("SELECT max(id) FROM public_records_requests")[0]
     ok(admin_client.post(f"{url}/{number}/fulfillment-file", files={"file": ("a.pdf", PDF, "application/pdf")}))
     ok(admin_client.patch(f"{url}/{number}", json={"response_notes": "Ready"}))
-    ok(admin_client.delete(f"{url}/{number}"))
+    ok(agree(admin_client, "DELETE", f"{url}/{number}"))
     assert [e for e in entries("records.foia_") if e[0] == "admin"] == [
         ("admin", f"records.foia_{what}", "public_records_requests", str(number)) for what in ("upload", "update", "delete")]
 

@@ -26,6 +26,7 @@ from psycopg.errors import UniqueViolation
 from ...file_use import remove_unused_files
 from ...dates import date_text, require_order
 from ... import announcements
+from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
@@ -292,6 +293,10 @@ def remove_record(doc_id: int, user: dict) -> None:
         if not parent:
             raise HTTPException(status_code=404, detail="Repository record not found")
         files = stored_files_of(conn, doc_id)
+        ask_to_delete(f"the record “{parent['title']}”", because=[
+            "" if not files else "Its file is deleted too." if len(files) == 1 else f"Its {len(files)} files are deleted too.",
+            "It is public now, and links to it stop working." if parent["is_public_now"] else "",
+        ])
         keys = [f["object_key"] for f in files]
         keys += pdf_companions.forget_originals(conn, "record", [f["id"] for f in files])
         delete_record_row(conn, doc_id)

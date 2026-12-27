@@ -31,6 +31,7 @@ from PIL import Image as PILImage
 from pypdf import PdfReader
 from tests.support.agendas import finalize
 from tests.support.pdf_files import small_pdf
+from tests.support.questions import agree
 
 
 def _agenda_with_item(client) -> tuple[int, int]:
@@ -237,7 +238,7 @@ def test_permit_certificate_of_occupancy_and_foia_fulfillment_upload(anon_client
     assert dl.status_code == 200, dl.text
     assert dl.content.startswith(b"%PDF")
 
-    admin_client.delete(f"/api/records/requests/{req_id}")
+    agree(admin_client, "DELETE", f"/api/records/requests/{req_id}")
 
     # Certificate of Occupancy PDF on a permit
     catalog = applicant_client.get("/api/permits/public/catalog").json()

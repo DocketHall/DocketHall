@@ -9,6 +9,7 @@ from app.storage import document_bucket, document_storage, staged_object
 from tests.support.backup import store
 from tests.support.payments import ok, sql, uid
 from tests.support.pdf_files import small_pdf
+from tests.support.questions import agree
 from tests.support.website import picture
 
 ADDRESSES = "/api/my-account/addresses"
@@ -77,7 +78,7 @@ def test_deleting_a_records_request_queues_its_file(admin_client, broken):
     request_id = ok(admin_client.get("/api/records/requests", params={"q": number}))[0]["id"]
     key = store(f"records/{uid()}.txt", b"records")
     sql("UPDATE public_records_requests SET fulfillment_object_key = %s WHERE id = %s", key, request_id)
-    ok(admin_client.delete(f"/api/records/requests/{request_id}"))
+    ok(agree(admin_client, "DELETE", f"/api/records/requests/{request_id}"))
     assert waiting(admin_client) == [key]
 
 
