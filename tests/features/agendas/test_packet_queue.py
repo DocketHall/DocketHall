@@ -145,3 +145,12 @@ def test_a_person_who_opens_a_packet_too_early_gets_a_page_to_read(published, ap
     assert (page.status_code, page.headers["retry-after"]) == (503, "10")
     assert "being prepared" in page.text
     assert api_client.get(path, headers={"accept": "application/pdf"}).json()["detail"] == "busy"
+
+
+def test_only_a_packet_that_was_given_up_is_in_action_items(admin_client, published):
+    key = f"agenda-packet-{published}"
+    last = packet_queue.MAX_ATTEMPTS
+    for attempts, wait, listed in ((last - 1, "-1 minute", False), (last, "-1 minute", True), (last, "1 hour", False)):
+        sql("UPDATE agenda_packet_queue SET attempts = %s, next_attempt_at = now() + %s::interval WHERE agenda_id = %s", attempts, wait, published)
+        items = admin_client.get("/api/notifications/pending").json()["items"]
+        assert (key in [item["key"] for item in items]) is listed, (attempts, wait)

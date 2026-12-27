@@ -26,6 +26,7 @@ from tests.support.payments import make_bill, ok, sql
     ("bill_status", "certified_to_tax", None, None),
     ("record_status", "never_listed", "Never listed", "never listed"),
     ("payment_method", "ACH transfer", "ACH transfer", "ACH transfer"),
+    ("record_status", "a_new_thing", "A new thing", "a new thing"),
     ("record_status", None, "", ""),
 ])
 def test_a_code_has_words(kind, code, words, within):

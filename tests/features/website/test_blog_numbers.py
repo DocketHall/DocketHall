@@ -69,6 +69,11 @@ def test_the_public_numbers_match_the_list_with_a_search_and_a_tag(anon_client, 
         assert numbers(anon_client, chosen) == expected, "choosing one category must not change the numbers of the others"
 
 
+def test_a_private_category_is_not_named_to_the_public(anon_client, news):
+    sql("UPDATE blog_categories SET is_public = FALSE WHERE slug = 'parks'")
+    assert numbers(anon_client, "/api/blog/public?limit=50") == {"newsroom": 1}
+
+
 def test_comments_of_one_post_are_counted_for_that_post(admin_client, news):
     up, trail = (sql("SELECT id FROM blog_posts WHERE slug = %s", slug)[0][0] for slug in ("up", "trail"))
     for post, status in ((up, "pending"), (up, "approved"), (trail, "pending")):

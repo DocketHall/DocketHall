@@ -30,6 +30,7 @@ from app.ask_first import AskFirst
 from app.db import pool
 from app.pdf_accessibility.web_page import _clean_companion_body_html, _render_companion_html_page
 from app.pdf_accessibility.companions import (
+    _problems,
     check_pdf_publish_policy,
     enforce_document_upload_policy,
     enforce_pdf_upload_policy,
@@ -168,6 +169,12 @@ def policy(admin_client):
 
     yield use
     use("strict")
+
+
+def test_what_failed_and_what_strict_does_not_accept_are_named_and_nothing_else():
+    checks = [{"id": f"made up {n}", "status": status, "detail": status} for n, status in enumerate(("fail", "warn", "pass"))]
+    assert _problems({"checks": checks}) == ["fail"]
+    assert _problems({"checks": checks, "strict_blockers": ["made up 1"]}) == ["fail", "warn"]
 
 
 def test_an_administrator_is_asked_why_a_refused_pdf_must_go_out(admin_client):

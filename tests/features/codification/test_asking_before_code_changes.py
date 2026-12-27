@@ -118,3 +118,23 @@ def test_a_hidden_chapter_asks_before_it_is_public_and_not_before_it_is_hidden(a
     asked = admin_client.patch(url, json={"is_published": True})
     assert asked.status_code == 409 and asked.json()["question"]["title"] == "Publish chapter 9XX (Pets)?"
     assert ok(agree(admin_client, "PATCH", url, json={"is_published": True}))["is_published"]
+
+
+@pytest.mark.parametrize("action", ["publish", "unpublish", "move_chapter"])
+def test_a_bulk_change_names_the_chosen_ones_and_speaks_of_email_only_when_it_publishes(admin_client, chapter, action, subscriber):
+    _section(admin_client, chapter, "901")
+    chosen = _section(admin_client, chapter, "902", body="Text.")
+    other = ok(admin_client.post(f"{URL}/chapters", json={"code_prefix": "9YY", "title": "Birds"}), 201)["id"]
+    asked = admin_client.post(f"{URL}/sections/bulk-action", json={"section_ids": [chosen], "action": action, "target_chapter_id": other})
+    said = asked.json()["question"]
+    assert "section 902 (Dogs)" in said["title"]
+    assert ("9YY" in said["title"]) == (action == "move_chapter")
+    assert ("1 person" in " ".join(said["because"])) == (action == "publish")
+
+
+def test_publishing_names_the_chapter_that_was_chosen(admin_client, chapter):
+    other = ok(admin_client.post(f"{URL}/chapters", json={"code_prefix": "9YY", "title": "Birds"}), 201)["id"]
+    for number, title in ((chapter, "9XX (Animals)"), (other, "9YY (Birds)")):
+        ok(admin_client.patch(f"{URL}/chapters/{number}", json={"is_published": False}))
+        asked = admin_client.patch(f"{URL}/chapters/{number}", json={"is_published": True})
+        assert asked.json()["question"]["title"] == f"Publish chapter {title}?"

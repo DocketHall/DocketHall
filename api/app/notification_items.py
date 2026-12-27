@@ -26,7 +26,7 @@ from .rows import Cursor, Row
 Severity = Literal["urgent", "standard"]
 
 # How many of one kind are read. Past it, the count is said to be "at least".
-MOST_OF_A_KIND = 500
+MOST_OF_A_KIND = 500  # harmless: any large number will do, and the tests set a small one
 
 
 class ActionItem(TypedDict):

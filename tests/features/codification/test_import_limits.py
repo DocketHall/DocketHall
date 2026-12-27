@@ -15,11 +15,13 @@
 
 """Importing many files at once: how much one request may bring in, and what staff are told when it fails."""
 
+import asyncio
 import io
 import threading
 import zipfile
 
 import pytest
+from fastapi import HTTPException, UploadFile
 
 from tests.support.backup import attach_pdf, make_chapter, make_section
 from tests.support.payments import ok, sql
@@ -245,3 +247,22 @@ def test_one_section_that_breaks_a_limit_does_not_stop_a_bulk_change(admin_clien
     out = ok(agree(admin_client, "POST", f"{URL}/sections/bulk-action", json={"section_ids": [bad, good], "action": "reformat"}))
     assert out["affected"] == 1
     assert [f["section_number"] for f in out["failed"]] == ["1-1"] and "at most 100" in out["failed"][0]["error"]
+
+
+def test_uploads_are_read_just_past_their_limit(monkeypatch):
+    """One byte more shows that a file is too large, and no more than that is read."""
+    from app.modules.codification import bulk_import
+
+    monkeypatch.setattr(bulk_import, "MAX_CODE_PDF_BYTES", 100)
+    monkeypatch.setattr(bulk_import, "MAX_ZIP_UNCOMPRESSED_BYTES", 300)
+
+    def read(*files):
+        uploads = [UploadFile(io.BytesIO(b"x" * size), filename=name) for name, size in files]
+        return [len(raw) for _, _, raw in asyncio.run(bulk_import._read_uploads(uploads))]
+
+    assert read(("a.pdf", 500), ("b.pdf", 100)) == [101, 100]
+    assert read(("a.zip", 300)) == [300]
+    for files in ([("a.zip", 301)], [("a.zip", 201), ("b.pdf", 100)]):
+        with pytest.raises(HTTPException) as refused:
+            read(*files)
+        assert refused.value.status_code == 413

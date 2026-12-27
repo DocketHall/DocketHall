@@ -147,3 +147,16 @@ def test_the_digest_asks_with_the_number_of_people_who_get_it(admin_client, mail
     assert res.status_code == 409 and f" to {people} now?" in res.json()["question"]["title"] and mail == []
     ok(agree(admin_client, "POST", "/api/sla/run-digest"))
     assert mail
+
+
+def test_the_digest_asks_nothing_about_people_who_would_get_nothing(admin_client, mail, monkeypatch):
+    from app import sla
+
+    monkeypatch.setattr(sla, "is_set_up", lambda conn: True)
+    monkeypatch.setattr(sla, "resolve_event_recipients", lambda conn, event: ["clerk@example.com"])
+    sql("UPDATE core_sla_rules SET escalation_email = 'chief@example.com', auto_escalate = FALSE")
+    assert ok(admin_client.post("/api/sla/run-digest"))["sent"] is False  # nothing is late
+    add_late("complaints")
+    monkeypatch.setattr(sla, "resolve_event_recipients", lambda conn, event: [])
+    ok(admin_client.post("/api/sla/run-digest"))  # something is late, but its rule tells nobody
+    assert mail == []

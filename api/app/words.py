@@ -160,5 +160,5 @@ def in_sentence(kind: str, code: object) -> str:
     return " ".join(word if word.isupper() and len(word) > 1 else word.lower() for word in words_for(kind, code).split(" "))
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # harmless: a developer runs it by hand, and a rule test compares the file it writes
     print(json.dumps(WORDS, indent=2, ensure_ascii=False))

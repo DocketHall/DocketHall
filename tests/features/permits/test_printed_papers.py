@@ -18,6 +18,7 @@
 
 import pytest
 
+from app.modules.permits.printed import last_inspection_text
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.permits import pdf_text, permit_with_status
 from tests.support.questions import agree
@@ -386,3 +387,12 @@ def test_an_owner_name_typed_by_an_applicant_does_not_become_a_property_record(a
     with pool.connection() as conn:
         parcel = find_or_create_parcel_for_permit(conn, permit, allow_create=True)
     assert sql("SELECT owner_name FROM permit_parcels WHERE id = %s", parcel) == ("",)
+
+
+@pytest.mark.parametrize(("day", "result", "text"), [
+    ("May 1, 2027", "passed", "May 1, 2027 (Passed)"),
+    ("", "pending", "Not yet inspected"),
+    ("", "passed", "Passed (date not recorded)"),
+])
+def test_the_last_inspection_of_a_compliance_program(day, result, text):
+    assert last_inspection_text(day, result) == text

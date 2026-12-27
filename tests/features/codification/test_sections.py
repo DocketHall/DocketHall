@@ -441,6 +441,8 @@ def test_import_applies_the_pdf_publishing_policy(admin_client, chapter):
     assert any("was not attached" in w and "import it again with a reason" in w for w in out["warnings"])
     short = admin_client.post("/api/codification/import-pdfs", files=[("files", (*files[0], "application/pdf"))], data={"failing_pdfs_reason": "1234567"})
     assert short.status_code == 400 and "at least 8 characters" in short.text
+    enough = admin_client.post("/api/codification/import-pdfs", files=[("files", (*files[0], "application/pdf"))], data={"failing_pdfs_reason": "12345678"})
+    assert enough.status_code == 200, enough.text
     sec = db_chapter_sections(chapter)["101"]
     assert "a rule" in sec["body"] and sec["object_key"] == ""
 

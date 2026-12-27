@@ -19,6 +19,7 @@ from app import notification_items, notifications
 
 from tests.support.assistant import ADMIN, done, plain, sql
 from tests.support.payments import ok
+from tests.support.permits import sign_up
 
 
 def complaints(number, start=0):
@@ -107,3 +108,12 @@ def test_a_resolved_item_comes_back_after_ninety_days(admin_client):
     for days, listed in ((89, False), (91, True)):
         sql("UPDATE user_notification_resolutions SET resolved_at = now() - make_interval(days => %s) WHERE item_key = %s", days, key)
         assert (key in [i["key"] for i in pending(admin_client)["items"]]) is listed, days
+
+
+def test_an_item_that_one_person_resolved_stays_on_the_list_of_others(admin_client, api_app):
+    complaints(1)
+    (key,) = [i["key"] for i in pending(admin_client)["items"] if i["key"].startswith("complaint-")]
+    clerk = sign_up(api_app, "non_admin_staff", "complaints.manage")
+    ok(clerk.post("/api/notifications/resolve", json={"item_key": key}))
+    assert key not in [i["key"] for i in pending(clerk)["items"]]
+    assert key in [i["key"] for i in pending(admin_client)["items"]]
