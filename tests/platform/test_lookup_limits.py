@@ -14,12 +14,14 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""Guessing the number of a complaint, work order or records request, at every address that takes one."""
+"""Guessing the number of a complaint, work order, records request, reservation or registration, at every address that takes one."""
+
+from datetime import date, timedelta
 
 import pytest
 
 from app import lookup_guard
-from tests.support.payments import ok
+from tests.support.payments import make_registration, ok, uid
 
 
 @pytest.fixture()
@@ -31,7 +33,7 @@ def came_from(monkeypatch):
     return address.append
 
 
-@pytest.fixture(params=["complaint", "complaint file", "work order", "records request", "records file"])
+@pytest.fixture(params=["complaint", "complaint file", "work order", "records request", "records file", "reservation", "registration"])
 def lookup(request, admin_client, anon_client):
     """(look up a number, a real number, the answer to a wrong one, the answer to the real one)"""
     def get(url, **params):
@@ -48,6 +50,15 @@ def lookup(request, admin_client, anon_client):
     if request.param == "work order":
         order = ok(admin_client.post("/api/complaints/work-orders", json={"description": "Hole"}), 201)
         return get("/api/complaints/work-orders/public-lookup", work_order_number=1), order["work_order_number"], 404, 200
+    if request.param == "registration":
+        url = get("/api/calendar/programs/registrations/public-lookup", registration_number=1)
+        return url, make_registration(admin_client, anon_client)["number"], 404, 200
+    if request.param == "reservation":
+        hall = ok(admin_client.post("/api/calendar/facilities", json={"name": f"Hall {uid()}"}), 201)["id"]
+        booked = ok(anon_client.post("/api/calendar/reservations/public", json={
+            "facility_id": hall, "event_date": (date.today() + timedelta(days=60)).isoformat(), "event_title": "Party",
+            "requester_name": "Pat", "requester_phone": "555-010-0100"}), 201)
+        return get("/api/calendar/reservations/public-lookup", reservation_number=1), booked["reservation_number"], 404, 200
     asked = ok(anon_client.post("/api/records/requests/public", json={
         "requester_name": "Pat", "requester_email": "pat@example.com", "subject": "Budget", "description": "2026"}), 201)
     if request.param == "records request":

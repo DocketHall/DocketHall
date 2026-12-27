@@ -68,9 +68,9 @@ def register_for_program(program_id: int, body: PublicProgramRegisterIn, request
     response_model=RegistrationLookupOut,
     response_model_exclude_unset=True,
 )
-def lookup_public_registration(registration_number: str = Query(..., min_length=3, max_length=64)):
+def lookup_public_registration(request: Request, registration_number: str = Query(..., min_length=3, max_length=64)):
     """Look up a program registration by registration number (PII & staff notes redacted)."""
-    return program_registration.look_up(registration_number)
+    return program_registration.look_up(registration_number, request)
 
 
 # ------------------------------------------------------------------ staff

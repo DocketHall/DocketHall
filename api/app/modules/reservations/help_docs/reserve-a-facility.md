@@ -49,6 +49,7 @@ You cannot change or cancel a facility request online. Contact City Hall.
 - "That time has already passed today": choose a later start time or another day.
 - "An hourly rental is at least 30 minutes": choose a later end time.
 - "Reservations cannot be requested more than 365 days in advance": choose an earlier date.
+- "Too many wrong numbers were entered": check the number in your email or in your notes, and try again when the message says. The limit counts everyone on the same internet connection.
 
 ## Related
 

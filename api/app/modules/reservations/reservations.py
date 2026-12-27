@@ -18,13 +18,14 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today, is_federal_holiday
 from ...db import pool
 from ...field_errors import field_error
+from ...lookup_guard import NumberGuard
 from ...payment_receipts import email_payment_receipt
 from ...money import parse_fee_cents, require_fee
 from ...rows import Conn, Cursor, Row, require_row
@@ -34,6 +35,8 @@ from .city_use import gathering_during, hours_overlap, unplaced_meetings, when_t
 from .models import ReservationPatch
 from .reservation_mail import tell_new_status
 from .reservation_rules import find_reservation_conflict
+
+_NUMBERS = NumberGuard("reservations", r"RES-[0-9]{4}-[0-9]{4,}-[0-9A-F]{8}")
 
 
 def reservation_dict(r: Row) -> dict:
@@ -62,13 +65,16 @@ def reservation_dict(r: Row) -> dict:
     }
 
 
-def look_up(typed: str) -> dict:
-    """A reservation by its number, without names, contacts or notes."""
-    number = typed.strip().upper()
-    if not number:
-        raise HTTPException(status_code=400, detail="Reservation number is required")
+def _read(number: str) -> Row | None:
     with pool.connection() as conn:
-        row = queries.reservation_by_number(conn, number)
+        return queries.reservation_by_number(conn, number)
+
+
+def look_up(typed: str, request: Request) -> dict:
+    """A reservation by its number, without names, contacts or notes."""
+    if not typed.strip():
+        raise HTTPException(status_code=400, detail="Reservation number is required")
+    row = _NUMBERS.find(typed, request, _read)
     if not row:
         raise HTTPException(status_code=404, detail="Reservation not found")
     return {

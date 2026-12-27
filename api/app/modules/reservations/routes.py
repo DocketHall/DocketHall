@@ -47,8 +47,8 @@ router = APIRouter(prefix="/api/calendar", tags=["reservations"])
     response_model=ReservationLookupOut,
     response_model_exclude_unset=True,
 )
-def lookup_public_reservation(reservation_number: str = Query("", max_length=64)):
-    return reservations.look_up(reservation_number)
+def lookup_public_reservation(request: Request, reservation_number: str = Query("", max_length=64)):
+    return reservations.look_up(reservation_number, request)
 
 
 @router.post(

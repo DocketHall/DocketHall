@@ -27,6 +27,7 @@ from ...auth.sessions import current_user
 from ...civic_time import city_today
 from ...db import pool
 from ...field_errors import field_error
+from ...lookup_guard import NumberGuard
 from ...money import parse_fee_cents
 from ...public_limits import visitor_key
 from ...rows import Conn, Row
@@ -38,6 +39,7 @@ from .program_places import (
 )
 
 MAX_WITHOUT_CAPACITY = 5000
+_NUMBERS = NumberGuard("registrations", r"REG-[0-9]{4}-[0-9]{4,}-[0-9A-F]{8}")
 MAX_PER_CONTACT = 10
 # Registrations nobody has confirmed or paid for, in one program, from one internet address. A family or an office may
 # share one.
@@ -253,11 +255,15 @@ def confirm(program_id: int, token: str) -> dict:
     }
 
 
-def look_up(number: str) -> dict:
-    """A registration by its number, without names, contacts or notes."""
+def _read(number: str) -> Row | None:
     sweep_expired_holds()
     with pool.connection() as conn:
-        row = queries.registration_by_number(conn, number.strip())
+        return queries.registration_by_number(conn, number)
+
+
+def look_up(typed: str, request: Request) -> dict:
+    """A registration by its number, without names, contacts or notes."""
+    row = _NUMBERS.find(typed, request, _read)
     if not row:
         raise HTTPException(status_code=404, detail="Registration not found")
     cancelled = row["program_status"] == "cancelled"

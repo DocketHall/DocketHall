@@ -145,3 +145,16 @@ def test_the_audit_log_has_one_name_for_each_thing_and_action():
     for group in (actions, names.keys()):
         short = [re.sub(r"(d|s)$", "", word) for word in group]
         assert not {word for word in short if short.count(word) > 1}
+
+
+def test_a_lookup_by_number_slows_down_guessing():
+    """Asks each public lookup for the visitor, which only lookup_guard needs. test_lookup_limits.py tries them all."""
+    lookups, unguarded = 0, []
+    for name, tree in _trees().items():
+        for node in ast.walk(tree):
+            if isinstance(node, ast.FunctionDef) and any("public-lookup" in ast.unparse(route) for route in node.decorator_list):
+                lookups += 1
+                if "request" not in [a.arg for a in node.args.args]:
+                    unguarded.append(f"\n  {name}:{node.name}")
+    assert lookups == 6, "Try the new lookup in tests/platform/test_lookup_limits.py too"
+    assert not unguarded, f"Find the record through a NumberGuard:{''.join(unguarded)}"
