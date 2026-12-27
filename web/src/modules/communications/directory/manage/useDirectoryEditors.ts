@@ -102,7 +102,8 @@ export function useDirectoryEditors(data: ReturnType<typeof useDirectoryData>) {
     try {
       const payload = formPayload(EMPTY_CONTACT, contactForm);
       if (editContactId) {
-        await api(`/api/directory/contacts/${editContactId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, formPayload(EMPTY_CONTACT, openedRef.current.contact! /* kept when it was opened */))) });
+        const opened = formPayload(EMPTY_CONTACT, openedRef.current.contact! /* kept when it was opened */);
+        await api(`/api/directory/contacts/${editContactId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, opened)), opened });
         showToast('Contact updated', 'ok');
       } else {
         await api('/api/directory/contacts', { method: 'POST', body: JSON.stringify(payload) });
@@ -127,7 +128,8 @@ export function useDirectoryEditors(data: ReturnType<typeof useDirectoryData>) {
       const payload = formPayload(EMPTY_FAQ, faqForm);
       payload.category = payload.category || 'General';
       if (editFaqId) {
-        await api(`/api/directory/faqs/${editFaqId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, formPayload(EMPTY_FAQ, openedRef.current.faq! /* kept when it was opened */))) });
+        const opened = formPayload(EMPTY_FAQ, openedRef.current.faq! /* kept when it was opened */);
+        await api(`/api/directory/faqs/${editFaqId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, opened)), opened });
         showToast('FAQ updated', 'ok');
       } else {
         await api('/api/directory/faqs', { method: 'POST', body: JSON.stringify(payload) });
@@ -152,7 +154,8 @@ export function useDirectoryEditors(data: ReturnType<typeof useDirectoryData>) {
       const payload = formPayload(EMPTY_RESOURCE, resourceForm);
       payload.category = payload.category || 'Local Business';
       if (editResourceId) {
-        await api(`/api/directory/resources/${editResourceId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, formPayload(EMPTY_RESOURCE, openedRef.current.resource! /* kept when it was opened */))) });
+        const opened = formPayload(EMPTY_RESOURCE, openedRef.current.resource! /* kept when it was opened */);
+        await api(`/api/directory/resources/${editResourceId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, opened)), opened });
         showToast('Resource updated', 'ok');
       } else {
         await api('/api/directory/resources', { method: 'POST', body: JSON.stringify(payload) });

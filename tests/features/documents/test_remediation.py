@@ -41,6 +41,7 @@ from reportlab.pdfgen import canvas
 from tests.support.rows import row
 from tests.support.paths import REPO
 from tests.support.questions import agree
+from tests.support.two_editors import opened
 
 
 def _make_bare_pdf(pages: list[str]) -> bytes:
@@ -118,8 +119,9 @@ def companion(nid):
 def save(client, nid, **extra):
     return client.put(f"/api/pdf/companions/notice/{nid}", json={"title": "Hearing", "html_content": "<p>March 3</p>", **extra})
 
-def approve(client, nid, **extra):
-    return client.post(f"/api/pdf/companions/notice/{nid}/approve", json={**CHECKLIST, **extra})
+def approve(client, nid, read=None, **extra):
+    """`read` is the version that the reviewer has open."""
+    return client.post(f"/api/pdf/companions/notice/{nid}/approve", json={**CHECKLIST, **extra}, headers=opened(read or {}))
 
 REPO_ROOT = REPO
 
@@ -274,7 +276,7 @@ def test_replacing_a_pdf_retires_its_accessible_version(admin_client, anon_clien
     assert saved.status_code == 200, saved.text
     assert companion(notice)[1] == view["source_sha256"]
     assert companion(notice)[2] != "made/up.pdf"
-    assert approve(admin_client, notice, expected_updated_at=saved.json()["updated_at"]).status_code == 200
+    assert approve(admin_client, notice, saved.json()).status_code == 200
     public = f"/api/pdf/public/companions/notice/{notice}?format=json"
     assert anon_client.get(public).status_code == 200
 
@@ -298,7 +300,7 @@ def test_versions_without_a_hash_go_stale_when_the_pdf_changes(admin_client, not
 def test_approval_covers_only_the_version_that_was_read(admin_client, notice):
     first = save(admin_client, notice).json()
     save(admin_client, notice, html_content="<p>Different text</p>")
-    assert approve(admin_client, notice, expected_updated_at=first["updated_at"]).status_code == 409
+    assert approve(admin_client, notice, first).status_code == 409
     assert companion(notice)[0] == "draft"
 
 

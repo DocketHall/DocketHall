@@ -110,7 +110,7 @@ def list_resources(_: dict = Depends(require_permission("directory.manage"))):
 def create_resource(body: ResourceIn, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Creating community resources")
     resource = entries.add_resource(body)
-    record_audit(user["username"], "directory.resource_create", "directory_resource", resource["id"], resource["name"])
+    record_audit(user["username"], "directory.resource_create", "city_community_resources", resource["id"], resource["name"])
     return resource
 
 
@@ -118,7 +118,7 @@ def create_resource(body: ResourceIn, user: dict = Depends(require_permission("d
 def update_resource(resource_id: int, body: ResourcePatch, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Updating community resources")
     resource = entries.change_resource(resource_id, body)
-    record_audit(user["username"], "directory.resource_update", "directory_resource", resource_id, f"Updated resource #{resource_id}")
+    record_audit(user["username"], "directory.resource_update", "city_community_resources", resource_id, f"Updated resource #{resource_id}")
     return resource
 
 
@@ -126,7 +126,7 @@ def update_resource(resource_id: int, body: ResourcePatch, user: dict = Depends(
 def delete_resource(resource_id: int, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Deleting community resources")
     name = entries.remove_resource(resource_id)
-    record_audit(user["username"], "directory.resource_delete", "directory_resource", resource_id, f"Deleted resource #{resource_id}: {name}")
+    record_audit(user["username"], "directory.resource_delete", "city_community_resources", resource_id, f"Deleted resource #{resource_id}: {name}")
     return {"deleted": True, "id": resource_id}
 
 
@@ -139,7 +139,7 @@ def list_boards(_: dict = Depends(require_permission("directory.manage"))):
 def create_board_member(body: BoardMemberIn, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Creating board members")
     seat = entries.add_seat(body)
-    record_audit(user["username"], "directory.board_create", "directory_board", seat["id"], f"{seat['board_name']}: {seat['seat_name'] or seat['member_name']}")
+    record_audit(user["username"], "directory.board_create", "city_board_members", seat["id"], f"{seat['board_name']}: {seat['seat_name'] or seat['member_name']}")
     return seat
 
 
@@ -147,7 +147,7 @@ def create_board_member(body: BoardMemberIn, user: dict = Depends(require_permis
 def update_board_member(board_id: int, body: BoardMemberPatch, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Updating board members")
     seat = entries.change_seat(board_id, body)
-    record_audit(user["username"], "directory.board_update", "directory_board", board_id, f"Updated board seat #{board_id}")
+    record_audit(user["username"], "directory.board_update", "city_board_members", board_id, f"Updated board seat #{board_id}")
     return seat
 
 
@@ -155,7 +155,7 @@ def update_board_member(board_id: int, body: BoardMemberPatch, user: dict = Depe
 def delete_board_member(board_id: int, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Deleting board members")
     entries.remove_seat(board_id)
-    record_audit(user["username"], "directory.board_delete", "directory_board", board_id, f"Deleted board seat #{board_id}")
+    record_audit(user["username"], "directory.board_delete", "city_board_members", board_id, f"Deleted board seat #{board_id}")
     return {"deleted": True, "id": board_id}
 
 
@@ -168,7 +168,7 @@ def list_locations(_: dict = Depends(require_permission("directory.manage"))):
 def create_location(body: LocationIn, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Creating city locations")
     location = entries.add_location(body)
-    record_audit(user["username"], "directory.location_create", "directory_location", location["id"], f"Added location: {location['name']}")
+    record_audit(user["username"], "directory.location_create", "city_locations", location["id"], f"Added location: {location['name']}")
     return location
 
 
@@ -176,7 +176,7 @@ def create_location(body: LocationIn, user: dict = Depends(require_permission("d
 def update_location(loc_id: int, body: LocationPatch, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Updating city locations")
     location = entries.change_location(loc_id, body)
-    record_audit(user["username"], "directory.location_update", "directory_location", loc_id, f"Updated location #{loc_id}")
+    record_audit(user["username"], "directory.location_update", "city_locations", loc_id, f"Updated location #{loc_id}")
     return location
 
 
@@ -184,5 +184,5 @@ def update_location(loc_id: int, body: LocationPatch, user: dict = Depends(requi
 def delete_location(loc_id: int, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Deleting city locations")
     name = entries.remove_location(loc_id)
-    record_audit(user["username"], "directory.location_delete", "directory_location", loc_id, f"Deleted location #{loc_id}: {name}")
+    record_audit(user["username"], "directory.location_delete", "city_locations", loc_id, f"Deleted location #{loc_id}: {name}")
     return {"deleted": True, "id": loc_id}

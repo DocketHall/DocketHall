@@ -62,6 +62,11 @@ export function usePreviewState(): PreviewState {
   };
 }
 
+/** What the server had when the editor was opened, with no text when there was no web version yet. */
+const savedText = (companion: Companion | null) => ({
+  html_content: companion?.html_content ?? '', title: companion?.title ?? '', language: companion?.language,
+});
+
 /** Loading, saving, approving and unpublishing the web version of a stored file. */
 export function useCompanionReview(preview: PreviewState, { loadAudit, showToast }: { loadAudit: () => Promise<void>; showToast: ShowToast }) {
   const {
@@ -160,6 +165,7 @@ export function useCompanionReview(preview: PreviewState, { loadAudit, showToast
           generation_method: 'ocr_deterministic',
           used_ocr: Boolean(htmlPreview.used_ocr),
         }),
+        opened: savedText(companion),
       });
       setCompanion(saved);
       setHtmlPreview(savedPreview(saved));
@@ -187,11 +193,11 @@ export function useCompanionReview(preview: PreviewState, { loadAudit, showToast
         method: 'POST',
         body: JSON.stringify({
           ...checklist,
-          expected_updated_at: companion.updated_at || '',
           publication,
           keep_pdf_reason: publication === 'alongside' ? keepReason.trim() : '',
           resolved_gaps: resolvedGaps,
         }),
+        opened: savedText(companion),
       });
       setApproveError(null);
       setCompanion(approved);

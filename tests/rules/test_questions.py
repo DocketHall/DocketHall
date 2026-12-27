@@ -105,8 +105,8 @@ def test_what_saves_a_secret_asks_before_the_old_one_is_lost():
     assert found == _NOT_A_SAVED_SECRET.keys(), "Call saved_secrets.ask_to_replace_secrets() before you save it."
 
 
-# This one is about the file that was chosen, which no screen can know beforehand.
-_ABOUT_THE_FILE = "pdf_accessibility/companions.py:_go_past_the_checks"
+# About the file that was chosen, or what somebody else saved meanwhile. No screen can know that beforehand.
+_NEWS_TO_THE_SCREEN = frozenset({"pdf_accessibility/companions.py:_go_past_the_checks", "two_editors.py:ask_about"})
 
 
 def _routes_that_ask() -> list[tuple[str, str]]:
@@ -118,7 +118,7 @@ def _routes_that_ask() -> list[tuple[str, str]]:
         if (function := getattr(route, "endpoint", None)) and function.__module__.startswith("app."):
             name = f"{function.__module__.removeprefix('app.').replace('.', '/')}.py:{function.__name__}"
             path = name if (APP / name.split(":")[0]).is_file() else name.replace(".py:", "/__init__.py:")
-            if reaches(path, "ask_first.py:ask_first", leaving_out=_ABOUT_THE_FILE):
+            if reaches(path, "ask_first.py:ask_first", leaving_out=_NEWS_TO_THE_SCREEN):
                 found += [(method, route.path) for method in route.methods or ()]
     return found
 

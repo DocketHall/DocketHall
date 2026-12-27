@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { openedAfterRefresh } from '../../core/recordForm.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { api } from '../../core/api.js';
@@ -28,6 +29,8 @@ import type { BrandingChange, BrandingForm, BrandingAnswer, SetField, StatusLine
 export function useBrandingForm(onBrandingChange?: (change: BrandingChange) => void) {
   // `saved` is what the server has; only fields that differ from it are sent on save.
   const [saved, setSaved] = useState<BrandingForm | null>(null);
+  // What a field with unsaved typing held before: a reload changes `saved`.
+  const openedRef = useRef<object>({});
   const [form, setForm] = useState(BLANK_FORM);
   const [loadError, setLoadError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -50,6 +53,7 @@ export function useBrandingForm(onBrandingChange?: (change: BrandingChange) => v
       const { saved: prevSaved, form: prevForm } = latest.current;
       // Keep edits that have not been saved yet when something else reloads the page data.
       const unsaved = prevSaved ? changedSettings(prevSaved, prevForm) : {};
+      openedRef.current = prevSaved ? openedAfterRefresh(prevForm, prevSaved, openedRef.current, next) : next;
       setSaved(next);
       setForm({ ...next, ...unsaved });
       setTimezoneInUse(b.city_timezone_effective || '');
@@ -89,8 +93,9 @@ export function useBrandingForm(onBrandingChange?: (change: BrandingChange) => v
     setMsg({ text: '', isError: false });
     setSaving(true);
     try {
-      const res = await api<SavedBranding>('/api/branding', { method: 'PUT', body: JSON.stringify(changes) });
+      const res = await api<SavedBranding>('/api/branding', { method: 'PUT', body: JSON.stringify(changes), opened: openedRef.current });
       const next = formFromBranding(res);
+      openedRef.current = next;
       setSaved(next);
       setForm(next);
       setTimezoneInUse(res.city_timezone_effective || '');

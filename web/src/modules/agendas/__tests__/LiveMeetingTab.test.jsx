@@ -129,9 +129,9 @@ describe('live clerk console', () => {
     await waitFor(() => expect(sent('PATCH')).toEqual([
       ['/api/agendas/10/items/1', {
         minutes_roll_call: [{ member: 'Lee', vote: 'aye' }], minutes_vote: '1-0',
-        based_on: { minutes_roll_call: [], minutes_vote: '' },
       }],
     ]));
+    expect(mockApi.mock.calls.find(([, o]) => o?.method === 'PATCH')[1].opened).toEqual({ minutes_roll_call: [], minutes_vote: '' });
   });
 
   it('counts votes made only with buttons as unsaved until they are saved', async () => {

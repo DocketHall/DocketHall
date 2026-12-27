@@ -49,7 +49,11 @@ export interface InspectionDraft {
   signature_data?: string;
   photos?: { name: string; dataUrl: string }[];
   inspectionPatched?: boolean;
+  /** What the inspection held when the form was first filled. */
+  opened?: OpenedVisit;
 }
+
+export type OpenedVisit = Pick<Inspection, 'result' | 'notes' | 'checklist' | 'signed_by'>;
 
 export type Drafts = Record<string, InspectionDraft>;
 
@@ -135,6 +139,12 @@ export function dataUrlToBlob(dataUrl: string) {
   const arr = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i += 1) arr[i] = bin.charCodeAt(i);
   return new Blob([arr], { type: mime });
+}
+
+/** The inspection as somebody began to fill the form, which may be days before the visit is sent. */
+export function openedVisit(ins: Inspection, draft: InspectionDraft | undefined): OpenedVisit {
+  const { result, notes, checklist, signed_by } = ins;
+  return draft?.opened ?? { result, notes, checklist, signed_by };
 }
 
 /** What the inspection form starts with: the unsynced draft on this device, then the record. */

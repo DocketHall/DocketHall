@@ -45,6 +45,7 @@ from ...storage import document_bucket, document_storage, staged_object
 from ...tenancy import tenant_object_key
 from ...paging import cut_page
 from ...rows import Conn, returned_row
+from ...two_editors import ask_before_overwriting
 from .records import ALBUM_COLS, ALBUM_COLS_A, MAX_IMAGE_BYTES, PHOTO_COLS, PHOTO_ON_SHOW, SAFE_FILE_RE, album_dict, photo_dict
 
 router = APIRouter(prefix="/api/gallery", tags=["gallery"])
@@ -146,6 +147,7 @@ def update_album(album_id: int, body: AlbumPatch, user: dict = Depends(require_p
         existing = conn.execute("SELECT is_public FROM photo_albums WHERE id = %s FOR UPDATE", (album_id,)).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Album not found")
+        ask_before_overwriting(conn, "photo_albums", body.model_dump(exclude_none=True), {"id": album_id})
         if body.cover_photo_id is not None:
             p_ok = conn.execute(
                 "SELECT 1 FROM photo_items WHERE id = %s AND album_id = %s",
@@ -325,6 +327,7 @@ def update_photo(photo_id: int, body: PhotoPatch, user: dict = Depends(require_p
     clear_pub = "publish_at" in body.model_fields_set and pub_ts is None
 
     with pool.connection() as conn:
+        ask_before_overwriting(conn, "photo_items", body.model_dump(exclude_none=True), {"id": photo_id})
         row = conn.execute(
             sql.SQL(
                 "UPDATE photo_items SET "

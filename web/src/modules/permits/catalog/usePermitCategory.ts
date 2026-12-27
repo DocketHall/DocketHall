@@ -18,6 +18,7 @@
 import { useEffect, useState } from 'react';
 import { amountError } from '../../../core/amountFields.js';
 import { api } from '../../../core/api.js';
+import { changedFields } from '../../../core/formFields.js';
 import { centsToAmount, readCents } from '../../../core/money.js';
 import type { FormEvent } from 'react';
 import type { ChecklistDocument, PermitType, PermitUse, ShowToast } from '../detailTypes.js';
@@ -46,11 +47,28 @@ export interface PermitCategoryProps {
 
 export type PermitCategory = ReturnType<typeof usePermitCategory>;
 
+/** What a save of the category sends, as it is stored now. */
+const categoryPayload = (type: PermitType) => ({
+  name: type.name || '',
+  description: type.description || '',
+  kind: type.kind || 'construction',
+  expiration_rule: type.expiration_rule || 'none',
+  required_fields: Array.isArray(type.required_fields) ? type.required_fields : [],
+  pricing_mode: type.pricing_mode || 'quote_required',
+  base_fee_cents: type.base_fee_cents ?? null,
+  state_surcharge_cents: type.state_surcharge_cents || 0,
+  auto_issue_on_payment: Boolean(type.auto_issue_on_payment),
+  requires_as_built: Boolean(type.requires_as_built),
+  as_built_requirements_text: type.as_built_requirements_text || '',
+  as_built_approver_role: type.as_built_approver_role || 'city_engineer',
+});
+
 export function usePermitCategory({ permitType, uses, onReload, showToast, expandSignal }: PermitCategoryProps) {
   const [itemError, setItemError] = useState<unknown>(null);
   const [categoryError, setCategoryError] = useState<unknown>(null);
   const [expanded, setExpanded] = useState(false);
   const [editingCat, setEditingCat] = useState(false);
+  const [opened, setOpened] = useState(() => categoryPayload(permitType));
   const [catName, setCatName] = useState(permitType.name || '');
   const [catDesc, setCatDesc] = useState(permitType.description || '');
   const [catKind, setCatKind] = useState<string>(permitType.kind || 'construction');
@@ -85,6 +103,7 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
   }, [expandSignal]);
 
   const startEditCat = () => {
+    setOpened(categoryPayload(permitType));
     setCatName(permitType.name || '');
     setCatDesc(permitType.description || '');
     setCatKind(permitType.kind || 'construction');
@@ -116,21 +135,23 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
       return;
     }
     try {
+      const payload = {
+        name: catName.trim(),
+        description: catDesc.trim(),
+        kind: catKind,
+        expiration_rule: catExp,
+        required_fields: catReqFields,
+        pricing_mode: catPricingMode,
+        ...fees,
+        auto_issue_on_payment: catAutoIssue,
+        requires_as_built: catRequiresAsBuilt,
+        as_built_requirements_text: catAsBuiltReqText.trim(),
+        as_built_approver_role: catAsBuiltRole,
+      };
       await api(`/api/permits/admin/types/${permitType.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({
-          name: catName.trim(),
-          description: catDesc.trim(),
-          kind: catKind,
-          expiration_rule: catExp,
-          required_fields: catReqFields,
-          pricing_mode: catPricingMode,
-          ...fees,
-          auto_issue_on_payment: catAutoIssue,
-          requires_as_built: catRequiresAsBuilt,
-          as_built_requirements_text: catAsBuiltReqText.trim(),
-          as_built_approver_role: catAsBuiltRole,
-        }),
+        body: JSON.stringify(changedFields(payload, opened)),
+        opened,
       });
       setEditingCat(false);
       await onReload();

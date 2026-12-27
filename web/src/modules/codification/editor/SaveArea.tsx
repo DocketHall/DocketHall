@@ -25,11 +25,9 @@ import type { SectionForm } from './useSectionFields.js';
 interface SaveAreaProps {
   form: SectionForm;
   status: SaveStatus;
-  onReload?: () => unknown;
-  reloadSection: () => void;
 }
 
-export default function SaveArea({ form, status, onReload, reloadSection }: SaveAreaProps) {
+export default function SaveArea({ form, status }: SaveAreaProps) {
   const { published, setPublished } = form;
   const { changeSummary, setChangeSummary, emailSubscribers, setEmailSubscribers, notices, saveWarnings, fieldError, saveErr } = status;
   return (
@@ -70,12 +68,7 @@ export default function SaveArea({ form, status, onReload, reloadSection }: Save
       <FormError error={fieldError} />
       {saveErr && (
         <div className="error-msg gap-below" role="alert">
-          {saveErr.message}
-          {saveErr.stale && onReload && (
-            <div className="gap-above-sm">
-              <button type="button" className="btn sm" onClick={reloadSection}>Reload Section</button>
-            </div>
-          )}
+          {saveErr}
         </div>
       )}
     </>

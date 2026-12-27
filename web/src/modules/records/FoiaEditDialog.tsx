@@ -45,6 +45,8 @@ export default function FoiaEditDialog({ editingFoia, setEditingFoia, savingFoia
   useUnsavedChanges(Object.keys(typed).some((k) => typed[k as keyof typeof typed] !== (saved[k as keyof typeof typed] || '')));
   const close = () => { if (!savingFoia) guardNavigation(() => setEditingFoia(null)); };
   const [error, setError] = useState<unknown>(null);
+  // As it was when the dialog opened: the list may be loaded again while somebody types.
+  const [opened] = useState(() => Object.fromEntries(Object.keys(typed).map((k) => [k, saved[k as keyof typeof typed] || ''])));
   return (
     <ModalDialog
       ariaLabelledBy="edit-foia-title"
@@ -60,11 +62,10 @@ export default function FoiaEditDialog({ editingFoia, setEditingFoia, savingFoia
             setError(null);
             try {
               const { id, request_number: _number, ...form } = editingFoia;
-              const row: Partial<FoiaRequest> = foiaItems.find((x) => x.id === id) || {};
-              const base = Object.fromEntries(Object.keys(form).map((k) => [k, row[k as keyof typeof form] || ''])); // the keys of `form` itself
               const updated = await api<FoiaRequest>(`/api/records/requests/${id}`, {
                 method: 'PATCH',
-                body: JSON.stringify(editedFields(base, form)),
+                body: JSON.stringify(editedFields(opened, form)),
+                opened,
               });
               setFoiaItems((prev) => prev.map((x) => (x.id === editingFoia.id ? updated : x)));
               setEditingFoia(null);

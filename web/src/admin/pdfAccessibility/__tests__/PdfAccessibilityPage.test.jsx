@@ -44,7 +44,7 @@ beforeEach(() => {
   calls = [];
   routes = [['GET', '/api/pdf/audit?', () => jsonResponse({ summary: summary(), items: [doc(1)] })]];
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, opts = {}) => {
-    const call = { url: String(url), method: (opts.method || 'GET').toUpperCase(), body: opts.body };
+    const call = { url: String(url), method: (opts.method || 'GET').toUpperCase(), body: opts.body, headers: opts.headers };
     calls.push(call);
     const hit = routes.find(([method, part]) => method === call.method && call.url.includes(part));
     return hit ? hit[2](call) : jsonResponse({ detail: 'Not found' }, 404);
@@ -74,7 +74,8 @@ describe('PDF accessibility companions', () => {
     for (const name of [/Numbers, dates/, /Headings, lists/, /Meaningful images/]) fireEvent.click(screen.getByLabelText(name));
     fireEvent.click(screen.getByRole('button', { name: /Approve & Publish/ }));
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith(expect.stringContaining('Approved'), 'ok'));
-    expect(bodyOf('POST', '/approve')).toMatchObject({ expected_updated_at: 'v1', numbers_dates_checked: true });
+    expect(bodyOf('POST', '/approve')).toMatchObject({ numbers_dates_checked: true });
+    expect(calls.find((c) => c.method === 'POST' && c.url.endsWith('/approve')).headers['X-Opened']).toMatch(/html_content:[0-9a-f]{8}/);
   });
 
   it('saves a conversion with the file it came from and its language, and warns about unread pages', async () => {
@@ -282,7 +283,7 @@ describe('PDF accessibility staff actions', () => {
     window.history.replaceState(null, '', address);
     answers = { [`GET ${AUDIT}`]: audit([row()]), ...more };
     globalThis.fetch.mockImplementation(async (url, opts = {}) => {
-      const call = { url: String(url), method: (opts.method || 'GET').toUpperCase(), body: opts.body };
+      const call = { url: String(url), method: (opts.method || 'GET').toUpperCase(), body: opts.body, headers: opts.headers };
       calls.push(call);
       const answer = answers[`${call.method} ${call.url}`];
       if (answer === undefined) return jsonResponse({ detail: 'Not found' }, 404);
@@ -668,7 +669,7 @@ describe('PDF accessibility staff actions', () => {
       expect(screen.getByLabelText(/^Technical or legal reason/)).toHaveValue(' Signed original required ');
       expect(sent('POST', `${SAVED}/approve`)).toEqual({
         numbers_dates_checked: true, headings_tables_order_checked: true, alt_text_checked: true, visual_keyboard_checked: false, review_note: 'Checked twice',
-        expected_updated_at: 'v1', publication: 'alongside', keep_pdf_reason: 'Signed original required', resolved_gaps: [],
+        publication: 'alongside', keep_pdf_reason: 'Signed original required', resolved_gaps: [],
       });
     });
 

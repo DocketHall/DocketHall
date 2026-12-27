@@ -26,7 +26,7 @@ import type { FieldPhoto, InspectionDraft } from './storage.js';
 export type InspectorView = ReturnType<typeof useInspectionActions>;
 
 export function useInspectionActions(state: ActiveInspection) {
-  const { activeIns, setFormError, setBusy, scope, addPhotos, online, uploadPhoto, toast, me, checklist, notes, signedBy, signatureData, result, updateDrafts, busy, sendDraft, pendingPhotos, setSyncErrors, loadQueue, setSelectedId, noteDraftKept, tab } = state;
+  const { activeIns, setFormError, setBusy, scope, addPhotos, online, uploadPhoto, toast, me, checklist, notes, signedBy, signatureData, result, updateDrafts, busy, sendDraft, pendingPhotos, setSyncErrors, loadQueue, setSelectedId, noteDraftKept, tab, opened } = state;
   async function handlePhotoCapture(e: ChangeEvent<HTMLInputElement>) {
     const input = e.target;
     const files = Array.from(input.files || []);
@@ -86,6 +86,7 @@ export function useInspectionActions(state: ActiveInspection) {
       finished,
       result,
       saved_at: new Date().toISOString(),
+      opened,
     };
     if (JSON.stringify(checklist) !== JSON.stringify(ins.checklist || [])) draft.checklist = checklist;
     if (notes !== (ins.notes || '')) draft.notes = notes;

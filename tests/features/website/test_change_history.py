@@ -35,9 +35,9 @@ def test_page_and_quick_link_changes_are_recorded(admin_client):
         ("admin", "pages.create", "city_pages", page),
         ("admin", "pages.update", "city_pages", page),
         ("admin", "pages.delete", "city_pages", page),
-        ("admin", "pages.quick_link_create", "quick_link", link),
-        ("admin", "pages.quick_link_update", "quick_link", link),
-        ("admin", "pages.quick_link_delete", "quick_link", link),
+        ("admin", "pages.quick_link_create", "city_quick_links", link),
+        ("admin", "pages.quick_link_update", "city_quick_links", link),
+        ("admin", "pages.quick_link_delete", "city_quick_links", link),
         ("admin", "pages.seed_legal_templates", "city_pages", "legal_templates"),
         ("admin", "pages.statement_replaced", "city_pages", str(statement)),
     ]
@@ -91,5 +91,5 @@ def test_taking_answers_out_of_the_system_is_recorded(admin_client, anon_client)
     assert admin_client.get(f"/api/forms/submissions/{answer}/pdf").status_code == 200
     assert audits("form.submission") == [
         ("admin", "form.submissions_export", "city_forms", form),
-        ("admin", "form.submission_pdf", "form_submission", answer),
+        ("admin", "form.submission_pdf", "city_form_submissions", answer),
     ]

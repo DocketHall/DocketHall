@@ -21,6 +21,7 @@ import json
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from unittest.mock import MagicMock
+from urllib.parse import quote
 
 import httpx
 
@@ -92,14 +93,16 @@ def agreed(tool, /, user=ADMIN, *, reason="", **args):
     """What it did after the person who confirms it answered every question with yes."""
     from app import ask_first
 
-    answers = {}
-    token = ask_first._answers.set(answers)
+    answers: dict = {}
+    headers = {ask_first.HEADER: ""}
+    token = ask_first._headers.set(headers)
     try:
         while question := (res := run(tool, user, **args)).get("question"):
             assert question["key"] not in answers, f"asked again although answered: {res}"
             answers[question["key"]] = {"seen": question["seen"], "reason": reason}
+            headers[ask_first.HEADER] = quote(json.dumps(answers))
     finally:
-        ask_first._answers.reset(token)
+        ask_first._headers.reset(token)
     assert res["ok"], res
     return res
 

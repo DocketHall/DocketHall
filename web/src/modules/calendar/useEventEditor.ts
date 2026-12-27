@@ -71,9 +71,10 @@ export function useEventEditor({ form, events, loadAll, showToast }: {
       const payload = formPayload(EMPTY_EVENT, evForm);
       let saved: { rental_warning?: string } | undefined;
       if (editingEvId) {
-        const changes = changedFields(payload, formPayload(EMPTY_EVENT, openedEventRef.current!)); // set by openEvent
+        const opened = formPayload(EMPTY_EVENT, openedEventRef.current!); // set by openEvent
+        const changes = changedFields(payload, opened);
         if (Object.keys(changes).length) {
-          saved = await api(`/api/calendar/events/${editingEvId}`, { method: 'PATCH', body: JSON.stringify(changes) });
+          saved = await api(`/api/calendar/events/${editingEvId}`, { method: 'PATCH', body: JSON.stringify(changes), opened });
         }
         showToast('Calendar event updated', 'ok');
       } else {

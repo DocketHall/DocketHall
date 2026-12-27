@@ -94,9 +94,11 @@ export function usePhotoActions({ selection, editor, loadAlbums, loadPhotos, set
     }
     setBusy(true);
     try {
+      const opened = photoPayload(photoToForm(editingPhoto.original));
       await api(`/api/gallery/photos/${editingPhoto.id}`, {
         method: 'PATCH',
-        body: JSON.stringify(changedFields(photoPayload(editingPhoto), photoPayload(photoToForm(editingPhoto.original)))),
+        body: JSON.stringify(changedFields(photoPayload(editingPhoto), opened)),
+        opened,
       });
       showToast('Photo details updated', 'ok');
       setEditingPhoto(null);

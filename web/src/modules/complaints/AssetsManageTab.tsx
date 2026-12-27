@@ -108,6 +108,7 @@ export default function AssetsManageTab({ canDelete }: { canDelete: boolean }) {
         await api(`/api/complaints/assets/${editingId}`, {
           method: 'PATCH',
           body: JSON.stringify(payload),
+          opened: baseForm,
         });
         showToast('Asset updated', 'ok');
       } else {

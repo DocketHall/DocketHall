@@ -117,7 +117,7 @@ export default function usePrefsForm() {
     setMsg({ text: '', isError: false });
     setSaving(true);
     try {
-      fillForm(await api('/api/agendas/preferences', { method: 'PUT', body: JSON.stringify(changed) }));
+      fillForm(await api('/api/agendas/preferences', { method: 'PUT', body: JSON.stringify(changed), opened: savedRef.current }));
       setMsg({ text: 'Preferences saved.', isError: false });
     } catch (err) {
       // What a failed request or upload throws is an Error.

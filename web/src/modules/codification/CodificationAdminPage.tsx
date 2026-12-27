@@ -57,7 +57,6 @@ function sectionIdFromUrl() {
 export default function CodificationAdminPage({ me, initialTab = '', initialSectionId = null }: CodificationAdminPageProps) {
   const keepRef = useKeepFocus();
   const [editingId, setEditingId] = useState(() => initialSectionId || sectionIdFromUrl());
-  const [editorKey, setEditorKey] = useState(0);
   const [newSecChapId, setNewSecChapId] = useState('');
 
   // Studio tabs & shared options
@@ -109,15 +108,11 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
   if (editingSec) {
     return (
       <SectionEditor
-        key={`${editingSec.id}:${editorKey}`}
+        key={editingSec.id}
         section={editingSec}
         allSectionsMap={sectionMap}
         onBack={() => askThenOpen(null)}
         onSaved={loadCode}
-        onReload={async () => {
-          await loadCode();
-          setEditorKey((k) => k + 1);
-        }}
       />
     );
   }

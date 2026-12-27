@@ -113,8 +113,8 @@ export default function DocumentRow({ me = null, agenda, item, d, docs, docOverI
           required
           title={`Click to edit document title ${d.title}`}
           className="strong"
-          onSave={async (next: string) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, {
-            method: 'PATCH', body: JSON.stringify({ title: next }),
+          onSave={async (next, was) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, {
+            method: 'PATCH', body: JSON.stringify({ title: next }), opened: { title: was },
           }))}
         />{' '}
         <span className="muted">({d.filename}, {formatSize(d.size_bytes)})</span>

@@ -43,6 +43,7 @@ export default function PermitCategoryCard(props: PermitCategoryProps) {
               await api(`/api/permits/admin/types/${permitType.id}`, {
                 method: 'PATCH',
                 body: JSON.stringify({ custom_fields: next }),
+                opened: { custom_fields: permitType.custom_fields },
               });
               await onReload();
             }}
@@ -53,6 +54,7 @@ export default function PermitCategoryCard(props: PermitCategoryProps) {
               await api(`/api/permits/admin/types/${permitType.id}`, {
                 method: 'PATCH',
                 body: JSON.stringify({ workflow_template: next }),
+                opened: { workflow_template: permitType.workflow_template },
               });
               await onReload();
             }}

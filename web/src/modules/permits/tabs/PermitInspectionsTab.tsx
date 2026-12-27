@@ -50,6 +50,8 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
       const updated = await api<PermitDetail>(`/api/permits/${permit.id}/inspections/${ins.id}`, {
         method: 'PATCH',
         body: JSON.stringify(body),
+        // The result is a menu of its own, which shows what it replaces.
+        opened: { notes: ins.notes, checklist: ins.checklist },
       });
       onUpdated(updated);
       if (updated.told) showToast(withTold(`${ins.inspection_type} saved`, updated), 'ok');

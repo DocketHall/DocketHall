@@ -159,7 +159,7 @@ export default function CouncilPage({ onNavigate, staffView = false }: CouncilPa
         // The names below come from a payload of the same shape.
         const changed = Object.fromEntries(Object.entries(payload).filter(([name, value]) => value !== saved[name as keyof typeof saved]));
         if (Object.keys(changed).length) {
-          await api(`/api/agendas/council/submissions/${current.id}`, { method: 'PATCH', body: JSON.stringify(changed) });
+          await api(`/api/agendas/council/submissions/${current.id}`, { method: 'PATCH', body: JSON.stringify(changed), opened: saved });
         }
       }
       // By now this is the proposal being edited, or the one just made.

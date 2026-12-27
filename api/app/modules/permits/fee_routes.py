@@ -67,6 +67,7 @@ from ...rows import Conn, Row, require_row, returned_row
 from ...pdf.file_names import named_for_title
 from ...words import in_sentence, words_for
 from ...dates import day_in_words, in_words
+from ...two_editors import ask_before_overwriting
 
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 router = APIRouter()
@@ -357,6 +358,7 @@ def update_fee_entry(
         if not existing:
             raise HTTPException(status_code=404, detail="Fee ledger entry not found")
         _require_mutable_fee_entry(existing["entry_type"], existing["payment_method"], action="modify")
+        ask_before_overwriting(conn, "permit_fee_entries", body.model_dump(exclude_none=True), {"id": entry_id}, logged=("permits", permit_id))
         marks_paid = existing["entry_type"] == "fee" and existing["status"] != "paid" and new_status == "paid"
         paid_cents = _amount_marking_paid(body, marks_paid)
         ask_before_waiving(conn, permit_id, _newly_waived(existing, new_cents, new_status), existing["description"])

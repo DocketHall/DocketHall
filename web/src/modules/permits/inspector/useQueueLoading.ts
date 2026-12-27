@@ -76,7 +76,7 @@ export function useQueueLoading(state: PhotoQueue) {
     for (const key of ['checklist', 'result', 'notes', 'signed_by', 'signature_data'] as const) {
       if (draft[key] !== undefined) body[key] = draft[key];
     }
-    return api(`/api/permits/${draft.permit_id}/inspections/${inspId}`, { method: 'PATCH', body: JSON.stringify(body) });
+    return api(`/api/permits/${draft.permit_id}/inspections/${inspId}`, { method: 'PATCH', body: JSON.stringify(body), opened: draft.opened });
   }, []);
 
   return { ...state, loadQueue, sendDraft };

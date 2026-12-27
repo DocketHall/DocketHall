@@ -38,8 +38,8 @@ export default function BacklogItemHeading({ it, isDone, isDue, loadAll, onAgend
           required
           style={{ fontWeight: 700, fontSize: '1rem', textDecoration: isDone ? 'line-through' : 'none' }}
           title={`Click to edit title of ${it.title}`}
-          onSave={async (next: string) => {
-            await api(`/api/agendas/backlog/${it.id}`, { method: 'PATCH', body: JSON.stringify({ title: next }) });
+          onSave={async (next, was) => {
+            await api(`/api/agendas/backlog/${it.id}`, { method: 'PATCH', body: JSON.stringify({ title: next }), opened: { title: was } });
             await loadAll();
           }}
         />
@@ -56,8 +56,8 @@ export default function BacklogItemHeading({ it, isDone, isDue, loadAll, onAgend
             value={it.folder || ''}
             placeholder="Unfiled"
             title={`Click to edit folder of ${it.title}`}
-            onSave={async (next: string) => {
-              await api(`/api/agendas/backlog/${it.id}`, { method: 'PATCH', body: JSON.stringify({ folder: next }) });
+            onSave={async (next, was) => {
+              await api(`/api/agendas/backlog/${it.id}`, { method: 'PATCH', body: JSON.stringify({ folder: next }), opened: { folder: was } });
               await loadAll();
             onAgendasChanged?.();
             }}

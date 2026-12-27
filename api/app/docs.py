@@ -41,6 +41,7 @@ from .db import pool
 from .docs_models import PublicGuideOut
 from .slugs import slugify
 from .rows import Conn, Row, returned_row
+from .two_editors import ask_before_overwriting
 
 router = APIRouter(prefix="/api/docs", tags=["docs"])
 
@@ -418,6 +419,7 @@ def update_doc(
     try:
         with pool.connection() as conn:
             row: Row | None
+            ask_before_overwriting(conn, "core_help_guides", {"title": title, "body": body.body or ""}, {"slug": slug}, logged=("help_doc", slug))
             _refuse_too_much(conn, slug, body.body)
             if builtin:
                 row = returned_row(conn.execute(

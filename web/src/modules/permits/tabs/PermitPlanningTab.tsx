@@ -104,6 +104,7 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }: {
                     agenda_backlog_id: permit.planning_data?.agenda_backlog_id || undefined,
                   },
                 }),
+                opened: plan.opened(),
               });
               plan.markSaved();
               onUpdated(updated);

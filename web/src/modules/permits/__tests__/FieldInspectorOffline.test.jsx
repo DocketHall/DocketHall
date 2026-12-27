@@ -110,6 +110,23 @@ describe('Field Inspector drafts and photos', () => {
     await waitFor(() => expect(readDrafts()['101']?.result).toBe('passed'));
   });
 
+  it('says days later what the inspection held when the visit was written down', async () => {
+    answers[PATCH] = () => { throw offline; };
+    await open();
+    submit('passed');
+    await waitFor(() => expect(readDrafts()['101']?.result).toBe('passed'));
+    cleanup();
+
+    delete answers[PATCH];
+    const theirs = { ...inspection, notes: 'Another inspector was here' };
+    mockApi.mockImplementation(async (path, opts) => (opts ? {} : path.includes('/queue') ? [theirs] : []));
+    await open(); // filling the form again does not count as having seen the other notes
+    fireEvent.click(screen.getByRole('button', { name: 'Pass: Hurricane ties' }));
+    submit();
+    await waitFor(() => expect(sentTo(PATCH)).toHaveLength(2));
+    expect(sentTo(PATCH)[1][1].opened).toEqual({ result: 'scheduled', checklist: inspection.checklist });
+  });
+
   it('keeps a captured photo across a reload until it is uploaded', async () => {
     answers[DOCS] = () => { throw offline; };
     await open();

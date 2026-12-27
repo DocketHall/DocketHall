@@ -38,8 +38,8 @@ export function useFormsEditor(
   initialView: string,
 ) {
   const { setSubmissions, forms, setSelectedForm, editingId, populateEditDraft, setTab, fLabel, fSection, fType, fReq, fNotBefore, setFNotBefore, fOptionList, setFormDraft, editingFieldIdx, setEditingFieldIdx, setFLabel, setFOptionList, setFReq, setFSection, setFType, resetFieldBuilder, setEditingId, setEditingForm, setSaveError, busy, formDraft, setBusy, editingForm, showToast, loadForms } = state;
-  const updateSubmission = async (id: number, change: Partial<FormSubmission>) => {
-    await api(`/api/forms/submissions/${id}`, { method: 'PATCH', body: JSON.stringify(change) });
+  const updateSubmission = async (id: number, change: Partial<FormSubmission>, opened?: Partial<FormSubmission>) => {
+    await api(`/api/forms/submissions/${id}`, { method: 'PATCH', body: JSON.stringify(change), opened });
     setSubmissions((prev) => prev.map((row) => (row.id === id ? { ...row, ...change } : row)));
   };
 
@@ -169,8 +169,8 @@ export function useFormsEditor(
       // editingForm is set together with editingId.
       const payload = draftPayload({ ...formDraft, fields: nextFields });
       if (editingId) {
-        const changes = changedFields(payload, draftPayload(formToDraft(editingForm!)));
-        await api(`/api/forms/${editingId}`, { method: 'PATCH', body: JSON.stringify(changes) });
+        const opened = draftPayload(formToDraft(editingForm!));
+        await api(`/api/forms/${editingId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, opened)), opened });
         showToast('Form updated', 'ok');
       } else {
         await api('/api/forms', { method: 'POST', body: JSON.stringify(payload) });

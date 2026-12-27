@@ -241,9 +241,7 @@ describe('editing a facility', () => {
     fireEvent.change(within(form).getByLabelText('Rental Rules / Notes'), { target: { value: 'No glass' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Save Facility' }));
     await settle();
-    expect(sentBody('PATCH', `${FACILITIES}/4`)).toEqual({
-      name: 'Oakridge Pavilion', description: 'By the lake', capacity: '60 people', rules: 'No glass',
-    });
+    expect(sentBody('PATCH', `${FACILITIES}/4`)).toEqual({ rules: 'No glass' });
     expect(screen.queryByRole('form', { name: 'Edit facility Oakridge Pavilion' })).not.toBeInTheDocument();
   });
 });

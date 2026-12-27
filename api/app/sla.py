@@ -38,6 +38,7 @@ from .registry import get_all_registered_modules, is_feature_enabled, is_module_
 from . import rate_limit, tenancy
 from .rows import Conn
 from .ask_first import ask_first
+from .two_editors import ask_before_overwriting
 
 logger = logging.getLogger(__name__)
 
@@ -245,6 +246,7 @@ def update_sla_rule(
     if rule_key not in _supplied_rules():
         raise HTTPException(status_code=404, detail="SLA rule not found")
     with pool.connection() as conn:
+        ask_before_overwriting(conn, "core_sla_rules", body.model_dump(exclude_none=True), {"rule_key": rule_key}, logged=("sla_rule", rule_key))
         row = conn.execute(
             "UPDATE core_sla_rules SET "
             "target_days = COALESCE(%s, target_days), "

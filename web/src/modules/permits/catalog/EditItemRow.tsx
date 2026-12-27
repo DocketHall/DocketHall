@@ -31,6 +31,10 @@ type Editing = Omit<PermitCategory, 'useDraft' | 'setUseDraft'> & {
 };
 
 export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategory }) {
+  // As it was when the row was opened for editing: the list may be loaded again while somebody types.
+  const [opened] = useState(() => ({
+    name: u.name, fee_amount: u.fee_amount || '', gl_account_code: u.gl_account_code || '', extra_documents: u.extra_documents || [],
+  }));
   // PermitItemsTable shows this row only while there is a draft.
   const { useDraft, setUseDraft, showToast, setEditingUseId, onReload } = vm as Editing;
   const [saveError, setSaveError] = useState<unknown>(null);
@@ -135,6 +139,7 @@ export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategor
               try {
                 await api(`/api/permits/admin/uses/${u.id}`, {
                   method: 'PATCH',
+                  opened,
                   body: JSON.stringify({
                     name: useDraft.name.trim(),
                     fee_amount: useDraft.fee_amount.trim(),

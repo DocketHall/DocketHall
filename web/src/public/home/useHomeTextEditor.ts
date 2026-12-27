@@ -15,10 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { changedFields } from '../../core/formFields.js';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { formatApiError } from '../../core/api.js';
-import { publicRequest } from '../../core/publicRequest.js';
+import { api } from '../../core/api.js';
 import type { PublicBranding } from '../types.js';
 
 export type HomeTextEditor = ReturnType<typeof useHomeTextEditor>;
@@ -35,9 +35,11 @@ export default function useHomeTextEditor(branding: PublicBranding, setBranding:
   const [homeBlogHeadingDraft, setHomeBlogHeadingDraft] = useState('');
   const [homeEditBusy, setHomeEditBusy] = useState(false);
   const [homeEditErr, setHomeEditErr] = useState('');
+  const [opened, setOpened] = useState({});
 
   function openHomeEditor() {
     setHomeEditErr('');
+    setOpened({ home_heading: branding.home_heading || '', home_intro_body: branding.home_intro_body || '', home_blog_heading: branding.home_blog_heading || '' });
     setHomeHeadingDraft(branding.home_heading || '');
     setHomeIntroDraft(branding.home_intro_body || '');
     setHomeBlogEnabledDraft(branding.home_blog_enabled !== false);
@@ -53,22 +55,18 @@ export default function useHomeTextEditor(branding: PublicBranding, setBranding:
     setHomeEditBusy(true);
     setHomeEditErr('');
     try {
-      const res = await publicRequest('/api/branding/home-text', {
-        method: 'PUT',
-        credentials: 'same-origin',
-        json: {
-          home_heading: homeHeadingDraft.trim(),
-          home_intro_body: homeIntroDraft.trim(),
-          home_blog_enabled: homeBlogEnabledDraft,
-          home_blog_count: Math.max(1, Math.min(20, Number(homeBlogCountDraft) || 3)),
-          home_blog_style: homeBlogStyleDraft,
-          home_blog_position: homeBlogPositionDraft,
-          home_blog_heading: homeBlogHeadingDraft.trim(),
-        },
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(formatApiError(data, `Failed (${res.status})`));
-      setBranding(data);
+      const payload = {
+        home_heading: homeHeadingDraft.trim(),
+        home_intro_body: homeIntroDraft.trim(),
+        home_blog_enabled: homeBlogEnabledDraft,
+        home_blog_count: Math.max(1, Math.min(20, Number(homeBlogCountDraft) || 3)),
+        home_blog_style: homeBlogStyleDraft,
+        home_blog_position: homeBlogPositionDraft,
+        home_blog_heading: homeBlogHeadingDraft.trim(),
+      };
+      setBranding(await api<PublicBranding>('/api/branding/home-text', {
+        method: 'PUT', body: JSON.stringify(changedFields(payload, opened)), opened,
+      }));
       setHomeEditOpen(false);
     } catch (err) {
       setHomeEditErr(err instanceof Error ? err.message : '');

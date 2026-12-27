@@ -35,7 +35,7 @@ interface MeetingDetailsFormProps extends ReturnType<typeof useMeetingDetails> {
 }
 
 export default function MeetingDetailsForm({
-  agenda, setAgenda, details, changed, setDetails, markSaved, busy, setBusy,
+  agenda, setAgenda, details, changed, opened, setDetails, markSaved, busy, setBusy,
   saveMsg, setSaveMsg, changeCaptions, bodyOpts, unreadableTime,
 }: MeetingDetailsFormProps) {
   const warnOfRental = useRentalWarning();
@@ -62,7 +62,7 @@ export default function MeetingDetailsForm({
         setSaveMsg({ text: '', isError: false });
         setBusy(true);
         try {
-          const saved = await api(`/api/agendas/${agenda.id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+          const saved = await api(`/api/agendas/${agenda.id}`, { method: 'PATCH', body: JSON.stringify(payload), opened });
           setAgenda(saved);
           warnOfRental(saved);
           markSaved(changed);

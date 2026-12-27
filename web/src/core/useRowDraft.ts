@@ -22,6 +22,8 @@ export const KEEP_DRAFT = 'keep';
 
 interface Draft<T> {
   value: T;
+  /** What was saved when the person began. */
+  was: T;
   /** Made while an earlier one was being saved, so what that save loads again does not take its place. */
   newer: boolean;
 }
@@ -37,18 +39,26 @@ export function useRowDraft<T>(saved: T, row?: unknown) {
   const [draft, setDraft] = useState<Draft<T> | null>(null);
   const [seen, setSeen] = useState<unknown>(row);
   const saving = useRef(0);
+  const sent = useRef(saved);
   if (seen !== row) {
     setSeen(row);
-    setDraft(draft?.newer ? { value: draft.value, newer: false } : null);
+    setDraft(draft?.newer ? { ...draft, newer: false } : null);
   }
   const value = draft ? draft.value : saved;
   return {
     value,
+    /** What was saved when the person began, for `opened` of the request that saves. */
+    was: draft ? draft.was : saved,
     changed: value !== saved,
-    set: (next: T) => setDraft({ value: next, newer: saving.current > 0 }),
+    set: (next: T) => {
+      const began = draft && value !== saved ? draft.was : saved;
+      // What is typed while an earlier text is being saved takes the place of that text.
+      setDraft({ value: next, was: saving.current ? sent.current : began, newer: saving.current > 0 });
+    },
     /** Run what saves the choice, or asks first. However it ends, that choice is forgotten; a newer one is not. */
     commit: async (save: () => unknown) => {
       let keep = false;
+      sent.current = value;
       saving.current += 1;
       try {
         keep = (await save()) === KEEP_DRAFT;

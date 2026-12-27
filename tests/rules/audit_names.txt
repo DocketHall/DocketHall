@@ -87,6 +87,16 @@ calendar.event_created
 calendar.event_deleted
 calendar.event_updated
 
+[city_board_members]
+directory.board_create
+directory.board_delete
+directory.board_update
+
+[city_community_resources]
+directory.resource_create
+directory.resource_delete
+directory.resource_update
+
 [city_directory_entries]
 directory.contact_create
 directory.contact_delete
@@ -97,11 +107,20 @@ directory.faq_create
 directory.faq_delete
 directory.faq_update
 
+[city_form_submissions]
+form.submission_pdf
+form.submission_update
+
 [city_forms]
 form.create
 form.delete
 form.submissions_export
 form.update
+
+[city_locations]
+directory.location_create
+directory.location_delete
+directory.location_update
 
 [city_notices]
 notice.attachment
@@ -117,6 +136,11 @@ pages.delete
 pages.seed_legal_templates
 pages.statement_replaced
 pages.update
+
+[city_quick_links]
+pages.quick_link_create
+pages.quick_link_delete
+pages.quick_link_update
 
 [code_chapters]
 codification.bulk_import_linked_pdfs
@@ -193,31 +217,12 @@ council_submission.accepted
 council_submission.declined
 council_submission.deleted
 
-[directory_board]
-directory.board_create
-directory.board_delete
-directory.board_update
-
-[directory_location]
-directory.location_create
-directory.location_delete
-directory.location_update
-
-[directory_resource]
-directory.resource_create
-directory.resource_delete
-directory.resource_update
-
 [document_templates]
 agenda.doc_template_deleted
 
 [facility_reservations]
 calendar.reservation_delete
 calendar.reservation_update
-
-[form_submission]
-form.submission_pdf
-form.submission_update
 
 [help_doc]
 doc.create
@@ -365,11 +370,6 @@ complaints.wo_create
 complaints.wo_delete
 complaints.wo_photo
 complaints.wo_update
-
-[quick_link]
-pages.quick_link_create
-pages.quick_link_delete
-pages.quick_link_update
 
 [recreation_programs]
 calendar.program_create

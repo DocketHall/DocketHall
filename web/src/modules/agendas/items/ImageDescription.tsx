@@ -46,7 +46,7 @@ export function ImageDescription({ doc, url, onSaved }: ImageDescriptionProps) {
         setError(null);
         setSaving(true);
         try {
-          onSaved(await api(url, { method: 'PATCH', body: JSON.stringify({ alt_text: draft.value.trim() }) }));
+          onSaved(await api(url, { method: 'PATCH', body: JSON.stringify({ alt_text: draft.value.trim() }), opened: { alt_text: draft.was } }));
           announce(`Image description saved for ${doc.title}`);
         } catch (err) {
           // What a failed request or upload throws is an Error.

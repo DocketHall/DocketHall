@@ -130,7 +130,7 @@ export function useContractors(initialTab?: string) {
         notes: form.notes.trim(),
       };
       if (editId) {
-        await api(`/api/permits/contractors/${editId}`, { method: 'PATCH', body: JSON.stringify(changedRecordFields(payload, original)) });
+        await api(`/api/permits/contractors/${editId}`, { method: 'PATCH', body: JSON.stringify(changedRecordFields(payload, original)), opened: original });
         showToast('Contractor license updated', 'ok');
       } else {
         await api('/api/permits/contractors', { method: 'POST', body: JSON.stringify(payload) });

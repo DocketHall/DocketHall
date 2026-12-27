@@ -42,7 +42,8 @@ export default function LocationsTab({ vm }: { vm: DirectoryVm }) {
               try {
                 const payload = locationPayload(locForm);
                 if (editLocId) {
-                  await api(`/api/directory/locations/${editLocId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, locationPayload(openedRef.current.location! /* kept when it was opened */))) });
+                  const opened = locationPayload(openedRef.current.location! /* kept when it was opened */);
+                  await api(`/api/directory/locations/${editLocId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, opened)), opened });
                   showToast('Location updated', 'ok');
                 } else {
                   await api('/api/directory/locations', { method: 'POST', body: JSON.stringify(payload) });

@@ -34,6 +34,7 @@ from ...separate_process import PdfJobError
 from ...pdf_accessibility import companions as pdf_companions
 from ...pdf_accessibility.companions import mark_companion_stale_if_changed
 from ...rate_limit import is_rate_limiting_enabled, rate_limiter
+from ...two_editors import ask_before_overwriting
 from ...rows import Conn, Row, returned_row
 from ...storage import PDF_FILE, document_bucket, document_storage, staged_object, validate_document_upload
 from ...tenancy import get_current_tenant_slug, tenant_object_key
@@ -48,7 +49,7 @@ from .parser import (
     split_section_body_into_children,
 )
 from .schema import MAX_CODE_PDF_BYTES, _SAFE_FILENAME_RE
-from .services import require_printable, require_unchanged
+from .services import require_printable
 from .url_discovery import fetch_public_pdf_bytes
 from .questions import ask_to_split
 
@@ -113,13 +114,20 @@ def _extract_text(section_id: int, raw: bytes, orig_name: str, split_children: b
     return found
 
 
-def _check_upload(section_id: int, raw: bytes, orig_name: str, expected_updated_at: str, user: dict) -> tuple[Row, dict[str, Any]]:
+def _ask_before_new_text(conn: Conn, section_id: int) -> None:
+    """Asked before the PDF is read, which can take minutes, and again when its text is saved. So it says nothing of the
+    new text."""
+    ask_before_overwriting(conn, "code_sections", {"body": ""}, {"id": section_id})
+
+
+def _check_upload(section_id: int, raw: bytes, orig_name: str, replace_text: bool, user: dict) -> tuple[Row, dict[str, Any]]:
     """The section as it is now, and how the file did."""
     with pool.connection() as pre_conn:
-        current = pre_conn.execute("SELECT body, updated_at FROM code_sections WHERE id = %s", (section_id,)).fetchone()
+        current = pre_conn.execute("SELECT body FROM code_sections WHERE id = %s", (section_id,)).fetchone()
         if not current:
             raise HTTPException(status_code=404, detail="Section not found")
-        require_unchanged(current["updated_at"], expected_updated_at)
+        if replace_text:
+            _ask_before_new_text(pre_conn, section_id)
         check = pdf_companions.enforce_pdf_upload_policy(
             pre_conn,
             user,
@@ -181,7 +189,6 @@ def _save_section_pdf(
     obj_key: str,
     found: _Extracted,
     replace_text: bool,
-    expected_updated_at: str,
     check: dict[str, Any],
     user: dict,
 ) -> tuple[dict, str, list[str]]:
@@ -191,17 +198,17 @@ def _save_section_pdf(
     """
     with pool.connection() as conn:
         old = conn.execute(
-            "SELECT chapter_id, object_key, body, ordinance_ref, effective_date, article, node_type, updated_at "
+            "SELECT chapter_id, object_key, body, ordinance_ref, effective_date, article, node_type "
             "FROM code_sections WHERE id = %s FOR UPDATE",
             (section_id,),
         ).fetchone()
         if not old:
             raise HTTPException(status_code=404, detail="Section not found")
-        require_unchanged(old["updated_at"], expected_updated_at)
         final_body = old["body"] or ""
         text_kept = _keep_existing_text(old, found, replace_text)
         children_created = 0
         if found.body or found.children:
+            _ask_before_new_text(conn, section_id)
             final_body = found.body
             next_ord, next_eff, children_created = _save_extracted_text(
                 conn, section_id, obj_key, orig_name, old, found, user
@@ -244,17 +251,16 @@ def _store_section_pdf(
     replace_text: bool,
     split_children: bool,
     enable_ocr: bool,
-    expected_updated_at: str,
     user: dict,
 ) -> dict:
-    current, check = _check_upload(section_id, raw, orig_name, expected_updated_at, user)
+    current, check = _check_upload(section_id, raw, orig_name, replace_text, user)
     obj_key = tenant_object_key(f"codification/{section_id}/{uuid.uuid4().hex[:12]}_{orig_name}")
     with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type="application/pdf"):
         found = _Extracted()
         if auto_extract and (replace_text or not (current["body"] or "").strip()):
             found = _extract_text(section_id, raw, orig_name, split_children, enable_ocr)
         changed, old_key, originals = _save_section_pdf(
-            section_id, raw, orig_name, obj_key, found, replace_text, expected_updated_at, check, user
+            section_id, raw, orig_name, obj_key, found, replace_text, check, user
         )
     remove_unused_files(originals)
     if old_key and old_key != obj_key:
@@ -280,7 +286,6 @@ async def upload_section_pdf(
     replace_text: bool = Form(False),
     split_children: bool = Form(True),
     enable_ocr: bool = Form(True),
-    expected_updated_at: str = Form("", max_length=64),
     user: dict = Depends(require_permission("codification.manage")),
 ):
     """Attach a PDF to a section. Its text fills an empty section; existing text is replaced only with ``replace_text``."""
@@ -301,7 +306,6 @@ async def upload_section_pdf(
         replace_text=replace_text,
         split_children=split_children,
         enable_ocr=enable_ocr,
-        expected_updated_at=expected_updated_at,
         user=user,
     )
 
@@ -399,7 +403,6 @@ def _limit_text_parsing(user: dict) -> None:
 
 class SectionBodyIn(BaseModel):
     body: str | None = Field(default=None, max_length=500000)
-    expected_updated_at: str | None = Field(default=None, max_length=64)
 
 
 @router.post("/sections/{section_id}/reformat")
@@ -422,9 +425,9 @@ def reformat_section_body(
             raise HTTPException(status_code=404, detail="Section not found")
         cur_body, cur_ord, cur_eff = row["body"] or "", row["ordinance_ref"] or "", row["effective_date"] or ""
         updated_at = row["updated_at"]
-        if apply and payload is not None:
-            require_unchanged(updated_at, payload.expected_updated_at)
         source_body = payload.body if (payload is not None and payload.body is not None) else cur_body
+        if apply:
+            ask_before_overwriting(conn, "code_sections", {"body": source_body}, {"id": section_id})
         cleaned = clean_pdf_pages([source_body])
         meta = extract_ordinance_metadata(cleaned)
         next_ord = cur_ord or meta["ordinance_ref"]
@@ -479,9 +482,9 @@ def split_section_into_children_endpoint(
             raise HTTPException(status_code=404, detail="Section not found")
         chap_id, sec_num, cur_body, cur_ord, cur_eff = row["chapter_id"], row["section_number"], row["body"] or "", row["ordinance_ref"] or "", row["effective_date"] or ""
         updated_at = row["updated_at"]
-        if apply and payload is not None:
-            require_unchanged(updated_at, payload.expected_updated_at)
         source_body = payload.body if (payload is not None and payload.body is not None) else cur_body
+        if apply:
+            ask_before_overwriting(conn, "code_sections", {"body": source_body}, {"id": section_id})
         cleaned = clean_pdf_pages([source_body])
         preamble, children, scheme = split_section_body_into_children(cleaned, parent_number=sec_num)
 

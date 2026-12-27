@@ -100,7 +100,7 @@ def list_form_submissions(
 def update_submission(sub_id: int, body: SubmissionPatch, user: dict = Depends(require_permission("forms.manage"))):
     require_not_demo_mode("Updating form submissions")
     changed = submissions.update(sub_id, body)
-    record_audit(user["username"], "form.submission_update", "form_submission", str(sub_id), f"Updated submission #{sub_id} ({in_sentence('form_response_status', changed['status'])})")
+    record_audit(user["username"], "form.submission_update", "city_form_submissions", str(sub_id), f"Updated submission #{sub_id} ({in_sentence('form_response_status', changed['status'])})")
     return changed
 
 
@@ -115,7 +115,7 @@ def get_submission_pdf(sub_id: int, user: dict = Depends(require_permission("for
     record_audit(
         user["username"],
         "form.submission_pdf",
-        "form_submission",
+        "city_form_submissions",
         str(sub_id),
         f"Exported submission #{sub_id} PDF for '{title}'",
     )

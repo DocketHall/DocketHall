@@ -30,6 +30,7 @@ from ...field_errors import field_error
 from ...mail import send_direct_email
 from ...rows import Conn, returned_row
 from ...told import was_told
+from ...two_editors import ask_before_overwriting
 from . import compliance_certificate, queries
 from .compliance_rows import row_to_comp_program
 from .licensing_staff import require_licensing_staff
@@ -131,6 +132,7 @@ def update_compliance_program(
         ).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Compliance program not found")
+        ask_before_overwriting(conn, "recurring_compliance_programs", body.model_dump(exclude_none=True), {"id": prog_id})
         last_d = parse_optional_date(body.last_inspected_date, "Last inspected date must be YYYY-MM-DD") if body.last_inspected_date is not None else cur["last_inspected_date"]
         next_d = parse_optional_date(body.next_inspection_date, "Next inspection date must be YYYY-MM-DD") if body.next_inspection_date is not None else cur["next_inspection_date"]
         # Dates saved before they were checked do not stop another change.

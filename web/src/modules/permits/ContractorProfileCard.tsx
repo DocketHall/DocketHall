@@ -120,7 +120,7 @@ export default function ContractorProfileCard({ userEmail = '' }: { userEmail?: 
     setSaving(true);
     try {
       const res = contractor
-        ? await api<MineResponse>('/api/permits/contractors/mine', { method: 'PATCH', body: JSON.stringify(record.changes()) })
+        ? await api<MineResponse>('/api/permits/contractors/mine', { method: 'PATCH', body: JSON.stringify(record.changes()), opened: contractor })
         : await api<MineResponse>('/api/permits/contractors/mine', { method: 'POST', body: JSON.stringify(form) });
       const next = res?.contractor || null;
       record.markSaved();

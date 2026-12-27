@@ -37,6 +37,7 @@ from ..notification_items import ActionItem, Bell, snippet
 from ..pdf.access import require_pdf_tools
 from ..public_limits import may_email_staff
 from ..registry import find_stored_pdf_kind
+from ..two_editors import ask_before_overwriting
 from .companions import get_pdf_settings_row, public_file_states
 from .exemptions import is_public_document
 from .models import AccessibilityContactOut, RemediationRequestReceiptOut
@@ -242,6 +243,10 @@ def update_remediation_request(
             "SELECT status FROM pdf_remediation_requests WHERE id = %s FOR UPDATE", (request_id,)
         ).fetchone()
         contact = get_accessibility_contact(conn)
+        if note is not None:
+            ask_before_overwriting(
+                conn, "pdf_remediation_requests", {"resolution_note": note}, {"id": request_id}, logged=("pdf_remediation_request", request_id)
+            )
         row = conn.execute(
             "UPDATE pdf_remediation_requests "
             "SET status = %s, resolution_note = COALESCE(%s, resolution_note), "

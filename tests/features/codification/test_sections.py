@@ -43,7 +43,9 @@ from app.db import pool
 from fastapi import HTTPException
 from tests.support.pdf_files import small_pdf
 from tests.support.rows import row
-from tests.support.questions import agree
+from tests.support.payments import ok
+from tests.support.questions import agree, question
+from tests.support.two_editors import opened
 
 
 @pytest.fixture
@@ -254,44 +256,30 @@ def test_subscribers_hear_only_about_real_changes_to_visible_sections(admin_clie
     assert len(notices) == 1
 
 
-def test_stale_section_edit_is_refused(admin_client, chapter):
-    sec = add_section(admin_client, chapter, "1-1", body="Original.")
-    url = f"/api/codification/sections/{sec['id']}"
-    first = admin_client.patch(url, json={"body": "First editor.", "expected_updated_at": sec["updated_at"]})
-    assert first.status_code == 200, first.text
-
-    stale = admin_client.patch(url, json={"body": "Second editor.", "expected_updated_at": sec["updated_at"]})
-    assert stale.status_code == 409
-    assert db_section(sec["id"])["body"] == "First editor."
-
-    fresh = admin_client.patch(url, json={"title": "New title", "expected_updated_at": first.json()["updated_at"]})
-    assert fresh.status_code == 200
-    assert db_section(sec["id"])["body"] == "First editor."
-
-
-def test_uploading_a_pdf_to_a_stale_copy_is_refused(admin_client, chapter):
+def test_a_pdf_does_not_replace_text_that_changed_meanwhile_without_a_question(admin_client, chapter):
     sec = add_section(admin_client, chapter, "102", body="Original text.")
     admin_client.patch(f"/api/codification/sections/{sec['id']}", json={"body": "Newer text."})
-    res = agree(
-        admin_client, "POST",
-        f"/api/codification/sections/{sec['id']}/pdf",
-        files={"file": ("x.pdf", small_pdf(), "application/pdf")},
-        data={"replace_text": "true", "expected_updated_at": sec["updated_at"]}, reason="Test upload",
-    )
-    assert res.status_code == 409, res.text
+    sent = {
+        "url": f"/api/codification/sections/{sec['id']}/pdf", "headers": opened({"body": "Original text."}),
+        "files": {"file": ("x.pdf", small_pdf(), "application/pdf")},
+    }
+    asked = question(admin_client.post(**sent, data={"replace_text": "true"}))
+    assert asked["key"] == "overwrite" and "Body now says: “Newer text.”" in asked["because"]
+    assert db_section(sec["id"])["body"] == "Newer text."
+    ok(agree(admin_client, "POST", **sent, data={"replace_text": "false"}, reason="Test upload"))  # keeps the text, so nothing is lost
     assert db_section(sec["id"])["body"] == "Newer text."
 
 
-def test_applying_a_split_to_a_stale_copy_is_refused(admin_client, chapter):
+def test_applying_a_split_to_text_that_changed_meanwhile_asks_first(admin_client, chapter):
     body = "101.010. PURPOSE. This sets rules.\n\n101.020. PENALTY. A violation is a misdemeanor."
     sec = add_section(admin_client, chapter, "101", body=body)
-    admin_client.patch(f"/api/codification/sections/{sec['id']}", json={"title": "Changed"})
+    admin_client.patch(f"/api/codification/sections/{sec['id']}", json={"body": "Newer text."})
     for action in ("split", "reformat"):
-        res = admin_client.post(
-            f"/api/codification/sections/{sec['id']}/{action}?apply=true",
-            json={"body": body, "expected_updated_at": sec["updated_at"]},
-        )
-        assert res.status_code == 409, res.text
+        url = f"/api/codification/sections/{sec['id']}/{action}"
+        ok(admin_client.post(url, json={"body": body}, headers=opened({"body": body})))  # only a preview
+        asked = question(admin_client.post(f"{url}?apply=true", json={"body": body}, headers=opened({"body": body})))
+        assert asked["key"] == "overwrite" and "Body now says: “Newer text.”" in asked["because"]
+    assert db_section(sec["id"])["body"] == "Newer text."
     out = agree(admin_client, "POST", f"/api/codification/sections/{sec['id']}/split?apply=true", json={"body": body}).json()
     assert out["applied"] is True
     assert out["updated_at"] == db_section(sec["id"])["updated_at"].isoformat()

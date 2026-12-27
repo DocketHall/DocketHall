@@ -35,7 +35,7 @@ function savedDetails(agenda: Agenda | null) {
 
 /** The meeting details form: what has been typed, its save message and the caption actions. */
 export default function useMeetingDetails(agendaId: number, agenda: Agenda | null, setAgenda: UpdateAgenda) {
-  const { values: details, changed, setValues: setDetails, markSaved } = useRecordEdits(agendaId, savedDetails(agenda), { within: `/app/agendas/${agendaId}` });
+  const { values: details, changed, opened, setValues: setDetails, markSaved } = useRecordEdits(agendaId, savedDetails(agenda), { within: `/app/agendas/${agendaId}` });
   const [saveMsg, setSaveMsg] = useState<FormMessage>({ text: '', isError: false, error: null });
   const changeCaptions = async (options: { method: string; body?: BodyInit }, done: string) => {
     setSaveMsg({ text: '', isError: false });
@@ -48,5 +48,5 @@ export default function useMeetingDetails(agendaId: number, agenda: Agenda | nul
       setSaveMsg({ text: (err as Error).message, isError: true, error: err });
     }
   };
-  return { details, changed, setDetails, markSaved, saveMsg, setSaveMsg, changeCaptions };
+  return { details, changed, opened, setDetails, markSaved, saveMsg, setSaveMsg, changeCaptions };
 }

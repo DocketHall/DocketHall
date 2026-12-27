@@ -46,7 +46,7 @@ An administrator can set the status back to draft. That removes the minutes from
 ## If something goes wrong
 
 - "Its minutes can be approved once it has taken place": the meeting date is still to come. If the date is wrong, correct it in the meeting details.
-- "Someone else saved this item after you opened it": another person recorded it first, and their entry was kept. Reload the page and make your change again.
+- "This was changed after you opened it. Replace the other text with yours?": another person recorded it first. The question shows what is saved now. Choose **Cancel** to keep what you typed on the screen, or **Replace It** to save yours instead.
 - "Approved minutes cannot be overwritten with an auto-generated draft": they are already approved.
 - "Only an administrator can modify approved minutes": ask an administrator.
 - "A motion passes only with more ayes than nays" or "The person who made the motion cannot also second it": correct the item's votes, result or names.

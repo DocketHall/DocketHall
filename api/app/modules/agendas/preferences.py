@@ -37,6 +37,7 @@ from .models import (
     DocTemplatePatch,
 )
 from ...rows import Conn, returned_row
+from ...two_editors import ask_before_overwriting
 
 router = APIRouter()
 
@@ -235,6 +236,7 @@ def update_doc_template(tpl_id: int, body: DocTemplatePatch, _: dict = Depends(g
         ).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Document template not found")
+        ask_before_overwriting(conn, "document_templates", body.model_dump(exclude_none=True), {"id": tpl_id})
         new_name = body.name if body.name is not None else cur["name"]
         new_kind = body.doc_kind if body.doc_kind is not None else cur["doc_kind"]
         new_desc = body.description.strip() if body.description is not None else cur["description"]

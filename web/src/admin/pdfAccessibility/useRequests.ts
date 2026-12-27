@@ -75,6 +75,7 @@ export function useRequests({ reloadIfOpened, showToast }: { reloadIfOpened: () 
           // Only an edited note is sent, so a status change alone never clears the stored one
           ...(reqItem.id in reqNoteById ? { resolution_note: reqNoteById[reqItem.id] } : {}),
         }),
+        opened: { resolution_note: reqItem.resolution_note },
       });
       setReqNoteById(({ [reqItem.id]: _sent, ...rest }) => rest);
       const emailed = res?.result_emailed ? `An email was sent to ${reqItem.requester_email}.` : 'No email was sent.';

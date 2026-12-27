@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { changedFields } from '../../../core/formFields.js';
 import React, { useCallback, useState } from 'react';
 import { api } from '../../../core/api.js';
 import LoadError from '../../../core/LoadError.jsx';
@@ -29,7 +30,11 @@ import { inWords } from '../../../core/words.js';
 import WordOptions from '../../../core/WordOptions.jsx';
 
 /** A template as the edit form holds it: the kind is whatever the list of choices answers. */
-type TemplateDraft = Omit<DocumentTemplate, 'doc_kind'> & { doc_kind: string };
+type TemplateDraft = Omit<DocumentTemplate, 'doc_kind'> & { doc_kind: string; original: DocumentTemplate };
+
+const templatePayload = ({ name, doc_kind, description, body_template }: Omit<TemplateDraft, 'original'>) => ({
+  name, doc_kind, description, body_template,
+});
 
 export default function DocumentTemplatesCard() {
   const [docTemplates, setDocTemplates] = useState<DocumentTemplate[]>([]);
@@ -68,14 +73,11 @@ export default function DocumentTemplatesCard() {
                     setErr('');
                     setMsg('');
                     try {
+                      const opened = templatePayload(editing.original);
                       await api(`/api/agendas/doc-templates/${t.id}`, {
                         method: 'PATCH',
-                        body: JSON.stringify({
-                          name: editing.name,
-                          doc_kind: editing.doc_kind,
-                          description: editing.description,
-                          body_template: editing.body_template,
-                        }),
+                        body: JSON.stringify(changedFields(templatePayload(editing), opened)),
+                        opened,
                       });
                       setEditing(null);
                       setMsg(`Saved "${editing.name}".`);
@@ -116,7 +118,7 @@ export default function DocumentTemplatesCard() {
                     {t.description && <div className="muted subtitle">{t.description}</div>}
                   </div>
                   <div className="actions">
-                    <button type="button" className="btn sm" aria-label={`Edit ${t.name}`} data-focus-key={`doctpl-edit-${t.id}`} onClick={() => setEditing({ ...t })}>Edit</button>
+                    <button type="button" className="btn sm" aria-label={`Edit ${t.name}`} data-focus-key={`doctpl-edit-${t.id}`} onClick={() => setEditing({ ...t, original: t })}>Edit</button>
                     {!t.is_system && (
                       <button
                         type="button"

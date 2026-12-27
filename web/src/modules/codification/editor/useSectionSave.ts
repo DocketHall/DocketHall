@@ -16,7 +16,6 @@
  */
 
 
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
 import type { FormEvent } from 'react';
 import type { ShowToast } from '../../../core/toast.jsx';
@@ -24,18 +23,17 @@ import type { SectionValues, TreeSection } from '../types.js';
 import type { SaveStatus } from './useSaveStatus.js';
 import type { SectionForm } from './useSectionFields.js';
 
-/** Saving, reloading, splitting and reformatting the section. */
+/** Saving, splitting and reformatting the section. */
 interface SectionSaveOptions {
   section: TreeSection;
   form: SectionForm;
   status: SaveStatus;
   loadRevisions: () => Promise<void>;
   onSaved?: () => unknown;
-  onReload?: () => unknown;
   showToast: ShowToast;
 }
 
-export function useSectionSave({ section, form, status, loadRevisions, onSaved, onReload, showToast }: SectionSaveOptions) {
+export function useSectionSave({ section, form, status, loadRevisions, onSaved, showToast }: SectionSaveOptions) {
   const {
     saved, current, body, setBody, noteSaved, fillBlankMetadata,
   } = form;
@@ -51,7 +49,7 @@ export function useSectionSave({ section, form, status, loadRevisions, onSaved, 
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
-    setSaveErr(null);
+    setSaveErr('');
     setFieldError(null);
     const changes: Record<string, unknown> = Object.fromEntries(Object.entries(current).filter(([k, v]) => v !== saved.fields[k as keyof SectionValues])); // entries() widens the keys to string
     if (changeSummary.trim()) changes.change_summary = changeSummary.trim();
@@ -64,9 +62,10 @@ export function useSectionSave({ section, form, status, loadRevisions, onSaved, 
     try {
       const res = await api(`/api/codification/sections/${section.id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ ...changes, expected_updated_at: saved.updatedAt || undefined }),
+        body: JSON.stringify(changes),
+        opened: saved.fields,
       });
-      noteSaved(current, res?.updated_at);
+      noteSaved(current);
       setChangeSummary('');
       // Someone who saves again while correcting the text does not email everyone each time.
       if (res?.subscribers_emailed) setEmailSubscribers(false);
@@ -81,29 +80,20 @@ export function useSectionSave({ section, form, status, loadRevisions, onSaved, 
     }
   };
 
-  const reloadSection = async () => {
-    if (!(await confirmAction({
-      title: 'Reload this section?',
-      message: 'This loads the version that is saved now. Anything you typed here since your last save will be lost, so copy it first if you need it.',
-      confirmLabel: 'Reload section',
-      danger: true,
-    }))) return;
-    await onReload?.();
-  };
-
   const handleSplit = async () => {
     setBusy(true);
-    setSaveErr(null);
+    setSaveErr('');
     try {
       const res = await api(`/api/codification/sections/${section.id}/split?apply=true`, {
         method: 'POST',
-        body: JSON.stringify({ body, expected_updated_at: saved.updatedAt || undefined }),
+        body: JSON.stringify({ body }),
+        opened: { body: saved.fields.body },
       });
       if (res.applied) {
         const text = res.preamble || '';
         setBody(text);
         fillBlankMetadata(res);
-        noteSaved({ body: text, ordinance_ref: res.ordinance_ref || '', effective_date: res.effective_date || '' }, res.updated_at);
+        noteSaved({ body: text, ordinance_ref: res.ordinance_ref || '', effective_date: res.effective_date || '' });
         showToast(`Split into ${res.children_count} child section(s) (${res.scheme})`, 'ok');
         await refreshAfterSave();
       } else {
@@ -137,5 +127,5 @@ export function useSectionSave({ section, form, status, loadRevisions, onSaved, 
     }
   };
 
-  return { refreshAfterSave, handleSave, reloadSection, handleSplit, handleReformat };
+  return { refreshAfterSave, handleSave, handleSplit, handleReformat };
 }

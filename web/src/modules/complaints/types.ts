@@ -30,6 +30,8 @@ export type Thrown = Error;
 export interface Edit<F> {
   base: F;
   form: F;
+  /** What a field with typing in it held before, once a refresh has changed `base`. */
+  opened?: F;
 }
 
 /** Staff and the person who filed get messages; the public log has none (api/app/modules/complaints/case_view.py). */

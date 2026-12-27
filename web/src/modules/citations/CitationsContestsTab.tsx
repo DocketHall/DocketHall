@@ -130,6 +130,7 @@ export default function CitationsContestsTab() {
       const saved = await api<CitationBill>(`/api/payments/bills/${reviewing.id}`, {
         method: 'PATCH',
         body: JSON.stringify(payload),
+        opened: { dispute_notes: reviewing.dispute_notes },
       });
       showToast(
         withTold(`Citation ${reviewing.reference_number} ${outcome === 'dismissed' ? 'dismissed & waived' : 'upheld'}`, saved),

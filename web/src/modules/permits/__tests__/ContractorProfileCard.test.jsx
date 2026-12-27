@@ -102,7 +102,7 @@ it('offers the address of the account in place of another one', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Save Registration Updates' }));
   await waitFor(() => expect(mockApi).toHaveBeenCalledWith(
     '/api/permits/contractors/mine',
-    { method: 'PATCH', body: JSON.stringify({ email: 'sam@oakridge.example' }) },
+    { method: 'PATCH', body: JSON.stringify({ email: 'sam@oakridge.example' }), opened: expect.objectContaining({ email: 'office@oakridge.example' }) },
   ));
 });
 

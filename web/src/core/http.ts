@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { openedHeader } from './openedText.js';
 import { clearClientSessionCaches } from './session.js';
 import type { JsonAnswer } from './types.js';
 
@@ -25,6 +26,8 @@ export type ApiOptions = Omit<RequestInit, 'body'> & {
   skipReauth?: boolean;
   /** The answers given so far. Requests that are parts of one action share it, so that a question is asked once. */
   answers?: Answers;
+  /** For a change to a saved record: the record as the form was opened with it. See `openedText.ts`. */
+  opened?: object | null;
 };
 
 /** What the person answered to the server's questions, by the key of the question. */
@@ -258,8 +261,8 @@ async function _sendWithAnswers(send: (extra: HeadersInit) => Promise<Response>,
  * Throws `NotConfirmed` when the person decides not to go on.
  */
 export async function apiFetch(path: string, opts: ApiOptions = {}): Promise<Response> {
-  const { headers: optHeaders, skipAuthRedirect, skipReauth, answers = {}, ...restOpts } = opts;
-  const { headers, body } = _encodeRequest(restOpts.body, optHeaders);
+  const { headers: optHeaders, skipAuthRedirect, skipReauth, answers = {}, opened, ...restOpts } = opts;
+  const { headers, body } = _encodeRequest(restOpts.body, { ...optHeaders, ...openedHeader(opened ?? {}) });
   const sendOnce = (extra: HeadersInit) => fetch(path, { credentials: 'same-origin', ...restOpts, headers: { ...headers, ...extra }, body });
   const r = await _sendWithAnswers(async (extra) => {
     const first = await sendOnce(extra);

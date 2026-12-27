@@ -52,19 +52,21 @@ type Payload = ReturnType<typeof buildPayload>;
 const prerequisiteOf = (permit: PermitDetail) => (permit.linked_permits || []).find((l) => l.direction === 'prerequisite') || null;
 
 async function updateDraft(form: ApplicationForm, payload: Payload) {
-  const { draftId, prerequisitePermitId, savedPrerequisite, setSavedPrerequisite } = form;
+  const { draftId, prerequisitePermitId, savedPrerequisite, setSavedPrerequisite, openedPermit, setOpenedPermit } = form;
   const saved = await api<PermitDetail>(`/api/permits/${draftId}/draft`, {
     method: 'PATCH',
     body: JSON.stringify(prerequisitePermitId === String(savedPrerequisite?.permit_id ?? '')
       ? payload
       : { ...payload, prerequisite_permit_id: prerequisitePermitId ? Number(prerequisitePermitId) : null }),
+    opened: openedPermit && Object.fromEntries(Object.keys(payload).map((name) => [name, openedPermit[name as keyof Payload]])),
   });
+  setOpenedPermit(saved);
   setSavedPrerequisite(prerequisiteOf(saved));
   return saved;
 }
 
 async function createPermit(form: ApplicationForm, payload: Payload, asDraft: boolean) {
-  const { queuedDocs, prerequisitePermitId, setDraftId, setDraftNumber, setSavedPrerequisite, setSubmittedPermit } = form;
+  const { queuedDocs, prerequisitePermitId, setDraftId, setDraftNumber, setSavedPrerequisite, setSubmittedPermit, setOpenedPermit } = form;
   // With documents to attach, start as a draft: if an upload fails the application
   // is not submitted without it, and trying again continues the same record.
   const startAsDraft = asDraft || queuedDocs.length > 0;
@@ -78,6 +80,7 @@ async function createPermit(form: ApplicationForm, payload: Payload, asDraft: bo
   });
   if (startAsDraft) {
     setDraftId(saved.id);
+    setOpenedPermit(saved);
     setDraftNumber(saved.permit_number || '');
     setSavedPrerequisite(prerequisiteOf(saved));
   } else {

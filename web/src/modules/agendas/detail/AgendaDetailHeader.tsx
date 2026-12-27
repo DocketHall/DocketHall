@@ -47,8 +47,8 @@ export default function AgendaDetailHeader({
             value={agenda.title}
             required
             title="Click to edit meeting name"
-            onSave={async (next: string) => setAgenda(await api(`/api/agendas/${agenda.id}`, {
-              method: 'PATCH', body: JSON.stringify({ title: next }),
+            onSave={async (next, was) => setAgenda(await api(`/api/agendas/${agenda.id}`, {
+              method: 'PATCH', body: JSON.stringify({ title: next }), opened: { title: was },
             }))}
           />
         </h1>

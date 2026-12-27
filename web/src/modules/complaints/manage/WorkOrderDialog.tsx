@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useState } from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import ModalDialog from '../../../core/ModalDialog.jsx';
@@ -50,6 +51,8 @@ export default function WorkOrderDialog({
   const close = () => { setEditingWo(null); setError('wo', null); };
   const closeUnlessSaving = () => { if (!savingWo) close(); };
   const saved = woList.find((x) => x.id === editingWo.id);
+  // As it was when the dialog opened: the list may be loaded again while somebody types.
+  const [opened] = useState(() => workOrderToForm(saved || {}));
 
   async function handleSave(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -61,10 +64,10 @@ export default function WorkOrderDialog({
     setSavingWo(true);
     setError('wo', null);
     try {
-      const original = saved || {};
       const updated = await api<WorkOrder>(`/api/complaints/work-orders/${editingWo.id}`, {
         method: 'PATCH',
-        body: JSON.stringify(editedFields(workOrderToForm(original), editingWo)),
+        body: JSON.stringify(editedFields(opened, editingWo)),
+        opened,
       });
       setWoList((prev) => prev.map((x) => (x.id === editingWo.id ? updated : x)));
       setEditingWo(null);

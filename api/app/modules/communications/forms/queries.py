@@ -165,13 +165,8 @@ def submission_with_form(conn: Conn, sub_id: int) -> Row | None:
 
 def update_submission(conn: Conn, sub_id: int, status: str | None, staff_notes: str | None) -> Row | None:
     """Change what is given; None leaves a column as it is."""
-    return conn.execute(
-        "UPDATE city_form_submissions SET "
-        "status = COALESCE(%s, status), "
-        "staff_notes = COALESCE(%s, staff_notes) "
-        "WHERE id = %s RETURNING id, status, staff_notes",
-        (status, staff_notes, sub_id),
-    ).fetchone()
+    given = {name: value for name, value in (("status", status), ("staff_notes", staff_notes)) if value is not None}
+    return update_row(conn, "city_form_submissions", given, {"id": sub_id}, "id, status, staff_notes")
 
 
 def set_forward_status(conn: Conn, sub_ids: list[int], status: str) -> None:

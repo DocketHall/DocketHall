@@ -18,9 +18,9 @@
 import { useMemo, useState } from 'react';
 import { todayIso } from '../../../core/api.js';
 import { useUnsavedChanges } from '../../../core/unsavedChanges.js';
-import { formValues } from './storage.js';
+import { formValues, openedVisit } from './storage.js';
 import type { SyncedQueue } from './useInspectionSync.js';
-import type { QueuedInspection } from './storage.js';
+import type { OpenedVisit, QueuedInspection } from './storage.js';
 import type { ChecklistEntry } from '../detailTypes.js';
 
 export type ActiveInspection = ReturnType<typeof useActiveInspection>;
@@ -60,6 +60,7 @@ export function useActiveInspection(state: SyncedQueue) {
   const [shownId, setShownId] = useState<number | null>(null);
   // What the form held when it was filled, or last kept as a draft on this device.
   const [keptForm, setKeptForm] = useState('');
+  const [opened, setOpened] = useState<OpenedVisit | undefined>();
   if ((activeIns?.id ?? null) !== shownId) {
     setShownId(activeIns?.id ?? null);
     if (activeIns) {
@@ -71,6 +72,7 @@ export function useActiveInspection(state: SyncedQueue) {
       setSignatureData(form.signatureData);
       setFormError('');
       setKeptForm(JSON.stringify(form));
+      setOpened(openedVisit(activeIns, drafts[String(activeIns.id)]));
     }
   }
 
@@ -91,5 +93,5 @@ export function useActiveInspection(state: SyncedQueue) {
     setChecklist((prev) => prev.map((item, i) => (i === idx ? { ...item, status: nextStatus } : item)));
   }
 
-  return { ...state, today, filteredQueue, activeIns, shownId, setShownId, openInspection, setChecklistStatus, noteDraftKept };
+  return { ...state, opened, today, filteredQueue, activeIns, shownId, setShownId, openInspection, setChecklistStatus, noteDraftKept };
 }

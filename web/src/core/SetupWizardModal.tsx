@@ -143,7 +143,7 @@ export default function SetupWizardModal({ open, onClose, onNavigate }: { open: 
     }
     setSaving(true);
     try {
-      await api('/api/branding', { method: 'PUT', body: JSON.stringify(changes) });
+      await api('/api/branding', { method: 'PUT', body: JSON.stringify(changes), opened: saved });
       setSaved({ ...saved, ...changes });
       showToast('City settings saved', 'ok');
       setStep(1);

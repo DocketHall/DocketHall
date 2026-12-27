@@ -121,8 +121,8 @@ export default function ItemHeading({
                 listId="agenda-sections-datalist"
                 className="badge neutral"
                 title={`Click to edit section of ${item.title}`}
-                onSave={async (next: string) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
-                  method: 'PATCH', body: JSON.stringify({ section: next }),
+                onSave={async (next, was) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
+                  method: 'PATCH', body: JSON.stringify({ section: next }), opened: { section: was },
                 }))}
               />
               )}{' '}
@@ -134,8 +134,8 @@ export default function ItemHeading({
             required
             title={`Click to edit item title ${item.position}`}
             className="strong"
-            onSave={async (next: string) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
-              method: 'PATCH', body: JSON.stringify({ title: next }),
+            onSave={async (next, was) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
+              method: 'PATCH', body: JSON.stringify({ title: next }), opened: { title: was },
             }))}
           />
           {item.revision_status && (
@@ -157,8 +157,8 @@ export default function ItemHeading({
               placeholder="Add summary or notes…"
               className="muted subtitle"
               title={`Click to edit summary or notes for ${item.title}`}
-              onSave={async (next: string) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
-                method: 'PATCH', body: JSON.stringify({ description: next }),
+              onSave={async (next, was) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
+                method: 'PATCH', body: JSON.stringify({ description: next }), opened: { description: was },
               }))}
             />
             {itemMeta.length > 0 && (
@@ -172,8 +172,8 @@ export default function ItemHeading({
                 value={item.video_timestamp || ''}
                 title={`Click to edit video timestamp for ${item.title}`}
                 placeholder="e.g. 12:30"
-                onSave={async (next: string) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
-                  method: 'PATCH', body: JSON.stringify({ video_timestamp: next }),
+                onSave={async (next, was) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
+                  method: 'PATCH', body: JSON.stringify({ video_timestamp: next }), opened: { video_timestamp: was },
                 }))}
               />
             </div>
@@ -185,8 +185,8 @@ export default function ItemHeading({
                 placeholder="+ Add section"
                 title={`Add section for ${item.title}`}
                 className="muted help-text"
-                onSave={async (next: string) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
-                  method: 'PATCH', body: JSON.stringify({ section: next }),
+                onSave={async (next, was) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
+                  method: 'PATCH', body: JSON.stringify({ section: next }), opened: { section: was },
                 }))}
               />
             )}

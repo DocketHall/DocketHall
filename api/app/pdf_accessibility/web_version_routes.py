@@ -23,6 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
+from ..two_editors import ask_before_overwriting, changed_since_opened
 from ..rows import Conn, Row, returned_row
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
@@ -217,6 +218,10 @@ def upsert_companion_draft(
     with pool.connection() as conn:
         if stored_source_key(conn, st, source_id, lock=True) != source_key:
             raise HTTPException(status_code=409, detail=_SOURCE_CHANGED)
+        ask_before_overwriting(
+            conn, "accessible_html_companions", {"html_content": safe_html, "title": body.title},
+            {"source_type": st, "source_id": source_id}, logged=(st, source_id),
+        )
         notes = None if body.review_notes is None else _notes_to_store(conn, st, source_id, body.review_notes)
         converted_with_ocr = conn.execute(
             "SELECT 1 FROM pdf_conversions WHERE source_type = %s AND source_id = %s AND source_sha256 = ANY(%s) AND used_ocr",
@@ -269,8 +274,6 @@ class CompanionApproveIn(BaseModel):
     alt_text_checked: bool = False
     visual_keyboard_checked: bool = False
     review_note: str = Field("", max_length=500)
-    # The updated_at of the version the reviewer read
-    expected_updated_at: str = Field("", max_length=64)
     # "web_only" makes the web page the public document and keeps the PDF for staff and on request
     publication: str = Field("alongside", max_length=16)
     keep_pdf_reason: str = Field("", max_length=500)
@@ -320,7 +323,7 @@ def _publication_choice(body: CompanionApproveIn, source_type: str) -> tuple[str
     return publication, keep_reason
 
 
-def _require_same_version(conn: Conn, existing: Row, source_type: str, source_id: int, unchanged: bool, expected_updated_at: str) -> None:
+def _require_same_version(conn: Conn, existing: Row, source_type: str, source_id: int, unchanged: bool) -> None:
     """Refuse when the PDF or the text changed since the reviewer read them. A replaced PDF marks the version stale."""
     if not unchanged:
         conn.execute(
@@ -330,7 +333,7 @@ def _require_same_version(conn: Conn, existing: Row, source_type: str, source_id
         )
         conn.commit()
         raise HTTPException(status_code=409, detail=_SOURCE_CHANGED)
-    if expected_updated_at and expected_updated_at != existing["updated_at"].isoformat():
+    if changed_since_opened(existing):
         raise HTTPException(
             status_code=409,
             detail="Someone saved a newer version while you were reviewing. Open it again and review the new text.",
@@ -373,14 +376,14 @@ def approve_companion(
     with pool.connection() as conn:
         unchanged = stored_source_key(conn, st, source_id, lock=True) == source_key
         existing = conn.execute(
-            "SELECT title, review_notes, source_sha256, updated_at, gaps, html_content FROM accessible_html_companions "
+            "SELECT title, language, review_notes, source_sha256, gaps, html_content FROM accessible_html_companions "
             "WHERE source_type = %s AND source_id = %s FOR UPDATE",
             (st, source_id),
         ).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail=NO_WEB_VERSION)
         current = unchanged and existing["source_sha256"] == source_hash
-        _require_same_version(conn, existing, st, source_id, current, body.expected_updated_at)
+        _require_same_version(conn, existing, st, source_id, current)
         require_edited(conn, existing, st, source_id)
         _require_content_handled(existing, body.resolved_gaps)
         if existing["gaps"]:

@@ -55,6 +55,7 @@ export function useEditChapter({ loadCode, showToast }: { loadCode: () => Promis
           code_prefix: editingChapter!.code_prefix.trim(),
           title: editingChapter!.title.trim(),
         }),
+        opened: { code_prefix: saved!.code_prefix, title: saved!.title },
       });
       showToast('Chapter updated', 'ok');
       setEditingChapter(null);

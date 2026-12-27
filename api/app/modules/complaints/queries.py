@@ -25,8 +25,8 @@ from psycopg.types.json import Jsonb
 
 from ...search_words import each_word
 from ...offers import CaseTotals, CodeCase, CodeCases
-from ...rows import Conn, Row, returned_row
-from ...writes import NOW, insert_row, upsert_row
+from ...rows import Conn, Row, require_row, returned_row
+from ...writes import NOW, insert_row, update_row, upsert_row
 
 _CASE_COLS = (
     "id, complaint_number, intake_channel, is_anonymous, is_real_property_complaint, "
@@ -151,18 +151,7 @@ def lock_before_change(conn: Conn, complaint_id: int) -> Row | None:
 
 def update_case(conn: Conn, complaint_id: int, changes: dict[str, Any]) -> Row:
     """Set each column. A value that is SQL is written into the statement as it is."""
-    sets: list[sql.Composable] = [sql.SQL("updated_at = now()")]
-    params: list = []
-    for column, value in changes.items():
-        if isinstance(value, sql.Composable):
-            sets.append(sql.SQL("{} = {}").format(sql.Identifier(column), value))
-        else:
-            sets.append(sql.SQL("{} = %s").format(sql.Identifier(column)))
-            params.append(value)
-    return returned_row(conn.execute(
-        sql.SQL("UPDATE complaints SET {} WHERE id = %s RETURNING {}").format(sql.SQL(", ").join(sets), sql.SQL(_CASE_COLS)),
-        (*params, complaint_id),
-    ))
+    return require_row(update_row(conn, "complaints", {**changes, "updated_at": NOW}, {"id": complaint_id}, _CASE_COLS))
 
 
 def account_name(conn: Conn, user_id: int) -> Row | None:

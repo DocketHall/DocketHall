@@ -22,6 +22,7 @@ from psycopg.types.json import Jsonb
 
 from ...search_words import each_word
 from ...offers import CityGathering, CityGatherings, PublicMeeting, PublicMeetings
+from ...two_editors import NOT_NAMED
 from ...writes import NOW, insert_row, update_row, upsert_row
 from ...rows import Conn, Row, returned_row
 from .finality import AGENDA_IS_FINALIZED
@@ -256,7 +257,7 @@ def insert_item(conn: Conn, values: dict) -> int:
 
 def update_item(conn: Conn, item_id: int, changes: dict, *, agenda_id=_ANY_AGENDA, returning: str = "id") -> Row | None:
     """Pass `agenda_id=None` to change only a backlog item."""
-    return update_row(conn, "agenda_items", changes, _item_where(item_id, agenda_id), returning)
+    return update_row(conn, "agenda_items", changes, _item_where(item_id, agenda_id), returning, logged=NOT_NAMED)
 
 
 def delete_item(conn: Conn, item_id: int, agenda_id: int) -> Row | None:
@@ -361,7 +362,7 @@ def lock_submission(conn: Conn, submission_id: int) -> Row | None:
 
 
 def update_submission(conn: Conn, submission_id: int, changes: dict) -> None:
-    update_row(conn, "council_submissions", changes, {"id": submission_id})
+    update_row(conn, "council_submissions", changes, {"id": submission_id}, logged=NOT_NAMED)
 
 
 def submission_document(conn: Conn, submission_id: int, document_id: int) -> Row | None:

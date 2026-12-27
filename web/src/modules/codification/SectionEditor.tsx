@@ -41,11 +41,10 @@ interface SectionEditorProps {
   allSectionsMap?: Map<string, TreeSection>;
   onBack?: () => void;
   onSaved?: () => unknown;
-  onReload?: () => unknown;
 }
 
 /** Edits one section. To load another section, or a newer copy of this one, remount it with a new `key`. */
-export function SectionEditor({ section, allSectionsMap, onBack, onSaved, onReload }: SectionEditorProps) {
+export function SectionEditor({ section, allSectionsMap, onBack, onSaved }: SectionEditorProps) {
   const form = useSectionFields(section);
   const status = useSaveStatus();
   // Reading a PDF, cleaning up the text and inserting an image all change it without typing.
@@ -62,8 +61,8 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved, onRelo
   const { body, setBody } = form;
   const image = useImageInsert({ sectionId: section.id, body, setBody, taRef, showToast });
   const { revisions, revisionsErr, loadRevisions } = useRevisions(section.id);
-  const { refreshAfterSave, handleSave, reloadSection, handleSplit, handleReformat } = useSectionSave(
-    { section, form, status, loadRevisions, onSaved, onReload, showToast },
+  const { refreshAfterSave, handleSave, handleSplit, handleReformat } = useSectionSave(
+    { section, form, status, loadRevisions, onSaved, showToast },
   );
   const { handleExtract, handlePdfUpload } = useSectionPdf({ section, form, status, refreshAfterSave, showToast });
 
@@ -96,7 +95,7 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved, onRelo
 
           <ImageDialog image={image} />
 
-          <SaveArea form={form} status={status} onReload={onReload} reloadSection={reloadSection} />
+          <SaveArea form={form} status={status} />
 
           <SaveButtons sectionId={section.id} busy={status.busy} onExtract={handleExtract} onPdfUpload={handlePdfUpload} />
         </form>

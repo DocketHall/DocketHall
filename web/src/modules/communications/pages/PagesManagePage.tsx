@@ -120,7 +120,8 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
       const payload = formPayload(EMPTY_PAGE, pageForm);
       payload.category = payload.category || 'City Services';
       if (editPageId) {
-        await api(`/api/pages/${editPageId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, formPayload(EMPTY_PAGE, openedRef.current.page! /* kept when it was opened */))) });
+        const opened = formPayload(EMPTY_PAGE, openedRef.current.page! /* kept when it was opened */);
+        await api(`/api/pages/${editPageId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, opened)), opened });
         showToast('Page updated', 'ok');
       } else {
         await api('/api/pages', { method: 'POST', body: JSON.stringify(payload) });
@@ -144,7 +145,8 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
     try {
       const payload = formPayload(EMPTY_LINK, linkForm);
       if (editLinkId) {
-        await api(`/api/pages/quick-links/${editLinkId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, formPayload(EMPTY_LINK, openedRef.current.link! /* kept when it was opened */))) });
+        const opened = formPayload(EMPTY_LINK, openedRef.current.link! /* kept when it was opened */);
+        await api(`/api/pages/quick-links/${editLinkId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, opened)), opened });
         showToast('Quick link updated', 'ok');
       } else {
         await api('/api/pages/quick-links', { method: 'POST', body: JSON.stringify(payload) });

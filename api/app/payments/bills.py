@@ -73,6 +73,7 @@ from ..paging import cut_page
 from .models import BillOut, DeletedOut, PublicBillOut
 from ..told import was_told, who_is_told
 from ..rows import Conn, Row, returned_row
+from ..two_editors import ask_before_overwriting
 from ..words import in_sentence
 
 
@@ -384,6 +385,7 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
     normalized_dispute = _read_dispute_status(body.dispute_status)
     with pool.connection() as conn, conn.transaction():
         existing = _lock_bill_for_edit(conn, bill_id, body, user)
+        ask_before_overwriting(conn, "municipal_bills", body.model_dump(exclude_none=True), {"id": bill_id})
         # An overdue bill keeps its date while something else about it is changed.
         if clean_due_date != existing["due_date"]:
             check_due_date(clean_due_date, city_today(conn))

@@ -574,6 +574,7 @@ export interface RecordForm<T> {
   form: T;
   setForm: Dispatch<SetStateAction<T>>;
   changes: () => Partial<T>;
+  opened: () => object;
   markSaved: () => void;
   reset: () => void;
 }

@@ -75,7 +75,7 @@ describe('SLA rules', () => {
     expect(sent('foia')).toEqual([]);
     change(form, /Warning Window/, '0');
     fireEvent.click(form.getByRole('button', { name: 'Save Records requests' }));
-    await waitFor(() => expect(sent('foia')).toMatchObject([{ target_days: 10, warning_days: 0 }]));
+    await waitFor(() => expect(sent('foia')).toEqual([{ warning_days: 0 }]));
     expect(form.queryByRole('alert')).not.toBeInTheDocument();
   });
 

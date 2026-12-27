@@ -36,6 +36,7 @@ from ...registry import is_public_card_enabled
 from .common import INSIDE, OUTSIDE, _ACCOUNT_COLS, require_utilities_staff, row_to_account
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 from ...rows import Conn, returned_row
+from ...writes import NOW, update_row
 
 
 router = APIRouter()
@@ -184,16 +185,10 @@ def update_utility_account(account_id: int, body: UtilityAccountPatchIn, user: d
         updates["status"] = clean_status
     if "customer_email" in updates:
         updates["customer_email"] = updates["customer_email"] or ""
-    sets = [sql.SQL("{} = %s").format(sql.Identifier(k)) for k in updates] + [sql.SQL("updated_at = now()")]
-    vals = [v.strip() if isinstance(v, str) else v for v in updates.values()] + [account_id]
+    changes = {k: v.strip() if isinstance(v, str) else v for k, v in updates.items()}
     with pool.connection() as conn, conn.transaction():
         before = conn.execute("SELECT outside_city FROM utility_accounts WHERE id = %s FOR UPDATE", (account_id,)).fetchone()
-        r = conn.execute(
-            sql.SQL("UPDATE utility_accounts SET {} WHERE id = %s RETURNING {}").format(
-                sql.SQL(", ").join(sets), sql.SQL(_ACCOUNT_COLS)
-            ),
-            vals,
-        ).fetchone()
+        r = update_row(conn, "utility_accounts", {**changes, "updated_at": NOW}, {"id": account_id}, _ACCOUNT_COLS)
         if not before or not r:
             raise HTTPException(status_code=404, detail="Account not found")
     moved = f"; now {(OUTSIDE if r['outside_city'] else INSIDE).lower()}" if r["outside_city"] != before["outside_city"] else ""

@@ -149,7 +149,7 @@ async function saveReview({ permit, review, setReviewError, setBusy, onUpdated, 
   }
   setBusy(true);
   try {
-    const updated = await api<PermitDetail>(`/api/permits/${permit.id}`, { method: 'PATCH', body: JSON.stringify(changed) });
+    const updated = await api<PermitDetail>(`/api/permits/${permit.id}`, { method: 'PATCH', body: JSON.stringify(changed), opened: review.opened() });
     review.markSaved();
     showToast(withTold(`Updated ${permit.permit_number}`, updated), 'ok');
     onUpdated(updated);

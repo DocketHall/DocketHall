@@ -41,7 +41,7 @@ describe('InlineEditable', () => {
     await waitFor(() => expect(field).toHaveFocus());
     fireEvent.keyDown(field, { key: 'Enter' });
     await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
-    expect(onSave).toHaveBeenLastCalledWith('Paving on Elm St');
+    expect(onSave).toHaveBeenLastCalledWith('Paving on Elm St', 'Paving');
   });
 
   it('leaves someone who has moved on to another field where they are', async () => {

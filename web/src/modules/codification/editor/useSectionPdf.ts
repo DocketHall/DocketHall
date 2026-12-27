@@ -85,7 +85,7 @@ export function useSectionPdf({ section, form, status, refreshAfterSave, showToa
     if (!choice) return;
     const replaceText = choice === 'extra';
     setBusy(true);
-    setSaveErr(null);
+    setSaveErr('');
     setNotices([]);
     try {
       await warnPdf(file, showToast);
@@ -94,19 +94,17 @@ export function useSectionPdf({ section, form, status, refreshAfterSave, showToa
         replace_text: String(replaceText),
         split_children: 'true',
         enable_ocr: 'true',
-        expected_updated_at: saved.updatedAt,
-      });
+      }, { body: saved.fields.body });
       setNotices(res.warnings || []);
       if (res.extracted) {
         setBody(res.body || '');
         fillBlankMetadata(res);
-        noteSaved({ body: res.body || '', ordinance_ref: res.ordinance_ref || '', effective_date: res.effective_date || '' }, res.updated_at);
+        noteSaved({ body: res.body || '', ordinance_ref: res.ordinance_ref || '', effective_date: res.effective_date || '' });
         showToast(
           `PDF uploaded (${res.pages}p${res.used_ocr ? ', OCR' : ''}${res.children_created ? `, ${res.children_created} child sections created` : ''})`,
           'ok',
         );
       } else {
-        noteSaved({}, res.updated_at);
         showToast(res.text_kept || hasText ? 'Official PDF uploaded. The section text was not changed.' : 'Official PDF uploaded', 'ok');
       }
       await refreshAfterSave();

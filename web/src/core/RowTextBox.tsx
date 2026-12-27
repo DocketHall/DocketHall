@@ -22,8 +22,11 @@ import { useRowDraft } from './useRowDraft.js';
 type RowTextBoxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'defaultValue' | 'onChange' | 'onBlur'> & {
   'aria-label': string;
   saved: string | null | undefined;
-  /** Called with the text without spaces around it, when the box is left and the text has changed. */
-  onSave: (next: string) => unknown;
+  /**
+   * Called with the text without spaces around it, when the box is left and the text has changed. `was` is what the box
+   * held before the person typed, for `opened` of the request that saves.
+   */
+  onSave: (next: string, was: string) => unknown;
 };
 
 /** A text box in a row that saves by itself when it is left. */
@@ -37,7 +40,7 @@ export default function RowTextBox({ 'aria-label': label, saved, onSave, ...inpu
       onChange={(e) => draft.set(e.target.value)}
       onBlur={() => {
         const next = draft.value.trim();
-        if (draft.changed) draft.commit(() => (next === (saved || '') ? null : onSave(next)));
+        if (draft.changed) draft.commit(() => (next === (saved || '') ? null : onSave(next, draft.was)));
       }}
     />
   );

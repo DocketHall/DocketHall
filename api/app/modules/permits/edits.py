@@ -51,6 +51,7 @@ from .models import FeeEntryIn, PermitDraftPatchIn, PermitPatchIn, validate_esti
 from .whose_permit import link_counter_applications
 from .surveys import file_permit_surveys
 from ...rows import Conn, returned_row
+from ...two_editors import ask_about
 from ...words import in_sentence
 
 
@@ -126,9 +127,22 @@ def _choose_payment_status(conn: Conn, permit_id: int, body: PermitPatchIn, cur:
     set_status_without_ledger(conn, permit_id, body.payment_status)
 
 
+def _ask_before_overwriting(conn: Conn, body: PermitPatchIn, cur: dict) -> None:
+    """The planning details and the answers to the application form are stored as one value each, and compared one by one."""
+    stored, changes = dict(cur), body.model_dump(exclude_none=True, exclude={"custom_data", "planning_data"})
+    for sent, saved, clean in (
+        (body.custom_data, cur["custom_data"], clean_custom_data), (body.planning_data, cur["planning_data"], clean_planning_data),
+    ):
+        if sent is not None:
+            stored |= clean(saved)
+            changes |= clean(sent)
+    ask_about(conn, stored, changes, ("permits", cur["permit_number"]))
+
+
 def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dict, user: dict) -> None:
     """Write the edited columns. The caller holds the permit's row lock."""
     check_changed_details(body, cur)
+    _ask_before_overwriting(conn, body, cur)
     if body.planning_data is not None:
         _check_hearing_dates(conn, clean_planning_data(body.planning_data), clean_planning_data(cur["planning_data"]))
     next_cid, next_cname, next_clicense = next_contractor_link(conn, body, cur, user)

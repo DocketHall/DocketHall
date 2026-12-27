@@ -56,6 +56,7 @@ export function useRecordActions({ record, loadRecords, closeDetail, uploadFile,
             ? { ...changes, renewal_notice_days: renewalDays(changes.renewal_notice_days) }
             : changes,
         ),
+        opened: edit.opened ?? edit.base,
       });
       showToast('Record updated', 'ok');
       applyRecord(updated, changes);

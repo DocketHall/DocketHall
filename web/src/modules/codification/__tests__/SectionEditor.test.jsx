@@ -20,6 +20,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse, reply } from '../../../test/fetch.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
+import { openedHeader } from '../../../core/openedText.js';
 import { SectionEditor } from '../SectionEditor.jsx';
 
 const mockToast = vi.fn();
@@ -56,7 +57,7 @@ describe('City Code section editor', () => {
     confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
     Element.prototype.scrollIntoView = vi.fn();
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, opts = {}) => {
-      const call = { url: String(url), method: (opts.method || 'GET').toUpperCase(), body: opts.body };
+      const call = { url: String(url), method: (opts.method || 'GET').toUpperCase(), body: opts.body, headers: opts.headers };
       calls.push(call);
       const hit = routes.find(([method, part]) => method === call.method && call.url.includes(part));
       return hit ? hit[2](call) : jsonResponse(call.url.includes('/revisions') ? [] : {});
@@ -70,32 +71,29 @@ describe('City Code section editor', () => {
 
   function renderEditor(props = {}) {
     const onSaved = vi.fn(async () => {});
-    const onReload = vi.fn(async () => {});
     const view = render(
-      <SectionEditor section={SECTION} me={{ role: 'admin' }} allSectionsMap={new Map()} onBack={() => {}} onSaved={onSaved} onReload={onReload} {...props} />,
+      <SectionEditor section={SECTION} me={{ role: 'admin' }} allSectionsMap={new Map()} onBack={() => {}} onSaved={onSaved} {...props} />,
     );
-    return { ...view, onSaved, onReload };
+    return { ...view, onSaved };
   }
 
   const pdf = () => new File(['%PDF-1.4'], 'ordinance.pdf', { type: 'application/pdf' });
 
-  it('saves only the fields that changed, with the version they were based on', async () => {
+  it('saves only the fields that changed, and says what they held before', async () => {
     routes.push(['PATCH', '/sections/7', () => jsonResponse({ ...SECTION, title: 'New title', updated_at: 'second' })]);
     renderEditor();
     fireEvent.change(screen.getByLabelText('Section Title (required)'), { target: { value: 'New title' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Section' }));
     await waitFor(() => expect(callsTo('PATCH', '/sections/7')).toHaveLength(1));
-    expect(JSON.parse(callsTo('PATCH', '/sections/7')[0].body)).toEqual({
-      title: 'New title', expected_updated_at: SECTION.updated_at,
-    });
+    expect(JSON.parse(callsTo('PATCH', '/sections/7')[0].body)).toEqual({ title: 'New title' });
+    expect(callsTo('PATCH', '/sections/7')[0].headers['X-Opened']).toContain(openedHeader({ title: SECTION.title })['X-Opened']);
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save Section' })).toBeEnabled());
     fireEvent.change(screen.getByLabelText('Codified Text'), { target: { value: 'Amended text.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Section' }));
     await waitFor(() => expect(callsTo('PATCH', '/sections/7')).toHaveLength(2));
-    expect(JSON.parse(callsTo('PATCH', '/sections/7')[1].body)).toEqual({
-      body: 'Amended text.', expected_updated_at: 'second',
-    });
+    expect(JSON.parse(callsTo('PATCH', '/sections/7')[1].body)).toEqual({ body: 'Amended text.' });
+    expect(callsTo('PATCH', '/sections/7')[1].headers['X-Opened']).toContain(openedHeader({ title: 'New title' })['X-Opened']);
   });
 
   it('lets staff save without emailing subscribers, and emails them once while they keep correcting', async () => {
@@ -118,15 +116,17 @@ describe('City Code section editor', () => {
     expect(screen.queryByRole('checkbox', { name: /Email City Code subscribers/ })).not.toBeInTheDocument();
   });
 
-  it('keeps the typed text and offers a reload when someone else saved first', async () => {
-    routes.push(['PATCH', '/sections/7', () => jsonResponse({ detail: 'Someone else changed this section after you opened it. Reload it.' }, 409)]);
-    const { onReload } = renderEditor();
+  it('keeps the typed text when someone else saved first and their text is not to be replaced', async () => {
+    const question = { key: 'overwrite', title: 'This was changed after you opened it. Replace the other text with yours?', because: [], button: 'Replace It', danger: true, reason: null };
+    routes.push(['PATCH', '/sections/7', () => jsonResponse({ detail: question.title, question }, 409)]);
+    render(<ConfirmDialogHost />);
+    renderEditor();
     fireEvent.change(screen.getByLabelText('Codified Text'), { target: { value: 'My edit' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Section' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Someone else changed this section');
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByLabelText('Codified Text')).toHaveValue('My edit');
-    fireEvent.click(screen.getByRole('button', { name: 'Reload Section' }));
-    await waitFor(() => expect(onReload).toHaveBeenCalled());
+    expect(callsTo('PATCH', '/sections/7')).toHaveLength(1);
   });
 
   it.each([['Cancel', null], ['Keep My Text', 'false'], ['Replace Text', 'true']])('asks what to do with the text when a PDF is attached: %s', async (button, replaces) => {
@@ -144,7 +144,7 @@ describe('City Code section editor', () => {
     const form = callsTo('POST', '/sections/7/pdf')[0].body;
     expect(form.get('replace_text')).toBe(replaces);
     expect(form.get('auto_extract')).toBe(replaces);
-    expect(form.get('expected_updated_at')).toBe(SECTION.updated_at);
+    expect(callsTo('POST', '/sections/7/pdf')[0].headers['X-Opened']).toBe(openedHeader({ body: SECTION.body })['X-Opened']);
     await waitFor(() => expect(mockToast).toHaveBeenCalled());
   });
 
@@ -179,7 +179,7 @@ describe('City Code section editor', () => {
     fireEvent.change(screen.getByLabelText('Section Title (required)'), { target: { value: 'T2' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Section' }));
     await waitFor(() => expect(callsTo('PATCH', '/sections/7')).toHaveLength(1));
-    expect(JSON.parse(callsTo('PATCH', '/sections/7')[0].body)).toEqual({ title: 'T2', expected_updated_at: 'after-split' });
+    expect(JSON.parse(callsTo('PATCH', '/sections/7')[0].body)).toEqual({ title: 'T2' });
   });
 
   it('keeps the image dialog out of the section form and accepts only images on this site', async () => {

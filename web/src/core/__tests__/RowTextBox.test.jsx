@@ -33,7 +33,7 @@ it('saves what was typed when the box is left, and nothing when it did not chang
   await waitFor(() => expect(box()).toHaveValue('old'));
   expect(onSave).not.toHaveBeenCalled();
   leaveWith(' new ');
-  expect(onSave.mock.calls).toEqual([['new']]);
+  expect(onSave.mock.calls).toEqual([['new', 'old']]);
 });
 
 it('shows a value that somebody else saved', () => {
@@ -79,14 +79,17 @@ it('keeps what was typed while an earlier text was being saved', async () => {
   await finish();
   expect(box()).toHaveValue('new and more');
   fireEvent.blur(box());
-  expect(save).toHaveBeenLastCalledWith('new and more');
+  expect(save).toHaveBeenLastCalledWith('new and more', 'new'); // not 'old': this person replaced that one
 });
 
 it('keeps what is being typed when somebody else saves the same row', () => {
   const { rerender } = render(show('old', vi.fn()));
   fireEvent.change(box(), { target: { value: 'mine' } });
-  rerender(show('theirs', vi.fn()));
+  const save = vi.fn();
+  rerender(show('theirs', save));
   expect(box()).toHaveValue('mine');
+  leaveWith('mine too');
+  expect(save).toHaveBeenCalledWith('mine too', 'old'); // so the server can tell that 'theirs' was not seen
 });
 
 function Choice({ row, save }) {

@@ -193,7 +193,7 @@ export default function HelpDocsPage({ me }: { me?: UserPayload | null }) {
         sort_order: String(form.sort_order).trim() === '' ? 100 : Number(form.sort_order),
       };
       const saved = editingGuide
-        ? await api(`/api/docs/${editingGuide.slug}`, { method: 'PUT', body: JSON.stringify(payload) })
+        ? await api(`/api/docs/${editingGuide.slug}`, { method: 'PUT', body: JSON.stringify(payload), opened: formFromGuide(editingGuide) })
         : await api('/api/docs', { method: 'POST', body: JSON.stringify(payload) });
       showToast('Documentation saved', 'ok');
       setEditing(false);

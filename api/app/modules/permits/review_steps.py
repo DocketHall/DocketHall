@@ -20,6 +20,7 @@ from psycopg import sql
 
 from ...audit import record_audit
 from ...rows import Conn, Row, returned_row
+from ...two_editors import ask_before_overwriting
 from .activity import log_activity
 from .models import WorkflowStepPatch
 from .reviewers import require_reviewers
@@ -46,6 +47,7 @@ def _write_step(conn: Conn, permit_id: int, step_id: int, body: WorkflowStepPatc
     ).fetchone()
     if not before:
         raise HTTPException(status_code=404, detail="Workflow step not found")
+    ask_before_overwriting(conn, "permit_workflow_steps", body.model_dump(exclude_none=True), {"id": step_id}, logged=("permits", permit_id))
     if body.assigned_to is not None and body.assigned_to.strip() != before["assigned_to"]:
         require_reviewers(conn, body.assigned_to.strip())
     comp_clause = sql.SQL("")

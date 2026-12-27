@@ -142,6 +142,7 @@ function restoreDraft(d: PermitDetail, set: ApplicationSetters) {
   set.setCorrectingName(`${d.permit_type_name}: ${d.permit_use_name}`);
   set.setCorrectingNote(text(d.review_notes));
   set.setDraftId(d.id);
+  set.setOpenedPermit(d);
   set.setDraftNumber(text(d.permit_number));
   if (d.permit_type_id) set.setTypeId(String(d.permit_type_id));
   if (d.permit_use_id) set.setUseId(String(d.permit_use_id));

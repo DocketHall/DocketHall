@@ -171,6 +171,8 @@ export interface CategoryModalForm {
   header_text: string;
   comment_policy: string;
   rss_policy: string;
+  /** The same fields as they were when the dialog opened. */
+  original?: CategoryModalForm;
 }
 
 /** Sets, changes or closes the draft of an open dialog. */

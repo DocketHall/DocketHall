@@ -23,6 +23,7 @@ from psycopg.errors import UniqueViolation
 from ...dates import parse_optional_date
 from ...public_limits import within_limit
 from ...rows import Conn, Row, require_row
+from ...two_editors import NOT_NAMED
 from ...writes import NOW, update_row
 from .contractors import _CONTRACTOR_COLS
 from .models import ContractorPatch, ContractorSelfPatchIn
@@ -54,11 +55,14 @@ def unused_license_number() -> Iterator[None]:
         raise HTTPException(status_code=409, detail="Another contractor has this license number") from None
 
 
-def save_contractor(conn: Conn, contractor_id: int, changes: dict, returning: str = _CONTRACTOR_COLS) -> Row:
-    """Every change to a registration that exists goes through here."""
+def save_contractor(
+    conn: Conn, contractor_id: int, changes: dict, returning: str = _CONTRACTOR_COLS, *, by_contractor: bool = False
+) -> Row:
+    """Every change to a registration that exists goes through here. A contractor is not told which member of staff changed it."""
     with unused_license_number():
         return require_row(update_row(
             conn, "contractor_licenses", {**changes, "updated_at": NOW}, {"id": contractor_id}, returning,
+            logged=NOT_NAMED if by_contractor else None,
         ))
 
 

@@ -60,6 +60,7 @@ export function useCaseActions({ me, selection, drafts, closeCase, loadAll, setT
       const updated = await api<Complaint>(`/api/complaints/${selected.id}`, {
         method: 'PATCH',
         body: JSON.stringify(changes),
+        opened: edit.opened ?? edit.base,
       });
       applyCase(updated, changes);
       showToast(withTold('Complaint updated', updated), 'ok');

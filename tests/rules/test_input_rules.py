@@ -169,7 +169,7 @@ def test_typed_dates_and_times_are_read_in_one_place():
         "modules/codification/parser/ocr_and_clean.py",
         # What the software saved, or checked a moment before.
         "backup/offsite.py", "backup/restore.py", "civic_time.py", "payments/bill_fields.py", "payments/bill_pdfs.py",
-        "modules/agendas/backlog_due.py", "modules/codification/services.py", "modules/communications/pages/accessibility_results.py",
+        "modules/agendas/backlog_due.py", "modules/communications/pages/accessibility_results.py",
         "modules/permits/compliance_certificate.py", "modules/permits/edits.py", "modules/permits/loading.py",
         "modules/permits/public_hearing.py", "modules/permits/report_common.py", "modules/records/documents.py",
         "modules/spots/periods.py",

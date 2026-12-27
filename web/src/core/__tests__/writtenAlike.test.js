@@ -18,10 +18,11 @@
 import { expect, it } from 'vitest';
 import samples from '../../../../tests/fixtures/written_alike.json';
 import { formatDateOnly, formatTime, readableDates } from '../format.js';
+import { mark } from '../openedText.js';
 import { slugify } from '../reservePaths.js';
 
 const WRITERS = {
-  clock_times: formatTime, days: formatDateOnly, dates_in_text: readableDates, slugs: slugify,
+  clock_times: formatTime, days: formatDateOnly, dates_in_text: readableDates, slugs: slugify, opened_marks: mark,
 };
 
 it.each(Object.keys(WRITERS).flatMap((kind) => samples[kind].map((pair) => [kind, ...pair])))('writes %s %j as the server does', (kind, typed, written) => {

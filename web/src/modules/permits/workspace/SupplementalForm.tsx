@@ -45,6 +45,7 @@ export default function SupplementalForm({ permit, isManager, customForm, custom
                 const updated = await api<PermitDetail>(`/api/permits/${permit.id}`, {
                   method: 'PATCH',
                   body: JSON.stringify({ custom_data: customData }),
+                  opened: customForm.opened(),
                 });
                 customForm.markSaved();
                 onUpdated?.(updated);

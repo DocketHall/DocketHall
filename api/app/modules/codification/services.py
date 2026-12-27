@@ -20,7 +20,6 @@ and record the change themselves. For the others the routes do both.
 """
 from __future__ import annotations
 
-from datetime import datetime
 from urllib.parse import quote
 
 from fastapi import HTTPException
@@ -89,21 +88,6 @@ def validate_parent_ref(conn: Conn, chapter_id: int, section_id: int | None, par
         if prow["chapter_id"] != chapter_id:
             raise HTTPException(status_code=400, detail="Parent section must belong to the same chapter")
         cur_pid = prow["parent_id"]
-
-
-def require_unchanged(stored_updated_at, expected: str | None) -> None:
-    """Refuse (409) an edit based on an older copy of the section. ``expected`` is the updated_at the editor loaded."""
-    if not expected:
-        return
-    try:
-        if datetime.fromisoformat(expected) == stored_updated_at:
-            return
-    except ValueError:
-        pass
-    raise HTTPException(
-        status_code=409,
-        detail="Someone else changed this section after you opened it. Reload it to see their version, then make your changes again.",
-    )
 
 
 def require_number_free(conn: Conn, section_number: str, chapter_id: int) -> None:
@@ -255,13 +239,12 @@ def _announcement(was_visible: bool, now_visible: bool, text_changed: bool) -> s
 def apply_section_update(conn: Conn, section_id: int, changes: dict, user: dict) -> dict:
     """Apply a partial edit to a code section. Shared by the REST route and the AI assistant.
 
-    ``changes`` holds only the fields being edited, plus optional ``change_summary`` and
-    ``expected_updated_at``. Call it inside a transaction. A revision is written only when legal text
+    ``changes`` holds only the fields being edited, plus an optional ``change_summary``. Call it inside a transaction. A revision is written only when legal text
     changed or a summary was given, and an edit that changes nothing leaves the row untouched.
     Returns the section as the API presents it, with ``changed_fields`` and ``announce`` added; after
     the transaction commits, record the audit entry and pass the result to ``announce_section_update``.
 
-    Raises HTTPException (400, 404, or 409 when ``expected_updated_at`` is stale) and lets psycopg's
+    Raises HTTPException (400 or 404) and lets psycopg's
     UniqueViolation through when the section number is taken.
     """
     if "parent_id" in changes:
@@ -269,7 +252,6 @@ def apply_section_update(conn: Conn, section_id: int, changes: dict, user: dict)
     cur = queries.section(conn, section_id, for_update=True)
     if not cur:
         raise HTTPException(status_code=404, detail="Section not found")
-    require_unchanged(cur["updated_at"], changes.get("expected_updated_at"))
     updates = _changed_values(cur, changes)
     # Sections that already share a number can still be edited, so that one of them can be renumbered.
     renumbered = "section_number" in updates and updates["section_number"].lower() != cur["section_number"].strip().lower()

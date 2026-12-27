@@ -28,7 +28,7 @@ from tests.support.questions import agree, yes
 def asking(api_app):
     """A small app that asks as the real one does. `facts` can change between two requests."""
     app = FastAPI()
-    app.add_middleware(ask_first.AnswersMiddleware)
+    app.add_middleware(ask_first.HeadersMiddleware)
     app.add_exception_handler(ask_first.AskFirst, api_app.exception_handlers[ask_first.AskFirst])
     app.state.people = 5
 

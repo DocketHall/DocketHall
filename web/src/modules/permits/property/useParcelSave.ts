@@ -41,7 +41,7 @@ export function useParcelSave({ editingParcel, setEditingParcel, openParcel, loa
     setSavingParcel(true);
     try {
       const saved = changed
-        ? await api<Parcel>(`/api/permits/parcels/${changed.id}`, { method: 'PATCH', body: JSON.stringify(changedRecordFields(values, changed)) })
+        ? await api<Parcel>(`/api/permits/parcels/${changed.id}`, { method: 'PATCH', body: JSON.stringify(changedRecordFields(values, changed)), opened: changed })
         : await api<Parcel>('/api/permits/parcels', { method: 'POST', body: JSON.stringify({ ...values, parcel_id: pid }) });
       showToast(`Saved parcel ${saved.parcel_id}${original && !changed ? `. Parcel ${original.parcel_id} is unchanged.` : ''}`, 'ok');
       setEditingParcel(null);

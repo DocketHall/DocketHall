@@ -80,19 +80,19 @@ def calls(function: str) -> frozenset[str]:
 
 
 @cache
-def reached_from(function: str, leaving_out: str = "") -> frozenset[str]:
-    """The function itself, and every function it uses, directly or through others, apart from one of them."""
-    seen, waiting = {leaving_out}, [function]
+def reached_from(function: str, leaving_out: frozenset[str] = frozenset()) -> frozenset[str]:
+    """The function itself, and every function it uses, directly or through others, apart from `leaving_out`."""
+    seen, waiting = set(leaving_out), [function]
     while waiting:
         now = waiting.pop()
         if now not in seen:
             seen.add(now)
             waiting += calls(now) if now in _functions() else ()
-    return frozenset(seen - {leaving_out})
+    return frozenset(seen - leaving_out)
 
 
-def reaches(function: str, target: str, *, leaving_out: str = "") -> bool:
-    """Whether `function` uses `target`, itself or through the functions it calls, apart from one of them."""
+def reaches(function: str, target: str, *, leaving_out: frozenset[str] = frozenset()) -> bool:
+    """Whether `function` uses `target`, itself or through the functions it calls, apart from `leaving_out`."""
     return target in reached_from(function, leaving_out)
 
 

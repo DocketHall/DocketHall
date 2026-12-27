@@ -25,7 +25,7 @@ from ...rows import Conn, Row
 from . import queries
 from .finality import is_final, require_minutes_unlocked
 from .helpers import get_staff_user, load_agenda, log_agenda_event, touch_agenda
-from .models import ItemBasis, ItemPatch
+from .models import ItemPatch
 from .vote_rules import require_sound_vote
 
 router = APIRouter()
@@ -79,30 +79,6 @@ def _roll_call_json(roll_call: list) -> str:
         and str(entry.get("vote") or "").strip().lower() in {"aye", "nay", "abstain", "absent"}
     ]
     return json.dumps(cleaned_rc)
-
-
-CHANGED_SINCE = (
-    "Someone else saved this item after you opened it, so your change was not saved. "
-    "Reload the page to see what they recorded, then make your change again."
-)
-
-
-def _comparable(name: str, value: str | list | None) -> str | list:
-    if name == "minutes_roll_call":
-        return sorted((e["member"], e["vote"]) for e in json.loads(_roll_call_json(value if isinstance(value, list) else [])))
-    return str(value or "").strip()
-
-
-def _require_outcome_unchanged(body: ItemPatch, saved: Row) -> None:
-    """Refuse (409) to write over what someone else recorded. Saving the same thing they did is no loss."""
-    basis = body.based_on or ItemBasis()
-    for name in ItemBasis.model_fields:
-        new, was = getattr(body, name), getattr(basis, name)
-        if new is None or was is None:
-            continue
-        now = _comparable(name, saved[name])
-        if now not in (_comparable(name, was), _comparable(name, new)):
-            raise HTTPException(status_code=409, detail=CHANGED_SINCE)
 
 
 def _changed_columns(body: ItemPatch) -> dict:
@@ -192,10 +168,9 @@ def change_item(conn: Conn, agenda_id: int, item_id: int, body: ItemPatch, user:
     ag_row, cur = _lock_item(conn, agenda_id, item_id)
     # The approved minutes print each item's title, section and order as well as its outcome.
     # Video timestamps only link to the recording, so they can still be set.
-    if body.model_dump(exclude={"video_timestamp", "based_on"}, exclude_none=True):
+    if body.model_dump(exclude={"video_timestamp"}, exclude_none=True):
         require_minutes_unlocked(ag_row, user)
     _require_place_kept(conn, ag_row, cur, body)
-    _require_outcome_unchanged(body, cur)
     require_sound_vote(body, cur)
 
     if _sent(body, _STORED_FIELDS):

@@ -210,6 +210,7 @@ describe('votes and unsaved notes', () => {
   const sent = (method) => mockApi.mock.calls
     .filter(([, opts]) => opts?.method === method)
     .map(([path, opts]) => [path, typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body]);
+  const sentOpened = () => mockApi.mock.calls.filter(([, opts]) => opts?.method === 'PATCH').map(([, opts]) => opts.opened);
   const item = (id, fields = {}) => ({
     id, position: id, title: `Item ${id}`, section: '', documents: [], minutes_action: '', minutes_motion_by: '',
     minutes_second_by: '', minutes_vote: '', minutes_notes: '', minutes_roll_call: [], ordinance_number: '', ...fields,
@@ -294,9 +295,9 @@ describe('votes and unsaved notes', () => {
     await waitFor(() => expect(sent('PATCH')).toEqual([
       ['/api/agendas/10/items/1', {
         minutes_roll_call: [], minutes_vote: '', minutes_action: '',
-        based_on: { minutes_roll_call: [{ member: 'Lee', vote: 'aye' }], minutes_vote: '1-0', minutes_action: 'Passed' },
       }],
     ]));
+    expect(sentOpened()).toEqual([{ minutes_roll_call: [{ member: 'Lee', vote: 'aye' }], minutes_vote: '1-0', minutes_action: 'Passed' }]);
   });
 
   it('says what an item held when the clerk began, even after a later copy of the agenda arrives', async () => {
@@ -312,8 +313,9 @@ describe('votes and unsaved notes', () => {
     await waitFor(() => expect(within(card('2. Item 2')).getByText('Saved.')).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: 'Save Item Minutes: item 1' }));
     await waitFor(() => expect(sent('PATCH')[1]).toEqual(
-      ['/api/agendas/10/items/1', { minutes_motion_by: 'Lee', based_on: { minutes_motion_by: '' } }],
+      ['/api/agendas/10/items/1', { minutes_motion_by: 'Lee' }],
     ));
+    expect(sentOpened()[1]).toEqual({ minutes_motion_by: '' });
   });
 
   const spoken = () => document.getElementById('cd-announcer-polite');

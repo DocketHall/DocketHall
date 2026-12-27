@@ -143,7 +143,7 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }: C
         notes: form.notes.trim(),
       };
       if (editId) {
-        await api(`/api/permits/compliance-programs/${editId}`, { method: 'PATCH', body: JSON.stringify(changedRecordFields(payload, original)) });
+        await api(`/api/permits/compliance-programs/${editId}`, { method: 'PATCH', body: JSON.stringify(changedRecordFields(payload, original)), opened: original });
         showToast('Compliance program updated', 'ok');
       } else {
         await api('/api/permits/compliance-programs', { method: 'POST', body: JSON.stringify(payload) });

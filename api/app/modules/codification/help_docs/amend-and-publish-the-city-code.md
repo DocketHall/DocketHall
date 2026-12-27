@@ -44,7 +44,7 @@ Open **View Snapshot** in the revision history, copy the earlier text back and s
 ## If something goes wrong
 
 - "Add the section's text or its PDF before you publish it.": the section is empty. **Publish** leaves out empty sections and lists them.
-- "Someone else changed this section after you opened it.": copy your text, select **Reload Section**, then make your change again.
+- "This was changed after you opened it. Replace the other text with yours?": somebody else saved this section while you had it open. The question shows what their text says. Choose **Cancel** to keep what you typed on the screen and nothing is saved, open the section in a second tab to compare, and choose **Replace It** only when your text should win.
 - "A table can have at most 100 columns", or "One section can have at most 100,000" table cells: split the table into smaller ones.
 - A PDF of the code says a table is not printed: one PDF has room for about 30,000 table cells. Residents can still read the table on the website. To print it, split a large section so that each part has its own PDF.
 - The section is not public: publish its parent and chapter. Publishing a hidden chapter, or a hidden section with published ones under it, first tells you how many sections become public.

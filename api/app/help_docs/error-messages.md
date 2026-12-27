@@ -33,6 +33,12 @@ Find the message you saw and follow the advice. If it is not listed, note what y
 | This link is incomplete, was used already or has expired | Ask for the verification email again |
 | Email address is already registered | Sign in, or reset the password |
 
+## Two people, one record
+
+| Message | What to do |
+| --- | --- |
+| This was changed after you opened it. Replace the other text with yours? | Read what the question says about the other text. **Cancel** saves nothing and keeps what you typed on the screen, so you can open the page in a second tab and compare. **Replace It** saves your text over the other one |
+
 ## Permission
 
 | Message | What to do |

@@ -25,6 +25,7 @@ from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...db import pool
 from ...rows import Conn, Row
+from ...two_editors import NOT_NAMED, ask_before_overwriting
 from .sold_permits import refuse_if_sold_by_module
 from .loading import check_permit_access, get_permit_or_404
 from .notices import build_payment_context, notify_permit_staff
@@ -205,6 +206,10 @@ def update_draft_permit(
     with pool.connection() as conn, conn.transaction():
         cur = _lock_editable_draft(conn, permit_id, user)
         is_mgr = has_permission(user, "permits.manage")
+        ask_before_overwriting(
+            conn, "permits", body.model_dump(exclude_none=True), {"id": permit_id},
+            logged=("permits", cur["permit_number"]) if is_mgr else NOT_NAMED,
+        )
         correcting = cur["status"] == "needs_info"
         t_row, u_row = _chosen_type_and_use(conn, body, cur, correcting)
         next_fee = _fee_after_edit(conn, cur, t_row, u_row, correcting)

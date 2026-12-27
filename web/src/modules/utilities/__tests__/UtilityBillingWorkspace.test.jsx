@@ -66,7 +66,7 @@ describe('utility rates', () => {
     fireEvent.change(screen.getByLabelText('Flat Late Fee ($)'), { target: { value: '20' } });
     fireEvent.click(screen.getByRole('button', { name: /Save Rates/ }));
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/api/utilities/settings', {
-      method: 'PUT', body: JSON.stringify({ late_fee_mode: 'both', late_fee_flat: 20 }),
+      method: 'PUT', body: JSON.stringify({ late_fee_mode: 'both', late_fee_flat: 20 }), opened: expect.objectContaining({ late_fee_mode: 'percent' }),
     }));
   });
 });

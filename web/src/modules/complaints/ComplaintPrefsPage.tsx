@@ -71,6 +71,8 @@ const settingsToForm = (s: ComplaintSettings) => ({
 
 type SettingsForm = ReturnType<typeof settingsToForm>;
 
+const presetList = (lines: string) => lines.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+
 export default function ComplaintPrefsPage() {
   const workOrdersOn = useFeature('complaints', 'work_orders');
   const novOn = useFeature('complaints', 'nov_enforcement');
@@ -108,11 +110,12 @@ export default function ComplaintPrefsPage() {
       if ('max_compliance_days' in changes) changes.max_compliance_days = Number(changes.max_compliance_days) || 0;
       if ('hearing_request_days' in changes) changes.hearing_request_days = Number(changes.hearing_request_days) || 0;
       if ('ordinance_presets' in changes) {
-        changes.ordinance_presets = changes.ordinance_presets.split(/\r?\n/).map((l: string) => l.trim()).filter(Boolean);
+        changes.ordinance_presets = presetList(changes.ordinance_presets);
       }
       const form = settingsToForm(await api<ComplaintSettings>('/api/complaints/settings', {
         method: 'PUT',
         body: JSON.stringify(changes),
+        opened: { ...edit!.base, ordinance_presets: presetList(edit!.base.ordinance_presets) },
       }));
       setEdit({ base: form, form });
       showToast('Complaint settings saved', 'ok');

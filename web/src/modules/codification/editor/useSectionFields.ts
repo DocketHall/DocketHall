@@ -38,7 +38,7 @@ export type SectionForm = ReturnType<typeof useSectionFields>;
 
 export function useSectionFields(section: TreeSection) {
   // The copy on the server as this editor last saw it: saves send only what differs from it
-  const [saved, setSaved] = useState(() => ({ fields: savedFields(section), updatedAt: section.updated_at || '' }));
+  const [saved, setSaved] = useState(() => ({ fields: savedFields(section) }));
   const [secNum, setSecNum] = useState(section.section_number);
   const [article, setArticle] = useState(section.article || '');
   const [title, setTitle] = useState(section.title);
@@ -50,8 +50,8 @@ export function useSectionFields(section: TreeSection) {
   const [published, setPublished] = useState(!!section.is_published);
 
   /** Record what the server now holds, so later saves compare against it. */
-  const noteSaved = (fields: Partial<SectionValues>, updatedAt?: string) => {
-    setSaved((prev) => ({ fields: { ...prev.fields, ...fields }, updatedAt: updatedAt || prev.updatedAt }));
+  const noteSaved = (fields: Partial<SectionValues>) => {
+    setSaved((prev) => ({ fields: { ...prev.fields, ...fields } }));
   };
 
   /** The form as it would be saved. */

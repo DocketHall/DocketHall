@@ -46,7 +46,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
     minutes_status: agenda.minutes_status || 'draft',
   };
   const edits = useRecordEdits(agenda.id, saved);
-  const { changed, setValues, markSaved } = edits;
+  const { changed, opened, setValues, markSaved } = edits;
   const values = edits.values as typeof saved;
   const [savingMeta, setSavingMeta] = useState(false);
   const [rosterMembers, setRosterMembers] = useState<string[]>([]);
@@ -70,6 +70,7 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onReload, on
     const updated = await api(`/api/agendas/${agenda.id}`, {
       method: 'PATCH',
       body: JSON.stringify(trimmed(fields)),
+      opened,
     });
     onAgendaUpdated?.(updated);
     markSaved(fields);

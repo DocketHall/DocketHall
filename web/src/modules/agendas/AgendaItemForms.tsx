@@ -176,6 +176,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
       const updated = await api(`/api/agendas/doc-templates/${selectedTplId}`, {
         method: 'PATCH',
         body: JSON.stringify({ doc_kind: docKind, body_template: body }),
+        opened: { body_template: templates.find((t) => String(t.id) === selectedTplId)?.body_template },
       });
       setTemplates((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
       templateTextRef.current = body;

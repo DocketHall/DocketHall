@@ -181,7 +181,7 @@ def update_my_contractor_profile(
         if changes.get("license_number", cur["license_number"]).lower() != cur["license_number"].lower():
             changes["license_checked"] = False
         changes["email"] = _own_contact_email(user, body.email, cur["email"].strip())
-        row = save_contractor(conn, cur["id"], changes)
+        row = save_contractor(conn, cur["id"], changes, by_contractor=True)
         if compliance_changed:
             ask_before_back_to_review(cur, "these changes")  # after everything that could refuse the change
         c = row_to_contractor(row, city_today(conn))

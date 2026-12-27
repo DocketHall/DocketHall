@@ -41,5 +41,20 @@
     ["  --Straße 5--  ", "strasse-5"],
     ["Łódź", "lodz"],
     ["", ""]
+  ],
+  "opened_marks": [
+    ["Main St is closed", "33ae3697"],
+    ["  Two lines\r\nof text\n", "3dd0bc4b"],
+    ["Two lines\nof text", "3dd0bc4b"],
+    ["Café – “Łódź” 🚲", "8c72dab2"],
+    ["", "00000000"],
+    [null, "00000000"],
+    [[], "00000000"],
+    [{}, "00000000"],
+    [{"b": "x", "a": ["é", 2, true, null]}, "09fd31af"],
+    [{"a": ["é", 2, true, null], "b": "x"}, "09fd31af"],
+    [["Parking", "Noise"], "9fb88999"],
+    [12, null],
+    [false, null]
   ]
 }

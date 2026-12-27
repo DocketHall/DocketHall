@@ -23,12 +23,13 @@ from app.civic_time import clock_in_words
 from app.csv_utils import csv_safe
 from app.dates import dates_in, in_words
 from app.slugs import slugify
+from app.two_editors import mark
 from tests.support.paths import REPO
 
 _SAMPLES = json.loads((REPO / "tests/fixtures/written_alike.json").read_text(encoding="utf-8"))
 _WRITERS = {
     "clock_times": clock_in_words, "days": in_words, "dates_in_text": dates_in, "csv_cells": csv_safe,
-    "slugs": lambda text: slugify(text, tag_lost=False),
+    "slugs": lambda text: slugify(text, tag_lost=False), "opened_marks": mark,
 }
 
 

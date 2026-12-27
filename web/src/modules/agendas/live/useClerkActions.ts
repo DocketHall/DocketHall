@@ -60,6 +60,7 @@ export default function useClerkActions({
       const updated = await api(`/api/agendas/${agenda.id}`, {
         method: 'PATCH',
         body: JSON.stringify({ minutes_notes: cur ? `${cur}\n${line}` : line }),
+        opened: { minutes_notes: cur },
       });
       onAgendaUpdated?.(updated);
       showToast(line, 'ok');

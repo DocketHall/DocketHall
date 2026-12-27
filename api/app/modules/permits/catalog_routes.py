@@ -38,6 +38,7 @@ from .custom_fields import clean_custom_fields, clean_required_fields, clean_wor
 from .models import PermitTypeIn, PermitTypePatch, PermitUseIn, PermitUsePatch, PortalSettingsIn
 from .response_models import CatalogOut
 from ...rows import Conn, returned_row
+from ...two_editors import ask_before_overwriting
 
 router = APIRouter()
 
@@ -80,6 +81,7 @@ def update_portal_settings(
         normalized_brackets = normalize_valuation_brackets([b.model_dump() for b in body.valuation_brackets])
         brackets_json = json.dumps(normalized_brackets)
     with pool.connection() as conn:
+        ask_before_overwriting(conn, "permit_portal_settings", body.model_dump(exclude_none=True), {"id": 1})
         if brackets_json is not None:
             conn.execute(
                 "INSERT INTO permit_portal_settings "
@@ -214,6 +216,7 @@ def update_permit_type(type_id: int, body: PermitTypePatch, user: dict = Depends
     clean_wf = clean_workflow_template(body.workflow_template)
     base_fee_set = "base_fee_cents" in body.model_fields_set
     with _saving_catalog_entry("type"), pool.connection() as conn:
+        ask_before_overwriting(conn, "permit_types", body.model_dump(exclude_none=True), {"id": type_id})
         _check_new_reviewers(conn, type_id, clean_wf or [])
         row = conn.execute(
             "UPDATE permit_types SET "
@@ -341,6 +344,7 @@ def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission
 @router.patch("/admin/uses/{use_id}")
 def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(require_permission("permits.manage"))):
     with _saving_catalog_entry("use"), pool.connection() as conn:
+        ask_before_overwriting(conn, "permit_uses", body.model_dump(exclude_none=True), {"id": use_id})
         row = conn.execute(
             "UPDATE permit_uses SET "
             "permit_type_id = COALESCE(%s, permit_type_id), "

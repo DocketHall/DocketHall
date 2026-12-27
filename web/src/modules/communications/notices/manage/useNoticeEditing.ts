@@ -114,7 +114,7 @@ export function useNoticeEditing(state: Listed) {
       if (id) {
         const changes = editedFields(base, payload);
         if (Object.keys(changes).length) {
-          await api(`/api/notices/${id}`, { method: 'PATCH', body: JSON.stringify(changes) });
+          await api(`/api/notices/${id}`, { method: 'PATCH', body: JSON.stringify(changes), opened: base });
         }
       }
       showToast(editingId ? 'Post updated' : 'Post created', 'ok');

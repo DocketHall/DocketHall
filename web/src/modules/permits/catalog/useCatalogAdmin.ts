@@ -48,6 +48,7 @@ export function useCatalogAdmin(initialTab?: string) {
   const showToast = useToast();
 
   const settingsLoadedRef = useRef(false);
+  const [openedSettings, setOpenedSettings] = useState<PortalSettings | null>(null);
 
   const loadCatalog = useCallback(async () => {
     const data = await api<Omit<Catalog, 'settings'> & { settings?: PortalSettings }>('/api/permits/admin/catalog');
@@ -55,6 +56,7 @@ export function useCatalogAdmin(initialTab?: string) {
     if (data.settings && !settingsLoadedRef.current) {
       settingsLoadedRef.current = true;
       setSettings(data.settings);
+      setOpenedSettings(data.settings);
     }
     const tList = Array.isArray(data.types) ? data.types : [];
     setTypes(tList);
@@ -72,8 +74,12 @@ export function useCatalogAdmin(initialTab?: string) {
       const updated = await api<PortalSettings | null>('/api/permits/admin/settings', {
         method: 'PUT',
         body: JSON.stringify(settings),
+        opened: openedSettings,
       });
-      if (updated) setSettings(updated);
+      if (updated) {
+        setSettings(updated);
+        setOpenedSettings(updated);
+      }
       setMsg({ text: successText, isError: false });
       showToast(successText, 'ok');
     } catch (err) {

@@ -64,7 +64,7 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }
   const [busy, setBusy] = useState(false);
 
   const {
-    details, changed, setDetails, markSaved, saveMsg, setSaveMsg, changeCaptions,
+    details, changed, opened, setDetails, markSaved, saveMsg, setSaveMsg, changeCaptions,
   } = useMeetingDetails(agendaId, agenda, setAgenda);
   const headingRef = useAgendaPageFocus(agendaId, agenda, tab);
   const [importOpen, setImportOpen] = useState(false);
@@ -168,6 +168,7 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }
         changed={changed}
         setDetails={setDetails}
         markSaved={markSaved}
+        opened={opened}
         busy={busy}
         setBusy={setBusy}
         saveMsg={saveMsg}

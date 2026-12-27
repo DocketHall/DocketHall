@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { changedFields } from '../../../core/formFields.js';
 import React, { useState } from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -25,9 +26,10 @@ import type { Facility } from '../types.js';
 
 /** What can be changed here; the fees are edited in the table itself. */
 export default function FacilityEditForm({ fac, onClose, load }: { fac: Facility; onClose: () => void; load: () => Promise<void> }) {
-  const [form, setForm] = useState({
+  const [opened] = useState({
     name: fac.name, description: fac.description || '', capacity: fac.capacity || '', rules: fac.rules || '',
   });
+  const [form, setForm] = useState(opened);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const id = (field: string) => `facility-${fac.id}-${field}`;
@@ -43,7 +45,10 @@ export default function FacilityEditForm({ fac, onClose, load }: { fac: Facility
     setSaving(true);
     setError(null);
     try {
-      await api(`/api/calendar/facilities/${fac.id}`, { method: 'PATCH', body: JSON.stringify(form) });
+      const changes = changedFields(form, opened);
+      if (Object.keys(changes).length) {
+        await api(`/api/calendar/facilities/${fac.id}`, { method: 'PATCH', body: JSON.stringify(changes), opened });
+      }
       await load();
       announce(`${form.name} saved`);
       onClose();

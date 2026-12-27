@@ -153,6 +153,7 @@ async function saveDetails({ permit, detailsForm, setDetailsError, setEditingDet
     const updated = await api<PermitDetail>(`/api/permits/${permit.id}`, {
       method: 'PATCH',
       body: JSON.stringify(changed),
+      opened: detailsForm.opened(),
     });
     detailsForm.markSaved();
     showToast(`Saved details for ${permit.permit_number}`, 'ok');

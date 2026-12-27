@@ -107,10 +107,11 @@ export default function WorkflowStepsTable({ permit, workflow, isManager, staffU
                       value={w.notes || ''}
                       placeholder="Add note…"
                       title={`Click to edit step notes: ${w.step_name}`}
-                      onSave={async (next: string) => {
+                      onSave={async (next, was) => {
                         const updated = await api<PermitDetail>(`/api/permits/${permit.id}/workflow/${w.id}`, {
                           method: 'PATCH',
                           body: JSON.stringify({ notes: next }),
+                          opened: { notes: was },
                         });
                         onUpdated(updated);
                       }}

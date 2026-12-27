@@ -47,6 +47,7 @@ from .visit_rules import (
     require_reason, state_words, visit_state,
 )
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
+from ...two_editors import ask_before_overwriting
 from .links import own_permit_link
 from ...words import in_sentence, words_for
 
@@ -366,6 +367,7 @@ def edit_inspection(
             (insp_id, permit_id),
         ).fetchone()
         if before:
+            ask_before_overwriting(conn, "permit_inspections", body.model_dump(exclude_none=True), {"id": insp_id}, logged=("permits", permit_id))
             _check_change(conn, body, before, permit)
             if body.result == "cancelled" and before["result"] != "cancelled":
                 _ask_before_cancelling(conn, permit, before)

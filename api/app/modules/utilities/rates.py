@@ -26,6 +26,7 @@ from ...bounded_types import ListedPhone, RequiredText
 from ...audit import record_audit
 from ...db import pool
 from ...money import format_cents, format_dollars, read_signed_cents
+from ...writes import NOW, update_row
 from .common import OUTSIDE, _SETTINGS_COLS, to_decimal, require_utilities_staff, row_to_settings
 
 
@@ -358,15 +359,9 @@ def update_utility_settings(body: UtilitySettingsIn, user: dict = Depends(requir
         elif isinstance(value, str):
             value = value.strip()
         updates[field] = value
-    sets = [sql.SQL("{} = %s").format(sql.Identifier(k)) for k in updates] + [sql.SQL("updated_at = now()")]
     with pool.connection() as conn:
         conn.execute("INSERT INTO utility_billing_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
-        r = conn.execute(
-            sql.SQL("UPDATE utility_billing_settings SET {} WHERE id = 1 RETURNING {}").format(
-                sql.SQL(", ").join(sets), sql.SQL(_SETTINGS_COLS)
-            ),
-            tuple(updates.values()),
-        ).fetchone()
+        r = update_row(conn, "utility_billing_settings", {**updates, "updated_at": NOW}, {"id": 1}, _SETTINGS_COLS, logged=("utility_settings", 1))
     record_audit(user["username"], "utilities.update_settings", "utility_settings", "1", "Updated utility rates & billing settings")
     return row_to_settings(r)
 

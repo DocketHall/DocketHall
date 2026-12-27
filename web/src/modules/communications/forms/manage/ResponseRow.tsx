@@ -31,7 +31,7 @@ const STATUS_OPTIONS: Record<string, SubmissionStatus> = { new: 'new', reviewed:
 interface ResponseRowProps {
   s: FormSubmission;
   selectedForm: CityForm;
-  updateSubmission: (id: number, change: Partial<FormSubmission>) => Promise<void>;
+  updateSubmission: (id: number, change: Partial<FormSubmission>, opened?: Partial<FormSubmission>) => Promise<void>;
 }
 
 export default function ResponseRow({ s, selectedForm, updateSubmission }: ResponseRowProps) {
@@ -76,7 +76,7 @@ export default function ResponseRow({ s, selectedForm, updateSubmission }: Respo
               className="input-sm"
               placeholder="Staff notes…"
               saved={s.staff_notes}
-              onSave={(staff_notes) => updateSubmission(s.id, { staff_notes })}
+              onSave={(staff_notes, was) => updateSubmission(s.id, { staff_notes }, { staff_notes: was })}
             />
           </label>
         </div>

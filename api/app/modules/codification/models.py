@@ -113,5 +113,3 @@ class SectionPatch(BaseModel):
     change_summary: str = Field("", max_length=500)
     # Whether City Code subscribers are emailed, if residents can see the change
     notify_subscribers: bool = True
-    # The updated_at the editor loaded; a mismatch means someone else has saved since
-    expected_updated_at: str | None = Field(None, max_length=64)

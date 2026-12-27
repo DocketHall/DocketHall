@@ -26,6 +26,7 @@ from ..civic_time import city_timezone, is_valid_timezone
 from ..db import pool
 from ..env import is_managed_hosting
 from ..rows import Conn
+from ..two_editors import ask_before_overwriting
 from .models import GeneralPreferencesIn
 from .queries import DEFAULT_THEME_COLORS, load_site_settings, save_preference_columns
 
@@ -197,6 +198,10 @@ def update_home_text(
     clean_blog_heading = home_blog_heading.strip() if home_blog_heading is not None else None
     count_val = int(home_blog_count) if home_blog_count is not None else None
     with pool.connection() as conn:
+        texts = {"home_heading": clean_heading, "home_intro_body": clean_intro, "home_blog_heading": clean_blog_heading}
+        ask_before_overwriting(
+            conn, "site_settings", {name: text for name, text in texts.items() if text is not None}, {"id": 1}, logged=("preferences", 1)
+        )
         conn.execute(
             "INSERT INTO site_settings "
             "(id, home_heading, home_intro_body, home_blog_enabled, home_blog_count, "

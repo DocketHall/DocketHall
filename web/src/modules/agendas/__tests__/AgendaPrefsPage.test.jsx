@@ -292,7 +292,7 @@ describe('changing agenda settings', () => {
       expect(await screen.findByText('Saved "Road ordinance".')).not.toHaveAttribute('role');
       await waitFor(() => expect(document.getElementById('cd-announcer-polite')).toHaveTextContent('Saved "Road ordinance".'));
       expect(await screen.findByRole('button', { name: 'Edit Road ordinance' })).toBeInTheDocument();
-      expect(sentBodies(mockApi, 'PATCH', `${DOC_TEMPLATES}/2`)[1]).toEqual({ name: 'Road ordinance', doc_kind: 'memo', description: '', body_template: 'BE IT ORDAINED' });
+      expect(sentBodies(mockApi, 'PATCH', `${DOC_TEMPLATES}/2`)[1]).toEqual({ name: 'Road ordinance', doc_kind: 'memo' });
     });
 
     it('drops an edit that is cancelled', async () => {

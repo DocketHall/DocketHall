@@ -16,11 +16,14 @@
 """Platform-wide administration and compliance audit log."""
 import logging
 import re
+from datetime import datetime
 
 from psycopg import sql
 from psycopg.pq import TransactionStatus
 
 from .audit_names import ENTRIES, OLD_TARGETS, SHOWN_WORDS
+from .civic_time import city_timezone
+from .dates import moment_in_words
 from .db import pool
 from .rows import Conn, Row
 from .search_words import each_word
@@ -99,6 +102,21 @@ def _insert_apart(conn: Conn, sql_stmt: str, params: tuple[str, ...]) -> None:
         conn.execute("SELECT 1")
     with conn.transaction():
         conn.execute(sql_stmt, params)
+
+
+def last_saved(conn: Conn, target_type: str, target_id: str | int, changed_at: datetime | None) -> str:
+    """Who made the change of `changed_at`, and when, as a sentence. "" when the log does not say.
+
+    An entry from before the change is about something else. Some tables do not keep that time: pass None.
+    """
+    entry = conn.execute(
+        "SELECT actor_username, created_at FROM core_audit_log WHERE target_type = %s AND target_id = %s "
+        "AND created_at >= COALESCE(%s::timestamptz - interval '5 seconds', '-infinity') ORDER BY id DESC LIMIT 1",
+        (target_type, str(target_id), changed_at),
+    ).fetchone()
+    if not entry or not entry["actor_username"]:
+        return ""
+    return f"{entry['actor_username']} was the last to change this record, on {moment_in_words(entry['created_at'], city_timezone(conn))}."
 
 
 def delete_old_entries(conn: Conn, years: int) -> int:

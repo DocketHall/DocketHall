@@ -23,10 +23,10 @@ from datetime import date
 from psycopg import sql
 from ...search_words import each_word
 from ...rows import Conn, Row, returned_row
+from ...writes import update_row
 
-EVENT_COLS = sql.SQL(
-    "id, title, event_date, start_time, end_time, location, category, description, is_public, created_by, created_at"
-)
+_COLS = "id, title, event_date, start_time, end_time, location, category, description, is_public, created_by, created_at"
+EVENT_COLS = sql.SQL(_COLS)
 
 
 def public_events(conn: Conn, start: date, end: date) -> list[Row]:
@@ -81,11 +81,7 @@ def insert_event(conn: Conn, values: dict) -> Row:
 
 def update_event(conn: Conn, event_id: int, changes: dict) -> Row | None:
     """Change the given columns. Return the row in ``EVENT_COLS`` order, or None if there is no such event."""
-    query = sql.SQL("UPDATE calendar_events SET {} WHERE id = %s RETURNING {}").format(
-        sql.SQL(", ").join(sql.SQL("{} = %s").format(sql.Identifier(column)) for column in changes),
-        EVENT_COLS,
-    )
-    return conn.execute(query, (*changes.values(), event_id)).fetchone()
+    return update_row(conn, "calendar_events", changes, {"id": event_id}, _COLS)
 
 
 def delete_event(conn: Conn, event_id: int) -> str | None:

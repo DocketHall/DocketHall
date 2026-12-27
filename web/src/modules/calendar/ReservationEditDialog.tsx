@@ -73,6 +73,7 @@ export default function ReservationEditDialog({
             setSavingRes(true);
             setResErr(null);
             try {
+              const opened = { fee_amount: editingRes.original.fee_amount || '', staff_notes: editingRes.original.staff_notes || '', status: '', message_to_renter: '' };
               const saved = await api<SavedReservation>(`/api/calendar/reservations/${editingRes.id}`, {
                 method: 'PATCH',
                 body: JSON.stringify(changedFields(
@@ -80,8 +81,10 @@ export default function ReservationEditDialog({
                     fee_amount: editingRes.fee_amount, staff_notes: editingRes.staff_notes, status: editingRes.status,
                     message_to_renter: editingRes.status ? editingRes.message_to_renter.trim() : '',
                   },
-                  { fee_amount: editingRes.original.fee_amount || '', staff_notes: editingRes.original.staff_notes || '', status: '', message_to_renter: '' },
+                  opened,
                 )),
+                // The status is not one that the reservation had: the form asks whether to change it.
+                opened: { fee_amount: opened.fee_amount, staff_notes: opened.staff_notes },
               });
               showToast(withTold(`Updated ${editingRes.reservation_number}`, saved), 'ok');
               setEditingRes(null);
