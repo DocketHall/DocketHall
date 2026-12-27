@@ -31,7 +31,7 @@ from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
 from ..civic_time import city_today
 from ..db import pool
-from ..field_errors import field_error
+from ..field_errors import REQUIRED, field_error
 from ..storage import document_bucket
 from ..pdf.access import require_document_staff
 from . import stored_files
@@ -42,7 +42,7 @@ from .safe_html import html_to_plain_text, sanitize_accessible_html
 from .status import require_source_permission
 from .stored_files import original_bytes, repaired_from
 from .stored_source import current_source, stored_source_key, validate_source_type
-from .web_versions import LANGUAGE_RE, TableHeaderCheck, is_unedited_conversion, require_edited
+from .web_versions import TableHeaderCheck, is_unedited_conversion, require_edited
 from ..ask_first import ask_first
 from ..words import counted
 
@@ -202,9 +202,8 @@ def upsert_companion_draft(
     require_not_demo_mode("Saving web versions")
     st = validate_source_type(source_type)
     require_source_permission(user, st)
-    language = body.language.strip().replace("_", "-")
-    if not LANGUAGE_RE.fullmatch(language):
-        raise field_error("Enter the language of the document, for example en or es.", "language")
+    if not body.language:
+        raise field_error(REQUIRED, "language")
     method = body.generation_method if body.generation_method in _VALID_METHODS else "manual"
     safe_html = sanitize_accessible_html(body.html_content)
     if not safe_html or not (html_to_plain_text(safe_html) or "<img " in safe_html):
@@ -253,7 +252,7 @@ def upsert_companion_draft(
             f"RETURNING {_COMPANION_COLS}",
             (
                 st, source_id, source_key, source_hash,
-                int(body.source_page_count), body.title.strip(), language,
+                int(body.source_page_count), body.title.strip(), body.language,
                 safe_html, plain, method, bool(body.used_ocr or converted_with_ocr), body.ai_model.strip(),
                 Jsonb(notes or []), user["username"], Jsonb(gaps),
                 None if notes is None else Jsonb(notes),

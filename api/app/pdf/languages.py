@@ -37,8 +37,8 @@ def is_language_tag(text: str) -> bool:
 
 
 def optional_language(text: str) -> str:
-    """The tag, trimmed. "" is accepted."""
-    tag = text.strip()
+    """The tag, trimmed, with "es_MX" as "es-MX". "" is accepted."""
+    tag = text.strip().replace("_", "-")
     if tag and not is_language_tag(tag):
         raise ValueError("Enter a language code, such as en-US or es")
     return tag

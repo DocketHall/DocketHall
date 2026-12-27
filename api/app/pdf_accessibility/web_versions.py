@@ -29,8 +29,6 @@ from ..rows import Conn, Row
 from ..untrusted_text import storable_text
 from .safe_html import conversion_fingerprint, html_to_plain_text
 
-# A language tag such as en, es or zh-Hant. A screen reader ignores a name such as "English".
-LANGUAGE_RE = re.compile(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*")
 # What the conversion writes where it could not carry something over, which a person has to replace
 _UNFINISHED_TEXT = ("Image not copied: no description", "The text on this page could not be read.")
 # The page has its own h1 and main, and a link or heading with nothing in it has no name
