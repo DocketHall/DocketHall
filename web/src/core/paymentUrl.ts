@@ -91,6 +91,7 @@ function remainingAmount(item: PayableItem) {
 /**
  * Build an external payment portal URL (e.g., CPTeller) for any payable item
  * (permit, municipal bill/citation, or facility reservation).
+ * Takes `amount_paid` off here, so pass a bill as stored: never an amount already reduced together with `amount_paid`.
  */
 export function buildItemPaymentUrl(baseUrl: string | null | undefined, item: PayableItem | null | undefined) {
   if (!item) return safeHttpUrl(baseUrl);
