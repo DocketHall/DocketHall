@@ -24,7 +24,7 @@ from fastapi.responses import RedirectResponse, Response
 
 from ... import tenancy
 from ...file_use import remove_unused_files
-from ...ask_first import ask_to_delete, ask_to_replace
+from ...ask_first import ask_first, ask_to_delete, ask_to_replace
 from ...audit import record_audit
 from ...db import pool
 from ...env import settings as env_settings
@@ -195,34 +195,36 @@ def remove_file(doc_id: int, file_id: int, user: dict) -> dict:
     return rec
 
 
-def _replace_request_file(req_id: int, object_key: str, filename: str) -> tuple[Row, str, str]:
+def _hard_to_read(filename: str, raw: bytes) -> list[str]:
+    """What some people could not read in this file, for a question before it answers a request."""
+    if filename.lower().endswith(".zip"):
+        return ["DocketHall cannot check the files inside a ZIP file."]
+    try:
+        return problems_in(filename, lambda: raw)
+    except HTTPException as exc:  # the checker is busy, which is no reason to keep the answer back
+        return [f"The file could not be checked. {exc.detail}"]
+
+
+def _ask_to_send(old: str, new: str, problems: list[str]) -> None:
+    """One question before a file answers a request: about the file it replaces, or that some people cannot read it."""
+    warning = f"Some people may not be able to read the new file: {' '.join(problems)}" if problems else ""
+    ask_to_replace(old, new, because=f"The requester is not emailed about the new one. {warning}".strip())
+    if problems and not old:
+        ask_first("send_unreadable", f"Send {new} although some people may not be able to read it?", button="Send Anyway", because=problems)
+
+
+def _replace_request_file(req_id: int, object_key: str, filename: str, problems: list[str]) -> tuple[Row, str, str]:
     """The changed request, where its earlier file is stored, and whether the requester was emailed."""
     with pool.connection() as conn, conn.transaction():
         locked = lock_request(conn, req_id)
         if not locked:
             raise HTTPException(status_code=404, detail="Records request not found")
-        ask_to_replace(
-            locked["fulfillment_filename"] if locked["fulfillment_object_key"] else "", filename,
-            because="The requester is not emailed about the new one.",
-        )
+        _ask_to_send(locked["fulfillment_filename"] if locked["fulfillment_object_key"] else "", filename, problems)
         row = save_request_file(conn, req_id, object_key, filename)
         # A first file for a request already answered is news too. A replacement is not.
         first_file = row["status"] in ("ready", "fulfilled") and not locked["fulfillment_object_key"]
         told = email_requester(row, conn=conn) if row["status"] != locked["status"] or first_file else ""
         return row, locked["fulfillment_object_key"], told
-
-
-def check_request_file(filename: str, raw: bytes) -> dict:
-    """What staff should know before this file answers a request: why it will be refused, or what some people could not read."""
-    try:
-        validate_document_upload(filename, raw, kind=RECORD_FILE)
-    except HTTPException as exc:
-        if exc.status_code != 400:
-            raise
-        return {"refused": exc.detail, "problems": []}
-    if filename.lower().endswith(".zip"):
-        return {"refused": "", "problems": ["DocketHall cannot check the files inside a ZIP file."]}
-    return {"refused": "", "problems": problems_in(filename, lambda: raw)}
 
 
 def store_request_file(req_id: int, filename: str | None, raw: bytes, user: dict) -> dict:
@@ -232,9 +234,10 @@ def store_request_file(req_id: int, filename: str | None, raw: bytes, user: dict
             raise HTTPException(status_code=404, detail="Records request not found")
     orig_name = (filename or "fulfillment.pdf").strip() or "fulfillment.pdf"
     ctype = validate_document_upload(orig_name, raw, kind=RECORD_FILE)
+    problems = _hard_to_read(orig_name, raw)
     obj_key = tenancy.tenant_object_key(f"foia/{req_id}/{uuid.uuid4().hex[:12]}_{_safe_name(orig_name, 'fulfillment')}")
     with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
-        row, old_key, told = _replace_request_file(req_id, obj_key, orig_name)
+        row, old_key, told = _replace_request_file(req_id, obj_key, orig_name, problems)
     if old_key and old_key != obj_key:
         remove_unused_files([old_key])
     record_audit(user["username"], "records.foia_upload", "public_records_requests", row["id"], f"{row['request_number']}: {orig_name}")

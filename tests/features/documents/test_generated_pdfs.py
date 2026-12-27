@@ -226,8 +226,8 @@ def test_permit_certificate_of_occupancy_and_foia_fulfillment_upload(anon_client
     reqs = admin_client.get("/api/records/requests").json()
     req_id = next(r["id"] for r in reqs if r["request_number"] == req_num)
 
-    up = admin_client.post(
-        f"/api/records/requests/{req_id}/fulfillment-file",
+    up = agree(
+        admin_client, "POST", f"/api/records/requests/{req_id}/fulfillment-file",
         files={"file": ("response.pdf", small_pdf("test"), "application/pdf")},
     )
     assert up.status_code == 200, up.text

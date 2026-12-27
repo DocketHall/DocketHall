@@ -27,7 +27,7 @@ from ...registry import require_public_card_enabled
 from ...rows import Row
 from .queries import find_request, find_request_by_number, matching_requests
 from .answers import RecordsRequestReceiptOut, RecordsRequestStatusOut
-from .files import MAX_REPO_FILE_BYTES, check_request_file, send_request_file, store_request_file
+from .files import MAX_REPO_FILE_BYTES, send_request_file, store_request_file
 from .models import FoiaRequestIn, FoiaRequestPatch
 from .requests import edit_foia_request, remove_request, request_answer, requests_as_csv, submit_request
 
@@ -77,20 +77,6 @@ def lookup_public_foia_request(request: Request, request_number: str = Query("",
         "fulfilled_at": row["fulfilled_at"].isoformat() if row["fulfilled_at"] else None,
         "created_at": row["created_at"].isoformat() if row["created_at"] else None,
     }
-
-
-@router.post("/requests/fulfillment-file/check")
-async def check_foia_fulfillment_file(
-    file: UploadFile = File(...),
-    _: dict = Depends(require_permission("records.manage")),
-):
-    """Whether this file would be taken as an answer, and what some people could not read in it. Nothing is kept."""
-    require_not_demo_mode("Uploading FOIA fulfillment files")
-    raw = await file.read(MAX_REPO_FILE_BYTES + 1)
-    # audit-exempt: the file is read and thrown away
-    if not raw or len(raw) > MAX_REPO_FILE_BYTES:
-        return {"refused": "File empty or too large", "problems": []}
-    return await run_in_threadpool(check_request_file, file.filename or "", raw)
 
 
 @router.post("/requests/{req_id}/fulfillment-file")

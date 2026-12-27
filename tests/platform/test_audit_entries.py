@@ -59,7 +59,7 @@ def test_records_requests(admin_client, anon_client):
     url = "/api/records/requests"
     ok(anon_client.post(f"{url}/public", json={"requester_name": "Pat", "subject": "Minutes"}), 201)
     number = sql("SELECT max(id) FROM public_records_requests")[0]
-    ok(admin_client.post(f"{url}/{number}/fulfillment-file", files={"file": ("a.pdf", PDF, "application/pdf")}))
+    ok(agree(admin_client, "POST", f"{url}/{number}/fulfillment-file", files={"file": ("a.pdf", PDF, "application/pdf")}))
     ok(admin_client.patch(f"{url}/{number}", json={"response_notes": "Ready"}))
     ok(agree(admin_client, "DELETE", f"{url}/{number}"))
     assert [e for e in entries("records.foia_") if e[0] == "admin"] == [

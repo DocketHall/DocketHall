@@ -26,7 +26,6 @@ import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import RowActions from '../../core/RowActions.jsx';
 import { requestToEdit } from './recordFields.js';
-import { confirmFileToSend } from './confirmFileToSend.js';
 import type { useToast } from '../../core/toast.jsx';
 import type { useRecordLists } from './useRecordLists.js';
 import type { EditingFoia, FoiaRequest } from './types.js';
@@ -95,10 +94,6 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                               const input = e.target;
                               const f = input.files?.[0];
                               if (!f) return;
-                              if (!(await confirmFileToSend(f, (reason) => showToast(reason, 'error')))) {
-                                input.value = '';
-                                return;
-                              }
                               const fd = new FormData();
                               fd.append('file', f);
                               try {

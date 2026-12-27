@@ -20,7 +20,6 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import FoiaRequestsTab from '../FoiaRequestsTab.jsx';
 import { api } from '../../../core/api.js';
-import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import { rowAction } from '../../../test/rowMenu.js';
 
 vi.mock('../../../core/api.js', async (importOriginal) => ({ ...(await importOriginal()), api: vi.fn() }));
@@ -72,9 +71,7 @@ describe('FoiaRequestsTab', () => {
   });
 
   it('uploads a fulfillment packet and links to it', async () => {
-    vi.mocked(api).mockImplementation(async (url) => (url.endsWith('/check')
-      ? { refused: '', problems: [] }
-      : { ...REQUEST, fulfillment_filename: 'packet.pdf' }));
+    vi.mocked(api).mockResolvedValue({ ...REQUEST, fulfillment_filename: 'packet.pdf' });
     render(<Tab />);
     const file = new File(['%PDF-1.7'], 'packet.pdf', { type: 'application/pdf' });
     fireEvent.change(screen.getByLabelText(/^Upload Packet for /), { target: { files: [file] } });
@@ -83,49 +80,6 @@ describe('FoiaRequestsTab', () => {
     const [path, opts] = vi.mocked(api).mock.calls.find(([url]) => url.endsWith('/fulfillment-file'));
     expect(path).toBe('/api/records/requests/3/fulfillment-file');
     expect(opts.body.get('file').name).toBe('packet.pdf');
-  });
-
-  it('shows what is wrong with a response file before it is sent', async () => {
-    vi.mocked(api).mockImplementation(async (url) => (url.endsWith('/check')
-      ? { refused: '', problems: ['It has no tags.'] }
-      : { ...REQUEST, fulfillment_filename: 'packet.pdf' }));
-    render(<><Tab /><ConfirmDialogHost /></>);
-    const file = new File(['%PDF-1.7'], 'packet.pdf', { type: 'application/pdf' });
-    const choose = () => fireEvent.change(screen.getByLabelText(/^Upload Packet for /), { target: { files: [file] } });
-    const sent = () => vi.mocked(api).mock.calls.filter(([url]) => url.endsWith('/fulfillment-file')).length;
-
-    choose();
-    expect(await screen.findByText('packet.pdf: It has no tags.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Go Back' }));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Go Back' })).not.toBeInTheDocument());
-    expect(sent()).toBe(0);
-
-    choose();
-    fireEvent.click(await screen.findByRole('button', { name: 'Send Anyway' }));
-    await waitFor(() => expect(sent()).toBe(1));
-  });
-
-  it('says why a file will be refused, and does not offer to send it', async () => {
-    vi.mocked(api).mockResolvedValue({ refused: 'This PDF is damaged and cannot be opened.', problems: [] });
-    const showToast = vi.fn();
-    render(<><Tab showToast={showToast} /><ConfirmDialogHost /></>);
-    const file = new File(['%PDF-1.7'], 'packet.pdf', { type: 'application/pdf' });
-    fireEvent.change(screen.getByLabelText(/^Upload Packet for /), { target: { files: [file] } });
-    await waitFor(() => expect(showToast).toHaveBeenCalledWith('packet.pdf was not sent. This PDF is damaged and cannot be opened.', 'error'));
-    expect(screen.queryByRole('button', { name: 'Send Anyway' })).toBeNull();
-    expect(vi.mocked(api)).toHaveBeenCalledTimes(1);
-  });
-
-  it('lets staff send a file that could not be checked', async () => {
-    vi.mocked(api).mockImplementation(async (url) => {
-      if (url.endsWith('/check')) throw new Error('The checker is busy.');
-      return { ...REQUEST, fulfillment_filename: 'packet.pdf' };
-    });
-    render(<><Tab /><ConfirmDialogHost /></>);
-    fireEvent.change(screen.getByLabelText(/^Upload Packet for /), { target: { files: [new File(['%PDF-1.7'], 'packet.pdf')] } });
-    expect(await screen.findByText('packet.pdf: It could not be checked. The checker is busy.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Send Anyway' }));
-    expect(await screen.findByRole('link', { name: /^packet\.pdf/ })).toBeInTheDocument();
   });
 
   it('takes a deleted request out of the list', async () => {

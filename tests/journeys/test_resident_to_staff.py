@@ -585,8 +585,8 @@ def test_foia_public_records_full_lifecycle(admin_client, anon_client):
     assert upd.json()["status"] == "in_review"
 
     sample_pdf = small_pdf()
-    up_file = admin_client.post(
-        f"/api/records/requests/{rid}/fulfillment-file",
+    up_file = agree(
+        admin_client, "POST", f"/api/records/requests/{rid}/fulfillment-file",
         files={"file": ("paving_bids.pdf", sample_pdf, "application/pdf")},
     )
     assert up_file.status_code == 200, up_file.text

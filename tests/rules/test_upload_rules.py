@@ -38,7 +38,7 @@ ROUTES = {
     "upload_notice_attachment": "NOTICE_FILE",
     "upload_existing_agenda_packet_pdf": "PDF_FILE", "upload_existing_minutes_pdf": "PDF_FILE", "upload_section_pdf": "PDF_FILE",
     "upload_historical_survey": "PERMIT_DOCUMENT", "upload_permit_document": "PERMIT_DOCUMENT",
-    "check_foia_fulfillment_file": "RECORD_FILE", "upload_foia_fulfillment_file": "RECORD_FILE", "upload_record_file": "RECORD_FILE",
+    "upload_foia_fulfillment_file": "RECORD_FILE", "upload_record_file": "RECORD_FILE",
     "save_order_details": "SPOT_APPLICATION",
     "upload_category_image": "WEB_PICTURE", "upload_photo": "WEB_PICTURE", "upload_post_image": "WEB_PICTURE",
     "upload_section_image": "WEB_PICTURE",

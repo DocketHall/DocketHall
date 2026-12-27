@@ -139,7 +139,6 @@ GET /api/permits/reports/inspector.pdf
 [records.foia_requests]
 POST /api/records/requests/public
 GET /api/records/requests/public-lookup
-POST /api/records/requests/fulfillment-file/check
 POST /api/records/requests/{req_id}/fulfillment-file
 GET /api/records/requests/{req_id}/fulfillment-file
 GET /api/records/requests/public-download/{request_number}

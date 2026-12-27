@@ -6,6 +6,7 @@ from tests.features.documents.test_stored_pdf_repair import AUDIT, text_pdf
 from tests.support.complaints import file_complaint
 from tests.support.payments import clerk, make_permit, ok, sql, uid
 from tests.support.permits import make_contractor, sign_up
+from tests.support.questions import agree
 
 UNTAGGED = "It has no tags"
 KINDS = ["permit_document", "property_survey", "contractor_document", "complaint_document", "records_response"]
@@ -34,7 +35,8 @@ def files(admin_client, resident) -> dict[str, tuple[int, str]]:
     ok(send(admin_client, f"/api/permits/contractors/{contractor['id']}/documents", "coi.pdf"), 201)
     request = ok(admin_client.post("/api/records/requests/public", json={"subject": "Roads", "description": "Road bids"}), 201)
     req = sql("SELECT id FROM public_records_requests WHERE request_number = %s", request["request_number"])[0]
-    ok(send(admin_client, f"/api/records/requests/{req}/fulfillment-file", "answer.pdf"))
+    answer = {"file": ("answer.pdf", text_pdf(), "application/pdf")}
+    ok(agree(admin_client, "POST", f"/api/records/requests/{req}/fulfillment-file", files=answer))
 
     doc = sql("SELECT max(id) FROM permit_documents")[0]
     survey = sql("SELECT max(id) FROM property_surveys")[0]
