@@ -49,6 +49,15 @@ def test_a_programs_roster_and_the_answers_to_a_posting_are_logged_too(admin_cli
     assert audits("notice.responses_export") == [("admin", "notice.responses_export", "city_notices", str(notice))]
 
 
+def test_an_export_of_answers_holds_those_of_one_form(admin_client, anon_client):
+    forms = [ok(admin_client.post("/api/forms", json={"title": title, "fields": [{"key": "note", "label": "Note"}]}), 201)["id"]
+             for title in ("Dogs", "Trees")]
+    for form, note in zip(forms, ("Barking", "Fallen"), strict=True):
+        ok(anon_client.post(f"/api/forms/public/{form}/submit", json={"responses": {"note": note}}), 201)
+    said = admin_client.get(f"/api/forms/{forms[0]}/submissions.csv").text
+    assert "Barking" in said and "Fallen" not in said
+
+
 @pytest.mark.parametrize("url", ["/api/records/requests/export.csv", "/api/notices/1/responses.csv"])
 def test_the_new_exports_are_for_those_who_handle_them(applicant_client, anon_client, url):
     assert applicant_client.get(url).status_code == 403

@@ -103,13 +103,16 @@ def test_only_a_staff_upload_adds_a_parcel(admin_client, applicant_client):
     ("approved", True, True), ("issued", True, True), ("closed", True, True),
     ("draft", True, False), ("submitted", True, False), ("denied", True, False), ("issued", False, False),
 ])
-def test_a_parcels_surveys_open_only_to_a_confirmed_permit_holder(admin_client, applicant_client, status, confirmed, allowed):
+def test_a_parcels_surveys_open_only_to_a_confirmed_permit_holder(admin_client, applicant_client, api_app, status, confirmed, allowed):
     parcel_id = f"P-{uid()}"
     survey = ok(add_survey(admin_client, make_parcel(admin_client, parcel_id)["id"]), 201)
     permit = permit_with_status(admin_client, applicant_client, status, parcel_id=parcel_id)
     sql("UPDATE permits SET parcel_verified_by = %s WHERE id = %s", "admin" if confirmed else "", permit["id"])
     assert ok(applicant_client.get(f"/api/permits/surveys/lookup?parcel_id={parcel_id}"))["count"] == int(allowed)
     assert applicant_client.get(f"/api/permits/surveys/{survey['id']}/download").status_code == (200 if allowed else 403)
+    stranger = sign_up(api_app)
+    assert ok(stranger.get(f"/api/permits/surveys/lookup?parcel_id={parcel_id}"))["count"] == 0
+    assert stranger.get(f"/api/permits/surveys/{survey['id']}/download").status_code == 403
 
 
 def test_a_survey_for_an_unknown_parcel_never_reaches_storage(admin_client, monkeypatch):

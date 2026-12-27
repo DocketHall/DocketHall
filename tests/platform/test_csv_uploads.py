@@ -61,6 +61,12 @@ def test_an_empty_file_is_refused(admin_client, kind):
     assert (refused.status_code, refused.json()["detail"]) == (400, "Uploaded CSV file is empty")
 
 
+@pytest.mark.parametrize("kind", IMPORTS)
+def test_a_file_one_byte_too_long_is_refused_and_not_cut_short(admin_client, kind):
+    refused = admin_client.post(IMPORTS[kind][0], files={"file": ("a.csv", _file_of(MB_5 + 1), "text/csv")})
+    assert (refused.status_code, refused.json()["detail"]) == (413, "CSV file exceeds 5 MB limit")
+
+
 def read(raw):
     from app.csv_utils import read_csv_upload
 

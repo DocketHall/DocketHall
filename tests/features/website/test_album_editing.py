@@ -37,15 +37,27 @@ def _public(client, album):
 
 
 def test_an_album_keeps_what_was_not_changed(admin_client, anon_client, album):
+    other = ok(admin_client.post("/api/gallery/albums", json={"title": "Lakes"}), 201)["id"]
+    _photo(admin_client, other)
     photo = _photo(admin_client, album)
     url = f"/api/gallery/albums/{album}"
     ok(admin_client.patch(url, json={"cover_photo_id": photo}))
     changed = ok(admin_client.patch(url, json={"title": " Trails ", "sort_order": 4}))
     assert (changed["title"], changed["description"], changed["sort_order"], changed["cover_photo_id"]) == ("Trails", "Green", 4, photo)
+    assert changed["photo_count"] == 1
     assert ok(admin_client.patch(url, json={"cover_photo_id": None}))["cover_photo_id"] is None
     assert _public(anon_client, album)["title"] == "Trails"
     ok(admin_client.patch(url, json={"is_public": False}))
     assert _public(anon_client, album) is None
+
+
+def test_residents_open_a_public_album_with_its_own_photos_and_no_private_one(admin_client, anon_client, album):
+    other = ok(admin_client.post("/api/gallery/albums", json={"title": "Lakes"}), 201)["id"]
+    photos = {each: _photo(admin_client, each) for each in (other, album)}
+    for each, photo in photos.items():
+        assert [p["id"] for p in ok(anon_client.get(f"/api/gallery/public/albums/{each}"))["photos"]] == [photo]
+    ok(admin_client.patch(f"/api/gallery/albums/{album}", json={"is_public": False}))
+    assert anon_client.get(f"/api/gallery/public/albums/{album}").status_code == 404
 
 
 def test_a_cover_must_come_from_the_same_album(admin_client, album):

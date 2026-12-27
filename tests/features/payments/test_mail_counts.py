@@ -95,6 +95,7 @@ def test_code_cases_that_cannot_be_counted_are_unavailable_not_zero(admin_client
     parcel, = ok(admin_client.get("/api/permits/parcels/map"))
     assert parcel["open_code_cases"] is None
     assert ok(admin_client.get("/api/permits/reports/summary"))["code_enforcement"] == {"total": None, "open": None, "overdue": None}
-    assert "Code Enforcement,Open Cases,Unavailable" in admin_client.get("/api/permits/reports/summary.csv").text
+    report = admin_client.get("/api/permits/reports/summary.csv").text
+    assert "Code Enforcement,Open Cases,Unavailable" in report and "Code Enforcement,Overdue Deadlines,Unavailable" in report
     ok(admin_client.post("/api/permits/reports/send-daily-digest"))
     assert any("Code Enforcement Deadlines: unavailable" in body for _, _, body in mail)

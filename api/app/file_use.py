@@ -61,8 +61,6 @@ def unused_files(conn: Conn, keys: list[str]) -> list[str]:
     """Those of these files that no record names. Ask after the rows are changed or deleted."""
     # Some rows name a file with the city's folder and some without it.
     plain = {key: strip_tenant_prefix(key) for key in keys if key}
-    if not plain:
-        return []
     either = [form for name in set(plain.values()) for form in (name, tenant_object_key(name))]
     named = [
         sql.SQL("SELECT {0} FROM {1} WHERE {0} = ANY(%s)").format(sql.Identifier(files.column), sql.Identifier(files.table))
@@ -75,6 +73,7 @@ def unused_files(conn: Conn, keys: list[str]) -> list[str]:
 
 def remove_unused_files(keys: list[str]) -> None:
     """Delete those of these files that no record names. Call it once the change to the records is saved."""
+    # harmless: without it, the answer is the same after a question to the database
     if not any(keys):
         return
     try:

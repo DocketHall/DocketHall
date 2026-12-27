@@ -21,6 +21,7 @@ import pytest
 from tests.support.agendas import finalize, get_agenda, make_agenda
 from tests.support.complaints import during, staff
 from tests.support.payments import ok, sql
+from tests.support.website import stored
 
 URL = "/api/agendas/council/submissions"
 
@@ -54,6 +55,22 @@ def test_a_proposal_is_decided_once(admin_client, proposal, first, second):
     decided = ok(first(admin_client, proposal, agenda))["status"]
     assert second(admin_client, proposal, agenda).status_code == 400
     assert sql("SELECT status FROM council_submissions") == (decided,)
+
+
+def test_a_file_removed_while_it_is_copied_leaves_no_copy(admin_client, member, proposal, monkeypatch):
+    from app.modules.agendas import submission_review
+
+    _, removed = (ok(attach(member, proposal), 201)["id"] for _ in range(2))
+    before, copy = stored(), submission_review.copy_submission_doc_object
+
+    def copy_then_remove(*args):
+        copied = copy(*args)
+        sql("DELETE FROM council_submission_documents WHERE id = %s", removed)
+        return copied
+
+    monkeypatch.setattr(submission_review, "copy_submission_doc_object", copy_then_remove)
+    ok(accept(admin_client, proposal, make_agenda(admin_client)))
+    assert stored() - before == {sql("SELECT object_key FROM agenda_documents")[0]}
 
 
 def test_the_proposal_that_was_accepted_is_the_one_on_the_agenda(admin_client, member, proposal):

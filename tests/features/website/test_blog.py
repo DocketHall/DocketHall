@@ -25,7 +25,9 @@ import pytest
 from app.modules.communications.blog import helpers as blog_helpers
 from app.modules.communications.blog import posts as blog_posts, routes as blog_routes
 from fastapi import HTTPException
+from tests.support.payments import ok, uid
 from tests.support.rows import row
+from tests.support.website import picture
 
 
 def _category(client):
@@ -91,6 +93,20 @@ def test_public_tag_filter_reports_more_pages(admin_client, anon_client):
     last = anon_client.get("/api/blog/public", params={"tag": "pagingtag", "limit": 2, "offset": 2}).json()
     assert len(last["posts"]) == 1
     assert last["has_more"] is False
+
+
+def test_each_category_counts_and_each_post_shows_its_own(admin_client, anon_client):
+    names = [f"News {uid()}", f"Parks {uid()}"]
+    news, _ = (ok(admin_client.post("/api/blog/categories", json={"name": name}), 201)["id"] for name in names)
+    posts = []
+    for size in (8, 9):
+        post = ok(admin_client.post("/api/blog/posts", json={
+            "category_id": news, "title": f"Post {uid()}", "body": "Text", "is_published": True}), 201)["id"]
+        ok(admin_client.post(f"/api/blog/posts/{post}/image", files={"file": ("p.png", picture(size=(size, size)), "image/png")}))
+        posts.append(post)
+    counted = {c["name"]: c["post_count"] for c in ok(anon_client.get("/api/blog/public"))["categories"]}
+    assert [counted[name] for name in names] == [2, 0]
+    assert len({anon_client.get(f"/api/blog/public/posts/{post}/image").content for post in posts}) == 2
 
 
 @pytest.mark.parametrize("cleared", [None, ""])

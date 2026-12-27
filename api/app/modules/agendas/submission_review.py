@@ -130,8 +130,8 @@ def _add_item_from_submission(conn: Conn, agenda_id: int, sub: Row) -> int:
     return irow["id"]
 
 
-def _attach_files(conn: Conn, sub_id: int, item_id: int, copied_keys: dict[int, str], user: dict) -> set[int]:
-    """Put the copied attachments on the new item and mark them approved. Returns the ones attached."""
+def _attach_files(conn: Conn, sub_id: int, item_id: int, copied_keys: dict[int, str], user: dict) -> None:
+    """Put the copied attachments on the new item and mark them approved."""
     sub_docs = conn.execute(
         "SELECT id, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by "
         "FROM council_submission_documents "
@@ -152,7 +152,6 @@ def _attach_files(conn: Conn, sub_id: int, item_id: int, copied_keys: dict[int, 
             "WHERE id = %s",
             (user["id"], user["username"], sd["id"]),
         )
-    return {sd["id"] for sd in sub_docs}
 
 
 def _mark_accepted(
@@ -209,15 +208,15 @@ def accept_submission(
             sub = _lock_pending_submission(conn, sub_id)
             agenda_id = _agenda_for_submission(conn, body, sub, user)
             item_id = _add_item_from_submission(conn, agenda_id, sub)
-            attached = _attach_files(conn, sub_id, item_id, copied_keys, user)
+            _attach_files(conn, sub_id, item_id, copied_keys, user)
             touch_agenda(conn, agenda_id)
             _mark_accepted(conn, sub_id, sub, agenda_id, item_id, user)
     except Exception:
         if copied_keys:
             remove_storage_objects(list(copied_keys.values()))
         raise
-    # A file that its owner removed while the copies were made
-    remove_unused_files([key for doc_id, key in copied_keys.items() if doc_id not in attached])
+    # The owner may have removed a file while the copies were made, and then nothing names its copy.
+    remove_unused_files(list(copied_keys.values()))
     return {"status": "accepted", "agenda_id": agenda_id, "item_id": item_id}
 
 

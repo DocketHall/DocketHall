@@ -88,6 +88,18 @@ def test_hidden_content_is_not_found_or_previewed(admin_client, anon_client, mak
     assert seen() == (False, False)
 
 
+@pytest.mark.parametrize(("make", "table"), [
+    (make_notice, "city_notices"), (make_post, "blog_posts"), (make_page, "city_pages"), (make_form, "city_forms"),
+])
+def test_a_preview_is_of_the_one_in_the_link(admin_client, anon_client, make, table):
+    first = make(admin_client)
+    sql(f"UPDATE {table} SET title = 'Okapi' WHERE title = %s", WORD)
+    second = make(admin_client)
+    for link, title, other in ((first, "Okapi", WORD), (second, WORD, "Okapi")):
+        page = anon_client.get("/api/public/share-card", params={"path": link}).text
+        assert title in page and other not in page
+
+
 @pytest.mark.parametrize(("make", "hide", "label"), [
     (make, hide, "Open RFPs / Bids & Jobs" if make is make_notice else "Published Public Records")
     for make, hide in HIDDEN if make in (make_notice, make_record)

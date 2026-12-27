@@ -43,7 +43,7 @@ def export_operational_report_csv(user: dict = Depends(require_permission("permi
     lines.append(["Permits", "Total Permits", p["total"]])
     lines.append(["Permits", "Open Permits", p["open"]])
     lines.append(["Permits", "Issued / Closed Permits", p["issued"]])
-    lines.append(["Permits", "Avg Turnaround (Days)", p["avg_turnaround_days"] if p["avg_turnaround_days"] is not None else ""])
+    lines.append(["Permits", "Avg Turnaround (Days)", p["avg_turnaround_days"]])
     lines.append(["Permits", "Total Estimated Valuation ($)", f"{p['total_estimated_value']:.2f}"])
     rv = rep["revenue"]
     lines.append(["Revenue", "Fees Assessed ($)", f"{rv['fees_assessed_cents'] / 100:.2f}"])

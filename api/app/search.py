@@ -116,7 +116,7 @@ def public_performance_csv():
     lines: list[list] = [["Dataset", "Group / Category", "Total", "Completed / Resolved", "On-Time / Rate", "Avg Days"]]
     for report in _performance_reports():
         for r in data[report.key]:
-            lines.append([report.csv_label, *("" if value is None else value for value in report.csv_row(r))])
+            lines.append([report.csv_label, *report.csv_row(r)])
     return csv_download("dockethall-performance-metrics.csv", lines, log=None)
 
 

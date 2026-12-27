@@ -46,6 +46,7 @@ def test_the_staff_list_says_which_notices_are_past_their_hide_date(admin_client
 def test_a_bid_past_its_closing_date_is_not_counted_as_open(admin_client, anon_client):
     for title, closes in (("Closed", day(-1)), ("Last day", day(0)), ("Open ended", None)):
         ok(admin_client.post("/api/notices", json={"title": title, "category": "bid", "deadline_at": closes}), 201)
+    ok(admin_client.post("/api/notices", json={"title": "Road closed", "category": "news"}), 201)
     figures = ok(anon_client.get("/api/public/transparency"))["metrics"]
     assert next(m["value"] for m in figures if m["label"] == "Open RFPs / Bids & Jobs") == 2
 
