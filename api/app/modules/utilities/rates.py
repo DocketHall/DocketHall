@@ -177,7 +177,9 @@ def use_credit(total: Decimal, previous_balance: Decimal) -> tuple[Decimal, Deci
 
     A total below zero for any other reason, such as a payment typed too large, is given back as it is.
     """
-    return (Decimal("0"), -total) if previous_balance <= total < 0 else (total, Decimal("0"))
+    if total >= 0:  # harmless: at exactly nothing, both answers are nothing due and no credit
+        return total, Decimal("0")
+    return (Decimal("0"), -total) if previous_balance <= total else (total, Decimal("0"))
 
 
 def credit_note(credit_left: Decimal) -> dict:

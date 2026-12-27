@@ -59,7 +59,8 @@ def test_waiving_and_approving_together_asks_the_applicant_for_no_money(admin_cl
     done = waive(admin_client, permit["id"], status="approved")
     assert done["status"] == "approved"
     [body] = [body for _, subject, body in waiting_mail() if permit["permit_number"] in subject and "Approved" in subject]
-    assert "Amount due" not in body
+    assert "Amount due" not in body and "The city waived $75.00 of the fees." in body
+    assert not [subject for _, subject, _ in waiting_mail() if "Fee Waived" in subject]  # one email says it all
 
 
 def test_only_what_is_still_owed_is_waived(admin_client):
@@ -80,9 +81,19 @@ def test_a_new_fee_waived_in_the_same_save_is_waived_whole(admin_client):
 
 
 def test_a_permit_with_no_fee_can_be_waived(admin_client, applicant_client):
+    other = make_permit(admin_client, applicant_client, fee="")
     permit = make_permit(admin_client, applicant_client, fee="")
+    _add(admin_client, other["id"], "escrow_deposit", 5)  # on the ledger, but no fee
+    mail_settings()
+    sql("UPDATE users SET email_verified = TRUE")
+    sql("DELETE FROM core_outbox")
     ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"payment_status": "waived"}))  # no money, so no question
     assert (ledger(permit["id"]), shown(admin_client, permit["id"])) == ([], ("waived", "Waived", 0))
+    assert shown(admin_client, other["id"])[0] == "unpaid"
+    assert waiting_mail() == []  # nobody is told of $0.00
+    ok(agree(admin_client, "PATCH", f"/api/permits/{other['id']}", json={"payment_status": "waived", "status": "approved"}))
+    assert shown(admin_client, other["id"])[0] == "waived"
+    assert [body for *_, body in waiting_mail() if "waived" in body] == []
 
 
 @pytest.mark.parametrize(("settle", "says"), [
@@ -138,3 +149,37 @@ def test_a_prerequisite_that_was_granted_is_met(admin_client, applicant_client, 
     second = make_permit(admin_client, applicant_client, prerequisite_permit_id=first["id"])
     set_status(first, status)
     assert (ok(admin_client.get(f"/api/permits/{second['id']}"))["unmet_prerequisites"] == []) == met
+
+
+def test_the_applicant_hears_of_this_waiver_only(admin_client, applicant_client):
+    permit = make_permit(admin_client, applicant_client, fee="$75.00")
+    mail_settings()
+    sql("UPDATE users SET email_verified = TRUE")
+    _add(admin_client, permit["id"], "waiver", 20)
+    sql("DELETE FROM core_outbox")
+    done = waive(admin_client, permit["id"])
+    [(address, subject, body)] = waiting_mail()
+    assert subject.endswith("Fee Waived") and "The city waived $55.00 of the fees" in body and "Balance due now: $0.00" in body
+    assert done["told"] == f"{address} was emailed."
+    sql("DELETE FROM core_outbox")
+    ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"payment_status": "waived", "review_notes": "Seen"}))
+    assert waiting_mail() == []
+
+
+@pytest.mark.parametrize(("chosen", "after"), [({}, "issued"), ({"status": "under_review"}, "under_review"), ({"status": "submitted"}, "issued")])
+def test_waiving_the_rest_issues_the_permit_unless_staff_choose_its_status(admin_client, chosen, after):
+    pid = _permit(admin_client)
+    sql("UPDATE permit_types SET auto_issue_on_payment = TRUE, workflow_template = '[]'::jsonb")
+    sql("DELETE FROM permit_workflow_steps")
+    sql("UPDATE permits SET status = 'submitted' WHERE id = %s", pid)
+    _add(admin_client, pid, "payment", 40)
+    waive(admin_client, pid, **chosen)
+    assert ok(admin_client.get(f"/api/permits/{pid}"))["status"] == after
+
+
+def test_no_more_escrow_is_released_than_was_deposited(admin_client):
+    pid = _permit(admin_client)
+    _add(admin_client, pid, "escrow_deposit", 5)
+    refused = agree(admin_client, "POST", f"/api/permits/{pid}/fees",
+                    json={"entry_type": "escrow_refund", "amount_dollars": 6, "description": "Back"})
+    assert (refused.status_code, refused.json()["detail"]) == (400, "Escrow releases would be $1.00 more than was deposited.")

@@ -60,5 +60,6 @@ def follow_bill(conn: Conn, before: Row, after: Row | None) -> str:
     for number, cents in sorted(changes.items()):
         if number and cents:
             found = carry_charge_forward(conn, number, Decimal(cents) / 100)
-    credit = overpaid_cents(after) - overpaid_cents(before) if after and after["bill_type"] == "utility" else 0
+    credit = overpaid_cents(after) if after and after["bill_type"] == "utility" else 0
+    credit -= overpaid_cents(before)  # harmless: 0 whenever the answer is used, as an overpaid bill takes no more payments
     return f"{format_cents(credit)} is now credit on account {after['account_number'].strip()}." if after and credit > 0 and found else ""

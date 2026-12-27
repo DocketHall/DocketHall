@@ -20,7 +20,7 @@ import pytest
 from app import stripe_api
 from tests.features.licensing.test_renewal_bills import generate, now_costs
 from tests.support.outbox import mail_settings, waiting_mail
-from tests.support.payments import WEBHOOK_SECRET, deliver, event, ok, sql
+from tests.support.payments import WEBHOOK_SECRET, deliver, event, make_bill, make_permit, ok, sql
 from tests.support.permits import make_expiring_license, set_status
 from tests.support.questions import agree, question as asked
 
@@ -49,6 +49,8 @@ def pay(admin, bill_id, amount="80"):
 
 def test_the_permit_names_the_bill_and_not_a_fee_to_add(admin_client, applicant_client, renewal):
     pid, reference, bill_id = renewal
+    make_bill(admin_client)  # nothing to do with it, and neither is another license
+    sql("UPDATE permits SET expires_at = now() WHERE id = %s", make_permit(admin_client, applicant_client)["id"])
     for client in (admin_client, applicant_client):
         permit = seen(client, pid)
         assert not permit["unassessed_listed_fee"]
@@ -121,7 +123,11 @@ def test_a_paid_bill_waits_for_what_holds_the_renewal(admin_client, renewal):
     pay(admin_client, bill_id)
     permit = seen(admin_client, pid)
     assert permit["status"] == "submitted"
-    assert "Auto-Issue Held" in [entry["action"] for entry in permit["activity_log"]]
+    held = [entry["action"] for entry in permit["activity_log"]].count("Auto-Issue Held")
+    assert held == 1
+    # Correcting something else about the paid bill is no new payment.
+    ok(admin_client.patch(f"/api/payments/bills/{bill_id}", json={"notes": "Paid by the owner"}))
+    assert [entry["action"] for entry in seen(admin_client, pid)["activity_log"]].count("Auto-Issue Held") == 1
 
 
 def test_a_fee_added_to_the_renewal_itself_is_still_waited_for(admin_client, renewal):
@@ -129,3 +135,21 @@ def test_a_fee_added_to_the_renewal_itself_is_still_waited_for(admin_client, ren
     ok(agree(admin_client, "POST", f"/api/permits/{pid}/fees", json={"entry_type": "fee", "amount_dollars": 5, "description": "Copy"}), 201)
     pay(admin_client, bill_id)
     assert seen(admin_client, pid)["status"] == "submitted"
+
+
+def test_what_is_paid_on_the_renewal_itself_does_not_pay_the_bill(admin_client, renewal):
+    pid, _, _ = renewal
+    for kind in ("fee", "payment"):
+        ok(agree(admin_client, "POST", f"/api/permits/{pid}/fees", json={"entry_type": kind, "amount_dollars": 5, "description": "Copy"}), 201)
+    permit = seen(admin_client, pid)
+    assert (permit["payment_status"], permit["status"]) == ("paid", "submitted")
+
+
+def test_only_the_renewal_of_that_license_goes_on(admin_client, applicant_client, renewal):
+    from app.db import pool
+    from app.modules.permits.renewal_bills import renewals_charged_on
+
+    pid, reference, _ = renewal
+    make_permit(admin_client, applicant_client)
+    with pool.connection() as conn:
+        assert (renewals_charged_on(conn, reference), renewals_charged_on(conn, "MISC-1")) == ([pid], [])

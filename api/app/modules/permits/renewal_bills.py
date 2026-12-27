@@ -44,7 +44,7 @@ def _fee_on_bill(bill: Row) -> dict:
 def fees_on_bills(conn: Conn, permits: list[Row]) -> dict[int, dict]:
     """The bill that stands for the fee of each of these permits, by the ID of the permit. Most have none."""
     renewed = {p["renewed_from_id"]: p["id"] for p in permits if p["renewed_from_id"]}
-    if not renewed:
+    if not renewed:  # harmless: only saves asking the database for nothing
         return {}
     licenses = conn.execute(
         "SELECT id, expires_at FROM permits WHERE id = ANY(%s) AND expires_at IS NOT NULL", (list(renewed),)

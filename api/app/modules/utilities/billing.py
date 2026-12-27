@@ -187,7 +187,7 @@ def _typed_charges(
 ) -> _Charges:
     line_items = [item.model_dump() for item in typed]
     current = line_items_total(line_items)
-    total = (carried + current).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    total = (carried + current).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)  # harmless: whole cents already
     total_due, credit_left = use_credit(total, previous_balance)
     _refuse_less_than_nothing(total_due)
     after_due_date = total_due + late_fee_on(settings, total_due)

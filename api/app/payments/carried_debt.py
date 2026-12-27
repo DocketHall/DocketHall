@@ -39,7 +39,8 @@ def _open_again(conn: Conn, statement: Row, cents: int | None) -> tuple[int, lis
     total, said = 0, []
     for old in conn.execute(
         sql.SQL(
-            "SELECT {} FROM municipal_bills WHERE payment_status = 'rolled_over' AND statement_meta->'rolled_into' = to_jsonb(%s::int) "
+            "SELECT {} FROM municipal_bills WHERE payment_status = 'rolled_over' "  # harmless: the mark is taken off with the status
+            "AND statement_meta->'rolled_into' = to_jsonb(%s::int) "
             "ORDER BY id DESC FOR UPDATE"
         ).format(sql.SQL(BILL_COLS)),
         (statement["id"],),
@@ -69,7 +70,9 @@ def _on_account(cents: int, account_number: str) -> str:
 def _give_back(conn: Conn, statement: Row, cents: int, opened: int, said: list[str]) -> str:
     number = statement["account_number"].strip()
     carry_charge_forward(conn, number, Decimal(cents) / 100)
-    carried = f"It carried {format_cents(cents)} from before." if cents > 0 else ""
+    carried = f"It carried {format_cents(cents)} from before."
+    if cents <= 0:
+        carried = ""
     return " ".join(line for line in (carried, *said, _on_account(cents - opened, number)) if line)
 
 
@@ -98,7 +101,5 @@ def give_back_all(conn: Conn, statement: Row) -> str:
     before = (read_signed_cents(meta["previous_balance_display"]) or 0) - returned
     # What it left of a credit is on the account already.
     cents = before + (read_signed_cents(meta.get("credit_left_display")) or 0)
-    if not cents:
-        return ""
     opened, said = _open_again(conn, statement, None)
     return _give_back(conn, statement, cents, opened, said)

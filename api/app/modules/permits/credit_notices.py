@@ -49,8 +49,6 @@ def tell_applicant_of_credit(conn: Conn, permit: dict, kind: str, cents: int, *,
     email = resolve_applicant_email(conn, permit)
     if kind not in _CREDITS:
         return ""
-    if not email:
-        return was_told("", None)
     headline, happened = _what_happened(kind, format_cents(cents), change)
     summary = permit["fee_summary"]
     lines = [f"{happened} on permit {permit['permit_number']} ({permit['property_address']}).",

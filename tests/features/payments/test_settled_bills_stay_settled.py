@@ -19,6 +19,7 @@ import pytest
 
 from tests.support.outbox import mail_settings, waiting_mail
 from tests.support.payments import make_bill, ok, sql, upload, upload_confirmed
+from tests.support.questions import question as asked
 
 URL = "/api/payments/bills/import-csv"
 COLUMNS = "reference_number,bill_type,payer_name,payer_email,amount_due,due_date\n"
@@ -54,9 +55,10 @@ def test_an_import_emails_what_is_owed_now_and_only_about_news(admin_client):
     sql("UPDATE municipal_bills SET payment_status = 'waived' WHERE id = %s", waived["id"])
     sql("DELETE FROM core_outbox")
     row = "misc,Pat Payer,pat@example.com,100.00"
-    done = ok(upload_confirmed(
-        admin_client, URL, f"{COLUMNS}IMP-0,{row},2099-12-31\nIMP-1,{row},2099-12-01\nIMP-2,{row},2099-12-31\nIMP-3,{row},2099-12-01\n",
-        send_emails="true"))
+    text = (
+        f"{COLUMNS}IMP-0,{row},2099-12-31\nIMP-1,{row},2099-12-01\nIMP-2,{row},2099-12-31\nIMP-3,{row},2099-12-01\n")
+    assert asked(upload(admin_client, URL, text, send_emails="true"))["because"][0] == "2 emails will be sent to payers."
+    done = ok(upload_confirmed(admin_client, URL, text, send_emails="true"))
     assert done["emailed"] == 2
     told = {subject: body for _, subject, body in waiting_mail()}
     assert set(told) == {"[DocketHall] Changed Bill \u2014 IMP-0", "[DocketHall] New Bill \u2014 IMP-3"}

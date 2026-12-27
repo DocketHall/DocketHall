@@ -30,7 +30,7 @@ def drops_balance(typed: float, owed: float) -> bool:
 
 
 def dropped_balance_message(typed: float, owed: float) -> str:
-    if owed < 0:
+    if owed < 0:  # harmless: with nothing owed and no credit, no balance is dropped
         return (
             f"This account has a credit of {format_dollars(Decimal(str(-owed)))}, but the previous balance given is "
             f"{format_dollars(Decimal(str(typed)))}. Leave it blank to use the credit. To lower the credit, enter an adjustment."
