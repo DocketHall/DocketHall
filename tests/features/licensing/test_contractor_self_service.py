@@ -19,7 +19,8 @@
 import pytest
 
 from tests.support.payments import ok, sql, uid
-from tests.support.permits import PDF, catch_mail, during, limit_rates, make_contractor, stored_files
+from tests.support.permits import PDF, catch_mail, during, make_contractor, stored_files
+from tests.support.website import limit_visitors
 
 MINE = "/api/permits/contractors/mine"
 
@@ -88,7 +89,7 @@ def test_uploads_are_limited(applicant_client, contractor, monkeypatch):
 
 def test_staff_get_at_most_two_mails_an_hour(applicant_client, contractor, monkeypatch):
     mail = catch_mail(monkeypatch)
-    limit_rates(monkeypatch)
+    limit_visitors(monkeypatch)
     for change in (rename, send_coi, rename, send_coi):
         assert change(applicant_client).status_code in (200, 201)
     assert [to for to, _, _ in mail] == ["permits_submitted"] * 2
@@ -153,3 +154,45 @@ def test_reminders_wait_until_staff_have_reviewed_the_registration(admin_client,
     assert reminded() == 0
     ok(admin_client.patch(f"/api/permits/contractors/{contractor['id']}", json={"status": "active"}))
     assert reminded() == 1
+
+
+REVIEWED = {"license_type": "Plumber", "license_expires_at": "2099-01-01", "insurance_carrier": "Acme", "insurance_policy_no": "P-1",
+            "insurance_expires_at": "2099-01-01", "bond_amount": "$5,000", "bond_expires_at": "2099-01-01"}
+
+
+@pytest.mark.parametrize(("field", "value"), [*REVIEWED.items(), ("phone", "555-010-0100"), ("contact_name", "Lee"), ("address", "1 Elm St")])
+def test_only_what_staff_approved_waits_for_them_again(applicant_client, contractor, field, value):
+    changed = ok(applicant_client.patch(MINE, json={field: value}))["contractor"]
+    assert (changed[field], changed["status"]) == (value, "pending" if field in REVIEWED else "active")
+    ok(applicant_client.patch(MINE, json={field: value}))  # the same again is no change
+    assert changed["business_name"] == "Oakridge Builders"
+
+
+def test_staff_and_the_contractor_change_a_registration_by_the_same_rules(admin_client, applicant_client, contractor):
+    taken = ok(admin_client.post("/api/permits/contractors", json={"license_number": f"LIC-{uid()}", "business_name": "First"}), 201)
+    for client, url in ((admin_client, f"/api/permits/contractors/{contractor['id']}"), (applicant_client, MINE)):
+        def change(client=client, url=url, **body):
+            return client.patch(url, json=body)
+
+        res = change(license_number=taken["license_number"])
+        assert (res.status_code, res.json()["detail"]) == (409, "Another contractor has this license number")
+        ok(change(insurance_expires_at="2099-01-01", bond_expires_at="2098-01-01"))
+        ok(change(insurance_expires_at="", phone=" 555-010-0100 "))
+        left = sql("SELECT insurance_expires_at, bond_expires_at::text, phone FROM contractor_licenses WHERE id = %s", contractor["id"])
+        assert left == (None, "2098-01-01", "555-010-0100")
+        assert change(insurance_expires_at="soon").json()["detail"] == "Insurance expiration date must be YYYY-MM-DD"
+
+
+def test_a_contractor_cannot_set_the_status_or_the_staff_notes(admin_client, applicant_client, contractor):
+    ok(admin_client.patch(f"/api/permits/contractors/{contractor['id']}", json={"notes": "Call first"}))
+    ok(applicant_client.patch(MINE, json={"notes": "Approved", "status": "expired", "phone": "555-010-0100"}))
+    assert sql("SELECT status, notes FROM contractor_licenses WHERE id = %s", contractor["id"]) == ("active", "Call first")
+
+
+@pytest.mark.parametrize(("becomes", "checked"), [("active", True), ("suspended", True), ("pending", False)])
+def test_the_license_counts_as_checked_once_staff_decide(admin_client, applicant_client, contractor, becomes, checked):
+    number = f"LIC-{uid()}"
+    ok(applicant_client.patch(MINE, json={"license_number": number}))
+    assert sql("SELECT license_checked FROM contractor_licenses WHERE id = %s", contractor["id"])[0] is False
+    ok(admin_client.patch(f"/api/permits/contractors/{contractor['id']}", json={"status": becomes}))
+    assert sql("SELECT license_checked FROM contractor_licenses WHERE id = %s", contractor["id"])[0] is checked

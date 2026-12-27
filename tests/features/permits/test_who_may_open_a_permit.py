@@ -57,7 +57,7 @@ def test_an_applicant_deletes_a_draft_of_their_own_but_not_a_sent_application(ap
     ok(applicant_client.delete(f"/api/permits/{number}"))
 
 
-def test_an_applicant_cannot_link_to_or_pay_for_another_persons_permit(api_app, admin_client, applicant_client, permit):
+def test_an_applicant_cannot_link_to_another_persons_permit(api_app, admin_client, applicant_client, permit):
     number, _ = permit
     stranger = sign_up(api_app)
     own = make_permit(admin_client, stranger)["id"]

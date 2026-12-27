@@ -32,6 +32,7 @@ from ...db import pool
 from ...money import parse_fee_cents
 from ...rows import Conn, require_row, returned_row
 from . import queries
+from .contractor_changes import save_contractor
 from .contractors import contractor_update_summary, refuse_approving_expired_license
 from .models import (
     CONTRACTOR_STATUSES,
@@ -171,32 +172,12 @@ def _save_contractor_row(
         )
         return
     # A blank cell, or a column the file does not have, keeps what is stored.
-    saved = returned_row(conn.execute(
-        sql.SQL(
-            "UPDATE contractor_licenses SET business_name = %s, "
-            "license_type = COALESCE(NULLIF(%s, ''), license_type), "
-            "contact_name = COALESCE(NULLIF(%s, ''), contact_name), "
-            "email = COALESCE(NULLIF(%s, ''), email), "
-            "phone = COALESCE(NULLIF(%s, ''), phone), "
-            "address = COALESCE(NULLIF(%s, ''), address), "
-            "license_expires_at = COALESCE(%s, license_expires_at), "
-            "insurance_expires_at = COALESCE(%s, insurance_expires_at), "
-            "status = COALESCE(NULLIF(%s, ''), status), license_checked = TRUE, updated_at = now() WHERE id = %s "
-            "RETURNING {}"
-        ).format(columns),
-        (
-            biz,
-            r.get("license_type", ""),
-            r.get("contact_name", ""),
-            email,
-            r.get("phone", ""),
-            r.get("address", ""),
-            lic_exp,
-            ins_exp,
-            st,
-            existing["id"],
-        ),
-    ))
+    given = {
+        "license_type": r.get("license_type"), "contact_name": r.get("contact_name"), "email": email, "phone": r.get("phone"),
+        "address": r.get("address"), "license_expires_at": lic_exp, "insurance_expires_at": ins_exp, "status": st,
+    }
+    changes = {"business_name": biz, **{column: value for column, value in given.items() if value}, "license_checked": True}
+    saved = save_contractor(conn, existing["id"], changes, ", ".join(_IMPORTED_CONTRACTOR_COLS))
     if st:
         follow_contractor_status(conn, existing["id"], st, actor=username)
     if any(saved[column] != existing[column] for column in _IMPORTED_CONTRACTOR_COLS):

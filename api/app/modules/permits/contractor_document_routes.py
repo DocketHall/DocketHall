@@ -24,9 +24,10 @@ from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...civic_time import city_today
 from ...db import pool
+from .contractor_changes import NO_COI, save_contractor, sync_contractor_active_coi
 from .contractor_uploads import store_contractor_document
 from .file_downloads import send_private_file
-from .contractors import _CONTRACTOR_COLS, attach_contractor_documents, row_to_contractor, sync_contractor_active_coi
+from .contractors import _CONTRACTOR_COLS, attach_contractor_documents, row_to_contractor
 from .licensing_staff import require_licensing_staff
 
 router = APIRouter()
@@ -174,14 +175,7 @@ def delete_contractor_coi(
             "WHERE contractor_id = %s AND doc_category IN ('COI', 'Certificate of Insurance') AND is_superseded = FALSE",
             (contractor_id,),
         )
-        row = conn.execute(
-            sql.SQL(
-                "UPDATE contractor_licenses SET "
-                "coi_filename = '', coi_content_type = '', coi_size_bytes = 0, coi_object_key = '', updated_at = now() "
-                "WHERE id = %s RETURNING {}"
-            ).format(sql.SQL(_CONTRACTOR_COLS)),
-            (contractor_id,),
-        ).fetchone()
+        row = save_contractor(conn, contractor_id, NO_COI)
         c = row_to_contractor(row, city_today(conn))
         attach_contractor_documents(conn, [c])
         record_audit(user["username"], "permits.contractor_coi_delete", "contractor_licenses", str(contractor_id), f"Removed COI for contractor #{contractor_id}", conn=conn)

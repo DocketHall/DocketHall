@@ -33,6 +33,7 @@ from ...mail import send_direct_email
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 from ...rows import returned_row
 from . import contractor_document_routes, contractor_self_routes, queries
+from .contractor_changes import save_contractor, typed_changes
 from .contractors import (
     _CONTRACTOR_COLS,
     approval_email,
@@ -233,54 +234,15 @@ def edit_contractor(contractor_id: int, body: ContractorPatch, user: dict) -> di
         ).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Contractor license not found")
-        lic_exp = parse_optional_date(body.license_expires_at, "License expiration date must be YYYY-MM-DD") if body.license_expires_at is not None else cur["license_expires_at"]
-        ins_exp = parse_optional_date(body.insurance_expires_at, "Insurance expiration date must be YYYY-MM-DD") if body.insurance_expires_at is not None else cur["insurance_expires_at"]
-        bond_exp = parse_optional_date(body.bond_expires_at, "Bond expiration date must be YYYY-MM-DD") if body.bond_expires_at is not None else cur["bond_expires_at"]
-        refuse_approving_expired_license(conn, lic_exp, was=cur["status"], becomes=new_status or cur["status"])
-        try:
-            row = returned_row(conn.execute(
-                "UPDATE contractor_licenses SET "
-                "license_number = COALESCE(%s, license_number), "
-                "business_name = COALESCE(%s, business_name), "
-                "license_type = COALESCE(%s, license_type), "
-                "contact_name = COALESCE(%s, contact_name), "
-                "email = COALESCE(%s, email), "
-                "phone = COALESCE(%s, phone), "
-                "address = COALESCE(%s, address), "
-                "license_expires_at = %s, "
-                "insurance_carrier = COALESCE(%s, insurance_carrier), "
-                "insurance_policy_no = COALESCE(%s, insurance_policy_no), "
-                "insurance_expires_at = %s, "
-                "bond_amount = COALESCE(%s, bond_amount), "
-                "bond_expires_at = %s, "
-                "status = COALESCE(%s, status), "
-                "license_checked = license_checked OR %s, "
-                "notes = COALESCE(%s, notes), "
-                "updated_at = now() "
-                "WHERE id = %s "
-                f"RETURNING {_CONTRACTOR_COLS}",
-                (
-                    body.license_number.strip() if body.license_number is not None else None,
-                    body.business_name.strip() if body.business_name is not None else None,
-                    body.license_type.strip() if body.license_type is not None else None,
-                    body.contact_name.strip() if body.contact_name is not None else None,
-                    body.email.strip() if body.email is not None else None,
-                    body.phone.strip() if body.phone is not None else None,
-                    body.address.strip() if body.address is not None else None,
-                    lic_exp,
-                    body.insurance_carrier.strip() if body.insurance_carrier is not None else None,
-                    body.insurance_policy_no.strip() if body.insurance_policy_no is not None else None,
-                    ins_exp,
-                    body.bond_amount.strip() if body.bond_amount is not None else None,
-                    bond_exp,
-                    new_status,
-                    new_status not in (None, "pending"),
-                    body.notes.strip() if body.notes is not None else None,
-                    contractor_id,
-                ),
-            ))
-        except UniqueViolation:
-            raise HTTPException(status_code=409, detail="Contractor license number already exists") from None
+        changes = typed_changes(body)
+        if new_status is not None:
+            changes["status"] = new_status
+            if new_status != "pending":
+                changes["license_checked"] = True
+        refuse_approving_expired_license(
+            conn, changes.get("license_expires_at", cur["license_expires_at"]), was=cur["status"], becomes=new_status or cur["status"],
+        )
+        row = save_contractor(conn, contractor_id, changes)
         follow_contractor_status(conn, contractor_id, new_status or cur["status"], actor=user["username"])
         contractor = row_to_contractor(row, city_today(conn))
         if cur["status"] == "pending" and row["status"] == "active" and row["email"]:

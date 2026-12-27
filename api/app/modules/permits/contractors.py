@@ -327,27 +327,3 @@ def attach_contractor_documents(conn: Conn, contractors: list[dict]) -> list[dic
     for c in contractors:
         c["documents"] = by_cid.get(c["id"], [])
     return contractors
-
-
-def sync_contractor_active_coi(conn: Conn, contractor_id: int) -> None:
-    active = conn.execute(
-        "SELECT filename, content_type, size_bytes, object_key "
-        "FROM contractor_documents "
-        "WHERE contractor_id = %s AND doc_category = 'Certificate of Insurance' AND COALESCE(is_superseded, FALSE) = FALSE "
-        "ORDER BY id DESC LIMIT 1",
-        (contractor_id,),
-    ).fetchone()
-    if active:
-        conn.execute(
-            "UPDATE contractor_licenses SET "
-            "coi_filename = %s, coi_content_type = %s, coi_size_bytes = %s, coi_object_key = %s, updated_at = now() "
-            "WHERE id = %s",
-            (active["filename"], active["content_type"], active["size_bytes"], active["object_key"], contractor_id),
-        )
-    else:
-        conn.execute(
-            "UPDATE contractor_licenses SET "
-            "coi_filename = '', coi_content_type = '', coi_size_bytes = 0, coi_object_key = '', updated_at = now() "
-            "WHERE id = %s",
-            (contractor_id,),
-        )
