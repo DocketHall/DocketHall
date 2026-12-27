@@ -52,7 +52,7 @@ export default function ReservationsPanel({
           <option value="unconfirmed">Waiting for Email Confirmation</option>
         </select>
       </div>
-      <p className="muted small-text">Changing a payment status saves at once.</p>
+      <p className="muted small-text">Changing a payment status saves at once. Approving, declining, cancelling or restoring emails the person who asked.</p>
       {!reservations.length && (loading || loadError) ? (
         loading && <LoadingSkeleton variant="table" label="Loading reservations…" />
       ) : !reservations.length ? (

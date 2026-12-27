@@ -31,7 +31,7 @@ def test_facility_changes_are_recorded(admin_client):
 
 def test_reservation_changes_are_recorded(admin_client):
     number = make_reservation()["id"]
-    ok(admin_client.patch(f"/api/calendar/reservations/{number}", json={"status": "cancelled"}))
+    ok(agree(admin_client, "PATCH", f"/api/calendar/reservations/{number}", json={"status": "cancelled"}))
     ok(agree(admin_client, "DELETE", f"/api/calendar/reservations/{number}"))
     assert audits("calendar.reservation") == [
         ("admin", f"calendar.reservation_{what}", "facility_reservations", str(number)) for what in ("update", "delete")]

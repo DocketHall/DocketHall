@@ -15,7 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
 import { api, formatTime, formatDateOnly } from '../../core/api.js';
 import ActionMenu from '../../core/ActionMenu.jsx';
@@ -25,14 +24,7 @@ import { holdFocus } from '../../core/holdFocus.js';
 import type { EditingReservation } from './ReservationEditDialog.jsx';
 import type { useReservationActions } from './useReservationActions.js';
 import type { Reservation } from './types.js';
-import { mailIsSetUp } from '../../core/mailStatus.js';
 import { shownFee } from '../../core/money.js';
-
-const CONSEQUENCE: Record<string, string> = {
-  approved: 'The date is taken for this reservation.',
-  cancelled: 'The date opens to others at once.',
-  declined: 'The request will not hold the date.',
-};
 
 type Patch = ReturnType<typeof useReservationActions>['patchReservation'];
 
@@ -54,30 +46,8 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
   setEditingRes: (editing: EditingReservation) => void;
   loadAll: () => Promise<void>;
 }) {
-  // Every decision is emailed to the person who asked, so say so and take what staff want to tell them.
-  async function decide(status: string, verb: string, warning = '') {
-    const mail = r.requester_email ? await mailIsSetUp() : false;
-    let told = 'No email address was given, so tell them yourself.';
-    if (mail) told = `${r.requester_email} is emailed about it.`;
-    else if (r.requester_email && mail === false) told = 'Outgoing email is not set up, so tell them yourself.';
-    else if (r.requester_email) told = 'Whether email is set up could not be checked, so tell them yourself.';
-    const paid = status !== 'approved' && r.payment_status === 'paid' ? ' The fee is marked paid, and this does not refund it.' : '';
-    const question = {
-      title: `${verb} reservation ${r.reservation_number}?`,
-      message: `${warning && `${warning} `}${r.facility_name} on ${formatDateOnly(r.event_date)}, for ${r.requester_name}. ${CONSEQUENCE[status]} ${told}${paid}`,
-      confirmLabel: `${verb} Reservation`,
-      cancelLabel: 'Go Back',
-    };
-    const answer = mail
-      ? await confirmAction({ ...question, promptLabel: 'Message to the renter (optional, sent in the email)', promptMaxLength: 2000 })
-      : await confirmAction(question);
-    if (answer === null || answer === false) return;
-    const message = typeof answer === 'string' ? answer.trim() : '';
-    await patchReservation(r, { status, ...(message && { message_to_renter: message }) }, `${r.reservation_number} ${status}`);
-  }
-
-  // A clash that staff can still approve is shown once more, at the moment of approving.
-  const approve = () => decide('approved', 'Approve', [r.city_conflict, r.other_requests, r.holiday_note].filter(Boolean).join(' '));
+  // The server asks before it declines or cancels, and before an approval that clashes with something.
+  const decide = (status: string) => patchReservation(r, { status }, `${r.reservation_number} ${status}`);
 
   return (
     <tr>
@@ -140,7 +110,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
               data-focus-key={`res-approve-${r.id}`}
               data-focus-group="res-approve"
               busy={busyResId === r.id}
-              onClick={approve}
+              onClick={() => decide('approved')}
             >
               Approve
             </BusyButton>
@@ -153,24 +123,26 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
                 ariaLabel: `Decline reservation ${r.reservation_number}`,
                 hidden: r.status !== 'pending',
                 disabled: busyResId === r.id,
-                onClick: () => decide('declined', 'Decline'),
+                onClick: () => decide('declined'),
               },
               { ...restoring(r, patchReservation), disabled: busyResId === r.id },
               {
-                label: 'Edit Notes & Fee',
+                label: 'Edit or Write to Renter',
                 onClick: () => setEditingRes({
                   original: r,
                   id: r.id,
                   reservation_number: r.reservation_number,
                   fee_amount: r.fee_amount || '',
                   staff_notes: r.staff_notes || '',
+                  status: '',
+                  message_to_renter: '',
                 }),
               },
               {
                 label: 'Cancel Reservation',
                 hidden: r.status === 'cancelled' || r.status === 'declined',
                 disabled: busyResId === r.id,
-                onClick: () => decide('cancelled', 'Cancel'),
+                onClick: () => decide('cancelled'),
               },
               {
                 label: 'Delete',

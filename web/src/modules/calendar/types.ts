@@ -116,6 +116,11 @@ export interface Reservation {
 }
 
 /** The body of a change to a reservation. The server takes only the values that `Reservation` lists. */
+export interface SavedReservation extends Reservation {
+  /** Whether the renter was emailed. Only with a new status. */
+  told?: string;
+}
+
 export interface ReservationChange {
   status?: string;
   payment_status?: string;

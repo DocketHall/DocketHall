@@ -27,8 +27,7 @@ from tests.support.outbox import mail_settings, waiting_mail
 from tests.support.payments import make_reservation, ok, sql
 from tests.support.permits import sign_up
 from tests.support.platform import while_changing
-from tests.support.questions import agree
-from tests.support.questions import question
+from tests.support.questions import agree, question
 from tests.support.website import from_address, limit_visitors
 
 URL = "/api/calendar"
@@ -62,7 +61,8 @@ def refusal(res):
 
 
 def change(admin, made, **fields):
-    return admin.patch(f"{URL}/reservations/{made['id']}", json=fields)
+    """The answer to a change, with every question answered. What is asked is tested on its own."""
+    return agree(admin, "PATCH", f"{URL}/reservations/{made['id']}", reason="The renter was here first", json=fields)
 
 
 @pytest.fixture()
@@ -276,6 +276,27 @@ def test_a_message_to_the_renter_is_refused_when_nobody_would_get_it(admin_clien
     assert sql("SELECT status FROM facility_reservations WHERE id = %s", nobody["id"])[0] == "pending"
     ok(change(admin_client, nobody, status="approved", message_to_renter="  "))
     assert mail() == []
+
+
+@pytest.mark.parametrize(("status", "verb"), [("declined", "Decline"), ("cancelled", "Cancel")])
+@pytest.mark.parametrize("paid", [True, False])
+def test_ending_a_reservation_asks_first_and_says_who_is_told(admin_client, mail, status, verb, paid):
+    made = make_reservation(status="pending", payment_status="paid" if paid else "unpaid")
+    url = f"{URL}/reservations/{made['id']}"
+    asked = question(admin_client.patch(url, json={"status": status}))
+    assert asked["title"] == f"{verb} reservation {made['number']}?"
+    assert asked["because"][1:] == [f"pat@example.com is emailed that it is {status}."] + ["The fee is marked paid, and this does not refund it."] * paid
+    assert mail() == [] and sql("SELECT status FROM facility_reservations")[0] == "pending"
+    assert ok(change(admin_client, made, status=status))["told"] == "pat@example.com was emailed."
+    ok(admin_client.patch(url, json={"status": status}))  # Nothing ends a second time, so nothing is asked.
+    assert len(mail()) == 1
+
+
+def test_an_ordinary_approval_asks_nothing_and_says_whether_the_renter_was_emailed(admin_client, mail):
+    for email, told in (("pat@example.com", "pat@example.com was emailed."), ("", "No email address was given, so tell them yourself.")):
+        made = make_reservation(status="pending", email=email)
+        assert ok(admin_client.patch(f"{URL}/reservations/{made['id']}", json={"status": "approved"}))["told"] == told
+        assert ok(admin_client.patch(f"{URL}/reservations/{made['id']}", json={"staff_notes": "Called"}))["told"] == ""
 
 
 def test_what_the_renter_was_told_is_in_the_log(admin_client, mail):

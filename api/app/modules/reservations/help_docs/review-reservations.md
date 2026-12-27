@@ -22,10 +22,10 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The r
 
 1. Open [**Reservations & Rentals**](/app/calendar-manage/reservations). Use the status list to show **Pending** requests.
 2. Read the facility, date, time, requester and notes.
-3. Select **Approve**, or open the ⋯ menu and select **Decline**. Check the details, write a **Message to the renter** if you have something to tell them, and confirm.
+3. Select **Approve**, or open the ⋯ menu and select **Decline**. Declining asks first. To write to the requester with your decision, open the ⋯ menu instead, select **Edit or Write to Renter**, choose the **Decision** and write the message.
 4. When money arrives, set the payment list to **Paid**, or **Waived** if the city does not charge.
-5. To change the fee or add a note, open the menu at the end of the row and select **Edit Notes & Fee**.
-6. To cancel a booking, choose **Cancel Reservation** from the same menu, check the details and confirm. A fee marked **Paid** cannot be changed. Set the payment list to **Unpaid** first, and only if the money was not received. To give a reason, write it in **Message to the renter**. The question says whether the person will be emailed. If it says to tell them yourself, do so.
+5. To change the fee or add a note, open the menu at the end of the row and select **Edit or Write to Renter**.
+6. To cancel a booking, choose **Cancel Reservation** from the same menu, check the details and confirm. A fee marked **Paid** cannot be changed. Set the payment list to **Unpaid** first, and only if the money was not received. To give the requester a reason, use **Edit or Write to Renter**. The question says whether the person will be emailed. If it says to tell them yourself, do so.
 
 ## What happens next
 
@@ -33,7 +33,7 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The r
 - Changing only the payment or the fee sends no email.
 - A **Pending** request holds its date: the public calendar shows the day as Pending, without a name, and nobody else can ask for it. Decline requests you will not accept, so the day opens again. The exception is a row that says "This request does not hold the date", because the contact details were not verified.
 - **Waiting for Email Confirmation** means the requester has not confirmed their email yet. The request does not hold the date.
-- Payment changes save at once. Approving, declining and cancelling ask first, because they send an email.
+- Payment changes and approvals save at once, and the message afterwards says whether the requester was emailed. Declining and cancelling ask first.
 
 ## How to undo it
 
@@ -42,7 +42,7 @@ To bring back a declined or cancelled reservation, open the ⋯ menu and choose 
 ## If something goes wrong
 
 - "That day is a federal holiday": city offices may be closed. Approve only if the facility can be used then. Residents are not stopped from asking.
-- "RES-… also asks for this time": another request is waiting for some or all of the same hours. Compare the two before you approve. **Approve** shows the message again and asks you to confirm. Then decline the other request, because it can no longer be approved.
+- "RES-… also asks for this time": another request is waiting for some or all of the same hours. Compare the two before you approve. **Approve** asks you to write why you approve it all the same. The reason goes in the audit log. It does the same when a city meeting or event needs the place. Then decline the other request, because it can no longer be approved.
 - "Cannot approve": another booking, or a city meeting or event, takes that time. Decline this one or contact the requester.
 - A red **Overlaps** line on a row: a meeting or event was scheduled over that request or booking. Contact the requester, or move the event.
 - A red line saying a meeting "meets that day, and no Meeting Location is set": check where it meets before you approve. Then set **Meeting Location** in the agenda preferences.

@@ -32,13 +32,11 @@ describe('events and lists', () => {
   let events;
   let reservations;
   let failing;
-  let mailOn;
   const calls = (method) => mockApi.mock.calls.filter(([, o]) => o?.method === method);
   const show = (tab) => render(<ToastProvider><CalendarManagePage initialTab={tab} /></ToastProvider>);
 
   beforeEach(() => {
     failing = false;
-    mailOn = true;
     events = [event(1, { start_time: 'Noon', end_time: '2:00 PM', location: 'Park' })];
     reservations = [];
     history.replaceState(null, '', '/app/calendar-manage');
@@ -46,7 +44,6 @@ describe('events and lists', () => {
     mockApi.mockImplementation(async (path, opts) => {
       if (opts?.method) return {};
       if (failing) throw new Error('Server unavailable');
-      if (path === '/api/notifications/mail-status') return { configured: mailOn };
       const url = new URL(path, 'http://x');
       const offset = Number(url.searchParams.get('offset'));
       return (url.pathname.endsWith('/events') ? events : reservations).slice(offset, offset + 500);
@@ -70,33 +67,13 @@ describe('events and lists', () => {
     expect(await screen.findByText('Overlaps “Parks Committee” from 18:00 to 20:00')).toBeInTheDocument();
   });
 
-  it('shows a clash once more before approving over it', async () => {
-    reservations = [reservation(7, { event_date: '2099-05-05', city_conflict: '“Regular Meeting” meets that day, and no Meeting Location is set.' })];
-    show('reservations');
-    const approve = await screen.findByRole('button', { name: 'Approve reservation RES-7' });
-    fireEvent.click(approve);
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent('no Meeting Location is set');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Go Back' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(calls('PATCH')).toHaveLength(0);
-    fireEvent.click(approve);
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Approve Reservation' }));
-    await waitFor(() => expect(calls('PATCH')).toHaveLength(1));
-    expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ status: 'approved' });
-  });
-
-  it('names another request for the same time in the list, and again before approving', async () => {
-    const note = 'RES-6 (sent earlier) also asks for this time.';
-    reservations = [reservation(7, { other_requests: note })];
+  it.each([['city_conflict', '“Regular Meeting” meets that day, and no Meeting Location is set.'], ['other_requests', 'RES-6 (sent earlier) also asks for this time.']])('shows a clash (%s) in the list, and leaves the question to the server', async (field, note) => {
+    reservations = [reservation(7, { event_date: '2099-05-05', [field]: note })];
     show('reservations');
     expect(await screen.findByText(note)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Approve reservation RES-7' }));
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent(note);
-    expect(calls('PATCH')).toHaveLength(0);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve Reservation' }));
     await waitFor(() => expect(calls('PATCH')).toHaveLength(1));
+    expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ status: 'approved' });
   });
 
   it('uses time pickers and keeps an older text time that was not changed', async () => {
@@ -120,43 +97,42 @@ describe('events and lists', () => {
     await waitFor(() => expect(calls('DELETE')).toHaveLength(1));
   });
 
-  it.each([['Cancel Reservation', 'Cancel Reservation', 'cancelled'], ['Decline reservation RES-7', 'Decline Reservation', 'declined']])('%s says what will happen, and does nothing until agreed to', async (action, confirm, status) => {
-    reservations = [reservation(7, { requester_name: 'Pat Doe', requester_email: 'pat@example.com', event_date: '2099-05-05' })];
+  it.each([['Cancel Reservation', 'cancelled'], ['Decline reservation RES-7', 'declined']])('%s says afterwards whether the renter was emailed', async (action, status) => {
+    reservations = [reservation(7, { event_date: '2099-05-05' })];
+    const answer = mockApi.getMockImplementation();
+    mockApi.mockImplementation(async (path, opts) => (opts?.method ? { told: 'pat@example.com was emailed.' } : answer(path, opts)));
     show('reservations');
     fireEvent.click(await findRowAction(action));
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent('RES-7');
-    expect(dialog).toHaveTextContent(/Hall on .*, for Pat Doe\. .*pat@example.com is emailed/);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Go Back' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(calls('PATCH')).toHaveLength(0);
-    fireEvent.click(await findRowAction(action));
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: confirm }));
-    await waitFor(() => expect(calls('PATCH')).toHaveLength(1));
+    expect(await screen.findByText(`RES-7 ${status}. pat@example.com was emailed.`)).toBeInTheDocument();
     expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ status });
   });
 
-  it('sends the renter a message with the decision, and shows staff notes to staff only', async () => {
-    reservations = [reservation(7, { requester_name: 'Pat Doe', requester_email: 'pat@example.com', event_date: '2099-05-05', staff_notes: 'Broke a window' })];
+  it('sends the renter a message with a decision, and only with one', async () => {
+    reservations = [reservation(7, { event_date: '2099-05-05', staff_notes: 'Broke a window' })];
     show('reservations');
-    fireEvent.click(await screen.findByRole('button', { name: 'Approve reservation RES-7' }));
+    fireEvent.click(await findRowAction('Edit or Write to Renter'));
     const dialog = await screen.findByRole('dialog');
-    expect(dialog).not.toHaveTextContent('Broke a window');
+    expect(within(dialog).queryByLabelText(/Message to the renter/)).toBeNull();
+    fireEvent.change(within(dialog).getByLabelText('Decision'), { target: { value: 'approved' } });
     fireEvent.change(within(dialog).getByLabelText('Message to the renter (optional, sent in the email)'), { target: { value: ' Bring the key back ' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve Reservation' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(calls('PATCH')).toHaveLength(1));
     expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ status: 'approved', message_to_renter: 'Bring the key back' });
   });
 
-  it('does not promise an email while email is not set up', async () => {
-    mailOn = false;
-    reservations = [reservation(7, { requester_name: 'Pat Doe', requester_email: 'pat@example.com', event_date: '2099-05-05' })];
+  it('drops the message when the decision is taken back', async () => {
+    reservations = [reservation(7, { event_date: '2099-05-05' })];
     show('reservations');
-    fireEvent.click(await findRowAction('Cancel Reservation'));
+    fireEvent.click(await findRowAction('Edit or Write to Renter'));
     const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent('Outgoing email is not set up, so tell them yourself.');
-    expect(dialog).not.toHaveTextContent('is emailed');
-    expect(within(dialog).queryByRole('textbox')).toBeNull();
+    const decision = within(dialog).getByLabelText('Decision');
+    fireEvent.change(decision, { target: { value: 'declined' } });
+    fireEvent.change(within(dialog).getByLabelText(/Message to the renter/), { target: { value: 'Sorry' } });
+    fireEvent.change(decision, { target: { value: '' } });
+    fireEvent.change(within(dialog).getByLabelText('Staff Notes'), { target: { value: 'Called' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(calls('PATCH')).toHaveLength(1));
+    expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ staff_notes: 'Called' });
   });
 
   it.each([
@@ -250,7 +226,6 @@ describe('approving a reservation', () => {
     });
 
     fireEvent.click(screen.getByRole('button', { name: /approve/i }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Approve Reservation' }));
 
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith(

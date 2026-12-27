@@ -88,6 +88,22 @@ def done(tool, /, user=ADMIN, **args):
     return res
 
 
+def agreed(tool, /, user=ADMIN, *, reason="", **args):
+    """What it did after the person who confirms it answered every question with yes."""
+    from app import ask_first
+
+    answers = {}
+    token = ask_first._answers.set(answers)
+    try:
+        while question := (res := run(tool, user, **args)).get("question"):
+            assert question["key"] not in answers, f"asked again although answered: {res}"
+            answers[question["key"]] = {"seen": question["seen"], "reason": reason}
+    finally:
+        ask_first._answers.reset(token)
+    assert res["ok"], res
+    return res
+
+
 def refused(tool, /, user=ADMIN, **args):
     res = run(tool, user, **args)
     assert res["ok"] is False, res

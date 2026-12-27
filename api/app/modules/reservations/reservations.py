@@ -21,8 +21,8 @@ from datetime import date
 
 from fastapi import HTTPException, Request
 
-from ...announcements import who_is_told
-from ...ask_first import ask_to_delete
+from ...announcements import was_told, who_is_told
+from ...ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today, is_federal_holiday
@@ -129,7 +129,7 @@ def other_requests(conn: Conn, row: Row, today: date) -> str:
     return f"{', '.join(names[:-1])} and {names[-1]} also ask for this time."
 
 
-def is_open(row: Row, today: date) -> bool:
+def is_open(row: Row | dict, today: date) -> bool:
     """Whether somebody still counts on it: it was neither declined nor cancelled, and its day has not passed."""
     return row["status"] in ("unconfirmed", "pending", "approved") and row["event_date"] >= today
 
@@ -142,7 +142,7 @@ def _holiday_note(row: Row, today: date) -> str:
     return "That day is a federal holiday, when city offices may be closed."
 
 
-def _city_overlap(conn: Conn, row: Row, today: date) -> str:
+def _city_overlap(conn: Conn, row: Row | dict, today: date) -> str:
     """For staff: the meeting or event that a request or booking still to come collides with, as when it was added later.
 
     A meeting with no place set may be in this facility, so it is named for every request that day.
@@ -225,8 +225,30 @@ def _read_changes(body: ReservationPatch, username: str) -> dict:
     return {**changes, "reviewed_by": username, "updated_at": NOW}
 
 
-def _tell_renter(conn: Conn, res: dict, message: str, *, moved: bool) -> None:
-    """Email a new status with the message staff wrote, or refuse a message that no email would carry."""
+def _ask_before(conn: Conn, row: Row, status: str) -> str:
+    """Ask before a reservation ends, or takes a time that something else needs. Returns the reason for the second."""
+    number, today = row["reservation_number"], city_today(conn)
+    about = f"{row['facility_name']} on {in_words(row['event_date'])}, for {row['requester_name']}."
+    if status in ("declined", "cancelled") and status != row["status"]:
+        verb = "Decline" if status == "declined" else "Cancel"
+        paid = "The fee is marked paid, and this does not refund it." if row["payment_status"] == "paid" else ""
+        ask_first(
+            "end_reservation", f"{verb} reservation {number}?", button=f"{verb} Reservation", danger=True,
+            because=[about, who_is_told(conn, [row["requester_email"]], f"that it is {status}"), paid],
+        )
+    if status == "approved" != row["status"]:
+        as_approved = {**row, "status": "approved"}  # A cancelled one takes the time again too.
+        clashes = [note for note in (_city_overlap(conn, as_approved, today), other_requests(conn, row, today)) if note]
+        if clashes:
+            return ask_first(
+                "clash", f"Approve reservation {number} all the same?", because=[about, *clashes], button="Approve",
+                reason="Why it is approved all the same",
+            )
+    return ""
+
+
+def _tell_renter(conn: Conn, res: dict, message: str, *, moved: bool) -> str:
+    """Email a new status with the message staff wrote, or refuse a message that no email would carry. Says who was told."""
     if message and not moved:
         raise field_error("A message to the renter goes out with a new status. Change the status too.", "message_to_renter")
     told = bool(moved and res["requester_email"]) and tell_new_status(res, message=message, conn=conn)
@@ -235,6 +257,7 @@ def _tell_renter(conn: Conn, res: dict, message: str, *, moved: bool) -> None:
             "Your message cannot be emailed: there is no email address, or outgoing email is not set up. Contact the renter yourself.",
             "message_to_renter",
         )
+    return was_told(res["requester_email"], told) if moved else ""
 
 
 def edit_reservation(res_id: int, body: ReservationPatch, user: dict) -> dict:
@@ -249,6 +272,7 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict) -> dict:
             changes |= _status_changes(before["status"], _next_status(before, body.status))
         if body.status in ("approved", "restored"):
             _require_no_conflict(conn, before, restoring=body.status == "restored")
+        why = _ask_before(conn, before, changes.get("status", ""))
         if body.fee_amount is not None and body.fee_amount.strip() != before["fee_amount"]:
             # "Paid" means this amount was received, so another amount may not take its place.
             if before["payment_status"] == "paid":
@@ -263,7 +287,7 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict) -> dict:
                 conn, updated["requester_email"], f"reservation {updated['reservation_number']}",
                 parse_fee_cents(updated["fee_amount"]),
             )
-        _tell_renter(conn, updated, message, moved=updated["status"] != before["status"])
+        updated["told"] = _tell_renter(conn, updated, message, moved=updated["status"] != before["status"])
         if approving:
             today = city_today(conn)
             # Read from before the approval: these are the requests that now lose the time.
@@ -274,7 +298,8 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict) -> dict:
         "facility_reservations",
         str(res_id),
         f"Updated reservation {updated['reservation_number']} (status={updated['status']}, payment={updated['payment_status']})"
-        + (f"; told the renter: {message}" if message else ""),
+        + (f"; told the renter: {message}" if message else "")
+        + (f"; approved over a clash: {why}" if why else ""),
     )
     return updated
 

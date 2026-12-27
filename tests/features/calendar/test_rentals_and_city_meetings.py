@@ -23,8 +23,9 @@ from app.civic_time import city_today, parse_clock
 from app.dates import in_words
 from app.modules.reservations.city_use import is_at, span
 
-from tests.support.assistant import done
+from tests.support.assistant import agreed, done
 from tests.support.payments import ok, sql
+from tests.support.questions import agree, question
 
 URL = "/api/calendar"
 HERE = "Town Hall (12 Oak Street)"
@@ -55,7 +56,7 @@ def ask(client, hall, start="", end="", **fields):
 
 
 def approve(admin, made):
-    return admin.patch(f"{URL}/reservations/{made['id']}", json={"status": "approved"})
+    return agree(admin, "PATCH", f"{URL}/reservations/{made['id']}", reason="It meets at the library", json={"status": "approved"})
 
 
 def listed(admin):
@@ -155,7 +156,7 @@ def test_staff_cannot_approve_over_an_event_added_later(admin_client, anon_clien
 def test_only_requests_and_bookings_still_to_come_show_a_clash(admin_client, anon_client, hall):
     today, declined, past = (ok(ask(anon_client, hall, event_date=day(n)), 201) for n in (0, 30, 31))
     ok(approve(admin_client, today))
-    ok(admin_client.patch(f"{URL}/reservations/{declined['id']}", json={"status": "declined"}))
+    ok(agree(admin_client, "PATCH", f"{URL}/reservations/{declined['id']}", json={"status": "declined"}))
     sql("UPDATE facility_reservations SET event_date = %s WHERE id = %s", day(-1), past["id"])
     for n in (0, 30, -1):
         event(admin_client, event_date=day(n), start_time="", end_time="")
@@ -316,8 +317,12 @@ def test_without_a_meeting_location_staff_are_warned_and_residents_are_not_stopp
     assert slots(anon_client) == []
     assert listed(admin_client) == {pending["id"]: UNPLACED, waiting["id"]: UNPLACED}
 
+    asked = question(admin_client.patch(f"{URL}/reservations/{pending['id']}", json={"status": "approved"}))
+    assert asked["because"][-1] == UNPLACED and asked["reason"]
     assert ok(approve(admin_client, pending))["city_conflict"] == UNPLACED
-    assert done("decide_facility_reservation", reservation_id=waiting["id"], status="approved")["city_warning"] == UNPLACED
+    assert agreed(
+        "decide_facility_reservation", reservation_id=waiting["id"], status="approved", reason="It meets at the library"
+    )["city_warning"] == UNPLACED
     assert listed(admin_client) == {pending["id"]: UNPLACED, waiting["id"]: UNPLACED}
 
 

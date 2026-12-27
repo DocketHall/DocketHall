@@ -24,6 +24,7 @@ from datetime import date, timedelta
 
 from app.civic_time import city_today, is_business_day
 from tests.support.pdf_files import small_pdf
+from tests.support.questions import agree
 
 
 def _working_day(day: date) -> str:
@@ -770,8 +771,8 @@ def test_facility_reservation_conflict_and_approval_lifecycle(admin_client, anon
     assert app1.json()["payment_status"] == "paid"
 
     # Declining reservation 2 frees the 14:00 - 16:00 slot for another resident
-    deny2 = admin_client.patch(
-        f"/api/calendar/reservations/{r2_id}",
+    deny2 = agree(
+        admin_client, "PATCH", f"/api/calendar/reservations/{r2_id}",
         json={"status": "declined", "staff_notes": "Event cancelled"},
     )
     assert deny2.status_code == 200
