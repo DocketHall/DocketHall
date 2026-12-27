@@ -66,7 +66,8 @@ class PublicReservationIn(BaseModel):
 
 
 class ReservationPatch(BaseModel):
-    status: Literal["pending", "approved", "declined", "cancelled"] | None = None
+    # "restored" is not stored: it gives a declined or cancelled one the status it had before.
+    status: Literal["approved", "declined", "cancelled", "restored"] | None = None
     payment_status: Literal["unpaid", "paid", "waived"] | None = None
     fee_amount: str | None = Field(None, max_length=64)
     # Only staff read this one.

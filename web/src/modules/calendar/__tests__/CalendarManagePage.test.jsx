@@ -99,17 +99,6 @@ describe('events and lists', () => {
     await waitFor(() => expect(calls('PATCH')).toHaveLength(1));
   });
 
-  it('names the other request only when a cancelled reservation is about to be restored', async () => {
-    const note = 'RES-8 (sent later) also asks for this time.';
-    reservations = [reservation(7, { status: 'cancelled', other_requests: note })];
-    show('reservations');
-    const restore = await findRowAction('Restore reservation RES-7');
-    expect(screen.queryByText(note)).toBeNull();
-    fireEvent.click(restore);
-    expect(await screen.findByRole('dialog')).toHaveTextContent(note);
-    expect(calls('PATCH')).toHaveLength(0);
-  });
-
   it('uses time pickers and keeps an older text time that was not changed', async () => {
     show('events');
     fireEvent.click(await screen.findByRole('button', { name: 'Edit event Event 1' }));
@@ -170,15 +159,18 @@ describe('events and lists', () => {
     expect(within(dialog).queryByRole('textbox')).toBeNull();
   });
 
-  it('offers only to reopen a declined request', async () => {
-    reservations = [reservation(7, { status: 'declined', event_date: '2099-05-05' })];
+  it.each([
+    ['declined', false, 'Restore as Pending'], ['cancelled', false, 'Restore as Pending'], ['cancelled', true, 'Restore as Approved'],
+  ])('offers only to restore a %s reservation (approved before: %s)', async (status, approved_before_end, label) => {
+    reservations = [reservation(7, { status, approved_before_end, event_date: '2099-05-05' })];
     show('reservations');
-    const reopen = await findRowAction('Reopen reservation request RES-7');
+    const restore = await findRowAction('Restore reservation RES-7');
+    expect(restore).toHaveTextContent(label);
     expect(screen.queryByRole('button', { name: /^Approve/ })).toBeNull();
     expect(screen.queryByText('Cancel Reservation')).toBeNull();
-    fireEvent.click(reopen);
+    fireEvent.click(restore);
     await waitFor(() => expect(calls('PATCH')).toHaveLength(1));
-    expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ status: 'pending' });
+    expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ status: 'restored' });
   });
 
   it('shows a fee typed without a dollar sign as an amount', async () => {

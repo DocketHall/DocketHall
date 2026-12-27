@@ -37,7 +37,7 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The r
 
 ## How to undo it
 
-To look at a declined request again, open the ⋯ menu and choose **Reopen Request**. It is **Pending** again, the requester is emailed, and you can then approve it. To restore a cancelled reservation, choose **Restore Reservation** from the same menu. Approving and restoring work only if the time is still free. Emails cannot be recalled. **Delete**, in the same menu, removes a reservation for good.
+To bring back a declined or cancelled reservation, open the ⋯ menu and choose **Restore as Pending** or **Restore as Approved**. It goes back to the status it had before, and the requester is emailed. A restored **Pending** request still waits for your decision. Restoring is refused when someone else has asked for the time meanwhile. Emails cannot be recalled. **Delete**, in the same menu, removes a reservation for good.
 
 ## If something goes wrong
 

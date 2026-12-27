@@ -109,6 +109,7 @@ export interface Reservation {
   created_at: string;
   updated_at: string;
   contact_verified: boolean;
+  approved_before_end?: boolean;
   /** The staff list names the meeting or event that this request or booking collides with. */
   city_conflict?: string;
   holiday_note?: string;

@@ -62,6 +62,7 @@ def reservation_dict(r: Row) -> dict:
         "created_at": r["created_at"].isoformat() if r["created_at"] else None,
         "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
         "contact_verified": bool(r["contact_verified"]),
+        "approved_before_end": r["approved_before_end"],
     }
 
 
@@ -109,11 +110,8 @@ def _warnings(conn: Conn, row: Row, today: date) -> dict:
 
 
 def other_requests(conn: Conn, row: Row, today: date) -> str:
-    """For staff: who else waits for this time, so they choose between them. Nothing once this one is approved or declined.
-
-    A cancelled one counts, because restoring it approves it.
-    """
-    if row["status"] not in ("unconfirmed", "pending", "cancelled") or row["event_date"] < today:
+    """For staff: who else waits for this time, so they choose between them. Nothing once this one is decided."""
+    if row["status"] not in ("unconfirmed", "pending") or row["event_date"] < today:
         return ""
     names = [
         f"{other['reservation_number']} (sent {'earlier' if other['id'] < row['id'] else 'later'})"
@@ -168,43 +166,53 @@ def _lock(conn: Conn, reservation_id: int, *, with_facility: bool) -> Row:
     return row
 
 
-# What staff may change each status to. A declined request goes back to pending first, so that it is looked at again.
+# What staff may change each status to.
 _NEXT_STATUSES = {
-    "unconfirmed": ("pending", "approved", "declined", "cancelled"),
+    "unconfirmed": ("approved", "declined", "cancelled"),
     "pending": ("approved", "declined", "cancelled"),
     "approved": ("cancelled",),
-    "declined": ("pending",),
-    "cancelled": ("approved",),
+    "declined": ("restored",),
+    "cancelled": ("restored",),
 }
 
 
-def _require_sensible_move(before: str, after: str) -> None:
-    if after == before or after in _NEXT_STATUSES[before]:
-        return
-    if before == "declined":
-        raise HTTPException(status_code=409, detail="This request was declined. Reopen it before you change its status.")
-    went_to = "sent back for review" if after == "pending" else after
-    raise HTTPException(status_code=409, detail=f"This reservation is {before}, so it cannot be {went_to}.")
+def _next_status(row: Row, chosen: str) -> str:
+    """The status to store for what staff chose, or a refusal."""
+    before = row["status"]
+    if chosen != before and chosen not in _NEXT_STATUSES[before]:
+        if before in ("declined", "cancelled"):
+            raise HTTPException(status_code=409, detail=f"This reservation was {before}. Restore it before you change its status.")
+        raise HTTPException(status_code=409, detail=f"This reservation is {before}, so it cannot be {chosen}.")
+    if chosen == "restored":
+        return "approved" if row["approved_before_end"] else "pending"
+    return chosen
 
 
-def _require_no_conflict(conn: Conn, row: Row) -> None:
+def _require_no_conflict(conn: Conn, row: Row, *, restoring: bool) -> None:
+    """While this one was off the calendar, someone else may have asked for the time, and that request holds it."""
     conflict = find_reservation_conflict(
-        conn, row["facility_id"], row["event_date"], row["rental_mode"], row["start_time"], row["end_time"], exclude_id=row["id"]
+        conn, row["facility_id"], row["event_date"], row["rental_mode"], row["start_time"], row["end_time"],
+        exclude_id=row["id"], include_pending=restoring,
     )
     if conflict:
-        raise HTTPException(status_code=409, detail=f"Cannot approve: {row['facility_name']} {conflict[1]}")
+        raise HTTPException(status_code=409, detail=f"Cannot {'restore' if restoring else 'approve'}: {row['facility_name']} {conflict[1]}")
+
+
+def _status_changes(before: str, after: str) -> dict:
+    # A decision by staff ends the emailed link.
+    changes: dict = {"status": after, "confirm_token_hash": "", "client_key": ""}
+    if after == "approved":
+        changes["contact_verified"] = True
+    if after != before:
+        changes["approved_before_end"] = before == "approved"  # Read only once it is cancelled.
+    return changes
 
 
 def _read_changes(body: ReservationPatch, username: str) -> dict:
     changes = {
         name: value.strip() if name in ("fee_amount", "staff_notes") else value
-        for name, value in body.model_dump(exclude_none=True, exclude={"message_to_renter"}).items()
+        for name, value in body.model_dump(exclude_none=True, exclude={"message_to_renter", "status"}).items()
     }
-    if body.status:
-        # A decision by staff ends the emailed link.
-        changes["confirm_token_hash"] = changes["client_key"] = ""
-    if body.status == "approved":
-        changes["contact_verified"] = True
     return {**changes, "reviewed_by": username, "updated_at": NOW}
 
 
@@ -226,11 +234,12 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict) -> dict:
     approving = body.status == "approved"
     message = body.message_to_renter.strip()
     with pool.connection() as conn, conn.transaction():
-        before = _lock(conn, res_id, with_facility=approving)
+        before = _lock(conn, res_id, with_facility=body.status in ("approved", "restored"))
+        changes = _read_changes(body, user["username"])
         if body.status:
-            _require_sensible_move(before["status"], body.status)
-        if approving:
-            _require_no_conflict(conn, before)
+            changes |= _status_changes(before["status"], _next_status(before, body.status))
+        if body.status in ("approved", "restored"):
+            _require_no_conflict(conn, before, restoring=body.status == "restored")
         if body.fee_amount is not None and body.fee_amount.strip() != before["fee_amount"]:
             # "Paid" means this amount was received, so another amount may not take its place.
             if before["payment_status"] == "paid":
@@ -238,7 +247,7 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict) -> dict:
                     "This fee is marked paid. Mark it unpaid before you change the amount.", "fee_amount", status_code=409
                 )
             require_fee(body.fee_amount, "fee_amount")
-        saved = require_row(queries.update_reservation(conn, res_id, _read_changes(body, user["username"])))
+        saved = require_row(queries.update_reservation(conn, res_id, changes))
         updated = reservation_dict(saved)
         if body.payment_status == "paid" and before["payment_status"] != "paid":
             email_payment_receipt(

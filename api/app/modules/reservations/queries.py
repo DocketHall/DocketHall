@@ -33,7 +33,7 @@ RESERVATION_COLS = (
     "id, reservation_number, facility_id, facility_name, event_date, "
     "rental_mode, start_time, end_time, event_title, "
     "requester_name, requester_email, requester_phone, notes, fee_amount, "
-    "payment_status, status, staff_notes, reviewed_by, created_at, updated_at, contact_verified"
+    "payment_status, status, staff_notes, reviewed_by, created_at, updated_at, contact_verified, approved_before_end"
 )
 _FACILITIES = f"SELECT {FACILITY_COLS} FROM reservable_facilities "
 _RESERVATIONS = f"SELECT {RESERVATION_COLS} FROM facility_reservations "

@@ -100,7 +100,7 @@ def test_another_day_or_facility_does_not_count(admin_client, ask):
 @pytest.mark.parametrize(("status", "told", "named"), [
     ("pending", True, True),
     ("unconfirmed", True, False),
-    ("cancelled", True, False),
+    ("cancelled", False, False),
     ("approved", False, False),
     ("declined", False, False),
 ])

@@ -102,14 +102,14 @@ TOOLS: list[AssistantTool] = [
     ),
     AssistantTool(
         name="decide_facility_reservation",
-        description="Approve, decline, or cancel a facility reservation request, or reopen a declined one.",
+        description="Approve, decline, or cancel a facility reservation, or restore a declined or cancelled one to the status it had.",
         action=rest_action("decide_facility_reservation", handlers.decide_facility_reservation_tool),
         permissions=("calendar.manage",),
         parameters={
             "type": "OBJECT",
             "properties": {
                 "reservation_id": {"type": "INTEGER", "description": "Reservation ID from list_facility_reservations"},
-                "status": {"type": "STRING", "description": "'approved', 'declined' or 'cancelled', or 'pending' to reopen a declined request"},
+                "status": {"type": "STRING", "description": "'approved', 'declined' or 'cancelled', or 'restored' to bring back a declined or cancelled one"},
                 "staff_notes": {"type": "STRING", "description": "Optional private note. Only staff see it"},
                 "message_to_renter": {"type": "STRING", "description": "Optional message to the person who asked, sent in the email about the new status"},
             },

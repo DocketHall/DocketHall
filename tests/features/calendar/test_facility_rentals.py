@@ -244,8 +244,8 @@ def test_the_requester_is_told_of_a_new_status_once(admin_client, mail):
     assert "/reserve/facility-" in body
 
 
-def test_a_reopened_request_is_waiting_again(admin_client, mail):
-    ok(change(admin_client, make_reservation(status="declined"), status="pending"))
+def test_a_restored_request_is_waiting_again(admin_client, mail):
+    ok(change(admin_client, make_reservation(status="declined"), status="restored"))
     ((_, _, body),) = mail()
     assert "(Full Day / 24hrs) is waiting for city staff to review it.\nFee: $80.00 (not paid yet)" in body
 
@@ -291,22 +291,49 @@ def test_a_fee_typed_without_a_dollar_sign_is_shown_as_an_amount(admin_client, a
 
 
 @pytest.mark.parametrize(("before", "allowed"), [
-    ("unconfirmed", {"pending", "approved", "declined", "cancelled"}), ("pending", {"approved", "declined", "cancelled"}),
-    ("approved", {"cancelled"}), ("declined", {"pending"}), ("cancelled", {"approved"})])
+    ("unconfirmed", {"approved", "declined", "cancelled"}), ("pending", {"approved", "declined", "cancelled"}),
+    ("approved", {"cancelled"}), ("declined", {"restored"}), ("cancelled", {"restored"})])
 def test_a_status_changes_only_to_one_that_makes_sense(admin_client, before, allowed):
-    for after in ("pending", "approved", "declined", "cancelled"):
+    for after in ("restored", "approved", "declined", "cancelled"):
         res = change(admin_client, make_reservation(status=before), status=after)
         assert res.status_code == (200 if after in allowed | {before} else 409), after
+
+
+@pytest.mark.parametrize("end", ["cancelled", "declined"])
+@pytest.mark.parametrize(("before", "after"), [("unconfirmed", "pending"), ("pending", "pending"), ("approved", "approved")])
+def test_a_restored_reservation_gets_the_status_it_had(admin_client, before, after, end):
+    """Restoring used to approve every cancelled one, even a request that nobody had decided."""
+    if (before, end) == ("approved", "declined"):
+        return  # An approved one is cancelled, never declined.
+    made = make_reservation(status=before)
+    ok(change(admin_client, made, status=end))
+    assert ok(change(admin_client, made, status="restored"))["status"] == after
+    ok(change(admin_client, made, status="cancelled"))
+    assert ok(change(admin_client, made, status="restored"))["status"] == after
+
+
+@pytest.mark.parametrize(("taken_by", "known", "restored"), [
+    ("approved", True, False), ("pending", True, False), ("pending", False, True), ("cancelled", True, True)])
+def test_a_reservation_is_not_restored_when_its_time_is_taken(admin_client, taken_by, known, restored):
+    made, other = make_reservation(status="approved"), make_reservation(status=taken_by)
+    ok(change(admin_client, made, status="cancelled"))
+    sql("UPDATE facility_reservations SET contact_verified = %s, facility_id = "
+        "(SELECT facility_id FROM facility_reservations WHERE id = %s) WHERE id = %s", known, made["id"], other["id"])
+    res = change(admin_client, made, status="restored")
+    assert res.status_code == (200 if restored else 409)
+    if not restored:
+        assert res.json()["detail"].startswith("Cannot restore: Hall already has a conflicting reservation")
+        assert sql("SELECT status FROM facility_reservations WHERE id = %s", made["id"])[0] == "cancelled"
 
 
 def test_a_refused_status_says_why(admin_client):
     declined, approved, cancelled = (make_reservation(status=s) for s in ("declined", "approved", "cancelled"))
     assert refusal(change(admin_client, declined, status="approved")) == (
-        409, "This request was declined. Reopen it before you change its status.")
+        409, "This reservation was declined. Restore it before you change its status.")
     assert refusal(change(admin_client, approved, status="declined")) == (
         409, "This reservation is approved, so it cannot be declined.")
-    assert refusal(change(admin_client, cancelled, status="pending")) == (
-        409, "This reservation is cancelled, so it cannot be sent back for review.")
+    assert refusal(change(admin_client, cancelled, status="approved")) == (
+        409, "This reservation was cancelled. Restore it before you change its status.")
     assert ok(change(admin_client, declined, staff_notes="Called back"))["status"] == "declined"
 
 

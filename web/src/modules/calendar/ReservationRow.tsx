@@ -75,7 +75,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
         {r.notes && <div className="muted small-text">Note: {r.notes}</div>}
         {r.staff_notes && <div className="small-text text-link">Staff: {r.staff_notes}</div>}
         {r.city_conflict && <div className="small-text strong text-error">{r.city_conflict}</div>}
-        {r.other_requests && r.status !== 'cancelled' && <div className="small-text strong">{r.other_requests}</div>}
+        {r.other_requests && <div className="small-text strong">{r.other_requests}</div>}
         {r.holiday_note && <div className="small-text strong">{r.holiday_note}</div>}
       </td>
       <td>
@@ -143,18 +143,14 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
                 onClick: () => decide('declined', 'Decline'),
               },
               {
-                label: 'Reopen Request',
-                ariaLabel: `Reopen reservation request ${r.reservation_number}`,
-                hidden: r.status !== 'declined',
-                disabled: busyResId === r.id,
-                onClick: () => patchReservation(r, { status: 'pending' }, `${r.reservation_number} is waiting for review again`),
-              },
-              {
-                label: 'Restore Reservation',
+                label: r.approved_before_end ? 'Restore as Approved' : 'Restore as Pending',
                 ariaLabel: `Restore reservation ${r.reservation_number}`,
-                hidden: r.status !== 'cancelled',
+                hidden: r.status !== 'cancelled' && r.status !== 'declined',
                 disabled: busyResId === r.id,
-                onClick: approve,
+                onClick: () => patchReservation(
+                  r, { status: 'restored' },
+                  `${r.reservation_number} is ${r.approved_before_end ? 'approved' : 'waiting for review'} again`,
+                ),
               },
               {
                 label: 'Edit Notes & Fee',

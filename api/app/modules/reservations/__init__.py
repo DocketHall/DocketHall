@@ -37,7 +37,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "id", "reservation_number", "facility_id", "facility_name", "event_date",
             "rental_mode", "start_time", "end_time",
             "event_title", "requester_name", "requester_email", "requester_phone",
-            "notes", "fee_amount", "payment_status", "status", "staff_notes",
+            "notes", "fee_amount", "payment_status", "status", "approved_before_end", "staff_notes",
             "reviewed_by", "created_at", "updated_at",
             "contact_verified", "confirm_token_hash", "confirm_expires_at", "client_key",
         ],

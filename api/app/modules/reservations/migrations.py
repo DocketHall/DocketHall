@@ -38,4 +38,11 @@ MIGRATIONS = (
         """,
     ),
     Migration("0002", "one_facility_of_each_name", _one_facility_of_each_name),
+    Migration(
+        "0003",
+        "remember_that_it_was_approved",
+        # What a declined or cancelled reservation goes back to when it is restored: approved, or waiting for a decision.
+        # It was not kept before, so those that ended already go back to waiting, where staff look at them again.
+        "ALTER TABLE facility_reservations ADD COLUMN approved_before_end BOOLEAN NOT NULL DEFAULT FALSE;",
+    ),
 )
