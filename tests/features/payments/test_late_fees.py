@@ -263,7 +263,7 @@ class LateFeesTests(unittest.TestCase):
 
         email_mock = MagicMock()
         deferred_emails: list[tuple[str, str, str]] = []
-        with patch("app.mail.send_direct_email", email_mock):
+        with patch("app.mail.send_direct_email", email_mock), patch("app.mail.is_set_up", return_value=True):
             applied = late_fees.apply_late_fees_impl(
                 _LateFeeRaceConn(),
                 flat_cents=1000,

@@ -43,7 +43,7 @@ To certify to property taxes:
 
 - To have late fees added every day without this button, [charge them automatically](charge-late-fees-automatically.md).
 - A bill gets at most one late fee. Bills past the due date and grace period qualify. Customers with an email address on the bill are emailed. While outgoing email is not set up, the question before the fees says that no customer will be emailed.
-- A statement that waits to be emailed is left out until you email it or mail it on paper. After that, the fee counts from its due date plus the grace period, as for any other bill. A customer without an email address is charged as usual, because DocketHall does not know when you sent the paper.
+- A statement that waits to be emailed is left out until you email it or mail it on paper. After that, the fee counts from its due date plus the grace period, as for any other bill. A customer without an email address is charged as usual, because DocketHall does not know when you sent the paper. While outgoing email is not set up, nothing is left out, and every customer is charged that way.
 - Only money that is past due is listed and certified. Charges on a bill whose due date has not passed, or that has none, stay on the account.
 - Certifying takes the certified amount off each balance and marks past-due bills **Certified to property tax**. A bill not yet due stays payable for its own charges, with a line showing what was certified. Customers are not emailed.
 - Accounts without a parcel ID keep their balances and their open bills. The message at the end lists them.

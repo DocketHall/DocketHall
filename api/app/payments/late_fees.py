@@ -145,22 +145,24 @@ def _require_explicit_targets(allowed_bill_types, send_emails: bool, deferred_em
         raise ValueError("deferred_emails must be provided when send_emails=True")
 
 
-def _past_due(kinds: set[str] | frozenset[str], cutoff: date, *, not_sent: bool = False) -> tuple[sql.Composable, tuple]:
+def _past_due(conn: Conn, kinds: set[str] | frozenset[str], cutoff: date, *, not_sent: bool = False) -> tuple[sql.Composable, tuple]:
     """The bills that a late fee or a reminder can be about: the condition of a query, and its values.
 
     `not_sent` gives those that are left alone instead, because their customers have not been told what they owe.
+    While outgoing email is not set up nobody can email them, so they count as sent, as for a customer without an address.
     """
+    held = NOT_SENT_YET if mail.is_set_up(conn) else "FALSE"
     return sql.SQL(
         "payment_status IN ('unpaid', 'partial') "
         "AND due_date ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND due_date < %s AND bill_type = ANY(%s) "
         "AND dispute_status NOT IN ('contested', 'dismissed', 'waived') AND "
-        + ("" if not_sent else "NOT ") + f"({NOT_SENT_YET}) "
+        + ("" if not_sent else "NOT ") + f"({held}) "
     ), (cutoff.isoformat(), sorted(kinds))
 
 
-def _overdue(kinds: set[str] | frozenset[str], cutoff: date, *, not_sent: bool = False) -> tuple[sql.Composable, tuple]:
+def _overdue(conn: Conn, kinds: set[str] | frozenset[str], cutoff: date, *, not_sent: bool = False) -> tuple[sql.Composable, tuple]:
     """The bills that a late fee is due on: the end of a query, and its values."""
-    past_due, params = _past_due(kinds, cutoff, not_sent=not_sent)
+    past_due, params = _past_due(conn, kinds, cutoff, not_sent=not_sent)
     return sql.SQL("FROM municipal_bills WHERE late_fee_applied = FALSE AND {}").format(past_due), params
 
 
@@ -184,14 +186,14 @@ class _Planned(NamedTuple):
 
 def _plan(conn: Conn, kinds: set[str], rule: LateFeeRule) -> _Planned:
     """Count what `apply_late_fees_impl` would charge with this rule. Locks and changes nothing."""
-    overdue, params = _overdue(kinds, _late_after(conn, rule.grace_days))
+    overdue, params = _overdue(conn, kinds, _late_after(conn, rule.grace_days))
     mail_on = mail.is_set_up(conn)
     planned = _Planned()
     for row in conn.execute(sql.SQL("SELECT {} {}").format(sql.SQL(_BILL_COLS), overdue), params).fetchall():
         cents = _late_fee_cents(row, rule.flat_cents, rule.percent, rule.combine)
         if cents > 0:
             planned = planned.plus(_Planned(1, cents, int(mail_on and _has_email(row))))
-    overdue, params = _overdue(kinds, _late_after(conn, rule.grace_days), not_sent=True)
+    overdue, params = _overdue(conn, kinds, _late_after(conn, rule.grace_days), not_sent=True)
     return planned.plus(_Planned(not_sent=returned_row(conn.execute(sql.SQL("SELECT count(*) AS n {}").format(overdue), params))["n"]))
 
 
@@ -262,7 +264,7 @@ def apply_late_fees_impl(
     _require_explicit_targets(allowed_bill_types, send_emails, deferred_emails)
     if not allowed_bill_types:
         return 0
-    overdue, overdue_params = _overdue(allowed_bill_types, _late_after(conn, grace_days))
+    overdue, overdue_params = _overdue(conn, allowed_bill_types, _late_after(conn, grace_days))
     with conn.transaction():
         if "utility" in allowed_bill_types:
             _lock_overdue_accounts(conn, overdue, overdue_params)
@@ -438,7 +440,7 @@ def _rules_by_kind(conn: Conn, kinds: list[BillKind], rule: LateFeeRule) -> list
 def _send_delinquency_notices(conn: Conn, bill_types: set[str], delinq_days: int) -> int:
     """Remind the payers who are due for it. A bill is marked as reminded only once its reminder is queued."""
     today = city_today(conn)
-    past_due, params = _past_due(bill_types, today - timedelta(days=max(1, delinq_days)))
+    past_due, params = _past_due(conn, bill_types, today - timedelta(days=max(1, delinq_days)))
     repeat_cutoff = (today - timedelta(days=DELINQUENCY_NOTICE_REPEAT_DAYS)).isoformat()
     overdue = conn.execute(
         sql.SQL(
