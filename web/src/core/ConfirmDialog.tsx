@@ -158,35 +158,38 @@ function ConfirmDialog({
   );
 }
 
+interface Waiting { id: number; options: ConfirmOptions; resolve: (result: ConfirmResult) => void }
+
 export function useConfirmDialog() {
-  const [state, setState] = useState<ConfirmOptions | null>(null);
-  const resolverRef = useRef<((result: ConfirmResult) => void) | null>(null);
+  // One question at a time. One that comes while another is open waits for its turn, so that each gets its own answer.
+  const [waiting, setWaiting] = useState<Waiting[]>([]);
+  const lastIdRef = useRef(0);
 
   const ask = useCallback((options: ConfirmOptions) => {
     return new Promise<ConfirmResult>((resolve) => {
-      resolverRef.current = resolve;
-      setState(options);
+      lastIdRef.current += 1;
+      const question = { id: lastIdRef.current, options, resolve };
+      setWaiting((earlier) => [...earlier, question]);
     });
   }, []);
 
   // What comes back depends on whether there is a prompt: see AskConfirm.
   const askConfirm = ask as AskConfirm;
 
-  const handleClose = useCallback((result: ConfirmResult) => {
-    const resolve = resolverRef.current;
-    resolverRef.current = null;
-    setState(null);
-    if (resolve) resolve(result);
-  }, []);
+  const [asked] = waiting;
+  const handleClose = (result: ConfirmResult) => {
+    setWaiting((all) => all.filter((question) => question !== asked));
+    asked.resolve(result);
+  };
 
-  const dialog = state ? (
+  const dialog = asked ? (
     <ConfirmDialog
-      key={state.title}
+      key={asked.id}
       open
-      {...state}
+      {...asked.options}
       onConfirm={(val) => handleClose(val)}
       onExtra={() => handleClose('extra')}
-      onCancel={() => handleClose(state.promptLabel ? null : false)}
+      onCancel={() => handleClose(asked.options.promptLabel ? null : false)}
     />
   ) : null;
 

@@ -125,6 +125,26 @@ describe('a question from the server', () => {
     expect(sentAnswers()[3]).toBeNull();
   });
 
+  it('waits its turn while another question is open, and both actions go on', async () => {
+    fetch.mockImplementation(async (url, init) => {
+      const name = url.split('/').pop();
+      return new Headers(init.headers).get('X-Confirmed') ? answer(200, { done: name }) : asks(question({ title: 'Go on?', because: [name] }));
+    });
+    const one = api('/api/one', { method: 'DELETE' });
+    const first = await screen.findByRole('dialog');
+    const two = api('/api/two', { method: 'DELETE' });
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    await new Promise((resolve) => { setTimeout(resolve, 0); });
+    expect(first).toHaveTextContent('one');
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Record overpayment' }));
+    expect(await one).toEqual({ done: 'one' });
+    expect(await screen.findByRole('dialog')).toHaveTextContent('two');
+    fireEvent.click(screen.getByRole('button', { name: 'Record overpayment' }));
+    expect(await two).toEqual({ done: 'two' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
   it('is not needed for an ordinary refusal', async () => {
     fetch.mockResolvedValueOnce(answer(409, { detail: 'This bill is paid.' }));
     await expect(pay()).rejects.toThrow('This bill is paid.');
