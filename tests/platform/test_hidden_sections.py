@@ -122,7 +122,7 @@ def _post(admin):
 
 
 def _form(admin):
-    return f"/forms/{ok(admin.post('/api/forms', json={'title': WORD, 'fields': [{'label': 'Note'}]}), 201)['id']}", []
+    return f"/forms/{ok(agree(admin, 'POST', '/api/forms', json={'title': WORD, 'fields': [{'label': 'Note'}]}), 201)['id']}", []
 
 
 def _contact(admin):
