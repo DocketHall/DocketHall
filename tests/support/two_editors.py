@@ -173,7 +173,7 @@ LINES = {
     ("season", "fields"): _QUESTIONS,
     ("blog post", "tags"): ["parks", "water", "roads"],
     ("agenda preferences", "bodies"): ["City Council", "Parks Board", "Planning"],
-    ("agenda preferences", "proposal_bodies"): ["City Council", "Parks Board", "Planning"],
+    ("agenda preferences", "proposal_bodies"): ["City Council", "Parks Committee", "Planning Commission"],
     ("agenda preferences", "sections"): ["Opening", "Consent", "Closing"],
     ("agenda preferences", "categories"): [{"name": name} for name in ("Drafts", "Ready", "In-Progress Agendas")],
     ("complaint settings", "ordinance_presets"): ["Noise", "Weeds", "Parking"],

@@ -154,7 +154,7 @@ def test_changing_details_of_a_finalized_agenda_is_marked_and_logged(admin_clien
     changed = patch_agenda(admin_client, agenda_id, meeting_date="2027-03-09")
     assert changed["amended_at"]
     entry = next(e for e in changed["activity_log"] if e["action"] == "details_amended")
-    assert "2027-03-02 → 2027-03-09" in entry["note"]
+    assert "2 Mar 2027 → 9 Mar 2027" in entry["note"]
 
 
 def test_details_can_be_saved_after_the_body_is_removed_from_preferences(admin_client):

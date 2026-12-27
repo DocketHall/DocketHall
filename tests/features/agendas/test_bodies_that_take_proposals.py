@@ -63,7 +63,7 @@ def test_only_bodies_that_were_chosen_take_proposals(admin_client, meeting):
 
 
 def test_a_meeting_that_is_over_takes_none(admin_client, meeting):
-    over, today, undated = meeting("City Council", -1), meeting("City Council", 0), meeting("City Council")
+    over, today, undated = (meeting("City Council", days) for days in (-1, 0, 5))
     sql("UPDATE agendas SET meeting_date = NULL WHERE id = %s", undated)
     assert set(targets(admin_client)) == {today, undated}
     refused = propose(admin_client, over)
@@ -81,6 +81,7 @@ def test_the_choice_follows_the_list_of_bodies(admin_client):
 @pytest.mark.parametrize(("asked_for", "given"), [("Planning Commission", "Planning Commission"), (None, "Parks Committee")])
 def test_a_new_meeting_is_of_the_body_that_was_asked_for(admin_client, meeting, asked_for, given):
     settings(admin_client, proposal_bodies=["Parks Committee", "Planning Commission"])
+    meeting("City Council")
     proposal = ok(propose(admin_client, asked_for and meeting(asked_for)), 201)["id"]
     done = ok(admin_client.post(f"{PROPOSALS}/{proposal}/accept", json={"new_agenda_title": "Extra"}))
     assert get_agenda(admin_client, done["agenda_id"])["body"] == given
