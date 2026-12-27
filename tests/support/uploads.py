@@ -21,6 +21,7 @@ ROUTES = {
     "import_archive": "BACKUP_ARCHIVE", "upload_media_captions": "CAPTIONS", "import_code_pdfs": "CODE_IMPORT",
     "import_bills_csv": "SPREADSHEET", "import_contractors_csv": "SPREADSHEET", "import_parcels_csv": "SPREADSHEET",
     "import_historical_permits_csv": "SPREADSHEET", "import_utility_csv": "SPREADSHEET",
+    "import_mailchimp_csv": "SPREADSHEET",
     "check_uploaded_pdf": "PDF_TO_CHECK", "convert_uploaded_pdf_to_html": "PDF_TO_CHECK",
     "remediate_uploaded_pdf": "PDF_TO_CHECK", "validate_uploaded_pdf_verapdf": "PDF_TO_CHECK",
 }

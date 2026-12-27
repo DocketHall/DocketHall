@@ -71,6 +71,7 @@ NAMED = [
     ("/api/residency/verified", {"request_id": "ended_verifications"}),
     ("/api/residency", {"request_id": "address_verifications"}),
     ("/api/subscriptions", {"sub_id": "public_subscriptions"}),
+    ("/api/subscriptions/digests", {"issue_id": "newsletter_issues"}),
     ("/api/users", {"user_id": "users"}),
     ("/api/utilities", {"account_id": "utility_accounts", "batch_id": "municipal_bills.batch_id", "bill_id": "municipal_bills"}),
 ]
@@ -254,6 +255,14 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
     for table in ("city_board_members", "city_directory_entries", "city_faqs", "city_locations", "city_community_resources"):
         new(table)
     new("public_subscriptions", topic="news", email="reader@example.com")
+    new(
+        "newsletter_issues",
+        slug="2026-12-20",
+        topic="announcements",
+        subject="Weekly Update",
+        window_start="2026-12-20",
+        window_end="2026-12-26",
+    )
     numbered("core_help_guides", "slug", f"guide-{uid().lower()}", audience="staff")
 
     # calendar

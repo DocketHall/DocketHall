@@ -573,3 +573,33 @@ def delete_subscriber(sub_id: int, user: dict = Depends(require_admin)):
         f"Deleted subscriber #{sub_id} ({row['email']}, topic={row['topic']})",
     )
     return {"ok": True}
+
+
+def import_subscribers(
+    conn: Conn, topic: str, emails: list[str], *, dry_run: bool, username: str
+) -> tuple[int, int]:
+    """Insert deduplicated active subscribers into ``topic`` without sending confirmation emails."""
+    from .words import counted
+
+    existing = {
+        r["email"].strip().lower()
+        for r in conn.execute("SELECT email FROM public_subscriptions WHERE topic = %s", (topic,)).fetchall()
+    }
+    to_add = [em for em in emails if em.lower() not in existing]
+    already = len(emails) - len(to_add)
+    if not dry_run and to_add:
+        for em in to_add:
+            conn.execute(
+                "INSERT INTO public_subscriptions (email, topic, token, is_active) "
+                "VALUES (%s, %s, %s, TRUE) ON CONFLICT (email, topic) DO NOTHING",
+                (em, topic, secrets.token_urlsafe(24)),
+            )
+        record_audit(
+            username,
+            "subscription.csv_imported",
+            "public_subscriptions",
+            topic,
+            f"Imported {counted(len(to_add), 'subscriber')} to '{topic}'",
+            conn=conn,
+        )
+    return len(to_add), already

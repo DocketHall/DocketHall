@@ -13,22 +13,20 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Weekly city digest builder, public archive, and Mailchimp subscriber CSV import."""
+"""Weekly city digest drafts, public archive, and Mailchimp subscriber CSV import."""
 from __future__ import annotations
 
-import csv
 from datetime import date
-import io
 import json
 import re
-import secrets
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
-from . import email_layout, mail_server, outbox, subscriptions
+from . import csv_utils, dates, email_layout, mail_server, newsletter_digest_layout, outbox, subscriptions
+from .ask_first import ask_first
 from .audit import record_audit
 from .auth.config import require_not_demo_mode
 from .auth.sessions import require_admin
@@ -36,9 +34,11 @@ from .db import pool
 from .email_addresses import validate_optional_email
 from .rows import Conn, returned_row
 from .site_settings.queries import load_site_settings
+from .storage import file_types, read_upload
+from .words import counted
 
 router = APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
-public_router = APIRouter(tags=["subscriptions"])
+public_router = APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
 
 TABLES = """
 CREATE TABLE newsletter_issues (
@@ -66,7 +66,6 @@ CREATE INDEX newsletter_issues_status_idx ON newsletter_issues (status, window_s
 """
 
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,80}$")
-_MAX_IMPORT_BYTES = 5 * 1024 * 1024
 
 
 class DigestBuildIn(BaseModel):
@@ -76,6 +75,7 @@ class DigestBuildIn(BaseModel):
     subject: str = Field(default="", max_length=200)
     subtitle: str = Field(default="", max_length=200)
     note: str = Field(default="", max_length=4000)
+    sections: list[dict] | None = Field(default=None, max_length=20)
 
 
 class DigestUpdateIn(BaseModel):
@@ -85,84 +85,24 @@ class DigestUpdateIn(BaseModel):
     sections: list[dict] | None = Field(default=None, max_length=20)
 
 
-def _table_exists(conn: Conn, name: str) -> bool:
-    row = conn.execute("SELECT to_regclass(%s) IS NOT NULL AS found", (name,)).fetchone()
-    return bool(row and row["found"])
+def _date_label(start: date, end: date) -> str:
+    return f"{dates.shown_date(start)} \u2013 {dates.shown_date(end)}"
 
 
-def _safe_date_label(start: date, end: date) -> str:
-    if start.year == end.year and start.month == end.month:
-        return f"{start.strftime('%b')} {start.day}\u2013{end.day}, {end.year}"
-    return f"{start.strftime('%b')} {start.day} \u2013 {end.strftime('%b')} {end.day}, {end.year}"
-
-
-def _build_sections(conn: Conn, window_start: date, window_end: date, note: str = "") -> list[dict]:
-    """Pull published announcements, events, and meetings for the date window (skipping disabled modules)."""
-    sections: list[dict] = []
-
-    if _table_exists(conn, "notices"):
-        rows = conn.execute(
-            "SELECT title, COALESCE(summary, body, '') AS body FROM notices "
-            "WHERE is_published = TRUE AND created_at::date BETWEEN %s AND %s "
-            "ORDER BY created_at DESC LIMIT 20",
-            (window_start, window_end),
-        ).fetchall()
-        if rows:
-            sections.append({
-                "kind": "announcements",
-                "heading": "Announcements",
-                "items": [{"title": str(r["title"] or ""), "body": str(r["body"] or "")[:800]} for r in rows],
-            })
-
-    if _table_exists(conn, "calendar_events"):
-        rows = conn.execute(
-            "SELECT title, starts_at, location, COALESCE(description, '') AS body FROM calendar_events "
-            "WHERE starts_at::date BETWEEN %s AND %s "
-            "ORDER BY starts_at ASC LIMIT 20",
-            (window_start, window_end),
-        ).fetchall()
-        if rows:
-            sections.append({
-                "kind": "events",
-                "heading": "Events",
-                "items": [
-                    {
-                        "title": str(r["title"] or ""),
-                        "when": r["starts_at"].strftime("%A, %B %-d — %-I:%M %p") if r["starts_at"] else "",
-                        "location": str(r["location"] or ""),
-                        "body": str(r["body"] or "")[:800],
-                    }
-                    for r in rows
-                ],
-            })
-
-    if _table_exists(conn, "agendas"):
-        rows = conn.execute(
-            "SELECT title, meeting_date, status FROM agendas "
-            "WHERE meeting_date BETWEEN %s AND %s "
-            "ORDER BY meeting_date ASC LIMIT 20",
-            (window_start, window_end),
-        ).fetchall()
-        if rows:
-            items = []
-            for r in rows:
-                st = str(r["status"] or "").lower()
-                badge = "cancelled" if "cancel" in st else ("rescheduled" if "resched" in st else "")
-                items.append({
-                    "when": r["meeting_date"].strftime("%B %-d") if r["meeting_date"] else "",
-                    "title": str(r["title"] or ""),
-                    "status": badge,
-                    "body": "",
-                })
-            sections.append({"kind": "meetings", "heading": "Meetings at City Hall — All are welcome", "items": items})
-
+def _default_sections(note: str = "") -> list[dict]:
+    """Empty digest section scaffold; staff or module feeds populate the items."""
+    sections: list[dict] = [
+        {"kind": "announcements", "heading": "Announcements", "items": []},
+        {"kind": "events", "heading": "Events", "items": []},
+        {"kind": "meetings", "heading": "Meetings at City Hall \u2014 All are welcome", "items": []},
+    ]
     if note.strip():
         sections.append({"kind": "note", "heading": "Did You Know?", "items": [{"body": note.strip()}]})
     return sections
 
 
 def _make_slug(conn: Conn, window_start: date) -> str:
-    base = window_start.strftime("%Y-%m-%d")
+    base = window_start.isoformat()
     slug = base
     n = 2
     while conn.execute("SELECT 1 FROM newsletter_issues WHERE slug = %s", (slug,)).fetchone():
@@ -193,12 +133,14 @@ def _issue_dict(row) -> dict:
     }
 
 
-def parse_mailchimp_csv(raw_text: str) -> dict:
+def parse_mailchimp_csv(raw: bytes) -> dict:
     """Parse a Mailchimp audience export CSV, keeping only valid, deduplicated subscribed emails."""
-    reader = csv.DictReader(io.StringIO(raw_text.lstrip("\ufeff")))
-    fieldnames = {f.strip().lower(): f for f in (reader.fieldnames or []) if f}
-    email_col = fieldnames.get("email address") or fieldnames.get("email") or ""
-    status_col = fieldnames.get("status") or fieldnames.get("email status") or ""
+    rows = csv_utils.read_csv_upload(raw)
+    if not rows:
+        return {"emails": [], "invalid": 0, "skipped_status": 0}
+    keys = set(rows[0].keys())
+    email_col = "email address" if "email address" in keys else ("email" if "email" in keys else "")
+    status_col = "status" if "status" in keys else ("email status" if "email status" in keys else "")
     if not email_col:
         raise ValueError("CSV must contain an 'Email Address' or 'Email' column.")
 
@@ -206,7 +148,7 @@ def parse_mailchimp_csv(raw_text: str) -> dict:
     seen: set[str] = set()
     invalid = 0
     skipped_status = 0
-    for row in reader:
+    for row in rows:
         raw_email = (row.get(email_col) or "").strip()
         if not raw_email:
             continue
@@ -227,11 +169,7 @@ def parse_mailchimp_csv(raw_text: str) -> dict:
         if key not in seen:
             seen.add(key)
             emails.append(clean)
-    return {
-        "emails": emails,
-        "invalid": invalid,
-        "skipped_status": skipped_status,
-    }
+    return {"emails": emails, "invalid": invalid, "skipped_status": skipped_status}
 
 
 @router.get("/digests")
@@ -245,12 +183,14 @@ def list_digests(_: dict = Depends(require_admin)):
 
 @router.post("/digests/build")
 def build_digest(body: DigestBuildIn, user: dict = Depends(require_admin)):
+    require_not_demo_mode("Creating weekly digest draft")
     if body.window_end < body.window_start:
         raise HTTPException(status_code=400, detail="window_end must be on or after window_start")
-    subtitle = body.subtitle.strip() or f"Weekly Announcements & Meetings \u00b7 {_safe_date_label(body.window_start, body.window_end)}"
-    subject = body.subject.strip() or f"Village Announcements and Meetings for {_safe_date_label(body.window_start, body.window_end)}"
+    label = _date_label(body.window_start, body.window_end)
+    subtitle = body.subtitle.strip() or f"Weekly Announcements & Meetings \u00b7 {label}"
+    subject = body.subject.strip() or f"City Announcements and Meetings for {label}"
+    sections = body.sections if body.sections is not None else _default_sections(body.note)
     with pool.connection() as conn, conn.transaction():
-        sections = _build_sections(conn, body.window_start, body.window_end, note=body.note)
         slug = _make_slug(conn, body.window_start)
         row = returned_row(conn.execute(
             "INSERT INTO newsletter_issues (slug, topic, subject, subtitle, window_start, window_end, sections_json, created_by) "
@@ -267,6 +207,7 @@ def build_digest(body: DigestBuildIn, user: dict = Depends(require_admin)):
 
 @router.put("/digests/{issue_id}")
 def update_digest(issue_id: int, body: DigestUpdateIn, user: dict = Depends(require_admin)):
+    require_not_demo_mode("Updating weekly digest draft")
     with pool.connection() as conn, conn.transaction():
         row = conn.execute("SELECT * FROM newsletter_issues WHERE id = %s FOR UPDATE", (issue_id,)).fetchone()
         if not row:
@@ -306,12 +247,12 @@ def test_digest(issue_id: int, user: dict = Depends(require_admin)):
         branding = load_site_settings(conn)
     base_url = email_layout.resolve_email_base_url()
     issue = _issue_dict(row)
-    archive_url = f"{base_url}/bulletins/{issue['slug']}"
-    html_body = email_layout.render_digest_html(
+    archive_url = f"{base_url}/api/subscriptions/bulletins/{issue['slug']}"
+    html_body = newsletter_digest_layout.render_digest_html(
         subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
         branding=branding, base_url=base_url, archive_url=archive_url,
     )
-    text_body = email_layout.render_digest_text(
+    text_body = newsletter_digest_layout.render_digest_text(
         subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
         archive_url=archive_url,
     )
@@ -327,6 +268,22 @@ def test_digest(issue_id: int, user: dict = Depends(require_admin)):
 @router.post("/digests/{issue_id}/send")
 def send_digest(issue_id: int, user: dict = Depends(require_admin)):
     require_not_demo_mode("Sending weekly digest")
+    with pool.connection() as conn:
+        preview = conn.execute("SELECT subject, topic, status FROM newsletter_issues WHERE id = %s", (issue_id,)).fetchone()
+        if not preview:
+            raise HTTPException(status_code=404, detail="Digest not found")
+        if preview["status"] == "sent":
+            raise HTTPException(status_code=400, detail="Digest has already been sent")
+        count_row = returned_row(conn.execute(
+            "SELECT count(*) AS n FROM public_subscriptions WHERE topic = %s AND is_active = TRUE",
+            (preview["topic"],),
+        ))
+    ask_first(
+        "digest",
+        f'Send "{preview["subject"]}" to {counted(int(count_row["n"]), "subscriber")}?',
+        because="A sent weekly digest cannot be recalled.",
+        button="Send Digest",
+    )
     with pool.connection() as conn, conn.transaction():
         row = conn.execute("SELECT * FROM newsletter_issues WHERE id = %s FOR UPDATE", (issue_id,)).fetchone()
         if not row:
@@ -338,12 +295,12 @@ def send_digest(issue_id: int, user: dict = Depends(require_admin)):
         branding = load_site_settings(conn)
         issue = _issue_dict(row)
         base_url = email_layout.resolve_email_base_url()
-        archive_url = f"{base_url}/bulletins/{issue['slug']}"
-        frozen_html = email_layout.render_digest_html(
+        archive_url = f"{base_url}/api/subscriptions/bulletins/{issue['slug']}"
+        frozen_html = newsletter_digest_layout.render_digest_html(
             subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
             branding=branding, base_url=base_url, archive_url=archive_url,
         )
-        frozen_text = email_layout.render_digest_text(
+        frozen_text = newsletter_digest_layout.render_digest_text(
             subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
             archive_url=archive_url,
         )
@@ -354,12 +311,12 @@ def send_digest(issue_id: int, user: dict = Depends(require_admin)):
         for sub in subs:
             unsub_url = subscriptions._unsubscribe_url(base_url, sub["token"])
             prefs_url = f"{base_url}/subscriptions"
-            sub_html = email_layout.render_digest_html(
+            sub_html = newsletter_digest_layout.render_digest_html(
                 subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
                 branding=branding, base_url=base_url, archive_url=archive_url,
                 unsubscribe_url=unsub_url, prefs_url=prefs_url,
             )
-            sub_text = email_layout.render_digest_text(
+            sub_text = newsletter_digest_layout.render_digest_text(
                 subject=issue["subject"], subtitle=issue["subtitle"], sections=issue["sections"],
                 archive_url=archive_url, unsubscribe_url=unsub_url,
             )
@@ -377,7 +334,6 @@ def send_digest(issue_id: int, user: dict = Depends(require_admin)):
                 label="newsletter_digest",
                 recipient=sub["email"],
                 subject=issue["subject"],
-                module_id="communications",
             )
         conn.execute(
             "UPDATE newsletter_issues SET status = 'sent', sent_at = now(), sent_by = %s, recipient_count = %s, "
@@ -386,7 +342,7 @@ def send_digest(issue_id: int, user: dict = Depends(require_admin)):
         )
         record_audit(
             user["username"], "subscription.digest_sent", "newsletter_issues", str(issue_id),
-            f"Queued digest '{issue['slug']}' for {len(subs)} subscriber(s)", conn=conn,
+            f"Queued digest '{issue['slug']}' for {counted(len(subs), 'subscriber')}", conn=conn,
         )
     return {"ok": True, "slug": issue["slug"], "recipient_count": len(subs)}
 
@@ -407,31 +363,14 @@ def view_digest_archive(slug: str):
 
 def _import_subscribers(parsed: dict, clean_topic: str, *, dry_run: bool, username: str) -> dict:
     with pool.connection() as conn, conn.transaction():
-        existing = {
-            r["email"].strip().lower()
-            for r in conn.execute(
-                "SELECT email FROM public_subscriptions WHERE topic = %s",
-                (clean_topic,),
-            ).fetchall()
-        }
-        to_add = [em for em in parsed["emails"] if em.lower() not in existing]
-        already = len(parsed["emails"]) - len(to_add)
-        if not dry_run and to_add:
-            for em in to_add:
-                conn.execute(
-                    "INSERT INTO public_subscriptions (email, topic, token, is_active) "
-                    "VALUES (%s, %s, %s, TRUE) ON CONFLICT (email, topic) DO NOTHING",
-                    (em, clean_topic, secrets.token_urlsafe(24)),
-                )
-            record_audit(
-                username, "subscription.csv_imported", "public_subscriptions", clean_topic,
-                f"Imported {len(to_add)} subscriber(s) to '{clean_topic}'", conn=conn,
-            )
+        to_add, already = subscriptions.import_subscribers(
+            conn, clean_topic, parsed["emails"], dry_run=dry_run, username=username,
+        )
     return {
         "dry_run": dry_run,
         "topic": clean_topic,
         "valid": len(parsed["emails"]),
-        "new": len(to_add),
+        "new": to_add,
         "already_subscribed": already,
         "skipped_status": parsed["skipped_status"],
         "invalid": parsed["invalid"],
@@ -446,14 +385,19 @@ async def import_mailchimp_csv(
     user: dict = Depends(require_admin),
 ):
     require_not_demo_mode("Importing subscribers")
-    raw = await file.read(_MAX_IMPORT_BYTES + 1)
-    if len(raw) > _MAX_IMPORT_BYTES:
-        raise HTTPException(status_code=400, detail="CSV file must be 5 MB or smaller")
+    if not dry_run:
+        ask_first(
+            "import_subscribers",
+            f'Import subscribers into "{topic.strip() or "announcements"}"?',
+            because="Imported addresses will start receiving emails for this topic immediately.",
+            button="Import Subscribers",
+        )
+    raw = await read_upload(file, file_types.SPREADSHEET)
     try:
-        parsed = parse_mailchimp_csv(raw.decode("utf-8", errors="replace"))
+        parsed = parse_mailchimp_csv(raw)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     clean_topic = topic.strip() or "announcements"
-    # audit-exempt: delegates to _import_subscribers which calls record_audit() on non-dry-run imports
+    # audit-exempt: delegates to subscriptions.import_subscribers which calls record_audit() on non-dry-run imports
     return await run_in_threadpool(_import_subscribers, parsed, clean_topic, dry_run=dry_run, username=user["username"])
