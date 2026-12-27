@@ -20,6 +20,7 @@ import type { PaymentState } from '../componentTypes.js';
 import BusyButton from '../BusyButton.jsx';
 import FormError from '../FormError.jsx';
 import ModalDialog from '../ModalDialog.jsx';
+import CloseDialogButton from '../CloseDialogButton.jsx';
 import ModalHeader from '../ModalHeader.jsx';
 import RefundFields from './RefundFields.jsx';
 import WordOptions from '../WordOptions.jsx';
@@ -33,11 +34,12 @@ export default function RecordPaymentDialog({ payment }: { payment: PaymentState
   return (
     <ModalDialog
       ariaLabelledBy="record-payment-title"
-      onClose={() => { if (!recordingPayment) setPaymentBill(null); }}
+      onClose={() => setPaymentBill(null)}
+      busy={recordingPayment}
       className="modal-backdrop"
     >
       <div className="modal-card sm">
-        <ModalHeader id="record-payment-title" onClose={() => { if (!recordingPayment) setPaymentBill(null); }}>{paymentMode === 'refund' ? 'Record Refund' : 'Record Payment'} — {paymentBill?.reference_number}</ModalHeader>
+        <ModalHeader id="record-payment-title">{paymentMode === 'refund' ? 'Record Refund' : 'Record Payment'} — {paymentBill?.reference_number}</ModalHeader>
         <p className="muted flush-top">
           Amount Due: <strong>{paymentBill?.amount_due}</strong>
           {paymentBill?.amount_paid ? ` · Paid: ${paymentBill.amount_paid}` : ''}
@@ -68,7 +70,7 @@ export default function RecordPaymentDialog({ payment }: { payment: PaymentState
             <p className="field-hint">Saving emails a receipt to {paymentBill.payer_email}, if outgoing email is set up.</p>
           )}
           <div className="actions actions-end gap-above-sm">
-            <BusyButton type="button" className="btn" busy={recordingPayment} onClick={() => setPaymentBill(null)}>Cancel</BusyButton>
+            <CloseDialogButton />
             <BusyButton type="submit" className="btn primary" busy={recordingPayment}>
               {recordingPayment ? 'Saving…' : (paymentMode === 'refund' ? 'Record Refund' : 'Record Payment')}
             </BusyButton>

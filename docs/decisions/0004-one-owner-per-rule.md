@@ -81,6 +81,7 @@ A rule is written once, on the server where that is possible, and everything els
 | What the server and the web app must write alike | the samples in `tests/fixtures/written_alike.json` |
 | Who may see a control | `hasPermission` and `isAdministrator` in `core/roles.ts`, and the facts that `/api/me` sends, from `api/app/auth/roles.py`. A page does not look at the name of a role |
 | A choice in a row that is not saved yet | `core/useRowDraft.ts`; a box that saves when it is left is `core/RowTextBox.tsx` |
+| Asking before a dialog loses what was typed in it, however it is closed | `web/src/core/ModalDialog.tsx`, with `CloseDialogButton` and `ModalHeader` for its buttons; the page itself is watched by `core/unsavedChanges.ts` |
 
 When you change a rule:
 

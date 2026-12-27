@@ -19,6 +19,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { api, formatDateOnly } from '../../core/api.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
+import CloseDialogButton from '../../core/CloseDialogButton.jsx';
+import ModalHeader from '../../core/ModalHeader.jsx';
 import { useToast } from '../../core/toast.jsx';
 import FormError from '../../core/FormError.jsx';
 import LoadError from '../../core/LoadError.jsx';
@@ -109,10 +111,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
   return (
     <ModalDialog className="modal-backdrop" ariaLabelledBy="import-agenda-dialog-title" onClose={onClose}>
       <div className="modal-card md">
-      <div className="modal-header">
-        <h2 id="import-agenda-dialog-title">Import Items from Another Agenda</h2>
-        <button type="button" className="btn sm" aria-label="Close dialog" onClick={onClose}><span aria-hidden="true">✕</span></button>
-      </div>
+      <ModalHeader id="import-agenda-dialog-title">Import Items from Another Agenda</ModalHeader>
       <p className="muted flush-top">
         Move or copy individual items or whole sections from another agenda into this one.
       </p>
@@ -120,6 +119,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
         <label htmlFor="import-source-agenda">Source Agenda</label>
         <select
           id="import-source-agenda"
+          data-no-unsaved // chooses what the list shows
           aria-disabled={busy || undefined}
           value={sourceId}
           onChange={(e) => { if (!busy) setSourceId(e.target.value); }}
@@ -143,7 +143,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
 
       <FormError error={moveErr} />
       <div className="modal-footer">
-        <button type="button" className="btn" onClick={onClose}>Close</button>
+        <CloseDialogButton>Close</CloseDialogButton>
       </div>
       </div>
     </ModalDialog>

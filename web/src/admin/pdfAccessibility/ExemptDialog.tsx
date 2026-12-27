@@ -20,6 +20,8 @@ import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
+import CloseDialogButton from '../../core/CloseDialogButton.jsx';
+import ModalHeader from '../../core/ModalHeader.jsx';
 import { formatDateOnly } from '../../core/format.js';
 import { EXEMPTION_CONDITIONS } from './constants.js';
 import type { AuditItem, ExemptionType } from './types.js';
@@ -47,19 +49,15 @@ function Conditions({ exemption, setExemption }: Pick<AuditView, 'exemption' | '
 export default function ExemptDialog({
   exemptModal, setExemptModal, exemptError, exemptReason, setExemptReason, exemption, setExemption, saveExemption, triageBusyKey, complianceDate,
 }: AuditView) {
-  const close = () => setExemptModal(null);
   const archived = exemption.exemption_type === 'archived_web';
   const limit = complianceDate ? `Must be before the compliance date, ${formatDateOnly(complianceDate)}.` : '';
   const dateHint = limit && `${limit} ${archived
     ? 'For a scan, use the date of the paper, not of the scan.'
     : 'The file must also have been posted here before then, and not replaced on or after it.'}`;
   return (
-    <ModalDialog className="modal-backdrop" ariaLabelledBy="pdf-exempt-title" onClose={close}>
+    <ModalDialog className="modal-backdrop" ariaLabelledBy="pdf-exempt-title" onClose={() => setExemptModal(null)} busy={triageBusyKey}>
       <div className="modal-card sm">
-        <div className="modal-header">
-          <h2 id="pdf-exempt-title">Mark as Exempt (Not Accessible)</h2>
-          <button type="button" className="btn sm" aria-label="Close dialog" onClick={close}><span aria-hidden="true">✕</span></button>
-        </div>
+        <ModalHeader id="pdf-exempt-title">Mark as Exempt (Not Accessible)</ModalHeader>
         <p className="gap-below-sm flush-top">{(exemptModal as AuditItem /* shown only for a chosen file */).title}</p>
         <p className="muted small-text">
           An exemption is a legal exception, not accessibility. The city must still provide the information when asked. If this PDF is replaced or edited, the exemption is removed.
@@ -94,7 +92,7 @@ export default function ExemptDialog({
             <textarea name="exempt_reason" rows={3} value={exemptReason} onChange={(e) => setExemptReason(e.target.value)} />
           </Field>
           <div className="modal-footer">
-            <button type="button" className="btn" onClick={close}>Cancel</button>
+            <CloseDialogButton />
             <BusyButton type="submit" className="btn primary" busy={triageBusyKey}>{triageBusyKey ? 'Saving…' : 'Save Exempt Status'}</BusyButton>
           </div>
         </form>

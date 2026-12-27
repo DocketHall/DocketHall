@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { formatApiError, setReauthHandler } from './api.js';
 import RequiredMark from './RequiredMark.jsx';
-import ModalDialog from './ModalDialog.jsx';
+import DialogShell from './DialogShell.jsx';
 import BusyButton from './BusyButton.jsx';
 
 /**
@@ -138,7 +138,7 @@ export default function ReauthDialogHost() {
   };
 
   return (
-    <ModalDialog
+    <DialogShell
       className="modal-backdrop cor-reauth-backdrop"
       ariaLabelledBy="reauth-title"
       onClose={() => finish(false)}
@@ -183,6 +183,6 @@ export default function ReauthDialogHost() {
           <MicrosoftConfirm onConfirmed={() => finish(true)} />
         )}
       </div>
-    </ModalDialog>
+    </DialogShell>
   );
 }

@@ -19,6 +19,8 @@ import React from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import { WEB_VERSION_LABELS } from './constants.js';
 import { savedPreview } from './previewContent.js';
+import CloseDialogButton from '../../core/CloseDialogButton.jsx';
+import { useDialog } from '../../core/ModalDialog.jsx';
 import type { PreviewProps } from './types.js';
 
 type HeaderProps = PreviewProps & { title: React.ReactNode };
@@ -52,8 +54,9 @@ function Heading({ htmlPreview, companion, previewTarget, title }: HeaderProps) 
 
 /** What can be done with a stored file's preview: edit, convert again or save it. */
 function StoredActions({
-  htmlPreview, setHtmlPreview, companion, companionBusy, previewTarget, convertStoredPdf, saveCompanionDraft, unpublishCompanion, leaveEditor,
+  htmlPreview, setHtmlPreview, companion, companionBusy, previewTarget, convertStoredPdf, saveCompanionDraft, unpublishCompanion,
 }: PreviewProps) {
+  const { leave } = useDialog();
   return (
     <>
       {htmlPreview.saved && (
@@ -79,7 +82,7 @@ function StoredActions({
       {!htmlPreview.saved && (
         <>
           {companion && (
-            <BusyButton className="btn sm" busy={companionBusy} onClick={() => leaveEditor(savedPreview(companion))}>
+            <BusyButton className="btn sm" busy={companionBusy} onClick={() => leave(() => setHtmlPreview(savedPreview(companion)))}>
               Back to Saved Version
             </BusyButton>
           )}
@@ -93,7 +96,7 @@ function StoredActions({
 }
 
 export default function PreviewHeader(props: HeaderProps) {
-  const { uploadBlobUrl, previewTarget, splitView, setSplitView, sourceUrl, showSource, leaveEditor } = props;
+  const { uploadBlobUrl, previewTarget, splitView, setSplitView, sourceUrl, showSource } = props;
   return (
     <div className="between wraps-head">
       <Heading {...props} />
@@ -107,7 +110,7 @@ export default function PreviewHeader(props: HeaderProps) {
           <button type="button" className="btn sm" onClick={() => showSource(previewTarget)}>Show the PDF Beside It</button>
         )}
         {previewTarget && <StoredActions {...props} />}
-          <button type="button" className="btn sm" onClick={() => leaveEditor(null)}>Close</button>
+          <CloseDialogButton className="btn sm">Close</CloseDialogButton>
         </div>
       </div>
   );

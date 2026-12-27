@@ -18,6 +18,8 @@
 import React, { useEffect, useState } from 'react';
 import { api } from '../../../core/api.js';
 import ModalDialog from '../../../core/ModalDialog.jsx';
+import CloseDialogButton from '../../../core/CloseDialogButton.jsx';
+import ModalHeader from '../../../core/ModalHeader.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -91,12 +93,9 @@ export default function CreateTodoModal({ context, bodies = [], onClose, onCreat
   };
 
   return (
-    <ModalDialog className="modal-backdrop" ariaLabelledBy="create-todo-dialog-title" onClose={onClose}>
+    <ModalDialog className="modal-backdrop" ariaLabelledBy="create-todo-dialog-title" onClose={onClose} busy={busy}>
       <div className="modal-card sm">
-      <div className="modal-header">
-        <h2 id="create-todo-dialog-title">Create Todo from Item</h2>
-        <button type="button" className="btn sm" aria-label="Close dialog" onClick={onClose}><span aria-hidden="true">✕</span></button>
-      </div>
+      <ModalHeader id="create-todo-dialog-title">Create Todo from Item</ModalHeader>
       <p className="muted flush-top">
         Create a tracked follow-up todo linked to this agenda item.
       </p>
@@ -149,7 +148,7 @@ export default function CreateTodoModal({ context, bodies = [], onClose, onCreat
         </div>
         <FormError error={err} fields={{ title: 'backlogpage-todo-title', assigned_to: 'backlogpage-assigned-to-optional', target_body: 'backlogpage-target-body', target_date: 'backlogpage-due-pop-up-date', recurrence: 'backlogpage-recurrence', recurrence_month: 'backlogpage-month', description: 'backlogpage-notes' }} />
         <div className="modal-footer">
-          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <CloseDialogButton />
           <BusyButton type="submit" className="btn primary" busy={busy}>Create Todo</BusyButton>
         </div>
       </form>

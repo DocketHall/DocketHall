@@ -19,6 +19,7 @@
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import ModalDialog from '../../../core/ModalDialog.jsx';
+import CloseDialogButton from '../../../core/CloseDialogButton.jsx';
 import type { ImageInsert } from './useImageInsert.js';
 import FileInput from '../../../core/FileInput.jsx';
 
@@ -29,11 +30,11 @@ export default function ImageDialog({ image }: { image: ImageInsert }) {
   } = image;
   if (!imgModalOpen) return null;
   return (
-    <ModalDialog className="modal-backdrop" ariaLabel="Insert Image into City Code" onClose={() => setImgModalOpen(false)}>
+    <ModalDialog className="modal-backdrop" ariaLabel="Insert Image into City Code" onClose={() => setImgModalOpen(false)} busy={imgBusy}>
       <div className="modal-card modal-medium">
         <div className="between gap-below">
           <h2 className="flush">Insert Image / Diagram</h2>
-          <button type="button" className="btn sm" onClick={() => setImgModalOpen(false)}>Close</button>
+          <CloseDialogButton className="btn sm">Close</CloseDialogButton>
         </div>
         <div className="field gap-below">
           <label htmlFor="code-img-alt">Alternative (Alt) Text (required)</label>

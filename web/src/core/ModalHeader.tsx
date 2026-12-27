@@ -17,22 +17,20 @@
 
 import React from 'react';
 import type { ReactNode } from 'react';
+import BusyButton from './BusyButton.jsx';
+import { useDialog } from './ModalDialog.jsx';
 
 /** Title row shared by every dialog: heading on the left, close button on the right. */
-interface ModalHeaderProps {
-  id?: string;
-  children?: ReactNode;
-  onClose?: () => void;
-  disabled?: boolean;
-}
-
-export default function ModalHeader({ id, children, onClose, disabled = false }: ModalHeaderProps) {
+export default function ModalHeader({ id, children }: { id?: string; children?: ReactNode }) {
+  const { close, busy } = useDialog();
   return (
     <div className="modal-header">
       <h2 id={id}>{children}</h2>
-      <button type="button" className="btn sm" data-dialog-close="" aria-label="Close dialog" disabled={disabled} onClick={onClose}>
-        <span aria-hidden="true">✕</span>
-      </button>
+      {close && (
+        <BusyButton className="btn sm" data-dialog-close="" aria-label="Close dialog" busy={busy} onClick={close}>
+          <span aria-hidden="true">✕</span>
+        </BusyButton>
+      )}
     </div>
   );
 }

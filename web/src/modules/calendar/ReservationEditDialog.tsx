@@ -17,6 +17,7 @@
 
 import ModalHeader from '../../core/ModalHeader.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
+import CloseDialogButton from '../../core/CloseDialogButton.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { api } from '../../core/api.js';
@@ -62,11 +63,12 @@ export default function ReservationEditDialog({
   return (
     <ModalDialog
       ariaLabelledBy="edit-res-title"
-      onClose={() => { if (!savingRes) { setEditingRes(null); setResErr(null); } }}
+      onClose={() => { setEditingRes(null); setResErr(null); }}
+      busy={savingRes}
       className="modal-backdrop"
     >
       <div className="modal-card sm">
-        <ModalHeader id="edit-res-title" onClose={() => { if (!savingRes) { setEditingRes(null); setResErr(null); } }}>Edit Reservation — {editingRes.reservation_number}</ModalHeader>
+        <ModalHeader id="edit-res-title">Edit Reservation — {editingRes.reservation_number}</ModalHeader>
         <form
           onSubmit={async (e) => {
             e.preventDefault();
@@ -123,7 +125,7 @@ export default function ReservationEditDialog({
           </div>
           <FormError error={resErr} fields={{ status: 'res-edit-status', message_to_renter: 'res-edit-message', fee_amount: 'res-edit-fee', staff_notes: 'res-edit-notes' }} />
           <div className="actions actions-end">
-            <BusyButton type="button" className="btn" busy={savingRes} onClick={() => { setEditingRes(null); setResErr(null); }}>Cancel</BusyButton>
+            <CloseDialogButton />
             <BusyButton type="submit" className="btn primary" busy={savingRes}>{savingRes ? 'Saving…' : 'Save'}</BusyButton>
           </div>
         </form>

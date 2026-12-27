@@ -18,6 +18,8 @@
 import React, { useEffect, useState, useRef } from 'react';
 import type { FormEvent } from 'react';
 import ModalDialog from '../core/ModalDialog.jsx';
+import CloseDialogButton from '../core/CloseDialogButton.jsx';
+import ModalHeader from '../core/ModalHeader.jsx';
 import { safeAppRedirectPath } from '../core/safeUrl.js';
 import BusyButton from '../core/BusyButton.jsx';
 import FormError from '../core/FormError.jsx';
@@ -146,19 +148,16 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
   }
 
   return (
-    <ModalDialog className="modal-backdrop" ariaLabelledBy="auth-modal-title" onClose={onClose}>
+    <ModalDialog className="modal-backdrop" ariaLabelledBy="auth-modal-title" onClose={onClose} busy={busy}>
       <div className="modal-card sm">
-      <div className="modal-header">
-        <h2 id="auth-modal-title">{HEADINGS[mode]}</h2>
-        <button type="button" className="btn sm" data-dialog-close="" aria-label="Close dialog" onClick={onClose}><span aria-hidden="true">✕</span></button>
-      </div>
+      <ModalHeader id="auth-modal-title">{HEADINGS[mode]}</ModalHeader>
       {reason && mode === 'login' && (
         <p className="muted small-text flush-top">{reason}</p>
       )}
       {demoMode && mode === 'login' && (
         <DemoSignIn busy={busy} setBusy={setBusy} setError={setError} setInfo={setInfo} nextUrl={nextUrl} safeNext={safeNext} />
       )}
-      {checkingLink && mode === 'reset' ? <p role="status">Checking your link…</p> : <form ref={formRef} onSubmit={handleSubmit}>
+      {checkingLink && mode === 'reset' ? <p role="status">Checking your link…</p> : <form ref={formRef} data-no-unsaved={mode !== 'register' || undefined} onSubmit={handleSubmit}>
         <AuthFields
           mode={mode}
           minLength={minLength}
@@ -197,7 +196,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
         />
         <LiveStatus className="ok-msg">{info}</LiveStatus>
         <div className="dialog-actions gap-above">
-          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <CloseDialogButton />
           <BusyButton type="submit" className="btn primary" busy={busy}>
             {busy ? 'Please wait…' : SUBMIT_LABELS[mode]}
           </BusyButton>

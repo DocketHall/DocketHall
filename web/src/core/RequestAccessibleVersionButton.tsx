@@ -25,6 +25,8 @@ import Field from './Field.jsx';
 import FormError from './FormError.jsx';
 import ContactHint from './ContactHint.jsx';
 import ModalDialog from './ModalDialog.jsx';
+import CloseDialogButton from './CloseDialogButton.jsx';
+import ModalHeader from './ModalHeader.jsx';
 import { useToast } from './toast.jsx';
 import { publicData } from './publicRequest.js';
 import { EMAIL_LENGTH, PHONE_LENGTH } from './contactLimits.js';
@@ -117,12 +119,11 @@ type RequestFormProps = ReturnType<typeof useRequesterDetails> & {
   notes: string;
   setNotes: (value: string) => void;
   onSubmit: (e: FormEvent) => void;
-  onCancel: () => void;
 };
 
 function RequestForm({
   documentTitle, documents, contact, error, busy, chosen, setChosen, notes, setNotes,
-  name, setName, email, setEmail, phone, setPhone, onSubmit, onCancel,
+  name, setName, email, setEmail, phone, setPhone, onSubmit,
 }: RequestFormProps) {
   const replyHintId = useId();
   return (
@@ -152,7 +153,7 @@ function RequestForm({
         <textarea name="notes" rows={3} maxLength={1500} value={notes} onChange={(e) => setNotes(e.target.value)} />
       </Field>
       <div className="modal-footer">
-        <button type="button" className="btn" onClick={onCancel}>Cancel</button>
+        <CloseDialogButton />
         <BusyButton type="submit" className="btn primary" busy={busy}>{busy ? 'Sending…' : 'Submit Request'}</BusyButton>
       </div>
     </form>
@@ -247,18 +248,15 @@ export default function RequestAccessibleVersionButton({
       </button>
       {receipt && !open && <span className="field-hint">{receipt}</span>}
       {open && (
-        <ModalDialog className="modal-backdrop" ariaLabelledBy={titleId} onClose={closeModal}>
+        <ModalDialog className="modal-backdrop" ariaLabelledBy={titleId} onClose={closeModal} busy={busy}>
           <div className="modal-card sm">
-            <div className="modal-header">
-              <h2 id={titleId}>Request an Accessible Version</h2>
-              <button type="button" className="btn sm" aria-label="Close dialog" onClick={closeModal}><span aria-hidden="true">✕</span></button>
-            </div>
+            <ModalHeader id={titleId}>Request an Accessible Version</ModalHeader>
             {doneMsg ? (
               <div>
                 <p ref={doneRef} tabIndex={-1}>{doneMsg}</p>
                 <AskDirectly contact={contact} />
                 <div className="modal-footer">
-                  <button type="button" className="btn primary" onClick={closeModal}>Close</button>
+                  <CloseDialogButton className="btn primary">Close</CloseDialogButton>
                 </div>
               </div>
             ) : (
@@ -274,7 +272,6 @@ export default function RequestAccessibleVersionButton({
                 notes={notes}
                 setNotes={setNotes}
                 onSubmit={submit}
-                onCancel={closeModal}
               />
             )}
           </div>

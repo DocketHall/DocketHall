@@ -19,6 +19,7 @@ import React, { type FormEventHandler } from 'react';
 import type { CategoryModalForm, ModalSetter } from '../types.js';
 import BusyButton from '../../../../core/BusyButton.jsx';
 import ModalDialog from '../../../../core/ModalDialog.jsx';
+import CloseDialogButton from '../../../../core/CloseDialogButton.jsx';
 import ModalHeader from '../../../../core/ModalHeader.jsx';
 import RichTextEditor from '../../../../core/RichTextEditor.jsx';
 
@@ -35,10 +36,11 @@ export default function CategoryModal({ catModal, setCatModal, saveCatModal, mod
     <ModalDialog
       ariaLabelledBy="blog-cat-modal-title"
       onClose={() => setCatModal(null)}
+      busy={modalBusy}
       className="modal-backdrop"
     >
       <div className="modal-card md">
-        <ModalHeader id="blog-cat-modal-title" onClose={() => setCatModal(null)}>Live Edit: Category &amp; Custom Text</ModalHeader>
+        <ModalHeader id="blog-cat-modal-title">Live Edit: Category &amp; Custom Text</ModalHeader>
         <form onSubmit={saveCatModal}>
           <div className="field gap-below">
             <label htmlFor="live-cat-name">Category Name *</label>
@@ -71,7 +73,7 @@ export default function CategoryModal({ catModal, setCatModal, saveCatModal, mod
             <BusyButton type="submit" className="btn primary" busy={modalBusy}>
               {modalBusy ? 'Saving…' : 'Save Category Text'}
             </BusyButton>
-            <button type="button" className="btn" onClick={() => setCatModal(null)}>Cancel</button>
+            <CloseDialogButton />
           </div>
         </form>
       </div>

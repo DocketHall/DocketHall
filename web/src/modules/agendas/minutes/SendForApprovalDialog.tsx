@@ -17,6 +17,7 @@
 
 import React from 'react';
 import ModalDialog from '../../../core/ModalDialog.jsx';
+import CloseDialogButton from '../../../core/CloseDialogButton.jsx';
 import { formatDateOnly } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -33,11 +34,11 @@ export default function SendForApprovalDialog({ approval }: SendForApprovalDialo
     handleSendForApproval,
   } = approval;
   return (
-    <ModalDialog className="modal-backdrop" ariaLabel="Send Minutes to Agenda for Approval" onClose={() => setSendModalOpen(false)}>
+    <ModalDialog className="modal-backdrop" ariaLabel="Send Minutes to Agenda for Approval" onClose={() => setSendModalOpen(false)} busy={sendingApproval}>
       <div className="modal-card modal-medium">
         <div className="between gap-below">
           <h2 className="card-title">Send Minutes to Agenda for Approval</h2>
-          <button type="button" className="btn sm" onClick={() => setSendModalOpen(false)}>Close</button>
+          <CloseDialogButton className="btn sm">Close</CloseDialogButton>
         </div>
         <p className="muted flush-top small-text">
           Creates an agenda item on the selected meeting and attaches the current minutes PDF for council/board approval.
@@ -99,7 +100,7 @@ export default function SendForApprovalDialog({ approval }: SendForApprovalDialo
             <BusyButton type="submit" className="btn sm primary" busy={sendingApproval || !targetAgendaId}>
               {sendingApproval ? 'Sending…' : 'Add to Agenda'}
             </BusyButton>
-            <button type="button" className="btn sm" onClick={() => setSendModalOpen(false)}>Cancel</button>
+            <CloseDialogButton className="btn sm" />
           </div>
           <FormError error={sendErr} fields={{ target_agenda_id: 'send-minutes-target', section: 'send-minutes-section', title: 'send-minutes-title', recommended_motion: 'send-minutes-motion' }} />
         </form>

@@ -68,6 +68,20 @@ const ROW_STATE = {
   message: 'A row shows the saved value. Use useRowDraft from core/ for a choice that waits for Save.',
 };
 
+/** A dialog's own close button would skip the question about changes that are not saved. */
+const DIALOG_CLOSE = [
+  {
+    selector: "JSXElement[openingElement.name.name='ModalDialog'] JSXElement[openingElement.name.name=/^(button|BusyButton)$/] > JSXText[value=/^\\s*(Cancel|Close)\\s*$/]",
+    message: 'Use CloseDialogButton from core/. It asks before changes are lost.',
+  },
+  { selector: "ImportDeclaration[source.value=/DialogShell/]", message: 'Use ModalDialog from core/. DialogShell is for a question.' },
+  { selector: "JSXAttribute[name.name='aria-label'][value.value='Close dialog']", message: 'Use ModalHeader from core/. Its close button asks before changes are lost.' },
+];
+
+/** The files that own what the others may not write for themselves. */
+const OWNERS = ['src/core/safeUrl.{js,ts}', 'src/core/FilterChips.tsx', 'src/core/{ModalHeader,ModalDialog,ConfirmDialog,ReauthDialog}.tsx'];
+const ONE_OWNER = [...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE];
+
 export default [
   { ignores: ['dist/**', 'node_modules/**', 'scripts/**'] },
   js.configs.recommended,
@@ -122,12 +136,12 @@ export default [
   },
   {
     files: ['src/**/*.{js,jsx,ts,tsx}'],
-    ignores: ['src/core/safeUrl.{js,ts}', 'src/core/FilterChips.tsx', 'src/**/*.test.{js,jsx,ts,tsx}', 'src/**/__tests__/**'],
-    rules: { 'no-restricted-syntax': ['error', ...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES] },
+    ignores: [...OWNERS, 'src/**/*.test.{js,jsx,ts,tsx}', 'src/**/__tests__/**'],
+    rules: { 'no-restricted-syntax': ['error', ...ONE_OWNER] },
   },
   {
     files: ['src/**/*{Row,Rows,Table,List}.tsx'],
-    rules: { 'no-restricted-syntax': ['error', ...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ROW_STATE] },
+    rules: { 'no-restricted-syntax': ['error', ...ONE_OWNER, ROW_STATE] },
   },
   {
     // Nothing outside a module's folder imports from it. Each exception is two modules that share their pages.

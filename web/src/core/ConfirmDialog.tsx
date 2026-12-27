@@ -17,7 +17,7 @@
 
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
-import ModalDialog from './ModalDialog.jsx';
+import DialogShell from './DialogShell.jsx';
 import { setQuestionHandler } from './http.js';
 import type { ServerQuestion } from './http.js';
 
@@ -110,7 +110,7 @@ function ConfirmDialog({
   };
 
   return (
-    <ModalDialog
+    <DialogShell
       onClose={onCancel}
       ariaLabelledBy={titleId}
       className="modal-backdrop top"
@@ -154,7 +154,7 @@ function ConfirmDialog({
           </div>
         </form>
       </div>
-    </ModalDialog>
+    </DialogShell>
   );
 }
 

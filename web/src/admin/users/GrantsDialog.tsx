@@ -19,6 +19,7 @@ import React, { useId } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
+import CloseDialogButton from '../../core/CloseDialogButton.jsx';
 import { ROLE_LABELS as ROLE_NAMES } from '../../core/api.js';
 import AccessSummary from './AccessSummary.jsx';
 import { CUSTOM } from './constants.js';
@@ -59,7 +60,7 @@ interface GrantsPermissionsProps {
 
 export default function GrantsDialog({ grants, positions, groupedPerms, typePermissions, permissionsCatalog }: GrantsDialogProps) {
   const {
-    grantsUser, closeGrants, grantsRole, grantsPosition, setGrantsPosition, grantsDraft,
+    grantsUser, closeGrants, edited, grantsRole, grantsPosition, setGrantsPosition, grantsDraft,
     setGrantsDraft, savingGrants, grantsError, chooseGrantsPosition, toggleDraftPerm, handleSaveGrants,
   } = grants;
   const rolePerms = new Set(typePermissions[grantsRole] || []);
@@ -75,6 +76,8 @@ export default function GrantsDialog({ grants, positions, groupedPerms, typePerm
     <ModalDialog
       ariaLabelledBy="grants-modal-title"
       onClose={closeGrants}
+      busy={savingGrants}
+      unsaved={edited}
       className="modal-backdrop"
     >
       <div className="modal-card lg">
@@ -129,9 +132,7 @@ export default function GrantsDialog({ grants, positions, groupedPerms, typePerm
             Clear Extra Grants ({grantsDraft.length})
           </BusyButton>
           <div className="actions">
-            <BusyButton type="button" className="btn" busy={savingGrants} onClick={closeGrants}>
-              Cancel
-            </BusyButton>
+            <CloseDialogButton />
             <BusyButton type="button" className="btn primary" busy={savingGrants} onClick={handleSaveGrants}>
               {savingGrants ? 'Saving…' : 'Save Grants'}
             </BusyButton>

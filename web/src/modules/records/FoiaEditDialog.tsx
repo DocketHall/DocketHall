@@ -18,12 +18,12 @@
 import { useState } from 'react';
 import ModalHeader from '../../core/ModalHeader.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
+import CloseDialogButton from '../../core/CloseDialogButton.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { api } from '../../core/api.js';
 import { withTold } from '../../core/mailStatus.js';
 import { editedFields } from '../../core/recordForm.js';
-import { guardNavigation, useUnsavedChanges } from '../../core/unsavedChanges.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { useToast } from '../../core/toast.jsx';
 import type { EditingFoia, FoiaRequest } from './types.js';
@@ -39,22 +39,18 @@ export default function FoiaEditDialog({ editingFoia, setEditingFoia, savingFoia
   setFoiaItems: Dispatch<SetStateAction<FoiaRequest[]>>;
   showToast: ShowToast;
 }) {
-  const { id: requestId, request_number: _shown, ...typed } = editingFoia;
-  const saved: Partial<FoiaRequest> = foiaItems.find((x) => x.id === requestId) || {};
-  // The casts name the keys of `typed` itself.
-  useUnsavedChanges(Object.keys(typed).some((k) => typed[k as keyof typeof typed] !== (saved[k as keyof typeof typed] || '')));
-  const close = () => { if (!savingFoia) guardNavigation(() => setEditingFoia(null)); };
   const [error, setError] = useState<unknown>(null);
   // As it was when the dialog opened: the list may be loaded again while somebody types.
   const [opened] = useState(() => Object.fromEntries(Object.keys(typed).map((k) => [k, saved[k as keyof typeof typed] || ''])));
   return (
     <ModalDialog
       ariaLabelledBy="edit-foia-title"
-      onClose={close}
+      onClose={() => setEditingFoia(null)}
+      busy={savingFoia}
       className="modal-backdrop"
     >
       <div className="modal-card md">
-        <ModalHeader id="edit-foia-title" onClose={close}>Edit FOIA Request — {editingFoia.request_number}</ModalHeader>
+        <ModalHeader id="edit-foia-title">Edit FOIA Request — {editingFoia.request_number}</ModalHeader>
         <form
           onSubmit={async (e) => {
             e.preventDefault();
@@ -100,7 +96,7 @@ export default function FoiaEditDialog({ editingFoia, setEditingFoia, savingFoia
           </div>
           <FormError error={error} fields={{ assigned_to: 'foia-edit-assigned', due_date: 'foia-edit-due', fee_estimate: 'foia-edit-fee', response_notes: 'foia-edit-notes' }} />
           <div className="actions actions-end">
-            <BusyButton type="button" className="btn" busy={savingFoia} onClick={close}>Cancel</BusyButton>
+            <CloseDialogButton />
             <BusyButton type="submit" className="btn primary" busy={savingFoia}>{savingFoia ? 'Saving…' : 'Save Details'}</BusyButton>
           </div>
         </form>

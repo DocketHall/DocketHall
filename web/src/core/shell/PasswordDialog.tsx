@@ -19,6 +19,8 @@ import React, { useState } from 'react';
 import type { FormEvent } from 'react';
 import type { SessionUser, Setter } from '../componentTypes.js';
 import ModalDialog from '../ModalDialog.jsx';
+import ModalHeader from '../ModalHeader.jsx';
+import CloseDialogButton from '../CloseDialogButton.jsx';
 import RequiredMark from '../RequiredMark.jsx';
 import { api } from '../api.js';
 import { signOutWithFieldWork } from '../fieldWork.js';
@@ -104,18 +106,14 @@ export default function PasswordDialog(props: PasswordDialogProps) {
   return (
     <ModalDialog className="modal-backdrop" ariaLabelledBy="pw-dialog-title" onClose={close}>
       <div className="modal-card sm">
-      <div className="modal-header">
-        <h2 id="pw-dialog-title">{onFirstChange ? 'Choose Your Own Password' : 'Change Password'}</h2>
-        {close && <button type="button" className="btn sm" aria-label="Close dialog" onClick={close}><span aria-hidden="true">✕</span></button>}
-      </div>
+      <ModalHeader id="pw-dialog-title">{onFirstChange ? 'Choose Your Own Password' : 'Change Password'}</ModalHeader>
       {onFirstChange && <p>The password you signed in with is temporary. Choose your own to continue.</p>}
       <form onSubmit={submit}>
         <PasswordFields {...props} />
         {pwMsg.text && <div id="pw-dialog-msg" className={pwMsg.isError ? 'error-msg' : 'ok-msg'} role={pwMsg.isError ? 'alert' : 'status'}>{pwMsg.text}</div>}
         <div className="modal-footer">
-          {close
-            ? <button type="button" className="btn" onClick={close}>Cancel</button>
-            : <button type="button" className="btn" onClick={signOut}>Sign Out</button>}
+          <CloseDialogButton />
+          {onFirstChange && <button type="button" className="btn" onClick={signOut}>Sign Out</button>}
           <button type="submit" className="btn primary">Update Password</button>
         </div>
       </form>

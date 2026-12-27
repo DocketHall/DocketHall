@@ -20,6 +20,7 @@ import ModalHeader from '../../core/ModalHeader.jsx';
 import { api, todayIso } from '../../core/api.js';
 import { validationError } from '../../core/http.js';
 import ModalDialog from '../../core/ModalDialog.jsx';
+import CloseDialogButton from '../../core/CloseDialogButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import type { ComplianceProgram } from './types.js';
@@ -72,11 +73,12 @@ export default function RecordInspectionDialog({ program, onClose, onSaved }: Re
   return (
     <ModalDialog
       onClose={onClose}
+      busy={busy}
       ariaLabelledBy="record-inspection-title"
       className="modal-backdrop"
     >
       <form className="modal-card md" onSubmit={submit}>
-        <ModalHeader id="record-inspection-title" onClose={onClose}>Record Inspection</ModalHeader>
+        <ModalHeader id="record-inspection-title">Record Inspection</ModalHeader>
         <p className="muted flush-top">{program.program_type} — {program.property_address}</p>
         <div className="field gap-below">
           <label htmlFor="record-inspection-result">Result (required)</label>
@@ -102,7 +104,7 @@ export default function RecordInspectionDialog({ program, onClose, onSaved }: Re
         </div>
         <FormError error={error} />
         <div className="actions actions-end">
-          <button type="button" className="btn" onClick={onClose}>Cancel</button>
+          <CloseDialogButton />
           <BusyButton type="submit" className="btn primary" busy={busy}>{busy ? 'Saving…' : 'Save Result'}</BusyButton>
         </div>
       </form>

@@ -133,7 +133,8 @@ describe('editing and listing records', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
     expect(window.confirm).not.toHaveBeenCalled();
     await open();
-    fireEvent.change(await screen.findByLabelText('Assigned To'), { target: { value: 'Lee' } });
+    (await screen.findByLabelText('Assigned To')).focus();
+    fireEvent.change(screen.getByLabelText('Assigned To'), { target: { value: 'Lee' } });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(window.confirm).toHaveBeenCalledTimes(1));
     expect(screen.getByLabelText('Assigned To')).toHaveValue('Lee');

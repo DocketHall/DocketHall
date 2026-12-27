@@ -22,7 +22,7 @@ import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { validationError } from '../../core/http.js';
 import { EMPTY_CHECKLIST, WEB_ONLY_TYPES } from './constants.js';
-import { isEdited, riskTokensOf, savedPreview } from './previewContent.js';
+import { riskTokensOf, savedPreview } from './previewContent.js';
 import type { AuditItem, Companion, HtmlPreview, PreviewState, ConvertedDocument } from './types.js';
 import type { ShowToast } from '../../core/toast.jsx';
 
@@ -84,18 +84,6 @@ export function useCompanionReview(preview: PreviewState, { loadAudit, showToast
     } catch (err) {
       showToast((err as Error).message || 'The source PDF could not be opened.', 'error');
     }
-  }
-
-  /** Show something else in place of the editor, or close it, unless that loses edits the person wants to keep. */
-  async function leaveEditor(next: HtmlPreview | null) {
-    if (isEdited(htmlPreview) && !(await confirmAction({
-      title: 'Discard your edits?',
-      message: 'Your edits to this web version are not saved. If you go on, they will be lost.',
-      confirmLabel: 'Discard edits',
-      cancelLabel: 'Keep editing',
-      danger: true,
-    }))) return;
-    setHtmlPreview(next);
   }
 
   async function convertStoredPdf(item: AuditItem | null) {
@@ -241,5 +229,5 @@ export function useCompanionReview(preview: PreviewState, { loadAudit, showToast
     }
   }
 
-  return { showSource, convertStoredPdf, openStoredHtml, saveCompanionDraft, approveCompanion, unpublishCompanion, leaveEditor };
+  return { showSource, convertStoredPdf, openStoredHtml, saveCompanionDraft, approveCompanion, unpublishCompanion };
 }

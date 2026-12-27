@@ -19,6 +19,7 @@ import React, { type FormEventHandler } from 'react';
 import type { BlogCategory, ModalSetter, PostModalForm } from '../types.js';
 import BusyButton from '../../../../core/BusyButton.jsx';
 import ModalDialog from '../../../../core/ModalDialog.jsx';
+import CloseDialogButton from '../../../../core/CloseDialogButton.jsx';
 import ModalHeader from '../../../../core/ModalHeader.jsx';
 import RichTextEditor from '../../../../core/RichTextEditor.jsx';
 
@@ -43,10 +44,11 @@ export default function PostModal({
     <ModalDialog
       ariaLabelledBy="blog-post-modal-title"
       onClose={() => setPostModal(null)}
+      busy={modalBusy}
       className="modal-backdrop"
     >
       <div className="modal-card lg">
-        <ModalHeader id="blog-post-modal-title" onClose={() => setPostModal(null)}>{postModal.id ? 'Live Edit: Blog Post' : 'Live Edit: New Blog Post'}</ModalHeader>
+        <ModalHeader id="blog-post-modal-title">{postModal.id ? 'Live Edit: Blog Post' : 'Live Edit: New Blog Post'}</ModalHeader>
         <form onSubmit={savePostModal}>
           <div className="row gap-below">
             <div className="field field-main">
@@ -151,7 +153,7 @@ export default function PostModal({
             <BusyButton type="submit" className="btn primary" busy={modalBusy}>
               {modalBusy ? 'Saving…' : 'Save Post'}
             </BusyButton>
-            <button type="button" className="btn" onClick={() => setPostModal(null)}>Cancel</button>
+            <CloseDialogButton />
           </div>
         </form>
       </div>

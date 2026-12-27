@@ -18,6 +18,7 @@
 import React, { useState } from 'react';
 import type { FormEvent } from 'react';
 import ModalDialog from '../ModalDialog.jsx';
+import CloseDialogButton from '../CloseDialogButton.jsx';
 import { sameSiteImageSrc } from '../safeUrl.js';
 
 /** Mounted only while open, so it starts fresh each time. */
@@ -54,11 +55,11 @@ export default function ImageUrlDialog({ fieldId, onInsert, onClose }: ImageUrlD
   };
 
   return (
-    <ModalDialog className="modal-backdrop" ariaLabel="Insert Image by URL" onClose={() => onClose()}>
+    <ModalDialog className="modal-backdrop" ariaLabel="Insert Image by URL" onClose={onClose}>
       <div className="modal-card sm">
         <div className="between gap-below">
           <h2 className="card-title">Insert Image by URL</h2>
-          <button type="button" className="btn sm" onClick={() => onClose()}>Close</button>
+          <CloseDialogButton className="btn sm">Close</CloseDialogButton>
         </div>
         <form onSubmit={handleInsertImageUrlSubmit}>
           <div className="field gap-below">
@@ -84,7 +85,7 @@ export default function ImageUrlDialog({ fieldId, onInsert, onClose }: ImageUrlD
           </div>
           {imageUrlErr && <div role="alert" className="error-msg gap-below-sm">{imageUrlErr}</div>}
           <div className="actions actions-end gap-above-sm">
-            <button type="button" className="btn" onClick={() => onClose()}>Cancel</button>
+            <CloseDialogButton />
             <button type="submit" className="btn primary">Insert Image</button>
           </div>
         </form>

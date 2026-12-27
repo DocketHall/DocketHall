@@ -20,6 +20,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
+import CloseDialogButton from '../../core/CloseDialogButton.jsx';
 import { formatCents } from '../../core/money.js';
 import type { FormEvent } from 'react';
 import type { StaffSpotBooking, StaffSpotOrder } from './types.js';
@@ -54,7 +55,7 @@ export default function RefundDialog({ order, booking, onRefund, onClose }: {
   }
 
   return (
-    <ModalDialog onClose={onClose} ariaLabelledBy={titleId} className="modal-backdrop top">
+    <ModalDialog onClose={onClose} busy={busy} ariaLabelledBy={titleId} className="modal-backdrop top">
       <div className="modal-card sm">
         <div className="modal-header">
           <h2 id={titleId}>Cancel {booking.map_name} {booking.spot_label} for {order.buyer_name} and refund {formatCents(booking.price_cents)}?</h2>
@@ -68,7 +69,7 @@ export default function RefundDialog({ order, booking, onRefund, onClose }: {
           </Field>
           <FormError error={error} />
           <div className="modal-footer">
-            <button type="button" className="btn" onClick={onClose}>Keep reservation</button>
+            <CloseDialogButton>Keep reservation</CloseDialogButton>
             <BusyButton type="submit" className="btn danger" busy={busy}>Cancel and refund</BusyButton>
           </div>
         </form>

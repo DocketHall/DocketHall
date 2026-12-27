@@ -19,6 +19,7 @@ import { useState } from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import ModalDialog from '../../../core/ModalDialog.jsx';
+import CloseDialogButton from '../../../core/CloseDialogButton.jsx';
 import ModalHeader from '../../../core/ModalHeader.jsx';
 import { api } from '../../../core/api.js';
 import { withTold } from '../../../core/mailStatus.js';
@@ -49,7 +50,6 @@ export default function WorkOrderDialog({
   showToast: ReturnType<typeof useToast>;
 }) {
   const close = () => { setEditingWo(null); setError('wo', null); };
-  const closeUnlessSaving = () => { if (!savingWo) close(); };
   const saved = woList.find((x) => x.id === editingWo.id);
   // As it was when the dialog opened: the list may be loaded again while somebody types.
   const [opened] = useState(() => workOrderToForm(saved || {}));
@@ -82,11 +82,12 @@ export default function WorkOrderDialog({
   return (
     <ModalDialog
       ariaLabelledBy="edit-wo-title"
-      onClose={closeUnlessSaving}
+      onClose={close}
+      busy={savingWo}
       className="modal-backdrop"
     >
       <div className="modal-card md">
-        <ModalHeader id="edit-wo-title" onClose={closeUnlessSaving}>Edit Work Order — {editingWo.work_order_number}</ModalHeader>
+        <ModalHeader id="edit-wo-title">Edit Work Order — {editingWo.work_order_number}</ModalHeader>
         <form
           onSubmit={handleSave}
           className="stack"
@@ -127,7 +128,7 @@ export default function WorkOrderDialog({
           </div>
           <FormError error={error} fields={{ assigned_crew: 'wo-edit-crew', priority: 'wo-edit-prio', asset_id: 'wo-edit-asset', estimated_cost: 'wo-edit-cost', completion_notes: 'wo-edit-notes' }} />
           <div className="actions actions-end">
-            <BusyButton type="button" className="btn" busy={savingWo} onClick={close}>Cancel</BusyButton>
+            <CloseDialogButton />
             <BusyButton type="submit" className="btn primary" busy={savingWo}>{savingWo ? 'Saving…' : 'Save Details'}</BusyButton>
           </div>
         </form>

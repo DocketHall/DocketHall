@@ -21,6 +21,7 @@ import { api } from './api.js';
 import type { loadKnownContact } from './contactPrefill.js';
 import BusyButton from './BusyButton.jsx';
 import ModalDialog from './ModalDialog.jsx';
+import CloseDialogButton from './CloseDialogButton.jsx';
 import PdfExportChecklist from './PdfExportChecklist.jsx';
 import PersonChecks from './PersonChecks.jsx';
 import RequestAccessibleVersionButton from './RequestAccessibleVersionButton.jsx';
@@ -144,9 +145,7 @@ export default function PdfComplianceButton({
             </div>
             <div className="modal-footer justify-between">
               <RequestAccessibleVersionButton documentTitle={result.filename || title} documentUrl={documentUrlFor(url)} me={me} />
-              <button type="button" className="btn primary" onClick={() => setResult(null)}>
-                Close
-              </button>
+              <CloseDialogButton className="btn primary">Close</CloseDialogButton>
             </div>
           </div>
         </ModalDialog>
