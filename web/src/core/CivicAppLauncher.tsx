@@ -17,7 +17,7 @@
 
 import React, { useEffect, useId, useRef, useState } from 'react';
 import ServiceIcon from './ServiceIcon.jsx';
-import { ACCOUNT_LINKS, PUBLIC_TABS } from './siteParts.js';
+import { accountLinksFor, PUBLIC_TABS } from './siteParts.js';
 
 export interface App {
   id: string;
@@ -35,7 +35,7 @@ const DEFAULT_PUBLIC_APPS: App[] = [
 
 interface CivicAppLauncherProps {
   activeId?: string;
-  me?: { has_workspace?: boolean } | null;
+  me?: { has_workspace?: boolean; permissions?: string[] } | null;
   publicApps?: App[];
   onSelectApp?: (app: App) => void;
   isAppAllowed?: (id: string) => boolean;
@@ -87,7 +87,7 @@ export default function CivicAppLauncher({
   const workspaceLinks = me
     ? [
         { id: 'account', label: 'My Account', href: '/app/my-account' },
-        ...ACCOUNT_LINKS.map((link) => ({ id: link.icon, label: link.label, href: `/app/${link.section}` })),
+        ...accountLinksFor(me).map((link) => ({ id: link.icon, label: link.label, href: `/app/${link.section}` })),
         ...(me.has_workspace ? [{ id: 'workspace', label: 'Staff Workspace', href: '/app' }] : []),
       ]
     : [];

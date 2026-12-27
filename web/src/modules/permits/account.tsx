@@ -41,6 +41,7 @@ interface AccountData {
 /** What this module adds to My Account. See core/myAccount/accountParts.js. */
 export default {
   order: 10,
+  permission: 'permits.submit',
   tiles: ({ counts, inspections = [] }: AccountData) => [
     { label: 'Open Permits', value: counts.open_permits, detail: `${counts.total_permits ?? 0} total`, to: 'my-permits' },
     { label: 'Upcoming Inspections', value: counts.upcoming_inspections, detail: `${inspections.length} total`, to: 'my-permits' },

@@ -33,7 +33,7 @@ describe('payment links and contractor view', () => {
   });
 
   const sampleAccount = {
-    user: { id: 10, username: 'resident1', role: 'applicant', email: 'res@example.com' },
+    user: { id: 10, username: 'resident1', role: 'applicant', permissions: ['permits.submit'], email: 'res@example.com' },
     enabled_modules: ['permits', 'complaints', 'calendar', 'reservations', 'records', 'communications'],
     stripe_enabled: false,
     external_payment_url: 'https://secure.cpteller.com/terminal/portal/?op=DEMO_PORTAL_OP',
@@ -53,6 +53,18 @@ describe('payment links and contractor view', () => {
     form_submissions: [],
     subscriptions: [],
   };
+
+  it('shows permits only to those who may apply for them', async () => {
+    mockApi.mockResolvedValue(sampleAccount);
+    const { unmount } = render(<MyAccountPage me={sampleAccount.user} onNavigate={vi.fn()} />);
+    expect(await screen.findByText('Open Permits')).toBeInTheDocument();
+    unmount();
+    render(<MyAccountPage me={{ ...sampleAccount.user, permissions: [] }} onNavigate={vi.fn()} />);
+    expect(await screen.findByText(/Unpaid Fees \(2\)/)).toBeInTheDocument();
+    expect(screen.queryByText('Open Permits')).toBeNull();
+    expect(screen.queryByText('Upcoming Inspections')).toBeNull();
+    expect(screen.queryByRole('button', { name: /My Permits/ })).toBeNull();
+  });
 
   it('says which parts could not be loaded, and tries again', async () => {
     mockApi.mockResolvedValueOnce({ ...sampleAccount, permits: [], unavailable: ['Permits & Inspections'] });

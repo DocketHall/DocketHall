@@ -44,6 +44,7 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
 
   const inspections = permit.inspections || [];
   const docs = permit.documents || [];
+  const hasActions = isManager || inspections.some((ins) => ins.can_cancel);
 
   /** `opened` is what a changed text held when the person began. The result is a menu, which shows what it replaces. */
   async function patchInspection(ins: Inspection, body: InspectionChanges, opened?: Partial<Inspection>) {
@@ -55,6 +56,16 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
       });
       onUpdated(updated);
       if (updated.told) showToast(withTold(`${ins.inspection_type} saved`, updated), 'ok');
+    } catch (err) {
+      showToast((err as Error).message, 'error');
+    }
+  }
+
+  async function cancelVisit(ins: Inspection) {
+    try {
+      const updated = await api<PermitDetail>(`/api/permits/${permit.id}/inspections/${ins.id}/cancel`, { method: 'POST' });
+      onUpdated(updated);
+      showToast(withTold(`${ins.inspection_type} cancelled`, updated), 'ok');
     } catch (err) {
       showToast((err as Error).message, 'error');
     }
@@ -77,7 +88,7 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
         <div role="region" tabIndex={0} aria-label="Permit inspections" className="table-scroll prm-fit-table">
         <DataTable aria-label="Permit inspections">
           <thead>
-            <tr><th scope="col">Inspection</th><th scope="col">Date &amp; Window</th><th scope="col">Inspector</th><th scope="col">Checklist</th><th scope="col">Result</th><th scope="col">Notes</th>{isManager && <th scope="col">Actions</th>}</tr>
+            <tr><th scope="col">Inspection</th><th scope="col">Date &amp; Window</th><th scope="col">Inspector</th><th scope="col">Checklist</th><th scope="col">Result</th><th scope="col">Notes</th>{hasActions && <th scope="col">Actions</th>}</tr>
           </thead>
           <tbody>
             {inspections.map((ins) => {
@@ -124,6 +135,15 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
                     </td>
                     <td><VisitResult ins={ins} checklist={cl} isManager={isManager} patchInspection={patchInspection} /></td>
                     <td className="muted">{ins.notes || '—'}</td>
+                    {hasActions && !isManager && (
+                      <td>
+                        {ins.can_cancel && (
+                          <button type="button" className="btn sm danger" aria-label={`Cancel inspection ${ins.inspection_type}`} onClick={() => cancelVisit(ins)}>
+                            Cancel
+                          </button>
+                        )}
+                      </td>
+                    )}
                     {isManager && (
                       <td>
                         <button

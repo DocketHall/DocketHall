@@ -9,6 +9,13 @@ import { describe, expect, it, vi } from 'vitest';
 import ViewTabs from '../shell/ViewTabs.jsx';
 
 describe('the Staff/Resident switch', () => {
+  it.each([['my-permits', '#my-permits'], ['my-complaints', '#my-account']])('from the queue, with %s in the menu, opens %s', (section, opened) => {
+    const navigate = vi.fn();
+    render(<ViewTabs effectiveNavView="staff" setNavView={vi.fn()} activeSection="permits-review" memberModuleMenus={[{ id: 'm', name: 'M', items: [{ section, label: 'Mine' }] }]} hash="permits-review" navigate={navigate} />);
+    fireEvent.click(screen.getByRole('tab', { name: 'Resident / Member' }));
+    expect(navigate).toHaveBeenCalledWith(opened);
+  });
+
   it.each([
     ['staff', 'End', 'member'],
     ['member', 'Home', 'staff'],

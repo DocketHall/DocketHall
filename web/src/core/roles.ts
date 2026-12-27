@@ -26,7 +26,7 @@ export const ROLE_LABELS: Record<string, string> = {
   read_only: 'Read-Only',
 };
 
-type Holder = Pick<UserPayload, 'permissions'> | null | undefined;
+export type Holder = Pick<UserPayload, 'permissions'> | null | undefined;
 
 /** An administrator: only that role holds `*`, and nobody can be given it. */
 export const isAdministrator = (user: Holder) => {

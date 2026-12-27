@@ -23,3 +23,10 @@ describe('GettingStartedCard Setup Wizard visibility', () => {
     expect(wizard()).toBeInTheDocument();
   });
 });
+
+it.each(['permits-apply', 'my-permits'])('explains %s only to those who may apply', (section) => {
+  const { container, rerender } = render(<GettingStartedCard section={section} me={{ permissions: ['permits.manage'] }} />);
+  expect(container).toBeEmptyDOMElement();
+  rerender(<GettingStartedCard section={section} me={{ permissions: ['permits.submit'] }} />);
+  expect(container).not.toBeEmptyDOMElement();
+});

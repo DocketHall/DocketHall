@@ -70,8 +70,12 @@ def test_a_day_nobody_inspects_is_refused(applicant_client, permit, day, why):
     assert sql("SELECT count(*) FROM permit_inspections")[0] == 0
 
 
-def test_staff_may_schedule_any_day(admin_client, permit):
-    ok(ask(admin_client, permit, "2026-03-14"), 201)
+@pytest.mark.parametrize("day", ["2026-03-14", "2026-05-25"])
+def test_staff_may_book_and_move_a_visit_to_a_saturday_or_holiday(admin_client, permit, day):
+    ok(ask(admin_client, permit, day), 201)
+    made = ok(ask(admin_client, permit, "2026-03-13"), 201)["inspections"][-1]
+    moved = ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}", json={"scheduled_date": day}))
+    assert [i["scheduled_date"] for i in moved["inspections"]] == [day, day]
 
 
 @pytest.mark.parametrize(("day", "status"), [("2026-03-10", 400), ("2026-03-11", 201)])

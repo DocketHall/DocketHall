@@ -16,7 +16,7 @@ Staff with the **Review Permits & Manage Permit Catalog** permission.
 
 ## Before you start
 
-The application has been submitted. To enter one for someone at the counter, select **+ Add Permit** in the queue. The form opens in the staff menu, and submitting it opens the new permit. An unfinished one saved with **Save Draft** is kept under **My Permits**.
+The application has been submitted. To enter one for someone at the counter, select **+ Add Permit** in the queue. The form opens in the staff menu, and submitting it opens the new permit. An unfinished one saved with **Save Draft** is kept under **My Permits**. Without **My Permits** in your account, there is no **Save Draft** here.
 
 ## Steps
 
@@ -30,7 +30,7 @@ The application has been submitted. To enter one for someone at the counter, sel
 7. When money is due, record it first under **Fees & Escrow**. The permit shows as paid once the recorded payments cover the fee. See [Record permit payments, fees and escrow](permit-payments-and-fees.md).
 8. Select **Issue Permit**.
 9. To deny instead, set **Status** to **Denied** on **Overview & Review**, explain why in **Review Notes (visible to applicant)**, which a denial requires, and select **Save Review**.
-10. When an applicant asks to withdraw, set **Status** to **Withdrawn** and select **Save Review**. You are asked first, as for **Denied**: the applicant is emailed, and scheduled inspections are cancelled. Money already recorded stays on the permit, and the city no longer asks for the rest. A **Denied** application cannot be withdrawn.
+10. Applicants can withdraw their own application until the permit is issued, and you are told. When one asks you to do it, set **Status** to **Withdrawn** and select **Save Review**. You are asked first, as for **Denied**: the applicant is emailed, and scheduled inspections are cancelled. Money already recorded stays on the permit, and the city no longer asks for the rest. A **Denied** application cannot be withdrawn.
 11. To close a finished permit, select **Mark Permit Closed**, shown when every inspection has passed. Otherwise set **Status** to **Closed** and select **Save Review**. If an inspection did not pass, is still to be made or was cancelled and not done again, or no final inspection is recorded, you are told and must confirm it. If the permit never had an inspection, you are told so, and can still close it.
 
 ### Print hearing letters for neighbors

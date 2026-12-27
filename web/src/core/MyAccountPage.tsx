@@ -29,7 +29,7 @@ import AccountTabs from './myAccount/AccountTabs.jsx';
 import ActivityTiles from './myAccount/ActivityTiles.jsx';
 import ProfileCard from './myAccount/ProfileCard.jsx';
 import UnpaidFeesCard from './myAccount/UnpaidFeesCard.jsx';
-import { isInstalled, switchedOnParts } from './myAccount/accountParts.js';
+import { isInstalled, partsFor } from './myAccount/accountParts.js';
 import { unpaidItemsOf } from './myAccount/unpaidItems.js';
 import { useAccountActions } from './myAccount/useAccountActions.js';
 import { useAccountSummary } from './myAccount/useAccountSummary.js';
@@ -48,7 +48,7 @@ const confirmedEmail = (user: AccountUser) => (user.email_verified && user.email
 
 export default function MyAccountPage({ me, onNavigate, initialTab = '' }: MyAccountPageProps) {
   const features = useContext(FeaturesContext);
-  const switchedOn = useMemo<AccountPart[]>(() => switchedOnParts((moduleId: string, key: string) => isFeatureOn(features, moduleId, key)), [features]);
+  const switchedOn = useMemo<AccountPart[]>(() => partsFor(me, (moduleId: string, key: string) => isFeatureOn(features, moduleId, key)), [me, features]);
   const ownTabs = switchedOn.flatMap((part) => part.tab || []);
   const tabs = useMemo(
     () => ['all', ...switchedOn.flatMap((part) => [part.tab, part.page]).filter(Boolean).map((t) => t!.id), 'bills', 'forms'],

@@ -446,11 +446,17 @@ describe('filling in an application', () => {
   });
 
   it('keeps staff who came from the queue in the staff menu', async () => {
-    const staff = { me: { role: 'admin' }, fromQueue: true };
+    const staff = { me: { permissions: ['permits.manage', 'permits.submit'] }, fromQueue: true };
     await show({ [`POST ${PERMITS}`]: { id: 88, permit_number: 'DRAFT-88', status: 'draft' } }, staff);
     click('Save Draft');
     await message('Draft DRAFT-88 saved. To finish it, open My Permits');
     expect(onNavigate.mock.calls).toEqual([['#permits-review']]);
+  });
+
+  it('offers no draft to staff who could not open it again', async () => {
+    await show({}, { me: { permissions: ['permits.manage'] }, fromQueue: true });
+    expect(screen.getByRole('button', { name: 'Check Your Answers' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save Draft' })).toBeNull();
   });
 
   it('saves an unfinished application as a draft', async () => {

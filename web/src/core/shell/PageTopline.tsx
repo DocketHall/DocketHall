@@ -47,7 +47,7 @@ export default function PageTopline({ activeNavMeta, activeSection, navigate, me
         ].filter((it) => it.label)}
       />
       {!activeNavMeta?.recordId && (
-        <GettingStartedCard section={activeSection} onNavigate={navigate} isAdmin={isAdministrator(me)} setupDone={Boolean(cityTitle)} />
+        <GettingStartedCard section={activeSection} onNavigate={navigate} me={me} isAdmin={isAdministrator(me)} setupDone={Boolean(cityTitle)} />
       )}
       {activeSection !== 'help' && (
         // A new tab, so that a half-filled form stays as it is.

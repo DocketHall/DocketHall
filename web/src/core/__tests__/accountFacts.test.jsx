@@ -55,6 +55,16 @@ it('names the workspace of staff only to someone at the city', () => {
   expect(screen.getByText('My Workspace')).toBeInTheDocument();
 });
 
+it.each([[['permits.submit'], true], [['*'], true], [['permits.manage'], false], [[], false]])('with %j, My Permits is in both menus: %s', (permissions, there) => {
+  render(<><AccountMenu me={{ username: 'pat', permissions }} /><CivicAppLauncher me={{ permissions }} /></>);
+  for (const name of [/pat/, 'City services and apps']) {
+    fireEvent.click(screen.getByRole('button', { name }));
+    expect(screen.getByText('My Account')).toBeInTheDocument();
+    expect(Boolean(screen.queryByText('My Permits'))).toBe(there);
+    fireEvent.keyDown(document, { key: 'Escape' });
+  }
+});
+
 it('offers the workspace beside the city services only to someone at the city', () => {
   const { rerender } = render(<CivicAppLauncher me={{ has_workspace: true }} />);
   fireEvent.click(screen.getByRole('button'));

@@ -33,7 +33,7 @@ from .whose_permit import resolve_applicant_email
 from .fees import permit_payment_received
 from .value_fees import recharge_after_value_change
 from .contractors import next_contractor_link, refuse_expired_insurance
-from .status_changes import reopen_on_applicant_resubmission
+from .status_changes import reopen_on_applicant_resubmission, withdraw_by_applicant
 from .edits import ask_about_changes, changed_fields, check_changed_details, describe_form_changes, field_names, with_answers
 from . import application_queries as queries
 from .custom_fields import clean_custom_data
@@ -268,6 +268,25 @@ def resubmit_corrected_permit(
             conn=conn,
         )
     return result
+
+
+@router.post("/{permit_id}/withdraw")
+def withdraw_own_application(permit_id: int, request: Request, user: dict = Depends(require_permission("permits.submit"))):
+    # audit-exempt: move_permit calls record_audit()
+    with pool.connection() as conn, conn.transaction():
+        if not conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone():
+            raise HTTPException(status_code=404, detail="Permit not found")
+        permit = get_permit_or_404(conn, permit_id)
+        check_permit_access(permit, user, "You can only withdraw your own applications")
+        if has_permission(user, "permits.manage"):
+            raise HTTPException(status_code=409, detail="You manage permits, so change the status of this permit in the Permit Review Queue.")
+        told = withdraw_by_applicant(conn, permit, user["username"])
+        result = get_permit_or_404(conn, permit_id, include_internal=False)
+        notify_permit_staff(
+            "permits_activity", result, "Applicant Withdrew", "The applicant withdrew the application.",
+            user["username"], request=request, conn=conn,
+        )
+    return {**result, "told": told}
 
 
 @router.post("/{permit_id}/submit")

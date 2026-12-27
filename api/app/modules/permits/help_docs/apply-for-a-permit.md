@@ -49,7 +49,7 @@ To finish later, select **Save Draft**. Your draft waits under [**My Permits**](
 
 ## How to undo it
 
-A draft can be deleted under [**My Permits**](/app/my-permits). After you submit, you cannot withdraw it yourself. Contact city hall.
+A draft can be deleted under [**My Permits**](/app/my-permits). After you submit, you can [withdraw it](track-a-permit.md) until the permit is issued.
 
 ## If something goes wrong
 

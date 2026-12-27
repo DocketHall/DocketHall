@@ -32,6 +32,8 @@ REVIEW_PERMIT_STATUSES = ("submitted", "under_review")
 CITY_ACTION_PERMIT_STATUSES = (*REVIEW_PERMIT_STATUSES, "approved")
 # Not decided. The wait for the applicant's answer counts towards the city's target for a decision.
 UNDECIDED_PERMIT_STATUSES = (*REVIEW_PERMIT_STATUSES, "needs_info")
+# Applicants may take back what they sent in until the permit is issued.
+WITHDRAWABLE_PERMIT_STATUSES = (*UNDECIDED_PERMIT_STATUSES, "approved")
 # A permit with one of these is over: it is not open work, and the applicant cannot add to it. Staff still can
 # where records or money call for it. The web app keeps the same list in statuses.ts.
 FINISHED_PERMIT_STATUSES = ("denied", "closed", "revoked", "withdrawn", "expired", "cancelled")

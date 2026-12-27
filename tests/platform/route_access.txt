@@ -546,6 +546,10 @@ POST /api/permits/{permit_id}/renew
 POST /api/permits/{permit_id}/resubmit
 POST /api/permits/{permit_id}/submit
 
+[any of: permits.submit]
+POST /api/permits/{permit_id}/inspections/{insp_id}/cancel
+POST /api/permits/{permit_id}/withdraw
+
 [any of: permits.submit, utilities.manage]
 POST /api/utilities/accounts/apply
 

@@ -61,6 +61,7 @@ A rule is written once, on the server where that is possible, and everything els
 | Which permits wait for review, for the city or for a decision | the `…_PERMIT_STATUSES` in `api/app/modules/permits/schema.py` |
 | Nobody is emailed about their own action, or twice about one event | `actor` and `not_to` of `send_notification_email` in `api/app/mail.py`; `actor` cannot be left out |
 | Who may decide on an as-built drawing, and what can be renewed | the server sends `as_built_deciders` (`permits/reviewers.py`) and `renewable` with the permit |
+| What applicants may withdraw or cancel themselves, and until when | `api/app/modules/permits/holder_rules.py`; the server sends `can_withdraw` with the permit and `can_cancel` with a visit |
 | A contractor's license number is used once | `unused_license_number` in `api/app/modules/permits/contractor_changes.py` |
 | When a certificate needs a reason, and asking for it | `api/app/modules/permits/certificate_rule.py` |
 | The question before a bill or fee is marked paid or waived | `ask_to_mark_paid` and `ask_to_waive` in `api/app/payment_receipts.py`; for late fees `_ask_to_charge` in `api/app/payments/late_fees.py` |

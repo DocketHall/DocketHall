@@ -19,10 +19,11 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { ROLE_LABELS } from './api.js';
 import ServiceIcon from './ServiceIcon.jsx';
-import { ACCOUNT_LINKS } from './siteParts.js';
+import { accountLinksFor } from './siteParts.js';
 import { opensElsewhere } from './shell/NavLink.jsx';
 
 interface MenuUser {
+  permissions?: string[];
   username?: string;
   role?: string;
   has_workspace?: boolean;
@@ -164,7 +165,7 @@ export default function AccountMenu({
               <ServiceIcon id="account" size={16} />
               <span>My Account</span>
             </a>
-            {ACCOUNT_LINKS.map((link) => (
+            {accountLinksFor(me).map((link) => (
               <a key={link.section} className="menu-item" href={`/app/${link.section}`} onClick={go(link.section)}>
                 <ServiceIcon id={link.icon} size={16} />
                 <span>{link.label}</span>

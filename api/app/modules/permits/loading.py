@@ -29,6 +29,7 @@ from . import related_records as related
 from .certificate_rule import certificate_state
 from .contractors import contractors_with_insurance
 from .fees import listed_fee_words, normalize_valuation_brackets, owed_on_fee_line, permit_fee_totals, quoted_fee_cents, payment_text
+from .holder_rules import why_not_cancel, why_not_withdraw
 from .renewal_bills import fees_on_bills
 from .schema import _DEFAULT_PORTAL_SETTINGS, FINISHED_PERMIT_STATUSES, GRANTED_PERMIT_STATUSES, RENEWABLE_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
 from .visit_rules import closing_issues
@@ -247,7 +248,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
     listed_fees = related.listed_fees_by_use(conn, [r["permit_use_id"] for r in rows]) if include_internal else {}
     on_bills = fees_on_bills(conn, rows)
     renewal_revoked = related.revoked_renewals(conn, ids)
-    purchased = permits_sold_by_modules(conn) if include_internal else set()
+    purchased = permits_sold_by_modules(conn)
     staff = reviewers(conn) if include_internal else []
     entered = entered_for_others(conn, ids) if include_internal else set()
     occupancy = related.occupancy_uses(conn, sorted({r["permit_use_id"] for r in rows if r["permit_use_id"]}))
@@ -272,10 +273,13 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
             entry["owed_cents"] = owed_on_fee_line(f_entries, entry, unpaid_cents) if unpaid_fee else 0
         checklist = _document_checklist(r, documents, checklists.get(r["permit_use_id"], []), insured)
         inspections = insp_by_permit.get(r["id"], [])
+        for visit in inspections:
+            visit["can_cancel"] = not include_internal and not why_not_cancel(visit["state"], visit["scheduled_date"], today)
         out.append({
             **_permit_fields(r, include_internal, type_meta.get(r["permit_type_id"], {}), today),
             "renewal_revoked": r["id"] in renewal_revoked,
-            "purchased": r["id"] in purchased,
+            "purchased": include_internal and r["id"] in purchased,
+            "can_withdraw": not include_internal and not why_not_withdraw(r["status"], r["id"] in purchased),
             "entered_by": r["applicant_username"] if r["id"] in entered else "",
             "linked_permits": permit_links,
             "unmet_prerequisites": unmet_prereqs,

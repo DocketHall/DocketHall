@@ -38,6 +38,7 @@ from ...told import was_told, who_is_told
 from . import queries
 from .notices import notify_permit_staff
 from .whose_permit import resolve_applicant_email
+from .holder_rules import why_not_cancel
 from .loading import check_permit_access, get_permit_or_404
 from .workflow import maybe_trigger_as_built_pending
 from .inspection_checklists import clean_checklist, default_checklist_for
@@ -350,26 +351,36 @@ def add_inspection(
     return schedule_inspection(permit_id, body, user, request=request)
 
 
+def _refuse_cancelling_late(conn: Conn, user: dict, visit: Row) -> None:
+    """Staff may cancel at any time. The applicant may until the day of the visit has come."""
+    if has_permission(user, "permits.manage"):
+        return
+    if refusal := why_not_cancel(visit_state(visit), visit["scheduled_date"], city_today(conn)):
+        raise HTTPException(status_code=409, detail=refusal)
+
+
 def edit_inspection(
     permit_id: int, insp_id: int, body: InspectionPatch, user: dict, *, request: Request | None = None
 ) -> dict:
-    """Change an inspection, and tell the applicant when its outcome or time changes."""
+    """Change an inspection, and tell the applicant when its outcome or time changes. Applicants may only cancel."""
     require_inspections_enabled()
     if body.result is not None and body.result not in INSPECTION_RESULTS:
         raise HTTPException(status_code=400, detail="Invalid inspection result")
     with pool.connection() as conn, conn.transaction():
         permit = get_permit_or_404(conn, permit_id)
+        check_permit_access(permit, user, "You can only cancel inspections of your own permits")
         _refuse_visit_to_revoked(permit, body.result)
         before = conn.execute(
             "SELECT inspection_type, result, scheduled_date, requested_window, awaiting_confirmation, checklist, notes FROM permit_inspections WHERE id = %s AND permit_id = %s FOR UPDATE",
             (insp_id, permit_id),
         ).fetchone()
         if before:
+            _refuse_cancelling_late(conn, user, before)
             # A line of the checklist that somebody else answered in the meantime counts too.
             body = body.model_copy(update=ask_before_overwriting(conn, "permit_inspections", body.model_dump(exclude_none=True), {"id": insp_id}))
             _check_change(conn, body, before, permit)
             if body.result == "cancelled" and before["result"] != "cancelled":
-                _ask_before_cancelling(conn, permit, before)
+                _ask_before_cancelling(conn, permit, before, user)
         answered = body.accept_request or body.result in (*_VISIT_MADE, "cancelled")
         applicant_email = resolve_applicant_email(conn, permit)
         comp_clause = sql.SQL("")
@@ -410,11 +421,12 @@ def edit_inspection(
             raise HTTPException(status_code=404, detail="Inspection not found")
         confirmed = bool(before and before["awaiting_confirmation"] and body.accept_request)
         newly_passed = row["result"] == "passed" and before is not None and before["result"] != "passed"
+        by = "" if has_permission(user, "permits.manage") else " (by the applicant)"
         log_activity(
             conn, permit_id, "Inspection Confirmed" if confirmed else "Inspection Updated", user["username"],
-            f"{row['inspection_type']} -> {in_sentence('inspection_result', row['result'])}" + (_open_items("passed", row["checklist"]) if newly_passed else ""),
+            f"{row['inspection_type']} -> {in_sentence('inspection_result', row['result'])}" + (_open_items("passed", row["checklist"]) if newly_passed else "") + by,
         )
-        record_audit(user["username"], "permits.inspection_updated", "permits", str(permit_id), f"{row['inspection_type']} -> {in_sentence('inspection_result', row['result'])}", conn=conn)
+        record_audit(user["username"], "permits.inspection_updated", "permits", str(permit_id), f"{row['inspection_type']} -> {in_sentence('inspection_result', row['result'])}{by}", conn=conn)
         if row["result"] in ("failed", "partial") and before and before["result"] != row["result"]:
             _withdraw_certificate_override(conn, permit_id)
         if row["result"] == "passed":
@@ -424,7 +436,7 @@ def edit_inspection(
             "permits_activity",
             updated,
             f"Inspection Updated ({words_for('inspection_result', visit_state(row))})",
-            f"{row['inspection_type']}: {state_words(row)}",
+            f"{row['inspection_type']}: {state_words(row)}{by}",
             user["username"],
             request=request,
             conn=conn,
@@ -455,6 +467,12 @@ def update_inspection(
     return edit_inspection(permit_id, insp_id, body, user, request=request)
 
 
+@router.post("/{permit_id}/inspections/{insp_id}/cancel")
+def cancel_own_inspection(permit_id: int, insp_id: int, request: Request, user: dict = Depends(require_permission("permits.submit"))):
+    # audit-exempt: edit_inspection calls record_audit()
+    return edit_inspection(permit_id, insp_id, InspectionPatch(result="cancelled"), user, request=request)
+
+
 def _visit_name(visit: Row) -> str:
     """Many types say it already, such as "Final Inspection"."""
     kind = visit["inspection_type"]
@@ -465,11 +483,15 @@ def _when(visit: Row) -> str:
     return f" on {in_words(visit['scheduled_date'])}" if visit["scheduled_date"] else ""
 
 
-def _ask_before_cancelling(conn: Conn, permit: dict, visit: Row) -> None:
+def _ask_before_cancelling(conn: Conn, permit: dict, visit: Row, user: dict) -> None:
+    by_staff = has_permission(user, "permits.manage")
     ask_first(
         "permits.cancel_inspection",
         f"Cancel the {_visit_name(visit)}{_when(visit)} for permit {permit['permit_number']}?",
-        because=who_is_told(conn, [resolve_applicant_email(conn, permit)], "that it is cancelled"),
+        because=[
+            who_is_told(conn, [resolve_applicant_email(conn, permit)], "that it is cancelled"),
+            "" if by_staff else "You cannot undo this, but you can ask for a new inspection.",
+        ],
         button="Cancel Inspection", danger=True,
     )
 
