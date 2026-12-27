@@ -74,7 +74,8 @@ def test_signing_up_and_being_added_take_the_same_usernames(admin_client, anon_c
 
 def test_the_support_accounts_name_cannot_be_taken(admin_client, monkeypatch):
     monkeypatch.setenv("PLATFORM_SUPPORT_USERNAME", "platformops")
-    refused(add(admin_client, username="PlatformOps"), 400, "Username is reserved")
+    res = add(admin_client, username="PlatformOps")
+    assert (res.status_code, res.json()["detail"][0]["msg"]) == (400, "Username is reserved")
 
 
 def test_adding_someone_twice_by_email_says_the_address_is_taken(admin_client, sent_emails):

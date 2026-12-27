@@ -31,6 +31,7 @@ from fastapi.concurrency import run_in_threadpool
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
+from ..stand_ins import STRIPE
 from ..web_addresses import web_address
 from ..money import format_cents
 from ..env import constant_time_equal
@@ -249,7 +250,7 @@ def _hold_unapplied_payment(
         (session_id, item_type, item_id, bill_type, reference, amount_cents, currency, reason),
     )
     record_audit(
-        "stripe", "payment.unapplied", item_type, str(item_id),
+        STRIPE, "payment.unapplied", item_type, str(item_id),
         f"{format_cents(amount_cents)} {currency} received via {session_id} but not credited: {reason}", conn=conn,
     )
     return reference, reason, bill_type
@@ -320,7 +321,7 @@ def _settle_captured_payment(
     detail = f"{item_type} #{applied_id} {source}"
     if applied_id != item_id:
         detail += f" (paid on rolled-over bill #{item_id})"
-    record_audit("stripe", f"payment.{item_type}_paid", item_type, str(applied_id), detail)
+    record_audit(STRIPE, f"payment.{item_type}_paid", item_type, str(applied_id), detail)
     return "applied"
 
 

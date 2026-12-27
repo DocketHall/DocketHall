@@ -17,6 +17,7 @@
 from fastapi import HTTPException
 from typing import Any
 
+from ...stand_ins import SYSTEM
 from .activity import log_activity
 from .schema import DEFAULT_WORKFLOW_TEMPLATE
 from ...auth.staff import staff_who_may
@@ -135,6 +136,6 @@ def maybe_trigger_as_built_pending(conn: Conn, permit_id: int) -> bool:
             "UPDATE permits SET as_built_status = 'pending_submission', updated_at = now() WHERE id = %s",
             (permit_id,),
         )
-        log_activity(conn, permit_id, "As-Built Required", "system", "As-built drawing submission is now required before closing.")
+        log_activity(conn, permit_id, "As-Built Required", SYSTEM, "As-built drawing submission is now required before closing.")
         return True
     return False

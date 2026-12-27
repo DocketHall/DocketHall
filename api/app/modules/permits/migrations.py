@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from psycopg import sql
 
+from ...stand_ins import SYSTEM
 from ...audit import record_audit
 from ...migrations import Migration
 from ...rows import Conn, returned_row
@@ -70,7 +71,7 @@ def _merge_parcels(conn: Conn) -> None:
             gone = returned_row(conn.execute("DELETE FROM permit_parcels WHERE id = %s RETURNING *", (other,)))
             left = "; ".join(f"{text.replace('_', ' ')}: {gone[text]}" for text in _PARCEL_TEXTS if gone[text])
             record_audit(
-                "system", "permits.parcel_merged", "permit_parcels", kept, f"Joined parcel {gone['parcel_id']} into this one. It had {left or 'no details'}",
+                SYSTEM, "permits.parcel_merged", "permit_parcels", kept, f"Joined parcel {gone['parcel_id']} into this one. It had {left or 'no details'}",
                 conn=conn,
             )
 

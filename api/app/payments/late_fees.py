@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from psycopg import sql
 from pydantic import BaseModel, Field
 
+from ..stand_ins import SYSTEM
 from .. import mail
 from ..ask_first import ask_first
 from ..audit import record_audit
@@ -227,7 +228,7 @@ def apply_late_fees_impl(
     pct: float,
     grace_days: int = 0,
     send_emails: bool = True,
-    actor: str = "system",
+    actor: str = SYSTEM,
     allowed_bill_types: set[str] | frozenset[str] | None = None,
     deferred_emails: list[LateFeeEmail] | None = None,
     combine: bool = False,
@@ -456,7 +457,7 @@ def _charge_by_rule(
             fee.percent,
             grace_days=fee.grace_days,
             send_emails=send_emails,
-            actor="system",
+            actor=SYSTEM,
             allowed_bill_types=bill_types,
             deferred_emails=deferred_emails,
             combine=fee.combine,

@@ -18,6 +18,7 @@ import logging
 from datetime import timedelta
 from fastapi import Request
 
+from .stand_ins import person
 from .env import settings as env_settings
 from . import mail_server, outbox, tenancy
 from .auth.staff import staff_who_may
@@ -145,7 +146,7 @@ def _queue_email(conn: Conn, recipients, subject: str, body: str, *, label: str,
 
 def own_address(conn: Conn, username: str) -> str:
     """The address of an account, or "" for a name that is none."""
-    row = conn.execute("SELECT email FROM users WHERE username = %s", (username,)).fetchone()
+    row = conn.execute("SELECT email FROM users WHERE username = %s", (person(username),)).fetchone()
     return (row["email"] or "").strip() if row else ""
 
 

@@ -250,6 +250,34 @@ def test_a_username_is_checked_in_one_place():
     assert {name for name, text in _python().items() if own.search(text) and "username" in text.lower()} == {"auth/usernames.py"}
 
 
+def test_a_name_that_stands_for_nobody_comes_from_the_list_no_account_may_use():
+    """Records name who did something. An account called "system" would seem to have done what the app did."""
+    who = {"actor", "actor_username", "created_by", "updated_by", "uploaded_by", "recorded_by", "username"}
+    sources = _sources()
+    takes = {n.name: [a.arg for a in n.args.args] for s in sources for n in ast.walk(s.tree) if isinstance(n, ast.FunctionDef)}
+
+    def given(node):
+        if isinstance(node, ast.Call):
+            return [*zip(takes.get(getattr(node.func, "id", getattr(node.func, "attr", "")), []), node.args, strict=False), *((k.arg, k.value) for k in node.keywords)]
+        if isinstance(node, ast.Dict):
+            return [(getattr(k, "value", None), v) for k, v in zip(node.keys, node.values, strict=True)]
+        if isinstance(node, ast.FunctionDef):
+            return [(a.arg, v) for a, v in zip(reversed(node.args.args), reversed(node.args.defaults), strict=False)]
+        return [(getattr(t, "id", ""), node.value) for t in node.targets] if isinstance(node, ast.Assign) else []
+
+    def typed(value):
+        parts = [value.body, value.orelse] if isinstance(value, ast.IfExp) else value.values if isinstance(value, ast.BoolOp) else [value]
+        return any(isinstance(v, ast.Constant) and isinstance(v.value, str) and v.value for v in parts)
+
+    found = {f"{s.rel}:{n.lineno}" for s in sources for n in ast.walk(s.tree) for name, value in given(n) if name in who and typed(value)}
+    assert not found, "Take it from app/stand_ins.py"
+
+
+def test_an_uploader_is_compared_with_an_account_in_one_place():
+    compared = re.compile(r"""\["uploaded_by"\][^\n]{0,8}(==|!=)|uploaded_by (=|<>) %s""")
+    assert {name for name, text in _python().items() if compared.search(text)} == {"modules/complaints/queries.py"}, "Use same_person."
+
+
 def test_a_web_address_is_checked_in_one_place():
     address = re.compile(r"""%5c|scheme(?:\.lower\(\))? not in \(["']http""", re.I)
     assert {name for name, text in _python().items() if address.search(text)} == {

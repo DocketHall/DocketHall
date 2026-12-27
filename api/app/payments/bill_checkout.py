@@ -20,6 +20,7 @@ from urllib.parse import quote
 
 from fastapi import HTTPException, Request
 
+from ..stand_ins import STRIPE
 from ..env import constant_time_equal
 from ..payable import UNDERPAID, Charge, PayableItem, PayableKind, is_verified_owner
 from ..registry import find_payable_kind, is_module_enabled
@@ -67,7 +68,7 @@ def _mark_bill_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents
             (item_id, recorded_cents, session_id),
         )
     follow_bill(conn, prev, row)
-    go_on_if_paid(conn, row, actor="stripe")
+    go_on_if_paid(conn, row, actor=STRIPE)
     return True
 
 

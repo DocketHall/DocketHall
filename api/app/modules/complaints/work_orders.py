@@ -24,6 +24,7 @@ import secrets
 from fastapi import HTTPException, Request
 from psycopg.errors import ForeignKeyViolation
 
+from ...stand_ins import ANONYMOUS
 from ... import mail, webhooks
 from ...file_use import remove_unused_files
 from ...ask_first import ask_first, ask_to_delete
@@ -315,7 +316,7 @@ def add_photo(work_order_number: str, filename: str | None, raw: bytes, request:
         if not queries.add_photo(conn, order["id"], key, name):
             raise HTTPException(status_code=409, detail="A photo can no longer be added to this request.")
         record_audit(
-            "anonymous", "complaints.wo_photo", "public_works_orders", str(order["id"]),
+            ANONYMOUS, "complaints.wo_photo", "public_works_orders", str(order["id"]),
             f"Photo added to {order['work_order_number']}", conn=conn,
         )
 

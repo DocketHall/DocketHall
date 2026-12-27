@@ -24,6 +24,7 @@ from typing import Any
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
+from ...stand_ins import person
 from ...search_words import each_word
 from ...offers import CaseTotals, CodeCase, CodeCases
 from ...rows import Conn, Row, require_row, returned_row
@@ -232,6 +233,10 @@ def add_message(conn: Conn, complaint_id: int, user: dict, text: str, *, is_inte
 # ------------------------------------------------------------------ documents
 
 
+# `same_person` as a condition; its two values are `person(username)`.
+_ADDED_BY = "(%s <> '' AND uploaded_by = %s)"
+
+
 def document_rows(
     conn: Conn, complaint_ids: list[int], include_confidential: bool, include_pending: bool, own_uploader: str
 ) -> list[Row]:
@@ -243,11 +248,11 @@ def document_rows(
     params: list = [complaint_ids]
     if not include_confidential:
         # Someone may always see what they uploaded themselves.
-        query += "AND (is_confidential = FALSE OR (%s <> '' AND uploaded_by = %s)) "
-        params += [own_uploader, own_uploader]
+        query += f"AND (is_confidential = FALSE OR {_ADDED_BY}) "
+        params += [person(own_uploader)] * 2
     if not include_pending:
-        query += "AND (pending_review = FALSE OR (%s <> '' AND uploaded_by = %s)) "
-        params += [own_uploader, own_uploader]
+        query += f"AND (pending_review = FALSE OR {_ADDED_BY}) "
+        params += [person(own_uploader)] * 2
     return conn.execute(query + "ORDER BY id ASC", params).fetchall()
 
 
@@ -255,8 +260,8 @@ def count_restricted_documents(conn: Conn, complaint_ids: list[int], own_uploade
     """How many files on each case are hidden from staff who may not see who complained, and did not add them."""
     rows = conn.execute(
         "SELECT complaint_id, COUNT(*) AS n FROM complaint_documents "
-        "WHERE complaint_id = ANY(%s) AND (is_confidential OR pending_review) AND uploaded_by <> %s GROUP BY complaint_id",
-        (complaint_ids, own_uploader),
+        f"WHERE complaint_id = ANY(%s) AND (is_confidential OR pending_review) AND NOT {_ADDED_BY} GROUP BY complaint_id",
+        (complaint_ids, person(own_uploader), person(own_uploader)),
     ).fetchall()
     return {r["complaint_id"]: r["n"] for r in rows}
 

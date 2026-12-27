@@ -23,7 +23,7 @@ from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from .auth.usernames import require_plain_username
+from .auth.usernames import refuse_reserved_username, require_plain_username
 from .bounded_types import Email
 from .audit import record_audit
 from .auth.roles import ROLE_PRESET_PERMISSIONS, effective_permissions
@@ -36,7 +36,6 @@ from .auth.sessions import (
 from .auth.passwords import hash_password
 from .auth import session_queries
 from .auth.session_queries import drop_verification_tokens
-from .auth.platform_support import is_reserved_platform_username
 from .auth.config import require_not_demo_mode
 from .sign_in import account_writes
 from .email_addresses import checked_email
@@ -178,8 +177,7 @@ def _new_account_names(body: CreateUserIn) -> tuple[str, str]:
             clean_email = username
     else:
         require_plain_username(username)
-    if is_reserved_platform_username(username):
-        raise HTTPException(status_code=400, detail="Username is reserved")
+    refuse_reserved_username(username)
     return username, clean_email
 
 

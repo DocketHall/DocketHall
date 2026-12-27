@@ -24,6 +24,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
+from ...stand_ins import same_person
 from ...file_use import remove_unused_files
 from ...ask_first import ask_to_delete
 from ...audit import record_audit
@@ -387,7 +388,7 @@ def delete_permit_document(
             ).fetchone()
             if not doc_owner:
                 raise HTTPException(status_code=404, detail="Document not found")
-            if (doc_owner["uploaded_by"] or "") != user["username"]:
+            if not same_person(doc_owner["uploaded_by"], user["username"]):
                 raise HTTPException(status_code=403, detail="You can only remove documents that you uploaded")
         row = conn.execute(
             "DELETE FROM permit_documents WHERE id = %s AND permit_id = %s "

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
+from ...stand_ins import person, same_person
 from ...auth.roles import has_permission
 from ...money import format_cents
 from ...rows import Conn, Row
@@ -35,7 +36,7 @@ def iso_or_empty(v) -> str:
 
 def _uploader(name: str, staff: bool, own_uploader: str) -> str:
     """Staff see who uploaded a file; anyone else only sees their own name."""
-    return name if staff or (own_uploader and name == own_uploader) else ""
+    return name if staff or same_person(name, own_uploader) else ""
 
 
 def batch_fetch_docs(
@@ -75,7 +76,7 @@ def may_handle_file(doc: Row, user: dict) -> bool:
     has reviewed it. Whoever added a file may always handle it. `queries.document_rows` lists by the same rule."""
     return (
         not (doc["is_confidential"] or doc["pending_review"])
-        or doc["uploaded_by"] == user["username"]
+        or same_person(doc["uploaded_by"], user["username"])
         or has_permission(user, "complaints.view_private")
     )
 
@@ -128,7 +129,7 @@ def _mask_activity_actor(
             return "Resident"
         if complainant_username and actor.lower() == complainant_username.lower():
             return "Resident"
-        if action == "submitted" and actor not in ("", "anonymous", "public"):
+        if action == "submitted" and person(actor):
             return "Resident"
     return actor
 

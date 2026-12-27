@@ -416,11 +416,11 @@ class UsersTests(unittest.TestCase):
 
         with (
             patch.object(registration, "require_not_demo_mode"),
-            patch.object(registration, "platform_support_creds", return_value=("PlatformOps", "pw")),
+            patch("app.auth.platform_support.platform_support_creds", return_value=("PlatformOps", "pw")),
             self.assertRaises(HTTPException) as ctx_ps,
         ):
             registration.register(registration.RegisterIn(first_name="Pat", username="platformops", password="Password123!"), resp)
-        self.assertEqual(ctx_ps.exception.status_code, 409)
+        self.assertEqual(ctx_ps.exception.status_code, 400)
 
         conn_dup = _FakeConn_2([[(1,)]])
 
@@ -431,7 +431,6 @@ class UsersTests(unittest.TestCase):
         fake_pool = type("_FakePool", (), {"connection": staticmethod(_fake_conn_ctx)})()
         with (
             patch.object(registration, "require_not_demo_mode"),
-            patch.object(registration, "platform_support_creds", return_value=("", "")),
             patch.object(registration, "pool", fake_pool),
             self.assertRaises(HTTPException) as ctx_dup,
         ):

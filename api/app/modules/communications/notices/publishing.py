@@ -14,6 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Telling people about a notice when it is published, and publishing scheduled ones on time."""
+from ....stand_ins import SYSTEM
 from . import queries
 from .... import announcements
 from ....audit import record_audit
@@ -77,6 +78,6 @@ def run_scheduled_publishing() -> int:
     with pool.connection() as conn, conn.transaction():
         published = queries.publish_due_notices(conn)
         for r in published:
-            record_audit("system", "notice.scheduled_publish", "city_notices", str(r["id"]), f"[{r['category']}] {r['title']}", conn=conn)
+            record_audit(SYSTEM, "notice.scheduled_publish", "city_notices", str(r["id"]), f"[{r['category']}] {r['title']}", conn=conn)
             announce(conn, r, "A scheduled", actor="")
     return len(published)

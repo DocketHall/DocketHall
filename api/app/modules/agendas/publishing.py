@@ -21,6 +21,7 @@ from datetime import date, datetime, time, timedelta
 
 from fastapi import HTTPException
 
+from ...stand_ins import SYSTEM
 from ... import announcements, webhooks
 from ...ask_first import ask_first
 from ...audit import record_audit
@@ -175,14 +176,14 @@ def run_scheduled_publishing() -> int:
     """Auto-finalize agendas whose scheduled_publish_at timestamp has arrived."""
     if is_demo_mode() or not is_module_enabled("agendas"):
         return 0
-    system = {"username": "system"}
+    system = {"username": SYSTEM}
     with pool.connection() as conn, conn.transaction():
         due = queries.lock_agendas_to_publish(conn)
         for agenda_id in due:
             # Never hold back a scheduled posting: meeting notice deadlines apply. Staff are
             # asked for image descriptions when they set the schedule.
             _, newly_finalized = finalize_agenda(conn, agenda_id, system, by_staff=False)
-            log_agenda_event(conn, agenda_id, "scheduled_publish", "system", "Auto-published on schedule")
+            log_agenda_event(conn, agenda_id, "scheduled_publish", SYSTEM, "Auto-published on schedule")
             if not newly_finalized:
                 # Already in a finalized category, but never stamped: record it so it is not picked up again.
                 queries.stamp_finalized(conn, agenda_id)

@@ -20,6 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from datetime import timedelta
 
+from ...stand_ins import SYSTEM
 from ...civic_time import city_today
 from ...ask_first import ask_first
 from ...audit import record_audit
@@ -383,7 +384,7 @@ def run_recurring_renewals(
     default_compliance_fee: int = 7500,
     default_contractor_fee: int = 10000,
     send_emails: bool = True,
-    actor_username: str = "system",
+    actor_username: str = SYSTEM,
     agree: Callable[[list[dict], int], None] = _nobody_to_ask,
 ) -> dict:
     """Bill every license, program and registration that runs out soon, and email its holder.

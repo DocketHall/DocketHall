@@ -19,6 +19,7 @@ from __future__ import annotations
 from datetime import datetime, UTC
 
 
+from ....stand_ins import SYSTEM
 from . import queries
 from .... import announcements
 from .helpers import row_to_post
@@ -79,6 +80,6 @@ def run_scheduled_publishing() -> int:
             for r in queries.claim_due_announcements(conn, datetime.now(UTC))
         ]
         for post, pending in due:
-            record_audit("system", "blog.scheduled_publish", "blog_posts", str(post["id"]), f"Scheduled blog post '{post['title']}' went live", conn=conn)
+            record_audit(SYSTEM, "blog.scheduled_publish", "blog_posts", str(post["id"]), f"Scheduled blog post '{post['title']}' went live", conn=conn)
             announce(conn, post, send_subscribers=pending == "subscribers", actor="")
     return len(due)

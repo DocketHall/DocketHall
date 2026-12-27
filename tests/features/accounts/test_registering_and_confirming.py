@@ -17,6 +17,7 @@
 
 import pytest
 
+from app.stand_ins import STAND_INS
 from tests.support.accounts import browser, make_user, sign_in
 from tests.support.payments import ok, sql
 
@@ -49,7 +50,15 @@ def test_only_the_support_accounts_own_name_is_reserved(api_client, monkeypatch)
     monkeypatch.setenv("PLATFORM_SUPPORT_USERNAME", "support@host.example")
     ok(register(username="pat"), 201)
     res = register(username="Support@Host.Example")
-    assert res.status_code == 409 and res.json()["detail"] == "Username is reserved"
+    assert (res.status_code, res.json()["detail"][0]["msg"]) == (400, "Username is reserved")
+
+
+@pytest.mark.parametrize("name", sorted(STAND_INS))
+def test_nobody_goes_by_a_name_that_records_carry_in_place_of_a_person(admin_client, api_client, name):
+    typed = name.capitalize()
+    for res in (register(username=typed), admin_client.post("/api/users", json={"username": typed, "first_name": "Pat", "role": "non_admin_staff"})):
+        assert (res.status_code, res.json()["detail"][0]["msg"]) == (400, "Username is reserved")
+    assert sql("SELECT COUNT(*) FROM users WHERE LOWER(username) = %s", name)[0] == 0
 
 
 # ------------------------------------------------------------- email links

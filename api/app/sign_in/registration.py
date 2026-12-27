@@ -19,13 +19,12 @@ from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
-from ..auth.usernames import require_plain_username
+from ..auth.usernames import refuse_reserved_username, require_plain_username
 from ..bounded_types import Email, RequiredText
 from .. import audit, mail, rate_limit, tenancy
 from ..auth import session_queries
 from ..auth.config import require_not_demo_mode, session_token_hash
 from ..auth.passwords import hash_password, validate_password_strength
-from ..auth.platform_support import platform_support_creds
 from ..auth.sessions import issue_email_verification_token, require_authenticated
 from ..db import pool
 from ..email_addresses import checked_email
@@ -142,9 +141,7 @@ def register(body: RegisterIn, response: Response, request: Request = None):  # 
 
     username, clean_email = _new_account_names(body.email, (body.username or "").strip())
     validate_password_strength(body.password, username, role="applicant")
-    support_user, _ = platform_support_creds()
-    if support_user and username.lower() == support_user.lower():
-        raise HTTPException(status_code=409, detail="Username is reserved")
+    refuse_reserved_username(username)
 
     base_url = mail.email_base_url() if clean_email else ""
     # Slow on purpose, so it is done before a database connection is taken.

@@ -16,8 +16,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
+from .stand_ins import SYSTEM
 from .audit import record_audit
-from .auth.platform_support import is_reserved_platform_username
+from .auth.usernames import is_reserved_username
 from .auth.config import COOKIE_SECURE, SESSION_COOKIE, SESSION_TTL, host_cookie, require_not_demo_mode
 from .auth.sessions import REAUTH_TTL_SECONDS, require_admin, require_admin_recent_reauth, require_authenticated
 from .auth.passwords import hash_password
@@ -422,7 +423,7 @@ def _take_back_email(conn: Conn, holder: Row, email: str) -> None:
     drop_reset_tokens(conn, holder["id"])
     drop_verification_tokens(conn, holder["id"])
     record_audit(
-        "system", "user.email_released", "users", str(holder["id"]),
+        SYSTEM, "user.email_released", "users", str(holder["id"]),
         f"Unconfirmed address {email} released to its owner's Microsoft 365 sign-in; the account is now {username}", conn=conn,
     )
 
@@ -436,14 +437,14 @@ def _insert_o365_user(conn: Conn, cfg: dict, who: _O365Identity) -> Row | Redire
     uname = base_uname
     suffix = 1
     for attempt in range(20):
-        if attempt > 0 or is_reserved_platform_username(uname):
+        if attempt > 0 or is_reserved_username(uname):
             uname = (
                 f"{base_uname[:26]}_{suffix}"
                 if attempt < 10
                 else f"{base_uname[:23]}_{secrets.token_hex(4)}"
             )
             suffix += 1
-            if is_reserved_platform_username(uname):
+            if is_reserved_username(uname):
                 continue
         try:
             with conn.transaction():

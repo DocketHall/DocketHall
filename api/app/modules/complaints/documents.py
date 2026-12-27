@@ -26,6 +26,7 @@ from typing import NamedTuple
 
 from fastapi import HTTPException, Request
 
+from ...stand_ins import ANONYMOUS, PUBLIC, RESIDENT
 from ...file_use import remove_unused_files
 from ...env import constant_time_equal
 from ...ask_first import ask_first
@@ -80,7 +81,7 @@ class Sender(NamedTuple):
         if self.user and (self.is_staff or self.is_owner):
             return self.user["username"]
         # Someone who filed signed out and has since signed in still filed anonymously.
-        return "resident" if self.user else "public"
+        return RESIDENT if self.user else PUBLIC
 
 
 def safe_filename(name: str | None) -> str:
@@ -167,7 +168,7 @@ def _record(complaint_id: int, sender: Sender, document: dict) -> dict:
             raise HTTPException(status_code=404, detail="Complaint not found")
         # Files sent at the same moment all passed the first check.
         _check_room(conn, complaint_id, sender)
-        uploader = "anonymous" if sender.is_filer and queries.is_anonymous(conn, complaint_id) else sender.shown_name
+        uploader = ANONYMOUS if sender.is_filer and queries.is_anonymous(conn, complaint_id) else sender.shown_name
         queries.insert_document(conn, {
             **document, "complaint_id": complaint_id, "pending_review": sender.needs_review, "uploaded_by": uploader,
         })
@@ -240,7 +241,7 @@ def _check_reader(doc: Row, user: dict | None, complaint_number: str, request: R
             raise HTTPException(status_code=404, detail="Document not found")
     waits_for_review_of_own_case = is_owner and doc["pending_review"] and not doc["is_confidential"]
     hidden = doc["is_confidential"] or doc["pending_review"]
-    if hidden and not (waits_for_review_of_own_case or (user and may_handle_file(doc, user))):
+    if hidden and not (waits_for_review_of_own_case or ((is_staff or is_owner) and user and may_handle_file(doc, user))):
         raise HTTPException(status_code=403, detail=_NEEDS_PRIVATE)
 
 

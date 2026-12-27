@@ -29,6 +29,7 @@ from itertools import chain, count
 
 from psycopg import sql
 
+from .stand_ins import SYSTEM
 from .audit import record_audit
 from .migrations import Migration
 from .rows import Conn
@@ -80,7 +81,7 @@ def _keep_one_of_each(conn: Conn, name: Name) -> None:
         conn.execute(
             sql.SQL("UPDATE {} SET {} = %s WHERE id = %s").format(sql.Identifier(table), sql.Identifier(column)), (old + ending, row["id"])
         )
-        record_audit("system", "system.renamed_duplicate", table, row["id"], f"Renamed '{old}' to '{old + ending}': another had that name", conn=conn)
+        record_audit(SYSTEM, "system.renamed_duplicate", table, row["id"], f"Renamed '{old}' to '{old + ending}': another had that name", conn=conn)
     conn.execute(
         sql.SQL("CREATE UNIQUE INDEX {} ON {} ({}LOWER({})) WHERE {} <> ''").format(
             sql.Identifier(name.index), sql.Identifier(table),

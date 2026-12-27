@@ -22,6 +22,7 @@ from __future__ import annotations
 import hashlib
 import secrets
 
+from ...stand_ins import SYSTEM
 from ...audit import record_audit
 from ...civic_time import city_today
 from ...db import pool
@@ -64,7 +65,7 @@ def release_expired_holds(conn: Conn, program: Row) -> list[Promotion]:
     expired = queries.cancel_expired_holds(conn, program["id"])
     for r in expired:
         record_audit(
-            "system", "calendar.registration_expire", "program_registrations", str(r["id"]),
+            SYSTEM, "calendar.registration_expire", "program_registrations", str(r["id"]),
             f"Released unconfirmed registration {r['registration_number']}", conn=conn,
         )
         if r["contact_verified"]:  # An address that nobody confirmed gets no more email.

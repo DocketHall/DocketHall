@@ -17,6 +17,7 @@
 import json
 import secrets
 
+from ...stand_ins import SYSTEM
 from ...dates import iso_date
 from ...audit import record_audit
 from ...field_errors import field_error
@@ -41,7 +42,7 @@ def bill_fine(
     fine_cents: int,
     violator_name: str = "",
     due_date: str = "",
-    actor_username: str = "system",
+    actor_username: str = SYSTEM,
 ) -> list[str]:
     """Make the bill match a new fine: create it, change it, or waive it when the fine is cleared (0).
 

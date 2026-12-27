@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any, ClassVar, NamedTuple, Protocol
 
+from .stand_ins import SYSTEM
 from .rows import Conn, Row
 
 
@@ -214,7 +215,7 @@ class MeetingDefaults(Offer):
 class BillFine(Protocol):
     def __call__(
         self, conn: Conn, *, complaint_number: str, property_address: str, ordinance_section: str, fine_cents: int,
-        violator_name: str = "", due_date: str = "", actor_username: str = "system",
+        violator_name: str = "", due_date: str = "", actor_username: str = SYSTEM,
     ) -> list[str]: ...
 
 

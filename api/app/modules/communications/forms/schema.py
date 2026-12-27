@@ -17,6 +17,7 @@
 import json
 from typing import Any
 
+from ....stand_ins import SYSTEM
 from . import queries
 from ....rows import Conn
 
@@ -176,4 +177,4 @@ _SEED_FORMS: list[dict[str, Any]] = [
 def add_demo_data(conn: Conn) -> None:
     if queries.count_forms(conn) == 0:
         for item in _SEED_FORMS:
-            queries.insert_example(conn, {**item, "fields": json.dumps(item["fields"]), "created_by": "system"})
+            queries.insert_example(conn, {**item, "fields": json.dumps(item["fields"]), "created_by": SYSTEM})

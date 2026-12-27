@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
+from ...stand_ins import STRIPE, SYSTEM
 from ...money import format_cents
 from ...payable import UNDERPAID, Charge, PayableItem, PayableKind
 from ...registry import is_module_enabled
@@ -56,20 +57,20 @@ def _mark_permit_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cen
     received = paid_amount_cents if paid_amount_cents is not None else balance
     if received <= 0:  # never mark a permit paid with no money to record
         raise HTTPException(status_code=400, detail=UNDERPAID)
-    ensure_quoted_fee_entry(conn, item_id, "system")
+    ensure_quoted_fee_entry(conn, item_id, SYSTEM)
     conn.execute(
         "INSERT INTO permit_fee_entries "
         "(permit_id, entry_type, description, amount_cents, payment_method, reference_number, recorded_by, status, paid_at) "
-        "VALUES (%s, 'payment', 'Online payment via Stripe', %s, 'stripe', %s, 'stripe', 'paid', now())",
-        (item_id, received, session_id),
+        "VALUES (%s, 'payment', 'Online payment via Stripe', %s, 'stripe', %s, %s, 'paid', now())",
+        (item_id, received, session_id, STRIPE),
     )
     sync_permit_fee_totals(conn, item_id)
     if received >= balance:
-        log_activity(conn, item_id, "Payment Received", "stripe", f"Paid online via Stripe ({session_id})")
-        status_changes.maybe_auto_issue_permit(conn, item_id, "stripe")
+        log_activity(conn, item_id, "Payment Received", STRIPE, f"Paid online via Stripe ({session_id})")
+        status_changes.maybe_auto_issue_permit(conn, item_id, STRIPE)
     else:
         log_activity(
-            conn, item_id, "Partial Payment Received", "stripe",
+            conn, item_id, "Partial Payment Received", STRIPE,
             f"Partial payment ({format_cents(received)}) received online via Stripe ({session_id})",
         )
     return item_id

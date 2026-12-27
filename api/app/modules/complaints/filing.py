@@ -21,6 +21,7 @@ import secrets
 
 from fastapi import Request
 
+from ...stand_ins import ANONYMOUS, PUBLIC
 from ... import webhooks
 from ...civic_time import city_today
 from ...dates import saved_date
@@ -112,7 +113,7 @@ def create_complaint_row(
         number = f"CMP-{year}-{cid:04d}-{secrets.token_hex(4).upper()}"
         row = queries.set_case_number(conn, cid, number)
         queries.claim_by_email(conn, complaint_id=cid)
-        actor = "anonymous" if is_anonymous else (user["username"] if user else "public")
+        actor = ANONYMOUS if is_anonymous else (user["username"] if user else PUBLIC)
         queries.add_activity(conn, cid, "submitted", actor, f"Complaint {number} filed ({shown_channel}). No filing fee.")
         docs = fetch_docs(conn, cid, include_confidential=True)
         activity = fetch_activity(conn, cid, include_internal=False)

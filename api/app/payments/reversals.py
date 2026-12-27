@@ -26,6 +26,7 @@ import urllib.parse
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from ..stand_ins import STRIPE
 from ..bounded_types import RequiredText
 from ..money import format_cents
 from .. import stripe_api
@@ -126,7 +127,7 @@ def _flag(conn: Conn, kind: str, session: dict, stripe_id: str, amount_cents: in
     if added:
         what = {"dispute": "disputed with the card company", "refund": "refunded in Stripe", "refund_failed": "refund failed"}[kind]
         record_audit(
-            "stripe", f"payment.{kind}_reported", item_type, str(item_id),
+            STRIPE, f"payment.{kind}_reported", item_type, str(item_id),
             f"{format_cents(amount_cents)} {what} ({stripe_id})", conn=conn,
         )
 

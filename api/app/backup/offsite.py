@@ -23,6 +23,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from psycopg.types.json import Jsonb
 
+from ..stand_ins import SYSTEM
 from ..env import settings as env_settings
 from ..audit import record_audit
 from ..integration_queries import save_provider
@@ -503,7 +504,7 @@ def _record_offsite_success(obj_key: str, problems: list[str], actor_username: s
         record_backup_warning(conn, problems)
 
 
-def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = False) -> dict:
+def run_scheduled_offsite_backup(actor_username: str = SYSTEM, force: bool = False) -> dict:
     if is_demo_mode():
         return {"ran": False, "reason": "demo_mode"}
     with pool.connection() as conn:
@@ -521,7 +522,7 @@ def run_scheduled_offsite_backup(actor_username: str = "system", force: bool = F
     return {"ran": True, **done, "warning": " ".join(problems)}
 
 
-def _record_offsite_error(*, actor_username: str = "system", error_msg: str = "") -> None:
+def _record_offsite_error(*, actor_username: str = SYSTEM, error_msg: str = "") -> None:
     try:
         with pool.connection() as conn:
             cur_cfg, cur_secret = load_backup_policy(conn)
@@ -533,7 +534,7 @@ def _record_offsite_error(*, actor_username: str = "system", error_msg: str = ""
         logger.warning("Failed to persist offsite backup error", exc_info=True)
 
 
-def run_retention_policies(actor_username: str = "system", force: bool = False, ask: bool = False) -> dict:
+def run_retention_policies(actor_username: str = SYSTEM, force: bool = False, ask: bool = False) -> dict:
     if is_demo_mode():
         return {"ran": False, "reason": "demo_mode"}
     with pool.connection() as conn, conn.transaction():

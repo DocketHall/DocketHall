@@ -12,10 +12,12 @@
 #
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
-"""The one rule for the shape of a username that is not an email address."""
+"""The one rule for the username of a new account: its shape when it is not an email address, and the names nobody may have."""
 import re
 
 from ..field_errors import field_error
+from ..stand_ins import STAND_INS
+from .platform_support import is_reserved_platform_username
 
 _PLAIN = re.compile(r"[a-zA-Z0-9._-]{2,64}", re.ASCII)
 
@@ -23,3 +25,13 @@ _PLAIN = re.compile(r"[a-zA-Z0-9._-]{2,64}", re.ASCII)
 def require_plain_username(username: str) -> None:
     if not _PLAIN.fullmatch(username):
         raise field_error("Username must be 2-64 characters (letters, digits, ., _, -)", "username")
+
+
+def is_reserved_username(username: str) -> bool:
+    """Whether the name is the support account's, or one that records carry in place of a person."""
+    return username.strip().lower() in STAND_INS or is_reserved_platform_username(username)
+
+
+def refuse_reserved_username(username: str) -> None:
+    if is_reserved_username(username):
+        raise field_error("Username is reserved", "username")

@@ -33,7 +33,8 @@ A rule is written once, on the server where that is possible, and everything els
 | Reading a typed date or time, and an end that is before its start | `api/app/dates.py`; `require_day_on_show` in `api/app/civic_time.py` for what is shown until a day |
 | What a search finds: each typed word, in any order, with % and _ as typed | `each_word` and `has_every_word` in `api/app/search_words.py`; `find_entries` in `api/app/audit.py` for the audit log; for lists already in the browser `web/src/core/searchWords.ts` |
 | How long a search may be | `Search` in `api/app/paging.py`; in the browser `SEARCH_LENGTH` in `web/src/core/searchWords.ts` |
-| The shape of a username | `api/app/auth/usernames.py` |
+| The username of a new account: its shape, and the names nobody may have | `api/app/auth/usernames.py` |
+| The names that records carry in place of a person, such as "system", and whether a record names an account | `api/app/stand_ins.py` |
 | A web address that staff type in for a link | `web_address` in `api/app/web_addresses.py` |
 | What staff write for each other never reaches the public; a message to somebody has a field of its own | `tell_new_status` in `reservations/reservation_mail.py`; checked everywhere by `tests/rules/test_private_notes.py` |
 | A file staff add to a complaint is confidential, and is made public only after a question | `_ask_to_publish` in `complaints/documents.py` |
