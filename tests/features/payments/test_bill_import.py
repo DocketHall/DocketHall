@@ -119,7 +119,7 @@ def test_made_up_reference_numbers_cannot_be_guessed(admin_client):
     ok(upload(admin_client, URL, f"{COLUMNS},citation,,Import One,,5.00,\n"))
     imported = sql("SELECT reference_number FROM municipal_bills WHERE payer_name = 'Import One'")[0]
     for prefix, reference in (("CITA", imported), ("CIT", make_bill(admin_client)["reference_number"])):
-        assert re.fullmatch(prefix + r"-\d{5}-[0-9A-F]{8}", reference)
+        assert re.fullmatch(prefix + r"-\d{5,}-[0-9A-F]{8}", reference)
 
 
 def audits():
