@@ -108,7 +108,7 @@ def test_a_statement_sent_late_is_charged_from_its_due_date_and_the_grace_period
     late = statement(admin_client, days=days)
     url = f"/api/utilities/bills/{late['id']}/email"
     question = asked(admin_client.post(url))
-    assert question["title"] == "Email 1 customer that their statement is ready?"
+    assert (question["title"], question["button"]) == ("Email 1 customer that their statement is ready?", "Email customer")
     assert question["because"] == [
         "1 statement is past due already. Until the email goes out, no late fee or reminder follows.", "An email cannot be taken back."]
     ok(agree(admin_client, "POST", url))
@@ -119,8 +119,9 @@ def test_a_statement_sent_late_is_charged_from_its_due_date_and_the_grace_period
 def test_a_batch_says_how_many_of_its_statements_are_past_due(admin_client):
     bills = [statement(admin_client), statement(admin_client), statement(admin_client, days=0), statement(admin_client, days=-20)]
     sql("UPDATE municipal_bills SET statement_meta = '{\"batch_id\": \"B-1\"}'")
-    because = asked(admin_client.post("/api/utilities/batches/B-1/email"))["because"]
-    assert because == [
+    question = asked(admin_client.post("/api/utilities/batches/B-1/email"))
+    assert question["button"] == "Email customers"
+    assert question["because"] == [
         "These are the statements of batch B-1 that nobody was emailed about yet.",
         "2 statements are past due already. Until the email goes out, no late fee or reminder follows.", "An email cannot be taken back."]
     ok(admin_client.post(f"/api/utilities/bills/{bills[3]['id']}/email"))  # not due yet, and one customer: no question
