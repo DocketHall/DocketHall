@@ -20,6 +20,7 @@ import pytest
 
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.permits import pdf_text, permit_with_status
+from tests.support.questions import agree
 from tests.support.website import audits
 
 CERTIFIED = "substantialcompliance"
@@ -361,7 +362,7 @@ def test_only_a_new_bad_result_of_the_same_permit_ends_a_certificate_issued_with
         ok(admin_client.post(f"/api/permits/{each['id']}/certificate-of-occupancy", json={"reason": "Temporary use agreed"}))
     visit = sql("SELECT max(id) FROM permit_inspections WHERE permit_id = %s", permit["id"])[0]
     for change in ({"notes": "Rail is loose"}, {"result": "passed"}):
-        ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{visit}", json=change))
+        ok(agree(admin_client, "PATCH", f"/api/permits/{permit['id']}/inspections/{visit}", json=change))
         assert agreed(permit), change
     ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{visit}", json={"result": "failed", "notes": "Handrail"}))
     assert (agreed(permit), agreed(other)) == (False, True)
@@ -373,7 +374,7 @@ def test_what_an_applicant_wrote_is_not_printed_as_an_inspectors_words(admin_cli
                                      json={"inspection_type": "Final", "notes": "Seconddwellingapproved"}), 201)
     [visit] = asked["inspections"]
     assert visit["notes"] == "From the applicant: Seconddwellingapproved"
-    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{visit['id']}", json={"result": "passed"}))
+    ok(agree(admin_client, "PATCH", f"/api/permits/{permit['id']}/inspections/{visit['id']}", json={"result": "passed"}))
     assert "Seconddwelling" not in words(applicant_client, permit, "certificate-of-occupancy")
 
 

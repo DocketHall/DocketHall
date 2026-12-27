@@ -1,0 +1,12 @@
+[
+  {"result": "passed", "checklist": [], "notes": "", "asked": false},
+  {"result": "cancelled", "checklist": [], "notes": "", "asked": false},
+  {"result": "scheduled", "checklist": [], "notes": "", "asked": false},
+  {"result": "failed", "checklist": [], "notes": "", "asked": true},
+  {"result": "partial", "checklist": [], "notes": "   ", "asked": true},
+  {"result": "partial", "checklist": ["pass", "na", "pending"], "notes": "", "asked": true},
+  {"result": "failed", "checklist": ["pass", "fail"], "notes": "", "asked": false},
+  {"result": "failed", "checklist": [], "notes": "Ties missing", "asked": false},
+  {"result": "failed", "checklist": [], "notes": "From the applicant: gate code 12", "asked": true},
+  {"result": "failed", "checklist": [], "notes": "Ties missing\nFrom the applicant: gate code 12", "asked": false}
+]

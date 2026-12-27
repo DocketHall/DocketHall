@@ -25,7 +25,7 @@ import type { QueuedInspection } from './storage.js';
 import type { InspectorView } from './useInspectionActions.js';
 
 export default function InspectionDetail({ vm }: { vm: InspectorView }) {
-  const { setSelectedId, headingRef, activeIns, checklist, setChecklistStatus, busy, handlePhotoCapture, activePhotos, removePhoto, notes, setNotes, signedBy, setSignedBy, signatureData, setSignatureData, formError, result, setResult, saveOfflineDraft, submitInspection } = vm as InspectorView & { activeIns: QueuedInspection }; // the page draws this only with one open
+  const { setSelectedId, headingRef, activeIns, checklist, setChecklistStatus, busy, handlePhotoCapture, activePhotos, removePhoto, notes, setNotes, signedBy, setSignedBy, signatureData, setSignatureData, formError, result, setResult, keepOnDevice, submitInspection } = vm as InspectorView & { activeIns: QueuedInspection }; // the page draws this only with one open
   return (
     <div className="card single-column" data-no-unsaved>
       <div className="between wraps">
@@ -95,7 +95,7 @@ export default function InspectionDetail({ vm }: { vm: InspectorView }) {
         <BusyButton type="button" className="btn primary" busy={busy} onClick={() => submitInspection()}>
           Submit Result
         </BusyButton>
-        <button type="button" className="btn" onClick={() => saveOfflineDraft(result)}>
+        <button type="button" className="btn" onClick={() => keepOnDevice(false)}>
           Save Offline Draft
         </button>
       </div>

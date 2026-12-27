@@ -1,0 +1,42 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Rules about permits that are written once. A copy of one drifts from it, so each check here fails on a new copy."""
+
+import re
+
+from tests.support.paths import REPO
+
+APP = REPO / "api" / "app"
+PERMITS = APP / "modules" / "permits"
+WEB = REPO / "web" / "src" / "modules" / "permits"
+
+
+def files_with(root, pattern: str, suffix: str = "*.py") -> set[str]:
+    """The files under `root` whose text matches, tests left out."""
+    found = re.compile(pattern)
+    return {
+        str(p.relative_to(root)) for p in root.rglob(suffix)
+        if "__tests__" not in p.parts and found.search(p.read_text(encoding="utf-8"))
+    }
+
+
+def test_open_checklist_items_are_counted_in_one_place():
+    assert files_with(PERMITS, r"""["']pass["'], ["']na["']""") == {"visit_rules.py"}
+
+
+def test_only_the_field_inspectors_screen_sends_what_a_device_kept():
+    """A draft kept on a device is not a result. `useInspectionSync` and Submit Result tell them apart."""
+    assert files_with(WEB, r"\bsendDraft\(", "*.ts*") == {"inspector/useInspectionSync.ts", "inspector/useInspectionActions.ts"}

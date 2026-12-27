@@ -17,7 +17,7 @@
 
 import { todayIso } from '../../../core/api.js';
 import { useConfirmDialog } from '../../../core/ConfirmDialog.jsx';
-import { confirmOpenItems, needsReason } from './openItems.js';
+import { needsReason } from './visitReason.js';
 import type { ChecklistEntry, Inspection, InspectionChanges } from '../detailTypes.js';
 
 /** How a visit came out. Staff enter it from the day of the visit on, and confirm a day an applicant asked for. */
@@ -43,7 +43,6 @@ export default function VisitResult({ ins, checklist, isManager, patchInspection
         aria-describedby="inspection-autosave-hint"
         onChange={async (e) => {
           const result = e.target.value;
-          if (result === 'passed' && !(await confirmOpenItems(ins.inspection_type, checklist))) return;
           // The applicant is emailed at once, so ask for the reason first unless one is already recorded.
           if (!needsReason(result, checklist, ins.notes || '')) {
             await patchInspection(ins, { result });

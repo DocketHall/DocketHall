@@ -35,8 +35,10 @@ export interface FieldPhoto {
   savedAt?: string;
 }
 
-/** A result saved on this device and not yet sent. Older versions kept their photos in it. */
+/** A visit saved on this device and not yet sent. Older versions kept their photos in it. */
 export interface InspectionDraft {
+  /** The inspector submitted it. Without this mark it is a draft, which is never sent. */
+  finished?: boolean;
   owner_user_id?: number | null;
   permit_id: number;
   result: string;

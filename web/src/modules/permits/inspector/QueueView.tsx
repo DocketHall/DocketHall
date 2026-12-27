@@ -22,7 +22,7 @@ import QueueCard from './QueueCard.jsx';
 import type { InspectorView } from './useInspectionActions.js';
 
 export default function QueueView({ vm }: { vm: InspectorView }) {
-  const { tab, setTab, search, setSearch, parcels, queue, openInspection, loading, filteredQueue, pendingIds } = vm;
+  const { tab, setTab, search, setSearch, parcels, queue, openInspection, loading, filteredQueue, pendingIds, draftIds } = vm;
   return (
     <div className="card">
       <div className="cluster-between gap-below">
@@ -60,7 +60,7 @@ export default function QueueView({ vm }: { vm: InspectorView }) {
       ) : (
             <div className="stack-md">
               {filteredQueue.map((ins) => (
-                <QueueCard key={ins.id} ins={ins} hasDraft={pendingIds.has(String(ins.id))} openInspection={openInspection} />
+                <QueueCard key={ins.id} ins={ins} hasDraft={draftIds.has(String(ins.id))} waiting={pendingIds.has(String(ins.id))} openInspection={openInspection} />
               ))}
             </div>
       )}

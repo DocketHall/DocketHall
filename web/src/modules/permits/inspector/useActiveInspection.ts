@@ -75,13 +75,12 @@ export function useActiveInspection(state: SyncedQueue) {
   }
 
   // The checklist buttons and the signature are not form fields, so the guard has to be told.
-  const formNow = (savedResult = result) => JSON.stringify({ checklist, result: savedResult, notes, signedBy, signatureData });
+  const formNow = () => JSON.stringify({ checklist, result, notes, signedBy, signatureData });
   useUnsavedChanges(Boolean(activeIns) && formNow() !== keptForm, { discard: () => setShownId(null) });
 
-  /** The form is now kept on this device with this result, which the form then shows. */
-  function noteDraftKept(savedResult: string) {
-    setResult(savedResult);
-    setKeptForm(formNow(savedResult));
+  /** The form as it is now is kept on this device. */
+  function noteDraftKept() {
+    setKeptForm(formNow());
   }
 
   function openInspection(ins: QueuedInspection) {

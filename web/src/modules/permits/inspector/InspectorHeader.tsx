@@ -26,7 +26,7 @@ export default function InspectorHeader({ vm }: { vm: InspectorView }) {
         <div>
           <h1 className="flush">Field Inspector Mode</h1>
           <p className="muted subtitle">
-            Mobile-friendly queue with one-tap checklists, camera photos, signature capture, and offline draft sync.
+            Mobile-friendly queue with one-tap checklists, camera photos, signature capture, and saving without a connection.
           </p>
         </div>
         <div className="actions">
@@ -35,7 +35,7 @@ export default function InspectorHeader({ vm }: { vm: InspectorView }) {
           </span>
           {pendingIds.size > 0 && (
             <BusyButton type="button" className="btn sm primary" onClick={syncAll} unavailable={!online || syncing}>
-              {syncing ? 'Syncing…' : `Sync ${pendingIds.size} Draft(s)`}
+              {syncing ? 'Syncing…' : `Sync ${pendingIds.size} Saved Visit(s)`}
             </BusyButton>
           )}
           <BusyButton type="button" className="btn sm" onClick={loadQueue} busy={loading}>Refresh</BusyButton>

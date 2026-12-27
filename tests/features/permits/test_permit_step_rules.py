@@ -21,6 +21,7 @@ from tests.support.assistant import ADMIN, act
 from tests.support.mail import collect, to
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import permit_with_status, set_status, sign_up
+from tests.support.questions import agree
 
 
 @pytest.fixture()
@@ -76,7 +77,7 @@ def test_work_passes_only_on_a_permit_that_was_issued(admin_client, applicant_cl
     ok(visit(admin_client, permit, "Setback Check", result="passed"), 201)  # a visit to the site may come first
     ok(visit(admin_client, permit, result="failed", notes="Work started without a permit"), 201)
     set_status(permit, "issued")
-    ok(admin_client.patch(url, json={"result": "passed"}))
+    ok(agree(admin_client, "PATCH", url, json={"result": "passed"}))
     set_status(permit, "under_review")
     ok(admin_client.patch(url, json={"result": "passed", "notes": "Ties seen"}))  # it had passed already
 
@@ -86,7 +87,7 @@ def test_the_result_of_a_finished_permit_can_still_be_written_down(admin_client,
     permit = permit_with_status(admin_client, applicant_client, "issued")
     planned = ok(visit(admin_client, permit), 201)["inspections"][-1]
     set_status(permit, status)
-    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{planned['id']}", json={"result": "passed"}))
+    ok(agree(admin_client, "PATCH", f"/api/permits/{permit['id']}/inspections/{planned['id']}", json={"result": "passed"}))
 
 
 def test_a_visit_without_a_day_is_not_called_scheduled(admin_client, sent):

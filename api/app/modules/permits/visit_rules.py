@@ -17,6 +17,7 @@
 
 from fastapi import HTTPException
 
+from ...ask_first import ask_first
 from ...field_errors import field_error
 from .certificate_rule import latest_inspections
 from .inspection_checklists import inspects_permitted_work
@@ -39,6 +40,23 @@ def require_reason(result: str, checklist: list[dict], notes: str) -> None:
         return
     if not any(c.get("status") == "fail" for c in checklist):
         raise field_error("Write in the notes what must be corrected, or mark the checklist items that failed.", "notes")
+
+
+def ask_about_open_items(inspection_type: str, result: str, checklist: list[dict]) -> None:
+    """A visit passes with items nobody marked Pass or N/A only when the person says so."""
+    if result != "passed" or not (unmarked := open_items(checklist)):
+        return
+    ask_first(
+        "permits.open_items",
+        f"Pass {inspection_type} with checklist items open?",
+        because=f"{unmarked} of {len(checklist)} checklist items are not marked Pass or N/A.",
+        button="Mark Passed Anyway",
+        danger=True,
+    )
+
+
+def open_items(checklist: list[dict]) -> int:
+    return sum(1 for c in checklist if c.get("status") not in ("pass", "na"))
 
 
 def require_issued_for_pass(permit: dict, inspection_type: str, result: str) -> None:

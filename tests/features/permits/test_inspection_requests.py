@@ -20,6 +20,7 @@ import pytest
 from tests.support.clock import set_clock
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import pdf_text, permit_with_status
+from tests.support.questions import agree
 
 # Wednesday the 11th of March 2026 in the city.
 WEDNESDAY = "2026-03-11T18:00:00+00:00"
@@ -87,7 +88,7 @@ def test_staff_record_a_visit_that_was_made(admin_client, permit):
     ({"scheduled_date": "2026-03-10", "result": "passed"}, 200), ({"notes": "Gate code 12"}, 200)])
 def test_a_visit_is_not_moved_to_a_day_that_has_passed(admin_client, permit, change, status):
     made = ok(ask(admin_client, permit, "2026-03-12"), 201)["inspections"][-1]
-    res = admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}", json=change)
+    res = agree(admin_client, "PATCH", f"/api/permits/{permit['id']}/inspections/{made['id']}", json=change)
     assert res.status_code == status, res.text
 
 
@@ -126,9 +127,10 @@ def test_the_email_after_a_visit_that_did_not_pass_lists_the_corrections(admin_c
                  {"item": "Forms", "status": "pass", "note": "Good"}]
     made = ok(ask(admin_client, permit, "2026-03-11"), 201)["inspections"][-1]
     sent.clear()
-    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}",
-                          json={"result": result, "checklist": checklist, "notes": "Call when dug."}))
-    ok(ask(admin_client, permit, "2026-03-11", result=result, checklist=checklist, notes="Call when dug."), 201)
+    ok(agree(admin_client, "PATCH", f"/api/permits/{permit['id']}/inspections/{made['id']}",
+             json={"result": result, "checklist": checklist, "notes": "Call when dug."}))
+    past = {"inspection_type": "Framing", "scheduled_date": "2026-03-11", "result": result, "checklist": checklist, "notes": "Call when dug."}
+    ok(agree(admin_client, "POST", f"/api/permits/{permit['id']}/inspections", json=past), 201)
     wanted = "Corrections needed:\n- Footing depth: 12 inches short\n- Rebar\nCall when dug."
     assert len(sent) == 2 and all((wanted in body) == (result != "passed") and "Forms" not in body for body in sent)
 
@@ -200,7 +202,7 @@ def test_a_visit_has_no_result_before_its_day(admin_client, permit):
 def test_naming_an_inspector_with_a_result_sends_one_email(admin_client, applicant_client, permit, sent):
     number = ok(ask(applicant_client, permit), 201)["inspections"][-1]["id"]
     sent.clear()
-    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{number}", json={"inspector": "Lee", "result": "passed"}))
+    ok(agree(admin_client, "PATCH", f"/api/permits/{permit['id']}/inspections/{number}", json={"inspector": "Lee", "result": "passed"}))
     [body] = sent
     assert "passed" in body
 
@@ -224,7 +226,7 @@ def test_a_change_touches_only_the_inspection_it_names_on_its_own_permit(admin_c
 def test_the_email_after_a_visit_is_made_gives_no_date_to_come(admin_client, permit, sent):
     made = ok(ask(admin_client, permit, "2026-03-11"), 201)["inspections"][-1]
     sent.clear()
-    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}", json={"result": "passed"}))
+    ok(agree(admin_client, "PATCH", f"/api/permits/{permit['id']}/inspections/{made['id']}", json={"result": "passed"}))
     assert " passed.\n\nYou do not need to do anything more" in sent[-1]
 
 
@@ -313,7 +315,7 @@ def test_an_applicant_asks_for_a_final_inspection_once(admin_client, applicant_c
 @pytest.mark.parametrize(("result", "status"), [("passed", 409), ("failed", 201), ("partial", 201), ("cancelled", 201)])
 def test_a_final_inspection_is_asked_again_unless_it_passed(admin_client, applicant_client, permit, result, status):
     made = ok(final(applicant_client, permit), 201)["inspections"][-1]
-    ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}", json={"result": result, "notes": "Seen"}))
+    ok(agree(admin_client, "PATCH", f"/api/permits/{permit['id']}/inspections/{made['id']}", json={"result": result, "notes": "Seen"}))
     again = final(applicant_client, permit)
     assert again.status_code == status, again.text
     if status == 409:

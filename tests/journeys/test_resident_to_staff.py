@@ -479,8 +479,8 @@ def test_permit_full_lifecycle_resident_to_co(admin_client, applicant_client, an
     assert reinsp_res.status_code == 201
     reinsp_id = reinsp_res.json()["inspections"][-1]["id"]
 
-    pass_res = admin_client.patch(
-        f"/api/permits/{pid}/inspections/{reinsp_id}",
+    pass_res = agree(
+        admin_client, "PATCH", f"/api/permits/{pid}/inspections/{reinsp_id}",
         json={"scheduled_date": "", "result": "passed", "inspector": "inspector_bob", "notes": "Ties installed, passed"},
     )
     assert pass_res.status_code == 200

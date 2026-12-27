@@ -111,7 +111,6 @@ describe('inspection results', () => {
   it('saves a result at once', async () => {
     await show({ [`PATCH ${INSPECTIONS}/1`]: patched });
     type('Result of Framing', 'passed');
-    await answer('Mark Passed Anyway');
     await waitFor(() => expect(screen.getByLabelText('Result of Framing')).toHaveValue('passed'));
     expect(sentBodies(mockApi, 'PATCH', `${INSPECTIONS}/1`)).toEqual([{ result: 'passed' }]);
   });

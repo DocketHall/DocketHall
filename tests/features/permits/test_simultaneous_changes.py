@@ -125,8 +125,8 @@ def test_an_inspection_update_that_fails_midway_changes_nothing(admin_client, ap
 
     monkeypatch.setattr(inspections, "record_audit", fail)
     with pytest.raises(RuntimeError, match="no audit log"):
-        admin_client.patch(f"{url}/{inspection}", json={"result": "passed"})
-    assert before != "passed"
+        admin_client.patch(f"{url}/{inspection}", json={"result": "failed", "notes": "Ties missing"})
+    assert before != "failed"
     assert sql("SELECT result FROM permit_inspections WHERE id = %s", inspection) == (before,)
     assert sql("SELECT count(*) FROM permit_activity_log WHERE permit_id = %s AND action = 'Inspection Updated'", permit["id"]) == (0,)
 

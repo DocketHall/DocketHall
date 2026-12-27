@@ -42,7 +42,9 @@ from .workflow import maybe_trigger_as_built_pending
 from .inspection_checklists import clean_checklist, default_checklist_for
 from .models import InspectionIn, InspectionPatch
 from .schema import INSPECTION_RESULTS
-from .visit_rules import APPLICANT_NOTE, inspector_words, require_issued_for_pass, require_reason
+from .visit_rules import (
+    APPLICANT_NOTE, ask_about_open_items, inspector_words, open_items, require_issued_for_pass, require_reason,
+)
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 
 router = APIRouter()
@@ -151,20 +153,17 @@ def _require_visit_made(conn: Conn, result: str, day: str) -> None:
 
 def _open_items(result: str, checklist: list[dict]) -> str:
     """What the history says when a visit passes with items that were not marked Pass or N/A."""
-    unmarked = sum(1 for c in checklist if c.get("status") not in ("pass", "na"))
+    unmarked = open_items(checklist)
     return f" ({unmarked} of {len(checklist)} checklist items not passed)" if result == "passed" and unmarked else ""
 
 
 def _check_change(conn: Conn, body: InspectionPatch, before: Row, permit: dict) -> None:
     """The day and result an inspection would have after this change."""
     result = body.result or before["result"]
+    checklist = before["checklist"] if body.checklist is None else clean_checklist(body.checklist)
     if result != before["result"]:
         require_issued_for_pass(permit, before["inspection_type"], result)
-        require_reason(
-            result,
-            before["checklist"] if body.checklist is None else clean_checklist(body.checklist),
-            before["notes"] if body.notes is None else body.notes,
-        )
+        require_reason(result, checklist, before["notes"] if body.notes is None else body.notes)
     day = before["scheduled_date"] if body.scheduled_date is None else body.scheduled_date.strip()
     moved = day != before["scheduled_date"]
     if body.confirm:
@@ -175,6 +174,8 @@ def _check_change(conn: Conn, body: InspectionPatch, before: Row, permit: dict) 
         _require_day_to_come(conn, day)
     if moved or result != before["result"]:
         _require_visit_made(conn, result, day)
+    if result != before["result"]:
+        ask_about_open_items(before["inspection_type"], result, checklist)
 
 
 # result: (what happened to the inspection, what to do next). `_corrections` says what to do after a failed one.
@@ -258,6 +259,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
     checklist = clean_checklist(body.checklist)
     if not is_mgr:  # results are for the inspector to enter
         checklist = [{"item": c["item"], "status": "pending", "note": ""} for c in checklist]
+    given = checklist
     if not checklist:
         checklist = default_checklist_for(body.inspection_type)
     with pool.connection() as conn, conn.transaction():
@@ -286,6 +288,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
         _require_visit_made(conn, result, body.scheduled_date.strip())
         require_issued_for_pass(permit, body.inspection_type, result)
         require_reason(result, checklist, body.notes)
+        ask_about_open_items(body.inspection_type.strip(), result, given)  # nobody has seen the usual items yet
         applicant_email = resolve_applicant_email(conn, permit)
         notes = body.notes.strip()
         if notes and not is_mgr:

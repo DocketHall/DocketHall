@@ -42,6 +42,7 @@ A rule is written once, on the server where that is possible, and everything els
 | What status a reservation may move to, and what a restored one goes back to | `reservations/reservations.py` |
 | What else changes when a complaint gets a new status: its stage, when it closed, how it ended | `api/app/modules/complaints/case_status.py` |
 | Whether an agenda is final, what may still change then, and who changes approved minutes | `api/app/modules/agendas/finality.py`; for the screens, `backlog/agendaRules.ts` |
+| What a permit inspection needs before it gets a result: a reason, or a yes to open checklist items | `api/app/modules/permits/visit_rules.py`; `tabs/visitReason.ts` repeats the reason rule for work without a connection |
 
 When you change a rule:
 
