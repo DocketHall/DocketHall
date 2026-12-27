@@ -33,19 +33,18 @@ _TEXT_MATCHES = (
 )
 
 
-def search(conn: Conn, like: str) -> list[dict]:
+def search(conn: Conn, words: str) -> list[dict]:
     """Published code sections."""
-    term = like[1:-1]  # What was typed, for the full-text search.
     results: list[dict] = []
     for r in conn.execute(
         f"{VISIBLE_SECTIONS_CTE}"
         "SELECT section_number, title FROM vis "
-        f"WHERE (section_number ILIKE %(like)s OR title ILIKE %(like)s OR {_TEXT_MATCHES}) "
+        f"WHERE (concat_ws(' ', section_number, title) ILIKE ALL(%(words)s) OR {_TEXT_MATCHES}) "
         # Sections named for any of the words come first, so that the limit does not cut them off.
         "ORDER BY (title ILIKE ANY(%(words)s)) DESC, sort_order ASC, section_number ASC LIMIT 6",
         {
-            "like": like, "words": each_word(like), "query": term,
-            "starts": " & ".join(f"{word}:*" for word in re.findall(r"[^\W_]+", term)),
+            "words": each_word(words), "query": words,
+            "starts": " & ".join(f"{word}:*" for word in re.findall(r"[^\W_]+", words)),
         },
     ).fetchall():
         results.append({

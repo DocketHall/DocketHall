@@ -89,9 +89,11 @@ def test_the_same_hit_found_twice_is_one():
     ("kayak racks", ["%kayak%", "%rack%"]),
     ("Gas  BUS PERMITS", ["%Gas%", "%BUS%", "%PERMIT%"]),
     ("hall", ["%hall%"]),
+    ("100%  a_b c\\d", [r"%100\%%", r"%a\_b%", r"%c\\d%"]),
+    ("  ", []),
 ])
 def test_each_word_typed_is_looked_for_on_its_own(typed, patterns):
-    assert each_word(f"%{typed}%") == patterns
+    assert each_word(typed) == patterns
 
 
 def test_a_title_with_one_of_the_words_comes_before_others_that_only_mention_them():

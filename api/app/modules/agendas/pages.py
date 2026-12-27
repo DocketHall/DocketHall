@@ -22,7 +22,7 @@ from ...module_parts import LinkPreview
 from ...notification_items import Bell, table_exists
 from ...registry import is_feature_enabled
 from ...rows import Conn, returned_row
-from ...search_words import each_word
+from ...search_words import each_word, containing
 from .helpers import AGENDA_IS_FINALIZED, MINUTES_ARE_APPROVED
 from .notifications import (
     council_proposal_items,
@@ -34,9 +34,8 @@ from .notifications import (
 from .text_search import text_matches, word_starts
 
 
-def search(conn: Conn, like: str) -> list[dict]:
+def search(conn: Conn, words: str) -> list[dict]:
     """Finalized agendas, their items, packets and approved minutes."""
-    term = like[1:-1]  # What was typed, for the full-text search.
     results: list[dict] = []
     for r in conn.execute(
         "SELECT a.id, a.title, a.body, a.meeting_date, "
@@ -65,7 +64,7 @@ def search(conn: Conn, like: str) -> list[dict]:
         "  ) "
         ") "
         "ORDER BY a.meeting_date DESC NULLS LAST, a.id DESC LIMIT 6",
-        {"like": like, "query": term, "starts": word_starts(term), "words": each_word(like)},
+        {"like": containing(words), "query": words, "starts": word_starts(words), "words": each_word(words)},
     ).fetchall():
         meta = " · ".join(x for x in (r["body"], r["meeting_date"].isoformat() if r["meeting_date"] else "") if x)
         snippet = " ".join((r["snippet"] or "").split())

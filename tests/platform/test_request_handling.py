@@ -20,7 +20,6 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import sys
 import types
 import unittest
 import uuid
@@ -272,13 +271,6 @@ class RequestHandlingTests(unittest.TestCase):
         self.assertEqual(csv_safe(" =1+1"), "' =1+1")
         self.assertEqual(csv_safe("-123.45"), "-123.45")
         self.assertEqual(csv_safe("Normal Text"), "Normal Text")
-
-    def test_escape_like_escapes_wildcards_and_backslash(self):
-        if str(API_ROOT) not in sys.path:
-            pass
-        from app.modules.permits.notifications import _escape_like
-
-        self.assertEqual(_escape_like("100%_test\\dir"), "100\\%\\_test\\\\dir")
 
     def test_get_client_ip_rejects_wildcard_proxy_and_normalizes_xff_hops(self):
         with patch.dict(os.environ, {"TRUSTED_PROXIES": "*"}):

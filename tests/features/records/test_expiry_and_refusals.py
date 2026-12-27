@@ -44,7 +44,7 @@ def test_a_record_is_public_through_the_day_it_expires(admin_client, ago, public
     res = admin_client.post(f"/api/records/{record}/files", files={"file": ("p.txt", b"text", "text/plain")})
     file_id = ok(res, 201)["files"][0]["id"]
     assert on_the_day(lambda conn: is_file_public(conn, file_id)) is public
-    assert [r["title"] for r in on_the_day(lambda conn: pages.search(conn, "%zebra%"))] == (["Zebra lease"] if public else [])
+    assert [r["title"] for r in on_the_day(lambda conn: pages.search(conn, "zebra"))] == (["Zebra lease"] if public else [])
 
 
 def test_search_finds_an_older_record_behind_many_expired_ones(admin_client, anon_client):

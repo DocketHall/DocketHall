@@ -29,6 +29,7 @@ from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
 from ...file_use import remove_unused_files
+from ...search_words import each_word
 from ...bounded_types import RequiredText
 from ...dates import parse_optional_date, parse_optional_timestamp
 from ...audit import record_audit
@@ -215,9 +216,8 @@ def list_photos(
         clauses.append("p.album_id = %s")
         params.append(album_id)
     if q.strip():
-        clauses.append("(p.title ILIKE %s OR p.alt_text ILIKE %s OR p.caption ILIKE %s OR a.title ILIKE %s)")
-        pat = f"%{q.strip()}%"
-        params.extend([pat, pat, pat, pat])
+        clauses.append("concat_ws(' ', p.title, p.alt_text, p.caption, a.title) ILIKE ALL(%s)")
+        params.append(each_word(q))
     with pool.connection() as conn:
         rows = conn.execute(
             sql.SQL(

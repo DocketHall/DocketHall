@@ -23,14 +23,6 @@ import { useToast } from '../../core/toast.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import LoadError from '../../core/LoadError.jsx';
 
-// Categories whose stored name would not mean much to staff.
-const CATEGORY_LABELS: Partial<Record<string, string>> = {
-  municipal_bills: 'Bills & Payments',
-  ai_config: 'AI Settings',
-  faq: 'Public FAQs',
-  foia: 'FOIA Requests',
-};
-
 /** One entry of `/api/audit` (api/app/audit_routes.py). */
 interface AuditEvent {
   id: number;
@@ -45,17 +37,16 @@ interface AuditEvent {
 interface AuditPage {
   items: AuditEvent[];
   target_types: string[];
+  /** Names of the categories whose code would not mean much to staff. The search finds these words too. */
+  category_names: Partial<Record<string, string>>;
   has_more: boolean;
-}
-
-function categoryLabel(type: string) {
-  return CATEGORY_LABELS[type] || formatStatusLabel(type);
 }
 
 export default function AuditLogPage() {
   const showToast = useToast();
   const [items, setItems] = useState<AuditEvent[]>([]);
   const [targetTypes, setTargetTypes] = useState<string[]>([]);
+  const [categoryNames, setCategoryNames] = useState<AuditPage['category_names']>({});
   const [q, setQ] = useState('');
   const [targetType, setTargetType] = useState('');
   const [loading, setLoading] = useState(true);
@@ -63,6 +54,8 @@ export default function AuditLogPage() {
   const [hasMore, setHasMore] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const pg = usePagination(items, 25);
+
+  const categoryLabel = (type: string) => categoryNames[type] || formatStatusLabel(type);
 
   const reqSeqRef = useRef(0);
 
@@ -83,6 +76,7 @@ export default function AuditLogPage() {
       if (seq !== reqSeqRef.current) return;
       setItems(Array.isArray(data.items) ? data.items : []);
       setTargetTypes(Array.isArray(data.target_types) ? data.target_types : []);
+      setCategoryNames(data.category_names ?? {});
       setHasMore(Boolean(data.has_more));
       setLoadError('');
     } catch (err) {

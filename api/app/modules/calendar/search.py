@@ -19,14 +19,14 @@ from ...rows import Conn
 from ...search_words import each_word
 
 
-def search(conn: Conn, like: str) -> list[dict]:
+def search(conn: Conn, words: str) -> list[dict]:
     """Public calendar events."""
     results: list[dict] = []
     for r in conn.execute(
         "SELECT title, event_date, location FROM calendar_events "
         "WHERE is_public = TRUE AND concat_ws(' ', title, description, location) ILIKE ALL(%s) "
         "ORDER BY event_date DESC LIMIT 5",
-        (each_word(like),),
+        (each_word(words),),
     ).fetchall():
         results.append({
             "module_id": "calendar",

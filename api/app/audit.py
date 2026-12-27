@@ -17,11 +17,13 @@
 import logging
 import re
 
+from psycopg import sql
 from psycopg.pq import TransactionStatus
 
-from .audit_names import OLD_TARGETS
+from .audit_names import ENTRIES, OLD_TARGETS, SHOWN_WORDS
 from .db import pool
-from .rows import Conn
+from .rows import Conn, Row
+from .search_words import each_word
 
 logger = logging.getLogger(__name__)
 
@@ -104,3 +106,21 @@ def delete_old_entries(conn: Conn, years: int) -> int:
     return conn.execute(
         "DELETE FROM core_audit_log WHERE created_at < now() - make_interval(years => %s)", (years,)
     ).rowcount or 0
+
+
+def find_entries(conn: Conn, text: str, limit: int, *, category: str = "", before_id: int = 0) -> list[Row]:
+    """The newest entries with each of these words in what the page shows. `before_id` continues an earlier list."""
+    return conn.execute(
+        sql.SQL(
+            "SELECT id, actor_username, action, target_type, target_id, summary, created_at FROM {} "
+            "WHERE {} ILIKE ALL(%s) AND (%s = '' OR target_type = %s) AND (%s = 0 OR id < %s) ORDER BY id DESC LIMIT %s"
+        ).format(ENTRIES, SHOWN_WORDS),
+        (each_word(text), category, category, before_id, before_id, limit),
+    ).fetchall()
+
+
+def entry_categories(conn: Conn) -> list[str]:
+    rows = conn.execute(
+        sql.SQL("SELECT DISTINCT target_type FROM {} WHERE target_type <> '' ORDER BY target_type").format(ENTRIES)
+    ).fetchall()
+    return [r["target_type"] for r in rows]

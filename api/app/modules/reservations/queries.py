@@ -24,6 +24,7 @@ import secrets
 
 from psycopg import sql
 
+from ...search_words import each_word
 from ...rows import Conn, Cursor, Row, require_row, returned_row
 from ...writes import NOW, insert_row, update_row
 
@@ -145,11 +146,9 @@ def list_reservations(conn: Conn, status: str, limit: int, offset: int) -> list[
 def search_reservations(conn: Conn, text: str, status: str, limit: int = 20) -> list[Row]:
     """Those with these words in the number, facility, title or requester's name, latest date first."""
     shown, params = _with_status(status)
-    like = f"%{text}%"
     return conn.execute(
-        _RESERVATIONS + "WHERE (%s = '' OR reservation_number ILIKE %s OR facility_name ILIKE %s "
-        "OR event_title ILIKE %s OR requester_name ILIKE %s) AND " + shown + " ORDER BY event_date DESC, id DESC LIMIT %s",
-        (text, like, like, like, like, *params, limit),
+        _RESERVATIONS + "WHERE concat_ws(' ', reservation_number, facility_name, event_title, requester_name) ILIKE ALL(%s) AND " + shown + " ORDER BY event_date DESC, id DESC LIMIT %s",
+        (each_word(text), *params, limit),
     ).fetchall()
 
 

@@ -22,6 +22,7 @@ from psycopg import sql
 from psycopg.errors import UniqueViolation
 
 from ...file_use import remove_unused_files
+from ...search_words import each_word
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
@@ -92,16 +93,15 @@ def list_registered_contractors(
     offset: Offset = 0,
 ):
     """Lightweight directory of active registered contractors (including whether COI is on file) for permit applications."""
-    ql = f"%{q.strip()}%"
     with pool.connection() as conn:
         rows = conn.execute(
             sql.SQL(
                 "SELECT {} FROM contractor_licenses "
                 "WHERE status = 'active' "
-                "AND (%s = '%%' OR license_number ILIKE %s OR business_name ILIKE %s) "
+                "AND concat_ws(' ', license_number, business_name) ILIKE ALL(%s) "
                 "ORDER BY business_name ASC, id ASC LIMIT %s OFFSET %s"
             ).format(sql.SQL(_CONTRACTOR_COLS)),
-            (ql, ql, ql, limit + 1, offset),
+            (each_word(q), limit + 1, offset),
         ).fetchall()
         rows = cut_page(response, rows, limit, offset)
     today = city_today()

@@ -19,6 +19,7 @@ The assistant uses it too. Callers check permission and input, and write their o
 """
 from __future__ import annotations
 
+from ....search_words import containing, each_word
 from ....offers import CityDepartments
 from ....writes import NOW, insert_row, update_row
 from ....rows import Conn, Row, returned_row
@@ -41,19 +42,15 @@ LOCATION_COLS = (
 )
 
 
-def _containing(search: str) -> str:
-    return f"%{search}%"  # With nothing to search for, this matches every entry.
-
-
 # ------------------------------------------------------------------ contacts
 
 
 def public_contacts(conn: Conn, search: str, limit: int, offset: int) -> list[Row]:
     return conn.execute(
         f"SELECT {CONTACT_COLS} FROM city_directory_entries "
-        "WHERE is_public = TRUE AND (name ILIKE %(q)s OR title_role ILIKE %(q)s OR department ILIKE %(q)s OR email ILIKE %(q)s) "
+        "WHERE is_public = TRUE AND concat_ws(' ', name, title_role, department, email) ILIKE ALL(%(q)s) "
         "ORDER BY is_elected DESC, sort_order ASC, name ASC, id ASC LIMIT %(limit)s OFFSET %(offset)s",
-        {"q": _containing(search), "limit": limit, "offset": offset},
+        {"q": each_word(search), "limit": limit, "offset": offset},
     ).fetchall()
 
 
@@ -68,9 +65,9 @@ def find_contacts(conn: Conn, search: str, *, public_only: bool, limit: int) -> 
     return conn.execute(
         "SELECT id, name, title_role, department, email, phone, office_hours, is_elected FROM city_directory_entries "
         "WHERE (is_public = TRUE OR NOT %(public_only)s) "
-        "AND (name ILIKE %(q)s OR title_role ILIKE %(q)s OR department ILIKE %(q)s) "
+        "AND concat_ws(' ', name, title_role, department) ILIKE ALL(%(q)s) "
         "ORDER BY is_elected DESC, sort_order ASC, id ASC LIMIT %(limit)s",
-        {"public_only": public_only, "q": _containing(search), "limit": limit},
+        {"public_only": public_only, "q": each_word(search), "limit": limit},
     ).fetchall()
 
 
@@ -92,9 +89,9 @@ def delete_contact(conn: Conn, contact_id: int) -> Row | None:
 def public_faqs(conn: Conn, search: str, limit: int, offset: int) -> list[Row]:
     return conn.execute(
         f"SELECT {FAQ_COLS} FROM city_faqs "
-        "WHERE is_public = TRUE AND (question ILIKE %(q)s OR answer ILIKE %(q)s OR category ILIKE %(q)s) "
+        "WHERE is_public = TRUE AND concat_ws(' ', question, answer, category) ILIKE ALL(%(q)s) "
         "ORDER BY category ASC, sort_order ASC, id ASC LIMIT %(limit)s OFFSET %(offset)s",
-        {"q": _containing(search), "limit": limit, "offset": offset},
+        {"q": each_word(search), "limit": limit, "offset": offset},
     ).fetchall()
 
 
@@ -107,9 +104,9 @@ def faqs_mentioning(conn: Conn, words: list[str], *, public_only: bool, limit: i
     return conn.execute(
         "SELECT id, question, answer, category, is_public FROM city_faqs "
         "WHERE (is_public = TRUE OR NOT %(public_only)s) "
-        "AND (question ILIKE ANY(%(words)s) OR answer ILIKE ANY(%(words)s)) "
+        "AND concat_ws(' ', question, answer) ILIKE ANY(%(words)s) "
         "ORDER BY sort_order ASC, id ASC LIMIT %(limit)s",
-        {"public_only": public_only, "words": [_containing(word) for word in words], "limit": limit},
+        {"public_only": public_only, "words": [containing(word) for word in words], "limit": limit},
     ).fetchall()
 
 
@@ -132,9 +129,9 @@ def public_resources(conn: Conn, search: str, category: str, limit: int, offset:
     return conn.execute(
         f"SELECT {RESOURCE_COLS} FROM city_community_resources "
         "WHERE is_public = TRUE AND (%(category)s = '' OR category = %(category)s) "
-        "AND (name ILIKE %(q)s OR category ILIKE %(q)s OR description ILIKE %(q)s OR address ILIKE %(q)s) "
+        "AND concat_ws(' ', name, category, description, address) ILIKE ALL(%(q)s) "
         "ORDER BY is_featured DESC, sort_order ASC, name ASC, id ASC LIMIT %(limit)s OFFSET %(offset)s",
-        {"q": _containing(search), "category": category, "limit": limit, "offset": offset},
+        {"q": each_word(search), "category": category, "limit": limit, "offset": offset},
     ).fetchall()
 
 
@@ -164,9 +161,9 @@ def delete_resource(conn: Conn, resource_id: int) -> Row | None:
 def public_seats(conn: Conn, search: str, limit: int, offset: int) -> list[Row]:
     return conn.execute(
         f"SELECT {SEAT_COLS} FROM city_board_members "
-        "WHERE is_public = TRUE AND (board_name ILIKE %(q)s OR seat_name ILIKE %(q)s OR member_name ILIKE %(q)s) "
+        "WHERE is_public = TRUE AND concat_ws(' ', board_name, seat_name, member_name) ILIKE ALL(%(q)s) "
         "ORDER BY board_name ASC, sort_order ASC, id ASC LIMIT %(limit)s OFFSET %(offset)s",
-        {"q": _containing(search), "limit": limit, "offset": offset},
+        {"q": each_word(search), "limit": limit, "offset": offset},
     ).fetchall()
 
 
@@ -194,10 +191,9 @@ def delete_seat(conn: Conn, seat_id: int) -> Row | None:
 def public_locations(conn: Conn, search: str, limit: int, offset: int) -> list[Row]:
     return conn.execute(
         f"SELECT {LOCATION_COLS} FROM city_locations "
-        "WHERE is_public = TRUE AND (name ILIKE %(q)s OR category ILIKE %(q)s OR description ILIKE %(q)s "
-        "OR address ILIKE %(q)s OR amenities ILIKE %(q)s) "
+        "WHERE is_public = TRUE AND concat_ws(' ', name, category, description, address, amenities) ILIKE ALL(%(q)s) "
         "ORDER BY sort_order ASC, name ASC, id ASC LIMIT %(limit)s OFFSET %(offset)s",
-        {"q": _containing(search), "limit": limit, "offset": offset},
+        {"q": each_word(search), "limit": limit, "offset": offset},
     ).fetchall()
 
 

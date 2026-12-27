@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from psycopg import sql
 
+from ...search_words import containing
 from ...offers import CitedSection, CodeCitations
 from ...rows import Conn, Row, returned_row
 from ...writes import NOW, insert_row, update_row
@@ -199,7 +200,7 @@ def _any_term(terms: list[str]) -> tuple[sql.Composable, list[str]]:
     one = sql.SQL(
         "(REPLACE(s.section_number, '-', '') ILIKE %s OR REPLACE(s.title, '-', '') ILIKE %s OR REPLACE(s.body, '-', '') ILIKE %s)"
     )
-    return sql.SQL(" OR ").join([one] * len(terms)), [like for t in terms for like in [f"%{t.replace('-', '')}%"] * 3]
+    return sql.SQL(" OR ").join([one] * len(terms)), [like for t in terms for like in [containing(t.replace("-", ""))] * 3]
 
 
 def first_sections(conn: Conn, *, include_drafts: bool, limit: int) -> list[Row]:
@@ -246,7 +247,7 @@ def section_by_number(conn: Conn, number: str, *, include_drafts: bool) -> Row |
     parts = (before, _FOUND, _FOUND_FROM)
     exact = conn.execute(find.format(*parts, sql.SQL("= %s"), visible, sql.SQL("")), (number,)).fetchone()
     return exact or conn.execute(
-        find.format(*parts, sql.SQL("ILIKE %s"), visible, sql.SQL(" ORDER BY s.id ASC LIMIT 1")), (f"%{number}%",)
+        find.format(*parts, sql.SQL("ILIKE %s"), visible, sql.SQL(" ORDER BY s.id ASC LIMIT 1")), (containing(number),)
     ).fetchone()
 
 

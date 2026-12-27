@@ -26,11 +26,10 @@ from . import periods, queries
 _MOST_PERIODS = 100  # harmless: no city has near this many seasons at once
 
 
-def search(conn: Conn, like: str) -> list[dict]:
+def search(conn: Conn, words: str) -> list[dict]:
     """The rentals on sale or coming up, where every word typed is in the name or in a diagram's name or description."""
     if "reservations" in get_hidden_home_cards():
         return []
-    words = like[1:-1]
     maps = {m["id"]: m for m in queries.active_maps(conn)}
     pages: dict[str, list[tuple[Row, list]]] = {}
     for row in queries.public_periods(conn, _MOST_PERIODS, 0):

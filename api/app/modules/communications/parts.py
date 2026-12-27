@@ -30,14 +30,14 @@ from ...rows import Conn, returned_row
 from ...search_words import each_word
 
 
-def _search_pages(conn: Conn, like: str) -> list[dict]:
+def _search_pages(conn: Conn, words: str) -> list[dict]:
     """City pages and quick links."""
     results: list[dict] = []
     for r in conn.execute(
         "SELECT title, summary, category, slug FROM city_pages "
         "WHERE is_public = TRUE AND concat_ws(' ', title, summary, body) ILIKE ALL(%s) "
         "ORDER BY sort_order ASC, title ASC LIMIT 6",
-        (each_word(like),),
+        (each_word(words),),
     ).fetchall():
         results.append({
             "module_id": "pages",
@@ -52,7 +52,7 @@ def _search_pages(conn: Conn, like: str) -> list[dict]:
         "SELECT label, description, url FROM city_quick_links "
         "WHERE is_public = TRUE AND concat_ws(' ', label, description) ILIKE ALL(%s) "
         "ORDER BY sort_order ASC LIMIT 4",
-        (each_word(like),),
+        (each_word(words),),
     ).fetchall():
         results.append({
             "module_id": "pages",
@@ -66,7 +66,7 @@ def _search_pages(conn: Conn, like: str) -> list[dict]:
     return results
 
 
-def _search_notices(conn: Conn, like: str) -> list[dict]:
+def _search_notices(conn: Conn, words: str) -> list[dict]:
     """Published notices and news."""
     results: list[dict] = []
     for r in conn.execute(
@@ -74,7 +74,7 @@ def _search_notices(conn: Conn, like: str) -> list[dict]:
         f"WHERE {PUBLIC_NOTICES} "
         "AND concat_ws(' ', title, summary, body) ILIKE ALL(%s) AND NOT (category = ANY(%s)) "
         "ORDER BY is_pinned DESC, publish_at DESC LIMIT 6",
-        (each_word(like), off_notice_categories()),
+        (each_word(words), off_notice_categories()),
     ).fetchall():
         results.append({
             "module_id": "notices",
@@ -88,7 +88,7 @@ def _search_notices(conn: Conn, like: str) -> list[dict]:
     return results
 
 
-def _search_blog(conn: Conn, like: str) -> list[dict]:
+def _search_blog(conn: Conn, words: str) -> list[dict]:
     """Published posts in public categories."""
     results: list[dict] = []
     for r in conn.execute(
@@ -97,7 +97,7 @@ def _search_blog(conn: Conn, like: str) -> list[dict]:
         f"WHERE {PUBLIC_POSTS} "
         "AND concat_ws(' ', p.title, p.lead_in, p.body, p.tags::text) ILIKE ALL(%s) "
         "ORDER BY p.is_featured DESC, p.publish_at DESC LIMIT 6",
-        (each_word(like),),
+        (each_word(words),),
     ).fetchall():
         results.append({
             "module_id": "blog",
@@ -111,7 +111,7 @@ def _search_blog(conn: Conn, like: str) -> list[dict]:
     return results
 
 
-def _search_forms(conn: Conn, like: str) -> list[dict]:
+def _search_forms(conn: Conn, words: str) -> list[dict]:
     """Open public forms and polls."""
     results: list[dict] = []
     for r in conn.execute(
@@ -119,7 +119,7 @@ def _search_forms(conn: Conn, like: str) -> list[dict]:
         f"WHERE is_public = TRUE AND (closes_at IS NULL OR closes_at >= {CITY_TODAY_SQL}) "
         "AND concat_ws(' ', title, description) ILIKE ALL(%s) "
         "ORDER BY sort_order ASC LIMIT 6",
-        (each_word(like),),
+        (each_word(words),),
     ).fetchall():
         results.append({
             "module_id": "forms",
@@ -132,14 +132,14 @@ def _search_forms(conn: Conn, like: str) -> list[dict]:
     return results
 
 
-def _search_directory(conn: Conn, like: str) -> list[dict]:
+def _search_directory(conn: Conn, words: str) -> list[dict]:
     """Contacts, FAQs, community resources, parks and other places, and board seats."""
     results: list[dict] = []
     for r in conn.execute(
         "SELECT name, title_role, department FROM city_directory_entries "
         "WHERE is_public = TRUE AND concat_ws(' ', name, title_role, department) ILIKE ALL(%s) "
         "ORDER BY is_elected DESC, sort_order ASC LIMIT 5",
-        (each_word(like),),
+        (each_word(words),),
     ).fetchall():
         results.append({
             "module_id": "directory",
@@ -152,7 +152,7 @@ def _search_directory(conn: Conn, like: str) -> list[dict]:
         "SELECT question, category FROM city_faqs "
         "WHERE is_public = TRUE AND concat_ws(' ', question, answer) ILIKE ALL(%s) "
         "ORDER BY sort_order ASC LIMIT 5",
-        (each_word(like),),
+        (each_word(words),),
     ).fetchall():
         results.append({
             "module_id": "directory",
@@ -166,7 +166,7 @@ def _search_directory(conn: Conn, like: str) -> list[dict]:
             "SELECT name, category, address FROM city_community_resources "
             "WHERE is_public = TRUE AND concat_ws(' ', name, category, description, address) ILIKE ALL(%s) "
             "ORDER BY is_featured DESC, sort_order ASC, name ASC LIMIT 5",
-            (each_word(like),),
+            (each_word(words),),
         ).fetchall():
             results.append({
                 "module_id": "directory",
@@ -179,7 +179,7 @@ def _search_directory(conn: Conn, like: str) -> list[dict]:
         "SELECT name, category, address FROM city_locations "
         "WHERE is_public = TRUE AND concat_ws(' ', name, category, description, address, amenities) ILIKE ALL(%s) "
         "ORDER BY sort_order ASC, name ASC LIMIT 5",
-        (each_word(like),),
+        (each_word(words),),
     ).fetchall():
         results.append({
             "module_id": "directory",
@@ -192,7 +192,7 @@ def _search_directory(conn: Conn, like: str) -> list[dict]:
         "SELECT board_name, seat_name, member_name, is_vacant FROM city_board_members "
         "WHERE is_public = TRUE AND concat_ws(' ', board_name, seat_name, member_name) ILIKE ALL(%s) "
         "ORDER BY board_name ASC, sort_order ASC LIMIT 5",
-        (each_word(like),),
+        (each_word(words),),
     ).fetchall():
         results.append({
             "module_id": "directory",
@@ -204,19 +204,19 @@ def _search_directory(conn: Conn, like: str) -> list[dict]:
     return results
 
 
-def search(conn: Conn, like: str) -> list[dict]:
+def search(conn: Conn, words: str) -> list[dict]:
     """Each public section of the website that is showing."""
     results: list[dict] = []
     if is_public_card_enabled("pages"):
-        results += _search_pages(conn, like)
+        results += _search_pages(conn, words)
     if is_public_card_enabled("notices"):
-        results += _search_notices(conn, like)
+        results += _search_notices(conn, words)
     if is_public_card_enabled("blog") and is_feature_enabled("communications", "blog"):
-        results += _search_blog(conn, like)
+        results += _search_blog(conn, words)
     if is_public_card_enabled("forms"):
-        results += _search_forms(conn, like)
+        results += _search_forms(conn, words)
     if is_public_card_enabled("directory"):
-        results += _search_directory(conn, like)
+        results += _search_directory(conn, words)
     return results
 
 

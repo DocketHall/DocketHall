@@ -20,6 +20,7 @@ from fastapi.responses import Response
 from psycopg import sql
 
 from ...file_use import remove_unused_files
+from ...search_words import each_word
 from ...civic_time import CITY_TODAY_SQL
 from ...audit import record_audit
 from ...auth.roles import effective_permissions, has_permission
@@ -60,14 +61,13 @@ def public_permit_lookup(q: str = Query("", max_length=120)):
     term = q.strip()
     if len(term) < 2:
         return []
-    like = f"%{term}%"
     with pool.connection() as conn:
         rows = conn.execute(
             "SELECT permit_number, permit_type_name, permit_use_name, property_address, status, created_at, issued_at "
             "FROM permits "
-            "WHERE status <> 'draft' AND (permit_number ILIKE %s OR property_address ILIKE %s) "
+            "WHERE status <> 'draft' AND concat_ws(' ', permit_number, property_address) ILIKE ALL(%s) "
             "ORDER BY id DESC LIMIT 25",
-            (like, like),
+            (each_word(term),),
         ).fetchall()
     return [
         {
@@ -168,14 +168,12 @@ def export_permits_csv(
         clauses.append(sql.SQL("status <> 'draft'"))
     ql = q.strip()
     if ql:
-        like = f"%{ql}%"
         clauses.append(
             sql.SQL(
-                "(permit_number ILIKE %s OR permit_type_name ILIKE %s OR permit_use_name ILIKE %s "
-                "OR applicant_name ILIKE %s OR property_address ILIKE %s OR parcel_id ILIKE %s)"
+                "concat_ws(' ', permit_number, permit_type_name, permit_use_name, applicant_name, property_address, parcel_id) ILIKE ALL(%s)"
             )
         )
-        params.extend([like] * 6)
+        params.append(each_word(ql))
     where_sql = sql.SQL(" AND ").join(clauses)
     with pool.connection() as conn:
         rows = conn.execute(

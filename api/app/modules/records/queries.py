@@ -21,6 +21,7 @@ from datetime import date
 from psycopg import sql
 
 from ...civic_time import CITY_TODAY_SQL
+from ...search_words import containing, each_word
 from ...rows import Conn, Row, require_row, returned_row
 from ...writes import NOW, insert_row, update_row
 from ...unique_names import first_free
@@ -30,7 +31,7 @@ _REQUEST_COLS = (
     "subject, description, department, status, due_date, assigned_to, "
     "fee_estimate, response_notes, fulfillment_filename, fulfilled_at, created_at, updated_at"
 )
-_HAS_WORDS = "(doc_number ILIKE %s OR title ILIKE %s OR counterparty ILIKE %s OR tags ILIKE %s)"
+_HAS_WORDS = "concat_ws(' ', doc_number, title, counterparty, tags) ILIKE ALL(%s)"
 # The records anyone can read now. A record set to come off the site on a day that cannot be read stays off it.
 PUBLIC_RECORDS = (
     "(is_public AND (NOT auto_unpublish_on_expire OR expiration_date = '' OR ("
@@ -69,9 +70,9 @@ def public_records(
     if year.lower() == "undated":
         clauses.append(("effective_date = ''", []))
     elif year:
-        clauses.append(("effective_date LIKE %s", [f"{year}%"]))
+        clauses.append(("LEFT(effective_date, 4) = %s", [year]))
     if words:
-        clauses.append((_HAS_WORDS, [f"%{words}%"] * 4))
+        clauses.append((_HAS_WORDS, [each_word(words)]))
     return _records_where(conn, clauses, "effective_date DESC, id DESC", limit, offset)
 
 
@@ -102,7 +103,7 @@ def staff_records(
     if expiring_on:
         clauses.append((_EXPIRING, [expiring_on]))
     if words:
-        clauses.append((_HAS_WORDS, [f"%{words}%"] * 4))
+        clauses.append((_HAS_WORDS, [each_word(words)]))
     return _records_where(conn, clauses, "updated_at DESC, id DESC", limit, offset)
 
 
@@ -113,12 +114,11 @@ def newest_records_with(conn: Conn, terms: list[str], *, public_only: bool, sear
         clauses = [(PUBLIC_RECORDS, [])]
     if terms:
         columns = ["title", "tags", "doc_number", *(["notes"] if search_notes else [])]
-        has_term = " OR ".join([
-            *(f"{column} ILIKE %s" for column in columns),
-            "EXISTS (SELECT 1 FROM repository_files f WHERE f.document_id = repository_documents.id AND f.filename ILIKE %s)",
-        ])
-        likes = [f"%{term}%" for term in terms for _ in range(len(columns) + 1)]
-        clauses.append(("(" + " OR ".join([has_term] * len(terms)) + ")", likes))
+        clauses.append((
+            f"(concat_ws(' ', {', '.join(columns)}) ILIKE ANY(%s) OR EXISTS ("
+            "SELECT 1 FROM repository_files f WHERE f.document_id = repository_documents.id AND f.filename ILIKE ANY(%s)))",
+            [[containing(term) for term in terms]] * 2,
+        ))
     return _records_where(conn, clauses, "id DESC", limit, 0)
 
 
@@ -232,15 +232,14 @@ def find_request_by_number(conn: Conn, number: str) -> Row | None:
 
 
 def matching_requests(conn: Conn, *, status: str, words: str, limit: int, offset: int) -> list[Row]:
-    like = f"%{words}%"
     return conn.execute(
         sql.SQL(
             "SELECT {} FROM public_records_requests "
             "WHERE (%s = '' OR status = %s) "
-            "AND (%s = '%%' OR request_number ILIKE %s OR subject ILIKE %s OR requester_name ILIKE %s) "
+            "AND concat_ws(' ', request_number, subject, requester_name) ILIKE ALL(%s) "
             "ORDER BY id DESC LIMIT %s OFFSET %s"
         ).format(sql.SQL(_REQUEST_COLS)),
-        (status, status, like, like, like, like, limit, offset),
+        (status, status, each_word(words), limit, offset),
     ).fetchall()
 
 

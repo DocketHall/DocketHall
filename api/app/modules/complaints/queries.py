@@ -23,6 +23,7 @@ from typing import Any
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
+from ...search_words import each_word
 from ...offers import CaseTotals, CodeCase, CodeCases
 from ...rows import Conn, Row, returned_row
 from ...writes import NOW, insert_row, update_row, upsert_row
@@ -87,7 +88,7 @@ def find_cases(
     text: str = "", text_columns: tuple[str, ...] = (), status: str = "", ordinance: str = "",
     filed_by: int | None = None, acted_on: bool = False,
 ) -> list[Row]:
-    """Cases with `text` in one of the columns, newest first.
+    """Cases with each word of `text` in one of the columns, newest first.
 
     `filed_by` is the ID of the account that filed them. With `acted_on`, only those staff have moved on.
     """
@@ -99,15 +100,14 @@ def find_cases(
         clauses.append(sql.SQL("complainant_user_id = %s"))
         params.append(filed_by)
     if text:
-        matches = [sql.SQL("{} ILIKE %s").format(sql.Identifier(column)) for column in text_columns]
-        clauses.append(sql.SQL("({})").format(sql.SQL(" OR ").join(matches)))
-        params += [f"%{text}%"] * len(text_columns)
+        clauses.append(sql.SQL("concat_ws(' ', {}) ILIKE ALL(%s)").format(sql.SQL(", ").join(map(sql.Identifier, text_columns))))
+        params.append(each_word(text))
     if status:
         clauses.append(sql.SQL("status = %s"))
         params.append(status)
     if ordinance:
-        clauses.append(sql.SQL("ordinance_section ILIKE %s"))
-        params.append(f"%{ordinance}%")
+        clauses.append(sql.SQL("ordinance_section ILIKE ALL(%s)"))
+        params.append(each_word(ordinance))
     return conn.execute(
         sql.SQL("SELECT {} FROM complaints WHERE {} ORDER BY id DESC LIMIT %s OFFSET %s").format(
             sql.SQL(_CASE_COLS), sql.SQL(" AND ").join(clauses)

@@ -29,6 +29,7 @@ A rule is written once, on the server where that is possible, and everything els
 | Which files an upload takes, and what is said about others | the kinds in `api/app/storage/file_types.py`; the browser's list is `web/src/core/uploadTypes.ts` |
 | Names and numbers of which a city has only one, whatever the capitals | an index made by `one_of_each` in `api/app/unique_names.py` |
 | Reading a typed date or time, and an end that is before its start | `api/app/dates.py`; `require_day_on_show` in `api/app/civic_time.py` for what is shown until a day |
+| What a search finds: each typed word, in any order, with % and _ as typed | `each_word` in `api/app/search_words.py`; `find_entries` in `api/app/audit.py` for the audit log |
 
 When you change a rule:
 

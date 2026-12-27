@@ -15,9 +15,9 @@
 
 """Reading the audit log. Kept apart from audit.py so that writing an entry does not pull in sign-in."""
 from fastapi import APIRouter, Depends, Query
-from psycopg import sql
 
-from .audit_names import ENTRIES
+from .audit import entry_categories, find_entries
+from .audit_names import CATEGORY_NAMES
 from .auth.sessions import require_admin
 from .db import pool
 
@@ -32,43 +32,14 @@ def list_audit_log(
     before_id: int = Query(0, ge=0, description="Only events older than this id (for paging)"),
     _: dict = Depends(require_admin),
 ):
-    clauses = [sql.SQL("1=1")]
-    params: list = []
-    if target_type.strip():
-        clauses.append(sql.SQL("target_type = %s"))
-        params.append(target_type.strip())
-    if q.strip():
-        like = f"%{q.strip()}%"
-        clauses.append(
-            sql.SQL(
-                "(actor_username ILIKE %s OR action ILIKE %s OR target_type ILIKE %s OR target_id ILIKE %s OR summary ILIKE %s)"
-            )
-        )
-        params.extend([like, like, like, like, like])
-    if before_id:
-        clauses.append(sql.SQL("id < %s"))
-        params.append(before_id)
-    where_sql = sql.SQL(" AND ").join(clauses)
-    params.append(limit + 1)  # one extra row shows whether older events exist
-
     with pool.connection() as conn:
-        rows = conn.execute(
-            sql.SQL(
-                "SELECT id, actor_username, action, target_type, target_id, summary, created_at "
-                "FROM {} WHERE {} ORDER BY id DESC LIMIT %s"
-            ).format(ENTRIES, where_sql),
-            params,
-        ).fetchall()
-        types = [
-            r[0]
-            for r in conn.execute(
-                sql.SQL("SELECT DISTINCT target_type FROM {} WHERE target_type <> '' ORDER BY target_type").format(ENTRIES)
-            ).fetchall()
-        ]
+        rows = find_entries(conn, q, limit + 1, category=target_type.strip(), before_id=before_id)  # one more shows whether older ones exist
+        types = entry_categories(conn)
     has_more = len(rows) > limit
     rows = rows[:limit]
     return {
         "target_types": types,
+        "category_names": CATEGORY_NAMES,
         "has_more": has_more,
         "items": [
             {

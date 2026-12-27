@@ -58,6 +58,14 @@ OLD_ACTIONS = {
     "user.update": "user.updated",
 }
 
+# Things whose name would not mean much to staff, as the Audit Log page calls them.
+CATEGORY_NAMES = {
+    "municipal_bills": "Bills & Payments",
+    "ai_config": "AI Settings",
+    "city_faqs": "Public FAQs",
+    "public_records_requests": "FOIA Requests",
+}
+
 # The log as people read it, with each entry under today's names. Some older entries have a description where the kind
 # of thing belongs. Theirs is the start of the action, and the description is shown as the summary.
 ENTRIES = sql.SQL(
@@ -67,3 +75,9 @@ ENTRIES = sql.SQL(
     "CASE WHEN target_type ~ '^[a-z0-9_.-]{{0,64}}$' OR summary <> '' THEN summary ELSE target_type END AS summary "
     "FROM core_audit_log) AS entries"
 ).format(actions=sql.Literal(json.dumps(OLD_ACTIONS)), targets=sql.Literal(json.dumps(OLD_TARGETS)))
+
+# An entry of ENTRIES in the words of the page, and its codes as they are stored, for a search.
+SHOWN_WORDS = sql.SQL(
+    "concat_ws(' ', COALESCE(NULLIF(actor_username, ''), 'system'), action, translate(action, '._-', '   '), "
+    "target_type, translate(target_type, '_-', '  '), {categories}::jsonb ->> target_type, target_id, summary)"
+).format(categories=sql.Literal(json.dumps(CATEGORY_NAMES)))

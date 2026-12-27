@@ -462,7 +462,7 @@ class PublicSite:
     cards: tuple[PublicCard, ...] = ()
     # A page of its own at /services/<module id>, with a card named after the module.
     page: PublicPage | None = None
-    # Given an ILIKE pattern, results in the shape of ``SearchHitOut``. Not asked while the section of the home page
+    # Given what was typed, results in the shape of ``SearchHitOut``. Not asked while the section of the home page
     # with the module's id is hidden.
     search: Callable[[Conn, str], list[dict]] | None = None
     # Where its hits stand among others that match equally well (``search_words``). A hit may carry its own ``tier``.

@@ -21,6 +21,7 @@ Columns left out of an insert take the table's default.
 from datetime import date
 
 from psycopg import sql
+from ...search_words import each_word
 from ...rows import Conn, Row, returned_row
 
 EVENT_COLS = sql.SQL(
@@ -57,15 +58,14 @@ def search_events(conn: Conn, text: str, start: date | None = None, *, public_on
 
     Pass ``public_only=False`` only for someone who may manage the calendar.
     """
-    like = f"%{text}%"
     return conn.execute(
         sql.SQL(
             "SELECT {} FROM calendar_events "
-            "WHERE (%s = '' OR title ILIKE %s OR location ILIKE %s OR description ILIKE %s) "
+            "WHERE concat_ws(' ', title, location, description) ILIKE ALL(%s) "
             "AND (%s::date IS NULL OR event_date >= %s) AND (is_public OR NOT %s) "
             "ORDER BY event_date ASC, id ASC LIMIT %s"
         ).format(EVENT_COLS),
-        (text, like, like, like, start, start, public_only, limit),
+        (each_word(text), start, start, public_only, limit),
     ).fetchall()
 
 

@@ -21,6 +21,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 
+from ...search_words import each_word
 from ...env import settings as env_settings
 from ...audit import record_audit
 from ...auth.roles import has_permission
@@ -153,35 +154,14 @@ def list_link_candidates(
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     is_mgr = has_permission(user, "permits.manage")
-    ql = f"%{q.strip()}%"
     with pool.connection() as conn:
-        if is_mgr:
-            if q.strip():
-                rows = conn.execute(
-                    "SELECT id, permit_number, permit_type_name, permit_use_name, property_address, project_name, status "
-                    "FROM permits WHERE permit_number ILIKE %s OR property_address ILIKE %s OR project_name ILIKE %s OR permit_type_name ILIKE %s "
-                    "ORDER BY id DESC LIMIT 50",
-                    (ql, ql, ql, ql),
-                ).fetchall()
-            else:
-                rows = conn.execute(
-                    "SELECT id, permit_number, permit_type_name, permit_use_name, property_address, project_name, status "
-                    "FROM permits ORDER BY id DESC LIMIT 50"
-                ).fetchall()
-        else:
-            if q.strip():
-                rows = conn.execute(
-                    "SELECT id, permit_number, permit_type_name, permit_use_name, property_address, project_name, status "
-                    "FROM permits WHERE applicant_user_id = %s AND (permit_number ILIKE %s OR property_address ILIKE %s OR project_name ILIKE %s OR permit_type_name ILIKE %s) "
-                    "ORDER BY id DESC LIMIT 50",
-                    (user["id"], ql, ql, ql, ql),
-                ).fetchall()
-            else:
-                rows = conn.execute(
-                    "SELECT id, permit_number, permit_type_name, permit_use_name, property_address, project_name, status "
-                    "FROM permits WHERE applicant_user_id = %s ORDER BY id DESC LIMIT 50",
-                    (user["id"],),
-                ).fetchall()
+        rows = conn.execute(
+            "SELECT id, permit_number, permit_type_name, permit_use_name, property_address, project_name, status "
+            "FROM permits WHERE (%s OR applicant_user_id = %s) "
+            "AND concat_ws(' ', permit_number, property_address, project_name, permit_type_name) ILIKE ALL(%s) "
+            "ORDER BY id DESC LIMIT 50",
+            (is_mgr, user["id"], each_word(q)),
+        ).fetchall()
     return [
         {
             "id": r["id"],

@@ -19,9 +19,8 @@ from ...search_words import each_word
 from .records import PHOTO_ON_SHOW
 
 
-def search(conn: Conn, like: str) -> list[dict]:
+def search(conn: Conn, words: str) -> list[dict]:
     """Where every word typed is in the album's title or description, or in one showing photo's title or caption."""
-    words = each_word(like)
     return [
         {
             "module_id": "gallery",
@@ -39,6 +38,6 @@ def search(conn: Conn, like: str) -> list[dict]:
             f"  AND {PHOTO_ON_SHOW} "
             "  AND concat_ws(' ', p.title, p.caption) ILIKE ALL(%s))) "
             "ORDER BY a.sort_order ASC, a.id DESC LIMIT 6",
-            (words, words),
+            (each_word(words), each_word(words)),
         ).fetchall()
     ]

@@ -20,6 +20,7 @@ from datetime import datetime
 
 from psycopg import sql
 
+from ....search_words import containing, each_word
 from ....civic_time import CITY_TODAY_SQL, on_show
 from ....rows import Conn, Row, returned_row
 from ....slugs import slugify
@@ -137,8 +138,8 @@ def posts_page(conn: Conn, *, category_id: int | None, search: str, status: str,
         clauses.append(sql.SQL("p.category_id = %s"))
         params.append(category_id)
     if search:
-        clauses.append(sql.SQL("(p.title ILIKE %s OR p.lead_in ILIKE %s OR p.body ILIKE %s OR p.tags::text ILIKE %s)"))
-        params.extend([f"%{search}%"] * 4)
+        clauses.append(sql.SQL("concat_ws(' ', p.title, p.lead_in, p.body, p.tags::text) ILIKE ALL(%s)"))
+        params.append(each_word(search))
     if status in _POST_STATUS_SQL:
         clauses.append(sql.SQL(_POST_STATUS_SQL[status]))
     where = (sql.SQL("WHERE ") + sql.SQL(" AND ").join(clauses)) if clauses else sql.SQL("")
@@ -161,9 +162,9 @@ def latest_posts(conn: Conn, *, public_only: bool, published: bool | None = None
         "FROM blog_posts p JOIN blog_categories c ON c.id = p.category_id "
         f"WHERE {PUBLIC_POSTS if public_only else 'TRUE'} "
         "AND (%(published)s::boolean IS NULL OR p.is_published = %(published)s) "
-        "AND (p.title ILIKE %(q)s OR p.lead_in ILIKE %(q)s OR p.slug ILIKE %(q)s) "
+        "AND concat_ws(' ', p.title, p.lead_in, p.slug) ILIKE ALL(%(q)s) "
         "ORDER BY p.id DESC LIMIT %(limit)s",
-        {"published": published, "q": f"%{search}%", "limit": limit},
+        {"published": published, "q": each_word(search), "limit": limit},
     ).fetchall()
 
 
@@ -172,9 +173,9 @@ def posts_mentioning(conn: Conn, words: list[str], *, public_only: bool, limit: 
     return conn.execute(
         "SELECT p.slug, p.title, p.lead_in, p.body FROM blog_posts p JOIN blog_categories c ON c.id = p.category_id "
         f"WHERE {PUBLIC_POSTS if public_only else 'TRUE'} "
-        "AND (p.title ILIKE ANY(%(words)s) OR p.lead_in ILIKE ANY(%(words)s) OR p.body ILIKE ANY(%(words)s)) "
+        "AND concat_ws(' ', p.title, p.lead_in, p.body) ILIKE ANY(%(words)s) "
         "ORDER BY p.id DESC LIMIT %(limit)s",
-        {"words": [f"%{word}%" for word in words], "limit": limit},
+        {"words": [containing(word) for word in words], "limit": limit},
     ).fetchall()
 
 

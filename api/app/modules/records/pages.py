@@ -24,7 +24,7 @@ from ...search_words import each_word
 from .queries import PUBLIC_RECORDS
 
 
-def search(conn: Conn, like: str) -> list[dict]:
+def search(conn: Conn, words: str) -> list[dict]:
     """Public records that have not expired."""
     return [
         {
@@ -37,7 +37,7 @@ def search(conn: Conn, like: str) -> list[dict]:
         for r in conn.execute(
             f"SELECT title, category, doc_number FROM repository_documents WHERE {PUBLIC_RECORDS} "
             "AND concat_ws(' ', title, tags, doc_number) ILIKE ALL(%s) ORDER BY id DESC LIMIT 6",
-            (each_word(like),),
+            (each_word(words),),
         )
     ]
 

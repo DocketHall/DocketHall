@@ -39,7 +39,7 @@ from .notifications import (
 from .schema import FINISHED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
 
 
-def search(conn: Conn, like: str) -> list[dict]:
+def search(conn: Conn, words: str) -> list[dict]:
     """Permit types and uses open for application."""
     results: list[dict] = []
     for r in conn.execute(
@@ -47,7 +47,7 @@ def search(conn: Conn, like: str) -> list[dict]:
         "JOIN permit_types t ON t.id = u.permit_type_id "
         "WHERE t.is_active = TRUE AND u.is_active = TRUE AND concat_ws(' ', t.name, u.name) ILIKE ALL(%s) "
         "ORDER BY t.sort_order ASC, u.sort_order ASC LIMIT 6",
-        (each_word(like),),
+        (each_word(words),),
     ).fetchall():
         results.append({
             "module_id": "permits",

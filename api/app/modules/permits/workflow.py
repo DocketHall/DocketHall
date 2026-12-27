@@ -18,6 +18,7 @@ from fastapi import HTTPException
 from typing import Any
 
 from .activity import log_activity
+from ...search_words import containing
 from .schema import DEFAULT_LICENSE_WORKFLOW_TEMPLATE, DEFAULT_WORKFLOW_TEMPLATE
 from ...audit import record_audit
 from ...rows import Conn, returned_row
@@ -109,7 +110,7 @@ def as_built_approver_filter(approver_role: str) -> tuple[str, tuple]:
     key = (approver_role or "city_engineer").strip().lower()
     return (
         "(LOWER(title) LIKE %s OR (%s = 'clerk' AND role IN ('admin', 'admin_staff')))",
-        (f"%{key.replace('_', ' ')}%", key),
+        (containing(key.replace("_", " ")), key),
     )
 
 

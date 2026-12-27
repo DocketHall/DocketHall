@@ -20,6 +20,7 @@ from datetime import date
 
 from psycopg.types.json import Jsonb
 
+from ...search_words import each_word
 from ...offers import CityGathering, CityGatherings, AgendaBacklog, BacklogItem, MeetingDefaults, MeetingItem, MeetingItems, PublicMeeting, PublicMeetings
 from ...tool_helpers import require_screen_limits
 from ...writes import NOW, insert_row, update_row, upsert_row
@@ -279,13 +280,12 @@ def next_backlog_position(conn: Conn) -> int:
 
 def find_backlog_items(conn: Conn, text: str, status: str, limit: int) -> list[Row]:
     """The newest backlog items with these words and this status in small letters. Either may be ""."""
-    like = f"%{text}%"
     return conn.execute(
         "SELECT id, title, description, target_body, target_date, todo_status, assigned_to "
         "FROM agenda_items WHERE agenda_id IS NULL "
-        "AND (%s = '' OR title ILIKE %s OR description ILIKE %s) "
+        "AND concat_ws(' ', title, description) ILIKE ALL(%s) "
         "AND (%s = '' OR LOWER(todo_status) = %s) ORDER BY id DESC LIMIT %s",
-        (text, like, like, status, status, limit),
+        (each_word(text), status, status, limit),
     ).fetchall()
 
 

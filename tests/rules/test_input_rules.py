@@ -181,3 +181,14 @@ def test_an_end_is_compared_with_its_start_in_one_place():
     assert {name for name, text in _python().items() if own.search(text)} == {
         "modules/calendar/editing.py",  # times of the day, and an evening may end after midnight
     }, "Use require_order in dates.py."
+
+
+def test_a_search_pattern_is_made_in_one_place():
+    # `%{` in a string made with f, and `ILIKE %s` with several columns, are how each search made its own rule.
+    own = re.compile(r"""f["']%\{[^"']*%["']|["']%["'] \+|ILIKE %\(?\w*\)?s OR (?!REPLACE)[\w.:]+ ILIKE""")
+    assert {name for name, text in _python().items() if own.search(text)} == {
+        # The words of a question to the assistant, of which a phrase is one.
+        "modules/agendas/text_search.py",
+        # The staff title that names a department.
+        "modules/permits/notifications.py",
+    }, "Search with concat_ws(...) ILIKE ALL(%s) and each_word from search_words.py."

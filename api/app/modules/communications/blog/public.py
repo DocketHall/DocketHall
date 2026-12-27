@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from psycopg import sql
 
+from ....search_words import each_word
 from ....storage import StoredFileResponse, open_stored_file
 from ....auth.sessions import current_user
 from ....auth.roles import has_permission
@@ -102,9 +103,8 @@ def list_public_blog(
             ))
             params.append(tag_filter)
         if q_clean:
-            like = f"%{q_clean}%"
-            clauses.append(sql.SQL("(p.title ILIKE %s OR p.lead_in ILIKE %s OR p.body ILIKE %s OR p.tags::text ILIKE %s)"))
-            params.extend([like, like, like, like])
+            clauses.append(sql.SQL("concat_ws(' ', p.title, p.lead_in, p.body, p.tags::text) ILIKE ALL(%s)"))
+            params.append(each_word(q_clean))
 
         where = sql.SQL("WHERE ") + sql.SQL(" AND ").join(clauses)
         # The home page shows the latest posts, so a pinned older one does not come before them there.

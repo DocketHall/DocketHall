@@ -24,6 +24,7 @@ import json
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
+from ..search_words import each_word
 from ..money import format_dollars
 from ..writes import insert_row, insert_row_if_new, update_row
 from ..rows import Conn, Row, require_row, returned_row
@@ -119,9 +120,8 @@ def find_bills(
     if dispute:
         clauses.append(sql.SQL(_DISPUTES[dispute]))
     if text:
-        matches = [sql.SQL("{} ILIKE %s").format(sql.Identifier(column)) for column in searched]
-        clauses.append(sql.SQL("({})").format(sql.SQL(" OR ").join(matches)))
-        params.extend([f"%{text}%"] * len(matches))
+        clauses.append(sql.SQL("concat_ws(' ', {}) ILIKE ALL(%s)").format(sql.SQL(", ").join(map(sql.Identifier, searched))))
+        params.append(each_word(text))
     return conn.execute(
         sql.SQL("SELECT {} FROM municipal_bills WHERE {} ORDER BY id DESC LIMIT %s OFFSET %s").format(
             sql.SQL(BILL_COLS), sql.SQL(" AND ").join(clauses)

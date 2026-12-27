@@ -16,15 +16,12 @@
 """Action items about permits for the notification bell."""
 from __future__ import annotations
 
+from ...search_words import containing
 from ...money import money_text
 from ...dates import in_words
 from ...notification_items import permit_label, snippet
 from ...rows import Cursor
 from .schema import FINISHED_PERMIT_STATUSES
-
-
-def _escape_like(value: str) -> str:
-    return value.replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_")
 
 
 def resident_permit_items(cur: Cursor, uid: int, username: str, has_messages: bool) -> list[dict]:
@@ -138,7 +135,7 @@ def routed_step_items(cur: Cursor, username: str, user_title: str) -> list[dict]
     """Review steps assigned to this person, or unassigned in their department."""
     items: list[dict] = []
     clean_title = user_title.strip()
-    title_pattern = f"%{_escape_like(clean_title)}%" if clean_title else ""
+    title_pattern = containing(clean_title) if clean_title else ""
     cur.execute(
         """
         SELECT ws.id, ws.permit_id, p.permit_number, p.property_address,
@@ -152,7 +149,7 @@ def routed_step_items(cur: Cursor, username: str, user_title: str) -> list[dict]
             OR (
               %s <> ''
               AND ws.assigned_to = ''
-              AND (ws.department ILIKE %s ESCAPE '\\' OR ws.step_name ILIKE %s ESCAPE '\\')
+              AND (ws.department ILIKE %s OR ws.step_name ILIKE %s)
             )
           )
         ORDER BY ws.created_at DESC

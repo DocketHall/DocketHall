@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import re
 
+from ...search_words import containing
 from ...rows import Conn, Row
 from .helpers import AGENDA_IS_FINALIZED, MINUTES_ARE_APPROVED
 
@@ -33,7 +34,7 @@ def _visible(published_only: bool) -> tuple[str, str]:
 
 
 def _words(terms: list[str]) -> dict[str, str]:
-    return {f"word{n}": f"%{term}%" for n, term in enumerate(terms)}
+    return {f"word{n}": containing(term) for n, term in enumerate(terms)}
 
 
 def _has_every_word(terms: list[str], columns: tuple[str, ...]) -> str:
@@ -97,7 +98,7 @@ def search_agendas(conn: Conn, query: str, terms: list[str], limit: int, *, publ
         f"  OR EXISTS (SELECT 1 FROM agenda_items ai WHERE ai.agenda_id = a.id AND ({_item_has_every_word(terms, minutes)})) "
         ") "
         "ORDER BY a.meeting_date DESC NULLS LAST, a.id DESC LIMIT %(limit)s",
-        {**_words(terms), "query": query, "starts": word_starts(" ".join(terms)), "phrase": f"%{query}%", "limit": limit},
+        {**_words(terms), "query": query, "starts": word_starts(" ".join(terms)), "phrase": containing(query), "limit": limit},
     ).fetchall()
 
 

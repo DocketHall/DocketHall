@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from psycopg import sql
 
+from ...search_words import each_word
 from ...civic_time import CITY_TODAY_SQL
 from ...rows import Conn, Row, returned_row
 from ...writes import insert_row, update_row
@@ -59,12 +60,11 @@ def set_order_number(conn: Conn, order_id: int, number: str) -> Row:
 
 def find_orders(conn: Conn, status: str, text: str, limit: int, offset: int) -> list[Row]:
     """Work orders with this status and text, newest first. Either may be empty."""
-    like = f"%{text}%"
     return conn.execute(
         f"SELECT {_ORDER_COLS} FROM public_works_orders WHERE (%s = '' OR status = %s) "
-        "AND (%s = '' OR work_order_number ILIKE %s OR location ILIKE %s OR description ILIKE %s OR category ILIKE %s) "
+        "AND concat_ws(' ', work_order_number, location, description, category) ILIKE ALL(%s) "
         "ORDER BY id DESC LIMIT %s OFFSET %s",
-        (status, status, text, like, like, like, like, limit, offset),
+        (status, status, each_word(text), limit, offset),
     ).fetchall()
 
 

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from psycopg import sql
 
+from ....search_words import containing, each_word
 from ....civic_time import CITY_TODAY_SQL, on_show
 from .categories import off_notice_categories
 from ....rows import Conn, Cursor, Row, returned_row
@@ -57,8 +58,8 @@ def notices_page(conn: Conn, *, public_only: bool, category: str | None, search:
         clauses.append(sql.SQL("category = %s"))
         params.append(category)
     if search:
-        clauses.append(sql.SQL("(title ILIKE %s OR summary ILIKE %s OR body ILIKE %s OR department ILIKE %s)"))
-        params.extend([f"%{search}%"] * 4)
+        clauses.append(sql.SQL("concat_ws(' ', title, summary, body, department) ILIKE ALL(%s)"))
+        params.append(each_word(search))
     return conn.execute(
         sql.SQL(
             "SELECT {} FROM city_notices WHERE {} "
@@ -75,8 +76,8 @@ def latest_notices(conn: Conn, *, public_only: bool, published: bool | None = No
         clauses.append(sql.SQL("is_published = %s"))
         params.append(published)
     if search:
-        clauses.append(sql.SQL("(title ILIKE %s OR summary ILIKE %s)"))
-        params.extend([f"%{search}%"] * 2)
+        clauses.append(sql.SQL("concat_ws(' ', title, summary) ILIKE ALL(%s)"))
+        params.append(each_word(search))
     return conn.execute(
         sql.SQL(
             "SELECT id, title, category, summary, is_published, publish_at FROM city_notices WHERE {} ORDER BY id DESC LIMIT %s"
@@ -91,9 +92,9 @@ def notices_mentioning(conn: Conn, words: list[str], *, public_only: bool, limit
     return conn.execute(
         sql.SQL(
             "SELECT id, title, summary, body FROM city_notices "
-            "WHERE {} AND (title ILIKE ANY(%s) OR summary ILIKE ANY(%s) OR body ILIKE ANY(%s)) ORDER BY id DESC LIMIT %s"
+            "WHERE {} AND concat_ws(' ', title, summary, body) ILIKE ANY(%s) ORDER BY id DESC LIMIT %s"
         ).format(sql.SQL(" AND ").join(clauses)),
-        (*params, *[[f"%{word}%" for word in words]] * 3, limit),
+        (*params, [containing(word) for word in words], limit),
     ).fetchall()
 
 
