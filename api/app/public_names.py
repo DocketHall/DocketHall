@@ -17,7 +17,7 @@
 import re
 import unicodedata
 
-from .auth.passwords import _PRIVILEGED_ROLES
+from .auth.roles import CITY_ROLES
 from .registry import get_all_registered_modules
 from .rows import Conn
 
@@ -108,7 +108,7 @@ def _belongs_to_official(conn: Conn, name: str, user_id: int | None) -> bool:
         "SELECT username, COALESCE(first_name, '') AS first_name, COALESCE(last_name, '') AS last_name FROM users "
         "WHERE is_active AND id IS DISTINCT FROM %s "
         "AND (role = ANY(%s) OR jsonb_array_length(permissions) > 0)",
-        (user_id, sorted(_PRIVILEGED_ROLES)),
+        (user_id, sorted(CITY_ROLES)),
     ).fetchall():
         username, first, last = db_row["username"], db_row["first_name"], db_row["last_name"]
         names.append(username)
@@ -152,7 +152,7 @@ def comment_display_name(conn: Conn, user: dict, requested: str) -> str:
     The comment stays tied to the account; this only decides what the public page shows.
     """
     user_id = user.get("id") or None
-    is_staff = user.get("role") in _PRIVILEGED_ROLES
+    is_staff = user.get("role") in CITY_ROLES
     typed = " ".join(unicodedata.normalize("NFKC", requested or "").split())
     if not typed:
         return _default_display_name(conn, user, user_id, is_staff)

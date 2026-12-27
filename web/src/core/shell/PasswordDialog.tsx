@@ -22,7 +22,6 @@ import ModalDialog from '../ModalDialog.jsx';
 import RequiredMark from '../RequiredMark.jsx';
 import { api } from '../api.js';
 import { signOutWithFieldWork } from '../fieldWork.js';
-import { PRIVILEGED_ROLES } from './constants.js';
 
 /** The change-password dialog's fields. Opening it clears them. */
 export function usePasswordDialog() {
@@ -59,8 +58,8 @@ function PasswordFields({ me, curPw, setCurPw, newPw, setNewPw, confirmPw, setCo
         <input id="cur-pw" type="password" required autoComplete="current-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={curPw} onChange={(e) => setCurPw(e.target.value)} />
       </div>
       <div className="field">
-        <label htmlFor="new-pw">New password (at least {PRIVILEGED_ROLES.has(me?.role ?? '') ? 12 : 8} characters)<RequiredMark /></label>
-        <input id="new-pw" type="password" required minLength={PRIVILEGED_ROLES.has(me?.role ?? '') ? 12 : 8} autoComplete="new-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={newPw} onChange={(e) => setNewPw(e.target.value)} />
+        <label htmlFor="new-pw">New password (at least {me?.min_password_length ?? 8} characters)<RequiredMark /></label>
+        <input id="new-pw" type="password" required minLength={me?.min_password_length ?? 8} autoComplete="new-password" aria-invalid={pwMsg.isError || undefined} aria-describedby={pwMsg.isError ? 'pw-dialog-msg' : undefined} value={newPw} onChange={(e) => setNewPw(e.target.value)} />
       </div>
       <div className="field">
         <label htmlFor="confirm-pw">Confirm new password<RequiredMark /></label>

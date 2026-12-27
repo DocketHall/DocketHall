@@ -35,7 +35,7 @@ const DEFAULT_PUBLIC_APPS: App[] = [
 
 interface CivicAppLauncherProps {
   activeId?: string;
-  me?: { role?: string } | null;
+  me?: { has_workspace?: boolean } | null;
   publicApps?: App[];
   onSelectApp?: (app: App) => void;
   isAppAllowed?: (id: string) => boolean;
@@ -84,12 +84,11 @@ export default function CivicAppLauncher({
 
   const apps = (Array.isArray(publicApps) && publicApps.length > 0 ? publicApps : DEFAULT_PUBLIC_APPS)
     .filter((a) => !isAppAllowed || isAppAllowed(a.id));
-  const isStaff = Boolean(me && me.role && me.role !== 'applicant' && me.role !== 'read_only');
   const workspaceLinks = me
     ? [
         { id: 'account', label: 'My Account', href: '/app/my-account' },
         ...ACCOUNT_LINKS.map((link) => ({ id: link.icon, label: link.label, href: `/app/${link.section}` })),
-        ...(isStaff ? [{ id: 'workspace', label: 'Staff Workspace', href: '/app' }] : []),
+        ...(me.has_workspace ? [{ id: 'workspace', label: 'Staff Workspace', href: '/app' }] : []),
       ]
     : [];
 

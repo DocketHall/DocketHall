@@ -79,6 +79,7 @@ A rule is written once, on the server where that is possible, and everything els
 | Attaching a file that fails the accessibility checks | `api/app/pdf_accessibility/companions.py` |
 | Logging that such a file was accepted | `record_override` in `api/app/pdf_accessibility/companions.py`, called where the file is saved |
 | What the server and the web app must write alike | the samples in `tests/fixtures/written_alike.json` |
+| Who may see a control | `hasPermission` and `isAdministrator` in `core/roles.ts`, and the facts that `/api/me` sends, from `api/app/auth/roles.py`. A page does not look at the name of a role |
 | A choice in a row that is not saved yet | `core/useRowDraft.ts`; a box that saves when it is left is `core/RowTextBox.tsx` |
 
 When you change a rule:

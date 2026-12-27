@@ -20,6 +20,7 @@ import React from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import type { CodeChapter } from '../types.js';
 import type { ImportSettings } from './useImportOptions.js';
+import { isAdministrator } from '../../../core/roles.js';
 
 /** The options shared by the import methods. */
 interface ImportOptionsProps {
@@ -88,7 +89,7 @@ export default function ImportOptions({ me, chapters, studioTab, options }: Impo
       </p>
     )}
 
-    {studioTab === 'upload' && me?.role === 'admin' && (
+    {studioTab === 'upload' && isAdministrator(me) && (
       <div className="field gap-below">
         <label htmlFor="codification-failing-pdfs-reason">Reason for attaching PDFs that fail the accessibility policy (optional, at least 8 characters, kept in the audit log)</label>
         <input

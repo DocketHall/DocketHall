@@ -25,6 +25,7 @@ import { opensElsewhere } from './shell/NavLink.jsx';
 interface MenuUser {
   username?: string;
   role?: string;
+  has_workspace?: boolean;
   email?: string | null;
   full_name?: string | null;
   first_name?: string | null;
@@ -119,7 +120,6 @@ export default function AccountMenu({
 
   const displayName = me.full_name || [me.first_name, me.last_name].filter(Boolean).join(' ') || me.username || 'Account';
   const roleLabel = (ROLE_LABELS as Record<string, string>)[me.role!] || me.role || '' // no role finds no label;
-  const isStaff = Boolean(me.role && me.role !== 'applicant' && me.role !== 'read_only');
 
   // Inside the workspace, change section in place instead of reloading the app.
   const go = (section: string) => (e: ReactMouseEvent) => {
@@ -185,7 +185,7 @@ export default function AccountMenu({
               <>
                 <a className="menu-item" href="/app" onClick={() => setOpen(false)}>
                   <ServiceIcon id="workspace" size={16} />
-                  <span>{isStaff ? 'Staff Workspace' : 'My Workspace'}</span>
+                  <span>{me.has_workspace ? 'Staff Workspace' : 'My Workspace'}</span>
                 </a>
                 <a className="menu-item" href="/help" onClick={() => setOpen(false)}>
                   <ServiceIcon id="help" size={16} />

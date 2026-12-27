@@ -62,6 +62,7 @@ export interface UserPayload {
   is_active?: boolean;
   managed_hosting?: boolean;
   does_staff_work?: boolean;
+  has_workspace?: boolean;
   is_platform_support?: boolean;
   first_name?: string;
   last_name?: string;
@@ -88,6 +89,9 @@ export interface MePayload extends UserPayload {
   managed_hosting: boolean;
   can_manage_infra: boolean;
   does_staff_work: boolean;
+  has_workspace: boolean;
+  browses_as_resident: boolean;
+  min_password_length: number;
 }
 
 /** `/api/branding` (BrandingOut in api/app/branding_models.py). */

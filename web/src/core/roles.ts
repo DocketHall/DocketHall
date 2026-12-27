@@ -26,12 +26,20 @@ export const ROLE_LABELS: Record<string, string> = {
   read_only: 'Read-Only',
 };
 
+type Holder = Pick<UserPayload, 'permissions'> | null | undefined;
+
+/** An administrator: only that role holds `*`, and nobody can be given it. */
+export const isAdministrator = (user: Holder) => {
+  const held = user?.permissions || [];
+  return held.includes('*');
+};
+
 /**
  * Check whether a user holds a specific permission (or wildcard `*`).
  */
-export function hasPermission(user: Pick<UserPayload, 'permissions'> | null | undefined, perm: string | string[]): boolean {
+export function hasPermission(user: Holder, perm: string | string[]): boolean {
   if (!user) return false;
   const perms = user.permissions || [];
-  if (perms.includes('*')) return true;
+  if (isAdministrator(user)) return true;
   return Array.isArray(perm) ? perm.some((p) => perms.includes(p)) : perms.includes(perm);
 }

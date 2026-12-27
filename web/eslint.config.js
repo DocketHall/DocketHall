@@ -51,6 +51,13 @@ const QUESTIONS = [
   [`${ASKED} Property[key.name='title'] > TemplateLiteral > TemplateElement[tail=true][value.raw=/(^|[^?])$/]`, 'The title is the question: "Delete permit PRM-12?".'],
   [`${ASKED} Property[key.name='confirmLabel'] > Literal[value=/^(ok|okay|yes|confirm|continue|submit|proceed)$/i]`, 'The button says what is done: "Delete permit".'],
 ].map(([selector, message]) => ({ selector, message }));
+// Which role may do what is decided on the server, which sends the permissions and facts such as `has_workspace`.
+const OWN = 'MemberExpression[property.name="role"][object.name=/^(me|user|viewer)$/]';
+const BY_ROLE = [
+  `BinaryExpression ${OWN}`, `CallExpression[callee.property.name=/^(has|includes)$/] ${OWN}`, `JSXAttribute > JSXExpressionContainer > ${OWN}`,
+  "MemberExpression[property.name=/^(includes|some)$/][object.property.name='permissions']",
+  "MemberExpression[property.name=/^(includes|some)$/] > LogicalExpression.object > MemberExpression[property.name='permissions']",
+].map((selector) => ({ selector, message: 'Use hasPermission or isAdministrator from core/roles.js, or a fact that /api/me sends.' }));
 // A row that keeps its own copy of a saved value goes on showing it after a cancel, a failure or somebody else's change.
 const ROW_COPIES = {
   selector: "JSXAttribute[name.name='defaultValue'] > JSXExpressionContainer",
@@ -116,11 +123,11 @@ export default [
   {
     files: ['src/**/*.{js,jsx,ts,tsx}'],
     ignores: ['src/core/safeUrl.{js,ts}', 'src/core/FilterChips.tsx', 'src/**/*.test.{js,jsx,ts,tsx}', 'src/**/__tests__/**'],
-    rules: { 'no-restricted-syntax': ['error', ...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ROW_COPIES] },
+    rules: { 'no-restricted-syntax': ['error', ...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES] },
   },
   {
     files: ['src/**/*{Row,Rows,Table,List}.tsx'],
-    rules: { 'no-restricted-syntax': ['error', ...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ROW_COPIES, ROW_STATE] },
+    rules: { 'no-restricted-syntax': ['error', ...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ROW_STATE] },
   },
   {
     // Nothing outside a module's folder imports from it. Each exception is two modules that share their pages.

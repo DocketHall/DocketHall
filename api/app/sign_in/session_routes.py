@@ -36,7 +36,8 @@ from ..auth.platform_support import (
     revoke_platform_token,
     verify_platform_token,
 )
-from ..auth.roles import does_staff_work
+from ..auth.passwords import min_password_length
+from ..auth.roles import browses_as_resident, does_staff_work, has_workspace
 from ..auth.sessions import (
     REAUTH_TTL_SECONDS,
     can_manage_infra,
@@ -292,7 +293,8 @@ def me(request: Request):
         contact = saved_contact.contact_details(conn, user["id"])
     return {
         **user, **contact, "managed_hosting": is_managed_hosting(), "can_manage_infra": can_manage_infra(user),
-        "does_staff_work": does_staff_work(user),
+        "does_staff_work": does_staff_work(user), "has_workspace": has_workspace(user), "browses_as_resident": browses_as_resident(user),
+        "min_password_length": min_password_length(user["role"]),
     }
 
 

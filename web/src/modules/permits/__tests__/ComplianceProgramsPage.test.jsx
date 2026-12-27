@@ -61,7 +61,7 @@ describe('ComplianceProgramsPage', () => {
 
   it('lets an administrator ask for a certificate without a pass, and the server asks why', async () => {
     serve({ [LIST]: [failed], [`POST ${CERT}`]: failed });
-    render(<ComplianceProgramsPage me={{ role: 'admin' }} />);
+    render(<ComplianceProgramsPage me={{ permissions: ['*'] }} />);
     fireEvent.click(await screen.findByRole('button', { name: 'More actions for compliance program for 9 Elm' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: /certificate anyway/i }));
     await waitFor(() => expect(callsTo(CERT, 'POST')).toHaveLength(1));
@@ -69,7 +69,7 @@ describe('ComplianceProgramsPage', () => {
 
   it('shows other staff no certificate until the property passes', async () => {
     serve({ [LIST]: [failed, { ...failed, id: 4, property_address: '10 Elm', status: 'active', last_result: 'passed', certificate_state: 'passed', certificate_number: 'CMP-2' }] });
-    render(<ComplianceProgramsPage me={{ role: 'staff' }} />);
+    render(<ComplianceProgramsPage me={{ permissions: ['permits.manage'] }} />);
     expect(await screen.findByRole('link', { name: /CMP-2/ })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /CMP-1/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'More actions for compliance program for 9 Elm' }));

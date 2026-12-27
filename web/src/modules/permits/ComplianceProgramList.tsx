@@ -18,7 +18,7 @@
 import React from 'react';
 import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
-import { api, formatDateOnly } from '../../core/api.js';
+import { api, formatDateOnly, isAdministrator } from '../../core/api.js';
 import RowActions from '../../core/RowActions.jsx';
 import { PROGRAM_TYPES } from './ComplianceProgramForm.jsx';
 import type { UserPayload } from '../../core/types.js';
@@ -26,10 +26,10 @@ import type { ComplianceProgram } from './types.js';
 import { inWords } from '../../core/words.js';
 import WordOptions from '../../core/WordOptions.jsx';
 
-type Viewer = Pick<UserPayload, 'role'> | null | undefined;
+type Viewer = Pick<UserPayload, 'permissions'> | null | undefined;
 
 /** A property that has not passed gets a certificate only from an administrator. */
-const canIssueAnyway = (p: ComplianceProgram, me: Viewer) => me?.role === 'admin' && p.certificate_state === 'needs_reason';
+const canIssueAnyway = (p: ComplianceProgram, me: Viewer) => isAdministrator(me) && p.certificate_state === 'needs_reason';
 
 interface RowHandlers {
   me?: Viewer;

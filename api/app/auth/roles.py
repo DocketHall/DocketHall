@@ -33,6 +33,9 @@ ROLE_PRESET_PERMISSIONS: dict[str, list[str]] = {
     "read_only": ["complaints.log"],
 }
 
+# The people of the city, as opposed to residents and read-only accounts.
+CITY_ROLES = frozenset({"admin", "admin_staff", "non_admin_staff", "council_member"})
+
 
 def effective_permissions(role: str, explicit: list[str] | None = None) -> list[str]:
     """Return sorted unique permissions combining role presets and explicit user grants."""
@@ -54,6 +57,16 @@ def does_staff_work(user: dict) -> bool:
     if role in ("applicant", "read_only", "council_member"):
         return False
     return role != "non_admin_staff" or not set(user.get("permissions") or []) <= set(ROLE_PRESET_PERMISSIONS[role])
+
+
+def has_workspace(user: dict) -> bool:
+    """Whether the account is of someone at the city, who works in the staff workspace and needs a longer password."""
+    return user.get("role") in CITY_ROLES
+
+
+def browses_as_resident(user: dict) -> bool:
+    """Whether to offer the tools for residents in the workspace. A read-only account only looks on."""
+    return not does_staff_work(user) and user.get("role") != "read_only"
 
 
 def has_permission(user: dict, perm: str) -> bool:

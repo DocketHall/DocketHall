@@ -115,7 +115,7 @@ describe('policies and restore', () => {
 
   it('shows only what an administrator without infrastructure access can use', async () => {
     serve({});
-    render(<BackupRestorePage reminderDays={0} user={{ role: 'admin', can_manage_infra: false }} />);
+    render(<BackupRestorePage reminderDays={0} user={{ permissions: ['*'], can_manage_infra: false }} />);
     expect(screen.getAllByRole('tab')).toHaveLength(2);
     expect(document.querySelector('#backup-restore-form')).toBeNull();
     expect(calls('GET', '/api/backup/policy')).toHaveLength(0);
@@ -164,9 +164,9 @@ describe('launch checklist and offsite snapshots', () => {
     expect(screen.queryByText('Loading readiness checks…')).not.toBeInTheDocument();
   });
 
-  it.each([['admin', 1], ['admin_staff', 0]])('offers the sample data to %s only if they may load it', (role, buttons) => {
+  it.each([['*', 1], ['settings.manage', 0]])('offers the sample data to someone with %s only if they may load it', (permission, buttons) => {
     serve({});
-    render(<BackupRestorePage reminderDays={0} user={{ role, can_manage_infra: false }} />);
+    render(<BackupRestorePage reminderDays={0} user={{ permissions: [permission], can_manage_infra: false }} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Launch & Demo Setup' }));
     expect(screen.queryAllByRole('button', { name: 'Load Sample City Data' })).toHaveLength(buttons);
   });

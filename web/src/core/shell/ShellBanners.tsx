@@ -20,6 +20,7 @@ import type { BackupStatus, SessionUser } from '../componentTypes.js';
 import type { ShowToast } from '../toast.jsx';
 import BusyButton from '../BusyButton.jsx';
 import { downloadBackupArchive } from '../api.js';
+import { isAdministrator } from '../roles.js';
 import { useSiteAddressMissing } from '../mailStatus.js';
 
 interface SessionBannersProps {
@@ -78,7 +79,7 @@ export function SessionBanners({ headerHeight, sessionWarnMinutes, sessionCapped
 
 /** Warnings about this account and this installation. */
 export function AccountBanners({ me, backupStatus, openPasswordDialog, refreshBackupBanner, showToast }: AccountBannersProps) {
-  const siteAddressMissing = useSiteAddressMissing(me?.role === 'admin');
+  const siteAddressMissing = useSiteAddressMissing(isAdministrator(me));
   return (
     <>
       {siteAddressMissing && (

@@ -21,6 +21,7 @@ import type { UserPayload } from '../types.js';
 import type { ActiveNavMeta } from '../componentTypes.js';
 import Breadcrumb from '../Breadcrumb.jsx';
 import GettingStartedCard from '../GettingStartedCard.jsx';
+import { isAdministrator } from '../roles.js';
 
 interface PageToplineProps {
   activeNavMeta?: ActiveNavMeta | null;
@@ -46,7 +47,7 @@ export default function PageTopline({ activeNavMeta, activeSection, navigate, me
         ].filter((it) => it.label)}
       />
       {!activeNavMeta?.recordId && (
-        <GettingStartedCard section={activeSection} onNavigate={navigate} userRole={me?.role} setupDone={Boolean(cityTitle)} />
+        <GettingStartedCard section={activeSection} onNavigate={navigate} isAdmin={isAdministrator(me)} setupDone={Boolean(cityTitle)} />
       )}
       {activeSection !== 'help' && (
         // A new tab, so that a half-filled form stays as it is.

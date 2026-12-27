@@ -68,10 +68,10 @@ describe('Ask City Hall in the workspace', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  async function openAs(role, publicFrontPage) {
+  async function openAsResident(publicFrontPage) {
     window.history.replaceState(null, '', '/app/my-account');
     mockApi.mockImplementation(async (url) => {
-      if (url === '/api/me') return { id: 3, username: 'pat', role, permissions: [] };
+      if (url === '/api/me') return { id: 3, username: 'pat', role: 'applicant', permissions: [], browses_as_resident: true };
       if (url === '/api/modules') return { modules: [{ id: 'ai_assistant', name: 'Ask City Hall (AI)', enabled_features: { public_front_page: publicFrontPage } }] };
       if (url === '/api/branding') return { city_title: 'Oakridge' };
       return [];
@@ -81,12 +81,12 @@ describe('Ask City Hall in the workspace', () => {
   }
 
   it('is offered to a resident', async () => {
-    await openAs('applicant', true);
+    await openAsResident(true);
     expect(await screen.findByTestId('public-ai-launcher')).toBeInTheDocument();
   });
 
   it('is left out when the city has not turned it on for the public', async () => {
-    await openAs('applicant', false);
+    await openAsResident(false);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByTestId('public-ai-launcher')).not.toBeInTheDocument();
   });

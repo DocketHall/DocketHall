@@ -45,6 +45,7 @@ import useRouteHeading from './public/home/useRouteHeading.js';
 import type { HomeData } from './public/home/useHomeData.js';
 import type { HomeContentProps } from './public/home/PublicTabContent.jsx';
 import type { AuthModalState, OpenAuth, PublicBranding, PublicFeatures, PublicUser, SelectTab } from './public/types.js';
+import { hasPermission } from './core/roles.js';
 
 // Before anything reads the address.
 const emailed = takeEmailedCode();
@@ -264,9 +265,7 @@ function PublicHomePage() {
 
   const serviceCategory = pickedCategory ?? 'all';
 
-  const canEditHomeText = Boolean(
-    me && Array.isArray(me.permissions) && ['*', 'settings.manage', 'pages.manage', 'blog.manage'].some((p) => me.permissions?.includes(p))
-  );
+  const canEditHomeText = hasPermission(me, ['settings.manage', 'pages.manage', 'blog.manage']);
 
   function openAuth(nextUrl = '/app', register = false, reason = '') {
     setAuthModal({ open: true, register, nextUrl, reason });

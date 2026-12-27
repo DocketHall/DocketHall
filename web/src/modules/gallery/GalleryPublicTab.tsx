@@ -29,6 +29,7 @@ import { publicRequest } from '../../core/publicRequest.js';
 import GallerySlideshow from './GallerySlideshow.jsx';
 import type { UserPayload } from '../../core/types.js';
 import type { Album, AlbumDetail, Photo, PhotoLikes } from './types.js';
+import { hasPermission } from '../../core/roles.js';
 
 async function getJson<T>(url: string): Promise<T> {
   const res = await publicRequest(url);
@@ -204,7 +205,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
         <p className="muted flush">
           Explore municipal event albums, parks, facilities, and community highlights.
         </p>
-        {me && (me.permissions || []).some((p) => p === '*' || p === 'gallery.manage') && (
+        {hasPermission(me, 'gallery.manage') && (
           <a href="/app/gallery-manage" className="btn sm">Manage Photo Gallery <span aria-hidden="true">→</span></a>
         )}
       </div>

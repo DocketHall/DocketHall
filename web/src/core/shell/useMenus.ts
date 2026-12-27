@@ -16,7 +16,7 @@
  */
 
 import { useMemo } from 'react';
-import { hasPermission } from '../api.js';
+import { hasPermission, isAdministrator } from '../api.js';
 import type { ModuleStatusPayload, NavGroup, UserPayload } from '../types.js';
 import type { NavView } from './useNavPreferences.js';
 
@@ -45,7 +45,7 @@ export function useMenus({ me, modulesMeta, navView, openSubmenus }: {
     };
   }, [modulesMeta]);
 
-  const isAdmin = me?.role === 'admin';
+  const isAdmin = isAdministrator(me);
   const canManageSettings = hasPermission(me, 'settings.manage');
   const canCheckPdfs = canManageSettings || PDF_PERMISSIONS.some((p) => hasPermission(me, p));
   const canVerifyAddresses = hasPermission(me, 'residents.verify');
