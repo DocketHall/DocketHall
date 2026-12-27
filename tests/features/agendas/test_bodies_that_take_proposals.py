@@ -29,10 +29,10 @@ PREFS, PROPOSALS = "/api/agendas/preferences", "/api/agendas/council/submissions
 
 @pytest.fixture
 def meeting(admin_client):
-    def make(body, days=30, **more):
+    def make(body, days=30):
         with pool.connection() as conn:
             day = city_today(conn) + timedelta(days=days)
-        return ok(admin_client.post("/api/agendas", json={"title": f"{body} meeting", "body": body, "meeting_date": day.isoformat(), **more}), 201)["id"]
+        return ok(admin_client.post("/api/agendas", json={"title": f"{body} meeting", "body": body, "meeting_date": day.isoformat()}), 201)["id"]
     return make
 
 
@@ -63,7 +63,8 @@ def test_only_bodies_that_were_chosen_take_proposals(admin_client, meeting):
 
 
 def test_a_meeting_that_is_over_takes_none(admin_client, meeting):
-    over, today, undated = meeting("City Council", -1), meeting("City Council", 0), meeting("City Council", meeting_date=None)
+    over, today, undated = meeting("City Council", -1), meeting("City Council", 0), meeting("City Council")
+    sql("UPDATE agendas SET meeting_date = NULL WHERE id = %s", undated)
     assert set(targets(admin_client)) == {today, undated}
     refused = propose(admin_client, over)
     assert (refused.status_code, refused.json()["detail"]) == (400, "Selected target agenda is not available")

@@ -49,7 +49,7 @@ def csv_safe(val: Any) -> Any:
 def csv_moment(moment: datetime | None, zone: ZoneInfo) -> str:
     """When something happened, by the clocks in the city, as a spreadsheet reads and sorts it: "2026-12-24 7:30 PM"."""
     local = moment.astimezone(zone) if moment else None
-    return f"{local:%Y-%m-%d} {time_of_day(local)}" if local else ""
+    return f"{local.date().isoformat()} {time_of_day(local)}" if local else ""
 
 
 class _SafeCsvWriter:
