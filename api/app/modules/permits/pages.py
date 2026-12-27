@@ -22,7 +22,7 @@ from ...auth.roles import has_permission
 from ...civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL, city_today
 from ...module_parts import AccountPage, DeadlineRule, OpenCase, PerformanceReport
 from ...money import money_text
-from ...notification_items import Bell, table_exists
+from ...notification_items import ActionItem, Bell, table_exists
 from ...registry import is_feature_enabled
 from ...rows import Conn, returned_row
 from .visit_rules import STATES_TO_COME, visit_state
@@ -160,30 +160,30 @@ DEADLINE = DeadlineRule(
 )
 
 
-def action_items(bell: Bell) -> list[dict]:
+def action_items(bell: Bell) -> list[ActionItem]:
     """A person's own permits, steps routed to them, and the clerk queue."""
     if not table_exists(bell.cur, "permits"):
         return []
     can_manage = has_permission(bell.user, "permits.manage")
     has_messages = table_exists(bell.cur, "permit_messages")
-    items: list[dict] = []
+    items: list[ActionItem] = []
     if bell.is_resident or not can_manage:
-        items += resident_permit_items(bell.cur, bell.uid, bell.username, has_messages)
+        items += resident_permit_items(bell, has_messages)
     if bell.is_resident:
         return items
     if can_manage and table_exists(bell.cur, "permit_workflow_steps"):
-        items += routed_step_items(bell.cur, bell.username, bell.user_title)
+        items += routed_step_items(bell)
     if bell.shows("permits_submitted", "permits.manage"):
-        items += submitted_permit_items(bell.cur)
+        items += submitted_permit_items(bell)
         # Not again those listed above for the person's department.
         listed = {item["route"] for item in items}
-        items += [item for item in unassigned_review_items(bell.cur) if item["route"] not in listed]
+        items += [item for item in unassigned_review_items(bell) if item["route"] not in listed]
     if bell.shows("permits_updated", "permits.manage"):
-        items += as_built_items(bell.cur)
+        items += as_built_items(bell)
         if is_feature_enabled("permits", "inspections"):
-            items += unassigned_inspection_items(bell.cur)
+            items += unassigned_inspection_items(bell)
         if has_messages:
-            items += permit_feedback_items(bell.cur, bell.username)
+            items += permit_feedback_items(bell)
     return items
 
 

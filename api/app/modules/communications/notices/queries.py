@@ -21,7 +21,8 @@ from psycopg import sql
 from ....search_words import containing, each_word
 from ....civic_time import CITY_TODAY_SQL, on_show
 from .categories import off_notice_categories
-from ....rows import Conn, Cursor, Row, returned_row
+from ....notification_items import Bell
+from ....rows import Conn, Row, returned_row
 from ....writes import NOW, insert_row, update_row
 
 NOTICE_COLS = (
@@ -192,14 +193,13 @@ def responses_page(conn: Conn, notice_id: int, limit: int, offset: int) -> list[
     ).fetchall()
 
 
-def recent_responses(cur: Cursor) -> list[Row]:
-    return cur.execute(
+def recent_responses(bell: Bell) -> list[Row]:
+    return bell.rows_waiting(
         """
         SELECT r.id, r.notice_id, n.title, r.response_type, r.applicant_name, r.created_at
         FROM city_notice_responses r
         JOIN city_notices n ON n.id = r.notice_id
         WHERE r.created_at > now() - interval '14 days'
         ORDER BY r.id DESC
-        LIMIT 20
         """
-    ).fetchall()
+    )

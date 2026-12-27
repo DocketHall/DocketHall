@@ -20,6 +20,7 @@
 import React from 'react';
 import type { ActionItem } from './componentTypes.js';
 import { readableDates } from './api.js';
+import { isUrgent } from './actionItems.js';
 import { CATEGORY_LABELS, formatRelativeTime } from './actionItemsUtils.js';
 import BusyButton from './BusyButton.jsx';
 
@@ -27,7 +28,7 @@ interface ActionGavelItemProps {
   item: ActionItem;
   busyKey: string;
   onOpenRoute: (route: string) => void;
-  onResolve: (key: string, title: string, button: HTMLButtonElement) => void;
+  onResolve: (item: ActionItem, button: HTMLButtonElement) => void;
 }
 
 interface ActionGavelPanelProps {
@@ -53,7 +54,7 @@ function ActionGavelItem({ item: it, busyKey, onOpenRoute, onResolve }: ActionGa
         <span
           className="badge"
           style={
-            it.severity === 'urgent'
+            isUrgent(it)
               ? { background: 'var(--cd-red-100)', color: 'var(--cd-red-800)' }
               : { background: 'var(--cd-blue-50)', color: 'var(--cd-blue-700)' }
           }
@@ -96,7 +97,7 @@ function ActionGavelItem({ item: it, busyKey, onOpenRoute, onResolve }: ActionGa
           busy={busyKey === it.key}
           onClick={(e) => {
             e.stopPropagation();
-            onResolve(it.key, it.title, e.currentTarget);
+            onResolve(it, e.currentTarget);
           }}
         >
           {busyKey === it.key ? 'Resolving…' : '✓ Resolve'}

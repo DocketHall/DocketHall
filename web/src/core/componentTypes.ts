@@ -109,7 +109,7 @@ export interface ActionItem {
   detail: string;
   badge: string;
   category: string;
-  severity: string;
+  severity: 'urgent' | 'standard';
   route: string;
   /** ISO time, or "" */
   created_at: string;

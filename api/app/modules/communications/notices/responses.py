@@ -27,7 +27,8 @@ from .categories import require_notice_category
 from ....public_limits import client_key, may_email_staff
 from ....rate_limit import get_client_ip
 from ....paging import cut_page
-from ....rows import Cursor, Row
+from ....notification_items import ActionItem, Bell
+from ....rows import Row
 
 _MAX_RESPONSES_PER_NOTICE = 500
 # People at a library or a job center share one address, so this is far more than one person needs.
@@ -130,18 +131,18 @@ def as_csv(notice_id: int, username: str) -> Response:
     ))
 
 
-def notice_response_items(cur: Cursor) -> list[dict]:
+def notice_response_items(bell: Bell) -> list[ActionItem]:
     """Recent job applications and plan holders, for the notification bell."""
     return [
         {
             "key": f"notice-resp-{r['id']}",
             "category": "notices",
             "badge": "Job Application" if r["response_type"] == "job_application" else "Bid Plan-Holder",
-            "severity": "action",
+            "severity": "standard",
             "title": r["title"],
             "detail": f"Submitted by {r['applicant_name']}.",
             "route": f"#notices-manage/{r['notice_id']}",
             "created_at": r["created_at"].isoformat() if r["created_at"] else "",
         }
-        for r in queries.recent_responses(cur)
+        for r in queries.recent_responses(bell)
     ]

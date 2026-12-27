@@ -73,7 +73,7 @@ RULES = [
     ([("citations", ["citations.manage"])], "create_citation list_citations"),
     ([(None, ["billing.manage", "utilities.manage", "citations.manage", "licensing.manage"])], "record_bill_payment update_bill"),
     ([("ai_assistant", EVERYONE)], "search_external_website"),
-    ([(None, EVERYONE)], "search_help"),
+    ([(None, EVERYONE)], "search_help list_action_items"),
 ]
 ADMIN_ONLY = "toggle_module update_branding list_users update_user_role list_audit_log".split()
 PUBLIC_TOOLS = {

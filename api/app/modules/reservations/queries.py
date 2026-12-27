@@ -24,8 +24,9 @@ import secrets
 
 from psycopg import sql
 
+from ...notification_items import Bell
 from ...search_words import each_word
-from ...rows import Conn, Cursor, Row, require_row, returned_row
+from ...rows import Conn, Row, require_row, returned_row
 from ...writes import NOW, insert_row, update_row
 
 FACILITY_COLS = "id, name, description, daily_fee, hourly_fee, deposit_amount, capacity, rules, is_active, sort_order"
@@ -146,12 +147,12 @@ def search_reservations(conn: Conn, text: str, status: str, limit: int = 20) -> 
     ).fetchall()
 
 
-def newest_requests(cur: Cursor) -> list[Row]:
+def newest_requests(bell: Bell) -> list[Row]:
     """Requests waiting for approval, newest first."""
-    return cur.execute(
+    return bell.rows_waiting(
         "SELECT id, reservation_number, facility_name, event_date, requester_name, event_title, created_at "
-        "FROM facility_reservations WHERE status = 'pending' ORDER BY id DESC LIMIT 20"
-    ).fetchall()
+        "FROM facility_reservations WHERE status = 'pending' ORDER BY id DESC"
+    )
 
 
 def count_pending_for_facility(conn: Conn, facility_id: int) -> int:

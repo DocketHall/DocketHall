@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime
 from typing import Any, NotRequired, TypedDict
 
-from .notification_items import Bell
+from .notification_items import ActionItem, Bell
 from .payable import BillKind, FeeLines, PayableKind
 from .rows import Conn, Row
 from .search_words import ORDINARY
@@ -504,7 +504,7 @@ class Account:
 class BellItems:
     """What waits for a person, under the bell, as notifications.py builds it."""
 
-    waiting: Callable[[Bell], list[dict]]
+    waiting: Callable[[Bell], list[ActionItem]]
     # How the keys of its items start, when that is not the module's id and "-".
     keys: tuple[str, ...] = ()
 

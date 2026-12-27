@@ -32,7 +32,8 @@ from ...field_errors import field_error
 from ...lookup_guard import NumberGuard
 from ...payment_receipts import ask_to_settle, email_payment_receipt
 from ...money import parse_fee_cents, require_fee
-from ...rows import Conn, Cursor, Row, require_row
+from ...notification_items import ActionItem, Bell
+from ...rows import Conn, Row, require_row
 from ...writes import NOW
 from . import queries
 from .city_use import gathering_during, hours_overlap, unplaced_meetings, when_text
@@ -333,16 +334,16 @@ def tell_cancelled(conn: Conn, rows: Sequence[Row]) -> None:
         tell_new_status({**reservation_dict(row), "status": "cancelled"}, conn=conn)
 
 
-def reservation_request_items(cur: Cursor) -> list[dict]:
+def reservation_request_items(bell: Bell) -> list[ActionItem]:
     """Facility reservations waiting for approval, for the notification bell."""
-    items: list[dict] = []
-    for r in queries.newest_requests(cur):
+    items: list[ActionItem] = []
+    for r in queries.newest_requests(bell):
         date_str = r["event_date"].isoformat() if r["event_date"] else ""
         items.append({
             "key": f"reservation-{r['id']}",
             "category": "calendar",
             "badge": "Reservation",
-            "severity": "action",
+            "severity": "standard",
             "title": f"{r['reservation_number']} · {r['facility_name'] or 'Facility'} ({date_str})",
             "detail": f"Requested by {r['requester_name']}" + (f" for {r['event_title']}" if r["event_title"] else ""),
             "route": "#calendar-manage/reservations",

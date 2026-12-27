@@ -14,12 +14,12 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """What citations add to the staff bell."""
-from ...notification_items import Bell, snippet, table_exists
+from ...notification_items import ActionItem, Bell, snippet, table_exists
 from . import queries
 from .links import contest_link
 
 
-def action_items(bell: Bell) -> list[dict]:
+def action_items(bell: Bell) -> list[ActionItem]:
     """Contested citations."""
     if bell.is_resident or not table_exists(bell.cur, "municipal_bills"):
         return []
@@ -36,5 +36,5 @@ def action_items(bell: Bell) -> list[dict]:
             "route": contest_link(r["id"]),
             "created_at": r["updated_at"].isoformat() if r["updated_at"] else "",
         }
-        for r in queries.waiting_for_a_hearing(bell.cur)
+        for r in queries.waiting_for_a_hearing(bell)
     ]

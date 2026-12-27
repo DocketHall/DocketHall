@@ -24,7 +24,7 @@ from ...module_parts import AccountPage, LinkPreview
 from .blog.queries import PUBLIC_POSTS
 from .notices import notice_response_items
 from .notices.queries import PUBLIC_NOTICES
-from ...notification_items import Bell, table_exists
+from ...notification_items import ActionItem, Bell, table_exists
 from ...registry import is_feature_enabled, is_public_card_enabled
 from ...rows import Conn, returned_row
 from ...search_words import each_word
@@ -231,17 +231,17 @@ def public_figures(conn: Conn) -> list[dict]:
     return [{"label": "Open RFPs / Bids & Jobs", "value": int(nt), "tab": "notices"}]
 
 
-def action_items(bell: Bell) -> list[dict]:
+def action_items(bell: Bell) -> list[ActionItem]:
     """Form submissions, blog comments and notice responses."""
     if bell.is_resident:
         return []
-    items: list[dict] = []
+    items: list[ActionItem] = []
     if table_exists(bell.cur, "city_form_submissions") and bell.shows("forms_submitted", "forms.manage"):
-        items += form_submission_items(bell.cur)
+        items += form_submission_items(bell)
     if table_exists(bell.cur, "blog_comments") and bell.shows("blog_comment_pending", "blog.manage"):
-        items += blog_comment_items(bell.cur)
+        items += blog_comment_items(bell)
     if table_exists(bell.cur, "city_notice_responses") and bell.shows("notices_responses", "notices.manage"):
-        items += notice_response_items(bell.cur)
+        items += notice_response_items(bell)
     return items
 
 

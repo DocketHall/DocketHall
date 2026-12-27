@@ -16,25 +16,25 @@
 """Action items about complaints and work orders for the notification bell."""
 from __future__ import annotations
 
-from ...notification_items import snippet
-from ...rows import Cursor
+from ...auth.roles import has_permission
+from ...notification_items import ActionItem, Bell, snippet
 from .links import staff_complaint_link, work_order_link
 
 
-def complaint_items(cur: Cursor, can_view_private_complaints: bool) -> list[dict]:
+def complaint_items(bell: Bell) -> list[ActionItem]:
     """New complaints."""
-    items: list[dict] = []
-    cur.execute(
+    can_view_private_complaints = has_permission(bell.user, "complaints.view_private")
+    items: list[ActionItem] = []
+    rows = bell.rows_waiting(
         """
         SELECT id, complaint_number, subject_property_address, conduct_description,
                complainant_name, is_anonymous, created_at
         FROM complaints
         WHERE status = 'submitted'
         ORDER BY id DESC
-        LIMIT 20
         """
     )
-    for row in cur.fetchall():
+    for row in rows:
         cid = row["id"]
         cnum = row["complaint_number"]
         addr = row["subject_property_address"]
@@ -48,7 +48,7 @@ def complaint_items(cur: Cursor, can_view_private_complaints: bool) -> list[dict
             "key": f"complaint-{cid}",
             "category": "complaints",
             "badge": "New Complaint",
-            "severity": "action",
+            "severity": "standard",
             "title": title,
             "detail": f"Filed by {who}: {snippet(desc)}",
             "route": staff_complaint_link(cid),
@@ -57,19 +57,18 @@ def complaint_items(cur: Cursor, can_view_private_complaints: bool) -> list[dict
     return items
 
 
-def work_order_items(cur: Cursor) -> list[dict]:
+def work_order_items(bell: Bell) -> list[ActionItem]:
     """Open work orders."""
-    items: list[dict] = []
-    cur.execute(
+    items: list[ActionItem] = []
+    rows = bell.rows_waiting(
         """
         SELECT id, work_order_number, category, location, description, priority, created_at
         FROM public_works_orders
         WHERE status = 'open'
         ORDER BY id DESC
-        LIMIT 20
         """
     )
-    for row in cur.fetchall():
+    for row in rows:
         woid = row["id"]
         wonum = row["work_order_number"]
         cat = row["category"]
@@ -82,7 +81,7 @@ def work_order_items(cur: Cursor) -> list[dict]:
             "key": f"work-order-{woid}",
             "category": "complaints",
             "badge": "311 / Work Order",
-            "severity": "urgent" if prio in ("urgent", "high", "emergency") else "action",
+            "severity": "urgent" if prio in ("urgent", "high", "emergency") else "standard",
             "title": title,
             "detail": snippet(desc),
             "route": work_order_link(woid),

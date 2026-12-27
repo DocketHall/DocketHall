@@ -37,6 +37,7 @@ from ..tenancy import get_current_tenant_slug, strip_tenant_prefix
 from .s3_endpoint import resolve_s3_endpoint_target
 from .export import build_backup_zip, record_backup_warning, restore_problems
 from . import encrypted
+from ..notification_items import ActionItem
 from ..rows import Conn
 
 logger = logging.getLogger(__name__)
@@ -420,7 +421,7 @@ def _failure_message(exc: Exception, bucket: str) -> str:
     return f"Offsite backup failed{_refusal(exc)}; check server logs."
 
 
-def offsite_failure_items(conn: Conn) -> list[dict]:
+def offsite_failure_items(conn: Conn) -> list[ActionItem]:
     """The action item for the latest offsite backup having failed. A later copy that works clears it."""
     cfg, _ = load_backup_policy(conn)
     if not cfg.get("last_offsite_error"):

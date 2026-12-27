@@ -25,8 +25,9 @@ from ...told import was_told, who_is_told
 from ...ask_first import ask_first
 from ...db import pool
 from ...money import parse_fee_cents
+from ...notification_items import ActionItem, Bell
 from ...payment_receipts import ask_to_settle, email_payment_receipt
-from ...rows import Conn, Cursor, Row
+from ...rows import Conn, Row
 from . import program_queries as queries
 from .program_mail import Promotion, email_new_status, email_promotions
 from .program_models import RegistrationPatch
@@ -141,18 +142,18 @@ def update_registration(registration_id: int, body: RegistrationPatch) -> dict:
     return result
 
 
-def program_registration_items(cur: Cursor) -> list[dict]:
+def program_registration_items(bell: Bell) -> list[ActionItem]:
     """Recent program registrations, for the notification bell."""
     return [
         {
             "key": f"program-reg-{r['id']}",
             "category": "calendar",
             "badge": "Program Reg",
-            "severity": "action",
+            "severity": "standard",
             "title": f"{r['registration_number']} · {r['title']}",
             "detail": f"{r['participant_name']} ({r['status']})",
             "route": "#calendar-manage/programs",
             "created_at": r["created_at"].isoformat(),
         }
-        for r in queries.recent_registrations(cur)
+        for r in queries.recent_registrations(bell)
     ]

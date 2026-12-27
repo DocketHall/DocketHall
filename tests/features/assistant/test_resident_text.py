@@ -67,6 +67,8 @@ def test_permit_text_is_marked(permit):
      "complaints (complaint_number, complainant_name, subject_property_address, subject_person_name, ordinance_section, "
      "conduct_description, date_observed) VALUES ('CMP-1', %s, %s, %s, %s, %s, %s)",
      "complainant_name subject_property_address subject_person_name ordinance_section conduct_description date_observed"),
+    ("list_action_items", {},
+     "public_works_orders (work_order_number, category, location, description) VALUES ('WO-1', %s, %s, %s)", "title detail"),
     ("list_work_orders", {},
      "public_works_orders (work_order_number, category, location, description) VALUES ('WO-1', %s, %s, %s)",
      "category location description"),

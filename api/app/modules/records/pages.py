@@ -17,9 +17,9 @@
 """What records add to the shared pages: search, transparency figures, the bell and My Account."""
 
 from ...module_parts import AccountPage
-from ...notification_items import Bell, snippet, table_exists
+from ...notification_items import ActionItem, Bell, snippet, table_exists
 from ...registry import is_feature_enabled
-from ...rows import Conn, Cursor, returned_row
+from ...rows import Conn, returned_row
 from ...search_words import each_word
 from .links import request_link
 from .queries import PUBLIC_RECORDS
@@ -51,19 +51,18 @@ def public_figures(conn: Conn) -> list[dict]:
     return [{"label": "Published Public Records", "value": int(rc), "tab": "records"}]
 
 
-def _new_request_items(cur: Cursor) -> list[dict]:
+def _new_request_items(bell: Bell) -> list[ActionItem]:
     """New records requests, for the notification bell."""
-    items: list[dict] = []
-    cur.execute(
+    items: list[ActionItem] = []
+    rows = bell.rows_waiting(
         """
         SELECT id, request_number, subject, requester_name, created_at
         FROM public_records_requests
         WHERE status = 'submitted'
         ORDER BY id DESC
-        LIMIT 20
         """
     )
-    for r in cur.fetchall():
+    for r in rows:
         req_id, req_num, subj = r["id"], r["request_number"], r["subject"]
         req_name, created_at = r["requester_name"], r["created_at"]
         items.append({
@@ -79,7 +78,7 @@ def _new_request_items(cur: Cursor) -> list[dict]:
     return items
 
 
-def action_items(bell: Bell) -> list[dict]:
+def action_items(bell: Bell) -> list[ActionItem]:
     """Records requests."""
     if (
         not bell.is_resident
@@ -87,7 +86,7 @@ def action_items(bell: Bell) -> list[dict]:
         and is_feature_enabled("records", "foia_requests")
         and bell.shows("records_foia", "records.manage")
     ):
-        return _new_request_items(bell.cur)
+        return _new_request_items(bell)
     return []
 
 

@@ -19,7 +19,7 @@ from ...civic_time import city_today
 from ...dates import in_words
 from ...module_parts import AccountItem, AccountPage
 from ...money import parse_fee_cents, shown_fee
-from ...notification_items import Bell, table_exists
+from ...notification_items import ActionItem, Bell, table_exists
 from ...registry import is_feature_enabled
 from ...rows import Conn
 from . import queries
@@ -29,24 +29,24 @@ from .program_roster import program_registration_items
 from .reservations import reservation_request_items
 
 
-def action_items(bell: Bell) -> list[dict]:
+def action_items(bell: Bell) -> list[ActionItem]:
     """Facility reservations and program registrations."""
     if bell.is_resident:
         return []
-    items: list[dict] = []
+    items: list[ActionItem] = []
     if (
         table_exists(bell.cur, "facility_reservations")
         and is_feature_enabled("reservations", "reservations")
         and bell.shows("calendar_reservation_requested", "calendar.manage")
     ):
-        items += reservation_request_items(bell.cur)
+        items += reservation_request_items(bell)
         items += meeting_location_items(bell.cur.connection)
     if table_exists(bell.cur, "program_registrations") and bell.shows("calendar_program_registration", "calendar.manage"):
-        items += program_registration_items(bell.cur)
+        items += program_registration_items(bell)
     return items
 
 
-def meeting_location_items(conn: Conn) -> list[dict]:
+def meeting_location_items(conn: Conn) -> list[ActionItem]:
     """Ask for the Meeting Location while a meeting to come could be in a facility that residents can rent."""
     if not queries.active_facilities(conn):
         return []
@@ -57,7 +57,7 @@ def meeting_location_items(conn: Conn) -> list[dict]:
         "key": "reservation-meeting-location",
         "category": "calendar",
         "badge": "Reservation",
-        "severity": "action",
+        "severity": "standard",
         "title": "Set the Meeting Location in the agenda preferences",
         "detail": (
             f"Without it, residents can rent the room where “{meetings[0].title}” meets on "

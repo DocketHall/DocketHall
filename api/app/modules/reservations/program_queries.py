@@ -20,7 +20,8 @@ from datetime import date
 
 from psycopg import sql
 
-from ...rows import Conn, Cursor, Row, require_row, returned_row
+from ...notification_items import Bell
+from ...rows import Conn, Row, require_row, returned_row
 from ...writes import NOW, insert_row, update_row
 
 _PROGRAM_WITH_COUNTS = (
@@ -335,14 +336,13 @@ def update_registration(conn: Conn, registration_id: int, changes: dict, *, keep
     ))
 
 
-def recent_registrations(cur: Cursor) -> list[Row]:
-    return cur.execute(
+def recent_registrations(bell: Bell) -> list[Row]:
+    return bell.rows_waiting(
         """
         SELECT r.id, r.registration_number, p.title, r.participant_name, r.status, r.created_at
         FROM program_registrations r
         JOIN recreation_programs p ON p.id = r.program_id
         WHERE r.created_at > now() - interval '14 days'
         ORDER BY r.id DESC
-        LIMIT 20
         """
-    ).fetchall()
+    )

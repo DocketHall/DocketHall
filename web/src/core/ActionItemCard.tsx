@@ -20,6 +20,7 @@
 import React from 'react';
 import type { ActionItem } from './componentTypes.js';
 import { formatDate, readableDates } from './api.js';
+import { isUrgent } from './actionItems.js';
 import { CATEGORY_LABELS, formatRelativeTime } from './actionItemsUtils.js';
 import BusyButton from './BusyButton.jsx';
 
@@ -27,7 +28,7 @@ interface ActionItemCardProps {
   item: ActionItem;
   busyKey: string;
   onOpenRoute: (route: string) => void;
-  onResolve: (key: string, title: string, button: HTMLButtonElement) => void;
+  onResolve: (item: ActionItem, button: HTMLButtonElement) => void;
 }
 
 export default function ActionItemCard({ item: it, busyKey, onOpenRoute, onResolve }: ActionItemCardProps) {
@@ -35,7 +36,7 @@ export default function ActionItemCard({ item: it, busyKey, onOpenRoute, onResol
     <div
       style={{
         border: '1px solid var(--cd-slate-200)',
-        borderLeft: it.severity === 'urgent' ? '4px solid var(--cd-red-600)' : '4px solid var(--cd-blue-600)',
+        borderLeft: isUrgent(it) ? '4px solid var(--cd-red-600)' : '4px solid var(--cd-blue-600)',
         borderRadius: '8px',
         padding: '.85rem 1rem',
         background: 'var(--cd-white)',
@@ -46,7 +47,7 @@ export default function ActionItemCard({ item: it, busyKey, onOpenRoute, onResol
           <span
             className="badge"
             style={
-              it.severity === 'urgent'
+              isUrgent(it)
                 ? { background: 'var(--cd-red-100)', color: 'var(--cd-red-800)' }
                 : { background: 'var(--cd-blue-50)', color: 'var(--cd-blue-700)' }
             }
@@ -88,7 +89,7 @@ export default function ActionItemCard({ item: it, busyKey, onOpenRoute, onResol
           busy={busyKey === it.key}
           aria-label={`Resolve ${it.title}`}
           data-resolve=""
-          onClick={(e) => onResolve(it.key, it.title, e.currentTarget)}
+          onClick={(e) => onResolve(it, e.currentTarget)}
         >
           {busyKey === it.key ? 'Resolving…' : '✓ Resolve'}
         </BusyButton>

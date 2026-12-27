@@ -96,3 +96,23 @@ def test_only_an_undecided_permit_is_late(admin_client, applicant_client, status
     sql("UPDATE permits SET status = %s, updated_at = now() - %s WHERE id = %s", status, timedelta(days=60), permit["id"])
     alerts = ok(admin_client.get("/api/sla/alerts"))["alerts"]
     assert (permit["id"] in [a["record_id"] for a in alerts if a["rule_key"] == "permit_review"]) == late
+
+
+def test_only_the_longest_waiting_unassigned_permits_are_listed_past_the_limit(api_app, monkeypatch):
+    from app import notification_items
+
+    monkeypatch.setattr(notification_items, "MOST_OF_A_KIND", 3)
+    clerk = sign_up(api_app, "non_admin_staff", "permits.manage")
+    permits = []
+
+    def listed():
+        found = ok(clerk.get("/api/notifications/pending"))
+        return {i["key"] for i in found["items"] if i["badge"] == "Nobody Assigned"}, found["at_least"]
+
+    for days in (1, 2, 3):
+        number = a_permit_like({"status": "under_review"}, "")
+        permits += sql("UPDATE permits SET updated_at = now() - make_interval(days => %s) WHERE permit_number = %s RETURNING id", days, number)
+    assert listed() == ({f"permit-unassigned-{i}" for i in permits}, False)
+    number = a_permit_like({"status": "under_review"}, "")
+    permits += sql("UPDATE permits SET updated_at = now() - interval '4 days' WHERE permit_number = %s RETURNING id", number)
+    assert listed() == ({f"permit-unassigned-{i}" for i in permits[1:]}, True)

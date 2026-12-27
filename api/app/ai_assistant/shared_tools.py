@@ -155,6 +155,22 @@ SHARED_TOOLS: list[AssistantTool] = [
         records_own_audit=True,
     ),
     AssistantTool(
+        name="list_action_items",
+        description=(
+            "Count and list the person's own pending action items: what waits for them, as on the Action Items page and in "
+            "the header. Use this, and not other lists, for how many action items there are and what needs attention."
+        ),
+        handler=admin_tools.TOOLS["list_action_items"],
+        permissions=(),
+        parameters={
+            "type": "OBJECT",
+            "properties": {
+                "limit": {"type": "INTEGER", "description": "Most items to list, 25 unless given, at most 50. The count is always whole."},
+            },
+        },
+        changes_data=False,
+    ),
+    AssistantTool(
         name="list_audit_log",
         description="View recent entries from the DocketHall admin audit log.",
         handler=admin_tools.TOOLS["list_audit_log"],

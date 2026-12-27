@@ -19,7 +19,6 @@ from collections.abc import Callable
 from datetime import date, datetime
 import re
 
-from ...auth.roles import has_permission
 from ...civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL
 from . import queries, work_order_queries
 from .city_code import published_sections
@@ -27,7 +26,7 @@ from .notifications import complaint_items, work_order_items
 from .schema import REQUEST_CATEGORIES, load_complaint_settings
 from ...dates import saved_date
 from ...module_parts import AccountItem, AccountPage, DeadlineRule, OpenCase, PerformanceReport
-from ...notification_items import Bell, table_exists
+from ...notification_items import ActionItem, Bell, table_exists
 from ...registry import is_feature_enabled
 from ...rows import Conn, returned_row
 from ...performance_groups import OTHER_GROUP, group_key
@@ -160,19 +159,19 @@ DEADLINE = DeadlineRule(
 )
 
 
-def action_items(bell: Bell) -> list[dict]:
+def action_items(bell: Bell) -> list[ActionItem]:
     """Complaints and public works orders."""
     if bell.is_resident:
         return []
-    items: list[dict] = []
+    items: list[ActionItem] = []
     if table_exists(bell.cur, "complaints") and bell.shows("complaints_submitted", "complaints.manage"):
-        items += complaint_items(bell.cur, has_permission(bell.user, "complaints.view_private"))
+        items += complaint_items(bell)
     if (
         table_exists(bell.cur, "public_works_orders")
         and is_feature_enabled("complaints", "work_orders")
         and bell.shows("complaints_work_order", "complaints.work_orders")
     ):
-        items += work_order_items(bell.cur)
+        items += work_order_items(bell)
     return items
 
 

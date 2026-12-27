@@ -16,24 +16,24 @@ STAFF = [
     ("complaints", "311 / Work Order", "urgent", "W-1 · Road (Main)", "Pothole", "#complaints-manage/work_orders?edit=order-1"),
     ("agendas", "Agenda Proposal", "urgent", "Sidewalk", "Proposed by @pat — awaiting assignment.", "#agendas/queue"),
     ("permits", "As-Built Review", "urgent", "P-4 · 4 A St", "As-Built drawing submitted — awaiting sign-off before closing.", "#permits-review/4"),
-    ("notices", "Job Application", "action", "Clerk wanted", "Submitted by Al.", "#notices-manage/1"),
-    ("blog", "Blog Comment", "action", "Hello", "From Vi: Nice", "#blog-manage/comments"),
-    ("forms", "Form Submission", "action", "Poll", "Submitted by Jo — ready for review.", "#forms-manage/1/submissions"),
-    ("calendar", "Program Reg", "action", "G-1 · Camp", "Kid (confirmed)", "#calendar-manage/programs"),
-    ("calendar", "Reservation", "action", "R-1 · Hall (2030-01-02)", "Requested by Kim for Party", "#calendar-manage/reservations"),
-    ("complaints", "New Complaint", "action", "C-1 · 9 Elm", "Filed by a resident: Weeds", "#complaints-manage/1"),
-    ("agendas", "Speaker Sign-Up", "action", "Sam · Council", "Stance: in_favor — Parks", "#agendas/1/live"),
-    ("agendas", "Public Comment", "action", "Council", "From Ann: No", "#agendas/1"),
-    ("permits", "Routed to You", "action", "P-4 · 4 A St", "Zoning (Planning) — awaiting your review.", "#permits-review/4"),
-    ("permits", "Feedback", "action", "P-1 · 1 A St", "From @inspector (admin): Looks good.", "#permits-review/1"),
-    ("permits", "New Permit", "action", "P-4 · 4 A St", "Submitted by applicant — ready for intake.", "#permits-review/4"),
+    ("notices", "Job Application", "standard", "Clerk wanted", "Submitted by Al.", "#notices-manage/1"),
+    ("blog", "Blog Comment", "standard", "Hello", "From Vi: Nice", "#blog-manage/comments"),
+    ("forms", "Form Submission", "standard", "Poll", "Submitted by Jo — ready for review.", "#forms-manage/1/submissions"),
+    ("calendar", "Program Reg", "standard", "G-1 · Camp", "Kid (confirmed)", "#calendar-manage/programs"),
+    ("calendar", "Reservation", "standard", "R-1 · Hall (2030-01-02)", "Requested by Kim for Party", "#calendar-manage/reservations"),
+    ("complaints", "New Complaint", "standard", "C-1 · 9 Elm", "Filed by a resident: Weeds", "#complaints-manage/1"),
+    ("agendas", "Speaker Sign-Up", "standard", "Sam · Council", "Stance: in_favor — Parks", "#agendas/1/live"),
+    ("agendas", "Public Comment", "standard", "Council", "From Ann: No", "#agendas/1"),
+    ("permits", "Routed to You", "standard", "P-4 · 4 A St", "Zoning (Planning) — awaiting your review.", "#permits-review/4"),
+    ("permits", "Feedback", "standard", "P-1 · 1 A St", "From @inspector (admin): Looks good.", "#permits-review/1"),
+    ("permits", "New Permit", "standard", "P-4 · 4 A St", "Submitted by applicant — ready for intake.", "#permits-review/4"),
 ]
 
 RESIDENT = [
     ("permits", "Info Needed", "urgent", "P-2 · 2 A St", "Staff requested additional information or revisions.", "#my-permits/2"),
     ("permits", "Payment Due", "urgent", "P-1 · 1 A St", "Approved — fee payment ($50.00) required to issue permit.", "#my-permits/1"),
-    ("permits", "New Message", "action", "P-1 · 1 A St", "From @inspector: Looks good.", "#my-permits/1"),
-    ("permits", "Issued", "action", "P-3 · 3 A St", "Your permit has been issued.", "#my-permits/3"),
+    ("permits", "New Message", "standard", "P-1 · 1 A St", "From @inspector: Looks good.", "#my-permits/1"),
+    ("permits", "Issued", "standard", "P-3 · 3 A St", "Your permit has been issued.", "#my-permits/3"),
 ]
 
 

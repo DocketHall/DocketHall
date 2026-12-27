@@ -79,14 +79,14 @@ describe('ActionGavel', () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     fireEvent.click(resolveButtons[0]);
     await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/P-2026-041.* cannot be put back/)));
-    expect(mockApi).not.toHaveBeenCalledWith('/api/notifications/resolve', expect.anything());
+    expect(mockApi).not.toHaveBeenCalledWith('/api/notifications/resolve-all', expect.anything());
     confirm.mockReturnValue(true);
     fireEvent.click(resolveButtons[0]);
 
     await waitFor(() => {
-      expect(mockApi).toHaveBeenCalledWith('/api/notifications/resolve', {
+      expect(mockApi).toHaveBeenCalledWith('/api/notifications/resolve-all', {
         method: 'POST',
-        body: JSON.stringify({ item_key: 'permit-pay-41' }),
+        body: JSON.stringify({ item_keys: ['permit-pay-41'] }),
       });
     });
 
@@ -106,7 +106,7 @@ describe('ActionGavel', () => {
     // It follows the work instead of heading it.
     expect(screen.getByText('Park Trail Grant Resolution').compareDocumentPosition(resolveAll)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     fireEvent.click(resolveAll);
-    await waitFor(() => expect(confirm).toHaveBeenCalledWith('Mark 2 action item(s) shown here as resolved?'));
+    await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/cannot be put back/)));
     expect(mockApi).not.toHaveBeenCalledWith('/api/notifications/resolve-all', expect.anything());
 
     confirm.mockReturnValue(true);

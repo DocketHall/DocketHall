@@ -19,7 +19,7 @@ from ...dates import in_words
 from ...auth.roles import has_permission
 from ...civic_time import CITY_TODAY_SQL
 from ...module_parts import LinkPreview
-from ...notification_items import Bell, table_exists
+from ...notification_items import ActionItem, Bell, table_exists
 from ...registry import is_feature_enabled
 from ...rows import Conn, returned_row
 from ...search_words import containing, each_word
@@ -91,21 +91,21 @@ def public_figures(conn: Conn) -> list[dict]:
     return [{"label": "Upcoming Finalized Meetings", "value": int(ag), "tab": "agendas"}]
 
 
-def action_items(bell: Bell) -> list[dict]:
+def action_items(bell: Bell) -> list[ActionItem]:
     """Packets that could not be made, proposals, public comments and speaker sign-ups."""
     if bell.is_resident:
         return []
-    items: list[dict] = missing_packet_items(bell.cur) if has_permission(bell.user, "agendas.manage") else []
+    items: list[ActionItem] = missing_packet_items(bell) if has_permission(bell.user, "agendas.manage") else []
     if (
         table_exists(bell.cur, "council_submissions")
         and is_feature_enabled("agendas", "council_submissions")
         and bell.shows("agendas_council_submission", "agendas.manage")
     ):
-        items += council_proposal_items(bell.cur) + proposal_file_items(bell.cur)
+        items += council_proposal_items(bell) + proposal_file_items(bell)
     if table_exists(bell.cur, "agenda_public_comments") and bell.shows("agendas_public_comment", "agendas.manage"):
-        items += public_comment_items(bell.cur)
+        items += public_comment_items(bell)
     if table_exists(bell.cur, "agenda_speakers") and bell.shows("agendas_speaker_signup", "agendas.manage"):
-        items += speaker_items(bell.cur)
+        items += speaker_items(bell)
     return items
 
 

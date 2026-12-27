@@ -27,13 +27,13 @@ from ..web_addresses import is_web_address
 from ..bounded_types import Email, Phone, RequiredText
 from ..dates import long_date
 from ..paging import PAGE_SIZE, Limit, Offset, cut_page
-from ..rows import Conn, Cursor, Row, returned_row
+from ..rows import Conn, Row, returned_row
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..civic_time import city_timezone, is_business_day
 from ..db import pool
 from ..field_errors import field_error
-from ..notification_items import snippet
+from ..notification_items import ActionItem, Bell, snippet
 from ..pdf.access import require_pdf_tools
 from ..public_limits import may_email_staff
 from ..registry import find_stored_pdf_kind
@@ -273,20 +273,18 @@ def update_remediation_request(
     return result
 
 
-def remediation_request_items(cur: Cursor) -> list[dict]:
+def remediation_request_items(bell: Bell) -> list[ActionItem]:
     """Open accessibility requests, for the notification bell."""
-    items: list[dict] = []
-    cur.execute(
+    items: list[ActionItem] = []
+    requests = bell.rows_waiting(
         """
         SELECT id, document_title, requester_name, due_at, status, created_at
         FROM pdf_remediation_requests
         WHERE status IN ('open', 'in_progress')
         ORDER BY due_at ASC NULLS LAST, created_at DESC
-        LIMIT 25
         """
     )
-    requests = cur.fetchall()
-    tz = city_timezone(cur)
+    tz = city_timezone(bell.cur)
     for r in requests:
         req_id, doc_title, req_name = r["id"], r["document_title"], r["requester_name"]
         due_at, req_status, created_at = r["due_at"], r["status"], r["created_at"]
@@ -297,7 +295,7 @@ def remediation_request_items(cur: Cursor) -> list[dict]:
             "key": f"pdf-req-{req_id}",
             "category": "accessibility",
             "badge": "Overdue a11y request" if is_overdue else "Accessibility request",
-            "severity": "urgent" if is_overdue else "normal",
+            "severity": "urgent" if is_overdue else "standard",
             "title": f"Accessible version of {snippet(doc_title, 64)}",
             "detail": f"Requested{who}{due_txt} · status: {req_status.replace('_', ' ')}",
             "route": "#pdf-accessibility?tab=requests",

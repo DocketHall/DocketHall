@@ -22,10 +22,10 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from ..rows import Conn, Cursor
+from ..rows import Conn
 from ..audit import record_audit
 from ..auth.roles import has_permission
-from ..notification_items import snippet
+from ..notification_items import ActionItem, Bell, snippet
 from ..pdf import check as pdf_check
 from ..pdf.check import OFFICE_EXTENSIONS, check_office_compliance, problem_in_words
 from ..pdf.check_report import format_page_list
@@ -284,20 +284,19 @@ def can_be_web_only(source_type: str) -> bool:
     return bool(found and found[1].can_be_web_only)
 
 
-def stale_companion_items(cur: Cursor, user: dict) -> list[dict]:
+def stale_companion_items(bell: Bell) -> list[ActionItem]:
     """Web versions whose PDF changed, for the notification bell of whoever may open them."""
-    items: list[dict] = []
-    cur.execute(
+    items: list[ActionItem] = []
+    rows = bell.rows_waiting(
         """
         SELECT source_type, source_id, title, updated_at
         FROM accessible_html_companions
         WHERE status = 'stale' AND source_type = ANY(%s)
         ORDER BY updated_at DESC
-        LIMIT 25
         """,
-        (source_types_for(user),),
+        (source_types_for(bell.user),),
     )
-    for r in cur.fetchall():
+    for r in rows:
         st, sid = r["source_type"], r["source_id"]
         title, updated_at = r["title"], r["updated_at"]
         items.append({

@@ -16,12 +16,15 @@
 """Assistant tools for modules, branding, users and the audit log."""
 from __future__ import annotations
 
+from collections import Counter
+
 from psycopg import sql
 
 from ..rows import Conn, Row
 from ..untrusted_text import wrap_untrusted
 from ..tool_call import ToolCall, ToolHandler, ToolResult
 from .. import audit, registry, user_queries
+from ..notifications import pending_action_items
 from ..offers import MeetingDefaults
 from ..site_settings.models import GeneralPreferencesIn
 from ..site_settings.queries import save_preference_columns
@@ -176,10 +179,31 @@ def _list_audit_log(call: ToolCall) -> ToolResult:
     )
 
 
+def _list_action_items(call: ToolCall) -> ToolResult:
+    """The same items as the Action Items page and the number in the header."""
+    items, more = pending_action_items(call.conn, call.user)
+    lim = max(1, min(int(call.args.get("limit") or 25), 50))
+    return {
+        "ok": True,
+        "count": len(items),
+        "count_is_at_least": more,
+        "urgent": sum(it["severity"] == "urgent" for it in items),
+        "by_kind": dict(Counter(it["badge"] for it in items)),
+        "items": [
+            {
+                "kind": it["badge"], "severity": it["severity"], "title": wrap_untrusted(it["title"]),
+                "detail": wrap_untrusted(it["detail"]), "route": it["route"], "since": it["created_at"],
+            }
+            for it in items[:lim]
+        ],
+    }, None
+
+
 TOOLS: dict[str, ToolHandler] = {
     "toggle_module": _toggle_module,
     "update_branding": _update_branding,
     "list_users": _list_users,
     "update_user_role": _update_user_role,
     "list_audit_log": _list_audit_log,
+    "list_action_items": _list_action_items,
 }

@@ -20,8 +20,9 @@ from datetime import date, timedelta
 
 from psycopg import sql
 
+from ....notification_items import Bell
 from ....search_words import each_word
-from ....rows import Conn, Cursor, Row, returned_row
+from ....rows import Conn, Row, returned_row
 from ....writes import NOW, insert_row, insert_row_if_new, update_row
 
 FORM_COLS = (
@@ -207,15 +208,14 @@ def lock_waiting_submissions(conn: Conn, form_id: int, limit: int) -> list[Row]:
     ).fetchall()
 
 
-def new_submissions(cur: Cursor) -> list[Row]:
+def new_submissions(bell: Bell) -> list[Row]:
     """The latest answers nobody has reviewed."""
-    return cur.execute(
+    return bell.rows_waiting(
         """
         SELECT s.id, s.form_id, f.title, s.submitter_name, s.submitter_email, s.created_at
         FROM city_form_submissions s
         JOIN city_forms f ON f.id = s.form_id
         WHERE s.status = 'new'
         ORDER BY s.id DESC
-        LIMIT 20
         """
-    ).fetchall()
+    )

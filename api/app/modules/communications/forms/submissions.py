@@ -28,7 +28,8 @@ from ....csv_utils import MOST_ROWS, Downloaded, csv_download, rows_that_fit
 from ....db import pool
 from ....paging import cut_page
 from ....pdf.ua import esc, kv_table_html, render_pdf_ua
-from ....rows import Cursor, Row
+from ....notification_items import ActionItem, Bell
+from ....rows import Row
 from .models import SubmissionPatch
 from .questions import answer_text, questions_on
 
@@ -138,18 +139,18 @@ def as_pdf(sub_id: int) -> tuple[bytes, str]:
     return pdf, row["title"]
 
 
-def form_submission_items(cur: Cursor) -> list[dict]:
+def form_submission_items(bell: Bell) -> list[ActionItem]:
     """Unreviewed form submissions, for the notification bell."""
     return [
         {
             "key": f"form-sub-{r['id']}",
             "category": "forms",
             "badge": "Form Submission",
-            "severity": "action",
+            "severity": "standard",
             "title": r["title"],
             "detail": f"Submitted by {(r['submitter_name'] or '').strip() or (r['submitter_email'] or '').strip() or 'resident'} — ready for review.",
             "route": f"#forms-manage/{r['form_id']}/submissions",
             "created_at": r["created_at"].isoformat() if r["created_at"] else "",
         }
-        for r in queries.new_submissions(cur)
+        for r in queries.new_submissions(bell)
     ]
