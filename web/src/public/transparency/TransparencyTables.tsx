@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import { averageDays } from '../../core/averageDays.js';
@@ -115,7 +116,7 @@ export function FoiaComplianceTable({ rows: foiaList }: { rows: FoiaDepartment[]
                 <td><strong>{f.department}</strong></td>
                 <td>{f.total_requests}</td>
                 <td>{f.fulfilled_count}</td>
-                <td>{f.compliance_rate_pct != null ? <span className="badge final">{f.compliance_rate_pct}%</span> : '—'}</td>
+                <td>{f.compliance_rate_pct != null ? <Tag tone="ok">{f.compliance_rate_pct}%</Tag> : '—'}</td>
                 <td>{averageDays(f.avg_fulfillment_days, 'd')}</td>
               </tr>
             ))}

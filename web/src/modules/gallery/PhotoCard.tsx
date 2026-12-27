@@ -16,6 +16,7 @@
  */
 
 import { formatDate } from '../../core/api.js';
+import Tag from '../../core/Tag.jsx';
 import { photoStatus, photoToForm } from './galleryFields.js';
 import type { EditingPhoto, Photo } from './types.js';
 import type { PhotoActions } from './usePhotoActions.js';
@@ -39,7 +40,7 @@ export default function PhotoCard({ p, coverPhotoId, setEditingPhoto, actions }:
       />
       <div className="between">
         <strong className="small-text">{p.title}</strong>
-        {isCover && <span className="badge">Cover</span>}
+        {isCover && <Tag>Cover</Tag>}
       </div>
       <div className="muted small-text">Alt: {p.alt_text}</div>
       {p.caption && <div className="small-text">{p.caption}</div>}

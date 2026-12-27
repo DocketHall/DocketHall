@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 import type { SlaRule } from './types.js';
+import Tag from '../../core/Tag.jsx';
 import React from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
@@ -41,7 +42,7 @@ export default function SlaRuleForm({ rule: r, error, saving, onChange, onSave }
       <div className="between wraps-row">
         <div className="cluster-center">
           <h3 className="plain-heading">{r.label}</h3>
-          <span className="badge">{r.module_id}</span>
+          <Tag>{r.module_id}</Tag>
         </div>
         <label className="check-option">
           <input

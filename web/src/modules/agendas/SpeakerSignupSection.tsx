@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Tag from '../../core/Tag.jsx';
 import { formatApiError, ApiError } from '../../core/api.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
@@ -162,7 +163,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
                 {s.item_title ? ` · ${s.item_title}` : ' · General Public Comment'}
               </span>
               <span>
-                <span className="badge">{inWords('speaker_stance', s.stance)}</span>{' '}
+                <Tag>{inWords('speaker_stance', s.stance)}</Tag>{' '}
                 <StatusBadge kind="speaker_status" status={s.status} />
               </span>
             </div>

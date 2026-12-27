@@ -32,7 +32,6 @@ import { useOpenBlogItem } from './useOpenBlogItem.js';
 import { usePostActions } from './usePostActions.js';
 import {
   BLOG_NOTIFICATION_EVENTS, BLOG_TABS, COMMENT_POLICY_OPTIONS, ITEM_PATH_RE, POLICY_LABELS, RSS_POLICY_OPTIONS,
-  STATUS_BADGE,
 } from './blogFields.js';
 
 export default function BlogManagePage({ initialTab = '', initialItemId = null }: { initialTab?: string; initialItemId?: number | null }) {
@@ -99,7 +98,7 @@ export default function BlogManagePage({ initialTab = '', initialItemId = null }
       {tab === 'comments' && (
         <BlogCommentsTab
           commentsError={data.commentsError} commentData={commentData} commentFilter={data.commentFilter} setCommentFilter={data.setCommentFilter}
-          STATUS_BADGE={STATUS_BADGE} loadComments={loadComments} loadPosts={loadPosts}
+          loadComments={loadComments} loadPosts={loadPosts}
         />
       )}
       {tab === 'settings' && (

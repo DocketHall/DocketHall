@@ -18,6 +18,7 @@
 /* One pending item on the Action Items page. */
 
 import React from 'react';
+import Tag from './Tag.jsx';
 import type { ActionItem } from './componentTypes.js';
 import { formatDate, readableDates } from './api.js';
 import { isUrgent } from './actionItems.js';
@@ -45,20 +46,11 @@ export default function ActionItemCard({ item: it, busyKey, onOpenRoute, onResol
     >
       <div className="between label-line">
         <div className="actions wraps">
-          <span
-            className="badge"
-            style={
-              isUrgent(it)
-                ? { background: 'var(--cd-red-100)', color: 'var(--cd-red-800)' }
-                : { background: 'var(--cd-blue-50)', color: 'var(--cd-blue-700)' }
-            }
-          >
-            {it.badge}
-          </span>
+          <Tag tone={isUrgent(it) ? 'danger' : 'info'}>{it.badge}</Tag>
           {it.category && (
-            <span className="badge tone-neutral">
+            <Tag>
               {categoryName(it)}
-            </span>
+            </Tag>
           )}
         </div>
         {it.created_at && (

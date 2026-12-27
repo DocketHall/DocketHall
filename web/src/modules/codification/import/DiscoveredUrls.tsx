@@ -17,6 +17,7 @@
 
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import type { UrlImport } from './useUrlImport.js';
 
@@ -80,7 +81,7 @@ function DiscoveredTable({ urls }: { urls: UrlImport }) {
                   }}
                 />
               </td>
-              <td><span className="badge active">{it.chapter_prefix}</span></td>
+              <td><Tag tone="ok">{it.chapter_prefix}</Tag></td>
               <td><strong>{it.section_number || '—'}</strong></td>
               <td>{it.title || it.link_text || '—'}</td>
               <td className="muted small-text">{it.filename}</td>

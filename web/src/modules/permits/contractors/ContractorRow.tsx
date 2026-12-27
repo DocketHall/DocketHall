@@ -16,6 +16,7 @@
  */
 
 import { withTold } from '../../../core/mailStatus.js';
+import Tag from '../../../core/Tag.jsx';
 import React, { useState } from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { api, formatDateOnly } from '../../../core/api.js';
@@ -52,7 +53,7 @@ export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractor
           </div>
         )}
       </td>
-      <td><span className="badge neutral">{c.license_type}</span></td>
+      <td><Tag>{c.license_type}</Tag></td>
       <td className="small-text">
         <div>License Exp: {formatDateOnly(c.license_expires_at, '—')}</div>
         <div>COI Exp: {formatDateOnly(c.insurance_expires_at, '—')} {c.insurance_carrier ? `(${c.insurance_carrier})` : ''}</div>
@@ -62,7 +63,7 @@ export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractor
       <td>
         {c.status === 'pending' && (
           <div className="cluster-center gap-below-sm">
-            <span className="badge draft">Pending approval</span>
+            <Tag tone="warn">Pending approval</Tag>
             <BusyButton type="button" className="btn sm primary" busy={approving} aria-label={`Approve ${name}`} aria-describedby={`approve-hint-${c.id}`} onClick={approve}>
               Approve
             </BusyButton>
@@ -72,10 +73,10 @@ export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractor
           </div>
         )}
         {c.compliant ? (
-          <span className="badge active">{c.expiring_soon ? 'Compliant (Expiring Soon)' : 'Compliant'}</span>
+          <Tag tone="ok">{c.expiring_soon ? 'Compliant (Expiring Soon)' : 'Compliant'}</Tag>
         ) : (
           <div>
-            <span className="badge disabled">Blocked</span>
+            <Tag tone="danger">Blocked</Tag>
             <div className="help-text text-error">
               {c.compliance_issues.join('; ')}
             </div>

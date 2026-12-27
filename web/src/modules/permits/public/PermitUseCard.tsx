@@ -16,6 +16,7 @@
  */
 
 import { moneyText } from '../../../core/money.js';
+import Tag from '../../../core/Tag.jsx';
 import React from 'react';
 import type { PermitType, PermitUse } from '../detailTypes.js';
 
@@ -37,9 +38,9 @@ export default function PermitUseCard({ u, type: t, onApply: handleApply }: {
     >
       <div>
         {t?.name && (
-          <span className="badge neutral gap-below-sm">
+          <Tag className="gap-below-sm">
             {t.name}
-          </span>
+          </Tag>
         )}
         <h3 className="panel-title">{u.name}</h3>
         {u.description && (

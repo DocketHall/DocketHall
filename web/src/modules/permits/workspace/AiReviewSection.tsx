@@ -17,6 +17,7 @@
 
 
 import React, { Suspense } from 'react';
+import Tag from '../../../core/Tag.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import ErrorBoundary, { PartMissing } from '../../../core/ErrorBoundary.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
@@ -68,9 +69,9 @@ function Report({ rev }: { rev: AiReview }) {
       className="surface box-pad small-text"
     >
       <div className="between">
-        <span className="badge info">
+        <Tag tone="info">
           {rev.check_type === 'completeness' ? 'Completeness Check' : 'City Code Check'}
-        </span>
+        </Tag>
         <span className="muted fine-print">
           {formatDate(rev.created_at)} · by {rev.created_by || 'staff'}{rev.model ? ` · ${rev.model}` : ''}
         </span>

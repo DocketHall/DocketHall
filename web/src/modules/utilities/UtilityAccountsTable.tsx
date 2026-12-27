@@ -8,10 +8,11 @@
  */
 
 import React from 'react';
+import StatusBadge from '../../core/StatusBadge.jsx';
+import Tag from '../../core/Tag.jsx';
 import { formatMoney } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
 import type { UtilityAccount } from './types.js';
-import { inWords } from '../../core/words.js';
 
 export const sideOf = (outside?: boolean) => (outside ? 'outside the city' : 'inside the city');
 
@@ -47,14 +48,12 @@ export default function UtilityAccountsTable({ accounts, onApprove, onTransfer, 
               </td>
               <td>
                 {a.service_address || '—'}
-                {a.outside_city && <> <span className="badge neutral">Outside the city</span></>}
+                {a.outside_city && <> <Tag>Outside the city</Tag></>}
               </td>
               <td>{a.meter_id || '—'}</td>
               <td>{a.parcel_id || '—'}</td>
               <td>
-                <span className={`badge ${a.status === 'active' ? 'active' : a.status === 'pending' ? 'draft' : 'disabled'}`}>
-                  {inWords('utility_account_status', a.status || 'active')}
-                </span>
+                <StatusBadge kind="utility_account_status" status={a.status || 'active'} />
               </td>
               <td><strong>{formatMoney(Number(a.previous_balance || 0))}</strong></td>
               <td>

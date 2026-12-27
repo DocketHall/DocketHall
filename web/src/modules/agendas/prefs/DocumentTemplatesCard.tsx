@@ -17,6 +17,7 @@
 
 import { changedFields } from '../../../core/formFields.js';
 import React, { useCallback, useState } from 'react';
+import Tag from '../../../core/Tag.jsx';
 import { useSubmit } from '../../../core/useSubmit.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { api } from '../../../core/api.js';
@@ -133,7 +134,7 @@ export default function DocumentTemplatesCard() {
               ) : (
                 <div className="between align-top">
                   <div>
-                    <strong>{t.name}</strong> <span className="badge">{inWords('agenda_document', t.doc_kind)}</span>
+                    <strong>{t.name}</strong> <Tag>{inWords('agenda_document', t.doc_kind)}</Tag>
                     {t.description && <div className="muted subtitle">{t.description}</div>}
                   </div>
                   <div className="actions">

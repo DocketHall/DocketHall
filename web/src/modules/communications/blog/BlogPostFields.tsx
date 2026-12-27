@@ -16,6 +16,7 @@
  */
 
 import RichTextEditor from '../../../core/RichTextEditor.jsx';
+import Tag from '../../../core/Tag.jsx';
 import type { Dispatch, SetStateAction } from 'react';
 import type { BlogCategory, PostForm } from './types.js';
 
@@ -101,7 +102,7 @@ export default function BlogPostFields({ categories, postForm, setPostForm, pars
           {parsedTagsPreview.length > 0 && (
             <div className="cluster gap-above-sm">
               {parsedTagsPreview.map((t, idx) => (
-                <span key={`${t}-${idx}`} className="badge neutral">{t}</span>
+                <Tag key={`${t}-${idx}`} >{t}</Tag>
               ))}
             </div>
           )}

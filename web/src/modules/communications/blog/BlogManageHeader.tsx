@@ -16,6 +16,7 @@
  */
 
 import { handleTabListKeyDown } from '../../../core/a11y.js';
+import Tag from '../../../core/Tag.jsx';
 import type { SetTab } from './types.js';
 
 /** Page title, feed links and the section tabs. */
@@ -60,7 +61,7 @@ export default function BlogManageHeader({ tab, setTab, postCount, categoryCount
         >
           <span>Comment Moderation</span>
           {pendingCount > 0 && (
-            <span className="badge tone-warn">{pendingCount}</span>
+            <Tag tone="warn">{pendingCount}</Tag>
           )}
         </button>
         <button role="tab" aria-selected={tab === 'settings'} tabIndex={tab === 'settings' ? 0 : -1}

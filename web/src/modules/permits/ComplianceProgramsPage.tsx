@@ -16,6 +16,7 @@
  */
 
 import { withTold } from '../../core/mailStatus.js';
+import Tag from '../../core/Tag.jsx';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api } from '../../core/api.js';
@@ -186,9 +187,9 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }: C
           </p>
         </div>
         <div className="cluster-center">
-          <span className="badge active">Total: {items.length}</span>
-          {dueSoonCount > 0 && <span className="badge draft">Due &le; 30d: {dueSoonCount}</span>}
-          {overdueCount > 0 && <span className="badge disabled">Overdue: {overdueCount}</span>}
+          <Tag tone="ok">Total: {items.length}</Tag>
+          {dueSoonCount > 0 && <Tag tone="warn">Due &le; 30d: {dueSoonCount}</Tag>}
+          {overdueCount > 0 && <Tag tone="danger">Overdue: {overdueCount}</Tag>}
           <button
             type="button"
             className="btn sm"

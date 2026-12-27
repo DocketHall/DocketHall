@@ -15,6 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 import React, { useEffect, useState } from 'react';
+import Tag from '../../../core/Tag.jsx';
+import type { Tone } from '../../../core/Tag.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import LoadError from '../../../core/LoadError.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
@@ -48,9 +50,9 @@ interface Results {
 }
 
 const sentence = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
-const TONES: Record<string, string> = { Passed: 'ok', 'Did not pass': 'danger', 'Not tested': 'warn' };
+const TONES: Partial<Record<string, Tone>> = { Passed: 'ok', 'Did not pass': 'danger', 'Not tested': 'warn' };
 
-const Badge = ({ result }: { result: string }) => <span className={`badge nowrap ${TONES[result] || 'neutral'}`}>{result}</span>;
+const Badge = ({ result }: { result: string }) => <Tag tone={TONES[result]} className="nowrap">{result}</Tag>;
 
 /** The PDFs that DocketHall makes are tested apart from its screens, so they have their own table. */
 function PdfResults({ pdf }: { pdf: PdfTestResults }) {

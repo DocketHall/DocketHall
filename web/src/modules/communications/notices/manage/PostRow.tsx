@@ -16,6 +16,7 @@
  */
 
 import { api, formatDate, formatDateOnly } from '../../../../core/api.js';
+import Tag from '../../../../core/Tag.jsx';
 import { announce } from '../../../../core/announce.js';
 import { holdFocus } from '../../../../core/holdFocus.js';
 import RowActions from '../../../../core/RowActions.jsx';
@@ -36,23 +37,23 @@ export default function PostRow({ n, startEdit, openResponses, loadItems }: Post
     <tr key={n.id}>
       <td>
         <strong>{n.title}</strong>
-        {n.is_pinned && <span className="badge gap-left tone-warn">Pinned</span>}
+        {n.is_pinned && <Tag tone="warn" className="gap-left">Pinned</Tag>}
         {n.summary && <div className="muted small-text">{n.summary}</div>}
         {/* The address changes when the post does, so a replaced file of the same name is checked again. */}
         {n.attachment_url === `/api/notices/public/${n.id}/attachment` && isOfficeFile(n.attachment_filename) && (
           <FileCheckNote url={`/api/notices/${n.id}/attachment/accessibility?v=${encodeURIComponent(n.updated_at || '')}`} name={n.attachment_filename!} />
         )}
       </td>
-      <td><span className="badge neutral">{inWords('notice_category', n.category)}</span></td>
+      <td><Tag>{inWords('notice_category', n.category)}</Tag></td>
       <td className="muted small-text">
         {n.deadline_at ? `Due: ${formatDateOnly(n.deadline_at)}` : '—'}
         {n.expires_at ? ` · Hides: ${formatDateOnly(n.expires_at)}` : ''}
         <div>Posted {formatDate(n.publish_at)}</div>
       </td>
       <td>
-        <span className={`badge ${n.is_published && !n.past_hide_date ? 'active' : 'disabled'}`}>
+        <Tag tone={n.is_published && !n.past_hide_date ? 'ok' : 'danger'}>
           {!n.is_published ? 'Draft' : n.past_hide_date ? 'Past Hide Date' : 'Published'}
-        </span>
+        </Tag>
       </td>
       <td>
         <RowActions label={`More actions for notice ${n.title}`} focusGroup="notice-delete">

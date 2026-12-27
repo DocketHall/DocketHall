@@ -16,6 +16,7 @@
  */
 
 import React, { type Dispatch, type FormEventHandler, type Ref, type SetStateAction } from 'react';
+import Tag from '../../../core/Tag.jsx';
 import type { QuickLink } from '../types.js';
 import type { LinkDraft } from './PagesManagePage.jsx';
 import DataTable from '../../../core/DataTable.jsx';
@@ -116,7 +117,7 @@ export default function QuickLinksTab({
                   {l.description && <div className="muted small-text">{l.description}</div>}
                 </td>
                 <td className="muted small-text">{l.url}</td>
-                <td><span className={`badge ${l.is_public ? 'active' : 'disabled'}`}>{l.is_public ? 'Public' : 'Hidden'}</span></td>
+                <td><Tag tone={l.is_public ? 'ok' : 'danger'}>{l.is_public ? 'Public' : 'Hidden'}</Tag></td>
                 <td>
                   <RowActions label={`More actions for quick link ${l.label}`}>
                     <button type="button" className="btn sm" aria-label={`Edit quick link ${l.label}`} onClick={() => openLink(l)}>Edit</button>

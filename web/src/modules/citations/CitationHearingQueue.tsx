@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import StatusBadge from '../../core/StatusBadge.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
@@ -23,7 +24,6 @@ import { amountToCents } from '../../core/billPayments.js';
 import { formatCents } from '../../core/money.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import type { CitationBill } from './types.js';
-import { inWords } from '../../core/words.js';
 
 export default function CitationHearingQueue({
   filter,
@@ -93,9 +93,7 @@ export default function CitationHearingQueue({
                   <td>{c.description || '—'}</td>
                   <td align="right">{formatCents(amountToCents(c.amount_due))}</td>
                   <td>
-                    <span className={`badge ${c.dispute_status === 'dismissed' ? 'published' : 'draft'}`}>
-                      {inWords('dispute_status', c.dispute_status)}
-                    </span>
+                    <StatusBadge kind="dispute_status" status={c.dispute_status} />
                   </td>
                   <td className="excerpt keep-lines">
                     {c.dispute_notes || '—'}

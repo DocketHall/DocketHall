@@ -16,8 +16,10 @@
  */
 
 import { api, formatDate } from '../../../core/api.js';
+import StatusBadge from '../../../core/StatusBadge.jsx';
+import Tag from '../../../core/Tag.jsx';
 import RowActions from '../../../core/RowActions.jsx';
-import { POLICY_LABELS, STATUS_BADGE } from './blogFields.js';
+import { POLICY_LABELS } from './blogFields.js';
 import type { BlogPost } from './types.js';
 
 interface BlogPostRowProps {
@@ -29,7 +31,6 @@ interface BlogPostRowProps {
 }
 
 export default function BlogPostRow({ p, startEditPost, closeDeletedPost, loadPosts, loadCategories }: BlogPostRowProps) {
-  const st = STATUS_BADGE[p.computed_status] || STATUS_BADGE.draft;
   return (
     <tr>
       <td>
@@ -44,22 +45,22 @@ export default function BlogPostRow({ p, startEditPost, closeDeletedPost, loadPo
           <div>
             <strong>{p.title}</strong>
             {p.is_featured && (
-              <span className="badge neutral gap-left">
+              <Tag className="gap-left">
                 Featured
-              </span>
+              </Tag>
             )}
             {p.lead_in && <div className="muted small-text">{p.lead_in}</div>}
             {Array.isArray(p.tags) && p.tags.length > 0 && (
               <div className="cluster gap-above-sm">
                 {p.tags.map((t) => (
-                  <span key={t} className="badge neutral small-text">{t}</span>
+                  <Tag key={t} className="small-text">{t}</Tag>
                 ))}
               </div>
             )}
           </div>
         </div>
       </td>
-      <td><span className="badge neutral">{p.category_name}</span></td>
+      <td><Tag>{p.category_name}</Tag></td>
       <td className="muted small-text">
         <div>Start: {formatDate(p.publish_at)}</div>
         {p.expires_at && <div>Stop: {formatDate(p.expires_at)}</div>}
@@ -73,9 +74,7 @@ export default function BlogPostRow({ p, startEditPost, closeDeletedPost, loadPo
         </div>
       </td>
       <td>
-        <span className={`badge ${st.cls || ''}`} style={st.style}>
-          {st.label}
-        </span>
+        <StatusBadge kind="post_state" status={p.computed_status} />
       </td>
       <td>
         <RowActions label={`More actions for post ${p.title}`}>

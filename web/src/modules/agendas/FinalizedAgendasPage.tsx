@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import Tag from '../../core/Tag.jsx';
 import { formatTime, formatDateOnly, formatDate } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
@@ -126,7 +127,7 @@ export default function FinalizedAgendasPage({ me, onNavigate }: FinalizedAgenda
                 <td>
                   {a.title}
                   {a.amended_at && (
-                    <> <span className="badge draft" title={`Amended ${formatDate(a.amended_at)}`}>Amended</span></>
+                    <> <Tag tone="warn" title={`Amended ${formatDate(a.amended_at)}`}>Amended</Tag></>
                   )}
                 </td>
                 <td>{a.body || '—'}</td>

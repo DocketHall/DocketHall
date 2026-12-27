@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import type { Readiness } from './types.js';
@@ -41,9 +42,9 @@ export default function ReadinessCard({ readiness, readinessErr }: ReadinessCard
           {(readiness.checks || []).map((chk) => (
             <div key={chk.id} className="between panel gap-sm box-pad-sm">
               <div className="icon-row">
-                <span className={`badge ${chk.done ? 'active' : chk.problem ? 'disabled' : 'draft'}`}>
+                <Tag tone={chk.done ? 'ok' : chk.problem ? 'danger' : 'warn'}>
                   {chk.done ? 'Done' : chk.problem ? 'Failing' : 'Pending'}
-                </span>
+                </Tag>
                 <span><strong>{chk.label}</strong>{chk.problem && <><br />{chk.problem}</>}</span>
               </div>
               {!chk.done && safeHttpUrl(chk.route) && (

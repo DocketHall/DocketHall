@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import Tag from './Tag.jsx';
 import { fileProblems, isCheckedFile } from './fileProblems.js';
 
 /** For staff, beside a stored file: what a screen reader would have trouble with. It never blocks anything. */
@@ -35,7 +36,7 @@ export default function FileCheckNote({ url, name }: { url: string; name: string
   if (!result?.problems.length) return null;
   return (
     <details className="small-text">
-      <summary><span className="badge warn">Accessibility warning</span><span className="sr-only"> for {name}</span></summary>
+      <summary><Tag tone="warn">Accessibility warning</Tag><span className="sr-only"> for {name}</span></summary>
       <ul className="sublist">{result.problems.map((p) => <li key={p}>{p}</li>)}</ul>
     </details>
   );

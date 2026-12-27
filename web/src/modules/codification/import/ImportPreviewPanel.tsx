@@ -17,6 +17,7 @@
 
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import ImportProblems from '../ImportProblems.jsx';
 import { PreviewTreeNode } from '../editor/PreviewTreeNode.jsx';
@@ -74,7 +75,7 @@ export default function ImportPreviewPanel({ run, editing, oneChapter, onCommit 
         {importPreview.chapters.map((ch, cIdx) => (
           <div key={cIdx} className="panel box-pad">
             <div className="strong gap-below-sm">
-              <span className="badge active gap-right">{ch.code_prefix}</span>
+              <Tag tone="ok" className="gap-right">{ch.code_prefix}</Tag>
               {ch.title}
             </div>
             <div className="stack-md">

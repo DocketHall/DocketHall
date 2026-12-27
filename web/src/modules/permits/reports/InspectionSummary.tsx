@@ -16,13 +16,13 @@
  */
 
 import ReportCutShort from './ReportCutShort.jsx';
+import StatusBadge from '../../../core/StatusBadge.jsx';
 import CsvLink from '../../../core/CsvLink.jsx';
 import { formatDateOnly } from '../../../core/api.js';
 import DataTable from '../../../core/DataTable.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import type { PermitReports } from './usePermitReports.js';
-import { inWords } from '../../../core/words.js';
 
 export default function InspectionSummary({ vm }: { vm: PermitReports }) {
   const { inspectorQs, inspFilter, setInspFilter, inspStatus, setInspStatus, inspStart, setInspStart, inspEnd, setInspEnd, inspLoading, listErrors, loadInspector, inspRows, inspCut } = vm;
@@ -91,7 +91,7 @@ export default function InspectionSummary({ vm }: { vm: PermitReports }) {
                   <td>{r.permit_type || '—'}</td>
                   <td>{formatDateOnly(r.issued_date, '—')}</td>
                   <td>{r.pending_inspections || '—'}</td>
-                  <td><span className="badge neutral">{inWords('as_built_status', r.as_built_status)}</span></td>
+                  <td><StatusBadge kind="as_built_status" status={r.as_built_status} /></td>
                 </tr>
               ))}
             </tbody>

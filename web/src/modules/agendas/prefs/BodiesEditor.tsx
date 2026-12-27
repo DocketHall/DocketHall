@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
 import AddName from './AddName.jsx';
 import type usePrefsForm from './usePrefsForm.js';
@@ -35,7 +36,7 @@ export default function BodiesEditor({ prefs }: BodiesEditorProps) {
       </p>
       <div className="cluster gap-below">
         {bodies.map((b, idx) => (
-          <span key={b} className="badge neutral icon-label">
+          <Tag key={b} className="icon-label">
             {b}
             {bodies.length > 1 && (
               <button
@@ -48,7 +49,7 @@ export default function BodiesEditor({ prefs }: BodiesEditorProps) {
                 &times;
               </button>
             )}
-          </span>
+          </Tag>
         ))}
       </div>
       <AddName

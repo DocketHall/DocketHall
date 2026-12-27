@@ -17,13 +17,13 @@
 
 
 import { withTold } from '../../../core/mailStatus.js';
+import StatusBadge from '../../../core/StatusBadge.jsx';
 import React, { useState } from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { api, formatDate } from '../../../core/api.js';
 import type { Me, PermitDetail, ShowToast } from '../detailTypes.js';
 import FileInput from '../../../core/FileInput.jsx';
-import { inWords } from '../../../core/words.js';
 
 interface Card {
   permit: PermitDetail; busy: boolean; setBusy: (busy: boolean) => void; onUpdated: (permit: PermitDetail) => void; showToast: ShowToast;
@@ -120,9 +120,7 @@ export default function AsBuiltCard({ permit, me = null, isManager, busy, setBus
       <div className="between">
         <div>
           <strong>As-Built Drawing Verification:</strong>{' '}
-          <span className={`badge ${permit.as_built_status === 'approved' ? 'ok' : (permit.as_built_status === 'under_review' ? 'review' : 'warn')}`}>
-            {inWords('as_built_status', permit.as_built_status || 'pending_submission')}
-          </span>
+          <StatusBadge kind="as_built_status" status={permit.as_built_status || 'pending_submission'} />
           {permit.as_built_approved_by && (
             <span className="muted aside-link fine-print">
               Approved by @{permit.as_built_approved_by} on {formatDate(permit.as_built_approved_at)}

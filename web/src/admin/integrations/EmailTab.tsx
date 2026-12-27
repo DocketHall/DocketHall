@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import { formatDate } from '../../core/api.js';
 import FormError from '../../core/FormError.jsx';
 import EmailActions from './EmailActions.jsx';
@@ -53,9 +54,9 @@ export default function EmailTab({ email, isManagedLocked }: { email: EmailSetti
           </p>
         </div>
         {emailCfg && (
-          <span className={`badge ${emailCfg.configured ? 'active' : 'disabled'}`}>
+          <Tag tone={emailCfg.configured ? 'ok' : 'danger'}>
             {emailCfg.configured ? 'Enabled' : (emailCfg.has_password && !emailCfg.enabled ? 'Configured (Disabled)' : 'Not Configured')}
-          </span>
+          </Tag>
         )}
       </div>
 

@@ -137,6 +137,7 @@ WORDS: dict[str, dict[str, str]] = {
     "council_submission_status": {"pending": "Pending", "accepted": "Accepted", "declined": "Declined"},
     "todo_status": {"open": "Open", "in_progress": "In Progress", "done": "Done"},
     "agenda_comment_status": {"approved": "Approved", "hidden": "Hidden"},
+    "blog_comment_status": {"pending": "Pending", "approved": "Approved", "rejected": "Rejected"},
     "document_request_status": {"open": "Open", "in_progress": "In Progress", "fulfilled": "Fulfilled", "declined": "Declined"},
     "post_state": {"published": "Published", "draft": "Draft", "scheduled": "Scheduled", "expired": "Expired"},
     "publication": {"published": "Published", "hidden": "Hidden"},

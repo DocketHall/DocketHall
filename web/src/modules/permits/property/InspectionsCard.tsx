@@ -16,11 +16,11 @@
  */
 
 import React from 'react';
+import StatusBadge from '../../../core/StatusBadge.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import { formatDateOnly } from '../../../core/api.js';
 import type { PropertyProfile } from '../detailTypes.js';
-import { inWords } from '../../../core/words.js';
 
 export default function InspectionsCard({ profile }: { profile: PropertyProfile }) {
   return (
@@ -41,7 +41,7 @@ export default function InspectionsCard({ profile }: { profile: PropertyProfile 
                 <td>{ins.inspection_type}</td>
                 <td>{formatDateOnly(ins.scheduled_date, '—')}</td>
                 <td>{ins.inspector || '—'}</td>
-                <td><span className={`badge ${ins.result === 'passed' ? 'active' : (ins.result === 'failed' ? 'disabled' : 'draft')}`}>{inWords('inspection_result', ins.result)}</span></td>
+                <td><StatusBadge kind="inspection_result" status={ins.result} /></td>
                 <td className="muted">{ins.notes || '—'}</td>
               </tr>
             ))}

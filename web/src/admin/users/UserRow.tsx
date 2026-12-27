@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import { InlineEditable } from '../../core/InlineEditable.jsx';
 import { ROLE_LABELS, api, formatDate } from '../../core/api.js';
 import SelectThenApply from '../../core/SelectThenApply.jsx';
@@ -81,18 +82,7 @@ export default function UserRow({ user: u, me, loadUsers, permByKey, openGrantsM
             }}
           />
           {u.email && (
-            <span
-              className="badge"
-              style={{
-                marginLeft: '.35rem',
-                fontSize: '.72rem',
-                ...(u.email_verified
-                  ? { background: 'var(--cd-green-100)', color: 'var(--cd-green-800)' }
-                  : { background: 'var(--cd-amber-100)', color: 'var(--cd-amber-800)' }),
-              }}
-            >
-              {u.email_verified ? 'Verified' : 'Unverified'}
-            </span>
+            <Tag tone={u.email_verified ? 'ok' : 'warn'} className="gap-left">{u.email_verified ? 'Verified' : 'Unverified'}</Tag>
           )}
         </td>
         <td data-label="User Type">
@@ -116,10 +106,10 @@ export default function UserRow({ user: u, me, loadUsers, permByKey, openGrantsM
         </td>
       <UserGrantsCell user={u} permByKey={permByKey} openGrantsModal={openGrantsModal} />
         <td data-label="Status">
-          <span className={`badge ${u.is_active ? 'active' : 'disabled'}`}>
+          <Tag tone={u.is_active ? 'ok' : 'danger'}>
             {u.is_active ? 'Active' : 'Disabled'}
-          </span>
-          {u.totp_enabled && <span className="badge gap-left" title="Two-factor sign-in is on">2FA</span>}
+          </Tag>
+          {u.totp_enabled && <Tag className="gap-left" title="Two-factor sign-in is on">2FA</Tag>}
           <div className="muted help-text">{u.last_login_at ? `Last login ${formatDate(u.last_login_at)}` : 'Never signed in'}</div>
         </td>
       <td data-label="Actions">

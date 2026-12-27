@@ -18,6 +18,7 @@
 
 import React, { useId } from 'react';
 import FileInput from '../../core/FileInput.jsx';
+import Tag from '../../core/Tag.jsx';
 
 /** Each document asked for, whether it has been added, and a button to add it. */
 interface ChecklistItem {
@@ -43,9 +44,9 @@ export default function DocumentChecklist<T extends ChecklistItem>({ items, onFi
       {items.map((item, idx) => (
         <li key={item.name}>
           <span>
-            <span className={`badge ${item.done ? 'neutral' : 'draft'}`}>
+            <Tag tone={item.done ? 'neutral' : 'warn'}>
               {item.done ? '✓ Added' : 'Not added'}
-            </span>{' '}
+            </Tag>{' '}
             <span>{item.name}</span>{' '}
             <span className="muted">({item.required ? 'Required' : 'Optional'})</span>
             {item.note && <span className="muted"> {item.note}</span>}

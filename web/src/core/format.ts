@@ -83,13 +83,11 @@ export function formatSize(bytes: number): string {
     : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function categoryBadgeClass(
+export function meansFinalized(
   catName: string | null | undefined, configuredCategories: { name?: string; warn_on_leave?: boolean }[] = [],
 ) {
   const cfg = configuredCategories.find(c => c.name === catName);
-  return (cfg?.warn_on_leave || String(catName || '').toLowerCase().startsWith('finalized'))
-    ? 'badge active'
-    : 'badge neutral';
+  return Boolean(cfg?.warn_on_leave || String(catName || '').toLowerCase().startsWith('finalized'));
 }
 
 /** Rewrites 2027-01-10 inside a sentence from the server as "10 Jan 2027". */

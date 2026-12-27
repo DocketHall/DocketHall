@@ -16,6 +16,7 @@
  */
 
 import { formatDateOnly } from '../../../core/api.js';
+import Tag from '../../../core/Tag.jsx';
 import React from 'react';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
@@ -55,7 +56,7 @@ export default function SurveysCard({ profile, survey }: { profile: PropertyProf
             {profile.surveys!.map((s) => ( // not empty, so there
               <tr key={s.id}>
                 <td>{formatDateOnly(s.survey_date, 'Not given')}</td>
-                <td><span className="badge neutral">{inWords('survey_type', s.survey_type || 'other')}</span></td>
+                <td><Tag>{inWords('survey_type', s.survey_type || 'other')}</Tag></td>
                 <td>{s.surveyor_name || '—'}</td>
                 <td>{s.permit_number || 'Historical Upload'}</td>
                 <td>

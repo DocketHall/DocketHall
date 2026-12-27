@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import { redundantCodeHidden, withChapter } from './format.js';
 import NotFoundNote from '../../../core/NotFoundNote.jsx';
@@ -33,12 +34,12 @@ function ChapterCard({ chapter: ch, openChapter, openSection }: ChapterCardProps
     <div className="surface box-pad stack-md">
       <div className="between">
         <button type="button" className="link-btn card-title" onClick={() => openChapter(ch)}>
-          <span
-            className="badge active gap-right nowrap"
+          <Tag
+            tone="ok" className="gap-right nowrap"
             aria-hidden={redundantCodeHidden(ch)}
           >
             {ch.code_prefix}
-          </span>
+          </Tag>
           {ch.title}
         </button>
         <span className="muted small-text nowrap">

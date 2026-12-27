@@ -17,6 +17,7 @@
 
 
 import { withTold } from '../../../core/mailStatus.js';
+import Tag from '../../../core/Tag.jsx';
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -60,9 +61,9 @@ function StatusAndReviewers({ permit, status, setReview, outstandingTags, setSen
         <div className="field-label"><h2 className="plain-heading">Active Reviewers</h2></div>
         <div className="cluster-center">
           {outstandingTags.length > 0 ? outstandingTags.map((t) => (
-            <span key={t.id} className="badge review-tag">
+            <Tag key={t.id} tone="info">
               {t.label}
-            </span>
+            </Tag>
           )) : (
             <span className="muted">
               {permit.assigned_to || 'Unassigned'}

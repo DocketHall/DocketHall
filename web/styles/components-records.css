@@ -38,7 +38,6 @@ select.inline-select { width: auto; }
 .aside-link { margin-left: .5rem; font-size: .82rem; }
 .amount-cell { text-align: right; font-weight: 600; }
 .tag { margin-right: .4rem; }
-.badge.review-tag { background: #dbeafe; color: #1e40af; font-weight: 600; }
 
 /* Notices that stay on the page. */
 .notice {

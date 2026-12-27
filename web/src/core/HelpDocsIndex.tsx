@@ -18,6 +18,7 @@
 /* The list beside a help guide: search, audience filter and guides by category. */
 
 import React from 'react';
+import Tag from './Tag.jsx';
 import type { HelpGuide } from './componentTypes.js';
 
 interface HelpDocsIndexProps {
@@ -116,7 +117,7 @@ export default function HelpDocsIndex({
                   }}
                 >
                   {d.title}
-                  {!d.is_published && <span className="badge draft gap-left">Draft</span>}
+                  {!d.is_published && <Tag tone="warn" className="gap-left">Draft</Tag>}
                   {search.trim() && <span className="muted hint-label">{snippet(d, search)}</span>}
                 </button>
               );

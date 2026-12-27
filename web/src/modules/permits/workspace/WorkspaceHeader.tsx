@@ -17,6 +17,7 @@
 
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import { FINISHED_STATUSES } from '../statuses.js';
 import ActionMenu from '../../../core/ActionMenu.jsx';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
@@ -64,13 +65,13 @@ export default function WorkspaceHeader({
         <h1 className="flush large-text" ref={headingRef} tabIndex={-1}>{permit.permit_number} — {permit.permit_type_name}: {permit.permit_use_name}{permit.property_address ? ` at ${permit.property_address}` : ''}</h1>
         <StatusBadge kind="permit_status" status={permit.status} />
         {outstandingTags.map((t) => (
-          <span
+          <Tag
             key={t.id}
-            className="badge review-tag"
+            tone="info"
             title={t.stepName}
           >
             {t.label}
-          </span>
+          </Tag>
         ))}
       </div>
       <div className="actions">

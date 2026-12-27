@@ -16,6 +16,7 @@
  */
 
 import BusyButton from '../../../core/BusyButton.jsx';
+import Tag from '../../../core/Tag.jsx';
 import type { InspectorView } from './useInspectionActions.js';
 
 export default function InspectorHeader({ vm }: { vm: InspectorView }) {
@@ -30,9 +31,9 @@ export default function InspectorHeader({ vm }: { vm: InspectorView }) {
           </p>
         </div>
         <div className="actions">
-          <span className={`badge ${online ? 'final' : 'disabled'}`}>
+          <Tag tone={online ? 'ok' : 'danger'}>
             {online ? 'Online' : 'Offline Mode'}
-          </span>
+          </Tag>
           {pendingIds.size > 0 && (
             <BusyButton type="button" className="btn sm primary" onClick={syncAll} unavailable={!online || syncing}>
               {syncing ? 'Syncing…' : `Sync ${pendingIds.size} Saved Visit(s)`}

@@ -16,6 +16,7 @@
  */
 
 import StatusBadge from '../../core/StatusBadge.jsx';
+import Tag from '../../core/Tag.jsx';
 import { formatDateOnly } from '../../core/api.js';
 import ExpiryBadge from './RecordExpiryBadge.jsx';
 import type { RepositoryRecord } from './types.js';
@@ -44,9 +45,9 @@ export default function RecordRow({ rec, selected, openDetail }: {
         </button>
         <ExpiryBadge flag={rec.expiry_flag} />
         {rec.is_public && (
-          <span className="badge gap-left">
+          <Tag className="gap-left">
             {rec.hidden_as_expired ? 'Hidden: expired' : 'Public'}
-          </span>
+          </Tag>
         )}
       </td>
       {!selected && <td>{rec.category}</td>}

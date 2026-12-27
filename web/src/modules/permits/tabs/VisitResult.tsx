@@ -16,6 +16,7 @@
  */
 
 import { todayIso } from '../../../core/api.js';
+import VisitBadge from '../VisitBadge.jsx';
 import { useConfirmDialog } from '../../../core/ConfirmDialog.jsx';
 import { needsReason } from './visitReason.js';
 import type { ChecklistEntry, Inspection, InspectionChanges } from '../detailTypes.js';
@@ -30,9 +31,7 @@ export default function VisitResult({ ins, checklist, isManager, patchInspection
   const requested = ins.state === 'requested';
   if (!isManager) {
     return (
-      <span className={`badge ${ins.result === 'passed' ? 'active' : (ins.result === 'failed' ? 'disabled' : 'draft')}`}>
-        {ins.state_words}
-      </span>
+      <VisitBadge ins={ins} />
     );
   }
   const toCome = Boolean(ins.scheduled_date) && ins.scheduled_date > todayIso();

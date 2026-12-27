@@ -16,6 +16,7 @@
  */
 
 import RowTextBox from '../../../../core/RowTextBox.jsx';
+import Tag from '../../../../core/Tag.jsx';
 import { formatDate } from '../../../../core/api.js';
 import type { CityForm, FormSubmission, SubmissionStatus } from '../../types.js';
 import WordOptions from '../../../../core/WordOptions.jsx';
@@ -42,7 +43,7 @@ export default function ResponseRow({ s, selectedForm, updateSubmission }: Respo
         <strong>{s.submitter_name || 'Anonymous'}</strong>
         {s.submitter_email && <div className="muted">{s.submitter_email}</div>}
         {s.submitter_phone && <div className="muted">{s.submitter_phone}</div>}
-        {NOT_FORWARDED[s.forward_status] && <div><span className="badge">{NOT_FORWARDED[s.forward_status]}</span></div>}
+        {NOT_FORWARDED[s.forward_status] && <div><Tag>{NOT_FORWARDED[s.forward_status]}</Tag></div>}
       </td>
       <td className="small-text">
         {Object.entries(s.responses || {}).map(([k, v]) => (

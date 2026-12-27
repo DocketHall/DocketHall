@@ -16,6 +16,7 @@
  */
 
 import React, { useId, useState } from 'react';
+import Tag from './Tag.jsx';
 import type { CSSProperties } from 'react';
 import { api } from './api.js';
 import type { loadKnownContact } from './contactPrefill.js';
@@ -45,9 +46,9 @@ interface PdfComplianceButtonProps {
 }
 
 function statusBadge(status: string) {
-  if (status === 'pass') return <span className="badge active">PASS</span>;
-  if (status === 'warn') return <span className="badge draft">WARN</span>;
-  return <span className="badge disabled">FAIL</span>;
+  if (status === 'pass') return <Tag tone="ok">PASS</Tag>;
+  if (status === 'warn') return <Tag tone="warn">WARN</Tag>;
+  return <Tag tone="danger">FAIL</Tag>;
 }
 
 /** The address of the document itself, given the address of its accessibility check. */
@@ -105,9 +106,9 @@ export default function PdfComplianceButton({
           <div className="modal-card md">
             <div className="between gap-below">
               <h2 id={titleId} className="flush">PDF Accessibility Check</h2>
-              <span className={`badge ${result.summary === 'Non-Compliant' ? 'disabled' : 'draft'}`}>
+              <Tag tone={result.summary === 'Non-Compliant' ? 'danger' : 'warn'}>
                 {result.summary}
-              </span>
+              </Tag>
             </div>
             <div className="muted small-text gap-below">
               <strong>{result.filename || title}</strong> &middot; {result.page_count} {result.page_count === 1 ? 'page' : 'pages'}

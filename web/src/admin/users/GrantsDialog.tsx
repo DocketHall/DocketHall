@@ -16,6 +16,8 @@
  */
 
 import React, { useId } from 'react';
+import Tag from '../../core/Tag.jsx';
+import type { Tone } from '../../core/Tag.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
@@ -31,7 +33,7 @@ const ROLE_LABELS: Partial<Record<string, string>> = ROLE_NAMES;
 // What a ticked or unticked box says about where the permission comes from.
 const BADGES: Partial<Record<string, string>> = { role: 'Role', extra: 'Extra', removed: 'Removed' };
 const TONES: Partial<Record<string, string>> = { role: 'surface', extra: 'box-info', removed: 'box-error' };
-const BADGE_TONES: Partial<Record<string, string>> = { role: 'neutral', extra: 'info', removed: 'danger' };
+const BADGE_TONES: Partial<Record<string, Tone>> = { role: 'neutral', extra: 'info', removed: 'danger' };
 
 interface GrantsDialogProps {
   /** Rendered only while an account is being edited. */
@@ -85,9 +87,9 @@ export default function GrantsDialog({ grants, positions, groupedPerms, typePerm
           <h2 id="grants-modal-title" className="flush">
             Module Grants — {grantsUser.username}
           </h2>
-          <span className="badge tone-neutral">
+          <Tag>
             {ROLE_LABELS[grantsUser.role] || grantsUser.role}
-          </span>
+          </Tag>
         </div>
         <p className="muted small-text gap-below flush-top">
           Permissions included in this user&apos;s role are already checked. Select any additional module permissions to grant beyond the role preset.
@@ -146,9 +148,9 @@ export default function GrantsDialog({ grants, positions, groupedPerms, typePerm
 function GrantsLegend({ roleLabel, roleCount, extraCount, removedCount }: GrantsLegendProps) {
   return (
     <div className="cluster-center gap-below">
-      <span className="badge neutral">Role ({roleLabel}): {roleCount}</span>
-      <span className="badge info">Extra added: {extraCount}</span>
-      {removedCount > 0 && <span className="badge danger">Will remove: {removedCount}</span>}
+      <Tag>Role ({roleLabel}): {roleCount}</Tag>
+      <Tag tone="info">Extra added: {extraCount}</Tag>
+      {removedCount > 0 && <Tag tone="danger">Will remove: {removedCount}</Tag>}
     </div>
   );
 }
@@ -193,7 +195,7 @@ function GrantsPermissions({ groupedPerms, rolePerms, originalPerms, roleLabel, 
                       <span>{p.label}</span>
                     </label>
                     {badge && (
-                      <span id={stateId} className={`badge ${BADGE_TONES[state]}`}>{badge}<span className="sr-only">: {meaning}</span></span>
+                      <Tag id={stateId} tone={BADGE_TONES[state]}>{badge}<span className="sr-only">: {meaning}</span></Tag>
                     )}
                   </div>
                 );

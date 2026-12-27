@@ -96,8 +96,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
         </select>
       </td>
       <td>
-        <StatusBadge kind="reservation_status" status={r.status}
-          style={r.status === 'unconfirmed' ? { whiteSpace: 'normal' } : undefined} />
+        <StatusBadge kind="reservation_status" status={r.status} wrap={r.status === 'unconfirmed'} />
       </td>
       <td>
         <div className="actions">

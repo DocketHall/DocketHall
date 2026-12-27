@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
@@ -101,7 +102,7 @@ export default function AssetInventory({
                   </td>
                   <td className="small-text nowrap">
                     <StatusBadge kind="asset_status" status={a.status} />{' '}
-                    <span className="badge">{inWords('asset_condition', a.condition)}</span>
+                    <Tag>{inWords('asset_condition', a.condition)}</Tag>
                   </td>
                   <td className="small-text">
                     {a.maintenance_interval_days > 0 ? (

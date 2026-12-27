@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../Tag.jsx';
 import type { BillRecord } from '../componentTypes.js';
 import ActionMenu from '../ActionMenu.jsx';
 import StatusBadge from '../StatusBadge.jsx';
@@ -37,8 +38,8 @@ export default function BillRow({ bill: b, onRecordPayment: handleRecordPayment,
   <tr>
     <td>
       <strong>{b.reference_number}</strong>
-      {b.late_fee_applied && <div><span className="badge draft">Late Fee</span></div>}
-      {b.dispute_status === 'contested' && <div><span className="badge draft">Contested</span></div>}
+      {b.late_fee_applied && <div><Tag tone="warn">Late Fee</Tag></div>}
+      {b.dispute_status === 'contested' && <div><Tag tone="warn">Contested</Tag></div>}
     </td>
     <td>
       <div>{inWords('bill_type', b.bill_type)}</div>

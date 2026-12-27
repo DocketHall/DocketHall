@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import { toTimeInputValue, formatDate } from '../../../core/api.js';
 import type { Agenda, AgendaLogEntry } from '../types.js';
 import { cityMoment } from '../../../core/cityTime.js';
@@ -45,11 +46,11 @@ export default function AgendaStatusSummary({ agenda, showFinalized, logs, defau
     <div className="muted small-text gap-below cluster-center">
       {showFinalized && <span>Posted / Finalized: {formatDate(agenda.finalized_at)}</span>}
       {noticeAudit && (
-        <span className={`badge ${noticeAudit.meets ? 'active' : 'draft'}`}>
+        <Tag tone={noticeAudit.meets ? 'ok' : 'warn'}>
           {noticeAudit.hrs >= 0
             ? `Posted ${noticeAudit.hrs}h before meeting (${noticeAudit.meets ? `Meets ${postingNoticeHours}h notice` : `Under ${postingNoticeHours}h notice`})`
             : 'Posted after meeting start'}
-        </span>
+        </Tag>
       )}
       {agenda.amended_at && <span>· Amended: {formatDate(agenda.amended_at)}</span>}
       {logs.length > 0 && (

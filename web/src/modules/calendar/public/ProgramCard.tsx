@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import { formatDateOnly } from '../../../core/api.js';
 import { shownFee } from '../../../core/money.js';
 import type { Program } from '../types.js';
@@ -33,7 +34,7 @@ export default function ProgramCard({ program: p, single, formOpen, onRegister }
       <div>
         <div className="head-row">
           <strong>{single ? 'Details' : p.title}</strong>
-          <span className="badge">{p.category}</span>
+          <Tag>{p.category}</Tag>
         </div>
         <div className="muted help-text">
           {formatDateOnly(p.start_date)}{p.end_date ? ` – ${formatDateOnly(p.end_date)}` : ''}
@@ -60,7 +61,7 @@ export default function ProgramCard({ program: p, single, formOpen, onRegister }
             {' '}<span className="sr-only">for {p.title}</span>
           </button>
         )) : (
-          <span className="badge neutral">Closed</span>
+          <Tag>Closed</Tag>
         )}
       </div>
     </div>

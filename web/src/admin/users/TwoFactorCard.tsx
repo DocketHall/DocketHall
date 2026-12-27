@@ -16,6 +16,7 @@
  */
 
 import React, { useState } from 'react';
+import Tag from '../../core/Tag.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import RequiredMark from '../../core/RequiredMark.jsx';
 import { api } from '../../core/api.js';
@@ -75,7 +76,7 @@ export default function TwoFactorCard({ enabled, loaded, onChanged }: TwoFactorC
       <h2>Two-Factor Sign-In for Your Account</h2>
       <p className="muted">
         Adds a 6-digit code from an authenticator app to your password. Status:{' '}
-        <span className={`badge ${enabled ? 'active' : 'draft'}`}>{!loaded ? <span role="status">Loading…</span> : enabled ? 'On' : 'Off'}</span>
+        <Tag tone={enabled ? 'ok' : 'warn'}>{!loaded ? <span role="status">Loading…</span> : enabled ? 'On' : 'Off'}</Tag>
       </p>
       {!enabled && !setup && (
         <BusyButton

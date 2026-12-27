@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState, useRef } from 'react';
+import Tag from '../../core/Tag.jsx';
 import { api, formatDateOnly } from '../../core/api.js';
 import { formatCents } from '../../core/money.js';
 import DataTable from '../../core/DataTable.jsx';
@@ -200,16 +201,16 @@ export default function RenewalsPage() {
                   <td>{formatDateOnly(it.expires_at, '—')}</td>
                   <td>
                     {it.days_remaining < 0 ? (
-                      <span className="badge disabled">Expired ({Math.abs(it.days_remaining)}d)</span>
+                      <Tag tone="danger">Expired ({Math.abs(it.days_remaining)}d)</Tag>
                     ) : (
-                      <span className="badge draft">In {it.days_remaining}d</span>
+                      <Tag tone="warn">In {it.days_remaining}d</Tag>
                     )}
                   </td>
                   <td>
                     {it.bill_exists ? (
-                      <span className={`badge ${it.payment_status === 'paid' ? 'final' : ''}`}>
+                      <Tag tone={it.payment_status === 'paid' ? 'ok' : 'neutral'}>
                         {it.bill_reference}{it.payment_status ? ` (${inWords('bill_status', it.payment_status)})` : ''}
-                      </span>
+                      </Tag>
                     ) : (
                       <span className="muted small-text">Not generated ({it.fee_cents === null ? 'default fee' : formatCents(it.fee_cents)})</span>
                     )}

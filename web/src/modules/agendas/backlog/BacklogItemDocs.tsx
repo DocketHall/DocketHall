@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import { api, formatSize } from '../../../core/api.js';
 import { announce } from '../../../core/announce.js';
 import { holdFocus } from '../../../core/holdFocus.js';
@@ -34,7 +35,7 @@ export default function BacklogItemDocs({ it, docs, loadAll, onAgendasChanged }:
       {docs.map(d => (
         <li key={d.id}>
           <span>
-            <span className={`badge ${String(d.doc_type || '').toLowerCase()}`}>{d.doc_type}</span>{' '}
+            <Tag fileType={d.doc_type}>{d.doc_type}</Tag>{' '}
             {d.title} <span className="muted">({formatSize(d.size_bytes)})</span>
           </span>
           <div className="actions">

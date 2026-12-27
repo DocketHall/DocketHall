@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import { handleTabListKeyDown, tabAttrs } from '../../core/a11y.js';
 import type { SlaRule, SlaSummary } from './types.js';
 
@@ -36,9 +37,7 @@ export default function SlaTabs({ tab, setTab, summary, rules }: SlaTabsProps) {
       >
         <span>Active Alerts</span>
         {summary.total > 0 && (
-          <span className="badge" style={{ background: summary.overdue > 0 ? 'var(--cd-red-100)' : 'var(--cd-amber-100)', color: summary.overdue > 0 ? 'var(--cd-red-800)' : 'var(--cd-amber-800)' }}>
-            {summary.total}
-          </span>
+          <Tag tone={summary.overdue > 0 ? 'danger' : 'warn'}>{summary.total}</Tag>
         )}
       </button>
       <button role="tab" aria-selected={tab === 'rules'} {...tabAttrs('sla', 'rules', tab)} tabIndex={tab === 'rules' ? 0 : -1} type="button" className={`btn sm${tab === 'rules' ? ' active' : ''}`} onClick={() => setTab('rules')}>

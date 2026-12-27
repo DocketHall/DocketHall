@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
 import { formatDateOnly } from '../../core/api.js';
 import { FilterSelect } from '../../core/FilterChips.jsx';
@@ -87,9 +88,9 @@ export default function SlaAlertsCard({
                 <td data-label="Due Date">{formatDateOnly(a.due_date)}</td>
                 <td data-label="SLA State">
                   {a.severity === 'overdue' ? (
-                    <span className="badge disabled">Overdue ({Math.abs(a.days_remaining)}d)</span>
+                    <Tag tone="danger">Overdue ({Math.abs(a.days_remaining)}d)</Tag>
                   ) : (
-                    <span className="badge draft">Due in {a.days_remaining}d</span>
+                    <Tag tone="warn">Due in {a.days_remaining}d</Tag>
                   )}
                 </td>
                 <td data-label="Actions">

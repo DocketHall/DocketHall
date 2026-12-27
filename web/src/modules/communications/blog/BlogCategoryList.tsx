@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import { api } from '../../../core/api.js';
 import RowActions from '../../../core/RowActions.jsx';
@@ -62,13 +63,13 @@ export default function BlogCategoryList({
                 <strong>{c.name}</strong>
                 {c.description && <div className="muted small-text">{c.description}</div>}
               </td>
-              <td><span className="badge neutral">{POLICY_LABELS[c.comment_policy] || c.comment_policy}</span></td>
-              <td><span className="badge neutral">{POLICY_LABELS[c.rss_policy] || c.rss_policy}</span></td>
+              <td><Tag>{POLICY_LABELS[c.comment_policy] || c.comment_policy}</Tag></td>
+              <td><Tag>{POLICY_LABELS[c.rss_policy] || c.rss_policy}</Tag></td>
               <td className="muted">{c.published_count} published / {c.post_count} total</td>
               <td>
-                <span className={`badge ${c.is_public ? 'active' : 'disabled'}`}>
+                <Tag tone={c.is_public ? 'ok' : 'danger'}>
                   {c.is_public ? 'Public' : 'Hidden'}
-                </span>
+                </Tag>
               </td>
               <td>
                 <RowActions label={`More actions for category ${c.name}`}>

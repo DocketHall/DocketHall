@@ -139,7 +139,7 @@ describe('inspection results', () => {
 
   it('tells an applicant that a request still waits for staff', async () => {
     await show({}, { ...permit, inspections: [{ ...framing, state: 'requested', state_words: 'requested, not confirmed' }] }, false);
-    expect(screen.getByText('requested, not confirmed')).toBeInTheDocument();
+    expect(screen.getByText('Requested, not confirmed')).toBeInTheDocument();
   });
 
   it('removes an inspection, and says whether the applicant was emailed', async () => {

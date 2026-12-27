@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
@@ -49,7 +50,7 @@ function PermitQueueRow({ p, busy, setBusy, loadAll, setSelectedId, showToast }:
         <div>
           <strong>{p.permit_type_name}</strong>
           {p.permit_kind === 'annual_license' && (
-            <> <span className="badge neutral">Annual License</span></>
+            <> <Tag>Annual License</Tag></>
           )}
         </div>
         <div className="muted small-text">{p.permit_use_name}</div>
@@ -62,19 +63,19 @@ function PermitQueueRow({ p, busy, setBusy, loadAll, setSelectedId, showToast }:
       <td>
         <StatusBadge kind="permit_status" status={p.status} />
         {p.missing_documents && p.missing_documents.length > 0 && UNDECIDED_STATUSES.includes(p.status) && (
-          <div className="gap-above-sm"><span className="badge draft">Missing: {p.missing_documents.join(', ')}</span></div>
+          <div className="gap-above-sm"><Tag tone="warn">Missing: {p.missing_documents.join(', ')}</Tag></div>
         )}
         {outstandingReviewTags(p).map((t: ReviewTag) => (
           <div key={t.id} className="gap-above-sm">
-            <span className="badge tone-info" title={t.stepName}>
+            <Tag tone="info" title={t.stepName}>
               {t.label}
-            </span>
+            </Tag>
           </div>
         ))}
         {(() => {
           const exp = permitExpiryInfo(p.expires_at);
-          return exp && exp.cls !== 'muted'
-            ? <div className="gap-above-sm"><span className={exp.cls}>{exp.label}</span></div>
+          return exp?.tone
+            ? <div className="gap-above-sm"><Tag tone={exp.tone}>{exp.label}</Tag></div>
             : null;
         })()}
       </td>

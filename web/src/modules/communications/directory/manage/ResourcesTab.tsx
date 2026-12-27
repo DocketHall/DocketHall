@@ -16,6 +16,7 @@
  */
 
 import DataTable from '../../../../core/DataTable.jsx';
+import Tag from '../../../../core/Tag.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
 import { api } from '../../../../core/api.js';
 import CreatePanel from '../../../../core/CreatePanel.jsx';
@@ -121,17 +122,17 @@ export default function ResourcesTab({ vm }: { vm: DirectoryVm }) {
                 <tr key={r.id}>
                   <td>
                     <strong>{r.name}</strong>
-                    {r.is_featured && <span className="badge neutral gap-left">Featured</span>}
+                    {r.is_featured && <Tag className="gap-left">Featured</Tag>}
                     {r.description && <div className="muted small-text">{r.description}</div>}
                     {r.address && <div className="muted small-text">{r.address}</div>}
                   </td>
-                  <td><span className="badge neutral">{r.category}</span></td>
+                  <td><Tag>{r.category}</Tag></td>
                   <td className="small-text">
                     {r.phone && <div>{r.phone}</div>}
                     {r.email && <div>{r.email}</div>}
                     {safeHttpUrl(r.website_url) && <div><a href={safeHttpUrl(r.website_url)} target="_blank" rel="noreferrer">Website<span className="sr-only"> (opens in new tab)</span></a></div>}
                   </td>
-                  <td><span className={`badge ${r.is_public ? 'active' : 'disabled'}`}>{r.is_public ? 'Public' : 'Hidden'}</span></td>
+                  <td><Tag tone={r.is_public ? 'ok' : 'danger'}>{r.is_public ? 'Public' : 'Hidden'}</Tag></td>
                   <td>
                     <RowActions label={`More actions for resource ${r.name}`}>
                       <button type="button" className="btn sm" aria-label={`Edit resource ${r.name}`} onClick={() => openResource(r)}>Edit</button>

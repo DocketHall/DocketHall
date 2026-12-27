@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import type { AdminModule, ModuleFeature } from './types.js';
@@ -62,9 +63,9 @@ export default function ModuleRow({ m, isOpen, busyIds, onToggleExpanded, handle
           )}
         </td>
         <td data-label="Status">
-          <span className={`badge ${m.enabled ? 'active' : 'disabled'}`}>
+          <Tag tone={m.enabled ? 'ok' : 'danger'}>
             {m.enabled ? 'Enabled' : 'Disabled'}
-          </span>
+          </Tag>
         </td>
         <td data-label="Action">
           <BusyButton

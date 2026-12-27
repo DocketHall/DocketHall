@@ -16,7 +16,8 @@
  */
 
 import React from 'react';
-import { api, categoryBadgeClass, formatDate } from '../../../core/api.js';
+import Tag from '../../../core/Tag.jsx';
+import { api, meansFinalized, formatDate } from '../../../core/api.js';
 import { InlineEditable } from '../../../core/InlineEditable.jsx';
 import AgendaMoreActions from './AgendaMoreActions.jsx';
 import SelectThenApply from '../../../core/SelectThenApply.jsx';
@@ -53,10 +54,10 @@ export default function AgendaDetailHeader({
           />
         </h1>
         {agenda.status && (
-          <span className={categoryBadgeClass(agenda.status, configuredCategories)}>{agenda.status}</span>
+          <Tag tone={meansFinalized(agenda.status, configuredCategories) ? 'ok' : 'neutral'}>{agenda.status}</Tag>
         )}
         {agenda.amended_at && (
-          <span className="badge draft" title={`Amended ${formatDate(agenda.amended_at)}`}>Amended</span>
+          <Tag tone="warn" title={`Amended ${formatDate(agenda.amended_at)}`}>Amended</Tag>
         )}
       </div>
       <div className="actions">

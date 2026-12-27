@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import StatusBadge from '../../core/StatusBadge.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
@@ -23,9 +24,6 @@ import { formatDateOnly } from '../../core/format.js';
 import LoadError from '../../core/LoadError.jsx';
 import type { RemediationRequest } from './types.js';
 import type { useRequests } from './useRequests.js';
-import { inWords } from '../../core/words.js';
-
-const BADGES: Partial<Record<string, string>> = { fulfilled: 'active', open: 'disabled' };
 
 type Requests = ReturnType<typeof useRequests>;
 
@@ -69,9 +67,7 @@ function Request({ r, reqNoteById, setReqNoteById, updateRequestStatus }: Reques
     <div className="panel box-pad">
       <div className="between wraps">
         <strong>{r.document_title}</strong>
-        <span className={`badge ${BADGES[r.status] || 'draft'}`}>
-          {inWords('document_request_status', r.status)}
-        </span>
+        <StatusBadge kind="document_request_status" status={r.status} />
       </div>
       <ReplyTo r={r} />
       {r.document_url?.startsWith('/') && safeHttpUrl(r.document_url) && (

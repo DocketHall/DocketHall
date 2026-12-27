@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import StatusBadge from '../../core/StatusBadge.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import LoadError from '../../core/LoadError.jsx';
@@ -127,9 +128,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
               <div>
                 <strong>{s.queue_place ? `#${s.queue_place} ` : ''}{s.speaker_name}</strong>
                 {s.item_title ? <span className="muted"> · {s.item_title}</span> : null}
-                <span className={`badge ${s.status === 'speaking' ? 'active' : 'draft'} gap-left`}>
-                  {inWords('speaker_status', s.status)}
-                </span>
+                <StatusBadge kind="speaker_status" status={s.status} className="gap-left" />
                 {(s.organization || s.topic_note) && (
                   <div className="muted wrap-anywhere">
                     {[s.organization, s.topic_note].filter(Boolean).join(' · ')}

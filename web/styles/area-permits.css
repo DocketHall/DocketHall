@@ -34,4 +34,4 @@
 .prm-fit-table th, .prm-fit-table td { padding: .5rem .25rem; }
 .prm-fit-table input.inline-select { width: 9.5rem; max-width: 100%; }
 .prm-fit-table select.inline-select { display: block; max-width: 9.5rem; }
-.prm-fit-table td .badge { white-space: normal; }
+.prm-fit-table td .badge:not(.one-line) { white-space: normal; }

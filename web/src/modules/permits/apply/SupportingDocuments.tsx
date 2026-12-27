@@ -16,6 +16,7 @@
  */
 
 import React, { useRef, useState } from 'react';
+import Tag from '../../../core/Tag.jsx';
 import Field from '../../../core/Field.jsx';
 import { formatSize } from '../../../core/api.js';
 import DocumentChecklist from '../DocumentChecklist.jsx';
@@ -78,7 +79,7 @@ export default function SupportingDocuments({ form, selectedUse }: { form: Appli
       {queuedDocs.length > 0 && (
         <div className="cluster">
           {queuedDocs.map((q, idx) => (
-            <span key={`${q.file.name}-${idx}`} className="badge neutral icon-label">
+            <Tag key={`${q.file.name}-${idx}`} className="icon-label">
               <span>[{q.item || q.category}] {q.file.name} ({formatSize(q.file.size)})</span>
               <button
                 type="button"
@@ -88,7 +89,7 @@ export default function SupportingDocuments({ form, selectedUse }: { form: Appli
               >
                 &times;
               </button>
-            </span>
+            </Tag>
           ))}
         </div>
       )}

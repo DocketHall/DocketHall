@@ -16,6 +16,7 @@
  */
 
 import DataTable from '../../../../core/DataTable.jsx';
+import Tag from '../../../../core/Tag.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
 import { api } from '../../../../core/api.js';
 import CreatePanel from '../../../../core/CreatePanel.jsx';
@@ -110,7 +111,7 @@ export default function ContactsTab({ vm }: { vm: DirectoryVm }) {
                 <tr key={c.id}>
                   <td>
                     <strong>{c.name}</strong>
-                    {c.is_elected && <span className="badge neutral gap-left">Council / Elected</span>}
+                    {c.is_elected && <Tag className="gap-left">Council / Elected</Tag>}
                     {c.title_role && <div className="muted small-text">{c.title_role}</div>}
                   </td>
                   <td>{c.department || '—'}</td>
@@ -118,7 +119,7 @@ export default function ContactsTab({ vm }: { vm: DirectoryVm }) {
                     {c.email && <div>{c.email}</div>}
                     {c.phone && <div>{c.phone}</div>}
                   </td>
-                  <td><span className={`badge ${c.is_public ? 'active' : 'disabled'}`}>{c.is_public ? 'Public' : 'Hidden'}</span></td>
+                  <td><Tag tone={c.is_public ? 'ok' : 'danger'}>{c.is_public ? 'Public' : 'Hidden'}</Tag></td>
                   <td>
                     <RowActions label={`More actions for contact ${c.name}`}>
                       <button type="button" className="btn sm" aria-label={`Edit contact ${c.name}`} onClick={() => openContact(c)}>Edit</button>

@@ -16,6 +16,8 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
+import type { Tone } from '../../core/Tag.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { WEB_VERSION_LABELS } from './constants.js';
 import { savedPreview } from './previewContent.js';
@@ -25,7 +27,7 @@ import type { PreviewProps } from './types.js';
 
 type HeaderProps = PreviewProps & { title: React.ReactNode };
 
-const COMPANION_BADGES: Partial<Record<string, string>> = { approved: 'active', stale: 'disabled' };
+const COMPANION_BADGES: Partial<Record<string, Tone>> = { approved: 'ok', stale: 'danger' };
 
 function Heading({ htmlPreview, companion, previewTarget, title }: HeaderProps) {
   return (
@@ -34,9 +36,9 @@ function Heading({ htmlPreview, companion, previewTarget, title }: HeaderProps) 
       <div className="muted small-text cluster-center">
         <span>{htmlPreview.page_count} {htmlPreview.page_count === 1 ? 'page' : 'pages'}{htmlPreview.used_ocr ? ' · Text recognized from a scan' : ''}</span>
         {companion && (
-          <span className={`badge ${COMPANION_BADGES[companion.status] || 'draft'}`}>
+          <Tag tone={COMPANION_BADGES[companion.status] || 'warn'}>
             Web version: {WEB_VERSION_LABELS[companion.status] || companion.status}
-          </span>
+          </Tag>
         )}
         {previewTarget && companion?.status === 'approved' && (
           <a

@@ -16,6 +16,7 @@
  */
 
 import { handleTabListKeyDown } from '../../core/a11y.js';
+import Tag from '../../core/Tag.jsx';
 import { api } from '../../core/api.js';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
@@ -43,9 +44,9 @@ export default function ContractorsManagePage({ initialTab = '' }: { initialTab?
           </p>
         </div>
         <div className="cluster-center">
-          <span className="badge active">Compliant: {compliantCount}</span>
-          {expiringCount > 0 && <span className="badge draft">Expiring &le; 30d: {expiringCount}</span>}
-          {nonCompliantCount > 0 && <span className="badge disabled">Blocked / Non-Compliant: {nonCompliantCount}</span>}
+          <Tag tone="ok">Compliant: {compliantCount}</Tag>
+          {expiringCount > 0 && <Tag tone="warn">Expiring &le; 30d: {expiringCount}</Tag>}
+          {nonCompliantCount > 0 && <Tag tone="danger">Blocked / Non-Compliant: {nonCompliantCount}</Tag>}
           <button
             type="button"
             className="btn sm"

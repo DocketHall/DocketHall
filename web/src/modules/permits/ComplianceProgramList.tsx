@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { api, formatDateOnly, isAdministrator } from '../../core/api.js';
@@ -44,7 +45,7 @@ function ComplianceProgramRow({ p, me, load, onRecord, onEdit, onIssueAnyway }: 
     <tr>
       <td>
         <div><strong>{p.property_address}</strong> ({p.unit_count} unit{p.unit_count === 1 ? '' : 's'})</div>
-        <span className="badge neutral">{p.program_type}</span>
+        <Tag>{p.program_type}</Tag>
         {p.parcel_id && <span className="muted small-text gap-left">Parcel {p.parcel_id}</span>}
       </td>
       <td className="small-text">
@@ -54,12 +55,12 @@ function ComplianceProgramRow({ p, me, load, onRecord, onEdit, onIssueAnyway }: 
       <td className="small-text">
         <div>Next Due: <strong>{formatDateOnly(p.next_inspection_date, '—')}</strong> ({p.cycle_months}m)</div>
         <div>
-          {p.due_status === 'overdue' && p.status === 'non_compliant' && <span className="badge disabled">Non-Compliant</span>}{' '}
-          {p.due_status === 'overdue' && <span className="badge disabled">Overdue ({Math.abs(Number(p.days_until_due))}d)</span>}
-          {p.due_status === 'due_soon' && <span className="badge draft">Due in {p.days_until_due}d</span>}
-          {p.due_status === 'ok' && <span className="badge active">On Schedule</span>}
+          {p.due_status === 'overdue' && p.status === 'non_compliant' && <Tag tone="danger">Non-Compliant</Tag>}{' '}
+          {p.due_status === 'overdue' && <Tag tone="danger">Overdue ({Math.abs(Number(p.days_until_due))}d)</Tag>}
+          {p.due_status === 'due_soon' && <Tag tone="warn">Due in {p.days_until_due}d</Tag>}
+          {p.due_status === 'ok' && <Tag tone="ok">On Schedule</Tag>}
           {p.due_status !== 'overdue' && p.due_status !== 'due_soon' && p.due_status !== 'ok' && (
-            <span className="badge disabled">{inWords('compliance_due', p.due_status)}</span>
+            <Tag tone="danger">{inWords('compliance_due', p.due_status)}</Tag>
           )}
         </div>
       </td>

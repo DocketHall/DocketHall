@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import { formatDate } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
@@ -43,9 +44,9 @@ export default function SubscribersTab({ subscribers, loadError, showToast }: Su
         </div>
         <div className="cluster">
           {(subData.topics || []).map((t) => (
-            <span key={t.id} className="badge active">
+            <Tag key={t.id} tone="ok">
               {t.label}: {subData.counts?.[t.id] ?? 0}
-            </span>
+            </Tag>
           ))}
         </div>
       </div>
@@ -67,9 +68,9 @@ export default function SubscribersTab({ subscribers, loadError, showToast }: Su
                 <td>{s.email}</td>
                 <td>{s.topic_label}</td>
                 <td>
-                  <span className={`badge ${s.is_active ? 'active' : 'disabled'}`}>
+                  <Tag tone={s.is_active ? 'ok' : 'danger'}>
                     {s.is_active ? 'Active' : s.unsubscribed ? 'Unsubscribed' : 'Not confirmed'}
-                  </span>
+                  </Tag>
                 </td>
                 <td className="muted">{s.created_at ? formatDate(s.created_at) : '—'}</td>
                 <td>

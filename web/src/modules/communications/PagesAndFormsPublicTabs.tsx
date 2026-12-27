@@ -17,6 +17,7 @@
 
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import Tag from '../../core/Tag.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
@@ -57,7 +58,7 @@ function PageCard({ page: p, isOpen, onToggle }: { page: PublicPage; isOpen: boo
     >
       <div className="between wraps">
         <div className="cluster-center">
-          <span className="badge neutral">{p.category}</span>
+          <Tag>{p.category}</Tag>
           <h2 className="block-title flush-bottom">{p.title}</h2>
         </div>
         <button
@@ -249,9 +250,9 @@ function FormCard({ form: frm, isActive, onOpen }: FormCardProps) {
     <div className={`${isActive ? 'box-info' : 'panel'} box-pad stack`}>
       <div className="grow">
         <div className="gap-below-sm">
-          <span className="badge neutral">
+          <Tag>
             {frm.form_kind === 'poll' ? 'Opinion Poll' : 'Online Form'}
-          </span>
+          </Tag>
         </div>
         <h2 className="card-title gap-below-sm">{frm.title}</h2>
         {frm.description && <p className="muted flush small-text">{frm.description}</p>}

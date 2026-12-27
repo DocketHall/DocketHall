@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import Tag from '../../core/Tag.jsx';
 import { formatDate } from '../../core/api.js';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
 import RichTextContent from '../../core/RichTextContent.jsx';
@@ -113,9 +114,9 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                 />
               )}
               <div className="cluster-center gap-below-sm">
-                <span className="badge neutral">{p.category_name}</span>
+                <Tag>{p.category_name}</Tag>
                 {p.is_featured && (
-                  <span className="badge neutral">Featured</span>
+                  <Tag>Featured</Tag>
                 )}
                 <span className="muted small-text">
                   {formatDate(p.publish_at)}
@@ -143,7 +144,7 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
               >
                 <div className="cluster-center">
                   {Array.isArray(p.tags) && p.tags.map((t) => (
-                    <span key={t} className="badge neutral small-text">#{t}</span>
+                    <Tag key={t} className="small-text">#{t}</Tag>
                   ))}
                   {p.effective_comment_policy !== 'disabled' && (
                     <span className="muted small-text">
@@ -180,7 +181,7 @@ export default function LatestBlogPreviewCard({ enabled, limit = 3, styleMode = 
                   />
                 )}
                 <div className="cluster gap-below-sm">
-                  <span className="badge neutral">{p.category_name}</span>
+                  <Tag>{p.category_name}</Tag>
                   <span className="muted small-text">{formatDate(p.publish_at)}</span>
                 </div>
                 <h3 className="block-title">

@@ -17,7 +17,8 @@
 
 
 import FilterChips from '../../../core/FilterChips.jsx';
-import React, { type CSSProperties, type FormEventHandler } from 'react';
+import StatusBadge from '../../../core/StatusBadge.jsx';
+import React, { type FormEventHandler } from 'react';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { BlogCategory, CategoryForm, CommentQueue, QueuedComment } from './types.js';
 import type { useCategoryFormState } from './useBlogFormState.js';
@@ -239,12 +240,11 @@ interface BlogCommentsTabProps {
   commentData: CommentQueue;
   commentFilter: string;
   setCommentFilter: (filter: string) => void;
-  STATUS_BADGE: Record<string, { cls: string; label: string; style?: CSSProperties }>;
   loadComments: () => unknown;
   loadPosts: () => unknown;
 }
 
-export function BlogCommentsTab({ commentsError = '', commentData, commentFilter, setCommentFilter, STATUS_BADGE, loadComments, loadPosts }: BlogCommentsTabProps) {
+export function BlogCommentsTab({ commentsError = '', commentData, commentFilter, setCommentFilter, loadComments, loadPosts }: BlogCommentsTabProps) {
   const pg = usePagination(commentData.items, COMMENTS_PER_PAGE);
   return (
         <div className="card">
@@ -285,7 +285,6 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
               </thead>
               <tbody>
                 {pg.pageItems.map((cm: QueuedComment) => {
-                  const st = STATUS_BADGE[cm.status] || STATUS_BADGE.pending;
                   return (
                     <tr key={cm.id}>
                       <td>
@@ -299,7 +298,7 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
                       </td>
                       <td className="excerpt keep-lines">{cm.body}</td>
                       <td>
-                        <span className={`badge ${st.cls || ''}`} style={st.style}>{st.label}</span>
+                        <StatusBadge kind="blog_comment_status" status={cm.status} />
                       </td>
                       <td>
                         <RowActions label={`More actions for comment by ${cm.author_name || cm.id}`}>

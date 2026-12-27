@@ -16,6 +16,7 @@
  */
 
 import DataTable from '../../../../core/DataTable.jsx';
+import Tag from '../../../../core/Tag.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
 import { api } from '../../../../core/api.js';
 import CreatePanel from '../../../../core/CreatePanel.jsx';
@@ -87,8 +88,8 @@ export default function FaqsTab({ vm }: { vm: DirectoryVm }) {
                     <strong>{fq.question}</strong>
                     {fq.answer && <div className="muted small-text">{fq.answer}</div>}
                   </td>
-                  <td><span className="badge neutral">{fq.category}</span></td>
-                  <td><span className={`badge ${fq.is_public ? 'active' : 'disabled'}`}>{fq.is_public ? 'Public' : 'Hidden'}</span></td>
+                  <td><Tag>{fq.category}</Tag></td>
+                  <td><Tag tone={fq.is_public ? 'ok' : 'danger'}>{fq.is_public ? 'Public' : 'Hidden'}</Tag></td>
                   <td>
                     <RowActions label={`More actions for FAQ ${fq.question}`}>
                       <button type="button" className="btn sm" aria-label={`Edit FAQ ${fq.question}`} onClick={() => openFaq(fq)}>Edit</button>

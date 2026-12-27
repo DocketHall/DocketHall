@@ -17,6 +17,7 @@
 
 
 import React, { useState } from 'react';
+import Tag from '../../core/Tag.jsx';
 import { withTold } from '../../core/mailStatus.js';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
@@ -193,10 +194,10 @@ export function ReinspectionQueueTab({ list, onOpen }: { list: ListState & { ite
                   <tr key={rq.id} style={{ borderBottom: '1px solid var(--cd-gray-100)', background: rq.is_overdue ? 'var(--cd-red-50)' : 'transparent' }}>
                     <td>
                       <strong>{rq.complaint_number}</strong>
-                      {rq.is_overdue && <span className="badge disabled gap-left">Overdue</span>}
+                      {rq.is_overdue && <Tag tone="danger" className="gap-left">Overdue</Tag>}
                     </td>
                     <td>{rq.subject_property_address || '—'}</td>
-                    <td><span className="badge neutral">{inWords('enforcement_stage', rq.enforcement_stage)}</span></td>
+                    <td><Tag>{inWords('enforcement_stage', rq.enforcement_stage)}</Tag></td>
                     <td>{formatDateOnly(rq.reinspection_date, '—')}</td>
                     <td>{formatDateOnly(rq.nov_compliance_deadline, '—')}</td>
                     <td>

@@ -16,6 +16,8 @@
  */
 
 import React, { type Ref } from 'react';
+import StatusBadge from '../../../../core/StatusBadge.jsx';
+import Tag from '../../../../core/Tag.jsx';
 import type { BlogPost, PostDetail } from '../types.js';
 import type { useCommentForm } from './useCommentForm.js';
 import { formatDate } from '../../../../core/api.js';
@@ -34,12 +36,12 @@ export default function PostArticle({ detail, headingRef, onTag, commentForm }: 
   return (
     <article>
       <div className="cluster-center gap-below-sm">
-        <span className="badge neutral">{detail.post.category_name}</span>
+        <Tag>{detail.post.category_name}</Tag>
         {detail.post.is_featured && (
-          <span className="badge neutral">Featured</span>
+          <Tag>Featured</Tag>
         )}
         {detail.post.computed_status !== 'published' && (
-          <span className="badge disabled">{detail.post.computed_status}</span>
+          <StatusBadge kind="post_state" status={detail.post.computed_status} />
         )}
         <span className="muted small-text">
           {formatDate(detail.post.publish_at)}

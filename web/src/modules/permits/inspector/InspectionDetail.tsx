@@ -16,6 +16,7 @@
  */
 
 import { formatDateOnly } from '../../../core/api.js';
+import VisitBadge from '../VisitBadge.jsx';
 import FormError from '../../../core/FormError.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import SignaturePad from './SignaturePad.jsx';
@@ -23,7 +24,6 @@ import ChecklistItems from './ChecklistItems.jsx';
 import FieldPhotos from './FieldPhotos.jsx';
 import type { QueuedInspection } from './storage.js';
 import type { InspectorView } from './useInspectionActions.js';
-import { inWords } from '../../../core/words.js';
 import WordOptions from '../../../core/WordOptions.jsx';
 
 export default function InspectionDetail({ vm }: { vm: InspectorView }) {
@@ -40,7 +40,7 @@ export default function InspectionDetail({ vm }: { vm: InspectorView }) {
             {activeIns.property_address} · Permit {activeIns.permit_number} · {formatDateOnly(activeIns.scheduled_date, 'Unscheduled')}
           </div>
         </div>
-        <span className="badge">{inWords('inspection_result', activeIns.result)}</span>
+        <VisitBadge ins={activeIns} />
       </div>
 
           <ChecklistItems checklist={checklist} setChecklistStatus={setChecklistStatus} />

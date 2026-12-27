@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../../../core/Tag.jsx';
 import { formatDateOnly, formatLocalDate } from '../../../../core/api.js';
 import { fileNote } from '../../../../core/fileNote.js';
 import RequestAccessibleVersionButton from '../../../../core/RequestAccessibleVersionButton.jsx';
@@ -31,8 +32,8 @@ function NoticeSummary({ n }: { n: Notice }) {
     <>
       <div className="between gap-below-sm">
         <div className="cluster-center">
-          <span className="badge neutral">{inWords('notice_category', n.category)}</span>
-          {n.is_pinned && <span className="badge tone-warn">Pinned</span>}
+          <Tag>{inWords('notice_category', n.category)}</Tag>
+          {n.is_pinned && <Tag tone="warn">Pinned</Tag>}
           {n.department && <span className="muted small-text">{n.department}</span>}
         </div>
         <span className="muted small-text">

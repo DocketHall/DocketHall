@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import type { LiveBoard } from '../types.js';
 
 interface BoardSpeakersProps {
@@ -42,9 +43,9 @@ export default function BoardSpeakers({ board }: BoardSpeakersProps) {
           <span>Up next:</span>
           {/* The test above found speakers, so there is a board. */}
           {board!.waiting_speakers.slice(0, 6).map((s, i) => (
-            <span key={s.id} className="badge neutral">
+            <Tag key={s.id} >
               {i + 1}. {s.speaker_name}
-            </span>
+            </Tag>
           ))}
         </div>
       )}

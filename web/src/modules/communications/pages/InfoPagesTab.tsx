@@ -16,6 +16,7 @@
  */
 
 import React, { type Dispatch, type FormEventHandler, type Ref, type SetStateAction } from 'react';
+import Tag from '../../../core/Tag.jsx';
 import type { CityPage } from '../types.js';
 import type { PageDraft } from './PagesManagePage.jsx';
 import DataTable from '../../../core/DataTable.jsx';
@@ -122,8 +123,8 @@ export default function InfoPagesTab({
                   <strong>{p.title}</strong>
                   {p.summary && <div className="muted small-text">{p.summary}</div>}
                 </td>
-                <td><span className="badge neutral">{p.category}</span></td>
-                <td><span className={`badge ${p.is_public ? 'active' : 'disabled'}`}>{p.is_public ? 'Public' : 'Hidden'}</span></td>
+                <td><Tag>{p.category}</Tag></td>
+                <td><Tag tone={p.is_public ? 'ok' : 'danger'}>{p.is_public ? 'Public' : 'Hidden'}</Tag></td>
                 <td>
                   <RowActions label={`More actions for page ${p.title}`}>
                     <button type="button" className="btn sm" aria-label={`Edit page ${p.title}`} onClick={() => openPage(p)}>Edit</button>

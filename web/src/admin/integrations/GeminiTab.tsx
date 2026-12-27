@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import LiveStatus from '../../core/LiveStatus.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
@@ -55,9 +56,9 @@ export default function GeminiTab({ gemini }: { gemini: GeminiSettings }) {
           </p>
         </div>
         {geminiCfg && (
-          <span className={`badge ${geminiCfg.configured ? 'active' : 'disabled'}`}>
+          <Tag tone={geminiCfg.configured ? 'ok' : 'danger'}>
             {geminiCfg.configured ? 'Configured' : 'Not Configured'}
-          </span>
+          </Tag>
         )}
       </div>
 

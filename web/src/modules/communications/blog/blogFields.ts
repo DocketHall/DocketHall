@@ -15,7 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { CSSProperties } from 'react';
 import type { BlogCategory, BlogPost, CategoryForm, PostForm } from './types.js';
 import { cityMoment, toCityInput } from '../../../core/cityTime.js';
 export const BLOG_TABS = ['posts', 'categories', 'comments', 'settings'];
@@ -40,16 +39,6 @@ export const POLICY_LABELS: Record<string, string> = {
   include: 'Included',
   exclude: 'Excluded',
   inherit: 'Inherit category default',
-};
-
-export const STATUS_BADGE: Record<string, { cls: string; label: string; style?: CSSProperties }> = {
-  published: { cls: 'active', label: 'Published' },
-  draft: { cls: 'draft', label: 'Draft' },
-  scheduled: { cls: '', style: { background: 'var(--cd-blue-50)', color: 'var(--cd-blue-700)' }, label: 'Scheduled' },
-  expired: { cls: 'disabled', label: 'Expired' },
-  pending: { cls: '', style: { background: 'var(--cd-amber-100)', color: 'var(--cd-amber-800)' }, label: 'Pending' },
-  approved: { cls: 'active', label: 'Approved' },
-  rejected: { cls: 'disabled', label: 'Rejected' },
 };
 
 export const EMPTY_CATEGORY: CategoryForm = {

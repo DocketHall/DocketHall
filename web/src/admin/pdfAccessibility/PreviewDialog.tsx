@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
@@ -62,7 +63,7 @@ function PreviewNotices({ htmlPreview, companion, previewTarget, riskTokens }: P
         <div className="box-warn box-pad gap-below small-text">
           <strong>Verify risky values (amounts/dates):</strong>{' '}
           {riskTokens.map((tok, i) => (
-            <code key={i} className="badge warn gap-right">{tok}</code>
+            <Tag key={i} tone="warn" className="gap-right"><code>{tok}</code></Tag>
           ))}
         </div>
       )}

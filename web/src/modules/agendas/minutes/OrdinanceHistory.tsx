@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import LoadError from '../../../core/LoadError.jsx';
@@ -50,7 +51,7 @@ export default function OrdinanceHistory({ ordinancesErr, ordinances, loadOrdina
                 <td>{formatDateOnly(o.meeting_date, '—')} · {o.body}</td>
                 <td>{[o.minutes_motion_by, o.minutes_second_by].filter(Boolean).join(' / ') || '—'}</td>
                 <td>{o.minutes_vote || '—'}</td>
-                <td><span className="badge">{o.minutes_action || 'Pending'}</span></td>
+                <td><Tag>{o.minutes_action || 'Pending'}</Tag></td>
               </tr>
             ))}
           </tbody>

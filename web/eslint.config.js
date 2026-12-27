@@ -94,9 +94,14 @@ const SUBMIT_BUTTON = [
   },
 ];
 
+const BADGE = {
+  selector: "JSXAttribute[name.name='className'] :matches(Literal[value=/(^|\\s)badge(\\s|$)/], TemplateElement[value.raw=/(^|\\s)badge(\\s|$)/]), JSXAttribute[name.name='className'][value.value=/(^|\\s)badge(\\s|$)/]",
+  message: 'Use StatusBadge from core/ for the status of a record, so that it has the same words and color everywhere, and Tag for anything else.',
+};
+
 /** The files that own what the others may not write for themselves. */
-const OWNERS = ['src/core/safeUrl.{js,ts}', 'src/core/{FilterChips,SearchForm}.tsx', 'src/core/{ModalHeader,ModalDialog,ConfirmDialog,ReauthDialog}.tsx'];
-const ONE_OWNER = [...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE, SPOKEN_CODE, ...SUBMIT_BUTTON];
+const OWNERS = ['src/core/safeUrl.{js,ts}', 'src/core/{FilterChips,SearchForm,Tag}.tsx', 'src/core/{ModalHeader,ModalDialog,ConfirmDialog,ReauthDialog}.tsx'];
+const ONE_OWNER = [...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE, SPOKEN_CODE, ...SUBMIT_BUTTON, BADGE];
 
 export default [
   { ignores: ['dist/**', 'node_modules/**', 'scripts/**'] },

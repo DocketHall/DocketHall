@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import LoadError from '../../../core/LoadError.jsx';
@@ -38,7 +39,7 @@ export default function ProposalsCard({ submissions, subsErr, agendas, categorie
       <div className="between wraps-head">
         <div className="icon-row">
           <h2 className="flush">Council &amp; Staff Proposals</h2>
-          <span className="badge draft">{submissions.length} pending</span>
+          <Tag tone="warn">{submissions.length} pending</Tag>
         </div>
         <button type="button" className="btn sm" onClick={() => onNavigate('#agendas/queue/propose')}>
           + Submit Proposal

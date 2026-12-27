@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import Tag from './Tag.jsx';
 import type { ComponentProps, FormEvent, MouseEvent, MouseEventHandler, ReactNode } from 'react';
 import type { App } from './CivicAppLauncher.jsx';
 import type { ChromeBranding, SearchResult } from './componentTypes.js';
@@ -454,7 +455,7 @@ export function HeaderSearchOverlay({ open, onClose, onSelectResult }: HeaderSea
                 }}
               >
                 <span><strong>{item.title}</strong></span>
-                <span className="badge neutral">{item.module_label}</span>
+                <Tag>{item.module_label}</Tag>
               </button>
             ))}
           </div>

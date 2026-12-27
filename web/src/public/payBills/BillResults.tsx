@@ -16,6 +16,8 @@
  */
 
 import React from 'react';
+import StatusBadge from '../../core/StatusBadge.jsx';
+import Tag from '../../core/Tag.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import { formatDateOnly } from '../../core/api.js';
 import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
@@ -31,8 +33,8 @@ function BillCells({ bill: b }: { bill: PublicBill }) {
     <>
       <td>
         <strong>{b.reference_number}</strong>
-        {b.late_fee_applied && <div><span className="badge draft">Late Fee Added</span></div>}
-        {b.dispute_status === 'contested' && <div><span className="badge draft">Hearing Requested</span></div>}
+        {b.late_fee_applied && <div><Tag tone="warn">Late Fee Added</Tag></div>}
+        {b.dispute_status === 'contested' && <div><Tag tone="warn">Hearing Requested</Tag></div>}
       </td>
       <td>{inWords('bill_type', b.bill_type)}</td>
       <td>{b.account_number || b.service_address || '—'}</td>
@@ -51,9 +53,7 @@ function BillCells({ bill: b }: { bill: PublicBill }) {
         {b.payment_status === 'partial' && <div><strong>Still due: {formatCents(remainingCents(b))}</strong></div>}
       </td>
       <td>
-        <span className={`badge ${b.payment_status === 'paid' ? 'active' : (b.payment_status === 'waived' ? 'draft' : 'disabled')}`}>
-          {inWords('bill_status', b.payment_status)}
-        </span>
+        <StatusBadge kind="bill_status" status={b.payment_status} />
       </td>
     </>
   );

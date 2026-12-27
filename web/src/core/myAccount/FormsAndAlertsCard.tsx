@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../Tag.jsx';
 import type { AccountData, AccountPart, AccountUser } from '../componentTypes.js';
 
 export default function FormsAndAlertsCard({ user, parts, data }: { user: AccountUser; parts: AccountPart[]; data: AccountData }) {
@@ -35,9 +36,9 @@ export default function FormsAndAlertsCard({ user, parts, data }: { user: Accoun
       ) : (
         <div className="cluster">
           {subscriptions.map(sub => (
-            <span key={sub.topic} className="badge published">
+            <Tag key={sub.topic} tone="ok">
               {sub.label || sub.topic}
-            </span>
+            </Tag>
           ))}
         </div>
       )}

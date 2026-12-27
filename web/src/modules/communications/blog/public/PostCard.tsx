@@ -16,6 +16,8 @@
  */
 
 import React from 'react';
+import StatusBadge from '../../../../core/StatusBadge.jsx';
+import Tag from '../../../../core/Tag.jsx';
 import { formatDate } from '../../../../core/api.js';
 import type { BlogPost } from '../types.js';
 
@@ -39,12 +41,12 @@ export default function PostCard({ p, canEdit, onEdit, onRead }: PostCardProps) 
           />
         )}
         <div className="cluster-center gap-below-sm">
-          <span className="badge neutral">{p.category_name}</span>
+          <Tag>{p.category_name}</Tag>
           {p.is_featured && (
-            <span className="badge neutral">Featured</span>
+            <Tag>Featured</Tag>
           )}
           {p.computed_status !== 'published' && (
-            <span className="badge disabled">{p.computed_status}</span>
+            <StatusBadge kind="post_state" status={p.computed_status} />
           )}
           <span className="muted small-text">{formatDate(p.publish_at)}</span>
         </div>
@@ -55,7 +57,7 @@ export default function PostCard({ p, canEdit, onEdit, onRead }: PostCardProps) 
         {Array.isArray(p.tags) && p.tags.length > 0 && (
           <div className="cluster gap-below">
             {p.tags.map((t) => (
-              <span key={t} className="badge neutral small-text">#{t}</span>
+              <Tag key={t} className="small-text">#{t}</Tag>
             ))}
           </div>
         )}

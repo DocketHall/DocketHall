@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import Tag from '../../core/Tag.jsx';
 import { api, formatMoney, formatDateOnly } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
@@ -49,9 +50,9 @@ export function permitExpiryInfo(expiresAt: string | null | undefined) {
   if (!expiresAt) return null;
   const diffDays = (Date.parse(expiresAt) - Date.parse(todayIso())) / 86400000;
   if (Number.isNaN(diffDays)) return null;
-  if (diffDays < 0) return { label: `Expired (${formatDateOnly(expiresAt)})`, cls: 'badge disabled' };
-  if (diffDays <= 30) return { label: `Expires in ${diffDays}d (${formatDateOnly(expiresAt)})`, cls: 'badge draft' };
-  return { label: `Expires ${formatDateOnly(expiresAt)}`, cls: 'muted' };
+  if (diffDays < 0) return { label: `Expired (${formatDateOnly(expiresAt)})`, tone: 'danger' as const };
+  if (diffDays <= 30) return { label: `Expires in ${diffDays}d (${formatDateOnly(expiresAt)})`, tone: 'warn' as const };
+  return { label: `Expires ${formatDateOnly(expiresAt)}`, tone: null };
 }
 
 interface PaymentInfo { instructions: string; url: string }
@@ -199,8 +200,8 @@ function PermitRow({ p, me, context }: { p: PermitDetail; me: Me | null; context
         <StatusBadge kind="permit_status" status={p.status} />
         {(() => {
           const exp = permitExpiryInfo(p.expires_at);
-          return exp && exp.cls !== 'muted'
-            ? <div className="gap-above-sm"><span className={exp.cls}>{exp.label}</span></div>
+          return exp?.tone
+            ? <div className="gap-above-sm"><Tag tone={exp.tone}>{exp.label}</Tag></div>
             : null;
         })()}
         <Outstanding p={p} />

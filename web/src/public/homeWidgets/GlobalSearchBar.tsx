@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import Tag from '../../core/Tag.jsx';
 import type { FormEvent } from 'react';
 import { formatApiError } from '../../core/api.js';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -166,7 +167,7 @@ export default function GlobalSearchBar({ onSelectTab }: { onSelectTab: SelectTa
                       {item.subtitle && <div className="muted small-text">{item.subtitle}</div>}
                     </div>
                   </div>
-                  <span className="badge neutral nowrap">{item.module_label}</span>
+                  <Tag className="nowrap">{item.module_label}</Tag>
                   </div>
                 </button>
               ))}

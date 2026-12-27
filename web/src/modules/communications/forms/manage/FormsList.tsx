@@ -16,6 +16,7 @@
  */
 
 import DataTable from '../../../../core/DataTable.jsx';
+import Tag from '../../../../core/Tag.jsx';
 import { api } from '../../../../core/api.js';
 import { scrollBehavior } from '../../../../core/a11y.js';
 import { pushAppUrl } from '../../../../core/useUrlTab.js';
@@ -58,9 +59,9 @@ export default function FormsList({ vm, openedRef, loadSubmissions }: FormsListP
                 <strong>{frm.title}</strong>
                 {frm.description && <div className="muted small-text">{frm.description}</div>}
               </td>
-              <td><span className="badge neutral">{frm.form_kind === 'poll' ? 'Opinion Poll' : 'Form'}</span></td>
+              <td><Tag>{frm.form_kind === 'poll' ? 'Opinion Poll' : 'Form'}</Tag></td>
               <td>{frm.submission_count || 0}</td>
-              <td><span className={`badge ${frm.is_public && !frm.is_closed ? 'active' : 'disabled'}`}>{statusOf(frm)}</span></td>
+              <td><Tag tone={frm.is_public && !frm.is_closed ? 'ok' : 'danger'}>{statusOf(frm)}</Tag></td>
               <td>
                 <RowActions label={`More actions for form ${frm.title}`}>
                   <button type="button" className="btn sm primary" aria-label={`Responses for ${frm.title}`} onClick={() => loadSubmissions(frm)}>Responses</button>

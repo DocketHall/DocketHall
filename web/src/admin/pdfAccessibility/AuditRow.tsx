@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useRowDraft } from '../../core/useRowDraft.js';
 import { Finding, summaryBadge, triageBadge } from './badges.jsx';
@@ -34,9 +35,9 @@ function DocumentCell({ it }: { it: AuditItem }) {
       </div>
       {it.companion_status && (
         <div className="gap-above">
-          <span className={`badge ${it.companion_status === 'approved' ? 'active' : (it.companion_status === 'stale' ? 'disabled' : 'draft')}`}>
+          <Tag tone={it.companion_status === 'approved' ? 'ok' : (it.companion_status === 'stale' ? 'danger' : 'warn')}>
             Web version: {WEB_VERSION_LABELS[it.companion_status] || it.companion_status}
-          </span>
+          </Tag>
         </div>
       )}
     </td>

@@ -291,6 +291,11 @@
     "approved": "Approved",
     "hidden": "Hidden"
   },
+  "blog_comment_status": {
+    "pending": "Pending",
+    "approved": "Approved",
+    "rejected": "Rejected"
+  },
   "document_request_status": {
     "open": "Open",
     "in_progress": "In Progress",

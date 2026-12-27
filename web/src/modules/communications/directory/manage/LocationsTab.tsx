@@ -16,6 +16,7 @@
  */
 
 import DataTable from '../../../../core/DataTable.jsx';
+import Tag from '../../../../core/Tag.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
 import { api } from '../../../../core/api.js';
 import CreatePanel from '../../../../core/CreatePanel.jsx';
@@ -156,15 +157,15 @@ export default function LocationsTab({ vm }: { vm: DirectoryVm }) {
                 <tr key={loc.id}>
                   <td>
                     <strong>{loc.name}</strong>
-                    {loc.ada_accessible && <> <span className="badge active">ADA</span></>}
+                    {loc.ada_accessible && <> <Tag tone="ok">ADA</Tag></>}
                     {loc.amenities && <div className="muted small-text">{loc.amenities}</div>}
                   </td>
-                  <td><span className="badge neutral">{loc.category}</span></td>
+                  <td><Tag>{loc.category}</Tag></td>
                   <td>
                     <div>{loc.address || '—'}</div>
                     {loc.hours && <div className="muted small-text">{loc.hours}</div>}
                   </td>
-                  <td><span className={`badge ${loc.is_public ? 'active' : 'disabled'}`}>{loc.is_public ? 'Public' : 'Hidden'}</span></td>
+                  <td><Tag tone={loc.is_public ? 'ok' : 'danger'}>{loc.is_public ? 'Public' : 'Hidden'}</Tag></td>
                   <td>
                     <RowActions label={`More actions for location ${loc.name}`}>
                       <button type="button" className="btn sm" aria-label={`Edit location ${loc.name}`} onClick={() => openLocation(loc)}>Edit</button>

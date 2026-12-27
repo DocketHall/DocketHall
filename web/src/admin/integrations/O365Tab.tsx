@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import LiveStatus from '../../core/LiveStatus.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
@@ -38,9 +39,9 @@ export default function O365Tab({ o365, reload }: O365TabProps) {
             Allow staff and council members to sign in with their municipal Microsoft 365 account via OpenID Connect.
           </p>
         </div>
-        <span className={`badge ${o365Cfg?.enabled ? 'active' : 'draft'}`}>
+        <Tag tone={o365Cfg?.enabled ? 'ok' : 'warn'}>
           {o365Cfg?.enabled ? 'Enabled' : 'Optional / Off'}
-        </span>
+        </Tag>
       </div>
       {o365Cfg?.redirect_uri && (
         <div className="surface box-pad gap-below small-text">

@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import type { FormEvent } from 'react';
@@ -55,13 +56,13 @@ export default function AttendanceCard({
         <h2 className="flush">Meeting Attendance &amp; Summary</h2>
         <div className="cluster-center">
           {agenda.has_uploaded_minutes && (
-            <span className="badge active" title={`Serving uploaded minutes PDF: ${agenda.uploaded_minutes_name || 'minutes.pdf'}`}>
+            <Tag tone="ok" title={`Serving uploaded minutes PDF: ${agenda.uploaded_minutes_name || 'minutes.pdf'}`}>
               Pre-Made Minutes PDF
-            </span>
+            </Tag>
           )}
-          <span className={`badge ${agenda.minutes_status === 'approved' ? 'active' : 'draft'}`}>
+          <Tag tone={agenda.minutes_status === 'approved' ? 'ok' : 'warn'}>
             {agenda.minutes_status === 'approved' ? 'Approved Minutes' : 'Draft (PDF Watermarked)'}
-          </span>
+          </Tag>
         </div>
       </div>
       <form onSubmit={handleMetaSave}>

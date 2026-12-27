@@ -16,6 +16,8 @@
  */
 
 import { formatDateOnly, todayIso } from '../../../core/api.js';
+import VisitBadge from '../VisitBadge.jsx';
+import Tag from '../../../core/Tag.jsx';
 import type { QueuedInspection } from './storage.js';
 
 export default function QueueCard({ ins, hasDraft, waiting, openInspection }: {
@@ -50,12 +52,10 @@ export default function QueueCard({ ins, hasDraft, waiting, openInspection }: {
         </div>
       </div>
       <div className="actions">
-        {overdue && <span className="badge disabled">Overdue</span>}
-        {hasDraft && <span className="badge draft">Offline Draft</span>}
-        {waiting && <span className="badge draft">Waiting to Sync</span>}
-        <span className={`badge ${ins.result === 'passed' ? 'final' : ins.result === 'failed' ? 'disabled' : ''}`}>
-          {ins.result === 'scheduled' ? ins.state_words : ins.result}
-        </span>
+        {overdue && <Tag tone="danger">Overdue</Tag>}
+        {hasDraft && <Tag tone="warn">Offline Draft</Tag>}
+        {waiting && <Tag tone="warn">Waiting to Sync</Tag>}
+        <VisitBadge ins={ins} />
         <button
           type="button"
           className="btn sm primary"

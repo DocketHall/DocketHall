@@ -32,8 +32,7 @@ const STATUSES = [
 type Viewer = Pick<UserPayload, 'username'> | null | undefined;
 
 function isExpiring(p: PermitRecord) {
-  const exp = permitExpiryInfo(p.expires_at);
-  return Boolean(exp && exp.cls !== 'muted');
+  return Boolean(permitExpiryInfo(p.expires_at)?.tone);
 }
 
 /** The reviews still wanted: a finished permit wants none, whatever its steps say. */

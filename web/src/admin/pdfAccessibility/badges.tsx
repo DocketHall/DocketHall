@@ -16,17 +16,18 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import { TRIAGE_LABELS } from './constants.js';
 import type { Check } from './types.js';
 
 // Automatic checks can find problems but never prove a document accessible, so no result reads as a pass.
 export function summaryBadge(summary: string | undefined) {
-  const cls = summary === 'Non-Compliant' ? 'disabled' : 'draft';
-  return <span className={`badge ${cls}`}>{summary}</span>;
+  const cls = summary === 'Non-Compliant' ? 'danger' : 'warn';
+  return <Tag tone={cls}>{summary}</Tag>;
 }
 
 export function triageBadge(status: string) {
-  return <span className={`badge ${status === 'active' ? 'active' : 'neutral'}`}>{TRIAGE_LABELS[status] || status}</span>;
+  return <Tag tone={status === 'active' ? 'ok' : 'neutral'}>{TRIAGE_LABELS[status] || status}</Tag>;
 }
 
 const FINDING: Partial<Record<string, [string, string]>> = { fail: ['Fail', 'var(--cd-red-800)'], warn: ['Warning', 'var(--cd-amber-800)'] };

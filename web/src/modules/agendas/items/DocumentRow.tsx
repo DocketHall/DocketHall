@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import { api, formatSize } from '../../../core/api.js';
 import { InlineEditable } from '../../../core/InlineEditable.jsx';
 import PdfComplianceButton from '../../../core/PdfComplianceButton.jsx';
@@ -107,7 +108,7 @@ export default function DocumentRow({ me = null, agenda, item, d, docs, docOverI
         >
           &#8942;&#8942;
         </span>
-        <span className={`badge ${String(d.doc_type || '').toLowerCase()}`}>{d.doc_type}</span>{' '}
+        <Tag fileType={d.doc_type}>{d.doc_type}</Tag>{' '}
         <InlineEditable
           value={d.title}
           required

@@ -16,6 +16,7 @@
  */
 
 import RowTextBox from '../../../core/RowTextBox.jsx';
+import StatusBadge from '../../../core/StatusBadge.jsx';
 import { useSubmit } from '../../../core/useSubmit.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import React from 'react';
@@ -23,7 +24,6 @@ import { api, formatSize } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import type { ChecklistEntry, Inspection, InspectionChanges, PermitDetail, PermitDocument } from '../detailTypes.js';
 import { FileButton } from '../../../core/FileInput.jsx';
-import { inWords } from '../../../core/words.js';
 import WordOptions from '../../../core/WordOptions.jsx';
 
 /** The row under an inspection with its field checklist and attached photos. */
@@ -80,9 +80,7 @@ export default function InspectionChecklist({
                     </label>
                   </>
                 ) : (
-                  <span className={`badge ${ci.status === 'pass' ? 'active' : (ci.status === 'fail' ? 'disabled' : 'draft')}`}>
-                    {inWords('checklist_result', ci.status || 'pending')}
-                  </span>
+                  <StatusBadge kind="checklist_result" status={ci.status || 'pending'} />
                 )}
               </div>
             ))}

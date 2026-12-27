@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import { formatDateOnly, formatTime } from '../../../core/api.js';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
@@ -100,7 +101,7 @@ function AgendaItemList({ agenda: agendaDetail, onJump: jumpToTimestamp }: Agend
             <li key={it.id}>
               <div className="cluster-between">
                 <div>
-                  {it.section && <span className="badge gap-right">{it.section}</span>}
+                  {it.section && <Tag className="gap-right">{it.section}</Tag>}
                   <strong>{it.title}</strong>
                   {it.description && <div className="muted small-text">{it.description}</div>}
                 </div>

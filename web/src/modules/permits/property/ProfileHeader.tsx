@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import type { Ref } from 'react';
 import type { PropertyProfile } from '../detailTypes.js';
 
@@ -56,12 +57,12 @@ export default function ProfileHeader({ profile, headingRef, onEdit }: {
           >
             Edit Property
           </button>
-          <span className="badge neutral">Permits: {profile.permits.length}</span>
-          <span className="badge neutral">Inspections: {profile.inspections.length}</span>
-          <span className="badge neutral">Compliance: {profile.compliance_programs.length}</span>
-          <span className={`badge ${profile.code_enforcement.length > 0 ? 'disabled' : 'active'}`}>
+          <Tag>Permits: {profile.permits.length}</Tag>
+          <Tag>Inspections: {profile.inspections.length}</Tag>
+          <Tag>Compliance: {profile.compliance_programs.length}</Tag>
+          <Tag tone={profile.code_enforcement.length > 0 ? 'danger' : 'ok'}>
             Code Cases: {profile.code_enforcement.length}
-          </span>
+          </Tag>
         </div>
       </div>
     </div>

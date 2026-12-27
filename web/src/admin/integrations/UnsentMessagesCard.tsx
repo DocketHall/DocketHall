@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useRef, useState } from 'react';
+import Tag from '../../core/Tag.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
@@ -90,9 +91,9 @@ export default function UnsentMessagesCard() {
                   <td className="small-text wrap-anywhere">{m.recipient}</td>
                   <td className="small-text">{m.last_error}</td>
                   <td>
-                    <span className={`badge ${m.status === 'failed' ? 'disabled' : 'active'}`}>
+                    <Tag tone={m.status === 'failed' ? 'danger' : 'ok'}>
                       {m.status === 'failed' ? 'Failed' : `Retrying (attempt ${m.attempts})`}
-                    </span>
+                    </Tag>
                   </td>
                   <td>
                     {m.can_retry ? (

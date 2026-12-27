@@ -16,6 +16,8 @@
  */
 
 import React, { useState } from 'react';
+import StatusBadge from '../../../core/StatusBadge.jsx';
+import Tag from '../../../core/Tag.jsx';
 import { api, formatDate } from '../../../core/api.js';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
@@ -76,11 +78,11 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
               <tr key={fe.id}>
                 <td>{formatDate(fe.created_at)}</td>
                 <td>
-                  <span className="badge neutral">{inWords('fee_entry', fe.entry_type)}</span>
+                  <Tag>{inWords('fee_entry', fe.entry_type)}</Tag>
                   {fe.entry_type === 'fee' && fe.category && (
-                    <span className="badge gap-left">
+                    <Tag className="gap-left">
                       {inWords('fee_category', fe.category)}
-                    </span>
+                    </Tag>
                   )}
                 </td>
                 <td>
@@ -131,9 +133,7 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
                 </td>
                 <td>
                   {fe.entry_type === 'fee' ? (
-                    <span className={`badge ${fe.status === 'paid' ? 'ok' : (fe.status === 'waived' ? 'draft' : 'warn')}`}>
-                      {inWords('payment_status', fe.status || 'unpaid')}
-                    </span>
+                    <StatusBadge kind="payment_status" status={fe.status || 'unpaid'} />
                   ) : '—'}
                 </td>
                 <td className="muted">{[fe.payment_method && inWords('payment_method', fe.payment_method), fe.reference_number].filter(Boolean).join(' · ') || '—'}</td>

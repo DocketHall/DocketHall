@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import type { Album } from './types.js';
 
 interface GalleryAlbumListProps {
@@ -43,7 +44,7 @@ export default function GalleryAlbumList({ albums, openAlbum }: GalleryAlbumList
           )}
           <div className="between">
             <h2 className="card-title">{alb.title}</h2>
-            <span className="badge">{alb.photo_count} photo{alb.photo_count === 1 ? '' : 's'}</span>
+            <Tag>{alb.photo_count} photo{alb.photo_count === 1 ? '' : 's'}</Tag>
           </div>
           {alb.description && <p className="muted small-text flush">{alb.description}</p>}
           <button

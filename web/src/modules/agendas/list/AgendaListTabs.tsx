@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import { handleTabListKeyDown } from '../../../core/a11y.js';
 
 interface AgendaListTabsProps {
@@ -41,9 +42,9 @@ export default function AgendaListTabs({ tab, setTab, agendaCount, queueOn, queu
       >
           <span>{queueLabel}</span>
         {queueCount > 0 && (
-          <span className="badge tone-warn">
+          <Tag tone="warn">
             {queueCount}
-          </span>
+          </Tag>
         )}
       </button>
       )}

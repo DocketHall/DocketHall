@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import RowActions from '../../../core/RowActions.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
@@ -77,7 +78,7 @@ export default function MySubmissionRow({
     >
       <td>{s.title}</td>
       <td>{reqText}</td>
-      <td>{s.item_removed ? <span className="badge disabled">Item removed</span> : <StatusBadge kind="council_submission_status" status={s.status} />}</td>
+      <td>{s.item_removed ? <Tag tone="danger">Item removed</Tag> : <StatusBadge kind="council_submission_status" status={s.status} />}</td>
       <td>
         <div className="muted" style={{ fontSize: '.85rem', marginBottom: docs.length ? '.35rem' : 0 }}>
           {decisionText(s)}
@@ -90,9 +91,9 @@ export default function MySubmissionRow({
                 {' '}
                 {/* Until the proposal is decided, none of its files has been. */}
                 {!(s.status === 'pending' && d.approval_status === 'approved') && (
-                  <span className={d.approval_status === 'approved' ? 'badge active' : (d.approval_status === 'declined' ? 'badge disabled' : 'badge draft')}>
+                  <Tag tone={d.approval_status === 'approved' ? 'ok' : (d.approval_status === 'declined' ? 'danger' : 'warn')}>
                     {d.approval_status === 'pending' ? 'Pending staff approval' : d.approval_status}
-                  </span>
+                  </Tag>
                 )}
                 {d.approval_status === 'declined' && d.review_note && ` Reason: ${d.review_note}`}
                 {s.status === 'pending' && (

@@ -16,6 +16,7 @@
  */
 
 import React, { useState } from 'react';
+import Tag from '../Tag.jsx';
 import type { RefCallback } from 'react';
 import type { AddressChecks } from '../componentTypes.js';
 import type { SavedAddress } from '../savedAddresses.js';
@@ -48,7 +49,7 @@ function AddressRow({ address, checks, editable, onEdit, onDelete, onVerify, onW
     <li>
       <div>
         <strong>{address.label}</strong>
-        {address.is_mailing && <>{' '}<span className="badge">Mailing address</span></>}
+        {address.is_mailing && <>{' '}<Tag>Mailing address</Tag></>}
         <div>{addressText(address)}</div>
         <div className="muted">{CONNECTION_LABELS[address.connection] || address.connection}</div>
         <AddressStanding verification={address.verification} />

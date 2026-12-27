@@ -16,6 +16,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import Tag from '../../core/Tag.jsx';
 import { useFeature } from '../../core/features.js';
 import { api, formatDate, formatSize, formatDateOnly, formatTime } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
@@ -108,7 +109,7 @@ function LogTable({ rows, selectedId, onSelect }: LogTableProps) {
               {formatDate(c.created_at)}
             </td>
             <td>
-              <span className="badge neutral">{c.intake_channel}</span>
+              <Tag>{c.intake_channel}</Tag>
             </td>
             <td>
               {c.subject_property_address || c.subject_person_name || '—'}

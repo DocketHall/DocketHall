@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import { Finding, summaryBadge } from './badges.jsx';
 import type { UploadRemediation } from './types.js';
 
@@ -37,7 +38,7 @@ export default function UploadResult({ uploadResult, downloadRemediated }: Uploa
           <span>→</span>
           <strong>After:</strong> {summaryBadge(uploadResult.after?.summary)}
           {untagged && (
-            <span className="badge disabled">Metadata/OCR only — Not tagged</span>
+            <Tag tone="danger">Metadata/OCR only — Not tagged</Tag>
           )}
         </div>
         {uploadResult.changed ? (

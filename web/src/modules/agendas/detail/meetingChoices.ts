@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { categoryBadgeClass, toTimeInputValue } from '../../../core/api.js';
+import { meansFinalized, toTimeInputValue } from '../../../core/api.js';
 import type { Agenda, AgendaCategory } from '../types.js';
 
 /** What the header and meeting details offer, worked out from the loaded agenda and preferences. */
@@ -27,7 +27,7 @@ export function meetingChoices(agenda: Agenda, configuredBodies: string[], confi
   const catNames = configuredCategories.map(c => c.name);
   if (agenda.status && !catNames.includes(agenda.status)) catNames.unshift(agenda.status);
 
-  const showFinalized = Boolean(agenda.finalized_at && categoryBadgeClass(agenda.status, configuredCategories) === 'badge active');
+  const showFinalized = Boolean(agenda.finalized_at && meansFinalized(agenda.status, configuredCategories));
   const logs = Array.isArray(agenda.activity_log) ? agenda.activity_log : [];
   return { unreadableTime, bodyOpts, catNames, showFinalized, logs };
 }

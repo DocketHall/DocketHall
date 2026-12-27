@@ -16,6 +16,7 @@
  */
 
 import React, { useState } from 'react';
+import Tag from '../../../core/Tag.jsx';
 import PageLinks from '../../../core/PageLinks.jsx';
 import RowActions from '../../../core/RowActions.jsx';
 import RowTextBox from '../../../core/RowTextBox.jsx';
@@ -75,9 +76,9 @@ export default function FacilityRow({ fac, feeErrorProps, feeError, saveFee, loa
       </td>
       <td>{fac.capacity || '—'}</td>
       <td>
-        <span className={`badge ${fac.is_active ? 'active' : 'disabled'}`}>
+        <Tag tone={fac.is_active ? 'ok' : 'danger'}>
           {fac.is_active ? 'Active' : 'Hidden'}
-        </span>
+        </Tag>
       </td>
       <td>
         <RowActions label={`More actions for facility ${fac.name}`} focusGroup="facility-remove">

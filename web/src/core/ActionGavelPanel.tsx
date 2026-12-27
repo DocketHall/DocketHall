@@ -18,6 +18,7 @@
 /* What is inside the header gavel's popover: its buttons, category chips and pending items. */
 
 import React from 'react';
+import Tag from './Tag.jsx';
 import type { ActionItem } from './componentTypes.js';
 import { readableDates } from './api.js';
 import { isUrgent } from './actionItems.js';
@@ -53,16 +54,7 @@ function ActionGavelItem({ item: it, busyKey, onOpenRoute, onResolve }: ActionGa
       className="surface box-pad anchor"
     >
       <div className="between label-line">
-        <span
-          className="badge"
-          style={
-            isUrgent(it)
-              ? { background: 'var(--cd-red-100)', color: 'var(--cd-red-800)' }
-              : { background: 'var(--cd-blue-50)', color: 'var(--cd-blue-700)' }
-          }
-        >
-          {it.badge}
-        </span>
+        <Tag tone={isUrgent(it) ? 'danger' : 'info'}>{it.badge}</Tag>
         {it.created_at && (
           <span className="muted small-text">
             {formatRelativeTime(it.created_at)}

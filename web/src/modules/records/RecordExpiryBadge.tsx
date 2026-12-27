@@ -15,23 +15,25 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import Tag from '../../core/Tag.jsx';
+
 export default function ExpiryBadge({ flag }: { flag?: string }) {
   if (flag === 'expired') {
     return (
-      <span
-        className="badge tone-error gap-left"
+      <Tag
+        tone="danger" className="gap-left"
       >
         Expired
-      </span>
+      </Tag>
     );
   }
   if (flag === 'expiring_soon') {
     return (
-      <span
-        className="badge tone-warn gap-left"
+      <Tag
+        tone="warn" className="gap-left"
       >
         Expiring Soon
-      </span>
+      </Tag>
     );
   }
   return null;

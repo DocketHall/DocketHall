@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { formatDateOnly, todayIso } from '../../core/api.js';
@@ -56,7 +57,7 @@ export default function DailyInspectionQueue({ inspQueue, onOpen }: DailyInspect
                 <tr key={iq.id}>
                   <td>
                     <strong>{formatDateOnly(iq.scheduled_date, 'TBD')}</strong>
-                    {iq.scheduled_date && iq.scheduled_date < todayIso() && <div><span className="badge disabled">Overdue</span></div>}
+                    {iq.scheduled_date && iq.scheduled_date < todayIso() && <div><Tag tone="danger">Overdue</Tag></div>}
                     {iq.requested_window && <div className="muted small-text">{iq.requested_window}</div>}
                   </td>
                   <td>

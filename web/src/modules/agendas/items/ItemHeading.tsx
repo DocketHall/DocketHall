@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import { api } from '../../../core/api.js';
 import { InlineEditable } from '../../../core/InlineEditable.jsx';
 import { isAgendaFinalized } from '../backlog/agendaRules.js';
@@ -115,16 +116,17 @@ export default function ItemHeading({
         <div>
           {item.section && (
             <>
-              {final ? <span className="badge neutral">{item.section}</span> : (
-              <InlineEditable
-                value={item.section}
-                listId="agenda-sections-datalist"
-                className="badge neutral"
-                title={`Click to edit section of ${item.title}`}
-                onSave={async (next, was) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
-                  method: 'PATCH', body: JSON.stringify({ section: next }), opened: { section: was },
-                }))}
-              />
+              {final ? <Tag>{item.section}</Tag> : (
+              <Tag>
+                <InlineEditable
+                  value={item.section}
+                  listId="agenda-sections-datalist"
+                  title={`Click to edit section of ${item.title}`}
+                  onSave={async (next, was) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}`, {
+                    method: 'PATCH', body: JSON.stringify({ section: next }), opened: { section: was },
+                  }))}
+                />
+              </Tag>
               )}{' '}
             </>
           )}
@@ -139,7 +141,7 @@ export default function ItemHeading({
             }))}
           />
           {item.revision_status && (
-            <>{' '}<span className="badge draft">{item.revision_status}</span></>
+            <>{' '}<Tag tone="warn">{item.revision_status}</Tag></>
           )}
           {collapsed && (
             <span className="muted gap-left small-text">

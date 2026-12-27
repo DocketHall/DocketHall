@@ -16,6 +16,7 @@
  */
 
 import { formatSize } from '../../../core/api.js';
+import Tag from '../../../core/Tag.jsx';
 import FileCheckNote from '../../../core/FileCheckNote.jsx';
 import type { useDocumentActions } from './useDocumentActions.js';
 import type { Complaint, ComplaintDocument } from '../types.js';
@@ -24,14 +25,11 @@ import { inWords } from '../../../core/words.js';
 import WordOptions from '../../../core/WordOptions.jsx';
 
 function DocStatusBadges({ doc }: { doc: ComplaintDocument }) {
-  const badge = (label: string, background: string, color: string) => (
-    <span className="badge" style={{ background, color, marginLeft: 6 }}>{label}</span>
-  );
   return (
     <>
-      {doc.pending_review && badge('Awaiting review', 'var(--cd-amber-100)', 'var(--cd-amber-800)')}
-      {doc.is_confidential && badge('Confidential', 'var(--cd-red-100)', 'var(--cd-red-800)')}
-      {!doc.pending_review && !doc.is_confidential && badge('Public', 'var(--cd-green-100)', 'var(--cd-green-800)')}
+      {doc.pending_review && <Tag tone="warn" className="gap-left">Awaiting review</Tag>}
+      {doc.is_confidential && <Tag tone="danger" className="gap-left">Confidential</Tag>}
+      {!doc.pending_review && !doc.is_confidential && <Tag tone="ok" className="gap-left">Public</Tag>}
     </>
   );
 }

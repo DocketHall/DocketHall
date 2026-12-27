@@ -16,6 +16,7 @@
  */
 
 import { withTold } from '../../../core/mailStatus.js';
+import Tag from '../../../core/Tag.jsx';
 import React, { useMemo, useState } from 'react';
 import { api, formatDate, readableDates } from '../../../core/api.js';
 import EmptyState from '../../../core/EmptyState.jsx';
@@ -89,7 +90,7 @@ export default function PermitMessages({ permit, isManager, busy, setBusy, onUpd
                 className="between surface box-pad-sm small-text"
               >
                 <span>
-                  <span className="badge neutral tag">{l.action}</span>
+                  <Tag className="tag">{l.action}</Tag>
                   <strong>{l.actor || 'system'}</strong>
                   {l.note && <span className="muted"> — {readableDates(l.note)}</span>}
                 </span>
@@ -106,7 +107,7 @@ export default function PermitMessages({ permit, isManager, busy, setBusy, onUpd
               <div className="between gap-below-sm">
                 <span>
                   <strong>{m.sender_username}</strong> ({m.sender_role})
-                  {m.is_internal && <span className="badge draft">Internal Staff Note</span>}
+                  {m.is_internal && <Tag tone="warn">Internal Staff Note</Tag>}
                 </span>
                 <span className="muted">{formatDate(m.created_at)}</span>
               </div>

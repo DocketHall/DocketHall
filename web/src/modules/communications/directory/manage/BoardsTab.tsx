@@ -16,6 +16,7 @@
  */
 
 import DataTable from '../../../../core/DataTable.jsx';
+import Tag from '../../../../core/Tag.jsx';
 import { api, formatDateOnly } from '../../../../core/api.js';
 import CreatePanel from '../../../../core/CreatePanel.jsx';
 import { changedFields, formPayload } from '../../../../core/formFields.js';
@@ -122,7 +123,7 @@ export default function BoardsTab({ vm }: { vm: DirectoryVm }) {
             {boards.map((b) => (
               <tr key={b.id}>
                 <td><strong>{b.board_name}</strong><div className="muted small-text">{b.seat_name || 'Member'}</div></td>
-                <td>{b.is_vacant ? <span className="badge draft">Vacant Seat</span> : (b.member_name || '—')}</td>
+                <td>{b.is_vacant ? <Tag tone="warn">Vacant Seat</Tag> : (b.member_name || '—')}</td>
                 <td className="small-text">{formatDateOnly(b.term_start, '—')} &rarr; {formatDateOnly(b.term_end, '—')}</td>
                 <td>
                   <RowActions label={`More actions for ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`}>

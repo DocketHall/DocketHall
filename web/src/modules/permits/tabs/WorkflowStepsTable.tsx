@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import StatusBadge from '../../../core/StatusBadge.jsx';
 import { api } from '../../../core/api.js';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
@@ -23,7 +24,6 @@ import { InlineEditable } from '../../../core/InlineEditable.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import type { PermitDetail, StaffUser, WorkflowStep } from '../detailTypes.js';
-import { inWords } from '../../../core/words.js';
 import WordOptions from '../../../core/WordOptions.jsx';
 
 /** Every review step; staff change its assignee, status and notes in place. */
@@ -96,9 +96,7 @@ export default function WorkflowStepsTable({ permit, workflow, isManager, staffU
                       <WordOptions kind="review_step_status" />
                     </select>
                   ) : (
-                    <span className={`badge ${w.status === 'approved' ? 'active' : (w.status === 'revisions_required' ? 'disabled' : 'draft')}`}>
-                      {inWords('review_step_status', w.status)}
-                    </span>
+                    <StatusBadge kind="review_step_status" status={w.status} />
                   )}
                 </td>
                 <td className="muted">

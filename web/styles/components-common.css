@@ -113,16 +113,17 @@ tbody tr:hover { background: #f8fafc; }
   border: 1px solid #e2e8f0;
 }
 .badge.neutral { background: #f1f5f9; color: #334155; border-color: #cbd5e1; }
-.badge.active, .badge.published, .badge.ok, .badge.final { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
-.badge.disabled, .badge.danger { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
-.badge.info, .badge.review { background: #eff6ff; color: #1e40af; border-color: #bfdbfe; }
-.badge.warn, .badge.draft { background: #fffbeb; color: #92400e; border-color: #fde68a; }
+.badge.ok { background: #ecfdf5; color: #065f46; border-color: #a7f3d0; }
+.badge.danger { background: #fef2f2; color: #991b1b; border-color: #fecaca; }
+.badge.info { background: #eff6ff; color: #1e40af; border-color: #bfdbfe; }
+.badge.warn { background: #fffbeb; color: #92400e; border-color: #fde68a; }
 .badge.pdf { background: #fee2e2; color: #991b1b; }
 .badge.docx { background: #dbeafe; color: #1e40af; }
 .badge.xlsx, .badge.csv { background: #dcfce7; color: #166534; }
 .badge.pptx { background: #ffedd5; color: #9a3412; }
 .badge.png, .badge.jpg { background: #f3e8ff; color: #6b21a8; }
 .badge.text { background: #e0f2fe; color: #0369a1; }
+.badge.one-line { white-space: nowrap; }
 .actions { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
 .muted { color: #475569; font-size: .9rem; }
 /* A short list under a sentence: one indent, not the browser's padding with a margin added to it. */

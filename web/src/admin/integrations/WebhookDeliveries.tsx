@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import { formatDate } from '../../core/api.js';
 import type { WebhookDelivery } from './types.js';
@@ -44,9 +45,9 @@ export default function WebhookDeliveries({ deliveries }: { deliveries: WebhookD
                   <td className="small-text">{d.webhook_name}</td>
                   <td className="code-text small-text">{d.event_type}</td>
                   <td className="small-text">
-                    <span className={`badge ${d.success ? 'active' : 'disabled'}`}>
+                    <Tag tone={d.success ? 'ok' : 'danger'}>
                       {d.success ? `OK (${d.status_code})` : (d.error_message || `HTTP ${d.status_code || '?'}`)}
-                    </span>
+                    </Tag>
                   </td>
                 </tr>
               ))}

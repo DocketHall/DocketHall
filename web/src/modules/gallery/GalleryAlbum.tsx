@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../core/Tag.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import type { Ref } from 'react';
@@ -56,7 +57,7 @@ export default function GalleryAlbum({
             <span aria-hidden="true">←</span> All Albums
           </button>
           <h2 ref={albumHeadingRef} tabIndex={-1} className="card-title">{selectedAlbum.title}</h2>
-          <span className="badge">{Math.max(selectedAlbum.photo_count || 0, photos.length)} photo{photos.length === 1 ? '' : 's'}</span>
+          <Tag>{Math.max(selectedAlbum.photo_count || 0, photos.length)} photo{photos.length === 1 ? '' : 's'}</Tag>
         </div>
         <div className="actions">
           {photos.length > 0 && (

@@ -17,6 +17,7 @@
 
 
 import { moneyText } from '../../../core/money.js';
+import Tag from '../../../core/Tag.jsx';
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { formatDateOnly } from '../../../core/api.js';
@@ -31,8 +32,8 @@ function Expiry({ expiresAt }: { expiresAt: string }) {
   return (
     <div>
       <strong>Expires:</strong>{' '}
-      {exp && exp.cls !== 'muted'
-        ? <span className={exp.cls}>{exp.label}</span>
+      {exp?.tone
+        ? <Tag tone={exp.tone}>{exp.label}</Tag>
         : formatDateOnly(expiresAt)}
     </div>
   );

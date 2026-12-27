@@ -16,6 +16,7 @@
  */
 
 import React, { useRef, useState } from 'react';
+import Tag from '../../../core/Tag.jsx';
 import { formatSize } from '../../../core/api.js';
 import { holdFocus } from '../../../core/holdFocus.js';
 import FileInput from '../../../core/FileInput.jsx';
@@ -70,7 +71,7 @@ export default function ProposalAttachments({ queuedFiles, setQueuedFiles }: Pro
       {queuedFiles.length > 0 && (
         <div id="cs-file-list" className="cluster gap-above-sm">
           {queuedFiles.map((f, idx) => (
-            <span key={`${f.name}-${idx}`} className="badge neutral icon-label">
+            <Tag key={`${f.name}-${idx}`} className="icon-label">
               <span>{f.name} ({formatSize(f.size)})</span>
               <button
                 type="button"
@@ -85,7 +86,7 @@ export default function ProposalAttachments({ queuedFiles, setQueuedFiles }: Pro
               >
                 &times;
               </button>
-            </span>
+            </Tag>
           ))}
         </div>
       )}

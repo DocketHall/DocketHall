@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../../../core/Tag.jsx';
 import { formatDate, formatDateOnly, formatTime } from '../../../core/api.js';
 import { fileNote } from '../../../core/fileNote.js';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
@@ -157,7 +158,7 @@ export default function AgendaRow({ a, view }: AgendaRowProps) {
       <td>
         <strong>{a.title}</strong>
         {a.amended_at && (
-          <> <span className="badge draft" title={`Amended ${formatDate(a.amended_at)}`}>Amended</span></>
+          <> <Tag tone="warn" title={`Amended ${formatDate(a.amended_at)}`}>Amended</Tag></>
         )}
       </td>
       <td>{a.body || '—'}</td>

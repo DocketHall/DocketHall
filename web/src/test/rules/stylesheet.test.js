@@ -25,12 +25,10 @@ describe('accessibility rules for app.css', () => {
     expect(css).toContain('forced-colors: active');
     expect(css).toContain('scroll-padding-top');
     expect(css).toContain('.badge.neutral');
-    expect(css).toContain('.badge.final');
-    expect(css).toContain('.badge.review');
     expect(css).toContain('--cd-border-interactive');
     expect(css).not.toMatch(/outline\s*:\s*none\b/i);
     expect((css.match(/\.empty-state\s*\{/g) || []).length, 'Single .empty-state definition').toBe(1);
-    expect((css.match(/\.badge\.draft\s*\{/g) || []).length, 'Single .badge.draft definition').toBe(1);
+    expect((css.match(/\.badge\.warn\s*\{/g) || []).length, 'Single .badge.warn definition').toBe(1);
 
     const toastBlock = css.match(/\.toast-container\s*\{([^}]*)\}/);
     expect(toastBlock, '.toast-container rule exists in app.css').not.toBeNull();

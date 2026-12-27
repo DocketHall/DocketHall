@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import StatusBadge from '../../../core/StatusBadge.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import LoadError from '../../../core/LoadError.jsx';
@@ -23,7 +24,6 @@ import { api } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
 import type { StaffComment } from '../types.js';
-import { inWords } from '../../../core/words.js';
 
 interface AgendaCommentsPanelProps {
   agendaId: number;
@@ -103,9 +103,7 @@ export default function AgendaCommentsPanel({ agendaId }: AgendaCommentsPanelPro
                     <span className="muted gap-left small-text">Account: {c.author_username}</span>
                   )}
                   {c.item_title && <span className="muted gap-left small-text">Re: {c.item_title}</span>}
-                  <span className={`badge ${c.status === 'hidden' ? 'draft' : 'final'} gap-left`}>
-                    {inWords('agenda_comment_status', c.status)}
-                  </span>
+                  <StatusBadge kind="agenda_comment_status" status={c.status} className="gap-left" />
                 </div>
                 <div className="actions">
                   {c.status === 'approved' ? (

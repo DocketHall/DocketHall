@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import Tag from '../../core/Tag.jsx';
 import { api, formatDate, readableDates } from '../../core/api.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { useToast } from '../../core/toast.jsx';
@@ -169,7 +170,7 @@ export default function AuditLogPage() {
                 <tr key={ev.id}>
                   <td data-label="Time" className="muted nowrap">{formatDate(ev.created_at)}</td>
                   <td data-label="Actor"><strong>{ev.actor_username || 'system'}</strong></td>
-                  <td data-label="Category"><span className="badge neutral">{categoryLabel(ev.target_type)}</span></td>
+                  <td data-label="Category"><Tag>{categoryLabel(ev.target_type)}</Tag></td>
                   <td data-label="Action" className="nowrap">{titled(ev.action)}</td>
                   <td data-label="Summary">{readableDates(ev.summary) || ev.target_id || '—'}</td>
                 </tr>

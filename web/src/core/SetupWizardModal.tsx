@@ -4,6 +4,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Tag from './Tag.jsx';
 import type { FormEvent, ReactNode } from 'react';
 import type { Navigate } from './componentTypes.js';
 import ModalDialog, { useDialog } from './ModalDialog.jsx';
@@ -230,9 +231,9 @@ export default function SetupWizardModal({ open, onClose, onNavigate }: { open: 
           <div className="stack">
             <p className="muted flush">
               SMTP Email Status:{' '}
-              <span className={`badge ${emailStatus === 'configured' ? 'active' : 'draft'}`}>
+              <Tag tone={emailStatus === 'configured' ? 'ok' : 'warn'}>
                 {(EMAIL_STATUS_LABELS as Record<string, string>)[emailStatus]}
-              </span>
+              </Tag>
             </p>
             <div className="actions">
               <OpenPage go={() => goTo('#integrations')}>

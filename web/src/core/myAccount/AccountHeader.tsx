@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Tag from '../Tag.jsx';
 import type { AccountPart, AccountUser } from '../componentTypes.js';
 import BusyButton from '../BusyButton.jsx';
 import { ROLE_LABELS } from '../api.js';
@@ -45,14 +46,7 @@ export default function AccountHeader({ user, displayName, parts, loading, load,
             <>
               <span>&middot;</span>
               {(displayName || user.username) !== user.email && <span>{user.email}</span>}
-              <span
-                className="badge"
-                style={user.email_verified
-                  ? { background: 'var(--cd-green-100)', color: 'var(--cd-green-800)' }
-                  : { background: 'var(--cd-amber-100)', color: 'var(--cd-amber-800)' }}
-              >
-                {user.email_verified ? 'Verified' : 'Unverified'}
-              </span>
+              <Tag tone={user.email_verified ? 'ok' : 'warn'}>{user.email_verified ? 'Verified' : 'Unverified'}</Tag>
             </>
           ) : (
             <>
