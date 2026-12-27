@@ -360,6 +360,7 @@ async def upload_backlog_document(
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
                 (item_id, next_pos, doc_title, safe_name, content_type, len(data), digest, object_key, user["id"]),
             ))["id"]
+            pdf_companions.record_override(conn, user, "agenda_document", doc_id, check)
             backlog = _load_backlog(conn)
             for doc in (d for it in backlog if it["id"] == item_id for d in it["documents"]):
                 if doc["id"] == doc_id:

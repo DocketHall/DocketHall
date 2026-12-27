@@ -155,6 +155,7 @@ def _upload_standalone_agenda_pdf(
             pdf_sizes.remember(conn, agenda_id, kind, len(raw))
             originals = pdf_companions.forget_originals(conn, f"agenda_{kind}", [agenda_id])
             log_agenda_event(conn, agenda_id, cfg["upload_event"], user["username"], note)
+            pdf_companions.record_override(conn, user, f"agenda_{kind}", agenda_id, check)
 
     remove_unused_files(originals)
     if old_key and old_key != new_key:

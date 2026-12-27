@@ -113,13 +113,14 @@ def _extract_text(section_id: int, raw: bytes, orig_name: str, split_children: b
     return found
 
 
-def _check_upload(section_id: int, raw: bytes, orig_name: str, expected_updated_at: str, user: dict) -> Row:
+def _check_upload(section_id: int, raw: bytes, orig_name: str, expected_updated_at: str, user: dict) -> tuple[Row, dict[str, Any]]:
+    """The section as it is now, and how the file did."""
     with pool.connection() as pre_conn:
         current = pre_conn.execute("SELECT body, updated_at FROM code_sections WHERE id = %s", (section_id,)).fetchone()
         if not current:
             raise HTTPException(status_code=404, detail="Section not found")
         require_unchanged(current["updated_at"], expected_updated_at)
-        pdf_companions.enforce_pdf_upload_policy(
+        check = pdf_companions.enforce_pdf_upload_policy(
             pre_conn,
             user,
             "codification",
@@ -127,7 +128,7 @@ def _check_upload(section_id: int, raw: bytes, orig_name: str, expected_updated_
             raw,
             filename=orig_name,
         )
-    return current
+    return current, check
 
 
 def _keep_existing_text(old: Row, found: _Extracted, replace_text: bool) -> bool:
@@ -181,6 +182,7 @@ def _save_section_pdf(
     found: _Extracted,
     replace_text: bool,
     expected_updated_at: str,
+    check: dict[str, Any],
     user: dict,
 ) -> tuple[dict, str, list[str]]:
     """Attach the stored PDF to the section, with its text if wanted.
@@ -218,6 +220,7 @@ def _save_section_pdf(
         )
         mark_companion_stale_if_changed(conn, "codification", section_id, hashlib.sha256(raw).hexdigest())
         originals = pdf_companions.forget_originals(conn, "codification", [section_id])
+        pdf_companions.record_override(conn, user, "codification", section_id, check)
         updated_at = returned_row(conn.execute(
             "SELECT updated_at FROM code_sections WHERE id = %s", (section_id,)
         ))[0].isoformat()
@@ -244,14 +247,14 @@ def _store_section_pdf(
     expected_updated_at: str,
     user: dict,
 ) -> dict:
-    current = _check_upload(section_id, raw, orig_name, expected_updated_at, user)
+    current, check = _check_upload(section_id, raw, orig_name, expected_updated_at, user)
     obj_key = tenant_object_key(f"codification/{section_id}/{uuid.uuid4().hex[:12]}_{orig_name}")
     with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type="application/pdf"):
         found = _Extracted()
         if auto_extract and (replace_text or not (current["body"] or "").strip()):
             found = _extract_text(section_id, raw, orig_name, split_children, enable_ocr)
         changed, old_key, originals = _save_section_pdf(
-            section_id, raw, orig_name, obj_key, found, replace_text, expected_updated_at, user
+            section_id, raw, orig_name, obj_key, found, replace_text, expected_updated_at, check, user
         )
     remove_unused_files(originals)
     if old_key and old_key != obj_key:

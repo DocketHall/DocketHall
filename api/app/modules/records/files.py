@@ -147,11 +147,12 @@ def check_record_exists(doc_id: int) -> None:
         get_record_or_404(conn, doc_id)
 
 
-def _save_file(doc_id: int, values: dict, user: dict) -> dict:
+def _save_file(doc_id: int, values: dict, check: dict | None, user: dict) -> dict:
     with pool.connection() as conn, conn.transaction():
         if not share_lock_record(conn, doc_id):
             raise HTTPException(status_code=404, detail="Repository record not found")
-        insert_record_file(conn, {"document_id": doc_id, **values, "uploaded_by": user["username"]})
+        file_id = insert_record_file(conn, {"document_id": doc_id, **values, "uploaded_by": user["username"]})
+        pdf_companions.record_override(conn, user, "record", file_id, check)
         record_changed(conn, doc_id)
         record_audit(user["username"], "records.file_uploaded", "repository_documents", doc_id, f"Uploaded file '{values['filename']}' to record #{doc_id}", conn=conn)
         return get_record_or_404(conn, doc_id)
@@ -162,13 +163,14 @@ def add_file(doc_id: int, filename: str | None, raw: bytes, *, title: str, user:
     orig_name = (filename or "document").strip() or "document"
     ctype = validate_document_upload(orig_name, raw, kind=RECORD_FILE)
     # A new file has no approval or exemption yet, so no file id is passed
+    check: dict | None
     with pool.connection() as conn:
         if ctype == "application/pdf":
-            pdf_companions.enforce_pdf_upload_policy(
+            check = pdf_companions.enforce_pdf_upload_policy(
                 conn, user, "record", 0, raw, filename=orig_name, expected_title=title.strip(),
             )
         else:
-            pdf_companions.enforce_document_upload_policy(conn, user, "record", 0, raw, filename=orig_name)
+            check = pdf_companions.enforce_document_upload_policy(conn, user, "record", 0, raw, filename=orig_name)
     obj_key = tenancy.tenant_object_key(f"records/{doc_id}/{uuid.uuid4().hex[:12]}_{_safe_name(orig_name, 'document')}")
     with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
         return _save_file(doc_id, {
@@ -178,7 +180,7 @@ def add_file(doc_id: int, filename: str | None, raw: bytes, *, title: str, user:
             "size_bytes": len(raw),
             "sha256": hashlib.sha256(raw).hexdigest(),
             "object_key": obj_key,
-        }, user)
+        }, check, user)
 
 
 def remove_file(doc_id: int, file_id: int, user: dict) -> dict:

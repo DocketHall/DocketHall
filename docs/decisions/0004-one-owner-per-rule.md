@@ -73,6 +73,7 @@ A rule is written once, on the server where that is possible, and everything els
 | How a day or a moment is written, and whose clock | `api/app/dates.py` and `api/app/civic_time.py`; in the web app `core/format.ts` and `core/cityTime.ts` |
 | A moment in a CSV file | `csv_moment` in `api/app/csv_utils.py` |
 | Attaching a file that fails the accessibility checks | `api/app/pdf_accessibility/companions.py` |
+| Logging that such a file was accepted | `record_override` in `api/app/pdf_accessibility/companions.py`, called where the file is saved |
 | What the server and the web app must write alike | the samples in `tests/fixtures/written_alike.json` |
 | A choice in a row that is not saved yet | `core/useRowDraft.ts`; a box that saves when it is left is `core/RowTextBox.tsx` |
 

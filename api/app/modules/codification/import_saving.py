@@ -109,13 +109,14 @@ def _attach_source_pdf(
         return f"Section {sec_num}: imported without its original PDF because the file was not included."
     fname, raw = pdf
     try:
-        pdf_companions.enforce_pdf_upload_policy(
+        check = pdf_companions.enforce_pdf_upload_policy(
             conn, user, "codification", sec_id, raw, filename=fname, reason=stats.get("_failing_pdfs_reason", "")
         )
     except HTTPException as exc:
         return f"Section {sec_num}: text imported, but {fname} was not attached. {exc.detail}"
     new_key = stats["_stage_pdf"](fname, raw)
     conn.execute("UPDATE code_sections SET object_key = %s WHERE id = %s", (new_key, sec_id))
+    pdf_companions.record_override(conn, user, "codification", sec_id, check)
     mark_companion_stale_if_changed(conn, "codification", sec_id, hashlib.sha256(raw).hexdigest())
     stats["_old_keys"] += pdf_companions.forget_originals(conn, "codification", [sec_id])
     if old_key:

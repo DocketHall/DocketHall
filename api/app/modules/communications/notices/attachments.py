@@ -18,7 +18,7 @@ import hashlib
 import io
 import os
 import re
-from typing import NamedTuple
+from typing import Any, NamedTuple
 import uuid
 
 from fastapi import HTTPException
@@ -80,11 +80,11 @@ def _without_metadata(raw: bytes, filename: str) -> bytes:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
-def _enforce_accessibility_policy(notice_id: int, raw: bytes, filename: str, user: dict) -> None:
+def _enforce_accessibility_policy(notice_id: int, raw: bytes, filename: str, user: dict) -> dict[str, Any] | None:
     is_pdf = filename.lower().endswith(".pdf")
     enforce = pdf_companions.enforce_pdf_upload_policy if is_pdf else pdf_companions.enforce_document_upload_policy
     with pool.connection() as conn:
-        enforce(conn, user, "notice", notice_id, raw, filename=filename)
+        return enforce(conn, user, "notice", notice_id, raw, filename=filename)
 
 
 def store_attachment(notice_id: int, filename: str | None, raw: bytes, *, alt_text, user: dict) -> dict:
@@ -96,7 +96,7 @@ def store_attachment(notice_id: int, filename: str | None, raw: bytes, *, alt_te
     media_type = validate_document_upload(name, raw, kind=NOTICE_FILE)
     description = _description(notice_id, alt_text, name)
     data = _without_metadata(raw, name)
-    _enforce_accessibility_policy(notice_id, raw, name, user)
+    check = _enforce_accessibility_policy(notice_id, raw, name, user)
     key = tenant_object_key(f"notices/{notice_id}/{uuid.uuid4().hex[:12]}-{name}")
     changes = {
         "attachment_key": key, "attachment_filename": name, "attachment_url": uploaded_url(notice_id),
@@ -115,6 +115,7 @@ def store_attachment(notice_id: int, filename: str | None, raw: bytes, *, alt_te
         row = require_row(queries.update_notice(conn, notice_id, changes))
         pdf_companions.mark_companion_stale_if_changed(conn, "notice", notice_id, hashlib.sha256(data).hexdigest())
         originals = pdf_companions.forget_originals(conn, "notice", [notice_id])
+        pdf_companions.record_override(conn, user, "notice", notice_id, check)
     remove_unused_files(originals)
     if old_key and old_key != key:
         remove_unused_files([old_key])

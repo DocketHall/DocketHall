@@ -109,11 +109,11 @@ async def upload_document(
                 "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
                 (item_id,),
             ))[0]
-            conn.execute(
+            doc_id = returned_row(conn.execute(
                 "INSERT INTO agenda_documents "
                 "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, "
                 "uploaded_by, alt_text) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
                 (
                     item_id,
                     next_pos,
@@ -126,7 +126,8 @@ async def upload_document(
                     user["id"],
                     alt_text.strip() if isinstance(alt_text, str) else "",
                 ),
-            )
+            ))["id"]
+            pdf_companions.record_override(conn, user, "agenda_document", doc_id, check)
             touch_agenda(conn, agenda_id)
             loaded = load_agenda(conn, agenda_id)
             if loaded is None:

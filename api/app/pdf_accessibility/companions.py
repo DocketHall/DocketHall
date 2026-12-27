@@ -123,10 +123,8 @@ def _upload_refusal(report: dict[str, Any], user: dict) -> str:
     ])
 
 
-def _go_past_the_checks(
-    conn: Conn, user: dict, source_type: str, source_id: int, filename: str, report: dict[str, Any], given: str | None
-) -> bool:
-    """Refuse a file that failed the checks. An administrator may accept it with a reason, which is logged."""
+def _go_past_the_checks(user: dict, filename: str, report: dict[str, Any], given: str | None) -> str:
+    """Refuse a file that failed the checks. An administrator may accept it with a reason. Returns what to log, or "" if refused."""
     if user.get("role") != "admin":
         raise HTTPException(status_code=422, detail=_upload_refusal(report, user))
     if given is None:
@@ -136,12 +134,17 @@ def _go_past_the_checks(
             because=[*_problems(report), "It is better to correct it in the program that made it and upload it again."],
         )
     if len(given.strip()) < MIN_REASON:
-        return False
-    record_audit(
-        user.get("username", "admin"), "pdf.accessibility_override", source_type, str(source_id),
-        f"Accepted “{filename}”, which failed the accessibility checks: {given.strip()}", conn=conn,
-    )
-    return True
+        return ""
+    return f"Accepted “{filename}”, which failed the accessibility checks: {given.strip()}"
+
+
+def record_override(conn: Conn, user: dict, source_type: str, source_id: int, check: dict[str, Any] | None) -> None:
+    """Log that a file was accepted although it failed the checks. Call it in the transaction that saves the file.
+
+    The check itself cannot log it: a later question or refusal may still keep the file out.
+    """
+    if check and check.get("override"):
+        record_audit(user["username"], "pdf.accessibility_override", source_type, source_id, check["override"], conn=conn)
 
 
 def _with_unread_scans(report: dict[str, Any], pdf_bytes: bytes) -> dict[str, Any]:
@@ -177,6 +180,8 @@ def enforce_pdf_upload_policy(
 ) -> dict[str, Any]:
     """Run PDF accessibility checks and enforce tenant strict/advisory policy on upload.
 
+    When the file is saved, pass the answer to `record_override`.
+
     An import passes the `reason` typed for all its files, or "" for none. Any other upload asks for one when it is needed.
 
     A file for a saved item is compared with that item's name. Pass ``expected_title`` when it is not saved yet.
@@ -196,11 +201,16 @@ def enforce_pdf_upload_policy(
         is_tagged=bool(report.get("strict_compliant")),  # a report without it never passes
         source_sha256=hashlib.sha256(pdf_bytes).hexdigest(),
     )
+    override = ""
     if not res["allowed"]:
-        if not _go_past_the_checks(conn, user, source_type, source_id, filename, report, reason):
+        override = _go_past_the_checks(user, filename, report, reason)
+        if not override:
             raise HTTPException(status_code=422, detail=_upload_refusal(report, user))
         res["reason"] = "admin_override"
-    return {"policy": res["policy"], "reason": res["reason"], "compliant": bool(report.get("compliant")), "score": report.get("score", 0)}
+    return {
+        "policy": res["policy"], "reason": res["reason"], "override": override,
+        "compliant": bool(report.get("compliant")), "score": report.get("score", 0),
+    }
 
 
 def enforce_document_upload_policy(
@@ -212,7 +222,10 @@ def enforce_document_upload_policy(
     *,
     filename: str,
 ) -> dict[str, Any] | None:
-    """Apply the publishing policy to a Word, Excel or PowerPoint upload. Other file types pass."""
+    """Apply the publishing policy to a Word, Excel or PowerPoint upload. Other file types pass.
+
+    When the file is saved, pass the answer to `record_override`.
+    """
 
     ext = filename[filename.rfind("."):].lower() if "." in filename else ""
     if ext in (".doc", ".xls", ".ppt"):
@@ -228,10 +241,11 @@ def enforce_document_upload_policy(
         is_tagged=bool(report["compliant"]),
         source_sha256=hashlib.sha256(raw).hexdigest(),
     )
+    override = ""
     if not res["allowed"]:
-        _go_past_the_checks(conn, user, source_type, source_id, filename, report, None)
+        override = _go_past_the_checks(user, filename, report, None)
         res["reason"] = "admin_override"
-    return {"policy": res["policy"], "reason": res["reason"], "compliant": bool(report["compliant"])}
+    return {"policy": res["policy"], "reason": res["reason"], "override": override, "compliant": bool(report["compliant"])}
 
 
 def web_only_url(conn: Conn, source_type: str, source_id: int) -> str:

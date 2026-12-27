@@ -108,3 +108,10 @@ def test_every_file_picker_offers_a_named_kind():
 def test_a_refusal_names_the_files_that_are_taken():
     assert file_types.PDF_FILE.refusal == "Send a PDF file"
     assert file_types.CONTRACTOR_INSURANCE.refusal == "Send a PDF, PNG or JPG file"
+
+
+def test_whoever_runs_the_accessibility_checks_logs_an_override_when_the_file_is_saved():
+    """The check runs before the file is saved, and a later question may still keep the file out."""
+    checks = {name for name, text in _python().items() if re.search(r"pdf_companions\.enforce_(?:pdf|document)_upload_policy\b", text)}
+    logs = {name for name, text in _python().items() if "pdf_companions.record_override(" in text}
+    assert checks and checks == logs, "Call pdf_companions.record_override() in the transaction that saves the file."

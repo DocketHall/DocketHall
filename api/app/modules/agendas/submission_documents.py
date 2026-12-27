@@ -18,6 +18,7 @@ from dataclasses import dataclass
 import hashlib
 import io
 import os
+from typing import Any
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
@@ -71,7 +72,7 @@ class _Attachment:
     sha256: str
 
 
-def _check_attachment(sub_id: int, file: _Attachment, user: dict) -> tuple[str, bool, object]:
+def _check_attachment(sub_id: int, file: _Attachment, user: dict) -> tuple[str, bool, dict[str, Any] | None]:
     """Before the file is stored: may this person add it? Returns its approval status, whether it goes onto the
     agenda item now, and the result of the upload check."""
     with pool.connection() as conn:
@@ -173,6 +174,7 @@ def _store_attachment(sub_id: int, file: _Attachment, user: dict) -> dict:
                 row = _record_attachment(
                     conn, sub_id, file, obj_key, approval_status, copied_dst_key, user
                 )
+                pdf_companions.record_override(conn, user, "council_submission_document", row["id"], check)
                 return {
                     "id": row["id"],
                     "title": file.title,
