@@ -74,6 +74,7 @@ export interface AccountPart {
   page?: { id: string; label: string; title: string; text: string; Page: ComponentType<{ userEmail: string }> };
   forms?: { list: string; Card: ComponentType<AccountCardProps> };
   links?: (data: AccountData) => { to?: string; href?: string; label: string }[];
+  billLink?: { href: string; label: string };
   manages?: string;
   tiles?: (data: AccountData) => { label: string; value?: number; detail: string; to?: string; tab?: string }[];
   shortcut?: { href: string; label: string };

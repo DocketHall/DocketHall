@@ -19,5 +19,6 @@
 export default {
   order: 55,
   links: () => [{ label: 'Pay / Contest Citation →', href: '/citations' }],
+  billLink: { label: 'Pay / Contest Citation →', href: '/citations' },
   manages: 'citations',
 };
