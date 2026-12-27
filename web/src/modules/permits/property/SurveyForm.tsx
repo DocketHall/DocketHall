@@ -19,6 +19,7 @@ import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import type { SurveyUpload } from './useSurveyUpload.js';
+import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
 
 export default function SurveyForm({ survey }: { survey: SurveyUpload }) {
   const {
@@ -58,7 +59,7 @@ export default function SurveyForm({ survey }: { survey: SurveyUpload }) {
         </div>
         <div className="field field-md">
           <label htmlFor="propertyprofilepage-survey-pdf-file">Survey PDF / File (required)</label>
-          <input id="propertyprofilepage-survey-pdf-file" type="file" required onChange={(e) => setSurveyFile(e.target.files?.[0] || null)} />
+          <input id="propertyprofilepage-survey-pdf-file" type="file" accept={UPLOAD_TYPES.permitDocument} required onChange={(e) => setSurveyFile(e.target.files?.[0] || null)} />
         </div>
         <BusyButton type="submit" className="btn sm primary" busy={surveyBusy || !surveyFile}>
           {surveyBusy ? 'Uploading…' : 'Save Survey'}

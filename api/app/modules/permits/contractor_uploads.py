@@ -29,7 +29,7 @@ from ...civic_time import city_today
 from ...db import pool
 from ...env import settings as env_settings
 from ...rows import Conn, Row, returned_row
-from ...storage import document_bucket, document_storage, staged_object, validate_document_upload
+from ...storage import CONTRACTOR_INSURANCE, document_bucket, document_storage, staged_object, validate_document_upload
 from ...tenancy import tenant_object_key
 from .contractor_changes import refuse_barred_contractor, save_contractor, sync_contractor_active_coi
 from .contractors import _CONTRACTOR_COLS, attach_contractor_documents, row_to_contractor
@@ -95,7 +95,7 @@ async def store_contractor_document(
         raise HTTPException(status_code=413, detail=f"File exceeds {MAX_PERMIT_DOC_BYTES // (1024 * 1024)} MB limit")
     orig_name = os.path.basename(file.filename or "coi.pdf")
     safe_name = _SAFE_FILENAME_RE.sub("_", orig_name) or "coi.pdf"
-    ctype = await run_in_threadpool(validate_document_upload, orig_name, data)
+    ctype = await run_in_threadpool(validate_document_upload, orig_name, data, kind=CONTRACTOR_INSURANCE)
     obj_key = tenant_object_key(f"contractors/{contractor_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
 
     def _persist() -> dict:

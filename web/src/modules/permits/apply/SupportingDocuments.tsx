@@ -22,6 +22,7 @@ import DocumentChecklist from '../DocumentChecklist.jsx';
 import { documentChecklist } from './missingDocuments.js';
 import type { ChecklistItem, PermitUse } from '../detailTypes.js';
 import type { ApplicationForm } from './useApplicationFields.js';
+import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
 
 export default function SupportingDocuments({ form, selectedUse }: { form: ApplicationForm; selectedUse?: PermitUse | null }) {
   const { queuedDocs, setQueuedDocs, draftDocs, performedBy, contractorCheck } = form;
@@ -59,6 +60,7 @@ export default function SupportingDocuments({ form, selectedUse }: { form: Appli
         <input
           ref={fileRef}
           type="file"
+          accept={UPLOAD_TYPES.permitDocument}
           multiple
           hidden
           onChange={(e) => { addFiles(e.target.files); e.target.value = ''; }}

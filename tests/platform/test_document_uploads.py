@@ -97,45 +97,45 @@ class DocumentUploadsTests(unittest.TestCase):
         )
 
     def test_validate_document_upload_allows_valid_types_and_rejects_spoofs(self) -> None:
-        from app.storage import ALLOWED_PERMIT_DOCUMENT_EXTS, ALLOWED_RECORDS_DOCUMENT_EXTS, validate_document_upload
+        from app.storage import COMPLAINT_FILE, PERMIT_DOCUMENT, RECORD_FILE, validate_document_upload
 
-        self.assertEqual(validate_document_upload("site_plan.pdf", small_pdf()), "application/pdf")
+        self.assertEqual(validate_document_upload("site_plan.pdf", small_pdf(), kind=COMPLAINT_FILE), "application/pdf")
         for name, kind, media_type in (
             ("photo.png", "PNG", "image/png"), ("photo.jpg", "JPEG", "image/jpeg"),
             ("anim.gif", "GIF", "image/gif"), ("photo.webp", "WEBP", "image/webp"),
         ):
-            self.assertEqual(validate_document_upload(name, picture(kind)), media_type)
+            self.assertEqual(validate_document_upload(name, picture(kind), kind=COMPLAINT_FILE), media_type)
         # The shortest start that can name a HEIC image.
-        self.assertEqual(validate_document_upload("photo.heic", b"\x00\x00\x00\x18ftypheic"), "image/heic")
+        self.assertEqual(validate_document_upload("photo.heic", b"\x00\x00\x00\x18ftypheic", kind=COMPLAINT_FILE), "image/heic")
         with self.assertRaises(HTTPException):
-            validate_document_upload("photo.heic", b"\x00\x00\x00\x18ftyphei")
+            validate_document_upload("photo.heic", b"\x00\x00\x00\x18ftyphei", kind=COMPLAINT_FILE)
         self.assertEqual(
-            validate_document_upload("report.docx", b"PK\x03\x04\x14\x00\x00\x00"),
+            validate_document_upload("report.docx", b"PK\x03\x04\x14\x00\x00\x00", kind=COMPLAINT_FILE),
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         )
         self.assertEqual(
-            validate_document_upload("legacy.doc", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"),
+            validate_document_upload("legacy.doc", b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", kind=COMPLAINT_FILE),
             "application/msword",
         )
         self.assertEqual(
-            validate_document_upload("notes.txt", b"Inspection passed on 2026-05-01.\n"),
+            validate_document_upload("notes.txt", b"Inspection passed on 2026-05-01.\n", kind=COMPLAINT_FILE),
             "text/plain",
         )
         self.assertEqual(
             validate_document_upload(
-                "survey.dwg", b"AC1032\x00\x00", allowed_exts=ALLOWED_PERMIT_DOCUMENT_EXTS
+                "survey.dwg", b"AC1032\x00\x00", kind=PERMIT_DOCUMENT
             ),
             "application/acad",
         )
         self.assertEqual(
             validate_document_upload(
-                "survey.dxf", b"0\nSECTION\n2\nHEADER\n", allowed_exts=ALLOWED_PERMIT_DOCUMENT_EXTS
+                "survey.dxf", b"0\nSECTION\n2\nHEADER\n", kind=PERMIT_DOCUMENT
             ),
             "application/dxf",
         )
         for archive in (b"PK\x03\x04\x14\x00", b"PK\x05\x06" + b"\x00" * 18):  # the second has no files in it
             self.assertEqual(
-                validate_document_upload("records.zip", archive, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS),
+                validate_document_upload("records.zip", archive, kind=RECORD_FILE),
                 "application/zip",
             )
 
@@ -148,7 +148,7 @@ class DocumentUploadsTests(unittest.TestCase):
             ("survey.dwg", b"AC1032\x00\x00"),  # not allowed in default complaint set
         ):
             with self.assertRaises(HTTPException) as ctx:
-                validate_document_upload(bad_name, payload)
+                validate_document_upload(bad_name, payload, kind=COMPLAINT_FILE)
             self.assertEqual(ctx.exception.status_code, 400, f"Expected 400 for {bad_name}")
 
         # Magic-byte mismatches & active HTML in text
@@ -162,7 +162,7 @@ class DocumentUploadsTests(unittest.TestCase):
             ("binary.txt", b"hello\x00world"),
         ):
             with self.assertRaises(HTTPException) as ctx:
-                validate_document_upload(spoof_name, payload, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS)
+                validate_document_upload(spoof_name, payload, kind=RECORD_FILE)
             self.assertEqual(ctx.exception.status_code, 400, f"Expected 400 for {spoof_name}")
 
     def test_orphan_cleanup_on_db_failure_across_upload_endpoints(self):  # noqa: C901

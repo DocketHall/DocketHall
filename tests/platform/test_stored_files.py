@@ -408,9 +408,9 @@ def test_a_picture_opens_in_the_browser_only_as_what_it_is(declared, data, inlin
 
 @pytest.mark.parametrize("data", [b"not a picture at all", b"RIFF0000WAVEfmt ", b"0000 000WEBPfmt "])
 def test_a_file_that_is_not_webp_is_refused_as_one(data):
-    from app.storage.file_types import validate_document_upload
+    from app.storage.file_types import COMPLAINT_FILE, validate_document_upload
     from fastapi import HTTPException
 
     with pytest.raises(HTTPException):
-        validate_document_upload("photo.webp", data)
-    assert validate_document_upload("photo.webp", picture_of("WEBP")) == "image/webp"
+        validate_document_upload("photo.webp", data, kind=COMPLAINT_FILE)
+    assert validate_document_upload("photo.webp", picture_of("WEBP"), kind=COMPLAINT_FILE) == "image/webp"

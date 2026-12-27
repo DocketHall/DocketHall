@@ -31,7 +31,7 @@ from . import queries
 from .helpers import row_to_category, row_to_post
 from ....file_use import remove_unused_files
 from ....db import pool
-from ....images import detect_safe_image_type, strip_image_metadata
+from ....images import clean_picture
 from ....rows import Conn, require_row
 from ....storage import document_bucket, document_storage, staged_object
 from ....tenancy import tenant_object_key
@@ -52,14 +52,7 @@ async def read_picture(file: UploadFile, prefix: str) -> Picture:
     raw = await file.read(_MAX_BYTES + 1)
     if not raw or len(raw) > _MAX_BYTES:
         raise HTTPException(status_code=400, detail="Image must be non-empty and under 10 MB")
-    detected = detect_safe_image_type(raw)
-    if not detected:
-        raise HTTPException(status_code=400, detail="Only PNG, JPEG, GIF, or WEBP images are supported")
-    ext, media_type = detected
-    try:
-        data = await run_in_threadpool(lambda: strip_image_metadata(raw, ext, strict=True))
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    ext, media_type, data = await run_in_threadpool(clean_picture, raw)
     filename = _SAFE_FILE_RE.sub("_", os.path.basename(file.filename or f"image.{ext}")) or f"image.{ext}"
     return Picture(tenant_object_key(f"{prefix}/{uuid.uuid4().hex[:12]}-{filename}"), filename, media_type, data)
 

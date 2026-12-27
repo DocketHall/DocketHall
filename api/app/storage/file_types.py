@@ -64,32 +64,37 @@ def safe_inline_media_type(data: bytes, declared_ctype: str) -> tuple[str, str]:
     return ("application/octet-stream", "attachment")
 
 
-ALLOWED_DOCUMENT_EXTS: frozenset[str] = frozenset({
-    ".pdf",
-    ".png",
-    ".jpg",
-    ".jpeg",
-    ".webp",
-    ".gif",
-    ".txt",
-    ".csv",
-    ".doc",
-    ".docx",
-    ".xls",
-    ".xlsx",
-    ".heic",
-})
+class UploadKind:
+    """The files that one kind of upload takes, and what is said about any other."""
 
-ALLOWED_PERMIT_DOCUMENT_EXTS: frozenset[str] = ALLOWED_DOCUMENT_EXTS | frozenset({
-    ".dwg",
-    ".dxf",
-})
+    def __init__(self, *exts: str) -> None:
+        self.exts = exts
 
-ALLOWED_RECORDS_DOCUMENT_EXTS: frozenset[str] = ALLOWED_DOCUMENT_EXTS | frozenset({
-    ".zip",
-})
+    @property
+    def refusal(self) -> str:
+        names = [ext[1:].upper() for ext in self.exts if ext != ".jpeg"]
+        return f"Send a {', '.join(names[:-1])} or {names[-1]} file" if len(names) > 1 else f"Send a {names[0]} file"
 
-_CANONICAL_EXT_MIME: dict[str, str] = {
+
+_PICTURES = (".png", ".jpg", ".jpeg", ".webp", ".gif")
+_GENERAL = (".pdf", *_PICTURES, ".heic", ".doc", ".docx", ".xls", ".xlsx", ".csv", ".txt")
+
+# The browser offers the same files: web/src/core/uploadTypes.ts, compared by tests/rules/test_upload_rules.py.
+ADDRESS_PROOF = UploadKind(".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic")
+AGENDA_FILE = UploadKind(".pdf", ".docx", ".xlsx", ".pptx", ".csv", ".png", ".jpg", ".jpeg", ".txt", ".md")
+COMPLAINT_FILE = UploadKind(*_GENERAL)
+CONTRACTOR_INSURANCE = UploadKind(".pdf", ".png", ".jpg", ".jpeg")
+NOTICE_FILE = UploadKind(".pdf", ".png", ".jpg", ".jpeg", ".webp", ".doc", ".docx", ".xls", ".xlsx", ".csv", ".txt")
+PDF_FILE = UploadKind(".pdf")
+PERMIT_DOCUMENT = UploadKind(*_GENERAL, ".dwg", ".dxf")
+RECORD_FILE = UploadKind(*_GENERAL, ".zip")
+SPOT_APPLICATION = UploadKind(".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic")
+WORK_ORDER_PHOTO = UploadKind(".jpg", ".jpeg", ".png", ".webp", ".heic")
+# Pictures are known by their content, so a wrong file name does not matter.
+WEB_PICTURE = UploadKind(*_PICTURES)
+CITY_PICTURE = UploadKind(*_PICTURES, ".bmp", ".tif", ".tiff")
+
+_MEDIA_TYPES: dict[str, str] = {
     ".pdf": "application/pdf",
     ".png": "image/png",
     ".jpg": "image/jpeg",
@@ -106,6 +111,8 @@ _CANONICAL_EXT_MIME: dict[str, str] = {
     ".dwg": "application/acad",
     ".dxf": "application/dxf",
     ".zip": "application/zip",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    ".md": "text/markdown",
 }
 
 
@@ -117,6 +124,7 @@ _PREFIX_CHECKS: dict[str, tuple[bytes | tuple[bytes, ...], str]] = {
     ".gif": ((b"GIF87a", b"GIF89a"), "File is not a valid GIF"),
     ".docx": (b"PK\x03\x04", "File is not a valid DOCX"),
     ".xlsx": (b"PK\x03\x04", "File is not a valid XLSX"),
+    ".pptx": (b"PK\x03\x04", "File is not a valid PPTX"),
     ".zip": ((b"PK\x03\x04", b"PK\x05\x06"), "File is not a valid ZIP archive"),
     ".doc": (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", "File is not a valid DOC"),
     ".xls": (b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1", "File is not a valid XLS"),
@@ -134,6 +142,7 @@ _CONTENT_CHECKS: dict[str, tuple[Callable[[bytes], bool], str]] = {
     ".heic": (lambda raw: len(raw) >= 12 and raw[4:8] == b"ftyp", "File is not a valid HEIC image"),
     ".txt": (_is_plain_text, "File is not valid plain text"),
     ".csv": (_is_plain_text, "File is not valid plain text"),
+    ".md": (_is_plain_text, "File is not valid plain text"),
     ".dxf": (lambda raw: b"\x00" not in raw[:4096], "File is not a valid DXF drawing"),
 }
 
@@ -151,7 +160,6 @@ def _content_problem(ext: str, raw: bytes) -> str | None:
 
 _DAMAGED_PDF = "This PDF is damaged and cannot be opened. Save or export it again, then add the new copy."
 _DAMAGED_PICTURE = "This picture is damaged or too large to open. Save it again, or take a new photo."
-_PICTURE_EXTS = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp"})
 
 
 # Held while Pillow is told not to forgive a cut-short picture, which is a setting of the whole process.
@@ -180,7 +188,7 @@ def _picture_opens(raw: bytes) -> bool:
 
 def _damage(ext: str, raw: bytes) -> str | None:
     """Why a file that starts as it should still cannot be opened, or None."""
-    if ext in _PICTURE_EXTS:
+    if ext in _PICTURES:
         return None if _picture_opens(raw) else _DAMAGED_PICTURE
     if ext != ".pdf":
         return None
@@ -193,24 +201,16 @@ def _damage(ext: str, raw: bytes) -> str | None:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
 
-def validate_document_upload(
-    filename: str,
-    raw: bytes,
-    *,
-    allowed_exts: frozenset[str] | set[str] | None = None,
-) -> str:
-    """Validate uploaded document extension and leading magic bytes, and that a PDF or picture opens.
+def validate_document_upload(filename: str, raw: bytes, *, kind: UploadKind) -> str:
+    """The media type of an uploaded file, once its name and content are found to be of this kind.
 
-    Returns a canonical MIME type derived from the verified extension, or raises
-    HTTP 400 if the file extension is disallowed, magic bytes do not match or the file is damaged. A PDF is opened
-    in a separate process, so call this from a thread, not from an ``async`` function.
+    A PDF or picture must also open. A PDF is opened in a separate process, so call this from a thread, not from an
+    ``async`` function.
     """
-
-    exts = allowed_exts if allowed_exts is not None else ALLOWED_DOCUMENT_EXTS
     ext = os.path.splitext(os.path.basename(filename or ""))[1].lower()
-    if not ext or ext not in exts:
-        raise HTTPException(status_code=400, detail="Unsupported document file type")
+    if ext not in kind.exts:
+        raise HTTPException(status_code=400, detail=kind.refusal)
     problem = _content_problem(ext, raw) or _damage(ext, raw)
     if problem:
         raise HTTPException(status_code=400, detail=problem)
-    return _CANONICAL_EXT_MIME.get(ext, "application/octet-stream")
+    return _MEDIA_TYPES[ext]

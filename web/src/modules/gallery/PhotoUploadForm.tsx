@@ -19,6 +19,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import type { FormEvent } from 'react';
 import type { PhotoEditor } from './useGalleryState.js';
+import { UPLOAD_TYPES } from '../../core/uploadTypes.js';
 
 interface PhotoUploadFormProps {
   editor: PhotoEditor;
@@ -40,7 +41,7 @@ export default function PhotoUploadForm({ editor, uploadError, busy, uploadPhoto
             key={photoInputKey}
             id="gal-photo-file"
             type="file"
-            accept="image/png,image/jpeg,image/gif,image/webp"
+            accept={UPLOAD_TYPES.webPicture}
             onChange={(e) => setPhotoFile(e.target.files?.[0] || null)}
           />
         </div>

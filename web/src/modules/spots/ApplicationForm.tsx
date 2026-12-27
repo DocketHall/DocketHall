@@ -26,6 +26,7 @@ import { formatCents } from '../../core/money.js';
 import type { Dispatch, FormEvent, ReactNode, Ref, SetStateAction } from 'react';
 import type { SavedAddress } from '../../core/savedAddresses.js';
 import type { PublicSpotBooking, ShownSpotOrder, SpotDraft } from './types.js';
+import { UPLOAD_TYPES } from '../../core/uploadTypes.js';
 
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 
@@ -89,7 +90,7 @@ export default function ApplicationForm({ me = null, order, draft, setDraft, bus
           required={!order.details_complete && !draft.file}
           hint={`PDF or photo, 8 MB or smaller.${draft.file ? ` We will use ${draft.file.name} unless you choose another file.` : order.details_complete ? ' We have your file. Choose another only to replace it.' : ''}`}
         >
-          <input name="file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic" onChange={(e) => set({ file: e.target.files?.[0] || null })} />
+          <input name="file" type="file" accept={UPLOAD_TYPES.spotApplication} onChange={(e) => set({ file: e.target.files?.[0] || null })} />
         </Field>
       )}
       {period.waiver_text.trim() && (

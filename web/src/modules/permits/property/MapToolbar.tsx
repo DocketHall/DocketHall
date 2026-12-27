@@ -19,6 +19,7 @@ import React from 'react';
 import { handleTabListKeyDown } from '../../../core/a11y.js';
 import { useToast } from '../../../core/toast.jsx';
 import type { GeoFeature } from './mapData.js';
+import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
 
 export default function MapToolbar({ mapView, setMapView, mapRegion, setMapRegion, googleOpenUrl, setGeojsonFeatures }: {
   mapView: string; setMapView: (view: string) => void; mapRegion: string; setMapRegion: (region: string) => void;
@@ -62,7 +63,7 @@ export default function MapToolbar({ mapView, setMapView, mapRegion, setMapRegio
             Load GeoJSON Layer (.geojson / .json)
             <input
               type="file"
-              accept=".geojson,.json,application/geo+json,application/json"
+              accept={UPLOAD_TYPES.map}
               className="sr-only"
               onChange={async (e) => {
                 const file = e.target.files?.[0];

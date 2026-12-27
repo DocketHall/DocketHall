@@ -17,6 +17,7 @@
 
 import React from 'react';
 import type { GalleryPicker } from '../componentTypes.js';
+import { UPLOAD_TYPES } from '../uploadTypes.js';
 
 export default function QuickUploadForm({ fieldId, picker }: { fieldId: string; picker: GalleryPicker }) {
   const {
@@ -40,7 +41,7 @@ export default function QuickUploadForm({ fieldId, picker }: { fieldId: string; 
           <input
             id={`${fieldId}-gal-file`}
             type="file"
-            accept="image/png,image/jpeg,image/gif,image/webp"
+            accept={UPLOAD_TYPES.webPicture}
             onChange={(e) => setQuickUploadFile(e.target.files?.[0] || null)}
           />
         </div>

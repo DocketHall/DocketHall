@@ -85,7 +85,7 @@ def test_a_file_is_refused_before_sending_only_when_the_upload_would_refuse_it(a
     for name, raw, reason in (
         ("a.pdf", b"%PDF-1.7\nnot really", damaged),
         ("a.docx", b"not a document", "File is not a valid DOCX"),
-        ("a.pptx", b"PK\x03\x04", "Unsupported document file type"),
+        ("a.pptx", b"PK\x03\x04", "Send a PDF, PNG, JPG, WEBP, GIF, HEIC, DOC, DOCX, XLS, XLSX, CSV, TXT or ZIP file"),
         ("a.txt", b"", "File empty or too large"),
         ("a.txt", b"x" * 11, "File empty or too large"),
         ("a.txt", b"x" * 10, ""),

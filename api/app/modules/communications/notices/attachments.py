@@ -33,14 +33,13 @@ from ....pdf_accessibility import companions as pdf_companions, exemptions
 from ....pdf_accessibility.file_problems import stored_file_problems
 from ....rows import require_row
 from ....storage import (
-    StoredFile, document_bucket, document_storage, open_stored_file, safe_inline_media_type,
+    NOTICE_FILE, StoredFile, document_bucket, document_storage, open_stored_file, safe_inline_media_type,
     staged_object, validate_document_upload,
 )
 from ....tenancy import tenant_object_key
 
 MAX_BYTES = 25 * 1024 * 1024
 ALT_REQUIRED = "Add an image description for the attached picture before publishing this notice"
-_ALLOWED_EXTS = {".pdf", ".png", ".jpg", ".jpeg", ".webp", ".txt", ".csv", ".doc", ".docx", ".xls", ".xlsx"}
 _PICTURE_EXTS = (".png", ".jpg", ".jpeg", ".webp", ".gif")
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
@@ -93,7 +92,7 @@ def store_attachment(notice_id: int, filename: str | None, raw: bytes, *, alt_te
         if not queries.published_state(conn, notice_id):
             raise HTTPException(status_code=404, detail="Notice not found")
     name = _SAFE_FILE_RE.sub("_", os.path.basename(filename or "attachment.pdf")) or "attachment.pdf"
-    media_type = validate_document_upload(name, raw, allowed_exts=_ALLOWED_EXTS)
+    media_type = validate_document_upload(name, raw, kind=NOTICE_FILE)
     description = _description(notice_id, alt_text, name)
     data = _without_metadata(raw, name)
     _enforce_accessibility_policy(notice_id, raw, name, override_reason, user)

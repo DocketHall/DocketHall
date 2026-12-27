@@ -17,6 +17,7 @@
 
 
 import React, { useId } from 'react';
+import { UPLOAD_TYPES } from '../../core/uploadTypes.js';
 
 /** Each document asked for, whether it has been added, and a button to add it. */
 interface ChecklistItem {
@@ -53,6 +54,7 @@ export default function DocumentChecklist<T extends ChecklistItem>({ items, onFi
             <input
               id={`${id}-${idx}`}
               type="file"
+              accept={UPLOAD_TYPES.permitDocument}
               multiple
               hidden
               onChange={(e) => {

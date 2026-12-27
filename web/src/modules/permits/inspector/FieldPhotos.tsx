@@ -19,6 +19,7 @@ import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { announce } from '../../../core/announce.js';
 import type { ChangeEvent } from 'react';
 import type { FieldPhoto } from './storage.js';
+import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
 
 export default function FieldPhotos({ busy, handlePhotoCapture, activePhotos, removePhoto }: {
   busy?: boolean; handlePhotoCapture: (e: ChangeEvent<HTMLInputElement>) => void; activePhotos: FieldPhoto[];
@@ -29,7 +30,7 @@ export default function FieldPhotos({ busy, handlePhotoCapture, activePhotos, re
       <h3 className="panel-title">Field Photos (Camera Capture)</h3>
       <input aria-label="Upload field inspection photos"
         type="file"
-        accept="image/*"
+        accept={UPLOAD_TYPES.fieldPhoto}
         capture="environment"
         multiple
         aria-disabled={busy || undefined}

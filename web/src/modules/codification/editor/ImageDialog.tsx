@@ -20,6 +20,7 @@ import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import ModalDialog from '../../../core/ModalDialog.jsx';
 import type { ImageInsert } from './useImageInsert.js';
+import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
 
 export default function ImageDialog({ image }: { image: ImageInsert }) {
   const {
@@ -58,7 +59,7 @@ export default function ImageDialog({ image }: { image: ImageInsert }) {
             <input
               aria-label="Upload image file"
               type="file"
-              accept="image/png,image/jpeg,image/gif,image/webp"
+              accept={UPLOAD_TYPES.webPicture}
               className="grow"
               onChange={(e) => setImgFile(e.target.files?.[0] || null)}
             />

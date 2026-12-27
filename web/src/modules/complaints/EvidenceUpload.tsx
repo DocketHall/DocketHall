@@ -20,11 +20,11 @@ import { publicFetch } from '../../core/publicFetch.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import type { Ref } from 'react';
 import type { Complaint, Thrown } from './types.js';
+import { UPLOAD_TYPES } from '../../core/uploadTypes.js';
 
 const EVIDENCE_NOTICE = 'City staff review attachments before anyone else can see them. Staff may add them to the public Complaint Log Book after review. The place and camera saved in a photo, and the author saved in a document, are removed. Check that nothing shown or written in the file, or its name, identifies you.';
 
 // Without HEIC in the list, an iPhone sends its photos as JPEG.
-export const EVIDENCE_TYPES = 'image/jpeg,image/png,image/webp,image/gif,.pdf,.docx,.xlsx,.txt,.csv';
 
 /** Explains who can see attachments and lets the filer ask for confidential handling. */
 export function EvidencePrivacy({ id, confidential, onChange }: { id: string; confidential: boolean; onChange: (confidential: boolean) => void }) {
@@ -88,7 +88,7 @@ export function AttachmentRetry({ complaint, failed, busy, onRetry, onReplace, o
       </div>
       <label>
         <div className="muted small-text">Choose different files (optional)</div>
-        <input type="file" multiple accept={EVIDENCE_TYPES} aria-disabled={busy || undefined} onClick={(e) => { if (busy) e.preventDefault(); }} onChange={(e) => onReplace(Array.from(e.target.files || []))} />
+        <input type="file" multiple accept={UPLOAD_TYPES.complaintEvidence} aria-disabled={busy || undefined} onClick={(e) => { if (busy) e.preventDefault(); }} onChange={(e) => onReplace(Array.from(e.target.files || []))} />
       </label>
       <div className="actions">
         <BusyButton type="button" className="btn primary" busy={busy} onClick={onRetry}>

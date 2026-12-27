@@ -25,6 +25,7 @@ import FormError from '../FormError.jsx';
 import { api } from '../api.js';
 import { validationError } from '../http.js';
 import { PROOF_KINDS, addressText } from '../savedAddresses.js';
+import { UPLOAD_TYPES } from '../uploadTypes.js';
 
 const MAX_PROOF_BYTES = 8 * 1024 * 1024; // as in api/app/residency_routes.py
 
@@ -84,7 +85,7 @@ export default function VerifyAddressForm({ address, checks, headingRef, onSaved
       </label>
       {!inPerson && (
         <Field label="File" hint="PDF or photo, 8 MB or smaller. You may cover account numbers. We delete it once the city has decided." required>
-          <input name="file" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp,.heic" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+          <input name="file" type="file" accept={UPLOAD_TYPES.addressProof} onChange={(e) => setFile(e.target.files?.[0] || null)} />
         </Field>
       )}
       <label className="check">

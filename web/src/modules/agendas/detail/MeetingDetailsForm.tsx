@@ -24,6 +24,7 @@ import FormError from '../../../core/FormError.jsx';
 import { useRentalWarning } from '../rentalWarning.js';
 import type useMeetingDetails from './useMeetingDetails.js';
 import type { Agenda, UpdateAgenda } from '../types.js';
+import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
 
 interface MeetingDetailsFormProps extends ReturnType<typeof useMeetingDetails> {
   agenda: Agenda;
@@ -132,7 +133,7 @@ export default function MeetingDetailsForm({
               <input
                 id="detail-media-captions-file"
                 type="file"
-                accept=".vtt,text/vtt"
+                accept={UPLOAD_TYPES.captions}
                 aria-describedby="detail-captions-file-hint"
                 onChange={(e) => {
                   const input = e.target;

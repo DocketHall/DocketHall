@@ -33,6 +33,7 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import RowActions from '../../../core/RowActions.jsx';
 import BlogCategoryList from './BlogCategoryList.jsx';
+import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
 
 type PolicyOption = { value: string; label: string };
 type CategoryState = ReturnType<typeof useCategoryFormState>;
@@ -148,7 +149,7 @@ export function BlogCategoriesTab({
                     key={catImageInputKey}
                     id="blog-cat-img"
                     type="file"
-                    accept="image/png,image/jpeg,image/gif,image/webp,.png,.jpg,.jpeg,.gif,.webp"
+                    accept={UPLOAD_TYPES.webPicture}
                     className="keep-size"
                     onChange={(e) => setCatImageFile(e.target.files?.[0] || null)}
                   />

@@ -18,6 +18,7 @@
 import React, { useRef, useState } from 'react';
 import { formatSize } from '../../../core/api.js';
 import { holdFocus } from '../../../core/holdFocus.js';
+import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
 import type { Dispatch, SetStateAction } from 'react';
 
 interface ProposalAttachmentsProps {
@@ -55,6 +56,7 @@ export default function ProposalAttachments({ queuedFiles, setQueuedFiles }: Pro
         id="cs-files"
         ref={fileInputRef}
         type="file"
+        accept={UPLOAD_TYPES.agendaFile}
         multiple
         className="sr-only"
         tabIndex={-1}

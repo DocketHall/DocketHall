@@ -42,7 +42,7 @@ Edit a photo and clear **Show This Photo to the Public**, or edit the album and 
 ## If something goes wrong
 
 - "Alternative (Alt) Text is required for WCAG accessibility": describe the picture.
-- "Unsupported image format": save the file as PNG, JPEG, GIF or WebP.
+- "Send a PNG, JPG, WEBP or GIF file": save the file as PNG, JPEG, GIF or WebP.
 - A photo does not show: check its status and that the album is public.
 
 ## Related

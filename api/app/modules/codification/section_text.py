@@ -35,7 +35,7 @@ from ...pdf_accessibility import companions as pdf_companions
 from ...pdf_accessibility.companions import mark_companion_stale_if_changed
 from ...rate_limit import is_rate_limiting_enabled, rate_limiter
 from ...rows import Conn, Row, returned_row
-from ...storage import document_bucket, document_storage, staged_object
+from ...storage import PDF_FILE, document_bucket, document_storage, staged_object, validate_document_upload
 from ...tenancy import get_current_tenant_slug, tenant_object_key
 from .queries import insert_revision
 from .import_saving import upsert_section_tree
@@ -288,8 +288,7 @@ async def upload_section_pdf(
     raw = await file.read(MAX_CODE_PDF_BYTES + 1)
     if len(raw) > MAX_CODE_PDF_BYTES:
         raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
-    if not raw.startswith(b"%PDF-"):
-        raise HTTPException(status_code=400, detail="Uploaded file must be a valid PDF")
+    await run_in_threadpool(validate_document_upload, file.filename or "", raw, kind=PDF_FILE)
 
     orig_name = _SAFE_FILENAME_RE.sub("_", (file.filename or "section.pdf").strip()) or "section.pdf"
     return await run_in_threadpool(

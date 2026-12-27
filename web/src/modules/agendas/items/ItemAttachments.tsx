@@ -22,6 +22,7 @@ import { AdoptToCodeForm, ArchiveToRecordsForm, InlineTemplateDocForm, InlineTex
 import { IMAGE_DOC_RE } from './ImageDescription.jsx';
 import type { Agenda, AgendaItem, UpdateAgenda } from '../types.js';
 import type useItemUpload from './useItemUpload.js';
+import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
 
 interface ItemAttachmentsProps {
   agenda: Agenda;
@@ -55,7 +56,7 @@ export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated 
         </div>
         <div className="field">
           <label htmlFor={`item-file-${item.id}`} className="small-text">Attachment file (required)</label>
-          <input id={`item-file-${item.id}`} ref={fileInputRef} type="file" aria-label={`Attachment file (required) for ${item.title}`} required onChange={(e) => setPickedImage(IMAGE_DOC_RE.test(e.target.files?.[0]?.name || ''))} />
+          <input id={`item-file-${item.id}`} ref={fileInputRef} type="file" accept={UPLOAD_TYPES.agendaFile} aria-label={`Attachment file (required) for ${item.title}`} required onChange={(e) => setPickedImage(IMAGE_DOC_RE.test(e.target.files?.[0]?.name || ''))} />
         </div>
         {pickedImage && (
           <div className="field full-basis">

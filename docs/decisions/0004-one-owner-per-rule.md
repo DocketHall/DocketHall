@@ -26,6 +26,7 @@ A rule is written once, on the server where that is possible, and everything els
 | Which passwords people may choose | `api/app/auth/passwords.py`, `validate_password_strength` |
 | What a phone number and an email address look like | `Phone`, `ListedPhone` (one the city publishes) and `Email` in `api/app/bounded_types.py` |
 | Text that must be there is not only spaces | `RequiredText` in `api/app/bounded_types.py`; `REQUIRED` in `api/app/field_errors.py` where the need depends on something else |
+| Which files an upload takes, and what is said about others | the kinds in `api/app/storage/file_types.py`; the browser's list is `web/src/core/uploadTypes.ts` |
 
 When you change a rule:
 

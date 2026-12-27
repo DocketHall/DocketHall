@@ -30,6 +30,7 @@ import { confirmFileToSend } from './confirmFileToSend.js';
 import type { useToast } from '../../core/toast.jsx';
 import type { useRecordLists } from './useRecordLists.js';
 import type { EditingFoia, FoiaRequest } from './types.js';
+import { UPLOAD_TYPES } from '../../core/uploadTypes.js';
 
 export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showToast }: {
   list: ReturnType<typeof useRecordLists>['foiaList'];
@@ -87,6 +88,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                           {fr.fulfillment_filename ? 'Replace' : 'Upload Packet'}<span className="sr-only"> for {fr.request_number}</span>
                           <input
                             type="file"
+                            accept={UPLOAD_TYPES.recordFile}
                             className="sr-only"
                             onChange={async (e) => {
                               const input = e.target;

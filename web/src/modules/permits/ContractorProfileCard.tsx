@@ -27,6 +27,7 @@ import FormError from '../../core/FormError.jsx';
 import ContractorProfileFields from './ContractorProfileFields.jsx';
 import ContractorRegistrationStatus from './ContractorRegistrationStatus.jsx';
 import type { ContractorProfileForm, ContractorRegistration } from './types.js';
+import { UPLOAD_TYPES } from '../../core/uploadTypes.js';
 
 const EMPTY_PROFILE: ContractorProfileForm = {
   license_number: '',
@@ -65,7 +66,7 @@ function ProfileActions({ contractor, saving, uploadingCoi, onCoiUpload }: Actio
           {uploadingCoi ? 'Uploading COI…' : (contractor.coi_on_file ? 'Upload New COI' : 'Upload COI')}
           <input
             type="file"
-            accept=".pdf,.png,.jpg,.jpeg"
+            accept={UPLOAD_TYPES.contractorInsurance}
             className="sr-only"
             aria-disabled={uploadingCoi || undefined}
             onChange={(e) => { if (!uploadingCoi) onCoiUpload(e); }}

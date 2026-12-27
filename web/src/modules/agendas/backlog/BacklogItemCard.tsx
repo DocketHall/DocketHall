@@ -24,6 +24,7 @@ import BacklogItemDocs from './BacklogItemDocs.jsx';
 import BacklogItemHeading from './BacklogItemHeading.jsx';
 import type { Dispatch, SetStateAction } from 'react';
 import type { AgendaSummary, BacklogItem } from '../types.js';
+import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
 
 interface BacklogItemCardProps {
   it: BacklogItem;
@@ -99,6 +100,7 @@ export default function BacklogItemCard({
           browse
           <input
             type="file"
+            accept={UPLOAD_TYPES.agendaFile}
             className="sr-only"
             aria-label={`Browse files for ${it.title}`}
             onChange={async (e) => {

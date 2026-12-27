@@ -21,10 +21,11 @@ import { todayIso } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
 import FormError from '../../../core/FormError.jsx';
-import { EVIDENCE_TYPES, EvidencePrivacy } from '../EvidenceUpload.jsx';
+import { EvidencePrivacy } from '../EvidenceUpload.jsx';
 import SentConfirmation from '../../../core/SentConfirmation.jsx';
 import type { Resident } from '../types.js';
 import type { useComplaintFiling } from './useComplaintFiling.js';
+import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
 
 type Filing = ReturnType<typeof useComplaintFiling>;
 
@@ -178,7 +179,7 @@ export default function ComplaintForm({ me, onRequireAuth, filing, presets, head
       <fieldset className="form-section">
         <legend>Photos or documents</legend>
         <Field label="Supporting Photos or Documents (optional)">
-          <input key={fileInputKey} type="file" multiple accept={EVIDENCE_TYPES} aria-describedby="pub-evidence-notice" onChange={(e) => setFiles(Array.from(e.target.files || []))} />
+          <input key={fileInputKey} type="file" multiple accept={UPLOAD_TYPES.complaintEvidence} aria-describedby="pub-evidence-notice" onChange={(e) => setFiles(Array.from(e.target.files || []))} />
         </Field>
         <EvidencePrivacy id="pub-evidence-notice" confidential={filesConfidential} onChange={setFilesConfidential} />
       </fieldset>

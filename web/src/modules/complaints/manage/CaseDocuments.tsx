@@ -19,6 +19,7 @@ import { formatSize } from '../../../core/api.js';
 import FileCheckNote from '../../../core/FileCheckNote.jsx';
 import type { useDocumentActions } from './useDocumentActions.js';
 import type { Complaint, ComplaintDocument } from '../types.js';
+import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
 
 function DocStatusBadges({ doc }: { doc: ComplaintDocument }) {
   const badge = (label: string, background: string, color: string) => (
@@ -72,6 +73,7 @@ export default function CaseDocuments({ selected, canDelete, docCategory, setDoc
         </label>
         <input aria-label="Upload complaint supporting documents"
           type="file"
+          accept={UPLOAD_TYPES.complaintFile}
           multiple
           aria-disabled={uploading || undefined}
           onClick={(e) => { if (uploading) e.preventDefault(); }}

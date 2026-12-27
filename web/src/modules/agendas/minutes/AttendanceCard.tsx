@@ -24,6 +24,7 @@ import type { Agenda, FormMessage } from '../types.js';
 import type useMinutesPdf from './useMinutesPdf.js';
 import type useOrdinanceHistory from './useOrdinanceHistory.js';
 import type useSendForApproval from './useSendForApproval.js';
+import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
 
 interface AttendanceCardProps {
   agenda: Agenda;
@@ -94,7 +95,7 @@ export default function AttendanceCard({
             {uploadingMinutes ? 'Uploading…' : (agenda.has_uploaded_minutes ? 'Replace Pre-Made Minutes PDF' : 'Upload Pre-Made Minutes PDF')}
             <input
               type="file"
-              accept=".pdf,application/pdf"
+              accept={UPLOAD_TYPES.pdf}
               className="sr-only"
               aria-disabled={uploadingMinutes || undefined}
               onClick={(e) => { if (uploadingMinutes) e.preventDefault(); }}

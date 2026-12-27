@@ -39,7 +39,7 @@ from ...field_errors import field_error
 from ...offers import PermitSales
 from ...paging import Limit, Offset, cut_page
 from ...registry import find_offer, get_hidden_home_cards
-from ...storage import validate_document_upload
+from ...storage import SPOT_APPLICATION, validate_document_upload
 from . import buying, layout, periods, staff_orders
 from .answers import PublicSpotMapOut, PublicSpotOrderOut, ReleasedOut, SpotPeriodsOut
 from .models import (
@@ -48,7 +48,6 @@ from .models import (
 
 router = APIRouter(prefix="/api/calendar/spots", tags=["spots"])
 
-ATTACHMENT_EXTS = frozenset({".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic"})
 
 
 def _require_shown() -> None:
@@ -139,7 +138,7 @@ def _read_attachment(file: UploadFile | None) -> buying.Attachment | None:
         raise field_error("The file must be 8 MB or smaller", "file", status_code=413)
     filename = os.path.basename(file.filename)[:200]
     try:
-        content_type = validate_document_upload(filename, raw, allowed_exts=ATTACHMENT_EXTS)
+        content_type = validate_document_upload(filename, raw, kind=SPOT_APPLICATION)
     except HTTPException as exc:
         raise field_error(str(exc.detail), "file", status_code=exc.status_code) from None
     return buying.Attachment(filename, raw, content_type) if raw else None

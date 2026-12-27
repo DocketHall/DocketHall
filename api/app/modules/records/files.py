@@ -33,7 +33,7 @@ from ...pdf_accessibility import companions as pdf_companions, exemptions
 from ...pdf_accessibility.file_problems import file_problems as problems_in, stored_file_problems
 from ...rows import Row
 from ...storage import (
-    ALLOWED_RECORDS_DOCUMENT_EXTS,
+    RECORD_FILE,
     StoredFileResponse,
     document_bucket,
     document_storage,
@@ -159,7 +159,7 @@ def _save_file(doc_id: int, values: dict, user: dict) -> dict:
 def add_file(doc_id: int, filename: str | None, raw: bytes, *, title: str, override_reason: str, user: dict) -> dict:
     """Add a file to a record. A PDF or office document must meet the city's accessibility rules, or have a reason not to."""
     orig_name = (filename or "document").strip() or "document"
-    ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS)
+    ctype = validate_document_upload(orig_name, raw, kind=RECORD_FILE)
     # A new file has no approval or exemption yet, so no file id is passed
     with pool.connection() as conn:
         if ctype == "application/pdf":
@@ -210,7 +210,7 @@ def _replace_request_file(req_id: int, object_key: str, filename: str) -> tuple[
 def check_request_file(filename: str, raw: bytes) -> dict:
     """What staff should know before this file answers a request: why it will be refused, or what some people could not read."""
     try:
-        validate_document_upload(filename, raw, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS)
+        validate_document_upload(filename, raw, kind=RECORD_FILE)
     except HTTPException as exc:
         if exc.status_code != 400:
             raise
@@ -226,7 +226,7 @@ def store_request_file(req_id: int, filename: str | None, raw: bytes, user: dict
         if not find_request(conn, req_id):
             raise HTTPException(status_code=404, detail="Records request not found")
     orig_name = (filename or "fulfillment.pdf").strip() or "fulfillment.pdf"
-    ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS)
+    ctype = validate_document_upload(orig_name, raw, kind=RECORD_FILE)
     obj_key = tenancy.tenant_object_key(f"foia/{req_id}/{uuid.uuid4().hex[:12]}_{_safe_name(orig_name, 'fulfillment')}")
     with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
         row, old_key = _replace_request_file(req_id, obj_key, orig_name)

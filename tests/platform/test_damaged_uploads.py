@@ -8,7 +8,7 @@ from PIL import Image, ImageFile
 from pypdf import PdfWriter
 
 from app import separate_process
-from app.storage import validate_document_upload
+from app.storage import COMPLAINT_FILE, validate_document_upload
 from tests.support.payments import ok
 from tests.support.pdf_files import small_pdf
 from tests.support.permits import make_contractor, stored_files
@@ -28,7 +28,7 @@ def written(writer: PdfWriter) -> bytes:
 
 def refused(name: str, raw: bytes) -> HTTPException:
     with pytest.raises(HTTPException) as caught:
-        validate_document_upload(name, raw)
+        validate_document_upload(name, raw, kind=COMPLAINT_FILE)
     return caught.value
 
 
@@ -44,14 +44,14 @@ def test_a_pdf_locked_with_a_password_is_taken():
     writer = PdfWriter()
     writer.add_blank_page(width=100, height=100)
     writer.encrypt("open sesame")
-    assert validate_document_upload("coi.pdf", written(writer)) == "application/pdf"
+    assert validate_document_upload("coi.pdf", written(writer), kind=COMPLAINT_FILE) == "application/pdf"
 
 
 @pytest.mark.parametrize(("name", "kind"), [("a.png", "PNG"), ("a.jpg", "JPEG"), ("a.jpeg", "JPEG"), ("a.gif", "GIF"), ("a.webp", "WEBP")])
 def test_a_picture_cut_short_is_refused(name, kind, monkeypatch):
     monkeypatch.setattr(ImageFile, "LOAD_TRUNCATED_IMAGES", True)  # as WeasyPrint leaves it
     whole = picture(kind)
-    assert validate_document_upload(name, whole).startswith("image/")
+    assert validate_document_upload(name, whole, kind=COMPLAINT_FILE).startswith("image/")
     error = refused(name, whole[: len(whole) // 2])
     assert error.status_code == 400 and "picture is damaged" in error.detail
     assert ImageFile.LOAD_TRUNCATED_IMAGES is True
@@ -59,7 +59,7 @@ def test_a_picture_cut_short_is_refused(name, kind, monkeypatch):
 
 @pytest.mark.parametrize("size", [(1, 1), (8, 4), (2000, 3)])
 def test_a_small_or_narrow_picture_is_taken(size):
-    assert validate_document_upload("a.jpg", picture("JPEG", size)) == "image/jpeg"
+    assert validate_document_upload("a.jpg", picture("JPEG", size), kind=COMPLAINT_FILE) == "image/jpeg"
 
 
 def test_a_busy_server_says_so_and_does_not_call_the_file_damaged(monkeypatch):

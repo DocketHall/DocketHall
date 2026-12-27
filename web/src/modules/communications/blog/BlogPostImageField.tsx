@@ -19,6 +19,7 @@ import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { usePostFormState } from './useBlogFormState.js';
+import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
 
 /** The cover image of a post and its description for screen readers. */
 type PostState = ReturnType<typeof usePostFormState>;
@@ -40,7 +41,7 @@ export default function BlogPostImageField({
         key={postImageInputKey}
         id="blog-post-img"
         type="file"
-        accept="image/png,image/jpeg,image/gif,image/webp,.png,.jpg,.jpeg,.gif,.webp"
+        accept={UPLOAD_TYPES.webPicture}
         onChange={(e) => setPostImageFile(e.target.files?.[0] || null)}
       />
       {editingPostObj?.has_image && (

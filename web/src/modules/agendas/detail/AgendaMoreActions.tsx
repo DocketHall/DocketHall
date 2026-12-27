@@ -23,6 +23,7 @@ import { useRentalWarning } from '../rentalWarning.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import type { Agenda, FormMessage } from '../types.js';
+import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
 
 /** Whether something is in a dialog that a menu entry opened. Closing the menu would close that dialog too. */
 const inDialog = (node: EventTarget | null) => Boolean(node instanceof Element && node.closest('[role="dialog"]'));
@@ -113,7 +114,7 @@ export default function AgendaMoreActions({
             {agenda.has_uploaded_packet ? 'Replace Uploaded Agenda PDF' : 'Upload Existing Agenda PDF'}
             <input
               type="file"
-              accept=".pdf,application/pdf"
+              accept={UPLOAD_TYPES.pdf}
               className="sr-only"
               onChange={async (e) => {
                 const file = e.target.files?.[0];
@@ -142,7 +143,7 @@ export default function AgendaMoreActions({
             {agenda.has_uploaded_minutes ? 'Replace Uploaded Minutes PDF' : 'Upload Existing Minutes PDF'}
             <input
               type="file"
-              accept=".pdf,application/pdf"
+              accept={UPLOAD_TYPES.pdf}
               className="sr-only"
               onChange={async (e) => {
                 const file = e.target.files?.[0];

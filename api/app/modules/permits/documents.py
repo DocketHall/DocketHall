@@ -34,7 +34,7 @@ from ...env import settings as env_settings
 from ...mail import send_direct_email
 from ...rows import Conn
 from ...storage import (
-    ALLOWED_PERMIT_DOCUMENT_EXTS,
+    PERMIT_DOCUMENT,
     document_bucket,
     document_storage,
     staged_object,
@@ -251,7 +251,7 @@ async def upload_permit_document(
     def _store_permit_doc() -> dict:
         orig_name = (file.filename or "document").strip() or "document"
         safe_name = _SAFE_FILENAME_RE.sub("_", orig_name).strip("._") or "document"
-        ctype = validate_document_upload(safe_name, raw, allowed_exts=ALLOWED_PERMIT_DOCUMENT_EXTS)
+        ctype = validate_document_upload(safe_name, raw, kind=PERMIT_DOCUMENT)
         obj_key = tenant_object_key(f"permits/{permit_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
         sha = hashlib.sha256(raw).hexdigest()
         clean_title = title.strip() or orig_name

@@ -25,7 +25,7 @@ import uuid
 from fastapi import HTTPException
 
 from ...audit import record_audit
-from ...images import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, detect_safe_image_type, strip_image_metadata
+from ...images import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, clean_picture
 from ...db import pool
 from ...pdf.ua import NO_DESCRIPTION_ALT, esc, is_placeholder_alt
 from ...storage import StoredFile, document_bucket, document_storage, open_stored_file, staged_object
@@ -133,14 +133,7 @@ def store_picture(section_id: int, data: bytes, user: dict) -> dict:
     with pool.connection() as conn:
         if not queries.section_exists(conn, section_id):
             raise HTTPException(status_code=404, detail="Section not found")
-    detected = detect_safe_image_type(data)
-    if not detected:
-        raise HTTPException(status_code=400, detail="Unsupported image format. Upload PNG, JPEG, GIF, or WEBP.")
-    ext, mime = detected
-    try:
-        cleaned = strip_image_metadata(data, ext, strict=True)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    ext, mime, cleaned = clean_picture(data)
     filename = f"{uuid.uuid4().hex[:12]}.{ext}"
     key = _object_key(section_id, filename)
     with (

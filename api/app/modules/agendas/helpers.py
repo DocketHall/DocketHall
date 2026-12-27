@@ -27,18 +27,17 @@ from ...dates import add_months
 from ...civic_time import city_timezone
 from ...auth.sessions import current_user
 from ...auth.roles import has_permission
+from ...pdf.check_office import OFFICE_EXTENSIONS
 from ...pdf.ua import is_placeholder_alt
 from ...rows import Conn, returned_row
 from ...site_settings.queries import load_city_name, load_site_settings
+from ...storage import AGENDA_FILE, validate_document_upload
 from .office_files import MAX_PART_BYTES, MAX_PARTS, MAX_TOTAL_BYTES, OfficeFileTooLarge, is_readable_office_file
 from .schema import (
-    ALLOWED_DOCS,
     DEFAULT_BODIES,
     DEFAULT_CATEGORIES,
     DEFAULT_SECTIONS,
     _SAFE_NAME_RE,
-    _TEXT_EXTS,
-    _ZIP_EXTS,
 )
 
 
@@ -192,26 +191,12 @@ def _require_office_file_for_packet(ext: str, data: bytes) -> None:
 
 
 def validate_doc(filename: str, data: bytes) -> tuple[str, str]:
+    """The name to store an agenda attachment under, and its media type."""
+    media_type = validate_document_upload(filename, data, kind=AGENDA_FILE)
     ext = os.path.splitext(filename.lower())[1]
-    if ext not in ALLOWED_DOCS:
-        raise HTTPException(
-            status_code=400,
-            detail="Allowed formats: PDF, DOCX, XLSX, PPTX, CSV, PNG, JPG, TXT, MD",
-        )
-    if ext == ".pdf" and not data.startswith(b"%PDF-"):
-        raise HTTPException(status_code=400, detail="File is not a valid PDF")
-    if ext in _ZIP_EXTS and not data.startswith(b"PK\x03\x04"):
-        raise HTTPException(status_code=400, detail=f"File is not a valid {ext.upper()[1:]}")
-    if ext in _ZIP_EXTS:
+    if ext in OFFICE_EXTENSIONS:
         _require_office_file_for_packet(ext, data)
-    if ext == ".png" and not data.startswith(b"\x89PNG\r\n\x1a\n"):
-        raise HTTPException(status_code=400, detail="File is not a valid PNG")
-    if ext in (".jpg", ".jpeg") and not data.startswith(b"\xff\xd8\xff"):
-        raise HTTPException(status_code=400, detail="File is not a valid JPEG")
-    if ext in _TEXT_EXTS and b"\x00" in data[:4096]:
-        raise HTTPException(status_code=400, detail="File is not valid text")
-    safe = _SAFE_NAME_RE.sub("_", os.path.basename(filename)).strip("._") or f"doc{ext}"
-    return safe, ALLOWED_DOCS[ext]
+    return _SAFE_NAME_RE.sub("_", os.path.basename(filename)).strip("._") or f"doc{ext}", media_type
 
 
 def require_image_descriptions(conn: Conn, agenda_id: int) -> None:

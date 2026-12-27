@@ -54,7 +54,7 @@ class ImagesTests(unittest.TestCase):
         fake_file = MagicMock(filename="bad.png")
         fake_file.read = AsyncMock(return_value=b"\x89PNG\r\n\x1a\ncorrupt-payload")
         with (
-            patch.object(pictures, "run_in_threadpool", side_effect=ValueError("Invalid or unsupported image file")) as tp_mock,
+            patch.object(pictures, "run_in_threadpool", wraps=pictures.run_in_threadpool) as tp_mock,
             self.assertRaises(HTTPException) as ctx,
         ):
             asyncio.run(pictures.read_picture(fake_file, "blog/posts/1"))

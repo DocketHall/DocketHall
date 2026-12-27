@@ -25,9 +25,18 @@ from ..db import read_secret
 from ..env import settings as env_settings
 from . import removals
 from .file_types import (
-    ALLOWED_DOCUMENT_EXTS,
-    ALLOWED_PERMIT_DOCUMENT_EXTS,
-    ALLOWED_RECORDS_DOCUMENT_EXTS,
+    ADDRESS_PROOF,
+    AGENDA_FILE,
+    CITY_PICTURE,
+    COMPLAINT_FILE,
+    CONTRACTOR_INSURANCE,
+    NOTICE_FILE,
+    PDF_FILE,
+    PERMIT_DOCUMENT,
+    RECORD_FILE,
+    SPOT_APPLICATION,
+    WEB_PICTURE,
+    WORK_ORDER_PHOTO,
     safe_inline_media_type,
     validate_document_upload,
 )
@@ -158,9 +167,18 @@ def staged_object(
 
 
 __all__ = [
-    "ALLOWED_DOCUMENT_EXTS",
-    "ALLOWED_PERMIT_DOCUMENT_EXTS",
-    "ALLOWED_RECORDS_DOCUMENT_EXTS",
+    "ADDRESS_PROOF",
+    "AGENDA_FILE",
+    "CITY_PICTURE",
+    "COMPLAINT_FILE",
+    "CONTRACTOR_INSURANCE",
+    "NOTICE_FILE",
+    "PDF_FILE",
+    "PERMIT_DOCUMENT",
+    "RECORD_FILE",
+    "SPOT_APPLICATION",
+    "WEB_PICTURE",
+    "WORK_ORDER_PHOTO",
     "DEFAULT_MAX_OBJECT_READ_BYTES",
     "BotoS3StorageClient",
     "LocalObjectResponse",

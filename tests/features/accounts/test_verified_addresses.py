@@ -173,7 +173,7 @@ def test_proof_can_be_shown_at_city_hall(resident, clerk):
 
 
 @pytest.mark.parametrize(("file", "says"), [
-    (("bill.exe", b"MZ", "application/pdf"), "Send a PDF or a photo"),
+    (("bill.exe", b"MZ", "application/pdf"), "Send a PDF, JPG, PNG, WEBP or HEIC file"),
     (("bill.pdf", b"not a pdf", "application/pdf"), "not a valid PDF"),
     (("bill.pdf", b"%PDF-1.4\n%%EOF", "application/pdf"), "PDF is damaged"),
 ])

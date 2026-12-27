@@ -18,6 +18,7 @@
 import React, { useState } from 'react';
 import LiveStatus from '../../core/LiveStatus.jsx';
 import type { BrandingImages } from './useBrandingImages.js';
+import { UPLOAD_TYPES } from '../../core/uploadTypes.js';
 
 export default function LogoField({ images }: { images: BrandingImages }) {
   const { hasLogo, logoVer, logoLoadErr, setLogoLoadErr, uploadLogoFile, handleRemoveLogo } = images;
@@ -46,7 +47,7 @@ export default function LogoField({ images }: { images: BrandingImages }) {
       <input
         id="pref-logo-file"
         type="file"
-        accept="image/png,image/jpeg,image/gif,image/webp,.png,.jpg,.jpeg,.gif,.webp"
+        accept={UPLOAD_TYPES.cityPicture}
         onChange={async (e) => {
           const f = e.target.files?.[0];
           await uploadLogoFile(f);

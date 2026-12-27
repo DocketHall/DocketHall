@@ -18,6 +18,7 @@
 
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
+import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
 
 interface SaveButtonsProps {
   sectionId: number;
@@ -42,7 +43,7 @@ export default function SaveButtons({ sectionId, busy, onExtract, onPdfUpload }:
         <input
           id={`sec-pdf-up-${sectionId}`}
           type="file"
-          accept="application/pdf,.pdf"
+          accept={UPLOAD_TYPES.pdf}
           hidden
           onChange={(e) => {
             const f = e.target.files?.[0];

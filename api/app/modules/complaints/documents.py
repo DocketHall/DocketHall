@@ -34,6 +34,7 @@ from ...document_privacy import PICTURES, without_private_details
 from ...registry import is_public_card_enabled
 from ...rows import Conn, Row, require_row
 from ...storage import (
+    COMPLAINT_FILE,
     StoredFile,
     document_bucket,
     document_storage,
@@ -170,7 +171,7 @@ def add_document(
     """Store the file and record it. Returns the case as the sender may see it."""
     category = category.strip().lower()
     name = safe_filename(os.path.basename(filename or "attachment"))
-    content_type = validate_document_upload(name, raw)
+    content_type = validate_document_upload(name, raw, kind=COMPLAINT_FILE)
     is_picture = os.path.splitext(name)[1].lower() in PICTURES
     # Staff also add what a resident handed them, as evidence. Their own notices keep their author and signature.
     if is_picture or sender.needs_review or category == "evidence":

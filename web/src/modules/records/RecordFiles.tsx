@@ -22,6 +22,7 @@ import { isOfficeFile } from '../../core/fileProblems.js';
 import { formatDate, formatSize } from '../../core/api.js';
 import type { UserPayload } from '../../core/types.js';
 import type { RepositoryRecord } from './types.js';
+import { UPLOAD_TYPES } from '../../core/uploadTypes.js';
 
 /** Files attached to the open record: drop zone and list. */
 export default function RecordFiles({ me, selected, canManage, dragOver, setDragOver, uploading, uploadFiles, handleDeleteFile }: {
@@ -64,6 +65,7 @@ export default function RecordFiles({ me, selected, canManage, dragOver, setDrag
           </div>
           <input
             type="file"
+            accept={UPLOAD_TYPES.recordFile}
             id="record-files"
             multiple
             aria-disabled={uploading || undefined}

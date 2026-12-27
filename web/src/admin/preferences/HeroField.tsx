@@ -18,6 +18,7 @@
 import React from 'react';
 import LiveStatus from '../../core/LiveStatus.jsx';
 import type { BrandingImages } from './useBrandingImages.js';
+import { UPLOAD_TYPES } from '../../core/uploadTypes.js';
 
 export default function HeroField({ images }: { images: BrandingImages }) {
   const { hasHero, heroVer, heroLoadErr, setHeroLoadErr, uploadHeroFile, handleRemoveHero } = images;
@@ -40,7 +41,7 @@ export default function HeroField({ images }: { images: BrandingImages }) {
       <input
         id="pref-hero-file"
         type="file"
-        accept="image/png,image/jpeg,image/gif,image/webp,.png,.jpg,.jpeg,.gif,.webp"
+        accept={UPLOAD_TYPES.cityPicture}
         onChange={async (e) => {
           const f = e.target.files?.[0];
           await uploadHeroFile(f);

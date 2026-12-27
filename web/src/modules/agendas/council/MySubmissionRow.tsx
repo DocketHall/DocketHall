@@ -23,6 +23,7 @@ import SubmissionFileLink from '../list/SubmissionFileLink.jsx';
 import type { Submission, SubmissionDoc } from '../types.js';
 import type { ShowToast } from '../../../core/toast.jsx';
 import { formatDateOnly } from '../../../core/format.js';
+import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
 
 /** Staff may have declined the proposal, or removed the agenda item made from it. */
 const takesFiles = (s: Submission) => s.status !== 'declined' && !s.item_removed;
@@ -114,6 +115,7 @@ export default function MySubmissionRow({
               <input
                 id={`sub-file-inp-${s.id}`}
                 type="file"
+                accept={UPLOAD_TYPES.agendaFile}
                 multiple
                 hidden
                 onChange={async (e) => {

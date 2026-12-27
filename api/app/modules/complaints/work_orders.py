@@ -35,7 +35,7 @@ from ...mail import send_notification_email
 from ...public_limits import may_email_staff
 from ...rows import Conn, Row
 from ...storage import (
-    StoredFile, document_bucket, document_storage, open_stored_file, staged_object,
+    WORK_ORDER_PHOTO, StoredFile, document_bucket, document_storage, open_stored_file, staged_object,
     validate_document_upload,
 )
 from ...tenancy import tenant_object_key
@@ -51,7 +51,6 @@ from .status_emails import work_order_news
 
 WO_PRIORITIES = ("low", "normal", "high", "emergency")
 WO_STATUSES = ("open", "assigned", "in_progress", "completed", "cancelled")
-PHOTO_TYPES = frozenset({".jpg", ".jpeg", ".png", ".webp", ".heic"})
 MAX_PHOTO_BYTES = 8 * 1024 * 1024
 
 
@@ -270,7 +269,7 @@ def add_photo(work_order_number: str, filename: str | None, raw: bytes, request:
     if not order:
         raise HTTPException(status_code=404, detail="Work order not found")
     name = safe_filename(os.path.basename(filename or "photo"))
-    validate_document_upload(name, raw, allowed_exts=PHOTO_TYPES)
+    validate_document_upload(name, raw, kind=WORK_ORDER_PHOTO)
     # Where and with what it was taken is removed: it can say where the reporter lives.
     raw = without_private_details(name, raw)
     key = tenant_object_key(f"complaints/work-orders/{order['id']}/{secrets.token_hex(8)}_{name}")

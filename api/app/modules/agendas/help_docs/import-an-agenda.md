@@ -49,7 +49,7 @@ Remove the copied items, or move them back. For a PDF, open **More Actions** and
 
 - "Create another agenda first to import items from it.": there is only one agenda.
 - You cannot move items out of a finalized agenda. Use **Copy Here**.
-- "Uploaded file must be a valid PDF": save the document as a PDF first.
+- "Send a PDF file": save the document as a PDF first.
 
 ## Related
 

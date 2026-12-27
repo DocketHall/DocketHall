@@ -19,6 +19,7 @@ import React from 'react';
 import { api, formatSize } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import type { ChecklistEntry, Inspection, InspectionChanges, PermitDetail, PermitDocument } from '../detailTypes.js';
+import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
 
 /** The row under an inspection with its field checklist and attached photos. */
 export default function InspectionChecklist({
@@ -111,6 +112,7 @@ export default function InspectionChecklist({
               + Upload Field Photo / File
               <input
                 type="file"
+                accept={UPLOAD_TYPES.permitDocument}
                 className="sr-only"
                 aria-disabled={busy || undefined}
                 onChange={async (e) => {

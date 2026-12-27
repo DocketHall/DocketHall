@@ -28,6 +28,7 @@ import type { ChangeEvent } from 'react';
 import type { useServiceRequest } from './useServiceRequest.js';
 import { receiptNote } from '../../../core/receiptNote.js';
 import { useLinkedHeading } from '../../../core/useLinkedHeading.js';
+import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
 
 type Service = ReturnType<typeof useServiceRequest>;
 
@@ -127,7 +128,7 @@ export default function ServiceRequestForm({ service, me = null }: { service: Se
             </div>
           </details>
           <Field label="Photo (optional)" hint="One picture, up to 8 MB. Only city staff see it. The place and camera saved in it are removed.">
-            <input key={photoBox} id="pub-311-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setPhoto(e.target.files?.[0] || null)} />
+            <input key={photoBox} id="pub-311-photo" name="photo" type="file" accept={UPLOAD_TYPES.workOrderPhoto} onChange={(e) => setPhoto(e.target.files?.[0] || null)} />
           </Field>
         </fieldset>
         <fieldset className="form-section">

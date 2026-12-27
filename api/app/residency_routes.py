@@ -41,7 +41,7 @@ from .rate_limit import rate_limiter
 from .registry import find_offers
 from .rows import Conn, Row
 from .storage import (
-    document_bucket, get_storage_client, open_stored_file, remove_storage_objects, staged_object, StoredFileResponse,
+    ADDRESS_PROOF, document_bucket, get_storage_client, open_stored_file, remove_storage_objects, staged_object, StoredFileResponse,
     validate_document_upload,
 )
 
@@ -49,7 +49,6 @@ my_router = APIRouter(prefix="/api/my-account/addresses", tags=["my-account"])
 router = APIRouter(prefix="/api/residency", tags=["residency"])
 
 MAX_PROOF_BYTES = 8 * 1024 * 1024
-PROOF_EXTS = frozenset({".pdf", ".png", ".jpg", ".jpeg", ".webp", ".heic"})
 REQUESTS_PER_DAY = 10
 
 ProofKind = Literal["utility_bill", "lease", "tax_statement", "photo_id", "other"]
@@ -73,13 +72,9 @@ def _read_proof(file: UploadFile | None) -> tuple[str, bytes, str] | None:
     if len(raw) > MAX_PROOF_BYTES:
         raise field_error("The file must be 8 MB or smaller", "file", status_code=413)
     name = os.path.basename(file.filename)[:200]
-    wrong_kind = "Send a PDF or a photo (JPG, PNG, WebP or HEIC)"
-    if os.path.splitext(name)[1].lower() not in PROOF_EXTS:
-        raise field_error(wrong_kind, "file")
     try:
-        return name, raw, validate_document_upload(name, raw, allowed_exts=PROOF_EXTS)
+        return name, raw, validate_document_upload(name, raw, kind=ADDRESS_PROOF)
     except HTTPException as exc:
-        # The kind is one that is taken, so say what is wrong with this file.
         raise field_error(str(exc.detail), "file", status_code=exc.status_code) from None
 
 

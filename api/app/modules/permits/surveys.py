@@ -33,7 +33,7 @@ from ...db import pool
 from ...env import settings as env_settings
 from ...rows import Conn, returned_row
 from ...storage import (
-    ALLOWED_PERMIT_DOCUMENT_EXTS,
+    PERMIT_DOCUMENT,
     document_bucket,
     document_storage,
     staged_object,
@@ -207,7 +207,7 @@ async def upload_historical_survey(
             if not exists:
                 raise HTTPException(status_code=404, detail="Parcel not found")
         orig_name = _SAFE_FILENAME_RE.sub("_", os.path.basename(file.filename or "survey.pdf")) or "survey.pdf"
-        ctype = validate_document_upload(orig_name, raw, allowed_exts=ALLOWED_PERMIT_DOCUMENT_EXTS)
+        ctype = validate_document_upload(orig_name, raw, kind=PERMIT_DOCUMENT)
         obj_key = tenant_object_key(f"surveys/{parcel_db_id}/{uuid.uuid4().hex}_{orig_name}")
         with (
             staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype),

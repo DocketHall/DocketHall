@@ -402,20 +402,20 @@ def test_notice_pdf_upload_rejects_invalid_magic_bytes(admin_client):
 class RecordsAndNoticesTests(unittest.TestCase):
     def test_records_document_validation_allows_valid_zip_and_rejects_spoofs(self) -> None:
         from app.storage import (
-            ALLOWED_DOCUMENT_EXTS,
-            ALLOWED_RECORDS_DOCUMENT_EXTS,
+            COMPLAINT_FILE,
+            RECORD_FILE,
             validate_document_upload,
         )
 
         self.assertEqual(
             validate_document_upload(
-                "foia_bundle.zip", b"PK\x03\x04\x14\x00\x00\x00", allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS
+                "foia_bundle.zip", b"PK\x03\x04\x14\x00\x00\x00", kind=RECORD_FILE
             ),
             "application/zip",
         )
         self.assertEqual(
             validate_document_upload(
-                "empty.zip", b"PK\x05\x06" + b"\x00" * 18, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS
+                "empty.zip", b"PK\x05\x06" + b"\x00" * 18, kind=RECORD_FILE
             ),
             "application/zip",
         )
@@ -423,7 +423,7 @@ class RecordsAndNoticesTests(unittest.TestCase):
         # ZIP is rejected for default document set (e.g. contractor COI uploads)
         with self.assertRaises(HTTPException) as ctx_zip_default:
             validate_document_upload(
-                "coi.zip", b"PK\x03\x04\x14\x00\x00\x00", allowed_exts=ALLOWED_DOCUMENT_EXTS
+                "coi.zip", b"PK\x03\x04\x14\x00\x00\x00", kind=COMPLAINT_FILE
             )
         self.assertEqual(ctx_zip_default.exception.status_code, 400)
 
@@ -437,7 +437,7 @@ class RecordsAndNoticesTests(unittest.TestCase):
         ):
             with self.assertRaises(HTTPException) as ctx:
                 validate_document_upload(
-                    bad_name, payload, allowed_exts=ALLOWED_RECORDS_DOCUMENT_EXTS
+                    bad_name, payload, kind=RECORD_FILE
                 )
             self.assertEqual(ctx.exception.status_code, 400, f"Expected 400 for {bad_name}")
 

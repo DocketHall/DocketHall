@@ -26,7 +26,7 @@ from ..auth.config import require_not_demo_mode
 from ..images import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS, strip_image_metadata
 from ..db import pool
 from ..storage import (
-    StoredFileResponse, document_bucket, document_storage, open_stored_file, read_upload_limited, remove_storage_objects,
+    CITY_PICTURE, StoredFileResponse, document_bucket, document_storage, open_stored_file, read_upload_limited, remove_storage_objects,
     staged_object,
 )
 from ..tenancy import tenant_object_key
@@ -90,7 +90,7 @@ def _logo_file(raw: bytes) -> tuple[bytes, str, str]:
         return _without_metadata(raw, "png"), "png", "image/png"
     if fmt in ("GIF", "WEBP", "BMP", "TIFF"):
         return _as_png(raw), "png", "image/png"
-    raise HTTPException(status_code=400, detail="Unsupported image format; use PNG or JPEG")
+    raise HTTPException(status_code=400, detail=CITY_PICTURE.refusal)
 
 
 def _hero_file(raw: bytes) -> tuple[bytes, str, str]:
@@ -102,7 +102,7 @@ def _hero_file(raw: bytes) -> tuple[bytes, str, str]:
         return _without_metadata(raw, ext), ext, content_type
     if fmt in ("GIF", "BMP", "TIFF"):
         return _as_png(raw), "png", "image/png"
-    raise HTTPException(status_code=400, detail="Unsupported image format; use WebP, PNG, or JPEG")
+    raise HTTPException(status_code=400, detail=CITY_PICTURE.refusal)
 
 
 def _store_logo(out_bytes: bytes, ext: str, content_type: str, user: dict) -> dict:

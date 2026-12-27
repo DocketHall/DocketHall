@@ -35,7 +35,7 @@ from ...audit import record_audit
 from ...auth.sessions import require_permission
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
-from ...images import detect_safe_image_type, strip_image_metadata
+from ...images import clean_picture
 from ...db import pool
 from ...slugs import slugify
 from ...storage import document_bucket, document_storage, staged_object
@@ -233,9 +233,6 @@ def list_photos(
         return [photo_dict(r, r["album_title"]) for r in rows]
 
 
-_strip_image_metadata = strip_image_metadata
-
-
 @router.post("/albums/{album_id}/photos", status_code=201)
 async def upload_photo(
     album_id: int,
@@ -256,14 +253,7 @@ async def upload_photo(
         raise HTTPException(status_code=400, detail="Image must be non-empty and under 10 MB")
 
     def _store_photo(raw: bytes) -> dict:
-        detected = detect_safe_image_type(raw)
-        if not detected:
-            raise HTTPException(status_code=400, detail="Unsupported image format (use PNG, JPEG, GIF, or WebP)")
-        ext, ctype = detected
-        try:
-            raw = _strip_image_metadata(raw, ext, strict=True)
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        ext, ctype, raw = clean_picture(raw)
         pub_ts = parse_optional_timestamp(publish_at) or datetime.now(UTC)
         exp_dt = parse_optional_date(expires_at)
 

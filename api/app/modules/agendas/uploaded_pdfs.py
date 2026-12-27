@@ -29,7 +29,7 @@ from ...auth.config import require_not_demo_mode
 from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
 from ...rows import Conn
-from ...storage import document_bucket, document_storage, staged_object
+from ...storage import PDF_FILE, document_bucket, document_storage, staged_object, validate_document_upload
 from ...tenancy import tenant_object_key
 from .helpers import final_category_names, get_staff_user, is_council_finalized, log_agenda_event
 from .schema import _SAFE_NAME_RE, extract_pdf_text
@@ -95,8 +95,7 @@ def _read_pdf(file: UploadFile) -> bytes:
         raise HTTPException(status_code=400, detail="Uploaded PDF is empty")
     if len(raw) > 100 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Uploaded PDF exceeds 100 MB limit")
-    if not raw.lstrip().startswith(b"%PDF-"):
-        raise HTTPException(status_code=400, detail="Uploaded file must be a valid PDF")
+    validate_document_upload(file.filename or "", raw, kind=PDF_FILE)
     return raw
 
 

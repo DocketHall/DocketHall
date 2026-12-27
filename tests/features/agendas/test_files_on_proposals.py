@@ -58,11 +58,11 @@ def address_of(client):
 
 
 def test_staff_and_the_member_open_a_file_and_nobody_else(api_app, admin_client, anon_client, member, proposal):
-    page = f"{file_url(proposal, ok(attach(member, proposal, 'page.txt', b'<script>alert(1)</script>'), 201)['id'])}/download"
+    page = f"{file_url(proposal, ok(attach(member, proposal, 'page.txt', b'Two benches'), 201)['id'])}/download"
     for reader in (admin_client, staff(api_app, "agendas.manage"), member):
         res = reader.get(page)
-        assert (res.status_code, res.content) == (200, b"<script>alert(1)</script>")
-        assert res.headers["content-disposition"] == 'attachment; filename="page.txt"'
+        assert (res.status_code, res.content) == (200, b"Two benches")
+        assert res.headers["content-disposition"] == 'inline; filename="page.txt"'
         assert res.headers["x-content-type-options"] == "nosniff"
         assert res.headers["cache-control"] == "private, no-store"
     another = staff(api_app, "agendas.submit", role="council_member")

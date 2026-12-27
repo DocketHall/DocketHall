@@ -22,6 +22,7 @@ import ImportProblems from '../ImportProblems.jsx';
 import { collectDroppedFiles } from './importHelpers.js';
 import type { ImportRun } from './useImportRun.js';
 import type { PdfImport } from './usePdfImport.js';
+import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
 
 // Lets the folder button pick a whole folder; React's types do not list `directory`
 const FOLDER_PICKER = { webkitdirectory: '', directory: '' };
@@ -58,13 +59,14 @@ function DropZone({ upload, importBusy }: { upload: PdfImport; importBusy: boole
         id="codification-bulk-files"
         type="file"
         multiple
-        accept=".pdf,.zip,application/pdf,application/zip"
+        accept={UPLOAD_TYPES.codeImport}
         hidden
         onChange={queueFromInput}
       />
       <input
         id="codification-bulk-folder"
         type="file"
+        accept={UPLOAD_TYPES.codeImport}
         multiple
         {...FOLDER_PICKER}
         hidden
