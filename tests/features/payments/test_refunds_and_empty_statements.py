@@ -139,7 +139,8 @@ def test_a_payment_on_a_statement_that_credit_covered_is_credit(admin_client, co
     assert (saved["payment_status"], saved["amount_paid"], balance(made)) == ("paid", "$15.00", -35)
     assert sql("SELECT kind, amount_cents FROM bill_transactions WHERE bill_id = %s", bill["id"]) == ("payment", 1500)
     # One payment settles it, as it does any other bill.
-    assert admin_client.request(method, url, json=body).status_code == 409
+    again = admin_client.request(method, url, json=body)
+    assert again.status_code == 409 and "because this bill is paid" in again.json()["detail"]
 
 
 def test_only_a_payment_changes_a_statement_that_credit_covered(admin_client, covered):

@@ -127,12 +127,13 @@ def test_a_bill_of_another_type_leaves_the_utility_balance_alone(admin_client):
     assert account(made["id"])["previous_balance"] == 0
 
 
-def test_a_waived_bill_moved_by_an_import_moves_no_balance(admin_client):
+def test_an_import_moves_no_waived_bill_and_no_balance(admin_client):
     old, new = make_account(admin_client), make_account(admin_client)
     bill = make_bill(admin_client, bill_type="utility", account_number=old["account_number"])
     ok(agree(admin_client, "PATCH", f"{BILLS}/{bill['id']}", json={"payment_status": "waived"}))
     text = f"reference_number,bill_type,account_number,amount_due\n{bill['reference_number']},utility,{new['account_number']},100.00\n"
-    assert ok(upload_confirmed(admin_client, f"{BILLS}/import-csv", text))["updated"] == 1
+    assert ok(upload_confirmed(admin_client, f"{BILLS}/import-csv", text))["updated"] == 0
+    assert column(bill, "account_number") == old["account_number"]
     assert (account(old["id"])["previous_balance"], account(new["id"])["previous_balance"]) == (0, 0)
 
 

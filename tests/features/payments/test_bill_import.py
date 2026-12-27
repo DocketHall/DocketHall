@@ -19,6 +19,7 @@ import re
 import pytest
 
 from app import registry
+from app.payments.bill_queries import partly_paid_bills, upsert_open_bill
 from tests.support.days import day
 from tests.support.payments import account, clerk, make_account, make_bill, meanwhile, ok, sql, upload, upload_confirmed
 from tests.support.questions import agree, question
@@ -383,6 +384,17 @@ def test_a_partly_paid_bill_cannot_ask_for_less_than_was_paid(admin_client, part
     assert money("LIC-1") == ("paid", 4000, 4000, True)
 
 
+def test_only_the_partly_paid_bills_of_a_file_are_locked_early(admin_client, part_paid):
+    """What waits for them is locked with them, so naming others would make people wait for nothing."""
+    from app.db import pool
+
+    other = make_bill(admin_client, bill_type="license", reference_number="LIC-2")
+    ok(admin_client.post(f"/api/payments/bills/{other['id']}/record-payment", json={"payment_amount": "40"}))
+    make_bill(admin_client, bill_type="license", reference_number="LIC-3")
+    with pool.connection() as conn:
+        assert partly_paid_bills(conn, ["LIC-1", "LIC-3", "NONE"]) == [int(part_paid.rpartition("/")[2])]
+
+
 def test_a_wrong_payment_can_be_lowered_with_the_amount(admin_client, part_paid):
     ok(agree(admin_client, "PATCH", part_paid, json={"amount_due": "30", "amount_paid": "30"}))
     assert money("LIC-1") == ("paid", 3000, 3000, True)
@@ -412,6 +424,20 @@ def test_a_closed_bill_is_named_in_the_question_and_the_result(admin_client, sta
     assert (done["updated"], done["skipped"], done["errors"][0]) == (1, 2, {"row": 2, "reference_number": "LIC-1", "error": why})
     kept = bill("LIC-1")
     assert (kept["payment_status"], kept["amount_due_cents"], kept["payer_name"]) == (status, 10000, "Pat Payer")
+
+
+@pytest.mark.parametrize(("status", "changed"), [("unpaid", True), ("partial", True), ("waived", False), ("paid", False)])
+def test_a_bill_closed_since_it_was_looked_up_is_not_written_over(admin_client, status, changed):
+    """One that somebody added under the same number, and closed, after the file's row was looked up."""
+    from app.db import pool
+
+    make_bill(admin_client, bill_type="license", reference_number="LIC-1")
+    sql("UPDATE municipal_bills SET payment_status = %s", status)
+    values = {column: "" for column in ("account_number", "payer_email", "service_address", "description", "due_date")} | {
+        "reference_number": "LIC-1", "bill_type": "license", "payer_name": "New Name", "amount_due_cents": 500, "created_by": "admin", "payment_status": "unpaid"}
+    with pool.connection() as conn:
+        assert bool(upsert_open_bill(conn, values)) is changed
+    assert (bill("LIC-1")["payer_name"] == "New Name") is changed
 
 
 def test_the_question_names_twenty_rows_that_are_left_out(admin_client):
