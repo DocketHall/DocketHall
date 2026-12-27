@@ -75,6 +75,8 @@ def test_whoever_records_money_on_a_bill_tells_what_waits_for_it():
     for name, text in _app_files("payments"):
         records = len(re.findall(r"'payment', %s|\"payment\" if change_cents", text))
         assert records == 0 or "go_on_if_paid(" in text, name
+        if name != "payments/paid_bills.py":  # the permit is locked before the bill
+            assert text.count(" go_on_if_paid(") == text.count(" lock_before_payment("), name
     callers = {name for name, text in _app_files() if "go_on_if_paid(" in text}
     assert callers == {"payments/paid_bills.py", "payments/bills.py", "payments/bill_checkout.py"}
 
@@ -82,7 +84,7 @@ def test_whoever_records_money_on_a_bill_tells_what_waits_for_it():
 def test_a_statement_that_is_undone_gives_back_what_it_carried():
     """Deleting or waiving one also forgave the older debt that it asked for."""
     text = dict(_app_files("payments"))
-    assert "give_back_all(conn, existing)" in text["payments/bills.py"].split("def delete_bill(")[1]
+    assert "give_back(conn, existing, deleted=True)" in text["payments/bills.py"].split("def delete_bill(")[1]
     for name, source in text.items():
         if re.search(r"DELETE FROM municipal_bills|next_status = \"refunded\"|wanted in \(\"paid\", \"waived\"\)", source):
-            assert "give_back_" in source, name
+            assert "give_back(" in source, name

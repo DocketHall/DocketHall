@@ -91,7 +91,7 @@ def test_a_payment_counts_for_the_oldest_debt_first(admin_client, made, two):
     url = f"{BILLS}/{new['id']}"
     ok(admin_client.post(f"{url}/record-payment", json={"payment_amount": "30"}))
     ok(agree(admin_client, "PATCH", url, json={"payment_status": "waived"}))
-    assert (stored(old), stored(new), balance(made)) == (("unpaid", 7000), ("waived", 8000), 70)
+    assert (stored(old), stored(new), balance(made)) == (("partial", 7000), ("waived", 8000), 70)
     assert sql("SELECT SUM(amount_paid_cents) FROM municipal_bills")[0] == 3000
 
 
@@ -102,7 +102,7 @@ def test_nothing_goes_back_once_the_older_debt_is_paid(admin_client, made, two):
     question = asked(admin_client.patch(url, json={"payment_status": "waived"}))
     assert question["because"][0] == "$50.00 will no longer be owed."
     ok(agree(admin_client, "PATCH", url, json={"payment_status": "waived"}))
-    assert (stored(old)[0], stored(new), balance(made)) == ("rolled_over", ("waived", 5000), 0)
+    assert (stored(old), stored(new), balance(made)) == (("paid", 0), ("waived", 5000), 0)
 
 
 def test_refunding_and_cancelling_gives_back_the_older_debt(admin_client, made, two):
@@ -246,11 +246,11 @@ def test_two_open_statements_are_opened_again_newest_first(admin_client, made, t
     assert (third["amount_due"], stored(old)[0], stored(new)[0]) == ("$190.00", "rolled_over", "rolled_over")
     ok(admin_client.post(f"{BILLS}/{third['id']}/record-payment", json={"payment_amount": "30"}))
     ok(agree(admin_client, "PATCH", f"{BILLS}/{third['id']}", json={"payment_status": "waived"}))
-    assert (stored(new), stored(old), balance(made)) == (("unpaid", 8000), ("unpaid", 7000), 150)
+    assert (stored(new), stored(old), balance(made)) == (("unpaid", 8000), ("partial", 7000), 150)
     assert meta(new) == before  # opened as it was, with its amount after the due date
 
 
-def test_a_statement_that_was_paid_by_a_later_one_stays_closed(admin_client, made, two):
+def test_a_statement_that_was_paid_on_a_later_one_is_paid(admin_client, made, two):
     old, new = two
     url = f"{BILLS}/{new['id']}"
     ok(agree(admin_client, "PATCH", url, json={"payment_status": "waived"}))
@@ -258,7 +258,7 @@ def test_a_statement_that_was_paid_by_a_later_one_stays_closed(admin_client, mad
     third = statement(admin_client, made, "10")
     ok(admin_client.post(f"{BILLS}/{third['id']}/record-payment", json={"payment_amount": "100"}))
     ok(agree(admin_client, "PATCH", f"{BILLS}/{third['id']}", json={"payment_status": "waived"}))
-    assert (stored(new), stored(old)[0], balance(made)) == (("unpaid", 8000), "rolled_over", 80)
+    assert (stored(new), stored(old)[0], balance(made)) == (("unpaid", 8000), "paid", 80)
 
 
 def test_a_reopened_statement_no_longer_carries_what_went_back(admin_client, made, two):
@@ -281,7 +281,7 @@ def test_debt_and_credit_that_came_out_even_are_both_given_back(admin_client, ma
     third = statement(admin_client, made, "10")
     assert (third["amount_due"], stored(old)[0]) == ("$10.00", "rolled_over")
     because = asked(admin_client.delete(f"{BILLS}/{third['id']}"))["because"]
-    assert because[1] == (f"{old['reference_number']} is open again with $100.00 to pay. "
+    assert because[1] == (f"It carried $100.00 from before. {old['reference_number']} is open again with $100.00 to pay. "
                           f"$100.00 of credit goes back on account {made['account_number']}.")
     ok(agree(admin_client, "DELETE", f"{BILLS}/{third['id']}"))
     assert (stored(old), balance(made)) == (("unpaid", 10000), 0)
@@ -324,3 +324,209 @@ def test_a_file_that_leaves_an_account_inside_the_city_logs_no_move(admin_client
     made = make_account(admin_client)
     ok(upload_confirmed(admin_client, IMPORT, f"{COLUMNS}{made['account_number']},Pat,,{days_ago(-30)}\n"), 201)
     assert sql("SELECT count(*) FROM core_audit_log WHERE summary LIKE 'Import %% is now %%'")[0] == 0
+
+
+# ------------------------------------------------------------------ what was paid, and what credit was used, stays so
+
+
+def paid_on(admin, bill, amount):
+    return ok(agree(admin, "POST", f"{BILLS}/{bill['id']}/record-payment", json={"payment_amount": str(amount)}))
+
+
+def waived(admin, bill):
+    return ok(agree(admin, "PATCH", f"{BILLS}/{bill['id']}", json={"payment_status": "waived"}))
+
+
+def ledger(bill) -> list[tuple]:
+    return sql("SELECT array_agg(ARRAY[kind, amount_cents::text, payment_method, payment_ref, reason] ORDER BY id) "
+               "FROM bill_transactions WHERE bill_id = %s", bill["id"])[0]
+
+
+def test_what_was_paid_on_a_later_statement_is_not_asked_for_again(admin_client, made, two):
+    """$150 paid on the third covers the first and half of the second's own charges, however often they are undone."""
+    old, new = two
+    third = statement(admin_client, made, "50")
+    ok(agree(admin_client, "POST", f"{BILLS}/{third['id']}/record-payment", json={
+        "payment_amount": "150", "payment_method": "cash", "payment_ref": "R-7"}))
+    sql("UPDATE bill_transactions SET created_at = '2026-03-01 18:00+00'")
+    question = asked(admin_client.patch(f"{BILLS}/{third['id']}", json={"payment_status": "waived"}))
+    assert question["because"][:2] == ["$50.00 will no longer be owed.", (
+        f"It carried $30.00 from before. $150.00 of what was paid counts for {new['reference_number']}, which is open again with $30.00 to pay.")]
+    waived(admin_client, third)
+    assert (stored(new), stored(third), balance(made)) == (("partial", 3000), ("waived", 5000), 30)
+    assert ledger(third)[-1] == ["moved_out", "15000", "cash", "R-7", f"To {new['reference_number']}"]
+    assert ledger(new) == [["moved_in", "15000", "cash", "R-7", f"Paid on {third['reference_number']}"]]
+    refused = admin_client.delete(f"{BILLS}/{new['id']}")
+    assert refused.status_code == 409 and "payment history" in refused.json()["detail"]
+    waived(admin_client, new)
+    assert (stored(old), stored(new), balance(made)) == (("paid", 0), ("waived", 3000), 0)
+    assert sql("SELECT payment_method, payment_ref, paid_at = '2026-03-01 18:00+00' FROM municipal_bills WHERE id = %s", old["id"]) == ("cash", "R-7", True)
+    refused = admin_client.post(f"{BILLS}/{old['id']}/reopen")
+    assert refused.json()["detail"] == "This bill was paid on a later statement. Record a refund instead of reopening it."
+    # The report counts the money on the day it came in, on the bill that it paid.
+    march = ok(admin_client.get("/api/payments/reconciliation?bill_type=utility&date_from=2026-03-01&date_to=2026-03-01"))
+    assert "$150.00" in str(march)
+    # A refund of it is recorded where the money is now.
+    ok(agree(admin_client, "POST", f"{BILLS}/{old['id']}/refund", json={"refund_amount": "100"}))
+    assert (stored(old), balance(made)) == (("unpaid", 10000), 100)
+
+
+def test_a_refund_on_a_waived_statement_asks_for_the_debt_it_had_covered(admin_client):
+    """An opening balance has no bill of its own, so the payment for it stays on the statement."""
+    made = make_account(admin_client, previous_balance=60)
+    bill = statement(admin_client, made, "80")
+    paid_on(admin_client, bill, 50)
+    waived(admin_client, bill)
+    assert (stored(bill), balance(made)) == (("waived", 8000), 10)
+    because = asked(admin_client.post(f"{BILLS}/{bill['id']}/refund", json={"refund_amount": "20"}))["because"]
+    assert because[:2] == ["Nothing will be owed on it.",
+                           f"It carried $20.00 from before. $20.00 goes back on account {made['account_number']}."]
+    ok(agree(admin_client, "POST", f"{BILLS}/{bill['id']}/refund", json={"refund_amount": "20"}))
+    assert (stored(bill), balance(made)) == (("waived", 8000), 30)
+
+
+@pytest.mark.parametrize("undo", ["waive", "refund and cancel"])
+def test_a_credit_that_a_statement_used_comes_back(admin_client, undo):
+    made = make_account(admin_client, previous_balance=-25)
+    bill = statement(admin_client, made, "80")
+    assert (bill["amount_due"], balance(made)) == ("$55.00", 55)
+    url, body = f"{BILLS}/{bill['id']}", {"payment_status": "waived"}
+    method = "PATCH"
+    if undo != "waive":
+        paid_on(admin_client, bill, 55)
+        url, method, body = f"{url}/refund", "POST", {"refund_amount": "55", "cancel_debt": True}
+    because = asked(admin_client.request(method, url, json=body))["because"]
+    assert f"$25.00 of credit goes back on account {made['account_number']}." in because
+    ok(agree(admin_client, method, url, json=body))
+    assert (balance(made), lines(bill)) == (-25, ["Water", "Credit that was used, given back to the account"])
+    assert stored(bill)[1] == 8000
+    assert statement(admin_client, made, "80")["amount_due"] == "$55.00"
+
+
+@pytest.mark.parametrize("undo", ["refund", "reopen"])
+def test_an_overpayment_that_gave_no_credit_takes_none_back(admin_client, made, undo):
+    """Before overpayments became credit, $150 on a bill of $100 left the balance at nothing."""
+    first = statement(admin_client, made, "100")
+    paid_on(admin_client, first, 150)
+    sql("UPDATE municipal_bills SET statement_meta = statement_meta - 'credit_given_cents'")
+    sql("UPDATE utility_accounts SET previous_balance = 0 WHERE id = %s", made["id"])
+    url, body = f"{BILLS}/{first['id']}/{undo}", {"refund_amount": "50"} if undo == "refund" else None
+    question = asked(admin_client.post(url, json=body))
+    assert not any("credit" in line for line in question["because"])
+    ok(agree(admin_client, "POST", url, json=body, reason="Recorded in error"))
+    assert balance(made) == (0 if undo == "refund" else 100)
+
+
+def test_refunding_a_credit_that_was_used_says_what_the_account_owes(admin_client, made):
+    first = statement(admin_client, made, "100")
+    paid_on(admin_client, first, 150)
+    url, body, number = f"{BILLS}/{first['id']}/refund", {"refund_amount": "20"}, made["account_number"]
+    gone = f"The $20.00 that was paid beyond it is no longer credit on account {number}."
+    assert asked(admin_client.post(url, json=body))["because"][1] == gone
+    statement(admin_client, made, "30")  # uses $30 of the $50
+    ok(agree(admin_client, "POST", url, json=body))
+    assert balance(made) == 0
+    because = asked(admin_client.post(url, json=body))["because"]
+    assert because[:2] == ["Nothing will be owed on it.", (
+        f"{gone} $20.00 of that credit was used already, so the account owes $20.00 more, which the next statement asks for.")]
+    ok(agree(admin_client, "POST", url, json=body))
+    assert balance(made) == 20
+    reopening = asked(admin_client.post(f"{BILLS}/{first['id']}/reopen"))["because"]
+    assert "The $10.00 that was paid beyond it is no longer credit" in reopening[-1] and "$10.00 of that credit was used" in reopening[-1]
+
+
+def test_a_payment_on_a_statement_for_nothing_is_all_credit(admin_client):
+    made = make_account(admin_client, previous_balance=-100)
+    bill = statement(admin_client, made, "80")
+    ok(agree(admin_client, "POST", f"{BILLS}/{bill['id']}/reopen", reason="Wrong reading"))
+    url = f"{BILLS}/{bill['id']}/record-payment"
+    assert "The rest becomes credit on the utility account." in asked(admin_client.post(url, json={"payment_amount": "15"}))["because"]
+    assert paid_on(admin_client, bill, 15)["payment_status"] == "paid"
+    assert balance(made) == -35
+
+
+def test_an_overpayment_without_an_account_gives_no_credit(admin_client):
+    from tests.support.payments import make_bill
+
+    bill = make_bill(admin_client, bill_type="utility", account_number="NO-SUCH")
+    assert "credit" not in paid_on(admin_client, bill, 150)["told"]
+    assert meta(bill).get("credit_given_cents", 0) == 0
+
+
+def test_what_a_moved_statement_carried_goes_back_where_it_was(admin_client, made, two):
+    old, new = two
+    other = make_account(admin_client)
+    ok(agree(admin_client, "PATCH", f"{BILLS}/{new['id']}", json={"account_number": other["account_number"]}))
+    assert (balance(made), balance(other)) == (0, 180)
+    waived(admin_client, new)
+    assert (stored(old), balance(made), balance(other)) == (("unpaid", 10000), 100, 0)
+
+
+def test_a_statement_for_an_account_number_is_one_for_the_account(admin_client, made):
+    body = {"account_number": made["account_number"].lower(), "customer_name": "Pat", "due_date": days_ago(-30),
+            "line_items_override": [{"label": "Water", "amount": "80"}]}
+    bill = ok(admin_client.post("/api/utilities/generate-bill", json=body), 201)
+    assert balance(made) == 80
+    paid_on(admin_client, bill, 80)
+    assert balance(made) == 0
+    # A number with no account is only on the bill.
+    alone = ok(admin_client.post("/api/utilities/generate-bill", json={**body, "account_number": "NO-SUCH"}), 201)
+    assert (alone["amount_due"], balance(made)) == ("$80.00", 0)
+
+
+def test_what_was_certified_is_named_on_the_statement_it_came_from(admin_client):
+    """$130 of the older $200 is certified: all of the first, and $30 of the second."""
+    made = make_account(admin_client, parcel_id="PAR-1")
+    first, second = statement(admin_client, made, "100", due=20), statement(admin_client, made, "100", due=10)
+    third = statement(admin_client, made, "80")
+    ok(admin_client.post(f"{BILLS}/{third['id']}/record-payment", json={"payment_amount": "70"}))
+    ok(agree(admin_client, "POST", "/api/utilities/tax-certification/certify?year=2030"))
+    assert (stored(first)[0], stored(third), balance(made)) == ("certified_to_tax", ("partial", 8000), 80)
+    assert lines(second)[-1] == "Past-due balance certified to property taxes"
+    waived(admin_client, third)
+    assert (stored(second), stored(third), balance(made)) == (("paid", 0), ("waived", 8000), 0)
+    assert lines(second) == ["Water", "Past-due balance certified to property taxes"]
+    assert sql("SELECT SUM(amount_paid_cents) FROM municipal_bills")[0] == 7000
+
+
+def test_a_payment_typed_on_a_statement_counts_for_the_oldest_debt(admin_client, made):
+    old = statement(admin_client, made, "100")
+    new = ok(agree(admin_client, "POST", "/api/utilities/generate-bill", json={
+        "account_id": made["id"], "due_date": days_ago(-30), "payments": 30, "adjustments": -10,
+        "line_items_override": [{"label": "Water", "amount": "80"}]}), 201)
+    assert new["amount_due"] == "$140.00"
+    waived(admin_client, new)
+    assert (stored(old), stored(new), balance(made)) == (("unpaid", 6000), ("waived", 8000), 60)
+    assert lines(old) == ["Water", "Taken off on a later statement"]
+    refused = admin_client.delete(f"{BILLS}/{old['id']}")  # the $30 would be lost with it
+    assert refused.status_code == 409 and "payment history" in refused.json()["detail"]
+
+
+def test_a_statement_lowered_below_what_it_carries_lowers_the_older_debt(admin_client, made, two):
+    old, new = two
+    ok(agree(admin_client, "PATCH", f"{BILLS}/{new['id']}", json={"amount_due": "70"}))
+    waived(admin_client, new)
+    assert (stored(old), stored(new), balance(made)) == (("unpaid", 7000), ("waived", 0), 70)
+
+
+def test_a_statement_from_before_gives_back_what_it_shows(admin_client):
+    """One made before what it carries was kept says it only in what it shows."""
+    made = make_account(admin_client, previous_balance=40)
+    old = statement(admin_client, made, "100")
+    new = ok(agree(admin_client, "POST", "/api/utilities/generate-bill", json={
+        "account_id": made["id"], "due_date": days_ago(-30), "payments": 30, "adjustments": -10,
+        "line_items_override": [{"label": "Water", "amount": "80"}]}), 201)
+    sql("UPDATE municipal_bills SET statement_meta = statement_meta - 'brought_forward'")
+    waived(admin_client, new)
+    assert (stored(old), stored(new), balance(made)) == (("unpaid", 10000), ("waived", 8000), 100)
+    waived(admin_client, old)
+    assert (stored(old), balance(made)) == (("waived", 10000), 0)
+
+
+def test_a_statement_from_before_shows_older_debt_less_a_credit(admin_client, made, two):
+    old, _new = two
+    sql("UPDATE utility_accounts SET previous_balance = previous_balance - 30 WHERE id = %s", made["id"])
+    third = statement(admin_client, made, "50")
+    sql("UPDATE municipal_bills SET statement_meta = statement_meta - 'brought_forward' WHERE id = %s", third["id"])
+    waived(admin_client, third)
+    assert (stored(_new), stored(third), balance(made)) == (("unpaid", 18000), ("waived", 5000), 150)

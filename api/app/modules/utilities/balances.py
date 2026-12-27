@@ -73,3 +73,11 @@ def carry_charge_forward(conn: Conn, account_number: str, amount: Decimal) -> bo
         "WHERE UPPER(account_number) = UPPER(%s)",
         (amount, account_number),
     ).rowcount == 1
+
+
+def balance_cents(conn: Conn, account_number: str) -> int:
+    """What the account owes, below zero for a credit. 0 when there is no such account."""
+    row = conn.execute(
+        "SELECT previous_balance FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)", (account_number,)
+    ).fetchone()
+    return int((row["previous_balance"] or 0) * 100) if row else 0

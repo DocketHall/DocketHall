@@ -54,6 +54,7 @@ def test_emailing_two_customers_asks_and_one_does_not(admin_client):
 
 @pytest.mark.parametrize(("balance", "because"), [
     (45, ["Old Owner still owes $45.00, which stays on the closed account.", "This cannot be undone."]),
+    (-12.5, ["Old Owner has a credit of $12.50, which stays on the closed account.", "This cannot be undone."]),
     (0, ["This cannot be undone."]),
 ])
 def test_a_transfer_names_both_customers_and_the_debt(admin_client, balance, because):

@@ -282,6 +282,8 @@ def transfer_utility_account(
             because=[
                 f"{old_acct['customer_name'] or 'The old account'} still owes {format_dollars(balance)}, which stays on the closed account."
                 if balance > 0 else "",
+                f"{old_acct['customer_name'] or 'The old account'} has a credit of {format_dollars(-balance)}, which stays on the closed account."
+                if balance < 0 else "",
                 "This cannot be undone.",
             ],
             button="Transfer account",

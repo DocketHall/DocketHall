@@ -117,7 +117,7 @@ def test_the_account_fills_in_what_is_not_typed(admin_client):
         "paperless_only": True, "billing_date": "2026-12-01", "due_date": "2027-01-05", "account_number": "A-77",
         "billing_cycle": "Q3", "service_address": "1 Main St", "service_period": period, "previous_balance_display": "$0.00",
         "payments_display": "$0.00", "adjustments_display": "\u2014", "meter_readings": [], "total_consumption_display": "0",
-        "after_due_date_amount": "$21.00",
+        "after_due_date_amount": "$21.00", "brought_forward": {"account": "A-77", "debt": 0, "credit": 0, "off": 0},
     }
     assert audits() == [["admin", "municipal_bills", bill["reference_number"],
                          f"Generated utility bill {bill['reference_number']} for A-77 ($20.00)"]]

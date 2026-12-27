@@ -875,3 +875,14 @@ def test_whoever_let_a_place_run_out_is_told_at_an_address_they_confirmed(admin_
     assert status(made) == "cancelled"
     said = f"Your registration for Swim is cancelled.\nIt was not paid or confirmed in time.\n\nRegistration #: {made['registration_number']}\n"
     assert [said in body for _, _, body in mail()[before:]] == [True] * verified
+
+
+@pytest.mark.parametrize(("fee", "says"), [("$25.00", "Do not pay the fee."), ("Free", "")])
+def test_deleting_a_program_links_to_a_page_that_is_still_there(admin_client, mail, fee, says):
+    number = program(admin_client, fee_amount=fee)
+    made = ok(join(admin_client, number, email="sam@example.com"), 201)
+    before = len(mail())
+    ok(agree(admin_client, "DELETE", f"{URL}/{number}"))
+    ((to, _subject, body),) = mail()[before:]
+    assert (to, "Do not pay the fee." in body) == ("sam@example.com", bool(says))
+    assert made["registration_number"] in body and "/reserve" in body and f"program-{number}" not in body

@@ -53,7 +53,7 @@ _PAID_AT = (
     "COALESCE(paid_at, CASE WHEN amount_paid_cents > 0 THEN (SELECT MAX(made.created_at) FROM ("
     "SELECT t.kind, t.created_at, LEAD(t.kind) OVER (ORDER BY t.id) AS next_kind "
     "FROM bill_transactions t WHERE t.bill_id = municipal_bills.id) made "
-    "WHERE made.kind = 'payment' AND made.next_kind IS DISTINCT FROM 'void') END)"
+    "WHERE made.kind IN ('payment', 'moved_in') AND made.next_kind IS DISTINCT FROM 'void') END)"
 )
 
 

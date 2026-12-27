@@ -30,8 +30,8 @@ from ..payment_receipts import bill_name
 from ..told import who_is_told
 from .account_balances import follow_bill, lock_utility_accounts
 from .bill_fields import PaymentMethod
-from .carried_debt import give_back_unpaid
-from .bill_status import OPEN_BILL_STATUSES, open_status, unpaid_cents
+from .carried_debt import give_back
+from .bill_status import GIVEN_UP_BILL_STATUSES, OPEN_BILL_STATUSES, open_status, unpaid_cents
 from .bills import _BILL_COLS, bill_types_allowed_for, require_bill_type_permission, require_billing_staff, row_to_bill, apply_bill_payment
 from ..stripe_api import load_stripe_row
 from .models import BillOut, OkOut, UnappliedPaymentOut
@@ -102,7 +102,8 @@ def record_bill_refund(
                 bill_id,
             ),
         ))
-        row, given_back = give_back_unpaid(conn, row) if next_status == "refunded" else (row, "")
+        row, given_back = give_back(conn, row) if next_status in GIVEN_UP_BILL_STATUSES else (row, "")
+        credit = follow_bill(conn, r, row)
         ask_first(
             "refund_bill",
             f"Record a refund of {format_cents(refund_cents)} on {bill_name(row['bill_type'], row['reference_number'])}?",
@@ -110,6 +111,7 @@ def record_bill_refund(
                 f"The payer will owe {format_cents(unpaid_cents(row))} on it."
                 if next_status in OPEN_BILL_STATUSES else "Nothing will be owed on it.",
                 given_back,
+                credit,
                 "This only records the refund. Return the money yourself.",
             ],
             button="Record refund",
@@ -120,7 +122,6 @@ def record_bill_refund(
             "VALUES (%s, 'refund', %s, %s, %s, %s, %s)",
             (bill_id, refund_cents, method, ref, reason, user["username"]),
         )
-        follow_bill(conn, r, row)
     record_audit(user["username"], "bill.refund_recorded", "municipal_bills", str(bill_id), f"{row['reference_number']}: -{format_cents(refund_cents)} via {method} ({reason or 'refund'}); bill is now {next_status}")
     return row_to_bill(row, include_private=True)
 
@@ -145,34 +146,20 @@ def reopen_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
         void_cents, last = 0, None
         if cur_status == "paid" and paid_cents > 0:
             last = conn.execute(
-                "SELECT amount_cents, payment_method, payment_ref FROM bill_transactions "
-                "WHERE bill_id = %s AND kind = 'payment' ORDER BY id DESC LIMIT 1",
+                "SELECT kind, amount_cents, payment_method, payment_ref FROM bill_transactions "
+                "WHERE bill_id = %s AND kind IN ('payment', 'moved_in') ORDER BY id DESC LIMIT 1",
                 (bill_id,),
             ).fetchone()
             if last and last["payment_method"] == "stripe":
                 raise HTTPException(status_code=409, detail="This bill was paid online. Record a refund instead of reopening it.")
+            if last and last["kind"] == "moved_in":
+                raise HTTPException(status_code=409, detail="This bill was paid on a later statement. Record a refund instead of reopening it.")
             # Bills settled before payments were recorded have no ledger entry to void.
             void_cents = min(last["amount_cents"], paid_cents) if last else paid_cents
             paid_cents -= void_cents
             if open_status(due_cents, paid_cents) == "paid":
                 raise HTTPException(status_code=409, detail="Earlier payments still cover this bill. Record a refund instead.")
         next_status = open_status(due_cents, paid_cents)
-        reason = ask_first(
-            "reopen_bill",
-            f"Reopen {bill_name(r['bill_type'], r['reference_number'])}?",
-            because=[
-                f"The payment of {format_cents(void_cents)} recorded by staff will be voided." if void_cents else "",
-                f"{format_cents(max(0, due_cents - paid_cents))} will be owed again.",
-            ],
-            button="Reopen bill",
-            reason="Why is it reopened?",
-        )
-        if void_cents:
-            conn.execute(
-                "INSERT INTO bill_transactions (bill_id, kind, amount_cents, payment_method, payment_ref, reason, recorded_by) "
-                "VALUES (%s, 'void', %s, %s, %s, %s, %s)",
-                (bill_id, void_cents, last["payment_method"] if last else "", last["payment_ref"] if last else "", reason, user["username"]),
-            )
         row = returned_row(conn.execute(
             sql.SQL(
                 "UPDATE municipal_bills SET payment_status = %s, amount_paid_cents = %s, "
@@ -183,7 +170,24 @@ def reopen_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
             ).format(sql.SQL(_BILL_COLS)),
             (next_status, paid_cents if paid_cents or r["amount_paid_cents"] is not None else None, next_status, bill_id),
         ))
-        follow_bill(conn, r, row)
+        credit = follow_bill(conn, r, row)
+        reason = ask_first(
+            "reopen_bill",
+            f"Reopen {bill_name(r['bill_type'], r['reference_number'])}?",
+            because=[
+                f"The payment of {format_cents(void_cents)} recorded by staff will be voided." if void_cents else "",
+                f"{format_cents(max(0, due_cents - paid_cents))} will be owed again.",
+                credit,
+            ],
+            button="Reopen bill",
+            reason="Why is it reopened?",
+        )
+        if void_cents:
+            conn.execute(
+                "INSERT INTO bill_transactions (bill_id, kind, amount_cents, payment_method, payment_ref, reason, recorded_by) "
+                "VALUES (%s, 'void', %s, %s, %s, %s, %s)",
+                (bill_id, void_cents, last["payment_method"] if last else "", last["payment_ref"] if last else "", reason, user["username"]),
+            )
         record_audit(
             user["username"], "bill.reopened", "municipal_bills", str(bill_id),
             f"{row['reference_number']}: {in_sentence('bill_status', cur_status)} -> {in_sentence('bill_status', next_status)}, voided {format_cents(void_cents)} ({reason})", conn=conn,

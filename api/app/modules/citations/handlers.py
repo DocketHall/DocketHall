@@ -29,10 +29,10 @@ def create_citation_tool(args: dict, user: dict) -> ToolResult:
     amount = format_cents(cents_arg(args, "amount_due"))
     texts = {k: text_arg(args, k) for k in ("payer_name", "service_address", "description", "due_date")}
     bill = enter_bill(BillIn.model_validate({"bill_type": "citation", "amount_due": amount, **texts}), user)
-    ref, name = bill["reference_number"], bill["payer_name"]
+    ref, name, told = bill["reference_number"], bill["payer_name"], bill["told"]
     return (
-        {"ok": True, "citation_id": bill["id"], "reference_number": ref, "payer_name": name, "amount_due": amount},
-        {"summary": f"Issued citation {ref} ({amount}) to {name}", "route": "/app/citations-manage"},
+        {"ok": True, "citation_id": bill["id"], "reference_number": ref, "payer_name": name, "amount_due": amount, "told": told},
+        {"summary": f"Issued citation {ref} ({amount}) to {name}" + (f". {told}" if told else ""), "route": "/app/citations-manage"},
     )
 
 

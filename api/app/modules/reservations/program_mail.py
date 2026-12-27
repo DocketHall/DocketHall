@@ -84,7 +84,7 @@ def email_promotions(conn: Conn, promoted: list[Promotion], program: Row) -> Non
 def _ended_fee_note(registration: Row) -> str:
     if registration["payment_status"] == "paid":
         return "You paid a fee. Contact City Hall about a refund."
-    return "Do not pay the fee."
+    return "Do not pay the fee." if parse_fee_cents(registration["fee_amount"]) > 0 else ""
 
 
 _NEWS = {
@@ -111,13 +111,14 @@ def email_new_status(conn: Conn, registration: Row, program: Row, *, why: str = 
     )
 
 
-def email_cancellations(conn: Conn, registrants: list[Row], program: Row) -> None:
+def email_cancellations(conn: Conn, registrants: list[Row], program: Row, *, page: str) -> None:
+    """`page` is where the message leads: a deleted program has no page of its own."""
     for r in registrants:
         send_direct_email(
             to_emails=[r["contact_email"]],
             subject=f"Program Cancelled: {r['registration_number']} — {program['title']}",
             body=f"The city has cancelled {program['title']}.\n\nRegistration #: {r['registration_number']}\n{_ended_fee_note(r)}\n",
-            link_path=program_path(program["id"], ""),
+            link_path=page,
             conn=conn,
         )
 

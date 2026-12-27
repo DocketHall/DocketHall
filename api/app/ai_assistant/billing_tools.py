@@ -71,7 +71,7 @@ def record_bill_payment(args: dict, user: dict) -> ToolResult:
     row, told = done
     return (
         {"ok": True, "bill_id": row["id"], "reference_number": ref, "payment_status": row["payment_status"], "amount_paid": format_cents(row["amount_paid_cents"]), "told": told},
-        {"summary": f"Recorded {format_cents(cents)} payment on {ref} ({row['payer_name']})", "route": f"/app/{bill_ledger_route(row['bill_type'])}"},
+        {"summary": f"Recorded {format_cents(cents)} payment on {ref} ({row['payer_name']})" + (f". {told}" if told else ""), "route": f"/app/{bill_ledger_route(row['bill_type'])}"},
     )
 
 
@@ -91,8 +91,8 @@ def update_bill(args: dict, user: dict) -> ToolResult:
         fields["due_date"] = date_arg(args, "due_date")
     if not fields:
         return {"ok": False, "error": "No fields provided to update"}, None
-    edit_bill(found["id"], BillPatchIn.model_validate(fields), user)
+    told = edit_bill(found["id"], BillPatchIn.model_validate(fields), user)["told"]
     return (
-        {"ok": True, "bill_id": found["id"], "reference_number": ref},
-        {"summary": f"Updated {ref}", "route": f"/app/{bill_ledger_route(found['bill_type'])}"},
+        {"ok": True, "bill_id": found["id"], "reference_number": ref, "told": told},
+        {"summary": f"Updated {ref}" + (f". {told}" if told else ""), "route": f"/app/{bill_ledger_route(found['bill_type'])}"},
     )

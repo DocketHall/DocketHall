@@ -33,14 +33,15 @@ from ...payments import _BILL_COLS, online_pay_base, render_utility_batch_pdf, r
 from ...pdf_accessibility.status import other_format_html
 from ...payments.bill_emails import email_new_bill, waits_for_release
 from ...payments.bill_status import owed_cents
-from ...payments.bill_queries import insert_bill, mark_released, roll_over_earlier_statements
+from ...payments.bill_queries import insert_bill, mark_released
+from ...payments.carried_debt import roll_over_earlier_statements
 from ...rows import Conn, Row
 from . import queries
 from .balances import BACKWARDS_READING, dropped_balance_message, drops_balance
 from .common import to_decimal, row_to_account, row_to_settings
 from .models import GenerateBillIn, MeterReadingIn
 from .billed_periods import service_period, statement_description
-from .rates import LineItemOverrideIn, late_fee_label, late_fee_on, RatesMissing, calculate_utility_charges, credit_note, line_items_total, rates_note, use_credit
+from .rates import LineItemOverrideIn, late_fee_label, late_fee_on, RatesMissing, calculate_utility_charges, credit_note, line_items_total, off_typed, rates_note, use_credit
 
 
 # ------------------------------------------------------------------ one statement
@@ -72,8 +73,9 @@ class _Charges(NamedTuple):
     calculated: dict  # by the rate schedule
 
 
-def _load_account(conn: Conn, account_id: int | None) -> dict | None:
-    """The account, locked until the statement is saved."""
+def _load_account(conn: Conn, body: GenerateBillIn) -> dict | None:
+    """The account, chosen or named by its number alone, locked until the statement is saved. None for a number without one."""
+    account_id = body.account_id if body.account_id is not None else queries.account_numbered(conn, body.account_number)
     if account_id is None:
         return None
     row = queries.locked_account(conn, account_id)
@@ -254,9 +256,11 @@ def _insert_statement(conn: Conn, customer: _Customer, charges: _Charges, statem
     )
 
 
-def _carry_forward_on_account(conn: Conn, account: dict, bill: Row, credit_left: Decimal, meter_rows: list[dict]) -> None:
+def _carry_forward_on_account(conn: Conn, account: dict, bill: Row, credit_left: Decimal, off: Decimal, meter_rows: list[dict]) -> None:
     """Close the account's earlier statements, and keep the new balance and reading for the next one."""
-    replaced = roll_over_earlier_statements(conn, bill["account_number"], bill["id"])
+    replaced = roll_over_earlier_statements(
+        conn, bill, balance=to_decimal(account["previous_balance"]), credit_left=credit_left, off=off
+    )
     if replaced:
         ask_first(
             "replace_statement",
@@ -287,12 +291,10 @@ def generate_statement(body: GenerateBillIn, username: str) -> dict:
         raise HTTPException(status_code=400, detail="Invalid due_date; expected YYYY-MM-DD or MM/DD/YYYY") from exc
     with pool.connection() as conn, conn.transaction():
         settings = row_to_settings(queries.billing_settings(conn))
-        account = _load_account(conn, body.account_id)
+        account = _load_account(conn, body)
         customer = _customer(body, account, settings)
         usage = _usage(body)
-        # A statement can also name an account by its number alone.
-        outside_city = account["outside_city"] if account else queries.is_outside_city(conn, customer.account_number)
-        charges = _charges(body, account, settings, usage.total, outside_city=outside_city)
+        charges = _charges(body, account, settings, usage.total, outside_city=bool(account and account["outside_city"]))
         statement_meta = {
             **_city_details(settings),
             **_customer_details(customer, account),
@@ -308,7 +310,7 @@ def generate_statement(body: GenerateBillIn, username: str) -> dict:
         }
         bill = _insert_statement(conn, customer, charges, statement_meta, username)
         if account:
-            _carry_forward_on_account(conn, account, bill, charges.credit_left, usage.meter_rows)
+            _carry_forward_on_account(conn, account, bill, charges.credit_left, off_typed(body.payments, body.adjustments), usage.meter_rows)
     return row_to_bill(bill, include_private=True)
 
 

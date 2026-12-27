@@ -334,6 +334,8 @@ class PaidBills(Offer):
     # Takes the bill's reference number and who recorded the payment, "stripe" for one made online. It runs in the
     # payment's transaction for every bill that is paid, and must not ask anything.
     go_on: Callable[[Conn, str, str], None]
+    # Takes the bill's reference number, and locks what `go_on` changes. Called before the bill is locked.
+    lock: Callable[[Conn, str], None]
 
 
 @dataclass(frozen=True)

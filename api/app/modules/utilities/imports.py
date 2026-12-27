@@ -35,13 +35,14 @@ from ...csv_utils import MAX_UPLOAD_BYTES, csv_download, read_csv_upload
 from ...db import pool
 from ...payments import _BILL_COLS, row_to_bill
 from ...payments.bill_emails import waits_for_release
-from ...payments.bill_queries import insert_bill, roll_over_earlier_statements
+from ...payments.bill_queries import insert_bill
+from ...payments.carried_debt import roll_over_earlier_statements
 from ...payments.mailing_addresses import split_city_line
 from .balances import BACKWARDS_READING, dropped_balance_message, drops_balance, lock_utility_accounts
 from .billed_periods import BilledUsage, Usage, service_period, statement_description, usage_of_row
 from .common import INSIDE, OUTSIDE, _SETTINGS_COLS, require_utilities_staff, row_to_settings, to_decimal
 from .queries import is_outside_city
-from .rates import OutsideRatesMissing, ZeroRate, late_fee_label, calculate_utility_charges, credit_note, rates_note
+from .rates import OutsideRatesMissing, ZeroRate, late_fee_label, calculate_utility_charges, credit_note, off_typed, rates_note
 from ...money import format_cents, format_dollars, read_cents, read_signed_cents
 from ...rows import Conn, returned_row
 
@@ -131,8 +132,8 @@ def _imported_side(row: dict, stored: bool) -> bool:
     return typed in _YES
 
 
-def _imported_previous_balance(conn: Conn, row: dict, account_number: str) -> tuple[float, str]:
-    """The balance in the file, or else the one on the account, and what to say about it.
+def _imported_previous_balance(conn: Conn, row: dict, account_number: str) -> tuple[float, float, str]:
+    """The balance in the file, or else the one on the account; what the account owed, for a new one what the file says; what to say.
 
     A figure that would drop debt or credit is refused. A zero is what many programs write for "not known", so it keeps a credit.
     """
@@ -142,14 +143,14 @@ def _imported_previous_balance(conn: Conn, row: dict, account_number: str) -> tu
     ).fetchone()
     owed = float(ex_acct[0] or 0) if ex_acct else 0.0
     if not str(row.get("previous_balance", "") or "").strip():
-        return owed, ""
+        return owed, owed, ""
     typed = _amount_field(row, "previous_balance")
     if typed == 0 and owed < 0:
         credit = format_dollars(Decimal(str(-owed)))
-        return owed, f"The file says 0.00 as the previous balance, but the account has a credit of {credit}. The credit was used."
+        return owed, owed, f"The file says 0.00 as the previous balance, but the account has a credit of {credit}. The credit was used."
     if drops_balance(typed, owed):
         raise _RowProblem(dropped_balance_message(typed, owed))
-    return typed, ""
+    return typed, owed if ex_acct else typed, ""
 
 
 class _RowProblem(ValueError):
@@ -193,6 +194,8 @@ class _ImportRow(NamedTuple):
     address: dict
     moved: bool  # to the other side of the city limits, or added outside them
     note: str  # what staff should know, though the row was billed
+    owed_before: Decimal
+    off: Decimal  # typed in the file to take off the statement
 
 
 def _check_utility_row(conn: Conn, row: dict, settings: dict, billed: BilledUsage) -> _ImportRow:
@@ -221,7 +224,7 @@ def _check_utility_row(conn: Conn, row: dict, settings: dict, billed: BilledUsag
         total_cons = _num_field(row, "total_consumption", meter_cons) if total_cons_raw else meter_cons
         usage = usage_of_row(row, (prev_read, cur_read), total_cons)
         billed.refuse_second_bill(account_number, usage)
-        prev_bal, note = _imported_previous_balance(conn, row, account_number)
+        prev_bal, owed_before, note = _imported_previous_balance(conn, row, account_number)
         pmt = _amount_field(row, "payments")
         adj = _amount_field(row, "adjustments")
     except ValueError as exc:
@@ -245,6 +248,7 @@ def _check_utility_row(conn: Conn, row: dict, settings: dict, billed: BilledUsag
     return _ImportRow(
         account_number, customer_name, customer_email, due_date, prev_read, cur_read, meter_cons, total_cons, calc,
         usage, address, moved=outside_city != stored, note=note,
+        owed_before=to_decimal(owed_before), off=off_typed(pmt, adj),
     )
 
 
@@ -342,7 +346,9 @@ def _save_imported_bill(conn: Conn, row: dict, checked: _ImportRow, settings: di
         },
         _BILL_COLS,
     )
-    replaced = roll_over_earlier_statements(conn, account_number, br["id"])
+    replaced = roll_over_earlier_statements(
+        conn, br, balance=checked.owed_before, credit_left=to_decimal(calc["credit_left"]), off=checked.off
+    )
     return row_to_bill(br, include_private=True), len(replaced)
 
 

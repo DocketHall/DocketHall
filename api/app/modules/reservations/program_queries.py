@@ -278,7 +278,7 @@ def registration_by_number(conn: Conn, number: str) -> Row | None:
 def active_registrants(conn: Conn, program_id: int) -> list[Row]:
     """Those with a place or a turn on the waitlist."""
     return conn.execute(
-        "SELECT registration_number, contact_email, payment_status FROM program_registrations "
+        "SELECT registration_number, contact_email, payment_status, fee_amount FROM program_registrations "
         "WHERE program_id = %s AND status IN ('confirmed', 'waitlisted') ORDER BY id",
         (program_id,),
     ).fetchall()

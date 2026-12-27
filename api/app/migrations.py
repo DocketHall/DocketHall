@@ -383,6 +383,16 @@ MIGRATIONS: tuple[Migration, ...] = (
         """,
     ),
     Migration("0018", "note_what_is_public_already", _NOTE_WHAT_IS_PUBLIC, repeat_on_restore=True),
+    Migration(
+        "0019",
+        "payments_moved_between_statements",
+        # What was paid of an older statement on a later one, once the later one is undone (payments/carried_debt.py).
+        """
+        ALTER TABLE bill_transactions DROP CONSTRAINT bill_transactions_kind_allowed;
+        ALTER TABLE bill_transactions ADD CONSTRAINT bill_transactions_kind_allowed
+            CHECK (kind IN ('payment', 'refund', 'void', 'moved_out', 'moved_in'));
+        """,
+    ),
 )
 
 

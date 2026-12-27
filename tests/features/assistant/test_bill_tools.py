@@ -112,3 +112,17 @@ def test_bill_lists_are_separate_and_can_be_searched(bill):
     assert [b["reference_number"] for b in done("list_utility_bills", query="pat")["utility_bills"]] == [bill]
     assert [c["reference_number"] for c in done("list_citations", payment_status="UNPAID")["citations"]] == [citation]
     assert done("list_citations", query="Pat Payer")["citations"] == []
+
+
+def test_the_answer_says_whether_the_payer_was_told():
+    """The person who confirms sees only the summary."""
+    from app.ai_assistant import execute_tool
+
+    made, issued = execute_tool("create_citation", {"payer_name": "Pat", "description": "Parking", "amount_due": "50"}, ADMIN)
+    ref = made["reference_number"]
+    nobody = "No email address was given, so tell them yourself."
+    assert issued["summary"] == f"Issued citation {ref} ($50.00) to Pat. {nobody}"
+    changed = execute_tool("update_bill", {"reference_number": ref, "notes": "Called"}, ADMIN)[1]
+    assert changed["summary"] == f"Updated {ref}"
+    paid = execute_tool("record_bill_payment", {"reference_number": ref, "amount_paid": "50"}, ADMIN)[1]
+    assert paid["summary"] == f"Recorded $50.00 payment on {ref} (Pat). {nobody}"

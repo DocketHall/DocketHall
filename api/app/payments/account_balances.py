@@ -23,6 +23,7 @@ from decimal import Decimal
 from ..money import format_cents
 from ..registry import find_billed_accounts
 from ..rows import Conn, Row
+from .bill_queries import open_utility_cents
 from .bill_status import overpaid_cents, owed_cents
 
 
@@ -38,9 +39,12 @@ def carry_charge_forward(conn: Conn, account_number: str, amount: Decimal) -> bo
     return bool(accounts and accounts.carry_forward(conn, account_number, amount))
 
 
-def _carried_cents(bill: Row) -> int:
-    """What a bill adds to its account's balance. What was paid beyond it is credit, so that takes off."""
-    return owed_cents(bill) - overpaid_cents(bill) if bill["bill_type"] == "utility" else 0
+_CREDIT_GIVEN = "credit_given_cents"
+
+
+def _credit_given(bill: Row) -> int:
+    """What of an overpayment really went to the account. Nothing for one from before that was done, or without an account."""
+    return min(overpaid_cents(bill), (bill["statement_meta"] or {}).get(_CREDIT_GIVEN, 0))
 
 
 def where_the_rest_goes(bill: Row) -> str:
@@ -51,20 +55,45 @@ def where_the_rest_goes(bill: Row) -> str:
 def follow_bill(conn: Conn, before: Row, after: Row | None) -> str:
     """Change the balance by what a change to one bill added or took off. No ``after`` means the bill was deleted.
 
-    Answers what to tell staff about new credit on the account, or "".
+    Answers what to tell staff about credit that the account gets or loses, or "".
 
     The balance is not worked out again from the open bills: it may include an opening balance or a credit that no
-    bill shows. Both rows need the bill's type, status, account number and amounts, read while the bill is locked.
+    bill shows. Both rows are of ``BILL_COLS``, the first read while the bill is locked.
     """
+    given = _credit_given(before)
+    credit = 0
+    if after and after["bill_type"] == "utility":
+        # A refund takes back only credit that was given. What is paid beyond the bill now is given now.
+        credit = min(overpaid_cents(after), given + max(0, overpaid_cents(after) - overpaid_cents(before)))
     changes: dict[str, int] = {}
-    found = False
-    for bill, cents in ((before, -_carried_cents(before)), (after, _carried_cents(after) if after else 0)):
-        if bill and cents:
+    for bill, cents in ((before, given - owed_cents(before)), (after, owed_cents(after) - credit if after else 0)):
+        if bill and bill["bill_type"] == "utility" and cents:
             number = (bill["account_number"] or "").strip().upper()
             changes[number] = changes.get(number, 0) + cents
-    for number, cents in sorted(changes.items()):
-        if number and cents:
-            found = carry_charge_forward(conn, number, Decimal(cents) / 100)
-    credit = overpaid_cents(after) if after and after["bill_type"] == "utility" else 0
-    credit -= overpaid_cents(before)  # harmless: 0 whenever the answer is used, as an overpaid bill takes no more payments
-    return f"{format_cents(credit)} is now credit on account {after['account_number'].strip()}." if after and credit > 0 and found else ""
+    found = {number: carry_charge_forward(conn, number, Decimal(cents) / 100) for number, cents in sorted(changes.items()) if number and cents}
+    if not after:
+        return ""
+    number = (after["account_number"] or "").strip().upper()
+    if not found.get(number, bool(credit)):
+        credit = 0
+    if credit != given:
+        conn.execute(
+            "UPDATE municipal_bills SET statement_meta = statement_meta || jsonb_build_object(%s::text, %s::bigint) WHERE id = %s",
+            (_CREDIT_GIVEN, credit, after["id"]),
+        )
+    if credit > given:
+        return f"{format_cents(credit - given)} is now credit on account {number}."
+    return _credit_taken_back(conn, number, given - credit) if credit < given else ""
+
+
+def _credit_taken_back(conn: Conn, number: str, cents: int) -> str:
+    """What to say when an overpayment that was credit on the account is refunded. A later statement may have used it."""
+    accounts = find_billed_accounts("utility")
+    owed = accounts.balance_cents(conn, number) if accounts else 0
+    on_no_bill = owed - open_utility_cents(conn, [number]).get(number, 0)
+    used = max(0, min(cents, on_no_bill))
+    return " ".join(line for line in (
+        f"The {format_cents(cents)} that was paid beyond it is no longer credit on account {number}.",
+        f"{format_cents(used)} of that credit was used already, so the account owes {format_cents(used)} more, which the next statement asks for."
+        if used else "",
+    ) if line)

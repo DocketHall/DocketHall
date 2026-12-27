@@ -65,9 +65,9 @@ from .bill_fields import (
 )
 from .bill_kinds import find_bill_kind, public_bill_types
 from .bill_status import GIVEN_UP_BILL_STATUSES, OPEN_BILL_STATUSES, SETTLED_BILL_STATUSES, open_status, owed_cents, unpaid_cents
-from .bill_queries import BILL_COLS, find_bills, insert_bill, insert_numbered_bill, is_partly_certified
-from .carried_debt import give_back_all, give_back_unpaid
-from .paid_bills import go_on_if_paid
+from .bill_queries import BILL_COLS, find_bills, insert_bill, insert_numbered_bill
+from .carried_debt import give_back, has_later_payment, is_partly_certified
+from .paid_bills import go_on_if_paid, lock_before_payment
 from .account_balances import carry_charge_forward, follow_bill, lock_utility_accounts, where_the_rest_goes
 from ..paging import cut_page
 from .models import BillOut, DeletedOut, PublicBillOut
@@ -127,12 +127,9 @@ def _read_dispute_status(raw: str | None) -> str | None:
 
 def _lock_bill_for_edit(conn: Conn, bill_id: int, body: BillPatchIn, user: dict) -> Row:
     """Lock the bill and its utility accounts, and refuse a change this person or this bill does not allow."""
+    lock_before_payment(conn, bill_id)
     lock_utility_accounts(conn, [body.account_number], bill_id=bill_id)
-    existing = conn.execute(
-        "SELECT bill_type, payment_status, amount_due_cents, amount_paid_cents, account_number, dispute_status, dispute_notes, due_date "
-        "FROM municipal_bills WHERE id = %s FOR UPDATE",
-        (bill_id,),
-    ).fetchone()
+    existing = conn.execute(f"SELECT {BILL_COLS} FROM municipal_bills WHERE id = %s FOR UPDATE", (bill_id,)).fetchone()
     if not existing:
         raise HTTPException(status_code=404, detail="Bill not found")
     require_bill_type_permission(user, existing["bill_type"])
@@ -414,7 +411,7 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
             raise HTTPException(status_code=404, detail="Bill not found")
         decided = existing["dispute_status"] == "contested" and normalized_dispute in _DECISIONS
         given_up = row["payment_status"] == "waived" and existing["payment_status"] in OPEN_BILL_STATUSES
-        row, given_back = give_back_unpaid(conn, row) if given_up else (row, "")
+        row, given_back = give_back(conn, row) if given_up else (row, "")
         _ask_before_closing(conn, existing, row, new_paid - prev_paid, decided=decided, but=given_back)
         told = ""
         if new_paid != prev_paid:
@@ -457,14 +454,14 @@ def delete_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
         require_bill_type_permission(user, existing["bill_type"])
         if (existing["payment_status"] or "").lower() in SETTLED_BILL_STATUSES or is_partly_certified(existing):
             raise HTTPException(status_code=409, detail="Cannot delete a bill that is paid, rolled over, or certified to property taxes in whole or in part")
-        if (existing["payment_status"] or "").lower() != "unpaid" or existing["has_transactions"] or (existing["amount_paid_cents"] or 0) > 0:
+        if (existing["payment_status"] or "").lower() != "unpaid" or existing["has_transactions"] or has_later_payment(existing) or (existing["amount_paid_cents"] or 0) > 0:
             raise HTTPException(
                 status_code=409,
                 detail="This bill has payment history that must be kept. Waive it, or refund it and cancel the debt, instead of deleting it.",
             )
         ask_to_delete(
             bill_name(existing["bill_type"], existing["reference_number"]),
-            because=[f"It is for {format_cents(existing['amount_due_cents'] or 0)}.", give_back_all(conn, existing)],
+            because=[f"It is for {format_cents(existing['amount_due_cents'] or 0)}.", give_back(conn, existing, deleted=True)[1]],
         )
         conn.execute("DELETE FROM municipal_bills WHERE id = %s", (bill_id,))
         follow_bill(conn, existing, None)
@@ -527,6 +524,7 @@ def apply_bill_payment(
 
     Asks first when it is more than the bill needs. Gives the bill, and what to say of the receipt.
     """
+    lock_before_payment(conn, bill_id)
     lock_utility_accounts(conn, bill_id=bill_id)
     r = conn.execute(
         sql.SQL("SELECT {} FROM municipal_bills WHERE id = %s FOR UPDATE").format(sql.SQL(_BILL_COLS)),
@@ -539,7 +537,7 @@ def apply_bill_payment(
         raise HTTPException(status_code=409, detail=f"No payment can be recorded, because this bill is {in_sentence('bill_status', cur_status)}")
     due_cents = r["amount_due_cents"] or 0
     prev_paid = r["amount_paid_cents"] or 0
-    if due_cents > 0:
+    if due_cents > 0 or r["bill_type"] == "utility":
         ask_about_overpayment(r["reference_number"], pay_cents, owed_cents(r), where_the_rest_goes(r))
     new_paid = prev_paid + pay_cents
     next_status = open_status(due_cents, new_paid)

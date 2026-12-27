@@ -53,6 +53,10 @@ def fees_on_bills(conn: Conn, permits: list[Row]) -> dict[int, dict]:
     return {references[bill["reference_number"]]: _fee_on_bill(bill) for bill in standing_bills(conn, list(references))}
 
 
+def lock_renewals_charged_on(conn: Conn, reference: str) -> None:
+    conn.execute("SELECT id FROM permits WHERE id = ANY(%s) ORDER BY id FOR UPDATE", (renewals_charged_on(conn, reference),))
+
+
 def renewals_charged_on(conn: Conn, reference: str) -> list[int]:
     """The renewals of the license that this is a renewal bill of."""
     named = re.fullmatch(license_bill_start(0).replace("0", r"(\d+)") + r"\d{4}", reference)

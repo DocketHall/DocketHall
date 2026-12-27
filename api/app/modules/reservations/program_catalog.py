@@ -28,6 +28,7 @@ from ...db import pool
 from ...money import require_fee
 from ...rows import Conn, Row
 from . import program_queries as queries
+from .links import program_path
 from .program_mail import Promotion, email_cancellations, email_promotions
 from .program_models import ProgramIn, ProgramPatch
 from .program_places import is_current, promote_waitlist, sweep_expired_holds
@@ -168,7 +169,7 @@ def update_program(program_id: int, body: ProgramPatch) -> dict:
             promoted = promote_waitlist(conn, program)
         result = _program_dict(queries.program_with_counts(conn, program_id))
         email_promotions(conn, promoted, program)
-        email_cancellations(conn, registrants, program)
+        email_cancellations(conn, registrants, program, page=program_path(program_id, ""))
     if promoted:
         result["promoted_registration_numbers"] = [p.number for p in promoted]
     return result
@@ -190,6 +191,6 @@ def delete_program(program_id: int) -> str:
             f"Its registrations are deleted with it: {count}." if count else "",
             who_is_told(conn, [r["contact_email"] for r in registrants], "that it is cancelled"),
         ])
-        email_cancellations(conn, registrants, program)
+        email_cancellations(conn, registrants, program, page="/reserve")
         queries.delete_program(conn, program_id)
     return program["title"]

@@ -89,6 +89,8 @@ class BilledAccounts:
     # (conn, account number, amount). Adds the amount to the account's balance, or answers False when there is no such
     # account. A payment is an amount below zero.
     carry_forward: Callable[[Conn, str, Decimal], bool]
+    # (conn, account number). What the account owes in cents, below zero for a credit. 0 when there is no such account.
+    balance_cents: Callable[[Conn, str], int]
 
 
 class LateFeeRule(NamedTuple):

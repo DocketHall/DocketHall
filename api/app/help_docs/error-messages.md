@@ -60,6 +60,7 @@ Find the message you saw and follow the advice. If it is not listed, note what y
 | Message | What to do |
 | --- | --- |
 | This bill was paid online. Record a refund instead of reopening it | Record a refund |
+| This bill was paid on a later statement. Record a refund instead of reopening it | Record a refund on this bill |
 | Refund amount exceeds amount paid | Enter a smaller amount |
 | Only a full refund can also cancel the bill | Refund the full amount, or do not cancel |
 

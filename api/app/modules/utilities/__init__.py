@@ -117,7 +117,8 @@ MODULE = CivicModule(
                 late_fee_rule=billing.late_fee_rule,
                 import_feature="csv_import",
                 accounts=BilledAccounts(
-                    lock=balances.lock_utility_accounts, carry_forward=balances.carry_charge_forward
+                    lock=balances.lock_utility_accounts, carry_forward=balances.carry_charge_forward,
+                    balance_cents=balances.balance_cents,
                 ),
             ),
         ),

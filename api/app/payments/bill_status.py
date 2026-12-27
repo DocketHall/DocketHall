@@ -46,7 +46,10 @@ def billed_cents(bill: Row | dict) -> int:
 
 
 def open_status(due_cents: int, paid_cents: int) -> str:
-    """The status of a bill that is not waived, cancelled, rolled over or certified."""
-    if due_cents > 0 and paid_cents >= due_cents:
+    """The status of a bill that is not waived, cancelled, rolled over or certified.
+
+    Any payment on a bill for nothing is more than it asks for. Without one it is open, so that it can be deleted.
+    """
+    if paid_cents > 0 and paid_cents >= due_cents:
         return "paid"
     return "partial" if paid_cents > 0 else "unpaid"

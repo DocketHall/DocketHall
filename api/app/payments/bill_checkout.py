@@ -28,16 +28,18 @@ from .account_balances import follow_bill, lock_utility_accounts
 from .bill_access import require_bill_number
 from .bill_status import open_status, owed_cents
 from .bill_kinds import find_bill_kind, public_bill_types
-from .paid_bills import go_on_if_paid
+from .bill_queries import BILL_COLS
+from .paid_bills import go_on_if_paid, lock_before_payment
 from .bills import bill_types_allowed_for, load_verified_public_bill
 from ..words import words_for
 
 
 def _mark_bill_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> bool:
     """Credit a bill, fully or partly, and bring a utility account up to date."""
+    lock_before_payment(conn, item_id)
     lock_utility_accounts(conn, bill_id=item_id)
     prev = conn.execute(
-        "SELECT bill_type, payment_status, account_number, amount_due_cents, amount_paid_cents FROM municipal_bills "
+        f"SELECT {BILL_COLS} FROM municipal_bills "
         "WHERE id = %s AND payment_status IN ('unpaid', 'partial') "
         "FOR UPDATE",
         (item_id,),
@@ -55,7 +57,7 @@ def _mark_bill_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents
         "UPDATE municipal_bills SET payment_status = %s, amount_paid_cents = %s, "
         "paid_at = CASE WHEN %s = 'paid' THEN COALESCE(paid_at, now()) ELSE paid_at END, "
         "payment_method = 'stripe', payment_ref = %s, updated_at = now() "
-        "WHERE id = %s RETURNING reference_number, bill_type, payment_status, account_number, amount_due_cents, amount_paid_cents",
+        f"WHERE id = %s RETURNING {BILL_COLS}",
         (next_status, new_paid_cents, next_status, session_id, item_id),
     ).fetchone())
     if recorded_cents > 0:

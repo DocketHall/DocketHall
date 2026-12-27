@@ -182,6 +182,11 @@ def use_credit(total: Decimal, previous_balance: Decimal) -> tuple[Decimal, Deci
     return (Decimal("0"), -total) if previous_balance <= total else (total, Decimal("0"))
 
 
+def off_typed(payments: float, adjustments: float) -> Decimal:
+    """What was typed on a statement to take off it. An adjustment above zero is a charge."""
+    return _to_cents(to_decimal(payments)) - min(Decimal("0"), _to_cents(to_decimal(adjustments)))
+
+
 def credit_note(credit_left: Decimal) -> dict:
     """What the statement says about credit that it did not use up."""
     return {"credit_left_display": format_dollars(credit_left)} if credit_left else {}

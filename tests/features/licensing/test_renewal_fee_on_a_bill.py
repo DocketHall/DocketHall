@@ -15,6 +15,8 @@
 
 """A renewal whose fee is on a bill of its own: what the permit says, and what happens when the bill is paid."""
 
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 
 from app import stripe_api
@@ -23,6 +25,7 @@ from tests.support.outbox import mail_settings, waiting_mail
 from tests.support.payments import WEBHOOK_SECRET, deliver, event, make_bill, make_permit, ok, sql
 from tests.support.permits import make_expiring_license, set_status
 from tests.support.questions import agree, question as asked
+from tests.support.waiting import blocked_sessions, wait_until
 
 
 @pytest.fixture()
@@ -153,3 +156,27 @@ def test_only_the_renewal_of_that_license_goes_on(admin_client, applicant_client
     make_permit(admin_client, applicant_client)
     with pool.connection() as conn:
         assert (renewals_charged_on(conn, reference), renewals_charged_on(conn, "MISC-1")) == ([pid], [])
+
+
+@pytest.mark.parametrize("how", ["recorded", "marked paid", "online"])
+def test_a_payment_waits_for_the_permit_before_it_takes_the_bill(admin_client, renewal, monkeypatch, how):
+    """Revoking takes the permit and then its bill. In the other order, each could hold what the other waits for."""
+    from app.db import pool
+
+    monkeypatch.setattr(stripe_api, "get_active_stripe_secrets", lambda: ("sk_test_1", WEBHOOK_SECRET, "usd"))
+    pid, _reference, bill_id = renewal
+    url = f"/api/payments/bills/{bill_id}"
+    pays = {
+        "recorded": lambda: admin_client.post(f"{url}/record-payment", json={"payment_amount": "80"}),
+        "marked paid": lambda: agree(admin_client, "PATCH", url, json={"payment_status": "paid"}),
+        "online": lambda: deliver(admin_client, event("bill", bill_id, 8000)),
+    }[how]
+    with ThreadPoolExecutor(1) as threads:
+        with pool.connection() as conn, conn.transaction():
+            conn.execute("SELECT 1 FROM permits WHERE id = %s FOR UPDATE", (pid,))
+            job = threads.submit(pays)
+            wait_until(lambda: blocked_sessions() or job.done(), required=False)
+            assert blocked_sessions(), "the payment did not wait for the permit"
+            conn.execute("SELECT 1 FROM municipal_bills WHERE id = %s FOR UPDATE NOWAIT", (bill_id,))
+        ok(job.result(timeout=15))
+    assert seen(admin_client, pid)["status"] == "issued"

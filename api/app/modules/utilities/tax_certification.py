@@ -24,7 +24,7 @@ from psycopg import sql
 
 from ...ask_first import ask_first, counted
 from ...audit import record_audit
-from ...payments.bill_queries import certify_open_statements, not_yet_due_cents
+from ...payments.carried_debt import certify_open_statements, not_yet_due_cents
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
 from ...csv_utils import Downloaded, csv_download

@@ -15,6 +15,8 @@
 
 """Which bills and accounts a change to the ledger reaches, and which it leaves alone."""
 
+from decimal import Decimal
+
 import pytest
 
 from tests.support.payments import account, clerk, make_account, make_bill, meanwhile, ok, sql, uid, upload_confirmed
@@ -62,7 +64,7 @@ def test_only_utility_bills_name_utility_accounts(admin_client):
 def test_closing_an_accounts_statements_closes_only_its_open_utility_bills(admin_client, close, status):
     from app.civic_time import city_today
     from app.db import pool
-    from app.payments.bill_queries import certify_open_statements, roll_over_earlier_statements
+    from app.payments.carried_debt import certify_open_statements, roll_over_earlier_statements
 
     mine = make_bill(admin_client, bill_type="utility", account_number="W-1")
     newest = make_bill(admin_client, bill_type="utility", account_number="W-1")
@@ -75,7 +77,8 @@ def test_closing_an_accounts_statements_closes_only_its_open_utility_bills(admin
         if close == "certify":
             certify_open_statements(conn, "w-1", city_today(), lambda _owed: "")
         else:
-            roll_over_earlier_statements(conn, "w-1", newest["id"])
+            roll_over_earlier_statements(
+                conn, {**newest, "account_number": "w-1"}, balance=Decimal(0), credit_left=Decimal(0), off=Decimal(0))
     assert column(mine, "payment_status") == status
     assert column(paid, "payment_status") == "paid"
     assert column(neighbour, "payment_status") == column(fine, "payment_status") == "unpaid"
@@ -188,10 +191,10 @@ def test_a_closed_bill_says_why_it_cannot_be_deleted(admin_client):
     assert (res.status_code, res.json()["detail"]) == (409, "Cannot delete a bill that is paid, rolled over, or certified to property taxes in whole or in part")
 
 
-def test_a_bill_for_nothing_is_never_marked_paid_by_a_payment(admin_client):
+def test_a_bill_for_nothing_is_paid_only_by_a_payment(admin_client):
     from app.payments.bill_status import open_status
 
     assert open_status(0, 0) == "unpaid"
     bill = make_bill(admin_client, reference_number=f"ZERO-{uid()}")
     sql("UPDATE municipal_bills SET amount_due_cents = 0 WHERE id = %s", bill["id"])
-    assert ok(pay(admin_client, bill, "5.00"))["payment_status"] == "partial"
+    assert ok(pay(admin_client, bill, "5.00"))["payment_status"] == "paid"
