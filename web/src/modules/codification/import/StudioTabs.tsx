@@ -17,41 +17,19 @@
 
 
 import React from 'react';
-import { handleTabListKeyDown } from '../../../core/a11y.js';
+import TabList from '../../../core/TabList.jsx';
 
 export default function StudioTabs({ studioTab, setStudioTab }: { studioTab: string; setStudioTab: (tab: string) => void }) {
   return (
-    <div className="tabs" role="tablist" aria-label="Bulk import methods" onKeyDown={handleTabListKeyDown}>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={studioTab === 'upload'}
-        tabIndex={studioTab === 'upload' ? 0 : -1}
-        className={`btn sm${studioTab === 'upload' ? ' active' : ''}`}
-        onClick={() => setStudioTab('upload')}
-      >
-        Upload PDFs / Folder / .zip
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={studioTab === 'urls'}
-        tabIndex={studioTab === 'urls' ? 0 : -1}
-        className={`btn sm${studioTab === 'urls' ? ' active' : ''}`}
-        onClick={() => setStudioTab('urls')}
-      >
-        Crawl Website / Bulk URLs
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={studioTab === 'sync'}
-        tabIndex={studioTab === 'sync' ? 0 : -1}
-        className={`btn sm${studioTab === 'sync' ? ' active' : ''}`}
-        onClick={() => setStudioTab('sync')}
-      >
-        Sync Existing Linked PDFs
-      </button>
-    </div>
+    <TabList
+      label="Bulk import methods"
+      tab={studioTab}
+      onTab={setStudioTab}
+      tabs={[
+        ['upload', 'Upload PDFs / Folder / .zip'],
+        ['urls', 'Crawl Website / Bulk URLs'],
+        ['sync', 'Sync Existing Linked PDFs'],
+      ]}
+    />
   );
 }

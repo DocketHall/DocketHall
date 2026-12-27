@@ -15,8 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { handleTabListKeyDown } from '../../../core/a11y.js';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
+import TabList from '../../../core/TabList.jsx';
 import RouteMap from './RouteMap.jsx';
 import QueueCard from './QueueCard.jsx';
 import type { InspectorView } from './useInspectionActions.js';
@@ -26,25 +26,20 @@ export default function QueueView({ vm }: { vm: InspectorView }) {
   return (
     <div className="card">
       <div className="cluster-between gap-below">
-        <div className="tabs flush" role="tablist" aria-label="Field inspection views" onKeyDown={handleTabListKeyDown}>
-          {[
+        <TabList
+          label="Field inspection views"
+          className="flush"
+          tab={tab}
+          onTab={setTab}
+          tabs={[
             ['today', "Today's Queue"],
             ['mine', 'Assigned to Me'],
             ['scheduled', 'All Scheduled'],
             ['map', 'Route Map'],
             ['completed', 'Completed'],
             ['cancelled', 'Cancelled'],
-          ].map(([k, lbl]) => (
-            <button role="tab" aria-selected={tab === k} tabIndex={tab === k ? 0 : -1}
-              key={k}
-              type="button"
-              className={`btn sm${tab === k ? ' active' : ''}`}
-              onClick={() => setTab(k)}
-            >
-              {lbl}
-            </button>
-          ))}
-        </div>
+          ]}
+        />
         <label className="labelled-field narrow">
           <span>Search permit or address</span>
           <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} />

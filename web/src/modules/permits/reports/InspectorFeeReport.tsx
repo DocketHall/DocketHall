@@ -16,6 +16,7 @@
  */
 
 import CsvLink from '../../../core/CsvLink.jsx';
+import LoadError from '../../../core/LoadError.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import { ledgerSummary } from './ledgerSummary.js';
@@ -90,9 +91,7 @@ export default function InspectorFeeReport({ vm }: { vm: PermitReports }) {
       {doliLoading ? (
         <LoadingSkeleton variant="table" label="Loading Building Inspector Permit & Fee report…" />
       ) : listErrors.doli ? (
-        <div className="error-msg" role="alert">
-          {listErrors.doli} <button type="button" className="btn sm" onClick={() => loadDoli()}>Try Again</button>
-        </div>
+        <LoadError message={listErrors.doli} onRetry={() => loadDoli()} />
       ) : !doliData || !doliData.rows.length ? (
         <EmptyState>No issued permits found for {doliData?.period_label || `${doliYear}`}.</EmptyState>
       ) : (

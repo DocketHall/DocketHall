@@ -15,7 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { handleTabListKeyDown } from '../../core/a11y.js';
+import TabList from '../../core/TabList.jsx';
+
 
 export default function CalendarTabList({
   tab, setTab, rentalsOn, eventsOn, programsOn, reservationCount, eventCount, programCount,
@@ -31,22 +32,15 @@ export default function CalendarTabList({
   programCount: number | null;
 }) {
   return (
-    <div className="tabs" role="tablist" aria-label="Calendar management sections" onKeyDown={handleTabListKeyDown}>
-      {rentalsOn && (
-        <button role="tab" aria-selected={tab === 'reservations'} tabIndex={tab === 'reservations' ? 0 : -1} type="button" className={`btn sm${tab === 'reservations' ? ' active' : ''}`} onClick={() => setTab('reservations')}>
-          Facility Reservations ({reservationCount})
-        </button>
-      )}
-      {eventsOn && (
-        <button role="tab" aria-selected={tab === 'events'} tabIndex={tab === 'events' ? 0 : -1} type="button" className={`btn sm${tab === 'events' ? ' active' : ''}`} onClick={() => setTab('events')}>
-          City Events &amp; Closures ({eventCount})
-        </button>
-      )}
-      {programsOn && (
-        <button role="tab" aria-selected={tab === 'programs'} tabIndex={tab === 'programs' ? 0 : -1} type="button" className={`btn sm${tab === 'programs' ? ' active' : ''}`} onClick={() => setTab('programs')}>
-          Programs &amp; Activities{programCount === null ? '' : ` (${programCount})`}
-        </button>
-      )}
-    </div>
+    <TabList
+      label="Calendar management sections"
+      tab={tab}
+      onTab={setTab}
+      tabs={[
+        rentalsOn && ['reservations', `Facility Reservations (${reservationCount})`],
+        eventsOn && ['events', `City Events & Closures (${eventCount})`],
+        programsOn && ['programs', <>Programs &amp; Activities{programCount === null ? '' : ` (${programCount})`}</>],
+      ]}
+    />
   );
 }

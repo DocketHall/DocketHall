@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
 import { hasPayableFee } from '../../core/money.js';
@@ -209,10 +210,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
       )}
 
       {loadError && (
-        <div role="alert" className="error-msg">
-          Programs could not be loaded: {loadError}{' '}
-          <button type="button" className="btn sm" onClick={loadPrograms}>Try Again</button>
-        </div>
+        <LoadError what="Programs" message={loadError} onRetry={loadPrograms} />
       )}
 
       <div className="list-grid">

@@ -16,9 +16,11 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import LoadError from '../../../core/LoadError.jsx';
+import TabList from '../../../core/TabList.jsx';
 import { api } from '../../../core/api.js';
 import { changedFields, formPayload } from '../../../core/formFields.js';
-import { scrollBehavior, handleTabListKeyDown } from '../../../core/a11y.js';
+import { scrollBehavior } from '../../../core/a11y.js';
 import { useToast } from '../../../core/toast.jsx';
 import { useUrlTab } from '../../../core/useUrlTab.js';
 import { useEditAddress } from '../../../core/useEditAddress.js';
@@ -199,20 +201,18 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
       </div>
 
       {loadError && (
-        <div role="alert" className="error-msg">
-          Pages and links could not be loaded: {loadError}{' '}
-          <button type="button" className="btn sm" onClick={retryLoad}>Try Again</button>
-        </div>
+        <LoadError what="Pages and links" message={loadError} onRetry={retryLoad} />
       )}
 
-      <div className="tabs" role="tablist" aria-label="Website pages sections" onKeyDown={handleTabListKeyDown}>
-        <button role="tab" aria-selected={tab === 'pages'} tabIndex={tab === 'pages' ? 0 : -1} type="button" className={`btn sm${tab === 'pages' ? ' active' : ''}`} onClick={() => setTab('pages')}>
-          City Info Pages ({pages.length})
-        </button>
-        <button role="tab" aria-selected={tab === 'links'} tabIndex={tab === 'links' ? 0 : -1} type="button" className={`btn sm${tab === 'links' ? ' active' : ''}`} onClick={() => setTab('links')}>
-          Quick Links ({links.length})
-        </button>
-      </div>
+      <TabList
+        label="Website pages sections"
+        tab={tab}
+        onTab={setTab}
+        tabs={[
+          ['pages', `City Info Pages (${pages.length})`],
+          ['links', `Quick Links (${links.length})`],
+        ]}
+      />
 
       {tab === 'pages' && (
         <InfoPagesTab

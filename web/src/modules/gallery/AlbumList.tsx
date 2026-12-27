@@ -16,6 +16,7 @@
  */
 
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
+import LoadError from '../../core/LoadError.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import AlbumCard from './AlbumCard.jsx';
 import type { Album } from './types.js';
@@ -38,10 +39,7 @@ export default function AlbumList({ selection, editor, loading, albumsError, loa
       {loading ? (
         <LoadingSkeleton variant="table" label="Loading albums…" />
       ) : albumsError ? (
-        <div role="alert" className="error-msg">
-          Albums could not be loaded: {albumsError}{' '}
-          <button type="button" className="btn sm" onClick={loadAlbums}>Try Again</button>
-        </div>
+        <LoadError what="Albums" message={albumsError} onRetry={loadAlbums} />
       ) : albums.length === 0 ? (
         <EmptyState>No photo albums yet. Create one above to start uploading pictures.</EmptyState>
       ) : (

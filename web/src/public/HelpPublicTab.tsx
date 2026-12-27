@@ -16,6 +16,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
+import LoadError from '../core/LoadError.jsx';
 import HelpMarkdown from '../core/HelpMarkdown.jsx';
 import { searchGuides, snippet } from '../core/helpSearch.js';
 import LiveStatus from '../core/LiveStatus.jsx';
@@ -85,9 +86,7 @@ export default function HelpPublicTab() {
 
   if (error) {
     return (
-      <div role="alert" className="error-msg">
-        {error} <button type="button" className="btn sm" onClick={load}>Try Again</button>
-      </div>
+      <LoadError message={error} onRetry={load} />
     );
   }
   if (!guides) return <LiveStatus className="muted">Loading help…</LiveStatus>;

@@ -16,9 +16,9 @@
  */
 
 import { useCallback, useRef } from 'react';
+import TabList from '../../../core/TabList.jsx';
 import type { CityForm } from '../types.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
-import { handleTabListKeyDown } from '../../../core/a11y.js';
 import ModuleNotificationsCard from '../../../core/ModuleNotificationsCard.jsx';
 import { pushAppUrl } from '../../../core/useUrlTab.js';
 import { useKeepFocus } from '../../../core/useKeepFocus.js';
@@ -82,14 +82,15 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
         </div>
       </div>
 
-      <div className="tabs" role="tablist" aria-label="Forms management sections" onKeyDown={handleTabListKeyDown}>
-        <button role="tab" aria-selected={tab !== 'notifications'} tabIndex={tab !== 'notifications' ? 0 : -1} type="button" className={`btn sm${tab !== 'notifications' ? ' active' : ''}`} onClick={() => { setSelectedForm(null); setTab('list'); }}>
-          Forms &amp; Polls ({forms.length})
-        </button>
-        <button role="tab" aria-selected={tab === 'notifications'} tabIndex={tab === 'notifications' ? 0 : -1} type="button" className={`btn sm${tab === 'notifications' ? ' active' : ''}`} onClick={() => setTab('notifications')}>
-          Email Notifications
-        </button>
-      </div>
+      <TabList
+        label="Forms management sections"
+        tab={tab === 'notifications' ? tab : 'list'}
+        onTab={(next) => { if (next === 'list') setSelectedForm(null); setTab(next); }}
+        tabs={[
+          ['list', `Forms & Polls (${forms.length})`],
+          ['notifications', 'Email Notifications'],
+        ]}
+      />
       {tab === 'create' && <FormEditor vm={vm} />}
 
       {tab === 'list' && (

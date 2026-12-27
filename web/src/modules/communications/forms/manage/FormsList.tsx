@@ -16,6 +16,7 @@
  */
 
 import DataTable from '../../../../core/DataTable.jsx';
+import LoadError from '../../../../core/LoadError.jsx';
 import Tag from '../../../../core/Tag.jsx';
 import { api } from '../../../../core/api.js';
 import { scrollBehavior } from '../../../../core/a11y.js';
@@ -42,10 +43,7 @@ export default function FormsList({ vm, openedRef, loadSubmissions }: FormsListP
     <div className="card">
       <h2>Configured Forms &amp; Polls ({forms.length})</h2>
       {formsError && (
-        <div role="alert" className="error-msg">
-          Forms could not be loaded: {formsError}{' '}
-          <button type="button" className="btn sm" onClick={loadForms}>Try Again</button>
-        </div>
+        <LoadError what="Forms" message={formsError} onRetry={loadForms} />
       )}
       <div role="region" tabIndex={0} aria-label="Configured Forms & Polls" className="scroll-x">
       <DataTable aria-label="Configured Forms & Polls">

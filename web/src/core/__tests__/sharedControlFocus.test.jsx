@@ -66,10 +66,20 @@ describe('a control that removes itself', () => {
       return <section><h2>Bills</h2>{error && <LoadError message={error} onRetry={() => setError('')} />}</section>;
     }
     render(<Page />);
-    const button = screen.getByRole('button', { name: 'Try again' });
+    const button = screen.getByRole('button', { name: 'Try Again' });
     button.focus();
     fireEvent.click(button);
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Bills' })).toHaveFocus());
+  });
+
+  it('says once what could not be loaded', () => {
+    const { rerender } = render(<LoadError what="Programs" message="Too many requests." />);
+    expect(screen.getByRole('alert')).toHaveTextContent('Programs could not be loaded: Too many requests.');
+    rerender(<LoadError what="Programs" message="Programs could not be loaded." busy>Your list may be old.</LoadError>);
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Programs could not be loaded\. Your list may be old\./);
+    expect(screen.getByRole('button', { name: 'Try Again' })).toHaveAttribute('aria-disabled', 'true');
+    rerender(<LoadError what="Programs" />);
+    expect(screen.getByRole('alert')).toHaveTextContent(/^Programs could not be loaded\./);
   });
 
   it('moves from the help answer to the thanks', () => {

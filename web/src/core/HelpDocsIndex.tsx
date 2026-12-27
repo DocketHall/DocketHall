@@ -18,6 +18,7 @@
 /* The list beside a help guide: search, audience filter and guides by category. */
 
 import React from 'react';
+import LoadError from './LoadError.jsx';
 import Tag from './Tag.jsx';
 import type { HelpGuide } from './componentTypes.js';
 
@@ -84,10 +85,7 @@ export default function HelpDocsIndex({
       )}
 
       {loadError ? (
-        <div role="alert" className="error-msg">
-          Could not load the guides: {loadError}{' '}
-          <button type="button" className="btn sm" onClick={onRetry}>Try Again</button>
-        </div>
+        <LoadError what="The guides" message={loadError} onRetry={onRetry} />
       ) : !grouped.length ? (
         <p className="muted flush">No matching guides.</p>
       ) : grouped.map(([cat, list]) => (

@@ -52,7 +52,7 @@ describe('utility rates', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Server unavailable');
     expect(screen.getByRole('button', { name: /Save Rates/ })).toHaveAttribute('aria-disabled', 'true');
     fail = false;
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(await screen.findByDisplayValue('4.25')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Save Rates/ })).toBeEnabled();
     expect(screen.getByLabelText('Late Fee Calculation Mode')).toHaveValue('both');

@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { handleTabListKeyDown } from '../../../core/a11y.js';
+import TabList from '../../../core/TabList.jsx';
 
 interface WorkflowTabsProps {
   activeTab: string;
@@ -26,37 +26,15 @@ interface WorkflowTabsProps {
 
 export default function WorkflowTabs({ activeTab, isMeetingStage, setTab }: WorkflowTabsProps) {
   return (
-    <div className="tabs" role="tablist" aria-label="Agenda workflow stages" onKeyDown={handleTabListKeyDown}>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={activeTab === 'edit'}
-        tabIndex={activeTab === 'edit' ? 0 : -1}
-        className={`btn sm${activeTab === 'edit' ? ' active' : ''}`}
-        onClick={() => setTab('edit')}
-      >
-        1. Build &amp; Items
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={activeTab === 'contents'}
-        tabIndex={activeTab === 'contents' ? 0 : -1}
-        className={`btn sm${activeTab === 'contents' ? ' active' : ''}`}
-        onClick={() => setTab('contents')}
-      >
-        2. Packet &amp; Publish
-      </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={isMeetingStage}
-        tabIndex={isMeetingStage ? 0 : -1}
-        className={`btn sm${isMeetingStage ? ' active' : ''}`}
-        onClick={() => setTab(activeTab === 'minutes' ? 'minutes' : 'live')}
-      >
-        3. Meeting &amp; Minutes
-      </button>
-    </div>
+    <TabList
+      label="Agenda workflow stages"
+      tab={isMeetingStage ? 'meeting' : activeTab}
+      onTab={(next) => setTab(next !== 'meeting' ? next : activeTab === 'minutes' ? 'minutes' : 'live')}
+      tabs={[
+        ['edit', '1. Build & Items'],
+        ['contents', '2. Packet & Publish'],
+        ['meeting', '3. Meeting & Minutes'],
+      ]}
+    />
   );
 }

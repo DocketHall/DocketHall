@@ -17,6 +17,7 @@
 
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import Tag from '../../core/Tag.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
@@ -96,10 +97,7 @@ function PageList({ loading, loadError, pages, q, openId, onRetry, onToggle }: P
   if (loading) return <LoadingSkeleton variant="table" label="Loading city info pages…" />;
   if (loadError) {
     return (
-      <div role="alert" className="error-msg">
-        City information could not be loaded: {loadError}{' '}
-        <button type="button" className="btn sm" onClick={onRetry}>Try Again</button>
-      </div>
+      <LoadError what="City information" message={loadError} onRetry={onRetry} />
     );
   }
   if (pages.length === 0) {
@@ -284,10 +282,7 @@ function FormList({ loading, loadError, forms, activeFormId, onRetry, onOpen }: 
   if (loading) return <LoadingSkeleton variant="table" label="Loading forms & polls…" />;
   if (loadError) {
     return (
-      <div role="alert" className="error-msg">
-        Forms could not be loaded: {loadError}{' '}
-        <button type="button" className="btn sm" onClick={onRetry}>Try Again</button>
-      </div>
+      <LoadError what="Forms" message={loadError} onRetry={onRetry} />
     );
   }
   if (forms.length === 0) return <EmptyState role="status">No active forms or polls right now.</EmptyState>;

@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { handleTabListKeyDown } from '../../../core/a11y.js';
+import TabList from '../../../core/TabList.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import type { GeoFeature } from './mapData.js';
 
@@ -29,14 +29,16 @@ export default function MapToolbar({ mapView, setMapView, mapRegion, setMapRegio
     <div className="between wraps-head">
       <div className="cluster-center">
         <h2 className="flush">Interactive Parcel &amp; GIS Map</h2>
-        <div className="tabs flush" role="tablist" aria-label="Property profile sections" onKeyDown={handleTabListKeyDown}>
-          <button role="tab" aria-selected={mapView === 'map'} tabIndex={mapView === 'map' ? 0 : -1} type="button" className={`btn sm${mapView === 'map' ? ' active' : ''}`} onClick={() => setMapView('map')}>
-            Interactive Map
-          </button>
-          <button role="tab" aria-selected={mapView === 'geojson'} tabIndex={mapView === 'geojson' ? 0 : -1} type="button" className={`btn sm${mapView === 'geojson' ? ' active' : ''}`} onClick={() => setMapView('geojson')}>
-            GeoJSON / Offline
-          </button>
-        </div>
+        <TabList
+          label="Property profile sections"
+          className="flush"
+          tab={mapView}
+          onTab={setMapView}
+          tabs={[
+            ['map', 'Interactive Map'],
+            ['geojson', 'GeoJSON / Offline'],
+          ]}
+        />
       </div>
       <div className="actions">
         {mapView === 'map' && (

@@ -16,6 +16,7 @@
  */
 
 import { useEffect, useMemo, useState } from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import { usePagination } from '../../core/Pagination.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
@@ -88,10 +89,7 @@ export default function CalendarManagePage({ initialTab = '' }: { initialTab?: s
       />
 
       {loadError && tab !== 'programs' && (
-        <div role="alert" className="error-msg">
-          {rentalsOn ? 'Reservations and events' : 'Events'} could not be loaded: {loadError}{' '}
-          <button type="button" className="btn sm" onClick={loadAll}>Try Again</button>
-        </div>
+        <LoadError what={rentalsOn ? 'Reservations and events' : 'Events'} message={loadError} onRetry={loadAll} />
       )}
 
       {tab === 'programs' ? (

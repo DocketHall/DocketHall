@@ -76,7 +76,7 @@ describe('UsersPage', () => {
     render(<UsersPage me={me} permissionsCatalog={[]} />);
     expect(await screen.findByText(/Server unavailable/)).toBeInTheDocument();
     serve({ '/api/users': people });
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(await screen.findByRole('button', { name: 'Actions for clerk' })).toBeInTheDocument();
   });
 
@@ -471,7 +471,7 @@ describe('the Add User form', () => {
     fill();
     expect(await screen.findByText('New#7733wxyz')).toBeInTheDocument();
     expect(screen.getByText(/No email was sent. Give them the username and this password yourself/)).toBeInTheDocument();
-    expect(await screen.findByText(/Could not load users: List offline/)).toBeInTheDocument();
+    expect(await screen.findByText(/Users could not be loaded: List offline/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: '+ Add User' }));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });

@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import Tag from '../../core/Tag.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
@@ -160,10 +161,7 @@ export default function ComplianceProgramList({
       </div>
 
       {loadError ? (
-        <div className="error-msg" role="alert">
-          {loadError}{' '}
-          <button type="button" className="btn sm" onClick={() => load().then(() => setLoadError('')).catch((e) => setLoadError(e.message))}>Try Again</button>
-        </div>
+        <LoadError message={loadError} onRetry={() => load().then(() => setLoadError('')).catch((e) => setLoadError(e.message))} />
       ) : items.length === 0 ? (
         <EmptyState>No compliance programs match your filter.</EmptyState>
       ) : (

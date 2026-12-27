@@ -99,7 +99,7 @@ describe('contested citations', () => {
     render(<CitationsContestsTab />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Server unavailable');
     expect(screen.queryByText('No citations match this filter.')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(await screen.findByText('CIT-1')).toBeInTheDocument();
   });
 });

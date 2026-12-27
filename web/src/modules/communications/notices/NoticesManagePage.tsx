@@ -16,7 +16,8 @@
  */
 
 import { api } from '../../../core/api.js';
-import { scrollBehavior, handleTabListKeyDown } from '../../../core/a11y.js';
+import TabList from '../../../core/TabList.jsx';
+import { scrollBehavior } from '../../../core/a11y.js';
 import ModuleNotificationsCard from '../../../core/ModuleNotificationsCard.jsx';
 import { pushAppUrl } from '../../../core/useUrlTab.js';
 import { useDetailFromUrl } from '../../../core/useDetailFromUrl.js';
@@ -94,14 +95,15 @@ export default function NoticesManagePage({ initialTab = '', initialNoticeId = n
         </div>
       </div>
 
-      <div className="tabs" role="tablist" aria-label="Public notices sections" onKeyDown={handleTabListKeyDown}>
-        <button role="tab" aria-selected={tab !== 'notifications'} tabIndex={tab !== 'notifications' ? 0 : -1} type="button" className={`btn sm${tab !== 'notifications' ? ' active' : ''}`} onClick={() => setTab('list')}>
-          All Posts ({items.length}{list.hasMore ? '+' : ''})
-        </button>
-        <button role="tab" aria-selected={tab === 'notifications'} tabIndex={tab === 'notifications' ? 0 : -1} type="button" className={`btn sm${tab === 'notifications' ? ' active' : ''}`} onClick={() => setTab('notifications')}>
-          Email Notifications
-        </button>
-      </div>
+      <TabList
+        label="Public notices sections"
+        tab={tab === 'notifications' ? tab : 'list'}
+        onTab={setTab}
+        tabs={[
+          ['list', `All Posts (${items.length}${list.hasMore ? '+' : ''})`],
+          ['notifications', 'Email Notifications'],
+        ]}
+      />
       {tab === 'create' && <NoticeForm vm={vm} />}
 
       {tab === 'list' && (

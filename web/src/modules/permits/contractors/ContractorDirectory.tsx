@@ -16,6 +16,7 @@
  */
 
 import DataTable from '../../../core/DataTable.jsx';
+import LoadError from '../../../core/LoadError.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import ContractorRow from './ContractorRow.jsx';
 import type { Contractors } from './useContractors.js';
@@ -43,10 +44,7 @@ export default function ContractorDirectory({ vm }: { vm: Contractors }) {
       </div>
 
       {loadError ? (
-        <div className="error-msg" role="alert">
-          {loadError}{' '}
-          <button type="button" className="btn sm" onClick={() => load().then(() => setLoadError('')).catch((e) => setLoadError(e.message))}>Try Again</button>
-        </div>
+        <LoadError message={loadError} onRetry={() => load().then(() => setLoadError('')).catch((e) => setLoadError(e.message))} />
       ) : !loaded ? (
         <p role="status" className="muted">Loading…</p>
       ) : items.length === 0 ? (

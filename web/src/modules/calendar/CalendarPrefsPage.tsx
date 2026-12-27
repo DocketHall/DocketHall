@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import { useFeature } from '../../core/features.js';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
@@ -104,10 +105,7 @@ export default function CalendarPrefsPage() {
         <FacilityAddForm form={form} setForm={setForm} adding={adding} addErr={addErr} onSubmit={addFacility} />
 
         {loadError && (
-          <div role="alert" className="error-msg">
-            Facilities could not be loaded: {loadError}{' '}
-            <button type="button" className="btn sm" onClick={load}>Try Again</button>
-          </div>
+          <LoadError what="Facilities" message={loadError} onRetry={load} />
         )}
         <FacilityTable facilities={facilities} feeErrorProps={feeErrorProps} feeError={feeError} saveFee={saveFee} load={load} />
       </div>

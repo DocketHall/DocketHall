@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import { announce } from '../../core/announce.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
@@ -211,10 +212,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
       </div>
 
       {albumError && (
-        <div role="alert" className="error-msg gap-below">
-          {albumError.message}{' '}
-          <button type="button" className="btn sm" onClick={() => openAlbum(albumError.ref, albumError.updateUrl)}>Try Again</button>
-        </div>
+        <LoadError message={albumError.message} onRetry={() => openAlbum(albumError.ref, albumError.updateUrl)} />
       )}
 
       {selectedAlbum ? (
@@ -233,10 +231,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
         />
       ) : listError ? (
         <div className="card">
-          <div role="alert" className="error-msg flush">
-            Photo albums could not be loaded: {listError}{' '}
-            <button type="button" className="btn sm" onClick={loadAlbums}>Try Again</button>
-          </div>
+          <LoadError what="Photo albums" message={listError} onRetry={loadAlbums} />
         </div>
       ) : loading ? (
         <div className="card"><LoadingSkeleton variant="table" label="Loading photo albums…" /></div>

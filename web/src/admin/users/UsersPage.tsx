@@ -16,8 +16,9 @@
  */
 
 import React, { useState } from 'react';
+import TabList from '../../core/TabList.jsx';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
-import { handleTabListKeyDown, tabAttrs, tabPanelAttrs } from '../../core/a11y.js';
+import { tabPanelAttrs } from '../../core/a11y.js';
 import { ROLE_LABELS as ROLE_NAMES, api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
@@ -96,19 +97,17 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
         <PasswordBanner pwBanner={pwBanner} copied={copied} setCopied={setCopied} onDismiss={() => setPwBanner(null)} />
       )}
 
-      <div className="tabs" role="tablist" aria-label="User management sections" onKeyDown={handleTabListKeyDown}>
-        <button role="tab" aria-selected={tab === 'directory'} {...tabAttrs('users', 'directory', tab)} tabIndex={tab === 'directory' ? 0 : -1} type="button" className={`btn sm${tab === 'directory' ? ' active' : ''}`} onClick={() => setTab('directory')}>
-          Users Directory ({users.length})
-        </button>
-        <button role="tab" aria-selected={tab === 'add'} {...tabAttrs('users', 'add', tab)} tabIndex={tab === 'add' ? 0 : -1} type="button" className={`btn sm${tab === 'add' ? ' active' : ''}`} onClick={() => setTab('add')}>
-          + Add User
-        </button>
-        {!me?.is_platform_support && (
-          <button role="tab" aria-selected={tab === 'security'} {...tabAttrs('users', 'security', tab)} tabIndex={tab === 'security' ? 0 : -1} type="button" className={`btn sm${tab === 'security' ? ' active' : ''}`} onClick={() => setTab('security')}>
-            Two-Factor Sign-In
-          </button>
-        )}
-      </div>
+      <TabList
+        label="User management sections"
+        prefix="users"
+        tab={tab}
+        onTab={setTab}
+        tabs={[
+          ['directory', `Users Directory (${users.length})`],
+          ['add', '+ Add User'],
+          !me?.is_platform_support && ['security', 'Two-Factor Sign-In'],
+        ]}
+      />
       <div {...tabPanelAttrs('users', tab)}>
 
       {tab === 'add' && (

@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import LoadError from '../../../core/LoadError.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import LiveStatus from '../../../core/LiveStatus.jsx';
 import Pagination, { type usePagination } from '../../../core/Pagination.jsx';
@@ -38,10 +39,7 @@ export default function ProgramList({
     <div className="card">
       <h2>Programs &amp; Activities ({programs.length})</h2>
       {loadError && (
-        <div role="alert" className="error-msg">
-          Programs could not be loaded: {loadError}{' '}
-          <button type="button" className="btn sm" onClick={loadPrograms}>Try Again</button>
-        </div>
+        <LoadError what="Programs" message={loadError} onRetry={loadPrograms} />
       )}
       {!programs.length ? (
         !loadError && <LiveStatus className="muted">{loading ? 'Loading programs…' : 'No programs created yet.'}</LiveStatus>

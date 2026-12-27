@@ -16,6 +16,7 @@
  */
 
 import ReportCutShort from './ReportCutShort.jsx';
+import LoadError from '../../../core/LoadError.jsx';
 import CsvLink from '../../../core/CsvLink.jsx';
 import { formatDateOnly, formatMoney } from '../../../core/api.js';
 import DataTable from '../../../core/DataTable.jsx';
@@ -72,9 +73,7 @@ export default function AssessorLog({ vm }: { vm: PermitReports }) {
       {assessorLoading ? (
         <LoadingSkeleton variant="table" label="Loading assessor report…" />
       ) : listErrors.assessor ? (
-        <div className="error-msg" role="alert">
-          {listErrors.assessor} <button type="button" className="btn sm" onClick={loadAssessor}>Try Again</button>
-        </div>
+        <LoadError message={listErrors.assessor} onRetry={loadAssessor} />
       ) : !assessorRows.length ? (
         <EmptyState>No permits match the selected assessor filters.</EmptyState>
       ) : (

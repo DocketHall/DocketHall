@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { handleTabListKeyDown, tabAttrs } from '../../core/a11y.js';
+import TabList from '../../core/TabList.jsx';
 
 interface PrefsTabsProps {
   tab: string;
@@ -26,21 +26,17 @@ interface PrefsTabsProps {
 
 export default function PrefsTabs({ tab, setTab, canManageInfra }: PrefsTabsProps) {
   return (
-  <div className="tabs" role="tablist" aria-label="General settings sections" onKeyDown={handleTabListKeyDown}>
-    <button role="tab" aria-selected={tab === 'identity'} {...tabAttrs('prefs', 'identity', tab)} tabIndex={tab === 'identity' ? 0 : -1} type="button" className={`btn sm${tab === 'identity' ? ' active' : ''}`} onClick={() => setTab('identity')}>
-      Identity &amp; Footer
-    </button>
-    <button role="tab" aria-selected={tab === 'homepage'} {...tabAttrs('prefs', 'homepage', tab)} tabIndex={tab === 'homepage' ? 0 : -1} type="button" className={`btn sm${tab === 'homepage' ? ' active' : ''}`} onClick={() => setTab('homepage')}>
-      Homepage Text &amp; Alerts
-    </button>
-    <button role="tab" aria-selected={tab === 'theme'} {...tabAttrs('prefs', 'theme', tab)} tabIndex={tab === 'theme' ? 0 : -1} type="button" className={`btn sm${tab === 'theme' ? ' active' : ''}`} onClick={() => setTab('theme')}>
-      Color Theme
-    </button>
-    {canManageInfra && (
-      <button role="tab" aria-selected={tab === 'updates'} {...tabAttrs('prefs', 'updates', tab)} tabIndex={tab === 'updates' ? 0 : -1} type="button" className={`btn sm${tab === 'updates' ? ' active' : ''}`} onClick={() => setTab('updates')}>
-        System Updates
-      </button>
-    )}
-  </div>
+  <TabList
+    label="General settings sections"
+    prefix="prefs"
+    tab={tab}
+    onTab={setTab}
+    tabs={[
+      ['identity', 'Identity & Footer'],
+      ['homepage', 'Homepage Text & Alerts'],
+      ['theme', 'Color Theme'],
+      canManageInfra && ['updates', 'System Updates'],
+    ]}
+  />
   );
 }

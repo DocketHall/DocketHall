@@ -16,9 +16,9 @@
  */
 
 import { withTold } from '../../core/mailStatus.js';
+import TabList from '../../core/TabList.jsx';
 import Tag from '../../core/Tag.jsx';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api } from '../../core/api.js';
 import { validationError } from '../../core/http.js';
 import { useToast } from '../../core/toast.jsx';
@@ -210,14 +210,15 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }: C
 
       <MailOffNote>no reminders can be sent.</MailOffNote>
 
-      <div className="tabs" role="tablist" aria-label="Compliance program sections" onKeyDown={handleTabListKeyDown}>
-        <button role="tab" aria-selected={tab === 'directory'} tabIndex={tab === 'directory' ? 0 : -1} type="button" className={`btn sm${tab === 'directory' ? ' active' : ''}`} onClick={() => setTab('directory')}>
-          Registered Directory ({items.length})
-        </button>
-        <button role="tab" aria-selected={tab === 'add'} tabIndex={tab === 'add' ? 0 : -1} type="button" className={`btn sm${tab === 'add' ? ' active' : ''}`} onClick={() => setTab('add')}>
-          {editId ? 'Edit Program' : '+ Register Property'}
-        </button>
-      </div>
+      <TabList
+        label="Compliance program sections"
+        tab={tab}
+        onTab={setTab}
+        tabs={[
+          ['directory', `Registered Directory (${items.length})`],
+          ['add', editId ? 'Edit Program' : '+ Register Property'],
+        ]}
+      />
 
       {tab === 'add' && (
         <ComplianceProgramForm

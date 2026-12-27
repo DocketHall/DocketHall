@@ -60,7 +60,7 @@ describe('payment links and contractor view', () => {
     render(<MyAccountPage me={sampleAccount.user} onNavigate={vi.fn()} />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/may be incomplete: Permits & Inspections/);
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
   });
 
@@ -151,7 +151,7 @@ describe('fees, profile and forms', () => {
     mockApi.mockRejectedValueOnce(new Error('Server unavailable')).mockResolvedValue(account);
     render(<MyAccountPage onNavigate={vi.fn()} />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Server unavailable');
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(await screen.findByText('Action Required: Unpaid Fees (1)')).toBeInTheDocument();
   });
 });

@@ -257,7 +257,7 @@ describe('reserving spots, step by step', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Loading what is on sale');
     expect(await screen.findByRole('alert')).toHaveTextContent('Down for a moment');
     table['GET /public'] = { periods: [season] };
-    press('Try again');
+    press('Try Again');
     expect(await screen.findByRole('button', { name: 'Spot 1 open, North' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });

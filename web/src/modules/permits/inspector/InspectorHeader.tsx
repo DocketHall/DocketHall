@@ -16,6 +16,7 @@
  */
 
 import BusyButton from '../../../core/BusyButton.jsx';
+import LoadError from '../../../core/LoadError.jsx';
 import Tag from '../../../core/Tag.jsx';
 import type { InspectorView } from './useInspectionActions.js';
 
@@ -44,10 +45,7 @@ export default function InspectorHeader({ vm }: { vm: InspectorView }) {
       </div>
 
       {loadError && (
-        <div className="error-msg gap-below" role="alert">
-          {loadError}{' '}
-          <BusyButton type="button" className="btn sm" onClick={loadQueue} busy={loading}>Try Again</BusyButton>
-        </div>
+        <LoadError message={loadError} onRetry={loadQueue} busy={loading} />
       )}
       {syncErrors.length > 0 && (
         <div className="error-msg gap-below" role="alert">

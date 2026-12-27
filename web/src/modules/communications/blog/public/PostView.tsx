@@ -16,6 +16,7 @@
  */
 
 import React, { type Ref } from 'react';
+import LoadError from '../../../../core/LoadError.jsx';
 import type { BlogPost, PostDetail } from '../types.js';
 import type { useCommentForm } from './useCommentForm.js';
 import LoadingSkeleton from '../../../../core/LoadingSkeleton.jsx';
@@ -72,10 +73,7 @@ export default function PostView({
       {postPending ? (
         <LoadingSkeleton variant="table" label="Loading article…" />
       ) : detailError ? (
-        <div role="alert" className="error-msg">
-          This article could not be loaded: {detailError}{' '}
-          <button type="button" className="btn sm" onClick={() => loadPostDetail()}>Try Again</button>
-        </div>
+        <LoadError what="This article" message={detailError} onRetry={() => loadPostDetail()} />
       ) : !detail?.post ? (
         <h2 ref={headingRef} tabIndex={-1} className="panel-title">This blog post could not be found.</h2>
       ) : (

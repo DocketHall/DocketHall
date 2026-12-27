@@ -195,7 +195,7 @@ describe('BillingManagePage', () => {
     expect(await screen.findByText(/Server unavailable/)).toBeInTheDocument();
     expect(screen.queryByText(/No utility bills, citations/)).toBeNull();
     fail = false;
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(await screen.findByText('UTIL-1')).toBeInTheDocument();
   });
 

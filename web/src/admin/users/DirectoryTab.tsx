@@ -16,6 +16,7 @@
  */
 
 import React, { useMemo } from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import UserRow from './UserRow.jsx';
 import type { UserRowProps } from './UserRow.jsx';
 import type { DirectoryUser } from './types.js';
@@ -93,10 +94,7 @@ export default function DirectoryTab({ users, loadError, loaded, loadUsers, filt
         <tbody>
             {loadError ? (
             <tr>
-              <td colSpan={6} role="alert" className="error-msg">
-                Could not load users: {loadError}{' '}
-                <button type="button" className="btn sm" onClick={() => loadUsers().catch(() => {})}>Try again</button>
-              </td>
+              <td colSpan={6}><LoadError what="Users" message={loadError} onRetry={() => loadUsers().catch(() => {})} /></td>
             </tr>
             ) : filteredUsers.length === 0 ? (
             <tr><td colSpan={6} className="muted">{loaded ? 'No users match your search or filter.' : <span role="status">Loading…</span>}</td></tr>

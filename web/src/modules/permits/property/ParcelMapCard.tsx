@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import LoadError from '../../../core/LoadError.jsx';
 import { buildPins, buildProjection } from './mapData.js';
 import GeoJsonMap from './GeoJsonMap.jsx';
 import MapParcelList from './MapParcelList.jsx';
@@ -60,10 +61,7 @@ export default function ParcelMapCard({ map, mapParcels, mapRegion, setMapRegion
       />
 
       {mapError && (
-        <div role="alert" className="error-msg">
-          Mapped parcels could not be loaded, so the map may be incomplete: {mapError}{' '}
-          <button type="button" className="btn sm" onClick={onRetry}>Try Again</button>
-        </div>
+        <LoadError what="Mapped parcels" message={mapError} onRetry={onRetry}>The map may be incomplete.</LoadError>
       )}
 
       {mapView === 'map' ? (

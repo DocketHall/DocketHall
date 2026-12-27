@@ -16,6 +16,7 @@
  */
 
 import FilterChips from '../../core/FilterChips.jsx';
+import LoadError from '../../core/LoadError.jsx';
 import React, { useCallback, useState } from 'react';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { api, hasPermission } from '../../core/api.js';
@@ -53,7 +54,7 @@ export default function SpotsManagePage({ me = null, initialTab = '' }: { me?: U
     <section id="section-spots" ref={keepRef}>
       <h1>Pick-a-Spot</h1>
       <FilterChips label="Spot reservation views" className="row gap-below" choices={VIEWS.map(([id, label]) => ({ id, label }))} value={view} onChange={setView} />
-      {error && <div role="alert" className="error-msg">{error} <button type="button" className="btn sm" onClick={reload}>Try Again</button></div>}
+      {error && <LoadError message={error} onRetry={reload} />}
       {loading ? <LoadingSkeleton variant="table" />
         : view === 'maps' ? <SpotMapsPanel maps={maps} permitTypes={permitTypes} canChoosePermit={hasPermission(me, 'permits.manage')} onChange={reload} />
           : view === 'periods' ? <SpotPeriodsPanel maps={maps} periods={periods} onChange={reload} />

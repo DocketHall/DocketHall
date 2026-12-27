@@ -17,6 +17,7 @@
 
 
 import FilterChips from '../../../core/FilterChips.jsx';
+import LoadError from '../../../core/LoadError.jsx';
 import Field from '../../../core/Field.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import React, { type FormEventHandler } from 'react';
@@ -262,10 +263,7 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
           </div>
 
           {commentsError ? (
-            <div role="alert" className="error-msg">
-              Comments could not be loaded: {commentsError}{' '}
-              <button type="button" className="btn sm" onClick={loadComments}>Try Again</button>
-            </div>
+            <LoadError what="Comments" message={commentsError} onRetry={loadComments} />
           ) : commentData.items.length === 0 ? (
             <EmptyState>No comments in this queue.</EmptyState>
           ) : (

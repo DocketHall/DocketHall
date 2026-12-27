@@ -16,6 +16,7 @@
  */
 
 import WordOptions from '../../../core/WordOptions.jsx';
+import LoadError from '../../../core/LoadError.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import Pagination from '../../../core/Pagination.jsx';
@@ -58,10 +59,7 @@ export default function BlogPostList({ data, startEditPost, closeDeletedPost }: 
       </div>
 
       {postsError ? (
-        <div role="alert" className="error-msg">
-          Blog posts could not be loaded: {postsError}{' '}
-          <button type="button" className="btn sm" onClick={loadPosts}>Try Again</button>
-        </div>
+        <LoadError what="Blog posts" message={postsError} onRetry={loadPosts} />
       ) : posts.length === 0 ? (
         <EmptyState>No matching blog posts yet.</EmptyState>
       ) : (

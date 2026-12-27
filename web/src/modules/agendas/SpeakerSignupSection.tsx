@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import Tag from '../../core/Tag.jsx';
 import { formatApiError, ApiError } from '../../core/api.js';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -135,10 +136,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
     <div className="divided">
       <h3 className="panel-title">Public Speaker Sign-Up ({speakers.length})</h3>
       {loadErr && (
-        <p role="alert" className="text-error small-text flush-top gap-below-sm">
-          The speaker list could not be loaded.{' '}
-          <button type="button" className="btn sm" onClick={() => loadSpeakers()}>Try Again</button>
-        </p>
+        <LoadError what="The speaker list" onRetry={() => loadSpeakers()} />
       )}
       {speakers.length > 0 && (
         <div className="stack-sm gap-below">

@@ -15,8 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { handleTabListKeyDown } from '../../core/a11y.js';
 import Tag from '../../core/Tag.jsx';
+import TabList from '../../core/TabList.jsx';
 import { api } from '../../core/api.js';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
@@ -67,14 +67,15 @@ export default function ContractorsManagePage({ initialTab = '' }: { initialTab?
 
       <MailOffNote>no renewal reminders can be sent.</MailOffNote>
 
-      <div className="tabs" role="tablist" aria-label="Contractor management sections" onKeyDown={handleTabListKeyDown}>
-        <button role="tab" aria-selected={tab === 'directory'} tabIndex={tab === 'directory' ? 0 : -1} type="button" className={`btn sm${tab === 'directory' ? ' active' : ''}`} onClick={() => setTab('directory')}>
-          Registered Directory ({items.length})
-        </button>
-        <button role="tab" aria-selected={tab === 'add'} tabIndex={tab === 'add' ? 0 : -1} type="button" className={`btn sm${tab === 'add' ? ' active' : ''}`} onClick={() => setTab('add')}>
-          {editId ? 'Edit Contractor / Business' : '+ Register Contractor'}
-        </button>
-      </div>
+      <TabList
+        label="Contractor management sections"
+        tab={tab}
+        onTab={setTab}
+        tabs={[
+          ['directory', `Registered Directory (${items.length})`],
+          ['add', editId ? 'Edit Contractor / Business' : '+ Register Contractor'],
+        ]}
+      />
       {tab === 'add' && <ContractorForm vm={vm} />}
 
       {tab === 'directory' && <ContractorDirectory vm={vm} />}

@@ -48,7 +48,7 @@ describe('public lists that cannot be loaded', () => {
     if (route) delete routes[route];
     render(ui());
     expect(await screen.findByRole('alert')).toHaveTextContent('Service unavailable');
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try Again' })).toBeInTheDocument();
     expect(screen.queryByText(/^No /)).not.toBeInTheDocument();
   });
 });

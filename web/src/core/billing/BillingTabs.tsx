@@ -16,8 +16,8 @@
  */
 
 import React from 'react';
+import TabList from '../TabList.jsx';
 import type { Ledger } from '../componentTypes.js';
-import { handleTabListKeyDown, tabAttrs } from '../a11y.js';
 
 interface BillingTabsProps {
   tab: string;
@@ -31,23 +31,17 @@ interface BillingTabsProps {
 
 export default function BillingTabs({ tab, setTab, fixedBillType, ledger, lateFeesOn, billCount, hasMore }: BillingTabsProps) {
   return (
-    <div className="tabs" role="tablist" aria-label="Billing sections" onKeyDown={handleTabListKeyDown}>
-      <button role="tab" aria-selected={tab === 'ledger'} {...tabAttrs('billing', 'ledger', tab)} tabIndex={tab === 'ledger' ? 0 : -1} type="button" className={`btn sm${tab === 'ledger' ? ' active' : ''}`} onClick={() => setTab('ledger')}>
-        Bills &amp; Ledger ({billCount}{hasMore ? '+' : ''})
-      </button>
-      {fixedBillType !== 'utility' && (
-        <button role="tab" aria-selected={tab === 'create'} {...tabAttrs('billing', 'create', tab)} tabIndex={tab === 'create' ? 0 : -1} type="button" className={`btn sm${tab === 'create' ? ' active' : ''}`} onClick={() => setTab('create')}>
-          {ledger.create}
-        </button>
-      )}
-      {lateFeesOn && (
-        <button role="tab" aria-selected={tab === 'tools'} {...tabAttrs('billing', 'tools', tab)} tabIndex={tab === 'tools' ? 0 : -1} type="button" className={`btn sm${tab === 'tools' ? ' active' : ''}`} onClick={() => setTab('tools')}>
-          {fixedBillType === 'utility' ? 'Late Fees' : 'CSV Import & Late Fees'}
-        </button>
-      )}
-      <button role="tab" aria-selected={tab === 'reconciliation'} {...tabAttrs('billing', 'reconciliation', tab)} tabIndex={tab === 'reconciliation' ? 0 : -1} type="button" className={`btn sm${tab === 'reconciliation' ? ' active' : ''}`} onClick={() => setTab('reconciliation')}>
-        GL &amp; Reconciliation
-      </button>
-    </div>
+    <TabList
+      label="Billing sections"
+      prefix="billing"
+      tab={tab}
+      onTab={setTab}
+      tabs={[
+        ['ledger', `Bills & Ledger (${billCount}${hasMore ? '+' : ''})`],
+        fixedBillType !== 'utility' && ['create', ledger.create],
+        lateFeesOn && ['tools', fixedBillType === 'utility' ? 'Late Fees' : 'CSV Import & Late Fees'],
+        ['reconciliation', 'GL & Reconciliation'],
+      ]}
+    />
   );
 }

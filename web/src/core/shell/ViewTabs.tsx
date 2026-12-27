@@ -50,6 +50,7 @@ export default function ViewTabs({ effectiveNavView, setNavView, activeSection, 
     }
   };
   return (
+    // The arrow keys change only the menu, and a click also opens the page of that view, so this is not a TabList.
     <div
       role="tablist"
       aria-label="Workspace view"

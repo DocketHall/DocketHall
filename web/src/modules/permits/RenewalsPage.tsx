@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useState, useRef } from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import Tag from '../../core/Tag.jsx';
 import { api, formatDateOnly } from '../../core/api.js';
 import { formatCents } from '../../core/money.js';
@@ -171,9 +172,7 @@ export default function RenewalsPage() {
         {loading ? (
           <LoadingSkeleton variant="table" label="Loading upcoming renewals…" />
         ) : loadError ? (
-          <div className="error-msg" role="alert">
-            {loadError} <button type="button" className="btn sm" onClick={load}>Try Again</button>
-          </div>
+          <LoadError message={loadError} onRetry={load} />
         ) : !(data.items || []).length ? (
           <EmptyState>No licenses, inspections, or contractor registrations expiring within {days} days.</EmptyState>
         ) : (

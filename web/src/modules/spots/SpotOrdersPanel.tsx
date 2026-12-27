@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import RefundDialog from './RefundDialog.jsx';
 import SpotDiagram from './SpotDiagram.jsx';
 import { api } from '../../core/api.js';
@@ -148,10 +149,7 @@ export default function SpotOrdersPanel({ maps, periods }: { maps: StaffSpotMap[
           )}
         </div>
         {loadError && (
-          <div role="alert" className="error-msg">
-            Reservations could not be loaded: {loadError}{' '}
-            <button type="button" className="btn sm" onClick={load}>Try Again</button>
-          </div>
+          <LoadError what="Reservations" message={loadError} onRetry={load} />
         )}
         {!loaded && !loadError && <p role="status" className="muted">Loading…</p>}
         {current && loaded && (

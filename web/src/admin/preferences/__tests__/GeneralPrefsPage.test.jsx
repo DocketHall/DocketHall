@@ -162,7 +162,7 @@ describe('saving general settings', () => {
     await settle();
     expect(writes()).toEqual([]);
     routes['/api/branding'] = branding;
-    press('Try again');
+    press('Try Again');
     expect(await screen.findByDisplayValue('Oakridge')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save General Preferences' })).not.toHaveAttribute('aria-disabled');

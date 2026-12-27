@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { handleTabListKeyDown } from '../../../core/a11y.js';
+import TabList from '../../../core/TabList.jsx';
 
 interface PrefsTabsProps {
   tab: string;
@@ -26,20 +26,17 @@ interface PrefsTabsProps {
 
 export default function PrefsTabs({ tab, setTab, templateCount }: PrefsTabsProps) {
   return (
-    <div className="tabs" role="tablist" aria-label="Agenda settings sections" onKeyDown={handleTabListKeyDown}>
-      <button role="tab" aria-selected={tab === 'cover'} tabIndex={tab === 'cover' ? 0 : -1} type="button" className={`btn sm${tab === 'cover' ? ' active' : ''}`} onClick={() => setTab('cover')}>
-        Cover Sheet &amp; Timing
-      </button>
-      <button role="tab" aria-selected={tab === 'structure'} tabIndex={tab === 'structure' ? 0 : -1} type="button" className={`btn sm${tab === 'structure' ? ' active' : ''}`} onClick={() => setTab('structure')}>
-        Bodies, Sections &amp; Categories
-      </button>
-      <button role="tab" aria-selected={tab === 'templates'} tabIndex={tab === 'templates' ? 0 : -1} type="button" className={`btn sm${tab === 'templates' ? ' active' : ''}`} onClick={() => setTab('templates')}>
-        Meeting Templates ({templateCount})
-      </button>
-      <button role="tab" aria-selected={tab === 'notifications'} tabIndex={tab === 'notifications' ? 0 : -1} type="button" className={`btn sm${tab === 'notifications' ? ' active' : ''}`} onClick={() => setTab('notifications')}>
-        Email Notifications
-      </button>
-    </div>
+    <TabList
+      label="Agenda settings sections"
+      tab={tab}
+      onTab={setTab}
+      tabs={[
+        ['cover', 'Cover Sheet & Timing'],
+        ['structure', 'Bodies, Sections & Categories'],
+        ['templates', `Meeting Templates (${templateCount})`],
+        ['notifications', 'Email Notifications'],
+      ]}
+    />
 
   );
 }

@@ -17,7 +17,7 @@
 
 
 import React from 'react';
-import { handleTabListKeyDown } from '../../../core/a11y.js';
+import TabList from '../../../core/TabList.jsx';
 import type { PermitDetail } from '../detailTypes.js';
 
 export default function PermitTabList({ permit, tab, setTab, isManager, inspectionsEnabled }: {
@@ -28,19 +28,18 @@ export default function PermitTabList({ permit, tab, setTab, isManager, inspecti
   const messages = permit.messages || [];
   const docs = permit.documents || [];
   return (
-    <div className="tabs" role="tablist" aria-label="Permit detail sections" onKeyDown={handleTabListKeyDown}>
-      {[
+    <TabList
+      label="Permit detail sections"
+      tab={tab}
+      onTab={setTab}
+      tabs={[
         ['overview', 'Overview & Review'],
         ['planning', 'Planning & Zoning'],
         ['fees', `Fees & Escrow (${(permit.fee_entries || []).length})`],
         ['workflow', isManager ? `Workflow & Messages (${workflow.length + messages.length})` : `Status & Messages (${messages.length})`],
-        ...(inspectionsEnabled ? [['inspections', `Inspections (${inspections.length})`]] : []),
+        inspectionsEnabled && ['inspections', `Inspections (${inspections.length})`],
         ['documents', `Documents (${docs.length})`],
-      ].map(([k, lbl]) => (
-        <button role="tab" aria-selected={tab === k} tabIndex={tab === k ? 0 : -1} key={k} type="button" className={`btn sm${tab === k ? ' active' : ''}`} onClick={() => setTab(k)}>
-          {lbl}
-        </button>
-      ))}
-    </div>
+      ]}
+    />
   );
 }

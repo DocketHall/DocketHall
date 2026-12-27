@@ -110,9 +110,19 @@ const REQUIRED_MARK = [
   },
 ];
 
+const TABS = {
+  selector: "JSXAttribute[name.name='role'][value.value=/^(tab|tablist)$/]",
+  message: 'Use TabList from core/. It has the keys, the names and the selected state that screen readers need.',
+};
+
+const TRY_AGAIN = {
+  selector: "JSXElement[openingElement.name.name=/^(button|BusyButton)$/] > JSXText[value=/^\\s*(try again|retry loading)\\s*$/i]",
+  message: 'Use LoadError from core/. It has the wording, and keeps the focus when the button goes away.',
+};
+
 /** The files that own what the others may not write for themselves. */
-const OWNERS = ['src/core/safeUrl.{js,ts}', 'src/core/{FilterChips,SearchForm,Tag,RequiredMark}.tsx', 'src/core/{ModalHeader,ModalDialog,ConfirmDialog,ReauthDialog}.tsx'];
-const ONE_OWNER = [...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE, SPOKEN_CODE, ...SUBMIT_BUTTON, BADGE, ...REQUIRED_MARK];
+const OWNERS = ['src/core/safeUrl.{js,ts}', 'src/core/{FilterChips,SearchForm,Tag,RequiredMark,TabList,LoadError}.tsx', 'src/core/shell/ViewTabs.tsx', 'src/core/{ModalHeader,ModalDialog,ConfirmDialog,ReauthDialog}.tsx'];
+const ONE_OWNER = [...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE, SPOKEN_CODE, ...SUBMIT_BUTTON, BADGE, ...REQUIRED_MARK, TABS, TRY_AGAIN];
 
 export default [
   { ignores: ['dist/**', 'node_modules/**', 'scripts/**'] },
@@ -173,6 +183,7 @@ export default [
   },
   {
     files: ['src/**/*{Row,Rows,Table,List}.tsx'],
+    ignores: OWNERS,
     rules: { 'no-restricted-syntax': ['error', ...ONE_OWNER, ROW_STATE] },
   },
   {

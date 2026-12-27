@@ -123,7 +123,7 @@ describe('changing agenda settings', () => {
     render(<AgendaPrefsPage />);
     await screen.findByText('Preferences offline');
     table[PREFS] = saved;
-    fireEvent.click(button('Try again'));
+    fireEvent.click(button('Try Again'));
     expect(await screen.findByLabelText('City Name')).toHaveValue('Oakridge');
   });
 
@@ -253,7 +253,7 @@ describe('changing agenda settings', () => {
       expect(await screen.findByText('Templates offline')).toBeInTheDocument();
       expect(screen.queryByText('No saved meeting templates.')).not.toBeInTheDocument();
       table[TEMPLATES] = meetingTemplates;
-      fireEvent.click(button('Try again'));
+      fireEvent.click(button('Try Again'));
       expect(await screen.findByRole('button', { name: DELETE })).toBeInTheDocument();
     });
   });
@@ -273,7 +273,7 @@ describe('changing agenda settings', () => {
       render(<AgendaPrefsPage initialTab="templates" />);
       const problem = (await screen.findByText('Templates offline')).closest('[role="alert"]');
       table[DOC_TEMPLATES] = saved;
-      fireEvent.click(within(problem).getByRole('button', { name: 'Try again' }));
+      fireEvent.click(within(problem).getByRole('button', { name: 'Try Again' }));
       expect(await screen.findByRole('button', { name: DELETE })).toBeInTheDocument();
       expect(screen.queryByText('Templates offline')).not.toBeInTheDocument();
     });

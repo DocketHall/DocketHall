@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { handleTabListKeyDown, tabAttrs } from '../../core/a11y.js';
+import TabList from '../../core/TabList.jsx';
 
 interface IntegrationsTabsProps {
   tab: string;
@@ -26,25 +26,22 @@ interface IntegrationsTabsProps {
 }
 
 export default function IntegrationsTabs({ tab, setTab, isManagedLocked, subTotal }: IntegrationsTabsProps) {
-  const button = (id: string, label: React.ReactNode) => (
-    <button role="tab" aria-selected={tab === id} {...tabAttrs('integrations', id, tab)} tabIndex={tab === id ? 0 : -1} type="button" className={`btn sm${tab === id ? ' active' : ''}`} onClick={() => setTab(id)}>
-      {label}
-    </button>
-  );
   return (
-    <div className="tabs" role="tablist" aria-label="Integrations sections" onKeyDown={handleTabListKeyDown}>
-      {button('email', 'Outgoing Email (SMTP)')}
-      {button('subscribers', <>Subscribers &amp; Bulletins ({subTotal})</>)}
-      {button('payments', 'Payments (Stripe)')}
-      {!isManagedLocked && button('print_mail', 'Print & Mail')}
-      {!isManagedLocked && button('webhooks', 'Webhooks')}
-      {button('o365', 'Microsoft 365 SSO')}
-      {!isManagedLocked && (
-        <>
-          {button('google', 'Google Cloud')}
-          {button('gemini', 'AI Assistant')}
-        </>
-      )}
-    </div>
+    <TabList
+      label="Integrations sections"
+      prefix="integrations"
+      tab={tab}
+      onTab={setTab}
+      tabs={[
+        ['email', 'Outgoing Email (SMTP)'],
+        ['subscribers', `Subscribers & Bulletins (${subTotal})`],
+        ['payments', 'Payments (Stripe)'],
+        !isManagedLocked && ['print_mail', 'Print & Mail'],
+        !isManagedLocked && ['webhooks', 'Webhooks'],
+        ['o365', 'Microsoft 365 SSO'],
+        !isManagedLocked && ['google', 'Google Cloud'],
+        !isManagedLocked && ['gemini', 'AI Assistant'],
+      ]}
+    />
   );
 }

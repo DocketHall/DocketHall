@@ -77,7 +77,7 @@ it('does not say "all caught up" when the items could not be read', async () => 
   expect(await screen.findByRole('alert')).toHaveTextContent('No connection');
   expect(screen.queryByText(/caught up/i)).not.toBeInTheDocument();
   serve([item('a')]);
-  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
   expect(await screen.findByText('Item a')).toBeInTheDocument();
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });

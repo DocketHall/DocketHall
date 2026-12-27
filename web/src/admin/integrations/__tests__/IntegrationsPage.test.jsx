@@ -224,12 +224,12 @@ describe('saved secrets', () => {
 describe('loading the settings', () => {
   it('can load a failed section again, and then allows saving', async () => {
     const routes = await openTab('o365', { [paths.o365]: new Error('Lookup failed') });
-    expect(screen.getByRole('alert')).toHaveTextContent('so they cannot be changed yet. Lookup failed');
+    expect(screen.getByRole('alert')).toHaveTextContent('The saved settings could not be loaded: Lookup failed They cannot be changed yet.');
     press('Save Microsoft 365 SSO');
     await settle();
     expect(writes()).toEqual([]);
     routes[paths.o365] = saved.o365;
-    press('Try again');
+    press('Try Again');
     await waitFor(() => expect(screen.getByLabelText('Entra Tenant ID')).toHaveValue('tenant-1'));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Save Microsoft 365 SSO' })).not.toHaveAttribute('aria-disabled');
@@ -444,7 +444,7 @@ describe('subscribers and bulletins', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Lookup failed');
     expect(screen.queryByText('No public subscribers yet.')).not.toBeInTheDocument();
     routes[paths.subscribers] = { topics, counts: {}, subscribers: [], total: 0 };
-    press('Try again');
+    press('Try Again');
     expect(await screen.findByText('No public subscribers yet.')).toBeInTheDocument();
   });
 

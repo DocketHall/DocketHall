@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import Tag from '../../core/Tag.jsx';
 import { api, formatMoney, formatDateOnly } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
@@ -298,9 +299,7 @@ export default function MyPermitsPage({ modulesMeta = [], onNavigate, initialId 
       {paymentInfo.instructions && <PaymentNotice paymentInfo={paymentInfo} />}
 
       {loadError && (
-        <div className="card error-msg" role="alert">
-          {loadError} <button type="button" className="btn sm" onClick={refresh}>Try Again</button>
-        </div>
+        <LoadError message={loadError} onRetry={refresh} />
       )}
       {!loaded ? (
         <div className="card muted" role="status">Loading your permits…</div>

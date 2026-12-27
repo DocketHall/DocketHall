@@ -89,6 +89,8 @@ A rule is written once, on the server where that is possible, and everything els
 | The look of a status, and of any other small label | `web/src/core/StatusBadge.tsx` for the status of a record, `core/Tag.tsx` for the rest |
 | The kinds of short message at the edge of the screen | `ToastKind` in `web/src/core/toast.tsx` |
 | How a form says that a field must be filled in | `web/src/core/RequiredMark.tsx`, which `core/Field.tsx` puts there with `required` |
+| The tabs above a page's sections | `web/src/core/TabList.tsx` |
+| A list or page that could not be loaded, and trying again | `web/src/core/LoadError.tsx` |
 
 When you change a rule:
 

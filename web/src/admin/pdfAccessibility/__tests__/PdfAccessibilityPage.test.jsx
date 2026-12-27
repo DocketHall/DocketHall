@@ -156,7 +156,7 @@ describe('PDF accessibility audit, requests and settings', () => {
     expect(alert).toHaveTextContent('Settings unavailable');
     expect(screen.queryByRole('button', { name: 'Save Policy Settings' })).toBeNull();
     ok = true;
-    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try Again' }));
     expect(await screen.findByLabelText(/Publishing guardrail/)).toHaveValue('strict');
   });
 });
@@ -927,7 +927,7 @@ describe('PDF accessibility staff actions', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('Database busy');
       expect(screen.queryByText('No requests for accessible versions yet.')).not.toBeInTheDocument();
       answers[`GET ${LIST}`] = { items: [] };
-      press('Try again');
+      press('Try Again');
       expect(await screen.findByText('No requests for accessible versions yet.')).toBeInTheDocument();
     });
   });

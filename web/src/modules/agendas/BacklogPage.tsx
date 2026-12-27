@@ -16,9 +16,9 @@
  */
 
 import React, { useState } from 'react';
+import TabList from '../../core/TabList.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
-import { handleTabListKeyDown } from '../../core/a11y.js';
 import { todayIso } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import LoadError from '../../core/LoadError.jsx';
@@ -80,14 +80,15 @@ export default function BacklogPage({ onNavigate, onBadge, embedded = false, onA
         {folderOptions.map(f => <option key={f} value={f} />)}
       </datalist>
 
-      <div className="tabs" role="tablist" aria-label="Backlog filter tabs" onKeyDown={handleTabListKeyDown}>
-        <button role="tab" aria-selected={tab === 'list'} tabIndex={tab === 'list' ? 0 : -1} type="button" className={`btn sm${tab === 'list' ? ' active' : ''}`} onClick={() => setTab('list')}>
-          Todos &amp; Backlog ({filteredItems.length})
-        </button>
-        <button role="tab" aria-selected={tab === 'add'} tabIndex={tab === 'add' ? 0 : -1} type="button" className={`btn sm${tab === 'add' ? ' active' : ''}`} onClick={() => setTab('add')}>
-          + Add Todo Item
-        </button>
-      </div>
+      <TabList
+        label="Backlog filter tabs"
+        tab={tab}
+        onTab={setTab}
+        tabs={[
+          ['list', `Todos & Backlog (${filteredItems.length})`],
+          ['add', '+ Add Todo Item'],
+        ]}
+      />
 
       {tab === 'add' && <AddBacklogCard form={form} bodies={bodies} />}
 

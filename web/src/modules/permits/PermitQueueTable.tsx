@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import type { ShowToast } from '../../core/toast.jsx';
 import Tag from '../../core/Tag.jsx';
 import DataTable from '../../core/DataTable.jsx';
@@ -137,9 +138,7 @@ export default function PermitQueueTable({
   return (
     <div className="card">
       {loadError ? (
-        <div className="error-msg" role="alert">
-          {loadError} <button type="button" className="btn sm" onClick={loadAll}>Try Again</button>
-        </div>
+        <LoadError message={loadError} onRetry={loadAll} />
       ) : !loaded ? (
         <LoadingSkeleton variant="table" label="Loading permits…" />
       ) : !filtered.length ? (

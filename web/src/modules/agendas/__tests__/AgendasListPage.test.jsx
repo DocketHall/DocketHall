@@ -117,7 +117,7 @@ describe('loading and due dates', () => {
     expect(await screen.findByText('Agendas offline')).toBeInTheDocument();
     expect(screen.queryByText('No agendas in this category.')).not.toBeInTheDocument();
     routes['GET /api/agendas'] = () => agendas;
-    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
     expect(await screen.findByLabelText('Category for March Meeting')).toBeInTheDocument();
   });
 
@@ -417,7 +417,7 @@ describe('agenda actions', () => {
       render(<ToastProvider><AgendasListPage onNavigate={onNavigate} initialTab="queue" /></ToastProvider>);
       const alert = (await screen.findByText('Proposals offline')).closest('[role="alert"]');
       routes[SUBS] = subs;
-      fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+      fireEvent.click(within(alert).getByRole('button', { name: 'Try Again' }));
       expect(await screen.findByRole('button', { name: ACCEPT })).toBeInTheDocument();
     });
   });

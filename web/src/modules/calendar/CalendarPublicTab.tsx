@@ -16,6 +16,7 @@
  */
 
 import React, { useState } from 'react';
+import LoadError from '../../core/LoadError.jsx';
 import CalendarCard from './public/CalendarCard.jsx';
 import FacilityReservationCard from './public/FacilityReservationCard.jsx';
 import { useCalendarData } from './public/useCalendarData.js';
@@ -56,10 +57,7 @@ export default function CalendarPublicTab({
       {mode === 'calendar' && onBrowseRentals && <BrowseRentalsCard onBrowseRentals={onBrowseRentals} />}
 
       {single && loadError && (
-        <div role="alert" className="error-msg">
-          The request form could not be loaded: {loadError}{' '}
-          <button type="button" className="btn sm" onClick={loadMonth}>Try Again</button>
-        </div>
+        <LoadError what="The request form" message={loadError} onRetry={loadMonth} />
       )}
 
       {features.reservations !== false && (single || (mode === 'all' && (data.facilities || []).length > 0)) && (

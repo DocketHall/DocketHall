@@ -16,6 +16,7 @@
  */
 
 import React, { Suspense } from 'react';
+import LoadError from '../LoadError.jsx';
 import type { Navigate } from '../componentTypes.js';
 import type { UserPayload } from '../types.js';
 import type { ResolvedPage } from '../componentTypes.js';
@@ -60,10 +61,9 @@ export default function PageBody({ switchedOff, resolved, routeMissing, startup,
   }
   if (startup === 'error') {
     return (
-      <div className="card" role="alert">
+      <div className="card">
         <h1>The workspace could not be loaded</h1>
-        <p className="muted">Check your connection and try again.</p>
-        <button type="button" className="btn primary" onClick={startWorkspace}>Try again</button>
+        <LoadError what="The workspace" message="Check your connection and try again." onRetry={startWorkspace} />
       </div>
     );
   }

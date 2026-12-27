@@ -17,7 +17,8 @@
 
 
 import React, { useEffect, useState } from 'react';
-import { handleTabListKeyDown } from '../../core/a11y.js';
+import TabList from '../../core/TabList.jsx';
+import { tabPanelAttrs } from '../../core/a11y.js';
 import PdfExportChecklist from '../../core/PdfExportChecklist.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { useUrlTab } from '../../core/useUrlTab.js';
@@ -100,13 +101,13 @@ export default function PdfAccessibilityPage({ canManageSettings = false, canAns
         Find files that people using screen readers may not be able to read, and publish web versions of them. Automatic checks find some problems. They cannot prove that a file is accessible.
       </p>
 
-      <div className="tabs" role="tablist" aria-label="PDF accessibility sections" onKeyDown={handleTabListKeyDown}>
-        {tabs.map((key) => (
-          <button key={key} id={`pdf-tab-${key}`} role="tab" aria-controls={tab === key ? 'pdf-tab-panel' : undefined} aria-selected={tab === key} tabIndex={tab === key ? 0 : -1} type="button" className={`btn sm${tab === key ? ' active' : ''}`} onClick={() => setTab(key)}>
-            {TAB_LABELS[key]}{key === 'requests' && (openRequests ? ` (${openRequests})` : '')}
-          </button>
-        ))}
-      </div>
+      <TabList
+        label="PDF accessibility sections"
+        prefix="pdf"
+        tab={tab}
+        onTab={setTab}
+        tabs={tabs.map((key) => [key, `${TAB_LABELS[key]}${key === 'requests' && openRequests ? ` (${openRequests})` : ''}`] as const)}
+      />
 
       <PdfExportChecklist />
 
@@ -119,7 +120,7 @@ export default function PdfAccessibilityPage({ canManageSettings = false, canAns
         </div>
       )}
 
-      <div role="tabpanel" id="pdf-tab-panel" aria-labelledby={`pdf-tab-${tab}`}>
+      <div {...tabPanelAttrs('pdf', tab)}>
         {tab === 'audit' && <AuditTab {...audit} />}
         {tab === 'upload' && <UploadTab {...upload} />}
         {tab === 'requests' && <RequestsTab {...requests} />}

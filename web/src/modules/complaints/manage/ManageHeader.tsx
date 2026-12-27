@@ -15,8 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { handleTabListKeyDown } from '../../../core/a11y.js';
 import type { Ref } from 'react';
+import TabList from '../../../core/TabList.jsx';
 
 export function ManageHeading({ tab, novOn, headingRef }: { tab: string; novOn: boolean; headingRef: Ref<HTMLHeadingElement> }) {
   return (
@@ -41,16 +41,15 @@ export function ManageHeading({ tab, novOn, headingRef }: { tab: string; novOn: 
 
 export function ManageTabs({ tab, setTab, count }: { tab: string; setTab: (tab: string) => void; count: number }) {
   return (
-    <div className="tabs" role="tablist" aria-label="Complaint management sections" onKeyDown={handleTabListKeyDown}>
-      <button role="tab" aria-selected={tab === 'queue'} tabIndex={tab === 'queue' ? 0 : -1} type="button" className={`btn sm${tab === 'queue' ? ' active' : ''}`} onClick={() => setTab('queue')}>
-        Complaint Queue ({count})
-      </button>
-      <button role="tab" aria-selected={tab === 'reinspection'} tabIndex={tab === 'reinspection' ? 0 : -1} type="button" className={`btn sm${tab === 'reinspection' ? ' active' : ''}`} onClick={() => setTab('reinspection')}>
-        Reinspection &amp; Deadlines
-      </button>
-      <button role="tab" aria-selected={tab === 'intake'} tabIndex={tab === 'intake' ? 0 : -1} type="button" className={`btn sm${tab === 'intake' ? ' active' : ''}`} onClick={() => setTab('intake')}>
-        + Log Oral / Staff Complaint
-      </button>
-    </div>
+    <TabList
+      label="Complaint management sections"
+      tab={tab}
+      onTab={setTab}
+      tabs={[
+        ['queue', `Complaint Queue (${count})`],
+        ['reinspection', 'Reinspection & Deadlines'],
+        ['intake', '+ Log Oral / Staff Complaint'],
+      ]}
+    />
   );
 }

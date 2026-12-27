@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import LoadError from '../../../core/LoadError.jsx';
 import CsvLink from '../../../core/CsvLink.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
@@ -52,10 +53,7 @@ export default function ProgramRoster({
       </div>
 
       {rosterError ? (
-        <div role="alert" className="error-msg">
-          The roster could not be loaded: {rosterError}{' '}
-          <button type="button" className="btn sm" onClick={() => loadRoster(rosterProg.id)}>Try Again</button>
-        </div>
+        <LoadError what="The roster" message={rosterError} onRetry={() => loadRoster(rosterProg.id)} />
       ) : loadingRoster && !roster.length ? (
         <LoadingSkeleton variant="table" label="Loading roster…" />
       ) : roster.length === 0 ? (

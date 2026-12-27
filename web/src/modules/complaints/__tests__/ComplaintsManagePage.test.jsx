@@ -172,7 +172,7 @@ describe('editing cases', () => {
     expect(alert).toHaveTextContent('Service unavailable');
     expect(screen.queryByText(/No complaints match/i)).not.toBeInTheDocument();
     delete handlers['GET /api/complaints'];
-    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try Again' }));
     expect(await screen.findByRole('button', { name: 'COM-2026-0011' })).toBeInTheDocument();
   });
 

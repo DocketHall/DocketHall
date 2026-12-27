@@ -128,7 +128,7 @@ describe('what the backlog shows', () => {
     expect(await screen.findByText('Backlog offline')).toBeInTheDocument();
     expect(screen.queryByText('No matching todos or backlog items.')).not.toBeInTheDocument();
     routes[BACKLOG] = items;
-    fireEvent.click(button('Try again'));
+    fireEvent.click(button('Try Again'));
     expect(await screen.findByRole('button', { name: 'Mark Done Repair the bridge' })).toBeInTheDocument();
     expect(screen.queryByText('Backlog offline')).not.toBeInTheDocument();
   });

@@ -87,7 +87,7 @@ describe('City Code admin page', () => {
     const alert = await screen.findByRole('alert');
     expect(screen.queryByText(/No chapters yet/)).toBeNull();
     fail = false;
-    fireEvent.click(within(alert).getByRole('button', { name: 'Try again' }));
+    fireEvent.click(within(alert).getByRole('button', { name: 'Try Again' }));
     expect(await screen.findByRole('checkbox', { name: 'Select all sections in 1XX' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
   });

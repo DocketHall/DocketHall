@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import LoadError from '../../../core/LoadError.jsx';
 import { formatDateOnly, formatTime } from '../../../core/api.js';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import MonthGrid from './MonthGrid.jsx';
@@ -133,10 +134,7 @@ export default function CalendarCard({ calendar, features }: { calendar: Calenda
       {loading ? (
         <LoadingSkeleton variant="table" label="Loading calendar…" />
       ) : loadError ? (
-        <div role="alert" className="error-msg flush">
-          The calendar could not be loaded: {loadError}{' '}
-          <button type="button" className="btn sm" onClick={loadMonth}>Try Again</button>
-        </div>
+        <LoadError what="The calendar" message={loadError} onRetry={loadMonth} />
       ) : (
         <>
           <MonthGrid calendar={calendar} />

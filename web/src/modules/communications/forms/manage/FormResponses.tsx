@@ -16,6 +16,7 @@
  */
 
 import CsvLink from '../../../../core/CsvLink.jsx';
+import LoadError from '../../../../core/LoadError.jsx';
 import DataTable from '../../../../core/DataTable.jsx';
 import LoadingSkeleton from '../../../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
@@ -49,10 +50,7 @@ export default function FormResponses({ vm, loadSubmissions }: { vm: OpenFormVm;
         </div>
       </div>
       {subsError ? (
-        <div role="alert" className="error-msg">
-          Responses could not be loaded: {subsError}{' '}
-          <button type="button" className="btn sm" onClick={() => loadSubmissions(selectedForm, false)}>Try Again</button>
-        </div>
+        <LoadError what="Responses" message={subsError} onRetry={() => loadSubmissions(selectedForm, false)} />
       ) : subsLoading ? (
         <LoadingSkeleton variant="table" label="Loading responses…" />
       ) : submissions.length === 0 ? (

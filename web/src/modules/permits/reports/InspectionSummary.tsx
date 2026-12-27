@@ -16,6 +16,7 @@
  */
 
 import ReportCutShort from './ReportCutShort.jsx';
+import LoadError from '../../../core/LoadError.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import CsvLink from '../../../core/CsvLink.jsx';
 import { formatDateOnly } from '../../../core/api.js';
@@ -68,9 +69,7 @@ export default function InspectionSummary({ vm }: { vm: PermitReports }) {
       {inspLoading ? (
         <LoadingSkeleton variant="table" label="Loading inspection summary…" />
       ) : listErrors.inspector ? (
-        <div className="error-msg" role="alert">
-          {listErrors.inspector} <button type="button" className="btn sm" onClick={loadInspector}>Try Again</button>
-        </div>
+        <LoadError message={listErrors.inspector} onRetry={loadInspector} />
       ) : !inspRows.length ? (
         <EmptyState>No active permits match the selected inspection filters.</EmptyState>
       ) : (
