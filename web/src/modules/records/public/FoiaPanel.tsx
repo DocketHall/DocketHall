@@ -29,6 +29,7 @@ import type { UserPayload } from '../../../core/types.js';
 import { receiptNote } from '../../../core/receiptNote.js';
 import { useLinkedHeading } from '../../../core/useLinkedHeading.js';
 import { inWords } from '../../../core/words.js';
+import { EMAIL_LENGTH, PHONE_LENGTH } from '../../../core/contactLimits.js';
 
 type Foia = ReturnType<typeof useFoiaRequest>;
 
@@ -57,10 +58,10 @@ function FoiaRequestForm({ foia, lawName }: { foia: Foia; lawName: string }) {
         </Field>
         <div className="field-row">
           <Field label="Email (optional)">
-            <input id="foia-req-email" name="requester_email" type="email" autoComplete="email" maxLength={254} value={foiaForm.requester_email} onChange={set('requester_email')} />
+            <input id="foia-req-email" name="requester_email" type="email" autoComplete="email" maxLength={EMAIL_LENGTH} value={foiaForm.requester_email} onChange={set('requester_email')} />
           </Field>
           <Field label="Phone (optional)">
-            <input id="foia-req-phone" name="requester_phone" type="tel" autoComplete="tel" maxLength={40} value={foiaForm.requester_phone} onChange={set('requester_phone')} />
+            <input id="foia-req-phone" name="requester_phone" type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} value={foiaForm.requester_phone} onChange={set('requester_phone')} />
           </Field>
         </div>
         <p className="field-hint" id="foia-reply-note">

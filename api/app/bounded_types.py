@@ -37,11 +37,15 @@ LongTextStr = Annotated[str, Field(max_length=100_000)]
 # `name: RequiredText = Field(..., max_length=200)`. In a change it is `RequiredText | None`: left out, but not blanked.
 RequiredText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
+# The browser stops at the same lengths: web/src/core/contactLimits.ts, compared by tests/rules/test_input_rules.py.
+EMAIL_LENGTH = 254
+PHONE_LENGTH = 60
+
 # One address or number, trimmed. "" is accepted: whether one is needed is for each form to say.
-Email = Annotated[str, Field(max_length=254), AfterValidator(validate_optional_email)]
-Phone = Annotated[str, Field(max_length=60), AfterValidator(validate_optional_phone)]
+Email = Annotated[str, Field(max_length=EMAIL_LENGTH), AfterValidator(validate_optional_email)]
+Phone = Annotated[str, Field(max_length=PHONE_LENGTH), AfterValidator(validate_optional_phone)]
 # A number the city publishes, which may be 911. A resident's may not.
-ListedPhone = Annotated[str, Field(max_length=64), AfterValidator(validate_listed_phone)]
+ListedPhone = Annotated[str, Field(max_length=PHONE_LENGTH), AfterValidator(validate_listed_phone)]
 
 # A dollar amount above zero, sent as typed ("$1,234.50") or as a number, and kept as whole cents.
 TypedCents = Annotated[int, BeforeValidator(cents_above_zero)]

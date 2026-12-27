@@ -31,7 +31,7 @@ from ...auth.sessions import current_user
 from ...civic_time import city_today
 from ...dates import parse_date
 from ...db import pool
-from ...field_errors import field_error
+from ...field_errors import field_error, require_contact
 from ...mail import email_base_url
 from ...mail_server import get_smtp_config
 from ...public_limits import enforce_visitor_limit, visitor_key
@@ -84,8 +84,7 @@ def _hash_token(token: str) -> str:
 def _clean_contact(body: PublicReservationIn) -> dict:
     """Who is asking, by column. Refuses a request with no name or no way to reach them."""
     contact = {name: getattr(body, name).strip() for name in ("requester_name", "requester_email", "requester_phone")}
-    if not contact["requester_email"] and not contact["requester_phone"]:
-        raise field_error("Please provide an email address or phone number", "requester_email", "requester_phone")
+    require_contact(contact["requester_email"], contact["requester_phone"], "requester_email", "requester_phone")
     return contact
 
 

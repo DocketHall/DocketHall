@@ -106,7 +106,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
   const saveOrSubmit = useSaveApplication({ form, selectedUse, forSomeoneElse, fromQueue, showToast, onNavigate });
   // The email of the applicant's own account is a way to reply.
   const needsContact = Boolean(me) && !forSomeoneElse && !me?.email;
-  const { headingRef, check, change } = useAnswerCheck({ form, needsContact });
+  const { headingRef, check, change } = useAnswerCheck({ form });
   const showProperty = !isAnnualLicense || PROPERTY_FIELDS.some(isReq);
   const labels = applicationLabels(isAnnualLicense);
   const fields = { form, isReq, labels, isAnnualLicense };

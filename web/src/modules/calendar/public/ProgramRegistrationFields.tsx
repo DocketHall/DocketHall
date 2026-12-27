@@ -18,6 +18,8 @@
 import React from 'react';
 import Field from '../../../core/Field.jsx';
 import type { ChangeEvent } from 'react';
+import ContactHint from '../../../core/ContactHint.jsx';
+import { EMAIL_LENGTH, PHONE_LENGTH } from '../../../core/contactLimits.js';
 
 /** The registration form as typed. */
 export interface RegistrationDraft {
@@ -58,13 +60,13 @@ export default function ProgramRegistrationFields({ regForm, setReg }: {
       </fieldset>
       <fieldset className="form-section">
         <legend>How to reach you</legend>
-        <p className="field-hint">Give an email address or a phone number, so staff can answer you.</p>
+        <ContactHint />
         <div className="field-row">
           <Field label="Contact Email">
-            <input name="contact_email" type="email" autoComplete="email" maxLength={254} value={regForm.contact_email} onChange={setReg} />
+            <input name="contact_email" type="email" autoComplete="email" maxLength={EMAIL_LENGTH} value={regForm.contact_email} onChange={setReg} />
           </Field>
           <Field label="Contact Phone">
-            <input name="contact_phone" type="tel" autoComplete="tel" maxLength={60} value={regForm.contact_phone} onChange={setReg} />
+            <input name="contact_phone" type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} value={regForm.contact_phone} onChange={setReg} />
           </Field>
         </div>
       </fieldset>

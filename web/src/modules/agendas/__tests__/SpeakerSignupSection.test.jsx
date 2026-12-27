@@ -21,6 +21,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import SpeakerSignupSection from '../SpeakerSignupSection.jsx';
 import { forgetKnownContact } from '../../../core/contactPrefill.js';
 import { reply, serveFetch } from '../../../test/fetch.js';
+import { refuseWithoutContact } from '../../../test/contact.js';
+import { CONTACT_NEEDED } from '../../../core/contactLimits.js';
 
 const URL = '/api/agendas/public/4/speakers';
 const ITEMS = [{ id: 11, position: 2, title: 'Zoning change' }];
@@ -119,14 +121,15 @@ describe('SpeakerSignupSection', () => {
     expect(screen.queryByRole('button', { name: 'Cancel My Sign-Up' })).not.toBeInTheDocument();
   });
 
-  it('asks for an email address or a phone number before sending', async () => {
-    const calls = serveFetch({ [`GET ${URL}`]: () => reply([]) });
+  it('marks both fields when the city has no way to reply', async () => {
+    serveFetch({ [`GET ${URL}`]: () => reply([]) });
     render(<SpeakerSignupSection agendaId={4} />);
     type(/^Your Name/, 'Sam Roe');
+    refuseWithoutContact('email', 'phone');
     signUp();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Give an email address or a phone number');
+    expect(await screen.findByRole('alert')).toHaveTextContent(CONTACT_NEEDED);
     await waitFor(() => expect(screen.getByRole('textbox', { name: 'Email' })).toHaveFocus());
-    expect(calls.some((c) => c.key.startsWith('POST'))).toBe(false);
+    expect(screen.getByRole('textbox', { name: 'Phone' })).toBeInvalid();
   });
 
   it('fills in the details of a person who signs in, and keeps what was typed', () => {

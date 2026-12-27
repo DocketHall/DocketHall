@@ -37,6 +37,18 @@ def field_error(message: str, *fields: str | tuple[str, ...], status_code: int =
     return HTTPException(status_code=status_code, detail=detail)
 
 
+CONTACT_NEEDED = "Enter an email address or a phone number, so that the city can reply to you"
+
+
+def require_contact(email: str | None, phone: str | None, email_field: str, phone_field: str) -> None:
+    """Refuse a request that the city could not answer, on both fields: either one will do.
+
+    Complaints, 311 requests and records requests may be anonymous, and do not ask.
+    """
+    if not (email or "").strip() and not (phone or "").strip():
+        raise field_error(CONTACT_NEEDED, email_field, phone_field)
+
+
 def error_text(exc: HTTPException) -> str:
     """A refusal in one line, for the assistant and logs. An error about a field starts with the field's key."""
     if not isinstance(exc.detail, list):

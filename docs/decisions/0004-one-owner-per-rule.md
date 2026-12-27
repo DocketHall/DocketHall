@@ -28,6 +28,7 @@ A rule is written once, on the server where that is possible, and everything els
 | What a phone number and an email address look like | `Phone`, `ListedPhone` (one the city publishes) and `Email` in `api/app/bounded_types.py` |
 | Text that must be there is not only spaces | `RequiredText` in `api/app/bounded_types.py`; `REQUIRED` in `api/app/field_errors.py` where the need depends on something else |
 | Which files an upload takes, and what is said about others | the kinds in `api/app/storage/file_types.py`; the browser's list is `web/src/core/uploadTypes.ts` |
+| That a form needs an email address or a phone number, and the length of each | `require_contact` in `api/app/field_errors.py`, `Email` and `Phone` in `api/app/bounded_types.py`; the browser has the sentence and lengths in `web/src/core/contactLimits.ts` |
 | Names and numbers of which a city has only one, whatever the capitals | an index made by a `OneOfEach` migration (`api/app/unique_names.py`), which a restore of an older backup repeats |
 | Reading a typed date or time, and an end that is before its start | `api/app/dates.py`; `require_day_on_show` in `api/app/civic_time.py` for what is shown until a day |
 | What a search finds: each typed word, in any order, with % and _ as typed | `each_word` in `api/app/search_words.py`; `find_entries` in `api/app/audit.py` for the audit log |

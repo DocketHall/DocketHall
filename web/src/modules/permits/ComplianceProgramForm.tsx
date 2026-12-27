@@ -21,6 +21,7 @@ import FormError from '../../core/FormError.jsx';
 import { todayIso } from '../../core/api.js';
 import type { ComplianceForm } from './types.js';
 import WordOptions from '../../core/WordOptions.jsx';
+import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
 
 export const PROGRAM_TYPES = [
   'Rental Housing',
@@ -80,11 +81,11 @@ export default function ComplianceProgramForm({ form, setForm, editId, headingRe
           </div>
           <div className="field field-sm">
             <label htmlFor="cp-phone">Agent Phone</label>
-            <input id="cp-phone" type="tel" autoComplete="off" maxLength={40} value={form.local_agent_phone} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, local_agent_phone: value })); }} />
+            <input id="cp-phone" type="tel" autoComplete="off" maxLength={PHONE_LENGTH} value={form.local_agent_phone} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, local_agent_phone: value })); }} />
           </div>
           <div className="field field-md">
             <label htmlFor="cp-email">Agent Email</label>
-            <input id="cp-email" type="email" autoComplete="email" value={form.local_agent_email} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, local_agent_email: value })); }} />
+            <input id="cp-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={form.local_agent_email} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, local_agent_email: value })); }} />
           </div>
         </div>
 

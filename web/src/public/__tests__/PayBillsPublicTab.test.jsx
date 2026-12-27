@@ -23,6 +23,8 @@ import { forgetKnownContact } from '../../core/contactPrefill.js';
 import { clearClientSessionCaches } from '../../core/session.js';
 import { keepProofForReturn } from '../payBills/payReturn.js';
 import PayBillsPublicTab from '../PayBillsPublicTab.jsx';
+import { refuseWithoutContact } from '../../test/contact.js';
+import { CONTACT_NEEDED } from '../../core/contactLimits.js';
 
 describe('looking up and paying', () => {
   const BILL = { id: 1, bill_type: 'utility', reference_number: 'UTIL-1', account_number: 'A-1', amount_due: '$100.00', balance_due: '$60.00', amount_paid: '$40.00', payment_status: 'partial', due_date: '2026-12-01', dispute_status: '' };
@@ -274,9 +276,13 @@ describe('contesting a citation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Contest citation CIT-2026-0055' }));
     expect(screen.getByRole('heading', { name: 'Contest Citation CIT-2026-0055' })).toHaveFocus();
     fireEvent.change(screen.getByLabelText(/Reason for Contest/), { target: { value: 'Permit was visible on dashboard.' } });
+    refuseWithoutContact('contact_email', 'contact_phone');
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Enter an email address or a phone number');
+    fireEvent.click(await screen.findByRole('button', { name: 'Send Request' }));
+    // The city refuses it, and the form is back with both fields marked.
+    expect(await screen.findByRole('alert')).toHaveTextContent(CONTACT_NEEDED);
     expect(screen.getByLabelText('Phone')).toHaveAttribute('aria-invalid', 'true');
+    globalThis.fetch.mockClear();
 
     fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '651-555-0100' } });
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));

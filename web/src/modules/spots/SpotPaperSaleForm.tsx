@@ -23,6 +23,7 @@ import SpotAnswerFields from './SpotAnswerFields.jsx';
 import type { ChangeEvent, Dispatch, FormEvent, SetStateAction } from 'react';
 import type { PaperSale, SpotAnswers, StaffSpotPeriod } from './types.js';
 import WordOptions from '../../core/WordOptions.jsx';
+import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
 
 /** Records an application brought in on paper, for the spots selected on the diagram. */
 export default function SpotPaperSaleForm({ period, chosen, spotLabels, sale, setSale, answers, setAnswers, saleError, busy, onSubmit }: {
@@ -48,10 +49,10 @@ export default function SpotPaperSaleForm({ period, chosen, spotLabels, sale, se
         </Field>
         <div className="field-row">
           <Field label="Email">
-            <input name="email" type="email" autoComplete="off" maxLength={320} {...typed('email')} />
+            <input name="email" type="email" autoComplete="off" maxLength={EMAIL_LENGTH} {...typed('email')} />
           </Field>
           <Field label="Phone">
-            <input name="phone" type="tel" autoComplete="off" maxLength={128} {...typed('phone')} />
+            <input name="phone" type="tel" autoComplete="off" maxLength={PHONE_LENGTH} {...typed('phone')} />
           </Field>
         </div>
         <Field label="Address">

@@ -22,6 +22,8 @@ import { forgetKnownContact } from '../../../core/contactPrefill.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import ProgramsPublicSection from '../ProgramsPublicSection.jsx';
 import { reply, serveFetch } from '../../../test/fetch.js';
+import { refuseWithoutContact } from '../../../test/contact.js';
+import { CONTACT_NEEDED } from '../../../core/contactLimits.js';
 
 const LIST = 'GET /api/calendar/programs/public';
 const REGISTER = 'POST /api/calendar/programs/7/register';
@@ -133,11 +135,11 @@ describe('ProgramsPublicSection', () => {
     render(<ProgramsPublicSection />);
     fireEvent.click(await screen.findByRole('button', { name: 'Register for Youth Soccer' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Participant Name' }), { target: { value: 'Sam' } });
+    refuseWithoutContact('contact_email', 'contact_phone');
     fireEvent.click(screen.getByRole('button', { name: 'Complete Registration' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Enter an email address or a phone number');
+    expect(await screen.findByRole('alert')).toHaveTextContent(CONTACT_NEEDED);
     expect(screen.getByLabelText('Contact Email')).toBeInvalid();
     expect(screen.getByLabelText('Contact Phone')).toBeInvalid();
-    expect(calls.filter((c) => c.key === REGISTER)).toHaveLength(0);
     fireEvent.change(screen.getByLabelText('Contact Phone'), { target: { value: '555-010-0100' } });
     fireEvent.click(screen.getByRole('button', { name: 'Complete Registration' }));
     await expectStatus('REG-2030-0001');

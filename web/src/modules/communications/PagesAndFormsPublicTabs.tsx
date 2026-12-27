@@ -39,6 +39,8 @@ import type { Dispatch, FormEvent, RefObject, SetStateAction } from 'react';
 import type { UserPayload } from '../../core/types.js';
 import type { PollResults, PublicForm, PublicPage, QuickLink } from './types.js';
 import { receiptNote } from '../../core/receiptNote.js';
+import ContactHint from '../../core/ContactHint.jsx';
+import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
 
 interface TabProps {
   me?: Partial<UserPayload> | null;
@@ -380,15 +382,15 @@ function ResponseForm({ form, signedIn, needsSignIn, draft, msg, busy, onSubmit 
             <input name="submitter_name" autoComplete="name" maxLength={160} value={subName} onChange={(e) => setSubName(e.target.value)} />
           </Field>
           <Field label={form.allow_anonymous ? 'Email (optional)' : 'Email'}>
-            <input name="submitter_email" type="email" autoComplete="email" maxLength={200} value={subEmail} onChange={(e) => setSubEmail(e.target.value)} />
+            <input name="submitter_email" type="email" autoComplete="email" maxLength={EMAIL_LENGTH} value={subEmail} onChange={(e) => setSubEmail(e.target.value)} />
           </Field>
           <Field label={form.allow_anonymous ? 'Phone (optional)' : 'Phone'}>
-            <input name="submitter_phone" type="tel" autoComplete="tel" maxLength={60} value={subPhone} onChange={(e) => setSubPhone(e.target.value)} />
+            <input name="submitter_phone" type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} value={subPhone} onChange={(e) => setSubPhone(e.target.value)} />
           </Field>
         </div>
       )}
       {form.form_kind !== 'poll' && noReply && (
-        <p className="field-hint">Enter an email or a phone number, so the city can reply to you.</p>
+        <ContactHint />
       )}
 
       <CustomFieldsRenderer fields={form.fields || []} value={responses} onChange={setResponses} />

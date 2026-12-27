@@ -40,7 +40,7 @@ You cannot remove your sign-up or comment yourself. Contact the City Clerk.
 - "This meeting is over, so speaker sign-up is closed.": the meeting day has passed.
 - "Too many people have signed up from this connection.": ask the clerk to add you.
 - "Too many comments have come from this connection.": send your comment to the clerk.
-- "Give an email address or a phone number": fill in one of them, so that the clerk can reach you.
+- "Enter an email address or a phone number, so that the city can reply to you": fill in one of them, so that the clerk can reach you.
 - "That name matches a city official or staff member.": add a middle name or initial.
 - "Public speaker sign-up limit reached for this agenda": contact the clerk.
 

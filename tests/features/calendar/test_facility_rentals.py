@@ -21,6 +21,7 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
+from app.field_errors import CONTACT_NEEDED
 from app.dates import in_words
 from tests.support.assistant import done
 from tests.support.outbox import mail_settings, waiting_mail
@@ -78,7 +79,7 @@ def mail():
 
 
 @pytest.mark.parametrize(("fields", "message"), [
-    ({"requester_phone": " "}, "Please provide an email address or phone number"),
+    ({"requester_phone": " "}, CONTACT_NEEDED),
     ({"event_date": "soon"}, "Reservation date must be YYYY-MM-DD"),
     ({"event_date": day(-3)}, "Reservation date cannot be in the past"),
     ({"event_date": day(400)}, "Reservations cannot be requested more than 365 days in advance"),

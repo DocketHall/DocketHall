@@ -18,7 +18,6 @@
 import { useEffect, useState } from 'react';
 import { loadKnownContact, saveKnownContact } from '../../../../core/contactPrefill.js';
 import { announce } from '../../../../core/announce.js';
-import { validationError } from '../../../../core/http.js';
 import { publicFetch } from '../../../../core/publicFetch.js';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../../../core/types.js';
@@ -51,13 +50,6 @@ export function useNoticeResponse(me?: UserPayload | null) {
     if (responding) return;
     setRespMsg('');
     setRespErr(null);
-    if (!respForm.applicant_email.trim() && !respForm.applicant_phone.trim()) {
-      setRespErr(validationError([
-        { loc: ['body', 'applicant_email'], msg: 'Enter an email address or a phone number, so the city can reach you.' },
-        { loc: ['body', 'applicant_phone'], msg: '' },
-      ]));
-      return;
-    }
     setResponding(true);
     try {
       await publicFetch(`/api/notices/public/${n.id}/respond`, { body: respForm, fallback: 'Submission failed' });

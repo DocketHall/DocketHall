@@ -27,7 +27,7 @@ from ...env import settings as env_settings
 from ...auth.roles import has_permission
 from ...db import pool
 from ...email_addresses import validate_optional_email
-from ...field_errors import REQUIRED, field_error
+from ...field_errors import REQUIRED, field_error, require_contact
 from ...mail import send_direct_email, send_notification_email
 from .activity import log_activity
 from . import application_queries as queries
@@ -79,8 +79,8 @@ def require_reply_contact(payload: dict, user: dict) -> None:
     emails = (payload.get("applicant_email"), user.get("email"))
     if any(_is_usable(e or "", validate_optional_email) for e in emails):
         return
-    if not _is_usable(payload.get("applicant_phone") or "", validate_optional_phone):
-        raise field_error("Enter an email or a phone number, so the city can reply to you", "applicant_email", "applicant_phone")
+    phone = payload.get("applicant_phone") or ""
+    require_contact("", phone if _is_usable(phone, validate_optional_phone) else "", "applicant_email", "applicant_phone")
 
 
 def validate_submission_fields(t_row: Row, payload: dict) -> dict:

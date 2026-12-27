@@ -27,6 +27,7 @@ import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js
 import { publicRequest, publicOptionalData } from '../../core/publicRequest.js';
 import RequiredMark from '../../core/RequiredMark.jsx';
 import MissingPart from './MissingPart.jsx';
+import { EMAIL_LENGTH } from '../../core/contactLimits.js';
 
 /** One thing to be told about, from `/api/subscriptions/topics`. */
 interface Topic {
@@ -132,6 +133,7 @@ export default function NotifyMeCard({ t = (k) => k, me = null }: {
                 id="notify-me-email"
                 name="email"
                 type="email"
+                maxLength={EMAIL_LENGTH}
                 autoComplete="email"
                 required
                 placeholder={t('Enter your email address…')}

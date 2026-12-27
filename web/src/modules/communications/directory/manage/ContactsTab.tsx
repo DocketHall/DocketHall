@@ -24,6 +24,7 @@ import FormError from '../../../../core/FormError.jsx';
 import RowActions from '../../../../core/RowActions.jsx';
 import { EMPTY_CONTACT } from './constants.js';
 import type { DirectoryVm } from './useDirectoryEditors.js';
+import { EMAIL_LENGTH } from '../../../../core/contactLimits.js';
 
 export default function ContactsTab({ vm }: { vm: DirectoryVm }) {
   const { editContactId, contacts, contactHeadingRef, saveContact, contactError, contactForm, setContactForm, busy, setEditContactId, loadError, openContact, loadAll } = vm;
@@ -51,7 +52,7 @@ export default function ContactsTab({ vm }: { vm: DirectoryVm }) {
             <div className="row gap-below">
               <div className="field field-md">
                 <label htmlFor="dir-email">Email</label>
-                <input id="dir-email" type="email" autoComplete="email" value={contactForm.email} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, email: value })); }} />
+                <input id="dir-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={contactForm.email} onChange={(e) => { const { value } = e.target; setContactForm((f) => ({ ...f, email: value })); }} />
               </div>
               <div className="field field-sm">
                 <label htmlFor="dir-phone">Phone</label>

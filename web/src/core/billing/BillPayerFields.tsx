@@ -18,6 +18,7 @@
 import React from 'react';
 import type { Setter } from '../componentTypes.js';
 import type { BillForm } from '../componentTypes.js';
+import { EMAIL_LENGTH } from '../contactLimits.js';
 
 export default function BillPayerFields({ form, setForm }: { form: BillForm; setForm: Setter<BillForm> }) {
   return (
@@ -28,7 +29,7 @@ export default function BillPayerFields({ form, setForm }: { form: BillForm; set
       </div>
       <div className="field field-md">
         <label htmlFor="bill-email">Payer Email (links to My Account)</label>
-        <input id="bill-email" type="email" autoComplete="email" value={form.payer_email} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, payer_email: value })); }} />
+        <input id="bill-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={form.payer_email} onChange={(e) => { const { value } = e.target; setForm(f => ({ ...f, payer_email: value })); }} />
       </div>
       <div className="field field-md">
         <label htmlFor="bill-addr">Service / Property Address</label>

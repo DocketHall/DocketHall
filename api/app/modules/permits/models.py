@@ -20,7 +20,7 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from ...bounded_types import Email, Phone, RequiredText, TypedCents, validate_jsonb_payload
+from ...bounded_types import PHONE_LENGTH, Email, Phone, RequiredText, TypedCents, validate_jsonb_payload
 from ...money import read_cents, require_one_amount
 from ...payments.bill_fields import PaymentMethodIfAny
 
@@ -207,7 +207,7 @@ class PermitDraftPatchIn(BaseModel):
     permit_use_id: int | None = None
     applicant_name: str | None = Field(default=None, max_length=500)
     applicant_email: Email | None = None
-    applicant_phone: str | None = Field(default=None, max_length=40)
+    applicant_phone: str | None = Field(default=None, max_length=PHONE_LENGTH)
     property_address: str | None = Field(default=None, max_length=500)
     building_name: str | None = Field(default=None, max_length=500)
     suite_name: str | None = Field(default=None, max_length=500)
@@ -246,7 +246,7 @@ class PermitPatchIn(BaseModel):
     assessment_final_date: str | None = Field(default=None, max_length=64)
     applicant_name: str | None = Field(default=None, max_length=500)
     applicant_email: Email | None = None
-    applicant_phone: str | None = Field(default=None, max_length=40)
+    applicant_phone: str | None = Field(default=None, max_length=PHONE_LENGTH)
     property_address: str | None = Field(default=None, max_length=500)
     building_name: str | None = Field(default=None, max_length=500)
     suite_name: str | None = Field(default=None, max_length=500)

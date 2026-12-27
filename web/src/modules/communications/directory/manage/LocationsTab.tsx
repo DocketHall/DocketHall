@@ -25,6 +25,7 @@ import FormError from '../../../../core/FormError.jsx';
 import RowActions from '../../../../core/RowActions.jsx';
 import { EMPTY_LOCATION, LOCATION_CATEGORIES, withCurrent, locationPayload } from './constants.js';
 import type { DirectoryVm } from './useDirectoryEditors.js';
+import { EMAIL_LENGTH } from '../../../../core/contactLimits.js';
 
 export default function LocationsTab({ vm }: { vm: DirectoryVm }) {
   const { editLocId, locations, locHeadingRef, setLocationError, locForm, setBusy, openedRef, showToast, setLocForm, setEditLocId, loadAll, locationError, busy, loadError, openLocation } = vm;
@@ -93,7 +94,7 @@ export default function LocationsTab({ vm }: { vm: DirectoryVm }) {
             <div className="row gap-below">
               <div className="field field-md">
                 <label htmlFor="loc-email">Email</label>
-                <input id="loc-email" type="email" autoComplete="email" value={locForm.email} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, email: value })); }} />
+                <input id="loc-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={locForm.email} onChange={(e) => { const { value } = e.target; setLocForm((f) => ({ ...f, email: value })); }} />
               </div>
               <div className="field field-md">
                 <label htmlFor="loc-url">Website URL (https://...)</label>

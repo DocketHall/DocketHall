@@ -26,7 +26,7 @@ from ...auth.roles import has_permission
 from ...auth.sessions import current_user
 from ...civic_time import city_today
 from ...db import pool
-from ...field_errors import REQUIRED, field_error
+from ...field_errors import REQUIRED, field_error, require_contact
 from ...lookup_guard import NumberGuard
 from ...money import parse_fee_cents
 from ...public_limits import visitor_key
@@ -106,8 +106,7 @@ def _clean_request(body: PublicProgramRegisterIn) -> dict:
     typed = {name: value.strip() for name, value in body.model_dump(exclude={"confirm_token"}).items()}
     if not typed["participant_name"]:
         raise field_error(REQUIRED, "participant_name")
-    if not typed["contact_email"] and not typed["contact_phone"]:
-        raise field_error("Please provide a contact email or phone number", "contact_email", "contact_phone")
+    require_contact(typed["contact_email"], typed["contact_phone"], "contact_email", "contact_phone")
     return typed
 
 

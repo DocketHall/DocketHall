@@ -22,6 +22,8 @@ import { reply, stubFetch } from '../../../test/fetch.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import { formatDateOnly } from '../../../core/format.js';
 import CalendarPublicTab from '../CalendarPublicTab.jsx';
+import { refuseWithoutContact } from '../../../test/contact.js';
+import { CONTACT_NEEDED } from '../../../core/contactLimits.js';
 
 describe('reservations and programs', () => {
   let routes;
@@ -82,9 +84,10 @@ describe('reservations and programs', () => {
     routes['/api/calendar/reservations/public'] = validation;
     render(<CalendarPublicTab />);
     const submit = await screen.findByRole('button', { name: 'Submit Reservation Request' });
+    refuseWithoutContact('requester_email', 'requester_phone');
     fireEvent.submit(submit.closest('form'));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Enter an email address or a phone number');
-    expect(requests('/api/calendar/reservations/public')).toEqual([]);
+    expect(await screen.findByRole('alert')).toHaveTextContent(CONTACT_NEEDED);
+    expect(screen.getByLabelText('Phone')).toBeInvalid();
     fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '555-010-0100' } });
     fireEvent.submit(submit.closest('form'));
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('This is required'));

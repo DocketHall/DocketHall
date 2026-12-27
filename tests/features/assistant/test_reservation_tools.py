@@ -59,7 +59,7 @@ def test_a_booking_gets_the_posted_fee_and_a_number_nobody_can_guess(times, fee)
     ({"start_time": "12:00", "end_time": "10:00"}, "after start"),
     ({"start_time": "noon", "end_time": "13:00"}, "time"),
     ({"requester_name": " "}, "name"),
-    ({"requester_phone": ""}, "email address or phone number"),
+    ({"requester_phone": ""}, "email address or a phone number"),
     ({"requester_phone": "abc"}, "phone"),
     ({"event_date": "2099-06-01"}, "365 days"),
     ({"notes": "x" * 2001}, "2000"),

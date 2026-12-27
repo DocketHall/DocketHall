@@ -29,6 +29,7 @@ import { receiptNote } from '../../../core/receiptNote.js';
 import { useLinkedHeading } from '../../../core/useLinkedHeading.js';
 import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
 import { inWords } from '../../../core/words.js';
+import { EMAIL_LENGTH } from '../../../core/contactLimits.js';
 
 type Service = ReturnType<typeof useServiceRequest>;
 
@@ -143,7 +144,7 @@ export default function ServiceRequestForm({ service, me = null }: { service: Se
               <input id="pub-311-name" name="reporter_name" autoComplete="name" maxLength={200} value={woForm.reporter_name} onChange={set('reporter_name')} />
             </Field>
             <Field label="Email (optional)">
-              <input id="pub-311-email" name="reporter_email" type="email" autoComplete="email" maxLength={254} value={woForm.reporter_email} onChange={set('reporter_email')} />
+              <input id="pub-311-email" name="reporter_email" type="email" autoComplete="email" maxLength={EMAIL_LENGTH} value={woForm.reporter_email} onChange={set('reporter_email')} />
             </Field>
           </div>
         </fieldset>

@@ -22,6 +22,7 @@ import HeroField from './HeroField.jsx';
 import LogoField from './LogoField.jsx';
 import type { BrandingForm, SetField } from './types.js';
 import type { BrandingImages } from './useBrandingImages.js';
+import { PHONE_LENGTH } from '../../core/contactLimits.js';
 
 interface IdentityTabProps {
   form: BrandingForm;
@@ -90,7 +91,7 @@ export default function IdentityTab({ form, setField, timezoneInUse, images }: I
               id="pref-office-phone"
               type="tel"
               autoComplete="off"
-              maxLength={60}
+              maxLength={PHONE_LENGTH}
               placeholder="555-123-4567"
               value={form.office_phone}
               onChange={(e) => setField('office_phone', e.target.value)}

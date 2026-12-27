@@ -42,7 +42,7 @@ export function useSaveApplication({ form, selectedUse, forSomeoneElse, fromQueu
       applicantName, applicantEmail, applicantPhone, setErr, setSubmitting, setChecking,
     } = form;
     if (submitting) return;
-    const unchosen = unfinished(form, false);
+    const unchosen = unfinished(form);
     if (unchosen) {
       setErr(unchosen);
       return;

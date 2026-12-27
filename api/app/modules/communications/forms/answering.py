@@ -23,7 +23,7 @@ from fastapi import HTTPException, Request
 from . import forwarding, queries
 from .... import mail
 from ....db import pool
-from ....field_errors import REQUIRED, field_error
+from ....field_errors import REQUIRED, field_error, require_contact
 from ....mail import send_notification_email
 from ....public_limits import enforce_visitor_limit, may_add_when_full, may_email_staff
 from ....rate_limit import check_public_confirm_email_rate_limit
@@ -54,8 +54,8 @@ def _check_sender(conn: Conn, form: Row, name: str, email: str, phone: str, user
         return check_voter(conn, form["id"], allow_anonymous, user)
     if not allow_anonymous and not name:
         raise field_error(REQUIRED, "submitter_name")
-    if not allow_anonymous and not (email or phone):
-        raise field_error("Enter an email or a phone number, so the city can reply to you", "submitter_email", "submitter_phone")
+    if not allow_anonymous:
+        require_contact(email, phone, "submitter_email", "submitter_phone")
     return "", ""
 
 

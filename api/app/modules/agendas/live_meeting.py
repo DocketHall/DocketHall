@@ -32,7 +32,7 @@ from ...audit import record_audit
 from ...confirm_pages import email_link_page
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import current_user
-from ...field_errors import field_error
+from ...field_errors import require_contact
 from ...db import pool
 from ...mail import email_base_url, send_direct_email, send_notification_email
 from ...public_limits import client_key, may_email_staff
@@ -174,8 +174,7 @@ def _require_signup_open(conn: Conn, agenda_id: int) -> None:
 )
 def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Request):
     """Allow a resident to sign up for public comment on a published agenda."""
-    if not body.email and not body.phone:
-        raise field_error("Give an email address or a phone number, so that the city can reach you.", "email", "phone")
+    require_contact(body.email, body.phone, "email", "phone")
     user = current_user(request) or {}
     with pool.connection() as conn, conn.transaction():
         _require_signup_open(conn, agenda_id)

@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { reply, stubFetch } from '../../test/fetch.js';
 import { forgetKnownContact } from '../contactPrefill.js';
 import RequestAccessibleVersionButton from '../RequestAccessibleVersionButton.jsx';
+import { refuseWithoutContact } from '../../test/contact.js';
+import { CONTACT_NEEDED } from '../contactLimits.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -61,13 +63,13 @@ describe('what a request must say', () => {
     return () => fetchMock.mock.calls.filter(([u]) => String(u).includes('remediation')).map(([, init]) => JSON.parse(init.body));
   };
 
-  it('asks for a way to reply before sending, and does not need a name', async () => {
+  it('marks both fields when the city has no way to reply, and does not need a name', async () => {
     const sent = show({});
+    refuseWithoutContact('requester_email', 'requester_phone');
     submit();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Give an email address or a phone number');
+    expect(await screen.findByRole('alert')).toHaveTextContent(CONTACT_NEEDED);
     await waitFor(() => expect(screen.getByLabelText('Email')).toHaveFocus());
     expect(screen.getByLabelText('Phone')).toHaveAttribute('aria-invalid', 'true');
-    expect(sent()).toEqual([]);
     fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '555-0100' } });
     submit();
     await screen.findByText(DONE, { selector: 'p' });
@@ -77,7 +79,7 @@ describe('what a request must say', () => {
   it('says on the email and phone fields that one of them is needed', () => {
     show({});
     for (const name of ['Email', 'Phone']) {
-      expect(screen.getByLabelText(name)).toHaveAccessibleDescription(/Give an email address or a phone number/);
+      expect(screen.getByLabelText(name)).toHaveAccessibleDescription(new RegExp(CONTACT_NEEDED));
     }
   });
 

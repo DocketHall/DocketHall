@@ -22,7 +22,7 @@ from ...bounded_types import Email, Phone, RequiredText
 from ... import mail
 from ...payments.bill_access import pay_link
 from ...db import pool
-from ...field_errors import field_error
+from ...field_errors import require_contact
 from ...payments.bill_queries import contest_bill
 from ...payments.bills import load_verified_public_bill, row_to_bill
 from ...payments.models import PublicBillOut
@@ -47,9 +47,8 @@ class ContestCitationIn(BaseModel):
 def contest_public_citation(body: ContestCitationIn, request: Request):
     ref = body.reference_number.upper()
     reason = body.reason
+    require_contact(body.contact_email, body.contact_phone, "contact_email", "contact_phone")
     contact = ", ".join(c for c in (body.contact_email, body.contact_phone) if c)
-    if not contact:
-        raise field_error("Enter an email address or a phone number, so the city can reply", "contact_email", "contact_phone")
     with pool.connection() as conn, conn.transaction():
         load_verified_public_bill(conn, ref, body.verify, request)
         row = contest_bill(

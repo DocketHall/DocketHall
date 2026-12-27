@@ -20,9 +20,12 @@ import re
 
 import security_guard
 
+from app.bounded_types import EMAIL_LENGTH, PHONE_LENGTH
+from app.field_errors import CONTACT_NEEDED
 from tests.support.paths import REPO
 
 APP = REPO / "api" / "app"
+WEB = REPO / "web" / "src"
 
 
 def _python():
@@ -135,6 +138,24 @@ def test_a_change_cannot_blank_what_a_new_record_must_have():
     }
     # The body is one of a list of known words.
     assert blanked == {"AgendaPatch.body"}, "Use RequiredText | None from bounded_types.py."
+
+
+def test_a_way_to_reply_is_asked_for_in_one_place():
+    """An email address or a phone number, by require_contact in field_errors.py. An address alone may still be asked for."""
+    own = re.compile(r"""raise field_error\([^)]*["']\w*email["'],\s*["']\w*phone["']""")
+    assert {name for name, text in _python().items() if own.search(text)} == set()
+
+
+def test_the_browser_stops_at_the_lengths_of_the_server():
+    limits = (WEB / "core" / "contactLimits.ts").read_text(encoding="utf-8")
+    assert f"EMAIL_LENGTH = {EMAIL_LENGTH};" in limits and f"PHONE_LENGTH = {PHONE_LENGTH};" in limits
+    assert f"CONTACT_NEEDED = '{CONTACT_NEEDED}';" in limits
+    for page in WEB.rglob("*.tsx"):
+        text = page.read_text(encoding="utf-8")
+        for tag in re.findall(r"<input\b.*?/>", text, re.S):
+            for kind, length in (("email", "EMAIL_LENGTH"), ("tel", "PHONE_LENGTH")):
+                assert f'type="{kind}"' not in tag or f"maxLength={{{length}}}" in tag, f"{page.name}: {tag}"
+        assert not re.search(r"(?:Enter|Give) an email(?: address)? or a phone", text), f"{page.name}: use ContactHint."
 
 
 def test_the_message_about_an_empty_field_is_written_once():

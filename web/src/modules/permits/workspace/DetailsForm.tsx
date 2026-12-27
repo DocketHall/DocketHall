@@ -23,6 +23,7 @@ import { api } from '../../../core/api.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { PermitDetail, RecordForm, ShowToast, RegisteredContractor } from '../detailTypes.js';
 import type { DetailsValues } from './usePermitForms.js';
+import { EMAIL_LENGTH, PHONE_LENGTH } from '../../../core/contactLimits.js';
 
 const FIELD_IDS = { applicant_name: 'permitdetailworkspace-applicant-name', applicant_email: 'permitdetailworkspace-email', applicant_phone: 'permitdetailworkspace-phone', property_address: 'permitdetailworkspace-permit-permit-kind-annual-li', building_name: 'permitdetailworkspace-permit-permit-kind-annual-li-2', suite_name: 'permitdetailworkspace-permit-permit-kind-annual-li-3', parcel_id: 'permitdetailworkspace-parcel-id', owner_name: 'permitdetailworkspace-owner-name', contractor_id: 'permitdetailworkspace-registered-contractor', contractor_name: 'permitdetailworkspace-contractor-name', contractor_license: 'permitdetailworkspace-contractor-license', estimated_value: 'permitdetailworkspace-estimated-value', project_name: 'permitdetailworkspace-project-name', project_description: 'permitdetailworkspace-permit-permit-kind-annual-li-4' };
 
@@ -40,11 +41,11 @@ function ApplicantFields({ permit, details, setDetails }: Values & { permit: Per
       <div className="row">
         <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-email">Email</label>
-          <input id="permitdetailworkspace-email" type="email" autoComplete="email" value={details.applicant_email} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, applicant_email: value })); }} />
+          <input id="permitdetailworkspace-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={details.applicant_email} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, applicant_email: value })); }} />
         </div>
         <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-phone">Phone</label>
-          <input id="permitdetailworkspace-phone" type="tel" autoComplete="off" maxLength={40} value={details.applicant_phone} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, applicant_phone: value })); }} />
+          <input id="permitdetailworkspace-phone" type="tel" autoComplete="off" maxLength={PHONE_LENGTH} value={details.applicant_phone} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, applicant_phone: value })); }} />
         </div>
       </div>
       <div className="field">

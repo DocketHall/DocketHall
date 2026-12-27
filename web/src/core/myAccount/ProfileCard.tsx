@@ -21,6 +21,7 @@ import type { Profile, Setter } from '../componentTypes.js';
 import BusyButton from '../BusyButton.jsx';
 import Field from '../Field.jsx';
 import FormError from '../FormError.jsx';
+import { EMAIL_LENGTH, PHONE_LENGTH } from '../contactLimits.js';
 
 interface ProfileCardProps {
   account: { profile: Profile; setProfile: Setter<Profile> };
@@ -56,10 +57,10 @@ export default function ProfileCard({ account, actions }: ProfileCardProps) {
         </div>
         <div className="field-row">
           <Field label="Email address">
-            <input {...field('email')} type="email" autoComplete="email" maxLength={254} />
+            <input {...field('email')} type="email" autoComplete="email" maxLength={EMAIL_LENGTH} />
           </Field>
           <Field label="Phone (optional)" hint="Fills in the phone number on forms.">
-            <input {...field('phone')} type="tel" autoComplete="tel" maxLength={40} />
+            <input {...field('phone')} type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} />
           </Field>
         </div>
         <FormError error={profileError} />

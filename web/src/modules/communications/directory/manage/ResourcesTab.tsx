@@ -25,6 +25,7 @@ import FormError from '../../../../core/FormError.jsx';
 import RowActions from '../../../../core/RowActions.jsx';
 import { EMPTY_RESOURCE, RESOURCE_CATEGORIES, withCurrent } from './constants.js';
 import type { DirectoryVm } from './useDirectoryEditors.js';
+import { EMAIL_LENGTH } from '../../../../core/contactLimits.js';
 
 export default function ResourcesTab({ vm }: { vm: DirectoryVm }) {
   const { editResourceId, resources, resourceHeadingRef, saveResource, resourceError, resourceForm, setResourceForm, busy, setEditResourceId, loadError, openResource, loadAll } = vm;
@@ -68,7 +69,7 @@ export default function ResourcesTab({ vm }: { vm: DirectoryVm }) {
               </div>
               <div className="field field-md">
                 <label htmlFor="res-email">Email</label>
-                <input id="res-email" type="email" autoComplete="email" value={resourceForm.email} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, email: value })); }} />
+                <input id="res-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={resourceForm.email} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, email: value })); }} />
               </div>
             </div>
             <div className="row gap-below">

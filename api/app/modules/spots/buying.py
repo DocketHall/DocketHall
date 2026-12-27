@@ -37,7 +37,7 @@ from ...auth.sessions import current_user
 from ...civic_time import city_timezone, city_today
 from ...db import pool
 from ...env import settings as env_settings
-from ...field_errors import REQUIRED, field_error
+from ...field_errors import REQUIRED, field_error, require_contact
 from ...mail import email_base_url, send_direct_email, send_notification_email
 from ...mail_server import get_smtp_config
 from ...payment_links import build_external_payment_url
@@ -292,8 +292,7 @@ def _household_for(conn: Conn, period: Row, user: dict | None, wanted: int) -> s
 def hold_spots(body: HoldIn, request: Request) -> dict:
     card_payments = bool(stripe_api.get_active_stripe_secrets())
     email = body.email.lower()
-    if not email and not body.phone:
-        raise field_error("Enter an email address or a phone number, so that we can reach you", "email", "phone")
+    require_contact(email, body.phone, "email", "phone")
     wanted = len(set(body.spot_ids))
     if wanted > MAX_SPOTS_ONLINE:
         raise HTTPException(

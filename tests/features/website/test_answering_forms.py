@@ -20,6 +20,7 @@ import secrets
 
 import pytest
 
+from app.field_errors import CONTACT_NEEDED
 from tests.support.outbox import mail_settings
 from tests.support.payments import ok, sql
 from tests.support.questions import agree
@@ -176,10 +177,9 @@ def test_a_required_question_must_be_answered(admin_client, anon_client, kind, b
 
 def test_a_form_that_is_not_anonymous_needs_a_name_and_a_way_to_reply(admin_client, anon_client, applicant_client):
     form = make_form(admin_client, allow_anonymous=False)
-    no_reply = "Enter an email or a phone number, so the city can reply to you"
     for client in (anon_client, applicant_client):
         refused(client, form, {}, "Field required", ["submitter_name"], submitter_name=" ", submitter_email="pat@example.com")
-        refused(client, form, {}, no_reply, ["submitter_email"], ["submitter_phone"], submitter_name="Pat", submitter_phone=" ")
+        refused(client, form, {}, CONTACT_NEEDED, ["submitter_email"], ["submitter_phone"], submitter_name="Pat", submitter_phone=" ")
     ok(answer(anon_client, form, submitter_name="Pat", submitter_email="pat@example.com"), 201)
     ok(answer(anon_client, form, submitter_name="Pat", submitter_phone=" 651-555-0142 "), 201)
     assert sql("SELECT submitter_email, submitter_phone FROM city_form_submissions ORDER BY id DESC LIMIT 1") == ("", "651-555-0142")

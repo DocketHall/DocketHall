@@ -19,6 +19,7 @@ import React from 'react';
 import BusyButton from '../../../../core/BusyButton.jsx';
 import FormError from '../../../../core/FormError.jsx';
 import type { useCommentForm } from './useCommentForm.js';
+import { EMAIL_LENGTH } from '../../../../core/contactLimits.js';
 
 type CommentFormProps = ReturnType<typeof useCommentForm> & { policy?: string };
 
@@ -60,7 +61,7 @@ export default function CommentForm({
             id="blog-cm-email"
             type="email"
             autoComplete="email"
-            maxLength={254}
+            maxLength={EMAIL_LENGTH}
             value={cEmail}
             onChange={(e) => setCEmail(e.target.value)}
           />

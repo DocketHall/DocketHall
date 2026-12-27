@@ -18,6 +18,7 @@
 import React from 'react';
 import RequiredMark from '../../core/RequiredMark.jsx';
 import type { NewUserForm } from './useNewUserForm.js';
+import { EMAIL_LENGTH } from '../../core/contactLimits.js';
 
 /** The name, email and title fields of the Add User form. */
 export default function NewUserFields({ form }: { form: NewUserForm }) {
@@ -29,6 +30,7 @@ export default function NewUserFields({ form }: { form: NewUserForm }) {
         <input
           id="new-email"
           type="email"
+          maxLength={EMAIL_LENGTH}
           required
           autoComplete="email"
           placeholder="e.g. jsmith@city.gov"

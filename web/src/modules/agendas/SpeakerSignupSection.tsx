@@ -22,7 +22,6 @@ import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
-import { validationError } from '../../core/http.js';
 import { publicRequest } from '../../core/publicRequest.js';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../core/types.js';
@@ -30,6 +29,8 @@ import type { AgendaItem, Speaker } from './types.js';
 import { receiptNote } from '../../core/receiptNote.js';
 import { inWords } from '../../core/words.js';
 import WordOptions from '../../core/WordOptions.jsx';
+import ContactHint from '../../core/ContactHint.jsx';
+import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
 
 interface SpeakerSignupSectionProps {
   agendaId: number;
@@ -83,14 +84,6 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (submitting || !speakerName.trim()) return;
-    if (!email.trim() && !phone.trim()) {
-      setMsg('');
-      setErr(validationError([
-        { loc: ['body', 'email'], msg: 'Give an email address or a phone number, so that the city can reach you.' },
-        { loc: ['body', 'phone'], msg: '' },
-      ]));
-      return;
-    }
     setSubmitting(true);
     setErr('');
     setMsg('');
@@ -186,13 +179,13 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
               <input name="organization" autoComplete="organization" maxLength={160} value={organization} onChange={(e) => setOrganization(e.target.value)} />
             </Field>
           </div>
-          <p className="field-hint">Give an email address or a phone number, or both, so that the city can reach you.</p>
+          <ContactHint />
           <div className="field-row">
             <Field label="Email">
-              <input name="email" type="email" autoComplete="email" maxLength={200} value={email} onChange={(e) => setEmail(e.target.value)} />
+              <input name="email" type="email" autoComplete="email" maxLength={EMAIL_LENGTH} value={email} onChange={(e) => setEmail(e.target.value)} />
             </Field>
             <Field label="Phone">
-              <input name="phone" type="tel" autoComplete="tel" maxLength={60} value={phone} onChange={(e) => setPhone(e.target.value)} />
+              <input name="phone" type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} value={phone} onChange={(e) => setPhone(e.target.value)} />
             </Field>
           </div>
           <div className="field-row">

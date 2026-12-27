@@ -8,6 +8,7 @@ import { forgetKnownContact } from '../../../core/contactPrefill.js';
 import { ToastProvider } from '../../../core/toast.jsx';
 import PermitApplyPage from '../PermitApplyPage.jsx';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
+import { CONTACT_NEEDED } from '../../../core/contactLimits.js';
 
 const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
@@ -399,8 +400,11 @@ describe('filling in an application', () => {
     });
 
     it('needs an email or a phone from an account without an email', async () => {
-      await start({}, { me: { id: 5, username: 'pat', email: '' } });
-      expect(screen.getByRole('alert')).toHaveTextContent('Enter an email or a phone number');
+      const detail = [{ loc: ['body', 'applicant_email'], msg: CONTACT_NEEDED }, { loc: ['body', 'applicant_phone'], msg: '' }];
+      await start({ [`POST ${PERMITS}`]: () => { throw new ApiError(CONTACT_NEEDED, 400, detail); } }, { me: { id: 5, username: 'pat', email: '' } });
+      send();
+      await submitWithoutDocuments();
+      expect(await screen.findByRole('alert')).toHaveTextContent(CONTACT_NEEDED);
       expect(screen.getByLabelText(/^Email/)).toBeInvalid();
       expect(screen.getByLabelText(/^Phone/)).toBeInvalid();
       type(/^Phone/, '555-0100');

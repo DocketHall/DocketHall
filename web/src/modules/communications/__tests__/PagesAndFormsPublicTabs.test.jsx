@@ -21,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reply, stubFetch } from '../../../test/fetch.js';
 import { forgetKnownContact } from '../../../core/contactPrefill.js';
 import { FormsPublicTab, PagesPublicTab } from '../PagesAndFormsPublicTabs.jsx';
+import { CONTACT_NEEDED } from '../../../core/contactLimits.js';
 
 describe('FormsPublicTab', () => {
   let routes;
@@ -62,9 +63,9 @@ describe('FormsPublicTab', () => {
     routes['/api/forms/public/2/submit'] = reply({ id: 9 }, 201);
     render(<FormsPublicTab initialItemId="2" />);
     fireEvent.change(await screen.findByLabelText(/^Your Name/), { target: { value: 'Pat' } });
-    expect(screen.getByText(/Enter an email or a phone number/)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(CONTACT_NEEDED))).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '651-555-0142' } });
-    expect(screen.queryByText(/Enter an email or a phone number/)).toBeNull();
+    expect(screen.queryByText(new RegExp(CONTACT_NEEDED))).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Submit Form' }));
     await screen.findByText(/Your form has been submitted/);
     const sent = JSON.parse(fetch.mock.calls.find(([url]) => url.endsWith('/submit'))[1].body);

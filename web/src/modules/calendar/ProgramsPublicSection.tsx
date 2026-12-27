@@ -19,7 +19,6 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
 import { hasPayableFee } from '../../core/money.js';
-import { contactMissing } from './public/contactMissing.js';
 import { publicJson, startCheckout } from '../../public/publicJson.js';
 import { replaceUrl } from '../../core/router.js';
 import ProgramSectionHeading from './public/ProgramSectionHeading.jsx';
@@ -143,11 +142,6 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
   async function submitRegistration(e: FormEvent) {
     e.preventDefault();
     if (!selectedProg || submitting) return;
-    if (!regForm.contact_email.trim() && !regForm.contact_phone.trim()) {
-      const error = contactMissing('contact_email', 'contact_phone');
-      setRegMsg({ isError: true, text: error.message, field: true, error });
-      return;
-    }
     setSubmitting(true);
     setRegMsg(null);
     setLastReg(null);

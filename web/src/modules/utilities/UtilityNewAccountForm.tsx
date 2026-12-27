@@ -14,6 +14,7 @@ import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
 import FormError from '../../core/FormError.jsx';
+import { EMAIL_LENGTH } from '../../core/contactLimits.js';
 
 const EMPTY_ACCT = {
   account_number: '',
@@ -71,7 +72,7 @@ export default function UtilityNewAccountForm({ open, setShowNew, load }: {
       <div className="row gap-below-sm">
         <label className="field field-grow"><span>Account # *</span><input name="account_number" required value={form.account_number} onChange={(e) => setForm({ ...form, account_number: e.target.value })} placeholder="e.g. 1042-01" /></label>
         <label className="field field-grow"><span>Customer / Resident Name *</span><input name="customer_name" required value={form.customer_name} onChange={(e) => setForm({ ...form, customer_name: e.target.value })} /></label>
-        <label className="field field-grow"><span>Email</span><input name="customer_email" type="email" autoComplete="email" value={form.customer_email} onChange={(e) => setForm({ ...form, customer_email: e.target.value })} /></label>
+        <label className="field field-grow"><span>Email</span><input name="customer_email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={form.customer_email} onChange={(e) => setForm({ ...form, customer_email: e.target.value })} /></label>
       </div>
       <div className="row gap-below-sm">
         <label className="field field-wide"><span>Service Address *</span><input name="service_address" required value={form.service_address} onChange={(e) => setForm({ ...form, service_address: e.target.value })} /></label>

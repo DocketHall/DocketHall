@@ -20,6 +20,7 @@
 import React from 'react';
 import type { RefObject } from 'react';
 import type { AuthMode } from './types.js';
+import { EMAIL_LENGTH } from '../core/contactLimits.js';
 
 type Field =
   | 'identifier' | 'password' | 'confirmPassword' | 'firstName' | 'lastName' | 'email' | 'username' | 'totpCode';
@@ -134,6 +135,7 @@ export default function AuthFields({
               <input
                 id="auth-email"
                 type="email"
+                maxLength={EMAIL_LENGTH}
                 required
                 autoComplete="email"
                 placeholder="you@example.com"

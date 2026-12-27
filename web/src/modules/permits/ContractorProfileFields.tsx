@@ -17,6 +17,7 @@
 
 import React from 'react';
 import type { ContractorProfileForm } from './types.js';
+import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
 
 const LICENSE_TYPES = [
   'General Contractor',
@@ -86,6 +87,7 @@ function BusinessFields({ form, setForm, userEmail }: FieldsProps & { userEmail?
           <input
             id="self-ctr-email"
             type="email"
+            maxLength={EMAIL_LENGTH}
             autoComplete="email"
             readOnly
             aria-describedby="self-ctr-email-hint"
@@ -103,6 +105,7 @@ function BusinessFields({ form, setForm, userEmail }: FieldsProps & { userEmail?
           <input
             id="self-ctr-phone"
             type="tel"
+            maxLength={PHONE_LENGTH}
             autoComplete="tel"
             value={form.phone}
             onChange={(e) => setForm({ ...form, phone: e.target.value })}

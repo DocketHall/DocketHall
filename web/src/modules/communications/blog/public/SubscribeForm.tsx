@@ -18,6 +18,7 @@
 import React from 'react';
 import BusyButton from '../../../../core/BusyButton.jsx';
 import type { useSubscribe } from './useSubscribe.js';
+import { EMAIL_LENGTH } from '../../../../core/contactLimits.js';
 
 type SubscribeFormProps = Omit<ReturnType<typeof useSubscribe>, 'subOpen' | 'setSubOpen'>;
 
@@ -32,6 +33,7 @@ export default function SubscribeForm({ handleSubscribe, subEmail, setSubEmail, 
           <span>Enter your email for new blog post alerts (required)</span>
           <input
             type="email"
+            maxLength={EMAIL_LENGTH}
             autoComplete="email"
             required
             value={subEmail}

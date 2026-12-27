@@ -21,6 +21,7 @@ from datetime import date, datetime, timedelta, UTC
 
 import pytest
 
+from app.field_errors import CONTACT_NEEDED
 from app.civic_time import city_today
 from tests.support.complaints import audits, during
 from tests.support.integrations import staff
@@ -107,7 +108,7 @@ def test_a_name_and_a_way_to_reach_the_family_are_required(admin_client, anon_cl
     unreachable = join(anon_client, pid, phone=" ")
     assert unreachable.status_code == 400
     assert [(d["loc"][-1], d["msg"]) for d in unreachable.json()["detail"]] == [
-        ("contact_email", "Please provide a contact email or phone number"), ("contact_phone", "")]
+        ("contact_email", CONTACT_NEEDED), ("contact_phone", "")]
 
 
 def test_the_request_is_checked_before_the_program(anon_client):

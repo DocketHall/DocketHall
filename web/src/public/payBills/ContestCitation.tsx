@@ -23,22 +23,14 @@ import FormError from '../../core/FormError.jsx';
 import { remainingCents } from '../../core/billPayments.js';
 import { formatCents } from '../../core/money.js';
 import { loadKnownContact, saveKnownContact } from '../../core/contactPrefill.js';
+import ContactHint from '../../core/ContactHint.jsx';
 import { ApiError, formatApiError, validationError } from '../../core/http.js';
 import { publicRequest } from '../../core/publicRequest.js';
 import type { PublicBill } from './types.js';
+import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
 
 /** What the person says, by the name of its field. */
 type Answers = Record<'reason' | 'contact_email' | 'contact_phone', string>;
-
-const NO_CONTACT = 'Enter an email address or a phone number, so the city can reply';
-
-function checkAnswers({ reason, contact_email: email, contact_phone: phone }: Answers) {
-  if (!reason) return validationError([{ loc: ['body', 'reason'], msg: 'Say why you are contesting the citation' }]);
-  if (!email && !phone) {
-    return validationError([{ loc: ['body', 'contact_email'], msg: NO_CONTACT }, { loc: ['body', 'contact_phone'], msg: '' }]);
-  }
-  return null;
-}
 
 /** One answer, with a way back to its field. */
 function Answer({ label, value, onChange = undefined }: { label: string; value: string; onChange?: () => void }) {
@@ -104,7 +96,7 @@ export default function ContestCitation({ bill, verify, me = null, onClose, onCo
 
   const check = (e: FormEvent) => {
     e.preventDefault();
-    const problem = checkAnswers(trimmed);
+    const problem = trimmed.reason ? null : validationError([{ loc: ['body', 'reason'], msg: 'Say why you are contesting the citation' }]);
     setError(problem);
     if (!problem) setView({ step: 'check', field: '' });
   };
@@ -159,13 +151,13 @@ export default function ContestCitation({ bill, verify, me = null, onClose, onCo
       </Field>
       <fieldset className="form-section">
         <legend>How can the city reach you?</legend>
-        <p className="field-hint">Give an email address or a phone number.</p>
+        <ContactHint />
         <div className="field-row">
           <Field label="Email">
-            <input name="contact_email" type="email" autoComplete="email" maxLength={254} value={answers.contact_email} onChange={set} />
+            <input name="contact_email" type="email" autoComplete="email" maxLength={EMAIL_LENGTH} value={answers.contact_email} onChange={set} />
           </Field>
           <Field label="Phone">
-            <input name="contact_phone" type="tel" autoComplete="tel" maxLength={40} value={answers.contact_phone} onChange={set} />
+            <input name="contact_phone" type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} value={answers.contact_phone} onChange={set} />
           </Field>
         </div>
       </fieldset>

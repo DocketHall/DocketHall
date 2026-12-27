@@ -21,6 +21,7 @@ import { LICENSE_TYPES, EMPTY_FORM } from './constants.js';
 import ContractorDocs from './ContractorDocs.jsx';
 import type { Contractors } from './useContractors.js';
 import WordOptions from '../../../core/WordOptions.jsx';
+import { EMAIL_LENGTH, PHONE_LENGTH } from '../../../core/contactLimits.js';
 
 export default function ContractorForm({ vm }: { vm: Contractors }) {
   const { editHeadingRef, editId, handleSave, saveError, form, setForm, busy, setEditId, setTab, editingContractor } = vm;
@@ -59,11 +60,11 @@ export default function ContractorForm({ vm }: { vm: Contractors }) {
           </div>
           <div className="field field-md">
             <label htmlFor="ctr-email">Email</label>
-            <input id="ctr-email" type="email" autoComplete="email" value={form.email} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, email: value })); }} />
+            <input id="ctr-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={form.email} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, email: value })); }} />
           </div>
           <div className="field field-sm">
             <label htmlFor="ctr-phone">Phone</label>
-            <input id="ctr-phone" type="tel" autoComplete="tel" maxLength={40} value={form.phone} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, phone: value })); }} />
+            <input id="ctr-phone" type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} value={form.phone} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, phone: value })); }} />
           </div>
           <div className="field field-md">
             <label htmlFor="ctr-addr">Address</label>

@@ -22,7 +22,7 @@ from .models import NoticeResponseIn
 from ....civic_time import city_timezone
 from ....csv_utils import MOST_ROWS, Downloaded, csv_download, csv_moment, rows_that_fit
 from ....db import pool
-from ....field_errors import field_error
+from ....field_errors import require_contact
 from ....mail import send_notification_email
 from .categories import require_notice_category
 from ....public_limits import client_key, may_email_staff
@@ -51,10 +51,7 @@ def _require_open(posting: Row | None) -> Row:
 
 def submit(notice_id: int, body: NoticeResponseIn, *, request: Request) -> dict:
     name, email, phone = body.applicant_name, body.applicant_email, body.applicant_phone
-    if not email and not phone:
-        raise field_error(
-            "Enter an email address or a phone number, so the city can reach you", "applicant_email", "applicant_phone"
-        )
+    require_contact(email, phone, "applicant_email", "applicant_phone")
     with pool.connection() as conn, conn.transaction():
         posting = _require_open(queries.lock_posting(conn, notice_id))
         client = client_key(get_client_ip(request), f"notice-response:{notice_id}")

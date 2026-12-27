@@ -24,6 +24,7 @@ import FormError from '../../../../core/FormError.jsx';
 import RowActions from '../../../../core/RowActions.jsx';
 import { EMPTY_BOARD } from './constants.js';
 import type { DirectoryVm } from './useDirectoryEditors.js';
+import { EMAIL_LENGTH } from '../../../../core/contactLimits.js';
 
 export default function BoardsTab({ vm }: { vm: DirectoryVm }) {
   const { editBoardId, boards, boardHeadingRef, setBoardError, boardForm, setBusy, openedRef, showToast, setBoardForm, setEditBoardId, loadAll, boardError, busy, openBoard } = vm;
@@ -76,7 +77,7 @@ export default function BoardsTab({ vm }: { vm: DirectoryVm }) {
             <div className="row gap-below">
               <div className="field field-md">
                 <label htmlFor="directorymanagepage-email">Email</label>
-                <input id="directorymanagepage-email" type="email" autoComplete="email" value={boardForm.email} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, email: value })); }} />
+                <input id="directorymanagepage-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={boardForm.email} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, email: value })); }} />
               </div>
               <div className="field input-sm">
                 <label htmlFor="directorymanagepage-term-start">Term Start</label>

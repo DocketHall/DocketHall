@@ -22,6 +22,7 @@ import EmailActions from './EmailActions.jsx';
 import EmailServerFields from './EmailServerFields.jsx';
 import type { EmailSettings } from './useEmailSettings.js';
 import type { EmailConfig } from './types.js';
+import { EMAIL_LENGTH } from '../../core/contactLimits.js';
 
 function EmailSummary({ emailCfg }: { emailCfg: EmailConfig }) {
   return (
@@ -74,6 +75,7 @@ export default function EmailTab({ email, isManagedLocked }: { email: EmailSetti
             <input
               id="em-test-to"
               type="email"
+              maxLength={EMAIL_LENGTH}
               autoComplete="email"
               placeholder="Enter email address to send a test message"
               value={testRecipient}

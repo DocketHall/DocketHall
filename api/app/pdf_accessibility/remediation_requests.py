@@ -32,7 +32,7 @@ from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..civic_time import city_timezone, is_business_day
 from ..db import pool
-from ..field_errors import field_error
+from ..field_errors import require_contact
 from ..notification_items import ActionItem, Bell, snippet
 from ..pdf.access import require_pdf_tools
 from ..public_limits import may_email_staff
@@ -133,8 +133,7 @@ def create_public_remediation_request(body: RemediationRequestCreateIn, request:
     if not is_web_address(doc_url, or_page=True):
         doc_url = ""
     email, phone = body.requester_email, body.requester_phone
-    if not email and not phone:
-        raise field_error("Give an email address or a phone number so that we can reply.", "requester_email", "requester_phone")
+    require_contact(email, phone, "requester_email", "requester_phone")
     with pool.connection() as conn, conn.transaction():
         settings = get_pdf_settings_row(conn)
         contact = get_accessibility_contact(conn)

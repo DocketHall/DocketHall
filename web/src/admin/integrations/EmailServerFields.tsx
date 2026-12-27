@@ -19,6 +19,7 @@ import React from 'react';
 import RequiredMark from '../../core/RequiredMark.jsx';
 import EmailPasswordField from './EmailPasswordField.jsx';
 import type { EmailSettings } from './useEmailSettings.js';
+import { EMAIL_LENGTH } from '../../core/contactLimits.js';
 
 export default function EmailServerFields({ email }: { email: EmailSettings }) {
   const { smtpHost, setSmtpHost, smtpPort, setSmtpPort, smtpUsername, setSmtpUsername, senderEmail, setSenderEmail, emailEnabled, setEmailEnabled } = email;
@@ -54,6 +55,7 @@ export default function EmailServerFields({ email }: { email: EmailSettings }) {
         <input
           id="em-sender"
           type="email"
+          maxLength={EMAIL_LENGTH}
           autoComplete="email"
           required
           placeholder="e.g. notifications@cityofexample.gov"

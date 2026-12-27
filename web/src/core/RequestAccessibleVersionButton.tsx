@@ -23,12 +23,11 @@ import BusyButton from './BusyButton.jsx';
 import { loadKnownContact, saveKnownContact } from './contactPrefill.js';
 import Field from './Field.jsx';
 import FormError from './FormError.jsx';
-import { validationError } from './http.js';
+import ContactHint from './ContactHint.jsx';
 import ModalDialog from './ModalDialog.jsx';
 import { useToast } from './toast.jsx';
 import { publicData } from './publicRequest.js';
-
-const NO_CONTACT = 'Give an email address or a phone number, so that the city can reply.';
+import { EMAIL_LENGTH, PHONE_LENGTH } from './contactLimits.js';
 
 type Me = Parameters<typeof loadKnownContact>[0];
 
@@ -142,12 +141,12 @@ function RequestForm({
       <Field label="Your name (optional)">
         <input name="requester_name" type="text" autoComplete="name" maxLength={160} value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
-      <p className="field-hint" id={replyHintId}>Give an email address or a phone number, or both, so that the city can reply.</p>
+      <ContactHint id={replyHintId} />
       <Field label="Email">
-        <input name="requester_email" aria-describedby={replyHintId} type="email" autoComplete="email" maxLength={240} value={email} onChange={(e) => setEmail(e.target.value)} />
+        <input name="requester_email" aria-describedby={replyHintId} type="email" autoComplete="email" maxLength={EMAIL_LENGTH} value={email} onChange={(e) => setEmail(e.target.value)} />
       </Field>
       <Field label="Phone">
-        <input name="requester_phone" aria-describedby={replyHintId} type="tel" autoComplete="tel" maxLength={40} value={phone} onChange={(e) => setPhone(e.target.value)} />
+        <input name="requester_phone" aria-describedby={replyHintId} type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} value={phone} onChange={(e) => setPhone(e.target.value)} />
       </Field>
       <Field label="Format or accommodation details (optional)" hint="For example: web page, tagged PDF, large print.">
         <textarea name="notes" rows={3} maxLength={1500} value={notes} onChange={(e) => setNotes(e.target.value)} />
@@ -201,13 +200,6 @@ export default function RequestAccessibleVersionButton({
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
-    if (!email.trim() && !phone.trim()) {
-      setError(validationError([
-        { loc: ['body', 'requester_email'], msg: NO_CONTACT },
-        { loc: ['body', 'requester_phone'], msg: '' },
-      ]));
-      return;
-    }
     const asked = documents[Number(chosen)] || (documents.length === 1 ? documents[0] : null);
     const doc = asked || { title: documentTitle, url: documentUrl, sourceType, sourceId };
     saveKnownContact({ name, email, phone });

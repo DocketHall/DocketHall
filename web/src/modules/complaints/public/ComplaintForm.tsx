@@ -26,6 +26,7 @@ import SentConfirmation from '../../../core/SentConfirmation.jsx';
 import type { Resident } from '../types.js';
 import type { useComplaintFiling } from './useComplaintFiling.js';
 import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
+import { EMAIL_LENGTH, PHONE_LENGTH } from '../../../core/contactLimits.js';
 
 type Filing = ReturnType<typeof useComplaintFiling>;
 
@@ -124,12 +125,12 @@ function ComplainantFields({ filing, me }: { filing: Filing; me?: Resident | nul
               <input className="input" name="complainant_name" autoComplete="name" maxLength={200} value={complainantName} onChange={(e) => setComplainantName(e.target.value)} />
             </Field>
             <Field label="Email (Private)">
-              <input id="pub-complaint-email" className="input" name="complainant_email" type="email" autoComplete="email" maxLength={254} value={complainantEmail} onChange={(e) => setComplainantEmail(e.target.value)} />
+              <input id="pub-complaint-email" className="input" name="complainant_email" type="email" autoComplete="email" maxLength={EMAIL_LENGTH} value={complainantEmail} onChange={(e) => setComplainantEmail(e.target.value)} />
             </Field>
           </div>
           <div className="field-row">
             <Field label="Phone (Private)">
-              <input className="input" name="complainant_phone" type="tel" autoComplete="tel" maxLength={40} value={complainantPhone} onChange={(e) => setComplainantPhone(e.target.value)} />
+              <input className="input" name="complainant_phone" type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} value={complainantPhone} onChange={(e) => setComplainantPhone(e.target.value)} />
             </Field>
           </div>
           <AddressPicker

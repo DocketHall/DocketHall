@@ -15,12 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { validationError } from '../../../core/http.js';
+// As in api/app/bounded_types.py and api/app/field_errors.py. tests/rules/test_input_rules.py compares them.
+export const EMAIL_LENGTH = 254;
+export const PHONE_LENGTH = 60;
 
-/** The error for a form with neither an email address nor a phone number. The server refuses it too. */
-export function contactMissing(emailField: string, phoneField: string) {
-  return validationError([
-    { loc: ['body', emailField], msg: 'Enter an email address or a phone number, so staff can answer you.' },
-    { loc: ['body', phoneField], msg: '' },
-  ]);
-}
+/** The server refuses a form with neither and marks both fields. */
+export const CONTACT_NEEDED = 'Enter an email address or a phone number, so that the city can reply to you';
