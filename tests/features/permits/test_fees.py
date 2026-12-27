@@ -352,3 +352,23 @@ def test_paying_off_one_permit_marks_only_its_unpaid_fees(admin_client, applican
     assert _entries(other)[0][3] == "unpaid"
     assert _totals(mine) == ("$120.00", "paid")
     assert _totals(other) == ("$100.00", "unpaid")
+
+
+def test_reopening_paid_fees_only_affects_unpaid_fee_lines_on_that_permit(admin_client, applicant_client):
+    from app.modules.permits.fees import reopen_paid_fees
+
+    other = _ledger_permit(admin_client, applicant_client, ("fee", 5000, "paid"))
+    mine = _ledger_permit(
+        admin_client, applicant_client,
+        ("fee", 5000, "paid"),
+        ("payment", 5000, "paid"),
+    )
+    sql("UPDATE permit_fee_entries SET paid_at = now() WHERE status = 'paid'")
+    _on_ledger(reopen_paid_fees, mine["id"])
+
+    assert [status for *_, status in _entries(mine)] == ["unpaid", "paid"]
+    assert _entries(other)[0][3] == "paid"
+    assert sql(
+        "SELECT paid_at IS NULL FROM permit_fee_entries WHERE permit_id = %s AND entry_type = 'fee'",
+        mine["id"],
+    ) == (True,)

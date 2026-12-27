@@ -371,3 +371,13 @@ def test_staff_see_and_retry_one_problem_at_a_time(admin_client, mail):
 
     ok(admin_client.post(f"{URL}/{listed['messages'][2]['id']}/retry"))
     assert sql("SELECT status FROM core_outbox WHERE subject = %s", TAG + "gave up too")[0] == "failed"
+
+
+def test_signed_rewrites_subject_when_present_and_handles_missing_subject():
+    from app.outbox import _signed
+
+    with_subject = _signed({"subject": "[DocketHall] Notice", "body": "Details"}, "Oakridge")
+    assert with_subject == {"subject": "[Oakridge] Notice", "body": "Details\n\nOakridge"}
+
+    without_subject = _signed({"body": "Details"}, "Oakridge")
+    assert without_subject == {"body": "Details\n\nOakridge"}

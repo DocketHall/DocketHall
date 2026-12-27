@@ -66,6 +66,24 @@ def test_any_one_of_the_permissions_opens_a_guarded_route(monkeypatch):
     assert auth_sessions.require_permission("records.manage", "settings.manage")(object()) is user
 
 
+@pytest.mark.parametrize(("user", "status"), [
+    (None, 401),
+    ({"permissions": ["records.manage"]}, 403),
+    ({"permissions": ["settings.manage"]}, 403),
+])
+def test_a_route_requiring_every_permission_refuses_anyone_missing_one(monkeypatch, user, status):
+    monkeypatch.setattr(auth_sessions, "current_user", lambda _request: user)
+    with pytest.raises(HTTPException) as refused:
+        auth_sessions.require_all_permissions("records.manage", "settings.manage")(object())
+    assert refused.value.status_code == status
+
+
+def test_holding_every_required_permission_opens_the_route(monkeypatch):
+    user = {"permissions": ["records.manage", "settings.manage"]}
+    monkeypatch.setattr(auth_sessions, "current_user", lambda _request: user)
+    assert auth_sessions.require_all_permissions("records.manage", "settings.manage")(object()) is user
+
+
 @pytest.mark.parametrize(("role", "extra", "staff_work", "workspace", "as_resident"), [
     ("admin", [], True, True, False),
     ("admin_staff", [], True, True, False),
