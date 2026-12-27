@@ -16,57 +16,23 @@
 
 """What the assistant can do with this module."""
 
-import secrets
-from decimal import Decimal
-
-from fastapi import HTTPException
-
-from ...tool_helpers import cents_arg, require_screen_limits
-from ...civic_time import city_today
-from ...field_errors import error_text
+from ...tool_helpers import cents_arg, rest_action, text_arg
 from ...module_parts import AssistantTool
 from ...money import format_cents
-from ...payments.bill_queries import insert_numbered_bill
-from ...payments.bill_fields import check_due_date
-from ...payments.bills import BillIn, due_date_text
+from ...payments.bills import BillIn, enter_bill
 from ...tool_call import ToolCall, ToolResult
 from ...untrusted_text import wrap_untrusted
-from .balances import carry_charge_forward
 from .queries import search_statements
 
 
-def _create_utility_bill(call: ToolCall) -> ToolResult:
-    conn, name, args, username = call.conn, call.name, call.args, call.username
-    acct = str(args.get("account_number") or "").strip()
-    pname = str(args.get("payer_name") or "").strip()
-    addr = str(args.get("service_address") or "").strip()
-    cents = cents_arg(args, "amount_due")
-    try:
-        due = due_date_text(str(args.get("due_date") or ""))
-        check_due_date(due, city_today(conn))
-    except HTTPException as exc:
-        return {"ok": False, "error": error_text(exc)}, None
-    desc = str(args.get("description") or "Quarterly Utility Bill").strip()
-    require_screen_limits(BillIn, account_number=acct, payer_name=pname, service_address=addr, description=desc)
-    year = city_today(conn).year
-    row = insert_numbered_bill(conn, {
-        "reference_number": f"UTL-{year}-{secrets.token_hex(6).upper()}",
-        "bill_type": "utility",
-        "account_number": acct,
-        "payer_name": pname,
-        "service_address": addr,
-        "description": desc,
-        "amount_due_cents": cents,
-        "due_date": due,
-        "created_by": username,
-    }, lambda bill_id: f"UTL-{year}-{bill_id:04d}-{secrets.token_hex(4).upper()}")
-    bid, ref = row["id"], row["reference_number"]
-    if acct:
-        # As for a bill entered by staff: the next statement must carry this charge forward.
-        carry_charge_forward(conn, acct, Decimal(cents) / 100)
+def _create_utility_bill(args: dict, user: dict) -> ToolResult:
+    amount = format_cents(cents_arg(args, "amount_due"))
+    texts = {k: text_arg(args, k) for k in ("account_number", "payer_name", "service_address", "description", "due_date")}
+    bill = enter_bill(BillIn.model_validate({"bill_type": "utility", "amount_due": amount, **texts}), user)
+    ref, name = bill["reference_number"], bill["payer_name"]
     return (
-        {"ok": True, "bill_id": bid, "reference_number": ref, "payer_name": pname, "amount_due": format_cents(cents)},
-        {"tool": name, "summary": f"Created utility bill {ref} ({format_cents(cents)}) for {pname}", "route": "/app/utilities-manage"},
+        {"ok": True, "bill_id": bill["id"], "reference_number": ref, "payer_name": name, "amount_due": amount},
+        {"summary": f"Created utility bill {ref} ({amount}) for {name}", "route": "/app/utilities-manage"},
     )
 
 
@@ -91,7 +57,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="create_utility_bill",
         description="Create a municipal utility bill (water/sewer/trash).",
-        handler=_create_utility_bill,
+        action=rest_action("create_utility_bill", _create_utility_bill),
         permissions=("utilities.manage",),
         parameters={
             "type": "OBJECT",

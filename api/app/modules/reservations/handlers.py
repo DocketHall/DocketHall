@@ -16,26 +16,21 @@
 """What the assistant's tools for this module do. ``tools.py`` says who may use each."""
 from __future__ import annotations
 
-from typing import cast
-
 from fastapi import HTTPException
 
 from ...dates import in_words
 from ...civic_time import city_today
 from ...db import pool
-from ...money import require_fee, require_plain_amount, shown_fee
+from ...money import shown_fee
 from ...rows import Conn, Row
 from ...tool_call import ToolCall, ToolResult
-from ...tool_helpers import (
-    require_screen_limits,
-    text_arg,
-)
+from ...tool_helpers import text_arg
 from ...untrusted_text import wrap_untrusted
 from . import queries
-from .facilities import require_capacity
 from .models import RESERVATION_STATUSES, FacilityIn, PublicReservationIn, ReservationPatch
 from .reservation_requests import enter_request
 from .reservations import edit_reservation, other_requests
+from .routes import create_facility
 from ...words import in_sentence
 
 
@@ -119,56 +114,34 @@ def list_facilities_tool(call: ToolCall) -> ToolResult:
     )
 
 
-def create_facility_tool(call: ToolCall) -> ToolResult:
-    conn, name, args = call.conn, call.name, call.args
-    fac_name = str(args.get("name") or "").strip()
-    desc = str(args.get("description") or "").strip()
-    dfee = str(args.get("daily_fee") or "$0.00").strip() or "$0.00"
-    hfee = str(args.get("hourly_fee") or "").strip()
-    cap = str(args.get("capacity") or "").strip()
-    try:
-        require_fee(dfee, "daily_fee")
-        require_plain_amount(hfee, "hourly_fee")
-        require_capacity(cap, "capacity")
-    except HTTPException as exc:
-        # These raise a list of field errors, not the usual string.
-        problems = cast("list[dict[str, str]]", exc.detail)
-        return {"ok": False, "error": problems[0]["msg"]}, None
-    existing = conn.execute("SELECT id, name FROM reservable_facilities WHERE LOWER(name) = LOWER(%s)", (fac_name,)).fetchone()
-    if existing:
-        return {
-            "ok": False,
-            "error": f"A facility named '{existing['name']}' already exists. Change it, or make it active again, in Calendar Settings.",
-        }, None
-    values = {"name": fac_name, "description": desc, "daily_fee": dfee, "hourly_fee": hfee, "capacity": cap}
-    require_screen_limits(FacilityIn, **values)
-    row = queries.insert_facility(conn, {**values, "is_active": True})
+def create_facility_tool(args: dict, user: dict) -> ToolResult:
+    texts = {k: text_arg(args, k) for k in ("name", "description", "daily_fee", "hourly_fee", "capacity")}
+    facility = create_facility(FacilityIn.model_validate(texts), user)
     return (
-        {"ok": True, "facility_id": row["id"], "name": fac_name},
-        {"tool": name, "summary": f"Created reservable facility '{fac_name}'", "route": "/app/preferences-calendar"},
+        {"ok": True, "facility_id": facility["id"], "name": facility["name"]},
+        {"summary": f"Created reservable facility '{facility['name']}'", "route": "/app/preferences-calendar"},
     )
 
 
-def create_facility_reservation_tool(call: ToolCall) -> ToolResult:
+def create_facility_reservation_tool(args: dict, user: dict) -> ToolResult:
     """The public page's request, with its rules and its emails."""
-    conn, name, args = call.conn, call.name, call.args
     wanted = text_arg(args, "facility_name")
-    facility = find_active_facility(conn, wanted)
-    if not facility:
-        return {
-            "ok": False,
-            "error": f"Active facility matching '{wanted}' not found. Ask the user if they would like to create it first.",
-        }, None
     fields = ("event_date", "event_title", "requester_name", "requester_email", "requester_phone", "start_time", "end_time", "notes")
     asked = {field: text_arg(args, field) for field in fields}
-    hourly = bool(asked["start_time"] or asked["end_time"])
-    wanted_time = {**asked, "facility_id": facility["id"], "rental_mode": "hourly" if hourly else "full_day"}
-    require_screen_limits(PublicReservationIn, **wanted_time)
-    made = enter_request(conn, PublicReservationIn.model_validate(wanted_time), actor=call.username)
+    mode = "hourly" if asked["start_time"] or asked["end_time"] else "full_day"
+    with pool.connection() as conn, conn.transaction():
+        facility = find_active_facility(conn, wanted)
+        if not facility:
+            return {
+                "ok": False,
+                "error": f"Active facility matching '{wanted}' not found. Ask the user if they would like to create it first.",
+            }, None
+        body = PublicReservationIn.model_validate({**asked, "facility_id": facility["id"], "rental_mode": mode})
+        made = enter_request(conn, body, actor=user["username"])
     number, place = made["reservation_number"], made["facility_name"]
     return (
         {"ok": True, "reservation_id": made["id"], "reservation_number": number, "facility_name": place, "event_date": made["event_date"], "status": made["status"]},
-        {"tool": name, "summary": f"Created reservation request {number} for {place} on {in_words(made['event_date'])}", "route": "/app/calendar-manage"},
+        {"summary": f"Created reservation request {number} for {place} on {in_words(made['event_date'])}", "route": "/app/calendar-manage"},
     )
 
 

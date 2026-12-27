@@ -18,35 +18,23 @@
 from __future__ import annotations
 
 
-from ...dates import long_date, parse_date, parse_optional_date
-from ...auth import config as auth_config
+from ...dates import in_words, parse_optional_date
 from ...auth.roles import has_permission
 from ...civic_time import city_today
+from ...db import pool
 from ...tool_call import ToolCall, ToolResult
+from ...tool_helpers import sent_args, sent_flags, text_arg
 from .coming_up import meetings_and_events, next_meeting
-from .editing import delete_event, rental_warning
-from .queries import insert_event, update_event
+from .editing import create_event, delete_event, update_event
+from .models import CalendarEventIn, CalendarEventPatch
 
 
-def create_calendar_event_tool(call: ToolCall) -> ToolResult:
-    conn, name, args, username = call.conn, call.name, call.args, call.username
-    title = str(args.get("title") or "").strip()
-    ev_date = parse_date(str(args["event_date"]), "event_date must be a valid YYYY-MM-DD date")
-    start_time = str(args.get("start_time") or "").strip()
-    location = str(args.get("location") or "").strip()
-    desc = str(args.get("description") or "").strip()
-    row = insert_event(conn, {
-        "title": title,
-        "event_date": ev_date,
-        "start_time": start_time,
-        "location": location,
-        "description": desc,
-        "is_public": bool(args.get("is_public")),
-        "created_by": username,
-    })
+def create_calendar_event_tool(args: dict, user: dict) -> ToolResult:
+    texts = {k: text_arg(args, k) for k in ("title", "event_date", "start_time", "location", "description")}
+    event = create_event(CalendarEventIn(**texts, is_public=bool(args.get("is_public"))), user["username"])
     return (
-        {"ok": True, "event_id": row["id"], "title": title, "event_date": ev_date.isoformat(), "rental_warning": rental_warning(conn, row)},
-        {"tool": name, "summary": f"Created calendar event: {title} ({long_date(ev_date)})", "route": "/app/calendar-manage"},
+        {"ok": True, "event_id": event["id"], "title": event["title"], "event_date": event["event_date"], "rental_warning": event["rental_warning"]},
+        {"summary": f"Created calendar event: {event['title']} ({in_words(event['event_date'])})", "route": "/app/calendar-manage"},
     )
 
 
@@ -75,38 +63,22 @@ def list_calendar_events_tool(call: ToolCall) -> ToolResult:
     )
 
 
-def delete_calendar_event_tool(call: ToolCall) -> ToolResult:
-    conn, name, args, username = call.conn, call.name, call.args, call.username
-    if auth_config.is_demo_mode():
-        return {"ok": False, "error": "Deleting calendar events is disabled in demo mode"}, None
-    eid = int(args["event_id"])
-    title = delete_event(conn, eid, username)
+def delete_calendar_event_tool(args: dict, user: dict) -> ToolResult:
+    event_id = int(args["event_id"])
+    with pool.connection() as conn:
+        title = delete_event(conn, event_id, user["username"])
     return (
-        {"ok": True, "deleted_event_id": eid},
-        {"tool": name, "summary": f"Deleted calendar event '{title}'", "route": "/app/calendar-manage"},
+        {"ok": True, "deleted_event_id": event_id},
+        {"summary": f"Deleted calendar event '{title}'", "route": "/app/calendar-manage"},
     )
 
 
-def update_calendar_event_tool(call: ToolCall) -> ToolResult:
-    conn, name, args = call.conn, call.name, call.args
-    eid = int(args["event_id"])
-    changes: dict = {}
-    for k in ("title", "start_time", "location", "description"):
-        if args.get(k) is not None:
-            changes[k] = str(args[k]).strip()
-    if args.get("event_date"):
-        changes["event_date"] = parse_date(str(args["event_date"]), "event_date must be a valid YYYY-MM-DD date")
-    if args.get("is_public") is not None:
-        changes["is_public"] = bool(args["is_public"])
-    if not changes:
-        return {"ok": False, "error": "No fields provided"}, None
-    row = update_event(conn, eid, changes)
-    if not row:
-        return {"ok": False, "error": f"Calendar event #{eid} not found"}, None
+def update_calendar_event_tool(args: dict, user: dict) -> ToolResult:
+    changes = {**sent_args(args, "title", "start_time", "location", "description"), **sent_flags(args, "is_public")}
+    if day := text_arg(args, "event_date"):
+        changes["event_date"] = day
+    event = update_event(int(args["event_id"]), CalendarEventPatch.model_validate(changes), user["username"])
     return (
-        {
-            "ok": True, "event_id": row["id"], "title": row["title"], "event_date": row["event_date"].isoformat(),
-            "rental_warning": rental_warning(conn, row),
-        },
-        {"tool": name, "summary": f"Updated calendar event '{row['title']}'", "route": "/app/calendar-manage"},
+        {"ok": True, "event_id": event["id"], "title": event["title"], "event_date": event["event_date"], "rental_warning": event["rental_warning"]},
+        {"summary": f"Updated calendar event '{event['title']}'", "route": "/app/calendar-manage"},
     )

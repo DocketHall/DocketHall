@@ -76,5 +76,5 @@ def list_tool(_call):
     return {"ok": True, "plots": [PLOT]}, None
 
 
-def clear_tool(_call):
-    return {"ok": True}, {"tool": "clear_garden_plot", "summary": "Cleared a plot", "route": "/app/garden-plots"}
+def clear_tool(_args, _user):
+    return {"ok": True}, {"summary": "Cleared a plot", "route": "/app/garden-plots"}

@@ -56,7 +56,7 @@ def test_the_audit_log_is_searched_by_action_and_by_summary(word):
 
 def test_the_audit_log_names_what_a_tool_made():
     page = done("create_page", title="Snow rules", body="Plow")["page_id"]
-    assert sql("SELECT target_type, target_id FROM core_audit_log WHERE action = 'ai.create_page'") == [("city_pages", str(page))]
+    assert sql("SELECT target_type, target_id FROM core_audit_log WHERE action = 'pages.create'") == [("city_pages", str(page))]
 
 
 def test_a_payment_that_rounds_to_nothing_is_not_recorded():

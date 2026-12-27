@@ -84,7 +84,7 @@ def test_a_draft_agenda_can_be_changed(admin_client, permit, proposal):
 def test_archiving_keeps_a_draft_item_private(admin_client):
     agenda = make_agenda(admin_client, "Resolution 5")
     item = {"agenda_id": agenda["id"], "item_id": agenda["items"][0]["id"]}
-    assert "unfinalized" in refused("archive_item_to_records", **item, is_public=True)
+    assert "draft agenda" in refused("archive_item_to_records", **item, is_public=True)
     assert sql("SELECT count(*) FROM repository_documents WHERE title = 'Resolution 5'") == [(0,)]
     private = done("archive_item_to_records", **item)
     finalize(admin_client, agenda["id"])
@@ -98,7 +98,7 @@ def test_archiving_keeps_a_draft_item_private(admin_client):
 
 def test_todos_accept_only_known_statuses(admin_client):
     todo = done("create_todo", title="Order salt")["todo_id"]
-    assert "Invalid todo_status" in refused("update_todo", todo_id=todo, todo_status="archived")
+    assert "todo_status: Input should be" in refused("update_todo", todo_id=todo, todo_status="archived")
     done("update_todo", todo_id=todo, todo_status="In_Progress", assigned_to="sam", due_date="2027-01-05")
     listed = done("list_backlog_todos", status="in_progress")["todos"]
     assert [(plain(t["title"]), t["assigned_to"], t["target_date"]) for t in listed] == [("Order salt", "sam", "2027-01-05")]

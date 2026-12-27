@@ -172,17 +172,12 @@ class DemoModeTests(unittest.TestCase):
         if str(API_ROOT) not in sys.path:
             pass
         from app.modules.agendas import preferences
-        from app.modules.agendas.handlers import add_agenda_item_attachment_tool
-        from app.ai_assistant.executor import run_table_tool
+        from tests.support.assistant import act
         from app.site_settings import general, images
         from fastapi import HTTPException
 
         fake_file = MagicMock()
         fake_file.read = AsyncMock(side_effect=AssertionError("Upload bytes must not be read in demo mode"))
-
-        class _BoomConn:
-            def execute(self, *args, **kwargs):
-                raise AssertionError("DB must not be queried in demo mode")
 
         with patch("app.auth.config.is_demo_mode", return_value=True):
             with self.assertRaises(HTTPException) as c1:
@@ -212,34 +207,22 @@ class DemoModeTests(unittest.TestCase):
                 )
             self.assertEqual(c6.exception.status_code, 403)
 
-            res_alert, card_alert = run_table_tool(
-                _BoomConn(),
+            res_alert, card_alert = act(
                 "update_urgent_alert",
                 {"enabled": True, "message": "Phishing alert"},
                 {"id": 1, "username": "demo", "role": "admin"},
-                "demo",
             )
             self.assertFalse(res_alert["ok"])
-            self.assertIn("demo mode", res_alert["error"].lower())
+            self.assertIn("public demo", res_alert["error"])
             self.assertIsNone(card_alert)
 
-            res_attach, card_attach = add_agenda_item_attachment_tool(
-                {"agenda_id": 1, "title": "Note", "content": "Body"},
-                {"id": 1, "username": "demo", "role": "admin"},
-            )
-            self.assertFalse(res_attach["ok"])
-            self.assertIn("demo mode", res_attach["error"].lower())
-            self.assertIsNone(card_attach)
-
-            res_brand, card_brand = run_table_tool(
-                _BoomConn(),
+            res_brand, card_brand = act(
                 "update_branding",
                 {"city_title": "Defaced City"},
                 {"id": 1, "username": "demo", "role": "admin"},
-                "demo",
             )
             self.assertFalse(res_brand["ok"])
-            self.assertIn("demo mode", res_brand["error"].lower())
+            self.assertIn("public demo", res_brand["error"])
             self.assertIsNone(card_brand)
 
     def test_demo_mode_blocks_all_patched_upload_endpoints(self):

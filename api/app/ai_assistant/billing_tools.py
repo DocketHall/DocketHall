@@ -16,8 +16,6 @@
 """Assistant tools for bills of every kind."""
 from __future__ import annotations
 
-from fastapi import HTTPException
-
 from .. import registry
 from ..db import pool
 from ..money import format_cents
@@ -29,7 +27,7 @@ from ..payments.bills import (
     bill_types_allowed_for,
     edit_bill,
 )
-from ..tool_call import ToolCall, ToolHandler, ToolResult
+from ..tool_call import ToolResult
 from ..tool_helpers import cents_arg, date_arg, sent_args, text_arg
 from ..words import PAID_BY
 
@@ -54,39 +52,30 @@ def _bill_payment_refusal(user: dict, bill_type: str, ref: str) -> str | None:
     return None
 
 
-def _record_bill_payment(call: ToolCall) -> ToolResult:
-    conn, name, args, user, username = call.conn, call.name, call.args, call.user, call.username
-    ref = str(args["reference_number"]).strip()
-    existing = conn.execute(
-        "SELECT id, bill_type FROM municipal_bills WHERE reference_number = %s",
-        (ref,),
-    ).fetchone()
-    if not existing:
-        return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
-    refusal = _bill_payment_refusal(user, existing["bill_type"], ref)
-    if refusal:
-        return {"ok": False, "error": refusal}, None
-    pay_cents = cents_arg(args, "amount_paid")
-    method = str(args.get("payment_method") or "check").strip().lower()
-    if method not in PAID_BY:
-        return {"ok": False, "error": f"Invalid payment_method '{method}'. Must be one of: {', '.join(PAID_BY)}"}, None
-    pref = str(args.get("payment_ref") or "").strip()
-    notes = str(args.get("notes") or "").strip()
-    try:
-        done = apply_bill_payment(conn, existing["id"], pay_cents, method, pref, username, notes=notes)
-    except HTTPException as exc:
-        return {"ok": False, "error": str(exc.detail)}, None
-    if not done:  # harmless: the bill was found above
-        return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
-    row = done[0]
-    route = f"/app/{bill_ledger_route(row["bill_type"])}"
+def record_bill_payment(args: dict, user: dict) -> ToolResult:
+    ref, method = text_arg(args, "reference_number"), text_arg(args, "payment_method", "check").lower()
+    with pool.connection() as conn, conn.transaction():
+        found = conn.execute("SELECT id, bill_type FROM municipal_bills WHERE reference_number = %s", (ref,)).fetchone()
+        if not found:
+            return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
+        if refusal := _bill_payment_refusal(user, found["bill_type"], ref):
+            return {"ok": False, "error": refusal}, None
+        cents = cents_arg(args, "amount_paid")
+        if method not in PAID_BY:
+            return {"ok": False, "error": f"Invalid payment_method '{method}'. Must be one of: {', '.join(PAID_BY)}"}, None
+        done = apply_bill_payment(
+            conn, found["id"], cents, method, text_arg(args, "payment_ref"), user["username"], notes=text_arg(args, "notes")
+        )
+        if not done:  # harmless: the bill was found above
+            return {"ok": False, "error": f"Bill or citation {ref} not found"}, None
+    row, told = done
     return (
-        {"ok": True, "bill_id": row["id"], "reference_number": row["reference_number"], "payment_status": row["payment_status"], "amount_paid": format_cents(row["amount_paid_cents"])},
-        {"tool": name, "summary": f"Recorded {format_cents(pay_cents)} payment on {row['reference_number']} ({row['payer_name']})", "route": route},
+        {"ok": True, "bill_id": row["id"], "reference_number": ref, "payment_status": row["payment_status"], "amount_paid": format_cents(row["amount_paid_cents"]), "told": told},
+        {"summary": f"Recorded {format_cents(cents)} payment on {ref} ({row['payer_name']})", "route": f"/app/{bill_ledger_route(row['bill_type'])}"},
     )
 
 
-def update_bill(args: dict, user: dict) -> tuple[dict, dict | None]:
+def update_bill(args: dict, user: dict) -> ToolResult:
     ref = text_arg(args, "reference_number")
     with pool.connection() as conn:
         found = conn.execute("SELECT id, bill_type FROM municipal_bills WHERE reference_number = %s", (ref,)).fetchone()
@@ -107,8 +96,3 @@ def update_bill(args: dict, user: dict) -> tuple[dict, dict | None]:
         {"ok": True, "bill_id": found["id"], "reference_number": ref},
         {"summary": f"Updated {ref}", "route": f"/app/{bill_ledger_route(found['bill_type'])}"},
     )
-
-
-TOOLS: dict[str, ToolHandler] = {
-    "record_bill_payment": _record_bill_payment,
-}

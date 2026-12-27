@@ -34,7 +34,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="create_agenda",
         description="Create a new meeting agenda (draft) in DocketHall.",
-        handler=handlers.create_agenda_tool,
+        action=rest_action("create_agenda", handlers.create_agenda_tool),
         permissions=("agendas.manage",),
         parameters={
             "type": "OBJECT",
@@ -47,13 +47,14 @@ TOOLS: list[AssistantTool] = [
             "required": ["title", "meeting_date"],
         },
         open_in_demo=True,
-        title=lambda a: f"Create agenda '{a.get('title') or 'Meeting Agenda'}' on {in_words(a.get('meeting_date'))}, {clock_in_words(a.get('meeting_time') or '18:30')}",
-        defaults={"title": "Meeting Agenda", "body": "City Council", "meeting_time": "6:30 PM"},
+        title=lambda a: f"Create agenda '{a.get('title') or 'Meeting Agenda'}' on {in_words(a.get('meeting_date'))}, {clock_in_words(a.get('meeting_time') or '')}",
+        defaults={"title": "Meeting Agenda", "body": "City Council"},
+        prepare=handlers.at_the_usual_time,
     ),
     AssistantTool(
         name="add_agenda_item",
         description="Add an agenda item to an existing agenda by agenda_id.",
-        handler=handlers.add_agenda_item_tool,
+        action=rest_action("add_agenda_item", handlers.add_agenda_item_tool),
         permissions=("agendas.manage",),
         parameters={
             "type": "OBJECT",
@@ -72,7 +73,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="create_todo",
         description="Create an item in Agenda Todos & Item Backlog for future meetings.",
-        handler=handlers.create_todo_tool,
+        action=rest_action("create_todo", handlers.create_todo_tool),
         permissions=("agendas.manage",),
         parameters={
             "type": "OBJECT",
@@ -90,7 +91,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="update_agenda_item",
         description="Update an existing item on an in-progress agenda (title, description, section, presenter, recommended_motion, fiscal_impact). Use get_agenda_details first to find item_id.",
-        handler=handlers.update_agenda_item_tool,
+        action=rest_action("update_agenda_item", handlers.update_agenda_item_tool),
         permissions=("agendas.manage",),
         parameters={
             "type": "OBJECT",
@@ -112,7 +113,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="add_agenda_item_attachment",
         description="Attach a text document, memo, or code-research note to an agenda item (creates a downloadable text attachment on the item).",
-        action=handlers.add_agenda_item_attachment_tool,
+        action=rest_action("add_agenda_item_attachment", handlers.add_agenda_item_attachment_tool),
         permissions=("agendas.manage",),
         parameters={
             "type": "OBJECT",
@@ -210,7 +211,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="delete_agenda_item",
         description="Remove an item from an in-progress agenda by agenda_id and item_id.",
-        action=handlers.delete_agenda_item_tool,
+        action=rest_action("delete_agenda_item", handlers.delete_agenda_item_tool),
         permissions=("agendas.manage",),
         parameters={
             "type": "OBJECT",
@@ -225,7 +226,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="merge_agenda_items",
         description="Merge two items on an in-progress agenda into a single item: updates keep_item_id with the combined content, moves any attachments, and deletes remove_item_id.",
-        handler=handlers.merge_agenda_items_tool,
+        action=rest_action("merge_agenda_items", handlers.merge_agenda_items_tool),
         permissions=("agendas.manage",),
         parameters={
             "type": "OBJECT",
@@ -245,7 +246,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="update_todo",
         description="Update an agenda backlog todo item (title, todo_status, assigned_to, due_date, notes).",
-        handler=handlers.update_todo_tool,
+        action=rest_action("update_todo", handlers.update_todo_tool),
         permissions=("agendas.manage",),
         parameters={
             "type": "OBJECT",
@@ -300,7 +301,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="propose_agenda_item",
         description="Submit a NEW agenda item proposal (council submission) for clerk/staff review. To revise an existing pending proposal, use update_council_submission instead.",
-        handler=handlers.propose_agenda_item_tool,
+        action=rest_action("propose_agenda_item", handlers.propose_agenda_item_tool),
         features=("council_submissions",),
         permissions=("agendas.submit", "agendas.manage"),
         parameters={
@@ -323,7 +324,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="update_council_submission",
         description="Revise or update an existing pending agenda item proposal (council submission) in place instead of creating a duplicate.",
-        handler=handlers.update_council_submission_tool,
+        action=rest_action("update_council_submission", handlers.update_council_submission_tool),
         features=("council_submissions",),
         permissions=("agendas.submit", "agendas.manage"),
         parameters={
@@ -364,7 +365,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="archive_item_to_records",
         description="Archive an agenda item (and its attachments) into the Public Records repository.",
-        handler=handlers.archive_item_to_records_tool,
+        action=rest_action("archive_item_to_records", handlers.archive_item_to_records_tool),
         permissions=("agendas.manage",),
         parameters={
             "type": "OBJECT",

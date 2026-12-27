@@ -162,6 +162,10 @@ def sent_args(args: dict, *keys: str) -> dict[str, str]:
     return {k: str(args[k]).strip() for k in keys if args.get(k) is not None}
 
 
+def sent_flags(args: dict, *keys: str) -> dict[str, bool]:
+    return {k: bool(args[k]) for k in keys if args.get(k) is not None}
+
+
 def date_arg(args: dict, key: str) -> str:
     return date_text(text_arg(args, key), f"{key} must be a valid YYYY-MM-DD date")
 

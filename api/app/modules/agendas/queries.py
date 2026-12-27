@@ -21,13 +21,10 @@ from datetime import date
 from psycopg.types.json import Jsonb
 
 from ...search_words import each_word
-from ...offers import CityGathering, CityGatherings, AgendaBacklog, BacklogItem, MeetingDefaults, MeetingItem, MeetingItems, PublicMeeting, PublicMeetings
-from ...tool_helpers import require_screen_limits
+from ...offers import CityGathering, CityGatherings, PublicMeeting, PublicMeetings
 from ...writes import NOW, insert_row, update_row, upsert_row
 from ...rows import Conn, Row, returned_row
-from .finality import AGENDA_IS_FINALIZED, require_agenda_not_finalized, require_minutes_editable
-from .helpers import next_item_position, touch_agenda
-from .models import AgendaPreferencesIn, ItemIn
+from .finality import AGENDA_IS_FINALIZED
 
 _ANY_AGENDA = object()
 
@@ -284,32 +281,6 @@ def find_backlog_items(conn: Conn, text: str, status: str, limit: int) -> list[R
     ).fetchall()
 
 
-def add_backlog_item(conn: Conn, values: dict) -> int:
-    """Add an item at the end of the backlog, on no agenda."""
-    return insert_item(conn, {**values, "agenda_id": None, "position": next_backlog_position(conn)})
-
-
-def _add_offered_item(conn: Conn, item: BacklogItem) -> int:
-    return add_backlog_item(conn, item._asdict())
-
-
-AGENDA_BACKLOG = AgendaBacklog(add=_add_offered_item)
-
-
-def _add_offered_meeting_item(conn: Conn, agenda_id: int, item: MeetingItem, user: dict) -> int:
-    require_agenda_not_finalized(conn, agenda_id, f"Agenda #{agenda_id} not found")
-    require_minutes_editable(conn, agenda_id, user)
-    values = item._asdict()
-    require_screen_limits(ItemIn, **values)
-    position = next_item_position(conn, agenda_id, item.section, item.title)
-    item_id = insert_item(conn, {"agenda_id": agenda_id, "position": position, **values})
-    touch_agenda(conn, agenda_id)
-    return item_id
-
-
-MEETING_ITEMS = MeetingItems(add=_add_offered_meeting_item)
-
-
 def lock_item_documents(conn: Conn, item_id: int) -> list[Row]:
     return conn.execute(
         "SELECT id, object_key FROM agenda_documents WHERE agenda_item_id = %s FOR UPDATE", (item_id,)
@@ -451,10 +422,3 @@ def gatherings_between(conn: Conn, first: date, last: date | None) -> list[CityG
 
 
 CITY_GATHERINGS = CityGatherings(between=gatherings_between)
-
-
-def check_meeting_defaults(values: dict[str, str]) -> None:
-    require_screen_limits(AgendaPreferencesIn, **values)
-
-
-MEETING_DEFAULTS = MeetingDefaults(check=check_meeting_defaults, save=save_agenda_settings)

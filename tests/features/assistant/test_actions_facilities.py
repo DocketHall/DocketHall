@@ -77,4 +77,4 @@ def test_the_assistant_books_no_hours_too_short_to_rent():
 
 
 def test_a_capacity_in_words_is_not_saved():
-    assert refused("create_facility", name="Barn", capacity="many") == "Enter how many people fit as a whole number, such as 60"
+    assert refused("create_facility", name="Barn", capacity="many") == "capacity: Enter how many people fit as a whole number, such as 60"

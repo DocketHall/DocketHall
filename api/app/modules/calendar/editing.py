@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
+from ...auth.config import require_not_demo_mode
 from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...civic_time import parse_clock
@@ -75,6 +76,7 @@ def rental_warning(conn: Conn, r: Row) -> str:
 
 
 def create_event(body: CalendarEventIn, username: str) -> dict:
+    require_not_demo_mode("Creating calendar events")
     values = {name: text.strip() for name, text in body.model_dump(include=_TEXTS).items()}
     _check_times(values["start_time"], values["end_time"])
     values |= {
@@ -104,6 +106,7 @@ def _read_changes(body: CalendarEventPatch) -> dict:
 
 
 def update_event(event_id: int, body: CalendarEventPatch, username: str) -> dict:
+    require_not_demo_mode("Updating calendar events")
     changes = _read_changes(body)
     with pool.connection() as conn:
         row = queries.update_event(conn, event_id, changes)
@@ -118,6 +121,7 @@ def update_event(event_id: int, body: CalendarEventPatch, username: str) -> dict
 
 def delete_event(conn: Conn, event_id: int, username: str) -> str:
     """Returns the title of the event that is gone."""
+    require_not_demo_mode("Deleting calendar events")
     title = queries.delete_event(conn, event_id)
     if title is None:
         raise HTTPException(status_code=404, detail="Event not found")

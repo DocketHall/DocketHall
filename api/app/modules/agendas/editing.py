@@ -41,7 +41,7 @@ from .helpers import (
     load_preferences, log_agenda_event, media_row, media_text_problem, require_image_descriptions, validate_media,
 )
 from .models import AgendaPatch
-from .publishing import ask_to_publish, finalize_agenda, notify_agenda_finalized, require_meeting_date, withdraw_agenda
+from .publishing import ask_to_publish, finalize_agenda, require_meeting_date, withdraw_agenda
 from .services import loaded_agenda, rental_warning, require_configured_body
 
 
@@ -236,9 +236,7 @@ def _record_amendment(conn: Conn, agenda_id: int, amended: str, username: str) -
 def _move(conn: Conn, agenda_id: int, prev_status: str, change: _CategoryChange, user: dict) -> dict:
     """Publish the agenda or log its new category, and return it as it now is."""
     if change.finalizes:
-        agenda, _ = finalize_agenda(conn, agenda_id, user, status=change.status)
-        notify_agenda_finalized(agenda, user, conn=conn)
-        return agenda
+        return finalize_agenda(conn, agenda_id, user, status=change.status)[0]
     if change.status is not None and change.status != prev_status:
         action = f"moved to {change.status}" if change.status else f"removed from {prev_status}"
         log_agenda_event(conn, agenda_id, action, user["username"])

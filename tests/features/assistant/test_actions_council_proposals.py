@@ -34,7 +34,7 @@ def test_a_proposal_needs_a_title():
 
 
 def test_a_proposal_that_does_not_exist_cannot_be_changed():
-    assert refused("update_council_submission", submission_id=999999, title="x") == "Submission #999999 not found"
+    assert refused("update_council_submission", submission_id=999999, title="x") == "Submission not found"
 
 
 @pytest.mark.parametrize("who", [staff("agendas.submit"), {**ADMIN, "id": 999}], ids=["its owner", "another manager"])

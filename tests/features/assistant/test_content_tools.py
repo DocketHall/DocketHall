@@ -68,7 +68,7 @@ def test_contacts_need_a_valid_email(contact, email):
 
 def test_faqs_can_be_changed_and_searched():
     faq = done("create_faq", question="When is pickup?", answer="Monday")["faq_id"]
-    assert (str(faq),) in audited("ai.create_faq")
+    assert audited("directory.faq_create") == [(str(faq),)]
     done("update_faq", faq_id=faq, answer="Tuesday", is_public=True)
     assert audited("directory.faq_update") == [(str(faq),)]
     assert [(f["answer"], f["is_public"]) for f in done("list_faqs", search="pickup")["faqs"]] == [("Tuesday", True)]
@@ -107,7 +107,7 @@ def test_a_code_section_number_used_twice_needs_the_id():
 
 
 def test_switching_a_module_is_checked_and_audited():
-    assert "Unknown module" in refused("toggle_module", module_id="casino", enabled=True)
+    assert "Module not found" in refused("toggle_module", module_id="casino", enabled=True)
     assert sql("SELECT 1 FROM core_modules WHERE module_id = 'casino'") == []
     done("toggle_module", module_id="gallery", enabled=False)
     done("toggle_module", module_id="gallery")
@@ -120,7 +120,7 @@ def test_branding_and_alert_reach_the_public_site(anon_client):
     done("update_urgent_alert", enabled=True, message="Boil water")
     shown = json.dumps(anon_client.get("/api/branding").json())
     assert "City of Oakridge" in shown and "Boil water" in shown
-    assert refused("update_urgent_alert", enabled=True, message=" ") == "An urgent alert needs a message"
+    assert refused("update_urgent_alert", enabled=True, message=" ") .startswith("Write an alert message")
     done("update_urgent_alert", enabled=False, message="Boil water")
     assert "Boil water" not in json.dumps(anon_client.get("/api/branding").json())
 

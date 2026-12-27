@@ -130,7 +130,7 @@ def test_finalizing_through_rest_notifies_once(admin_client, notices):
 
 
 def test_finalize_service_matches_rest(admin_client, notices, monkeypatch):
-    from app.modules.agendas.publishing import finalize_agenda, notify_agenda_finalized
+    from app.modules.agendas.publishing import finalize_agenda
     from app.db import pool
 
     user = {"username": "clerk", "role": "admin"}
@@ -139,9 +139,7 @@ def test_finalize_service_matches_rest(admin_client, notices, monkeypatch):
     monkeypatch.setattr("app.modules.agendas.publishing.ask_to_publish", lambda *a, **kw: "")  # nobody is there to answer
     with pool.connection() as conn, conn.transaction():
         agenda, changed = finalize_agenda(conn, agenda_id, user)
-        assert notices == []
         assert changed and agenda["status"] == "Finalized Agendas"
-        notify_agenda_finalized(agenda, user, conn=conn)
     assert notices == ["agendas", "agenda.finalized"]
     with pool.connection() as conn:
         assert finalize_agenda(conn, agenda_id, user)[1] is False
@@ -301,7 +299,6 @@ def test_moved_items_do_not_keep_their_recorded_outcome(admin_client, how):
 
 def test_assigning_a_todo_through_the_service_keeps_recurring_ones(admin_client):
     from app.modules.agendas.backlog import assign_backlog_item_to_agenda
-    from app.db import pool
 
     user = {"username": "clerk", "role": "admin", "id": None}
     agenda_id = make_agenda(admin_client)["id"]
@@ -310,10 +307,8 @@ def test_assigning_a_todo_through_the_service_keeps_recurring_ones(admin_client)
     admin_client.post(
         f"/api/agendas/backlog/{monthly['id']}/documents", files={"file": ("report.txt", b"figures", "text/plain")}
     )
-    with pool.connection() as conn, conn.transaction():
-        placed = assign_backlog_item_to_agenda(conn, monthly["id"], agenda_id, user, section="Reports")
-        assert placed != monthly["id"]
-        assert assign_backlog_item_to_agenda(conn, once["id"], agenda_id, user) == once["id"]
+    assert assign_backlog_item_to_agenda(monthly["id"], agenda_id, user, section="Reports") != monthly["id"]
+    assert assign_backlog_item_to_agenda(once["id"], agenda_id, user) == once["id"]
 
     backlog = {i["id"]: i for i in admin_client.get("/api/agendas/backlog").json()}
     assert backlog[monthly["id"]]["target_date"] == "2027-04-01"
@@ -502,12 +497,11 @@ def test_agenda_adopt_and_archive_require_target_module_permissions(admin_client
 
 
 class EditingAndApprovalTests(unittest.TestCase):
-    def test_warn_on_leave_custom_category_blocks_mutations_and_ai_tools(self):
+    def test_warn_on_leave_custom_category_blocks_mutations(self):
         if str(API_ROOT) not in sys.path:
             pass
         from app.modules.agendas import finality
         from app.modules.agendas import items as ag_items
-        from app.ai_assistant.executor import run_table_tool
         from fastapi import HTTPException
 
         custom_cats = [
@@ -564,10 +558,6 @@ class EditingAndApprovalTests(unittest.TestCase):
             with self.assertRaises(HTTPException) as c5:
                 ag_items.move_section(1, ag_items.MoveSectionIn(section="Consent", target_agenda_id=2, copy=False), staff)
             self.assertEqual(c5.exception.status_code, 400)
-
-        # So does the assistant
-        with self.assertRaisesRegex(HTTPException, "finalized"):
-            run_table_tool(conn, "add_agenda_item", {"agenda_id": 1, "title": "Late Item"}, staff, "clerk")
 
 
 def test_a_new_item_joins_its_section_instead_of_going_last(admin_client):

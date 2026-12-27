@@ -216,7 +216,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="push_permit_to_agenda",
         description="Push a permit or variance application onto a meeting agenda for council/board review.",
-        handler=handlers.push_permit_to_agenda_tool,
+        action=rest_action("push_permit_to_agenda", handlers.push_permit_to_agenda_tool),
         permissions=("permits.manage",),
         parameters={
             "type": "OBJECT",

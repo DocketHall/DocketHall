@@ -24,6 +24,7 @@ from psycopg.types.json import Jsonb
 
 from ...ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
+from ...offers import MeetingDefaults
 from ...site_settings.queries import save_preference_columns
 from ...auth.config import require_not_demo_mode
 
@@ -120,6 +121,13 @@ def update_preferences(body: AgendaPreferencesIn, user: dict = Depends(get_staff
                 conn=conn,
             )
         return load_preferences(conn)
+
+
+def _save_meeting_defaults(values: dict[str, str], user: dict) -> None:
+    update_preferences(AgendaPreferencesIn.model_validate(values), user)
+
+
+MEETING_DEFAULTS = MeetingDefaults(save=_save_meeting_defaults)
 
 
 @router.get("/templates")

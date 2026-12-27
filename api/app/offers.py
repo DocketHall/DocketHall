@@ -191,7 +191,7 @@ class MeetingItems(Offer):
     """Putting something on the agenda of a meeting."""
 
     # Adds the item at the end and returns its ID. Raises an HTTPException when there is no such agenda, when this
-    # person may not change it any more, or when a text is too long.
+    # person may not change it any more, and a ValidationError when a text is too long.
     add: AddToMeeting
 
 
@@ -207,11 +207,8 @@ class BodySeats(Offer):
 class MeetingDefaults(Offer):
     """The usual time and place of meetings, which new agendas start with."""
 
-    # Checks `meeting_time` and `meeting_location` as the settings screen does, and raises an HTTPException when one
-    # is too long. Those left out are not checked.
-    check: Callable[[dict[str, str]], None]
-    # Saves those given.
-    save: Callable[[Conn, dict[str, str]], None]
+    # Saves `meeting_time` and `meeting_location`, or the one given, as the settings screen does, for this person.
+    save: Callable[[dict[str, str], dict], None]
 
 
 class BillFine(Protocol):

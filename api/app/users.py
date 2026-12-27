@@ -332,6 +332,12 @@ def _account_changes(body: UpdateUserIn, current_role: str, new_email: str | Non
 
 @router.patch("/{user_id}")
 def update_user(user_id: int, body: UpdateUserIn, admin: dict = Depends(require_admin_recent_reauth)):
+    # audit-exempt: change_account calls record_audit()
+    return change_account(user_id, body, admin)
+
+
+def change_account(user_id: int, body: UpdateUserIn, admin: dict) -> dict:
+    """Change somebody's account, for the screen and the assistant alike. Whoever calls it checked the password again."""
     require_not_demo_mode("Updating user accounts")
     _require_possible_change(user_id, body, admin)
 

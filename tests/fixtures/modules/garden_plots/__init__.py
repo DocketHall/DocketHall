@@ -22,6 +22,7 @@ from app.module_parts import (
 )
 from app.migrations import Migration
 from app.registry import CivicModule
+from app.tool_helpers import rest_action
 
 from . import parts, routes
 
@@ -74,7 +75,10 @@ MODULE = CivicModule(
     ),
     assistant_tools=[
         AssistantTool("list_garden_plots", "List the garden plots.", ("garden_plots.manage",), parts.list_tool, changes_data=False),
-        AssistantTool("clear_garden_plot", "Clear a garden plot.", ("garden_plots.manage",), parts.clear_tool, title=lambda a: f"Clear plot {a.get('name', '')}"),
+        AssistantTool(
+            "clear_garden_plot", "Clear a garden plot.", ("garden_plots.manage",),
+            action=rest_action("clear_garden_plot", parts.clear_tool), title=lambda a: f"Clear plot {a.get('name', '')}",
+        ),
     ],
     offers=(parts.PLOT_NAMES,),
 )

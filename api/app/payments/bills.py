@@ -244,6 +244,12 @@ def list_bills(
 
 @router.post("/bills", status_code=201, response_model=BillOut, response_model_exclude_unset=True)
 def create_bill(body: BillIn, user: dict = Depends(require_billing_staff)):
+    # audit-exempt: enter_bill calls record_audit()
+    return enter_bill(body, user)
+
+
+def enter_bill(body: BillIn, user: dict) -> dict:
+    """Add a bill, for the screens and the assistant alike. The answer says whether the payer was emailed."""
     require_bill_type_permission(user, body.bill_type)
     refuse_new_bills_while_off(body.bill_type)
     due_cents = require_amount(body.amount_due, "amount_due")

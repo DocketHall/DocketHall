@@ -37,6 +37,8 @@ A rule is written once, on the server where that is possible, and everything els
 | Publishing asks first and says how many people it emails; subscribers are emailed once, the first time | `api/app/announcements.py` |
 | Whether one person is emailed: said in the question before, and in the answer after | `who_is_told` and `was_told` in `api/app/told.py` |
 | Whoever loses a reservation or a place in a program is told, by every route | the emails in `reservations/reservation_mail.py` and `program_mail.py` |
+| What the assistant may change, and with which checks, emails and history | the function that the screen's route calls; checked by `tests/rules/test_assistant_writes.py` |
+| Showing a hidden category, album or chapter asks first, with what becomes public | `ask_to_show` in `api/app/announcements.py` |
 | Deleting for good asks first | `ask_to_delete` in `api/app/ask_first.py` |
 | What a request to reserve a facility needs, and who is told of it | `reservations/reservation_requests.py` |
 | What status a reservation may move to, and what a restored one goes back to | `reservations/reservations.py` |
@@ -92,6 +94,7 @@ When you change a rule:
 - **The title is the question** and names the record: "Delete permit PRM-12?". The text says what will happen. The button says what is done, never "OK" or "Confirm".
 - **Several requests for one action ask once.** They share one `answers` object (see `ApiOptions`), and the server words the question the same for each.
 - **Red** is for what destroys something or cannot be taken back.
+- **A question says nothing that changes by itself**, such as the hours left until a meeting. A question that reads differently is asked again, and the reason that was typed is lost. Name the time itself.
 - **Going past a check needs a reason** of at least 8 characters, which is kept in the log with the person's name.
 - **`tests/rules/test_asks_first.py` checks it.** A route that deletes, merges, publishes, emails a group or moves money calls `ask_first`, or stands on a list there with the control that undoes it or the screen that asks.
 - Asking is not a permission check. Check first that the person may do it at all.

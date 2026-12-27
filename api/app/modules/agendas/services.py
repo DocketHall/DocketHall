@@ -23,11 +23,15 @@ from datetime import date
 
 from fastapi import HTTPException
 
-from ...offers import FacilityRentals
+from ...auth.config import require_not_demo_mode
+from ...ask_first import ask_first
+from ...offers import AgendaBacklog, FacilityRentals, MeetingItem, MeetingItems
 from ...pdf_accessibility import companions as pdf_companions
 from ...registry import find_offer
 from ...rows import Conn, Row
 from . import helpers, queries
+from .finality import require_agenda_not_finalized, require_minutes_editable
+from .models import ItemIn, ItemPatch
 
 
 def require_configured_body(prefs: dict, body: str) -> None:
@@ -38,6 +42,49 @@ def require_configured_body(prefs: dict, body: str) -> None:
 def add_backlog_item(conn: Conn, values: dict) -> int:
     """Put a new item at the end of the backlog."""
     return queries.insert_item(conn, {"agenda_id": None, "position": queries.next_backlog_position(conn), **values})
+
+
+AGENDA_BACKLOG = AgendaBacklog(add=lambda conn, item: add_backlog_item(conn, item._asdict()))
+
+
+def add_item_to_agenda(conn: Conn, agenda_id: int, body: ItemIn, user: dict) -> int:
+    """Put a new item at the end of its section. Returns its ID."""
+    require_agenda_not_finalized(conn, agenda_id)
+    require_minutes_editable(conn, agenda_id, user)
+    texts = {name: value.strip() for name, value in body.model_dump().items()}
+    position = helpers.next_item_position(conn, agenda_id, texts["section"], texts["title"])
+    item_id = queries.insert_item(conn, {"agenda_id": agenda_id, "position": position, **texts})
+    helpers.touch_agenda(conn, agenda_id)
+    return item_id
+
+
+def _add_offered_item(conn: Conn, agenda_id: int, item: MeetingItem, user: dict) -> int:
+    return add_item_to_agenda(conn, agenda_id, ItemIn(**item._asdict()), user)
+
+
+MEETING_ITEMS = MeetingItems(add=_add_offered_item)
+
+
+def merge_items(conn: Conn, agenda_id: int, keep_id: int, remove_id: int, changes: ItemPatch, user: dict) -> str:
+    """Fold one item into another, with the documents of both. Returns the title of the one that is gone."""
+    require_not_demo_mode("Merging agenda items")
+    require_agenda_not_finalized(conn, agenda_id)
+    require_minutes_editable(conn, agenda_id, user)
+    if keep_id == remove_id:
+        raise HTTPException(status_code=400, detail="keep_item_id and remove_item_id must be different")
+    kept, gone = queries.agenda_item(conn, agenda_id, keep_id), queries.agenda_item(conn, agenda_id, remove_id)
+    if not kept or not gone:
+        raise HTTPException(status_code=404, detail=f"Both items (#{keep_id}, #{remove_id}) must exist on agenda #{agenda_id}")
+    ask_first(
+        "merge", f"Merge “{gone['title']}” into “{kept['title']}”?", button="Merge", danger=True,
+        because=["The documents of both are kept. The text of the item that is merged away is not. This cannot be undone."],
+    )
+    queries.update_item(conn, keep_id, changes.model_dump(exclude_none=True), agenda_id=agenda_id)
+    queries.move_item_documents(conn, remove_id, keep_id)
+    queries.delete_item(conn, remove_id, agenda_id)
+    helpers.renumber_items(conn, agenda_id)
+    helpers.touch_agenda(conn, agenda_id)
+    return gone["title"]
 
 
 def remove_item(conn: Conn, agenda_id: int, item_id: int) -> tuple[str, list[str]] | None:

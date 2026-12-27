@@ -17,13 +17,14 @@
 """What the assistant can do with this module. The work is in ``handlers.py``."""
 
 from ...module_parts import AssistantTool
+from ...tool_helpers import rest_action
 from . import handlers
 
 TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="create_citation",
         description="Create a municipal code or parking citation.",
-        handler=handlers.create_citation_tool,
+        action=rest_action("create_citation", handlers.create_citation_tool),
         permissions=("citations.manage",),
         parameters={
             "type": "OBJECT",

@@ -28,6 +28,7 @@ from ...ask_first import ask_to_delete, goes_too
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
+from ...auth.sessions import db_user_id
 from ...civic_time import city_today
 from ...db import pool
 from ...field_errors import field_error
@@ -175,7 +176,7 @@ def create_council_submission(
             require_target_agenda_available(conn, body.target_agenda_id)
         _require_coming_date(conn, body.target_date)
         row = insert_submission(conn, {
-            "submitted_by": user["id"],
+            "submitted_by": db_user_id(user),
             "submitted_username": user["username"],
             "title": title,
             "description": body.description.strip(),

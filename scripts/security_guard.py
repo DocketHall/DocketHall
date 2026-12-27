@@ -1020,7 +1020,7 @@ _ROW_LOCK_CHECKS = (
 
 # A lock taken by a helper protects nothing unless the change still calls it.
 _ROW_LOCK_CALLERS = (
-    ("users.py", "update_user", "_lock_account_to_change("),
+    ("users.py", "change_account", "_lock_account_to_change("),
 )
 
 

@@ -22,7 +22,7 @@ from .rows import Conn
 
 
 class ToolCall(NamedTuple):
-    """One approved tool call, inside the caller's database transaction."""
+    """One call of a tool that only reads."""
 
     conn: Conn
     name: str
@@ -35,9 +35,3 @@ ToolResult = tuple[dict, dict | None]
 ToolHandler = Callable[[ToolCall], ToolResult]
 # Given the arguments and the person, for work that opens its own database connections, such as what a screen calls.
 ToolAction = Callable[[dict, dict], ToolResult]
-
-
-def dispatch(handlers: dict[str, ToolHandler], call: ToolCall) -> ToolResult | None:
-    """Run the handler for ``call``, or return None when this table does not have the tool."""
-    handler = handlers.get(call.name)
-    return handler(call) if handler else None

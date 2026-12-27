@@ -401,7 +401,7 @@ class AssistantTool:
     description: str
     # The assistant offers it to people with any of these. When empty, it is for everyone who is signed in.
     permissions: tuple[str, ...]
-    # A handler runs in one transaction, which is undone if it fails. A tool has this or an action.
+    # A handler only reads, on a connection it is given. A tool that changes data has an action (see ``rest_action``).
     handler: ToolHandler | None = None
     parameters: dict = field(default_factory=lambda: {"type": "OBJECT", "properties": {}})
     action: ToolAction | None = None
@@ -430,11 +430,12 @@ class AssistantTool:
     publishes: str = ""
     new_title: NewTitle | None = None
     changes: RecordToChange | None = None
-    # Given the arguments and the actions proposed before it ({"tool", "args"}). Returns the arguments that will run,
-    # or raises HTTPException when it cannot, so that nobody is asked to confirm it.
+    # Given the arguments and the actions proposed before it ({"tool", "args"}). Returns the arguments that will run, or raises.
     prepare: Callable[[dict, list[dict]], dict] | None = None
-    # Its own code writes the audit log entry.
-    records_own_audit: bool = False
+
+    def __post_init__(self) -> None:
+        if self.changes_data and self.handler:
+            raise ValueError(f"{self.name} changes data, so it needs an action")
 
     @property
     def flags(self) -> set[str]:

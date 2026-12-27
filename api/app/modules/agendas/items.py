@@ -31,7 +31,7 @@ from ...tenancy import tenant_object_key
 from ...storage import document_bucket, document_storage, remove_storage_objects
 from . import queries
 from .finality import require_agenda_not_finalized, require_minutes_editable
-from .services import remove_item
+from .services import add_item_to_agenda, remove_item
 from .helpers import (
     clear_item_minutes,
     load_agenda,
@@ -57,23 +57,8 @@ logger = logging.getLogger(__name__)
 
 @router.post("/{agenda_id}/items", status_code=201)
 def add_item(agenda_id: int, body: ItemIn, user: dict = Depends(get_staff_user)):
-    title = body.title.strip()
     with pool.connection() as conn:
-        require_agenda_not_finalized(conn, agenda_id)
-        require_minutes_editable(conn, agenda_id, user)
-        next_pos = next_item_position(conn, agenda_id, body.section.strip(), title)
-        queries.insert_item(conn, {
-            "agenda_id": agenda_id,
-            "position": next_pos,
-            "title": title,
-            "description": body.description.strip(),
-            "section": body.section.strip(),
-            "presenter": body.presenter.strip(),
-            "recommended_motion": body.recommended_motion.strip(),
-            "fiscal_impact": body.fiscal_impact.strip(),
-            "revision_status": body.revision_status,
-        })
-        touch_agenda(conn, agenda_id)
+        add_item_to_agenda(conn, agenda_id, body, user)
         return load_agenda(conn, agenda_id)
 
 

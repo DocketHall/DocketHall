@@ -71,6 +71,13 @@ def find_contacts(conn: Conn, search: str, *, public_only: bool, limit: int) -> 
     ).fetchall()
 
 
+def contacts_named(conn: Conn, name: str) -> list[Row]:
+    """Up to two contacts with exactly this name, whatever the capitals."""
+    return conn.execute(
+        "SELECT id FROM city_directory_entries WHERE LOWER(trim(name)) = LOWER(trim(%s)) LIMIT 2", (name,)
+    ).fetchall()
+
+
 def insert_contact(conn: Conn, values: dict) -> Row:
     return insert_row(conn, "city_directory_entries", values, CONTACT_COLS)
 

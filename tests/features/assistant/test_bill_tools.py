@@ -24,7 +24,7 @@ from tests.support.assistant import ADMIN, done, refused, sql, staff, while_unco
 
 pytestmark = pytest.mark.usefixtures("admin_client")
 
-BILLS = [("create_utility_bill", "UTL"), ("create_citation", "CIT")]
+BILLS = [("create_utility_bill", "UTIL"), ("create_citation", "CIT")]
 
 
 @pytest.fixture()
@@ -36,7 +36,7 @@ def saved(ref):
     return sql("SELECT amount_due_cents, amount_paid_cents, payment_status, due_date FROM municipal_bills WHERE reference_number = %s", ref)[0]
 
 
-@pytest.mark.parametrize("amount", ["0", "-5", "nan", "inf", "1000000.01", "ten", ""])
+@pytest.mark.parametrize("amount", ["0", "-5", "nan", "inf", "-inf", "$0", "1000000.01", "ten", ""])
 def test_amounts_must_be_real_and_reasonable(bill, amount):
     for tool, _ in BILLS:
         assert "amount_due" in refused(tool, payer_name="Pat", amount_due=amount)
@@ -54,7 +54,7 @@ def test_a_bill_cannot_be_changed_to_an_impossible_amount(bill, amount):
 @pytest.mark.parametrize("tool,prefix", BILLS)
 def test_a_new_bill_is_saved_with_a_clean_amount_and_a_number_nobody_can_guess(tool, prefix):
     refs = [done(tool, payer_name="Pat", description="Parking", amount_due="$1,234.5", due_date="2027-05-01")["reference_number"] for _ in range(2)]
-    assert all(re.fullmatch(rf"{prefix}-\d{{4}}-\d{{4,}}-[0-9A-F]{{8}}", r) for r in refs), refs
+    assert all(re.fullmatch(rf"{prefix}-\d{{5,}}-[0-9A-F]{{8}}", r) for r in refs), refs
     assert refs[0][-8:] != refs[1][-8:]
     assert saved(refs[0]) == (123450, None, "unpaid", "2027-05-01")
 

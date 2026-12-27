@@ -203,24 +203,24 @@ def list_inspections_tool(call: ToolCall) -> ToolResult:
     )
 
 
-def push_permit_to_agenda_tool(call: ToolCall) -> ToolResult:
-    conn, name, args, user = call.conn, call.name, call.args, call.user
+def push_permit_to_agenda_tool(args: dict, user: dict) -> ToolResult:
     meetings = registry.find_offer(MeetingItems)
     if not meetings:
         return {"ok": False, "error": "The 'agendas' module is currently disabled."}, None
-    pnum, ag_id = str(args["permit_number"]).strip(), int(args["agenda_id"])
-    sec = str(args.get("section_name") or "New Business").strip() or "New Business"
-    found = queries.permit_by_number(conn, pnum)
-    if not found:
-        return {"ok": False, "error": f"Permit {pnum} not found"}, None
-    permit = permit_for_agenda(conn, found["id"], user)
-    pnum = permit["permit_number"]
-    title, description = agenda_text(permit)
-    item_id = meetings.add(conn, ag_id, MeetingItem(title=title, description=description, section=sec), user)
-    record_agenda_push(conn, permit, user, "Pushed to Agenda", f"Item #{item_id} on agenda #{ag_id}")
+    number, agenda_id = text_arg(args, "permit_number"), int(args["agenda_id"])
+    with pool.connection() as conn, conn.transaction():
+        found = queries.permit_by_number(conn, number)
+        if not found:
+            return {"ok": False, "error": f"Permit {number} not found"}, None
+        permit = permit_for_agenda(conn, found["id"], user)
+        number = permit["permit_number"]
+        title, description = agenda_text(permit)
+        item = MeetingItem(title=title, description=description, section=text_arg(args, "section_name", "New Business"))
+        item_id = meetings.add(conn, agenda_id, item, user)
+        record_agenda_push(conn, permit, user, "Pushed to Agenda", f"Item #{item_id} on agenda #{agenda_id}")
     return (
-        {"ok": True, "item_id": item_id, "agenda_id": ag_id, "permit_number": pnum},
-        {"tool": name, "summary": f"Pushed {pnum} onto agenda #{ag_id}", "route": f"/app/agendas/{ag_id}"},
+        {"ok": True, "item_id": item_id, "agenda_id": agenda_id, "permit_number": number},
+        {"summary": f"Pushed {number} onto agenda #{agenda_id}", "route": f"/app/agendas/{agenda_id}"},
     )
 
 

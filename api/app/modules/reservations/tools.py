@@ -57,7 +57,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="create_facility",
         description="Add a new reservable municipal facility (only after the user confirms they want to create it).",
-        handler=handlers.create_facility_tool,
+        action=rest_action("create_facility", handlers.create_facility_tool),
         permissions=("calendar.manage",),
         parameters={
             "type": "OBJECT",
@@ -78,7 +78,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="create_facility_reservation",
         description="Create a municipal facility reservation request (e.g. park pavilion or hall booking).",
-        handler=handlers.create_facility_reservation_tool,
+        action=rest_action("create_facility_reservation", handlers.create_facility_reservation_tool),
         permissions=("calendar.manage",),
         parameters={
             "type": "OBJECT",

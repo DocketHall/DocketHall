@@ -18,13 +18,14 @@
 
 from ...dates import in_words
 from ...module_parts import AssistantTool, PublicSection, RecordToChange
+from ...tool_helpers import rest_action
 from . import handlers
 
 TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="create_calendar_event",
         description="Add an event or meeting to the municipal calendar.",
-        handler=handlers.create_calendar_event_tool,
+        action=rest_action("create_calendar_event", handlers.create_calendar_event_tool),
         permissions=("calendar.manage",),
         parameters={
             "type": "OBJECT",
@@ -61,7 +62,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="update_calendar_event",
         description="Update an existing municipal calendar event by event_id.",
-        handler=handlers.update_calendar_event_tool,
+        action=rest_action("update_calendar_event", handlers.update_calendar_event_tool),
         permissions=("calendar.manage",),
         parameters={
             "type": "OBJECT",
@@ -82,7 +83,7 @@ TOOLS: list[AssistantTool] = [
     AssistantTool(
         name="delete_calendar_event",
         description="Delete a municipal calendar event by event_id.",
-        handler=handlers.delete_calendar_event_tool,
+        action=rest_action("delete_calendar_event", handlers.delete_calendar_event_tool),
         permissions=("calendar.manage",),
         parameters={
             "type": "OBJECT",

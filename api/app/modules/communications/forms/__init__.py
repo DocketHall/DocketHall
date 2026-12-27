@@ -17,7 +17,6 @@
 from ....email_addresses import normalize_forward_emails, parse_and_validate_forward_emails
 from .forwarding import send_waiting_answers
 from .models import FormIn, FormPatch, FormSubmitIn
-from .questions import clean_fields
 from .routes import router
 from .submissions import form_submission_items
 
@@ -25,7 +24,6 @@ __all__ = [
     "FormIn",
     "FormPatch",
     "FormSubmitIn",
-    "clean_fields",
     "form_submission_items",
     "normalize_forward_emails",
     "parse_and_validate_forward_emails",

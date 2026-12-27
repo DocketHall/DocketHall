@@ -37,7 +37,7 @@ def account(username):
 @pytest.mark.parametrize("role", ["admin", "superuser"])
 def test_the_assistant_cannot_make_an_administrator_or_an_unknown_role(role):
     add_user("pat")
-    assert "Invalid role" in refused("update_user_role", username="pat", role=role)
+    assert "role: Input should be" in refused("update_user_role", username="pat", role=role)
     assert account("pat") == ("non_admin_staff", True)
 
 
@@ -63,7 +63,7 @@ def test_administrators_cannot_lock_themselves_out():
     assert "your own" in refused("update_user_role", username="admin", role="read_only")
     assert "your own" in refused("update_user_role", username="admin", is_active=False)
     add_user("second", "admin")
-    assert "administrator's role" in refused("update_user_role", username="second", role="read_only")
+    assert "Cannot change admin role" in refused("update_user_role", username="second", role="read_only")
     support = {**ADMIN, "id": 0, "username": "support"}
     done("update_user_role", support, username="second", is_active=False)
     assert "last active administrator" in refused("update_user_role", support, username="admin", is_active=False)
@@ -85,7 +85,7 @@ def test_a_user_just_made_an_administrator_keeps_that_role():
         "UPDATE users SET role = 'admin' WHERE id = %s", (uid,),
         lambda: refused("update_user_role", username="pat", role="read_only"),
     )
-    assert "administrator's role" in error and account("pat") == ("admin", True)
+    assert "Cannot change admin role" in error and account("pat") == ("admin", True)
 
 
 def test_unknown_users_and_empty_changes_are_refused():

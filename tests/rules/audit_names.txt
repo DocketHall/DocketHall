@@ -9,7 +9,6 @@ agenda.document_deleted
 [agenda_items]
 agenda.backlog_item_deleted
 agenda.item_deleted
-ai.add_agenda_item_attachment
 
 [agenda_templates]
 agenda.template_deleted

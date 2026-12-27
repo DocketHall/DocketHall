@@ -149,15 +149,13 @@ def _in(days):
 def test_less_notice_than_promised_needs_a_reason_while_the_meeting_is_to_come(admin_client, days, late, reason):
     agenda = make_agenda(admin_client, meeting_date=_in(days), meeting_time="18:00")["id"]
     asked = question(admin_client.patch(f"/api/agendas/{agenda}", json={"status": "Finalized Agendas"}))
-    assert any("posts agendas at least 72 hours before" in line for line in asked["because"]) is late
+    assert any("less notice than the 72 hours the city gives" in line for line in asked["because"]) is late
     assert bool(asked["reason"]) is reason
     finalize(admin_client, agenda)
 
 
 @pytest.mark.parametrize(("promised", "before", "said"), [
-    (72, 72, ""), (72, 71.5, "The meeting starts 71 hours after this is posted"), (72, 1.5, "The meeting starts 1 hour after this is posted"),
-    (72, 0, "The meeting starts less than an hour after this is posted"),
-    (72, -1, "The meeting is over"), (0, -1, ""),
+    (72, 72, ""), (72, 71.5, "72 hours"), (72, 0, "72 hours"), (72, -1, "72 hours"), (1, 0.5, "1 hour"), (0, -1, ""),
 ])
 def test_notice_is_counted_to_the_start_of_the_meeting(admin_client, promised, before, said):
     from app.civic_time import city_timezone
@@ -168,7 +166,20 @@ def test_notice_is_counted_to_the_start_of_the_meeting(admin_client, promised, b
     with pool.connection() as conn:
         starts = datetime(2027, 3, 1, 18, tzinfo=city_timezone(conn))
         found = _short_notice(conn, {"meeting_date": starts.date(), "meeting_time": "18:00"}, starts - timedelta(hours=before))
-    assert found.startswith(said) and bool(found) is bool(said)
+    # Nothing in it changes while the clerk writes the reason.
+    assert found == (said and f"The meeting is on 1 Mar 2027, 18:00. That is less notice than the {said} the city gives before a meeting.")
+
+
+def test_the_reason_for_short_notice_counts_although_time_passed_since_the_question(admin_client, monkeypatch):
+    from app.modules.agendas import publishing
+
+    asked = [publishing._short_notice]
+    texts = []
+    monkeypatch.setattr(publishing, "_short_notice", lambda conn, agenda, posted: texts.append(
+        asked[0](conn, agenda, posted + timedelta(hours=len(texts)))) or texts[-1])
+    agenda = make_agenda(admin_client, meeting_date=_in(1), meeting_time="23:59")["id"]
+    ok(agree(admin_client, "PATCH", f"/api/agendas/{agenda}", json={"status": "Finalized Agendas"}, reason="The hall was closed"))
+    assert len(texts) == 2 and len(set(texts)) == 1
 
 
 @pytest.mark.parametrize(("days", "told"), [(30, 1), (-3, 0)])

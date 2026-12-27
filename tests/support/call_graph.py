@@ -28,10 +28,19 @@ APP = REPO / "api" / "app"
 _Function = ast.FunctionDef | ast.AsyncFunctionDef
 
 
-@cache
 def _functions() -> dict[str, tuple[_Function, dict[str, str]]]:
     """Every function at the top of a file, by "file.py:name", with what the names in that file stand for."""
-    found = {}
+    return _read_app()[0]
+
+
+def _names() -> dict[str, dict[str, str]]:
+    """What the names in each file stand for."""
+    return _read_app()[1]
+
+
+@cache
+def _read_app():
+    found, names_of = {}, {}
     for path in sorted(APP.rglob("*.py")):
         name, tree = path.relative_to(APP).as_posix(), ast.parse(path.read_text(encoding="utf-8"))
         here = [node for node in tree.body if isinstance(node, _Function)]
@@ -46,11 +55,20 @@ def _functions() -> dict[str, tuple[_Function, dict[str, str]]]:
                     elif module.is_file():
                         names[alias.asname or alias.name] = f"{module.relative_to(APP).as_posix()}:{alias.name}"
         found.update({f"{name}:{node.name}": (node, names) for node in here})
-    return found
+        names_of[name] = names
+    return found, names_of
+
+
+def _where_it_is_written(name: str) -> str:
+    """Follow a function through files that only pass it on."""
+    while name not in _functions() and (passed_on := _names().get(name.partition(":")[0], {}).get(name.partition(":")[2])):
+        name = passed_on
+    return name
 
 
 @cache
-def _calls(function: str) -> frozenset[str]:
+def calls(function: str) -> frozenset[str]:
+    """The functions of the app that this one uses itself."""
     node, names = _functions()[function]
     called = set()
     for part in ast.walk(node):
@@ -58,20 +76,29 @@ def _calls(function: str) -> frozenset[str]:
             called.add(names[part.id])
         elif isinstance(part, ast.Attribute) and isinstance(part.value, ast.Name) and part.value.id in names:
             called.add(f"{names[part.value.id]}:{part.attr}")
-    return frozenset(called & _functions().keys())
+    return frozenset({_where_it_is_written(name) for name in called} & _functions().keys())
+
+
+@cache
+def reached_from(function: str, leaving_out: str = "") -> frozenset[str]:
+    """The function itself, and every function it uses, directly or through others, apart from one of them."""
+    seen, waiting = {leaving_out}, [function]
+    while waiting:
+        now = waiting.pop()
+        if now not in seen:
+            seen.add(now)
+            waiting += calls(now) if now in _functions() else ()
+    return frozenset(seen - {leaving_out})
 
 
 def reaches(function: str, target: str, *, leaving_out: str = "") -> bool:
     """Whether `function` uses `target`, itself or through the functions it calls, apart from one of them."""
-    seen, waiting = {leaving_out}, [function]
-    while waiting:
-        now = waiting.pop()
-        if now == target:
-            return True
-        if now not in seen:
-            seen.add(now)
-            waiting += _calls(now)
-    return False
+    return target in reached_from(function, leaving_out)
+
+
+def functions() -> dict[str, _Function]:
+    """Every function at the top of a file, by "file.py:name"."""
+    return {name: node for name, (node, _) in _functions().items()}
 
 
 @cache

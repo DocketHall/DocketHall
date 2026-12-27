@@ -170,6 +170,13 @@ def toggle_module_admin(
     body: ModuleToggleIn,
     admin: dict = Depends(require_admin),
 ):
+    # audit-exempt: change_module calls record_audit()
+    change_module(module_id, body, admin)
+    return list_modules_admin()
+
+
+def change_module(module_id: str, body: ModuleToggleIn, admin: dict) -> None:
+    """Switch a module, or features in it, on or off, for the screen and the assistant alike."""
     require_not_demo_mode("Toggling modules")
     with pool.connection() as conn:
         mod = next((m for m in registry.modules_of_city(conn) if m.id == module_id), None)
@@ -199,4 +206,3 @@ def toggle_module_admin(
             module_id,
             f"Updated features for '{module_id}': {applied}",
         )
-    return list_modules_admin()

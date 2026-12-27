@@ -17,12 +17,12 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 
 from fastapi import HTTPException
 
 from ... import announcements, webhooks
-from ...ask_first import ask_first
+from ...ask_first import ask_first, counted
 from ...audit import record_audit
 from ...auth.config import is_demo_mode
 from ...civic_time import city_now, city_timezone, city_today, clock_in_words, parse_clock
@@ -59,20 +59,20 @@ def require_meeting_date(meeting_date: date | None) -> None:
 
 
 def _short_notice(conn: Conn, agenda: Row | dict, posted: datetime) -> str:
-    """Why posting it then gives less notice than the city promises, or "". A meeting without a time starts at midnight."""
+    """What the city promises when posting it then gives less notice, or "". A meeting without a time starts at midnight.
+
+    It names the start and not the hours left: a question that changes by itself is asked again, and the reason is lost.
+    """
     settings = load_preferences(conn)
-    hours = settings["posting_notice_hours"]
-    if hours <= 0 or not agenda["meeting_date"]:
+    hours, day = settings["posting_notice_hours"], agenda["meeting_date"]
+    if hours <= 0 or not day:
         return ""
-    hour, minute = parse_clock(agenda["meeting_time"] or settings["meeting_time"]) or (0, 0)
-    starts = datetime.combine(agenda["meeting_date"], time(hour, minute), city_timezone(conn))
-    left = (starts - posted).total_seconds() / 3600
-    if left >= hours:
+    clock = agenda["meeting_time"] or settings["meeting_time"]
+    starts = datetime.combine(day, time(*(parse_clock(clock) or (0, 0))), city_timezone(conn))
+    if starts - posted >= timedelta(hours=hours):
         return ""
-    whole = int(left)
-    after = "less than an hour" if whole < 1 else "1 hour" if whole == 1 else f"{whole} hours"
-    when = "is over" if left < 0 else f"starts {after} after this is posted"
-    return f"The meeting {when}, and the city posts agendas at least {hours} hours before."
+    when = ", ".join(part for part in (in_words(day), clock_in_words(clock)) if part)
+    return f"The meeting is on {when}. That is less notice than the {counted(hours, 'hour')} the city gives before a meeting."
 
 
 def ask_to_publish(conn: Conn, agenda: Row | dict, *, goes_out: datetime | None = None) -> str:
@@ -87,10 +87,9 @@ def ask_to_publish(conn: Conn, agenda: Row | dict, *, goes_out: datetime | None 
 def finalize_agenda(
     conn: Conn, agenda_id: int, user: dict, *, status: str | None = None, by_staff: bool = True
 ) -> tuple[dict, bool]:
-    """Finalize an agenda in the caller's transaction. Returns (agenda, newly_finalized).
+    """Finalize an agenda and tell its readers, in the caller's transaction. Returns (agenda, newly_finalized).
 
     Staff are asked first. `by_staff` is False for the schedule, which they agreed to when they set it.
-    When newly_finalized is True, call notify_agenda_finalized() in the same transaction.
     `status` defaults to the city's finalized category.
     """
     prev = queries.lock_agenda(conn, agenda_id)
@@ -112,6 +111,7 @@ def finalize_agenda(
     record_audit(
         user["username"], "agenda.finalized", "agendas", agenda_id, f"Finalized agenda '{loaded['title']}'{f'. Short notice: {note}' if note else ''}", conn=conn
     )
+    _notify_finalized(loaded, user, conn=conn)
     return loaded, True
 
 
@@ -126,8 +126,8 @@ def _when_and_where(conn: Conn, agenda: Row | dict) -> str:
     return "\n".join(f"{label}: {value}" for label, value in known if value)
 
 
-def notify_agenda_finalized(agenda: dict, user: dict, *, conn: Conn) -> None:
-    """Queue mail and webhooks about a newly finalized agenda. Call inside the transaction that finalized it."""
+def _notify_finalized(agenda: dict, user: dict, *, conn: Conn) -> None:
+    """Queue mail and webhooks about a newly finalized agenda."""
     agenda_id = agenda["id"]
     send_notification_email(
         "agendas_finalized",
@@ -175,19 +175,14 @@ def run_scheduled_publishing() -> int:
     if is_demo_mode() or not is_module_enabled("agendas"):
         return 0
     system = {"username": "system"}
-    published = []
     with pool.connection() as conn, conn.transaction():
         due = queries.lock_agendas_to_publish(conn)
         for agenda_id in due:
             # Never hold back a scheduled posting: meeting notice deadlines apply. Staff are
             # asked for image descriptions when they set the schedule.
-            agenda, newly_finalized = finalize_agenda(conn, agenda_id, system, by_staff=False)
+            _, newly_finalized = finalize_agenda(conn, agenda_id, system, by_staff=False)
             log_agenda_event(conn, agenda_id, "scheduled_publish", "system", "Auto-published on schedule")
-            if newly_finalized:
-                published.append(agenda)
-            else:
+            if not newly_finalized:
                 # Already in a finalized category, but never stamped: record it so it is not picked up again.
                 queries.stamp_finalized(conn, agenda_id)
-        for agenda in published:
-            notify_agenda_finalized(agenda, system, conn=conn)
     return len(due)

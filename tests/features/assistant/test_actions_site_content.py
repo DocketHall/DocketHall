@@ -71,7 +71,7 @@ def test_a_page_deleted_while_being_changed_is_reported_as_not_found(admin_clien
         "DELETE FROM city_pages WHERE id = %s", (page,),
         lambda: refused("update_page", page_id=page, summary="Green places"),
     )
-    assert error == "Page not found. Use list_pages to find the page ID or exact title."
+    assert error == "Page not found"
 
 
 def test_a_summary_changes_only_when_one_is_sent(admin_client):
