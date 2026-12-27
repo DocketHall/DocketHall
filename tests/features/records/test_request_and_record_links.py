@@ -53,9 +53,9 @@ def test_the_requester_is_told_where_the_file_is(admin_client, anon_client, sent
 @pytest.mark.parametrize("public_from_the_start", [True, False])
 def test_a_published_record_is_linked(admin_client, sent, public_from_the_start):
     reader = subscribe("records")
-    made = ok(admin_client.post("/api/records", json={"title": f"Budget {uid()}", "is_public": public_from_the_start}), 201)
+    made = ok(agree(admin_client, "POST", "/api/records", json={"title": f"Budget {uid()}", "is_public": public_from_the_start}), 201)
     if not public_from_the_start:
-        ok(admin_client.patch(f"/api/records/{made['id']}", json={"is_public": True}))
+        ok(agree(admin_client, "PATCH", f"/api/records/{made['id']}", json={"is_public": True}))
     (mail,) = to(sent, reader)
     assert f"{SITE}/#records/{made['doc_number']}" in mail["body"]
 
@@ -110,6 +110,6 @@ def test_a_new_record_email_names_the_record_without_a_link(admin_client, sent, 
 
     monkeypatch.setattr(settings, "app_base_url", "")
     reader = subscribe("records")
-    made = ok(admin_client.post("/api/records", json={"title": "Budget", "is_public": True}), 201)
+    made = ok(agree(admin_client, "POST", "/api/records", json={"title": "Budget", "is_public": True}), 201)
     (mail,) = to(sent, reader)
     assert "Budget has been published" in mail["body"] and made["doc_number"] in mail["body"]

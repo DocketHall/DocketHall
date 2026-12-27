@@ -18,6 +18,7 @@
 import pytest
 
 from tests.support.payments import ok, sql, uid
+from tests.support.questions import agree
 from tests.support.website import at_the_same_moment, from_address, limit_visitors
 
 
@@ -28,7 +29,7 @@ class Comments:
     @staticmethod
     def make(admin):
         category = ok(admin.post("/api/blog/categories", json={"name": f"News {uid()}"}), 201)["id"]
-        return ok(admin.post("/api/blog/posts", json={
+        return ok(agree(admin, "POST", "/api/blog/posts", json={
             "category_id": category, "title": "Parks", "body": "Text", "is_published": True}), 201)["id"]
 
     @staticmethod

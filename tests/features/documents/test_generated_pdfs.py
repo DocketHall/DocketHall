@@ -111,7 +111,7 @@ def test_publishing_needs_a_description_for_attached_pictures(admin_client):
 
 def test_notice_picture_needs_a_description_to_be_published(admin_client):
     title = f"Flyer {uuid.uuid4().hex[:6]}"
-    published = admin_client.post("/api/notices", json={"title": title}).json()
+    published = agree(admin_client, "POST", "/api/notices", json={"title": title}).json()
     url = f"/api/notices/{published['id']}/attachment"
     res = admin_client.post(url, files={"file": ("flyer.png", PNG)})
     assert res.status_code == 400 and "image description" in res.json()["detail"]
@@ -121,7 +121,7 @@ def test_notice_picture_needs_a_description_to_be_published(admin_client):
     draft = admin_client.post("/api/notices", json={"title": title, "is_published": False}).json()
     res = admin_client.post(f"/api/notices/{draft['id']}/attachment", files={"file": ("flyer.png", PNG)})
     assert res.status_code == 200, res.text
-    res = admin_client.patch(f"/api/notices/{draft['id']}", json={"is_published": True})
+    res = agree(admin_client, "PATCH", f"/api/notices/{draft['id']}", json={"is_published": True})
     assert res.status_code == 400
     res = admin_client.patch(
         f"/api/notices/{draft['id']}", json={"is_published": True, "attachment_alt": "Flyer: open house May 3"}

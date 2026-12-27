@@ -21,6 +21,7 @@ import csv
 import pytest
 
 from tests.support.payments import make_permit, ok, sql
+from tests.support.questions import agree
 
 
 def _form_answers(admin):
@@ -55,7 +56,7 @@ def _inspector(admin):
 
 
 def _notice_responses(admin):
-    notice = ok(admin.post("/api/notices", json={"title": "Road work", "category": "bid", "body": "Plans"}), 201)["id"]
+    notice = ok(agree(admin, "POST", "/api/notices", json={"title": "Road work", "category": "bid", "body": "Plans"}), 201)["id"]
     sql("INSERT INTO city_notice_responses (notice_id, response_type, applicant_name, applicant_email) "
         "SELECT %s, 'bid_planholder', 'Pat', 'pat@example.com' FROM generate_series(1, 10100)", notice)
     return f"/api/notices/{notice}/responses.csv"

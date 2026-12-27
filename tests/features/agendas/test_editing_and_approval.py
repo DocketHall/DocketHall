@@ -36,11 +36,12 @@ from tests.support.questions import agree
 
 @pytest.fixture()
 def notices(monkeypatch):
-    from app import webhooks
+    from app import announcements, webhooks
     from app.modules.agendas import publishing
 
     sent = []
-    monkeypatch.setattr(publishing, "notify_topic_subscribers", lambda topic, *a, **k: sent.append(topic))
+    for module in (announcements, publishing):
+        monkeypatch.setattr(module, "notify_topic_subscribers", lambda topic, *a, **k: sent.append(topic))
     monkeypatch.setattr(webhooks, "dispatch_webhook_event", lambda event, data, **_: sent.append(event))
     return sent
 

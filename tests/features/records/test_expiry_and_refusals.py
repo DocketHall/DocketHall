@@ -20,10 +20,11 @@ from datetime import timedelta
 import pytest
 
 from tests.support.payments import ok, sql, uid
+from tests.support.questions import agree
 
 
 def make(admin, title, **over) -> int:
-    return ok(admin.post("/api/records", json={"title": title, **over}), 201)["id"]
+    return ok(agree(admin, "POST", "/api/records", json={"title": title, **over}), 201)["id"]
 
 
 def on_the_day(conn_call):
@@ -81,14 +82,14 @@ def test_a_record_needs_a_title_and_a_known_status(admin_client):
 
 def test_subscribers_hear_of_a_record_only_when_it_becomes_public(admin_client, monkeypatch):
     told = []
-    monkeypatch.setattr("app.modules.records.documents.notify_topic_subscribers", lambda topic, subject, *a, **kw: told.append(subject))
+    monkeypatch.setattr("app.announcements.notify_topic_subscribers", lambda topic, subject, *a, **kw: told.append(subject))
     shown = make(admin_client, "Shown", is_public=True)
     hidden = make(admin_client, "Hidden")
     told.clear()
     ok(admin_client.patch(f"/api/records/{shown}", json={"tags": "land"}))
     ok(admin_client.patch(f"/api/records/{hidden}", json={"tags": "land"}))
     assert told == []
-    ok(admin_client.patch(f"/api/records/{hidden}", json={"is_public": True}))
+    ok(agree(admin_client, "PATCH", f"/api/records/{hidden}", json={"is_public": True}))
     assert told == ["[DocketHall] New Public Record Published: Hidden"]
 
 

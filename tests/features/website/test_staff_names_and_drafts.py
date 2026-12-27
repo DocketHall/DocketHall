@@ -18,6 +18,7 @@
 
 import pytest
 from tests.support.payments import clerk, ok, sql
+from tests.support.questions import agree
 
 
 @pytest.fixture()
@@ -27,7 +28,7 @@ def post(anon_client):
     category = ok(writer.post("/api/blog/categories", json={"name": "News"}), 201)["id"]
 
     def publish(byline):
-        res = writer.post("/api/blog/posts", json={
+        res = agree(writer, "POST", "/api/blog/posts", json={
             "title": "Hello", "body": "Text", "is_published": True, "category_id": category, "author_name": byline})
         assert res.status_code < 300, res.text
         return ok(writer.get("/api/me"))["username"]

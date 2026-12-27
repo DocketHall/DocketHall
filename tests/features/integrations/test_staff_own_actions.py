@@ -58,13 +58,13 @@ def finalize_an_agenda(client, admin, resident):
 
 
 def publish_a_notice(client, admin, resident):
-    ok(client.post("/api/notices", json={"title": "Paving", "category": "news"}), 201)
+    ok(agree(client, "POST", "/api/notices", json={"title": "Paving", "category": "news"}), 201)
     return "Paving"
 
 
 def publish_a_draft_notice(client, admin, resident):
     draft = ok(admin.post("/api/notices", json={"title": "Mowing", "category": "news", "is_published": False}), 201)["id"]
-    ok(client.patch(f"/api/notices/{draft}", json={"is_published": True}))
+    ok(agree(client, "PATCH", f"/api/notices/{draft}", json={"is_published": True}))
     return "Mowing"
 
 
@@ -73,18 +73,18 @@ def _category(admin, policy="open"):
 
 
 def publish_a_post(client, admin, resident):
-    ok(client.post("/api/blog/posts", json={"category_id": _category(admin), "title": "Parks", "body": "Text", "is_published": True}), 201)
+    ok(agree(client, "POST", "/api/blog/posts", json={"category_id": _category(admin), "title": "Parks", "body": "Text", "is_published": True}), 201)
     return "New Blog Post"
 
 
 def publish_a_draft_post(client, admin, resident):
     draft = ok(admin.post("/api/blog/posts", json={"category_id": _category(admin), "title": "Trails", "body": "Text", "is_published": False}), 201)
-    ok(client.patch(f"/api/blog/posts/{draft['id']}", json={"is_published": True}))
+    ok(agree(client, "PATCH", f"/api/blog/posts/{draft['id']}", json={"is_published": True}))
     return "New Blog Post"
 
 
 def comment_on_a_post(client, admin, resident):
-    post = ok(admin.post("/api/blog/posts", json={
+    post = ok(agree(admin, "POST", "/api/blog/posts", json={
         "category_id": _category(admin, "moderated"), "title": "Parks", "body": "Text", "is_published": True}), 201)["id"]
     ok(client.post(f"/api/blog/public/posts/{post}/comments", json={"author_name": "Sam", "body": "Good news"}), 201)
     return "Awaiting Moderation"
@@ -146,7 +146,7 @@ def test_only_the_others_are_told(pair, admin_client, applicant_client, act):
 
 def test_a_visitor_comment_is_told_to_everyone_chosen(pair, admin_client, anon_client):
     acting, other, sent = pair
-    post = ok(admin_client.post("/api/blog/posts", json={
+    post = ok(agree(admin_client, "POST", "/api/blog/posts", json={
         "category_id": _category(admin_client, "moderated"), "title": "Parks", "body": "Text", "is_published": True}), 201)["id"]
     ok(anon_client.post(f"/api/blog/public/posts/{post}/comments", json={"author_name": "Sam", "body": "Good news"}), 201)
     assert [sum("Awaiting Moderation" in m["subject"] for m in to(sent, p.user["email"])) for p in (acting, other)] == [1, 1]

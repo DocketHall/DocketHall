@@ -18,6 +18,7 @@
 import pytest
 
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 EVENTS = "/api/calendar/events"
 SEATS = "/api/directory/boards"
@@ -56,12 +57,12 @@ def test_a_board_term_cannot_end_before_it_starts(admin_client):
 def test_a_post_cannot_stop_before_it_is_published(admin_client):
     category = ok(admin_client.post("/api/blog/categories", json={"name": "Dates in order"}), 201)["id"]
     post = {"title": "Order", "category_id": category, "publish_at": "2099-06-10", "expires_at": "2099-06-01"}
-    res = admin_client.post("/api/blog/posts", json=post)
+    res = agree(admin_client, "POST", "/api/blog/posts", json=post)
     assert res.status_code == 400 and res.json()["detail"][0]["loc"][-1] == "expires_at"
     noon = {"title": "One day", "publish_at": "2099-06-10T18:00:00Z", "expires_at": "2099-06-10"}  # the same day in the city
-    ok(admin_client.post("/api/blog/posts", json={**post, **noon}), 201)
-    made = ok(admin_client.post("/api/blog/posts", json={**post, "expires_at": "2099-06-20"}), 201)
+    ok(agree(admin_client, "POST", "/api/blog/posts", json={**post, **noon}), 201)
+    made = ok(agree(admin_client, "POST", "/api/blog/posts", json={**post, "expires_at": "2099-06-20"}), 201)
     assert admin_client.patch(f"/api/blog/posts/{made['id']}", json={"expires_at": "2099-06-01"}).status_code == 400
     assert sql("SELECT expires_at::text FROM blog_posts WHERE id = %s", made["id"]) == ("2099-06-20",)
     # A stop date in the past, with no start date typed, files an old post away.
-    ok(admin_client.post("/api/blog/posts", json={"title": "Old", "category_id": category, "expires_at": "2020-01-01"}), 201)
+    ok(agree(admin_client, "POST", "/api/blog/posts", json={"title": "Old", "category_id": category, "expires_at": "2020-01-01"}), 201)

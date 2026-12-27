@@ -9,6 +9,7 @@ from tests.features.documents.test_stored_pdf_repair import AGENDA_FILES, AUDIT,
 from tests.support.agendas import finalize, make_agenda
 from tests.support.integrations import audits
 from tests.support.payments import clerk, ok, sql
+from tests.support.questions import agree
 
 WHERE_KEPT = {
     "agenda_document": ("agenda_documents", "object_key"),
@@ -40,7 +41,7 @@ def make_section(admin) -> int:
 
 
 def make_record(admin) -> int:
-    record = ok(admin.post("/api/records", json={"title": "Lease", "category": "Contract", "is_public": True}), 201)["id"]
+    record = ok(agree(admin, "POST", "/api/records", json={"title": "Lease", "category": "Contract", "is_public": True}), 201)["id"]
     ok(admin.post(f"/api/records/{record}/files", files={"file": ("lease.pdf", text_pdf(), "application/pdf")},
                   data={"override_reason": "A test"}), 201)
     return sql("SELECT max(id) FROM repository_files")[0]

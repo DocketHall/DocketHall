@@ -18,13 +18,14 @@
 import pytest
 
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 from tests.support.website import limit_visitors
 
 
 @pytest.fixture()
 def post(admin_client):
     category = ok(admin_client.post("/api/blog/categories", json={"name": "News", "comment_policy": "open"}), 201)["id"]
-    number = ok(admin_client.post("/api/blog/posts", json={
+    number = ok(agree(admin_client, "POST", "/api/blog/posts", json={
         "category_id": category, "title": "Parks", "body": "Text", "is_published": True}), 201)["id"]
     return f"/api/blog/public/posts/{number}/comments"
 

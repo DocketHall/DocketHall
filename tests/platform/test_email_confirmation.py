@@ -24,6 +24,7 @@ from datetime import date, timedelta
 import pytest
 
 from tests.support.outbox import deliver, deliver_after_requests
+from tests.support.questions import agree
 SMTP = ("smtp.example.com", 587, "city@example.com", "app-password", "")
 
 @pytest.fixture()
@@ -293,7 +294,7 @@ def test_public_lists_do_not_name_staff(admin_client, anon_client):
         "INSERT INTO photo_items (album_id, title, alt_text, object_key, uploaded_by) VALUES (%s, 'P', 'P', '', 'staffer')",
         (album,),
     )
-    assert admin_client.post("/api/notices", json={"title": "Hydrant flushing", "is_published": True}).status_code == 201
+    assert agree(admin_client, "POST", "/api/notices", json={"title": "Hydrant flushing", "is_published": True}).status_code == 201
     _poll(admin_client)
     for path in (
         "/api/notices/public", "/api/forms/public", "/api/docs/public", "/api/gallery/public/albums",

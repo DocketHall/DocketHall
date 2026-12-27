@@ -30,6 +30,7 @@ from app.pdf.ua import render_pdf_ua
 from app.pdf_accessibility import remediate, stored_files
 from tests.support.integrations import stored
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 SIGNED = "has a digital signature"
 
@@ -140,7 +141,7 @@ def test_a_signed_file_is_not_changed(nested):
 
 
 def test_a_stored_signed_file_stays_as_it_is(admin_client):
-    number = ok(admin_client.post("/api/notices", json={"title": "Agreement", "body": "Text"}), 201)["id"]
+    number = ok(agree(admin_client, "POST", "/api/notices", json={"title": "Agreement", "body": "Text"}), 201)["id"]
     ok(admin_client.post(f"/api/notices/{number}/attachment", files={"file": ("a.pdf", signature_pdf(True), "application/pdf")},
                          data={"override_reason": "A test"}))
     files = stored()
@@ -165,7 +166,7 @@ def test_a_repair_that_would_pass_the_size_limit_changes_nothing(monkeypatch):
 @pytest.mark.parametrize(("own", "used"), [("Water rate hearing", "Water rate hearing"), ("Microsoft Word - a.docx", "scan_0042.pdf"), ("", "scan_0042.pdf")])
 def test_a_record_known_only_by_its_file_name_keeps_the_title_in_the_pdf(admin_client, own, used):
     """The name of a record's file is its only name in the list, and must not become the title of the PDF or of its web page."""
-    record = ok(admin_client.post("/api/records", json={"title": "Hearings"}), 201)["id"]
+    record = ok(agree(admin_client, "POST", "/api/records", json={"title": "Hearings"}), 201)["id"]
     reason = {"override_reason": "Made-up test file"}
     added = ok(admin_client.post(f"/api/records/{record}/files", files={"file": ("scan_0042.pdf", titled(own), "application/pdf")}, data=reason), 201)
     number = added["files"][0]["id"]

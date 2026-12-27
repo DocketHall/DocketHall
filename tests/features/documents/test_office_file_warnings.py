@@ -4,6 +4,7 @@ import pytest
 
 from tests.support.office import word
 from tests.support.payments import clerk, ok, sql
+from tests.support.questions import agree
 
 
 def attach(client, url, raw):
@@ -16,13 +17,13 @@ def advisory():
 
 
 def record_file(client, raw: bytes) -> str:
-    record = ok(client.post("/api/records", json={"title": "Paving", "category": "Contract"}), 201)
+    record = ok(agree(client, "POST", "/api/records", json={"title": "Paving", "category": "Contract"}), 201)
     stored = attach(client, f"/api/records/{record['id']}/files", raw)
     return f"/api/records/files/{stored['files'][0]['id']}/accessibility"
 
 
 def notice_file(client, raw: bytes) -> str:
-    notice = ok(client.post("/api/notices", json={"title": "Paving", "category": "news"}), 201)
+    notice = ok(agree(client, "POST", "/api/notices", json={"title": "Paving", "category": "news"}), 201)
     attach(client, f"/api/notices/{notice['id']}/attachment", raw)
     return f"/api/notices/{notice['id']}/attachment/accessibility"
 
@@ -40,5 +41,5 @@ def test_only_the_staff_for_the_file_may_ask(admin_client, add, permission):
 
 
 def test_a_notice_without_a_file_has_nothing_to_check(admin_client):
-    notice = ok(admin_client.post("/api/notices", json={"title": "Paving", "category": "news"}), 201)
+    notice = ok(agree(admin_client, "POST", "/api/notices", json={"title": "Paving", "category": "news"}), 201)
     assert admin_client.get(f"/api/notices/{notice['id']}/attachment/accessibility").status_code == 404

@@ -18,6 +18,7 @@
 import pytest
 
 from tests.support.payments import ok, uid
+from tests.support.questions import agree
 from tests.support.website import overwrite_stored, picture, stored
 
 PAGE = b"<html><script>alert(1)</script></html>"
@@ -65,7 +66,7 @@ def test_browsers_are_told_not_to_guess_the_file_type(anon_client, url):
 def test_the_blog_disappears_when_its_card_is_hidden(admin_client, anon_client, category, monkeypatch):
     from app import registry
 
-    post = ok(admin_client.post("/api/blog/posts", json={
+    post = ok(agree(admin_client, "POST", "/api/blog/posts", json={
         "category_id": category, "title": "Parks", "body": "Text", "is_published": True}), 201)["id"]
     ok(admin_client.post(f"/api/blog/posts/{post}/image", files={"file": ("p.png", picture(), "image/png")}))
     ok(admin_client.post(f"/api/blog/categories/{category}/image", files={"file": ("p.png", picture(), "image/png")}))

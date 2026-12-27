@@ -23,6 +23,7 @@ from app import storage
 from tests.support.agendas import finalize, make_agenda
 from tests.support.integrations import during, stored
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 AUDIT = "/api/pdf/audit"
 FINALIZE = "UPDATE agendas SET status = 'Finalized Agendas', finalized_at = now() WHERE id = %s"
@@ -39,7 +40,7 @@ def text_pdf(text="Water rates") -> bytes:
 
 
 def make_notice(admin) -> int:
-    number = ok(admin.post("/api/notices", json={"title": "Hearing", "body": "Text"}), 201)["id"]
+    number = ok(agree(admin, "POST", "/api/notices", json={"title": "Hearing", "body": "Text"}), 201)["id"]
     ok(admin.post(f"/api/notices/{number}/attachment", files={"file": ("a.pdf", text_pdf(), "application/pdf")}, data={"override_reason": "A test"}))
     return number
 

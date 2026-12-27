@@ -18,6 +18,7 @@
 from datetime import timedelta
 
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 
 def day(offset: int) -> str:
@@ -36,7 +37,7 @@ def test_the_staff_list_says_which_forms_have_closed(admin_client):
 
 def test_the_staff_list_says_which_notices_are_past_their_hide_date(admin_client, anon_client):
     for title, hides in (("Yesterday", day(0)), ("Today", day(0)), ("Never", None)):
-        ok(admin_client.post("/api/notices", json={"title": title, "category": "news", "expires_at": hides}), 201)
+        ok(agree(admin_client, "POST", "/api/notices", json={"title": title, "category": "news", "expires_at": hides}), 201)
     sql("UPDATE city_notices SET expires_at = %s WHERE title = 'Yesterday'", day(-1))
     listed = {n["title"]: n["past_hide_date"] for n in ok(admin_client.get("/api/notices"))}
     assert [listed[t] for t in ("Yesterday", "Today", "Never")] == [True, False, False]
@@ -45,8 +46,8 @@ def test_the_staff_list_says_which_notices_are_past_their_hide_date(admin_client
 
 def test_a_bid_past_its_closing_date_is_not_counted_as_open(admin_client, anon_client):
     for title, closes in (("Closed", day(-1)), ("Last day", day(0)), ("Open ended", None)):
-        ok(admin_client.post("/api/notices", json={"title": title, "category": "bid", "deadline_at": closes}), 201)
-    ok(admin_client.post("/api/notices", json={"title": "Road closed", "category": "news"}), 201)
+        ok(agree(admin_client, "POST", "/api/notices", json={"title": title, "category": "bid", "deadline_at": closes}), 201)
+    ok(agree(admin_client, "POST", "/api/notices", json={"title": "Road closed", "category": "news"}), 201)
     figures = ok(anon_client.get("/api/public/transparency"))["metrics"]
     assert next(m["value"] for m in figures if m["label"] == "Open RFPs / Bids & Jobs") == 2
 
@@ -57,7 +58,7 @@ def test_a_bid_is_still_counted_as_open_on_its_hide_date(admin_client, anon_clie
         return next(m["value"] for m in metrics if m["label"] == "Open RFPs / Bids & Jobs")
 
     before = count()
-    ok(admin_client.post("/api/notices", json={"title": "Plowing", "category": "bid", "expires_at": day(0)}), 201)
+    ok(agree(admin_client, "POST", "/api/notices", json={"title": "Plowing", "category": "bid", "expires_at": day(0)}), 201)
     assert count() == before + 1
 
 
@@ -69,7 +70,7 @@ def test_a_notice_cannot_be_hidden_before_it_is_published(admin_client):
     url, yesterday, last_month = "/api/notices", day(-1), f"{day(-30)}T12:00:00Z"
     refused(admin_client.post(url, json={"title": "Gone", "expires_at": yesterday}))
     refused(admin_client.post(url, json={"title": "Later", "is_published": False, "publish_at": "2099-06-10T18:00:00Z", "expires_at": "2099-06-09"}))
-    ok(admin_client.post(url, json={"title": "Old", "publish_at": last_month, "expires_at": yesterday}), 201)
+    ok(agree(admin_client, "POST", url, json={"title": "Old", "publish_at": last_month, "expires_at": yesterday}), 201)
     ok(admin_client.post(url, json={"title": "Today", "expires_at": day(0)}), 201)
     draft = f"{url}/{ok(admin_client.post(url, json={'title': 'Draft', 'is_published': False, 'expires_at': yesterday}), 201)['id']}"
     refused(admin_client.patch(draft, json={"is_published": True}))
@@ -81,7 +82,7 @@ def test_a_notice_cannot_be_hidden_before_it_is_published(admin_client):
 
 
 def test_a_notice_that_ended_can_still_be_corrected(admin_client):
-    made = ok(admin_client.post("/api/notices", json={"title": "Old"}), 201)
+    made = ok(agree(admin_client, "POST", "/api/notices", json={"title": "Old"}), 201)
     sql("UPDATE city_notices SET expires_at = '2020-01-01'")
     assert ok(admin_client.patch(f"/api/notices/{made['id']}", json={"title": "Older"}))["title"] == "Older"
 

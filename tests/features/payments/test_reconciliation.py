@@ -42,7 +42,7 @@ def _create_account(client, number: str, **over) -> dict:
 
 
 def test_public_share_card_and_gl_reconciliation(admin_client):
-    n = admin_client.post(
+    n = agree(admin_client, "POST",
         "/api/notices",
         json={"title": "Share Card Notice", "category": "news", "summary": "OG test", "is_published": True},
     )

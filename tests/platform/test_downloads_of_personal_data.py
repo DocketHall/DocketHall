@@ -4,6 +4,7 @@ import pytest
 
 from tests.support.integrations import audits
 from tests.support.payments import make_permit, make_registration, ok, sql
+from tests.support.questions import agree
 
 
 @pytest.mark.parametrize(("url", "action", "about"), [
@@ -42,7 +43,7 @@ def test_a_programs_roster_and_the_answers_to_a_posting_are_logged_too(admin_cli
     ok_csv = admin_client.get(f"/api/calendar/programs/{program}/registrations/export")
     assert ok_csv.status_code == 200
     assert audits("calendar.program_roster_export") == [("admin", "calendar.program_roster_export", "recreation_programs", str(program))]
-    notice = ok(admin_client.post("/api/notices", json={"title": "Road work", "category": "bid", "body": "Plans"}), 201)["id"]
+    notice = ok(agree(admin_client, "POST", "/api/notices", json={"title": "Road work", "category": "bid", "body": "Plans"}), 201)["id"]
     sql("INSERT INTO city_notice_responses (notice_id, response_type, applicant_name) VALUES (%s, 'bid_planholder', '=1+1')", notice)
     res = admin_client.get(f"/api/notices/{notice}/responses.csv")
     assert "'=1+1" in res.text

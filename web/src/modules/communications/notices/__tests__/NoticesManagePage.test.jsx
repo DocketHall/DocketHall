@@ -90,7 +90,6 @@ describe('posts and files', () => {
     publish();
     await waitFor(() => expect(writes()).toHaveLength(1));
     expect(writes()[0][1].notify_subscribers).toBe(false);
-    expect(mockApi).not.toHaveBeenCalledWith('/api/notices/recipients');
   });
 
   it('sends whether subscribers are emailed, and leaves the question to the server', async () => {

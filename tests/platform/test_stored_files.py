@@ -67,7 +67,7 @@ def _backlog_item(admin):
 
 
 def _row(path, body, status=201):
-    return lambda admin: ok(admin.post(path, json=body() if callable(body) else body), status)["id"]
+    return lambda admin: ok(agree(admin, "POST", path, json=body() if callable(body) else body), status)["id"]
 
 
 def _foia(admin):
@@ -235,7 +235,7 @@ def test_a_file_that_cannot_be_recorded_is_not_kept(kind, admin_client):
 
 
 def _image_of(path, body):
-    return lambda admin: f"{path}/{ok(admin.post(path, json=body(admin)), 201)['id']}/image"
+    return lambda admin: f"{path}/{ok(agree(admin, "POST", path, json=body(admin)), 201)['id']}/image"
 
 
 def _category(admin):

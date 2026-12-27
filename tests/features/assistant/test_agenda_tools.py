@@ -60,7 +60,8 @@ def test_a_draft_agenda_can_be_changed(admin_client, permit, proposal):
     agenda = make_agenda(admin_client, "One", "Two", "Three")
     aid, (first, second, third) = agenda["id"], (i["id"] for i in agenda["items"])
     assert "must be different" in refused("merge_agenda_items", agenda_id=aid, keep_item_id=first, remove_item_id=first, title="x")
-    done("merge_agenda_items", agenda_id=aid, keep_item_id=first, remove_item_id=second, title="Both", fiscal_impact="$5")
+    assert "cannot be undone" in refused("merge_agenda_items", agenda_id=aid, keep_item_id=first, remove_item_id=second, title="Both")
+    agreed("merge_agenda_items", agenda_id=aid, keep_item_id=first, remove_item_id=second, title="Both", fiscal_impact="$5")
     agreed("delete_agenda_item", agenda_id=aid, item_id=third)
     assert "not found" in refused("delete_agenda_item", agenda_id=aid, item_id=third)
     done("push_permit_to_agenda", agenda_id=aid, permit_number=permit["permit_number"])
@@ -78,7 +79,7 @@ def test_archiving_keeps_a_draft_item_private(admin_client):
     assert sql("SELECT count(*) FROM repository_documents WHERE title = 'Resolution 5'") == [(0,)]
     private = done("archive_item_to_records", **item)
     finalize(admin_client, agenda["id"])
-    public = done("archive_item_to_records", **item, is_public=True)
+    public = agreed("archive_item_to_records", **item, is_public=True)
     assert sql("SELECT doc_number, is_public FROM repository_documents WHERE title = 'Resolution 5' ORDER BY id") == [
         (private["doc_number"], False), (public["doc_number"], True),
     ]

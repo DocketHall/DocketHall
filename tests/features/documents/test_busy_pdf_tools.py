@@ -24,6 +24,7 @@ from pypdf import PdfWriter
 from tests.support.agendas import make_agenda
 from tests.support.integrations import all_taken, places_left
 from tests.support.payments import ok
+from tests.support.questions import agree
 
 
 def _blank_pdf():
@@ -44,13 +45,13 @@ def agenda_with_text(admin):
 
 
 def notice(admin):
-    number = ok(admin.post("/api/notices", json={"title": "Hearing", "body": "Text"}), 201)["id"]
+    number = ok(agree(admin, "POST", "/api/notices", json={"title": "Hearing", "body": "Text"}), 201)["id"]
     ok(admin.post(f"/api/notices/{number}/attachment", files={"file": ("a.pdf", PDF, "application/pdf")}, data={"override_reason": "A test"}))
     return number
 
 
 def record_file(admin):
-    record = ok(admin.post("/api/records", json={"title": "Lease"}), 201)["id"]
+    record = ok(agree(admin, "POST", "/api/records", json={"title": "Lease"}), 201)["id"]
     made = ok(admin.post(f"/api/records/{record}/files", files={"file": ("a.pdf", PDF, "application/pdf")}, data={"override_reason": "A test"}), 201)
     return made["files"][0]["id"]
 

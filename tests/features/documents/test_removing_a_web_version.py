@@ -18,10 +18,11 @@
 
 from tests.support.integrations import staff
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 
 def test_a_removed_web_version_is_gone_for_everyone(admin_client, anon_client):
-    notice = ok(admin_client.post("/api/notices", json={"title": "Hearing", "body": "Monday", "is_published": True}), 201)["id"]
+    notice = ok(agree(admin_client, "POST", "/api/notices", json={"title": "Hearing", "body": "Monday", "is_published": True}), 201)["id"]
     sql("INSERT INTO accessible_html_companions (source_type, source_id, title, html_content, status, source_sha256) "
         "VALUES ('notice', %s, 'Hearing', '<p>On Monday</p>', 'draft', 'x')", notice)
     url, public = f"/api/pdf/companions/notice/{notice}", f"/api/pdf/public/companions/notice/{notice}"

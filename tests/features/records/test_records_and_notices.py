@@ -70,7 +70,7 @@ def _foia(anon_client):
     return res.json()["request_number"]
 
 def _notice(admin_client, **extra):
-    res = admin_client.post("/api/notices", json={"title": f"Bid {uuid.uuid4().hex[:6]}", "category": "bid", **extra})
+    res = agree(admin_client, "POST", "/api/notices", json={"title": f"Bid {uuid.uuid4().hex[:6]}", "category": "bid", **extra})
     assert res.status_code == 201, res.text
     return res.json()
 
@@ -141,7 +141,7 @@ def test_scheduled_notice_and_agenda_auto_publishing(admin_client):
     past_iso = (datetime.now(UTC) - timedelta(minutes=5)).isoformat()
 
     # 1. Draft notice with past publish_at
-    n = admin_client.post(
+    n = agree(admin_client, "POST",
         "/api/notices",
         json={
             "title": "Scheduled Water Main Notice",
@@ -178,7 +178,7 @@ def test_scheduled_notice_and_agenda_auto_publishing(admin_client):
 
 def test_record_notes_reach_the_editor_and_survive_other_edits(admin_client, anon_client, api_app):
     title = f"Lease {uuid.uuid4().hex[:8]}"
-    rec = admin_client.post("/api/records", json={"title": title, "notes": "Internal only", "is_public": True}).json()
+    rec = agree(admin_client, "POST", "/api/records", json={"title": title, "notes": "Internal only", "is_public": True}).json()
     listed = admin_client.get("/api/records", params={"q": title}).json()["items"][0]
     assert listed["notes"] == "Internal only"
     assert admin_client.get(f"/api/records/{rec['id']}").json()["notes"] == "Internal only"
@@ -369,7 +369,7 @@ def test_record_expiry_follows_the_city_clock(admin_client, anon_client, today_i
 
 
 def test_notice_pdf_upload_rejects_invalid_magic_bytes(admin_client):
-    created = admin_client.post(
+    created = agree(admin_client, "POST",
         "/api/notices",
         json={"title": f"Notice {uuid.uuid4().hex[:6]}", "category": "news", "is_published": True},
     )

@@ -83,7 +83,7 @@ def test_deleting_a_records_request_queues_its_file(admin_client, broken):
 
 
 def test_deleting_a_notice_queues_its_attachment(admin_client, broken):
-    notice = ok(admin_client.post("/api/notices", json={"title": "Bid", "category": "bid"}), 201)["id"]
+    notice = ok(agree(admin_client, "POST", "/api/notices", json={"title": "Bid", "category": "bid"}), 201)["id"]
     key = store(f"notices/{uid()}.pdf", b"%PDF-1.4")
     sql("UPDATE city_notices SET attachment_key = %s WHERE id = %s", key, notice)
     ok(admin_client.delete(f"/api/notices/{notice}"))

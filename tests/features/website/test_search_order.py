@@ -18,6 +18,7 @@ from tests.platform.test_every_feature_switch import flip
 from tests.platform.test_hidden_sections import hide
 from tests.support.agendas import finalize, make_agenda
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 SPOTS = "/api/calendar/spots"
 
@@ -60,7 +61,7 @@ def test_pages_come_before_the_code_and_meetings(admin_client, anon_client):
     ok(admin_client.post("/api/codification/sections", json={
         "chapter_id": chapter, "section_number": "9.1", "title": "Zoning districts", "body": "Text", "is_published": True}), 201)
     ok(admin_client.post("/api/calendar/events", json={"title": "Zoning open house", "event_date": "2031-01-02"}), 201)
-    ok(admin_client.post("/api/notices", json={"title": "Zoning notice", "category": "bid"}), 201)
+    ok(agree(admin_client, "POST", "/api/notices", json={"title": "Zoning notice", "category": "bid"}), 201)
     page(admin_client, "Zoning help")
     found = titles(anon_client, "zoning")
     assert found[:2] == ["Zoning help", "§ 9.1 — Zoning districts"]

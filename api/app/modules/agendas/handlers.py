@@ -21,6 +21,7 @@ from __future__ import annotations
 from fastapi import HTTPException
 
 from ...file_use import remove_unused_files
+from ...ask_first import ask_first
 from ...civic_time import clock_in_words
 from ...dates import long_date, parse_date, parse_optional_date
 from ... import audit, db, registry
@@ -369,6 +370,10 @@ def merge_agenda_items_tool(call: ToolCall) -> ToolResult:
         if args.get(k) is not None
     )
     require_screen_limits(ItemPatch, **changes)
+    ask_first(
+        "merge", f"Merge “{rem_row['title']}” into “{keep_row['title']}”?", button="Merge", danger=True,
+        because=["The documents of both are kept. The text of the item that is merged away is not. This cannot be undone."],
+    )
     queries.update_item(conn, keep_id, changes, agenda_id=ag_id)
     queries.move_item_documents(conn, rem_id, keep_id)
     queries.delete_item(conn, rem_id, ag_id)

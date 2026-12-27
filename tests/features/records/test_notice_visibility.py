@@ -25,7 +25,7 @@ from tests.support.website import at_the_same_moment, audits
 
 @pytest.fixture()
 def notice(admin_client):
-    made = ok(admin_client.post("/api/notices", json={"title": "Paving bid", "category": "bid"}), 201)
+    made = ok(agree(admin_client, "POST", "/api/notices", json={"title": "Paving bid", "category": "bid"}), 201)
     ok(admin_client.post(f"/api/notices/{made['id']}/attachment", files={"file": ("specs.txt", b"specs", "text/plain")}))
     return made["id"]
 
@@ -68,7 +68,7 @@ def test_a_posting_takes_a_limited_number_of_responses(anon_client, notice, monk
 def test_notice_changes_are_recorded(admin_client):
     from app.modules.communications import notices
 
-    made = ok(admin_client.post("/api/notices", json={
+    made = ok(agree(admin_client, "POST", "/api/notices", json={
         "title": "Bid", "category": "bid", "is_published": False, "publish_at": "2020-01-01T00:00:00Z"}), 201)
     number, url = str(made["id"]), f"/api/notices/{made['id']}"
     ok(admin_client.patch(url, json={"summary": "New"}))

@@ -26,6 +26,7 @@ from app.modules.communications.blog import queries as blog_queries
 from app.db import pool
 from app.modules.communications.notices import queries as notice_queries
 from tests.support.payments import ok, uid
+from tests.support.questions import agree
 
 TODAY = date.today()
 
@@ -46,7 +47,7 @@ def _titles(rows, column="title"):
 
 def _add(admin, path, *bodies):
     for body in bodies:
-        ok(admin.post(f"/api/{path}", json=body), 201)
+        ok(agree(admin, "POST", f"/api/{path}", json=body), 201)
 
 
 def test_notices(admin_client, word):

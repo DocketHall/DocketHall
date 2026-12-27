@@ -18,17 +18,18 @@
 import pytest
 
 from tests.support.payments import ok, sql, uid
+from tests.support.questions import agree
 
 WORD = "Zebrafish"
 
 
 def make_notice(admin):
-    return f"/notices/{ok(admin.post('/api/notices', json={'title': WORD, 'category': 'bid'}), 201)['id']}"
+    return f"/notices/{ok(agree(admin, "POST", '/api/notices', json={'title': WORD, 'category': 'bid'}), 201)['id']}"
 
 
 def make_post(admin):
     category = ok(admin.post("/api/blog/categories", json={"name": f"News {uid()}"}), 201)["id"]
-    post = ok(admin.post("/api/blog/posts", json={
+    post = ok(agree(admin, "POST", "/api/blog/posts", json={
         "category_id": category, "title": WORD, "body": "Text", "is_published": True}), 201)
     return f"/blog/{post['slug']}"
 
@@ -42,7 +43,7 @@ def make_form(admin):
 
 
 def make_record(admin):
-    ok(admin.post("/api/records", json={"title": WORD, "is_public": True}), 201)
+    ok(agree(admin, "POST", "/api/records", json={"title": WORD, "is_public": True}), 201)
 
 
 def make_code(admin):

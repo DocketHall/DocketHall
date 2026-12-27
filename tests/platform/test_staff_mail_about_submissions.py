@@ -24,6 +24,7 @@ from tests.support.agendas import COMING, finalize, make_agenda
 from tests.support.mail import collect, to
 from tests.support.payments import ok, sql, uid
 from tests.support.permits import sign_up
+from tests.support.questions import agree
 from tests.support.website import from_address, limit_visitors
 
 
@@ -33,7 +34,7 @@ def _agenda(admin):
 
 def _post(admin):
     category = ok(admin.post("/api/blog/categories", json={"name": f"News {uid()}", "comment_policy": "moderated"}), 201)["id"]
-    return ok(admin.post("/api/blog/posts", json={"category_id": category, "title": "Parks", "body": "Text", "is_published": True}), 201)["id"]
+    return ok(agree(admin, "POST", "/api/blog/posts", json={"category_id": category, "title": "Parks", "body": "Text", "is_published": True}), 201)["id"]
 
 
 # For each kind: what staff set up first, where the public sends to, what they send, and the start of its key in Action Items.
@@ -46,7 +47,7 @@ SENT_IN = {
         "/api/forms/public/{}/submit", {"responses": {"note": "Hi"}}, "form-sub-",
     ),
     "notices_responses": (
-        lambda admin: ok(admin.post("/api/notices", json={"title": "Paving", "category": "bid"}), 201)["id"],
+        lambda admin: ok(agree(admin, "POST", "/api/notices", json={"title": "Paving", "category": "bid"}), 201)["id"],
         "/api/notices/public/{}/respond", {"applicant_name": "Pat", "applicant_phone": "555-010-0100"}, "notice-resp-",
     ),
     "pdf_remediation_request": (

@@ -22,6 +22,7 @@ from tests.support.agendas import HELD, finalize, get_agenda, make_agenda, patch
 from tests.support.complaints import staff
 from tests.support.outbox import mail_settings
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 DRAFTS, REVIEW, ADOPTED, FINAL = "In-Progress Agendas", "In Review", "Adopted", "Finalized Agendas"
 
@@ -376,8 +377,8 @@ def test_an_agenda_with_no_meeting_date_cannot_be_published_or_scheduled(admin_c
     assert sql("SELECT finalized_at, scheduled_publish_at FROM agendas WHERE id = %s", agenda["id"]) == (None, None)
     # Other changes are still saved, and a date sent with the schedule counts.
     assert admin_client.patch(url, json={"title": "Budget meeting"}).status_code == 200
-    res = admin_client.patch(url, json={"meeting_date": "2099-02-01", "scheduled_publish_at": "2099-01-01T09:00:00Z"})
+    res = agree(admin_client, "PATCH", url, json={"meeting_date": "2099-02-01", "scheduled_publish_at": "2099-01-01T09:00:00Z"})
     assert res.status_code == 200, res.text
     assert res.json()["scheduled_publish_at"].startswith("2099-01-01T09:00:00")
-    cancelled = admin_client.patch(url, json={"scheduled_publish_at": ""})
+    cancelled = agree(admin_client, "PATCH", url, json={"scheduled_publish_at": ""})
     assert cancelled.json()["scheduled_publish_at"] is None

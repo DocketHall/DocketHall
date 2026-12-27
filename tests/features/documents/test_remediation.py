@@ -95,7 +95,7 @@ def attach(client, notice_id, pdf):
 
 @pytest.fixture
 def notice(admin_client):
-    res = admin_client.post(
+    res = agree(admin_client, "POST",
         "/api/notices",
         json={"title": "Hearing", "category": "public_notice", "body": "Hearing.", "is_published": True},
     )
@@ -132,7 +132,7 @@ def test_pdf_remediate_and_accessible_html(admin_client):
         "Page two capital projects summary with sufficient selectable text.",
     ])
 
-    res = admin_client.post(
+    res = agree(admin_client, "POST",
         "/api/pdf/remediate",
         data={"title": "Annual Budget 2026", "language": "en-US", "run_ocr": "false"},
         files={"file": ("budget.pdf", raw_pdf, "application/pdf")},
@@ -165,7 +165,7 @@ def test_site_wide_pdf_audit_and_in_place_remediation(admin_client, applicant_cl
     assert applicant_client.get("/api/pdf/audit").status_code == 403
 
     # Create a city notice and attach a bare PDF lacking accessibility metadata
-    notice = admin_client.post(
+    notice = agree(admin_client, "POST",
         "/api/notices",
         json={
             "title": "Public Hearing Water Rates",

@@ -35,7 +35,7 @@ def told(sent) -> str:
 def test_a_stored_document_or_the_page_is_named(admin_client, anon_client, monkeypatch):
     sent = collect(monkeypatch)
     set_policy(admin_client, contact_email=CONTACT)
-    record = ok(admin_client.post("/api/records", json={"title": "Water rates", "category": "Report", "is_public": True}), 201)["id"]
+    record = ok(agree(admin_client, "POST", "/api/records", json={"title": "Water rates", "category": "Report", "is_public": True}), 201)["id"]
     try:
         res = admin_client.post(f"/api/records/{record}/files", files={"file": ("rates.pdf", plain_pdf(), "application/pdf")},
                                 data={"override_reason": "Test upload of an untagged file"})

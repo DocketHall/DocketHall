@@ -22,6 +22,7 @@ from tests.support.agendas import finalize, make_agenda
 from tests.support.payments import ok, sql, uid
 from tests.support.platform import operations, picture, sign_up
 from tests.support.platform import nothing_leaves_this_computer, outside_calls_blocked  # noqa: F401
+from tests.support.questions import agree
 
 WORD = "Zebrafish"
 
@@ -110,14 +111,14 @@ def _page(admin):
 
 
 def _notice(admin):
-    number = ok(admin.post("/api/notices", json={"title": WORD, "category": "bid"}), 201)["id"]
+    number = ok(agree(admin, "POST", "/api/notices", json={"title": WORD, "category": "bid"}), 201)["id"]
     return f"/notices/{number}", []
 
 
 def _post(admin):
     category = ok(admin.post("/api/blog/categories", json={"name": f"News {uid()}"}), 201)["id"]
     body = {"category_id": category, "title": WORD, "body": "Text", "is_published": True}
-    return f"/blog/{ok(admin.post('/api/blog/posts', json=body), 201)['slug']}", []
+    return f"/blog/{ok(agree(admin, "POST", '/api/blog/posts', json=body), 201)['slug']}", []
 
 
 def _form(admin):
@@ -144,7 +145,7 @@ def _code(admin):
 
 
 def _record(admin):
-    ok(admin.post("/api/records", json={"title": WORD, "is_public": True}), 201)
+    ok(agree(admin, "POST", "/api/records", json={"title": WORD, "is_public": True}), 201)
     return "", []
 
 

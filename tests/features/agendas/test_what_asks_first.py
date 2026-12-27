@@ -15,11 +15,15 @@
 
 """What the staff of a meeting cannot take back asks first."""
 
+from datetime import timedelta
+
 import pytest
 
-from tests.support.agendas import HELD, make_agenda, patch_agenda
+from tests.support.agendas import HELD, finalize, make_agenda, patch_agenda
+from tests.support.mail import collect, to
 from tests.support.payments import ok, sql, uid
 from tests.support.questions import agree, question
+from tests.support.website import subscribe
 
 FINAL = "This cannot be undone."
 CAPTIONS = b"WEBVTT\n\n00:00.000 --> 00:02.000\nGood evening\n"
@@ -94,3 +98,33 @@ def test_taking_a_speaker_off_the_list(admin_client):
     url = f"/api/agendas/{agenda}/speakers/{sql('SELECT max(id) FROM agenda_speakers')[0]}"
     assert question(admin_client.delete(url))["title"] == "Delete the speaker Lee?"
     ok(agree(admin_client, "DELETE", url))
+
+
+def _in(days):
+    """A day that many days from today in the city."""
+    from app.civic_time import city_today
+    from app.db import pool
+
+    with pool.connection() as conn:
+        return (city_today(conn) + timedelta(days=days)).isoformat()
+
+
+@pytest.mark.parametrize(("days", "late", "reason"), [(1, True, True), (30, False, False), (-3, True, False)])
+def test_less_notice_than_promised_needs_a_reason_while_the_meeting_is_to_come(admin_client, days, late, reason):
+    agenda = make_agenda(admin_client, meeting_date=_in(days), meeting_time="18:00")["id"]
+    asked = question(admin_client.patch(f"/api/agendas/{agenda}", json={"status": "Finalized Agendas"}))
+    assert any("posts agendas at least 72 hours before" in line for line in asked["because"]) is late
+    assert bool(asked["reason"]) is reason
+    finalize(admin_client, agenda)
+
+
+@pytest.mark.parametrize(("days", "told"), [(30, 1), (-3, 0)])
+def test_deleting_a_published_agenda_tells_its_readers_unless_the_meeting_is_over(admin_client, monkeypatch, days, told):
+    sent, reader = collect(monkeypatch), subscribe("agendas")
+    agenda = make_agenda(admin_client, meeting_date=_in(days))["id"]
+    finalize(admin_client, agenda)
+    sent.clear()
+    asked = question(admin_client.delete(f"/api/agendas/{agenda}"))
+    assert any(line.startswith("This emails 1 person") for line in asked["because"]) is bool(told)
+    ok(agree(admin_client, "DELETE", f"/api/agendas/{agenda}"))
+    assert ["Withdrawn" in mail["subject"] for mail in to(sent, reader)] == [True] * told

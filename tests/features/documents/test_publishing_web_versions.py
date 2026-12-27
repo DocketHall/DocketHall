@@ -39,7 +39,7 @@ def attach(admin, notice, raw):
 @pytest.fixture
 def notice(admin_client):
     """A published notice with an untagged PDF."""
-    number = ok(admin_client.post(
+    number = ok(agree(admin_client, "POST",
         "/api/notices", json={"title": "Water rates", "category": "public_notice", "body": "Rates.", "is_published": True}
     ), 201)["id"]
     attach(admin_client, number, plain_pdf())

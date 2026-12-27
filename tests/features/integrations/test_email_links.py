@@ -22,6 +22,7 @@ from tests.support.backup import make_chapter, make_section
 from tests.support.mailbox import working_mail
 from tests.support.permits import PDF
 from tests.support.payments import days_ago, make_bill, ok, sql, uid
+from tests.support.questions import agree
 
 DESK = "desk@example.com"
 
@@ -63,7 +64,7 @@ def test_a_records_request(anon_client, body):
 
 def test_a_comment_that_waits_for_approval(admin_client, anon_client, body):
     category = ok(admin_client.post("/api/blog/categories", json={"name": f"News {uid()}", "comment_policy": "moderated"}), 201)["id"]
-    post = ok(admin_client.post("/api/blog/posts", json={
+    post = ok(agree(admin_client, "POST", "/api/blog/posts", json={
         "category_id": category, "title": "Parks", "body": "Text", "is_published": True}), 201)["id"]
     ok(anon_client.post(f"/api/blog/public/posts/{post}/comments", json={"author_name": "Sam", "body": "Good news"}), 201)
     assert leads_to(body(), "/app#blog-manage/comments")

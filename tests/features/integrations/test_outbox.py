@@ -23,6 +23,7 @@ import pytest
 from tests.support.integrations import audits, staff
 from tests.support.outbox import deliver, mail_settings, make_due
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 from tests.support.waiting import wait_until
 
 URL = "/api/integrations/outbox"
@@ -228,7 +229,7 @@ def test_a_change_is_not_kept_when_its_message_cannot_be_saved(admin_client, mai
                         json={"rules": {"notices_published": {"extra_emails": "clerk@example.com"}}}))
     monkeypatch.setattr(outbox, "enqueue", broken)
     with pytest.raises(RuntimeError):
-        admin_client.post("/api/notices", json={"title": "Road closed", "category": "news", "is_published": True})
+        agree(admin_client, "POST", "/api/notices", json={"title": "Road closed", "category": "news", "is_published": True})
     assert sql("SELECT count(*) FROM city_notices WHERE title = 'Road closed'")[0] == 0
 
 

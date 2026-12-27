@@ -25,6 +25,7 @@ from app.modules.communications.notices import queries as notices
 from app.modules.communications.pages import queries as pages
 from tests.support.payments import ok
 from tests.support.permits import make_contractor
+from tests.support.questions import agree
 
 NOTICE, POST, CONTACT, FAQ, PAGE = "/api/notices", "/api/blog/posts", "/api/directory/contacts", "/api/directory/faqs", "/api/pages"
 FORM = "/api/forms"
@@ -40,7 +41,7 @@ def content(admin_client):
         (PLACE, "name", "description", {}), (SEAT, "board_name", "seat_name", {"is_vacant": True}), (HELP, "name", "description", {}),
     ):
         for start, end in (("Hearing on zoning_map", "Save 100% here"), ("Hearing on zoningXmap", "Save 100 here")):
-            ok(admin_client.post(path, json={first: start, second: end, **more}), 201)
+            ok(agree(admin_client, "POST", path, json={first: start, second: end, **more}), 201)
     return admin_client
 
 

@@ -184,7 +184,7 @@ def test_ocr_reads_columns_in_order_keeps_table_rows_and_places_words():
 
 # ------------------------------------------------------------------ DOC-09
 def test_updating_metadata_keeps_the_original_and_reports_what_is_left(admin_client):
-    notice = admin_client.post(
+    notice = agree(admin_client, "POST",
         "/api/notices", json={"title": "Rates", "category": "public_notice", "body": "Rates.", "is_published": True}
     ).json()["id"]
     original = plain_pdf()
@@ -238,7 +238,7 @@ def test_unconverted_content_blocks_approval_until_handled(admin_client):
     buf = io.BytesIO()
     Image.new("RGB", (400, 300), "navy").save(buf, format="PNG")
     page.insert_image(pymupdf.Rect(60, 120, 460, 420), stream=buf.getvalue())
-    notice = admin_client.post(
+    notice = agree(admin_client, "POST",
         "/api/notices", json={"title": "Plan", "category": "public_notice", "body": "Plan.", "is_published": True}
     ).json()["id"]
     try:
@@ -294,7 +294,7 @@ def test_word_files_are_checked_and_old_formats_refused(admin_client):
     report = pdf_check.check_office_compliance(docx(), "rules.docx")
     assert statuses(report)["headings"] == "fail" and not report["compliant"]
     assert pdf_check.check_office_compliance(docx(3), "rules.docx")["summary"] == "Needs human review"
-    record = admin_client.post("/api/records", json={"title": "Rules", "category": "Policy"}).json()["id"]
+    record = agree(admin_client, "POST", "/api/records", json={"title": "Rules", "category": "Policy"}).json()["id"]
     try:
         set_policy(admin_client)
         url = f"/api/records/{record}/files"
@@ -310,7 +310,7 @@ def test_word_files_are_checked_and_old_formats_refused(admin_client):
 
 
 def test_exemption_needs_an_old_date_and_every_condition(admin_client):
-    record = admin_client.post("/api/records", json={"title": "Old study", "category": "Report", "is_public": True}).json()["id"]
+    record = agree(admin_client, "POST", "/api/records", json={"title": "Old study", "category": "Report", "is_public": True}).json()["id"]
     try:
         res = admin_client.post(
             f"/api/records/{record}/files",
@@ -414,7 +414,7 @@ def test_the_ready_email_links_to_the_published_web_version(admin_client, anon_c
     sent: list[str] = []
     monkeypatch.setattr("app.mail.send_direct_email", lambda to, s, b, **kw: sent.append(b) or 1)
     monkeypatch.setattr("app.mail.email_base_url", lambda: "https://city.example")
-    record = admin_client.post("/api/records", json={"title": "Water rates", "category": "Report", "is_public": True}).json()["id"]
+    record = agree(admin_client, "POST", "/api/records", json={"title": "Water rates", "category": "Report", "is_public": True}).json()["id"]
     try:
         res = admin_client.post(
             f"/api/records/{record}/files",

@@ -25,7 +25,7 @@ from tests.support.website import audits, read_stored, stored
 
 
 def make(admin, title, **over) -> int:
-    return ok(admin.post("/api/records", json={"title": title, **over}), 201)["id"]
+    return ok(agree(admin, "POST", "/api/records", json={"title": title, **over}), 201)["id"]
 
 
 @pytest.fixture()

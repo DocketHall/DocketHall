@@ -28,7 +28,7 @@ OLE2 = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\x00" * 512
 def attach(request, admin_client):
     kind = request.param
     body = {"title": "Bid", "category": "bid"} if kind == "notices" else {"title": "Lease"}
-    number = ok(admin_client.post(f"/api/{kind}", json=body), 201)["id"]
+    number = ok(agree(admin_client, "POST", f"/api/{kind}", json=body), 201)["id"]
     url = f"/api/{kind}/{number}/" + ("attachment" if kind == "notices" else "files")
     return lambda name, raw: admin_client.post(
         url, files={"file": (name, raw, "application/octet-stream")}, data={"override_reason": "Stand-in file for this test"})
@@ -47,7 +47,7 @@ def test_an_office_file_must_really_be_one(attach, ext):
 @pytest.fixture()
 def attach_picture(admin_client):
     """Adds a picture to a notice. Returns the answer and what was stored."""
-    number = ok(admin_client.post("/api/notices", json={"title": "Bid", "category": "bid"}), 201)["id"]
+    number = ok(agree(admin_client, "POST", "/api/notices", json={"title": "Bid", "category": "bid"}), 201)["id"]
 
     def send(name, raw):
         before = stored()
@@ -75,7 +75,7 @@ def test_a_notice_picture_that_cannot_be_cleaned_is_not_stored(attach_picture):
 
 @pytest.fixture()
 def record_file(admin_client):
-    record = ok(admin_client.post("/api/records", json={"title": "Lease"}), 201)["id"]
+    record = ok(agree(admin_client, "POST", "/api/records", json={"title": "Lease"}), 201)["id"]
     before = stored()
     file_id = ok(admin_client.post(f"/api/records/{record}/files", files={"file": ("p.txt", b"text", "text/plain")}), 201)["files"][0]["id"]
     return record, file_id, (stored() - before).pop()
@@ -116,7 +116,7 @@ def test_a_file_survives_a_deletion_that_fails(admin_client, record_file, monkey
 def test_a_file_for_a_record_deleted_during_the_upload_is_not_kept(admin_client, monkeypatch):
     from app.modules.records import files
 
-    gone, _other = (ok(admin_client.post("/api/records", json={"title": title}), 201)["id"] for title in ("Lease", "Deed"))
+    gone, _other = (ok(agree(admin_client, "POST", "/api/records", json={"title": title}), 201)["id"] for title in ("Lease", "Deed"))
     check = files.validate_document_upload
 
     def delete_first(*args, **kwargs):

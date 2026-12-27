@@ -18,6 +18,7 @@
 import pytest
 
 from tests.support.payments import ok
+from tests.support.questions import agree
 from tests.support.website import outgoing_mail, subscribe
 
 BAD = ["https://example.com/\\evil", "https://example.com/%5Cevil", "https://example.com/a\x07b", "javascript:alert(1)",
@@ -46,7 +47,7 @@ def test_unsafe_links_are_not_mailed_to_subscribers(admin_client, monkeypatch, u
     body = {"topic": "notices", "subject": "Update", "body": "Hello"}
     assert admin_client.post("/api/subscriptions/bulletin", json={**body, "link_path": url}).status_code == 400
     assert not sent
-    ok(admin_client.post("/api/subscriptions/bulletin", json={**body, "link_path": GOOD}))
+    ok(agree(admin_client, "POST", "/api/subscriptions/bulletin", json={**body, "link_path": GOOD}))
     assert GOOD in sent[0]["body"]
 
 
@@ -63,7 +64,7 @@ def test_every_screen_refuses_the_same_links_in_the_same_words(admin_client, met
         res = send(path, json={**rest, field: url})
         assert (res.status_code, [(p["loc"][-1], p["msg"]) for p in res.json()["detail"]]) == (400, [(field, words)]), url
     for url in (GOOD, "", *(["/permits"] if pages else [])):
-        assert send(path, json={**rest, field: url}).status_code in (200, 201), url
+        assert agree(admin_client, method.upper(), path, json={**rest, field: url}).status_code in (200, 201), url
 
 
 @pytest.mark.parametrize("path", ["/\\evil.example", "/%5Cevil.example", "//evil.example", "/ok\x07"])

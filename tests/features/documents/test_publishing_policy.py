@@ -36,6 +36,7 @@ from app.pdf_accessibility.companions import (
 from app.pdf.ua import render_pdf_ua
 from fastapi import HTTPException
 
+from tests.support.questions import agree
 from tests.support.rows import row
 
 VIDEO = "https://www.youtube.com/watch?v=abcdef12345"
@@ -116,7 +117,7 @@ def test_records_published_before_the_rule_stay_editable(admin_client):
 
 def test_blog_cover_description(admin_client, anon_client):
     cat = admin_client.post("/api/blog/categories", json={"name": f"Covers {uuid.uuid4().hex[:6]}", "is_public": True}).json()
-    res = admin_client.post("/api/blog/posts", json={
+    res = agree(admin_client, "POST", "/api/blog/posts", json={
         "category_id": cat["id"], "title": "Fair", "body": "Text", "is_published": True, "image_alt": "Fair on 3 May",
     })
     assert res.status_code == 201, res.text
@@ -197,7 +198,7 @@ def test_a_report_without_the_strict_result_never_passes(policy, monkeypatch):
 
 def test_a_file_for_a_saved_notice_is_compared_with_its_title(admin_client, policy):
     policy("strict")
-    notice = admin_client.post("/api/notices", json={"title": "Fence permit hearing", "body": "Text"}).json()["id"]
+    notice = agree(admin_client, "POST", "/api/notices", json={"title": "Fence permit hearing", "body": "Text"}).json()["id"]
     raw = render_pdf_ua("Snow removal contract", "<h1>Snow</h1><p>Enough words to count as text on this page.</p>")
     refused = admin_client.post(f"/api/notices/{notice}/attachment", files={"file": ("a.pdf", raw, "application/pdf")})
     assert refused.status_code == 422 and "does not match the item" in refused.json()["detail"]

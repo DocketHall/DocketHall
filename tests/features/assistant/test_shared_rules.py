@@ -21,6 +21,8 @@ import uuid
 
 import pytest
 
+from tests.support.assistant import agreed
+
 
 @pytest.fixture()
 def run(admin_client):
@@ -133,14 +135,13 @@ def test_the_confirmation_says_who_will_see_a_permit_change(admin_client, tool, 
 
 
 def test_assistant_finalize_notifies_subscribers_once(admin_client, run, monkeypatch):
-    from app import webhooks
-    from app.modules.agendas import publishing
+    from app import announcements, webhooks
 
     sent = []
-    monkeypatch.setattr(publishing, "notify_topic_subscribers", lambda topic, *a, **k: sent.append(topic))
+    monkeypatch.setattr(announcements, "notify_topic_subscribers", lambda topic, *a, **k: sent.append(topic))
     monkeypatch.setattr(webhooks, "dispatch_webhook_event", lambda event, data, **_: sent.append(event))
     agenda = _agenda(admin_client)
-    assert run("finalize_agenda", agenda_id=agenda["id"])[0]["ok"]
+    agreed("finalize_agenda", agenda_id=agenda["id"], reason="Emergency meeting")
     assert run("finalize_agenda", agenda_id=agenda["id"])[0]["ok"]
     assert sent == ["agendas", "agenda.finalized"]
 
