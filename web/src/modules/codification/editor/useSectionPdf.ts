@@ -20,7 +20,7 @@ import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
 import { warnPdf } from '../../../core/warnPdf.js';
 import type { ShowToast } from '../../../core/toast.jsx';
-import type { usePdfUpload } from '../../../core/usePdfUpload.js';
+import { uploadFile } from '../../../core/uploadFile.js';
 import type { TreeSection } from '../types.js';
 import type { SaveStatus } from './useSaveStatus.js';
 import type { SectionForm } from './useSectionFields.js';
@@ -30,12 +30,11 @@ interface SectionPdfOptions {
   section: TreeSection;
   form: SectionForm;
   status: SaveStatus;
-  uploadFile: ReturnType<typeof usePdfUpload>['uploadFile'];
   refreshAfterSave: () => Promise<void>;
   showToast: ShowToast;
 }
 
-export function useSectionPdf({ section, form, status, uploadFile, refreshAfterSave, showToast }: SectionPdfOptions) {
+export function useSectionPdf({ section, form, status, refreshAfterSave, showToast }: SectionPdfOptions) {
   const { saved, body, setBody, noteSaved, fillBlankMetadata } = form;
   const { changeSummary, setChangeSummary, setBusy, setSaveErr, setFieldError, setNotices, showFailure } = status;
 
@@ -69,13 +68,22 @@ export function useSectionPdf({ section, form, status, uploadFile, refreshAfterS
 
   const handlePdfUpload = async (file: File) => {
     const hasText = Boolean(body.trim());
-    const replaceText = hasText && await confirmAction({
-      title: 'Replace the section text?',
-      message: `Attach "${file.name}" and replace this section's text with the text in the PDF? Choose "Keep my text" to attach the PDF without changing the text.`,
-      confirmLabel: 'Replace text',
-      cancelLabel: 'Keep my text',
-      danger: true,
-    });
+    const oldPdf = section.has_uploaded_pdf ? ' The PDF that is attached now is deleted, which cannot be undone.' : '';
+    let choice: boolean | 'extra' = true;
+    if (hasText) {
+      choice = await confirmAction({
+        title: `Attach "${file.name}" to section ${section.section_number}?`,
+        message: `You can keep this section's text, or replace it with the text in the PDF.${oldPdf}`,
+        confirmLabel: 'Keep My Text',
+        extraLabel: 'Replace Text',
+      });
+    } else if (oldPdf) {
+      choice = await confirmAction({
+        title: `Replace the PDF of section ${section.section_number}?`, message: oldPdf.trim(), confirmLabel: 'Replace PDF', danger: true,
+      });
+    }
+    if (!choice) return;
+    const replaceText = choice === 'extra';
     setBusy(true);
     setSaveErr(null);
     setNotices([]);

@@ -99,7 +99,7 @@ export default function WorkflowTemplateEditor({ permitType, onSave }: {
           type="button"
           className="btn sm"
           onClick={async () => {
-            if (steps.length && !(await confirmAction({ message: `Replace the ${steps.length} step(s) in this workflow with the default steps?`, confirmLabel: 'Replace Steps', danger: true }))) return;
+            if (steps.length && !(await confirmAction({ title: `Replace the ${steps.length} step(s) in this workflow with the default steps?`, message: 'New applications get the default steps. Permits already submitted keep theirs.', confirmLabel: 'Replace Steps', danger: true }))) return;
             await save(DEFAULT_WORKFLOW_STEPS);
           }}
         >
@@ -144,11 +144,7 @@ export default function WorkflowTemplateEditor({ permitType, onSave }: {
                   className="btn sm danger"
                   aria-label={`Remove workflow step ${idx + 1}`}
                   onClick={async () => {
-                    if (!(await confirmAction({
-                      message: `Remove the step "${s.step_name}"? New applications of this type will not get it. Permits already submitted keep theirs.`,
-                      confirmLabel: 'Remove Step',
-                      danger: true,
-                    }))) return;
+                    if (!(await confirmAction({ title: `Remove the step "${s.step_name}"?`, message: 'New applications of this type will not get it. Permits already submitted keep theirs.', confirmLabel: 'Remove Step', danger: true }))) return;
                     await save(steps.filter((_, i) => i !== idx));
                   }}
                 >

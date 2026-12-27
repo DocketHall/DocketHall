@@ -31,7 +31,7 @@ Staff with permission to manage agendas.
 
 ### Publish later
 
-On the **Packet & Publish** stage, set **Publish At** and select **Schedule Publishing**. The time is by your computer's clock. The page shows when the agenda will be published; select **Cancel Schedule** to keep it private. It publishes within about a minute of that time, and the same emails are sent. The agenda needs a meeting date, and descriptions for its pictures.
+On the **Packet & Publish** stage, set **Publish At** and select **Schedule Publishing**. The time is in the city's time zone. The page shows when the agenda will be published; select **Cancel Schedule** to keep it private. It publishes within about a minute of that time, and the same emails are sent. The agenda needs a meeting date, and descriptions for its pictures.
 
 ## What happens next
 

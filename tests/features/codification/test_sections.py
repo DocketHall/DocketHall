@@ -43,6 +43,7 @@ from app.db import pool
 from fastapi import HTTPException
 from tests.support.pdf_files import small_pdf
 from tests.support.rows import row
+from tests.support.questions import agree
 
 
 @pytest.fixture
@@ -60,8 +61,8 @@ def notices(monkeypatch):
     return sent
 
 def add_section(client, chapter, number, **fields):
-    res = client.post(
-        "/api/codification/sections",
+    res = agree(
+        client, "POST", "/api/codification/sections",
         json={"chapter_id": chapter["id"], "section_number": number, "title": f"Title {number}", **fields},
     )
     assert res.status_code == 201, res.text
@@ -91,10 +92,11 @@ def section_pdf(label: str) -> bytes:
     return make_pdf(f"This ordinance concerns {label}. It applies to every property inside the city limits at all times.")
 
 def upload(client, section_id, pdf, **form):
-    res = client.post(
+    res = agree(
+        client, "POST",
         f"/api/codification/sections/{section_id}/pdf",
         files={"file": ("section.pdf", pdf, "application/pdf")},
-        data={"override_reason": REASON, **{k: str(v).lower() for k, v in form.items()}},
+        data={**{k: str(v).lower() for k, v in form.items()}}, reason=REASON,
     )
     assert res.status_code == 200, res.text
     return res.json()
@@ -118,15 +120,15 @@ def do_import(client, chapter, files, tree=None, **form):
     parts = [("files", (name, data, "application/octet-stream")) for name, data in files]
     if tree is not None:
         parts.append(("override_tree", ("tree.json", json.dumps(tree).encode(), "application/json")))
-    data = {"target_chapter_id": str(chapter["id"]), "commit": "true", "override_reason": REASON, **{k: str(v).lower() for k, v in form.items()}}
-    res = client.post("/api/codification/import-pdfs", files=parts, data=data)
+    data = {"target_chapter_id": str(chapter["id"]), "commit": "true", "failing_pdfs_reason": REASON, **{k: str(v).lower() for k, v in form.items()}}
+    res = agree(client, "POST", "/api/codification/import-pdfs", files=parts, data=data)
     assert res.status_code == 200, res.text
     return res.json()
 
 # ------------------------------------------------------------------ importing without publishing
 def import_tree(client, chapter, sections, **fields):
-    res = client.post(
-        "/api/codification/import-tree",
+    res = agree(
+        client, "POST", "/api/codification/import-tree",
         json={
             "chapters": [{"code_prefix": chapter["code_prefix"], "title": "Test chapter", "sections": sections}],
             "target_chapter_id": chapter["id"],
@@ -225,7 +227,7 @@ def test_new_sections_start_as_drafts_and_are_announced_when_published(admin_cli
     assert notices == []
     assert anon_client.get(f"/api/codification/sections/{sec['id']}/pdf").status_code == 404
 
-    res = admin_client.patch(f"/api/codification/sections/{sec['id']}", json={"is_published": True})
+    res = agree(admin_client, "PATCH", f"/api/codification/sections/{sec['id']}", json={"is_published": True})
     assert res.status_code == 200, res.text
     assert len(notices) == 1 and "Added" in notices[0]
 
@@ -270,10 +272,11 @@ def test_stale_section_edit_is_refused(admin_client, chapter):
 def test_uploading_a_pdf_to_a_stale_copy_is_refused(admin_client, chapter):
     sec = add_section(admin_client, chapter, "102", body="Original text.")
     admin_client.patch(f"/api/codification/sections/{sec['id']}", json={"body": "Newer text."})
-    res = admin_client.post(
+    res = agree(
+        admin_client, "POST",
         f"/api/codification/sections/{sec['id']}/pdf",
         files={"file": ("x.pdf", small_pdf(), "application/pdf")},
-        data={"replace_text": "true", "expected_updated_at": sec["updated_at"], "override_reason": "Test upload"},
+        data={"replace_text": "true", "expected_updated_at": sec["updated_at"]}, reason="Test upload",
     )
     assert res.status_code == 409, res.text
     assert db_section(sec["id"])["body"] == "Newer text."
@@ -289,7 +292,7 @@ def test_applying_a_split_to_a_stale_copy_is_refused(admin_client, chapter):
             json={"body": body, "expected_updated_at": sec["updated_at"]},
         )
         assert res.status_code == 409, res.text
-    out = admin_client.post(f"/api/codification/sections/{sec['id']}/split?apply=true", json={"body": body}).json()
+    out = agree(admin_client, "POST", f"/api/codification/sections/{sec['id']}/split?apply=true", json={"body": body}).json()
     assert out["applied"] is True
     assert out["updated_at"] == db_section(sec["id"])["updated_at"].isoformat()
 
@@ -369,8 +372,8 @@ def test_partly_read_pdf_never_replaces_section_text(admin_client, chapter, monk
     assert db_section(sec["id"])["body"] == "Complete text."
 
     monkeypatch.setattr(bulk_workers, "parse_code_pdf", partial)
-    res = admin_client.post(
-        "/api/codification/sections/bulk-action", json={"section_ids": [sec["id"]], "action": "reextract"}
+    res = agree(
+        admin_client, "POST", "/api/codification/sections/bulk-action", json={"section_ids": [sec["id"]], "action": "reextract"}
     )
     assert res.status_code == 200, res.text
     assert len(res.json()["failed"]) == 1
@@ -434,8 +437,10 @@ def test_import_that_replaces_a_pdf_marks_its_accessible_version_stale(admin_cli
 def test_import_applies_the_pdf_publishing_policy(admin_client, chapter):
     # Cities start with the strict policy, and these test PDFs are untagged
     files = [("Section_101_Rule.pdf", section_pdf("a rule"))]
-    out = do_import(admin_client, chapter, files, override_reason="")
-    assert any("was not attached" in w for w in out["warnings"])
+    out = do_import(admin_client, chapter, files, failing_pdfs_reason="")
+    assert any("was not attached" in w and "import it again with a reason" in w for w in out["warnings"])
+    short = admin_client.post("/api/codification/import-pdfs", files=[("files", (*files[0], "application/pdf"))], data={"failing_pdfs_reason": "1234567"})
+    assert short.status_code == 400 and "at least 8 characters" in short.text
     sec = db_chapter_sections(chapter)["101"]
     assert "a rule" in sec["body"] and sec["object_key"] == ""
 
@@ -499,8 +504,8 @@ def test_linked_pdf_sync_pages_through_every_section(admin_client, chapter):
         add_section(admin_client, chapter, f"1-{i}")
     seen, offset = 0, 0
     while offset is not None:
-        res = admin_client.post(
-            "/api/codification/import-linked-pdfs", json={"chapter_id": chapter["id"], "limit": 2, "offset": offset}
+        res = agree(
+            admin_client, "POST", "/api/codification/import-linked-pdfs", json={"chapter_id": chapter["id"], "limit": 2, "offset": offset}
         )
         assert res.status_code == 200, res.text
         out = res.json()

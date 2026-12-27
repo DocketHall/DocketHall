@@ -26,7 +26,6 @@ import { focusNextAfterRemoval } from './focusNext.js';
 import { focusElement } from './useViewFocus.js';
 import { useToast } from './toast.jsx';
 
-const RESOLVE_BATCH = 100;
 const POLL_MS = 45000;
 const NOTHING = { items: [] as ActionItem[], more: false, loading: true, loadError: '' };
 
@@ -87,14 +86,11 @@ function subscribe(listener: () => void) {
   return () => { listeners.delete(listener); };
 }
 
-/** Resolve action items; the API accepts a limited number per request. */
-async function resolveItems(keys: string[]) {
-  for (let i = 0; i < keys.length; i += RESOLVE_BATCH) {
-    const batch = keys.slice(i, i + RESOLVE_BATCH);
-    await api('/api/notifications/resolve-all', { method: 'POST', body: JSON.stringify({ item_keys: batch }) });
-    latest += 1;
-    update({ items: state.items.filter((it) => !batch.includes(it.key)), loading: false });
-  }
+/** Resolve one action item, or every one of `keys` after the server asked. */
+async function resolveItems(keys: string[], one = false) {
+  await api(`/api/notifications/${one ? 'resolve' : 'resolve-all'}`, { method: 'POST', body: JSON.stringify(one ? { item_key: keys[0] } : { item_keys: keys }) });
+  latest += 1;
+  update({ items: state.items.filter((it) => !keys.includes(it.key)), loading: false });
 }
 
 /** The signed-in person's action items, and how to resolve them. The focus goes to `fallback` when no row is left. */
@@ -105,10 +101,10 @@ export function useActionItems(me: object | null | undefined, fallback: () => HT
   const who = me ? String((me as { id?: number }).id) : '';
   useEffect(() => (who ? watch() : undefined), [who]);
 
-  const run = async (busy: string, keys: string[], done: () => void) => {
+  const run = async (busy: string, keys: string[], done: () => void, one = false) => {
     setBusyKey(busy);
     try {
-      await resolveItems(keys);
+      await resolveItems(keys, one);
       done();
     } catch (err) {
       showToast((err as Failure)?.message || 'Could not resolve this', 'error');
@@ -130,16 +126,12 @@ export function useActionItems(me: object | null | undefined, fallback: () => HT
     await run(item.key, [item.key], () => {
       announce(`Resolved: ${title}`);
       restoreFocus();
-    });
+    }, true);
   };
 
   const resolveAll = async (shown: ActionItem[], done: () => void) => {
     const number = shown.length === 1 ? '1 action item' : `${shown.length} action items`;
-    if (!shown.length || !(await confirmAction({
-      title: `Resolve the ${number} shown here?`,
-      message: 'What you resolve leaves your list and cannot be put back there. The records themselves do not change.',
-      confirmLabel: 'Resolve',
-    }))) return;
+    if (!shown.length) return;
     await run('__all__', shown.map((it) => it.key), () => {
       done();
       showToast(`${number} resolved.`, 'success');

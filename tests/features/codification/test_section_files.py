@@ -21,6 +21,8 @@ import io
 
 from PIL import Image
 
+from tests.support.questions import agree
+
 
 def _make_png_bytes() -> bytes:
     buf = io.BytesIO()
@@ -73,8 +75,8 @@ def test_codification_section_image_upload_serve_and_pdf(admin_client, anon_clie
     assert mgr_get.headers["content-type"] == "image/png"
 
     # Publish section with embedded image markdown and export PDF
-    upd = admin_client.patch(
-        f"/api/codification/sections/{sec_id}",
+    upd = agree(
+        admin_client, "PATCH", f"/api/codification/sections/{sec_id}",
         json={
             "body": f"1. SETBACK DIAGRAM:\n\n![Setback Diagram]({img_url})",
             "is_published": True,

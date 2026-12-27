@@ -46,8 +46,8 @@ export function useSubscribers(showToast: ShowToast) {
 
   async function removeSubscriber(sub: Subscriber) {
     if (!(await confirmAction({
-      title: 'Remove subscriber?',
-      message: `${sub.email} will stop receiving ${sub.topic_label} emails, and their subscription record is deleted.`,
+      title: `Remove ${sub.email}?`,
+      message: `They stop receiving ${sub.topic_label} emails, and only they can subscribe again.`,
       confirmLabel: 'Remove',
       danger: true,
     }))) return;

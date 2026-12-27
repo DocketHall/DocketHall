@@ -36,6 +36,7 @@ from . import exemptions
 from .status import DEFAULT_COMPLIANCE_DATE, source_types_for
 # Other modules call this one through here.
 from .status import mark_companion_stale_if_changed as mark_companion_stale_if_changed
+from ..ask_first import MIN_REASON, ask_first
 
 logger = logging.getLogger(__name__)
 
@@ -64,12 +65,10 @@ def get_pdf_settings_row(conn: Conn) -> dict[str, Any]:
 
 def check_pdf_publish_policy(
     conn: Conn,
-    user: dict,
     source_type: str,
     source_id: int,
     *,
     is_tagged: bool,
-    override_reason: str = "",
     source_sha256: str = "",
 ) -> dict[str, Any]:
     """Evaluate strict/advisory tenant publishing policy for an untagged/failing public PDF."""
@@ -91,9 +90,6 @@ def check_pdf_publish_policy(
         ).fetchone()
         if triage and triage["triage_status"] == "archived_exempt" and (triage["exempt_reason"] or "").strip() and triage["source_sha256"] == source_sha256:
             return {"allowed": True, "policy": policy, "reason": "archived_exempt"}
-    clean_override = (override_reason if isinstance(override_reason, str) else "").strip()
-    if user.get("role") == "admin" and len(clean_override) >= 5:
-        return {"allowed": True, "policy": policy, "reason": "admin_override", "override_reason": clean_override}
     return {"allowed": False, "policy": policy, "reason": "failed_checks"}
 
 
@@ -107,25 +103,45 @@ def _other_way_out(user: dict) -> str:
     return "or publish the content as a web page" if _publishes_files(user) else "or send it to the clerk, who can help"
 
 
-def _upload_refusal(report: dict[str, Any], user: dict) -> str:
-    """Why a file was not accepted and what to do next, for the person who uploaded it.
-
-    An administrator may accept the file anyway. The upload screens recognize that by the words "accessibility checks"
-    (web/src/core/usePdfUpload.js), so a refusal that nobody may override must not use them.
-    """
+def _problems(report: dict[str, Any]) -> list[str]:
     blockers = report.get("strict_blockers", [])
-    problems = [problem_in_words(c) for c in report["checks"] if c["status"] == "fail" or c["id"] in blockers]
-    last_resort = []
-    if user.get("role") == "admin":
-        last_resort = ["If it must go out as it is, give a reason of at least 5 characters. The reason is kept in the audit log."]
+    return list(dict.fromkeys(problem_in_words(c) for c in report["checks"] if c["status"] == "fail" or c["id"] in blockers))
+
+
+def _upload_refusal(report: dict[str, Any], user: dict) -> str:
+    """Why a file was not accepted and what to do next, for the person who uploaded it."""
+    last_resort = ""
+    if user.get("role") == "admin":  # only an import refuses a file of theirs
+        last_resort = f"If it must go out as it is, import it again with a reason of at least {MIN_REASON} characters."
     elif _publishes_files(user):
-        last_resort = ["If it must go out as it is, ask an administrator to upload it."]
+        last_resort = "If it must go out as it is, ask an administrator to upload it."
     return " ".join([
         "This file was not accepted, because it did not pass the accessibility checks and some residents may not be able to read it.",
-        *dict.fromkeys(problems),
+        *_problems(report),
         f"Correct it in the program that made it and upload it again, {_other_way_out(user)}.",
-        *last_resort,
+        *([last_resort] if last_resort else []),
     ])
+
+
+def _go_past_the_checks(
+    conn: Conn, user: dict, source_type: str, source_id: int, filename: str, report: dict[str, Any], given: str | None
+) -> bool:
+    """Refuse a file that failed the checks. An administrator may accept it with a reason, which is logged."""
+    if user.get("role") != "admin":
+        raise HTTPException(status_code=422, detail=_upload_refusal(report, user))
+    if given is None:
+        given = ask_first(
+            "publish_unreadable", f"Accept “{filename}” although some residents may not be able to read it?",
+            button="Accept the File", danger=True, reason="Why it must go out as it is",
+            because=[*_problems(report), "It is better to correct it in the program that made it and upload it again."],
+        )
+    if len(given.strip()) < MIN_REASON:
+        return False
+    record_audit(
+        user.get("username", "admin"), "pdf.accessibility_override", source_type, str(source_id),
+        f"Accepted “{filename}”, which failed the accessibility checks: {given.strip()}", conn=conn,
+    )
+    return True
 
 
 def _with_unread_scans(report: dict[str, Any], pdf_bytes: bytes) -> dict[str, Any]:
@@ -156,10 +172,12 @@ def enforce_pdf_upload_policy(
     pdf_bytes: bytes,
     *,
     filename: str = "",
-    override_reason: str = "",
+    reason: str | None = None,
     expected_title: str = "",
 ) -> dict[str, Any]:
     """Run PDF accessibility checks and enforce tenant strict/advisory policy on upload.
+
+    An import passes the `reason` typed for all its files, or "" for none. Any other upload asks for one when it is needed.
 
     A file for a saved item is compared with that item's name. Pass ``expected_title`` when it is not saved yet.
     """
@@ -173,24 +191,15 @@ def enforce_pdf_upload_policy(
         report = _with_unread_scans(report, pdf_bytes)
     res = check_pdf_publish_policy(
         conn,
-        user,
         source_type,
         source_id,
         is_tagged=bool(report.get("strict_compliant")),  # a report without it never passes
-        override_reason=override_reason,
         source_sha256=hashlib.sha256(pdf_bytes).hexdigest(),
     )
     if not res["allowed"]:
-        raise HTTPException(status_code=422, detail=_upload_refusal(report, user))
-    if res.get("reason") == "admin_override":
-        record_audit(
-            user.get("username", "admin"),
-            "pdf.accessibility_override",
-            source_type,
-            str(source_id),
-            f"Admin override uploading non-compliant PDF '{filename}': {res['override_reason']}",
-            conn=conn,
-        )
+        if not _go_past_the_checks(conn, user, source_type, source_id, filename, report, reason):
+            raise HTTPException(status_code=422, detail=_upload_refusal(report, user))
+        res["reason"] = "admin_override"
     return {"policy": res["policy"], "reason": res["reason"], "compliant": bool(report.get("compliant")), "score": report.get("score", 0)}
 
 
@@ -202,7 +211,6 @@ def enforce_document_upload_policy(
     raw: bytes,
     *,
     filename: str,
-    override_reason: str = "",
 ) -> dict[str, Any] | None:
     """Apply the publishing policy to a Word, Excel or PowerPoint upload. Other file types pass."""
 
@@ -216,22 +224,13 @@ def enforce_document_upload_policy(
         return None
     report = check_office_compliance(raw, filename)
     res = check_pdf_publish_policy(
-        conn, user, source_type, source_id,
+        conn, source_type, source_id,
         is_tagged=bool(report["compliant"]),
-        override_reason=override_reason,
         source_sha256=hashlib.sha256(raw).hexdigest(),
     )
     if not res["allowed"]:
-        raise HTTPException(status_code=422, detail=_upload_refusal(report, user))
-    if res.get("reason") == "admin_override":
-        record_audit(
-            user.get("username", "admin"),
-            "pdf.accessibility_override",
-            source_type,
-            str(source_id),
-            f"Admin override uploading non-compliant document '{filename}': {res['override_reason']}",
-            conn=conn,
-        )
+        _go_past_the_checks(conn, user, source_type, source_id, filename, report, None)
+        res["reason"] = "admin_override"
     return {"policy": res["policy"], "reason": res["reason"], "compliant": bool(report["compliant"])}
 
 

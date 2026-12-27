@@ -17,6 +17,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../core/api.js';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import type { Readiness } from './types.js';
 
@@ -40,6 +41,11 @@ export function useReadiness() {
   useEffect(() => { loadReadiness(); }, [loadReadiness]);
 
   const seedDemo = async () => {
+    if (!(await confirmAction({
+      title: 'Load the sample data?',
+      message: 'Made-up agendas, notices and other records are added, and residents can see the public ones. Nothing you have is changed. To remove them, delete each one.',
+      confirmLabel: 'Load Sample Data',
+    }))) return;
     setSeedingDemo(true);
     try {
       const res = await api<{ seeded: Record<string, number> }>('/api/backup/seed-demo', { method: 'POST' });

@@ -101,7 +101,7 @@ class ProviderAndSpendingTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             FoiaRequestIn(requester_name="Jane", subject="S" * 301)
         with self.assertRaises(ValidationError):
-            ContestCitationIn(reference_number="CIT-1", reason="R" * 2001)
+            ContestCitationIn(reference_number="CIT-1", reason="A test run" * 2001)
         with self.assertRaises(ValidationError):
             PublicWorkOrderIn(description="Pothole", latitude=91.0)
         with self.assertRaises(ValidationError):

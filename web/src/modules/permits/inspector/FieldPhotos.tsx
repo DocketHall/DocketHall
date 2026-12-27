@@ -48,7 +48,7 @@ export default function FieldPhotos({ busy, handlePhotoCapture, activePhotos, re
                   className="link-btn"
                   aria-label={`Remove photo ${p.name || ''}`}
                   onClick={async () => {
-                    if (await confirmAction({ message: `Remove ${p.name || 'this photo'}? It has not been uploaded.`, confirmLabel: 'Remove', danger: true })) {
+                    if (await confirmAction({ title: `Remove ${p.name || 'this photo'}?`, message: 'It has not been uploaded, so it is lost.', confirmLabel: 'Remove', danger: true })) {
                       await removePhoto(p.id);
                       announce(`${p.name || 'Photo'} removed`);
                     }

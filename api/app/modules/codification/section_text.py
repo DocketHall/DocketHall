@@ -50,6 +50,7 @@ from .parser import (
 from .schema import MAX_CODE_PDF_BYTES, _SAFE_FILENAME_RE
 from .services import require_printable, require_unchanged
 from .url_discovery import fetch_public_pdf_bytes
+from .questions import ask_to_split
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -112,7 +113,7 @@ def _extract_text(section_id: int, raw: bytes, orig_name: str, split_children: b
     return found
 
 
-def _check_upload(section_id: int, raw: bytes, orig_name: str, override_reason: str, expected_updated_at: str, user: dict) -> Row:
+def _check_upload(section_id: int, raw: bytes, orig_name: str, expected_updated_at: str, user: dict) -> Row:
     with pool.connection() as pre_conn:
         current = pre_conn.execute("SELECT body, updated_at FROM code_sections WHERE id = %s", (section_id,)).fetchone()
         if not current:
@@ -125,7 +126,6 @@ def _check_upload(section_id: int, raw: bytes, orig_name: str, override_reason: 
             section_id,
             raw,
             filename=orig_name,
-            override_reason=override_reason,
         )
     return current
 
@@ -241,11 +241,10 @@ def _store_section_pdf(
     replace_text: bool,
     split_children: bool,
     enable_ocr: bool,
-    override_reason: str,
     expected_updated_at: str,
     user: dict,
 ) -> dict:
-    current = _check_upload(section_id, raw, orig_name, override_reason, expected_updated_at, user)
+    current = _check_upload(section_id, raw, orig_name, expected_updated_at, user)
     obj_key = tenant_object_key(f"codification/{section_id}/{uuid.uuid4().hex[:12]}_{orig_name}")
     with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type="application/pdf"):
         found = _Extracted()
@@ -278,7 +277,6 @@ async def upload_section_pdf(
     replace_text: bool = Form(False),
     split_children: bool = Form(True),
     enable_ocr: bool = Form(True),
-    override_reason: str = Form("", max_length=500),
     expected_updated_at: str = Form("", max_length=64),
     user: dict = Depends(require_permission("codification.manage")),
 ):
@@ -300,7 +298,6 @@ async def upload_section_pdf(
         replace_text=replace_text,
         split_children=split_children,
         enable_ocr=enable_ocr,
-        override_reason=override_reason,
         expected_updated_at=expected_updated_at,
         user=user,
     )
@@ -491,6 +488,7 @@ def split_section_into_children_endpoint(
         next_ord = cur_ord or meta["ordinance_ref"]
         next_eff = cur_eff or meta["effective_date"]
         if apply and len(children) >= 2:
+            ask_to_split(sec_num, len(children))
             require_printable(preamble)
             updated_at = returned_row(conn.execute(
                 "UPDATE code_sections SET node_type = 'series', body = %s, ordinance_ref = %s, effective_date = %s, updated_at = now() WHERE id = %s RETURNING updated_at",

@@ -44,6 +44,7 @@ from .storage import (
     ADDRESS_PROOF, document_bucket, get_storage_client, open_stored_file, remove_storage_objects, staged_object, StoredFileResponse,
     validate_document_upload,
 )
+from .ask_first import ask_first
 
 my_router = APIRouter(prefix="/api/my-account/addresses", tags=["my-account"])
 router = APIRouter(prefix="/api/residency", tags=["residency"])
@@ -281,6 +282,14 @@ def approve(request_id: int, body: ApproveIn, user: dict = Depends(require_permi
     with pool.connection() as conn, conn.transaction():
         row = _locked(conn, request_id, "waiting", _ANSWERED)
         until = residency.last_day(conn, row["connection"])
+        if row["proof_file_key"]:
+            ask_first(
+                "approve_address", f"Verify the address of {row['username']}?", button="Verify Address",
+                because=[
+                    f"{row['address_text']}, until {long_date(until)}.",
+                    "The file they sent as proof is deleted. That cannot be undone, so look at it first.",
+                ],
+            )
         files = residency.decide(
             conn, row, "approved", decided_by=user["username"], proof_kind=body.proof_kind, expires_on=until,
         )

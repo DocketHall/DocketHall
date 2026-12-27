@@ -104,7 +104,7 @@ export function useGoogleSettings(showToast: ShowToast) {
   }
 
   async function handleDisconnect() {
-    if (!(await confirmAction('Remove the stored Google Cloud API key and disable this integration?'))) return;
+    if (!(await confirmAction({ title: 'Remove the stored Google Cloud API key and disable this integration?', message: 'What uses it stops working. To use it again, enter the key again.', confirmLabel: 'Remove', danger: true }))) return;
     setBusy(true);
     setStatusMsg({ text: '', isError: false });
     setGoogleError(null);

@@ -121,16 +121,6 @@ describe('policies and restore', () => {
     expect(calls('GET', '/api/backup/policy')).toHaveLength(0);
   });
 
-  it('says that a restore replaces everything', async () => {
-    serve({ '/api/backup/policy': { policy, snapshots: [] } });
-    mockConfirm.mockResolvedValue(false);
-    const { container } = render(<BackupRestorePage reminderDays={0} />);
-    const form = container.querySelector('#backup-restore-form');
-    fireEvent.change(form.querySelector('input[type=file]'), { target: { files: [new File(['x'], 'b.zip')] } });
-    fireEvent.submit(form);
-    await waitFor(() => expect(mockConfirm).toHaveBeenCalled());
-    expect(mockConfirm.mock.calls[0][0].message).toMatch(/every module.*user accounts.*uploaded files/s);
-  });
 });
 
 describe('launch checklist and offsite snapshots', () => {

@@ -16,6 +16,7 @@
 import pytest
 
 from tests.support.payments import ok, uid
+from tests.support.questions import agree
 
 ADMIN = {"id": 1, "username": "admin", "role": "admin", "permissions": ["*"]}
 CODE_STAFF = {"id": 1, "username": "clerk", "role": "non_admin_staff", "permissions": ["codification.manage"]}
@@ -34,7 +35,7 @@ def test_only_people_who_manage_the_code_find_drafts(admin_client, user, expecte
     chapter = ok(admin_client.post("/api/codification/chapters", json={
         "code_prefix": uid(), "title": "Animals", "is_published": True}), 201)["id"]
     for title, published in (("Zebrafish keeping", True), ("Zebrafish draft", False)):
-        ok(admin_client.post("/api/codification/sections", json={
+        ok(agree(admin_client, "POST", "/api/codification/sections", json={
             "chapter_id": chapter, "section_number": uid(), "title": title, "body": "Text", "is_published": published}), 201)
     found = ai_assistant.execute_tool("search_city_code", {"query": query}, user)[0]
     assert found["ok"], found

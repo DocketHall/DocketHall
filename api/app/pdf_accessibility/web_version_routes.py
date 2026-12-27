@@ -41,6 +41,7 @@ from .status import require_source_permission
 from .stored_files import original_bytes, repaired_from
 from .stored_source import current_source, stored_source_key, validate_source_type
 from .web_versions import LANGUAGE_RE, TableHeaderCheck, is_unedited_conversion, require_edited
+from ..ask_first import ask_first
 
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
 
@@ -435,7 +436,12 @@ def delete_companion(
             "DELETE FROM accessible_html_companions WHERE source_type = %s AND source_id = %s RETURNING id",
             (st, source_id),
         ).fetchone()
-    if not row:
-        raise HTTPException(status_code=404, detail=NO_WEB_VERSION)
+        if not row:
+            raise HTTPException(status_code=404, detail=NO_WEB_VERSION)
+        # Asked once it is known that there is one. The question takes back the deletion.
+        ask_first(
+            "delete_web_version", "Delete this web version?", button="Delete Web Version", danger=True,
+            because="Residents can no longer open it, and its text is lost. This cannot be undone.",
+        )
     record_audit(user["username"], "pdf.companion_delete", st, str(source_id), f"Deleted the web version of {st} #{source_id}")
     return {"deleted": True, "source_type": st, "source_id": source_id}

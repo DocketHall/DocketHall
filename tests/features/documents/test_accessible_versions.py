@@ -188,14 +188,15 @@ def test_updating_metadata_keeps_the_original_and_reports_what_is_left(admin_cli
         "/api/notices", json={"title": "Rates", "category": "public_notice", "body": "Rates.", "is_published": True}
     ).json()["id"]
     original = plain_pdf()
-    res = admin_client.post(
+    res = agree(
+        admin_client, "POST",
         f"/api/notices/{notice}/attachment",
         files={"file": ("rates.pdf", original, "application/pdf")},
-        data={"override_reason": "Test upload of an untagged file"},
+        reason="Test upload of an untagged file",
     )
     assert res.status_code == 200, res.text
     try:
-        res = admin_client.post("/api/pdf/audit/remediate", json={"source_type": "notice", "source_id": notice})
+        res = agree(admin_client, "POST", "/api/pdf/audit/remediate", json={"source_type": "notice", "source_id": notice})
         assert res.status_code == 200, res.text
         data = res.json()
         assert data["remediation_scope"] == "metadata_ocr_only"
@@ -242,10 +243,11 @@ def test_unconverted_content_blocks_approval_until_handled(admin_client):
         "/api/notices", json={"title": "Plan", "category": "public_notice", "body": "Plan.", "is_published": True}
     ).json()["id"]
     try:
-        assert admin_client.post(
+        assert agree(
+            admin_client, "POST",
             f"/api/notices/{notice}/attachment",
             files={"file": ("plan.pdf", doc.tobytes(), "application/pdf")},
-            data={"override_reason": "Test upload of an untagged file"},
+            reason="Test upload of an untagged file",
         ).status_code == 200
         url = f"/api/pdf/companions/notice/{notice}"
         saved = admin_client.put(url, json={"title": "Plan", "html_content": "<p>Site plan.</p>"}).json()
@@ -300,7 +302,7 @@ def test_word_files_are_checked_and_old_formats_refused(admin_client):
         url = f"/api/records/{record}/files"
         word = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
         refused = admin_client.post(url, files={"file": ("rules.docx", docx(), word)})
-        assert refused.status_code == 422 and "heading" in refused.json()["detail"]
+        assert refused.status_code == 409 and "heading" in refused.json()["detail"]
         old = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"0" * 64
         for name, kind in (("rules.doc", "application/msword"), ("fees.xls", "application/vnd.ms-excel")):
             assert admin_client.post(url, files={"file": (name, old, kind)}).status_code == 422
@@ -312,10 +314,11 @@ def test_word_files_are_checked_and_old_formats_refused(admin_client):
 def test_exemption_needs_an_old_date_and_every_condition(admin_client):
     record = agree(admin_client, "POST", "/api/records", json={"title": "Old study", "category": "Report", "is_public": True}).json()["id"]
     try:
-        res = admin_client.post(
+        res = agree(
+            admin_client, "POST",
             f"/api/records/{record}/files",
             files={"file": ("study.pdf", plain_pdf(), "application/pdf")},
-            data={"override_reason": "Test upload of an untagged file"},
+            reason="Test upload of an untagged file",
         )
         fid = res.json()["files"][0]["id"]
         with pool.connection() as conn:
@@ -416,10 +419,11 @@ def test_the_ready_email_links_to_the_published_web_version(admin_client, anon_c
     monkeypatch.setattr("app.mail.email_base_url", lambda: "https://city.example")
     record = agree(admin_client, "POST", "/api/records", json={"title": "Water rates", "category": "Report", "is_public": True}).json()["id"]
     try:
-        res = admin_client.post(
+        res = agree(
+            admin_client, "POST",
             f"/api/records/{record}/files",
             files={"file": ("rates.pdf", plain_pdf(), "application/pdf")},
-            data={"override_reason": "Test upload of an untagged file"},
+            reason="Test upload of an untagged file",
         )
         fid = res.json()["files"][0]["id"]
 

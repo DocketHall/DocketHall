@@ -49,6 +49,7 @@ from .stored_audit import _audit_report, _check_slot, _load_audit_context, _scan
 from .stored_files import is_key_in_current_tenant, original_bytes, repaired_from, resolve_single_target, stored_pdf_kind
 from .web_versions import remember_conversion, unsure_word_warnings
 from .status import mark_companion_stale_if_changed, require_source_permission, source_types_for, what_a_change_withdraws
+from ..ask_first import ask_first
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -385,21 +386,19 @@ class AuditRemediateIn(BaseModel):
     title: str = Field("", max_length=240)
     language: str = Field("", max_length=24)
     run_ocr: bool = True
-    # Go ahead although it takes down an approved web version or ends an exemption
-    confirm_withdrawal: bool = False
 
 
-def _require_withdrawal_confirmed(conn: Conn, body: AuditRemediateIn) -> tuple[bool, bool]:
-    """Refuse to undo an approval or exemption that the person was not asked about. Answers what will be undone."""
+def _ask_to_change(conn: Conn, body: AuditRemediateIn, name: str) -> tuple[bool, bool]:
+    """Ask before a stored file is replaced. Answers whether that ends an approval, and an exemption."""
     approved, exempt = what_a_change_withdraws(conn, body.source_type, body.source_id)
-    if (approved or exempt) and not body.confirm_withdrawal:
-        lost = [
-            text for applies, text in (
-                (approved, "The approved web version goes offline, and the PDF is public, until somebody approves the web version again."),
-                (exempt, "The exemption is removed, because it covers only the unchanged file."),
-            ) if applies
-        ]
-        raise HTTPException(status_code=409, detail=f"Fixing this PDF changes the file. {' '.join(lost)}")
+    ask_first(
+        "repair_pdf", f"Fix the stored file of “{name}”?", button="Fix the File", danger=True,
+        because=[
+            "The fixed file takes its place. The server keeps a copy of the file as it is now, but it cannot be put back from here.",
+            "The approved web version goes offline, and the PDF is public, until somebody approves the web version again." if approved else "",
+            "The exemption is removed, because it covers only the unchanged file." if exempt else "",
+        ],
+    )
     return approved, exempt
 
 
@@ -431,7 +430,7 @@ def _replace_stored_file(
     if old_key != repair.target["object_key"]:
         raise HTTPException(status_code=409, detail="This PDF was replaced while it was being fixed. Run the fix again on the new file.")
     kind.require_unlocked(conn, body.source_id)
-    web_version_withdrawn, exemption_revoked = _require_withdrawal_confirmed(conn, body)
+    web_version_withdrawn, exemption_revoked = _ask_to_change(conn, body, repair.target["default_title"])
     kind.stored_in.replace(conn, body.source_id, repair.new_key, len(repair.remediated), repair.new_digest)
     # The file as it was received is kept: it may be the record copy
     conn.execute(
@@ -459,6 +458,7 @@ def remediate_stored_pdf(
             raise HTTPException(status_code=400, detail="Only PDF files can be updated here")
         kind = stored_pdf_kind(body.source_type)
         kind.require_unlocked(conn, body.source_id)
+        _ask_to_change(conn, body, target["default_title"])
 
     with _ocr_slot("remediation"):
         client = document_storage()
@@ -487,9 +487,6 @@ def remediate_stored_pdf(
             **result, "object_key": target["object_key"], "changed": False, "original_kept": False,
             "web_version_withdrawn": False, "exemption_revoked": False,
         }
-    with pool.connection() as conn:
-        _require_withdrawal_confirmed(conn, body)
-
     new_digest = hashlib.sha256(remediated_bytes).hexdigest()
     new_key = _new_object_key(target["object_key"])
     repair = _Repair(target=target, raw=raw, remediated=remediated_bytes, new_key=new_key, new_digest=new_digest)

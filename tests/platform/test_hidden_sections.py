@@ -138,7 +138,7 @@ def _agenda(admin):
 
 def _code(admin):
     chapter = ok(admin.post("/api/codification/chapters", json={"code_prefix": uid(), "title": "Animals", "is_published": True}), 201)["id"]
-    section = ok(admin.post("/api/codification/sections", json={
+    section = ok(agree(admin, "POST", "/api/codification/sections", json={
         "chapter_id": chapter, "section_number": "1-1", "title": WORD, "body": "Text", "is_published": True}), 201)["id"]
     image = ok(admin.post(f"/api/codification/sections/{section}/images", files={"file": ("p.png", picture(), "image/png")}))["url"]
     return "", [f"/api/codification/sections/{section}/pdf", image]

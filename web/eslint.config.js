@@ -44,6 +44,13 @@ const OWN_CLOCK = [
   'CallExpression[callee.property.name=/^(getHours|getMinutes|getDate|setHours|toLocaleDateString|toLocaleTimeString)$/]',
   "MemberExpression[property.name='getFullYear'] > NewExpression[callee.name='Date'][arguments.length=0]",
 ].map((selector) => ({ selector, message: "This reads the visitor's clock. Use core/cityTime.ts or core/format.ts." }));
+// How a question is worded: docs/decisions/0004-one-owner-per-rule.md, "Asking before going on".
+const ASKED = "CallExpression[callee.name='confirmAction']";
+const QUESTIONS = [
+  [`${ASKED} Property[key.name='title'] > Literal[value=/[^?]$/]`, 'The title is the question: "Delete permit PRM-12?".'],
+  [`${ASKED} Property[key.name='title'] > TemplateLiteral > TemplateElement[tail=true][value.raw=/(^|[^?])$/]`, 'The title is the question: "Delete permit PRM-12?".'],
+  [`${ASKED} Property[key.name='confirmLabel'] > Literal[value=/^(ok|okay|yes|confirm|continue|submit|proceed)$/i]`, 'The button says what is done: "Delete permit".'],
+].map(([selector, message]) => ({ selector, message }));
 // A row that keeps its own copy of a saved value goes on showing it after a cancel, a failure or somebody else's change.
 const ROW_COPIES = {
   selector: "JSXAttribute[name.name='defaultValue'] > JSXExpressionContainer",
@@ -109,11 +116,11 @@ export default [
   {
     files: ['src/**/*.{js,jsx,ts,tsx}'],
     ignores: ['src/core/safeUrl.{js,ts}', 'src/core/FilterChips.tsx', 'src/**/*.test.{js,jsx,ts,tsx}', 'src/**/__tests__/**'],
-    rules: { 'no-restricted-syntax': ['error', ...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ROW_COPIES] },
+    rules: { 'no-restricted-syntax': ['error', ...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ROW_COPIES] },
   },
   {
     files: ['src/**/*{Row,Rows,Table,List}.tsx'],
-    rules: { 'no-restricted-syntax': ['error', ...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ROW_COPIES, ROW_STATE] },
+    rules: { 'no-restricted-syntax': ['error', ...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ROW_COPIES, ROW_STATE] },
   },
   {
     // Nothing outside a module's folder imports from it. Each exception is two modules that share their pages.

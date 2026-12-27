@@ -35,6 +35,7 @@ from .pdf_accessibility.companions import stale_companion_items
 from .pdf_accessibility.remediation_requests import remediation_request_items
 from .registry import get_all_registered_modules, get_enabled_modules
 from .rows import Conn, Cursor
+from .ask_first import ask_first
 
 router = APIRouter(prefix="/api/notifications", tags=["notifications"])
 
@@ -52,8 +53,12 @@ class ResolveOneIn(BaseModel):
     item_key: str = Field(..., max_length=120)
 
 
+# As many as one person's list remembers
+_MAX_USER_RESOLUTIONS = 1000
+
+
 class ResolveManyIn(BaseModel):
-    item_keys: list[Annotated[str, Field(max_length=120)]] = Field(default_factory=list, max_length=200)
+    item_keys: list[Annotated[str, Field(max_length=120)]] = Field(default_factory=list, max_length=_MAX_USER_RESOLUTIONS)
 
 
 def _require_user(request: Request) -> dict:
@@ -200,7 +205,6 @@ def list_pending_notifications(request: Request):
     return {"items": items, "count": len(items), "at_least": more}
 
 
-_MAX_USER_RESOLUTIONS = 1000
 # Of the items above. Each module adds its own.
 _SHARED_KEYS = ("pdf-stale-", "pdf-req-", "residency-", "backup-", "payment-", "mail-")
 _NOTIFICATION_KEY_RE = re.compile(r"^[A-Za-z0-9_.:-]{1,120}$")
@@ -256,7 +260,6 @@ def resolve_notification(body: ResolveOneIn, request: Request):
 def resolve_all_notifications(body: ResolveManyIn, request: Request):
     """Mark multiple notification item keys as resolved for the current user."""
     user = _require_user(request)
-    # The request model refuses more than 200 keys, so everything accepted is processed.
     keys = list(dict.fromkeys(str(k).strip() for k in (body.item_keys or []) if str(k).strip()))
     if not keys:
         return {"ok": True, "resolved": 0}
@@ -265,6 +268,10 @@ def resolve_all_notifications(body: ResolveManyIn, request: Request):
     uid = int(user["id"])
     if uid <= 0 or user.get("is_platform_support"):
         return {"ok": True, "resolved": len(keys)}
+    ask_first(
+        "resolve_all", f"Resolve {len(keys):,} action {'item' if len(keys) == 1 else 'items'}?", button="Resolve",
+        because="They leave your list and cannot be put back there. The records themselves do not change.",
+    )
     with pool.connection() as conn:
         with conn.cursor() as cur:
             for key in keys:

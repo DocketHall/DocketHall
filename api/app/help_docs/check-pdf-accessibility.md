@@ -110,7 +110,7 @@ The tests cover DocketHall itself and, in part, the PDF files it makes, which su
 
 ## What happens next
 
-Under the strict publishing rule, a PDF, Word, Excel or PowerPoint file that fails the checks is refused when it is added to a meeting packet, a city notice, the city code or public records. A scan with only a stamp or a few lines of typed text on it also counts as failing when text recognition finds a page of text in it. An administrator can accept most such files by giving a reason. When text recognition is not sure, as with a photo, a map or a plan, the file is accepted, and the checks here show a warning for it. Other uploads are not refused for accessibility, and files already stored stay as they are. Residents can ask for an accessible version of any file in the **Document archive**.
+Under the strict publishing rule, a PDF, Word, Excel or PowerPoint file that fails the checks is refused when it is added to a meeting packet, a city notice, the city code or public records. A scan with only a stamp or a few lines of typed text on it also counts as failing when text recognition finds a page of text in it. An administrator is shown what is wrong and can accept most such files by giving a reason of at least 8 characters. When text recognition is not sure, as with a photo, a map or a plan, the file is accepted, and the checks here show a warning for it. Other uploads are not refused for accessibility, and files already stored stay as they are. Residents can ask for an accessible version of any file in the **Document archive**.
 
 ## How to undo it
 

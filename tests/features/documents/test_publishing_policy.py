@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import io
+import contextlib
 import re
 import unittest
 import uuid
@@ -25,6 +26,7 @@ from unittest.mock import MagicMock
 
 import pymupdf
 import pytest
+from app.ask_first import AskFirst
 from app.db import pool
 from app.pdf_accessibility.web_page import _clean_companion_body_html, _render_companion_html_page
 from app.pdf_accessibility.companions import (
@@ -129,12 +131,10 @@ def test_blog_cover_description(admin_client, anon_client):
     assert changed["image_alt"] == "" and changed["image_decorative"] is True
 
 
-OVERRIDABLE = re.compile(r"accessibility (policy|checks)|\boverride\b", re.I)  # as in web/src/core/usePdfUpload.js
-JARGON = re.compile(r"MarkInfo|StructTreeRoot|/Lang|WCAG|override_reason|Strict", re.I)
+JARGON = re.compile(r"MarkInfo|StructTreeRoot|/Lang|WCAG|_reason|Strict", re.I)
 
 
 @pytest.mark.parametrize("role, permission, next_step", [
-    ("admin", "*", "give a reason"),
     ("non_admin_staff", "notices.manage", "ask an administrator"),
     ("council_member", "agendas.submit", "send it to the clerk"),
 ])
@@ -153,7 +153,7 @@ def test_a_refused_pdf_says_what_is_wrong_and_what_to_do(admin_client, role, per
     assert refused.value.status_code == 422 and next_step in text
     assert "no tags" in text and "which language" in text and "See page 2." in text
     assert ("publish the content as a web page" in text) == (role != "council_member")
-    assert OVERRIDABLE.search(text) and not JARGON.search(text)
+    assert "accessibility checks" in text and not JARGON.search(text)
 
 
 PIXEL = (
@@ -170,6 +170,28 @@ def policy(admin_client):
     use("strict")
 
 
+def test_an_administrator_is_asked_why_a_refused_pdf_must_go_out(admin_client):
+    raw = pymupdf.open()
+    raw.new_page().insert_text((60, 80), "Water rates for the coming year.")
+    with pool.connection() as conn, pytest.raises(AskFirst) as asked:
+        conn.execute("UPDATE pdf_accessibility_settings SET publish_policy = 'strict' WHERE id = 1")
+        enforce_pdf_upload_policy(conn, {"role": "admin", "username": "admin"}, "notice", 0, raw.tobytes(), filename="rates.pdf")
+    question = asked.value.question
+    assert "rates.pdf" in question["title"] and question["reason"] and question["danger"]
+    assert any("no tags" in line for line in question["because"]) and not JARGON.search(asked.value.detail)
+
+
+@pytest.mark.parametrize(("reason", "accepted"), [("", False), ("1234567", False), ("12345678", True)])
+def test_a_reason_given_beforehand_must_be_as_long_as_any_other(admin_client, reason, accepted):
+    raw = pymupdf.open()
+    raw.new_page().insert_text((60, 80), "Water rates for the coming year.")
+    with pool.connection() as conn:
+        conn.execute("UPDATE pdf_accessibility_settings SET publish_policy = 'strict' WHERE id = 1")
+        admin = {"role": "admin", "username": "admin"}
+        with contextlib.nullcontext() if accepted else pytest.raises(HTTPException):
+            assert enforce_pdf_upload_policy(conn, admin, "codification", 0, raw.tobytes(), filename="rates.pdf", reason=reason)["reason"] == "admin_override"
+
+
 def _enforce(raw, **more):
     with pool.connection() as conn:
         return enforce_pdf_upload_policy(conn, {"role": "clerk", "username": "clerk"}, "record", 0, raw, filename="a.pdf", **more)
@@ -184,7 +206,7 @@ def test_strict_refuses_a_tagged_file_that_hides_content_and_advisory_accepts_it
     policy("strict")
     with pytest.raises(HTTPException) as refused:
         _enforce(raw, expected_title=title)
-    assert refused.value.status_code == 422 and words in refused.value.detail and OVERRIDABLE.search(refused.value.detail)
+    assert refused.value.status_code == 422 and words in refused.value.detail
     policy("advisory")
     assert _enforce(raw, expected_title=title)["compliant"]
 
@@ -201,13 +223,13 @@ def test_a_file_for_a_saved_notice_is_compared_with_its_title(admin_client, poli
     notice = agree(admin_client, "POST", "/api/notices", json={"title": "Fence permit hearing", "body": "Text"}).json()["id"]
     raw = render_pdf_ua("Snow removal contract", "<h1>Snow</h1><p>Enough words to count as text on this page.</p>")
     refused = admin_client.post(f"/api/notices/{notice}/attachment", files={"file": ("a.pdf", raw, "application/pdf")})
-    assert refused.status_code == 422 and "does not match the item" in refused.json()["detail"]
+    assert refused.status_code == 409 and "does not match the item" in refused.json()["detail"]
 
 
 def test_an_old_file_type_is_refused_without_offering_an_override(admin_client):
     with pool.connection() as conn, pytest.raises(HTTPException) as refused:
         enforce_document_upload_policy(conn, {"role": "admin"}, "record", 0, b"x", filename="fees.xls")
-    assert ".xlsx" in refused.value.detail and not OVERRIDABLE.search(refused.value.detail)
+    assert refused.value.status_code != 409 and ".xlsx" in refused.value.detail
 
 
 class PublishingPolicyTests(unittest.TestCase):
@@ -224,7 +246,7 @@ class PublishingPolicyTests(unittest.TestCase):
     def test_publish_policy_advisory_allows_untagged(self):
         conn = MagicMock()
         conn.execute.return_value = _FakeResult(row(publish_policy="advisory", remediation_sla_days=5, updated_by="", updated_at=None))
-        res = check_pdf_publish_policy(conn, {"role": "clerk"}, "record", 1, is_tagged=False)
+        res = check_pdf_publish_policy(conn, "record", 1, is_tagged=False)
         self.assertTrue(res["allowed"])
 
     def test_publish_policy_strict_blocks_non_admin_without_companion_or_exempt(self):
@@ -234,37 +256,20 @@ class PublishingPolicyTests(unittest.TestCase):
             _FakeResult(None),  # no companion
             _FakeResult(None),  # no triage exempt
         ]
-        res = check_pdf_publish_policy(conn, {"role": "clerk"}, "record", 1, is_tagged=False)
+        res = check_pdf_publish_policy(conn, "record", 1, is_tagged=False)
         self.assertFalse(res["allowed"])
         self.assertEqual(res["policy"], "strict")
 
-    def test_publish_policy_strict_allows_admin(self):
+    def test_publish_policy_strict_refuses_an_untagged_file(self):
         conn = MagicMock()
         conn.execute.side_effect = [
             _FakeResult(row(publish_policy="strict", remediation_sla_days=5, updated_by="admin", updated_at=None)),
             _FakeResult(None),  # no companion
             _FakeResult(None),  # no triage exempt
         ]
-        res = check_pdf_publish_policy(conn, {"role": "admin"}, "record", 1, is_tagged=False)
+        res = check_pdf_publish_policy(conn, "record", 1, is_tagged=False)
         self.assertFalse(res["allowed"])
         self.assertEqual(res["policy"], "strict")
-
-        conn2 = MagicMock()
-        conn2.execute.side_effect = [
-            _FakeResult(row(publish_policy="strict", remediation_sla_days=5, updated_by="admin", updated_at=None)),
-            _FakeResult(None),
-            _FakeResult(None),
-        ]
-        res_override = check_pdf_publish_policy(
-            conn2,
-            {"role": "admin"},
-            "record",
-            1,
-            is_tagged=False,
-            override_reason="Urgent council deadline; companion in progress",
-        )
-        self.assertTrue(res_override["allowed"])
-        self.assertEqual(res_override["reason"], "admin_override")
 
     def test_publish_policy_strict_allows_approved_companion(self):
         conn = MagicMock()
@@ -272,7 +277,7 @@ class PublishingPolicyTests(unittest.TestCase):
             _FakeResult(row(publish_policy="strict", remediation_sla_days=5, updated_by="admin", updated_at=None)),
             _FakeResult(row(status="approved", source_sha256="abc")),
         ]
-        res = check_pdf_publish_policy(conn, {"role": "clerk"}, "notice", 7, is_tagged=False, source_sha256="abc")
+        res = check_pdf_publish_policy(conn, "notice", 7, is_tagged=False, source_sha256="abc")
         self.assertTrue(res["allowed"])
         self.assertEqual(res["reason"], "companion_approved")
 
@@ -283,7 +288,7 @@ class PublishingPolicyTests(unittest.TestCase):
             _FakeResult(None),
             _FakeResult(row(triage_status="archived_exempt", exempt_reason="Historical pre-deadline reference", source_sha256="abc")),
         ]
-        res = check_pdf_publish_policy(conn, {"role": "clerk"}, "record", 9, is_tagged=False, source_sha256="abc")
+        res = check_pdf_publish_policy(conn, "record", 9, is_tagged=False, source_sha256="abc")
         self.assertTrue(res["allowed"])
         self.assertEqual(res["reason"], "archived_exempt")
 

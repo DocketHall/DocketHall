@@ -31,5 +31,7 @@ def test_a_removed_web_version_is_gone_for_everyone(admin_client, anon_client):
     assert anon_client.get(public).status_code == 404  # still a draft
     sql("UPDATE accessible_html_companions SET status = 'approved'")
     assert anon_client.get(public).status_code == 200
-    assert ok(admin_client.delete(url)) == {"deleted": True, "source_type": "notice", "source_id": notice}
+    asked = admin_client.delete(url)
+    assert asked.status_code == 409 and anon_client.get(public).status_code == 200
+    assert ok(agree(admin_client, "DELETE", url)) == {"deleted": True, "source_type": "notice", "source_id": notice}
     assert anon_client.get(public).status_code == admin_client.get(url).status_code == admin_client.delete(url).status_code == 404

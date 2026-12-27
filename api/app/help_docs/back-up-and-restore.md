@@ -27,7 +27,7 @@ An administrator. On managed hosting, the provider looks after some of this.
 4. On the **Scheduled Offsite (S3)** tab, check **Enable Scheduled Offsite Backups**, choose how often and where, and select **Save Offsite Policy**. Choose storage that is not on the same server.
    Check **Encrypt Offsite Backups** and enter an **Archive Password**, then the same password under **Confirm Archive Password**. Without it, anyone who can read the storage can read the backups.
 5. Select **Run Offsite Backup Now** and check that it appears under **Recent Offsite Snapshots**.
-6. Test a restore. On the test installation, open the same screen, choose your archive under **Restore from Archive (.zip)**, select **Restore Archive**, and confirm **Replace everything**.
+6. Test a restore. On the test installation, open the same screen, choose your archive under **Restore from Archive (.zip)**, select **Restore Archive**, and confirm **Replace Everything**.
 7. Sign in to the test installation and open a few records and files.
 
 ## What happens next
@@ -54,7 +54,9 @@ Restore uploads are limited to 512 MiB. For a larger city, use the server backup
 
 A restore cannot be undone. Download a full archive first.
 
-The **Record Retention** tab can delete old closed records for good. Check your city's retention schedule before you check **Enable Automated Retention Policy Enforcement** or select **Run Retention Cleanup Now**.
+On the **Storage & Files** tab, **Purge Orphaned** first shows how many files it deletes and their size. Deleting a file that something still uses needs a written reason, which is kept in the audit log.
+
+The **Record Retention** tab can delete old closed records for good. Check your city's retention schedule before you check **Enable Automated Retention Policy Enforcement** or select **Run Retention Cleanup Now**. Both first show how many records are old enough to be deleted now, and delete nothing until you confirm.
 
 ## If something goes wrong
 

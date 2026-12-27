@@ -17,14 +17,12 @@
 
 import { useState } from 'react';
 import { api } from '../../../core/api.js';
-import { usePdfUpload } from '../../../core/usePdfUpload.js';
+import { uploadFile } from '../../../core/uploadFile.js';
 import { warnUploadCheck } from '../../../core/warnPdf.js';
 import { useToast } from '../../../core/toast.jsx';
-import type { UserPayload } from '../../../core/types.js';
 import type { Agenda, FormMessage, UpdateAgenda } from '../types.js';
 
 interface MinutesPdfOptions {
-  me: UserPayload | null;
   agenda: Agenda;
   onAgendaUpdated?: UpdateAgenda;
   onReload?: () => Promise<void>;
@@ -32,10 +30,9 @@ interface MinutesPdfOptions {
 }
 
 /** Uploading a pre-made minutes PDF and going back to the generated one. */
-export default function useMinutesPdf({ me, agenda, onAgendaUpdated, onReload, setMsg }: MinutesPdfOptions) {
+export default function useMinutesPdf({ agenda, onAgendaUpdated, onReload, setMsg }: MinutesPdfOptions) {
   const [uploadingMinutes, setUploadingMinutes] = useState(false);
   const showToast = useToast();
-  const { uploadFile, overrideDialog } = usePdfUpload(me);
 
   async function handleUploadMinutesPdf(file: File | null | undefined) {
     if (!file) return;
@@ -76,5 +73,5 @@ export default function useMinutesPdf({ me, agenda, onAgendaUpdated, onReload, s
     }
   }
 
-  return { uploadingMinutes, overrideDialog, handleUploadMinutesPdf, handleRevertMinutesPdf };
+  return { uploadingMinutes, handleUploadMinutesPdf, handleRevertMinutesPdf };
 }

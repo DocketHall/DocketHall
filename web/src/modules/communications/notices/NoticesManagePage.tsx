@@ -29,23 +29,21 @@ import NoticeForm from './manage/NoticeForm.jsx';
 import PostsCard from './manage/PostsCard.jsx';
 import NoticeResponses from './manage/NoticeResponses.jsx';
 import { guardNavigation } from '../../../core/unsavedChanges.js';
-import type { UserPayload } from '../../../core/types.js';
 import type { Notice, NoticeResponse } from '../types.js';
 
 interface NoticesManagePageProps {
-  me?: UserPayload | null;
   initialTab?: string;
   initialNoticeId?: number | null;
 }
 
-export default function NoticesManagePage({ me = null, initialTab = '', initialNoticeId = null }: NoticesManagePageProps) {
-  const state = useNoticesState({ me, initialTab });
+export default function NoticesManagePage({ initialTab = '', initialNoticeId = null }: NoticesManagePageProps) {
+  const state = useNoticesState({ initialTab });
   const listed = useNoticesList(state);
   const editing = useNoticeEditing({ ...state, ...listed });
   const vm = { ...state, ...listed, ...editing };
   const {
     tab, setTab, editingId, setEditingId, setBaseForm, setForm, setStoredFile, setRespPanel, showToast, respPanel, responsesHeadingRef,
-    items, list, overrideDialog, clearAttachment, stopEditing,
+    items, list, clearAttachment, stopEditing,
   } = vm;
 
   function startEdit(n: Notice, pushUrl = true) {
@@ -121,7 +119,6 @@ export default function NoticesManagePage({ me = null, initialTab = '', initialN
         events={NOTICE_NOTIFICATION_EVENTS}
       />
       )}
-      {overrideDialog}
     </section>
   );
 }

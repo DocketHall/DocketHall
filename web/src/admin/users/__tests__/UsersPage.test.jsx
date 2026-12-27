@@ -295,9 +295,10 @@ describe('what can be done to an account', () => {
     expect(mockConfirm).not.toHaveBeenCalled();  // browsing the menu must do nothing
     change();
     await settle();
-    expect(mockConfirm.mock.calls[0][0].message).toBe(
-      `Change ${pat.username} from Non-Administrative Staff to Read-Only? Their 2 extra module grant(s) will be removed.`,
-    );
+    expect(mockConfirm.mock.calls[0][0]).toMatchObject({
+      title: `Change ${pat.username} from Non-Administrative Staff to Read-Only?`,
+      message: expect.stringContaining('Their 2 extra module grant(s) will be removed.'),
+    });
     expect(writes()).toEqual([]);
     expect(select()).toHaveValue('non_admin_staff');
 
@@ -353,7 +354,7 @@ describe('what can be done to an account', () => {
     mockConfirm.mockResolvedValueOnce(false);
     choose(pat.username, 'Delete');
     await settle();
-    expect(mockConfirm.mock.calls[0][0]).toMatchObject({ title: 'Delete user', danger: true });
+    expect(mockConfirm.mock.calls[0][0]).toMatchObject({ title: `Delete the account of "${pat.username}"?`, danger: true });
     expect(writes()).toEqual([]);
 
     routes['DELETE /api/users/2'] = () => { routes['/api/users'] = [adminRow]; return { deleted: true, id: 2 }; };

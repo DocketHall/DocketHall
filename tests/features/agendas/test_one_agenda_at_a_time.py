@@ -25,6 +25,7 @@ from pypdf import PdfWriter
 from tests.support.agendas import COMING, finalize, make_agenda
 from tests.support.complaints import staff
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 BACKLOG = "/api/agendas/backlog"
 PROPOSALS = "/api/agendas/council/submissions"
@@ -165,8 +166,8 @@ def test_a_packet_is_not_saved_on_a_meeting_that_has_just_been_deleted(admin_cli
     pdf, writer = io.BytesIO(), PdfWriter()
     writer.add_blank_page(width=200, height=200)
     writer.write(pdf)
-    res = admin_client.post(f"/api/agendas/{agenda}/packet-pdf", files={"file": ("a.pdf", pdf.getvalue(), "application/pdf")},
-                            data={"override_reason": "A test"})
+    res = agree(admin_client, "POST", f"/api/agendas/{agenda}/packet-pdf", files={"file": ("a.pdf", pdf.getvalue(), "application/pdf")},
+                            reason="A test run")
     assert res.status_code == 404
 
 

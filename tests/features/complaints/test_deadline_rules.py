@@ -22,6 +22,7 @@ from app.dates import in_words
 
 from tests.support.complaints import staff
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 DEFAULTS = [
     ("complaint_resolution", "311 / Complaint Target Resolution", "complaints", 14, 3),
@@ -70,7 +71,7 @@ def test_a_late_request_is_listed_with_its_details(admin_client):
     record = add_request(-12, department="Police", assigned_to="clerk")
     assert ok(admin_client.get("/api/sla/alerts"))["alerts"] == [{
         "rule_key": "foia_deadline", "module_id": "records", "record_id": record, "reference": "PRR-1", "title": "Minutes",
-        "detail": "Police", "status": "submitted", "assigned_to": "clerk", "due_date": day(-2), "days_remaining": -2,
+        "detail": "Police", "status": "submitted", "status_kind": "records_request_status", "assigned_to": "clerk", "due_date": day(-2), "days_remaining": -2,
         "severity": "overdue", "link_hash": f"#records-repo/foia?edit=request-{record}",
     }]
 
@@ -79,7 +80,7 @@ def test_a_late_complaint_is_listed_with_its_details(admin_client):
     record = add_complaint(-12, subject_property_address="1 Elm St", ordinance_section="5.1", assigned_to="clerk")
     listed = {
         "rule_key": "complaint_resolution", "module_id": "complaints", "record_id": record, "reference": "C-1",
-        "title": "1 Elm St", "detail": "5.1", "status": "submitted", "assigned_to": "clerk", "due_date": day(2),
+        "title": "1 Elm St", "detail": "5.1", "status": "submitted", "status_kind": "complaint_status", "assigned_to": "clerk", "due_date": day(2),
         "days_remaining": 2, "severity": "warning", "link_hash": f"#complaints-manage/{record}",
     }
     assert ok(admin_client.get("/api/sla/alerts"))["alerts"] == [listed]
@@ -89,7 +90,7 @@ def test_a_stalled_permit_is_listed_with_its_details(admin_client):
     record = add_permit(-20, property_address="1 Elm St", permit_type_name="Fence")
     assert ok(admin_client.get("/api/sla/alerts"))["alerts"] == [{
         "rule_key": "permit_review", "module_id": "permits", "record_id": record, "reference": "P-1", "title": "1 Elm St",
-        "detail": "Fence", "status": "submitted", "assigned_to": "", "due_date": day(-6), "days_remaining": -6,
+        "detail": "Fence", "status": "submitted", "status_kind": "permit_status", "assigned_to": "", "due_date": day(-6), "days_remaining": -6,
         "severity": "overdue", "link_hash": f"#permits-review/{record}",
     }]
 
@@ -196,7 +197,7 @@ def test_the_digest_names_what_is_late(admin_client, monkeypatch):
     add_request(-8, request_number="PRR-2", subject="Budget")
     add_permit(-20)
     ok(admin_client.patch("/api/sla/rules/foia_deadline", json={"escalation_email": "chief@example.com"}))
-    ok(admin_client.post("/api/sla/run-digest"))
+    ok(agree(admin_client, "POST", "/api/sla/run-digest"))
     line = "• FOIA / Public Records Statutory Deadline: 1 overdue, 1 approaching deadline"
     assert sent == [
         (

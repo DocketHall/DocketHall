@@ -74,7 +74,7 @@ export function useAlbumActions({ selection, editor, loadAlbums, setBusy, showTo
   };
 
   const deleteAlbum = async (album: Album) => {
-    if (!(await confirmAction(`Delete album "${album.title}" and all its photos?`))) return;
+    if (!(await confirmAction({ title: `Delete album "${album.title}" and all its photos?`, message: 'This cannot be undone.', confirmLabel: 'Delete', danger: true }))) return;
     setBusy(true);
     try {
       await api(`/api/gallery/albums/${album.id}`, { method: 'DELETE' });

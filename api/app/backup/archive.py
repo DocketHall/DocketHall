@@ -35,6 +35,7 @@ from . import zip_reading
 from .export import build_backup_zip, record_backup_warning, restore_problems
 from .restore import open_encrypted, restore_archive
 from .spool import SPOOL_PREFIX, spool_dir
+from ..ask_first import ask_first
 
 
 router = APIRouter()
@@ -124,6 +125,17 @@ async def import_archive(
 ):
     """Reconstruct DocketHall database and stored files from a backup .zip archive, encrypted or not."""
     require_not_demo_mode("Backup import")
+    ask_first(
+        "restore_archive", "Replace everything with this archive?", button="Replace Everything", danger=True,
+        because=[
+            "All current data in every module is replaced: agendas, permits, complaints, records, billing, pages, settings, "
+            "user accounts, and uploaded files.",
+            "Anything added since the archive was made is lost, and everyone is signed out.",
+            "Archives hold no passwords, keys or two-factor settings: this server keeps the ones it has where they still match, "
+            "and the rest must be entered again.",
+            "This cannot be undone. Download a backup first if you may need the current data.",
+        ],
+    )
     tmp_path = ""
 
     def _restore_and_audit() -> dict:

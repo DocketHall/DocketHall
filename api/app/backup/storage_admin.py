@@ -34,6 +34,7 @@ from ..file_use import file_columns, unused_files
 from ..module_parts import StoredFiles
 from ..registry import get_all_registered_modules
 from ..rows import Conn
+from ..ask_first import ask_first
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -310,30 +311,26 @@ def list_storage_objects(
 def delete_storage_object(
     request: Request,
     key: str = Query(..., min_length=1, max_length=512),
-    force: bool = Query(False),
     user: dict = Depends(require_infra_admin),
 ):
-    """Delete a specific storage object. Refuses referenced objects unless force=true."""
+    """Delete one stored file. For a file that something still uses, the person says why."""
     require_not_demo_mode("Deleting storage objects")
-    if force:
-        require_recent_reauth(request)
     clean_key = _validate_tenant_key(key)
-    def _check_refs(conn_obj: Conn) -> list[str]:
-        refs, backup_prefix = _collect_referenced_keys(conn_obj)
-        labels = _used_by(clean_key, refs, backup_prefix, _saved_copies(conn_obj))
-        if labels and not force:
-            raise HTTPException(
-                status_code=409,
-                detail=f"File is still referenced by: {', '.join(labels[:3])}",
-            )
-        return labels
-
     with pool.connection() as conn:
-        ref_labels = _check_refs(conn)
-    # Re-verify immediately prior to S3 deletion without holding a DB connection across S3 I/O.
-    if not force:
-        with pool.connection() as conn:
-            _check_refs(conn)
+        refs, backup_prefix = _collect_referenced_keys(conn)
+        ref_labels = _used_by(clean_key, refs, backup_prefix, _saved_copies(conn))
+    reason = ""
+    if ref_labels:
+        require_recent_reauth(request)
+        reason = ask_first(
+            "delete_used_file", f"Delete {clean_key} although it is still used?", button="Delete File", danger=True,
+            because=[f"It is used by: {', '.join(ref_labels[:3])}.", "Whoever opens it there gets an error. This cannot be undone."],
+            reason="Why it is deleted",
+        )
+    else:
+        ask_first(
+            "delete_file", f"Delete the unused file {clean_key}?", because="This cannot be undone.", button="Delete File", danger=True,
+        )
 
     document_storage().remove_object(document_bucket(), clean_key)
     with pool.connection() as conn:
@@ -343,14 +340,13 @@ def delete_storage_object(
         "backup.storage_delete",
         "storage_object",
         clean_key,
-        f"Deleted storage object {clean_key}" + (" (forced)" if ref_labels else ""),
+        f"Deleted storage object {clean_key}" + (f", which was still used: {reason}" if ref_labels else ""),
     )
     return {"deleted": True, "key": clean_key, "was_referenced": bool(ref_labels)}
 
 
 class PurgeOrphansIn(BaseModel):
-    grace_hours: int = Field(24, ge=0, le=720)
-    dry_run: bool = False
+    grace_hours: int = Field(24, ge=1, le=720)
 
 
 @router.post("/storage/purge-orphans")
@@ -359,24 +355,18 @@ def purge_orphaned_storage(
     request: Request,
     user: dict = Depends(require_infra_admin),
 ):
-    """Preview or delete all unreferenced storage objects older than grace_hours."""
+    """Delete every stored file that nothing uses and that is older than grace_hours."""
     require_not_demo_mode("Purging orphaned storage")
-    if not body.dry_run and body.grace_hours < 1:
-        raise HTTPException(status_code=400, detail="grace_hours must be at least 1 when dry_run is false")
-    if not body.dry_run:
-        require_recent_reauth(request)
+    require_recent_reauth(request)
     _, items = _scan_storage(body.grace_hours)
     orphans = [it for it in items if it["status"] == "orphaned"]
     total_bytes = sum(it["size_bytes"] for it in orphans)
 
-    if body.dry_run:
-        return {
-            "dry_run": True,
-            "count": len(orphans),
-            "total_bytes": total_bytes,
-            "keys": [it["key"] for it in orphans],
-        }
-
+    if orphans:
+        ask_first(
+            "purge_files", f"Delete {len(orphans):,} unused {'file' if len(orphans) == 1 else 'files'}?", button="Delete Files", danger=True,
+            because=[f"Together they take {total_bytes / 1_000_000:,.1f} MB. Nothing uses them.", "This cannot be undone."],
+        )
     client = document_storage()
     bucket = document_bucket()
     deleted_count = 0
@@ -403,7 +393,6 @@ def purge_orphaned_storage(
         f"Purged {deleted_count} orphaned storage object(s) ({freed_bytes} bytes, grace={body.grace_hours}h)",
     )
     return {
-        "dry_run": False,
         "deleted_count": deleted_count,
         "freed_bytes": freed_bytes,
         "failed_count": failed_count,

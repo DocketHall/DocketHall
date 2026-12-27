@@ -31,7 +31,7 @@ Staff with permission to manage city settings, including administrators.
 
 ## What happens next
 
-Each day DocketHall emails the list of items that are late or close to late. **Send Escalation Digest Now** sends it at once. A record's own due date is used when it has one.
+Each day DocketHall emails the list of items that are late or close to late. **Send Escalation Digest Now** sends it at once, after it shows how many people get it. A record's own due date is used when it has one.
 
 ## How to undo it
 

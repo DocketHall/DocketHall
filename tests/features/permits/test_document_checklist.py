@@ -2,6 +2,7 @@
 
 import uuid
 from tests.support.pdf_files import small_pdf
+from tests.support.questions import agree
 
 PDF = ("plan.pdf", small_pdf(), "application/pdf")
 
@@ -54,7 +55,7 @@ def test_a_checklist_survives_a_backup_and_restore(admin_client):
     bare = _use(admin_client).json()
     archive = admin_client.get("/api/backup/export")
     assert archive.status_code == 200, archive.text
-    res = admin_client.post("/api/backup/import", files={"file": ("backup.zip", archive.content, "application/zip")})
+    res = agree(admin_client, "POST", "/api/backup/import", files={"file": ("backup.zip", archive.content, "application/zip")})
     assert res.status_code == 200, res.text
     listed = {u["id"]: u["extra_documents"] for u in admin_client.get("/api/permits/public/catalog").json()["uses"]}
     assert listed[use["id"]] == [{"name": "Drainage Plan", "required": True, "note": ""}]

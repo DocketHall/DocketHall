@@ -56,7 +56,7 @@ describe('a question from the server', () => {
     fetch.mockResolvedValueOnce(asks(question()));
     const paid = pay().catch((err) => err);
     fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
-    expect(await paid).toMatchObject({ name: 'NotConfirmed', message: 'Cancelled. Nothing was changed.' });
+    expect(await paid).toMatchObject({ name: 'NotConfirmed', message: 'Cancelled. Nothing was changed.', status: 0 });
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
@@ -110,6 +110,19 @@ describe('a question from the server', () => {
     fireEvent.click(within(await screen.findByRole('dialog', { name: 'Email 50 people?' })).getByRole('button', { name: 'Email them' }));
     await paid;
     expect(sentAnswers()[3]).toEqual({ overpayment: { seen: 'a1', reason: '' }, email: { seen: 'b2', reason: '' } });
+  });
+
+  it('is asked once for the requests that are parts of one action', async () => {
+    fetch.mockResolvedValueOnce(asks(question())).mockImplementation(async () => answer(200, {}));
+    const answers = {};
+    const part = () => api('/api/import', { method: 'POST', body: {}, answers });
+    const first = part();
+    fireEvent.click(await screen.findByRole('button', { name: 'Record overpayment' }));
+    await first;
+    await part();
+    expect(sentAnswers()).toEqual([null, { overpayment: { seen: 'a1', reason: '' } }, { overpayment: { seen: 'a1', reason: '' } }]);
+    await pay();
+    expect(sentAnswers()[3]).toBeNull();
   });
 
   it('is not needed for an ordinary refusal', async () => {

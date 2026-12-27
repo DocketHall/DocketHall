@@ -21,6 +21,7 @@ import zipfile
 
 from tests.support.payments import sql
 from tests.support.website import subscribe
+from tests.support.questions import agree
 
 
 def test_a_backup_holds_no_integration_secrets_or_subscriber_tokens(admin_client):
@@ -38,7 +39,7 @@ def test_a_backup_holds_no_integration_secrets_or_subscriber_tokens(admin_client
     assert [(p["email"], p["token"]) for p in people] == [("pat@example.com", ""), ("sam@example.com", "")]
 
     # Restoring gives each subscriber a new working link.
-    res = admin_client.post("/api/backup/import", files={"file": ("b.zip", archive, "application/zip")})
+    res = agree(admin_client, "POST", "/api/backup/import", files={"file": ("b.zip", archive, "application/zip")})
     assert res.status_code == 200, res.text
     with pool.connection() as conn:
         tokens = [r[0] for r in conn.execute("SELECT token FROM public_subscriptions").fetchall()]

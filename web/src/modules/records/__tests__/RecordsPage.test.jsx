@@ -152,21 +152,6 @@ describe('editing and listing records', () => {
     expect(await screen.findByText('Showing 201–201 of 201')).toBeInTheDocument();
   });
 
-  it('lets an administrator override the PDF policy with a reason', async () => {
-    const { ApiError } = await vi.importActual('../../../core/api.js');
-    handlers['POST /api/records/4/files'] = ({ body }) => {
-      if (!body.get('override_reason')) throw new ApiError('Strict PDF accessibility policy blocks publishing', 422);
-      return record;
-    };
-    render(<RecordsPage me={admin} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Paving contract' }));
-    fireEvent.change(screen.getByLabelText('Upload record files'), { target: { files: [new File(['x'], 'scan.pdf')] } });
-    fireEvent.change(await screen.findByLabelText(/Reason for publishing/i), { target: { value: 'Signed original' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Publish anyway' }));
-    await waitFor(() => expect(calls('POST', '/api/records/4/files')).toHaveLength(2));
-    expect(calls('POST', '/api/records/4/files')[1][1].body.get('override_reason')).toBe('Signed original');
-  });
-
   it('links staff to the staff download and the export', async () => {
     const row = { id: 7, request_number: 'PRR-2026-0007', requester_name: 'Alex', status: 'in_review', fulfillment_filename: 'packet.pdf' };
     handlers['GET /api/records/requests'] = () => [row];

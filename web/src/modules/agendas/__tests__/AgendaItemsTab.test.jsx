@@ -151,10 +151,6 @@ describe('working on the items of an agenda', () => {
   const button = (name) => screen.getByRole('button', { name });
   const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
   const itemTitles = () => screen.queryAllByRole('button', { name: /Click to edit item title/ }).map((el) => el.textContent);
-  const answer = async (name) => {
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-  };
   const cardOf = (title) => button(`Remove Item: ${title}`).closest('.item-card');
 
   it('groups items under their sections and shows the details of each', () => {
@@ -406,23 +402,6 @@ describe('working on the items of an agenda', () => {
       expect(uploads()).toHaveLength(1);
       expect(files).not.toHaveBeenCalled();
       files.mockRestore();
-    });
-
-    it('lets an administrator attach a refused file with a reason', async () => {
-      props.me = { role: 'admin' };
-      routes[`POST ${DOCS}`] = ({ body }) => {
-        if (!body.get('override_reason')) throw Object.assign(new Error('This file was not accepted, because it did not pass the accessibility checks. The file has no title in its properties.'), { status: 422 });
-        return start;
-      };
-      render(<Page />);
-      upload(choose('plan.pdf'));
-      const dialog = await screen.findByRole('dialog');
-      expect(dialog).toHaveTextContent('The file has no title in its properties.');
-      fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'Needed tonight' } });
-      await answer('Publish anyway');
-      await waitFor(() => expect(apiCalls(mockApi, 'POST', DOCS)).toHaveLength(2));
-      expect(apiCalls(mockApi, 'POST', DOCS)[1][1].body.get('override_reason')).toBe('Needed tonight');
-      expect(screen.queryByRole('alert')).toBeNull();
     });
 
     it('keeps the typed title when the upload is refused', async () => {

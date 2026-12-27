@@ -123,7 +123,7 @@ export default function WebhooksTab() {
   }
 
   async function deleteHook(hook: Webhook) {
-    if (!(await confirmAction(`Delete webhook "${hook.name}"?`))) return;
+    if (!(await confirmAction({ title: `Delete webhook "${hook.name}"?`, message: 'This cannot be undone.', confirmLabel: 'Delete', danger: true }))) return;
     try {
       await api(`/api/integrations/webhooks/${hook.id}`, { method: 'DELETE' });
       showToast('Webhook deleted', 'ok');

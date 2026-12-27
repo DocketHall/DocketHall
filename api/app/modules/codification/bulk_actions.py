@@ -32,6 +32,7 @@ from .pictures import collect_section_image_keys
 from .published import publicly_visible_ids
 from .queries import sections_without_text
 from .services import announce_published_sections
+from .questions import ask_to_change_many
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -292,6 +293,7 @@ def _bulk_section_action_worker(body: BulkSectionActionIn, user: dict) -> dict:
         target_ids = _with_descendants(conn, raw_ids) if body.include_descendants else raw_ids
         if not target_ids:
             return _outcome(action)
+        ask_to_change_many(conn, action, raw_ids, nested=body.include_descendants, target_chapter_id=body.target_chapter_id)
         if action in ("publish", "unpublish"):
             return _set_published(conn, action, raw_ids, target_ids, user)
         if action == "move_chapter":

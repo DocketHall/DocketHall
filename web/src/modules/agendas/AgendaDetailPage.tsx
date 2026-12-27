@@ -24,7 +24,7 @@ import AgendaItemsTab from './AgendaItemsTab.jsx';
 import ImportAgendaDialog from './ImportAgendaDialog.jsx';
 import { announce } from '../../core/announce.js';
 import { holdFocus } from '../../core/holdFocus.js';
-import { usePdfUpload } from '../../core/usePdfUpload.js';
+import { uploadFile } from '../../core/uploadFile.js';
 import { warnUploadCheck } from '../../core/warnPdf.js';
 import AgendaCommentsPanel from './detail/AgendaCommentsPanel.jsx';
 import AgendaDetailHeader from './detail/AgendaDetailHeader.jsx';
@@ -70,7 +70,6 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }
   const [importOpen, setImportOpen] = useState(false);
   const showToast = useToast();
   const { askConfirm, confirmDialog } = useConfirmDialog();
-  const { uploadFile, overrideDialog } = usePdfUpload(me);
 
   if (!agenda) {
     return <AgendaLoading loadErr={loadErr} onRetry={() => { setLoadErr(''); loadFirst(); }} onNavigate={onNavigate} />;
@@ -205,7 +204,6 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }
       {activeTab === 'contents' && <PacketStage agenda={agenda} me={me} setAgenda={setAgenda} onPublish={publish} />}
       {isMeetingStage && (
         <MeetingStage
-          me={me}
           agenda={agenda}
           setAgenda={setAgenda}
           loadAll={loadAll}
@@ -224,7 +222,6 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }
         onImported={loadAll}
       />
       {confirmDialog}
-      {overrideDialog}
     </section>
   );
 }

@@ -18,11 +18,9 @@
 import React from 'react';
 import AgendaMinutesTab from '../AgendaMinutesTab.jsx';
 import LiveMeetingTab from '../LiveMeetingTab.jsx';
-import type { UserPayload } from '../../../core/types.js';
 import type { Agenda, UpdateAgenda } from '../types.js';
 
 interface MeetingStageProps {
-  me?: UserPayload | null;
   agenda: Agenda;
   setAgenda: UpdateAgenda;
   loadAll: () => Promise<void>;
@@ -31,7 +29,7 @@ interface MeetingStageProps {
   setTab: (tab: string) => void;
 }
 
-export default function MeetingStage({ me = null, agenda, setAgenda, loadAll, onNavigate, activeTab, setTab }: MeetingStageProps) {
+export default function MeetingStage({ agenda, setAgenda, loadAll, onNavigate, activeTab, setTab }: MeetingStageProps) {
   return (
     <>
       <div className="card boxed-pad gap-below">
@@ -66,7 +64,7 @@ export default function MeetingStage({ me = null, agenda, setAgenda, loadAll, on
           onSwitchTab={(t) => setTab(t)}
         />
       ) : (
-        <AgendaMinutesTab me={me} agenda={agenda} onAgendaUpdated={setAgenda} onReload={loadAll} onNavigate={onNavigate} />
+        <AgendaMinutesTab agenda={agenda} onAgendaUpdated={setAgenda} onReload={loadAll} onNavigate={onNavigate} />
       )}
     </>
   );

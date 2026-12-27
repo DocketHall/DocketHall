@@ -41,22 +41,22 @@ def text_pdf(text="Water rates") -> bytes:
 
 def make_notice(admin) -> int:
     number = ok(agree(admin, "POST", "/api/notices", json={"title": "Hearing", "body": "Text"}), 201)["id"]
-    ok(admin.post(f"/api/notices/{number}/attachment", files={"file": ("a.pdf", text_pdf(), "application/pdf")}, data={"override_reason": "A test"}))
+    ok(agree(admin, "POST", f"/api/notices/{number}/attachment", files={"file": ("a.pdf", text_pdf(), "application/pdf")}, reason="A test run"))
     return number
 
 
 def repair(client, kind, number):
-    return client.post(f"{AUDIT}/remediate", json={"source_type": kind, "source_id": number, "run_ocr": False})
+    return agree(client, "POST", f"{AUDIT}/remediate", json={"source_type": kind, "source_id": number, "run_ocr": False})
 
 
 def upload(admin, agenda, kind):
     if kind == "agenda_document":
         item = agenda["items"][0]["id"]
-        ok(admin.post(f"/api/agendas/{agenda['id']}/items/{item}/documents", files={"file": ("a.pdf", text_pdf(), "application/pdf")},
-                      data={"override_reason": "A test"}), 201)
+        ok(agree(admin, "POST", f"/api/agendas/{agenda['id']}/items/{item}/documents", files={"file": ("a.pdf", text_pdf(), "application/pdf")},
+                      reason="A test run"), 201)
         return sql("SELECT max(id) FROM agenda_documents")[0]
     part = kind.removeprefix("agenda_")
-    ok(admin.post(f"/api/agendas/{agenda['id']}/{part}-pdf", files={"file": ("a.pdf", text_pdf(), "application/pdf")}, data={"override_reason": "A test"}))
+    ok(agree(admin, "POST", f"/api/agendas/{agenda['id']}/{part}-pdf", files={"file": ("a.pdf", text_pdf(), "application/pdf")}, reason="A test run"))
     return agenda["id"]
 
 

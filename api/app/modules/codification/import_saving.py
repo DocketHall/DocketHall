@@ -67,7 +67,7 @@ def public_stats(stats: dict) -> dict:
 
 
 @contextmanager
-def source_pdfs(stats: dict, pdf_by_ref: dict[str, tuple[str, bytes]], override_reason: str) -> Iterator[None]:
+def source_pdfs(stats: dict, pdf_by_ref: dict[str, tuple[str, bytes]], failing_pdfs_reason: str) -> Iterator[None]:
     """Let the sections saved inside have their PDFs. New files go if saving fails, and replaced ones if it works."""
     old_keys: list[str] = []
     with ExitStack() as stack:
@@ -84,7 +84,7 @@ def source_pdfs(stats: dict, pdf_by_ref: dict[str, tuple[str, bytes]], override_
             "_pdf_by_ref": pdf_by_ref,
             "_stage_pdf": _stage_pdf,
             "_old_keys": old_keys,
-            "_override_reason": override_reason,
+            "_failing_pdfs_reason": failing_pdfs_reason,
         })
         yield
     if old_keys:
@@ -110,7 +110,7 @@ def _attach_source_pdf(
     fname, raw = pdf
     try:
         pdf_companions.enforce_pdf_upload_policy(
-            conn, user, "codification", sec_id, raw, filename=fname, override_reason=stats.get("_override_reason", "")
+            conn, user, "codification", sec_id, raw, filename=fname, reason=stats.get("_failing_pdfs_reason", "")
         )
     except HTTPException as exc:
         return f"Section {sec_num}: text imported, but {fname} was not attached. {exc.detail}"

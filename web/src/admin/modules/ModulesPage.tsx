@@ -95,6 +95,12 @@ export default function ModulesPage({ onModulesChanged }: { onModulesChanged?: (
   };
 
   const handleFeatureToggle = async (mod: AdminModule, feat: ModuleFeature) => {
+    if (feat.enabled && !(await confirmAction({
+      title: `Disable ${feat.label}?`,
+      message: 'Residents and staff no longer see it. Its records are kept, and you can enable it again.',
+      confirmLabel: 'Disable',
+      danger: true,
+    }))) return;
     const key = `${mod.id}:${feat.key}`;
     setBusy(key, true);
     setSaveError(null);
@@ -123,8 +129,7 @@ export default function ModulesPage({ onModulesChanged }: { onModulesChanged?: (
     if (!(await confirmAction({
       title: `Apply "${preset.label}"?`,
       message: 'This replaces your current choice of modules and capabilities. Modules outside the preset are turned off. No records are deleted.',
-      confirmLabel: 'Apply preset',
-      danger: true,
+      confirmLabel: 'Apply Preset',
     }))) return;
     setBusyPreset(preset.id);
     setSaveError(null);

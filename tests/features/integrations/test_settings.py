@@ -21,6 +21,7 @@ import uuid
 
 import pytest
 
+from tests.support.questions import agree
 from tests.support.payments import ok
 from tests.support.waiting import blocked_sessions, wait_until
 
@@ -224,7 +225,9 @@ def test_digest_says_when_nobody_would_receive_it(admin_client, db, smtp, monkey
 
 def test_resolve_all_handles_every_key_it_accepts(admin_client):
     keys = [f"foia-{900000 + i}" for i in range(150)]
-    res = admin_client.post("/api/notifications/resolve-all", json={"item_keys": keys})
+    asked = admin_client.post("/api/notifications/resolve-all", json={"item_keys": keys})
+    assert asked.status_code == 409 and asked.json()["question"]["title"] == "Resolve 150 action items?"
+    res = agree(admin_client, "POST", "/api/notifications/resolve-all", json={"item_keys": keys})
     assert _ok(res)["resolved"] == 150
 
 

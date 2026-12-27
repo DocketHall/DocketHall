@@ -128,20 +128,14 @@ describe('City Code admin page', () => {
   });
 
   it.each([
-    ['Publish selected sections', /^Publish section 101 \(Purpose\)/],
-    ['Set Draft', /^Set section 101 \(Purpose\) to draft/],
-    ['Auto-Split', /^Split section 101 \(Purpose\)/],
-    ['Clean & Format', /^Clean and format section 101 \(Purpose\)/],
-    ['Move selected sections', /^Move section 101 \(Purpose\) to \dXX/],
-    ['Delete selected sections', /^Delete section 101 \(Purpose\)/],
-  ])('asks before "%s", and does nothing when told not to', async (button, title) => {
-    render(<><ConfirmDialogHost /><CodificationAdminPage me={{ role: 'admin' }} /></>);
+    ['Publish selected sections', 'publish'], ['Set Draft', 'unpublish'], ['Auto-Split', 'split'], ['Clean & Format', 'reformat'],
+    ['Move selected sections', 'move_chapter'], ['Delete selected sections', 'delete'],
+  ])('sends "%s" for the server to ask about', async (button, action) => {
+    render(<CodificationAdminPage me={{ role: 'admin' }} />);
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select all sections in 1XX' }));
     fireEvent.click(within(screen.getByRole('region', { name: 'Bulk City Code actions' })).getByRole('button', { name: button }));
-    const dialog = within(await screen.findByRole('dialog', { name: title }));
-    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(callsTo('POST', '/bulk-action')).toEqual([]);
+    await waitFor(() => expect(callsTo('POST', '/bulk-action')).toHaveLength(1));
+    expect(JSON.parse(callsTo('POST', '/bulk-action')[0].body)).toMatchObject({ action });
   });
 
   it('asks before leaving an edited section, and keeps the edit when told to stay', async () => {
@@ -157,7 +151,7 @@ describe('City Code admin page', () => {
     expect(await screen.findByRole('heading', { level: 1, name: /City Code Editor/ })).toBeInTheDocument();
   });
 
-  it('asks before a chapter is hidden, but not before it is published', async () => {
+  it('asks before a chapter is hidden, and leaves the question about publishing to the server', async () => {
     routes.unshift(['GET', '/admin?q=', () => jsonResponse({ chapters: [chapters[0], { ...chapters[1], is_published: false }] })]);
     render(<><ConfirmDialogHost /><CodificationAdminPage me={{ role: 'admin' }} /></>);
     const hide = await screen.findByRole('button', { name: 'Hide chapter 1XX' });

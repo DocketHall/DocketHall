@@ -28,6 +28,7 @@ from app.pdf.check import check_pdf_compliance
 from app.tool_helpers import extract_document_text
 from tests.support.agendas import make_agenda
 from tests.support.payments import sql
+from tests.support.questions import agree
 
 LINE = "The council will consider the contract for snow removal at its next meeting"
 WORD = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -92,9 +93,10 @@ def test_a_web_page_with_links_to_the_code(monkeypatch):
 @pytest.mark.parametrize("kind", ["packet", "minutes"])
 def test_an_uploaded_packet_is_saved_with_its_text(admin_client, kind):
     agenda = make_agenda(admin_client)
-    res = admin_client.post(
+    res = agree(
+        admin_client, "POST",
         f"/api/agendas/{agenda['id']}/{kind}-pdf", files={"file": ("packet.pdf", damaged_pdf(), "application/pdf")},
-        data={"override_reason": "Only a scan exists"},
+        reason="Only a scan exists",
     )
     assert res.status_code < 300, res.text
     text, = sql(f"SELECT uploaded_{kind}_text FROM agendas WHERE id = %s", agenda["id"])

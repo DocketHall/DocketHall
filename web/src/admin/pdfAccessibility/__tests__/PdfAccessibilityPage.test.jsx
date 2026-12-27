@@ -409,20 +409,6 @@ describe('PDF accessibility staff actions', () => {
       expect(screen.getByText(/A person must still review/)).toBeInTheDocument();
     });
 
-    it('asks before a fix takes down a web version or ends an exemption', async () => {
-      await openPage({
-        [`GET ${AUDIT}`]: audit([row({ companion_status: 'approved', triage_status: 'archived_exempt' })]),
-        'POST /api/pdf/audit/remediate': { changed: true, actions_taken: [], remaining_problems: [] },
-      });
-      window.confirm.mockReturnValueOnce(false);
-      press('Fix metadata and OCR: Doc 1');
-      await settle();
-      expect(window.confirm).toHaveBeenCalledWith(expect.stringMatching(/web version goes offline.*exemption is removed/));
-      expect(changes()).toEqual([]);
-      press('Fix metadata and OCR: Doc 1');
-      await settle();
-      expect(sent('POST', '/api/pdf/audit/remediate')).toMatchObject({ confirm_withdrawal: true });
-    });
   });
 
   describe('sorting active and archived files', () => {
@@ -625,7 +611,7 @@ describe('PDF accessibility staff actions', () => {
       window.confirm.mockReturnValueOnce(false);
       press(/Approve & Publish/);
       await settle();
-      expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('can no longer open the PDF of "Doc 1"'));
+      expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('retire the PDF of "Doc 1"?'));
       expect(changes()).toEqual([]);
       press(/Approve & Publish/);
       await waitFor(() => expect(requests('POST', `${SAVED}/approve`)).toHaveLength(1));

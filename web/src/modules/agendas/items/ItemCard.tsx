@@ -59,8 +59,8 @@ export default function ItemCard({
   const [fileDragOver, setFileDragOver] = useState(false);
   const [docOverId, setDocOverId] = useState<{ id: number; pos: string } | null>(null); // { id, pos }
   const cardRef = useRef<HTMLDivElement>(null);
-  const upload = useItemUpload({ me, agenda, item, onAgendaUpdated });
-  const { handleUploadFiles, overrideDialog } = upload;
+  const upload = useItemUpload({ agenda, item, onAgendaUpdated });
+  const { handleUploadFiles } = upload;
 
   const docs = item.documents || [];
 
@@ -191,7 +191,6 @@ export default function ItemCard({
           <ItemAttachments agenda={agenda} item={item} upload={upload} onAgendaUpdated={onAgendaUpdated} />
         </>
       )}
-      {overrideDialog}
     </div>
   );
 }

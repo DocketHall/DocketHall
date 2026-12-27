@@ -23,6 +23,7 @@ import StatusBadge from '../../../core/StatusBadge.jsx';
 import { api } from '../../../core/api.js';
 import type { LinkedPermit as Link, PermitDetail, ShowToast } from '../detailTypes.js';
 import { inWords } from '../../../core/words.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 const DIRECTIONS: Record<string, string> = { prerequisite: 'Prerequisite (Must Approve First)', enables: 'Enables Follow-Up Permit' };
 
@@ -110,9 +111,7 @@ function LinkForm({
       <div className="field field-wide">
         <label htmlFor="permitdetailworkspace-relationship">Relationship</label>
         <select id="permitdetailworkspace-relationship" name="relationship" value={linkRel} onChange={(e) => setLinkRel(e.target.value)}>
-          <option value="enabled_by">Requires Prerequisite Permit (e.g. Variance)</option>
-          <option value="enables">Enables Follow-Up Permit (e.g. Building Permit)</option>
-          <option value="related">Related Project Permit</option>
+          <WordOptions kind="permit_link" />
         </select>
       </div>
       <div className="field field-wide">

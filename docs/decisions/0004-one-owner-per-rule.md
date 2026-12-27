@@ -69,6 +69,8 @@ A rule is written once, on the server where that is possible, and everything els
 | A filter that shows a number, and the rows it leaves | `core/filterChoices.ts` and `core/FilterChips.tsx` |
 | Words for a stored code, such as a status | `api/app/words.py`; the web app has a copy, `core/words.json`, which a test compares with it |
 | How a day or a moment is written, and whose clock | `api/app/dates.py` and `api/app/civic_time.py`; in the web app `core/format.ts` and `core/cityTime.ts` |
+| A moment in a CSV file | `csv_moment` in `api/app/csv_utils.py`, and `core/csv.ts` for the files the browser makes |
+| Attaching a file that fails the accessibility checks | `api/app/pdf_accessibility/companions.py` |
 | What the server and the web app must write alike | the samples in `tests/fixtures/written_alike.json` |
 | A choice in a row that is not saved yet | `core/useRowDraft.ts`; a box that saves when it is left is `core/RowTextBox.tsx` |
 
@@ -80,9 +82,12 @@ When you change a rule:
 
 ### Asking before going on
 
-- **Ask** when an action cannot be undone, sends email, makes something public, moves money, or goes past a check. Do not ask about anything else: people stop reading questions they always answer with yes.
-- **The server asks** whenever the answer depends on facts it holds, such as a balance or a number of subscribers. The screen sends the request as usual. A screen asks by itself (`confirmAction`) only about what it alone knows, such as text not yet saved, or before a plain delete.
+- **The main test: an action that people cannot undo themselves in the app asks first.** Undoing means a control that they may use and that puts back both the record and its effects. Hiding, disabling and archiving can be undone. A deletion, a merge, a split or a sent bulletin cannot. When only an administrator can undo it, or only part of it, it asks and says so. If you know of no control that undoes it, it asks. "This cannot be undone." is said only when that is true.
+- **Also ask** when an action publishes, emails subscribers or any other group, moves or forgives money, ends something for a person (denied, withdrawn, cancelled, declined, a closed account), replaces somebody's text, or goes past a check.
+- **Do not ask** about anything else: people stop reading questions they always answer with yes. An ordinary step whose only lasting effect is one email to one person says so beside its control ("Saving emails the applicant"), and afterwards says what was done and whether that person was emailed, from the server's answer.
+- **The server asks** whenever the answer depends on facts it holds, such as a balance or a number of subscribers. The screen sends the request as usual. Its question names the record, the person or the number of people, and the amount. A screen asks by itself (`confirmAction`) only about what it alone knows, such as text not yet saved, or before a plain delete.
 - **The title is the question** and names the record: "Delete permit PRM-12?". The text says what will happen. The button says what is done, never "OK" or "Confirm".
+- **Several requests for one action ask once.** They share one `answers` object (see `ApiOptions`), and the server words the question the same for each.
 - **Red** is for what destroys something or cannot be taken back.
 - **Going past a check needs a reason** of at least 8 characters, which is kept in the log with the person's name.
 - **`tests/rules/test_asks_first.py` checks it.** A route that deletes, merges, publishes, emails a group or moves money calls `ask_first`, or stands on a list there with the control that undoes it or the screen that asks.

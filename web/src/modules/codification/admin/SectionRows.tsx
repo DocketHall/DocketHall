@@ -73,7 +73,7 @@ function SectionRowActions({ section: s, openSection, loadCode }: { section: Cod
         className="btn sm danger"
         aria-label={`Delete section ${s.section_number}`}
         onClick={async () => {
-          if (!(await confirmAction(`Delete Section ${s.section_number}${hasChildren ? ' and its child sub-sections' : ''}?`))) return;
+          if (!(await confirmAction({ title: `Delete Section ${s.section_number}${hasChildren ? ' and its child sub-sections' : ''}?`, message: 'This cannot be undone.', confirmLabel: 'Delete', danger: true }))) return;
           await api(`/api/codification/sections/${s.id}`, { method: 'DELETE' });
           await loadCode();
         }}

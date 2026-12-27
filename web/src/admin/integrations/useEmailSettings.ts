@@ -124,7 +124,7 @@ export function useEmailSettings(showToast: ShowToast) {
   }
 
   async function removeEmailConfig() {
-    if (!(await confirmAction('Remove stored SMTP password and disable email notifications?'))) return;
+    if (!(await confirmAction({ title: 'Remove stored SMTP password and disable email notifications?', message: 'All email from the site stops. To send again, enter the password again.', confirmLabel: 'Remove', danger: true }))) return;
     setEmailBusy(true);
     try {
       const updated = await api<EmailConfig>('/api/integrations/email', { method: 'DELETE' });

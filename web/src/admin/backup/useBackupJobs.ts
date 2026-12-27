@@ -16,7 +16,6 @@
  */
 
 import { useState } from 'react';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api, downloadOffsiteSnapshot } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import type { OffsiteRun, RetentionRun } from './types.js';
@@ -51,7 +50,6 @@ export function useBackupJobs({ onRefreshBackupBanner, refreshAfterJob }: {
   }
 
   async function runRetentionNow() {
-    if (!(await confirmAction('Run record retention cleanup now? Closed records older than the configured retention years will be permanently removed.'))) return;
     setRunningRetention(true);
     try {
       const res = await api<RetentionRun>('/api/backup/run-retention', { method: 'POST' });

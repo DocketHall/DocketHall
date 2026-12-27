@@ -132,7 +132,7 @@ export function useGeminiSettings(showToast: ShowToast) {
   }
 
   async function removeGeminiKeys() {
-    if (!(await confirmAction('Remove the stored AI API keys? The model, spend cap and external websites are kept.'))) return;
+    if (!(await confirmAction({ title: 'Remove the stored AI API keys?', message: 'The model, spend cap and external websites are kept. To use AI again, enter the keys again.', confirmLabel: 'Remove', danger: true }))) return;
     setGeminiBusy(true);
     setGeminiMsg({ text: '', isError: false });
     setGeminiError(null);

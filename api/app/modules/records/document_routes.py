@@ -110,7 +110,6 @@ async def upload_record_file(
     doc_id: int,
     file: UploadFile = File(...),
     title: str = Form("", max_length=300),
-    override_reason: str = Form("", max_length=500),
     user: dict = Depends(require_permission("records.manage")),
 ):
     require_not_demo_mode("Uploading repository files")
@@ -122,7 +121,7 @@ async def upload_record_file(
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
     # audit-exempt: files.add_file calls record_audit()
     return await run_in_threadpool(
-        files.add_file, doc_id, file.filename, raw, title=title, override_reason=override_reason, user=user
+        files.add_file, doc_id, file.filename, raw, title=title, user=user
     )
 
 

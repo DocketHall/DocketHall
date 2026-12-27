@@ -96,7 +96,6 @@ def delete_notice(
 async def upload_notice_attachment(
     notice_id: int,
     file: UploadFile = File(...),
-    override_reason: str = Form("", max_length=500),
     alt_text: str = Form("", max_length=2000),
     user: dict = Depends(require_permission("notices.manage")),
 ):
@@ -107,7 +106,7 @@ async def upload_notice_attachment(
 
     def store() -> dict:
         notice = attachments.store_attachment(
-            notice_id, file.filename, raw, alt_text=alt_text, override_reason=override_reason, user=user,
+            notice_id, file.filename, raw, alt_text=alt_text, user=user,
         )
         record_audit(user["username"], "notice.attachment", "city_notices", str(notice_id), f"Uploaded {notice['attachment_filename']} to notice #{notice_id}")
         return notice

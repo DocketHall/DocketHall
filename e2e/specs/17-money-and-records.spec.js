@@ -149,7 +149,7 @@ test.describe('Money and records', () => {
     await page.getByRole('button', { name: 'Restore Archive' }).click();
     const restored = page.waitForResponse((res) => res.url().endsWith('/api/backup/import'), { timeout: 90_000 });
     await page.getByRole('dialog', { name: 'Replace everything with this archive?' })
-      .getByRole('button', { name: 'Replace everything' }).click();
+      .getByRole('button', { name: 'Replace Everything' }).click();
     expect((await restored).status()).toBe(200);
 
     await signIn();

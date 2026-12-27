@@ -57,7 +57,7 @@ def test_a_section_without_text_is_not_published(admin_client, told):
     section = make_section(admin_client, is_published=False)
     refused(admin_client.patch(f"{URL}/{section}", json={"is_published": True}))
     assert not is_public(section) and told == []
-    ok(admin_client.patch(f"{URL}/{section}", json={"is_published": True, "body": "Six feet."}))
+    ok(agree(admin_client, "PATCH", f"{URL}/{section}", json={"is_published": True, "body": "Six feet."}))
     refused(admin_client.patch(f"{URL}/{section}", json={"body": ""}))
     ok(admin_client.patch(f"{URL}/{section}", json={"body": "", "is_published": False}))
 
@@ -79,7 +79,7 @@ def test_what_stands_in_for_text(admin_client, why):
     chapter = make_chapter(admin_client)
     section = make_section(admin_client, chapter, is_published=False)
     READABLE[why](admin_client, chapter, section)
-    ok(admin_client.patch(f"{URL}/{section}", json={"is_published": True}))
+    ok(agree(admin_client, "PATCH", f"{URL}/{section}", json={"is_published": True}))
     assert is_public(section)
 
 
@@ -92,12 +92,12 @@ def test_publishing_several_leaves_out_the_empty_ones_and_names_them(admin_clien
     chapter = make_chapter(admin_client)
     empty = make_section(admin_client, chapter, "1-1", is_published=False)
     full = make_section(admin_client, chapter, "1-2", body="Six feet.", is_published=False)
-    done = ok(admin_client.post(f"{URL}/bulk-action", json={"section_ids": [empty, full], "action": "publish"}))
+    done = ok(agree(admin_client, "POST", f"{URL}/bulk-action", json={"section_ids": [empty, full], "action": "publish"}))
     assert done["affected"] == 1
     assert [(f["id"], f["section_number"]) for f in done["failed"]] == [(empty, "1-1")]
     assert (is_public(empty), is_public(full)) == (False, True)
     # Hiding needs no text.
-    assert ok(admin_client.post(f"{URL}/bulk-action", json={"section_ids": [empty, full], "action": "unpublish"}))["failed"] == []
+    assert ok(agree(admin_client, "POST", f"{URL}/bulk-action", json={"section_ids": [empty, full], "action": "unpublish"}))["failed"] == []
 
 
 def test_adopting_no_text_does_not_publish_an_empty_section(admin_client):

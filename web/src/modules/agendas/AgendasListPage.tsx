@@ -40,19 +40,17 @@ import { queueName } from './list/queueName.js';
 import useAgendaFilters from './list/useAgendaFilters.js';
 import useAgendaListData from './list/useAgendaListData.js';
 import useNewAgenda from './list/useNewAgenda.js';
-import type { UserPayload } from '../../core/types.js';
 import type { AgendaSummary } from './types.js';
 
 const AGENDA_LIST_TABS = ['agendas', 'queue', 'create'];
 
 interface AgendasListPageProps {
-  me?: UserPayload | null;
   onNavigate: (hash: string) => void;
   onBadge?: (name: string, count: number) => void;
   initialTab?: string;
 }
 
-export default function AgendasListPage({ me = null, onNavigate, onBadge, initialTab = 'agendas' }: AgendasListPageProps) {
+export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'agendas' }: AgendasListPageProps) {
   const [guideOpen, setGuideOpen] = useState(false);
   const [statusErr, setStatusErr] = useState<Error | null>(null);
 
@@ -157,7 +155,7 @@ export default function AgendasListPage({ me = null, onNavigate, onBadge, initia
               onNavigate={onNavigate}
             />
           )}
-          {backlogOn && <BacklogPage me={me} embedded onNavigate={onNavigate} onBadge={onBadge} onAgendasChanged={loadAll} />}
+          {backlogOn && <BacklogPage embedded onNavigate={onNavigate} onBadge={onBadge} onAgendasChanged={loadAll} />}
         </>
       )}
 

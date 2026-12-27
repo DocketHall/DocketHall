@@ -22,11 +22,7 @@ from tests.support.paths import REPO
 APP = REPO / "api" / "app"
 WEB = REPO / "web" / "src"
 
-# A flag a screen sends to get past a refusal means that the screen has to know the rule. Shorten this list, never add to it.
-_OLD_FLAGS = {
-    ("backup/storage_admin.py", "force"),
-    ("pdf_accessibility/remediate.py", "confirm_withdrawal"),
-}
+# A flag a screen sends to get past a refusal means that the screen has to know the rule.
 _FLAG = re.compile(
     r"^\s+(confirm(?:ed)?(?:_(?!token|days)\w+)?|override_\w+|force(?:_\w+)?|allow_overpayment|acknowledge\w*)"
     r"\s*:[^=\n]*=\s*(?:Form\(|Query\(|Field\(|False|0)", re.M)
@@ -39,13 +35,13 @@ def _python():
 def test_requests_have_no_flag_to_get_past_a_refusal():
     found = {
         (name, flag) for name, text in _python() if name.endswith(("models.py", "routes.py", "storage_admin.py", "remediate.py", "accounts.py"))
-        for flag in _FLAG.findall(text) if flag != "override_reason" or name.endswith("models.py")
+        for flag in _FLAG.findall(text)
     }
-    assert found == _OLD_FLAGS, "Use ask_first() instead of a flag. If you removed one, take it off the list."
+    assert not found, "Use ask_first() instead of a flag"
 
 
-# The PDF policy still answers with words only. Shorten this list, never add to it.
-_READS_WORDING = {"core/usePdfUpload.ts", "modules/communications/notices/manage/constants.ts"}
+# Shorten this list, never add to it.
+_READS_WORDING = {"modules/communications/notices/manage/constants.ts"}
 
 
 def test_screens_do_not_read_the_words_of_a_refusal_to_decide_what_to_ask():

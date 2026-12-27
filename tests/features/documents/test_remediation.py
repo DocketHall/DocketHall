@@ -89,7 +89,7 @@ def attach(client, notice_id, pdf):
     res = agree(
         client, "POST", f"/api/notices/{notice_id}/attachment",
         files={"file": ("notice.pdf", pdf, "application/pdf")},
-        data={"override_reason": REASON},
+        reason=REASON,
     )
     assert res.status_code == 200, res.text
 
@@ -182,12 +182,13 @@ def test_site_wide_pdf_audit_and_in_place_remediation(admin_client, applicant_cl
         f"/api/notices/{nid}/attachment",
         files={"file": ("hearing_notice.pdf", bare, "application/pdf")},
     )
-    assert blocked.status_code == 422, blocked.text
+    assert blocked.status_code == 409, blocked.text
 
-    att = admin_client.post(
+    att = agree(
+        admin_client, "POST",
         f"/api/notices/{nid}/attachment",
         files={"file": ("hearing_notice.pdf", bare, "application/pdf")},
-        data={"override_reason": "Uploading bare PDF for remediation test"},
+        reason="Uploading bare PDF for remediation test",
     )
     assert att.status_code == 200, att.text
 
@@ -197,8 +198,8 @@ def test_site_wide_pdf_audit_and_in_place_remediation(admin_client, applicant_cl
     assert len(items) == 1
     before_score = items[0]["score"]
 
-    rem = admin_client.post(
-        "/api/pdf/audit/remediate",
+    rem = agree(
+        admin_client, "POST", "/api/pdf/audit/remediate",
         json={"source_type": "notice", "source_id": nid, "title": "Public Hearing Water Rates", "run_ocr": False},
     )
     assert rem.status_code == 200, rem.text

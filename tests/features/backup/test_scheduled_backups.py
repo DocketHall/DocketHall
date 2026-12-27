@@ -5,6 +5,8 @@ import zipfile
 from datetime import UTC, datetime, timedelta
 
 import pytest
+
+from tests.support.questions import agree
 from app.backup import offsite
 from app.db import pool
 
@@ -43,7 +45,7 @@ def test_a_scheduled_backup_can_be_restored(admin_client, storage):
     assert zipfile.ZipFile(io.BytesIO(archive)).testzip() is None
     with pool.connection() as conn:
         conn.execute("UPDATE site_settings SET city_title = 'Changed later'")
-    res = admin_client.post("/api/backup/import", files={"file": ("b.zip", archive, "application/zip")})
+    res = agree(admin_client, "POST", "/api/backup/import", files={"file": ("b.zip", archive, "application/zip")})
     assert res.status_code == 200, res.text
     with pool.connection() as conn:
         assert conn.execute("SELECT city_title FROM site_settings").fetchone() == ("Before the backup",)

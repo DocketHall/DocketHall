@@ -20,7 +20,7 @@ import os
 import uuid
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from psycopg import sql
 
 from ...file_use import remove_unused_files
@@ -100,7 +100,6 @@ def _upload_standalone_agenda_pdf(
     file: UploadFile,
     user: dict,
     kind: Literal["packet", "minutes"],
-    override_reason: str = "",
 ) -> dict:
     """Validate, store, and attach a pre-built standalone PDF (packet or minutes) to an agenda."""
     require_not_demo_mode(f"Uploading agenda {kind} PDF")
@@ -126,7 +125,6 @@ def _upload_standalone_agenda_pdf(
             agenda_id,
             raw,
             filename=orig_name,
-            override_reason=override_reason,
         )
 
     new_key = tenant_object_key(f"agendas/{agenda_id}/{cfg['key_prefix']}_{uuid.uuid4().hex[:10]}.pdf")
@@ -210,11 +208,10 @@ def _clear_standalone_agenda_pdf(
 def upload_existing_agenda_packet_pdf(
     agenda_id: int,
     file: UploadFile = File(...),
-    override_reason: str = Form("", max_length=500),
     user: dict = Depends(get_staff_user),
 ):
     """Upload a single pre-built agenda PDF to serve directly without assembling items."""
-    return _upload_standalone_agenda_pdf(agenda_id, file, user, "packet", override_reason=override_reason)
+    return _upload_standalone_agenda_pdf(agenda_id, file, user, "packet")
 
 
 @router.delete("/{agenda_id}/packet-pdf")
@@ -232,11 +229,10 @@ def clear_uploaded_agenda_packet_pdf(
 def upload_existing_minutes_pdf(
     agenda_id: int,
     file: UploadFile = File(...),
-    override_reason: str = Form("", max_length=500),
     user: dict = Depends(get_staff_user),
 ):
     """Upload a single pre-built minutes PDF to serve directly instead of generating minutes."""
-    return _upload_standalone_agenda_pdf(agenda_id, file, user, "minutes", override_reason=override_reason)
+    return _upload_standalone_agenda_pdf(agenda_id, file, user, "minutes")
 
 
 @router.delete("/{agenda_id}/minutes-pdf")

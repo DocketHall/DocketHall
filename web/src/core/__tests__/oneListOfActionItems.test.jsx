@@ -119,12 +119,11 @@ it('shows as many items as each filter says, with a search or without', async ()
   await expectNumbersToMatchRows(group('Severity'), shown);
 });
 
-it('resolves a long list in batches that the server takes', async () => {
+it('resolves a long list in one request, so that the server asks once', async () => {
   serve(Array.from({ length: 230 }, (_, i) => item(`k${i}`)));
   render(<ToastProvider><ActionItemsPage me={me} /></ToastProvider>);
   fireEvent.click(await screen.findByRole('button', { name: 'Resolve All' }));
-  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Resolve the 230 action items shown here?' })).getByRole('button', { name: 'Resolve' }));
   await screen.findByText('All caught up!');
   const sizes = mockApi.mock.calls.filter(([path]) => path.endsWith('/resolve-all')).map(([, o]) => JSON.parse(o.body).item_keys.length);
-  expect(sizes).toEqual([100, 100, 30]);
+  expect(sizes).toEqual([230]);
 });

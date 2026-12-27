@@ -84,7 +84,7 @@ export default function CustomFieldsEditor({ permitType, onSave }: {
           type="button"
           className="btn sm"
           onClick={async () => {
-            if (fields.length && !(await confirmAction({ message: `Replace the ${fields.length} question(s) on this form with the variance template?`, confirmLabel: 'Replace Questions', danger: true }))) return;
+            if (fields.length && !(await confirmAction({ title: `Replace the ${fields.length} question(s) on this form with the variance template?`, message: 'The questions on it now are deleted.', confirmLabel: 'Replace Questions', danger: true }))) return;
             await save(VARIANCE_TEMPLATE_FIELDS);
           }}
         >
@@ -177,7 +177,7 @@ export default function CustomFieldsEditor({ permitType, onSave }: {
                       className="btn sm danger"
                       aria-label={`Remove custom question ${f.label || idx + 1}`}
                       onClick={async () => {
-                        if (!(await confirmAction({ message: `Remove the question "${f.label}"?`, confirmLabel: 'Remove', danger: true }))) return;
+                        if (!(await confirmAction({ title: `Remove the question "${f.label}"?`, message: 'This cannot be undone.', confirmLabel: 'Remove', danger: true }))) return;
                         await save(fields.filter((_, i) => i !== idx));
                       }}
                     >

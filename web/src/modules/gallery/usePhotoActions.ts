@@ -124,7 +124,7 @@ export function usePhotoActions({ selection, editor, loadAlbums, loadPhotos, set
   };
 
   const deletePhoto = async (photo: Photo) => {
-    if (!(await confirmAction(`Delete photo "${photo.title}"?`))) return;
+    if (!(await confirmAction({ title: `Delete photo "${photo.title}"?`, message: 'This cannot be undone.', confirmLabel: 'Delete', danger: true }))) return;
     try {
       await api(`/api/gallery/photos/${photo.id}`, { method: 'DELETE' });
       showToast('Photo deleted', 'ok');

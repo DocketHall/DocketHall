@@ -19,6 +19,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse, reply } from '../../../test/fetch.js';
+import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import { SectionEditor } from '../SectionEditor.jsx';
 
 const mockToast = vi.fn();
@@ -128,19 +129,23 @@ describe('City Code section editor', () => {
     await waitFor(() => expect(onReload).toHaveBeenCalled());
   });
 
-  it('attaches a PDF without touching existing text unless replacing is confirmed', async () => {
+  it.each([['Cancel', null], ['Keep My Text', 'false'], ['Replace Text', 'true']])('asks what to do with the text when a PDF is attached: %s', async (button, replaces) => {
     routes.push(['POST', '/sections/7/pdf', () => jsonResponse({ extracted: false, text_kept: true, body: SECTION.body, warnings: [], updated_at: 'x' })]);
-    confirmSpy.mockReturnValue(false);
+    render(<ConfirmDialogHost />);
     const { container } = renderEditor();
-    const input = container.querySelector('#sec-pdf-up-7');
-    fireEvent.change(input, { target: { files: [pdf()] } });
+    fireEvent.change(container.querySelector('#sec-pdf-up-7'), { target: { files: [pdf()] } });
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: button }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    if (replaces === null) {
+      expect(callsTo('POST', '/sections/7/pdf')).toHaveLength(0);
+      return;
+    }
     await waitFor(() => expect(callsTo('POST', '/sections/7/pdf')).toHaveLength(1));
     const form = callsTo('POST', '/sections/7/pdf')[0].body;
-    expect(form.get('replace_text')).toBe('false');
-    expect(form.get('auto_extract')).toBe('false');
+    expect(form.get('replace_text')).toBe(replaces);
+    expect(form.get('auto_extract')).toBe(replaces);
     expect(form.get('expected_updated_at')).toBe(SECTION.updated_at);
     await waitFor(() => expect(mockToast).toHaveBeenCalled());
-    expect(screen.getByLabelText('Codified Text')).toHaveValue(SECTION.body);
   });
 
   it('shows which pages could not be read after an upload', async () => {

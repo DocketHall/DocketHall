@@ -242,6 +242,8 @@ class RetentionRule:
     setting: str
     # The name of the count in the answer.
     counted_as: str
+    # What they are called in a question: "closed complaints".
+    called: str
     # Given the years: how many were deleted, and the keys of their files.
     delete: Callable[[Conn, int], tuple[int, list[str]]]
 

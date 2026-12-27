@@ -45,10 +45,11 @@ def _agenda_with_item(client) -> tuple[int, int]:
     return agenda_id, res.json()["items"][0]["id"]
 
 def _upload(client, agenda_id, item_id, name, data, **fields):
-    res = client.post(
+    res = agree(
+        client, "POST",
         f"/api/agendas/{agenda_id}/items/{item_id}/documents",
         files={"file": (name, data)},
-        data={"override_reason": "Test upload of an untagged file", **fields},
+        data={**fields}, reason="Test upload of an untagged file",
     )
     assert res.status_code == 201, res.text
     return [d for d in res.json()["items"][0]["documents"] if d["filename"] == name][0]
@@ -136,8 +137,8 @@ def test_placeholder_alt_text_is_warned_about_and_not_published(admin_client, ap
     chapter = admin_client.post(
         "/api/codification/chapters", json={"code_prefix": prefix, "title": "Land", "is_published": True}
     ).json()
-    res = admin_client.post(
-        "/api/codification/sections",
+    res = agree(
+        admin_client, "POST", "/api/codification/sections",
         json={
             "chapter_id": chapter["id"], "section_number": "900", "title": "Flood", "is_published": True,
             "body": "![alternative text](/api/codification/images/1/0123456789ab.png)",
@@ -297,10 +298,11 @@ def test_uploaded_standalone_agenda_packet_pdf(admin_client, anon_client):
     _w.add_blank_page(width=612, height=792)
     _w.write(_buf)
     sample_pdf = _buf.getvalue()
-    up = admin_client.post(
+    up = agree(
+        admin_client, "POST",
         f"/api/agendas/{aid}/packet-pdf",
         files={"file": ("existing_council_agenda.pdf", sample_pdf, "application/pdf")},
-        data={"override_reason": "Standalone packet upload test fixture"},
+        reason="Standalone packet upload test fixture",
     )
     assert up.status_code == 200
     assert up.json()["has_uploaded_packet"] is True
@@ -349,10 +351,11 @@ def test_uploaded_standalone_minutes_pdf(admin_client, anon_client):
     _w.add_blank_page(width=612, height=792)
     _w.write(_buf)
     sample_pdf = _buf.getvalue()
-    up = admin_client.post(
+    up = agree(
+        admin_client, "POST",
         f"/api/agendas/{aid}/minutes-pdf",
         files={"file": ("approved_council_minutes.pdf", sample_pdf, "application/pdf")},
-        data={"override_reason": "Standalone minutes upload test fixture"},
+        reason="Standalone minutes upload test fixture",
     )
     assert up.status_code == 200
     assert up.json()["has_uploaded_minutes"] is True
@@ -410,10 +413,11 @@ def test_archive_agenda_item_to_records(admin_client, anon_client):
     _w.add_blank_page(width=612, height=792)
     _w.write(_buf)
     sample_pdf = _buf.getvalue()
-    doc = admin_client.post(
+    doc = agree(
+        admin_client, "POST",
         f"/api/agendas/{aid}/items/{iid}/documents",
         files={"file": ("paving_contract.pdf", sample_pdf, "application/pdf")},
-        data={"title": "Signed Paving Contract", "override_reason": "Archive contract test fixture"},
+        data={"title": "Signed Paving Contract"}, reason="Archive contract test fixture",
     )
     assert doc.status_code == 201
     finalize(admin_client, aid)
@@ -457,10 +461,11 @@ def test_search_uploaded_agenda_pdf_public_and_ai(anon_client, admin_client):
     aid = ag.json()["id"]
 
     # Upload packet PDF before finalizing -> public search & public AI should NOT see draft
-    up = admin_client.post(
+    up = agree(
+        admin_client, "POST",
         f"/api/agendas/{aid}/packet-pdf",
         files={"file": ("packet.pdf", pdf_bytes, "application/pdf")},
-        data={"override_reason": "PDF search indexing test fixture"},
+        reason="PDF search indexing test fixture",
     )
     assert up.status_code == 200, up.text
 

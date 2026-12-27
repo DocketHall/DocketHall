@@ -23,6 +23,7 @@ from fastapi import HTTPException
 from pypdf import PdfReader, PdfWriter
 import pytest
 
+from app.ask_first import AskFirst
 from app.modules.communications.pages.accessibility_results import saved_results, summary
 from app.modules.communications.pages.statement import statement_template
 from app.pdf.ua import render_pdf_ua
@@ -64,7 +65,7 @@ def accepted(monkeypatch):
     monkeypatch.setattr(companions, "record_audit", lambda *args, **more: None)
 
     def ask(raw, filename):
-        def gets_in(policy, user, reason=""):
+        def gets_in(policy, user):
             conn = MagicMock()
             conn.execute.return_value.fetchone.return_value = {
                 "publish_policy": policy, "remediation_sla_days": 5, "updated_by": "", "updated_at": None, "compliance_date": None,
@@ -72,12 +73,14 @@ def accepted(monkeypatch):
             pdf = filename.endswith(".pdf")
             enforce = companions.enforce_pdf_upload_policy if pdf else companions.enforce_document_upload_policy
             try:
-                enforce(conn, user, "record", 0, raw, filename=filename, override_reason=reason)
+                enforce(conn, user, "record", 0, raw, filename=filename)
+            except AskFirst as asked:
+                return bool(asked.question["reason"])
             except HTTPException:
                 return False
             return True
 
-        return gets_in("advisory", CLERK), gets_in("strict", CLERK), gets_in("strict", ADMIN, "Needed for the hearing")
+        return gets_in("advisory", CLERK), gets_in("strict", CLERK), gets_in("strict", ADMIN)
 
     return ask
 

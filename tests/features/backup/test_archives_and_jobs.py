@@ -25,6 +25,7 @@ from datetime import datetime, UTC
 
 import pytest
 from tests.support.rows import row
+from tests.support.questions import agree
 
 
 @pytest.fixture()
@@ -48,7 +49,7 @@ def _policy(client):
     return client.get("/api/backup/policy").json()["policy"]
 
 def _import(client, data):
-    return client.post("/api/backup/import", files={"file": ("backup.zip", data, "application/zip")})
+    return agree(client, "POST", "/api/backup/import", files={"file": ("backup.zip", data, "application/zip")})
 
 def _rewrite(data, *, drop=(), manifest=None):
     """Copy an archive, leaving out members and changing its manifest."""
@@ -67,7 +68,7 @@ def _rewrite(data, *, drop=(), manifest=None):
 
 
 def test_saving_one_policy_form_keeps_the_other(admin_client, clean_policy):
-    first = admin_client.put("/api/backup/policy", json={"retention_enabled": True, "retention_foia_years": 7})
+    first = agree(admin_client, "PUT", "/api/backup/policy", json={"retention_enabled": True, "retention_foia_years": 7})
     assert first.status_code == 200, first.text
     second = admin_client.put("/api/backup/policy", json={"retain_backups_count": 5})
     assert second.status_code == 200, second.text

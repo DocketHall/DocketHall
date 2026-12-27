@@ -78,15 +78,15 @@ describe('ActionGavel', () => {
     const resolveButtons = screen.getAllByRole('button', { name: /^Resolve / });
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     fireEvent.click(resolveButtons[0]);
-    await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/P-2026-041.* cannot be put back/)));
-    expect(mockApi).not.toHaveBeenCalledWith('/api/notifications/resolve-all', expect.anything());
+    await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/P-2026-041.* cannot be put back/s)));
+    expect(mockApi).not.toHaveBeenCalledWith('/api/notifications/resolve', expect.anything());
     confirm.mockReturnValue(true);
     fireEvent.click(resolveButtons[0]);
 
     await waitFor(() => {
-      expect(mockApi).toHaveBeenCalledWith('/api/notifications/resolve-all', {
+      expect(mockApi).toHaveBeenCalledWith('/api/notifications/resolve', {
         method: 'POST',
-        body: JSON.stringify({ item_keys: ['permit-pay-41'] }),
+        body: JSON.stringify({ item_key: 'permit-pay-41' }),
       });
     });
 
@@ -101,15 +101,9 @@ describe('ActionGavel', () => {
     const trigger = await screen.findByRole('button', { name: /Action items, 2 pending/ });
     fireEvent.click(trigger);
 
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     const resolveAll = screen.getByRole('button', { name: 'Resolve All' });
     // It follows the work instead of heading it.
     expect(screen.getByText('Park Trail Grant Resolution').compareDocumentPosition(resolveAll)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    fireEvent.click(resolveAll);
-    await waitFor(() => expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/cannot be put back/)));
-    expect(mockApi).not.toHaveBeenCalledWith('/api/notifications/resolve-all', expect.anything());
-
-    confirm.mockReturnValue(true);
     fireEvent.click(resolveAll);
 
     await waitFor(() => {

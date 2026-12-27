@@ -56,7 +56,8 @@ test.describe('Phase 5: Live PDF Accessibility & Strict Publish Gate', () => {
           },
         });
         blockedStatus = blocked.status();
-        expect(blocked.status(), 'Untagged PDF must be rejected under strict policy').toBe(422);
+        expect(blocked.status(), 'Under the strict policy, an administrator is asked for a reason').toBe(409);
+        expect((await blocked.json()).question.min_reason).toBeGreaterThan(0);
       }
 
       const publicCompanions = await page.request.get('/api/pdf/public/companions');

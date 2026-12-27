@@ -280,7 +280,8 @@ class ActionItemsTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             ResolveManyIn(item_keys=["x" * 121])
         with self.assertRaises(ValidationError):
-            ResolveManyIn(item_keys=["k"] * 201)
+            ResolveManyIn(item_keys=["k"] * 1001)
+        self.assertEqual(len(ResolveManyIn(item_keys=["k"] * 1000).item_keys), 1000)
         ok = ResolveManyIn(item_keys=["permit-pay-1", "foia-2"])
         self.assertEqual(len(ok.item_keys), 2)
 

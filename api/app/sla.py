@@ -32,11 +32,12 @@ from .auth.config import is_demo_mode, require_not_demo_mode
 from .civic_time import city_timezone, city_today
 from .db import pool
 from .email_addresses import normalize_forward_emails, parse_and_validate_forward_emails
-from .mail import send_direct_email, send_notification_email
+from .mail import is_set_up, resolve_event_recipients, send_direct_email, send_notification_email
 from .module_parts import DeadlineRule
 from .registry import get_all_registered_modules, is_feature_enabled, is_module_enabled, modules_shown
 from . import rate_limit, tenancy
 from .rows import Conn
+from .ask_first import ask_first
 
 logger = logging.getLogger(__name__)
 
@@ -278,6 +279,19 @@ def get_sla_alerts(user: dict = Depends(_require_sla_viewer)):
         return evaluate_sla_alerts(conn, allowed_rules=allowed_rules)
 
 
+def _who_gets_the_digest(conn: Conn) -> set[str]:
+    """Everyone the digest would be sent to now, by the rules of `run_sla_escalation_digest`."""
+    alerts = {a["rule_key"] for a in evaluate_sla_alerts(conn)["alerts"]}
+    if not alerts:
+        return set()
+    to = {
+        address.lower() for key, rule in _load_rules_map(conn).items()
+        if key in alerts and rule["enabled"] and rule["auto_escalate"] and is_module_enabled(rule["module_id"])
+        for address in parse_and_validate_forward_emails(rule["escalation_email"], strict=False)
+    }
+    return to | {address.lower() for address in resolve_event_recipients(conn, "sla_digest")}
+
+
 def run_sla_escalation_digest() -> dict:
     if is_demo_mode():
         return {"sent": False, "recipient_count": 0, "overdue_count": 0, "warning_count": 0, "emailed_rules": [], "summary": []}
@@ -342,6 +356,13 @@ def trigger_sla_digest(
     user: dict = Depends(require_permission("settings.manage")),
 ):
     require_not_demo_mode("Running SLA escalation digest")
+    with pool.connection() as conn:
+        people = len(_who_gets_the_digest(conn)) if is_set_up(conn) else 0
+    if people:
+        ask_first(
+            "deadline_digest", f"Email the deadline digest to {people} {'person' if people == 1 else 'people'} now?",
+            because="They also get it by themselves every day. A sent email cannot be recalled.", button="Send Digest",
+        )
 
     if rate_limit.is_rate_limiting_enabled():
         tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()

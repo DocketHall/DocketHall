@@ -11,7 +11,8 @@
 # GNU Affero General Public License for more details.
 #
 # You should have received a copy of the GNU Affero General Public License
-# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.from tests.support.questions import agree
+
 
 """Session and sign in limits."""
 
@@ -22,6 +23,8 @@ import time
 import uuid
 
 import pytest
+
+from tests.support.questions import agree
 
 MULTIPART = {"Content-Type": "multipart/form-data; boundary=b"}
 
@@ -93,8 +96,8 @@ def test_unsized_body_is_cut_off_at_the_anonymous_limit(anon_client):
 
 def test_small_bodies_and_signed_in_uploads_still_reach_the_route(anon_client, admin_client):
     assert anon_client.post("/api/login", json={"username": "nobody", "password": "x"}).status_code == 401
-    res = admin_client.post(
-        "/api/backup/import", files={"file": ("a.zip", b"x" * (3 * 1024 * 1024), "application/zip")}
+    res = agree(
+        admin_client, "POST", "/api/backup/import", files={"file": ("a.zip", b"x" * (3 * 1024 * 1024), "application/zip")}
     )
     assert res.status_code == 400
     assert "not a valid .zip" in res.text

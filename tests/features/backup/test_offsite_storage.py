@@ -23,6 +23,7 @@ import pytest
 from botocore.exceptions import HTTPClientError
 
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 SECRET = "s3cret-storage-key"
 OUTSIDE = {"target_type": "s3_compatible", "s3_endpoint": "https://s3.example.com", "s3_bucket": "city-backups", "s3_access_key": "city"}
@@ -90,17 +91,17 @@ def test_an_outside_backup_is_never_sent_unencrypted(network):
 
 def test_backups_go_to_the_kind_of_storage_that_was_chosen(admin_client, network):
     network("93.184.216.34")
-    saved = ok(admin_client.put("/api/backup/policy", json=OUTSIDE))["policy"]
+    saved = ok(agree(admin_client, "PUT", "/api/backup/policy", json=OUTSIDE))["policy"]
     assert {k: saved[k] for k in OUTSIDE} == OUTSIDE
-    assert ok(admin_client.put("/api/backup/policy", json={"target_type": "elsewhere"}))["policy"]["target_type"] == "local_s3"
+    assert ok(agree(admin_client, "PUT", "/api/backup/policy", json={"target_type": "elsewhere"}))["policy"]["target_type"] == "local_s3"
 
 
 def test_other_settings_can_be_saved_while_the_saved_address_is_unusable(admin_client, network):
     """An address is checked when it is changed, so a name that stops working does not lock the rest of the policy."""
     network("93.184.216.34")
-    ok(admin_client.put("/api/backup/policy", json=OUTSIDE))
+    ok(agree(admin_client, "PUT", "/api/backup/policy", json=OUTSIDE))
     network("10.0.0.5")
-    saved = ok(admin_client.put("/api/backup/policy", json={"retain_backups_count": 5}))["policy"]
+    saved = ok(agree(admin_client, "PUT", "/api/backup/policy", json={"retain_backups_count": 5}))["policy"]
     assert (saved["retain_backups_count"], saved["s3_endpoint"]) == (5, OUTSIDE["s3_endpoint"])
 
 
@@ -148,11 +149,11 @@ def test_the_storage_key_stays_encrypted_and_usable(admin_client, monkeypatch):
         with pool.connection() as conn:
             assert offsite.load_backup_policy(conn)[1] == SECRET
 
-    ok(admin_client.put("/api/backup/policy", json={"s3_secret_key": SECRET}))
+    ok(agree(admin_client, "PUT", "/api/backup/policy", json={"s3_secret_key": SECRET}))
     check()
     ok(admin_client.post("/api/backup/run-offsite"))
     check()
-    ok(admin_client.post("/api/backup/run-retention"))
+    ok(agree(admin_client, "POST", "/api/backup/run-retention"))
     check()
 
     def fail(**_):
@@ -167,7 +168,7 @@ def test_the_storage_key_stays_encrypted_and_usable(admin_client, monkeypatch):
 
 def test_how_often_backups_run_is_daily_or_weekly(admin_client):
     def saved(how_often):
-        return ok(admin_client.put("/api/backup/policy", json={"schedule_frequency": how_often}))["policy"]["schedule_frequency"]
+        return ok(agree(admin_client, "PUT", "/api/backup/policy", json={"schedule_frequency": how_often}))["policy"]["schedule_frequency"]
 
     assert (saved("weekly"), saved("hourly")) == ("weekly", "daily")
 
@@ -176,12 +177,12 @@ def test_only_outside_storage_must_use_tls(admin_client, monkeypatch):
     monkeypatch.delenv("ALLOW_PRIVATE_S3_ENDPOINT", raising=False)
     refused = admin_client.put("/api/backup/policy", json={"target_type": "s3_compatible", "s3_secure": False})
     assert (refused.status_code, refused.json()["detail"]) == (400, "Public S3-compatible backups require TLS (s3_secure=true)")
-    ok(admin_client.put("/api/backup/policy", json={"target_type": "local_s3", "s3_secure": False}))
+    ok(agree(admin_client, "PUT", "/api/backup/policy", json={"target_type": "local_s3", "s3_secure": False}))
 
 
 def test_an_archive_password_has_at_least_twelve_characters(admin_client):
     assert admin_client.put("/api/backup/policy", json={"archive_password": "x" * 11}).status_code == 400
-    ok(admin_client.put("/api/backup/policy", json={"archive_password": "x" * 12}))
+    ok(agree(admin_client, "PUT", "/api/backup/policy", json={"archive_password": "x" * 12}))
 
 
 def test_a_bucket_that_is_already_there_is_not_made_again():

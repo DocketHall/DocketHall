@@ -71,7 +71,7 @@ class _Attachment:
     sha256: str
 
 
-def _check_attachment(sub_id: int, file: _Attachment, override_reason: str, user: dict) -> tuple[str, bool, object]:
+def _check_attachment(sub_id: int, file: _Attachment, user: dict) -> tuple[str, bool, object]:
     """Before the file is stored: may this person add it? Returns its approval status, whether it goes onto the
     agenda item now, and the result of the upload check."""
     with pool.connection() as conn:
@@ -90,7 +90,7 @@ def _check_attachment(sub_id: int, file: _Attachment, override_reason: str, user
             lock_accepted_item(conn, sub["accepted_item_id"])
         is_pdf = file.content_type == "application/pdf"
         enforce = pdf_companions.enforce_pdf_upload_policy if is_pdf else pdf_companions.enforce_document_upload_policy
-        check = enforce(conn, user, "agenda_document", 0, file.data, filename=file.filename, override_reason=override_reason)
+        check = enforce(conn, user, "agenda_document", 0, file.data, filename=file.filename)
     return approval_status, attach_now, check
 
 
@@ -158,8 +158,8 @@ def _record_attachment(
     return row
 
 
-def _store_attachment(sub_id: int, file: _Attachment, override_reason: str, user: dict) -> dict:
-    approval_status, attach_now, check = _check_attachment(sub_id, file, override_reason, user)
+def _store_attachment(sub_id: int, file: _Attachment, user: dict) -> dict:
+    approval_status, attach_now, check = _check_attachment(sub_id, file, user)
     obj_key = tenant_object_key(f"submissions/{sub_id}/{uuid.uuid4().hex[:12]}_{file.filename}")
     with staged_object(
         document_storage(), document_bucket(), obj_key, io.BytesIO(file.data), length=len(file.data),
@@ -194,7 +194,6 @@ async def upload_council_submission_document(
     sub_id: int,
     file: UploadFile = File(...),
     title: str = Form("", max_length=300),
-    override_reason: str = Form("", max_length=500),
     user: dict = Depends(get_council_or_staff_user),
 ):
     """Attach a document to a council submission (requires staff approval if already accepted)."""
@@ -205,7 +204,7 @@ async def upload_council_submission_document(
     safe_name, content_type = await run_in_threadpool(validate_doc, file.filename or "document", data)
     doc_title = title.strip() or os.path.splitext(safe_name)[0].replace("_", " ").strip() or safe_name
     attachment = _Attachment(data, safe_name, content_type, doc_title, hashlib.sha256(data).hexdigest())
-    return await run_in_threadpool(_store_attachment, sub_id, attachment, override_reason, user)
+    return await run_in_threadpool(_store_attachment, sub_id, attachment, user)
 
 
 @router.get("/council/submissions/{sub_id}/documents/{doc_id}/download")

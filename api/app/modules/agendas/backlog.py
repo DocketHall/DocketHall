@@ -311,7 +311,6 @@ async def upload_backlog_document(
     item_id: int,
     file: UploadFile = File(...),
     title: str = Form("", max_length=300),
-    override_reason: str = Form("", max_length=500),
     user: dict = Depends(get_staff_user),
 ):
     require_not_demo_mode("Uploading backlog documents")
@@ -331,7 +330,7 @@ async def upload_backlog_document(
                 raise HTTPException(status_code=404, detail="Backlog item not found")
             is_pdf = content_type == "application/pdf"
             enforce = pdf_companions.enforce_pdf_upload_policy if is_pdf else pdf_companions.enforce_document_upload_policy
-            check = enforce(conn, user, "agenda_document", 0, data, filename=safe_name, override_reason=override_reason)
+            check = enforce(conn, user, "agenda_document", 0, data, filename=safe_name)
 
         object_key = tenant_object_key(f"backlog/{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
         with (

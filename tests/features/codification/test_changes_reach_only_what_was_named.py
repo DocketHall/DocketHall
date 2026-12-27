@@ -18,7 +18,7 @@ def test_publishing_one_section_adds_nothing_to_another_ones_history(admin_clien
         return sql("SELECT count(*) FROM code_revisions WHERE section_id = %s", other)[0]
 
     before = revisions()
-    ok(admin_client.post(f"{URL}/sections/bulk-action", json={"section_ids": [named], "action": "publish"}))
+    ok(agree(admin_client, "POST", f"{URL}/sections/bulk-action", json={"section_ids": [named], "action": "publish"}))
     assert revisions() == before
 
 

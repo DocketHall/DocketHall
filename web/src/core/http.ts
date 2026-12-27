@@ -19,7 +19,16 @@ import { clearClientSessionCaches } from './session.js';
 import type { JsonAnswer } from './types.js';
 
 /** fetch's options, where a plain object `body` is sent as JSON. */
-export type ApiOptions = Omit<RequestInit, 'body'> & { body?: unknown; skipAuthRedirect?: boolean; skipReauth?: boolean };
+export type ApiOptions = Omit<RequestInit, 'body'> & {
+  body?: unknown;
+  skipAuthRedirect?: boolean;
+  skipReauth?: boolean;
+  /** The answers given so far. Requests that are parts of one action share it, so that a question is asked once. */
+  answers?: Answers;
+};
+
+/** What the person answered to the server's questions, by the key of the question. */
+export type Answers = Record<string, { seen: string; reason: string }>;
 
 /** Error raised for a failed API response; `message` is always safe to show. */
 export class ApiError extends Error {
@@ -214,7 +223,7 @@ export const NOT_CONFIRMED = 'Cancelled. Nothing was changed.';
 /** The person was asked and chose not to go on. Nothing was saved, and there is nothing to report. */
 export class NotConfirmed extends ApiError {
   constructor() {
-    super(NOT_CONFIRMED, 409);
+    super(NOT_CONFIRMED);  // no status: screens take a 409 to mean that somebody else changed the record
     this.name = 'NotConfirmed';
   }
 }
@@ -229,16 +238,16 @@ async function _questionIn(r: Response): Promise<ServerQuestion | null> {
 const MAX_QUESTIONS = 5;
 
 /** Send, and as long as the server has a question, ask it and send again with every answer so far. */
-async function _sendWithAnswers(send: (extra: HeadersInit) => Promise<Response>): Promise<Response> {
-  const answers: Record<string, { seen: string; reason: string }> = {};
-  let r = await send({});
+async function _sendWithAnswers(send: (extra: HeadersInit) => Promise<Response>, answers: Answers): Promise<Response> {
+  const given = (): HeadersInit => (Object.keys(answers).length ? { 'X-Confirmed': encodeURIComponent(JSON.stringify(answers)) } : {});
+  let r = await send(given());
   for (let asked = 0; asked < MAX_QUESTIONS; asked += 1) {
     const question = await _questionIn(r);
     if (!question) return r;
     const reason = await _questionHandler!(question);  // _questionIn found it
     if (reason === null) throw new NotConfirmed();
     answers[question.key] = { seen: question.seen, reason };
-    r = await send({ 'X-Confirmed': encodeURIComponent(JSON.stringify(answers)) });
+    r = await send(given());
   }
   return r;
 }
@@ -249,13 +258,13 @@ async function _sendWithAnswers(send: (extra: HeadersInit) => Promise<Response>)
  * Throws `NotConfirmed` when the person decides not to go on.
  */
 export async function apiFetch(path: string, opts: ApiOptions = {}): Promise<Response> {
-  const { headers: optHeaders, skipAuthRedirect, skipReauth, ...restOpts } = opts;
+  const { headers: optHeaders, skipAuthRedirect, skipReauth, answers = {}, ...restOpts } = opts;
   const { headers, body } = _encodeRequest(restOpts.body, optHeaders);
   const sendOnce = (extra: HeadersInit) => fetch(path, { credentials: 'same-origin', ...restOpts, headers: { ...headers, ...extra }, body });
   const r = await _sendWithAnswers(async (extra) => {
     const first = await sendOnce(extra);
     return !skipReauth && await _needsReauth(first) && await _requestReauth() ? sendOnce(extra) : first;
-  });
+  }, answers);
   if (r.status === 401 && !skipAuthRedirect && !_signInHolds) {
     _leaveForSignIn();
   }

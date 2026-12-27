@@ -22,7 +22,7 @@ import { handleTabListKeyDown } from '../../core/a11y.js';
 import { todayIso } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import LoadError from '../../core/LoadError.jsx';
-import { usePdfUpload } from '../../core/usePdfUpload.js';
+import { uploadFile } from '../../core/uploadFile.js';
 import { warnUploadCheck } from '../../core/warnPdf.js';
 import { useUrlTab } from '../../core/useUrlTab.js';
 import AddBacklogCard from './backlog/AddBacklogCard.jsx';
@@ -31,7 +31,6 @@ import BacklogItemCard from './backlog/BacklogItemCard.jsx';
 import useAddBacklogItem from './backlog/useAddBacklogItem.js';
 import useBacklogData from './backlog/useBacklogData.js';
 import useBacklogFilters from './backlog/useBacklogFilters.js';
-import type { UserPayload } from '../../core/types.js';
 import type { AgendaDoc, BacklogItem } from './types.js';
 
 export { isAgendaFinalized, recurrenceLabel } from './backlog/agendaRules.js';
@@ -40,14 +39,13 @@ export { default as CreateTodoModal } from './backlog/CreateTodoModal.jsx';
 const BACKLOG_TABS = ['list', 'add'];
 
 interface BacklogPageProps {
-  me?: UserPayload | null;
   onNavigate: (hash: string) => void;
   onBadge?: (name: string, count: number) => void;
   embedded?: boolean;
   onAgendasChanged?: () => void;
 }
 
-export default function BacklogPage({ me = null, onNavigate, onBadge, embedded = false, onAgendasChanged }: BacklogPageProps) {
+export default function BacklogPage({ onNavigate, onBadge, embedded = false, onAgendasChanged }: BacklogPageProps) {
   const { items, agendas, bodies, sections, loaded, loadErr, setLoadErr, loadAll, loadFirst } = useBacklogData(onBadge);
 
   // The same list is reached from the Agendas tabs and from its own menu entry.
@@ -55,7 +53,6 @@ export default function BacklogPage({ me = null, onNavigate, onBadge, embedded =
   const [tab, setTab] = useUrlTab(base, BACKLOG_TABS, 'list', '', { guard: false });
   const [dragOverId, setDragOverId] = useState<number | null>(null);
   const showToast = useToast();
-  const { uploadFile, overrideDialog } = usePdfUpload(me);
   const filters = useBacklogFilters(items);
   const { folderOptions, filteredItems } = filters;
   const form = useAddBacklogItem({ showToast, setTab, loadAll });
@@ -123,7 +120,6 @@ export default function BacklogPage({ me = null, onNavigate, onBadge, embedded =
         )}
       </div>
       )}
-      {overrideDialog}
     </Wrapper>
   );
 }

@@ -235,19 +235,6 @@ class StorageTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 client.list_objects("records", prefix=f"{parent}/sibling")
 
-    def test_purge_orphaned_storage_rejects_zero_grace_hours_when_not_dry_run(self):
-        req = MagicMock()
-        with (
-            patch.object(storage_admin, "require_not_demo_mode"),
-            self.assertRaises(HTTPException) as ctx,
-        ):
-            storage_admin.purge_orphaned_storage(
-                storage_admin.PurgeOrphansIn(grace_hours=0, dry_run=False),
-                req,
-                {"username": "admin"},
-            )
-        self.assertEqual(ctx.exception.status_code, 400)
-
     def test_list_storage_objects_requires_infra_admin(self):
         route = next(r for r in storage_admin.router.routes if getattr(r, "path", "") == "/storage")
         deps = [d.call for d in route.dependant.dependencies]

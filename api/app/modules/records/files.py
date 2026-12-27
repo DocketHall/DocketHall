@@ -157,7 +157,7 @@ def _save_file(doc_id: int, values: dict, user: dict) -> dict:
         return get_record_or_404(conn, doc_id)
 
 
-def add_file(doc_id: int, filename: str | None, raw: bytes, *, title: str, override_reason: str, user: dict) -> dict:
+def add_file(doc_id: int, filename: str | None, raw: bytes, *, title: str, user: dict) -> dict:
     """Add a file to a record. A PDF or office document must meet the city's accessibility rules, or have a reason not to."""
     orig_name = (filename or "document").strip() or "document"
     ctype = validate_document_upload(orig_name, raw, kind=RECORD_FILE)
@@ -165,10 +165,10 @@ def add_file(doc_id: int, filename: str | None, raw: bytes, *, title: str, overr
     with pool.connection() as conn:
         if ctype == "application/pdf":
             pdf_companions.enforce_pdf_upload_policy(
-                conn, user, "record", 0, raw, filename=orig_name, override_reason=override_reason, expected_title=title.strip(),
+                conn, user, "record", 0, raw, filename=orig_name, expected_title=title.strip(),
             )
         else:
-            pdf_companions.enforce_document_upload_policy(conn, user, "record", 0, raw, filename=orig_name, override_reason=override_reason)
+            pdf_companions.enforce_document_upload_policy(conn, user, "record", 0, raw, filename=orig_name)
     obj_key = tenancy.tenant_object_key(f"records/{doc_id}/{uuid.uuid4().hex[:12]}_{_safe_name(orig_name, 'document')}")
     with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
         return _save_file(doc_id, {

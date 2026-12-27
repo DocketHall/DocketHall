@@ -83,7 +83,7 @@ def test_published_city_code_sections(admin_client, monkeypatch):
     monkeypatch.setattr(services, "notify_topic_subscribers", lambda *a, link_path, **k: links.append(link_path))
 
     def publish(*sections):
-        ok(admin_client.post("/api/codification/sections/bulk-action", json={"section_ids": sections, "action": "publish"}))
+        ok(agree(admin_client, "POST", "/api/codification/sections/bulk-action", json={"section_ids": sections, "action": "publish"}))
         return links.pop()
 
     prefix = f"T {uid()}"

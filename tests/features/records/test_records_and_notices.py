@@ -329,10 +329,11 @@ def test_replacing_a_notice_pdf_retires_its_accessible_copy(admin_client, anon_c
             z.writestr("[Content_Types].xml", "<Types/>")
             z.writestr("word/document.xml", "<w:document/>")
         data = buf.getvalue()
-    up = admin_client.post(
+    up = agree(
+        admin_client, "POST",
         f"/api/notices/{n['id']}/attachment",
         files={"file": (name, data, "application/octet-stream")},
-        data={"override_reason": "Stand-in file for this test"},
+        reason="Stand-in file for this test",
     )
     assert up.status_code == 200, up.text
     assert anon_client.get(public).status_code == 404
@@ -383,7 +384,7 @@ def test_notice_pdf_upload_rejects_invalid_magic_bytes(admin_client):
     )
     assert bad.status_code == 400, bad.text
 
-    # Valid PDF succeeds with admin override_reason (strict policy is default)
+    # Valid PDF succeeds with an administrator's reason (strict policy is default)
     import io
 
     from pypdf import PdfWriter
@@ -392,10 +393,11 @@ def test_notice_pdf_upload_rejects_invalid_magic_bytes(admin_client):
     w = PdfWriter()
     w.add_blank_page(width=612, height=792)
     w.write(buf)
-    good = admin_client.post(
+    good = agree(
+        admin_client, "POST",
         f"/api/notices/{notice_id}/attachment",
         files={"file": ("real.pdf", buf.getvalue(), "application/pdf")},
-        data={"override_reason": "Magic-bytes test fixture upload"},
+        reason="Magic-bytes test fixture upload",
     )
     assert good.status_code == 200, good.text
 

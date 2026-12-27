@@ -87,8 +87,8 @@ def test_unconfigured_base_url_ignores_request_origin(admin_client, anon_client,
     ch_id = ch.json()["id"]
     try:
         ext_host = "ext.dockethall.test"
-        sec = admin_client.post(
-            "/api/codification/sections",
+        sec = agree(
+            admin_client, "POST", "/api/codification/sections",
             json={
                 "chapter_id": ch_id,
                 "section_number": "1.1",
@@ -234,10 +234,11 @@ def test_multi_tenant_city_a_cannot_read_city_b_data_or_files_and_writes_are_aud
         )
         assert rec_b.status_code == 201, rec_b.text
         rec_b_id = rec_b.json()["id"]
-        file_b = client_b.post(
+        file_b = agree(
+            client_b, "POST",
             f"/api/records/{rec_b_id}/files",
             files={"file": ("city_b_contract.pdf", sample_pdf, "application/pdf")},
-            data={"override_reason": "Multi-tenant isolation test fixture"},
+            reason="Multi-tenant isolation test fixture",
         )
         assert file_b.status_code == 201, file_b.text
         file_b_id = file_b.json()["files"][0]["id"]

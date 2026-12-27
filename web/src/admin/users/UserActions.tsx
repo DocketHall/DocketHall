@@ -53,8 +53,8 @@ export default function UserActions({ user: u, isSelf, loadUsers, showPassword }
             hidden: isSelf || u.role === 'admin',
             onClick: async () => {
               if (!(await confirmAction({
-                title: 'Reset password',
-                message: `Reset the password for "${u.username}"? Their current password stops working and they are signed out.`,
+                title: `Reset the password for "${u.username}"?`,
+                message: 'Their current password stops working and they are signed out. You get a new one to give them.',
                 confirmLabel: 'Reset Password',
                 danger: true,
               }))) return;
@@ -71,8 +71,8 @@ export default function UserActions({ user: u, isSelf, loadUsers, showPassword }
             hidden: isSelf,
             onClick: async () => {
               if (u.is_active && !(await confirmAction({
-                title: 'Disable user',
-                message: `Disable "${u.username}"? They are signed out immediately and cannot sign in until enabled again.`,
+                title: `Disable "${u.username}"?`,
+                message: 'They are signed out immediately and cannot sign in until enabled again.',
                 confirmLabel: 'Disable User',
                 danger: true,
               }))) return;
@@ -93,8 +93,8 @@ export default function UserActions({ user: u, isSelf, loadUsers, showPassword }
             danger: true,
             onClick: async () => {
               if (!(await confirmAction({
-                title: 'Delete user',
-                message: `Delete the account for "${u.username}"? This cannot be undone.`,
+                title: `Delete the account of "${u.username}"?`,
+                message: 'This cannot be undone.',
                 confirmLabel: 'Delete User',
                 danger: true,
               }))) return;

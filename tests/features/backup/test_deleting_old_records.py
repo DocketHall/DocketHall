@@ -22,6 +22,7 @@ import pytest
 from tests.support.complaints import attach, audits, file_complaint, say, stored
 from tests.support.payments import ok, sql, uid
 from tests.support.platform import another_city, fail_writes_to, store
+from tests.support.questions import agree
 
 YEARS = 3
 JUST_OLD_ENOUGH = f"{YEARS} years 1 minute"
@@ -223,10 +224,10 @@ def test_the_audit_log_says_what_the_daily_job_deleted():
 def test_a_run_started_by_hand_is_recorded_once_under_that_persons_name(admin_client):
     keep_for(**{**ALL, "retention_enabled": False})
     old = complaint()
-    done = ok(admin_client.post("/api/backup/run-retention"))
+    done = ok(agree(admin_client, "POST", "/api/backup/run-retention"))
     assert (done["complaints_pruned"], done["foia_pruned"], done["audit_pruned"]) == (1, 0, 0)
     assert old not in left("complaints")
-    ok(admin_client.post("/api/backup/run-retention"))
+    ok(agree(admin_client, "POST", "/api/backup/run-retention"))
     assert audits("backup.run_retention") == [("admin", "backup.run_retention", "backup_policy", "")] * 2
 
 

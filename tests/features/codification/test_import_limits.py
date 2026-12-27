@@ -23,6 +23,7 @@ import pytest
 
 from tests.support.backup import attach_pdf, make_chapter, make_section
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 URL = "/api/codification"
 SECRET = "refused by 10.0.0.7 with key sk-12345"
@@ -109,7 +110,7 @@ def test_at_most_fifty_pdfs_are_read_again_at_once(admin_client, fetched):
     ids = sql("SELECT array_agg(id) FROM code_sections WHERE chapter_id = %s", chapter)[0]
 
     def read_again(section_ids):
-        return admin_client.post(f"{URL}/sections/bulk-action", json={"section_ids": section_ids, "action": "reextract"})
+        return agree(admin_client, "POST", f"{URL}/sections/bulk-action", json={"section_ids": section_ids, "action": "reextract"})
 
     res = read_again(ids)
     assert res.status_code == 400 and "at most 50" in res.json()["detail"]
@@ -126,7 +127,7 @@ def test_a_failed_download_is_reported_without_inner_details(admin_client, fetch
     link = "https://example.com/a.pdf"
     section = make_section(admin_client, source_pdf_url=link)
     bodies = {"import-urls": {"items": [{"url": link}]}, "import-linked-pdfs": {}, "sections/bulk-action": {"section_ids": [section], "action": "reextract"}}
-    res = admin_client.post(f"{URL}/{path}", json=bodies[path])
+    res = agree(admin_client, "POST", f"{URL}/{path}", json=bodies[path])
     assert [f["error"] for f in ok(res)["failed"]] == [message]
     assert fetched == [link]
     assert "sk-12345" not in res.text
@@ -137,7 +138,7 @@ def test_a_section_that_cannot_move_is_reported_without_inner_details(admin_clie
     make_section(admin_client, target)
     section = make_section(admin_client, source, "1-2")
     sql("UPDATE code_sections SET section_number = '1-1' WHERE id = %s", section)  # two that already share a number
-    out = ok(admin_client.post(f"{URL}/sections/bulk-action", json={
+    out = ok(agree(admin_client, "POST", f"{URL}/sections/bulk-action", json={
         "section_ids": [section], "action": "move_chapter", "target_chapter_id": target}))
     assert [f["error"] for f in out["failed"]] == ["Conflict moving section 1-1 to target chapter"]
     assert sql("SELECT chapter_id FROM code_sections WHERE id = %s", section) == (source,)
@@ -159,6 +160,7 @@ def test_a_demo_site_never_downloads_linked_pdfs(admin_client, monkeypatch, fetc
 
     make_section(admin_client, source_pdf_url="https://example.com/a.pdf")
     monkeypatch.setenv("DEMO_MODE", "true")
+    monkeypatch.setattr(bulk_workers, "ask_to_sync", lambda *_, **__: None)
     out = bulk_workers._run_bulk_linked_worker(bulk_workers.BulkImportLinkedIn(), {"username": "admin"})
     assert len(out["failed"]) == 1
     assert fetched == []
@@ -173,7 +175,7 @@ def test_a_stored_pdf_over_the_limit_is_not_read(admin_client, monkeypatch):
         monkeypatch.setattr(module, "MAX_CODE_PDF_BYTES", 10)
     res = admin_client.post(f"{URL}/sections/{section}/extract-pdf")
     assert (res.status_code, res.json()["detail"]) == (400, "Stored PDF exceeds size limit")
-    out = ok(admin_client.post(f"{URL}/sections/bulk-action", json={"section_ids": [section], "action": "reextract"}))
+    out = ok(agree(admin_client, "POST", f"{URL}/sections/bulk-action", json={"section_ids": [section], "action": "reextract"}))
     assert [f["error"] for f in out["failed"]] == ["Stored PDF exceeds size limit"]
 
 
@@ -194,7 +196,7 @@ def test_a_stored_pdf_that_cannot_be_read_in_time_is_reported(admin_client, monk
 
 
 def import_tree(client, sections, **chapter):
-    return client.post(f"{URL}/import-tree", json={"chapters": [{"code_prefix": "Ch. 9", "title": "Animals", **chapter, "sections": sections}]})
+    return agree(client, "POST", f"{URL}/import-tree", json={"chapters": [{"code_prefix": "Ch. 9", "title": "Animals", **chapter, "sections": sections}]})
 
 
 @pytest.mark.parametrize(("field", "limit"), [
@@ -235,6 +237,6 @@ def test_one_section_that_breaks_a_limit_does_not_stop_a_bulk_change(admin_clien
     bad, good = make_section(admin_client, chapter, "1-1"), make_section(admin_client, chapter, "1-2")
     sql("UPDATE code_sections SET body = %s WHERE id = %s", "Uses\nallowed\n\n|" + "a|" * 101 + "\n|" + "-|" * 101, bad)
     sql("UPDATE code_sections SET body = %s WHERE id = %s", "Setbacks\nare measured from the line.", good)
-    out = ok(admin_client.post(f"{URL}/sections/bulk-action", json={"section_ids": [bad, good], "action": "reformat"}))
+    out = ok(agree(admin_client, "POST", f"{URL}/sections/bulk-action", json={"section_ids": [bad, good], "action": "reformat"}))
     assert out["affected"] == 1
     assert [f["section_number"] for f in out["failed"]] == ["1-1"] and "at most 100" in out["failed"][0]["error"]

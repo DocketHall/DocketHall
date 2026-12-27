@@ -28,10 +28,7 @@ APPROVE = "UPDATE agendas SET minutes_status = 'approved' WHERE id = %s"
 
 
 def send(client, agenda, kind):
-    return agree(
-        client, "POST", f"/api/agendas/{agenda}/{kind}-pdf",
-        files={"file": ("a.pdf", blank_pdf(), "application/pdf")}, data={"override_reason": "A test"},
-    )
+    return agree(client, "POST", f"/api/agendas/{agenda}/{kind}-pdf", files={"file": ("a.pdf", blank_pdf(), "application/pdf")}, reason="A test run")
 
 
 def remove(client, agenda, kind):

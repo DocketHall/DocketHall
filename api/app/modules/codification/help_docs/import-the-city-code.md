@@ -38,6 +38,7 @@ Staff with permission to manage the city code.
 
 - New sections are saved as drafts, unless you chose to publish immediately.
 - Check **Overwrite existing** only when you mean to replace sections you already have. Sections that are already public are left unchanged when you import drafts, and the result lists them.
+- An import that overwrites or publishes asks you first, once for all your files.
 
 - The number and title come from the heading in the PDF. The file name is used only when the PDF has no clear section heading.
 - When new text replaces old text and the new PDF cannot be attached, the old PDF is removed. Residents then download a PDF made from the new text. If the text is the same, the old PDF stays.

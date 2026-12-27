@@ -210,8 +210,8 @@ export default function HelpDocsPage({ me }: { me?: UserPayload | null }) {
   const handleRemove = async (doc: HelpGuide) => {
     const revert = doc.source === 'customized';
     const ok = await confirmAction(revert
-      ? { message: `Replace your version of "${doc.title}" with the built-in guide? Your changes are deleted.`, confirmLabel: 'Revert', danger: true }
-      : { message: `Delete "${doc.title}"?`, confirmLabel: 'Delete', danger: true });
+      ? { title: `Replace your version of "${doc.title}" with the built-in guide?`, message: 'Your changes are deleted. This cannot be undone.', confirmLabel: 'Revert', danger: true }
+      : { title: `Delete "${doc.title}"?`, message: 'This cannot be undone.', confirmLabel: 'Delete', danger: true });
     if (!ok) return;
     try {
       await api(`/api/docs/${doc.slug}`, { method: 'DELETE' });

@@ -44,7 +44,8 @@ def test_only_the_owner_emails_the_subscribers_of_a_topic():
 
 
 def test_only_the_owner_words_how_many_people_are_emailed():
-    assert {file for file, _ in _callers("count_recipients")} == {"announcements.py"}
+    # The City Code only asks whether there is anybody to email, and shows no number of its own.
+    assert {file for file, _ in _callers("count_recipients")} == {"announcements.py", "modules/codification/questions.py"}
 
 
 def test_whether_one_person_is_emailed_is_worded_in_one_place():

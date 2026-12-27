@@ -37,8 +37,8 @@ def test_a_stored_document_or_the_page_is_named(admin_client, anon_client, monke
     set_policy(admin_client, contact_email=CONTACT)
     record = ok(agree(admin_client, "POST", "/api/records", json={"title": "Water rates", "category": "Report", "is_public": True}), 201)["id"]
     try:
-        res = admin_client.post(f"/api/records/{record}/files", files={"file": ("rates.pdf", plain_pdf(), "application/pdf")},
-                                data={"override_reason": "Test upload of an untagged file"})
+        res = agree(admin_client, "POST", f"/api/records/{record}/files", files={"file": ("rates.pdf", plain_pdf(), "application/pdf")},
+                                reason="Test upload of an untagged file")
         fid = res.json()["files"][0]["id"]
 
         def ask(**fields):

@@ -38,7 +38,6 @@ from tests.support.questions import agree
 from tests.support.website import read_stored
 
 PAGE = b"<html><script>alert(1)</script></html>"
-WAIVED = {"override_reason": "Stand-in file for this test"}
 
 
 class Kind:
@@ -49,8 +48,8 @@ class Kind:
         self.read, self.key, self.name, self.public = read, key, name, public
 
     def send(self, client, number, raw=PDF, name="plan.pdf"):
-        return client.post(self.upload.format(number), files={"file": (name, raw, "application/pdf")},
-                           data={**WAIVED, "auto_extract": "false", "supersede_existing": "false"})
+        return agree(client, "POST", self.upload.format(number), reason="Stand-in file for this test", files={"file": (name, raw, "application/pdf")},
+                           data={"auto_extract": "false", "supersede_existing": "false"})
 
     def newest(self, column):
         return sql(f"SELECT {column} FROM {self.table} ORDER BY id DESC LIMIT 1")[0]
@@ -82,7 +81,7 @@ def _complaint(admin):
 
 def _section(admin):
     chapter = ok(admin.post("/api/codification/chapters", json={"code_prefix": uid(), "title": "Zoning", "is_published": True}), 201)["id"]
-    return ok(admin.post("/api/codification/sections", json={
+    return ok(agree(admin, "POST", "/api/codification/sections", json={
         "chapter_id": chapter, "section_number": uid(), "title": "Setbacks", "body": "Text", "is_published": True}), 201)["id"]
 
 

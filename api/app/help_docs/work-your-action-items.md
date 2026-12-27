@@ -43,7 +43,7 @@ You cannot bring a resolved item back from this screen. The record itself is unc
 
 - "No matching action items": select **Clear Filters**.
 - You expected a notice and it is missing: the notification settings for that module may send it to other people. An administrator or module manager can check.
-- **Resolve All** clears only the items shown with your current filters, after you confirm.
+- **Resolve All** clears only the items shown with your current filters, after it shows how many and you confirm.
 
 ## Related
 

@@ -20,6 +20,7 @@ import pytest
 from app import stripe_api
 from tests.support.accounts import make_user, sign_in
 from tests.support.payments import deliver, event, held as held_money, ok, sql
+from tests.support.questions import agree
 
 SPOTS = "/api/calendar/spots"
 RULES = {"enabled": True, "connections": ["owner", "renter"], "must_live_there": True, "owner_years": 3, "renter_years": 1}
@@ -52,7 +53,7 @@ def neighbor(admin_client, line1="12 Oak Street", *, verified=True, connection="
     ok(client.post(f"/api/my-account/addresses/{home}/verification", data={"proof_kind": "photo_id", "lives_there": "true", "in_person": "true"}), 201)
     if verified:
         [request] = ok(admin_client.get("/api/residency/requests"))["requests"]
-        ok(admin_client.post(f"/api/residency/requests/{request['id']}/approve", json={"proof_kind": "photo_id"}))
+        ok(agree(admin_client, "POST", f"/api/residency/requests/{request['id']}/approve", json={"proof_kind": "photo_id"}))
     client.home = home
     return client
 
@@ -75,7 +76,7 @@ def test_only_someone_with_a_verified_address_can_hold_a_spot(admin_client, anon
     assert (refused.status_code, "verify your address" in refused.json()["detail"]) == (403, True)
     assert held() == 0
     [request] = ok(admin_client.get("/api/residency/requests"))["requests"]
-    ok(admin_client.post(f"/api/residency/requests/{request['id']}/approve", json={"proof_kind": "photo_id"}))
+    ok(agree(admin_client, "POST", f"/api/residency/requests/{request['id']}/approve", json={"proof_kind": "photo_id"}))
     ok(hold(asked, period, spots[:1]), 201)
 
 

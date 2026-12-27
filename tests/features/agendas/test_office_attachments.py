@@ -23,6 +23,7 @@ from pypdf import PdfReader
 from tests.support import office
 from tests.support.agendas import make_agenda
 from tests.support.payments import ok
+from tests.support.questions import agree
 
 GOOD = {
     "plan.docx": office.word(),
@@ -55,8 +56,9 @@ def url(request, admin_client):
     return request.param(admin_client)
 
 
-def send(client, url, name, data, **fields):
-    return client.post(url, files={"file": (name, data)}, data=fields)
+def send(client, url, name, data, *, reason=""):
+    file = {"file": (name, data)}
+    return agree(client, "POST", url, files=file, reason=reason) if reason else client.post(url, files=file)
 
 
 @pytest.mark.parametrize("name", GOOD)
@@ -67,8 +69,8 @@ def test_a_file_that_passes_the_checks_is_attached(admin_client, url, name):
 @pytest.mark.parametrize("name", NOT_ACCESSIBLE)
 def test_a_file_that_fails_the_checks_needs_a_reason(admin_client, url, name):
     refused = send(admin_client, url, name, NOT_ACCESSIBLE[name])
-    assert refused.status_code == 422 and "accessibility checks" in refused.json()["detail"]
-    ok(send(admin_client, url, name, NOT_ACCESSIBLE[name], override_reason="Needed tonight"), 201)
+    assert refused.status_code == 409 and refused.json()["question"]["reason"]
+    ok(send(admin_client, url, name, NOT_ACCESSIBLE[name], reason="Needed tonight"), 201)
 
 
 def altered(data):
@@ -90,7 +92,7 @@ DAMAGE = {
 @pytest.mark.parametrize("damage", DAMAGE)
 @pytest.mark.parametrize("name", GOOD)
 def test_a_damaged_file_is_refused_even_with_a_reason(admin_client, name, damage):
-    refused = send(admin_client, agenda_item(admin_client), name, DAMAGE[damage](GOOD[name]), override_reason="Needed tonight")
+    refused = send(admin_client, agenda_item(admin_client), name, DAMAGE[damage](GOOD[name]), reason="Needed tonight")
     assert refused.status_code == 400 and "damaged" in refused.json()["detail"]
 
 
@@ -111,7 +113,7 @@ TOO_LARGE = {
 @pytest.mark.parametrize("place", [agenda_item, backlog_item, council_proposal])
 def test_a_file_too_large_for_the_packet_is_refused_with_the_limit(admin_client, place, extra):
     large = office.deck([office.slide("Goals")], extra=TOO_LARGE[extra])
-    refused = send(admin_client, place(admin_client), "plan.pptx", large, override_reason="Needed tonight")
+    refused = send(admin_client, place(admin_client), "plan.pptx", large, reason="Needed tonight")
     assert refused.status_code == 400
     for told in ("too large to show in the packet", "25 MB in all", "10 MB for one", "500 parts", "save it as a PDF"):
         assert told in refused.json()["detail"]

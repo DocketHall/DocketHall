@@ -50,7 +50,7 @@ def make_code(admin):
     chapter = ok(admin.post("/api/codification/chapters", json={"code_prefix": uid(), "title": "Animals", "is_published": True}), 201)["id"]
     parent = None
     for title in ("Article", "Part", WORD):
-        parent = ok(admin.post("/api/codification/sections", json={
+        parent = ok(agree(admin, "POST", "/api/codification/sections", json={
             "chapter_id": chapter, "parent_id": parent, "section_number": uid(), "title": title, "body": "Text", "is_published": True}), 201)["id"]
 
 

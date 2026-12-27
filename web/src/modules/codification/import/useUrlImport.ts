@@ -117,11 +117,12 @@ export function useUrlImport({ run, options, showToast, onRefresh }: UrlImportOp
       return mergePreviewTree(responses);
     };
     const saveAnalyzed = async (merged: ImportPreview) => {
+      const answers = {};
       for (const i of chunks.keys()) {
         const chapters = chaptersFromBatch(merged.chapters, i);
         if (!chapters.length) continue;
         showProgress('Importing', i);
-        addToSummary(summary, await api('/api/codification/import-tree', { method: 'POST', body: JSON.stringify({ chapters, ...saveOptions }) }));
+        addToSummary(summary, await api('/api/codification/import-tree', { method: 'POST', body: JSON.stringify({ chapters, ...saveOptions }), answers }));
         committed = true;
       }
       summary.files_processed = merged.files_processed;

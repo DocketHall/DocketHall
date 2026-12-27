@@ -19,6 +19,7 @@
 import pytest
 
 from tests.support.platform import nothing_leaves_this_computer, outside_calls_blocked  # noqa: F401
+from tests.support.questions import agree
 
 SUPPORT = {"username": "support@example.com", "password": "Sup3rS3cretSupport!"}
 
@@ -36,4 +37,4 @@ def test_only_the_host_reaches_backups_and_server_settings(admin_client, anon_cl
     refused = admin_client.request(method, path, json=body)
     assert (refused.status_code, refused.json()["detail"]) == (403, "This setting is managed by your hosting provider.")
     assert anon_client.post("/api/login", json=SUPPORT).status_code == 200
-    assert anon_client.request(method, path, json=body).status_code in (200, 400, 404)
+    assert agree(anon_client, method, path, json=body).status_code in (200, 400, 404)

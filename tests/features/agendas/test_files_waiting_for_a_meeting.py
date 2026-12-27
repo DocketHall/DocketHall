@@ -32,13 +32,13 @@ BACKLOG, PROPOSALS = "/api/agendas/backlog", "/api/agendas/council/submissions"
 
 
 def _file(name="Plan A.pdf"):
-    return {"files": {"file": (name, PDF, "application/pdf")}, "data": {"override_reason": "Stand-in file for this test"}}
+    return {"files": {"file": (name, PDF, "application/pdf")}, "reason": "Stand-in file for this test"}
 
 
 def _backlog_file(admin):
     ok(admin.post(BACKLOG, json={"title": "Sidewalks"}), 201)
     item = sql("SELECT max(id) FROM agenda_items WHERE agenda_id IS NULL")[0]
-    assert admin.post(f"{BACKLOG}/{item}/documents", **_file()).status_code in (200, 201)
+    assert agree(admin, "POST", f"{BACKLOG}/{item}/documents", **_file()).status_code in (200, 201)
     return item, sql("SELECT max(id) FROM agenda_documents")[0]
 
 
@@ -75,7 +75,7 @@ def _keep_original(kind, number, name):
 def _meeting_file(admin):
     agenda = make_agenda(admin, "Paving")["id"]
     item = get_agenda(admin, agenda)["items"][0]["id"]
-    assert admin.post(f"/api/agendas/{agenda}/items/{item}/documents", **_file()).status_code in (200, 201)
+    assert agree(admin, "POST", f"/api/agendas/{agenda}/items/{item}/documents", **_file()).status_code in (200, 201)
     return f"/api/agendas/{agenda}/items/{item}", sql("SELECT max(id) FROM agenda_documents")[0]
 
 
@@ -109,7 +109,7 @@ def test_a_file_that_is_the_original_of_another_is_kept(admin_client, whole_item
 
 def test_the_assistant_removes_an_items_files_but_not_a_shared_one(admin_client):
     url, file = _meeting_file(admin_client)
-    assert admin_client.post(f"{url}/documents", **_file("Plan B.pdf")).status_code in (200, 201)
+    assert agree(admin_client, "POST", f"{url}/documents", **_file("Plan B.pdf")).status_code in (200, 201)
     shared = sql("SELECT object_key FROM agenda_documents WHERE id = %s", file)[0]
     own = sql("SELECT object_key FROM agenda_documents ORDER BY id DESC LIMIT 1")[0]
     _, other = _backlog_file(admin_client)

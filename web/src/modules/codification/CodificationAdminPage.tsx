@@ -111,7 +111,6 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
       <SectionEditor
         key={`${editingSec.id}:${editorKey}`}
         section={editingSec}
-        me={me}
         allSectionsMap={sectionMap}
         onBack={() => askThenOpen(null)}
         onSaved={loadCode}

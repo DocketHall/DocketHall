@@ -30,8 +30,9 @@ def attach(request, admin_client):
     body = {"title": "Bid", "category": "bid"} if kind == "notices" else {"title": "Lease"}
     number = ok(agree(admin_client, "POST", f"/api/{kind}", json=body), 201)["id"]
     url = f"/api/{kind}/{number}/" + ("attachment" if kind == "notices" else "files")
-    return lambda name, raw: admin_client.post(
-        url, files={"file": (name, raw, "application/octet-stream")}, data={"override_reason": "Stand-in file for this test"})
+    return lambda name, raw: agree(
+        admin_client, "POST",
+        url, files={"file": (name, raw, "application/octet-stream")}, reason="Stand-in file for this test")
 
 
 @pytest.mark.parametrize("ext", ["xls", "doc"])  # known, then sent back for conversion

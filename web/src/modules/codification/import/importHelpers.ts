@@ -65,13 +65,14 @@ interface SaveByBatchOptions {
 }
 
 export async function saveByBatch({ batches, chapters, uploadForm, onStart, onSaved }: SaveByBatchOptions) {
+  const answers = {};
   for (const [i, files] of batches.entries()) {
     const part = chaptersFromBatch(chapters, i);
     if (!part.length) continue;
     onStart(i);
     const fd = uploadForm(files, true);
     fd.append('override_tree', new Blob([JSON.stringify(part)], { type: 'application/json' }), 'tree.json');
-    onSaved(i, await api('/api/codification/import-pdfs', { method: 'POST', body: fd }));
+    onSaved(i, await api('/api/codification/import-pdfs', { method: 'POST', body: fd, answers }));
   }
 }
 

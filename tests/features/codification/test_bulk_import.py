@@ -219,7 +219,7 @@ class BulkImport2Tests(unittest.TestCase):
             patch.object(bulk_import, "require_not_demo_mode"),
             self.assertRaises(HTTPException) as ctx,
         ):
-            asyncio.run(bulk_import.import_code_pdfs(files=[up1, up2], user={"username": "admin"}))
+            asyncio.run(bulk_import.import_code_pdfs(files=[up1, up2], commit=False, failing_pdfs_reason="", user={"username": "admin"}))
         self.assertEqual(ctx.exception.status_code, 413)
 
     def test_bulk_section_delete_cleans_inline_section_images(self):
@@ -236,6 +236,7 @@ class BulkImport2Tests(unittest.TestCase):
         removed = []
         with (
             patch.object(bulk_actions, "pool", type("_P", (), {"connection": staticmethod(_ctx)})()),
+            patch.object(bulk_actions, "ask_to_change_many"),
             patch.object(bulk_actions, "record_audit"),
             patch.object(bulk_actions, "remove_unused_files", side_effect=removed.extend),
             patch.object(bulk_actions, "collect_section_image_keys", return_value=["codification/images/11/abc.png"]) as col_mock,

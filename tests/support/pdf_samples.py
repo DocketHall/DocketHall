@@ -125,7 +125,7 @@ def code_section(admin) -> dict[str, bytes]:
     chapter = ok(admin.post("/api/codification/chapters", json={"code_prefix": uid(), "title": "Streets"}), 201)["id"]
 
     def add(number, title, **over):
-        return ok(admin.post("/api/codification/sections", json={
+        return ok(agree(admin, "POST", "/api/codification/sections", json={
             "chapter_id": chapter, "section_number": number, "title": title, "is_published": True,
             "body": "1. Signs need a permit.\na. Temporary signs too.", **over}), 201)["id"]
 
@@ -134,7 +134,7 @@ def code_section(admin) -> dict[str, bytes]:
     picture = io.BytesIO()
     Image.new("RGB", (200, 120), "#2563eb").save(picture, format="PNG")
     url = ok(admin.post(f"/api/codification/sections/{size}/images", files={"file": ("sign.png", picture.getvalue(), "image/png")}))["url"]
-    ok(admin.patch(f"/api/codification/sections/{size}", json={"body": f"A sign may be this big.\n\n![Sign 4 feet wide and 2 feet high]({url})"}))
+    ok(agree(admin, "PATCH", f"/api/codification/sections/{size}", json={"body": f"A sign may be this big.\n\n![Sign 4 feet wide and 2 feet high]({url})"}))
     return {"code_section.pdf": _pdf(admin, f"/api/codification/sections/{top}/pdf")}
 
 

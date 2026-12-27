@@ -33,7 +33,7 @@ def scan(text="Water rates for the coming year") -> bytes:
 
 
 def attach(admin, notice, raw):
-    ok(agree(admin, "POST", f"/api/notices/{notice}/attachment", files={"file": ("a.pdf", raw, "application/pdf")}, data={"override_reason": "A test"}))
+    ok(agree(admin, "POST", f"/api/notices/{notice}/attachment", files={"file": ("a.pdf", raw, "application/pdf")}, reason="A test run"))
 
 
 @pytest.fixture
@@ -58,8 +58,8 @@ def publish(admin, notice, publication="web_only"):
     return ok(admin.post(f"{web_version(notice)}/approve", json={**CHECKLIST, "publication": publication}))
 
 
-def repair(admin, notice, **extra):
-    return admin.post("/api/pdf/audit/remediate", json={"source_type": "notice", "source_id": notice, "title": "Water rates", **extra})
+def repair(admin, notice):
+    return agree(admin, "POST", "/api/pdf/audit/remediate", json={"source_type": "notice", "source_id": notice, "title": "Water rates"})
 
 
 def exempt(admin, notice, **extra):
@@ -202,12 +202,12 @@ def test_a_repair_that_changes_nothing_leaves_the_file_alone(admin_client, notic
 def test_a_repair_that_withdraws_something_asks_first_and_says_so(admin_client, notice):
     publish(admin_client, notice)
     ok(exempt(admin_client, notice))
-    refused = repair(admin_client, notice)
-    assert refused.status_code == 409
-    assert "web version goes offline" in refused.json()["detail"] and "exemption is removed" in refused.json()["detail"]
+    asked = admin_client.post("/api/pdf/audit/remediate", json={"source_type": "notice", "source_id": notice, "title": "Water rates"})
+    assert asked.status_code == 409
+    assert "web version goes offline" in asked.json()["detail"] and "exemption is removed" in asked.json()["detail"]
     assert ok(admin_client.get(web_version(notice)))["status"] == "approved"
 
-    done = ok(repair(admin_client, notice, confirm_withdrawal=True))
+    done = ok(repair(admin_client, notice))
     assert done["changed"] and done["web_version_withdrawn"] and done["exemption_revoked"]
     assert audited(admin_client, notice)["triage_status"] == "active"
 

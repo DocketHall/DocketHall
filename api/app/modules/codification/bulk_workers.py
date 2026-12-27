@@ -48,6 +48,7 @@ from .url_discovery import fetch_public_pdf_bytes
 from .import_saving import upsert_section_tree
 from .services import require_printable
 from ...rows import Row
+from .questions import ask_to_sync
 
 def _reextract_single_section(
     row_tuple: Row,
@@ -204,6 +205,7 @@ def _run_bulk_linked_worker(body: BulkImportLinkedIn, user: dict) -> dict:
             ).format(where),
             params,
         ).fetchall()
+    ask_to_sync(len(rows), only_empty=body.only_empty, rewrites=body.reformat_existing or (body.split_children and body.split_existing_monoliths))
 
     imported = 0
     reformatted = 0

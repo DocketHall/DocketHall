@@ -496,7 +496,7 @@ describe('subscribers and bulletins', () => {
     press('Remove subscriber r1@home.example from Agendas');
     await settle();
     expect(writes()).toEqual([]);
-    expect(mockConfirm.mock.calls[0][0].message).toMatch(/r1@home.example will stop receiving Agendas emails/);
+    expect(mockConfirm.mock.calls[0][0].title).toBe('Remove r1@home.example?');
     press('Remove subscriber r1@home.example from Agendas');
     await waitFor(() => expect(screen.queryByText('r1@home.example')).not.toBeInTheDocument());
     expect(screen.getByText('r2@home.example')).toBeInTheDocument();

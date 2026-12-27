@@ -17,7 +17,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api, holdSignInRedirect } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import { useUnsavedChanges } from '../../core/unsavedChanges.js';
@@ -63,12 +62,6 @@ export function useArchiveForms({ reminderDays, onRefreshBackupBanner, onRestore
     e.preventDefault();
     const file = fileRef.current?.files?.[0];
     if (!file) return;
-    if (!(await confirmAction({
-      title: 'Replace everything with this archive?',
-      message: 'All current data in every module is replaced: agendas, permits, complaints, records, billing, pages, settings, user accounts, and uploaded files. Anything added since the archive was made is lost, and everyone is signed out. Archives hold no passwords, keys or two-factor settings: this server keeps the ones it has where they still match, and the rest must be entered again. Download a backup first if you may need the current data.',
-      confirmLabel: 'Replace everything',
-      danger: true,
-    }))) return;
     setFormError('restore', null);
     setMissing([]);
     setReenter([]);

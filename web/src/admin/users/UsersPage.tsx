@@ -75,10 +75,9 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
   const changeRole = async (u: DirectoryUser, nextRole: string) => {
     const grants = (u.permissions || []).length;
     const ok = await confirmAction({
-      title: 'Change user type',
-      message: `Change ${u.username} from ${ROLE_LABELS[u.role] || u.role} to ${ROLE_LABELS[nextRole] || nextRole}?${grants ? ` Their ${grants} extra module grant(s) will be removed.` : ''}`,
+      title: `Change ${u.username} from ${ROLE_LABELS[u.role] || u.role} to ${ROLE_LABELS[nextRole] || nextRole}?`,
+      message: `What they can see and do changes at once.${grants ? ` Their ${grants} extra module grant(s) will be removed.` : ''}`,
       confirmLabel: 'Change User Type',
-      danger: false,
     });
     if (!ok) return;
     try {

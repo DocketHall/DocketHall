@@ -31,7 +31,7 @@ import NewRecordForm from './NewRecordForm.jsx';
 import RecordsHeader from './RecordsHeader.jsx';
 import RepositoryTab from './RepositoryTab.jsx';
 import { useDetailFromUrl } from '../../core/useDetailFromUrl.js';
-import { usePdfUpload } from '../../core/usePdfUpload.js';
+import { uploadFile } from '../../core/uploadFile.js';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useRecordActions } from './useRecordActions.js';
 import { useRecordLists } from './useRecordLists.js';
@@ -63,7 +63,6 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
   useUnsavedChanges(Boolean(edit) && Object.keys(editedFields(edit!.base, edit!.form)).length > 0, {
     discard: () => setEdit((prev) => prev && { ...prev, form: prev.base }),
   });
-  const { uploadFile, overrideDialog } = usePdfUpload(me);
   const [editingFoia, setEditingFoia] = useState<EditingFoia | null>(null);
   const [savingFoia, setSavingFoia] = useState(false);
 
@@ -205,7 +204,6 @@ export default function RecordsPage({ me, initialTab = '', initialId = null }: {
           showToast={showToast}
         />
       )}
-      {overrideDialog}
     </div>
     </CategoriesContext.Provider>
   );

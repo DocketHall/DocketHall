@@ -81,8 +81,8 @@ function useTriage({ loadAudit, auditItems, showToast }: ActionContext & { audit
       return;
     }
     if (item.triage_status === 'archived_exempt' && !(await confirmAction({
-      title: 'Remove the exemption?',
-      message: `The exemption of "${item.title}" and its reason will be removed. To exempt the file again, somebody must confirm every condition again.`,
+      title: `Remove the exemption of "${item.title}"?`,
+      message: 'The exemption and its reason will be removed. To exempt the file again, somebody must confirm every condition again.',
       confirmLabel: 'Remove exemption',
       danger: true,
     }))) return;
@@ -127,34 +127,19 @@ function useTriage({ loadAudit, auditItems, showToast }: ActionContext & { audit
   };
 }
 
-/** What a repair undoes, in the words of the question asked first. */
-function lostByRepair(item: AuditItem) {
-  return [
-    item.companion_status === 'approved' && 'The published web version goes offline until somebody approves it again. If it replaced the PDF, the PDF is public again.',
-    item.triage_status === 'archived_exempt' && 'The exemption is removed, because it covers only the unchanged file.',
-  ].filter(Boolean);
-}
-
 /** Fixing a stored file's title and text layer. */
 function useRepair({ loadAudit, showToast }: ActionContext) {
   const [remediatingKey, setRemediatingKey] = useState('');
   const [repairResult, setRepairResult] = useState<RepairReport | null>(null);
 
   async function remediateStored(item: AuditItem) {
-    const lost = lostByRepair(item);
-    if (lost.length && !(await confirmAction({
-      title: 'Change this file?',
-      message: `Fixing "${item.title}" changes the file. ${lost.join(' ')}`,
-      confirmLabel: 'Fix the file',
-      danger: true,
-    }))) return;
     setRemediatingKey(keyOf(item));
     setRepairResult(null);
     try {
       const res = await api<RepairAnswer>('/api/pdf/audit/remediate', {
         method: 'POST',
         body: JSON.stringify({
-          source_type: item.source_type, source_id: item.source_id, title: item.title, run_ocr: true, confirm_withdrawal: lost.length > 0,
+          source_type: item.source_type, source_id: item.source_id, title: item.title, run_ocr: true,
         }),
       });
       setRepairResult({ ...res, title: item.title });
@@ -200,9 +185,10 @@ function useReviews({ loadAudit, showToast }: ActionContext) {
   async function undoReview(item: AuditItem) {
     // Undo is offered only for a reviewed file.
     if (!(await confirmAction({
-      title: 'Undo this review?',
-      message: `The review of "${item.title}" by ${(item.human_review as NonNullable<AuditItem['human_review']>).reviewed_by} will be removed. The audit log keeps a copy.`,
-      confirmLabel: 'Undo review',
+      title: `Undo the review of "${item.title}"?`,
+      message: `The review by ${(item.human_review as NonNullable<AuditItem['human_review']>).reviewed_by} will be removed. The audit log keeps a copy.`,
+      confirmLabel: 'Undo Review',
+      danger: true,
     }))) return;
     try {
       await api(url(item), { method: 'DELETE' });

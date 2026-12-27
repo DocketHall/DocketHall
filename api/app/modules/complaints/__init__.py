@@ -121,7 +121,7 @@ MODULE = CivicModule(
     table_links=(TableLink("complaints", "code_section_id", "code_sections"),),
     add_demo_data=schema.add_demo_data,
     backup_tables=BACKUP_TABLES,
-    retention=[RetentionRule("retention_complaints_years", "complaints_pruned", delete_old_complaints)],
+    retention=[RetentionRule("retention_complaints_years", "complaints_pruned", "closed complaints", delete_old_complaints)],
     permissions=[
         {"key": "complaints.manage", "label": "Investigate Complaints & Issue Notices"},
         {"key": "complaints.work_orders", "label": "Manage 311 Work Orders & Assets"},

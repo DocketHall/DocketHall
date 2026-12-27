@@ -20,6 +20,7 @@ import pytest
 
 from tests.support.payments import make_permit, ok, sql
 from tests.support.platform import sign_up
+from tests.support.questions import agree
 
 
 @pytest.fixture()
@@ -63,5 +64,5 @@ def test_the_support_account_can_clear_the_bell_without_leaving_a_trace(api_clie
     monkeypatch.setenv("PLATFORM_SUPPORT_PASSWORD", "Sup3rS3cretSupport!")
     ok(anon_client.post("/api/login", json={"username": "support@example.com", "password": "Sup3rS3cretSupport!"}))
     ok(anon_client.post("/api/notifications/resolve", json={"item_key": "complaint-1"}))
-    ok(anon_client.post("/api/notifications/resolve-all", json={"item_keys": ["complaint-1", "complaint-2"]}))
+    ok(agree(anon_client, "POST", "/api/notifications/resolve-all", json={"item_keys": ["complaint-1", "complaint-2"]}))
     assert sql("SELECT count(*) FROM user_notification_resolutions")[0] == 0

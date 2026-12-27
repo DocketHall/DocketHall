@@ -99,14 +99,13 @@ export async function signOutWithFieldWork(me: Inspector): Promise<'signed-out' 
   if (inspections || photos) {
     const what = [inspections && count(inspections, 'inspection draft'), photos && count(photos, 'photo')].filter(Boolean).join(' and ');
     const choice = await confirmAction({
-      title: 'Inspection work has not been sent',
+      title: 'Sign out although inspection work has not been sent?',
       message: `${what} saved on this device, including any signatures, have not reached the server. `
         + `Keep them to send after you next sign in here (they are deleted after ${FIELD_WORK_MAX_AGE_DAYS} days). `
         + 'On a shared device, delete them or stay signed in and sync first.',
       confirmLabel: 'Keep and sign out',
       extraLabel: 'Delete and sign out',
       cancelLabel: 'Stay signed in',
-      danger: false,
     });
     if (!choice) return 'cancelled';
     discard = choice === 'extra';

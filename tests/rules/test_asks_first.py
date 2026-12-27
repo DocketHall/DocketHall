@@ -35,7 +35,6 @@ _UNDONE_BY = {
 # A plain delete, for which the question needs nothing that only the server knows. The screen asks, with `confirmAction`.
 _SCREEN_ASKS = {
     "ai_assistant/settings_routes.py:delete_ai_config": "admin/integrations/useGeminiSettings.ts",
-    "backup/storage_admin.py:delete_storage_object": "admin/backup/StorageFilesPanel.tsx",
     "branding.py:delete_branding_logo": "admin/preferences/useBrandingImages.ts",
     "branding.py:delete_branding_hero": "admin/preferences/useBrandingImages.ts",
     "docs.py:delete_doc": "core/HelpDocsPage.tsx",
@@ -54,28 +53,6 @@ _SCREEN_ASKS = {
     "users.py:delete_user": "admin/users/UserActions.tsx",
     "webhooks.py:delete_webhook": "admin/integrations/WebhooksTab.tsx",
 }
-
-# ===================================================================================================================
-# STILL TO DO: these must call ask_first and do not yet. Shorten this list, never add to it.
-# ===================================================================================================================
-_DO_NOT_ASK_YET = {
-    # administration and the City Code
-    "backup/archive.py:import_archive",
-    "backup/offsite.py:trigger_retention_policies",
-    "backup/storage_admin.py:purge_orphaned_storage",
-    "modules/codification/bulk_actions.py:bulk_section_action",
-    "modules/codification/bulk_import.py:import_code_pdfs",
-    "modules/codification/bulk_import.py:import_code_tree",
-    "modules/codification/bulk_import.py:import_code_urls",
-    "modules/codification/bulk_workers.py:bulk_import_linked_pdfs",
-    "modules/codification/routes.py:create_section",
-    "modules/codification/routes.py:update_section",
-    "modules/codification/section_text.py:split_section_into_children_endpoint",
-    "notifications.py:resolve_all_notifications",
-    "pdf_accessibility/web_version_routes.py:delete_companion",
-    "sla.py:trigger_sla_digest",
-}
-# ============================================================================================= end of the list to shorten
 
 # Asks in a function that another module offers, which reaches() cannot follow.
 _ASKS_THROUGH_AN_OFFER = {
@@ -111,12 +88,12 @@ def _is_risky(function: str, route: str) -> bool:
 def test_a_risky_route_asks_first_or_says_why_not():
     risky = {function for function, route in routes().items() if _is_risky(function, route)}
     asks = {function for function in risky if reaches(_ASKS_THROUGH_AN_OFFER.get(function, function), "ask_first.py:ask_first")}
-    listed = [*_UNDONE_BY, *_SCREEN_ASKS, *_DO_NOT_ASK_YET]
+    listed = [*_UNDONE_BY, *_SCREEN_ASKS]
     assert len(listed) == len(set(listed)), "One route stands in two lists"
     missing = sorted(risky - asks - set(listed))
     assert not missing, f"Call ask_first(), or name the control that undoes it in _UNDONE_BY: {missing}"
     assert not (gone := sorted(set(listed) - risky)), f"Not a risky route any more, take it off its list: {gone}"
-    assert not (now := sorted(asks & {*_DO_NOT_ASK_YET, *_SCREEN_ASKS})), f"The server asks now, take it off its list: {now}"
+    assert not (now := sorted(asks & set(_SCREEN_ASKS))), f"The server asks now, take it off its list: {now}"
 
 
 def test_the_screen_does_ask_before_a_plain_delete():

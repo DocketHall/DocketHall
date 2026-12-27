@@ -109,7 +109,7 @@ export default function ChapterActions({ chapter: c, selection, loadCode, showTo
         className="btn sm danger"
         aria-label={`Delete chapter ${c.code_prefix}`}
         onClick={async () => {
-          if (!(await confirmAction(`Delete chapter "${c.code_prefix} — ${c.title}" and all its sections?`))) return;
+          if (!(await confirmAction({ title: `Delete chapter "${c.code_prefix} — ${c.title}" and all its sections?`, message: 'This cannot be undone.', confirmLabel: 'Delete', danger: true }))) return;
           await api(`/api/codification/chapters/${c.id}`, { method: 'DELETE' });
           showToast('Chapter deleted', 'ok');
           await loadCode();

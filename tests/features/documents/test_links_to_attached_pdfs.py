@@ -45,8 +45,8 @@ def fetch(client, address):
 
 def attach(admin, agenda, title, raw):
     url = f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}/documents"
-    ok(admin.post(url, files={"file": (f"{title.lower()}.pdf", raw, "application/pdf")},
-                  data={"title": title, "override_reason": "A test"}), 201)
+    ok(agree(admin, "POST", url, files={"file": (f"{title.lower()}.pdf", raw, "application/pdf")},
+                  data={"title": title}, reason="A test run"), 201)
     return sql("SELECT max(id) FROM agenda_documents")[0]
 
 
@@ -113,7 +113,7 @@ def test_links_in_a_saved_packet_stop_working_when_the_public_may_not_see_them(m
     if state == "reopened":
         patch_agenda(admin_client, agenda["id"], status="In-Progress Agendas")
     elif state == "uploaded packet":
-        ok(admin_client.post(f"/api/agendas/{agenda['id']}/packet-pdf", data={"override_reason": "A test"},
+        ok(agree(admin_client, "POST", f"/api/agendas/{agenda['id']}/packet-pdf", reason="A test run",
                              files={"file": ("a.pdf", pdf("Whole packet"), "application/pdf")}))
     else:
         sql("UPDATE site_settings SET home_hidden_cards = '[\"agendas\"]'")
@@ -165,7 +165,7 @@ def test_without_a_city_address_both_paths_are_printed_and_nothing_is_linked(adm
 
 # ------------------------------------------------------------------ the City Code
 def section(admin, chapter, number, title, parent=None, published=True, raw=None):
-    made = ok(admin.post("/api/codification/sections", json={
+    made = ok(agree(admin, "POST", "/api/codification/sections", json={
         "chapter_id": chapter, "parent_id": parent, "section_number": number, "title": title}), 201)["id"]
     sql("UPDATE code_sections SET is_published = %s WHERE id = %s", published, made)
     if raw:

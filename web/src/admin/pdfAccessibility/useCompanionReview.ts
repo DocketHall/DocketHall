@@ -141,7 +141,7 @@ export function useCompanionReview(preview: PreviewState, { loadAudit, showToast
       return;
     }
     if (companion?.status === 'approved' && !(await confirmAction({
-      title: 'Replace the published web version?',
+      title: `Replace the published web version of "${(previewTarget as AuditItem).title}"?`,
       message: 'Saving this replaces the published web version. Residents cannot open it again until the new version is reviewed and approved.',
       confirmLabel: 'Replace with draft',
       danger: true,
@@ -177,10 +177,9 @@ export function useCompanionReview(preview: PreviewState, { loadAudit, showToast
   async function approveCompanion() {
     if (!previewTarget || !companion || !htmlPreview?.saved || !checklistReady) return;
     if (publication === 'web_only' && !(await confirmAction({
-      title: 'Publish and retire the PDF?',
-      message: `Residents will get the web page and can no longer open the PDF of "${previewTarget.title}". Staff keep the PDF. To make it public again, use Unpublish.`,
+      title: `Publish and retire the PDF of "${previewTarget.title}"?`,
+      message: 'Residents will get the web page and can no longer open the PDF. Staff keep the PDF. To make it public again, use Unpublish.',
       confirmLabel: 'Publish and retire the PDF',
-      danger: true,
     }))) return;
     setCompanionBusy(true);
     try {
@@ -213,13 +212,12 @@ export function useCompanionReview(preview: PreviewState, { loadAudit, showToast
 
   async function unpublishCompanion() {
     if (!(await confirmAction({
-      title: 'Unpublish this web version?',
+      title: `Unpublish the web version of "${(previewTarget as AuditItem).title}"?`,
       // Unpublish is offered only for a saved web version of a stored file.
       message: (companion as Companion).publication === 'web_only'
         ? 'Residents can no longer open the web version, and the PDF it replaced becomes public again. The web version stays here as a draft.'
         : 'Residents can no longer open the web version. The PDF stays public. The web version stays here as a draft.',
       confirmLabel: 'Unpublish',
-      danger: true,
     }))) return;
     setCompanionBusy(true);
     try {

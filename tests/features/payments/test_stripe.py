@@ -487,7 +487,7 @@ class StripeTests(unittest.TestCase):
         with self.assertRaises(ValidationError):
             RecordPaymentIn(payment_amount="1" * 33)
         with self.assertRaises(ValidationError):
-            RefundIn(refund_amount="10.00", reason="r" * 501)
+            RefundIn(refund_amount="10.00", reason="A test run" * 501)
 
         # Stripe models bounds
         with self.assertRaises(ValidationError):

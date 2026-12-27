@@ -40,6 +40,7 @@ from .models import ChapterIn, ChapterPatch, SectionIn, SectionPatch
 from .pictures import collect_section_image_keys, image_alt_warnings
 from .published import section_publicly_visible
 from .schema import _ALLOWED_NODE_TYPES
+from .questions import ask_to_show, ask_to_show_chapter
 
 # A whole code can be published at once, and nobody reads a list that long in an email.
 MAX_ANNOUNCED_SECTIONS = 20
@@ -149,6 +150,7 @@ def change_chapter(chapter_id: int, body: ChapterPatch) -> dict:
         for key, value in body.model_dump(exclude_none=True).items()
     }
     with pool.connection() as conn:
+        ask_to_show_chapter(conn, chapter_id, changes)
         try:
             row = queries.update_chapter(conn, chapter_id, changes)
         except UniqueViolation:
@@ -211,7 +213,9 @@ def add_section(body: SectionIn, user: dict) -> dict:
         if body.is_published:
             require_text_to_publish(conn, row["id"])
         if section_publicly_visible(conn, row["id"]):
-            announce_section_update({"section_number": sec_num, "title": title, "announce": "added"}, conn=conn)
+            added = {"section_number": sec_num, "title": title, "announce": "added"}
+            ask_to_show(conn, added, emails=True)
+            announce_section_update(added, conn=conn)
     record_audit(user["username"], "codification.section_created", "code_sections", row["id"], f"Created section {sec_num}: {title}")
     return {"id": row["id"], "section_number": sec_num, "title": title, "parent_id": body.parent_id, "node_type": values["node_type"],
             "is_published": body.is_published, "updated_at": row["updated_at"].isoformat(),
@@ -358,6 +362,7 @@ def edit_section(section_id: int, body: SectionPatch, user: dict) -> dict:
         with pool.connection() as conn, conn.transaction():
             section = apply_section_update(conn, section_id, changes, user)
             emailed = bool(section["announce"]) and body.notify_subscribers
+            ask_to_show(conn, section, emails=body.notify_subscribers)
             if emailed:
                 announce_section_update(section, conn=conn)
     except UniqueViolation:

@@ -193,7 +193,7 @@ def test_a_notice_names_a_property_or_a_person(admin_client, fields, shown, left
 def test_a_linked_code_section_counts_as_the_ordinance_cited(admin_client):
     case = a_case(admin_client, subject_property_address="12 Elm St")
     chapter = ok(admin_client.post("/api/codification/chapters", json={"code_prefix": "4", "title": "Nuisances"}), 201)
-    section = ok(admin_client.post("/api/codification/sections", json={
+    section = ok(agree(admin_client, "POST", "/api/codification/sections", json={
         "chapter_id": chapter["id"], "section_number": "4-2", "title": "Weeds"}), 201)
     ok(admin_client.patch(case, json={"code_section_id": section["id"]}))
     ok(issue(admin_client, case))

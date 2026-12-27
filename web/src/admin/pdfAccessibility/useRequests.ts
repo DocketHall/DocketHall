@@ -23,9 +23,9 @@ import type { RemediationRequest, UpdatedRemediationRequest } from './types.js';
 import type { ShowToast } from '../../core/toast.jsx';
 import { inWords } from '../../core/words.js';
 
-const QUESTIONS: Partial<Record<string, [string, string]>> = {
-  fulfilled: ['Mark this request fulfilled?', 'Mark fulfilled'],
-  declined: ['Decline this request?', 'Decline request'],
+const QUESTIONS: Partial<Record<string, { title: string; confirmLabel: string }>> = {
+  fulfilled: { title: 'Mark this request fulfilled?', confirmLabel: 'Mark Fulfilled' },
+  declined: { title: 'Decline this request?', confirmLabel: 'Decline Request' },
 };
 
 /** What the "ready" email links to, so staff can add what it lacks. */
@@ -57,14 +57,13 @@ export function useRequests({ reloadIfOpened, showToast }: { reloadIfOpened: () 
   }, []);
 
   async function updateRequestStatus(reqItem: RemediationRequest, nextStatus: string) {
-    const [title, confirmLabel] = QUESTIONS[nextStatus] || [];
-    if (title && !(await confirmAction({
-      title,
+    const question = QUESTIONS[nextStatus];
+    if (question && !(await confirmAction({
+      ...question,
       message: `Request #${reqItem.id}, "${reqItem.document_title}". `
         + (reqItem.requester_email
           ? `An email with the result and your resolution note goes to ${reqItem.requester_email} now.${nextStatus === 'fulfilled' ? linkNote(reqItem) : ''}`
           : `No email will be sent, because the person gave no email address.${reqItem.requester_phone ? ` Call ${reqItem.requester_phone}.` : ''}`),
-      confirmLabel,
       danger: nextStatus === 'declined',
     }))) return;
     setRequestResult('');
@@ -79,7 +78,7 @@ export function useRequests({ reloadIfOpened, showToast }: { reloadIfOpened: () 
       });
       setReqNoteById(({ [reqItem.id]: _sent, ...rest }) => rest);
       const emailed = res?.result_emailed ? `An email was sent to ${reqItem.requester_email}.` : 'No email was sent.';
-      setRequestResult(`Request #${reqItem.id} is now: ${inWords('document_request_status', nextStatus)}.${title ? ` ${emailed}` : ''}`);
+      setRequestResult(`Request #${reqItem.id} is now: ${inWords('document_request_status', nextStatus)}.${question ? ` ${emailed}` : ''}`);
       // The pressed button is removed with the status change, so keep focus nearby
       requestsHeadingRef.current?.focus();
       await loadRequests();

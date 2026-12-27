@@ -21,13 +21,22 @@ import ModalDialog from './ModalDialog.jsx';
 import { setQuestionHandler } from './http.js';
 import type { ServerQuestion } from './http.js';
 
-interface ConfirmOptions {
-  title?: string;
-  message?: ReactNode;
-  confirmLabel?: string;
+/** What is asked. The rules are in docs/decisions/0004-one-owner-per-rule.md, "Asking before going on". */
+export interface Question {
+  /** The question itself, naming the record: "Delete permit PRM-12?". */
+  title: string;
+  /** What will happen. It says "This cannot be undone." only when that is true. */
+  message: ReactNode;
+  /** What is done, never "OK" or "Confirm". */
+  confirmLabel: string;
   cancelLabel?: string;
   extraLabel?: string;
+  /** Red: it destroys something or cannot be taken back. */
   danger?: boolean;
+}
+
+interface ConfirmOptions extends Omit<Question, 'message'> {
+  message?: ReactNode;
   promptLabel?: string | null;
   promptDefault?: string;
   promptPlaceholder?: string;
@@ -62,9 +71,9 @@ let _hostHandler: AskConfirm | null = null;
  */
 function ConfirmDialog({
   open,
-  title = 'Confirm action',
+  title,
   message,
-  confirmLabel = 'Confirm',
+  confirmLabel,
   cancelLabel = 'Cancel',
   extraLabel,
   danger = false,
@@ -150,26 +159,13 @@ function ConfirmDialog({
 }
 
 export function useConfirmDialog() {
-  const [state, setState] = useState<(ConfirmOptions & { title: string; message: ReactNode }) | null>(null);
+  const [state, setState] = useState<ConfirmOptions | null>(null);
   const resolverRef = useRef<((result: ConfirmResult) => void) | null>(null);
 
   const ask = useCallback((options: ConfirmOptions) => {
     return new Promise<ConfirmResult>((resolve) => {
       resolverRef.current = resolve;
-      setState({
-        title: options.title || 'Confirm action',
-        message: options.message || '',
-        confirmLabel: options.confirmLabel || 'Confirm',
-        cancelLabel: options.cancelLabel || 'Cancel',
-        extraLabel: options.extraLabel || '',
-        danger: Boolean(options.danger),
-        promptLabel: options.promptLabel || null,
-        promptDefault: options.promptDefault || '',
-        promptPlaceholder: options.promptPlaceholder || '',
-        promptRequired: Boolean(options.promptRequired),
-        promptMinLength: options.promptMinLength,
-        promptMaxLength: options.promptMaxLength,
-      });
+      setState(options);
     });
   }, []);
 
@@ -185,7 +181,7 @@ export function useConfirmDialog() {
 
   const dialog = state ? (
     <ConfirmDialog
-      key={state.title + state.message}
+      key={state.title}
       open
       {...state}
       onConfirm={(val) => handleClose(val)}
@@ -236,50 +232,18 @@ export function ConfirmDialogHost() {
   return confirmDialog;
 }
 
-/** The dialog for a yes-or-no question, worded from its message where the caller gave no words. */
-function questionOptions(opts: ConfirmOptions, msg: string) {
-  const isDestructive = opts.danger ?? /\b(delete|remove|permanently|restore|replace|disable)\b/i.test(msg);
-  // "Delete permit 12?" gets a Delete button, "Remove this step?" a Remove button.
-  const found = msg.match(/\b(permanently delete|delete|remove|restore|replace|disable)\b/i)?.[1] || '';
-  const verb = found && found[0].toUpperCase() + found.slice(1).toLowerCase();
-  // A short question makes the best heading: "Delete permit PRM-12?", then the consequence.
-  // A question mark inside quotes belongs to the name of what is deleted.
-  const asked = msg.match(/^((?:"[^"]*"|[^?"])+\?)\s*([\s\S]*)$/);
-  const question = asked && asked[1].length <= 111 ? asked : null;
-  const forGood = /^(permanently )?delete$/i.test(verb) ? 'This cannot be undone.' : '';
-  const consequence = question?.[2] || forGood;
-  return {
-    title: opts.title || question?.[1] || (verb ? `${verb}?` : 'Please confirm'),
-    message: opts.title ? msg : (question ? consequence : `${msg} ${msg.endsWith('?') ? forGood : ''}`.trim()),
-    confirmLabel: opts.confirmLabel || verb || 'Confirm',
-    cancelLabel: opts.cancelLabel || 'Cancel',
-    extraLabel: opts.extraLabel,
-    danger: isDestructive,
-    promptLabel: opts.promptLabel,
-    promptRequired: opts.promptRequired,
-    promptMaxLength: opts.promptMaxLength,
-  };
-}
-
 /**
- * Promise-based accessible replacement for window.confirm(). With `extraLabel` the dialog
- * has a third button, which resolves to 'extra'. With `promptLabel` it has a text box, and
+ * Ask a yes-or-no question before something that this screen alone knows about. What depends on the records, such as
+ * a balance or a number of people, is asked by the server: see `ask_first.py`.
+ * With `extraLabel` the dialog has a third button, which resolves to 'extra'. With `promptLabel` it has a text box, and
  * resolves to what was typed, or null when cancelled.
- * Falls back to window.confirm() only if called outside a mounted ConfirmDialogHost
- * (e.g. isolated component unit tests).
+ * Falls back to window.confirm() only outside a mounted ConfirmDialogHost, as in the test of one component.
  */
-export function confirmAction(options: ConfirmOptions & { promptLabel: string }): Promise<string | null>;
-export function confirmAction(messageOrOptions?: string | (ConfirmOptions & { promptLabel?: undefined }) | null): Promise<Answer>;
-export function confirmAction(messageOrOptions?: string | ConfirmOptions | null): Promise<ConfirmResult> {
-  const opts: ConfirmOptions = typeof messageOrOptions === 'string'
-    ? { message: messageOrOptions }
-    : (messageOrOptions || {});
-  const msg = String(opts.message || '');
+export function confirmAction(question: Question & { promptLabel: string; promptRequired?: boolean; promptMaxLength?: number }): Promise<string | null>;
+export function confirmAction(question: Question): Promise<Answer>;
+export function confirmAction(question: Question & { promptLabel?: string }): Promise<ConfirmResult> {
   // What comes back depends on whether there is a prompt: see AskConfirm.
-  if (_hostHandler) return (_hostHandler as (options: ConfirmOptions) => Promise<ConfirmResult>)(questionOptions(opts, msg));
-  if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
-    const agreed = window.confirm(msg);
-    return Promise.resolve(opts.promptLabel ? (agreed ? '' : null) : agreed);
-  }
-  return Promise.resolve(false);
+  if (_hostHandler) return (_hostHandler as (options: ConfirmOptions) => Promise<ConfirmResult>)(question);
+  const agreed = window.confirm(`${question.title}\n${typeof question.message === 'string' ? question.message : ''}`);
+  return Promise.resolve(question.promptLabel ? (agreed ? '' : null) : agreed);
 }

@@ -25,6 +25,7 @@ import pytest
 
 from tests.support.accounts import PASSWORD, browser, make_user, sign_in, while_changing
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 MINUTE = timedelta(minutes=1)
 NEW = "Another-Long-Secret-7"
@@ -87,7 +88,7 @@ def test_confirming_the_password_counts_for_ten_minutes(api_client):
     user = make_user("admin")
     client = sign_in(user["username"])
     let_pass("sessions", user["id"], 9 * MINUTE)
-    ok(client.put("/api/backup/policy", json={}))
+    ok(agree(client, "PUT", "/api/backup/policy", json={}))
     let_pass("sessions", user["id"], 2 * MINUTE)
     assert client.put("/api/backup/policy", json={}).status_code == 403
 

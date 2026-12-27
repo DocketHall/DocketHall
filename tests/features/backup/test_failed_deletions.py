@@ -117,7 +117,7 @@ def test_a_web_version_does_not_keep_a_removed_file(admin_client):
 def test_purging_takes_a_file_off_the_list(admin_client):
     key = store(f"records/{uid()}.txt", b"x")
     sql("INSERT INTO storage_removals (object_key) VALUES (%s)", key)
-    ok(admin_client.delete("/api/backup/storage/object", params={"key": key}))
+    ok(agree(admin_client, "DELETE", "/api/backup/storage/object", params={"key": key}))
     assert waiting(admin_client) == []
 
 
@@ -133,7 +133,7 @@ def test_the_resident_is_not_told_that_proof_is_gone_while_it_is_still_stored(ad
                          files={"file": ("bill.pdf", small_pdf("a water bill"), "application/pdf")}), 201)
     request_id, key = sql("SELECT id, proof_file_key FROM address_verifications")
 
-    ok(admin_client.post(f"{RESIDENCY}/requests/{request_id}/{decision}", json=body))
+    ok(agree(admin_client, "POST", f"{RESIDENCY}/requests/{request_id}/{decision}", json=body))
     assert is_stored(key) and waiting(admin_client) == [key]
     [text] = sent
     assert "is now being deleted" in text and "has been deleted" not in text

@@ -33,7 +33,7 @@ def make_section(admin) -> int:
 
     raw, key = text_pdf(), "codification/fences.pdf"
     chapter = ok(admin.post("/api/codification/chapters", json={"code_prefix": "9", "title": "Land", "is_published": True}), 201)["id"]
-    number = ok(admin.post("/api/codification/sections", json={
+    number = ok(agree(admin, "POST", "/api/codification/sections", json={
         "chapter_id": chapter, "section_number": "9.01", "title": "Fences", "body": "Text", "is_published": True}), 201)["id"]
     document_storage().put_object(document_bucket(), key, io.BytesIO(raw), length=len(raw), content_type="application/pdf")
     sql("UPDATE code_sections SET object_key = %s WHERE id = %s", key, number)
@@ -42,8 +42,8 @@ def make_section(admin) -> int:
 
 def make_record(admin) -> int:
     record = ok(agree(admin, "POST", "/api/records", json={"title": "Lease", "category": "Contract", "is_public": True}), 201)["id"]
-    ok(admin.post(f"/api/records/{record}/files", files={"file": ("lease.pdf", text_pdf(), "application/pdf")},
-                  data={"override_reason": "A test"}), 201)
+    ok(agree(admin, "POST", f"/api/records/{record}/files", files={"file": ("lease.pdf", text_pdf(), "application/pdf")},
+                  reason="A test run"), 201)
     return sql("SELECT max(id) FROM repository_files")[0]
 
 

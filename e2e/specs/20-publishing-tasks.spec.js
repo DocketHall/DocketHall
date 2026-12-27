@@ -32,6 +32,7 @@ test('staff import a PDF into the city code, and the public reads its text', asy
   await staff.getByLabel('Target Chapter').selectOption({ value: String(chapter.id) });
   await staff.getByLabel('Publish immediately').check();
   await staff.getByRole('button', { name: 'Bulk Import & Codify Now' }).click();
+  await staff.getByRole('dialog', { name: 'Publish the sections you import?' }).getByRole('button', { name: 'Import and Publish' }).click();
   await expect(toast(staff, /^Imported 1 PDF/)).toBeVisible({ timeout: 20_000 });
 
   await visitor.goto('/code');

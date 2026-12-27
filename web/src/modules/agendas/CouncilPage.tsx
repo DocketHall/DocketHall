@@ -25,7 +25,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { focusElement, useViewFocus } from '../../core/useViewFocus.js';
-import { usePdfUpload } from '../../core/usePdfUpload.js';
+import { uploadFile } from '../../core/uploadFile.js';
 import { warnUploadCheck } from '../../core/warnPdf.js';
 import { agendaReturn } from './agendaReturn.js';
 import MySubmissions from './council/MySubmissions.jsx';
@@ -35,17 +35,15 @@ import { describeFailures, uploadFiles } from './council/proposalFiles.js';
 import { fieldsToPayload, toPayload } from './council/proposalFields.js';
 import useProposalDraft from './council/useProposalDraft.js';
 import type { FormEvent } from 'react';
-import type { UserPayload } from '../../core/types.js';
 import type { FormMessage, Submission, SubmissionDoc, TargetAgenda, UploadCheck } from './types.js';
 
 interface CouncilPageProps {
-  me?: UserPayload | null;
   onNavigate?: (hash: string) => void;
   /** Opened from the staff's Submission Backlog, which it leads back to. */
   staffView?: boolean;
 }
 
-export default function CouncilPage({ me = null, onNavigate, staffView = false }: CouncilPageProps) {
+export default function CouncilPage({ onNavigate, staffView = false }: CouncilPageProps) {
   const [guideOpen, setGuideOpen] = useState(false);
   const [targets, setTargets] = useState<TargetAgenda[]>([]);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
@@ -57,7 +55,6 @@ export default function CouncilPage({ me = null, onNavigate, staffView = false }
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<FormMessage>({ text: '', isError: false });
   const showToast = useToast();
-  const { uploadFile, overrideDialog } = usePdfUpload(me);
   const warnStored = (check: UploadCheck | null | undefined, file: File) => warnUploadCheck(check, file, showToast);
   const formHeadingRef = useViewFocus(editingId);
   usePageTitle(editing ? `Edit proposal: ${editing.title}` : staffView ? 'Propose Agenda Item' : '');
@@ -205,7 +202,6 @@ export default function CouncilPage({ me = null, onNavigate, staffView = false }
           </button>
         </div>
       </div>
-      {overrideDialog}
       <AgendaQuickGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
 
       <div className="card">
