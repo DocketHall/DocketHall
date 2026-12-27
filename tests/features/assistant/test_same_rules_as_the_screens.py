@@ -26,6 +26,7 @@ from tests.support.days import day
 from tests.support.mail import collect, to
 from tests.support.outbox import deliver
 from tests.support.payments import make_permit
+from tests.support.questions import agree
 
 pytestmark = pytest.mark.usefixtures("admin_client")
 
@@ -52,14 +53,15 @@ def test_a_public_page_needs_content_and_gets_the_same_address_as_on_the_screen(
     assert logged("pages.create") == [str(page["page_id"])]
     sql("DELETE FROM city_pages WHERE id = %s", page["page_id"])
     assert admin_client.post("/api/pages", json={"title": title}).status_code == 400
-    assert admin_client.post("/api/pages", json={"title": title, "body": "x"}).json()["slug"] == page["slug"]
+    assert agree(admin_client, "POST", "/api/pages", json={"title": title, "body": "x"}).json()["slug"] == page["slug"]
 
 
 def test_publishing_an_empty_page_is_refused_and_editing_a_draft_is_not():
     page = done("create_page", title="Snow rules", body="")["page_id"]
     assert done("update_page", page_id=page, summary="Soon")["is_public"] is False
     assert "Write the page's content" in refused("update_page", page_id=page, is_public=True)
-    assert done("update_page", page_id=page, body="Plow", is_public=True)["is_public"] is True
+    assert "Publish the page" in refused("update_page", page_id=page, body="Plow", is_public=True)
+    assert agreed("update_page", page_id=page, body="Plow", is_public=True)["is_public"] is True
 
 
 def test_a_form_without_questions_is_not_published():

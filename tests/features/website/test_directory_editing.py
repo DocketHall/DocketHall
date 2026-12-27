@@ -19,7 +19,7 @@
 import pytest
 
 from tests.support.payments import ok
-from tests.support.questions import agree
+from tests.support.questions import agree, question
 from tests.support.website import audits
 
 CONTACT = {"name": "Pat Clerk", "title_role": "Clerk", "department": "Office", "email": "pat@example.com", "phone": "555-0100",
@@ -36,7 +36,7 @@ KINDS = {"contacts": CONTACT, "faqs": FAQ, "resources": RESOURCE, "boards": SEAT
 @pytest.fixture(params=KINDS)
 def entry(request, admin_client):
     url, body = f"/api/directory/{request.param}", KINDS[request.param]
-    made = ok(admin_client.post(url, json=body), 201)
+    made = ok(agree(admin_client, "POST", url, json=body), 201)
     return f"{url}/{made['id']}", url, made, body
 
 
@@ -73,7 +73,7 @@ def test_a_hidden_or_deleted_entry_is_not_shown_to_the_public(admin_client, anon
     assert public()
     ok(admin_client.patch(url, json={"is_public": False}))
     assert not public()
-    ok(admin_client.patch(url, json={"is_public": True}))
+    ok(agree(admin_client, "PATCH", url, json={"is_public": True}))
     assert public()
     assert ok(agree(admin_client, "DELETE", url)) == {"deleted": True, "id": made["id"]}
     assert not public()
@@ -100,7 +100,35 @@ def test_a_question_without_an_answer_is_not_shown_to_residents(admin_client):
     res = admin_client.patch(f"{url}/{draft}", json={"is_public": True})
     assert (res.status_code, res.json()["detail"]) == (400, message)
     assert [f["is_public"] for f in ok(admin_client.get(url)) if f["id"] == draft] == [False]
-    ok(admin_client.patch(f"{url}/{draft}", json={"is_public": True, "answer": "Monday"}))
+    ok(agree(admin_client, "PATCH", f"{url}/{draft}", json={"is_public": True, "answer": "Monday"}))
+
+
+@pytest.mark.parametrize(("url", "body", "title"), [
+    ("/api/pages", {"title": "Parks", "body": "Open at dawn"}, "Publish the page “Parks”?"),
+    ("/api/directory/faqs", {"question": "Dogs", "answer": "On a leash"}, "Publish the question “Dogs”?"),
+])
+def test_a_page_or_question_becomes_public_only_after_a_question(admin_client, url, body, title):
+    def asked(res):
+        said = question(res)
+        return said["title"], said["because"], said["button"]
+
+    def shown(number):
+        return {row["id"]: row["is_public"] for row in ok(admin_client.get(url))}[number]
+
+    publish = (title, ["Anyone can then read it on the city's website."], "Publish")
+    ok(agree(admin_client, "POST", url, json=body), 201)  # another one, public already
+    before = len(ok(admin_client.get(url)))
+    assert asked(admin_client.post(url, json={**body, "is_public": True})) == publish
+    assert len(ok(admin_client.get(url))) == before
+    draft = ok(admin_client.post(url, json={**body, "is_public": False}), 201)["id"]
+    ok(admin_client.patch(f"{url}/{draft}", json={"sort_order": 2}))
+    assert asked(admin_client.patch(f"{url}/{draft}", json={"is_public": True})) == publish
+    assert shown(draft) is False
+    ok(agree(admin_client, "PATCH", f"{url}/{draft}", json={"is_public": True}))
+    assert shown(draft) is True
+    # It is public already, so nothing new is asked, and hiding it can be undone.
+    ok(admin_client.patch(f"{url}/{draft}", json={"is_public": True, "sort_order": 3}))
+    ok(admin_client.patch(f"{url}/{draft}", json={"is_public": False}))
 
 
 def test_a_location_is_not_called_accessible_unless_someone_says_so(admin_client):

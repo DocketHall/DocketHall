@@ -42,7 +42,7 @@ def _insert(table, **values):
     ("calendar/events", {"title": "Parade", "event_date": "2099-07-04"}, "Delete “Parade” from the calendar?"),
 ])
 def test_the_question_names_what_is_deleted(admin_client, path, body, title):
-    made, other = (ok(admin_client.post(f"/api/{path}", json=body), 201) for _ in range(2))
+    made, other = (ok(agree(admin_client, "POST", f"/api/{path}", json=body), 201) for _ in range(2))
     url = f"/api/{path}/{made['id']}"
     asked = question(admin_client.delete(url))
     assert (asked["title"], asked["because"]) == (title, [FINAL])
@@ -53,7 +53,7 @@ def test_the_question_names_what_is_deleted(admin_client, path, body, title):
 
 @pytest.mark.parametrize("shown", [True, False])
 def test_the_question_says_when_residents_can_read_it(admin_client, shown):
-    page = ok(admin_client.post("/api/pages", json={"title": "Trash", "body": "Text", "is_public": shown}), 201)["id"]
+    page = ok(agree(admin_client, "POST", "/api/pages", json={"title": "Trash", "body": "Text", "is_public": shown}), 201)["id"]
     notice = _insert("city_notices", title="Paving", category="news", is_published=shown)
     category = _insert("blog_categories", slug=uid(), name="Parks")
     post = _insert("blog_posts", category_id=category, slug=uid(), title="Spring", is_published=shown)

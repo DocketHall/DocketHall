@@ -117,6 +117,10 @@ def faqs_mentioning(conn: Conn, words: list[str], *, public_only: bool, limit: i
     ).fetchall()
 
 
+def lock_faq(conn: Conn, faq_id: int) -> Row | None:
+    return conn.execute("SELECT is_public FROM city_faqs WHERE id = %s FOR UPDATE", (faq_id,)).fetchone()
+
+
 def insert_faq(conn: Conn, values: dict) -> Row:
     return insert_row(conn, "city_faqs", values, FAQ_COLS)
 

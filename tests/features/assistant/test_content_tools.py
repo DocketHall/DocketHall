@@ -69,7 +69,7 @@ def test_contacts_need_a_valid_email(contact, email):
 def test_faqs_can_be_changed_and_searched():
     faq = done("create_faq", question="When is pickup?", answer="Monday")["faq_id"]
     assert audited("directory.faq_create") == [(str(faq),)]
-    done("update_faq", faq_id=faq, answer="Tuesday", is_public=True)
+    agreed("update_faq", faq_id=faq, answer="Tuesday", is_public=True)
     assert audited("directory.faq_update") == [(str(faq),)]
     assert [(f["answer"], f["is_public"]) for f in done("list_faqs", search="pickup")["faqs"]] == [("Tuesday", True)]
     assert "not found" in refused("update_faq", faq_id=999999, answer="x")

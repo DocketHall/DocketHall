@@ -23,7 +23,7 @@ IMAGE = {"file": ("p.png", picture(), "image/png")}
 
 
 def test_page_and_quick_link_changes_are_recorded(admin_client):
-    page = str(ok(admin_client.post("/api/pages", json={"title": "Parks", "body": "Text"}), 201)["id"])
+    page = str(ok(agree(admin_client, "POST", "/api/pages", json={"title": "Parks", "body": "Text"}), 201)["id"])
     ok(admin_client.patch(f"/api/pages/{page}", json={"summary": "New"}))
     ok(agree(admin_client, "DELETE", f"/api/pages/{page}"))
     link = str(ok(admin_client.post("/api/pages/quick-links", json={"label": "Pay", "url": "/pay"}), 201)["id"])

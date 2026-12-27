@@ -80,7 +80,7 @@ def test_forms_and_pages_third_same_day_slug_collision(admin_client):
             assert f_res.status_code == 201
             form_ids.append(f_res.json()["id"])
 
-            p_res = admin_client.post("/api/pages", json={"title": title, "body": "Body"})
+            p_res = agree(admin_client, "POST", "/api/pages", json={"title": title, "body": "Body"})
             assert p_res.status_code == 201
             page_ids.append(p_res.json()["id"])
 
@@ -112,7 +112,7 @@ def test_legal_and_accessibility_templates_seed_idempotently(admin_client, anon_
     # The templates contain placeholders, so residents must not see them until staff publish them.
     assert not {"accessibility-statement", "privacy-policy", "terms-of-use"} & slugs
     seeded = [p for p in admin_client.get("/api/pages").json() if p["slug"] == "privacy-policy"]
-    assert admin_client.patch(f"/api/pages/{seeded[0]['id']}", json={"is_public": True}).status_code == 200
+    assert agree(admin_client, "PATCH", f"/api/pages/{seeded[0]['id']}", json={"is_public": True}).status_code == 200
     slugs = {p["slug"] for p in anon_client.get("/api/pages/public").json()["pages"]}
     assert "privacy-policy" in slugs
 
@@ -258,7 +258,7 @@ def test_location_coordinates_can_be_cleared_and_omitted_ones_stay(admin_client)
     ],
 )
 def test_directory_names_cannot_be_blanked(admin_client, path, body, field):
-    made = admin_client.post(f"/api/directory/{path}", json=body).json()
+    made = agree(admin_client, "POST", f"/api/directory/{path}", json=body).json()
     res = admin_client.patch(f"/api/directory/{path}/{made['id']}", json={field: "   "})
     assert res.status_code == 422
     rows = admin_client.get(f"/api/directory/{path}").json()

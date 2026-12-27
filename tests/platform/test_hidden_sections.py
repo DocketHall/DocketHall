@@ -106,7 +106,7 @@ def test_hiding_every_section_closes_every_public_route(api_app, anon_client):
 
 
 def _page(admin):
-    slug = ok(admin.post("/api/pages", json={"title": WORD, "body": "Text"}), 201)["slug"]
+    slug = ok(agree(admin, "POST", "/api/pages", json={"title": WORD, "body": "Text"}), 201)["slug"]
     return f"/pages/{slug}", []
 
 

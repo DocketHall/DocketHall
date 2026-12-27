@@ -97,7 +97,8 @@ def agreed(tool, /, user=ADMIN, *, reason="", **args):
     headers = {ask_first.HEADER: ""}
     token = ask_first._headers.set(headers)
     try:
-        while question := (res := run(tool, user, **args)).get("question"):
+        # A question and answer for residents has a "question" of its own, so look at "ok" first.
+        while not (res := run(tool, user, **args))["ok"] and (question := res.get("question")):
             assert question["key"] not in answers, f"asked again although answered: {res}"
             answers[question["key"]] = {"seen": question["seen"], "reason": reason}
             headers[ask_first.HEADER] = quote(json.dumps(answers))

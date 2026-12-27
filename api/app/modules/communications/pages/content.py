@@ -17,7 +17,7 @@
 from fastapi import HTTPException, Response
 from psycopg.errors import UniqueViolation
 
-from ....announcements import STILL_PUBLIC
+from ....announcements import STILL_PUBLIC, ask_to_make_public
 from ....ask_first import ask_to_delete
 from .links import shown_link
 from .models import PageIn, PagePatch
@@ -87,6 +87,8 @@ def add_page(body: PageIn, username: str) -> dict:
     title = body.title
     if body.is_public and not body.body.strip():
         raise _empty_page()
+    if body.is_public:
+        ask_to_make_public(f"the page “{title}”")
     base_slug = slugify(body.slug or title, "page", 60)
     values = {
         "title": title,
@@ -111,11 +113,14 @@ def add_page(body: PageIn, username: str) -> dict:
 def change_page(page_id: int, body: PagePatch, username: str) -> dict:
     changes = {field: value.strip() if isinstance(value, str) else value for field, value in body if value is not None}
     with pool.connection() as conn:
+        stored = queries.lock_page(conn, page_id)
         row = queries.update_page(conn, page_id, changes, username, queries.PAGE_COLS)
         if not row:
             raise HTTPException(status_code=404, detail="Page not found")
         if row["is_public"] and not row["body"] and {"is_public", "body"} & changes.keys():
             raise _empty_page()  # rolls the change back
+        if row["is_public"] and stored and not stored["is_public"]:
+            ask_to_make_public(f"the page “{row['title']}”")
     return shown_page(row)
 
 

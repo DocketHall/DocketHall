@@ -21,6 +21,7 @@ from pydantic import BaseModel, ValidationError
 from app.bounded_types import Email, RequiredText
 from app.field_errors import first_problem
 from tests.support.payments import ok
+from tests.support.questions import agree
 
 # Where it used to be saved, or refused in words of its own.
 PLACES = [
@@ -42,7 +43,7 @@ def test_a_name_of_only_spaces_is_refused_the_same_way_everywhere(admin_client, 
     problem = {"loc": ["body", field], "msg": "String should have at least 1 character", "type": "string_too_short"}
     blank = admin_client.post(path, json={**body, field: "   "})
     assert (blank.status_code, blank.json()["detail"]) == (422, [problem])
-    made = ok(admin_client.post(path, json={**body, field: f"  {body[field]} "}), 201)
+    made = ok(agree(admin_client, "POST", path, json={**body, field: f"  {body[field]} "}), 201)
     assert made[field] == body[field]
     changed = admin_client.patch(f"{path}/{made['id']}", json={field: "   "})
     assert (changed.status_code, changed.json()["detail"]) == (422, [problem])

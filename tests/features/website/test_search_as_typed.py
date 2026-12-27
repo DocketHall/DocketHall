@@ -77,7 +77,7 @@ def test_what_is_not_public_is_not_found(admin_client, path):
     name = {FAQ: "question", SEAT: "board_name"}.get(path, "name")
     rest = {FAQ: {"answer": "Monday"}, SEAT: {"seat_name": "Chair", "is_vacant": True}}.get(path, {})
     for text, is_public in (("Shown maple", True), ("Hidden maple", False)):
-        ok(admin_client.post(path, json={name: text, "is_public": is_public, **rest}), 201)
+        ok(agree(admin_client, "POST", path, json={name: text, "is_public": is_public, **rest}), 201)
     found = ok(admin_client.get("/api/directory/public", params={"q": "maple"}))[path.rsplit("/", 1)[1]]
     assert [row[name] for row in found] == ["Shown maple"]
 

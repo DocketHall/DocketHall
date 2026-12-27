@@ -35,7 +35,7 @@ def make_post(admin):
 
 
 def make_page(admin):
-    return f"/pages/{ok(admin.post('/api/pages', json={'title': WORD, 'body': 'Text'}), 201)['slug']}"
+    return f"/pages/{ok(agree(admin, "POST", '/api/pages', json={'title': WORD, 'body': 'Text'}), 201)['slug']}"
 
 
 def make_form(admin):
@@ -91,7 +91,7 @@ def test_hidden_content_is_not_found_or_previewed(admin_client, anon_client, mak
 
 def test_a_search_result_opens_the_part_it_was_found_in(admin_client, anon_client):
     make_record(admin_client)
-    ok(admin_client.post("/api/directory/faqs", json={"question": f"{WORD}?", "answer": "Yes"}), 201)
+    ok(agree(admin_client, "POST", "/api/directory/faqs", json={"question": f"{WORD}?", "answer": "Yes"}), 201)
     ok(admin_client.post("/api/directory/contacts", json={"name": f"{WORD} Keeper"}), 201)
     number = sql("SELECT doc_number FROM repository_documents WHERE title = %s", WORD)[0]
     found = {r["title"]: r["slug"] for r in ok(anon_client.get("/api/public/search", params={"q": WORD}))["results"]}

@@ -74,6 +74,10 @@ def lock_page_by_slug(conn: Conn, slug: str) -> Row | None:
     return conn.execute("SELECT id, body FROM city_pages WHERE slug = %s FOR UPDATE", (slug,)).fetchone()
 
 
+def lock_page(conn: Conn, page_id: int) -> Row | None:
+    return conn.execute("SELECT is_public FROM city_pages WHERE id = %s FOR UPDATE", (page_id,)).fetchone()
+
+
 def insert_page(conn: Conn, values: dict, returning: str = "id, slug") -> Row:
     return insert_row(conn, "city_pages", values, returning)
 

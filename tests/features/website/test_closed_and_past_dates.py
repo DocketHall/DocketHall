@@ -86,7 +86,7 @@ def test_a_page_is_not_published_without_content(admin_client):
     refused(admin_client.post(url, json={"title": "Parks", "body": "  "}), "body")
     page = f"{url}/{ok(admin_client.post(url, json={'title': 'Parks', 'is_public': False}), 201)['id']}"
     refused(admin_client.patch(page, json={"is_public": True}), "body")
-    ok(admin_client.patch(page, json={"is_public": True, "body": "Open at dawn"}))
+    ok(agree(admin_client, "PATCH", page, json={"is_public": True, "body": "Open at dawn"}))
     refused(admin_client.patch(page, json={"body": ""}), "body")
     ok(admin_client.patch(page, json={"summary": "Hours"}))
     assert [(p["is_public"], p["body"]) for p in ok(admin_client.get(url)) if p["title"] == "Parks"] == [(True, "Open at dawn")]

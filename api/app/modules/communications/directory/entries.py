@@ -23,6 +23,7 @@ from pydantic import BaseModel
 
 from ....web_addresses import web_address
 from ....dates import require_order
+from ....announcements import ask_to_make_public
 from ....ask_first import ask_to_delete
 from . import shown
 from .models import (
@@ -114,6 +115,8 @@ def add_faq(body: FaqIn) -> dict:
     values = _typed(body)
     values["category"] = values["category"] or "General"
     _require_answer(values["is_public"], values["answer"])
+    if values["is_public"]:
+        ask_to_make_public(f"the question “{values['question']}”")
     with pool.connection() as conn:
         return shown.faq(queries.insert_faq(conn, values))
 
@@ -121,9 +124,12 @@ def add_faq(body: FaqIn) -> dict:
 def change_faq(faq_id: int, body: FaqPatch) -> dict:
     changes = _typed(body)
     with pool.connection() as conn:
+        stored = queries.lock_faq(conn, faq_id)
         row = _found(queries.update_faq(conn, faq_id, changes), "FAQ not found")
         # Checked as it would be saved; refusing here undoes the change.
         _require_answer(row["is_public"], row["answer"])
+        if row["is_public"] and stored and not stored["is_public"]:
+            ask_to_make_public(f"the question “{row['question']}”")
         return shown.faq(row)
 
 

@@ -81,6 +81,11 @@ def ask_to_publish(
     )
 
 
+def ask_to_make_public(name: str) -> None:
+    """Ask before `name`, such as 'the page “Parks”', becomes public. For what has no subscribers to email."""
+    ask_first("publish", f"Publish {name}?", because=[_PUBLIC], button="Publish")
+
+
 def ask_to_show(name: str, count: int, thing: str, *, verb: str = "Show", because: Sequence[str] = ()) -> None:
     """Ask before `name`, such as 'the album “Parade”', is no longer hidden, if that makes anything in it public."""
     if count or any(because):
