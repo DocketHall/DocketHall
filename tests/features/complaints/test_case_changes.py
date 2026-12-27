@@ -271,7 +271,7 @@ def test_a_case_closed_with_no_resolution_can_still_be_edited(admin_client, case
 
 @pytest.mark.parametrize(("stage", "after"), [("intake", "formal_nov"), ("closed", "formal_nov"), ("citation", "citation")])
 def test_a_notice_of_violation_never_moves_a_case_back(stage, after):
-    from app.modules.complaints.casework import _stage_after
+    from app.modules.complaints.case_status import _stage_after
 
     assert _stage_after("notice_of_violation", stage) == after
 
@@ -293,3 +293,35 @@ def test_no_visit_is_planned_and_no_deadline_moved_on_a_closed_case(admin_client
     refused = admin_client.post(f"{case}/reinspections", json={"outcome": outcome, "inspect_date": day(5)})
     assert refused.status_code == 409 and "This case is closed. Reopen it" in refused.text
     assert ok(admin_client.get(case))["reinspections"] == []
+
+
+@pytest.mark.parametrize("before", ["investigating", "notice_of_violation"])
+def test_a_case_closes_the_same_way_from_the_form_and_from_a_reinspection(admin_client, before):
+    ended = []
+    for route in ("form", "visit"):
+        case = f"{URL}/{file_complaint(admin_client)['id']}"
+        change(admin_client, case, status=before)
+        if route == "form":
+            change(admin_client, case, status="resolved", final_resolution="Fixed")
+        else:
+            change(admin_client, case, final_resolution="Fixed")
+            ok(admin_client.post(f"{case}/reinspections", json={"outcome": "in_compliance", "resolve_if_compliant": True}), 201)
+        ended.append(sql("SELECT status, enforcement_stage, final_resolution, resolved_at IS NOT NULL FROM complaints WHERE id = %s", case.split("/")[-1]))
+    assert ended == [("resolved", "closed", "Fixed", True)] * 2
+
+
+def test_the_stage_never_says_something_else_than_the_status(admin_client, case):
+    refused = "Change the status to close or reopen a case. Its stage follows"
+
+    def refusal(**fields):
+        res = admin_client.patch(case, json=fields)
+        return res.status_code, res.json()["detail"][0]["msg"]
+
+    assert refusal(enforcement_stage="closed") == (400, refused)
+    assert refusal(status="resolved", final_resolution="Fixed", enforcement_stage="citation") == (400, refused)
+    stage = ok(admin_client.get(case))["enforcement_stage"]
+    closed = change(admin_client, case, status="resolved", final_resolution="Fixed", enforcement_stage=stage)
+    assert (closed["status"], closed["enforcement_stage"]) == ("resolved", "closed")
+    assert refusal(enforcement_stage="citation") == (400, refused)
+    opened = change(admin_client, case, status="investigating", enforcement_stage="citation")
+    assert (opened["status"], opened["enforcement_stage"], opened["resolved_at"]) == ("investigating", "citation", "")

@@ -25,8 +25,9 @@ from ...civic_time import city_today
 from ...dates import in_words, date_text, parse_date
 from ...db import pool
 from ...field_errors import field_error
-from ...rows import Conn
+from ...rows import Conn, require_row
 from . import queries
+from .case_status import CLOSED, status_changes
 from .case_view import load_staff_case
 from .casework import tell_of_status
 from .models import ReinspectionIn
@@ -80,7 +81,10 @@ def _move_case_on(conn: Conn, complaint_id: int, outcome: str, visit_date: str, 
     elif outcome == "extended":
         queries.extend_dates(conn, complaint_id, visit_date)
     elif outcome == "in_compliance" and resolve:
-        queries.close_as_compliant(conn, complaint_id, f"Found in compliance at the reinspection on {in_words(visit_date)}.")
+        prev = require_row(queries.lock_before_change(conn, complaint_id))
+        # A resolution already written is kept; without one, this is what the public log says.
+        how = prev["final_resolution"] or f"Found in compliance at the reinspection on {in_words(visit_date)}."
+        queries.update_case(conn, complaint_id, {**status_changes(prev, "resolved"), "final_resolution": how})
     elif outcome == "non_compliant":
         queries.return_to_reinspection(conn, complaint_id)
 
@@ -96,7 +100,7 @@ def add_visit(complaint_id: int, body: ReinspectionIn, user: dict) -> dict:
         dates = queries.lock_dates(conn, complaint_id)
         if not dates:
             raise HTTPException(status_code=404, detail="Complaint not found")
-        closed = dates["status"] in ("resolved", "dismissed")
+        closed = dates["status"] in CLOSED
         if closed and outcome in ("scheduled", "extended"):
             raise HTTPException(status_code=409, detail="This case is closed. Reopen it to plan a visit or move its deadline.")
         if outcome == "extended":

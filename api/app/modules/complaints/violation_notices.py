@@ -32,10 +32,12 @@ from ...pdf.letterhead import letterhead_html
 from ...pdf.lists import typed_html
 from ...pdf.ua import esc, kv_table_html, render_pdf_ua
 from ...pdf_accessibility.status import other_format_html
-from ...rows import Conn, Row, require_row
+from ...rows import Conn, Row
+from ...writes import NOW
 from . import queries
+from .case_status import reopening_note, reopens, status_changes
 from .case_view import load_staff_case, serialize_public
-from .casework import reopening_changes, reopening_note, tell_of_status
+from .casework import tell_of_status
 from .city_code import linked_section
 from .models import NoticeOfViolationIn
 from .schema import load_complaint_settings
@@ -115,14 +117,19 @@ def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict) -> di
             prev = queries.lock_before_change(conn, complaint_id)
             if not prev:
                 raise HTTPException(status_code=404, detail="Complaint not found")
-            row = require_row(queries.record_notice(
-                conn, complaint_id, official=official, happened=happened, observed=observed, action=action,
-                deadline=deadline, hearing_days=hearing_days,
-            ))
+            row = queries.update_case(conn, complaint_id, {
+                **status_changes(prev, "notice_of_violation"),
+                "enforcement_stage": "formal_nov",  # A new notice starts the enforcement again, however far it was.
+                "nov_issued_at": NOW,
+                "nov_issuing_official": official,
+                "nov_violation_datetime": happened,
+                "nov_observed_violation": observed,
+                "nov_required_action": action,
+                "nov_compliance_deadline": deadline,
+                "nov_hearing_days": hearing_days,
+            })
             _check_case(row)  # refusing here undoes the notice just recorded
-            reopened = reopening_changes(prev, row["status"])
-            if reopened:
-                row = queries.update_case(conn, complaint_id, reopened)
+            if reopens(prev, row["status"]):
                 queries.add_activity(conn, complaint_id, "updated", user["username"], reopening_note(prev))
             queries.add_activity(
                 conn, complaint_id, "notice_of_violation", user["username"],

@@ -25,6 +25,7 @@ from ...db import pool
 from ...mail import send_notification_email
 from ...rows import Conn, Row
 from . import queries
+from .case_status import CLOSED
 from .case_view import (
     MESSAGE_ACTIVITY_NOTE,
     fetch_activity,
@@ -36,14 +37,13 @@ from .case_view import (
 from .models import ComplaintMessageIn
 
 MAX_PUBLIC_COMPLAINT_MESSAGES = 50
-_TERMINAL_COMPLAINT_STATUSES = frozenset({"resolved", "dismissed"})
 
 
 def _check_resident(conn: Conn, row: Row, user: dict) -> None:
     """Residents write only on their own open complaints, and only so often."""
     if row["complainant_user_id"] != user["id"]:
         raise HTTPException(status_code=403, detail="Access denied")
-    if (row["status"] or "").strip().lower() in _TERMINAL_COMPLAINT_STATUSES:
+    if (row["status"] or "").strip().lower() in CLOSED:
         raise HTTPException(status_code=409, detail="Cannot post messages on a closed complaint")
     if queries.count_messages(conn, row["id"]) >= MAX_PUBLIC_COMPLAINT_MESSAGES:
         raise HTTPException(
@@ -81,7 +81,7 @@ def _tell_complainant(conn: Conn, row: Row, text: str) -> bool:
     if not email and row["complainant_user_id"]:
         email = queries.account_email(conn, row["complainant_user_id"])
     # Only the account that filed it can write back here, and only while the case is open.
-    can_reply = row["complainant_user_id"] and row["status"] not in _TERMINAL_COMPLAINT_STATUSES
+    can_reply = row["complainant_user_id"] and row["status"] not in CLOSED
     reply = "open your complaint and send a message" if can_reply else "contact City Hall and give this number"
     return bool(
         mail.send_direct_email(

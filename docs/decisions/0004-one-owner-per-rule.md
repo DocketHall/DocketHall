@@ -39,6 +39,7 @@ A rule is written once, on the server where that is possible, and everything els
 | Deleting for good asks first | `ask_to_delete` in `api/app/ask_first.py` |
 | What a request to reserve a facility needs, and who is told of it | `reservations/reservation_requests.py` |
 | What status a reservation may move to, and what a restored one goes back to | `reservations/reservations.py` |
+| What else changes when a complaint gets a new status: its stage, when it closed, how it ended | `api/app/modules/complaints/case_status.py` |
 | Whether an agenda is final, what may still change then, and who changes approved minutes | `api/app/modules/agendas/finality.py`; for the screens, `backlog/agendaRules.ts` |
 
 When you change a rule:

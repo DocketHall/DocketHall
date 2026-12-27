@@ -26,7 +26,7 @@ from psycopg.types.json import Jsonb
 from ...search_words import each_word
 from ...offers import CaseTotals, CodeCase, CodeCases
 from ...rows import Conn, Row, returned_row
-from ...writes import NOW, insert_row, update_row, upsert_row
+from ...writes import NOW, insert_row, upsert_row
 
 _CASE_COLS = (
     "id, complaint_number, intake_channel, is_anonymous, is_real_property_complaint, "
@@ -149,11 +149,11 @@ def lock_before_change(conn: Conn, complaint_id: int) -> Row | None:
     ).fetchone()
 
 
-def update_case(conn: Conn, complaint_id: int, changes: list[tuple[str, Any]]) -> Row:
-    """Set each (column, value). A value that is SQL is written into the statement as it is."""
+def update_case(conn: Conn, complaint_id: int, changes: dict[str, Any]) -> Row:
+    """Set each column. A value that is SQL is written into the statement as it is."""
     sets: list[sql.Composable] = [sql.SQL("updated_at = now()")]
     params: list = []
-    for column, value in changes:
+    for column, value in changes.items():
         if isinstance(value, sql.Composable):
             sets.append(sql.SQL("{} = {}").format(sql.Identifier(column), value))
         else:
@@ -163,24 +163,6 @@ def update_case(conn: Conn, complaint_id: int, changes: list[tuple[str, Any]]) -
         sql.SQL("UPDATE complaints SET {} WHERE id = %s RETURNING {}").format(sql.SQL(", ").join(sets), sql.SQL(_CASE_COLS)),
         (*params, complaint_id),
     ))
-
-
-def record_notice(
-    conn: Conn, complaint_id: int, *,
-    official: str, happened: str, observed: str, action: str, deadline: str, hearing_days: int,
-) -> Row | None:
-    return update_row(conn, "complaints", {
-        "status": "notice_of_violation",
-        "enforcement_stage": "formal_nov",
-        "nov_issued_at": NOW,
-        "nov_issuing_official": official,
-        "nov_violation_datetime": happened,
-        "nov_observed_violation": observed,
-        "nov_required_action": action,
-        "nov_compliance_deadline": deadline,
-        "nov_hearing_days": hearing_days,
-        "updated_at": NOW,
-    }, {"id": complaint_id}, _CASE_COLS)
 
 
 def account_name(conn: Conn, user_id: int) -> Row | None:
@@ -395,16 +377,6 @@ def extend_dates(conn: Conn, complaint_id: int, new_date: str) -> None:
         "reinspection_date = CASE WHEN reinspection_date <> '' AND reinspection_date < %s THEN %s ELSE reinspection_date END, "  # harmless: a date equal to the new one already is the new one
         "updated_at = now() WHERE id = %s",
         (new_date, new_date, new_date, complaint_id),
-    )
-
-
-def close_as_compliant(conn: Conn, complaint_id: int, explanation: str) -> None:
-    """Close the case. A resolution already written is kept; without one, ``explanation`` is the public one."""
-    conn.execute(
-        "UPDATE complaints SET status = 'resolved', enforcement_stage = 'closed', "
-        "final_resolution = COALESCE(NULLIF(final_resolution, ''), %s), "
-        "resolved_at = COALESCE(resolved_at, now()), updated_at = now() WHERE id = %s",
-        (explanation, complaint_id),
     )
 
 
