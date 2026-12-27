@@ -3,6 +3,7 @@
 import http.client
 import json
 import random
+from urllib.parse import quote
 
 Sample = tuple[str, float, int]
 CHANCE = random.SystemRandom()
@@ -26,18 +27,23 @@ class Client:
             self.send("POST", "/api/login", {"username": username, "password": "admin"})
 
     def send(self, method: str, path: str, body: object = None, kind: str = "application/json") -> bytes:
+        """Send, and answer every question the server asks (api/app/ask_first.py) with yes."""
+        answers: dict[str, dict[str, str]] = {}
         status, data = self.try_to(method, path, body, kind)
+        while status == 409 and (asked := json.loads(data).get("question")) and asked["key"] not in answers:
+            answers[asked["key"]] = {"seen": asked["seen"], "reason": ""}
+            status, data = self.try_to(method, path, body, kind, answers)
         if status >= 400:
             raise RuntimeError(f"{method} {path}: {status} {data[:300]!r}")
         return data
 
-    def try_to(self, method: str, path: str, body: object = None, kind: str = "application/json") -> tuple[int, bytes]:
+    def try_to(self, method: str, path: str, body: object = None, kind: str = "application/json", answers: dict | None = None) -> tuple[int, bytes]:
         connection = http.client.HTTPConnection("web", 8080, timeout=180)
         try:
             data = body if isinstance(body, bytes) else json.dumps(body).encode() if body is not None else None
             connection.request(method, path, data, {
                 "Content-Type": kind, "Cookie": self.cookie, "X-Requested-With": "fetch",
-                "X-Forwarded-For": self.address or new_address(),
+                "X-Forwarded-For": self.address or new_address(), "X-Confirmed": quote(json.dumps(answers or {})),
             })
             answer = connection.getresponse()
             for name, value in answer.getheaders():
