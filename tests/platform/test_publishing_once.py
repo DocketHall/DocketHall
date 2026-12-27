@@ -126,7 +126,7 @@ def test_a_notice_published_now_is_public_now_whatever_date_it_waited_for(admin_
     assert to(sent, reader) == []
     shown = ok(agree(admin_client, "PATCH", url, json=publish))
     assert (shown["is_published"], shown["publish_at"][:4] < "2090") == (True, True)
-    listed = [n["id"] for n in ok(anon_client.get("/api/notices/public"))["items"]]
+    listed = [n["id"] for n in ok(anon_client.get("/api/notices/public"))]
     assert listed == [shown["id"]] and len(to(sent, reader)) == 1
     # Hidden and shown again, it keeps the day it came out.
     ok(admin_client.patch(url, json=hide))
@@ -148,7 +148,7 @@ def test_a_notice_published_with_a_later_date_waits_for_it(admin_client, anon_cl
     moved = ok(admin_client.patch(out, json={"publish_at": later["publish_at"]}))
     for notice in (made, changed, moved):
         assert (notice["is_published"], notice["publish_at"][:4]) == (False, "2090")
-    assert ok(anon_client.get("/api/notices/public"))["items"] == [] and sent == []
+    assert ok(anon_client.get("/api/notices/public")) == [] and sent == []
 
 
 def test_nobody_is_emailed_about_a_notice_that_residents_cannot_read(admin_client, sent):

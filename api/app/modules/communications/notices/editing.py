@@ -16,7 +16,7 @@
 """Adding, changing and removing a notice."""
 from __future__ import annotations
 
-from datetime import UTC, datetime
+from datetime import datetime
 
 from fastapi import HTTPException
 
@@ -47,10 +47,11 @@ def _publish_time(text: str | None) -> datetime | None:
     return parse_optional_timestamp(text, "publish_at must be an ISO-8601 date/time")
 
 
-def _now_or_later(typed: datetime | None, stored: datetime | None = None) -> tuple[bool, datetime]:
+def _now_or_later(conn: Conn, typed: datetime | None, stored: datetime | None = None) -> tuple[bool, datetime]:
     """Whether publishing it makes it public now, and its date. A date in the future that staff send with it makes it
     wait, as for a blog post. Without one it is public at once, whatever date it had."""
-    now = datetime.now(UTC)
+    # The server's own clock can be a little ahead, and the notice would then wait for the database to catch up.
+    now = queries.moment(conn)
     when = typed or min(stored or now, now)
     return when <= now, when
 
@@ -70,23 +71,23 @@ def add_notice(body: NoticeIn, user: dict) -> dict:
     require_notice_category(body.category)
     expires, deadline = parse_optional_date(body.expires_at, field="expires_at"), parse_optional_date(body.deadline_at, field="deadline_at")
     publish_at, is_published = _publish_time(body.publish_at), body.is_published
-    if is_published:
-        is_published, publish_at = _now_or_later(publish_at)
-    values = {
-        **{field: getattr(body, field).strip() for field in _TEXTS},
-        "category": body.category,
-        "attachment_url": web_address(body.attachment_url, "attachment_url", or_page=True),
-        "attachment_alt": body.attachment_alt.strip(),
-        "publish_at": publish_at or NOW,
-        "scheduled_publish_at": None if is_published else publish_at,
-        "expires_at": expires,
-        "deadline_at": deadline,
-        "is_pinned": body.is_pinned,
-        "is_published": is_published,
-        "notify_subscribers": body.notify_subscribers,
-        "created_by": user["username"],
-    }
     with pool.connection() as conn, conn.transaction():
+        if is_published:
+            is_published, publish_at = _now_or_later(conn, publish_at)
+        values = {
+            **{field: getattr(body, field).strip() for field in _TEXTS},
+            "category": body.category,
+            "attachment_url": web_address(body.attachment_url, "attachment_url", or_page=True),
+            "attachment_alt": body.attachment_alt.strip(),
+            "publish_at": publish_at or NOW,
+            "scheduled_publish_at": None if is_published else publish_at,
+            "expires_at": expires,
+            "deadline_at": deadline,
+            "is_pinned": body.is_pinned,
+            "is_published": is_published,
+            "notify_subscribers": body.notify_subscribers,
+            "created_by": user["username"],
+        }
         if publish_at:
             require_day_on_show(conn, publish_at, expires)
         row = queries.insert_notice(conn, values)
@@ -113,12 +114,12 @@ def _sent_changes(body: NoticePatch) -> dict:
     return changes
 
 
-def _publishing_changes(prev: Row, body: NoticePatch, publish_at: datetime | None) -> dict:
+def _publishing_changes(conn: Conn, prev: Row, body: NoticePatch, publish_at: datetime | None) -> dict:
     """Publishing it, or a new date for one that is published, by the one rule for both. Nothing otherwise."""
     published = prev["is_published"] if body.is_published is None else body.is_published
     if not published or (prev["is_published"] and publish_at is None):
         return {}
-    public_now, when = _now_or_later(publish_at, prev["publish_at"])
+    public_now, when = _now_or_later(conn, publish_at, prev["publish_at"])
     return {"is_published": public_now, "publish_at": when, "scheduled_publish_at": None if public_now else when}
 
 
@@ -171,7 +172,7 @@ def edit_notice(notice_id: int, body: NoticePatch, user: dict) -> dict:
             raise HTTPException(status_code=404, detail="Notice not found")
         new_url = web_address(body.attachment_url, "attachment_url", or_page=True) if body.attachment_url is not None else None
         drop_file = bool(prev["attachment_key"]) and new_url is not None and new_url != uploaded_url(notice_id)
-        now_or_later = _publishing_changes(prev, body, changes.get("publish_at"))
+        now_or_later = _publishing_changes(conn, prev, body, changes.get("publish_at"))
         schedule = now_or_later.get("scheduled_publish_at") or _next_schedule(prev, body, changes.get("publish_at"))
         if not drop_file:
             _require_picture_described(prev, body, schedule)

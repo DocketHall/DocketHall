@@ -16,6 +16,8 @@
 """The SQL behind notices and the responses to them."""
 from __future__ import annotations
 
+from datetime import datetime
+
 from psycopg import sql
 
 from ....search_words import containing, each_word
@@ -154,6 +156,11 @@ def delete_notice(conn: Conn, notice_id: int) -> Row | None:
     return conn.execute(
         f"DELETE FROM city_notices WHERE id = %s RETURNING id, title, {PUBLIC_NOTICES} AS is_public_now, attachment_key", (notice_id,)
     ).fetchone()
+
+
+def moment(conn: Conn) -> datetime:
+    """The time by which this transaction decides what is public."""
+    return returned_row(conn.execute("SELECT now()"))[0]
 
 
 def is_public_now(conn: Conn, notice_id: int) -> bool:
