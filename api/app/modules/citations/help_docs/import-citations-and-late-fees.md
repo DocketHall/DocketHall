@@ -43,7 +43,7 @@ To add late fees:
 ## What happens next
 
 - A row with a new or blank `reference_number` creates a citation. A row matching an existing number updates it, so include all its details: a blank cell clears what was there. The audit log keeps the old and new values. The amount can change while the citation is open, but not to less than was already paid. A late fee added here is not in your file: it stays, on top of the file's amount, and the question names both.
-- Paid bills are left alone.
+- Only an open bill is changed. One that is paid, waived, refunded, rolled over or certified to property tax is left as it is. The question and the result name each row that is left out, and why. To change a waived or refunded bill, reopen it first.
 - A due date in the past is accepted, for older citations. If one of those is emailed, the email says that it is past due.
 - With **Email notices** checked, at most 200 emails are sent per file.
 - While outgoing email is not set up, the screen says so, and the counts of emails are zero.

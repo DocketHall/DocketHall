@@ -40,7 +40,7 @@ from .bill_queries import (
 from .bill_access import BillType, refuse_new_bills_while_off
 from .bill_emails import email_new_bill
 from ..words import counted, in_sentence, words_for
-from .bill_status import OPEN_BILL_STATUSES, SETTLED_BILL_STATUSES, late_fee_cents, less_than_paid, open_status, owed_cents
+from .bill_status import OPEN_BILL_STATUSES, late_fee_cents, less_than_paid, open_status, owed_cents
 from .bills import ALL_BILL_TYPES, require_bill_type_permission
 from .paid_bills import go_on_if_paid, lock_before_payment
 
@@ -159,15 +159,21 @@ def _changes(before: Row, after: Row) -> list[dict]:
 _ROWS_NAMED = 20
 
 
+def _name_rows(rows: list[str], others: str) -> list[str]:
+    """The first rows, and how many more there are. `others` says what is the matter with those."""
+    more = len(rows) - _ROWS_NAMED
+    return [*rows[:_ROWS_NAMED], f"{counted(more, 'more row')} {others}." if more > 0 else ""]
+
+
 def _for_nobody(row_number: int, bill: _ImportRow, reference: str) -> str:
     """What to say about a bill that names nobody and nothing to send it to, or ""."""
     return "" if bill.payer_name or bill.payer_email or bill.service_address or bill.account_number else f"Row {row_number}, {reference}: no payer and no address."
 
 
-def _ask_before_import(conn: Conn, rows: int, new: int, changed: list[dict], to_email: int, for_nobody: list[str]) -> None:
+def _ask_before_import(conn: Conn, rows: int, new: int, changed: list[dict], to_email: int, for_nobody: list[str], left_out: list[dict]) -> None:
     """Ask before bills that were there before are changed, a group is emailed, or a bill is made out to nobody.
 
-    A few new bills need no question.
+    A few new bills need no question. One that is asked also names the rows that are left out, and why.
     """
     emails = to_email if mail.is_set_up(conn) else 0
     if not changed and emails < 2 and not for_nobody:
@@ -186,8 +192,8 @@ def _ask_before_import(conn: Conn, rows: int, new: int, changed: list[dict], to_
                 + "; ".join(f"{c['field']}: {c['before'] or 'blank'} → {c['after'] or 'blank'}" for c in bill["changes"])
                 for bill in changed
             ),
-            *for_nobody[:_ROWS_NAMED],
-            f"{counted(len(for_nobody) - _ROWS_NAMED, 'more row')} without a payer or an address." if len(for_nobody) > _ROWS_NAMED else "",
+            *_name_rows(for_nobody, "without a payer or an address"),
+            *_name_rows([f"Row {row['row']}, {row['reference_number'] or 'no number'}: {row['error']}." for row in left_out], "will be left out"),
         ],
         button="Import these changes" if changed else "Import and email" if emails else "Import",
         danger=bool(changed),
@@ -216,18 +222,18 @@ def _save_row(conn: Conn, bill: _ImportRow, user: dict) -> _Saved:
     existing = locked_bill_by_reference(conn, bill.reference_number)
     if existing:
         require_bill_type_permission(user, existing["bill_type"])
-        if (existing["payment_status"] or "").strip().lower() in SETTLED_BILL_STATUSES:
+        if existing["payment_status"] not in OPEN_BILL_STATUSES:
             raise _RowProblem(f"Bill is already {in_sentence('bill_status', existing['payment_status'])} and was not changed")
     paid_cents = (existing["amount_paid_cents"] or 0) if existing else 0
     # A file knows nothing of a late fee charged here, so that stays on top of its amount.
     due_cents = bill.amount_due_cents + (late_fee_cents(existing) if existing else 0)
-    if existing and existing["payment_status"] in OPEN_BILL_STATUSES and (problem := less_than_paid(due_cents, paid_cents)):
+    if problem := less_than_paid(due_cents, paid_cents):
         raise _RowProblem(f"{problem}. Nothing in this row was changed")
     kept = upsert_open_bill(conn, {
         **_bill_values(bill, user["username"]), "amount_due_cents": due_cents, "payment_status": open_status(due_cents, paid_cents),
     })
     if not kept:
-        raise _RowProblem("Bill is already settled and was not changed")
+        raise _RowProblem("Bill is already closed and was not changed")
     go_on_if_paid(conn, kept, actor=user["username"])
     return _saved(kept, existing)
 
@@ -289,7 +295,7 @@ def import_bills(raw: bytes, user: dict, *, send_emails: bool) -> dict:
         to_email = [
             (bill, done) for bill, done in latest.values() if send_emails and bill.payer_email and done.owed_cents > 0
         ][:MAX_BILLS_CSV_EMAILS]
-        _ask_before_import(conn, len(saved), len(added), changed, len(to_email), for_nobody)
+        _ask_before_import(conn, len(saved), len(added), changed, len(to_email), for_nobody, errors)
         _audit_changes(conn, changed, user["username"])
         _update_balances(conn, accounts, owed_before)
         emailed = 0

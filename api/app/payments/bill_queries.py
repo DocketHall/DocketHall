@@ -76,9 +76,9 @@ def insert_bill_if_new(conn: Conn, values: dict) -> Row | None:
 
 
 def upsert_open_bill(conn: Conn, values: dict) -> Row | None:
-    """Add the bill, or change the one with this reference number. None if that one is already settled.
+    """Add the bill, or change the one with this reference number. None if that one is not open: paid, waived or closed in another way.
 
-    Only what an open bill asks for can change, and with it the status of a partly paid one.
+    `payment_status` is what the new amount makes of the bill.
     """
     return conn.execute(
         "INSERT INTO municipal_bills "
@@ -90,11 +90,10 @@ def upsert_open_bill(conn: Conn, values: dict) -> Row | None:
         "bill_type = EXCLUDED.bill_type, account_number = EXCLUDED.account_number, "
         "payer_name = EXCLUDED.payer_name, payer_email = EXCLUDED.payer_email, "
         "service_address = EXCLUDED.service_address, description = EXCLUDED.description, "
-        "amount_due_cents = CASE WHEN municipal_bills.payment_status IN ('unpaid', 'partial') THEN EXCLUDED.amount_due_cents ELSE municipal_bills.amount_due_cents END, "
-        "paid_at = CASE WHEN municipal_bills.payment_status = 'partial' AND EXCLUDED.payment_status = 'paid' THEN now() ELSE municipal_bills.paid_at END, "
-        "payment_status = CASE WHEN municipal_bills.payment_status = 'partial' THEN EXCLUDED.payment_status ELSE municipal_bills.payment_status END, "
+        "amount_due_cents = EXCLUDED.amount_due_cents, payment_status = EXCLUDED.payment_status, "
+        "paid_at = CASE WHEN EXCLUDED.payment_status = 'paid' THEN now() ELSE municipal_bills.paid_at END, "
         "due_date = EXCLUDED.due_date, updated_at = now() "
-        "WHERE municipal_bills.payment_status NOT IN ('paid', 'certified_to_tax', 'rolled_over') "
+        "WHERE municipal_bills.payment_status IN ('unpaid', 'partial') "
         f"RETURNING reference_number, payment_status, amount_paid_cents, {IMPORTED_COLS}",
         values,
     ).fetchone()

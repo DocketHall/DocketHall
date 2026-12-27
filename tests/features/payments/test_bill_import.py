@@ -394,10 +394,32 @@ def test_the_question_says_that_a_lower_amount_settles_the_bill(admin_client, pa
     assert asked["because"][0].endswith("Amount due: $100.00 → $40.00; Status: Partly paid → Paid")
 
 
-def test_a_waived_bill_keeps_its_money_when_its_details_are_imported(admin_client, part_paid):
-    ok(agree(admin_client, "PATCH", part_paid, json={"payment_status": "waived"}))
-    assert imported(admin_client, "5") is None
-    assert money("LIC-1") == ("waived", 10000, 4000, False)
+@pytest.mark.parametrize(("status", "said"), [
+    ("waived", "waived"), ("refunded", "refunded & cancelled"), ("paid", "paid"),
+    ("certified_to_tax", "certified to property tax"), ("rolled_over", "rolled over to next statement"),
+])
+def test_a_closed_bill_is_named_in_the_question_and_the_result(admin_client, status, said):
+    """The import left the amount of a waived bill as it was, and counted the bill as updated."""
+    for n in (1, 2):
+        make_bill(admin_client, bill_type="license", reference_number=f"LIC-{n}")
+    sql("UPDATE municipal_bills SET payment_status = %s WHERE reference_number = 'LIC-1'", status)
+    text = f"{HEAD}LIC-1,license,New Name,5\nLIC-2,license,New Name,100\n,license,Pat,lots\n"
+    why = f"Bill is already {said} and was not changed"
+    asked = question(upload(admin_client, URL, text))
+    assert asked["title"] == "Change 1 bill that you already have?"
+    assert asked["because"][-2:] == [f"Row 2, LIC-1: {why}.", "Row 4, Pat: Invalid amount_due: Enter a dollar amount, such as $1,234.50."]
+    done = ok(upload_confirmed(admin_client, URL, text))
+    assert (done["updated"], done["skipped"], done["errors"][0]) == (1, 2, {"row": 2, "reference_number": "LIC-1", "error": why})
+    kept = bill("LIC-1")
+    assert (kept["payment_status"], kept["amount_due_cents"], kept["payer_name"]) == (status, 10000, "Pat Payer")
+
+
+def test_the_question_names_twenty_rows_that_are_left_out(admin_client):
+    make_bill(admin_client, bill_type="license", reference_number="LIC-1")
+    for wrong, last in ((20, "Row 22, no number: "), (21, "1 more row will be left out.")):
+        rows = "LIC-1,license,New Name,100\n" + ",license,,lots\n" * wrong
+        because = question(upload(admin_client, URL, HEAD + rows))["because"]
+        assert len(because) == 1 + min(wrong, 20) + (wrong > 20) and because[-1].startswith(last)
 
 
 @pytest.fixture()
