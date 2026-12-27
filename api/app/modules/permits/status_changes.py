@@ -34,7 +34,7 @@ from .revocation import follow_permit_status
 from .schema import PERMIT_STATUSES
 from .status_emails import status_news
 from .holds import ask_to_go_past, holding_back
-from .workflow import end_open_steps, maybe_trigger_as_built_pending
+from .workflow import clear_answered_request, end_open_steps, maybe_trigger_as_built_pending, resume_steps_after_revisions
 from ... import webhooks
 from ...rows import Conn
 
@@ -68,6 +68,49 @@ def _refuse_withdrawing_denied(status: str, new_status: str) -> None:
         )
 
 
+def move_permit(
+    conn: Conn,
+    permit: dict,
+    new_status: str,
+    actor: str,
+    *,
+    log: tuple[str, str] | None = None,
+    why: str = "",
+    notes: str = "",
+    step: str = "",
+    set_expiration: bool = True,
+) -> dict:
+    """Write a new status, with everything that follows from it and both logs. Every change of status ends here.
+
+    `permit` is as it was before. `log` is the entry in the permit's activity log, when it is not the usual one, and
+    `why` ends the one in the audit log. Pass what this returns to `notify_permit_status_change`, which tells the
+    applicant (with `notes`, and the review `step` that asked) and the webhooks.
+    """
+    permit_id, previous = permit["id"], permit["status"]
+    # A reinstated permit goes on as it was.
+    newly_issued = new_status == "issued" and previous != "revoked"
+    expires = _expiration_for_rule(conn, permit["permit_type_id"]) if newly_issued and set_expiration else None
+    conn.execute(
+        "UPDATE permits SET status = %s, "
+        "issued_at = CASE WHEN %s THEN COALESCE(issued_at, now()) ELSE issued_at END, "
+        "closed_at = CASE WHEN %s THEN COALESCE(closed_at, now()) ELSE closed_at END, "
+        "expires_at = COALESCE(expires_at, %s::date), updated_at = now() WHERE id = %s",
+        (new_status, new_status == "issued", new_status == "closed", expires, permit_id),
+    )
+    action, note = log or (f"Status -> {new_status}", notes)
+    if action:
+        log_activity(conn, permit_id, action, actor, note)
+    if newly_issued:
+        maybe_trigger_as_built_pending(conn, permit_id)
+        end_open_steps(conn, permit_id)
+    follow_permit_status(conn, permit_id, new_status, actor=actor)
+    record_audit(
+        actor, "permit.status_changed", "permits", permit["permit_number"],
+        f"{permit['permit_number']}: {previous} -> {new_status}{why}", conn=conn,
+    )
+    return _describe_status_change(conn, permit, new_status, notes=notes, step=step)
+
+
 def apply_permit_status_change(
     conn: Conn,
     permit_id: int,
@@ -77,63 +120,45 @@ def apply_permit_status_change(
     review_notes: str | None = None,
     set_expiration: bool = True,
     in_history: bool = True,
-) -> dict:
-    """Change a permit's status under the same rules everywhere.
+) -> dict | None:
+    """Change a permit's status as staff chose it. None when it already had that status.
 
     Staff are asked first when something holds the permit back (`holds.py`).
     Run inside a transaction. Raises HTTPException when the change is not allowed.
-    Nothing is emailed here: pass the returned dict to `notify_permit_status_change` after commit.
+    Nothing is emailed here: pass the returned dict to `notify_permit_status_change`.
     """
     if new_status not in PERMIT_STATUSES:
         raise HTTPException(status_code=400, detail="Invalid permit status")
     if not conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone():
         raise HTTPException(status_code=404, detail="Permit not found")
     permit = get_permit_or_404(conn, permit_id)
-    previous = permit["status"]
-    _refuse_change_of_revoked(previous)
-    _refuse_withdrawing_denied(previous, new_status)
-    changed = previous != new_status
-    notes = review_notes.strip() if review_notes is not None else None
+    _refuse_change_of_revoked(permit["status"])
+    _refuse_withdrawing_denied(permit["status"], new_status)
+    if permit["status"] == new_status:
+        return None
+    notes = (review_notes or "").strip()
     if new_status == "denied" and not (notes or permit["review_notes"]):
         raise field_error("Enter the reason for the denial in Review Notes, which the applicant reads.", "review_notes")
-    if changed:
-        ask_to_go_past(conn, permit, new_status, user["username"])
-    new_exp = None
-    if changed and new_status == "issued" and set_expiration and not permit.get("expires_at"):
-        new_exp = _expiration_for_rule(conn, permit.get("permit_type_id"))
-    if changed or notes is not None:
-        conn.execute(
-            "UPDATE permits SET status = %s, "
-            "issued_at = CASE WHEN %s THEN COALESCE(issued_at, now()) ELSE issued_at END, "
-            "closed_at = CASE WHEN %s THEN COALESCE(closed_at, now()) ELSE closed_at END, "
-            "expires_at = COALESCE(%s::date, expires_at), "
-            "review_notes = COALESCE(%s, review_notes), "
-            "reviewed_by = %s, updated_at = now() WHERE id = %s",
-            (
-                new_status,
-                changed and new_status == "issued",
-                changed and new_status == "closed",
-                new_exp,
-                notes,
-                user["username"],
-                permit_id,
-            ),
-        )
-        if in_history:
-            log_activity(conn, permit_id, f"Status -> {new_status}" if changed else "Review Updated", user["username"], notes or "")
-    if new_status == "issued":
-        maybe_trigger_as_built_pending(conn, permit_id)
-    if changed:
-        follow_permit_status(conn, permit_id, new_status, actor=user["username"])
-        record_audit(
-            user["username"],
-            "permit.status_changed",
-            "permits",
-            permit["permit_number"],
-            f"{permit['permit_number']}: {previous} -> {new_status}",
-            conn=conn,
-        )
-    return _describe_status_change(conn, permit, new_status, notes=notes)
+    ask_to_go_past(conn, permit, new_status, user["username"])
+    conn.execute(
+        "UPDATE permits SET review_notes = COALESCE(%s, review_notes), reviewed_by = %s WHERE id = %s",
+        (notes if review_notes is not None else None, user["username"], permit_id),
+    )
+    return move_permit(
+        conn, permit, new_status, user["username"],
+        log=None if in_history else ("", ""), notes=notes, set_expiration=set_expiration,
+    )
+
+
+def reopen_on_applicant_resubmission(conn: Conn, permit: dict, username: str) -> None:
+    """The applicant sent back what the city asked them to change. Review goes on where it stopped."""
+    change = move_permit(
+        conn, permit, "under_review", username,
+        log=("Applicant Resubmitted", "needs_info -> under_review"), why=" (applicant sent it back)",
+    )
+    resume_steps_after_revisions(conn, permit["id"])
+    clear_answered_request(conn, permit["id"], username)
+    notify_permit_status_change(change, conn=conn)
 
 
 def _issued_lines(conn: Conn, permit_id: int) -> list[str]:
@@ -162,7 +187,7 @@ def _standing_note(permit: dict, new_status: str) -> str:
     return permit["review_notes"] if new_status in ("needs_info", "denied", "approved") and not answered else ""
 
 
-def _describe_status_change(conn: Conn, permit: dict, new_status: str, *, notes: str | None = None) -> dict:
+def _describe_status_change(conn: Conn, permit: dict, new_status: str, *, notes: str, step: str) -> dict:
     """What `notify_permit_status_change` needs. `permit` is as it was before the change."""
     return {
         "id": permit["id"],
@@ -170,7 +195,7 @@ def _describe_status_change(conn: Conn, permit: dict, new_status: str, *, notes:
         "property_address": permit["property_address"],
         "previous_status": permit["status"],
         "status": new_status,
-        "changed": permit["status"] != new_status,
+        "step": step,
         "applicant_email": resolve_applicant_email(conn, permit),
         "issued_lines": _issued_lines(conn, permit["id"]) if new_status == "issued" else [],
         # Applicants see the review notes on the permit; the email carries them when they need to act on them.
@@ -178,22 +203,24 @@ def _describe_status_change(conn: Conn, permit: dict, new_status: str, *, notes:
     }
 
 
-def notify_permit_status_change(change: dict, *, payment_text: str = "", conn: Conn | None = None) -> None:
-    """Send the webhook and applicant email for a committed `apply_permit_status_change` result."""
-    if not change.get("changed"):
-        return
-
+def tell_webhooks_of_status(change: dict, *, conn: Conn) -> None:
+    """For a caller whose own message tells the holder what became of the permit."""
     webhooks.dispatch_webhook_event(
         "permit.status_changed",
         {"id": change["id"], "permit_number": change["permit_number"], "status": change["status"]},
         conn=conn,
     )
-    if change.get("applicant_email"):
+
+
+def notify_permit_status_change(change: dict, *, payment_text: str = "", conn: Conn) -> None:
+    """Tell the webhooks and the applicant about a change that `move_permit` made."""
+    tell_webhooks_of_status(change, conn=conn)
+    if change["applicant_email"]:
         headline, happened, next_step = status_news(
-            change["status"], change.get("previous_status") or "", f"{change['permit_number']} ({change['property_address']})"
+            change["status"], change["previous_status"], f"{change['permit_number']} ({change['property_address']})", change["step"]
         )
         paragraphs = [happened]
-        if change.get("applicant_note"):
+        if change["applicant_note"]:
             heading = "Reason for the revocation" if change["status"] == "revoked" else "Notes from the city"
             paragraphs.append(f"{heading}:\n{change['applicant_note']}")
         if payment_text:
@@ -201,7 +228,7 @@ def notify_permit_status_change(change: dict, *, payment_text: str = "", conn: C
         if next_step:
             paragraphs.append(next_step)
         if change["status"] == "issued":
-            paragraphs.extend(change.get("issued_lines") or [])
+            paragraphs.extend(change["issued_lines"])
         send_direct_email(
             [change["applicant_email"]],
             f"[DocketHall] Permit {change['permit_number']}: {headline}",
@@ -241,7 +268,7 @@ def _tell_applicant_about_missing_documents(conn: Conn, permit: dict) -> None:
     )
 
 
-def _announce_auto_issue(conn: Conn, permit: dict) -> None:
+def _announce_auto_issue(conn: Conn, change: dict) -> None:
     """Send what a staff status change sends, without letting a failure undo the payment.
 
     The messages are saved with the payment, so they leave only once it is committed, and are dropped with it
@@ -249,14 +276,14 @@ def _announce_auto_issue(conn: Conn, permit: dict) -> None:
     """
     try:
         with conn.transaction():  # a savepoint
-            notify_permit_status_change(_describe_status_change(conn, permit, "issued"), conn=conn)
+            notify_permit_status_change(change, conn=conn)
     except Exception:
-        logger.warning("Could not send the notices that permit %s was issued", permit["id"], exc_info=True)
+        logger.warning("Could not send the notices that permit %s was issued", change["id"], exc_info=True)
 
 
 def maybe_auto_issue_permit(conn: Conn, permit_id: int, actor_username: str) -> bool:
     row = conn.execute(
-        "SELECT p.status, p.payment_status, p.permit_type_id, pt.pricing_mode, pt.auto_issue_on_payment "
+        "SELECT p.status, p.payment_status, pt.pricing_mode, pt.auto_issue_on_payment "
         "FROM permits p LEFT JOIN permit_types pt ON pt.id = p.permit_type_id "
         "WHERE p.id = %s",
         (permit_id,),
@@ -265,14 +292,13 @@ def maybe_auto_issue_permit(conn: Conn, permit_id: int, actor_username: str) -> 
         return False
     cur_status = row["status"]
     pay_status = row["payment_status"]
-    type_id = row["permit_type_id"]
     pricing_mode = row["pricing_mode"]
     auto_issue = row["auto_issue_on_payment"]
     if (
         pricing_mode == "fixed_instant"
         and bool(auto_issue)
         and pay_status == "paid"
-        and cur_status in ("submitted", "under_review", "in_review", "approved")
+        and cur_status in ("submitted", "under_review", "approved")
     ):
         permit = get_permit_or_404(conn, permit_id)
         blocker = _auto_issue_blocker(conn, permit)
@@ -286,25 +312,11 @@ def maybe_auto_issue_permit(conn: Conn, permit_id: int, actor_username: str) -> 
                 conn, permit_id, "Auto-Issue Held", actor_username, f"Payment received, but staff must issue this permit: {blocker}",
             )
             return False
-        conn.execute(
-            "UPDATE permits SET status = 'issued', issued_at = COALESCE(issued_at, now()), "
-            "expires_at = COALESCE(expires_at, %s), updated_at = now() WHERE id = %s",
-            (_expiration_for_rule(conn, type_id), permit_id),
-        )
-        end_open_steps(conn, permit_id)
-        log_activity(
-            conn, permit_id, "Auto-Issued on Payment", actor_username, "Fixed-fee permit automatically issued upon payment confirmation.",
-        )
         # The actor is whoever recorded the payment: a staff member, or "stripe" for one made online.
-        record_audit(
-            actor_username,
-            "permit.status_changed",
-            "permits",
-            permit["permit_number"],
-            f"{permit['permit_number']}: {cur_status} -> issued (automatically, on payment)",
-            conn=conn,
+        change = move_permit(
+            conn, permit, "issued", actor_username, why=" (automatically, on payment)",
+            log=("Auto-Issued on Payment", "Fixed-fee permit automatically issued upon payment confirmation."),
         )
-        maybe_trigger_as_built_pending(conn, permit_id)
-        _announce_auto_issue(conn, permit)
+        _announce_auto_issue(conn, change)
         return True
     return False

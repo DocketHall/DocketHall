@@ -39,9 +39,14 @@ _NEWS = {
 }
 
 
-def status_news(status: str, previous: str, which: str) -> tuple[str, str, str]:
-    """The headline, what happened and what to do next. `which` is the permit's number and address."""
+def status_news(status: str, previous: str, which: str, step: str = "") -> tuple[str, str, str]:
+    """The headline, what happened and what to do next. `which` is the permit's number and address.
+
+    `step` is the review step that asked for changes, if one did.
+    """
     headline, happened, next_step = _NEWS[status]
     if previous == "revoked":
         return "Reinstated", f"The city has withdrawn the revocation of your permit {which}. It is {status} again.", next_step
+    if step:
+        return "Revisions Required", f"Your permit application {which} requires revisions on step '{step}' before review can continue.", next_step
     return headline, f"Your permit application {which} {happened}", next_step

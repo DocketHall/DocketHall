@@ -20,41 +20,31 @@ from typing import Any
 from .activity import log_activity
 from ...search_words import containing
 from .schema import DEFAULT_LICENSE_WORKFLOW_TEMPLATE, DEFAULT_WORKFLOW_TEMPLATE
-from ...audit import record_audit
 from ...rows import Conn, returned_row
 
-def _own_steps(raw_template: Any) -> list[dict]:
-    """The steps a city set up for a permit type. None means every permit of the type gets the default step."""
-    if not isinstance(raw_template, list):
-        return []
-    return [
+def effective_workflow_template(raw_template: Any, kind: str) -> list[dict]:
+    """The steps a new permit starts with: the ones the city set up for its type, or else the default step."""
+    steps = [
         {key: str(s.get(key) or "").strip() for key in ("step_name", "department", "assigned_to")}
-        for s in raw_template
+        for s in (raw_template if isinstance(raw_template, list) else [])
         if isinstance(s, dict) and str(s.get("step_name") or "").strip()
     ]
-
-
-def effective_workflow_template(raw_template: Any, kind: str) -> list[dict]:
-    return _own_steps(raw_template) or list(DEFAULT_LICENSE_WORKFLOW_TEMPLATE if kind == "annual_license" else DEFAULT_WORKFLOW_TEMPLATE)
+    return steps or list(DEFAULT_LICENSE_WORKFLOW_TEMPLATE if kind == "annual_license" else DEFAULT_WORKFLOW_TEMPLATE)
 
 
 OPEN_STEP_STATUSES = ("pending", "in_progress", "revisions_required")
 
 
-def open_review_steps(conn: Conn, permit: dict) -> list[dict]:
+def open_review_steps(permit: dict) -> list[dict]:
     """The steps somebody still has to finish before the permit is approved or issued.
 
-    The default step given to a permit of a type without steps of its own does not count until it is assigned:
-    approving the permit is that review.
+    The default step does not count until it is assigned: approving the permit is that review.
     """
-    still_open = [s for s in permit["workflow_steps"] if s["status"] in OPEN_STEP_STATUSES]
-    if not still_open:
-        return []
-    row = conn.execute("SELECT workflow_template FROM permit_types WHERE id = %s", (permit["permit_type_id"],)).fetchone()
-    if row and _own_steps(row["workflow_template"]):
-        return still_open
-    default = [(s["step_name"], s["department"], "") for s in effective_workflow_template(None, permit["permit_kind"])]
-    return [s for s in still_open if (s["step_name"], s["department"], s["assigned_to"]) not in default]
+    default = [(s["step_name"], s["department"], s["assigned_to"]) for s in effective_workflow_template(None, permit["permit_kind"])]
+    return [
+        s for s in permit["workflow_steps"]
+        if s["status"] in OPEN_STEP_STATUSES and (s["step_name"], s["department"], s["assigned_to"]) not in default
+    ]
 
 
 def end_open_steps(conn: Conn, permit_id: int) -> None:
@@ -84,19 +74,8 @@ def seed_permit_workflow_steps(
         )
 
 
-def reopen_on_applicant_resubmission(conn: Conn, permit_id: int, actor_username: str) -> bool:
-    """When an applicant sends a needs_info permit back, return it to under_review and resume any revisions_required step."""
-    cur_row = conn.execute("SELECT status FROM permits WHERE id = %s", (permit_id,)).fetchone()
-    if not cur_row or cur_row["status"] != "needs_info":
-        return False
-    number = returned_row(conn.execute(
-        "UPDATE permits SET status = 'under_review', updated_at = now() WHERE id = %s RETURNING permit_number",
-        (permit_id,),
-    ))["permit_number"]
-    record_audit(
-        actor_username, "permit.status_changed", "permits", number,
-        f"{number}: needs_info -> under_review (applicant sent it back)", conn=conn,
-    )
+def resume_steps_after_revisions(conn: Conn, permit_id: int) -> None:
+    """The steps that asked for changes go on, and the permit is assigned to the first of their reviewers."""
     rev_rows = conn.execute(
         "UPDATE permit_workflow_steps SET status = 'in_progress', completed_at = NULL "
         "WHERE permit_id = %s AND status = 'revisions_required' "
@@ -106,9 +85,6 @@ def reopen_on_applicant_resubmission(conn: Conn, permit_id: int, actor_username:
     first_assignee = next((r["assigned_to"] for r in rev_rows if r["assigned_to"]), "")
     if first_assignee:
         conn.execute("UPDATE permits SET assigned_to = %s WHERE id = %s", (first_assignee, permit_id))
-    clear_answered_request(conn, permit_id, actor_username)
-    log_activity(conn, permit_id, "Applicant Resubmitted", actor_username, "needs_info -> under_review")
-    return True
 
 
 def clear_answered_request(conn: Conn, permit_id: int, actor_username: str) -> None:

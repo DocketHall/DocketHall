@@ -38,7 +38,8 @@ from .whose_permit import resolve_applicant_email
 from .fees import permit_payment_received
 from .workflow import clear_answered_request, maybe_trigger_as_built_pending, require_as_built_approver
 from .status_changes import apply_permit_status_change
-from .models import AsBuiltReviewIn, PermitPatchIn
+from .models import AsBuiltReviewIn, PermitPatchIn, WorkflowStepPatch
+from .review_steps import change_step, sync_assigned_to_from_workflow
 from .schema import DECIDED_PERMIT_STATUSES, FINISHED_PERMIT_STATUSES, PAYMENT_STATUSES, PERMIT_STATUSES
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 from .response_models import PermitStatusOut
@@ -243,6 +244,9 @@ def edit_permit(permit_id: int, body: PermitPatchIn, user: dict, *, request: Req
         save_permit_fields(conn, permit_id, body, cur, user)
         saved = get_permit_or_404(conn, permit_id)  # before the status change, which has its own audit entry
         notes_changed = body.review_notes is not None and body.review_notes.strip() != cur["review_notes"]
+        if body.approves_step is not None:
+            change_step(conn, permit_id, body.approves_step, WorkflowStepPatch(status="approved"), user["username"])
+            sync_assigned_to_from_workflow(conn, permit_id)
         status_change = None
         if next_status != cur["status"]:
             status_change = apply_permit_status_change(

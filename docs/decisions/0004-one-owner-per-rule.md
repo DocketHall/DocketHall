@@ -45,6 +45,7 @@ A rule is written once, on the server where that is possible, and everything els
 | Whose permit it is when staff typed it in, and the address for the applicant | `api/app/modules/permits/whose_permit.py` |
 | What a permit inspection needs before it gets a result: a reason, or a yes to open checklist items | `api/app/modules/permits/visit_rules.py`; `tabs/visitReason.ts` repeats the reason rule for work without a connection |
 | What holds a permit back from approval, issue and closing, and going past it | `api/app/modules/permits/holds.py` |
+| Changing a permit's status, and the logs, email and webhook that go with it | `move_permit` in `api/app/modules/permits/status_changes.py` |
 | When a certificate needs a reason, and asking for it | `api/app/modules/permits/certificate_rule.py` |
 
 When you change a rule:

@@ -69,7 +69,7 @@ export default function PermitNextStep<P = PermitRecord>({ permit, onUpdated, on
   const next = nextStep(permit);
   if (!next) return null;
 
-  const patch = (path: string, body: { status: string }) => api<P>(`/api/permits/${permit.id}${path}`, { method: 'PATCH', body: JSON.stringify(body) });
+  const patch = (path: string, body: { status: string; approves_step?: number }) => api<P>(`/api/permits/${permit.id}${path}`, { method: 'PATCH', body: JSON.stringify(body) });
   const run = async (work: () => Promise<void>, done: string) => {
     if (busy) return;
     setBusy(true);
@@ -83,13 +83,10 @@ export default function PermitNextStep<P = PermitRecord>({ permit, onUpdated, on
       setBusy(false);
     }
   };
-  // Only offered when there is a step: a review has one, and approve() checks.
-  const approveStep = async (more: { notify_staff?: boolean } = {}) => onUpdated(await patch(`/workflow/${next.step!.id}`, { status: 'approved', ...more }));
-  const approve = async () => {
-    // One press, so staff get one email: the one about the application being approved.
-    if (next.step) await approveStep({ notify_staff: false });
-    onUpdated(await patch('', { status: 'approved' }));
-  };
+  // Only offered when there is a step.
+  const approveStep = async () => onUpdated(await patch(`/workflow/${next.step!.id}`, { status: 'approved' }));
+  // One press is one change, so that nothing is saved when the server's question is answered with no.
+  const approve = async () => onUpdated(await patch('', { status: 'approved', ...(next.step && { approves_step: next.step.id }) }));
   const setStatus = async (status: string) => onUpdated(await patch('', { status }));
 
   const unassessed = permit.unassessed_listed_fee || '';

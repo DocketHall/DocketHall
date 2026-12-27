@@ -31,9 +31,7 @@ describe('staff next step', () => {
     render(<PermitNextStep permit={{ id: 5, status: 'under_review', workflow_steps: [step(2, 'in_progress')], fee_summary: { balance_due_cents: 5000 } }} onUpdated={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'Approve and Request Payment' }));
     await waitFor(() => expect(bodies()).toEqual([
-      // The permit's own email says it was approved, so the step does not send a second one.
-      ['/api/permits/5/workflow/2', { status: 'approved', notify_staff: false }],
-      ['/api/permits/5', { status: 'approved' }],
+      ['/api/permits/5', { status: 'approved', approves_step: 2 }],
     ]));
   });
 

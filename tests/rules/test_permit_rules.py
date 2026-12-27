@@ -54,3 +54,11 @@ def test_only_holds_decides_what_holds_a_permit_back():
     assert files_with(PERMITS, r"holding_back\(") <= owner | {"status_changes.py"}
     assert files_with(PERMITS, r"override_(gates|compliance|unpaid_balance|inspections)") == set()
     assert files_with(WEB, r"override_(gates|compliance|unpaid|inspections|reason)|ReadinessCheck", "*.ts*") == set()
+
+
+def test_a_permit_changes_status_in_one_place():
+    """`move_permit` also writes the logs and says what to send. A second writer leaves some of that out."""
+    writes = r"(?s)UPDATE permits SET (?:(?!WHERE).)*?(?<![a-z_])status = "
+    # Sending in a draft is an application, with a receipt and a webhook of its own.
+    assert files_with(APP, writes) == {"modules/permits/status_changes.py", "modules/permits/application_routes.py"}
+    assert files_with(APP, r"dispatch_webhook_event\(\s*\"permit.status_changed") == {"modules/permits/status_changes.py"}

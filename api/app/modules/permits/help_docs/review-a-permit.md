@@ -85,7 +85,7 @@ Set **Status** back and select **Save Review**. To undo a revocation, reinstate 
 ## If something goes wrong
 
 - "Approve permit … anyway?", "Issue permit … anyway?" or "Close permit … anyway?": the question lists everything in the way. A missing required document or an unfinished review step holds an approval. A prerequisite permit, escrow and contractor compliance also hold the issue. An unpaid balance and unfinished inspections hold the closing. Settle them, or give a reason and go on. Staff can read the reason in the permit's activity log and the audit log; applicants cannot. Issuing the permit later asks again.
-- The one step every permit starts with holds nothing until you assign it to somebody. Steps your city set up for the permit type, and steps you added, always do.
+- The default step, **Staff Review & Approval**, holds nothing until it is assigned to somebody. Other steps do until they are finished.
 - "Waiting on approved As-Built drawing.": it must be approved before closing.
 - "This permit is revoked. Its status changes only when it is reinstated, with a reason.": see above.
 - "Another renewal (…) of the same permit stands": a newer renewal was started after the revocation, so the old one cannot be reinstated.

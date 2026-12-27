@@ -1,0 +1,109 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Every way to change a permit's status sends the same email and the same webhook, once."""
+
+import pytest
+
+from tests.support.mail import collect, to
+from tests.support.payments import make_permit, ok, sql
+from tests.support.permits import set_status, sign_up
+
+HOLDER = "holder@example.com"
+
+
+@pytest.fixture()
+def permit(admin_client, applicant_client):
+    permit = make_permit(admin_client, applicant_client)
+    sql("UPDATE permits SET applicant_email = %s, applicant_email_set_by = 'admin' WHERE id = %s", HOLDER, permit["id"])
+    sql("INSERT INTO outbound_webhooks (name, target_url, events) "
+        "VALUES ('Hook', 'https://hooks.example.com/a', '[\"permit.status_changed\"]'::jsonb)")
+    return permit
+
+
+@pytest.fixture()
+def sent(api_client, monkeypatch):
+    return collect(monkeypatch)
+
+
+def hooks():
+    return sql("SELECT count(*) FROM core_outbox WHERE kind = 'webhook' AND label = 'permit.status_changed'")[0]
+
+
+def audited(permit):
+    return sql("SELECT summary FROM core_audit_log WHERE action = 'permit.status_changed' AND entity_id = %s ORDER BY id DESC", permit["permit_number"])[0]
+
+
+def step_of(permit):
+    return sql("SELECT id FROM permit_workflow_steps WHERE permit_id = %s ORDER BY id", permit["id"])[0]
+
+
+def by_menu(app, admin, applicant, permit):
+    ok(admin.patch(f"/api/permits/{permit['id']}", json={"status": "under_review"}))
+
+
+def by_step(app, admin, applicant, permit):
+    ok(admin.patch(f"/api/permits/{permit['id']}/workflow/{step_of(permit)}", json={"status": "approved"}))
+
+
+def by_request(app, admin, applicant, permit):
+    reviewer = sign_up(app, "non_admin_staff", "permits.manage").user["id"]
+    ok(admin.post(f"/api/permits/{permit['id']}/send-for-review", json={"user_ids": [reviewer]}))
+
+
+def by_resubmitting(app, admin, applicant, permit):
+    set_status(permit, "needs_info")
+    ok(applicant.patch(f"/api/permits/{permit['id']}/application", json={"project_description": "Smaller shed"}))
+    ok(applicant.post(f"/api/permits/{permit['id']}/resubmit"))
+
+
+@pytest.mark.parametrize("way", [by_menu, by_step, by_request, by_resubmitting])
+def test_going_under_review_tells_the_applicant_and_the_webhooks(api_app, admin_client, applicant_client, permit, sent, way):
+    way(api_app, admin_client, applicant_client, permit)
+    (mail,) = [m for m in to(sent, HOLDER) if "Under Review" in m["subject"]]
+    assert "is being reviewed by city staff" in mail["body"] and f"/app#my-permits/{permit['id']}" in mail["body"]
+    assert hooks() == 1
+    assert "-> under_review" in audited(permit)
+
+
+@pytest.mark.parametrize("status", ["approved", "na"])
+def test_a_later_step_changes_no_status_and_sends_nothing_to_the_applicant(admin_client, permit, sent, status):
+    set_status(permit, "under_review")
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/workflow/{step_of(permit)}", json={"status": status}))
+    assert to(sent, HOLDER) == [] and hooks() == 0
+
+
+@pytest.mark.parametrize("message", ["Show the setback.", ""])
+def test_a_step_that_asks_for_changes_sends_one_email_that_names_it(admin_client, permit, sent, message):
+    url = f"/api/permits/{permit['id']}/workflow/{step_of(permit)}"
+    ok(admin_client.patch(url, json={"status": "revisions_required", "applicant_message": message}))
+    (mail,) = to(sent, HOLDER)
+    assert "Revisions Required" in mail["subject"] and "requires revisions on step 'Staff Review & Approval'" in mail["body"]
+    assert ("Notes from the city:\nShow the setback." in mail["body"]) == bool(message)
+    assert "send it back" in mail["body"] and hooks() == 1
+    seen = ok(admin_client.get(f"/api/permits/{permit['id']}"))
+    assert (seen["status"], seen["review_notes"]) == ("needs_info", message)
+
+
+def test_a_cancelled_purchase_tells_the_webhooks_once_and_leaves_the_email_to_the_seller(admin_client, permit, sent):
+    from app.db import pool
+    from app.modules.permits.sold_permits import revoke_sold_permit
+
+    set_status(permit, "issued")
+    for _ in range(2):
+        with pool.connection() as conn, conn.transaction():
+            revoke_sold_permit(conn, permit["id"], actor="pat", refund_cents=0, method="", reference="", source="Spot")
+    assert hooks() == 1 and to(sent, HOLDER) == []
+    assert "issued -> revoked" in audited(permit)

@@ -30,7 +30,8 @@ from ...registry import permit_types_sold_by_modules
 from ...rows import Conn, Row, returned_row
 from .activity import log_activity
 from .application_queries import give_number, number_until_saved
-from .revocation import follow_permit_status
+from .loading import get_permit_or_404
+from .status_changes import move_permit, tell_webhooks_of_status
 
 
 def refuse_if_sold_by_module(conn: Conn, permit_type_id: int | None) -> None:
@@ -85,21 +86,17 @@ def revoke_sold_permit(
     """Revoke the permit of a cancelled purchase and record its refund. Does nothing when there is no permit."""
     if not permit_id:
         return
-    found = conn.execute("SELECT permit_number, status FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
-    if not found:
+    if not conn.execute("SELECT 1 FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone():
         return
+    permit = get_permit_or_404(conn, permit_id)
     cancelled = f"The {source.lower()} was cancelled."
     conn.execute(
-        "UPDATE permits SET status = 'revoked', revocation_reason = %s, revoked_from_status = '', updated_at = now() "
-        "WHERE id = %s",
+        "UPDATE permits SET revocation_reason = %s, revoked_from_status = '', updated_at = now() WHERE id = %s",
         (cancelled, permit_id),
     )
-    follow_permit_status(conn, permit_id, "revoked", actor=actor)
-    if found["status"] != "revoked":
-        record_audit(
-            actor, "permit.status_changed", "permits", found["permit_number"],
-            f"{found['permit_number']}: {found['status']} -> revoked", conn=conn,
-        )
+    if permit["status"] != "revoked":
+        # The seller's message about the cancelled purchase tells the buyer about the permit too, so none goes from here.
+        tell_webhooks_of_status(move_permit(conn, permit, "revoked", actor, log=("Revoked", cancelled)), conn=conn)
     if refund_cents:
         conn.execute(
             "INSERT INTO permit_fee_entries "
@@ -109,7 +106,6 @@ def revoke_sold_permit(
         )
         # A spot's whole price comes back, so the permit no longer counts as paid.
         conn.execute("UPDATE permits SET payment_status = 'refunded' WHERE id = %s", (permit_id,))
-    log_activity(conn, permit_id, "Revoked", actor, cancelled)
 
 
 def _type_exists(conn: Conn, permit_type_id: int) -> bool:

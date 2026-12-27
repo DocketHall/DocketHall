@@ -56,15 +56,16 @@ def test_open_steps_do_not_hold_other_decisions(admin_client, applicant_client, 
     ok(admin_client.patch(f"/api/permits/{permit['id']}", json=body))
 
 
-def test_the_default_step_holds_nothing_until_it_is_assigned_or_the_city_sets_its_own(admin_client, applicant_client):
+def test_the_default_step_holds_nothing_until_it_is_assigned(admin_client, applicant_client):
     default = "Staff Review & Approval"
-    permits = [make_permit(admin_client, applicant_client) for _ in range(3)]
-    ok(change(admin_client, permits[0], "approved"))
-    set_steps(permits[1], "pending", name=default, assigned_to="pat")
-    assert change(admin_client, permits[1], "approved").status_code == 409
+    left, assigned = (make_permit(admin_client, applicant_client) for _ in range(2))
+    # "Reset to Default" in the catalog saves the default step as the type's own.
     sql("UPDATE permit_types SET workflow_template = %s::jsonb WHERE id = %s",
-        '[{"step_name": "Staff Review & Approval", "department": "Permits"}]', permits[2]["permit_type_id"])
-    assert change(admin_client, permits[2], "approved").status_code == 409
+        '[{"step_name": "Staff Review & Approval", "department": "Permits"}]', left["permit_type_id"])
+    set_steps(left, "in_progress", name=default)
+    ok(change(admin_client, left, "approved"))
+    set_steps(assigned, "in_progress", name=default, assigned_to="pat")
+    assert change(admin_client, assigned, "approved").status_code == 409
 
 
 def test_issuing_ends_the_steps_that_were_still_open(admin_client, applicant_client):

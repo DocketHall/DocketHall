@@ -32,7 +32,7 @@ from .whose_permit import resolve_applicant_email
 from .fees import permit_payment_received
 from .value_fees import recharge_after_value_change
 from .contractors import next_contractor_link, refuse_expired_insurance
-from .workflow import reopen_on_applicant_resubmission
+from .status_changes import reopen_on_applicant_resubmission
 from .edits import changed_fields, check_changed_details, describe_form_changes, field_names
 from . import application_queries as queries
 from .custom_fields import clean_custom_data
@@ -254,7 +254,7 @@ def resubmit_corrected_permit(
             require_reply_contact(cur, user)
         if not is_mgr:
             refuse_unchanged_resubmission(conn, cur, user)
-        reopen_on_applicant_resubmission(conn, permit_id, user["username"])
+        reopen_on_applicant_resubmission(conn, cur, user["username"])
         result = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         notify_permit_staff(
             "permits_activity",

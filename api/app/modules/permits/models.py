@@ -260,6 +260,8 @@ class PermitPatchIn(BaseModel):
     custom_data: dict[str, Any] | None = Field(default=None, max_length=100)
     planning_data: dict[str, Any] | None = Field(default=None, max_length=50)
     parcel_verified: bool | None = None
+    # The review step that this decision finishes, so that one press is one change and one email.
+    approves_step: int | None = None
 
 
     @field_validator("custom_data", "planning_data")
@@ -394,8 +396,6 @@ class WorkflowStepPatch(BaseModel):
     status: str | None = Field(default=None, max_length=120)
     # What the applicant must change, sent to them with "revisions_required". `notes` stays internal.
     applicant_message: str | None = Field(default=None, max_length=20000)
-    # False when the caller changes the application's status next, which emails the same staff.
-    notify_staff: bool = True
     assigned_to: str | None = Field(default=None, max_length=500)
     notes: str | None = Field(default=None, max_length=20000)
 

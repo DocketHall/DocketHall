@@ -35,8 +35,8 @@ def _documents(permit: dict) -> list[str]:
     return [f"Required documents are missing: {missing}."] if missing else []
 
 
-def _review(conn: Conn, permit: dict) -> list[str]:
-    steps = ", ".join(s["step_name"] + (f" ({s['assigned_to']})" if s["assigned_to"] else "") for s in open_review_steps(conn, permit))
+def _review(permit: dict) -> list[str]:
+    steps = ", ".join(s["step_name"] + (f" ({s['assigned_to']})" if s["assigned_to"] else "") for s in open_review_steps(permit))
     return [f"Review is not finished: {steps}."] if steps else []
 
 
@@ -71,7 +71,7 @@ def holding_back(conn: Conn, permit: dict, new_status: str) -> list[str]:
         return _balance(permit) + permit["closing_inspection_issues"]
     if new_status not in ("approved", "issued"):
         return []
-    held = _documents(permit) + _review(conn, permit)
+    held = _documents(permit) + _review(permit)
     if new_status == "issued":
         held += _prerequisites(permit) + _escrow(permit) + _contractor(conn, permit)
         # An unpaid fee alone does not hold a permit: the applicant is told of it when the permit is issued.
