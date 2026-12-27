@@ -22,7 +22,7 @@ import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { formatDateOnly } from '../../../core/api.js';
 import { permitExpiryInfo } from '../MyPermitsPage.jsx';
-import { buildPaymentUrl } from '../../../core/paymentUrl.js';
+import { buildPaymentUrl, payerFromPermit } from '../../../core/paymentUrl.js';
 import { owedCents } from '../permitFees.js';
 import type { PermitDetail } from '../detailTypes.js';
 import { inWords } from '../../../core/words.js';
@@ -68,7 +68,7 @@ function PayFee({ permit, paymentsEnabled, externalPayUrl, payInstructions, amou
         <div className="gap-around">
           <a
             className="btn sm primary"
-            href={buildPaymentUrl(externalPayUrl, permit.permit_number, owedCents(permit))}
+            href={buildPaymentUrl(externalPayUrl, permit.permit_number, owedCents(permit), payerFromPermit(permit))}
             target="_blank"
             rel="noreferrer"
           >

@@ -18,7 +18,7 @@
 import React from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import { OPEN_BILL_STATUSES, billPdfLabel, remainingCents } from '../../core/billPayments.js';
-import { buildPaymentUrl } from '../../core/paymentUrl.js';
+import { buildPaymentUrl, payerFromUser } from '../../core/paymentUrl.js';
 import type { UserPayload } from '../../core/types.js';
 import type { PublicBill } from './types.js';
 
@@ -35,9 +35,11 @@ export interface BillActionsShared {
 
 /** The PDF, payment and contest controls of one bill. `verify` is the detail that opens it again. */
 export default function BillActions({
-  bill: b, verify, canContest, paymentsEnabled, externalPaymentUrl, payingId, onPay, onContest,
+  bill: b, verify, me, canContest, paymentsEnabled, externalPaymentUrl, payingId, onPay, onContest,
 }: BillActionsShared & { bill: PublicBill; verify: string }) {
   const proofQuery = verify ? `?verify=${encodeURIComponent(verify)}` : '';
+  const fromUser = payerFromUser(me);
+  const payer = { ...fromUser, address1: fromUser?.address1 || b.service_address };
   return (
     <div className="actions">
       {OPEN_BILL_STATUSES.includes(b.payment_status) && (
@@ -55,7 +57,7 @@ export default function BillActions({
             <a
               className="btn sm primary"
               aria-label={`Pay Online for bill ${b.reference_number} (opens in new tab)`}
-              href={buildPaymentUrl(externalPaymentUrl, b.reference_number, remainingCents(b))}
+              href={buildPaymentUrl(externalPaymentUrl, b.reference_number, remainingCents(b), payer)}
               target="_blank"
               rel="noreferrer"
             >
