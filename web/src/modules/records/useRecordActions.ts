@@ -18,6 +18,8 @@
 import { useState } from 'react';
 import { api } from '../../core/api.js';
 import { editedFields } from '../../core/recordForm.js';
+import { nameFailed, sendEach } from '../../core/sendEach.js';
+import { counted } from '../../core/words.js';
 import { warnPdf } from '../../core/warnPdf.js';
 import { renewalDays } from './recordFields.js';
 import type { FormEvent } from 'react';
@@ -80,17 +82,18 @@ export function useRecordActions({ record, loadRecords, closeDetail, uploadFile,
   }
 
   async function uploadFiles(fileList: FileList | File[] | null) {
-    if (!selected || !fileList || fileList.length === 0) return;
+    const files = Array.from(fileList || []);
+    if (!selected || !files.length) return;
     setUploading(true);
     try {
-      for (const file of Array.from(fileList)) {
+      const failed = await sendEach(files, async (file) => {
         await warnPdf(file, showToast);
         applyRecord(await uploadFile(`/api/records/${selected.id}/files`, file, { title: file.name }));
-      }
-      showToast('Files uploaded', 'ok');
-      await loadRecords();
-    } catch (err) {
-      showToast((err as Thrown).message || 'Failed to upload file', 'error');
+      });
+      const sent = files.length - failed.length;
+      if (sent) showToast(`${counted(sent, 'file')} uploaded`, 'ok');
+      if (failed.length) showToast(`Not uploaded: ${nameFailed(failed)}`, 'error');
+      if (sent) await loadRecords();
     } finally {
       setUploading(false);
     }

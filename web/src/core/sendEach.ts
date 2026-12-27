@@ -15,30 +15,23 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { UploadCheck } from '../types.js';
-
-interface FailedFile {
+export interface FailedFile {
   file: File;
   message: string;
 }
 
-export async function uploadFiles(
-  uploadFile: (url: string, file: File) => Promise<{ upload_check?: UploadCheck | null } | null | undefined>,
-  subId: number,
-  files: File[],
-  onStored: (check: UploadCheck | null | undefined, file: File) => void,
-) {
+/** Send several files one after another. One that is refused does not stop the others. Gives back those that were not accepted. */
+export async function sendEach(files: Iterable<File>, send: (file: File) => Promise<unknown>): Promise<FailedFile[]> {
   const failed: FailedFile[] = [];
   for (const file of files) {
     try {
-      const stored = await uploadFile(`/api/agendas/council/submissions/${subId}/documents`, file);
-      onStored(stored?.upload_check, file);
+      await send(file);
     } catch (err) {
-      // What a failed request or upload throws is an Error.
-      failed.push({ file, message: (err as Error).message });
+      failed.push({ file, message: (err as Error).message }); // what a failed request or upload throws is an Error
     }
   }
   return failed;
 }
 
-export const describeFailures = (failed: FailedFile[]) => failed.map((f) => `"${f.file.name}" (${f.message})`).join(', ');
+/** Each file that was not accepted, by its name, with the reason. */
+export const nameFailed = (failed: FailedFile[]) => failed.map((f) => `"${f.file.name}": ${f.message}`).join('; ');

@@ -322,7 +322,7 @@ describe('documents of a backlog item', () => {
     const files = [new File(['x'], 'bad.exe'), new File(['x'], 'good.txt')];
     fireEvent.drop(card('Budget hearing'), { dataTransfer: { files, types: ['Files'] } });
     expect(await screen.findByRole('link', { name: 'Download good.txt (opens in new tab)' })).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('"bad.exe" was not uploaded: Type not allowed');
+    expect(screen.getByRole('alert')).toHaveTextContent('Not uploaded: "bad.exe": Type not allowed');
     expect(uploaded()).toEqual(['bad.exe', 'good.txt']);
   });
 

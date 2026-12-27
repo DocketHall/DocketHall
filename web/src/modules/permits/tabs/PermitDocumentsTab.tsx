@@ -26,6 +26,7 @@ import FileCheckNote from '../../../core/FileCheckNote.jsx';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 import type { ChecklistItem, Me, PermitDetail, PermitDocument } from '../detailTypes.js';
 import FileInput from '../../../core/FileInput.jsx';
+import { nameFailed, sendEach } from '../../../core/sendEach.js';
 import { counted } from '../../../core/words.js';
 
 /** The round a new file most likely belongs to: the next one after a request for changes, once something was sent. */
@@ -61,23 +62,18 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
   };
 
   const upload = async (files: File[], category: string, item = '') => {
-    const failed: string[] = [];
     setUploading(true);
     setUploadError('');
-    for (const file of files) {
+    const failed = await sendEach(files, async (file) => {
       const fd = new FormData();
       fd.append('file', file);
       fd.append('doc_category', category);
       fd.append('revision_round', String(docRound));
       if (item) fd.append('checklist_item', item);
-      try {
-        onUpdated(await api<PermitDetail>(`/api/permits/${permit.id}/documents`, { method: 'POST', body: fd }));
-      } catch (err) {
-        failed.push(`${file.name}: ${(err as Error).message}`);
-      }
-    }
+      onUpdated(await api<PermitDetail>(`/api/permits/${permit.id}/documents`, { method: 'POST', body: fd }));
+    });
     setUploading(false);
-    if (failed.length) setUploadError(`Not uploaded: ${failed.join('; ')}`);
+    if (failed.length) setUploadError(`Not uploaded: ${nameFailed(failed)}`);
     if (files.length > failed.length) showToast(`${counted(files.length - failed.length, 'document')} uploaded`, 'ok');
   };
 

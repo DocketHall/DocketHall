@@ -643,7 +643,7 @@ describe('staff work on complaints', () => {
       expect(screen.getByLabelText('Confidential (exclude from public log)')).toBeChecked();
       const files = [new File(['x'], 'photo.jpg', { type: 'image/jpeg' })];
       fireEvent.change(screen.getByLabelText('Upload complaint supporting documents'), { target: { files } });
-      await waitFor(() => expect(mockToast).toHaveBeenCalledWith('File exceeds 25 MB limit', 'error'));
+      await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Not uploaded: "photo.jpg": File exceeds 25 MB limit', 'error'));
       change(`POST ${CASE}/documents`, { documents: [doc] });
       fireEvent.change(screen.getByLabelText('Upload complaint supporting documents'), { target: { files } });
       expect(await screen.findByRole('link', { name: /^photo.jpg/ })).toHaveAttribute('href', '/api/complaints/documents/5/download');
@@ -652,6 +652,20 @@ describe('staff work on complaints', () => {
       fireEvent.click(screen.getByLabelText('Confidential (exclude from public log)'));
       fireEvent.change(screen.getByLabelText('Upload complaint supporting documents'), { target: { files } });
       await waitFor(() => expect(apiCalls(mockApi, 'POST', `${CASE}/documents`).at(-1)[1].body.get('is_confidential')).toBe('false'));
+      await settle();
+    });
+
+    it('names a file that was refused, and goes on with the others', async () => {
+      const { table, c } = await openCase();
+      table[`POST ${CASE}/documents`] = ({ body }) => {
+        if (body.get('file').name === 'old.doc') throw new Error('Save it as DOCX');
+        return { ...c, documents: [doc] };
+      };
+      const files = [new File(['x'], 'old.doc'), new File(['x'], 'photo.jpg')];
+      fireEvent.change(screen.getByLabelText('Upload complaint supporting documents'), { target: { files } });
+      await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Not uploaded: "old.doc": Save it as DOCX', 'error'));
+      expect(mockToast).toHaveBeenCalledWith('1 document uploaded', 'ok');
+      expect(await screen.findByRole('link', { name: /^photo.jpg/ })).toBeInTheDocument();
       await settle();
     });
 

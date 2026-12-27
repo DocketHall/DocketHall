@@ -27,13 +27,13 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { focusElement, useViewFocus } from '../../core/useViewFocus.js';
+import { nameFailed, sendEach } from '../../core/sendEach.js';
 import { uploadFile } from '../../core/uploadFile.js';
 import { warnUploadCheck } from '../../core/warnPdf.js';
 import { agendaReturn } from './agendaReturn.js';
 import MySubmissions from './council/MySubmissions.jsx';
 import ProposalAttachments from './council/ProposalAttachments.jsx';
 import ProposalFields from './council/ProposalFields.jsx';
-import { describeFailures, uploadFiles } from './council/proposalFiles.js';
 import { fieldsToPayload, toPayload } from './council/proposalFields.js';
 import useProposalDraft from './council/useProposalDraft.js';
 import type { FormEvent } from 'react';
@@ -57,7 +57,10 @@ export default function CouncilPage({ onNavigate, staffView = false }: CouncilPa
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<FormMessage>({ text: '', isError: false });
   const showToast = useToast();
-  const warnStored = (check: UploadCheck | null | undefined, file: File) => warnUploadCheck(check, file, showToast);
+  const sendFiles = (subId: number, files: File[]) => sendEach(files, async (file) => {
+    const stored: { upload_check?: UploadCheck | null } | null = await uploadFile(`/api/agendas/council/submissions/${subId}/documents`, file);
+    warnUploadCheck(stored?.upload_check, file, showToast);
+  });
   const formHeadingRef = useViewFocus(editingId);
   usePageTitle(editing ? `Edit proposal: ${editing.title}` : staffView ? 'Propose Agenda Item' : '');
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -99,9 +102,9 @@ export default function CouncilPage({ onNavigate, staffView = false }: CouncilPa
   const uploadSubmissionFiles = async (subId: number, files: FileList | File[] | null) => {
     const list = Array.from(files || []);
     if (!list.length) return;
-    const failed = await uploadFiles(uploadFile, subId, list, warnStored);
+    const failed = await sendFiles(subId, list);
     if (failed.length < list.length) showToast(`Uploaded ${counted(list.length - failed.length, 'attachment')}`, 'ok');
-    if (failed.length) showToast(`Not uploaded: ${describeFailures(failed)}`, 'error');
+    if (failed.length) showToast(`Not uploaded: ${nameFailed(failed)}`, 'error');
     await loadData();
   };
 
@@ -155,12 +158,12 @@ export default function CouncilPage({ onNavigate, staffView = false }: CouncilPa
         }
       }
       // By now this is the proposal being edited, or the one just made.
-      const failed = await uploadFiles(uploadFile, current!.id, queuedFiles, warnStored);
+      const failed = await sendFiles(current!.id, queuedFiles);
       if (failed.length) {
         // The item itself is saved: keep it open so trying again only sends the missing files.
         setEditing({ ...current!, ...payload });
         setQueuedFiles(failed.map((f) => f.file));
-        setMsg({ text: `The item was saved, but these attachments were not uploaded: ${describeFailures(failed)}. Remove them or save again to retry.`, isError: true });
+        setMsg({ text: `The item was saved, but these attachments were not uploaded: ${nameFailed(failed)}. Remove them or save again to retry.`, isError: true });
       } else {
         resetForm();
         setMsg({ text: editing ? 'Proposed agenda item updated.' : 'Agenda item submitted for staff review.', isError: false });

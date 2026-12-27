@@ -152,3 +152,9 @@ def test_the_code_import_box_says_both_limits(monkeypatch):
 def test_a_box_lets_through_the_files_the_server_explains():
     """The server says of these what to send instead, which is more use than "send a PDF"."""
     assert file_types.kinds_for_the_browser()["complaint_evidence"]["not_offered"] == ".heic,.doc,.xls"
+
+
+def test_several_files_are_sent_by_one_function():
+    """core/sendEach.ts: a file that is refused is named with the reason, and does not stop the others."""
+    several = re.compile(r"for \(const (?:f|file) of (?:(?!\n {2}\}).)*?\b(?:api|uploadFile|publicFetch|uploadDoc)\b[<(]", re.S)
+    assert [name for name, text in _pages().items() if several.search(text)] == [], "Use sendEach."

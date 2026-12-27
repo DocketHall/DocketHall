@@ -174,7 +174,7 @@ describe('permit workspace', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Documents/ }));
     const files = [new File(['x'], 'bad.exe'), new File(['y'], 'plan.pdf')];
     fireEvent.change(container.querySelector('input[type=file][multiple]'), { target: { files } });
-    expect(await screen.findByRole('alert')).toHaveTextContent('bad.exe: File type not allowed');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not uploaded: "bad.exe": File type not allowed');
     expect(n).toBe(2);
   });
 });

@@ -72,7 +72,7 @@ describe('council submissions', () => {
     const form = document.getElementById('council-submit-form');
     fireEvent.submit(form);
     fireEvent.submit(form);
-    expect(await screen.findByText(/item was saved.*"b\.pdf" \(Too large\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/item was saved.*"b\.pdf": Too large/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Remove a.pdf' })).not.toBeInTheDocument();
     fail = false;
     mockApi.mockClear();

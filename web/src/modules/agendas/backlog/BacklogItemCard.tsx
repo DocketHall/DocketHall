@@ -25,6 +25,7 @@ import BacklogItemHeading from './BacklogItemHeading.jsx';
 import type { Dispatch, SetStateAction } from 'react';
 import type { AgendaSummary, BacklogItem } from '../types.js';
 import { FileButton } from '../../../core/FileInput.jsx';
+import { nameFailed, sendEach } from '../../../core/sendEach.js';
 import { useFileCheck } from '../../../core/uploadKinds.js';
 
 interface BacklogItemCardProps {
@@ -46,6 +47,10 @@ export default function BacklogItemCard({
   const showToast = useToast();
   const isDone = it.todo_status === 'done';
   const isDue = !isDone && ((it.target_date && it.target_date <= today) || it.recurrence === 'every_agenda');
+  const sendFiles = async (files: Iterable<File>) => {
+    const failed = await sendEach(files, (file) => uploadDoc(it.id, file));
+    if (failed.length) showToast(`Not uploaded: ${nameFailed(failed)}`, 'error');
+  };
   const docs = Array.isArray(it.documents) ? it.documents : [];
   return (
     <div
@@ -62,10 +67,7 @@ export default function BacklogItemCard({
         if (e.dataTransfer?.files?.length) {
           e.preventDefault();
           setDragOverId(null);
-          for (const f of fitFiles(e.dataTransfer.files)) {
-            // What a failed request or upload throws is an Error.
-            try { await uploadDoc(it.id, f); } catch (err) { showToast(`"${f.name}" was not uploaded: ${(err as Error).message}`, 'error'); }
-          }
+          await sendFiles(fitFiles(e.dataTransfer.files));
         }
       }}
     >
@@ -103,10 +105,7 @@ export default function BacklogItemCard({
           kind="agenda_file"
           aria-label={`Browse files for ${it.title}`}
           onChange={async (e) => {
-            const f = e.target.files?.[0];
-            if (f) {
-              try { await uploadDoc(it.id, f); } catch (err) { showToast(`"${f.name}" was not uploaded: ${(err as Error).message}`, 'error'); }
-            }
+            await sendFiles(Array.from(e.target.files || []));
             e.target.value = '';
           }}
         >

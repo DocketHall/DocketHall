@@ -25,7 +25,7 @@ import { coordinateErrors } from './coordinates.js';
 import { uploadEvidence } from '../EvidenceUpload.jsx';
 import type { FormEvent } from 'react';
 import type { UserPayload } from '../../../core/types.js';
-import type { FailedUpload } from '../EvidenceUpload.jsx';
+import type { FailedFile } from '../../../core/sendEach.js';
 import type { Complaint, Thrown } from '../types.js';
 import { receiptNote } from '../../../core/receiptNote.js';
 
@@ -61,7 +61,7 @@ export function useComplaintFiling(me: UserPayload | null | undefined, onFiled: 
   const [filesConfidential, setFilesConfidential] = useState(false);
   const [fileInputKey, setFileInputKey] = useState(0);
   // A complaint that is filed but still missing attachments: { complaint, failed, files }
-  const [pending, setPending] = useState<{ complaint: Complaint; failed: FailedUpload[]; files: File[] } | null>(null);
+  const [pending, setPending] = useState<{ complaint: Complaint; failed: FailedFile[]; files: File[] } | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formMsg, setFormMsg] = useState<{ text: string; isError: boolean; error?: unknown; number?: string }>({ text: '', isError: false });
 

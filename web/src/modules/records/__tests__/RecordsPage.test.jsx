@@ -19,6 +19,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RecordsPage from '../RecordsPage.jsx';
+import { ToastProvider } from '../../../core/toast.jsx';
 import { FeaturesContext } from '../../../core/features.js';
 
 const mockApi = vi.fn();
@@ -121,6 +122,20 @@ describe('editing and listing records', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Lease' }));
     expect(await screen.findByRole('heading', { name: 'Lease' })).toBeInTheDocument();
     expect(screen.getByLabelText('Notes')).toHaveValue('Keep me');
+  });
+
+  it('names a file that was refused, and goes on with the others', async () => {
+    handlers['POST /api/records/4/files'] = ({ body }) => {
+      const { name } = body.get('file');
+      if (name === 'locked.csv') throw new Error('It needs a password');
+      return { ...record, files: [{ id: 9, title: name, filename: name, size_bytes: 1 }] };
+    };
+    render(<ToastProvider><RecordsPage me={admin} /></ToastProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Paving contract' }));
+    fireEvent.change(screen.getByLabelText('Upload record files'), { target: { files: [new File(['x'], 'locked.csv'), new File(['x'], 'plan.csv')] } });
+    expect(await screen.findByText('Not uploaded: "locked.csv": It needs a password')).toBeInTheDocument();
+    expect(screen.getByText('1 file uploaded')).toBeInTheDocument();
+    expect(calls('POST', '/api/records/4/files')).toHaveLength(2);
   });
 
   it('asks before an edited FOIA dialog closes', async () => {

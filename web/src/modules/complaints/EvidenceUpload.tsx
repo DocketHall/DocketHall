@@ -17,9 +17,11 @@
 
 import React from 'react';
 import { publicFetch } from '../../core/publicFetch.js';
+import { sendEach } from '../../core/sendEach.js';
+import type { FailedFile } from '../../core/sendEach.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import type { Ref } from 'react';
-import type { Complaint, Thrown } from './types.js';
+import type { Complaint } from './types.js';
 import FileInput from '../../core/FileInput.jsx';
 import Field from '../../core/Field.jsx';
 
@@ -40,38 +42,23 @@ export function EvidencePrivacy({ id, confidential, onChange }: { id: string; co
   );
 }
 
-/** A file that was not accepted. */
-export interface FailedUpload {
-  file: File;
-  message: string;
-}
-
-/**
- * Attach files to a complaint that is already filed.
- * @returns the files that were not accepted
- */
-export async function uploadEvidence(complaint: Pick<Complaint, 'id' | 'upload_token'>, files: File[], confidential: boolean): Promise<FailedUpload[]> {
-  const failed: FailedUpload[] = [];
-  for (const file of files) {
+/** Attach files to a complaint that is already filed. Gives back those that were not accepted. */
+export function uploadEvidence(complaint: Pick<Complaint, 'id' | 'upload_token'>, files: File[], confidential: boolean) {
+  return sendEach(files, async (file) => {
     const fd = new FormData();
     fd.append('file', file);
     fd.append('doc_category', 'evidence');
     fd.append('title', file.name);
     fd.append('is_confidential', String(confidential));
     if (complaint.upload_token) fd.append('upload_token', complaint.upload_token);
-    try {
-      await publicFetch(`/api/complaints/${complaint.id}/documents`, { body: fd, fallback: 'The file was not accepted.' });
-    } catch (err) {
-      failed.push({ file, message: (err as Thrown).message });
-    }
-  }
-  return failed;
+    await publicFetch(`/api/complaints/${complaint.id}/documents`, { body: fd, fallback: 'The file was not accepted.' });
+  });
 }
 
 /** Shown instead of the form once the complaint exists, so retrying cannot file it twice. */
 export function AttachmentRetry({ complaint, failed, busy, onRetry, onReplace, onFinish, headingRef }: {
   complaint: Pick<Complaint, 'complaint_number'>;
-  failed: FailedUpload[];
+  failed: FailedFile[];
   busy: boolean;
   onRetry: () => void;
   onReplace: (files: File[]) => void;
