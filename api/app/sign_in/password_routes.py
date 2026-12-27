@@ -93,7 +93,7 @@ def change_password(body: ChangePasswordIn, request: Request, response: Response
     return {"ok": True}
 
 
-def _reset_email(conn: Conn, base_url: str, account: Row) -> tuple[list[str], str, str]:
+def _reset_email(conn: Conn, base_url: str, account: Row) -> tuple[list[str], str, str, str]:
     """A new one-time link for an account, as the message that carries it."""
     uemail, first_name = account["email"], account["first_name"]
     raw_token = session_queries.new_reset_token(conn, account["id"], uemail, PASSWORD_RESET_TTL)
@@ -107,6 +107,7 @@ def _reset_email(conn: Conn, base_url: str, account: Row) -> tuple[list[str], st
             f"Open this link within 30 minutes to set a new password:\n{reset_url}\n\n"
             "If you did not request this, you can safely ignore this email."
         ),
+        reset_url,
     )
 
 
@@ -122,7 +123,7 @@ def request_password_reset(body: PasswordResetRequestIn):
     if not ident:
         return generic
 
-    pending_emails: list[tuple[list[str], str, str]] = []
+    pending_emails: list[tuple[list[str], str, str, str]] = []
     with pool.connection() as conn, conn.transaction():
         rows = conn.execute(
             "SELECT id, first_name, email FROM users "
@@ -147,8 +148,11 @@ def request_password_reset(body: PasswordResetRequestIn):
                 continue
             pending_emails.append(_reset_email(conn, base_url, account_row))
         if pending_emails:
-            for to_list, subj, msg_body in pending_emails:
-                if not mail.send_direct_email(to_list, subj, msg_body, conn=conn, expires_in=PASSWORD_RESET_TTL):
+            for to_list, subj, msg_body, reset_url in pending_emails:
+                if not mail.send_direct_email(
+                    to_list, subj, msg_body, conn=conn, expires_in=PASSWORD_RESET_TTL,
+                    action_label="Reset Password", action_url=reset_url,
+                ):
                     logger.error("A password reset link could not be sent, because outgoing email is not set up")
 
     return generic

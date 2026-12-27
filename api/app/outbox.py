@@ -42,8 +42,8 @@ from .auth.sessions import require_admin
 from .crypto import decrypt_secret, encrypt_secret
 from .db import pool
 from .registry import is_module_enabled
-from .site_settings.queries import load_city_title_or_name
-from . import http_client, mail_server, tenancy, webhook_delivery
+from .site_settings.queries import load_city_title_or_name, load_site_settings
+from . import email_layout, http_client, mail_server, tenancy, webhook_delivery
 from .rows import Conn, Row, returned_row
 
 logger = logging.getLogger(__name__)
@@ -145,13 +145,23 @@ def _send_email(msg: dict) -> None:
         ).fetchone():
             raise _Drop
         smtp = mail_server.get_smtp_config(conn)
+        branding = load_site_settings(conn) if smtp else None
     if not smtp:
         raise _SendFailed("Outgoing email is turned off or incomplete")
     host, port, sender, password, username = smtp
+    html_body = email_layout.render_email_html(
+        msg["body"],
+        subject=msg["subject"],
+        branding=branding,
+        base_url=email_layout.resolve_email_base_url(),
+        action_label=str(msg.get("action_label") or ""),
+        action_url=str(msg.get("action_url") or ""),
+    )
+    sender_name = " ".join(str((branding or {}).get("city_title") or "").split())
     try:
         mail_server.send_smtp_mail(
             host, port, sender, password, msg["to"], msg["subject"], msg["body"],
-            smtp_username=username, extra_headers=msg.get("headers") or {},
+            html_body=html_body, sender_name=sender_name, smtp_username=username, extra_headers=msg.get("headers") or {},
         )
     except Exception as exc:
         code = getattr(exc, "smtp_code", None)

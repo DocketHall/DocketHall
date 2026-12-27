@@ -21,7 +21,8 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from ..bounded_types import Email
-from .. import mail_server
+from .. import email_layout, mail_server
+from ..site_settings.queries import load_site_settings
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_admin, require_infra_admin, require_recent_reauth
@@ -221,6 +222,7 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_adm
         row = conn.execute(
             "SELECT api_key, project_id, config FROM core_integrations WHERE provider = 'gmail_smtp'"
         ).fetchone()
+        branding = load_site_settings(conn)
     if not row or not (row["api_key"] or "").strip() or not (row["project_id"] or "").strip():
         raise HTTPException(status_code=400, detail="Save your Sender Email and SMTP Password first")
 
@@ -234,6 +236,14 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_adm
     if not recipients:
         raise HTTPException(status_code=400, detail="Enter a test recipient email address")
 
+    test_body = "This test email confirms that your outgoing email settings work."
+    test_html = email_layout.render_email_html(
+        test_body,
+        subject="Test email",
+        branding=branding,
+        base_url=email_layout.resolve_email_base_url(),
+    )
+    sender_name = " ".join(str((branding or {}).get("city_title") or "").split())
     try:
         mail_server.send_smtp_mail(
             smtp_host,
@@ -242,7 +252,9 @@ def test_email_config(body: EmailTestIn, admin: dict = Depends(require_infra_adm
             app_pw,
             recipients,
             "Test email",
-            "This test email confirms that your outgoing email settings work.",
+            test_body,
+            html_body=test_html,
+            sender_name=sender_name,
             smtp_username=smtp_user,
         )
         msg = f"Test email sent to {', '.join(recipients)}."

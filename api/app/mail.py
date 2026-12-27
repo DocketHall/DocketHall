@@ -127,14 +127,28 @@ def _with_link(body: str, link_path: str) -> str:
     return f"{body}\n\nOpen it online{note}: {base}{path}"
 
 
-def _queue_email(conn: Conn, recipients, subject: str, body: str, *, label: str, expires_in: timedelta | None = None) -> int:
+def _queue_email(
+    conn: Conn,
+    recipients,
+    subject: str,
+    body: str,
+    *,
+    label: str,
+    expires_in: timedelta | None = None,
+    action_label: str = "",
+    action_url: str = "",
+) -> int:
     """Save one message on ``conn`` if outgoing email is set up and there is someone to send it to."""
     if not recipients or not mail_server.get_smtp_config(conn):
         return 0
+    payload: dict = {"to": recipients, "subject": subject, "body": body}
+    if action_label.strip() and action_url.strip():
+        payload["action_label"] = action_label.strip()
+        payload["action_url"] = action_url.strip()
     outbox.enqueue(
         conn,
         "email",
-        {"to": recipients, "subject": subject, "body": body},
+        payload,
         label=label,
         recipient=", ".join(recipients),
         subject=subject,
@@ -159,6 +173,8 @@ def send_notification_email(
     link_path: str = "",
     conn: Conn | None = None,
     not_to: tuple[str, ...] = (),
+    action_label: str = "",
+    action_url: str = "",
 ) -> int:
     """Queue an email notification routed per-module/event to selected users & emails.
 
@@ -173,7 +189,9 @@ def send_notification_email(
     def queue(on: Conn) -> int:
         left_out = {address.strip().lower() for address in (own_address(on, actor), *not_to)}
         to = [e for e in resolve_event_recipients(on, event_key) if e.lower() not in left_out]
-        return _queue_email(on, to, subject, body, label=event_key)
+        return _queue_email(
+            on, to, subject, body, label=event_key, action_label=action_label, action_url=action_url
+        )
 
     if conn is not None:
         return queue(conn)
@@ -193,22 +211,31 @@ def send_direct_email(
     link_path: str = "",
     conn: Conn | None = None,
     expires_in: timedelta | None = None,
+    action_label: str = "",
+    action_url: str = "",
 ) -> int:
     """Queue an email to explicit recipient addresses (e.g. permit applicant).
 
     ``conn`` works as in ``send_notification_email``. ``expires_in`` is how long the message is
-    still worth sending, for one that holds a link that expires. Returns how many recipients it
-    was queued for.
+    still worth sending, for one that holds a link that expires. ``action_label`` and ``action_url``
+    add a shared styled button in the HTML email without requiring a separate email method.
+    Returns how many recipients it was queued for.
     """
     cleaned = [e.strip() for e in to_emails if e and "@" in e]
     if not cleaned:
         return 0
     body = _with_link(body, link_path)
     if conn is not None:
-        return _queue_email(conn, cleaned, subject, body, label="direct_email", expires_in=expires_in)
+        return _queue_email(
+            conn, cleaned, subject, body, label="direct_email", expires_in=expires_in,
+            action_label=action_label, action_url=action_url,
+        )
     try:
         with pool.connection() as own:
-            return _queue_email(own, cleaned, subject, body, label="direct_email", expires_in=expires_in)
+            return _queue_email(
+                own, cleaned, subject, body, label="direct_email", expires_in=expires_in,
+                action_label=action_label, action_url=action_url,
+            )
     except Exception:
         logger.warning("Could not queue a direct email", exc_info=True)
         return 0
