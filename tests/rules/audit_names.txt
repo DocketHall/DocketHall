@@ -364,7 +364,13 @@ records.foia_upload
 
 [public_subscriptions]
 subscription.bulletin_sent
+subscription.csv_imported
 subscription.deleted
+
+[newsletter_issues]
+subscription.digest_built
+subscription.digest_sent
+subscription.digest_updated
 
 [public_works_orders]
 complaints.wo_create

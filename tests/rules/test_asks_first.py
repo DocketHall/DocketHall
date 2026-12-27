@@ -30,6 +30,9 @@ _UNDONE_BY = {
     "modules/spots/routes.py:release_order": "Choose the spots again, on the same page",
     "pdf_accessibility/web_version_routes.py:unpublish_companion": "Publish, on the same screen",
     "registry_routes.py:apply_module_preset": "The switches of the modules, on the same screen; no record is deleted",
+    "newsletter_digests.py:build_digest": "Creates an unsent draft that can be edited before sending",
+    "newsletter_digests.py:update_digest": "Edits an unsent draft; sent digests are immutable",
+    "newsletter_digests.py:test_digest": "Sends a test preview only to the signed-in admin",
 }
 
 # A plain delete, for which the question needs nothing that only the server knows. The screen asks, with `confirmAction`.

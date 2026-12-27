@@ -116,6 +116,16 @@ _CORE_TABLES: list[BackupTable] = [
         set(),
         True,
     ),
+    (
+        "newsletter_issues",
+        [
+            "id", "slug", "topic", "subject", "subtitle", "window_start", "window_end", "sections_json",
+            "rendered_html", "rendered_text", "status", "scheduled_for", "sent_at", "recipient_count",
+            "created_by", "sent_by", "created_at", "updated_at",
+        ],
+        set(),
+        False,
+    ),
     ("first_publications", ["topic", "item_id", "published_at"], set(), False),
     (
         "user_notification_resolutions",

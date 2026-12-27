@@ -17,7 +17,7 @@
 
 from __future__ import annotations
 
-from app import email_layout
+from app import newsletter_digest_layout
 
 BIRCHWOOD_BRANDING = {
     "city_title": "City of Birchwood",
@@ -65,7 +65,7 @@ SECTIONS = [
 
 
 def test_render_digest_html_reuses_shell_and_renders_all_sections():
-    out = email_layout.render_digest_html(
+    out = newsletter_digest_layout.render_digest_html(
         subject="Village Announcements and Meetings for 12/20 to 12/26",
         subtitle="Weekly Announcements & Meetings · Dec 20–26, 2026",
         sections=SECTIONS,
@@ -91,7 +91,7 @@ def test_render_digest_html_reuses_shell_and_renders_all_sections():
 
 
 def test_render_digest_text_includes_status_and_links():
-    text = email_layout.render_digest_text(
+    text = newsletter_digest_layout.render_digest_text(
         subject="Weekly Update",
         subtitle="Dec 20–26, 2026",
         sections=SECTIONS,
