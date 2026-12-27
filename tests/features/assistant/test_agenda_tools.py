@@ -143,7 +143,7 @@ def test_permit_fees_need_a_real_amount_and_a_known_type(permit, change):
     error = refused("add_permit_fee", **args)
     assert "amount_dollars" in error or "entry" in error
     assert sql("SELECT count(*) FROM permit_fee_entries") == before
-    assert done("add_permit_fee", ADMIN, **{**args, "amount_dollars": 5, "entry_type": "fee"})["amount_cents"] == 500
+    assert agreed("add_permit_fee", ADMIN, **{**args, "amount_dollars": 5, "entry_type": "fee"})["amount_cents"] == 500
 
 
 def test_contractor_and_work_order_statuses_are_checked(admin_client):

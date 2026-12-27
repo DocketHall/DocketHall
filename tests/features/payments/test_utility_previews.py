@@ -74,10 +74,10 @@ def test_mailing_a_batch_asks_once_with_the_counts(admin_client, monkeypatch):
     assert question["because"][0] == "Left out: 1 paperless, 1 with no full mailing address."
     assert sql("SELECT count(*) FROM municipal_bills WHERE mail_job_id <> ''") == (0,)
 
-    # Once a letter has gone, the next request only goes on with the same batch.
+    # The next request goes on with the same batch when it says how many letters it was told are left.
     monkeypatch.setattr(mailing, "_send_letter_to_print_mail_api", lambda *args, **kwargs: "ltr_1")
     sql("UPDATE municipal_bills SET mail_status = 'mailed' WHERE id = %s", ids[2])
-    assert ok(admin_client.post(url))["sent_count"] == 2
+    assert ok(admin_client.post(f"{url}?remaining=2"))["sent_count"] == 2
     res = admin_client.post(url)
     assert (res.status_code, res.json()["detail"]) == (
         409, f"No statement of batch {batch} can be mailed: 3 already mailed, 1 paperless, 1 with no full mailing address.")

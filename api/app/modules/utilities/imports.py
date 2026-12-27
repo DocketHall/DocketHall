@@ -18,6 +18,7 @@
 import math
 import re
 import uuid
+from decimal import Decimal
 from typing import NamedTuple
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
@@ -36,12 +37,12 @@ from ...payments import _BILL_COLS, row_to_bill
 from ...payments.bill_emails import waits_for_release
 from ...payments.bill_queries import insert_bill, roll_over_earlier_statements
 from ...payments.mailing_addresses import split_city_line
-from .balances import BACKWARDS_READING, dropped_debt_message, drops_debt, lock_utility_accounts
+from .balances import BACKWARDS_READING, dropped_balance_message, drops_balance, lock_utility_accounts
 from .billed_periods import BilledUsage, Usage, service_period, statement_description, usage_of_row
-from .common import INSIDE, OUTSIDE, _SETTINGS_COLS, require_utilities_staff, row_to_settings
+from .common import INSIDE, OUTSIDE, _SETTINGS_COLS, require_utilities_staff, row_to_settings, to_decimal
 from .queries import is_outside_city
-from .rates import OutsideRatesMissing, ZeroRate, late_fee_label, calculate_utility_charges, rates_note
-from ...money import format_cents, read_cents, read_signed_cents
+from .rates import OutsideRatesMissing, ZeroRate, late_fee_label, calculate_utility_charges, credit_note, rates_note
+from ...money import format_cents, format_dollars, read_cents, read_signed_cents
 from ...rows import Conn, returned_row
 
 
@@ -130,19 +131,25 @@ def _imported_side(row: dict, stored: bool) -> bool:
     return typed in _YES
 
 
-def _imported_previous_balance(conn: Conn, row: dict, account_number: str) -> float:
-    """The balance in the file, or else the one on the account. A lower figure in the file would drop debt."""
+def _imported_previous_balance(conn: Conn, row: dict, account_number: str) -> tuple[float, str]:
+    """The balance in the file, or else the one on the account, and what to say about it.
+
+    A figure that would drop debt or credit is refused. A zero is what many programs write for "not known", so it keeps a credit.
+    """
     ex_acct = conn.execute(
         "SELECT previous_balance FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)",
         (account_number,),
     ).fetchone()
     owed = float(ex_acct[0] or 0) if ex_acct else 0.0
     if not str(row.get("previous_balance", "") or "").strip():
-        return owed
+        return owed, ""
     typed = _amount_field(row, "previous_balance")
-    if drops_debt(typed, owed):
-        raise _RowProblem(dropped_debt_message(typed, owed))
-    return typed
+    if typed == 0 and owed < 0:
+        credit = format_dollars(Decimal(str(-owed)))
+        return owed, f"The file says 0.00 as the previous balance, but the account has a credit of {credit}. The credit was used."
+    if drops_balance(typed, owed):
+        raise _RowProblem(dropped_balance_message(typed, owed))
+    return typed, ""
 
 
 class _RowProblem(ValueError):
@@ -185,6 +192,7 @@ class _ImportRow(NamedTuple):
     usage: Usage
     address: dict
     moved: bool  # to the other side of the city limits, or added outside them
+    note: str  # what staff should know, though the row was billed
 
 
 def _check_utility_row(conn: Conn, row: dict, settings: dict, billed: BilledUsage) -> _ImportRow:
@@ -213,7 +221,7 @@ def _check_utility_row(conn: Conn, row: dict, settings: dict, billed: BilledUsag
         total_cons = _num_field(row, "total_consumption", meter_cons) if total_cons_raw else meter_cons
         usage = usage_of_row(row, (prev_read, cur_read), total_cons)
         billed.refuse_second_bill(account_number, usage)
-        prev_bal = _imported_previous_balance(conn, row, account_number)
+        prev_bal, note = _imported_previous_balance(conn, row, account_number)
         pmt = _amount_field(row, "payments")
         adj = _amount_field(row, "adjustments")
     except ValueError as exc:
@@ -236,7 +244,7 @@ def _check_utility_row(conn: Conn, row: dict, settings: dict, billed: BilledUsag
         raise _RowProblem("Calculated total due cannot be negative")
     return _ImportRow(
         account_number, customer_name, customer_email, due_date, prev_read, cur_read, meter_cons, total_cons, calc,
-        usage, address, moved=outside_city != stored,
+        usage, address, moved=outside_city != stored, note=note,
     )
 
 
@@ -299,6 +307,7 @@ def _imported_statement_meta(row: dict, checked: _ImportRow, settings: dict, bat
         "meter_readings": _imported_meter_rows(row, checked),
         "total_consumption_display": total_cons_display,
         "after_due_date_amount": calc["after_due_date_amount"],
+        **credit_note(to_decimal(calc["credit_left"])),
         **({"undated_usage": checked.usage.undated} if checked.usage.undated else {}),
         **rates_note(calc),
     }
@@ -374,7 +383,7 @@ def _save_imported_account(conn: Conn, row: dict, checked: _ImportRow, settings:
             meter_id,
             cur_date,
             cur_read,
-            calc["total_due"],
+            to_decimal(calc["total_due"]) - to_decimal(calc["credit_left"]),
             settings["gl_account_code"],
             calc["outside_city"],
         ),
@@ -411,6 +420,7 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
     created_bills: list[dict] = []
     new_accounts: list[str] = []
     errors: list[dict] = []
+    notes: list[dict] = []
     rolled_over = 0
 
     with pool.connection() as conn:
@@ -434,6 +444,8 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
                 bill, replaced = _save_imported_bill(conn, row, checked, settings, batch_id, username)
                 rolled_over += replaced
                 created_bills.append(bill)
+                if checked.note:
+                    notes.append({"row": row_num, "account_number": checked.account_number, "error": checked.note})
                 billed.add(checked.account_number, bill["reference_number"], checked.usage)
                 if _save_imported_account(conn, row, checked, settings):
                     new_accounts.append(checked.account_number)
@@ -450,6 +462,7 @@ def _save_utility_import(raw_bytes: bytes, username: str) -> dict:
         "created_count": len(created_bills),
         "new_accounts": new_accounts,
         "errors": errors,
+        "notes": notes,
         "bills": created_bills,
         "pdf_url": f"/api/utilities/batches/{batch_id}/statements.pdf",
     }

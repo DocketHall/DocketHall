@@ -61,8 +61,9 @@ def email_new_bill(
     amount_cents: int,
     description: str,
     due_date: str,
+    changed: bool = False,
 ) -> bool:
-    """Queue the notice of a new bill. Nothing is sent without an address or with nothing to pay."""
+    """Queue the notice of a new or `changed` bill. Nothing is sent without an address or with nothing to pay."""
     if not email or amount_cents <= 0:
         return False
     citation = bill_type == "citation"
@@ -71,7 +72,7 @@ def email_new_bill(
     overdue = " That date has passed, so it is past due now." if due_date and due_date < city_today(conn).isoformat() else ""
     paragraphs = [
         f"Hello {name or 'Resident'},",
-        f"The city has issued {'citation' if citation else 'bill'} {reference_number}{about}. "
+        f"The city has {'changed' if changed else 'issued'} {'citation' if citation else 'bill'} {reference_number}{about}. "
         f"Amount due: {format_cents(amount_cents)}. Due date: {shown_date(due_date) or 'Upon receipt'}.{overdue}",
         f"{lookup_hint(bill_type, reference_number)} Or contact City Hall to pay.",
     ]
@@ -79,7 +80,7 @@ def email_new_bill(
         paragraphs.append(_how_to_contest(conn, reference_number))
     return bool(mail.send_direct_email(
         [email],
-        f"[DocketHall] New {words_for('bill_type', bill_type)} — {reference_number}",
+        f"[DocketHall] {'Changed' if changed else 'New'} {words_for('bill_type', bill_type)} — {reference_number}",
         "\n\n".join(paragraphs),
         link_path=pay_link(reference_number),
         conn=conn,
@@ -91,8 +92,11 @@ def told_when_waived(bill: Row) -> list[str]:
     return [] if bill["notice_held"] else [bill["payer_email"] or ""]
 
 
-def email_waived(conn: Conn, bill: Row) -> str:
-    """Tell the payer that they no longer owe a bill, and answer whether they were told. "" when nobody has to hear of it."""
+def email_waived(conn: Conn, bill: Row, but: str = "") -> str:
+    """Tell the payer that they no longer owe a bill, and answer whether they were told. "" when nobody has to hear of it.
+
+    `but` is what they owe all the same.
+    """
     owed = unpaid_cents(bill)
     if bill["notice_held"] or owed <= 0:
         return ""
@@ -104,7 +108,7 @@ def email_waived(conn: Conn, bill: Row) -> str:
         f"[DocketHall] {words_for('bill_type', bill['bill_type'])} waived — {ref}",
         f"Hello {bill['payer_name'] or 'Resident'},\n\n"
         f"The city has waived {'citation' if citation else 'bill'} {ref}{about}. "
-        f"You no longer owe the {format_cents(owed)} that was left to pay.\n\n"
+        f"You no longer owe the {format_cents(owed)} that was left to pay.{f' {but}' if but else ''}\n\n"
         f"Questions? Contact {city_hall(conn)}.",
         conn=conn,
     ))

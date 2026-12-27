@@ -47,6 +47,7 @@ from .fee_questions import (
     ask_before_refunding,
     ask_before_removing,
     ask_before_replacing,
+    ask_before_replacing_quote,
     ask_before_waiving,
 )
 from .notices import (
@@ -225,6 +226,50 @@ def _ask_for_payment(conn: Conn, permit: dict) -> None:
     send_permit_payment_request(applicant_email, permit, pay_ctx, conn=conn)
 
 
+def _ask_before_adding(conn: Conn, permit_id: int, entry: _NewEntry) -> None:
+    etype, cents = entry.entry_type, entry.cents
+    if etype == "fee":
+        ask_before_replacing_quote(conn, permit_id, entry.description, cents)
+    if etype == "payment":
+        ask_before_overpaying(conn, permit_id, cents)
+    if etype == "waiver":
+        ask_before_waiving(conn, permit_id, cents)
+    if etype in ("refund", "escrow_refund"):
+        permit = get_permit_or_404(conn, permit_id)
+        received = permit["fee_summary"]["payments_cents"]
+        if etype == "refund" and cents > received:
+            raise HTTPException(status_code=400, detail=f"Refund is more than the {format_cents(received)} received")
+        ask_before_refunding(conn, permit, "a refund" if etype == "refund" else "an escrow refund", cents)
+
+
+def save_fee_entry(
+    conn: Conn, permit_id: int, body: FeeEntryIn, username: str, *, paid_cents: int = 0, may_issue: bool = True
+) -> str:
+    """Write one entry to the ledger, with everything that follows from it, and answer whether the applicant got a receipt.
+
+    Everything that waives, charges or receives money by hand ends here. The caller has locked the permit and asked.
+    """
+    entry = _read_new_entry(body)
+    etype, desc, cents = entry.entry_type, entry.description, entry.cents
+    if etype != "fee":
+        ensure_quoted_fee_entry(conn, permit_id, username)
+    entry_id = _insert_entry(conn, permit_id, entry, body, username)
+    if etype == "escrow_refund":
+        _require_escrow_covers_releases(conn, permit_id)
+    if paid_cents:
+        _pay_fee_line(
+            conn, permit_id, entry_id, paid_cents,
+            method=body.payment_method, reference=body.reference_number, username=username,
+        )
+    sync_permit_fee_totals(conn, permit_id)
+    told = _send_receipt(conn, permit_id, cents if etype == "payment" else paid_cents, body.payment_method)
+    if may_issue and (etype in ("payment", "waiver") or paid_cents):
+        maybe_auto_issue_permit(conn, permit_id, username)
+    log_activity(conn, permit_id, f"Ledger: {words_for('fee_entry', etype)}", username, f"{desc} ({format_cents(cents)})")
+    record_audit(username, f"permits.fee_{etype}", "permits", permit_id, f"{desc} ({format_cents(cents)})", conn=conn)
+    return told
+
+
 def record_fee_entry(
     permit_id: int,
     body: FeeEntryIn,
@@ -234,39 +279,14 @@ def record_fee_entry(
 ) -> dict:
     """Add a fee, payment, refund, waiver or adjustment to a permit, and tell staff and the applicant."""
     entry = _read_new_entry(body)
-    etype, desc, cents = entry.entry_type, entry.description, entry.cents
-    paid_fee = etype == "fee" and entry.status == "paid"
+    paid_fee = entry.entry_type == "fee" and entry.status == "paid"
     if body.amount_paid_cents is not None and not paid_fee:
         raise field_error("An amount paid is only for a fee marked paid", "amount_paid_dollars")
     paid_cents = _paid_cents(body.amount_paid_cents) if paid_fee else 0
     with pool.connection() as conn, conn.transaction():
-        _lock_mutable_permit(conn, permit_id, settles=etype in _SETTLING_ENTRY_TYPES)
-        if etype != "fee":
-            ensure_quoted_fee_entry(conn, permit_id, user["username"])
-        if etype == "payment":
-            ask_before_overpaying(conn, permit_id, cents)
-        if etype == "waiver":
-            ask_before_waiving(conn, permit_id, cents)
-        if etype in ("refund", "escrow_refund"):
-            permit = get_permit_or_404(conn, permit_id)
-            received = permit["fee_summary"]["payments_cents"]
-            if etype == "refund" and cents > received:
-                raise HTTPException(status_code=400, detail=f"Refund is more than the {format_cents(received)} received")
-            ask_before_refunding(conn, permit, "a refund" if etype == "refund" else "an escrow refund", cents)
-        entry_id = _insert_entry(conn, permit_id, entry, body, user["username"])
-        if etype == "escrow_refund":
-            _require_escrow_covers_releases(conn, permit_id)
-        if paid_fee:
-            _pay_fee_line(
-                conn, permit_id, entry_id, paid_cents,
-                method=body.payment_method, reference=body.reference_number, username=user["username"],
-            )
-        sync_permit_fee_totals(conn, permit_id)
-        told = _send_receipt(conn, permit_id, paid_cents if paid_fee else (cents if etype == "payment" else 0), body.payment_method)
-        if etype in ("payment", "waiver") or paid_fee:
-            maybe_auto_issue_permit(conn, permit_id, user["username"])
-        log_activity(conn, permit_id, f"Ledger: {words_for('fee_entry', etype)}", user["username"], f"{desc} ({format_cents(cents)})")
-        record_audit(user["username"], f"permits.fee_{etype}", "permits", permit_id, f"{desc} ({format_cents(cents)})", conn=conn)
+        _lock_mutable_permit(conn, permit_id, settles=entry.entry_type in _SETTLING_ENTRY_TYPES)
+        _ask_before_adding(conn, permit_id, entry)
+        told = save_fee_entry(conn, permit_id, body, user["username"], paid_cents=paid_cents)
         updated = get_permit_or_404(conn, permit_id, include_internal=True)
         _announce_entry(conn, updated, entry, user["username"], request)
     return {**updated, "told": told}
@@ -279,6 +299,7 @@ def add_fee_entry(
     request: Request,
     user: dict = Depends(require_permission("permits.manage")),
 ):
+    # audit-exempt: save_fee_entry() calls record_audit()
     return record_fee_entry(permit_id, body, user, request=request)
 
 
@@ -558,6 +579,7 @@ def calculate_permit_fees(
 
     with pool.connection() as conn, conn.transaction():
         _lock_mutable_permit(conn, permit_id)
+        ensure_quoted_fee_entry(conn, permit_id, user["username"])  # so that the question names it too
         ask_before_replacing(remove_superseded_fees(conn, permit_id, user["username"]))
         add_calculated_fees(conn, permit_id, base_fee, plan_review_fee, basis_label, body.plan_review_pct, user["username"])
         sync_permit_fee_totals(conn, permit_id)

@@ -390,7 +390,7 @@ class UtilityAccountsTests(unittest.TestCase):
                     columns = dict.fromkeys(_BILL_COLS.split(", "))
                     res.fetchall.return_value = [row(**{
                         **columns, "id": 10, "reference_number": "UTIL-1", "bill_type": "utility",
-                        "account_number": "1001", "payer_name": "Jane", "amount_due": "$50.00",
+                        "account_number": "1001", "payer_name": "Jane", "amount_due": "$50.00", "payment_status": "unpaid",
                         "statement_meta": {
                             "mailing_address_line1": "1 Main", "mailing_city": "Oak",
                             "mailing_state": "MN", "mailing_zip": "55000",

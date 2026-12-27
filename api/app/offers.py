@@ -327,6 +327,16 @@ class RevokePermit(Protocol):
 
 
 @dataclass(frozen=True)
+class PaidBills(Offer):
+    """Something that goes on once a bill is paid, such as a renewal whose fee is on that bill."""
+
+    from_several: ClassVar[bool] = True
+    # Takes the bill's reference number and who recorded the payment, "stripe" for one made online. It runs in the
+    # payment's transaction for every bill that is paid, and must not ask anything.
+    go_on: Callable[[Conn, str, str], None]
+
+
+@dataclass(frozen=True)
 class PermitSales(Offer):
     """Permits that come with a purchase, such as a rental."""
 

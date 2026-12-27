@@ -157,6 +157,8 @@ def _utility_statement_section_html(bill: dict, *, page_break: bool = False, oth
     items = bill.get("line_items") or [{"label": bill.get("description") or "Municipal Charge", "amount": bill.get("amount_due")}]
     c_rows = [[str(it.get("label") or "Charge"), str(it.get("amount") or "")] for it in items]
     c_rows.append(["Total Due", str(bill.get("amount_due") or "$0.00")])
+    if meta.get("credit_left_display"):
+        c_rows.append(["Credit Left on the Account", meta["credit_left_display"]])
     still_due = _still_due(bill)
     if still_due:
         c_rows += _paid_rows(bill)

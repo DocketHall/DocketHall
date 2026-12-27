@@ -43,6 +43,7 @@ from ...integration_queries import saved_providers
 from ...payments import _BILL_COLS, online_pay_base, render_utility_statement_pdf, row_to_bill
 from ...pdf_accessibility.status import other_format_html
 from ...payments.bill_queries import claim_for_mailing, mark_mailed, mark_mailing_failed, record_mail_progress
+from ...payments.bill_status import OPEN_BILL_STATUSES
 from ...payments.mailing_addresses import split_city_line, unit_line
 from ...tenancy import is_multi_tenant
 from .common import require_utilities_staff
@@ -67,6 +68,8 @@ def _resolve_bill_mailing_address(conn: Conn, bill: dict) -> tuple[dict | None, 
         "delivered",
     ):
         return None, "already_mailed"
+    if bill.get("payment_status") not in OPEN_BILL_STATUSES:
+        return None, "settled"
     meta = bill.get("statement_meta") or {}
     acct_num = (bill.get("account_number") or "").strip().upper()
     acct_row = None
@@ -206,17 +209,18 @@ def _send_letter_to_print_mail_api(
         raise RuntimeError(f"Mail API HTTP {exc.code}: {err_body}") from exc
 
 
-def _ask_before_mailing(batch_id: str, vendor: str, reasons: list[str]) -> None:
-    """Ask once for the whole batch. A long one is mailed in several requests, and those after the first only go on."""
+def _ask_before_mailing(batch_id: str, vendor: str, reasons: list[str], agreed: int) -> None:
+    """Ask once for the whole batch. A long one is mailed in several requests: those after the first are about `agreed` letters,
+    which the first yes covered. Any other number of letters is asked about again."""
     skipped = Counter(reasons)
     why_not = ", ".join(
         f"{skipped[reason]:,} {words}" for reason, words in
-        (("already_mailed", "already mailed"), ("paperless", "paperless"), ("missing_address", "with no full mailing address")) if skipped[reason]
+        (("already_mailed", "already mailed"), ("settled", "with nothing left to pay"), ("paperless", "paperless"), ("missing_address", "with no full mailing address")) if skipped[reason]
     )
     to_mail = skipped[""]
     if not to_mail:
         raise HTTPException(status_code=409, detail=f"No statement of batch {batch_id} can be mailed: {why_not}.")
-    if not skipped["already_mailed"]:
+    if to_mail != agreed:
         ask_first(
             "mail_statements",
             f"Mail {counted(to_mail, 'statement')} of batch {batch_id} through {vendor}?",
@@ -230,8 +234,10 @@ def mail_utility_batch(
     batch_id: str,
     *,
     limit: Annotated[int, Query(ge=1, le=200)] = 200,
+    remaining: Annotated[int, Query(ge=0)] = 0,
     user: dict = Depends(require_utilities_staff),
 ):
+    """Mail what is left of a batch. To go on after an answer with a `remaining_count`, send that number as `remaining`."""
     require_not_demo_mode("Mailing utility statements")
     with pool.connection() as conn:
         enabled, vendor, api_key, cfg = _load_print_mail_runtime(conn)
@@ -259,7 +265,7 @@ def mail_utility_batch(
             to_addr, reason = _resolve_bill_mailing_address(conn, b)
             resolved_addrs.append((b, to_addr))
             reasons.append(reason)
-    _ask_before_mailing(batch_id.strip(), vendor, reasons)
+    _ask_before_mailing(batch_id.strip(), vendor, reasons, remaining)
 
     sent_count = 0
     skipped_count = 0

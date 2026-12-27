@@ -26,7 +26,7 @@ from ...ask_first import ask_first
 from ...civic_time import city_today
 from ...dates import in_words, parse_optional_date
 from ...field_errors import field_error
-from ...money import money_text, require_plain_amount
+from ...money import format_cents, money_text, require_plain_amount
 from ...phone_numbers import validate_optional_phone
 from ...told import was_told
 from .activity import log_activity
@@ -39,13 +39,15 @@ from .notices import (
     payment_request_text,
 )
 from .fee_questions import ask_before_waiving_all
-from .fees import override_assessed_fee
+from .fee_routes import save_fee_entry
+from .fees import override_assessed_fee, set_status_without_ledger
+from .credit_notices import tell_applicant_of_credit
 from .value_fees import recharge_after_value_change
 from .contractors import next_contractor_link
 from .reviewers import require_reviewers
 from .status_changes import notify_permit_status_change
 from .custom_fields import clean_custom_data
-from .models import PermitDraftPatchIn, PermitPatchIn, validate_estimate
+from .models import FeeEntryIn, PermitDraftPatchIn, PermitPatchIn, validate_estimate
 from .whose_permit import link_counter_applications
 from .surveys import file_permit_surveys
 from ...rows import Conn, returned_row
@@ -106,11 +108,27 @@ def _check_hearing_dates(conn: Conn, new: dict, old: dict) -> None:
             raise HTTPException(status_code=400, detail=f"{label} has passed. Choose today or a later date.")
 
 
+def _choose_payment_status(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dict, username: str) -> None:
+    """Waived means that nothing is owed, so choosing it waives the rest on the ledger. The ledger says when a fee is paid or unpaid.
+
+    It comes last, so that a fee changed in the same save is waived too.
+    """
+    permit = get_permit_or_404(conn, permit_id)
+    if body.payment_status in (None, permit["payment_status"], cur["payment_status"]):
+        return
+    if body.payment_status == "waived" and (owed := ask_before_waiving_all(conn, permit)):
+        waiver = FeeEntryIn.model_validate({"entry_type": "waiver", "description": "Whole fee waived", "amount_dollars": format_cents(owed)})
+        save_fee_entry(conn, permit_id, waiver, username, may_issue=body.status in (None, cur["status"]))
+        return
+    if any(entry["entry_type"] == "fee" for entry in permit["fee_entries"]):
+        settled_by = "Remove the waiver" if permit["payment_status"] == "waived" else "Record a refund"
+        raise field_error(f"{settled_by} under Fees & Escrow to charge the fee again.", "payment_status")
+    set_status_without_ledger(conn, permit_id, body.payment_status)
+
+
 def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dict, user: dict) -> None:
     """Write the edited columns. The caller holds the permit's row lock."""
     check_changed_details(body, cur)
-    if body.payment_status == "waived" and cur["payment_status"] != "waived":
-        ask_before_waiving_all(conn, cur)
     if body.planning_data is not None:
         _check_hearing_dates(conn, clean_planning_data(body.planning_data), clean_planning_data(cur["planning_data"]))
     next_cid, next_cname, next_clicense = next_contractor_link(conn, body, cur, user)
@@ -121,7 +139,6 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
         conn.execute("UPDATE permits SET assessment_final_date = %s WHERE id = %s", (final_date, permit_id))
     if body.assigned_to is not None and body.assigned_to.strip() != cur["assigned_to"]:
         require_reviewers(conn, *(name.strip() for name in body.assigned_to.split(",")))
-    # Before the update below, so that a payment status sent with the new fee wins over the recomputed one.
     next_fee = body.fee_amount.strip() if body.fee_amount is not None else None
     if next_fee is not None and next_fee != cur["fee_amount"]:
         require_plain_amount(next_fee, "fee_amount")
@@ -129,12 +146,11 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
             next_fee = None  # the ledger has set the formatted total
         elif cur["payment_status"] == "paid":
             # No payment is recorded, so a new fee is owed.
-            conn.execute("UPDATE permits SET payment_status = 'unpaid' WHERE id = %s", (permit_id,))
+            set_status_without_ledger(conn, permit_id, "unpaid")
     conn.execute(
         sql.SQL(
             "UPDATE permits SET "
             "fee_amount = COALESCE(%s, fee_amount), "
-            "payment_status = COALESCE(%s, payment_status), "
             "review_notes = COALESCE(%s, review_notes), "
             "assigned_to = COALESCE(%s, assigned_to), "
             "applicant_name = COALESCE(%s, applicant_name), "
@@ -160,7 +176,6 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
         ).format(exp_clause),
         (
             next_fee,
-            body.payment_status,
             body.review_notes.strip() if body.review_notes is not None else None,
             body.assigned_to.strip() if body.assigned_to is not None else None,
             body.applicant_name.strip() if body.applicant_name is not None else None,
@@ -190,6 +205,7 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
         link_counter_applications(conn, permit_id=permit_id)
     if body.estimated_value is not None and body.estimated_value.strip() != cur["estimated_value"]:
         recharge_after_value_change(conn, permit_id, user["username"])
+    _choose_payment_status(conn, permit_id, body, cur, user["username"])
 
 
 def _ask_before_confirming(conn: Conn, permit: dict) -> None:
@@ -340,9 +356,13 @@ def send_permit_update_notices(
     approved = bool(status_change) and next_status == "approved"
     pay_ctx = build_payment_context(conn, result) if fee_changed or approved else {"payable": False}
     told = ""  # stays empty when nothing here is news to the applicant
+    waived = result["fee_summary"]["waivers_cents"] - cur["fee_summary"]["waivers_cents"] if body.payment_status == "waived" else 0
+    if waived > 0 and not status_change:
+        told = tell_applicant_of_credit(conn, result, "waiver", waived)
     if status_change:
         owed = f"{payment_request_text(result, pay_ctx)}{escrow_notice(result)}".strip() if approved else ""
-        told = notify_permit_status_change(status_change, payment_text=owed, conn=conn)
+        waiver = f"The city waived {format_cents(waived)} of the fees." if waived > 0 else ""
+        told = notify_permit_status_change(status_change, payment_text=f"{waiver}\n\n{owed}".strip(), conn=conn)
     if fee_changed and not approved and pay_ctx["payable"] and applicant_email:
         told = was_told(applicant_email, send_permit_payment_request(applicant_email, result, pay_ctx, conn=conn))
     if told:

@@ -24,7 +24,7 @@ from ...money import exact, round_dollars, read_cents, format_cents
 from .activity import log_activity
 from .schema import DEFAULT_VALUATION_BRACKETS, FINISHED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
 from ...rows import Conn, Row
-from ...words import in_sentence
+from ...words import in_sentence, words_for
 
 def normalize_valuation_brackets(raw: Any) -> list[dict]:
     """Normalize and sort configurable valuation fee brackets, falling back to defaults when empty."""
@@ -139,6 +139,11 @@ def owed_on_fee_line(entries, line, balance_cents: int) -> int:
     return max(0, min(balance_cents, int(line["amount_cents"]) - paid))
 
 
+def set_status_without_ledger(conn: Conn, permit_id: int, status: str) -> None:
+    """Write the payment status of a permit that has no fee lines. With any, `sync_permit_fee_totals` reads it from them."""
+    conn.execute("UPDATE permits SET payment_status = %s, updated_at = now() WHERE id = %s", (status, permit_id))
+
+
 def reopen_paid_fees(conn: Conn, permit_id: int) -> None:
     """Mark fees unpaid after a waiver or lowered fee is taken back, except those whose own payments cover them.
 
@@ -207,8 +212,13 @@ def permit_fee_totals(permit: Row | dict, entries: list) -> dict[str, int]:
     return asked_for(compute_permit_ledger_cents(charged), permit["status"])
 
 
-def payment_text(permit: Row | dict, summary: dict[str, int]) -> str:
-    """Whether the permit is paid, in the words of every page and paper. `payment_status` stays "unpaid" until nothing is owed."""
+def payment_text(permit: Row | dict, summary: dict[str, int], fee_on_bill: dict | None = None) -> str:
+    """Whether the permit is paid, in the words of every page and paper. `payment_status` stays "unpaid" until nothing is owed.
+
+    A renewal that is charged on a bill of its own (`renewal_bills.py`) is as that bill says, unless it has fees itself.
+    """
+    if fee_on_bill and not summary["fees_assessed_cents"]:
+        return f"{words_for('bill_status', fee_on_bill['payment_status'])}, on a bill"
     if permit["payment_status"] == "refunded":
         return "Refunded"
     received = summary["payments_cents"] + summary["escrow_deposited_cents"] > 0

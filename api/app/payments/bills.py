@@ -64,8 +64,10 @@ from .bill_fields import (
     due_date_text,
 )
 from .bill_kinds import find_bill_kind, public_bill_types
-from .bill_status import OPEN_BILL_STATUSES, SETTLED_BILL_STATUSES, open_status, owed_cents, unpaid_cents
-from .bill_queries import BILL_COLS, find_bills, insert_bill, insert_numbered_bill
+from .bill_status import GIVEN_UP_BILL_STATUSES, OPEN_BILL_STATUSES, SETTLED_BILL_STATUSES, open_status, owed_cents, unpaid_cents
+from .bill_queries import BILL_COLS, find_bills, insert_bill, insert_numbered_bill, is_partly_certified
+from .carried_debt import give_back_all, give_back_unpaid
+from .paid_bills import go_on_if_paid
 from .account_balances import carry_charge_forward, follow_bill, lock_utility_accounts
 from ..paging import cut_page
 from .models import BillOut, DeletedOut, PublicBillOut
@@ -146,6 +148,8 @@ def _lock_bill_for_edit(conn: Conn, bill_id: int, body: BillPatchIn, user: dict)
             status_code=409,
             detail=f"The amount and payment status cannot be changed, because this bill is {in_sentence('bill_status', cur_status)}",
         )
+    if cur_status in GIVEN_UP_BILL_STATUSES and (body.amount_paid is not None or body.payment_status not in (None, cur_status)):
+        raise HTTPException(status_code=409, detail=f"This bill was {cur_status}. Reopen it first, with a reason.")
     return existing
 
 
@@ -328,8 +332,11 @@ def _who_contested(row: Row) -> str:
     return row["dispute_contact_email"] or row["payer_email"] or ""
 
 
-def _ask_before_closing(conn: Conn, before: Row, row: Row, paid_cents: int, *, decided: bool) -> None:
-    """Ask before a bill is paid, waived or dropped. `row` is the bill as it will be, which is not saved without a yes."""
+def _ask_before_closing(conn: Conn, before: Row, row: Row, paid_cents: int, *, decided: bool, but: str) -> None:
+    """Ask before a bill is paid, waived or dropped. `row` is the bill as it will be, which is not saved without a yes.
+
+    `but` is the older debt that is asked for again.
+    """
     record = bill_name(row["bill_type"], row["reference_number"])
     owed = unpaid_cents(row)
     if decided and row["dispute_status"] in ("dismissed", "waived"):
@@ -339,13 +346,14 @@ def _ask_before_closing(conn: Conn, before: Row, row: Row, paid_cents: int, *, d
             f"{'Dismiss' if row['dispute_status'] == 'dismissed' else 'Waive'} {record}?",
             because=[
                 f"{format_cents(owed)} will no longer be owed." if forgiven else "",
+                but,
                 who_is_told(conn, [_who_contested(row)], "the decision and your notes"),
             ],
             button="Dismiss and waive" if forgiven else "Save the decision",
             danger=True,
         )
     elif before["payment_status"] in OPEN_BILL_STATUSES and row["payment_status"] == "waived":
-        ask_to_waive(conn, record, owed, told_when_waived(row))
+        ask_to_waive(conn, record, owed, told_when_waived(row), but=but)
     elif before["payment_status"] in OPEN_BILL_STATUSES and row["payment_status"] == "paid":
         ask_to_mark_paid(conn, record, paid_cents, row["payer_email"])
 
@@ -405,17 +413,22 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
         if not row:
             raise HTTPException(status_code=404, detail="Bill not found")
         decided = existing["dispute_status"] == "contested" and normalized_dispute in _DECISIONS
-        _ask_before_closing(conn, existing, row, new_paid - prev_paid, decided=decided)
+        given_up = row["payment_status"] == "waived" and existing["payment_status"] in OPEN_BILL_STATUSES
+        row, given_back = give_back_unpaid(conn, row) if given_up else (row, "")
+        _ask_before_closing(conn, existing, row, new_paid - prev_paid, decided=decided, but=given_back)
         told = ""
         if new_paid != prev_paid:
             _record_paid_change(conn, bill_id, new_paid - prev_paid, row, body, user["username"])
             # Less than before is a correction, for which there is no receipt.
             told = _send_receipt(conn, row, new_paid - prev_paid, row["payment_method"] or "")
-        follow_bill(conn, existing, row)
+        credit = follow_bill(conn, existing, row)
+        if new_paid > prev_paid:
+            go_on_if_paid(conn, row, actor=user["username"])
         if decided:
             told = _email_decision(row, existing, _staff_notes(body.dispute_notes, existing["dispute_notes"]), conn=conn)
-        elif row["payment_status"] == "waived" and existing["payment_status"] in OPEN_BILL_STATUSES:
-            told = email_waived(conn, row)
+        elif given_up:
+            told = email_waived(conn, row, given_back)
+        told = " ".join(said for said in (told, credit, given_back) if said)
     record_audit(user["username"], "bill.updated", "municipal_bills", bill_id, f"Updated bill {row['reference_number']}")
     return {**row_to_bill(row, include_private=True), "told": told}
 
@@ -435,16 +448,15 @@ def delete_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
     with pool.connection() as conn, conn.transaction():
         lock_utility_accounts(conn, bill_id=bill_id)
         existing = conn.execute(
-            "SELECT reference_number, bill_type, account_number, payment_status, amount_due_cents, amount_paid_cents, "
-            "EXISTS (SELECT 1 FROM bill_transactions t WHERE t.bill_id = municipal_bills.id) AS has_transactions "
+            f"SELECT {BILL_COLS}, EXISTS (SELECT 1 FROM bill_transactions t WHERE t.bill_id = municipal_bills.id) AS has_transactions "
             "FROM municipal_bills WHERE id = %s FOR UPDATE",
             (bill_id,),
         ).fetchone()
         if not existing:
             raise HTTPException(status_code=404, detail="Bill not found")
         require_bill_type_permission(user, existing["bill_type"])
-        if (existing["payment_status"] or "").lower() in SETTLED_BILL_STATUSES:
-            raise HTTPException(status_code=409, detail="Cannot delete a paid, rolled-over, or tax-certified bill")
+        if (existing["payment_status"] or "").lower() in SETTLED_BILL_STATUSES or is_partly_certified(existing):
+            raise HTTPException(status_code=409, detail="Cannot delete a bill that is paid, rolled over, or certified to property taxes in whole or in part")
         if (existing["payment_status"] or "").lower() != "unpaid" or existing["has_transactions"] or (existing["amount_paid_cents"] or 0) > 0:
             raise HTTPException(
                 status_code=409,
@@ -452,7 +464,7 @@ def delete_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
             )
         ask_to_delete(
             bill_name(existing["bill_type"], existing["reference_number"]),
-            because=[f"It is for {format_cents(existing['amount_due_cents'] or 0)}."],
+            because=[f"It is for {format_cents(existing['amount_due_cents'] or 0)}.", give_back_all(conn, existing)],
         )
         conn.execute("DELETE FROM municipal_bills WHERE id = %s", (bill_id,))
         follow_bill(conn, existing, None)
@@ -528,7 +540,10 @@ def apply_bill_payment(
     due_cents = r["amount_due_cents"] or 0
     prev_paid = r["amount_paid_cents"] or 0
     if due_cents > 0:
-        ask_about_overpayment(r["reference_number"], pay_cents, owed_cents(r))
+        on_account = r["bill_type"] == "utility" and bool(r["account_number"])
+        ask_about_overpayment(
+            r["reference_number"], pay_cents, owed_cents(r), "The rest becomes credit on the utility account." if on_account else "",
+        )
     new_paid = prev_paid + pay_cents
     next_status = open_status(due_cents, new_paid)
     row = returned_row(conn.execute(
@@ -555,8 +570,9 @@ def apply_bill_payment(
         "VALUES (%s, 'payment', %s, %s, %s, %s)",
         (bill_id, pay_cents, method, payment_ref, actor_username),
     )
-    follow_bill(conn, r, row)
-    told = _send_receipt(conn, row, pay_cents, method)
+    credit = follow_bill(conn, r, row)
+    go_on_if_paid(conn, row, actor=actor_username)
+    told = f"{_send_receipt(conn, row, pay_cents, method)} {credit}".strip()
     record_audit(actor_username, "bill.payment_recorded", "municipal_bills", str(bill_id), f"{row['reference_number']}: +{format_cents(pay_cents)} via {method}", conn=conn)
     return row, told
 

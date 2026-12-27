@@ -68,3 +68,21 @@ def test_the_browser_does_not_work_out_what_a_bill_owes():
     copies = [str(p.relative_to(web)) for p in web.rglob("*.ts*") if "__tests__" not in p.parts
               and re.search(r"amount_due\)? *- .*amount_paid", p.read_text(encoding="utf-8"))]
     assert copies == [], "Use remainingCents() from core/billPayments.ts"
+
+
+def test_whoever_records_money_on_a_bill_tells_what_waits_for_it():
+    """A renewal whose bill was paid stayed where it was, because only payments on the permit itself were followed."""
+    for name, text in _app_files("payments"):
+        records = len(re.findall(r"'payment', %s|\"payment\" if change_cents", text))
+        assert records == 0 or "go_on_if_paid(" in text, name
+    callers = {name for name, text in _app_files() if "go_on_if_paid(" in text}
+    assert callers == {"payments/paid_bills.py", "payments/bills.py", "payments/bill_checkout.py"}
+
+
+def test_a_statement_that_is_undone_gives_back_what_it_carried():
+    """Deleting or waiving one also forgave the older debt that it asked for."""
+    text = dict(_app_files("payments"))
+    assert "give_back_all(conn, existing)" in text["payments/bills.py"].split("def delete_bill(")[1]
+    for name, source in text.items():
+        if re.search(r"DELETE FROM municipal_bills|next_status = \"refunded\"|wanted in \(\"paid\", \"waived\"\)", source):
+            assert "give_back_" in source, name

@@ -33,6 +33,7 @@ from .loading import get_permit_or_404
 from .notices import applicant_notice_allowed, build_payment_context, payment_request_text
 from .visit_rules import visits_cancelled
 from .whose_permit import resolve_applicant_email
+from .renewal_bills import renewals_charged_on
 from .revocation import follow_permit_status
 from .schema import CITY_ACTION_PERMIT_STATUSES, PERMIT_STATUSES
 from .status_emails import status_news
@@ -195,6 +196,9 @@ def _issued_lines(conn: Conn, permit_id: int) -> list[str]:
     still_owed = payment_request_text(permit, build_payment_context(conn, permit))
     if still_owed:
         lines.append(f"Part of the fee is still unpaid.\n\n{still_owed}" if paid > 0 else f"The fee is still unpaid.\n\n{still_owed}")
+    bill = permit["fee_on_bill"]
+    if bill and bill["owed_cents"]:
+        lines.append(f"{bill['text']} Pay it under My Account, or contact City Hall.")
     until = f" It is valid until {shown_date(permit['expires_at'])}." if permit.get("expires_at") else ""
     lines.append(f"Open the permit's page to print your permit.{until}")
     if is_feature_enabled("permits", "inspections"):
@@ -307,26 +311,39 @@ def _announce_auto_issue(conn: Conn, change: dict) -> None:
         logger.warning("Could not send the notices that permit %s was issued", change["id"], exc_info=True)
 
 
+def _is_paid(permit: dict) -> bool:
+    """Whether the city has the whole fee, on the permit and on the bill that stands for it."""
+    bill = permit["fee_on_bill"]
+    if bill and bill["owed_cents"]:
+        return False
+    on_bill = bool(bill) and bill["payment_status"] == "paid" and not permit["fee_summary"]["balance_due_cents"]
+    return permit["payment_status"] == "paid" or on_bill
+
+
+def go_on_when_bill_is_paid(conn: Conn, reference: str, actor: str) -> None:
+    """Issue the renewal whose fee was on this bill, when its type is issued on payment."""
+    for permit_id in renewals_charged_on(conn, reference):
+        maybe_auto_issue_permit(conn, permit_id, actor)
+
+
 def maybe_auto_issue_permit(conn: Conn, permit_id: int, actor_username: str) -> bool:
     row = conn.execute(
-        "SELECT p.status, p.payment_status, pt.pricing_mode, pt.auto_issue_on_payment "
+        "SELECT p.status, pt.pricing_mode, pt.auto_issue_on_payment "
         "FROM permits p LEFT JOIN permit_types pt ON pt.id = p.permit_type_id "
-        "WHERE p.id = %s",
+        "WHERE p.id = %s FOR UPDATE OF p",
         (permit_id,),
     ).fetchone()
     if not row:
         return False
     cur_status = row["status"]
-    pay_status = row["payment_status"]
     pricing_mode = row["pricing_mode"]
     auto_issue = row["auto_issue_on_payment"]
     if (
         pricing_mode == "fixed_instant"
         and bool(auto_issue)
-        and pay_status == "paid"
         and cur_status in CITY_ACTION_PERMIT_STATUSES
+        and _is_paid(permit := get_permit_or_404(conn, permit_id))
     ):
-        permit = get_permit_or_404(conn, permit_id)
         blocker = _auto_issue_blocker(conn, permit)
         if blocker:
             held_before = conn.execute(

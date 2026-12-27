@@ -24,7 +24,7 @@ STATUS = "UPDATE permits SET status = %s WHERE id = %s"
 
 
 def add_fee(client, permit):
-    return client.post(f"/api/permits/{permit['id']}/fees", json={"entry_type": "fee", "description": "Review", "amount_dollars": 10})
+    return agree(client, "POST", f"/api/permits/{permit['id']}/fees", json={"entry_type": "fee", "description": "Review", "amount_dollars": 10})
 
 
 def fee_entry(admin, permit):

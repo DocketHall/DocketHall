@@ -20,9 +20,10 @@ The module that has the accounts keeps them (``BillKind.accounts``). Without it 
 from collections.abc import Iterable
 from decimal import Decimal
 
+from ..money import format_cents
 from ..registry import find_billed_accounts
 from ..rows import Conn, Row
-from .bill_status import owed_cents
+from .bill_status import overpaid_cents, owed_cents
 
 
 def lock_utility_accounts(conn: Conn, account_numbers: Iterable[str | None] = (), *, bill_id: int | None = None) -> None:
@@ -31,28 +32,33 @@ def lock_utility_accounts(conn: Conn, account_numbers: Iterable[str | None] = ()
         accounts.lock(conn, account_numbers, bill_id=bill_id)
 
 
-def carry_charge_forward(conn: Conn, account_number: str, amount: Decimal) -> None:
-    """Add an amount to the account's balance, so the next statement carries it."""
-    if accounts := find_billed_accounts("utility"):
-        accounts.carry_forward(conn, account_number, amount)
+def carry_charge_forward(conn: Conn, account_number: str, amount: Decimal) -> bool:
+    """Add an amount to the account's balance, so the next statement carries it. False if there is no such account."""
+    accounts = find_billed_accounts("utility")
+    return bool(accounts and accounts.carry_forward(conn, account_number, amount))
 
 
 def _carried_cents(bill: Row) -> int:
-    """What a bill adds to its account's balance."""
-    return owed_cents(bill) if bill["bill_type"] == "utility" else 0
+    """What a bill adds to its account's balance. What was paid beyond it is credit, so that takes off."""
+    return owed_cents(bill) - overpaid_cents(bill) if bill["bill_type"] == "utility" else 0
 
 
-def follow_bill(conn: Conn, before: Row, after: Row | None) -> None:
+def follow_bill(conn: Conn, before: Row, after: Row | None) -> str:
     """Change the balance by what a change to one bill added or took off. No ``after`` means the bill was deleted.
+
+    Answers what to tell staff about new credit on the account, or "".
 
     The balance is not worked out again from the open bills: it may include an opening balance or a credit that no
     bill shows. Both rows need the bill's type, status, account number and amounts, read while the bill is locked.
     """
     changes: dict[str, int] = {}
+    found = False
     for bill, cents in ((before, -_carried_cents(before)), (after, _carried_cents(after) if after else 0)):
         if bill and cents:
             number = (bill["account_number"] or "").strip().upper()
             changes[number] = changes.get(number, 0) + cents
     for number, cents in sorted(changes.items()):
         if number and cents:
-            carry_charge_forward(conn, number, Decimal(cents) / 100)
+            found = carry_charge_forward(conn, number, Decimal(cents) / 100)
+    credit = overpaid_cents(after) - overpaid_cents(before) if after and after["bill_type"] == "utility" else 0
+    return f"{format_cents(credit)} is now credit on account {after['account_number'].strip()}." if after and credit > 0 and found else ""

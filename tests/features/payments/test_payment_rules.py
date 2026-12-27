@@ -247,7 +247,7 @@ def test_permit_mail_goes_only_to_a_verified_or_staff_entered_address(admin_clie
 def test_staff_only_fields_are_hidden_from_the_applicant(admin_client, applicant_client):
     permit = _permit(applicant_client, _catalog(admin_client))
     pid = permit["id"]
-    _ok(admin_client.post(f"/api/permits/{pid}/fees", json={"entry_type": "fee", "description": "Extra", "amount_dollars": 5, "notes": "internal note"}), 201)
+    _ok(agree(admin_client, "POST", f"/api/permits/{pid}/fees", json={"entry_type": "fee", "description": "Extra", "amount_dollars": 5, "notes": "internal note"}), 201)
     _sql(
         "UPDATE permits SET assigned_to = 'reviewer1', "
         "planning_data = '{\"abutting_owners\": [{\"name\": \"Neighbor\"}], \"agenda_backlog_id\": 4, \"zone\": \"R1\"}' WHERE id = %s", pid,

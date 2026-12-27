@@ -40,7 +40,7 @@ from .bill_queries import (
 from .bill_access import BillType, refuse_new_bills_while_off
 from .bill_emails import email_new_bill
 from ..words import in_sentence
-from .bill_status import SETTLED_BILL_STATUSES
+from .bill_status import SETTLED_BILL_STATUSES, owed_cents
 from .bills import ALL_BILL_TYPES, require_bill_type_permission
 
 MAX_BILLS_CSV_EMAILS = 200
@@ -67,7 +67,7 @@ class _ImportRow(NamedTuple):
 class _Saved(NamedTuple):
     reference_number: str
     is_new: bool
-    amount_due_cents: int  # what was saved, which a partly paid bill keeps
+    owed_cents: int  # now, after what was paid before
     bill_id: int = 0  # of a bill that was there before
     changes: list[dict] = []  # what is different on a bill that was there before
 
@@ -176,6 +176,13 @@ def _audit_changes(conn: Conn, changed: list[dict], username: str) -> None:
         )
 
 
+def _saved(kept: Row, before: Row | None) -> _Saved:
+    owed = owed_cents(kept)
+    if not before:
+        return _Saved(kept["reference_number"], True, owed)
+    return _Saved(kept["reference_number"], False, owed, before["id"], _changes(before, kept))
+
+
 def _save_row(conn: Conn, bill: _ImportRow, user: dict) -> _Saved:
     if not bill.reference_number:
         return _add_numbered(conn, bill, user["username"])
@@ -187,9 +194,7 @@ def _save_row(conn: Conn, bill: _ImportRow, user: dict) -> _Saved:
     kept = upsert_open_bill(conn, _bill_values(bill, user["username"]))
     if not kept:
         raise _RowProblem("Bill is already settled and was not changed")
-    if not existing:
-        return _Saved(bill.reference_number, True, kept["amount_due_cents"])
-    return _Saved(bill.reference_number, False, kept["amount_due_cents"], existing["id"], _changes(existing, kept))
+    return _saved(kept, existing)
 
 
 def _lock_accounts(conn: Conn, rows: list[dict]) -> set[str]:
@@ -237,7 +242,11 @@ def import_bills(raw: bytes, user: dict, *, send_emails: bool) -> dict:
                 changed.append({
                     "row": row_number, "bill_id": done.bill_id, "reference_number": done.reference_number, "changes": done.changes,
                 })
-        to_email = [(bill, done) for bill, done in saved if send_emails and bill.payer_email][:MAX_BILLS_CSV_EMAILS]
+        # The last row about a bill says what it is now. Only news about money still owed is worth an email.
+        latest = {done.reference_number: (bill, done) for bill, done in saved if done.reference_number in added or done.changes}
+        to_email = [
+            (bill, done) for bill, done in latest.values() if send_emails and bill.payer_email and done.owed_cents > 0
+        ][:MAX_BILLS_CSV_EMAILS]
         _ask_before_import(conn, len(saved), changed, len(to_email))
         _audit_changes(conn, changed, user["username"])
         _update_balances(conn, accounts, owed_before)
@@ -245,8 +254,8 @@ def import_bills(raw: bytes, user: dict, *, send_emails: bool) -> dict:
         for bill, done in to_email:
             emailed += email_new_bill(
                 conn, email=bill.payer_email, name=bill.payer_name, bill_type=bill.bill_type,
-                reference_number=done.reference_number, amount_cents=done.amount_due_cents,
-                description=bill.description, due_date=bill.due_date,
+                reference_number=done.reference_number, amount_cents=done.owed_cents,
+                description=bill.description, due_date=bill.due_date, changed=done.reference_number not in added,
             )
     created = sum(done.is_new for _, done in saved)
     return {

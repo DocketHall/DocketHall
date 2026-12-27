@@ -30,6 +30,7 @@ from ..payment_receipts import bill_name
 from ..told import who_is_told
 from .account_balances import follow_bill, lock_utility_accounts
 from .bill_fields import PaymentMethod
+from .carried_debt import give_back_unpaid
 from .bill_status import OPEN_BILL_STATUSES, open_status, unpaid_cents
 from .bills import _BILL_COLS, bill_types_allowed_for, require_bill_type_permission, require_billing_staff, row_to_bill, apply_bill_payment
 from ..stripe_api import load_stripe_row
@@ -101,12 +102,14 @@ def record_bill_refund(
                 bill_id,
             ),
         ))
+        row, given_back = give_back_unpaid(conn, row) if next_status == "refunded" else (row, "")
         ask_first(
             "refund_bill",
             f"Record a refund of {format_cents(refund_cents)} on {bill_name(row['bill_type'], row['reference_number'])}?",
             because=[
                 f"The payer will owe {format_cents(unpaid_cents(row))} on it."
                 if next_status in OPEN_BILL_STATUSES else "Nothing will be owed on it.",
+                given_back,
                 "This only records the refund. Return the money yourself.",
             ],
             button="Record refund",

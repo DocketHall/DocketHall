@@ -185,7 +185,7 @@ def test_a_closed_bill_says_why_it_cannot_be_deleted(admin_client):
     bill = make_bill(admin_client)
     ok(pay(admin_client, bill))
     res = agree(admin_client, "DELETE", f"{BILLS}/{bill['id']}")
-    assert (res.status_code, res.json()["detail"]) == (409, "Cannot delete a paid, rolled-over, or tax-certified bill")
+    assert (res.status_code, res.json()["detail"]) == (409, "Cannot delete a bill that is paid, rolled over, or certified to property taxes in whole or in part")
 
 
 def test_a_bill_for_nothing_is_never_marked_paid_by_a_payment(admin_client):

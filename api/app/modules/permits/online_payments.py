@@ -24,7 +24,7 @@ from ...registry import is_module_enabled
 from ...rows import Conn
 from .activity import log_activity
 from . import status_changes
-from .fees import compute_permit_ledger_cents, with_quoted_fee
+from .fees import compute_permit_ledger_cents, ensure_quoted_fee_entry, sync_permit_fee_totals, with_quoted_fee
 from .loading import check_permit_access
 from .whose_permit import resolve_applicant_email
 from .schema import UNCREDITED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
@@ -41,76 +41,8 @@ def permit_balance_cents(conn: Conn, permit_id: int, fallback_fee_amount: str) -
     return compute_permit_ledger_cents(with_quoted_fee(rows, fallback_fee_amount, "unpaid"))["balance_due_cents"]
 
 
-def _record_full_permit_payment(
-    conn: Conn, item_id: int, session_id: str, bal_cents: int, recorded_cents: int, has_fee_entries: bool
-) -> bool:
-    """Mark the permit paid and add the ledger entries. False if it stopped being payable."""
-    row = conn.execute(
-        "UPDATE permits SET payment_status = 'paid', updated_at = now() "
-        "WHERE id = %s AND payment_status = 'unpaid' "
-        "AND status <> ALL(%s) "
-        "RETURNING permit_number",
-        (item_id, list(UNCREDITED_PERMIT_STATUSES)),
-    ).fetchone()
-    if not row:
-        return False
-    if not has_fee_entries and bal_cents > 0:
-        conn.execute(
-            "INSERT INTO permit_fee_entries "
-            "(permit_id, entry_type, description, amount_cents, recorded_by, status, paid_at) "
-            "VALUES (%s, 'fee', 'Assessed permit fee', %s, 'system', 'paid', now())",
-            (item_id, bal_cents),
-        )
-    conn.execute(
-        "INSERT INTO permit_fee_entries "
-        "(permit_id, entry_type, description, amount_cents, payment_method, reference_number, recorded_by, status, paid_at) "
-        "VALUES (%s, 'payment', 'Online payment via Stripe', %s, 'stripe', %s, 'stripe', 'paid', now())",
-        (item_id, recorded_cents, session_id),
-    )
-    conn.execute(
-        "UPDATE permit_fee_entries SET status = 'paid', paid_at = COALESCE(paid_at, now()) "
-        "WHERE permit_id = %s AND entry_type = 'fee' AND status = 'unpaid'",
-        (item_id,),
-    )
-    log_activity(conn, item_id, "Payment Received", "stripe", f"Paid online via Stripe ({session_id})")
-    status_changes.maybe_auto_issue_permit(conn, item_id, "stripe")
-    return True
-
-
-def _record_partial_permit_payment(
-    conn: Conn, item_id: int, session_id: str, bal_cents: int, recorded_cents: int, has_fee_entries: bool
-) -> bool:
-    """Add a payment that leaves a balance owing. False if the permit stopped being payable."""
-    row = conn.execute(
-        "UPDATE permits SET updated_at = now() "
-        "WHERE id = %s AND payment_status = 'unpaid' "
-        "AND status <> ALL(%s) "
-        "RETURNING permit_number",
-        (item_id, list(UNCREDITED_PERMIT_STATUSES)),
-    ).fetchone()
-    if not row:
-        return False
-    if not has_fee_entries and bal_cents > 0:
-        conn.execute(
-            "INSERT INTO permit_fee_entries "
-            "(permit_id, entry_type, description, amount_cents, recorded_by, status) "
-            "VALUES (%s, 'fee', 'Assessed permit fee', %s, 'system', 'unpaid')",
-            (item_id, bal_cents),
-        )
-    conn.execute(
-        "INSERT INTO permit_fee_entries "
-        "(permit_id, entry_type, description, amount_cents, payment_method, reference_number, recorded_by, status, paid_at) "
-        "VALUES (%s, 'payment', 'Online payment via Stripe', %s, 'stripe', %s, 'stripe', 'paid', now())",
-        (item_id, recorded_cents, session_id),
-    )
-    log_activity(
-        conn, item_id, "Partial Payment Received", "stripe", f"Partial payment ({format_cents(recorded_cents)}) received online via Stripe ({session_id})",
-    )
-    return True
-
-
 def _mark_permit_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> int | None:
-    """Credit a permit's fees, in full or in part."""
+    """Credit a permit's fees, in full or in part. None if it can no longer be paid."""
     prev = conn.execute(
         "SELECT fee_amount FROM permits "
         "WHERE id = %s AND payment_status = 'unpaid' "
@@ -120,19 +52,27 @@ def _mark_permit_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cen
     ).fetchone()
     if not prev:
         return None
-    bal_cents = permit_balance_cents(conn, item_id, prev[0])
-    recorded_cents = paid_amount_cents if paid_amount_cents is not None else bal_cents
-    if recorded_cents <= 0:  # never mark a permit paid with no money to record
+    balance = permit_balance_cents(conn, item_id, prev["fee_amount"])
+    received = paid_amount_cents if paid_amount_cents is not None else balance
+    if received <= 0:  # never mark a permit paid with no money to record
         raise HTTPException(status_code=400, detail=UNDERPAID)
-    fully_paid = recorded_cents >= bal_cents
-    has_fee_entries = bool(
-        conn.execute(
-            "SELECT 1 FROM permit_fee_entries WHERE permit_id = %s AND entry_type = 'fee' LIMIT 1",
-            (item_id,),
-        ).fetchone()
+    ensure_quoted_fee_entry(conn, item_id, "system")
+    conn.execute(
+        "INSERT INTO permit_fee_entries "
+        "(permit_id, entry_type, description, amount_cents, payment_method, reference_number, recorded_by, status, paid_at) "
+        "VALUES (%s, 'payment', 'Online payment via Stripe', %s, 'stripe', %s, 'stripe', 'paid', now())",
+        (item_id, received, session_id),
     )
-    record = _record_full_permit_payment if fully_paid else _record_partial_permit_payment
-    return item_id if record(conn, item_id, session_id, bal_cents, recorded_cents, has_fee_entries) else None
+    sync_permit_fee_totals(conn, item_id)
+    if received >= balance:
+        log_activity(conn, item_id, "Payment Received", "stripe", f"Paid online via Stripe ({session_id})")
+        status_changes.maybe_auto_issue_permit(conn, item_id, "stripe")
+    else:
+        log_activity(
+            conn, item_id, "Partial Payment Received", "stripe",
+            f"Partial payment ({format_cents(received)}) received online via Stripe ({session_id})",
+        )
+    return item_id
 
 
 def _refuse_unpayable_permit(payment_status: str, status: str | None) -> None:

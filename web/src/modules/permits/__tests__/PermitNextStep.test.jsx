@@ -41,6 +41,15 @@ describe('staff next step', () => {
     expect(screen.queryByText(/Ready to issue/)).toBeNull();
   });
 
+  it.each([[8000, 'Approved. Ready to issue.'], [0, 'Approved, with nothing left to pay. Ready to issue.']])('names the bill that the fee is on, with %i cents owed', (owed, says) => {
+    const text = 'The fee is on bill REN-LIC-7-2030, and so on.';
+    render(<PermitNextStep permit={{ id: 5, status: 'approved', workflow_steps: [], fee_on_bill: { owed_cents: owed, text } }} onUpdated={vi.fn()} />);
+    const box = screen.getByRole('region', { name: 'Next step' });
+    expect(box).toHaveTextContent(text);
+    expect(box).toHaveTextContent(says);
+    expect(box).not.toHaveTextContent('Add it under');
+  });
+
   it('lets the step send its own email when more steps wait', async () => {
     render(<PermitNextStep permit={{ id: 5, status: 'under_review', workflow_steps: [step(1, 'in_progress'), step(2, 'pending')] }} onUpdated={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: /^Approve/ }));

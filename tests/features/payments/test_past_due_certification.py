@@ -122,4 +122,4 @@ def test_an_import_carries_over_what_that_account_owes(admin_client):
     make_account(admin_client, "W-1", previous_balance=80)
     make_account(admin_client, "W-2", previous_balance=5)
     with pool.connection() as conn:
-        assert _imported_previous_balance(conn, {}, "w-2") == 5
+        assert _imported_previous_balance(conn, {}, "w-2") == (5, "")

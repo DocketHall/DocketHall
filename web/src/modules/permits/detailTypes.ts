@@ -405,6 +405,8 @@ export interface PermitDetail {
   activity_log: ActivityEntry[];
   as_built_note?: string;
   unassessed_listed_fee?: string;
+  /** The bill that asks for the fee of a renewal, in the server's words. */
+  fee_on_bill?: { reference_number: string; payment_status: string; owed_cents: number; text: string } | null;
   fee_entries: FeeEntry[];
   fee_summary: FeeSummary;
   watchers: { user_id: number; username: string; role: string; email: string }[];

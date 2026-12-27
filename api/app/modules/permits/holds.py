@@ -61,7 +61,8 @@ def _balance(permit: dict) -> list[str]:
     summary = permit["fee_summary"]
     # A denied permit's unpaid fees are due again once it is closed instead.
     due = summary["balance_due_cents"] + summary["not_collected_cents"]
-    return [f"A balance of {format_cents(due)} is unpaid."] if due > 0 else []
+    bill = permit["fee_on_bill"]
+    return [f"A balance of {format_cents(due)} is unpaid."] * (due > 0) + ([bill["text"]] if bill and bill["owed_cents"] else [])
 
 
 def holding_back(conn: Conn, permit: dict, new_status: str) -> list[str]:

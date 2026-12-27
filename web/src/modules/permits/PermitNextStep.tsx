@@ -30,7 +30,7 @@ type Emailed = { told?: string };
 const OPEN = ['pending', 'in_progress', 'revisions_required'];
 
 /** The one thing staff should do next on a permit, or null when nothing is waiting on them. */
-type NextStepPermit = Pick<PermitRecord, 'status' | 'workflow_steps' | 'fee_summary' | 'unassessed_listed_fee'>;
+type NextStepPermit = Pick<PermitRecord, 'status' | 'workflow_steps' | 'fee_summary' | 'unassessed_listed_fee' | 'fee_on_bill'>;
 
 export function nextStep(permit: NextStepPermit) {
   const open = (permit.workflow_steps || []).filter((s) => OPEN.includes(s.status));
@@ -45,8 +45,9 @@ export function nextStep(permit: NextStepPermit) {
 }
 
 /** What the panel says is next. */
-function nextStepText(next: NonNullable<ReturnType<typeof nextStep>>, unassessed: string) {
+function nextStepText(next: NonNullable<ReturnType<typeof nextStep>>, unassessed: string, onBill: boolean) {
   const who = next.step ? (next.step.assigned_to || next.step.department || 'unassigned') : '';
+  const nothingLeft = onBill ? 'Approved.' : 'Approved, with nothing left to pay.';
   return {
     review: `Review: ${next.step?.step_name} (${who}). ${next.open} steps are still open.`,
     approve: next.step
@@ -54,7 +55,7 @@ function nextStepText(next: NonNullable<ReturnType<typeof nextStep>>, unassessed
       : 'All review steps are finished.',
     waiting: 'Waiting for the applicant to make the requested changes.',
     payment: `Approved. ${formatMoney((next.dueCents || 0) / 100)} must be paid before the permit is issued.`,
-    issue: unassessed ? 'Approved, with nothing left to pay.' : 'Approved, with nothing left to pay. Ready to issue.',
+    issue: unassessed ? nothingLeft : `${nothingLeft} Ready to issue.`,
   }[next.kind];
 }
 
@@ -95,7 +96,7 @@ export default function PermitNextStep<P = PermitRecord>({ permit, onUpdated, on
   const setStatus = (status: string) => patch('', { status });
 
   const unassessed = permit.unassessed_listed_fee || '';
-  const text = nextStepText(next, unassessed);
+  const text = nextStepText(next, unassessed, !!permit.fee_on_bill?.owed_cents);
 
   return (
     <section className="card box-info" aria-label="Next step">
@@ -104,6 +105,7 @@ export default function PermitNextStep<P = PermitRecord>({ permit, onUpdated, on
           <strong>Next step:</strong> {text}
           {['approve', 'issue', 'waiting'].includes(next.kind) && ' The applicant is emailed when you go on.'}
           {unassessed && ` This item lists a fee of ${unassessed}, and none has been assessed. Add it under Fees & Escrow if it applies.`}
+          {permit.fee_on_bill && ` ${permit.fee_on_bill.text}`}
         </div>
         <div className="actions">
           {next.kind === 'review' && (

@@ -21,6 +21,8 @@ from ..rows import Row
 OPEN_BILL_STATUSES = ("unpaid", "partial")
 # The money of these is settled, so their amounts and status are not edited. Refunding or reopening says what happened.
 SETTLED_BILL_STATUSES = ("paid", "certified_to_tax", "rolled_over")
+# The city gave up the rest of these. Only reopening one, with a reason, asks for the money again.
+GIVEN_UP_BILL_STATUSES = ("waived", "refunded")
 
 
 def unpaid_cents(bill: Row | dict) -> int:
@@ -31,6 +33,11 @@ def unpaid_cents(bill: Row | dict) -> int:
 def owed_cents(bill: Row | dict) -> int:
     """What the payer still owes: nothing on a bill that was waived, refunded, certified or moved to a newer one."""
     return unpaid_cents(bill) if bill["payment_status"] in OPEN_BILL_STATUSES else 0
+
+
+def overpaid_cents(bill: Row | dict) -> int:
+    """What was paid beyond a bill, and was not given back."""
+    return max(0, (bill["amount_paid_cents"] or 0) - (bill["amount_due_cents"] or 0)) if bill["payment_status"] == "paid" else 0
 
 
 def billed_cents(bill: Row | dict) -> int:

@@ -238,7 +238,14 @@ def test_a_credit_on_the_account_is_taken_off_the_statement(admin_client):
 
 def test_a_credit_larger_than_the_charges_is_kept(admin_client):
     made = make_account(admin_client, previous_balance=-50)
-    refused = generate(admin_client, made, status=400, line_items_override=WATER)
+    bill = generate(admin_client, made, line_items_override=WATER)
+    assert (bill["amount_due"], bill["payment_status"]) == ("$0.00", "paid")
+    assert account(made["id"])["previous_balance"] == -30
+
+
+def test_a_payment_typed_larger_than_what_is_owed_is_refused(admin_client):
+    made = make_account(admin_client, previous_balance=-50)
+    refused = generate(admin_client, made, status=400, line_items_override=WATER, payments=30)
     assert refused["detail"] == "Calculated total due cannot be negative"
     assert (account(made["id"])["previous_balance"], bills()) == (-50, 0)
 

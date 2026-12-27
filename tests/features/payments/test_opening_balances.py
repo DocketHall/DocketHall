@@ -46,9 +46,9 @@ def test_payments_and_refunds(admin_client, bill, owed):
     assert owed() == 40
 
 
-def test_a_payment_of_more_than_the_bill_takes_off_only_the_bill(admin_client, bill, owed):
+def test_a_payment_of_more_than_the_bill_leaves_credit(admin_client, bill, owed):
     ok(agree(admin_client, "POST", f"{bill[0]}/record-payment", json={"payment_amount": "130"}))
-    assert owed() == 0
+    assert owed() == -30
 
 
 def test_an_online_payment(admin_client, anon_client, monkeypatch, bill, owed):

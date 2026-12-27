@@ -41,6 +41,8 @@ UNCOLLECTED_PERMIT_STATUSES = ("denied", "revoked", "withdrawn", "cancelled")
 UNPAYABLE_PERMIT_STATUSES = ("draft", *UNCOLLECTED_PERMIT_STATUSES)
 # A card payment that arrives late is not credited to these. On one denied or withdrawn since checkout began, it is.
 UNCREDITED_PERMIT_STATUSES = ("draft", "revoked", "cancelled")
+# A permit that another one waits for has been granted: work may go on, or is done.
+GRANTED_PERMIT_STATUSES = ("approved", "issued", "closed")
 # Nor does one with these wait for a decision.
 DECIDED_PERMIT_STATUSES = ("approved", "issued", *FINISHED_PERMIT_STATUSES)
 PERMIT_KINDS = ("construction", "annual_license")

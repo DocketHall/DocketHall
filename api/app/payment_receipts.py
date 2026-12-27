@@ -54,13 +54,13 @@ def ask_to_settle(conn: Conn, record: str, before: str, after: str | None, fee: 
         ask_to_waive(conn, record, parse_fee_cents(fee))
 
 
-def ask_about_overpayment(record: str, paid_cents: int, owed_cents: int) -> None:
-    """Ask before recording more than is owed, for every kind of record that takes payments."""
+def ask_about_overpayment(record: str, paid_cents: int, owed_cents: int, rest: str = "") -> None:
+    """Ask before recording more than is owed, for every kind of record that takes payments. `rest` says what becomes of it."""
     if paid_cents > owed_cents:
         ask_first(
             "overpayment",
             f"Record an overpayment on {record}?",
-            because=f"A payment of {format_cents(paid_cents)} is more than the {format_cents(owed_cents)} still owed.",
+            because=[f"A payment of {format_cents(paid_cents)} is more than the {format_cents(owed_cents)} still owed.", rest],
             button="Record overpayment",
         )
 
@@ -76,13 +76,16 @@ def ask_to_mark_paid(conn: Conn, record: str, cents: int, email: str | None) -> 
         )
 
 
-def ask_to_waive(conn: Conn, record: str, cents: int, emails: Sequence[str | None] = ()) -> None:
-    """Ask before money that is owed is forgiven, for every kind of record. `emails` is whoever hears of it, if anybody."""
-    if cents > 0:
+def ask_to_waive(conn: Conn, record: str, cents: int, emails: Sequence[str | None] = (), *, but: str = "") -> None:
+    """Ask before money that is owed is forgiven, for every kind of record.
+
+    `emails` is whoever hears of it, if anybody. `but` is what is owed all the same.
+    """
+    if cents > 0 or but:
         ask_first(
             "waive",
             f"Waive {record}?",
-            because=[f"{format_cents(cents)} will no longer be owed.", who_is_told(conn, emails)],
+            because=[f"{format_cents(cents)} will no longer be owed.", but, who_is_told(conn, emails)],
             button="Waive it",
             danger=True,
         )

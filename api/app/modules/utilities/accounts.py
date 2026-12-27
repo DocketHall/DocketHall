@@ -15,6 +15,7 @@
 
 """Utility accounts: records, transfers and applications."""
 
+from decimal import Decimal
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -200,12 +201,19 @@ def update_utility_account(account_id: int, body: UtilityAccountPatchIn, user: d
     return row_to_account(r)
 
 
+def _balance_lost(balance: Decimal) -> str:
+    """What deleting an account with no open bill does to its balance."""
+    if balance > 0:
+        return f"It still owes {format_dollars(balance)}, which is on no open bill. Nobody will be asked for it any more."
+    return f"It has a credit of {format_dollars(-balance)}, which the customer loses." if balance < 0 else ""
+
+
 @router.delete("/accounts/{account_id}")
 def delete_utility_account(account_id: int, user: dict = Depends(require_utilities_staff)):
     require_not_demo_mode("Deleting utility accounts")
     with pool.connection() as conn, conn.transaction():
         existing = conn.execute(
-            "SELECT account_number, tax_certified_year FROM utility_accounts WHERE id = %s FOR UPDATE",
+            "SELECT account_number, tax_certified_year, previous_balance FROM utility_accounts WHERE id = %s FOR UPDATE",
             (account_id,),
         ).fetchone()
         if not existing:
@@ -220,7 +228,10 @@ def delete_utility_account(account_id: int, user: dict = Depends(require_utiliti
         ).fetchone()
         if open_bill:
             raise HTTPException(status_code=409, detail="Cannot delete a utility account with unpaid or partial bills")
-        ask_to_delete(f"utility account {existing['account_number']}", because=["Its meter readings and details are deleted."])
+        ask_to_delete(
+            f"utility account {existing['account_number']}",
+            because=["Its meter readings and details are deleted.", _balance_lost(existing["previous_balance"])],
+        )
         conn.execute("DELETE FROM utility_accounts WHERE id = %s", (account_id,))
     record_audit(user["username"], "utilities.delete_account", "utility_accounts", str(account_id), f"Deleted utility account {existing['account_number']}")
     return {"deleted": True}

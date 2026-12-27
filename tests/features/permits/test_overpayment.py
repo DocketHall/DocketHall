@@ -34,7 +34,7 @@ def test_a_waiver_larger_than_the_fee_is_not_money_overpaid(admin_client, applic
     permit = make_permit(admin_client, applicant_client, fee="$50.00")
     url = f"/api/permits/{permit['id']}/fees"
     for name, dollars in (("Review", 50), ("Copies", 10)):
-        copies = ok(admin_client.post(url, json={"entry_type": "fee", "description": name, "amount_dollars": dollars}), 201)["fee_entries"][-1]
+        copies = ok(agree(admin_client, "POST", url, json={"entry_type": "fee", "description": name, "amount_dollars": dollars}), 201)["fee_entries"][-1]
     waiver = {"entry_type": "waiver", "description": "Forgiven"}
     assert agree(admin_client, "POST", url, json={**waiver, "amount_dollars": 60.01}).status_code == 400
     ok(agree(admin_client, "POST", url, json={**waiver, "amount_dollars": 60}), 201)

@@ -84,6 +84,11 @@ export default function CsvUploadForm({ vm }: { vm: UtilityViewModel }) {
         </div>
       )}
       <ImportErrors errors={batchResult?.errors} />
+      {!!batchResult?.notes?.length && (
+        <ul className="note-list" aria-label="Billed, but not as the file said">
+          {batchResult.notes.map((note) => <li key={note.row}>Row {note.row} ({note.account_number}): {note.error}</li>)}
+        </ul>
+      )}
     </form>
   );
 }

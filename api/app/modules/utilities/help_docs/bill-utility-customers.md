@@ -36,6 +36,7 @@ Staff with the **Manage Utility Accounts & Billing Statements** permission. The 
 ## What happens next
 
 - Each row creates an unpaid bill, at the regular rates or, for an account outside the city, at the outside rates. A statement at the outside rates says "Rates Applied: Outside the city". An account that does not exist yet is created, and the result lists its number. Check those numbers, because a mistyped one makes a second account. Existing account details are updated from the file.
+- A credit on the account is used first. If it is more than the charges, the bill is for $0.00 and shows the credit that is left.
 - Earlier unpaid bills for the account are marked **Rolled over to next statement**, so the amount is owed once, on the new bill.
 - The upload does not email anyone. **Recent Statement Batches** shows how many emails are not sent yet. **Email Residents** sends one email to each customer who has an address on file and still owes something, and does not send it twice. To email a single customer, select **Email Resident** beside the bill. Late fee and overdue notices follow their own settings.
 - While the city takes payments online and residents can look up utility bills, each statement gives the address to pay it.
@@ -47,7 +48,7 @@ To record a payment from this screen, select **Record Payment** beside the bill,
 
 ## How to undo it
 
-A batch cannot be undone as a whole. An unpaid bill with no payments can be deleted one at a time from [**Statements & Ledger**](/app/utilities-manage/ledger). Deleting does not bring back the earlier bills that were rolled over. Check your file before uploading. Mailed and emailed statements cannot be recalled.
+A batch cannot be undone as a whole. An unpaid bill with no payments can be deleted one at a time from [**Statements & Ledger**](/app/utilities-manage/ledger). Deleting a bill opens the earlier bills that rolled over into it again, with what is owed on them. Check your file before uploading. Mailed and emailed statements cannot be recalled.
 
 ## If something goes wrong
 
@@ -57,6 +58,7 @@ A batch cannot be undone as a whole. An unpaid bill with no payments can be dele
 - "Invalid mailing_zip": a ZIP that starts with 0 loses it in some spreadsheets. Format that column as text.
 - "The current reading is lower than the previous reading": check both readings, or enter `total_consumption`.
 - "This account owes …, but the previous balance given is …": leave `previous_balance` blank. To lower the debt, record the payment or use `adjustments`. If the file replaces a statement you made by mistake, delete that bill first.
+- "This account has a credit of …, but the previous balance given is …": leave `previous_balance` blank to use the credit. When the file says `0.00`, the credit is used, and the result says so.
 - "Nothing was billed. The water rate is $0": the file has usage that would not be charged. Nothing in the file was saved. [Enter the rate, or mark the $0 charge as correct](set-utility-rates.md), then upload the same file again. The same goes for the sewer rate.
 - "Outgoing email is not set up": ask an administrator to set it up, then select **Email Residents** again.
 - "Calculated total due cannot be negative": check the payments, adjustments and balance.

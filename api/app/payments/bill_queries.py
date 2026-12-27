@@ -97,7 +97,7 @@ def upsert_open_bill(conn: Conn, values: dict) -> Row | None:
         "amount_due_cents = CASE WHEN municipal_bills.payment_status = 'unpaid' THEN EXCLUDED.amount_due_cents ELSE municipal_bills.amount_due_cents END, "
         "due_date = EXCLUDED.due_date, updated_at = now() "
         "WHERE municipal_bills.payment_status NOT IN ('paid', 'certified_to_tax', 'rolled_over') "
-        f"RETURNING {IMPORTED_COLS}",
+        f"RETURNING reference_number, payment_status, amount_paid_cents, {IMPORTED_COLS}",
         values,
     ).fetchone()
 
@@ -186,13 +186,14 @@ def waive_for_revocation(conn: Conn, reference_start: str) -> list[Row]:
     ).fetchall()
 
 
-def standing_bill(conn: Conn, reference: str) -> Row | None:
-    """The bill with this reference, unless it was refunded or waived because of a revocation."""
+def standing_bills(conn: Conn, references: list[str]) -> list[Row]:
+    """The bills with these references, leaving out any that was refunded or waived because of a revocation."""
     return conn.execute(
-        "SELECT id, reference_number FROM municipal_bills WHERE reference_number = %s "
+        "SELECT id, reference_number, payment_status, amount_due_cents, amount_paid_cents FROM municipal_bills "
+        "WHERE reference_number = ANY(%s) "
         "AND payment_status <> 'refunded' AND NOT (payment_status = 'waived' AND statement_meta ? 'waived_on_revocation')",
-        (reference,),
-    ).fetchone()
+        (references,),
+    ).fetchall()
 
 
 def restore_revocation_waivers(conn: Conn, reference_start: str) -> list[Row]:
@@ -247,26 +248,53 @@ def open_utility_cents(conn: Conn, account_numbers: Iterable[str]) -> dict[str, 
 
 
 def roll_over_earlier_statements(conn: Conn, account_number: str, new_bill_id: int) -> list[str]:
-    """Close the account's other open utility bills, whose balance the new statement carries. Gives their numbers."""
+    """Close the account's other open utility bills, whose balance the new statement carries. Gives their numbers.
+
+    Each keeps the statement it went into, so that undoing that one opens it again (`carried_debt.py`).
+    """
     closed = conn.execute(
-        "UPDATE municipal_bills SET payment_status = 'rolled_over', updated_at = now() "
+        "UPDATE municipal_bills SET payment_status = 'rolled_over', "
+        "statement_meta = statement_meta || jsonb_build_object('rolled_into', %s::int), updated_at = now() "
         "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
         "AND id <> %s AND payment_status IN ('unpaid', 'partial') RETURNING reference_number",
-        (account_number, new_bill_id),
+        (new_bill_id, account_number, new_bill_id),
     ).fetchall()
     return [row["reference_number"] for row in closed]
 
 
 CERTIFIED_LINE = "Past-due balance certified to property taxes"
+# Beside it when the charges of the statement itself are certified, but not all that it carries.
+CERTIFIED_CHARGES_LINE = "Past-due charges certified to property taxes"
+# When the statement is waived or refunded, and the older debt is asked for again (`carried_debt.py`).
+GIVEN_BACK_LINE = "Earlier balance, asked for apart from this statement again"
+NOT_OWN_LINES = (CERTIFIED_LINE, GIVEN_BACK_LINE)
 
 
-def _own_charge_cents(bill: Row) -> int:
+def is_partly_certified(bill: Row) -> bool:
+    return any(line.get("label") in (CERTIFIED_LINE, CERTIFIED_CHARGES_LINE) for line in bill["line_items"] or [])
+
+
+def own_charge_cents(bill: Row) -> int:
     """What a bill charges itself, leaving out the balance a utility statement brought forward."""
     amount = bill["amount_due_cents"] or 0
-    if "previous_balance_display" not in (bill["statement_meta"] or {}):  # not a statement: nothing brought forward
+    before = read_signed_cents((bill["statement_meta"] or {}).get("previous_balance_display"))
+    if before is None:  # not a statement: nothing brought forward
         return amount
-    charges = sum(read_signed_cents(item.get("amount")) or 0 for item in bill["line_items"] if item.get("label") != CERTIFIED_LINE)
+    # A line is a charge, unless it takes off part of what was brought forward.
+    charges = sum(read_signed_cents(line.get("amount")) or 0 for line in bill["line_items"] if line.get("label") not in NOT_OWN_LINES)
     return max(0, min(amount, charges))
+
+
+def take_off_statement(conn: Conn, bill: Row, lines: dict[str, int], after_due: str = "") -> Row:
+    """Lower a statement by the cents of each of these lines, which it then shows. `after_due` is its new amount if paid late."""
+    items = [*bill["line_items"], *({"label": label, "amount": format_cents(-cents)} for label, cents in lines.items() if cents)]
+    meta = {key: value for key, value in (bill["statement_meta"] or {}).items() if key != "after_due_date_amount"}
+    if after_due:
+        meta["after_due_date_amount"] = after_due
+    return returned_row(conn.execute(
+        f"UPDATE municipal_bills SET amount_due_cents = %s, line_items = %s, statement_meta = %s, updated_at = now() WHERE id = %s RETURNING {BILL_COLS}",
+        (bill["amount_due_cents"] - sum(lines.values()), Jsonb(items), Jsonb(meta), bill["id"]),
+    ))
 
 
 def not_yet_due_cents(conn: Conn, account_numbers: Iterable[str], today: date) -> dict[str, int]:
@@ -283,39 +311,41 @@ def not_yet_due_cents(conn: Conn, account_numbers: Iterable[str], today: date) -
     ).fetchall()
     totals: dict[str, int] = {}
     for r in rows:
-        totals[r["number"]] = totals.get(r["number"], 0) + _own_charge_cents(r)
+        totals[r["number"]] = totals.get(r["number"], 0) + own_charge_cents(r)
     return totals
 
 
 def certify_open_statements(conn: Conn, account_number: str, today: date, after_due: Callable[[int], str]) -> None:
     """Move what is past due on the account's open utility bills to county property taxes.
 
-    A past-due bill is closed. One not yet due stays payable for its own charges: the balance it brought forward
-    comes off, and ``after_due`` gives its new amount if paid late.
+    What is not past due stays payable: the bill's own charges, and those of an earlier statement that it carries. A bill
+    with nothing else is closed. ``after_due`` gives the new amount of the others if paid late.
     """
     bills = conn.execute(
-        "SELECT id, amount_due_cents, amount_paid_cents, due_date, line_items, statement_meta FROM municipal_bills "
+        f"SELECT {BILL_COLS} FROM municipal_bills "
         "WHERE bill_type = 'utility' AND UPPER(account_number) = UPPER(%s) "
-        "AND payment_status IN ('unpaid', 'partial') ORDER BY id FOR UPDATE",
+        "AND payment_status IN ('unpaid', 'partial') ORDER BY id DESC FOR UPDATE",
         (account_number,),
     ).fetchall()
+    late = {bill["id"] for bill in bills if bill["due_date"] and bill["due_date"] < today.isoformat()}
+    not_due = not_yet_due_cents(conn, [account_number], today).get(account_number.upper(), 0)
+    # Of statements rolled into these, whose own due date has not come.
+    carried_not_due = not_due - sum(own_charge_cents(bill) for bill in bills if bill["id"] not in late)
     for bill in bills:
-        owed = unpaid_cents(bill)
-        brought_forward = max(0, owed - _own_charge_cents(bill))
-        past_due = bool(bill["due_date"]) and bill["due_date"] < today.isoformat()
-        if past_due or (brought_forward and brought_forward >= owed):
+        owed, own = unpaid_cents(bill), own_charge_cents(bill)
+        past_due = owed if bill["id"] in late else max(0, owed - own)
+        stays = min(past_due, max(0, carried_not_due))
+        carried_not_due -= stays
+        certified = past_due - stays
+        if certified >= owed:
             conn.execute(
                 "UPDATE municipal_bills SET payment_status = 'certified_to_tax', updated_at = now() WHERE id = %s",
                 (bill["id"],),
             )
-        elif brought_forward:
-            amount = bill["amount_due_cents"] - brought_forward
-            items = [*bill["line_items"], {"label": CERTIFIED_LINE, "amount": format_cents(-brought_forward)}]
-            meta = {**(bill["statement_meta"] or {}), "after_due_date_amount": after_due(owed - brought_forward)}
-            conn.execute(
-                "UPDATE municipal_bills SET amount_due_cents = %s, line_items = %s, statement_meta = %s, "
-                "updated_at = now() WHERE id = %s",
-                (amount, Jsonb(items), Jsonb(meta), bill["id"]),
+        elif certified:
+            charges = min(certified, own) if bill["id"] in late else 0
+            take_off_statement(
+                conn, bill, {CERTIFIED_CHARGES_LINE: charges, CERTIFIED_LINE: certified - charges}, after_due(owed - certified),
             )
 
 

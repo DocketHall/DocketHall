@@ -21,6 +21,7 @@ from ...money import format_cents
 from ...payment_receipts import ask_about_overpayment, ask_to_waive
 from ...rows import Conn, Row
 from ...told import who_is_told
+from .fees import quoted_fee_cents
 from .loading import get_permit_or_404
 from .whose_permit import resolve_applicant_email
 
@@ -46,9 +47,31 @@ def ask_before_waiving(conn: Conn, permit_id: int, cents: int, fee: str = "") ->
     ask_to_waive(conn, record, cents, [resolve_applicant_email(conn, permit)])
 
 
-def ask_before_waiving_all(conn: Conn, permit: dict) -> None:
-    """The same when the whole permit is set to waived."""
-    ask_to_waive(conn, f"the fee of permit {permit['permit_number']}", _still_owed(permit), [resolve_applicant_email(conn, permit)])
+def ask_before_waiving_all(conn: Conn, permit: dict) -> int:
+    """The same when the whole permit is set to waived. Gives the cents to waive."""
+    owed = _still_owed(permit)
+    if not owed and permit["fee_summary"]["payments_cents"]:
+        raise field_error("Nothing is owed on this permit, so there is nothing to waive.", "payment_status")
+    ask_to_waive(conn, f"the fee of permit {permit['permit_number']}", owed, [resolve_applicant_email(conn, permit)])
+    return owed
+
+
+def ask_before_replacing_quote(conn: Conn, permit_id: int, description: str, cents: int) -> None:
+    """The first fee line of a permit takes the place of its quoted fee. Staff may be typing that fee in, or adding to it."""
+    permit = get_permit_or_404(conn, permit_id)
+    quoted = quoted_fee_cents(permit["fee_amount"])
+    if not quoted or any(entry["entry_type"] == "fee" for entry in permit["fee_entries"]):
+        return
+    ask_first(
+        "replace_quote",
+        f"Add “{description}” to permit {permit['permit_number']}?",
+        because=[
+            f"The quoted fee of {format_cents(quoted)} is not on the ledger. The first line there takes its place.",
+            f"With this line of {format_cents(cents)}, the fees come to {format_cents(cents)}.",
+            "To charge both, answer no, add a line for the quoted fee, and then this one.",
+        ],
+        button="Add fee",
+    )
 
 
 def ask_before_refunding(conn: Conn, permit: dict, kind: str, cents: int) -> None:

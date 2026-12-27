@@ -30,7 +30,8 @@ from . import related_records as related
 from .certificate_rule import certificate_state
 from .contractors import contractors_with_insurance
 from .fees import normalize_valuation_brackets, owed_on_fee_line, permit_fee_totals, quoted_fee_cents, payment_text
-from .schema import _DEFAULT_PORTAL_SETTINGS, FINISHED_PERMIT_STATUSES, RENEWABLE_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
+from .renewal_bills import fees_on_bills
+from .schema import _DEFAULT_PORTAL_SETTINGS, FINISHED_PERMIT_STATUSES, GRANTED_PERMIT_STATUSES, RENEWABLE_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
 from .visit_rules import closing_issues
 from .whose_permit import entered_for_others
 from .reviewers import as_built_deciders, reviewers
@@ -131,9 +132,6 @@ def load_catalog(conn: Conn, active_only: bool) -> dict:
     return {"settings": load_settings(conn), "types": types, "uses": uses}
 
 
-_SATISFIED_PREREQ_STATUSES = {"approved", "issued", "completed"}
-
-
 def _document_checklist(r: Row, documents: list[dict], wanted: list[dict], insured: set) -> list[dict]:
     """What the permit is asked for, and which of it has arrived."""
     current = [d for d in documents if not d["is_superseded"]]
@@ -165,9 +163,9 @@ def _fee_summary(r: Row, f_entries: list[dict]) -> dict:
     return fee_summary
 
 
-def _unassessed_fee(r: Row, f_entries: list[dict], listed_fees: dict[int, str]) -> str:
-    """The fee the item lists, when the permit has been charged nothing: staff may still have to assess it."""
-    if r["status"] in ("draft", *FINISHED_PERMIT_STATUSES) or r["payment_status"] == "waived":
+def _unassessed_fee(r: Row, f_entries: list[dict], listed_fees: dict[int, str], fee_on_bill: dict | None) -> str:
+    """The fee the item lists, when it has been charged nowhere: staff may still have to assess it."""
+    if fee_on_bill or r["status"] in ("draft", *FINISHED_PERMIT_STATUSES) or r["payment_status"] == "waived":
         return ""
     if any(e["entry_type"] == "fee" for e in f_entries) or quoted_fee_cents(r["fee_amount"]):
         return ""
@@ -252,6 +250,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
     type_meta = related.type_settings_by_id(conn, list({r["permit_type_id"] for r in rows if r["permit_type_id"] is not None}))
     checklists = related.checklists_by_use(conn, sorted({r["permit_use_id"] for r in rows if r["permit_use_id"]}))
     listed_fees = related.listed_fees_by_use(conn, [r["permit_use_id"] for r in rows]) if include_internal else {}
+    on_bills = fees_on_bills(conn, rows)
     renewal_revoked = related.revoked_renewals(conn, ids)
     purchased = permits_sold_by_modules(conn) if include_internal else set()
     staff = reviewers(conn) if include_internal else []
@@ -267,9 +266,10 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
         permit_links = links.get(r["id"], [])
         unmet_prereqs = [
             lp for lp in permit_links
-            if lp["direction"] == "prerequisite" and lp["status"] not in _SATISFIED_PREREQ_STATUSES
+            if lp["direction"] == "prerequisite" and lp["status"] not in GRANTED_PERMIT_STATUSES
         ]
         f_entries = fees.get(r["id"], [])
+        fee_on_bill = on_bills.get(r["id"])
         fee_summary = _fee_summary(r, f_entries)
         unpaid_cents = fee_summary["balance_due_cents"] + fee_summary["not_collected_cents"]
         for entry in f_entries:
@@ -302,8 +302,9 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
             "as_built_note": _revision_note(r["as_built_status"], logs_by_permit.get(r["id"], [])),
             "fee_entries": f_entries,
             "fee_summary": fee_summary,
-            "payment_text": payment_text(r, fee_summary),
-            "unassessed_listed_fee": _unassessed_fee(r, f_entries, listed_fees),
+            "payment_text": payment_text(r, fee_summary, fee_on_bill),
+            "fee_on_bill": fee_on_bill,
+            "unassessed_listed_fee": _unassessed_fee(r, f_entries, listed_fees, fee_on_bill),
             "watchers": watchers.get(r["id"], []) if include_internal else [],
         })
     return out

@@ -172,6 +172,19 @@ def line_items_total(line_items: list[dict]) -> Decimal:
     return Decimal(sum(read_signed_cents(item["amount"]) or 0 for item in line_items)) / 100
 
 
+def use_credit(total: Decimal, previous_balance: Decimal) -> tuple[Decimal, Decimal]:
+    """What is due, and the credit that is left when the account had more of it than the charges come to.
+
+    A total below zero for any other reason, such as a payment typed too large, is given back as it is.
+    """
+    return (Decimal("0"), -total) if previous_balance <= total < 0 else (total, Decimal("0"))
+
+
+def credit_note(credit_left: Decimal) -> dict:
+    """What the statement says about credit that it did not use up."""
+    return {"credit_left_display": format_dollars(credit_left)} if credit_left else {}
+
+
 def calculate_utility_charges(
     settings: dict,
     *,
@@ -199,7 +212,7 @@ def calculate_utility_charges(
     prev_bal = _to_cents(to_decimal(previous_balance))
     pmt = _to_cents(to_decimal(payments))
     adj = _to_cents(to_decimal(adjustments))
-    total_due = _to_cents(prev_bal - pmt + adj + current_charges)
+    total_due, credit_left = use_credit(_to_cents(prev_bal - pmt + adj + current_charges), prev_bal)
 
     after_due = total_due + late_fee_on(settings, total_due)
 
@@ -210,6 +223,7 @@ def calculate_utility_charges(
         "current_charges_display": format_dollars(current_charges),
         "total_due": float(total_due),
         "total_due_display": format_dollars(total_due),
+        "credit_left": float(credit_left),
         "after_due_date_amount": format_dollars(after_due),
         "previous_balance_display": format_dollars(prev_bal),
         "payments_display": f"{format_dollars(pmt)}CR" if pmt > 0 else format_dollars(Decimal("0")),

@@ -143,3 +143,36 @@ def test_a_permit_screen_asks_only_about_what_it_alone_knows():
 def test_no_permit_screen_words_whether_somebody_was_emailed():
     """The server says it in `told`, and `withTold` shows it."""
     assert files_with(WEB, r"was emailed|not emailed|yourself'", "*.ts*") == set()
+
+
+def test_the_ledger_decides_whether_a_permit_is_paid_or_waived():
+    """Setting the word alone left $100 due on a "waived" permit, which was then asked for by email."""
+    writes = r"(?s)UPDATE permits SET (?:(?!WHERE).)*?payment_status = "
+    # A cancelled purchase gives its whole price back, and `migrations.py` corrected old permits once.
+    assert files_with(APP, writes) == {f"modules/permits/{name}.py" for name in ("fees", "sold_permits", "migrations")}
+    by_hand = files_with(PERMITS, r"set_status_without_ledger\(")
+    assert by_hand == {"fees.py", "edits.py"}, "Only for a permit with no fee lines"
+
+
+def test_every_list_of_permit_statuses_names_real_ones():
+    """A prerequisite counted as met when "completed", which no permit can be, and not when closed."""
+    import ast
+
+    from app.modules.permits import schema
+
+    real = set(schema.STORED_PERMIT_STATUSES)
+    for name in dir(schema):
+        if name.endswith("PERMIT_STATUSES"):
+            assert set(getattr(schema, name)) <= real, name
+    lists = []
+    for path in PERMITS.glob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Set | ast.Tuple | ast.List) and path.name != "schema.py":
+                words = {e.value for e in node.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)}
+                if len(words) == len(node.elts) and {"approved", "issued"} <= words and not words <= real:
+                    lists.append(f"{path.name}:{node.lineno} {sorted(words - real)}")
+    assert lists == [], "Take the list from schema.py"
+
+
+def test_a_renewal_bill_is_found_by_its_number_in_one_place():
+    assert files_with(APP, r"REN-LIC-") == {"modules/permits/renewal_bills.py"}

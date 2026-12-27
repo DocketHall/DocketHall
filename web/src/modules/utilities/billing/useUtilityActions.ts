@@ -84,14 +84,14 @@ export function useUtilityActions(data: ReturnType<typeof useUtilityData>) {
   const handleMailBatch = async (batchId: string) => {
     setMailingBatchId(batchId);
     try {
-      // The server asks once, mails a limited number per request and reports how many are left.
+      // The server asks once, mails a limited number per request and reports how many are left. Sending that number back goes on without a new question.
       let sent = 0;
       let failed = 0;
       let remaining = 0;
       try {
         do {
           setMailProgress(sent ? `Mailing batch ${batchId}: ${sent} sent, ${remaining} to go…` : `Mailing batch ${batchId}…`);
-          const res = await api<{ sent_count?: number; failed_count?: number; remaining_count?: number }>(`/api/utilities/batches/${encodeURIComponent(batchId)}/mail`, { method: 'POST' });
+          const res = await api<{ sent_count?: number; failed_count?: number; remaining_count?: number }>(`/api/utilities/batches/${encodeURIComponent(batchId)}/mail${remaining ? `?remaining=${remaining}` : ''}`, { method: 'POST' });
           sent += res.sent_count || 0;
           failed += res.failed_count || 0;
           remaining = res.remaining_count || 0;

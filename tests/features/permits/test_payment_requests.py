@@ -110,8 +110,8 @@ def test_permit_payment_request_sent_only_when_fee_known(admin_client, monkeypat
 
         # 3. Staff adds a fee ledger entry -> payment request email IS sent with updated balance
         sent.clear()
-        fee_res = admin_client.post(
-            f"/api/permits/{pid}/fees",
+        fee_res = agree(
+            admin_client, "POST", f"/api/permits/{pid}/fees",
             json={"entry_type": "fee", "description": "Plan Review", "amount_dollars": 25.0},
         )
         assert fee_res.status_code == 201, fee_res.text

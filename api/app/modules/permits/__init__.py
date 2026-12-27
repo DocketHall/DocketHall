@@ -28,6 +28,8 @@ from .online_payments import PERMIT_PAYMENTS
 from .reconciliation import PERMIT_FEE_LINES
 from .renewals import run_recurring_renewals
 from .sold_permits import PERMIT_SALES
+from .status_changes import go_on_when_bill_is_paid
+from ...offers import PaidBills
 
 BACKUP_TABLES: list[BackupTable] = [
     (
@@ -346,5 +348,5 @@ MODULE = CivicModule(
     ),
     content_tables=("permit_types",),
     assistant_tools=tools.TOOLS,
-    offers=(ADDRESS_RECORDS, PERMIT_SALES, LICENSING_RECORDS),
+    offers=(ADDRESS_RECORDS, PERMIT_SALES, LICENSING_RECORDS, PaidBills(go_on_when_bill_is_paid)),
 )

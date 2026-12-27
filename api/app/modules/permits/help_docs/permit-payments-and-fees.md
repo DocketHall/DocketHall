@@ -31,13 +31,14 @@ Have the amount and the check or receipt number. A denied, closed, revoked, with
    - **Refund / Correction**: money you returned, or a payment entered by mistake.
    A **Payment Received** larger than the balance asks you to confirm with **Record overpayment**. The amount over then shows under **Balance Due**.
 4. When money for one fee arrives, select **Mark Paid** on it. **Amount Paid ($)** starts at what is still owed on the fee. Choose **How It Was Paid**, enter the **Reference Number**, then select **Record Payment**. A smaller amount leaves the rest owing.
-5. To change an unpaid fee, select **Adjust**, edit it and select **Save**. To forgive it, select **Waive**. Waiving, refunding and removing an entry ask you to confirm first.
-6. To give the payer proof, select **Download Receipt or Fee Statement PDF**. It is titled as a fee statement until money is received, and says when a permit is partly paid.
-7. Read the totals at the top. **Total Paid** is money received. An amount you forgave is under **Waived**.
+5. When a permit has only a quoted fee, the first charge you add takes its place. You are asked first, with both amounts. To charge both, add the quoted fee as a line too.
+6. To change an unpaid fee, select **Adjust**, edit it and select **Save**. To forgive it, select **Waive**. Waiving, refunding and removing an entry ask you to confirm first.
+7. To give the payer proof, select **Download Receipt or Fee Statement PDF**. It is titled as a fee statement until money is received, and says when a permit is partly paid.
+8. Read the totals at the top. **Total Paid** is money received. An amount you forgave is under **Waived**.
 
 ## What happens next
 
-- A fee shows as paid once nothing is owed on it, even if a waiver covered part of it. A permit shows as paid only when recorded payments cover its fees. **Payment Status** on **Overview & Review** cannot be set to **Paid** by hand, though it can still be set to **Waived**. The receipt's **Payments Received** counts only money, so a refund cannot be more than that.
+- A fee shows as paid once nothing is owed on it, even if a waiver covered part of it. A permit shows as paid only when recorded payments cover its fees. **Payment Status** on **Overview & Review** cannot be set to **Paid** by hand. Setting it to **Waived** waives everything still owed and adds that waiver to the ledger. To charge the fee again, remove the waiver. The receipt's **Payments Received** counts only money, so a refund cannot be more than that.
 - The balance updates. A new fee, added by hand or with **Calculate & Add to Ledger**, emails the applicant a payment request when the city can take payment and there is a balance.
 - When an item lists a fee but **Charged on submission ($)** is 0, the permit is charged nothing by itself. **Next step** says so until a fee is added.
 - A refund, a waiver or an escrow deposit or release emails the applicant, with the balance now due. So does correcting or removing one.

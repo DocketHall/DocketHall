@@ -20,6 +20,7 @@ from app import money
 
 from tests.support.assistant import done, refused
 from tests.support.payments import make_bill, make_permit, ok, sql, upload
+from tests.support.questions import agree
 
 UNCLEAR = ["1,23", "1,2345", "$10 + $20", "abc", "1.005", "nan"]
 
@@ -67,7 +68,7 @@ def test_a_permit_fee_is_not_guessed(admin_client, applicant_client, typed, prob
     assert refusal.status_code == 422
     [said] = refusal.json()["detail"]
     assert said["loc"][-1] == "amount_dollars" and problem in said["msg"]
-    permit = ok(admin_client.post(url, json={"entry_type": "fee", "description": "Review", "amount_dollars": "1,234.50"}), 201)
+    permit = ok(agree(admin_client, "POST", url, json={"entry_type": "fee", "description": "Review", "amount_dollars": "1,234.50"}), 201)
     assert [e["amount_cents"] for e in permit["fee_entries"] if e["description"] == "Review"] == [123450]
 
 

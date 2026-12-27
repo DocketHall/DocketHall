@@ -258,11 +258,10 @@ def test_each_saved_bill_with_an_address_is_emailed(admin_client, monkeypatch):
             "IMP-9,misc,,Settled,settled@example.com,5,,\n"
             "IMP-2,utility,,,sam@example.com,6,,\n")
     data = ok(upload(admin_client, URL, rows, send_emails="true"))
-    assert (data["created"], data["updated"], data["skipped"], data["emailed"]) == (3, 1, 2, 3)
+    assert (data["created"], data["updated"], data["skipped"], data["emailed"]) == (3, 1, 2, 2)
     assert [(to, subject, over["link_path"]) for to, subject, _, over in mails] == [
         (["pat@example.com"], "[DocketHall] New Municipal Citation \u2014 IMP/1", "/pay?ref=IMP%2F1"),
-        (["sam@example.com"], "[DocketHall] New Utility Bill \u2014 IMP-2", "/pay?ref=IMP-2"),
-        (["sam@example.com"], "[DocketHall] New Utility Bill \u2014 IMP-2", "/pay?ref=IMP-2"),
+        (["sam@example.com"], "[DocketHall] New Utility Bill \u2014 IMP-2", "/pay?ref=IMP-2"),  # listed twice, emailed once
     ]
     assert mails[0][2] == (
         "Hello Pat,\n\nThe city has issued citation IMP/1 for Parking. Amount due: $1,234.50. Due date: 1 Dec 2099.\n\n"
@@ -271,9 +270,9 @@ def test_each_saved_bill_with_an_address_is_emailed(admin_client, monkeypatch):
         "To contest it or ask for a hearing, go to http://testserver/citations and look up citation number IMP/1, then select Contest. "
         "Or contact City Hall.")
     assert mails[1][2].startswith(
-        "Hello Resident,\n\nThe city has issued bill IMP-2. Amount due: $5.00. Due date: Upon receipt.\n\n")
+        "Hello Resident,\n\nThe city has issued bill IMP-2. Amount due: $6.00. Due date: Upon receipt.\n\n")
     assert mails[1][2].endswith("last name, or the amount billed. Or contact City Hall to pay.")
-    assert audits() == ["created=3, updated=1, skipped=2, emailed=3"]
+    assert audits() == ["created=3, updated=1, skipped=2, emailed=2"]
 
 
 def test_a_numbered_bill_is_emailed_under_its_final_reference(admin_client, monkeypatch):
@@ -297,14 +296,14 @@ def test_an_import_keeps_a_balance_that_has_no_bill_behind_it(admin_client, open
     assert account(made["id"])["previous_balance"] == opening + 17
 
 
-def test_the_email_about_a_partly_paid_bill_has_the_amount_that_was_kept(admin_client, monkeypatch):
+def test_the_email_about_a_partly_paid_bill_has_what_is_owed_now(admin_client, monkeypatch):
     bodies = []
     monkeypatch.setattr("app.mail.send_direct_email", lambda _to, _subject, body, **_: bodies.append(body))
     made = make_bill(admin_client, reference_number="IMP-1")
     ok(admin_client.post(f"/api/payments/bills/{made['id']}/record-payment", json={"payment_amount": "40"}))
     bodies.clear()
     ok(upload_confirmed(admin_client, URL, f"{COLUMNS}IMP-1,citation,,Pat,pat@example.com,1.00,\n", send_emails="true"))
-    assert len(bodies) == 1 and "Amount due: $100.00." in bodies[0]
+    assert len(bodies) == 1 and "Amount due: $60.00." in bodies[0]
 
 
 def test_bills_can_be_imported_without_the_module_that_keeps_the_accounts(admin_client, monkeypatch):

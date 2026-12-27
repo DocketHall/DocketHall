@@ -544,9 +544,9 @@ class StripeTests(unittest.TestCase):
                         fee_amount="$200.00", payment_status="unpaid", applicant_user_id=7, status="approved",
                     )
                 elif "SELECT fee_amount FROM permits" in s and "FOR UPDATE" in s:
-                    res.fetchone.return_value = ("$200.00",)
-                elif "SELECT 1 FROM permit_fee_entries" in s:
-                    res.fetchone.return_value = (1,) if any(e["entry_type"] == "fee" for e in self.entries) else None
+                    res.fetchone.return_value = row(fee_amount="$200.00")
+                elif "AS has_fee_entry" in s:
+                    res.fetchone.return_value = row(has_fee_entry=any(e["entry_type"] == "fee" for e in self.entries))
                 elif "UPDATE permits SET payment_status = 'paid'" in s:
                     res.fetchone.return_value = ("PRM-2026-0001",)
                 elif "INSERT INTO permit_fee_entries" in s:

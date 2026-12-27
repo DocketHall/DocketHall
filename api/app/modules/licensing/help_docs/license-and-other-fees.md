@@ -31,13 +31,13 @@ Have the payer's name and email, the amount and the due date.
 
 - A payer whose email matches their account sees the bill under My Account.
 - CSV import and late fees can email payers when you leave that option checked. Late fees show the total before you confirm.
-- An import that would change bills you already have shows each change and waits for you to confirm. So does one that would email more than one person.
+- An import that would change bills you already have shows each change and waits for you to confirm. So does one that would email more than one person. Only bills that are new or changed are emailed, with what is still owed.
 - When you waive a bill, its payer is emailed, if the bill has an email address.
 - A receipt is available from **PDF** on the bill, in its actions menu while the bill is open.
 
 ## How to undo it
 
-**Reopen** a paid, waived or refunded bill and give a reason. **Delete** works only on an unpaid bill with no payment history, and cannot be undone. A refund is a record: send the money back yourself or through your payment processor. In a full refund, check **Also cancel this bill (nothing more is owed)** if the payer should not owe it again.
+**Reopen** a paid, waived or refunded bill and give a reason. A waived or refunded bill takes no payment until then. **Delete** works only on an unpaid bill with no payment history, and cannot be undone. A refund is a record: send the money back yourself or through your payment processor. In a full refund, check **Also cancel this bill (nothing more is owed)** if the payer should not owe it again.
 
 ## If something goes wrong
 

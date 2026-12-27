@@ -28,6 +28,7 @@ from .account_balances import follow_bill, lock_utility_accounts
 from .bill_access import require_bill_number
 from .bill_status import open_status, owed_cents
 from .bill_kinds import find_bill_kind, public_bill_types
+from .paid_bills import go_on_if_paid
 from .bills import bill_types_allowed_for, load_verified_public_bill
 from ..words import words_for
 
@@ -54,7 +55,7 @@ def _mark_bill_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents
         "UPDATE municipal_bills SET payment_status = %s, amount_paid_cents = %s, "
         "paid_at = CASE WHEN %s = 'paid' THEN COALESCE(paid_at, now()) ELSE paid_at END, "
         "payment_method = 'stripe', payment_ref = %s, updated_at = now() "
-        "WHERE id = %s RETURNING bill_type, payment_status, account_number, amount_due_cents, amount_paid_cents",
+        "WHERE id = %s RETURNING reference_number, bill_type, payment_status, account_number, amount_due_cents, amount_paid_cents",
         (next_status, new_paid_cents, next_status, session_id, item_id),
     ).fetchone())
     if recorded_cents > 0:
@@ -64,6 +65,7 @@ def _mark_bill_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents
             (item_id, recorded_cents, session_id),
         )
     follow_bill(conn, prev, row)
+    go_on_if_paid(conn, row, actor="stripe")
     return True
 
 
