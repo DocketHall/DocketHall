@@ -52,8 +52,6 @@ const show = async (routes = {}, initial = permit, isManager = true) => {
 const message = (text) => waitFor(() => expect(document.getElementById('toast-container')).toHaveTextContent(text));
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const click = (name) => fireEvent.click(rowAction(name));
-const answer = async (name) => fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
-const cancelled = async () => { await answer('Cancel'); await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()); };
 
 beforeEach(() => { mockApi.mockReset(); });
 
@@ -210,14 +208,9 @@ describe('changing a fee', () => {
     expect(screen.queryByLabelText('Edit fee amount')).toBeNull();
   });
 
-  it('waives a fee only after confirmation', async () => {
+  it('waives a fee, and leaves the question to the server', async () => {
     await show({ [`PATCH ${FEES}/1`]: { ...permit, fee_entries: [{ ...plan, status: 'waived' }] } });
     click('Waive fee Plan review');
-    expect(await screen.findByRole('dialog')).toHaveTextContent('Waive "Plan review" ($125.50)?');
-    await cancelled();
-    expect(mockApi).not.toHaveBeenCalled();
-    click('Waive fee Plan review');
-    await answer('Waive Fee');
     expect(await screen.findByText('waived')).toBeInTheDocument();
     expect(sentBodies(mockApi, 'PATCH', `${FEES}/1`)).toEqual([{ status: 'waived' }]);
     await message('Fee item waived');
@@ -247,15 +240,17 @@ describe('changing a fee', () => {
     expect(screen.queryByLabelText('Amount Paid ($)')).toBeNull();
   });
 
-  it('removes an entry only after confirmation', async () => {
-    await show({ [`DELETE ${FEES}/1`]: { ...permit, fee_entries: [check] } });
+  it('removes an entry, and shows why it was not', async () => {
+    let removable = false;
+    await show({ [`DELETE ${FEES}/1`]: () => {
+      if (!removable) throw new Error('This entry cannot be deleted');
+      return { ...permit, fee_entries: [check] };
+    } });
     click('Remove ledger entry Plan review');
-    expect(await screen.findByRole('dialog')).toHaveTextContent('Remove "Plan review" ($125.50) from the ledger?');
-    await cancelled();
-    expect(mockApi).not.toHaveBeenCalled();
+    await message('This entry cannot be deleted');
+    removable = true;
     click('Remove ledger entry Plan review');
-    await answer('Remove');
     await waitFor(() => expect(screen.queryByText('Plan review')).toBeNull());
-    expect(apiCalls(mockApi, 'DELETE', `${FEES}/1`)).toHaveLength(1);
+    expect(apiCalls(mockApi, 'DELETE', `${FEES}/1`)).toHaveLength(2);
   });
 });

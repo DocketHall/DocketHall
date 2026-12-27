@@ -3,7 +3,7 @@
 import pytest
 
 from tests.support.outbox import mail_settings
-from tests.support.payments import import_batch, make_account, ok, sql, upload_confirmed
+from tests.support.payments import import_batch, make_account, ok, sql, upload, upload_confirmed
 from tests.support.questions import agree, question as asked
 
 IMPORT = "/api/utilities/import-csv"
@@ -19,7 +19,7 @@ def test_a_statement_import_says_how_many_and_how_much(admin_client):
     head = "account_number,customer_name,previous_balance,payments\n"
     text = head + "N-1,Pat,10,0\nN-2,Sam,2.50,0\n"
     before = counts()
-    question = asked(upload_confirmed(admin_client, IMPORT, text))
+    question = asked(upload(admin_client, IMPORT, text))
     assert question["title"] == "Create 2 statements from this file?"
     assert question["because"][:2] == ["They add up to $12.50.", "2 new accounts will be added."]
     assert "BATCH" not in str(question)  # the number is made anew on each try

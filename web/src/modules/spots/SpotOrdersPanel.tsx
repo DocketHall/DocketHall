@@ -16,9 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import RefundDialog from './RefundDialog.jsx';
-import { formatCents } from '../../core/money.js';
 import SpotDiagram from './SpotDiagram.jsx';
 import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
@@ -118,15 +116,7 @@ export default function SpotOrdersPanel({ maps, periods }: { maps: StaffSpotMap[
       setRefunding({ order: o, booking: b });
       return;
     }
-    const told = o.buyer_email
-      ? `${o.buyer_email} is emailed about it, if outgoing email is set up.`
-      : 'No email address was given, so tell them yourself.';
-    const message = refund
-      ? `Cancel ${b.map_name} ${b.spot_label} for ${o.buyer_name} and refund ${formatCents(b.price_cents)} to the card? ${told}`
-      : `Cancel ${b.map_name} ${b.spot_label} for ${o.buyer_name} without a refund? ${told}`;
-    if (await confirmAction(message)) {
-      await run(() => api(cancelUrl(b), { method: 'POST', body: { refund, refund_ref: '' } }), 'Cancelled');
-    }
+    await run(() => api(cancelUrl(b), { method: 'POST', body: { refund, refund_ref: '' } }), 'Cancelled');
   }
 
   async function giveBack(reference: string) {

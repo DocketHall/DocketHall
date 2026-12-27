@@ -20,7 +20,6 @@ import { api, formatDate } from '../../../core/api.js';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -41,6 +40,18 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
   const [editDesc, setEditDesc] = useState('');
   const [payingEntryId, setPayingEntryId] = useState<number | null>(null);
   const showToast = useToast();
+
+  async function change(fee: FeeEntry, request: { method: string; body?: unknown }, done: string) {
+    setBusy(true);
+    try {
+      onUpdated(await api<PermitDetail>(`/api/permits/${permit.id}/fees/${fee.id}`, request));
+      showToast(done, 'ok');
+    } catch (err) {
+      showToast((err as Error).message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
 
   return (
     <>
@@ -155,20 +166,7 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
                             className="btn sm"
                             aria-label={`Waive fee ${fe.description}`}
                             busy={busy}
-                            onClick={async () => {
-                              if (!(await confirmAction({ message: `Waive "${fe.description}" (${formatCents(fe.amount_cents)})?`, confirmLabel: 'Waive Fee' }))) return;
-                              setBusy(true);
-                              try {
-                                const updated = await api<PermitDetail>(`/api/permits/${permit.id}/fees/${fe.id}`, {
-                                  method: 'PATCH',
-                                  body: JSON.stringify({ status: 'waived' }),
-                                });
-                                onUpdated(updated);
-                                showToast('Fee item waived', 'ok');
-                              } finally {
-                                setBusy(false);
-                              }
-                            }}
+                            onClick={() => change(fe, { method: 'PATCH', body: { status: 'waived' } }, 'Fee item waived')}
                           >
                             Waive
                           </BusyButton>
@@ -180,15 +178,7 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
                           className="btn sm danger"
                           aria-label={`Remove ledger entry ${fe.description}`}
                           busy={busy}
-                          onClick={async () => {
-                            if (!(await confirmAction({ message: `Remove "${fe.description}" (${formatCents(fe.amount_cents)}) from the ledger?`, confirmLabel: 'Remove', danger: true }))) return;
-                            setBusy(true);
-                            try {
-                              onUpdated(await api<PermitDetail>(`/api/permits/${permit.id}/fees/${fe.id}`, { method: 'DELETE' }));
-                            } finally {
-                              setBusy(false);
-                            }
-                          }}
+                          onClick={() => change(fe, { method: 'DELETE' }, 'Ledger entry removed')}
                         >
                           Remove
                         </BusyButton>

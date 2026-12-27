@@ -22,15 +22,15 @@ from .civic_time import city_today
 from .dates import in_words
 from .money import format_cents, parse_fee_cents
 from .rows import Conn
-from .told import who_is_told
+from .told import was_told, who_is_told
 
 
-def email_payment_receipt(conn: Conn, email: str, what: str, cents: int, method: str = "") -> bool:
-    """Queue a receipt with the payment, on its transaction. Nothing for no money or no address. Whether one was queued."""
+def email_payment_receipt(conn: Conn, email: str, what: str, cents: int, method: str = "") -> str:
+    """Queue a receipt with the payment, on its transaction. Answers whether the payer was told, or "" when no money came in."""
     if cents <= 0:
-        return False
+        return ""
     how = f" by {method.strip().replace('_', ' ')}" if method.strip() else ""
-    return bool(mail.send_direct_email(
+    return was_told(email, mail.send_direct_email(
         [email],
         f"[DocketHall] Payment receipt: {what}",
         f"We received your payment of {format_cents(cents)}{how} for {what}. It was recorded on {in_words(city_today(conn))}."

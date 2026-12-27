@@ -43,7 +43,7 @@ def a_bill(admin, paid="", **over):
 ])
 def test_a_corrected_amount_decides_the_status(admin_client, paid, change, status, balance):
     bill = a_bill(admin_client, paid)
-    saved = ok(admin_client.patch(f"{BILLS}/{bill['id']}", json=change))
+    saved = ok(agree(admin_client, "PATCH", f"{BILLS}/{bill['id']}", json=change))
     assert (saved["payment_status"], saved["balance_due"]) == (status, balance)
     assert bool(saved["paid_at"]) == (status == "paid")
 

@@ -23,6 +23,7 @@ import pytest
 
 from app.modules.permits.models import validate_estimate
 from tests.support.payments import ok, sql, uid
+from tests.support.questions import agree
 
 URL = "/api/permits"
 VALUES = json.loads((Path(__file__).parents[2] / "fixtures/project_values.json").read_text())
@@ -75,9 +76,9 @@ def test_the_bill_is_the_calculators(admin_client, applicant_client):
     assert fee_lines(permit) == BILL
     assert "Fees Replaced" not in [a["action"] for a in seen(admin_client, permit)["activity_log"]]
     assert (permit["fee_amount"], permit["payment_status"], permit["fee_summary"]["balance_due_cents"]) == ("$256.86", "unpaid", 25686)
-    quote = ok(admin_client.post(f"{URL}/{permit['id']}/fees/calculate", json={"valuation_dollars": 8000}))
+    quote = ok(agree(admin_client, "POST", f"{URL}/{permit['id']}/fees/calculate", json={"valuation_dollars": 8000}))
     assert (quote["base_fee_dollars"], quote["plan_review_fee_dollars"]) == (153.25, 99.61)
-    again = ok(admin_client.post(f"{URL}/{permit['id']}/fees/calculate", json={"valuation_dollars": 8000, "add_to_ledger": True}))
+    again = ok(agree(admin_client, "POST", f"{URL}/{permit['id']}/fees/calculate", json={"valuation_dollars": 8000, "add_to_ledger": True}))
     assert fee_lines(again) == BILL
 
 
@@ -101,10 +102,10 @@ def test_recalculating_keeps_what_the_calculator_did_not_charge(admin_client, ap
     permit = apply(applicant_client, choice(admin_client))
     url = f"{URL}/{permit['id']}/fees"
     review = next(e for e in permit["fee_entries"] if e["description"].startswith("Plan Review"))
-    ok(admin_client.patch(f"{url}/{review['id']}", json={"status": "waived"}))
+    ok(agree(admin_client, "PATCH", f"{url}/{review['id']}", json={"status": "waived"}))
     ok(admin_client.post(url, json={"entry_type": "fee", "description": "Records fee", "amount_dollars": 5}), 201)
-    ok(admin_client.post(url, json={"entry_type": "waiver", "description": "Plan Review Fee (goodwill)", "amount_dollars": 1}), 201)
-    again = ok(admin_client.post(f"{url}/calculate", json={"valuation_dollars": 8000, "plan_review_pct": 0, "add_to_ledger": True}))
+    ok(agree(admin_client, "POST", url, json={"entry_type": "waiver", "description": "Plan Review Fee (goodwill)", "amount_dollars": 1}), 201)
+    again = ok(agree(admin_client, "POST", f"{url}/calculate", json={"valuation_dollars": 8000, "plan_review_pct": 0, "add_to_ledger": True}))
     assert sorted(e["description"] for e in again["fee_entries"]) == [
         "Calculated Permit Fee (Valuation $8,000)", "Plan Review Fee (65%)", "Plan Review Fee (goodwill)",
         "Records fee", "State Building Permit Surcharge"]
@@ -200,12 +201,12 @@ def _adjusted(admin, permit):
 
 
 def _waiver(admin, permit):
-    ok(admin.post(f"{URL}/{permit['id']}/fees", json={"entry_type": "waiver", "description": "Hardship", "amount_dollars": 10}), 201)
+    ok(agree(admin, "POST", f"{URL}/{permit['id']}/fees", json={"entry_type": "waiver", "description": "Hardship", "amount_dollars": 10}), 201)
 
 
 def _waived_line(admin, permit):
     line = next(e for e in seen(admin, permit)["fee_entries"] if e["description"].startswith("Plan Review"))
-    ok(admin.patch(f"{URL}/{permit['id']}/fees/{line['id']}", json={"status": "waived"}))
+    ok(agree(admin, "PATCH", f"{URL}/{permit['id']}/fees/{line['id']}", json={"status": "waived"}))
 
 
 def _no_longer_by_value(admin, permit):
@@ -242,6 +243,11 @@ def test_the_surcharge_follows_the_value(admin_client, applicant_client, value, 
     ok(admin_client.put("/api/permits/reports/doli/config", json={"surcharge_rate": rate}))
     permit = apply(applicant_client, choice(admin_client, state_surcharge_cents=least), estimated_value=value)
     assert dict(fee_lines(permit))["State Building Permit Surcharge"] == cents
+
+
+def test_an_application_whose_value_is_taken_away_keeps_its_fee(admin_client, applicant_client):
+    permit = apply(applicant_client, choice(admin_client))
+    assert fee_lines(edit(admin_client, permit, estimated_value="")) == BILL
 
 
 def test_a_corrected_value_leaves_other_surcharges_alone(admin_client, applicant_client):

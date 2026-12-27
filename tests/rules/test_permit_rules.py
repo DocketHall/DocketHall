@@ -136,7 +136,7 @@ def test_a_permit_screen_asks_only_about_what_it_alone_knows():
     """Unsaved rows, photos still on the phone and documents not attached yet. The server asks about everything else."""
     assert files_with(WEB, r"\bconfirmAction\(", "*.ts*") == {
         "apply/useSaveApplication.ts", "catalog/CustomFieldsEditor.tsx", "catalog/WorkflowTemplateEditor.tsx",
-        "inspector/FieldPhotos.tsx", "tabs/FeeLedgerTable.tsx",
+        "inspector/FieldPhotos.tsx",
     }
 
 

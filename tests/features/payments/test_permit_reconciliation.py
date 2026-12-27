@@ -110,7 +110,7 @@ def test_a_draft_and_what_an_ended_permit_left_unpaid_are_not_outstanding(admin_
 def test_a_part_waived_permit_counts_as_paid_only_what_was_paid(admin_client, applicant_client):
     permit = make_permit(admin_client, applicant_client, "$200.00")
     for kind, dollars in (("waiver", 50), ("payment", 150)):
-        ok(admin_client.post(f"/api/permits/{permit['id']}/fees", json={
+        ok(agree(admin_client, "POST", f"/api/permits/{permit['id']}/fees", json={
             "entry_type": kind, "description": kind, "amount_dollars": dollars}), 201)
     [line] = exported(admin_client, bill_type="permit")
     [total] = ok(admin_client.get(URL, params={"bill_type": "permit"}))["summary"]

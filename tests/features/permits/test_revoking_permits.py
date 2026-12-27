@@ -236,7 +236,7 @@ def test_a_payment_does_not_issue_a_revoked_permit(admin_client, applicant_clien
     assert stored(permit)[0] == "revoked"
     refused(applicant_client.post("/api/payments/checkout", json={"item_type": "permit", "item_id": permit["id"]}), 400, "")
     # The money can still be given back.
-    ok(admin_client.post(f"/api/permits/{permit['id']}/fees",
+    ok(agree(admin_client, "POST", f"/api/permits/{permit['id']}/fees",
                          json={"entry_type": "refund", "description": "Returned", "amount_dollars": 100}), 201)
 
 
@@ -338,7 +338,7 @@ def test_a_renewal_waiting_for_a_decision_is_denied_with_the_license(admin_clien
     renewal = renewal_of(admin_client, license_, "submitted")
     url = f"/api/permits/{renewal['id']}"
     ok(admin_client.post(f"{url}/inspections", json={"inspection_type": "Premises", "scheduled_date": "2099-01-02"}), 201)
-    ok(admin_client.post(f"{url}/fees", json={"entry_type": "payment", "description": "Check", "amount_dollars": 100}), 201)
+    ok(agree(admin_client, "POST", f"{url}/fees", json={"entry_type": "payment", "description": "Check", "amount_dollars": 100}), 201)
     set_status(renewal, waiting)
     sent = catch_mail(monkeypatch)
 

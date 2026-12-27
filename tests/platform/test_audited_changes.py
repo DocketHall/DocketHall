@@ -68,7 +68,7 @@ def test_permit_fees(admin_client, applicant_client):
     entry = sql("SELECT max(id) FROM permit_fee_entries WHERE permit_id = %s", permit)[0]
     ok(admin_client.patch(f"{url}/{entry}", json={"amount_dollars": 12}))
     ok(agree(admin_client, "DELETE", f"{url}/{entry}"))
-    ok(admin_client.post(f"{url}/calculate", json={"square_feet": 100, "add_to_ledger": True}))
+    ok(agree(admin_client, "POST", f"{url}/calculate", json={"square_feet": 100, "add_to_ledger": True}))
     assert_logged("permits", permit, *(f"permits.fee_{a}" for a in ("fee", "updated", "deleted", "calculated")))
 
 

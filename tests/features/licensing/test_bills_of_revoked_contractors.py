@@ -89,10 +89,10 @@ def contractor_status(contractor):
 def test_a_waiver_that_staff_made_stays(admin_client):
     contractor = make_contractor(admin_client)
     by_staff, reopened = renewal_bill(admin_client, contractor, 2098), renewal_bill(admin_client, contractor, 2099)
-    ok(admin_client.patch(f"/api/payments/bills/{by_staff['id']}", json={"payment_status": "waived"}))
+    ok(agree(admin_client, "PATCH", f"/api/payments/bills/{by_staff['id']}", json={"payment_status": "waived"}))
     set_status(admin_client, contractor, "revoked")
-    ok(admin_client.post(f"/api/payments/bills/{reopened['id']}/reopen", json={"reason": "Owed anyway"}))
-    ok(admin_client.patch(f"/api/payments/bills/{reopened['id']}", json={"payment_status": "waived"}))
+    ok(agree(admin_client, "POST", f"/api/payments/bills/{reopened['id']}/reopen", reason="Owed anyway"))
+    ok(agree(admin_client, "PATCH", f"/api/payments/bills/{reopened['id']}", json={"payment_status": "waived"}))
     set_status(admin_client, contractor, "active")
     assert state(by_staff)[0] == "waived"
     assert state(reopened)[0] == "waived"

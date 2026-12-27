@@ -22,9 +22,9 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The *
 
 1. Open [**Pick-a-Spot**](/app/spots) and select **Reservations**. Choose **Season or show** and **Map**.
 2. To record a paper application, select the open spots. The form appears below the diagram. Fill in **Applicant name** and contact details, choose **Paid by** and enter the check or receipt number. For several spots, the **Same answers as** button copies the answers for the spot before. Check **The signed application and the payment are both in hand**, then select the **Record** button.
-3. For online buyers who chose to pay later, find them under **Awaiting payment**. Choose **Paid by**, enter the number and select **Record payment**. Select **Release** to put unpaid spots back on sale, or **Release all unpaid** to do so for everyone awaiting payment in that season or show.
+3. For online buyers who chose to pay later, find them under **Awaiting payment**. Choose **Paid by**, enter the number and select **Record payment**. Select **Release** to put unpaid spots back on sale, or **Release all unpaid** to do so for everyone awaiting payment in that season or show. Both ask you to confirm.
 4. In the reservations table, type a **Sticker / ticket #** if you issue one. It saves when you leave the box.
-5. To cancel a spot, select **Cancel & refund**, or open the ⋯ menu beside it and select **Cancel only**. For a check or cash refund, enter the **Refund check number** or **Refund receipt number** in the box that opens, then select **Cancel and refund**.
+5. To cancel a spot, select **Cancel & refund**, or open the ⋯ menu beside it and select **Cancel only**. For a check or cash refund, enter the **Refund check number** or **Refund receipt number** in the box that opens, then select **Cancel and refund**. Every cancellation asks you to confirm, and says what becomes of the money and who is emailed.
 
 ## What happens next
 

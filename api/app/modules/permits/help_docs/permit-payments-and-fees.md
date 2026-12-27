@@ -21,7 +21,7 @@ Have the amount and the check or receipt number. A denied, closed, revoked, with
 ## Steps
 
 1. Open [**Permit Review Queue**](/app/permits-review), select **Manage** and open **Fees & Escrow**.
-2. To charge from project value or floor area, fill in the calculator and select **Calculate & Add to Ledger**. It replaces the fees already worked out from the value. **Plan Review %** starts at 0 when the permit asks for no plans.
+2. To charge from project value or floor area, fill in the calculator and select **Calculate & Add to Ledger**. It replaces the fees already worked out from the value, after listing them and asking you to confirm. **Plan Review %** starts at 0 when the permit asks for no plans.
 3. **Record Payment** beside **Next step** opens this tab with **Entry Type** already on **Payment Received** and the balance due in **Amount ($)**. If the payment was all the permit was waiting for, the message says that the permit was issued. To add one line, choose **Entry Type**, enter a **Description** and an **Amount ($)**, add **Method** and **Ref / Check #**, and select **+ Add Fee / Entry**. The types are:
    - **Fee Assessed**: a new charge.
    - **Payment Received**: money taken at the counter or by mail.
@@ -31,7 +31,7 @@ Have the amount and the check or receipt number. A denied, closed, revoked, with
    - **Payment Refund / Correction**: money you returned, or a payment entered by mistake.
    A **Payment Received** larger than the balance asks you to confirm with **Record overpayment**. The amount over then shows under **Balance Due**.
 4. When money for one fee arrives, select **Mark Paid** on it. **Amount Paid ($)** starts at what is still owed on the fee. Enter **How It Was Paid** and **Reference Number**, then select **Record Payment**. A smaller amount leaves the rest owing.
-5. To change an unpaid fee, select **Adjust**, edit it and select **Save**. To forgive it, select **Waive**.
+5. To change an unpaid fee, select **Adjust**, edit it and select **Save**. To forgive it, select **Waive**. Waiving, refunding and removing an entry ask you to confirm first.
 6. To give the payer proof, select **Download Receipt or Fee Statement PDF**. It is titled as a fee statement until money is received, and says when a permit is partly paid.
 7. Read the totals at the top. **Total Paid** is money received. An amount you forgave is under **Waived**.
 

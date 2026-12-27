@@ -26,8 +26,8 @@ from unittest.mock import MagicMock, patch
 from app.modules.reservations import facilities, program_routes, reservation_rules, routes
 from fastapi import HTTPException
 from pydantic import ValidationError
-from tests.support.questions import agree
 from tests.support.rows import row
+from tests.support.questions import agree
 
 
 class _FakeResult:
@@ -79,8 +79,7 @@ def test_a_paid_reservation_cannot_be_deleted(admin_client, anon_client):
     res_id = res.json()["id"]
 
     # Mark reservation as paid
-    upd = admin_client.patch(
-        f"/api/calendar/reservations/{res_id}",
+    upd = agree(admin_client, "PATCH", f"/api/calendar/reservations/{res_id}",
         json={"status": "approved", "payment_status": "paid"},
     )
     assert upd.status_code == 200, upd.text

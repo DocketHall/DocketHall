@@ -33,29 +33,31 @@ def entry(client, permit, kind, dollars, **more):
 def test_a_revoked_permit_takes_money_but_no_new_charges(admin_client, applicant_client, status):
     permit = make_permit(admin_client, applicant_client)
     fee = ok(entry(admin_client, permit, "fee", 10), 201)["fee_entries"][-1]
+    ok(entry(admin_client, permit, "fee", 35), 201)
     set_status(permit, status)
     url = f"/api/permits/{permit['id']}"
     fee_url = f"{url}/fees/{fee['id']}"
     for res in (
         entry(admin_client, permit, "fee", 10),
         entry(admin_client, permit, "escrow_deposit", 10),
-        admin_client.patch(fee_url, json={"amount_dollars": 5}),
+        agree(admin_client, "PATCH", fee_url, json={"amount_dollars": 5}),
         admin_client.patch(fee_url, json={"status": "unpaid"}),
-        admin_client.delete(fee_url),
-        admin_client.post(f"{url}/fees/calculate", json={"square_feet": 100, "add_to_ledger": True}),
+        agree(admin_client, "DELETE", fee_url),
+        agree(admin_client, "POST", f"{url}/fees/calculate", json={"square_feet": 100, "add_to_ledger": True}),
         admin_client.patch(url, json={"fee_amount": "$999.00"}),
     ):
         assert res.status_code == 409 and status in res.json()["detail"], res.text
     ok(entry(admin_client, permit, "payment", 50), 201)
     ok(entry(admin_client, permit, "refund", 20), 201)
     ok(entry(admin_client, permit, "waiver", 5), 201)
-    ok(admin_client.patch(fee_url, json={"status": "waived"}))
+    ok(agree(admin_client, "PATCH", fee_url, json={"status": "waived"}))
 
 
 @pytest.mark.parametrize("status", PAYABLE_WHEN_FINISHED)
 def test_a_late_payment_is_recorded_without_reopening_the_permit(admin_client, applicant_client, status):
     permit = make_permit(admin_client, applicant_client)
     fee = ok(entry(admin_client, permit, "fee", 10), 201)["fee_entries"][-1]
+    ok(entry(admin_client, permit, "fee", 15), 201)
     ok(entry(admin_client, permit, "escrow_deposit", 30), 201)
     set_status(permit, status)
     url = f"/api/permits/{permit['id']}"
@@ -63,8 +65,8 @@ def test_a_late_payment_is_recorded_without_reopening_the_permit(admin_client, a
     for res in (
         entry(admin_client, permit, "fee", 10),
         entry(admin_client, permit, "escrow_deposit", 10),
-        admin_client.patch(fee_url, json={"amount_dollars": 5}),
-        admin_client.delete(fee_url),
+        agree(admin_client, "PATCH", fee_url, json={"amount_dollars": 5}),
+        agree(admin_client, "DELETE", fee_url),
     ):
         assert res.status_code == 409 and status in res.json()["detail"], res.text
 
@@ -78,7 +80,7 @@ def test_a_late_payment_is_recorded_without_reopening_the_permit(admin_client, a
     ok(admin_client.patch(fee_url, json={"status": "paid", "amount_paid_dollars": 6}))
     ok(entry(admin_client, permit, "escrow_refund", 30), 201)
     ok(entry(admin_client, permit, "waiver", 5), 201)
-    ok(admin_client.patch(fee_url, json={"status": "waived"}))
+    ok(agree(admin_client, "PATCH", fee_url, json={"status": "waived"}))
     after = ok(entry(admin_client, permit, "refund", 2), 201)
     assert (after["status"], after["fee_summary"]["escrow_held_cents"]) == (status, 0)
     receipt = applicant_client.get(f"{url}/receipt")

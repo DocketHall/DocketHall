@@ -133,6 +133,7 @@ class LinksAndRenewalsTests(unittest.TestCase):
             "fee_amount": "$50.00",
             "permit_kind": "construction",
             "status": "issued",
+            "expires_at": None,
         }
         t_row = row(
             id=1, name="Building", kind="construction", required_fields=["property_address"], custom_fields=[],

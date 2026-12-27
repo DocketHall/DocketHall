@@ -91,7 +91,7 @@ def test_paying_a_permit_marks_its_fees_paid_and_no_other_entry(admin_client):
 def test_a_permit_left_without_fees_owes_nothing_and_others_keep_theirs(admin_client):
     other, pid = _priced_permit(admin_client), _priced_permit(admin_client)
     [fee] = _permit(admin_client, pid)["fee_entries"]
-    assert ok(admin_client.delete(f"/api/permits/{pid}/fees/{fee['id']}"))["fee_amount"] == "$0.00"
+    assert ok(agree(admin_client, "DELETE", f"/api/permits/{pid}/fees/{fee['id']}"))["fee_amount"] == "$0.00"
     assert _permit(admin_client, other)["fee_amount"] == "$50.00"
     # An entry that is not a fee, so there are entries again but still nothing assessed.
     assert _add_entry(admin_client, pid, "escrow_deposit", 10)["fee_amount"] == "$0.00"
@@ -110,7 +110,7 @@ def test_a_closed_permit_does_not_close_the_books_of_another(admin_client):
 
 def test_a_fee_for_a_permit_that_does_not_exist_is_refused(admin_client):
     body = {"entry_type": "fee", "amount_dollars": 10, "description": "Entry"}
-    assert admin_client.post("/api/permits/999999/fees", json=body).status_code == 404
+    assert agree(admin_client, "POST", "/api/permits/999999/fees", json=body).status_code == 404
 
 
 @pytest.mark.parametrize("over, words", [
@@ -118,7 +118,7 @@ def test_a_fee_for_a_permit_that_does_not_exist_is_refused(admin_client):
 ])
 def test_an_unknown_kind_of_ledger_entry_is_refused(admin_client, over, words):
     body = {"entry_type": "fee", "amount_dollars": 10, "description": "Entry", **over}
-    res = admin_client.post(f"/api/permits/{_priced_permit(admin_client)}/fees", json=body)
+    res = agree(admin_client, "POST", f"/api/permits/{_priced_permit(admin_client)}/fees", json=body)
     assert res.status_code == 400 and words in res.json()["detail"], res.text
 
 
@@ -128,7 +128,7 @@ def test_an_unknown_kind_of_ledger_entry_is_refused(admin_client, over, words):
 def test_a_ledger_entry_cannot_be_changed_into_something_impossible(admin_client, change, words):
     pid = _priced_permit(admin_client)
     [fee] = _permit(admin_client, pid)["fee_entries"]
-    res = admin_client.patch(f"/api/permits/{pid}/fees/{fee['id']}", json=change)
+    res = agree(admin_client, "PATCH", f"/api/permits/{pid}/fees/{fee['id']}", json=change)
     assert res.status_code == 400 and words in res.json()["detail"], res.text
     assert _permit(admin_client, pid)["fee_entries"] == [fee]
 
@@ -137,7 +137,7 @@ def test_changing_one_ledger_entry_leaves_the_others(admin_client):
     pid = _priced_permit(admin_client)
     _add_entry(admin_client, pid, "fee", 60)
     first, second = _entries(admin_client, pid, "fee")
-    ok(admin_client.patch(f"/api/permits/{pid}/fees/{first['id']}", json={"amount_dollars": 70, "category": "admin"}))
+    ok(agree(admin_client, "PATCH", f"/api/permits/{pid}/fees/{first['id']}", json={"amount_dollars": 70, "category": "admin"}))
     after = {e["id"]: (e["amount_cents"], e["category"]) for e in _entries(admin_client, pid, "fee")}
     assert after == {first["id"]: (7000, "admin"), second["id"]: (second["amount_cents"], second["category"])}
 
@@ -150,7 +150,7 @@ def test_a_ledger_entry_is_reached_only_through_its_own_permit(admin_client):
     for entry_id in (payment["id"], fee["id"], 999999):
         url = f"/api/permits/{pid}/fees/{entry_id}"
         assert admin_client.patch(url, json={"notes": "x"}).status_code == 404
-        assert admin_client.delete(url).status_code == 404
+        assert agree(admin_client, "DELETE", url).status_code == 404
     assert len(_permit(admin_client, other)["fee_entries"]) == 2
     assert "Ledger Entry Removed" not in [a["action"] for a in _permit(admin_client, pid)["activity_log"]]
 
@@ -159,7 +159,7 @@ def test_deleting_one_ledger_entry_leaves_the_others(admin_client):
     pid = _priced_permit(admin_client)
     _add_entry(admin_client, pid, "fee", 60)
     first, second = _entries(admin_client, pid, "fee")
-    ok(admin_client.delete(f"/api/permits/{pid}/fees/{second['id']}"))
+    ok(agree(admin_client, "DELETE", f"/api/permits/{pid}/fees/{second['id']}"))
     assert [e["id"] for e in _permit(admin_client, pid)["fee_entries"]] == [first["id"]]
 
 
@@ -168,7 +168,7 @@ def test_a_fee_entered_as_paid_by_card_online_cannot_be_changed(admin_client):
     _add_entry(admin_client, pid, "fee", 10, payment_method=" Stripe ")
     fee = next(e for e in _entries(admin_client, pid, "fee") if e["amount_cents"] == 1000)
     url = f"/api/permits/{pid}/fees/{fee['id']}"
-    for res in (admin_client.patch(url, json={"notes": "x"}), admin_client.delete(url)):
+    for res in (admin_client.patch(url, json={"notes": "x"}), agree(admin_client, "DELETE", url)):
         assert res.status_code == 409 and "Stripe" in res.json()["detail"], res.text
 
 
@@ -196,7 +196,7 @@ def test_marking_the_fee_paid_issues_a_permit_that_issues_on_payment(admin_clien
 
 
 def _calculate(admin, pid) -> dict:
-    return ok(admin.post(f"/api/permits/{pid}/fees/calculate", json={"valuation_dollars": 10000, "add_to_ledger": True}))
+    return ok(agree(admin, "POST", f"/api/permits/{pid}/fees/calculate", json={"valuation_dollars": 10000, "add_to_ledger": True}))
 
 
 def test_a_new_calculation_keeps_the_money_paid_toward_the_fees_it_replaces(admin_client):
@@ -218,7 +218,7 @@ def test_a_new_calculation_records_no_payment_when_nothing_was_paid(admin_client
 def test_a_new_calculation_keeps_waived_fees_and_entries_that_are_not_fees(admin_client):
     pid = _priced_permit(admin_client)
     [base] = _entries(admin_client, pid, "fee")
-    ok(admin_client.patch(f"/api/permits/{pid}/fees/{base['id']}", json={"status": "waived"}))
+    ok(agree(admin_client, "PATCH", f"/api/permits/{pid}/fees/{base['id']}", json={"status": "waived"}))
     _add_entry(admin_client, pid, "payment", 10, description="Calculated Permit Fee (paid at the counter)")
     _calculate(admin_client, pid)
     assert base["id"] in [e["id"] for e in _entries(admin_client, pid, "fee")]

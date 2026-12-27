@@ -108,7 +108,7 @@ def test_a_permit_with_nothing_owing_closes_without_a_question(admin_client, app
     patch(admin_client, free, "closed")
     paid = closable_permit(admin_client, applicant_client, "$100.00")
     payment = {"entry_type": "payment", "description": "Check", "amount_dollars": 100}
-    ok(admin_client.post(f"/api/permits/{paid['id']}/fees", json=payment), 201)
+    ok(agree(admin_client, "POST", f"/api/permits/{paid['id']}/fees", json=payment), 201)
     patch(admin_client, paid, "closed")
     assert audits("permits.override") == []
 

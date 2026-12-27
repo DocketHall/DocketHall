@@ -358,8 +358,8 @@ def sync_permit_fee_totals(conn: Conn, permit_id: int) -> None:
         )
 
 
-def remove_superseded_fees(conn: Conn, permit_id: int, username: str) -> None:
-    """Remove the fee lines a new calculation stands in for: the upfront base fee and earlier calculations.
+def remove_superseded_fees(conn: Conn, permit_id: int, username: str) -> list[Row]:
+    """Remove, and give back, the fee lines a new calculation stands in for: the upfront base fee and earlier calculations.
 
     Waived lines, the state surcharge, and fees staff entered by hand are kept. Money already received
     stays in the ledger as payments, so only the difference is billed.
@@ -372,8 +372,9 @@ def remove_superseded_fees(conn: Conn, permit_id: int, username: str) -> None:
         "RETURNING e.description, e.amount_cents",
         (permit_id, QUOTED_FEE_DESCRIPTION),
     ).fetchall()
-    if not removed:
-        return
-    log_activity(
-        conn, permit_id, "Fees Replaced", username, "; ".join(f"{r['description']} ({format_cents(r['amount_cents'])})" for r in removed),
-    )
+    if removed:
+        log_activity(
+            conn, permit_id, "Fees Replaced", username,
+            "; ".join(f"{r['description']} ({format_cents(r['amount_cents'])})" for r in removed),
+        )
+    return removed

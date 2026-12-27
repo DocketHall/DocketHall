@@ -17,6 +17,7 @@
 
 import React, { useState } from 'react';
 import { api } from '../../../core/api.js';
+import { withTold } from '../../../core/mailStatus.js';
 import { centsToAmount } from '../../../core/money.js';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
@@ -49,7 +50,7 @@ export default function MarkPaidForm({ permit, fee, busy, setBusy, onUpdated, on
           });
           onClose();
           onUpdated(updated);
-          showToast(paymentMessage(permit, updated), 'ok');
+          showToast(withTold(paymentMessage(permit, updated), updated), 'ok');
         } catch (err) {
           setError(err);
         } finally {

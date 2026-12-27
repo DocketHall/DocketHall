@@ -116,7 +116,7 @@ def _export(admin, status):
 @pytest.mark.parametrize("entry_type", ["payment", "waiver", "escrow_deposit"])
 def test_first_ledger_entry_keeps_the_quoted_fee(admin_client, entry_type):
     p = _permit(admin_client, fee="$50.00")
-    out = _ok(admin_client.post(f"/api/permits/{p['id']}/fees", json={"entry_type": entry_type, "description": "Entry", "amount_dollars": 20}), 201)
+    out = _ok(agree(admin_client, "POST", f"/api/permits/{p['id']}/fees", json={"entry_type": entry_type, "description": "Entry", "amount_dollars": 20}), 201)
     assert out["fee_amount"] == "$50.00"
     assert out["fee_summary"]["balance_due_cents"] == (5000 if entry_type == "escrow_deposit" else 3000)
     assert out["payment_status"] == "unpaid"
@@ -146,10 +146,10 @@ def test_permit_with_unpaid_quoted_fee_cannot_be_closed_without_override(admin_c
 def test_counter_payment_is_stored_as_paid_and_cannot_be_deleted(admin_client):
     p = _permit(admin_client, fee="$50.00")
     for status in ({}, {"status": "unpaid"}):
-        out = _ok(admin_client.post(f"/api/permits/{p['id']}/fees", json={"entry_type": "payment", "description": "Cash", "amount_dollars": 10, **status}), 201)
+        out = _ok(agree(admin_client, "POST", f"/api/permits/{p['id']}/fees", json={"entry_type": "payment", "description": "Cash", "amount_dollars": 10, **status}), 201)
         entry = out["fee_entries"][-1]
         assert entry["status"] == "paid" and entry["paid_at"]
-        assert admin_client.delete(f"/api/permits/{p['id']}/fees/{entry['id']}").status_code == 409
+        assert agree(admin_client, "DELETE", f"/api/permits/{p['id']}/fees/{entry['id']}").status_code == 409
 
 
 def test_a_recorded_payment_cannot_be_changed(admin_client):
@@ -164,8 +164,8 @@ def test_refund_corrects_a_payment_and_cannot_exceed_it(admin_client):
     p = _permit(admin_client, fee="$50.00")
     url = f"/api/permits/{p['id']}/fees"
     _ok(admin_client.post(url, json={"entry_type": "payment", "description": "Typo", "amount_dollars": 50}), 201)
-    assert admin_client.post(url, json={"entry_type": "refund", "description": "Too much", "amount_dollars": 51}).status_code == 400
-    out = _ok(admin_client.post(url, json={"entry_type": "refund", "description": "Correction", "amount_dollars": 45}), 201)
+    assert agree(admin_client, "POST", url, json={"entry_type": "refund", "description": "Too much", "amount_dollars": 51}).status_code == 400
+    out = _ok(agree(admin_client, "POST", url, json={"entry_type": "refund", "description": "Correction", "amount_dollars": 45}), 201)
     assert (out["fee_summary"]["balance_due_cents"], out["payment_status"]) == (4500, "unpaid")
 
 
@@ -398,7 +398,7 @@ def test_waived_fee_is_not_outstanding_in_the_summary(admin_client):
     before = admin_client.get("/api/permits/reports/summary").json()["revenue"]
     p = _permit(admin_client)
     out = _ok(admin_client.post(f"/api/permits/{p['id']}/fees", json={"entry_type": "fee", "description": "Review", "amount_dollars": 40}), 201)
-    _ok(admin_client.patch(f"/api/permits/{p['id']}/fees/{out['fee_entries'][0]['id']}", json={"status": "waived"}))
+    _ok(agree(admin_client, "PATCH", f"/api/permits/{p['id']}/fees/{out['fee_entries'][0]['id']}", json={"status": "waived"}))
     after = admin_client.get("/api/permits/reports/summary").json()["revenue"]
     assert after["balance_due_cents"] == before["balance_due_cents"]
     assert after["waivers_cents"] == before["waivers_cents"] + 4000

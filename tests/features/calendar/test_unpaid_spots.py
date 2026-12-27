@@ -13,6 +13,7 @@ from tests.support.outbox import mail_settings
 from tests.support.payments import ok, sql, uid
 from tests.support.pdf_files import small_pdf
 from tests.support.permits import sign_up
+from tests.support.questions import agree
 
 SPOTS = "/api/calendar/spots"
 ORDERS = f"{SPOTS}/public/orders"
@@ -377,16 +378,16 @@ def test_staff_release_everyone_who_has_not_paid(admin_client, anon_client, rack
     sent = len(mail())
 
     url = f"{SPOTS}/periods/{period}/release-unpaid"
-    assert anon_client.post(url).status_code == 401
-    assert elsewhere.post(url).status_code == 403
-    assert ok(admin_client.post(url)) == {"released": 2}
+    assert agree(anon_client, "POST", url).status_code == 401
+    assert agree(elsewhere, "POST", url).status_code == 403
+    assert ok(agree(admin_client, "POST", url)) == {"released": 2}
     assert [order_row(o)[0] for o in (*waiting, paid, checking_out)] == ["cancelled", "cancelled", "confirmed", "held"]
     assert [entry[3] for entry in audits("spot_order.released")] == [str(o["id"]) for o in waiting]
     assert len(mail()) == sent, "releasing one order sends no mail either"
     assert stored() == {order_row(paid)[2]}
     ok(hold(anon_client, period, [spots[0], spots[1]]), 201)
-    assert ok(admin_client.post(url)) == {"released": 0}
-    assert admin_client.post(f"{SPOTS}/periods/999999/release-unpaid").status_code == 404
+    assert ok(agree(admin_client, "POST", url)) == {"released": 0}
+    assert agree(admin_client, "POST", f"{SPOTS}/periods/999999/release-unpaid").status_code == 404
 
 
 # ------------------------------------------------------------------ the files of orders that were never paid
@@ -401,7 +402,7 @@ def test_releasing_an_order_deletes_its_file(admin_client, anon_client, rack, wh
         ok(anon_client.delete(f"{ORDERS}/{order['order_number']}"))
     else:
         ok(pay_later(anon_client, order))
-        ok(admin_client.post(f"{SPOTS}/orders/{order['id']}/release"))
+        ok(agree(admin_client, "POST", f"{SPOTS}/orders/{order['id']}/release"))
     assert order_row(order)[2] == ""
     assert stored() == {order_row(other)[2]}
 
@@ -427,7 +428,7 @@ def test_the_file_of_an_expired_order_goes_once_no_payment_can_arrive(admin_clie
 def test_deleting_a_period_deletes_the_files_of_abandoned_orders(admin_client, anon_client, rack):
     period, spots = rack
     run_out(ready(anon_client, period, [spots[0]], file=True), "1 minute")
-    ok(admin_client.delete(f"{SPOTS}/periods/{period}"))
+    ok(agree(admin_client, "DELETE", f"{SPOTS}/periods/{period}"))
     assert stored() == set()
 
 

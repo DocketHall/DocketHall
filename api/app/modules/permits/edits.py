@@ -38,6 +38,7 @@ from .notices import (
     escrow_notice,
     payment_request_text,
 )
+from .fee_questions import ask_before_waiving_all
 from .fees import override_assessed_fee
 from .value_fees import recharge_after_value_change
 from .contractors import next_contractor_link
@@ -107,6 +108,8 @@ def _check_hearing_dates(conn: Conn, new: dict, old: dict) -> None:
 def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dict, user: dict) -> None:
     """Write the edited columns. The caller holds the permit's row lock."""
     check_changed_details(body, cur)
+    if body.payment_status == "waived" and cur["payment_status"] != "waived":
+        ask_before_waiving_all(conn, cur)
     if body.planning_data is not None:
         _check_hearing_dates(conn, clean_planning_data(body.planning_data), clean_planning_data(cur["planning_data"]))
     next_cid, next_cname, next_clicense = next_contractor_link(conn, body, cur, user)

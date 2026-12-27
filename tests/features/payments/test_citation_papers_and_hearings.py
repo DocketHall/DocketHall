@@ -1,6 +1,8 @@
 """What a citation says on paper, and what a hearing that changes it shows and sends."""
 from datetime import date
 
+import json
+
 import pytest
 
 from tests.support.payments import make_bill, ok, sql
@@ -74,13 +76,16 @@ def test_a_stored_credit_line_counts_as_money_off():
     assert _charge_lines({"bill_type": "citation", "amount_due_cents": 4000, "line_items": lines, "dispute_status": ""}) == lines
 
 
-@pytest.mark.parametrize("over", [
-    {"bill_type": "utility"},  # its total carries a balance that is not a line
-    {"line_items": [{"label": "See the officer's note", "amount": ""}]},
-])
-def test_lines_that_are_not_meant_to_add_up_are_left_alone(admin_client, over):
-    made = bill(admin_client, **over)
+def test_lines_that_are_not_meant_to_add_up_are_left_alone(admin_client):
+    made = bill(admin_client, bill_type="utility")  # its total carries a balance that is not a line
     assert patch(admin_client, made, amount_due="40")["line_items"] == made["line_items"]
+
+
+def test_a_stored_line_with_no_amount_is_left_alone(admin_client):
+    made = bill(admin_client)  # staff can no longer save such a line, but an older bill may hold one
+    lines = [{"label": "See the note of the officer", "amount": ""}]
+    sql("UPDATE municipal_bills SET line_items = %s::jsonb WHERE id = %s", json.dumps(lines), made["id"])
+    assert patch(admin_client, made, amount_due="40")["line_items"] == lines
 
 
 def test_the_decision_email_says_the_new_amount_and_what_staff_wrote(admin_client, anon_client, sent):

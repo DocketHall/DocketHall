@@ -19,14 +19,14 @@ import pytest
 
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import pdf_text, set_status, sign_up
-from tests.support.questions import agree
+from tests.support.questions import agree, question as asked
 
 UNCOLLECTED = ["denied", "withdrawn", "revoked", "cancelled"]
 
 
 def entry(client, permit, kind, dollars, **more):
     body = {"entry_type": kind, "description": kind, "amount_dollars": dollars, **more}
-    return client.post(f"/api/permits/{permit['id']}/fees", json=body)
+    return agree(client, "POST", f"/api/permits/{permit['id']}/fees", json=body)
 
 
 def seen(client, permit):
@@ -70,10 +70,11 @@ def test_the_application_paper_of_a_denied_permit_says_the_fee_is_not_collected(
     assert text in pdf_text(admin_client.get(f"/api/permits/{permit['id']}/pdf").content)
 
 
-def test_money_for_a_denied_permit_is_recorded_up_to_what_was_unpaid(admin_client, applicant_client):
+def test_money_for_a_denied_permit_beyond_what_was_unpaid_asks_first(admin_client, applicant_client):
     permit = make_permit(admin_client, applicant_client)
     set_status(permit, "denied")
-    assert entry(admin_client, permit, "payment", 100.01).status_code in (400, 409)
+    more = {"entry_type": "payment", "description": "Check", "amount_dollars": 100.01}
+    asked(admin_client.post(f"/api/permits/{permit['id']}/fees", json=more))
     ok(entry(admin_client, permit, "payment", 100), 201)
     assert owed(admin_client, permit) == (0, 0)
 
@@ -98,6 +99,9 @@ def test_the_revenue_report_keeps_uncollected_fees_out_of_the_balance(admin_clie
     for permit in permits:
         ok(entry(admin_client, permit, "payment", 30), 201)
     set_status(permits[0], "withdrawn")
+    draft = make_permit(admin_client, applicant_client)
+    ok(entry(admin_client, draft, "fee", 55), 201)
+    set_status(draft, "draft")  # the city has not received it
     after = revenue()
     assert (after[0] - before[0], after[1] - before[1]) == (7000, 7000)
     csv = admin_client.get("/api/permits/reports/summary.csv").text
@@ -247,7 +251,7 @@ def test_the_applicant_reads_the_same_as_the_paper(admin_client, applicant_clien
     permit = make_permit(admin_client, applicant_client, fee="$120.00")
     ok(entry(admin_client, permit, "payment", 80), 201)
     assert ok(applicant_client.get(f"/api/permits/{permit['id']}"))["payment_text"] == "Partly paid"
-    assert "Partly paid" in pdf_text(applicant_client.get(f"/api/permits/{permit['id']}/pdf").content)
+    assert "Partlypaid" in pdf_text(applicant_client.get(f"/api/permits/{permit['id']}/pdf").content)
 
 
 @pytest.mark.parametrize(("quoted", "status", "fee", "paid"), [

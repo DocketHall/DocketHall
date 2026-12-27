@@ -46,10 +46,6 @@ _SCREEN_ASKS = {
     "modules/codification/routes.py:delete_section": "modules/codification/admin/SectionRows.tsx",
     "modules/gallery/routes.py:delete_album": "modules/gallery/useAlbumActions.ts",
     "modules/gallery/routes.py:delete_photo": "modules/gallery/usePhotoActions.ts",
-    "modules/permits/fee_routes.py:delete_fee_entry": "modules/permits/tabs/FeeLedgerTable.tsx",
-    "modules/spots/routes.py:delete_map": "modules/spots/SpotMapsPanel.tsx",
-    "modules/spots/routes.py:delete_group": "modules/spots/SpotMapsPanel.tsx",
-    "modules/spots/routes.py:delete_period": "modules/spots/SpotPeriodsPanel.tsx",
     "my_account.py:delete_my_address": "core/myAccount/AddressesCard.tsx",
     "pdf_accessibility/review_routes.py:remove_human_review": "admin/pdfAccessibility/useAuditActions.ts",
     "residency_routes.py:withdraw_request": "core/myAccount/AddressesCard.tsx",
@@ -63,12 +59,6 @@ _SCREEN_ASKS = {
 # STILL TO DO: these must call ask_first and do not yet. Shorten this list, never add to it.
 # ===================================================================================================================
 _DO_NOT_ASK_YET = {
-    # fees
-    "modules/permits/fee_routes.py:update_fee_entry",
-    # reservations of spots
-    "modules/spots/routes.py:cancel_booking",
-    "modules/spots/routes.py:release_unpaid_order",
-    "modules/spots/routes.py:release_unpaid_orders",
     # administration and the City Code
     "backup/archive.py:import_archive",
     "backup/offsite.py:trigger_retention_policies",

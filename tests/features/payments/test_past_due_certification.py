@@ -83,8 +83,9 @@ def test_a_credit_brought_forward_lowers_what_is_not_yet_due(admin_client):
 
 def test_a_bill_that_is_not_a_statement_counts_its_whole_amount(admin_client):
     made = make_account(admin_client, parcel_id="PAR-1", previous_balance=15)
-    make_bill(admin_client, bill_type="utility", account_number=made["account_number"], due_date=days_ago(-5),
-              line_items=[{"label": "Part", "amount": "$1.00"}])
+    bill = make_bill(admin_client, bill_type="utility", account_number=made["account_number"], due_date=days_ago(-5))
+    # Staff can no longer save lines that do not add up, but an older bill may hold them.
+    sql("UPDATE municipal_bills SET line_items = %s::jsonb WHERE id = %s", '[{"label": "Part", "amount": "$1.00"}]', bill["id"])
     assert _listed(admin_client) == {made["account_number"]: 15}
 
 

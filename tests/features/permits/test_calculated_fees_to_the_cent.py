@@ -31,7 +31,7 @@ def permit(admin_client, applicant_client):
 
 
 def calculate(admin, permit, **body):
-    return ok(admin.post(f"/api/permits/{permit['id']}/fees/calculate", json=body))
+    return ok(agree(admin, "POST", f"/api/permits/{permit['id']}/fees/calculate", json=body))
 
 
 # Each of these came to a cent less when the sum was made in binary and rounded to the even cent.
@@ -81,7 +81,7 @@ def test_the_shares_in_the_state_report_are_rounded_up_too(admin_client, permit)
 def test_nothing_is_calculated_without_a_valuation_or_an_area(admin_client, permit):
     charged = calculate(admin_client, permit, square_feet=90, add_to_ledger=True)["fee_summary"]
     url = f"/api/permits/{permit['id']}"
-    assert admin_client.post(f"{url}/fees/calculate", json={"valuation_dollars": 0, "square_feet": 0, "add_to_ledger": True}).status_code == 400
+    assert agree(admin_client, "POST", f"{url}/fees/calculate", json={"valuation_dollars": 0, "square_feet": 0, "add_to_ledger": True}).status_code == 400
     assert ok(admin_client.get(url))["fee_summary"] == charged
 
 

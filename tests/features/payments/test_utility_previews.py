@@ -19,7 +19,7 @@
 import pytest
 
 from tests.support.payments import import_batch, ok, sql
-from tests.support.questions import asked
+from tests.support.questions import question as asked
 
 RATES = {"water_unit_divisor": 1000, "water_rate_per_unit": 5, "water_min_charge": 0, "sewer_unit_divisor": 1000,
          "sewer_rate_per_unit": 2, "sewer_min_charge": 0, "water_tiers": [], "fixed_charges": []}

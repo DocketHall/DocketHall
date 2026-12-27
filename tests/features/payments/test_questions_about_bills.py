@@ -51,7 +51,7 @@ def outbox():
 
 @pytest.mark.parametrize(("status", "title", "lines"), [
     ("paid", "Mark bill B-1 as paid?", ["A payment of $60.00 is recorded.", f"{PAT} is emailed a receipt."]),
-    ("waived", "Waive bill B-1?", ["The $60.00 still owed will no longer be owed.", f"{PAT} is emailed about it."]),
+    ("waived", "Waive bill B-1?", ["$60.00 will no longer be owed.", f"{PAT} is emailed about it."]),
 ])
 def test_a_bill_is_settled_only_after_a_question(admin_client, bill, status, title, lines):
     pay(admin_client, bill, "40")
@@ -81,7 +81,7 @@ def test_staff_are_asked_to_tell_a_payer_who_gets_no_email(admin_client, status)
 def test_a_waiver_the_customer_was_never_told_of_names_nobody(admin_client, bill):
     sql("UPDATE municipal_bills SET notice_held = TRUE WHERE id = %s", bill["id"])
     assert asked(admin_client.patch(url(bill), json={"payment_status": "waived"}))["because"] == [
-        "The $100.00 still owed will no longer be owed."]
+        "$100.00 will no longer be owed."]
 
 
 @pytest.mark.parametrize("status", ["paid", "waived"])
@@ -96,9 +96,9 @@ def test_other_changes_to_a_bill_ask_nothing(admin_client, bill):
 
 
 @pytest.mark.parametrize(("decision", "payment", "title", "button", "lines"), [
-    ("dismissed", {"payment_status": "waived"}, "Dismiss bill B-1?", "Dismiss and waive", ["The $100.00 still owed will no longer be owed."]),
+    ("dismissed", {"payment_status": "waived"}, "Dismiss bill B-1?", "Dismiss and waive", ["$100.00 will no longer be owed."]),
     ("dismissed", {}, "Dismiss bill B-1?", "Save the decision", []),
-    ("waived", {"payment_status": "waived"}, "Waive bill B-1?", "Dismiss and waive", ["The $100.00 still owed will no longer be owed."]),
+    ("waived", {"payment_status": "waived"}, "Waive bill B-1?", "Dismiss and waive", ["$100.00 will no longer be owed."]),
 ])
 def test_dropping_a_contested_bill_asks_once(admin_client, bill, decision, payment, title, button, lines):
     ok(admin_client.patch(url(bill), json={"dispute_status": "contested"}))
@@ -176,11 +176,12 @@ def test_a_held_payment_leaves_the_list_only_after_a_question(admin_client, bill
 
 def test_the_reversal_list_says_what_leaving_it_does(admin_client):
     sql("INSERT INTO payment_reversals (stripe_id, kind, session_id, item_type, item_id, bill_type, reference_number, amount_cents, currency, reason) "
-        "VALUES ('dp_1', 'dispute', 'cs_1', 'bill', 1, 'misc', 'B-1', 2500, 'usd', 'Disputed')")
-    [row] = ok(admin_client.get("/api/payments/reversals"))
+        "VALUES ('dp_0', 'dispute', 'cs_0', 'bill', 1, 'misc', 'B-0', 1100, 'usd', 'Disputed'), "
+        "('dp_1', 'dispute', 'cs_1', 'bill', 1, 'misc', 'B-1', 2500, 'usd', 'Disputed')")
+    [row] = [r for r in ok(admin_client.get("/api/payments/reversals")) if r["stripe_id"] == "dp_1"]
     question = asked(admin_client.post(f"/api/payments/reversals/{row['id']}/resolve", json={"note": "Sent evidence"}))
     assert question["title"] == "Take the reversed payment of $25.00 (dp_1) off this list?"
-    assert len(ok(admin_client.get("/api/payments/reversals"))) == 1
+    assert len(ok(admin_client.get("/api/payments/reversals"))) == 2
 
 
 def test_clearing_the_fine_of_a_case_asks_before_its_citation_is_waived(admin_client, anon_client):
@@ -188,8 +189,10 @@ def test_clearing_the_fine_of_a_case_asks_before_its_citation_is_waived(admin_cl
     path = f"/api/complaints/{case['id']}"
     ok(admin_client.patch(path, json={"citation_amount": "50"}))
     question = asked(admin_client.patch(path, json={"citation_amount": ""}))
-    assert question["title"].startswith("Waive citation CIT-")
-    assert question["because"] == ["The $50.00 still owed will no longer be owed."]
+    assert question["title"].startswith("Remove the fine of $50.00 from complaint ")
+    line, told = question["because"]
+    assert told == "No email address was given, so tell them yourself."
+    assert line.startswith("Its citation CIT-") and line.endswith(" is waived, so $50.00 will no longer be owed.")
     assert ok(admin_client.get(path))["citation_amount"] == "$50.00"
 
 

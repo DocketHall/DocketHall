@@ -299,7 +299,7 @@ def test_settling_the_fee_keeps_the_place(admin_client, anon_client, payment):
     held = ok(join(anon_client, program(admin_client)), 201)
     url = f"{URL}/registrations/{held['id']}"
     assert ok(admin_client.patch(url, json={"staff_notes": "Called"}))["hold_expires_at"] == held["hold_expires_at"]
-    assert ok(admin_client.patch(url, json={"payment_status": payment}))["hold_expires_at"] is None
+    assert ok(agree(admin_client, "PATCH", url, json={"payment_status": payment}))["hold_expires_at"] is None
     assert sql("SELECT confirmed_at IS NOT NULL FROM program_registrations WHERE id = %s", held["id"]) == (True,)
 
 
@@ -628,7 +628,7 @@ def test_cancelling_a_program_tells_everyone_with_an_email_and_takes_no_money(ad
         for name in ("paid", "unpaid", "waiting", "gone")
     )
     ok(join(admin_client, number, name="caller"), 201)
-    ok(admin_client.patch(f"{URL}/registrations/{paid['id']}", json={"payment_status": "paid"}))
+    ok(agree(admin_client, "PATCH", f"{URL}/registrations/{paid['id']}", json={"payment_status": "paid"}))
     ok(agree(admin_client, "PATCH", f"{URL}/registrations/{gone['id']}", json={"status": "cancelled"}))
     other = program(admin_client, title="Chess")
     ok(join(admin_client, other, email="chess@example.com"), 201)
@@ -784,7 +784,7 @@ def test_taking_a_place_away_asks_first_and_giving_one_does_not(admin_client, ma
     first = ok(join(admin_client, number, name="Sam", email="sam@example.com"), 201)
     second = ok(join(admin_client, number, name="Kim"), 201)
     url = f"{URL}/registrations/{first['id']}"
-    ok(admin_client.patch(url, json={"payment_status": "paid"}))
+    ok(agree(admin_client, "PATCH", url, json={"payment_status": "paid"}))
     asked = question(admin_client.patch(url, json={"status": "cancelled"}))
     assert (asked["title"], asked["because"]) == ("Cancel the registration of Sam?", [
         f"{first['registration_number']}, Swim.", "sam@example.com is emailed that it is cancelled.",
@@ -839,7 +839,7 @@ def test_a_receipt_goes_out_once_when_a_fee_is_marked_paid(admin_client, mail):
     made = ok(join(admin_client, program(admin_client), email="sam@example.com"), 201)
     receipt = f"[DocketHall] Payment receipt: program registration {made['registration_number']}"
     for change, sent in (({"payment_status": "waived"}, 0), ({"payment_status": "paid"}, 1), ({"payment_status": "paid", "staff_notes": "Cash"}, 1)):
-        ok(admin_client.patch(f"{URL}/registrations/{made['id']}", json=change))
+        ok(agree(admin_client, "PATCH", f"{URL}/registrations/{made['id']}", json=change))
         assert [subject for _, subject, _ in mail()].count(receipt) == sent
 
 

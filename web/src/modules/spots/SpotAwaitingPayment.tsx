@@ -17,7 +17,6 @@
 
 import React from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
 import { formatCents } from '../../core/money.js';
 import { wallDay } from './saleDates.js';
@@ -34,12 +33,7 @@ export default function SpotAwaitingPayment({ awaiting, period, received, setRec
   busy: boolean;
   run: RunAction;
 }) {
-  async function releaseAll() {
-    const count = awaiting.length === 1 ? 'the 1 reservation' : `all ${awaiting.length} reservations`;
-    if (await confirmAction(`Release ${count} awaiting payment for ${period.name}? Every spot goes back on sale, and the buyers are not emailed. This cannot be undone.`)) {
-      await run(() => api(`${BASE}/periods/${period.id}/release-unpaid`, { method: 'POST' }), 'Released');
-    }
-  }
+  const releaseAll = () => run(() => api(`${BASE}/periods/${period.id}/release-unpaid`, { method: 'POST' }), 'Released');
 
   return (
     <div className="card">
@@ -67,9 +61,7 @@ export default function SpotAwaitingPayment({ awaiting, period, received, setRec
             <BusyButton className="btn sm primary" busy={busy} aria-label={`Record payment from ${o.buyer_name}`} onClick={async () => {
               if (await run(() => api(`${BASE}/orders/${o.id}/payment`, { method: 'POST', body: received }), 'Payment recorded')) setReceived({ ...received, payment_ref: '' });
             }}>Record payment</BusyButton>{' '}
-            <BusyButton className="btn sm" busy={busy} aria-label={`Release the spots held for ${o.buyer_name}`} onClick={async () => {
-              if (await confirmAction(`Put ${o.buyer_name}'s spots back on sale?`)) await run(() => api(`${BASE}/orders/${o.id}/release`, { method: 'POST' }), 'Released');
-            }}>Release</BusyButton>
+            <BusyButton className="btn sm" busy={busy} aria-label={`Release the spots held for ${o.buyer_name}`} onClick={() => run(() => api(`${BASE}/orders/${o.id}/release`, { method: 'POST' }), 'Released')}>Release</BusyButton>
           </li>
         ))}
       </ul>

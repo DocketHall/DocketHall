@@ -142,7 +142,7 @@ def test_an_import_of_exactly_the_row_limit_is_saved(admin_client, monkeypatch):
 @pytest.mark.parametrize(("amount", "problem"), [
     ("", "Invalid amount_due: Enter an amount above zero, such as $65.00"),
     ("0.00", "Invalid amount_due: Enter an amount above zero, such as $65.00"),
-    ("-5.00", "Invalid amount_due: Enter a dollar amount, such as $1,234.50"),
+    ("-5.00", "Invalid amount_due: Enter an amount above zero, such as $65.00"),
     ("12.345", "Invalid amount_due: Enter a dollar amount, such as $1,234.50"),
 ])
 def test_an_amount_that_cannot_be_billed_is_reported(admin_client, amount, problem):

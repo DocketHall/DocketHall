@@ -124,5 +124,5 @@ def test_a_registration_marked_paid_is_receipted_once(admin_client, anon_client,
 @pytest.mark.parametrize("status", ["waived", "unpaid"])
 def test_no_money_means_no_receipt(admin_client, sent, status):
     hall = make_reservation(email=PAYER)
-    ok(admin_client.patch(f"/api/calendar/reservations/{hall['id']}", json={"payment_status": status}))
+    ok(agree(admin_client, "PATCH", f"/api/calendar/reservations/{hall['id']}", json={"payment_status": status}))
     assert receipts(sent) == []

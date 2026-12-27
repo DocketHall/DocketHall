@@ -45,7 +45,7 @@ def test_a_reminder_that_was_not_queued_is_not_recorded(admin_client):
     from app import payments
 
     bill = overdue(admin_client)
-    ok(admin_client.put(AUTOMATIC, json=RULE))
+    ok(agree(admin_client, "PUT", AUTOMATIC, json=RULE))
     done = payments.run_daily_late_fees_and_delinquency()
     assert (done["late_fee_emails"], done["delinquency_notices"], reminded_on(bill)) == (0, 0, None)
     mail_settings()

@@ -67,7 +67,7 @@ def test_waiving_and_reopening(admin_client, bill, owed):
 def test_a_changed_or_deleted_bill(admin_client, bill, owed):
     ok(admin_client.patch(bill[0], json={"amount_due": "40"}))
     assert owed() == 40
-    ok(admin_client.delete(bill[0]))
+    ok(agree(admin_client, "DELETE", bill[0]))
     assert owed() == 0
 
 

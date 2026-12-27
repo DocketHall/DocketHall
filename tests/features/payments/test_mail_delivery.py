@@ -23,7 +23,7 @@ import time
 import pytest
 
 from tests.support.payments import import_batch, make_account, ok, sql, uid, upload_confirmed
-from tests.support.questions import agree
+from tests.support.questions import agree, question as asked
 
 SETTINGS = "/api/integrations/print-mail"
 WEBHOOK = "/api/utilities/mail-webhook"
@@ -92,8 +92,10 @@ def test_a_statement_someone_else_just_mailed_is_not_mailed_again(admin_client, 
         sql("UPDATE municipal_bills SET mail_status = %s, mail_job_id = %s WHERE id = %s", status, job, bill["id"])
         return found
 
+    url = f"/api/utilities/batches/{batch['batch_id']}/mail"
+    question = asked(admin_client.post(url))
     monkeypatch.setattr(utility_mailing, "_resolve_bill_mailing_address", then_someone_else_mails_it)
-    res = ok(mail(admin_client, batch))
+    res = ok(admin_client.post(url, headers={"X-Confirmed": json.dumps({question["key"]: {"seen": question["seen"]}})}))
     assert (res["sent_count"], res["skipped_count"], letters) == (0, 1, [])
 
 

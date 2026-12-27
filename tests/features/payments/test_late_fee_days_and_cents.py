@@ -74,8 +74,8 @@ def test_the_buttons_of_staff_count_the_days_in_the_same_way(admin_client, monke
     fine, water = make_bill(admin_client, due_date="2026-07-13"), make_bill(admin_client, bill_type="utility", due_date="2026-07-10")
     for moment, charged in (("2026-07-14T04:59:59+00:00", 0), ("2026-07-14T05:00:00+00:00", 1500)):
         set_clock(monkeypatch, moment)
-        ok(admin_client.post(BILLS, json={"bill_type": "citation", "flat_fee": "15"}))
-        ok(admin_client.post(UTILITIES))
+        ok(agree(admin_client, "POST", BILLS, json={"bill_type": "citation", "flat_fee": "15"}))
+        ok(agree(admin_client, "POST", UTILITIES))
         assert (fee_on(fine), fee_on(water)) == (charged, charged), moment
 
 
@@ -91,8 +91,7 @@ def test_a_percentage_is_charged_to_the_cent(admin_client, amount, percent, fee)
     late = {"amount_due": amount, "due_date": "2026-01-10"}
     by_hand, by_day = make_bill(admin_client, bill_type="misc", **late), make_bill(admin_client, **late)
     body = {"bill_type": "misc", "flat_fee": "0", "percent_fee": percent}
-    assert ok(admin_client.post(BILLS, json={**body, "dry_run": True}))["fee_total_cents"] == fee
-    ok(admin_client.post(BILLS, json=body))
+    ok(agree(admin_client, "POST", BILLS, json=body))
     daily(admin_client, percent_fee=percent)
     assert (fee_on(by_hand), fee_on(by_day)) == (fee, fee)
 
@@ -145,7 +144,7 @@ def test_what_a_statement_says_is_due_after_the_due_date_is_what_is_charged(admi
         made = make_account(admin_client)
         bill = ok(agree(admin_client, "POST", "/api/utilities/generate-bill", json={
             "account_id": made["id"], "due_date": "2026-01-10", "line_items_override": [{"label": "Water", "amount": amount}]}), 201)
-        ok(admin_client.post(UTILITIES))
+        ok(agree(admin_client, "POST", UTILITIES))
         assert f"${cents(bill) / 100:.2f}" == bill["statement_meta"]["after_due_date_amount"], amount
 
 

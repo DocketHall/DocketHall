@@ -161,7 +161,7 @@ def test_the_email_about_an_imported_old_bill_says_it_is_past_due(admin_client, 
 
     rows = "".join(f"IMP-{n},misc,,Pat,pat{n}@example.com,,Dog,5,{due}\n"
                    for n, due in enumerate(("2020-01-31", city_today().isoformat(), "")))
-    ok(upload(admin_client, IMPORT, COLUMNS + rows, send_emails="true"))
+    ok(upload_confirmed(admin_client, IMPORT, COLUMNS + rows, send_emails="true"))
     old, today, undated = (text for _to, _subject, text in mail())
     assert "Due date: 31 Jan 2020. That date has passed, so it is past due now." in old
     assert "past due" not in today + undated

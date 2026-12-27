@@ -102,8 +102,7 @@ def test_dynamic_fee_seeding_auto_issue_and_close_balance_gate(admin_client, app
     assert "A balance of $50.00 is unpaid." in blocked_close.json()["detail"]
 
     # Adjust consultant fee amount via PATCH, then close with a written reason
-    adj = admin_client.patch(
-        f"/api/permits/{pid}/fees/{cons_id}",
+    adj = agree(admin_client, "PATCH", f"/api/permits/{pid}/fees/{cons_id}",
         json={"amount_dollars": 75.00, "description": "Revised Engineering Review"},
     )
     assert adj.status_code == 200, adj.text

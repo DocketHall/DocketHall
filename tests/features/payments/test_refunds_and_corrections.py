@@ -340,6 +340,7 @@ def test_reopening_a_bill_paid_with_no_amount_on_record_writes_no_transaction(ad
 def test_a_bill_that_earlier_payments_still_cover_is_not_reopened(admin_client):
     bill = _create_bill(admin_client)
     _pay(admin_client, bill, "60")
+    _pay(admin_client, bill, "10")
     res = admin_client.patch(f"/api/payments/bills/{bill['id']}", json={"amount_due": "50"})
     assert res.json()["payment_status"] == "paid", res.text
     refused = _reopen(admin_client, bill)

@@ -272,28 +272,18 @@ describe('reservations awaiting payment', () => {
     await waitFor(() => expect(screen.getByLabelText('Check number received')).toHaveValue(''));
   });
 
-  it('puts the spots back on sale only after confirming', async () => {
+  it('puts the spots back on sale', async () => {
     const routes = await openPanel([unpaid]);
-    mockConfirm.mockResolvedValueOnce(false);
-    press('Release the spots held for Sam Lowe');
-    await settle();
-    expect(mockConfirm).toHaveBeenCalledWith("Put Sam Lowe's spots back on sale?");
-    expect(writes()).toEqual([]);
     routes[`POST ${RELEASE}`] = () => { routes[ORDERS] = []; return { released: true }; };
     press('Release the spots held for Sam Lowe');
     expect(await screen.findByRole('button', { name: 'Spot A2 open, Dock A' })).toBeEnabled();
     expect(calls('POST', RELEASE)).toHaveLength(1);
   });
 
-  it('releases everyone who has not paid only after confirming how many', async () => {
+  it('releases everyone who has not paid', async () => {
     const ALL = '/api/calendar/spots/periods/8/release-unpaid';
     const other = { ...unpaid, id: 504, buyer_name: 'Lee Fox', bookings: [booking({ id: 1004, spot_id: 103, spot_label: 'A3', status: 'held', answers: {} })] };
     const routes = await openPanel([order(), unpaid, other]);
-    mockConfirm.mockResolvedValueOnce(false);
-    press('Release all unpaid');
-    await settle();
-    expect(mockConfirm).toHaveBeenCalledWith(expect.stringContaining('Release all 2 reservations awaiting payment for Summer docks?'));
-    expect(writes()).toEqual([]);
     routes[`POST ${ALL}`] = () => { routes[ORDERS] = [order()]; return { released: 2 }; };
     press('Release all unpaid');
     expect(await screen.findByRole('button', { name: 'Spot A2 open, Dock A' })).toBeEnabled();
@@ -338,29 +328,15 @@ describe('changing a reservation', () => {
     expect(screen.getByLabelText(/^Refund receipt number/)).toHaveValue('');
   });
 
-  it('says a card payment goes back to the card', async () => {
-    mockConfirm.mockResolvedValue(false);
-    await openPanel([order({ payment_method: 'stripe' })]);
+  it('refunds a card without asking for a number', async () => {
+    await openPanel([order({ payment_method: 'stripe' })], { [`POST ${CANCEL}`]: {} });
     press('Cancel & refund Marina A1');
-    await settle();
-    expect(mockConfirm).toHaveBeenCalledWith('Cancel Marina A1 for Pat Reed and refund $40.50 to the card? pat@home.example is emailed about it, if outgoing email is set up.');
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Cancelled'));
+    expect(calls('POST', CANCEL)[0][1].body).toEqual({ refund: true, refund_ref: '' });
   });
 
-  it('says to tell a buyer with no email address', async () => {
-    mockConfirm.mockResolvedValue(false);
-    await openPanel([order({ buyer_email: '' })]);
-    press('Cancel only Marina A1, without a refund');
-    await settle();
-    expect(mockConfirm).toHaveBeenCalledWith('Cancel Marina A1 for Pat Reed without a refund? No email address was given, so tell them yourself.');
-  });
-
-  it('cancels without a refund only after confirming, and reports a refusal', async () => {
+  it('cancels without a refund, and reports a refusal', async () => {
     await openPanel([order()], { [`POST ${CANCEL}`]: new Error('Only a confirmed reservation can be cancelled') });
-    mockConfirm.mockResolvedValueOnce(false);
-    press('Cancel only Marina A1, without a refund');
-    await settle();
-    expect(mockConfirm).toHaveBeenCalledWith('Cancel Marina A1 for Pat Reed without a refund? pat@home.example is emailed about it, if outgoing email is set up.');
-    expect(writes()).toEqual([]);
     press('Cancel only Marina A1, without a refund');
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Only a confirmed reservation can be cancelled', expect.anything()));
     expect(calls('POST', CANCEL)[0][1].body).toMatchObject({ refund: false });

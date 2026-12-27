@@ -20,6 +20,7 @@ from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
 from ... import registry
+from ...ask_first import ask_to_delete, counted
 from ...db import pool
 from ...field_errors import field_error
 from ...offers import PermitSales
@@ -112,6 +113,7 @@ def delete_map(map_id: int) -> str:
         queries.delete_abandoned_bookings(conn, map_id=map_id)
         if queries.has_bookings(conn, map_id=map_id):
             raise HTTPException(status_code=409, detail="This map has reservations. Block or hide it instead.")
+        ask_to_delete(f'the map "{name}" and all its spots')
         queries.delete_map(conn, map_id)
     return name
 
@@ -170,6 +172,9 @@ def delete_group(group_id: int) -> dict:
         queries.delete_abandoned_bookings(conn, group_id=group_id)
         if queries.has_bookings(conn, group_id=group_id):
             raise HTTPException(status_code=409, detail="This group has reservations. Block or hide it instead.")
+        group = next(g for g in load_map(conn, map_id)["groups"] if g["id"] == group_id)
+        named = f'the group "{group["label"]}"' if group["label"] else "this group"
+        ask_to_delete(f"{named} and its {counted(len(group['spots']), 'spot')}")
         queries.delete_group(conn, group_id)
         return load_map(conn, map_id)
 

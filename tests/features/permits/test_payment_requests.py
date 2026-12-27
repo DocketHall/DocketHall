@@ -142,9 +142,9 @@ def test_a_calculated_fee_asks_the_applicant_to_pay_it(admin_client, applicant_c
     sent = catch_mail(monkeypatch)
     url = f"/api/permits/{permit['id']}/fees/calculate"
     body = {"square_feet": 100, "rate_per_sqft": 2, "plan_review_pct": 0}
-    ok(admin_client.post(url, json=body))
+    ok(agree(admin_client, "POST", url, json=body))
     assert _requests_for_payment(sent) == []
-    ok(admin_client.post(url, json={**body, "add_to_ledger": True}))
+    ok(agree(admin_client, "POST", url, json={**body, "add_to_ledger": True}))
     [subject] = _requests_for_payment(sent)
     assert "$200.00" in subject
 
@@ -184,5 +184,5 @@ def test_a_fee_paid_as_it_is_entered_asks_for_nothing(admin_client, applicant_cl
     permit = make_permit(admin_client, applicant_client, fee="")
     sent = catch_mail(monkeypatch)
     paid = {"description": "Fee", "amount_dollars": 5, "status": "paid", "amount_paid_dollars": 5}
-    ok(admin_client.post(f"/api/permits/{permit['id']}/fees", json=paid), 201)
+    ok(agree(admin_client, "POST", f"/api/permits/{permit['id']}/fees", json=paid), 201)
     assert _requests_for_payment(sent) == []

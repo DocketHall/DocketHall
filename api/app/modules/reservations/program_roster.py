@@ -25,7 +25,7 @@ from ...told import was_told, who_is_told
 from ...ask_first import ask_first
 from ...db import pool
 from ...money import parse_fee_cents
-from ...payment_receipts import email_payment_receipt
+from ...payment_receipts import ask_to_settle, email_payment_receipt
 from ...rows import Conn, Cursor, Row
 from . import program_queries as queries
 from .program_mail import Promotion, email_new_status, email_promotions
@@ -120,8 +120,12 @@ def update_registration(registration_id: int, body: RegistrationPatch) -> dict:
         if body.status == "confirmed" and old_status != "confirmed":
             _require_open_place(conn, program)
         row = queries.update_registration(conn, registration_id, changes, keep_place=keep_place)
+        ask_to_settle(
+            conn, f"program registration {row['registration_number']}", before["payment_status"], body.payment_status,
+            row["fee_amount"], row["contact_email"],
+        )
         if body.payment_status == "paid" and before["payment_status"] != "paid":
-            email_payment_receipt(
+            told = email_payment_receipt(
                 conn, row["contact_email"], f"program registration {row['registration_number']}",
                 parse_fee_cents(row["fee_amount"]),
             )

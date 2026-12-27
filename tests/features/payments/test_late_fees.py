@@ -230,7 +230,7 @@ class LateFeesTests(unittest.TestCase):
         fake_pool = MagicMock()
         fake_pool.connection.return_value = _SettingsAndBillsConn()
 
-        with patch.object(utility_billing, "pool", fake_pool):
+        with patch.object(utility_billing, "pool", fake_pool), patch("app.mail.is_set_up", return_value=False):
             out = utility_billing.apply_utility_late_fees(
                 send_emails=False,
                 user={"username": "util_clerk"},
@@ -301,7 +301,7 @@ class LateFeesTests(unittest.TestCase):
             finally:
                 state["in_conn"] = False
 
-        def _fake_apply_impl(conn, **kwargs):
+        def _fake_apply_impl(conn, *_rule, **kwargs):
             self.assertIsNotNone(kwargs.get("deferred_emails"))
             kwargs["deferred_emails"].append(("r@example.com", "Subj", "Body", 1, "UTIL-1"))
             return 1
@@ -317,6 +317,8 @@ class LateFeesTests(unittest.TestCase):
                 "row_to_settings",
                 return_value={"late_fee_mode": "flat", "late_fee_flat": 10.0, "late_penalty_pct": 0.0, "late_fee_grace_days": 5},
             ),
+            patch("app.payments.late_fees._plan"),
+            patch("app.payments.late_fees._ask_to_charge"),
             patch("app.payments.late_fees.apply_late_fees_impl", side_effect=_fake_apply_impl),
             patch.object(mail, "send_direct_email", side_effect=_fake_send) as mock_send,
         ):
@@ -363,7 +365,7 @@ class LateFeesTests(unittest.TestCase):
 
 @pytest.mark.parametrize(("url", "body"), [
     ("/api/payments/automation-settings", {}),
-    ("/api/payments/bills/apply-late-fees", {"bill_type": "citation", "dry_run": True}),
+    ("/api/payments/bills/apply-late-fees", {"bill_type": "citation"}),
 ])
 def test_a_flat_late_fee_has_an_upper_limit(admin_client, url, body):
     send = admin_client.put if url.endswith("settings") else admin_client.post

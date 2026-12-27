@@ -101,7 +101,7 @@ def test_a_bill_can_be_paid_without_the_module_that_keeps_its_account(admin_clie
     before = _balance(number)
     monkeypatch.delitem(registry._REGISTERED, "utilities")
     with pool.connection() as conn, conn.transaction():
-        paid = bills_mod.apply_bill_payment(conn, bill["id"], 10000, "check", "", "admin")
+        paid, _ = bills_mod.apply_bill_payment(conn, bill["id"], 10000, "check", "", "admin")
     assert paid["payment_status"] == "paid"
     assert _balance(number) == before == 100.0  # payments leaves the module's table alone
 
@@ -410,6 +410,7 @@ class UtilityAccountsTests(unittest.TestCase):
             patch.object(utility_mailing, "pool", fake_pool2),
             patch.object(utility_mailing, "_send_letter_to_print_mail_api", send_mock),
             patch.object(utility_mailing, "record_audit"),
+            patch.object(utility_mailing, "ask_first"),
         ):
             out = utility_mailing.mail_utility_batch("BATCH-1", user=staff)
             self.assertEqual(out["sent_count"], 0)

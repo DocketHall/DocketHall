@@ -64,9 +64,9 @@ class RenewalsTests(unittest.TestCase):
             default_compliance_fee="$75.50",
             default_contractor_fee="1,250.00",
         )
-        self.assertEqual(ok.default_license_fee, "$100.00")
-        self.assertEqual(ok.default_compliance_fee, "$75.50")
-        self.assertEqual(ok.default_contractor_fee, "$1,250.00")
+        self.assertEqual(ok.default_license_fee, 10000)
+        self.assertEqual(ok.default_compliance_fee, 7550)
+        self.assertEqual(ok.default_contractor_fee, 125000)
 
         for bad in ("0", "-10.00", "free", ""):
             with self.assertRaises(ValueError):

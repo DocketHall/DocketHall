@@ -17,6 +17,7 @@
 
 import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { api } from '../../../core/api.js';
+import { withTold } from '../../../core/mailStatus.js';
 import { centsToAmount } from '../../../core/money.js';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
@@ -76,7 +77,7 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, 
           setFeeMethod('');
           setFeeRef('');
           onUpdated(updated);
-          showToast(feeType === 'payment' || feeType === 'escrow_deposit' ? paymentMessage(permit, updated) : 'Ledger entry recorded', 'ok');
+          showToast(feeType === 'payment' || feeType === 'escrow_deposit' ? withTold(paymentMessage(permit, updated), updated) : 'Ledger entry recorded', 'ok');
         } catch (err) {
           setEntryError(err);
         } finally {

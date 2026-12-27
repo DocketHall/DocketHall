@@ -43,7 +43,7 @@ def cannot_save(*_, **__):
 
 
 def import_bills(admin):
-    return admin.post("/api/payments/bills/import-csv", data={"send_emails": "true"},
+    return agree(admin, "POST", "/api/payments/bills/import-csv", data={"send_emails": "true"},
                       files={"file": ("b.csv", ROWS, "text/csv")})
 
 

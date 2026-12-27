@@ -264,7 +264,7 @@ def test_payment_alone_does_not_issue_a_permit_with_missing_documents(admin_clie
     sql("UPDATE permit_uses SET requires_plans = TRUE WHERE id = %s", permit["permit_use_id"])
     sent.clear()
     pay = {"entry_type": "payment", "description": "Check", "amount_dollars": 40}
-    paid = _ok(admin_client.post(f"/api/permits/{permit['id']}/fees", json=pay))
+    paid = _ok(agree(admin_client, "POST", f"/api/permits/{permit['id']}/fees", json=pay))
     assert (paid["status"], paid["payment_status"]) == ("submitted", "paid")
     [missing] = paid["missing_documents"]
     assert [missing in e["note"] for e in paid["activity_log"] if e["action"] == "Auto-Issue Held"] == [True]

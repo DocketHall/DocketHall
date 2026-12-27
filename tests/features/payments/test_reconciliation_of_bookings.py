@@ -77,7 +77,7 @@ def test_spot_sales_are_counted_less_what_was_refunded(admin_client):
         "application_received": True}), 201)
     line = lines(admin_client, bill_type="spot")[sold["order_number"]]
     assert (line["Total Billed"], line["Collected"], line["Payment Ref"]) == ("$80.00", "$80.00", "7")
-    ok(admin_client.post(f"/api/calendar/spots/bookings/{sold['bookings'][0]['id']}/cancel", json={"refund": True, "refund_ref": "8"}))
+    ok(agree(admin_client, "POST", f"/api/calendar/spots/bookings/{sold['bookings'][0]['id']}/cancel", json={"refund": True, "refund_ref": "8"}))
     line = lines(admin_client, bill_type="spot")[sold["order_number"]]
     assert (line["Total Billed"], line["Collected"], line["Outstanding"]) == ("$80.00", "$40.00", "$0.00")
     assert line["Payment Status"] == "partial_refund"

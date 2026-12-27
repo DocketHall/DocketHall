@@ -77,6 +77,7 @@ def test_the_server_asks_every_question_about_money():
     """A question worded by a screen repeats the server's amounts, and nobody who uses the server otherwise sees it."""
     places = (
         "core/bill", "core/Bill", "core/Payment", "core/Unapplied", "admin/lateFees/", "modules/citations/", "modules/utilities/",
+        "modules/spots/", "modules/permits/tabs/Fee", "modules/permits/RenewalsPage",
     )
     found = {
         name for p in WEB.rglob("*.ts*")

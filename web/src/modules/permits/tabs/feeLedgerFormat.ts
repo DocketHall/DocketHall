@@ -27,4 +27,4 @@ export const FEE_CATEGORY_LABELS: Record<string, string> = {
 
 /** A payment can be what the permit was waiting for, so the message says when it was issued. */
 export const paymentMessage = (before: { status: string }, after: { status: string }) =>
-  before.status !== 'issued' && after.status === 'issued' ? 'Payment recorded. The permit was issued.' : 'Payment recorded';
+  before.status !== 'issued' && after.status === 'issued' ? 'Payment recorded, and the permit was issued' : 'Payment recorded';

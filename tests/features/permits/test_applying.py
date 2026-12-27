@@ -23,6 +23,7 @@ from tests.support.accounts import make_user
 from tests.support.outbox import mail_settings
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.permits import attach, make_contractor, set_status, sign_up
+from tests.support.questions import agree
 
 URL = "/api/permits"
 
@@ -305,7 +306,7 @@ def test_escrow_is_asked_for_when_applying(admin_client, applicant_client):
     assert sql("SELECT escrow_required_cents FROM permits WHERE id = %s", made["id"]) == (90000,)
     assert made["fee_summary"]["escrow_due_cents"] == 90000
     deposit = {"entry_type": "escrow_deposit", "description": "Check", "amount_dollars": 500}
-    after = ok(admin_client.post(f"{URL}/{made['id']}/fees", json=deposit), 201)
+    after = ok(agree(admin_client, "POST", f"{URL}/{made['id']}/fees", json=deposit), 201)
     assert after["fee_summary"]["escrow_due_cents"] == 40000
 
 

@@ -24,6 +24,7 @@ from fastapi import HTTPException
 
 from ...money import format_cents
 from ... import registry, stripe_api, tenancy
+from ...ask_first import ask_first, counted
 from ...file_use import remove_unused_files
 from ...civic_time import city_timezone
 from ...db import pool
@@ -31,6 +32,7 @@ from ...field_errors import field_error
 from ...mail import send_direct_email
 from ...offers import PermitSales
 from ...rows import Conn, Row, require_row
+from ...told import who_is_told
 from ...storage import get_object_or_404, read_object_limited
 from . import queries
 from .buying import attachment_bucket, bookings_for_order, clean_answers, create_held_order
@@ -116,12 +118,20 @@ def record_payment(order_id: int, body: PaymentIn, username: str) -> dict:
     return result
 
 
+def _ask_before_release(title: str, who_is_told: str) -> None:
+    """A released reservation is over: somebody else may take the spots at once."""
+    ask_first(
+        "release_spots", title, because=[who_is_told, "This cannot be undone."], button="Put back on sale", danger=True,
+    )
+
+
 def release(order_id: int) -> str:
     """Put the spots of an unpaid reservation back on sale. Returns the order number."""
     with pool.connection() as conn, conn.transaction():
         row = queries.order_row(conn, order_id, lock=True)
         if not row or row["status"] != "awaiting_payment":
             raise HTTPException(status_code=409, detail="Only a reservation awaiting payment can be released")
+        _ask_before_release(f"Put the spots of {row['buyer_name']} back on sale?", "The buyer is not emailed.")
         queries.cancel_orders(conn, [order_id])
         files = queries.forget_attachments(conn, order_ids=[order_id])
     remove_unused_files(files)
@@ -134,8 +144,13 @@ def release_all_unpaid(period_id: int) -> list[tuple[int, str]]:
     Checkouts still in progress are left alone: they end by themselves within minutes, and one may be paying by card.
     """
     with pool.connection() as conn, conn.transaction():
-        get_period(conn, period_id)
+        name = get_period(conn, period_id)["name"]
         orders = queries.lock_orders_awaiting_payment(conn, period_id)
+        if orders:
+            _ask_before_release(
+                f"Release {counted(len(orders), 'reservation')} awaiting payment for {name}?",
+                "Every spot goes back on sale, and the buyers are not emailed.",
+            )
         order_ids = [r["id"] for r in orders]
         queries.cancel_orders(conn, order_ids)
         files = queries.forget_attachments(conn, order_ids=order_ids)
@@ -200,18 +215,41 @@ def _stripe_refund(session_id: str, booking_id: int, amount_cents: int) -> str:
     return str(refund.get("id") or "")
 
 
+def _require_refundable(booking: Row, body: CancelIn) -> None:
+    if not body.refund:
+        return
+    if booking["payment_status"] not in ("paid", "partial_refund"):
+        raise HTTPException(status_code=409, detail="There is no payment to refund")
+    if booking["payment_method"] != "stripe" and not body.refund_ref.strip():
+        raise field_error("Enter the refund check number or receipt", "refund_ref")
+
+
+def _ask_before_cancelling(conn: Conn, booking: Row, booking_id: int, body: CancelIn) -> None:
+    order = _load(conn, booking["order_id"])
+    spot = next(b for b in order["bookings"] if b["id"] == booking_id)
+    price = format_cents(booking["price_cents"])
+    if not body.refund:
+        money = "No money is returned."
+    elif booking["payment_method"] == "stripe":
+        money = f"{price} goes back to the card."
+    else:
+        money = f"A refund of {price} is recorded. Return the money yourself."
+    ask_first(
+        "cancel_spot",
+        f"Cancel {spot['map_name']} {spot['spot_label']} for {order['buyer_name']}?",
+        because=[money, who_is_told(conn, [order["buyer_email"]]), "This cannot be undone."],
+        button="Cancel and refund" if body.refund else "Cancel without a refund",
+        danger=True,
+    )
+
+
 def _refund(booking: Row, booking_id: int, body: CancelIn) -> Refund:
     """Give back the price of one spot, by card or as staff recorded it."""
     if not body.refund:
         return Refund()
-    if booking["payment_status"] not in ("paid", "partial_refund"):
-        raise HTTPException(status_code=409, detail="There is no payment to refund")
     if booking["payment_method"] == "stripe":
         return Refund(booking["price_cents"], _stripe_refund(booking["payment_ref"], booking_id, booking["price_cents"]))
-    reference = body.refund_ref.strip()
-    if not reference:
-        raise field_error("Enter the refund check number or receipt", "refund_ref")
-    return Refund(booking["price_cents"], reference)
+    return Refund(booking["price_cents"], body.refund_ref.strip())
 
 
 def cancel_booking(booking_id: int, body: CancelIn, username: str) -> tuple[dict, int]:
@@ -222,6 +260,8 @@ def cancel_booking(booking_id: int, body: CancelIn, username: str) -> tuple[dict
             raise HTTPException(status_code=404, detail="Booking not found")
         if booking["status"] != "confirmed":
             raise HTTPException(status_code=409, detail="Only a confirmed reservation can be cancelled")
+        _require_refundable(booking, body)
+        _ask_before_cancelling(conn, booking, booking_id, body)
         refund = _refund(booking, booking_id, body)
         queries.cancel_booking(conn, booking_id, refund.cents)
         permits = registry.find_offer(PermitSales, even_if_off=True)

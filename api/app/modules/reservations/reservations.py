@@ -30,7 +30,7 @@ from ...dates import in_words
 from ...db import pool
 from ...field_errors import field_error
 from ...lookup_guard import NumberGuard
-from ...payment_receipts import email_payment_receipt
+from ...payment_receipts import ask_to_settle, email_payment_receipt
 from ...money import parse_fee_cents, require_fee
 from ...rows import Conn, Cursor, Row, require_row
 from ...writes import NOW
@@ -282,12 +282,17 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict) -> dict:
             require_fee(body.fee_amount, "fee_amount")
         saved = require_row(queries.update_reservation(conn, res_id, changes))
         updated = reservation_dict(saved)
+        ask_to_settle(
+            conn, f"reservation {updated['reservation_number']}", before["payment_status"], body.payment_status,
+            updated["fee_amount"], updated["requester_email"],
+        )
+        receipt_told = ""
         if body.payment_status == "paid" and before["payment_status"] != "paid":
-            email_payment_receipt(
+            receipt_told = email_payment_receipt(
                 conn, updated["requester_email"], f"reservation {updated['reservation_number']}",
                 parse_fee_cents(updated["fee_amount"]),
             )
-        updated["told"] = _tell_renter(conn, updated, message, moved=updated["status"] != before["status"])
+        updated["told"] = _tell_renter(conn, updated, message, moved=updated["status"] != before["status"]) or receipt_told
         if approving:
             today = city_today(conn)
             # Read from before the approval: these are the requests that now lose the time.

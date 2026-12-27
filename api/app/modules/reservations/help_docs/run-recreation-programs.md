@@ -26,7 +26,7 @@ Have the dates, capacity and fee.
 4. Set **Capacity**, or check **No limit**. Set **Fee Amount** and **Status**.
 5. Write **Description**, leave **Visible on the recreation portal** checked, and select **Create Program**.
 6. In the program's ⋯ menu, select **View page** or **Copy link** to check or share the sign-up page.
-7. Select **Roster** on the program to see who registered. Change **Status** (**Confirmed**, **Waitlisted**, **Cancelled**) or **Payment** (**Unpaid**, **Paid**, **Waived**) as needed.
+7. Select **Roster** on the program to see who registered. Change **Status** (**Confirmed**, **Waitlisted**, **Cancelled**) or **Payment** (**Unpaid**, **Paid**, **Waived**) as needed. **Paid** and **Waived** ask you to confirm the amount.
 
 ## What happens next
 

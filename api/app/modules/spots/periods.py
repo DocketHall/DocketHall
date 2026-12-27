@@ -23,6 +23,7 @@ from psycopg.types.json import Jsonb
 
 from ...dates import parse_optional_timestamp
 from ... import residency
+from ...ask_first import ask_to_delete
 from ...file_use import remove_unused_files
 from ...civic_time import city_timezone
 from ...db import pool
@@ -202,6 +203,7 @@ def delete_period(period_id: int) -> str:
         files = queries.delete_abandoned_orders(conn, period_id)
         if queries.period_has_orders(conn, period_id):
             raise HTTPException(status_code=409, detail="This period has reservations. Turn it off instead.")
+        ask_to_delete(f'"{name}"')
         queries.delete_period(conn, period_id)
     remove_unused_files(files)
     return name

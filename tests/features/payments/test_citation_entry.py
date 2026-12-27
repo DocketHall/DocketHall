@@ -21,7 +21,7 @@ def enter(admin, **over):
 
 
 @pytest.mark.parametrize(("change", "fields", "words"), [
-    ({"amount_due": "$10,000,000,000"}, ["amount_due"], "A citation can be at most $1,000,000"),
+    ({"amount_due": "$10,000,000"}, ["amount_due"], "A citation can be at most $1,000,000"),
     ({"amount_due": "$1,000,000.01"}, ["amount_due"], "A citation can be at most $1,000,000"),
     ({"description": "  "}, ["description"], "Describe the violation"),
     ({"payer_name": " "}, ["payer_name", "service_address"], "Enter the payer's name or the property address"),

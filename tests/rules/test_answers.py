@@ -155,7 +155,7 @@ def test_a_key_that_is_not_listed_is_not_sent():
         "id": 1, "reference_number": "UT-1", "bill_type": "utility", "account_number": "A-1", "service_address": "1 Main",
         "description": "Water", "amount_due": "$1.00", "due_date": None, "payment_status": "unpaid", "paid_at": None,
         "created_at": None, "amount_paid": "$0.00", "late_fee_applied": False, "dispute_status": "",
-        "line_items": [line], "statement_meta": {"cycle": "1", "customer_name": "Jane Doe"}, "payer_email": "jane@example.com",
+        "line_items": [line], "statement_meta": {"cycle": "1", "customer_name": "Jane Doe"}, "payer_email": "jane@example.com", "balance_due": "$1.00",
     }).model_dump(exclude_unset=True)
     assert "payer_email" not in bill
     assert bill["line_items"] == [{"label": "WATER", "amount": "$1.00"}]

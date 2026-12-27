@@ -19,13 +19,14 @@ from __future__ import annotations
 
 import pytest
 from app.civic_time import city_now
+from tests.support.questions import agree
 
 
 def _charge_collect_and_issue(admin, pid, fee):
     priced = admin.patch(f"/api/permits/{pid}", json={"fee_amount": fee})
     assert priced.status_code == 200, priced.text
     body = {"entry_type": "payment", "description": "Check", "amount_dollars": float(fee)}
-    paid = admin.post(f"/api/permits/{pid}/fees", json=body)
+    paid = agree(admin, "POST", f"/api/permits/{pid}/fees", json=body)
     assert paid.status_code == 201, paid.text
     issued = admin.patch(f"/api/permits/{pid}", json={"status": "issued"})
     assert issued.status_code == 200, issued.text

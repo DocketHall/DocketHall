@@ -5,6 +5,7 @@ import uuid
 import pytest
 
 from tests.support.payments import sql
+from tests.support.questions import agree
 
 
 def _apply(client, admin, *, type_fields=None, **use_fields):
@@ -66,10 +67,10 @@ def test_escrow_is_required_before_issuance_and_stays_out_of_the_fee(admin_clien
     assert refused.status_code == 409 and "$3,500.00" in refused.json()["detail"]
 
     deposit = {"entry_type": "escrow_deposit", "description": "Check", "amount_dollars": 3500}
-    assert admin_client.post(f"{url}/fees", json=deposit).status_code == 201
+    assert agree(admin_client, "POST", f"{url}/fees", json=deposit).status_code == 201
     assert admin_client.patch(url, json={"status": "issued"}).status_code == 200
     release = {"entry_type": "escrow_refund", "description": "Released", "amount_dollars": 3500}
-    after = admin_client.post(f"{url}/fees", json=release).json()["fee_summary"]
+    after = agree(admin_client, "POST", f"{url}/fees", json=release).json()["fee_summary"]
     assert (after["escrow_held_cents"], after["escrow_due_cents"]) == (0, 0)
 
 
@@ -82,5 +83,5 @@ def test_a_described_fee_is_never_charged(admin_client, applicant_client, descri
     summary = admin_client.get(url).json()["fee_summary"]
     assert (summary["fees_assessed_cents"], summary["balance_due_cents"]) == (0, 0)
     payment = {"entry_type": "escrow_deposit", "description": "Check", "amount_dollars": 10}
-    after = admin_client.post(f"{url}/fees", json=payment)
+    after = agree(admin_client, "POST", f"{url}/fees", json=payment)
     assert after.json()["fee_summary"]["fees_assessed_cents"] == 0, after.text

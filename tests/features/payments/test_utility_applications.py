@@ -181,7 +181,7 @@ def test_an_account_that_owes_money_cannot_be_deleted(admin_client, status):
     url = f"{ACCOUNTS}/{made['id']}"
     assert admin_client.delete(url).status_code == 409
     sql("UPDATE municipal_bills SET payment_status = 'paid' WHERE id = %s", bill["id"])
-    ok(admin_client.delete(url))
+    ok(agree(admin_client, "DELETE", url))
 
 
 def test_an_account_certified_to_taxes_cannot_be_deleted(admin_client):

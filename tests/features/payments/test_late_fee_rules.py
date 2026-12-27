@@ -77,22 +77,16 @@ def test_the_utility_button_charges_only_utility_bills(admin_client):
     assert account(made["id"])["previous_balance"] == 115
 
 
-@pytest.mark.parametrize(("mode", "answer", "total"), [
-    ("flat", {"late_penalty_pct": 0, "late_fee_flat": 2.35}, "$102.35"),
-    ("percent", {"late_penalty_pct": 5.5, "late_fee_flat": 0}, "$105.50"),
-    ("both", {"late_penalty_pct": 5.5, "late_fee_flat": 2.35}, "$107.85"),
-])
-def test_the_utility_button_follows_the_citys_rule_after_the_grace_period(admin_client, sent, mode, answer, total):
+@pytest.mark.parametrize(("mode", "total"), [("flat", "$102.35"), ("percent", "$105.50"), ("both", "$107.85")])
+def test_the_utility_button_follows_the_citys_rule_after_the_grace_period(admin_client, sent, mode, total):
     rule = {"late_fee_mode": mode, "late_fee_flat": 2.35, "late_penalty_pct": 5.5}
     ok(admin_client.put("/api/utilities/settings", json={**rule, "late_fee_grace_days": 90}))
     water = overdue(admin_client, "utility")
-    assert ok(admin_client.post(UTILITIES)) == {"applied": 0, "emailed": 0, "mode": mode, **answer}
+    assert ok(admin_client.post(UTILITIES)) == {"applied": 0, "emailed": 0}
     ok(admin_client.put("/api/utilities/settings", json={"late_fee_grace_days": 0}))
-    cents = round((float(total[1:]) - 100) * 100)
-    assert ok(agree(admin_client, "POST", f"{UTILITIES}?dry_run=true")) == {
-        "dry_run": True, "mode": mode, "applied": 1, "fee_total_cents": cents, "emails": 1}
+    asked(admin_client.post(UTILITIES))
     assert (due(water), sent) == ("$100.00", [])
-    assert ok(admin_client.post(UTILITIES)) == {"applied": 1, "emailed": 1, "mode": mode, **answer}
+    assert ok(agree(admin_client, "POST", UTILITIES)) == {"applied": 1, "emailed": 1}
     assert (due(water), len(sent)) == (total, 1)
 
 
@@ -118,7 +112,7 @@ def test_emails_are_saved_with_the_fee(admin_client, sent, url):
     ok(admin_client.put("/api/utilities/settings", json={"late_fee_mode": "flat", "late_fee_flat": 15}))
     kind = "citation" if url == BILLS else "utility"
     overdue(admin_client, kind)
-    ok(admin_client.post(url, json={"bill_type": kind, "send_emails": True} if url == BILLS else None))
+    ok(agree(admin_client, "POST", url, json={"bill_type": kind, "send_emails": True} if url == BILLS else None))
     assert ("Past-Due Notice & Late Fee", True) in sent
     assert all(saved for _, saved in sent)
 
@@ -212,14 +206,13 @@ def test_demo_sites_send_no_late_fee_emails(admin_client, sent, monkeypatch):
 
     assert payments.run_daily_late_fees_and_delinquency()["enabled"] is False
     assert (due(bill), sent) == ("$100.00", [])
-    ok(agree(admin_client, "POST", f"{UTILITIES}?dry_run=true"))
+    ok(agree(admin_client, "POST", f"{UTILITIES}?send_emails=false"))
 
 
 def test_a_demo_site_can_try_late_fees_that_email_nobody(admin_client, sent, monkeypatch):
     bill = overdue(admin_client)
     monkeypatch.setenv("DEMO_MODE", "true")
     fee = {"bill_type": "citation", "flat_fee": "10"}
-    assert ok(agree(admin_client, "POST", BILLS, json={**fee, "send_emails": True, "dry_run": True}))["applied"] == 1
     assert ok(agree(admin_client, "POST", BILLS, json=fee))["applied"] == 1
     assert (due(bill), sent) == ("$110.00", [])
 
@@ -330,6 +323,11 @@ def test_the_question_counts_only_open_bills_not_yet_charged(admin_client):
     question = asked(admin_client.post(BILLS, json={"bill_type": "citation", "flat_fee": "15"}))
     assert question["title"] == "Apply citation late fees now?"
     assert "$15.00 in total to 1 overdue bill." in question["because"][0]
+    assert question["because"][1] == "Nobody will be emailed."
+    overdue(admin_client)
+    mail_settings()
+    question = asked(admin_client.post(BILLS, json={"bill_type": "citation", "flat_fee": "15", "send_emails": True}))
+    assert question["because"][1] == "2 emails will be sent."
 
 
 def test_a_fine_that_names_a_water_account_adds_nothing_to_its_balance(admin_client):

@@ -401,8 +401,8 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
         told = ""
         if new_paid != prev_paid:
             _record_paid_change(conn, bill_id, new_paid - prev_paid, row, body, user["username"])
-            if new_paid > prev_paid:  # less than before is a correction, which has no receipt
-                told = _send_receipt(conn, row, new_paid - prev_paid, row["payment_method"] or "")
+            # Less than before is a correction, for which there is no receipt.
+            told = _send_receipt(conn, row, new_paid - prev_paid, row["payment_method"] or "")
         follow_bill(conn, existing, row)
         if decided:
             told = _email_decision(row, existing, _staff_notes(body.dispute_notes, existing["dispute_notes"]), conn=conn)
@@ -488,8 +488,9 @@ def list_bill_transactions(bill_id: int, user: dict = Depends(require_billing_st
 
 def _send_receipt(conn: Conn, row: Row, cents: int, method: str) -> str:
     """Email the payer a receipt, and answer whether they were told."""
-    return was_told(row["payer_email"], email_payment_receipt(
-        conn, row["payer_email"] or "", bill_name(row["bill_type"], row["reference_number"]), cents, method))
+    return email_payment_receipt(
+        conn, row["payer_email"] or "", bill_name(row["bill_type"], row["reference_number"]), cents, method
+    )
 
 
 def apply_bill_payment(
@@ -501,10 +502,10 @@ def apply_bill_payment(
     actor_username: str,
     *,
     notes: str = "",
-) -> tuple[Row, bool] | None:
+) -> tuple[Row, str] | None:
     """Record a bill payment with partial-payment status, ledger transaction, utility sync, and audit.
 
-    Asks first when it is more than the bill needs. Gives the bill, and whether the payer was emailed a receipt.
+    Asks first when it is more than the bill needs. Gives the bill, and what to say of the receipt.
     """
     lock_utility_accounts(conn, bill_id=bill_id)
     r = conn.execute(
