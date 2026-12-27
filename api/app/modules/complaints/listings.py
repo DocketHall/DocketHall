@@ -129,6 +129,7 @@ def staff_queue(user: dict, text: str, status: str, limit: int, offset: int) -> 
         visits = batch_fetch_reinspections(conn, ids)
         sections = linked_sections(conn, [r["code_section_id"] for r in rows])
         hidden = restricted_doc_counts(conn, ids, private)
+        orders = work_order_queries.orders_from_cases(conn, ids)
         counts = queries.case_counts(conn, city_today(conn).isoformat())
     items = [
         {
@@ -143,6 +144,7 @@ def staff_queue(user: dict, text: str, status: str, limit: int, offset: int) -> 
                 linked_code_section=sections.get(r["code_section_id"]),
             ),
             "restricted_document_count": hidden.get(r["id"], 0),
+            "work_orders": orders.get(r["id"], []),
         }
         for r in rows
     ]

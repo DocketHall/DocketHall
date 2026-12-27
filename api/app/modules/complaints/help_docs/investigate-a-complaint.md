@@ -33,6 +33,7 @@ Some fields are public. Keep anything that identifies the person who complained 
 
 ## What happens next
 
+- **Create Work Order** sends the problem to a crew. The complaint then shows the order and its status, and a second order for the same complaint asks first.
 - If the complaint has an email address, the person is emailed when the status changes (by **Save Case**, a notice of violation or a visit that closes the case), with the final resolution if there is one, and when you send a message that is not internal.
 - Staff are emailed about at most 20 new complaints and 20 new 311 requests an hour, and 5 of each from one internet connection. Every one is saved: look in **Complaint Queue** and [**Work Orders**](/app/complaints-manage/work_orders).
 - The place and camera saved in a photo are removed when it is added. So is the author's name saved in a PDF, .docx or .xlsx file that a resident sends, or that you add as **Evidence / Photo**. Files you add under another category keep theirs.

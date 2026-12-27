@@ -17,6 +17,7 @@
 
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
+import StatusBadge from '../../../core/StatusBadge.jsx';
 import CaseFields from './CaseFields.jsx';
 import { isClosedStatus } from '../constants.jsx';
 import type { Dispatch, SetStateAction } from 'react';
@@ -117,6 +118,18 @@ export default function CaseForm({
       )}
 
       <FormError error={error} />
+      {workOrdersOn && Boolean(selected.work_orders?.length) && (
+        <p className="muted small-text">
+          Work orders from this complaint:{' '}
+          {selected.work_orders!.map((order, n) => (
+            <span key={order.id}>
+              {n > 0 && ', '}
+              <a href={`/app/complaints-manage/work_orders?edit=order-${order.id}`}>{order.work_order_number}</a>
+              {' '}<StatusBadge status={order.status} />
+            </span>
+          ))}
+        </p>
+      )}
       <div className="cluster-between">
         <div className="cluster">
           <BusyButton type="submit" className="btn primary" busy={saving}>

@@ -48,6 +48,18 @@ def complaint_exists(conn: Conn, complaint_id: int) -> bool:
     return conn.execute("SELECT 1 FROM complaints WHERE id = %s", (complaint_id,)).fetchone() is not None
 
 
+def orders_from_cases(conn: Conn, complaint_ids: list[int]) -> dict[int, list[dict]]:
+    """The work orders made from each of these complaints, oldest first."""
+    found: dict[int, list[dict]] = {}
+    for row in conn.execute(
+        "SELECT id, work_order_number, status, source_complaint_id FROM public_works_orders WHERE source_complaint_id = ANY(%s) ORDER BY id",
+        (complaint_ids,),
+    ).fetchall():
+        order = {"id": row["id"], "work_order_number": row["work_order_number"], "status": row["status"]}
+        found.setdefault(row["source_complaint_id"], []).append(order)
+    return found
+
+
 def insert_order(conn: Conn, values: dict) -> int:
     return insert_row(conn, "public_works_orders", values)["id"]
 

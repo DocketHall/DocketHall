@@ -26,6 +26,7 @@ from psycopg.errors import ForeignKeyViolation
 
 from ... import mail, webhooks
 from ...file_use import remove_unused_files
+from ...ask_first import ask_first
 from ...audit import record_audit
 from ...civic_time import city_today
 from ...db import pool
@@ -46,7 +47,7 @@ from .case_view import iso_or_empty
 from .documents import safe_filename
 from .models import PublicWorkOrderIn, WorkOrderIn, WorkOrderPatch
 from .numbers import ORDER_NUMBERS
-from .queries import now_unless_set
+from .queries import lock_case_number, now_unless_set
 from .status_emails import work_order_news
 
 WO_PRIORITIES = ("low", "normal", "high", "emergency")
@@ -193,9 +194,22 @@ def find_orders(conn: Conn, status: str, limit: int, offset: int = 0, text: str 
     return [_row_to_wo(r) for r in queries.find_orders(conn, status.strip().lower(), text.strip(), limit, offset)]
 
 
+def _ask_for_another(conn: Conn, complaint_id: int) -> None:
+    """Ask before a complaint gets another work order: two crews would be sent for one problem."""
+    number = lock_case_number(conn, complaint_id)  # Locked, so that pressing the button twice makes one.
+    made = [o for o in queries.orders_from_cases(conn, [complaint_id]).get(complaint_id, []) if o["status"] != "cancelled"]
+    if made:
+        ask_first(
+            "another_order", f"Create another work order for complaint {number}?", button="Create Another",
+            because=[f"{o['work_order_number']} was made from it already, and is {o['status'].replace('_', ' ')}." for o in made],
+        )
+
+
 def add_work_order(body: WorkOrderIn, user: dict) -> dict:
     """Add a work order for staff."""
     with pool.connection() as conn:
+        if body.source_complaint_id is not None:
+            _ask_for_another(conn, body.source_complaint_id)
         wo = create_work_order_row(conn, body)
         record_audit(
             user["username"],

@@ -789,6 +789,13 @@ describe('staff work on complaints', () => {
       await settle();
     });
 
+    it('shows the ones made already', async () => {
+      await openCase({ work_orders: [{ id: 8, work_order_number: 'WO-2026-0008', status: 'in_progress' }] });
+      const link = screen.getByRole('link', { name: 'WO-2026-0008' });
+      expect(link).toHaveAttribute('href', '/app/complaints-manage/work_orders?edit=order-8');
+      expect(link.parentElement).toHaveTextContent('In Progress');
+    });
+
     it('makes one from the longest complaint a resident can send', async () => {
       await openCase({ conduct_description: 'x'.repeat(5000) }, { [`POST ${WO}`]: order, [WO]: [order] });
       press('Create Work Order');

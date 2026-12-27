@@ -22,6 +22,7 @@ from ...money import format_cents
 from ...rows import Conn, Row
 from . import queries
 from .city_code import linked_section
+from .work_order_queries import orders_from_cases
 
 
 def iso_or_empty(v) -> str:
@@ -352,4 +353,5 @@ def load_staff_case(conn: Conn, complaint_id: int, can_view_private: bool, row: 
         linked_code_section=linked_section(conn, row["code_section_id"]),
     )
     out["restricted_document_count"] = restricted_doc_counts(conn, [complaint_id], can_view_private).get(complaint_id, 0)
+    out["work_orders"] = orders_from_cases(conn, [complaint_id]).get(complaint_id, [])
     return out
