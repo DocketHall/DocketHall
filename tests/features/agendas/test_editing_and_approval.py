@@ -191,7 +191,7 @@ def test_generating_a_draft_fills_in_empty_attendance_from_the_roll_calls(admin_
     agenda_id = agenda["id"]
     other = make_agenda(admin_client, "Elsewhere")["id"]
     calls = (
-        [("Ruiz", "aye"), ("Lee", "absent"), ("Kim", "absent"), ("Ito", ""), ("", "aye")],
+        [("Ruiz", "aye"), ("Lee", "absent"), ("Kim", "absent"), ("Ito", "")],
         [("Lee", "nay"), ("Ruiz", "abstain"), ("Kim", "absent")],
     )
     for item, call in zip(agenda["items"], calls, strict=True):

@@ -17,7 +17,7 @@
 """Pydantic request and response models for the agendas module."""
 import re
 from datetime import date
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -121,6 +121,10 @@ class MoveToBacklogIn(BaseModel):
     target_date: date | None = None
 
 
+# What a member can have done in a roll call, and its name in the minutes.
+VOTES = {"aye": "Aye", "nay": "Nay", "abstain": "Abstain", "absent": "Absent"}
+
+
 class ItemPatch(BaseModel):
     title: RequiredText | None = Field(default=None, max_length=500)
     description: str | None = Field(default=None, max_length=20000)
@@ -150,8 +154,19 @@ class ItemPatch(BaseModel):
 
     @field_validator("minutes_roll_call")
     @classmethod
-    def _bound_roll_call(cls, v: Any) -> Any:
-        return validate_jsonb_payload(v, max_bytes=32 * 1024)
+    def _read_roll_call(cls, v: list[dict[str, str]] | None) -> list[dict[str, str]] | None:
+        """The votes as they are stored. A member without a vote is left out."""
+        validate_jsonb_payload(v, max_bytes=32 * 1024)
+        if v is None:
+            return None
+        entries = [{key: str(entry.get(key) or "").strip() for key in ("member", "vote")} for entry in v]
+        cast = [{**entry, "vote": entry["vote"].lower()} for entry in entries if entry["vote"]]
+        for entry in cast:
+            if entry["vote"] not in VOTES:
+                raise ValueError(f"“{entry['vote']}” is not a vote. Choose aye, nay, abstain or absent.")
+            if not entry["member"]:
+                raise ValueError("Enter the name of the member who voted")
+        return cast
 
 
 class SaveTemplateIn(BaseModel):

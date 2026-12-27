@@ -22,7 +22,7 @@ import re
 
 from ...field_errors import field_error
 from ...rows import Row
-from .models import ItemPatch
+from .models import VOTES, ItemPatch
 
 _PASSED = re.compile(r"\s*(passed|approved|adopted|carried)\b", re.IGNORECASE)
 _TALLY = re.compile(r"\s*(\d+)\s*[-–]\s*(\d+)")
@@ -30,13 +30,10 @@ SAME_PERSON = "The person who made the motion cannot also second it"
 NOT_PASSED = "A motion passes only with more ayes than nays: a tie fails. Record another result, such as Failed"
 
 
-_VOTES = {"aye": "Aye", "nay": "Nay", "abstain": "Abstain", "absent": "Absent"}
-
-
 def roll_call_words(roll_call: object) -> str:
     """Who voted how, such as "Aye: Lee, Ito; Nay: Kim". Members with no recorded vote are left out."""
     entries = [e for e in roll_call if isinstance(e, dict) and e.get("member")] if isinstance(roll_call, list) else []
-    voted = {label: [str(e["member"]) for e in entries if e.get("vote") == vote] for vote, label in _VOTES.items()}
+    voted = {label: [str(e["member"]) for e in entries if e.get("vote") == vote] for vote, label in VOTES.items()}
     return "; ".join(f"{label}: {', '.join(members)}" for label, members in voted.items() if members)
 
 

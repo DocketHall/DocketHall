@@ -17,6 +17,7 @@
 import pytest
 
 from tests.support.agendas import make_agenda
+from tests.support.payments import sql
 
 
 def roll(*votes):
@@ -67,6 +68,27 @@ def test_a_motion_without_more_ayes_than_nays_is_not_saved_as_passed(item, field
 def test_results_that_the_votes_allow_are_saved(item, fields):
     res = item(**fields)
     assert res.status_code == 200, res.text
+
+
+@pytest.mark.parametrize(("entry", "says"), [
+    ({"member": "Lee", "vote": "Yes"}, "“yes” is not a vote. Choose aye, nay, abstain or absent."),
+    ({"member": " ", "vote": "aye"}, "Enter the name of the member who voted"),
+])
+def test_a_vote_that_cannot_be_kept_is_refused_and_not_dropped(item, entry, says):
+    assert item(minutes_roll_call=roll("aye", "aye")).status_code == 200
+    res = item(minutes_roll_call=[*roll("aye"), entry])
+    assert (res.status_code, res.json()["detail"][0]["loc"]) == (422, ["body", "minutes_roll_call"])
+    assert says in res.json()["detail"][0]["msg"]
+
+
+def test_votes_are_stored_in_one_way_and_a_member_without_one_is_left_out(item):
+    refused(item(minutes_action="Passed", minutes_roll_call=roll("AYE", " Nay ")), "minutes_action", "a tie fails")
+    sent = [{"member": " Lee ", "vote": " AYE "}, {"member": "Ito", "vote": " "}, {"member": "Kim"}, {"member": "", "vote": ""}]
+    assert item(minutes_roll_call=sent).status_code == 200
+    stored = sql("SELECT minutes_roll_call FROM agenda_items WHERE title = 'Paving'")[0]
+    assert stored == [{"member": "Lee", "vote": "aye"}]
+    assert item(minutes_roll_call=None, minutes_notes="Read twice").status_code == 200
+    assert sql("SELECT minutes_roll_call FROM agenda_items WHERE title = 'Paving'")[0] == stored
 
 
 def test_a_change_is_checked_against_what_is_already_recorded(item):

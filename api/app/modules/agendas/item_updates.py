@@ -68,23 +68,10 @@ def _lock_item(conn: Conn, agenda_id: int, item_id: int) -> tuple[Row, Row]:
     return ag_row, cur
 
 
-def _roll_call_json(roll_call: list) -> str:
-    cleaned_rc = [
-        {
-            "member": str(entry.get("member") or "").strip(),
-            "vote": str(entry.get("vote") or "").strip().lower(),
-        }
-        for entry in roll_call
-        if str(entry.get("member") or "").strip()
-        and str(entry.get("vote") or "").strip().lower() in {"aye", "nay", "abstain", "absent"}
-    ]
-    return json.dumps(cleaned_rc)
-
-
 def _changed_columns(body: ItemPatch) -> dict:
     roll_call_json = None
     if body.minutes_roll_call is not None:
-        roll_call_json = _roll_call_json(body.minutes_roll_call)
+        roll_call_json = json.dumps(body.minutes_roll_call)
     sent = {
         name: value.strip() if value is not None else None
         for name, value in ((name, getattr(body, name)) for name in _TEXT_FIELDS)
