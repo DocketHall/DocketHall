@@ -349,6 +349,7 @@ def publish() -> None:
         "spot_periods SET is_active = TRUE", "code_chapters SET is_published = TRUE", "code_sections SET is_published = TRUE",
         "repository_documents SET is_public = TRUE", "accessible_html_companions SET status = 'approved'",
         "public_records_requests SET status = 'fulfilled'", "complaint_documents SET is_confidential = FALSE",
+        "newsletter_issues SET status = 'sent', rendered_html = '<p>Weekly Update</p>'",
     ):
         sql(f"UPDATE {change}")
     # The archive serves a file only once it is archived web content.
