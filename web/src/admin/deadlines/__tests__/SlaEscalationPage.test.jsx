@@ -18,6 +18,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { expectNumbersToMatchRows } from '../../../test/filters.js';
 import { sentBodies, serveApi } from '../../../test/api.js';
 import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import SlaEscalationPage from '../SlaEscalationPage.jsx';
@@ -100,4 +101,12 @@ describe('SLA rules', () => {
     expect(await form.findByRole('alert')).toHaveTextContent('between 1 and 365');
     expect(form.getByLabelText(/^Target/)).toHaveValue(900);
   });
+});
+
+it('lists as many alerts as each choice says', async () => {
+  const alert = (id, severity) => ({ rule_key: 'foia', record_id: id, reference: `R-${id}`, title: 'Minutes', severity, days_remaining: 1, status: 'open', due_date: '2026-12-01' });
+  serve({ '/api/sla/rules': [], '/api/sla/alerts': { summary: { total: 3, overdue: 2, warning: 1 }, alerts: [alert(1, 'overdue'), alert(2, 'overdue'), alert(3, 'warning')] } });
+  render(<SlaEscalationPage />);
+  await screen.findByText('R-1');
+  await expectNumbersToMatchRows(screen.getByLabelText('Filter SLA alerts'), () => screen.queryAllByText(/^R-\d$/).length);
 });

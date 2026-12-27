@@ -58,7 +58,7 @@ export default function AlbumCard({ alb, selectedAlbumId, setSelectedAlbumId, ed
         <RowActions label={`More actions for album ${alb.title}`}>
         <button aria-pressed={selectedAlbumId === alb.id}
           type="button"
-          className={`category-chip${selectedAlbumId === alb.id ? ' active' : ''}`}
+          className="btn sm"
           aria-label={`${selectedAlbumId === alb.id ? 'Managing Photos' : 'Manage Photos'}: ${alb.title}`}
           onClick={() => setSelectedAlbumId(alb.id)}
         >

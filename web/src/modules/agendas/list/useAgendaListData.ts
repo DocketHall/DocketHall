@@ -16,10 +16,10 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { api, todayIso, toTimeInputValue } from '../../../core/api.js';
+import { api, toTimeInputValue } from '../../../core/api.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import { dueCount } from '../backlog/dueCount.js';
-import type { AgendaCategory, AgendaSummary, BacklogItem, MeetingTemplate, Submission } from '../types.js';
+import type { AgendaCategory, AgendaSummary, MeetingTemplate, Submission } from '../types.js';
 import type { Dispatch, SetStateAction } from 'react';
 
 interface ListSource {
@@ -82,9 +82,9 @@ export default function useAgendaListData({ backlogOn, proposalsOn, onBadge, set
     setTemplates(Array.isArray(tpls) ? tpls : []);
 
     const bl = Array.isArray(backlog) ? backlog : [];
-    onBadge?.('backlog', dueCount(bl));
-    const today = todayIso();
-    setDueBacklogCount(bl.filter((b: BacklogItem) => b.todo_status !== 'done' && b.target_date && b.target_date <= today).length);
+    const due = dueCount(bl);
+    onBadge?.('backlog', due);
+    setDueBacklogCount(due);
 
     setLoaded(true);
     setLoadErr('');

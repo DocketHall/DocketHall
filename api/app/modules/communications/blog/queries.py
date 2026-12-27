@@ -76,11 +76,11 @@ def unique_slug(conn: Conn, table: str, raw: str, fallback: str) -> str:
 
 
 def all_categories(conn: Conn) -> list[Row]:
-    """Each with the number of its posts, and of those that are not drafts."""
+    """Each with the number of its posts, and of those that are up now."""
     return conn.execute(
         f"SELECT {CATEGORY_COLS}, "
         "(SELECT COUNT(*) FROM blog_posts bp WHERE bp.category_id = blog_categories.id) AS post_count, "
-        "(SELECT COUNT(*) FROM blog_posts bp WHERE bp.category_id = blog_categories.id AND bp.is_published = TRUE) AS published_count "
+        f"(SELECT COUNT(*) FROM blog_posts p WHERE p.category_id = blog_categories.id AND {_POST_STATUS_SQL['published']}) AS published_count "
         "FROM blog_categories ORDER BY sort_order ASC, name ASC"
     ).fetchall()
 
@@ -267,8 +267,11 @@ def comments_page(conn: Conn, *, status: str | None, post_id: int | None, limit:
     ).fetchall()
 
 
-def comments_by_status(conn: Conn) -> dict[str, int]:
-    rows = conn.execute("SELECT status, COUNT(*) AS total FROM blog_comments GROUP BY status").fetchall()
+def comments_by_status(conn: Conn, post_id: int | None) -> dict[str, int]:
+    rows = conn.execute(
+        "SELECT status, COUNT(*) AS total FROM blog_comments WHERE %s::bigint IS NULL OR post_id = %s GROUP BY status",
+        (post_id, post_id),
+    ).fetchall()
     return {r["status"]: r["total"] for r in rows}
 
 

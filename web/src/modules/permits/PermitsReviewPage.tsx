@@ -29,7 +29,7 @@ import DailyInspectionQueue from './DailyInspectionQueue.jsx';
 import ParcelDirectory, { EMPTY_PARCEL } from './ParcelDirectory.jsx';
 import PermitQueueFilters from './PermitQueueFilters.jsx';
 import PermitQueueTable from './PermitQueueTable.jsx';
-import { filterPermits, permitFeeTotals } from './permitQueueFilter.js';
+import { filterPermits, permitFeeTotals, searchPermits } from './permitQueueFilter.js';
 import type { Me, PermitDetail } from './detailTypes.js';
 import type { Parcel, ScheduledInspection } from './types.js';
 
@@ -166,7 +166,7 @@ export default function PermitsReviewPage({ me = null, modulesMeta = [], onNavig
 
       <PermitQueueFilters
         search={search} setSearch={setSearch} statusFilter={statusFilter} setStatusFilter={setStatusFilter} me={me}
-        loaded={loaded} permits={permits} filtered={filtered} feeTotals={feeTotals} exportUrl={exportUrl}
+        loaded={loaded} searched={searchPermits(permits, search)} filtered={filtered} feeTotals={feeTotals} exportUrl={exportUrl}
       />
 
       <PermitQueueTable

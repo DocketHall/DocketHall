@@ -96,7 +96,7 @@ export default function BlogPublicTab({ me, initialPostSlug = '', onSlugChange }
         setQ={setQ}
         subscribe={subscribe}
         filters={{
-          categories, tags, liveEdit, selectedCat, setSelectedCat, selectedTag, setSelectedTag, selectPostSlug,
+          categories, tags, selectedCat, setSelectedCat, selectedTag, setSelectedTag, selectPostSlug,
         }}
       />
 

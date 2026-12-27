@@ -64,7 +64,7 @@ describe('ActionGavel', () => {
     expect(screen.getByText('Park Trail Grant Resolution')).toBeInTheDocument();
 
     // Filter to Agendas
-    fireEvent.click(screen.getByRole('button', { name: 'Agendas' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Agendas (1)' }));
     expect(screen.queryByText('P-2026-041 · 123 Oak St')).not.toBeInTheDocument();
     expect(screen.getByText('Park Trail Grant Resolution')).toBeInTheDocument();
 
@@ -153,7 +153,7 @@ describe('ActionGavel', () => {
     fireEvent.click(trigger);
 
     // Dynamic category pill for 311 & Complaints appears
-    fireEvent.click(screen.getByRole('button', { name: '311 & Code Enforcement' }));
+    fireEvent.click(screen.getByRole('button', { name: '311 & Code Enforcement (1)' }));
     expect(screen.getByText('WO-2026-009 · Pothole')).toBeInTheDocument();
     expect(screen.queryByText('P-2026-041 · 123 Oak St')).not.toBeInTheDocument();
 
@@ -176,7 +176,7 @@ describe('ActionGavel', () => {
     mockApi.mockImplementation((path) => Promise.resolve(path === '/api/notifications/pending' ? { items: [billing, sampleItems[1]] } : { ok: true }));
     render(<><ActionGavel me={{ id: 1, username: 'clerk', role: 'admin_staff' }} /><ConfirmDialogHost /></>);
     fireEvent.click(await screen.findByRole('button', { name: /Action items, 2 pending/ }));
-    expect(screen.getByRole('button', { name: 'Billing' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Billing (1)' })).toBeInTheDocument();
     const resolve = screen.getByRole('button', { name: 'Resolve Card refund to finish' });
     resolve.focus();
     fireEvent.click(resolve);

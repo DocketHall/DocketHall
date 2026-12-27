@@ -7,6 +7,32 @@ import moduleFolders from './eslint-rules/moduleFolders.js';
 
 const unused = { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' };
 
+const NEVER = [
+  {
+    selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+    message: 'Avoid dangerouslySetInnerHTML; render structured React elements instead.',
+  },
+  {
+    selector: "AssignmentExpression[left.property.name='innerHTML']",
+    message: 'Avoid direct .innerHTML assignment; use textContent or React elements.',
+  },
+];
+const HTTP_REGEX = {
+  selector: "CallExpression[callee.property.name='test'][callee.object.regex.pattern='^\\\\^https\\\\?:\\\\/\\\\/']",
+  message: 'Use safeHttpUrl() / isExternalHttpUrl() from core/safeUrl.js instead of inline HTTP regexes.',
+};
+// A number written beside a filter by hand is counted by other code than the list, and the two drift apart.
+const COUNTED_FILTERS = [
+  {
+    selector: ":matches(Literal[value=/category-chip(?!-bar)/], TemplateElement[value.raw=/category-chip(?!-bar)/])",
+    message: 'Use FilterChips from core/, which counts and shows the rows with the same test.',
+  },
+  {
+    selector: "JSXElement[openingElement.name.name='option'] > JSXExpressionContainer MemberExpression[property.name='length']:not(CallExpression MemberExpression)",
+    message: 'Use FilterSelect from core/, which counts and shows the rows with the same test.',
+  },
+];
+
 export default [
   { ignores: ['dist/**', 'node_modules/**', 'scripts/**'] },
   js.configs.recommended,
@@ -42,17 +68,7 @@ export default [
       'no-eval': 'error',
       'no-implied-eval': 'error',
       'no-new-func': 'error',
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
-          message: 'Avoid dangerouslySetInnerHTML; render structured React elements instead.',
-        },
-        {
-          selector: "AssignmentExpression[left.property.name='innerHTML']",
-          message: 'Avoid direct .innerHTML assignment; use textContent or React elements.',
-        },
-      ],
+      'no-restricted-syntax': ['error', ...NEVER],
     },
   },
   {
@@ -71,24 +87,8 @@ export default [
   },
   {
     files: ['src/**/*.{js,jsx,ts,tsx}'],
-    ignores: ['src/core/safeUrl.{js,ts}', 'src/**/*.test.{js,jsx,ts,tsx}', 'src/**/__tests__/**'],
-    rules: {
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
-          message: 'Avoid dangerouslySetInnerHTML; render structured React elements instead.',
-        },
-        {
-          selector: "AssignmentExpression[left.property.name='innerHTML']",
-          message: 'Avoid direct .innerHTML assignment; use textContent or React elements.',
-        },
-        {
-          selector: "CallExpression[callee.property.name='test'][callee.object.regex.pattern='^\\\\^https\\\\?:\\\\/\\\\/']",
-          message: 'Use safeHttpUrl() / isExternalHttpUrl() from core/safeUrl.js instead of inline HTTP regexes.',
-        },
-      ],
-    },
+    ignores: ['src/core/safeUrl.{js,ts}', 'src/core/FilterChips.tsx', 'src/**/*.test.{js,jsx,ts,tsx}', 'src/**/__tests__/**'],
+    rules: { 'no-restricted-syntax': ['error', ...NEVER, HTTP_REGEX, ...COUNTED_FILTERS] },
   },
   {
     // Nothing outside a module's folder imports from it. Each exception is two modules that share their pages.

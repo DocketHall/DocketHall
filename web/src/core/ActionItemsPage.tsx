@@ -15,53 +15,26 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import type { Navigate } from './componentTypes.js';
 import { isUrgent, pendingWords, useActionItems } from './actionItems.js';
 import PageHeader from './PageHeader.jsx';
 import EmptyState from './EmptyState.jsx';
 import LoadError from './LoadError.jsx';
 import LoadingSkeleton from './LoadingSkeleton.jsx';
-import { CATEGORY_LABELS } from './actionItemsUtils.js';
 import BusyButton from './BusyButton.jsx';
 import ActionItemCard from './ActionItemCard.jsx';
-import ActionItemsFilters from './ActionItemsFilters.jsx';
+import ActionItemsFilters, { filterItems, NO_FILTER } from './ActionItemsFilters.jsx';
 
 export default function ActionItemsPage({ me, onNavigate }: { me?: object | null; onNavigate?: Navigate }) {
-  const [categoryFilter, setCategoryFilter] = useState('all');
-  const [severityFilter, setSeverityFilter] = useState('all');
-  const [search, setSearch] = useState('');
+  const [filters, setFilters] = useState(NO_FILTER);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const { items, more, loading, loadError, reload, busyKey, resolveOne, resolveAll } = useActionItems(me, () => headingRef.current);
 
-  const categoryCounts = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const it of items) {
-      const cat = it.category || 'other';
-      counts[cat] = (counts[cat] || 0) + 1;
-    }
-    return counts;
-  }, [items]);
-
-  const categories = useMemo(() => Object.keys(categoryCounts), [categoryCounts]);
-  const urgentCount = useMemo(() => items.filter(isUrgent).length, [items]);
-
-  const visibleItems = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return items.filter((it) => {
-      if (categoryFilter !== 'all' && it.category !== categoryFilter) return false;
-      if (severityFilter !== 'all' && isUrgent(it) !== (severityFilter === 'urgent')) return false;
-      if (!q) return true;
-      return (
-        String(it.title || '').toLowerCase().includes(q)
-        || String(it.detail || '').toLowerCase().includes(q)
-        || String(it.badge || '').toLowerCase().includes(q)
-        || String((CATEGORY_LABELS as Record<string, string>)[it.category] || it.category || '').toLowerCase().includes(q)
-      );
-    });
-  }, [items, categoryFilter, severityFilter, search]);
+  const urgentCount = items.filter(isUrgent).length;
+  const visibleItems = filterItems(items, filters).shown;
 
   const handleOpenRoute = (route: string) => {
     if (onNavigate) {
@@ -69,11 +42,6 @@ export default function ActionItemsPage({ me, onNavigate }: { me?: object | null
     } else {
       window.location.assign(`/app${route.startsWith('#') ? route : `#${route}`}`);
     }
-  };
-
-  const showAll = () => {
-    setCategoryFilter('all');
-    setSeverityFilter('all');
   };
 
   return (
@@ -101,16 +69,9 @@ export default function ActionItemsPage({ me, onNavigate }: { me?: object | null
       {loadError && <LoadError message={loadError} onRetry={reload} />}
       {items.length > 0 && (
         <ActionItemsFilters
-          total={items.length}
-          urgentCount={urgentCount}
-          categories={categories}
-          categoryCounts={categoryCounts}
-          search={search}
-          onSearch={setSearch}
-          severityFilter={severityFilter}
-          onSeverityFilter={setSeverityFilter}
-          categoryFilter={categoryFilter}
-          onCategoryFilter={setCategoryFilter}
+          items={items}
+          filters={filters}
+          onChange={setFilters}
           searchRef={searchRef}
         />
       )}
@@ -128,8 +89,7 @@ export default function ActionItemsPage({ me, onNavigate }: { me?: object | null
               type="button"
               className="btn sm"
               onClick={() => {
-                showAll();
-                setSearch('');
+                setFilters(NO_FILTER);
                 searchRef.current?.focus();  // the button is about to go
               }}
             >
@@ -153,7 +113,7 @@ export default function ActionItemsPage({ me, onNavigate }: { me?: object | null
       {/* After the work, and plain: it clears the list without doing any of it. */}
       {visibleItems.length > 0 && (
         <div className="actions">
-          <BusyButton type="button" className="link-btn" busy={busyKey === '__all__'} onClick={() => resolveAll(visibleItems, showAll)}>
+          <BusyButton type="button" className="link-btn" busy={busyKey === '__all__'} onClick={() => resolveAll(visibleItems, () => setFilters({ ...NO_FILTER, search: filters.search }))}>
             {busyKey === '__all__' ? 'Clearing…' : 'Resolve All'}
           </BusyButton>
         </div>

@@ -18,6 +18,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { expectNumbersToMatchRows } from '../../../test/filters.js';
 import { sentBodies, serveApi } from '../../../test/api.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import UtilityAccountsTab from '../UtilityAccountsTab.jsx';
@@ -144,4 +145,16 @@ describe('inside or outside the city', () => {
     expect(sentBodies(mockApi, 'PATCH', '/api/utilities/accounts/1')).toEqual([{ outside_city: true }]);
     expect(screen.queryByText('U-1')).toBeNull(); // no longer inside
   });
+});
+
+it('lists as many accounts as each choice says', async () => {
+  const account = (id, status, outside_city = false) => ({ id, account_number: `U-${id}`, customer_name: `Customer ${id}`, status, outside_city });
+  serveApi(mockApi, { '/api/utilities/accounts': [account(1, 'active'), account(2, 'active', true), account(3, 'pending'), account(4, 'closed', true), account(5, '')] });
+  render(<UtilityAccountsTab />);
+  await screen.findByText('U-1');
+  const shown = () => screen.queryAllByText(/^U-\d$/).length;
+  await expectNumbersToMatchRows(screen.getByLabelText('Status Filter'), shown);
+  await expectNumbersToMatchRows(screen.getByLabelText('Location Filter'), shown);
+  fireEvent.change(screen.getByLabelText('Location Filter'), { target: { value: 'outside' } });
+  await expectNumbersToMatchRows(screen.getByLabelText('Status Filter'), shown);
 });

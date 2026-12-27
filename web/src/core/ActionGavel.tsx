@@ -15,8 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { isUrgent, pendingWords, useActionItems } from './actionItems.js';
+import { categoryChoices } from './ActionItemsFilters.jsx';
+import { rowsFor } from './filterChoices.js';
 import ActionGavelPanel from './ActionGavelPanel.jsx';
 
 function GavelIcon({ active }: { active: boolean }) {
@@ -76,15 +78,8 @@ export default function ActionGavel({ me, onNavigate }: { me?: object | null; on
     };
   }, [open]);
 
-  const categories = useMemo(() => {
-    const set = new Set(items.map((it) => it.category));
-    return Array.from(set);
-  }, [items]);
-
-  const visibleItems = useMemo(() => {
-    if (filter === 'all') return items;
-    return items.filter((it) => it.category === filter);
-  }, [items, filter]);
+  const categories = categoryChoices(items, 'All');
+  const visibleItems = rowsFor(items, categories, filter);
 
   if (!me) return null;
 

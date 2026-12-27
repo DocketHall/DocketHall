@@ -31,7 +31,7 @@ def page_of(response: Response, *, status: str, post_id: int | None, limit: int,
         rows = queries.comments_page(
             conn, status=status if status in COMMENT_STATUSES else None, post_id=post_id, limit=limit + 1, offset=offset,
         )
-        totals = queries.comments_by_status(conn)
+        totals = queries.comments_by_status(conn, post_id)
     return {
         "counts": {s: totals.get(s, 0) for s in COMMENT_STATUSES},
         "items": [

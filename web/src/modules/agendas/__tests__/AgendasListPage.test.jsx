@@ -18,6 +18,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { expectNumbersToMatchRows } from '../../../test/filters.js';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { ApiError } from '../../../core/api.js';
 import { ToastProvider } from '../../../core/toast.jsx';
@@ -457,5 +458,35 @@ describe('switched-off agenda features', () => {
     expect(screen.queryByRole('tab', { name: /Backlog|Proposals/ })).not.toBeInTheDocument();
     expect(asked('/api/agendas/backlog')).toBe(false);
     expect(asked('/api/agendas/council/submissions')).toBe(false);
+  });
+});
+
+describe('numbers', () => {
+  const agenda = (id, title, rest) => ({ id, title, body: 'City Council', meeting_date: '2026-12-15', status: 'Drafts', item_count: 1, ...rest });
+  const backlog = [
+    { id: 1, title: 'Late', todo_status: 'open', target_date: '2020-01-01' },
+    { id: 2, title: 'Every meeting', todo_status: 'open', target_date: null, recurrence: 'every_agenda' },
+    { id: 3, title: 'Done', todo_status: 'done', target_date: '2020-01-01' },
+  ];
+
+  it('lists as many agendas as each status says, and counts the queue as the menu does', async () => {
+    serveApi(mockApi, {
+      '/api/agendas': [
+        agenda(1, 'Budget draft'), agenda(2, 'Budget final', { status: 'Finals', finalized_at: '2026-12-10T00:00:00Z' }), agenda(3, 'Parks'),
+      ],
+      '/api/agendas/preferences': { bodies: ['City Council'], sections: [], categories: [{ name: 'Drafts', warn_on_leave: false }, { name: 'Finals', warn_on_leave: true }] },
+      '/api/agendas/backlog': backlog,
+      '/api/agendas/templates': [], '/api/agendas/submissions': [],
+    });
+    const onBadge = vi.fn();
+    render(<AgendasListPage onNavigate={vi.fn()} onBadge={onBadge} />);
+    await screen.findByText('Budget draft');
+    const shown = () => ['Budget draft', 'Budget final', 'Parks'].filter((title) => screen.queryByText(title)).length;
+    const group = screen.getByRole('group', { name: 'Agenda status filter' });
+    await expectNumbersToMatchRows(group, shown);
+    fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'budget' } });
+    await expectNumbersToMatchRows(group, shown);
+    expect(onBadge).toHaveBeenCalledWith('backlog', 2);
+    expect(screen.getByRole('tab', { name: /\(2\)|2$/ })).toBeInTheDocument();
   });
 });

@@ -16,12 +16,12 @@
  */
 
 import React, { type Dispatch, type SetStateAction } from 'react';
+import FilterChips from '../../../../core/FilterChips.jsx';
 import type { BlogCategory } from '../types.js';
 
 export interface FeedFiltersProps {
   categories: BlogCategory[];
   tags: string[];
-  liveEdit: boolean;
   selectedCat: string;
   setSelectedCat: (slug: string) => void;
   selectedTag: string;
@@ -32,7 +32,6 @@ export interface FeedFiltersProps {
 export default function FeedFilters({
   categories,
   tags,
-  liveEdit,
   selectedCat,
   setSelectedCat,
   selectedTag,
@@ -41,30 +40,15 @@ export default function FeedFilters({
 }: FeedFiltersProps) {
   return (
     <>
-      <div className="actions" role="group" aria-label="Filter posts by category">
-        <button
-          type="button"
-          aria-pressed={selectedCat === ''}
-          className={`category-chip${selectedCat === '' ? ' active' : ''}`}
-          onClick={() => { setSelectedCat(''); selectPostSlug(''); }}
-        >
-          All Categories
-        </button>
-        {categories.map((c) => (
-          <button
-            key={c.id}
-            type="button"
-            aria-pressed={selectedCat === c.slug}
-            className={`category-chip${selectedCat === c.slug ? ' active' : ''}`}
-            onClick={() => { setSelectedCat(c.slug); selectPostSlug(''); }}
-          >
-            {c.name} ({liveEdit ? c.post_count : c.published_count})
-          </button>
-        ))}
-      </div>
+      <FilterChips
+        label="Filter posts by category"
+        choices={[{ id: '', label: 'All Categories' }, ...categories.map((c) => ({ id: c.slug, label: c.name, count: c.published_count }))]}
+        value={selectedCat}
+        onChange={(slug) => { setSelectedCat(slug); selectPostSlug(''); }}
+      />
 
       {tags.length > 0 && (
-        <div role="group" aria-label="Filter posts by tag" className="cluster-center gap-above-sm">
+        <div className="cluster-center gap-above-sm">
           <span className="muted small-text">Tags:</span>
           {selectedTag && (
             <button
@@ -75,20 +59,13 @@ export default function FeedFilters({
               Clear Tag ({selectedTag}) <span aria-hidden="true">×</span>
             </button>
           )}
-          {tags.map((t) => (
-            <button
-              key={t}
-              type="button"
-              aria-pressed={selectedTag.toLowerCase() === t.toLowerCase()}
-              className={`category-chip${selectedTag.toLowerCase() === t.toLowerCase() ? ' active' : ''}`}
-              onClick={() => {
-                setSelectedTag((prev) => (prev.toLowerCase() === t.toLowerCase() ? '' : t));
-                selectPostSlug('');
-              }}
-            >
-              #{t}
-            </button>
-          ))}
+          <FilterChips
+            label="Filter posts by tag"
+            className="cluster-center"
+            choices={tags.map((t) => ({ id: t.toLowerCase(), label: `#${t}` }))}
+            value={selectedTag.toLowerCase()}
+            onChange={(tag) => { setSelectedTag((prev) => (prev.toLowerCase() === tag ? '' : tag)); selectPostSlug(''); }}
+          />
         </div>
       )}
     </>

@@ -64,20 +64,19 @@ export function useBlogFeed({ liveEdit, canManage, selectedCat, selectedTag, q }
         if (seq !== feedSeqRef.current) return;
         const catList = Array.isArray(cats) ? cats : [];
         let postList: BlogPost[] = Array.isArray(allPosts) ? allPosts : [];
-        if (selectedCat) {
-          postList = postList.filter((p) => p.category_slug === selectedCat);
-        }
         if (selectedTag) {
           postList = postList.filter((p) => (p.tags || []).some((t) => t.toLowerCase() === selectedTag.toLowerCase()));
         }
+        // Drafts are listed here too, so the number is of the posts listed, not of those the public sees.
+        const inCategory = (slug: string) => postList.filter((p) => p.category_slug === slug);
         const tagSet = new Map<string, string>();
         (Array.isArray(allPosts) ? allPosts : []).forEach((p: BlogPost) => {
           (p.tags || []).forEach((t) => {
             if (t && !tagSet.has(t.toLowerCase())) tagSet.set(t.toLowerCase(), t);
           });
         });
-        setCategories(catList);
-        setPosts(postList);
+        setCategories(catList.map((c: BlogCategory) => ({ ...c, published_count: inCategory(c.slug).length })));
+        setPosts(selectedCat ? inCategory(selectedCat) : postList);
         setHasMore(false);
         setTags(Array.from(tagSet.values()).sort((a, b) => a.localeCompare(b)));
       } else {

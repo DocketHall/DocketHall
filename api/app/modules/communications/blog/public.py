@@ -28,7 +28,6 @@ from ....auth.sessions import current_user
 from ....auth.roles import has_permission
 from ....images import detect_safe_image_type
 from .rules import build_rss_xml, effective_comment_policy, validate_comment_input
-from ....civic_time import on_show
 from ....db import pool
 from ....site_settings.queries import load_city_title
 from ....field_errors import field_error
@@ -75,26 +74,12 @@ def list_public_blog(
     q_clean = q.strip()
 
     with pool.connection() as conn:
-        cat_rows = conn.execute(
-            sql.SQL(
-                "SELECT {}, "
-                "(SELECT COUNT(*) FROM blog_posts bp "
-                f" WHERE bp.category_id = blog_categories.id AND {on_show('bp.')}) AS post_count "
-                "FROM blog_categories WHERE is_public = TRUE "
-                "ORDER BY sort_order ASC, name ASC"
-            ).format(sql.SQL(CATEGORY_COLS))
-        ).fetchall()
-        categories = [row_to_category(r, post_count=int(r["post_count"] or 0), published_count=int(r["post_count"] or 0)) for r in cat_rows]
-
         clauses = [
             sql.SQL(PUBLIC_POSTS),
         ]
         params: list = []
         if home_only:
             clauses.append(sql.SQL("c.show_on_home = TRUE"))
-        if cat_filter:
-            clauses.append(sql.SQL("LOWER(c.slug) = %s"))
-            params.append(cat_filter)
         if tag_filter:
             clauses.append(sql.SQL(
                 "EXISTS (SELECT 1 FROM jsonb_array_elements_text("
@@ -106,6 +91,20 @@ def list_public_blog(
             clauses.append(sql.SQL("concat_ws(' ', p.title, p.lead_in, p.body, p.tags::text) ILIKE ALL(%s)"))
             params.append(each_word(q_clean))
 
+        # Each category's number is of the posts that choosing it would list, so the search and the tag count too.
+        cat_rows = conn.execute(
+            sql.SQL(
+                "SELECT {}, (SELECT COUNT(*) FROM blog_posts p JOIN blog_categories c ON c.id = p.category_id "
+                "WHERE p.category_id = blog_categories.id AND {}) AS found "
+                "FROM blog_categories WHERE is_public = TRUE ORDER BY sort_order ASC, name ASC"
+            ).format(sql.SQL(CATEGORY_COLS), sql.SQL(" AND ").join(clauses)),
+            tuple(params),
+        ).fetchall()
+        categories = [row_to_category(r, post_count=r["found"], published_count=r["found"]) for r in cat_rows]
+
+        if cat_filter:
+            clauses.append(sql.SQL("LOWER(c.slug) = %s"))
+            params.append(cat_filter)
         where = sql.SQL("WHERE ") + sql.SQL(" AND ").join(clauses)
         # The home page shows the latest posts, so a pinned older one does not come before them there.
         order = sql.SQL("p.publish_at DESC, p.id DESC" if home_only else "p.is_featured DESC, p.publish_at DESC, p.id DESC")

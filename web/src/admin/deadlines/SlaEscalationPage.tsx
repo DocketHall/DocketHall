@@ -149,9 +149,6 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }: SlaEs
   }
 
   const summary = alertsData.summary || { total: 0, overdue: 0, warning: 0 };
-  const filteredAlerts = (alertsData.alerts || []).filter((a) => (
-    filterSeverity === 'all' ? true : a.severity === filterSeverity
-  ));
 
   return (
     <section id="section-sla-rules">
@@ -207,10 +204,9 @@ export default function SlaEscalationPage({ onNavigate, initialTab = '' }: SlaEs
 
       {tab === 'alerts' && (
       <SlaAlertsCard
-        filteredAlerts={filteredAlerts}
+        alerts={alertsData.alerts || []}
         filterSeverity={filterSeverity}
         setFilterSeverity={setFilterSeverity}
-        summary={summary}
         loadError={loadError}
         onNavigate={onNavigate}
       />

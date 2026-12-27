@@ -21,7 +21,8 @@ import React from 'react';
 import type { ActionItem } from './componentTypes.js';
 import { formatDate, readableDates } from './api.js';
 import { isUrgent } from './actionItems.js';
-import { CATEGORY_LABELS, formatRelativeTime } from './actionItemsUtils.js';
+import { categoryName } from './ActionItemsFilters.jsx';
+import { formatRelativeTime } from './actionItemsUtils.js';
 import BusyButton from './BusyButton.jsx';
 
 interface ActionItemCardProps {
@@ -56,7 +57,7 @@ export default function ActionItemCard({ item: it, busyKey, onOpenRoute, onResol
           </span>
           {it.category && (
             <span className="badge tone-neutral">
-              {(CATEGORY_LABELS as Record<string, string>)[it.category] || it.category}
+              {categoryName(it)}
             </span>
           )}
         </div>

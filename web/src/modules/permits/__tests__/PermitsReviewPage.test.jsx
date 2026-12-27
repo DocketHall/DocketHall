@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { expectNumbersToMatchRows } from '../../../test/filters.js';
 import { apiCalls, serveApi } from '../../../test/api.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import PermitsReviewPage from '../PermitsReviewPage.jsx';
@@ -284,4 +285,21 @@ describe('reviewing a permit', () => {
     fireEvent.click(screen.getByRole('button', { name: /^All Activity/i }));
     expect(screen.getByText(/Initial application/)).toBeInTheDocument();
   });
+});
+
+it('lists as many permits as each choice of the queue says', async () => {
+  const statuses = ['submitted', 'under_review', 'needs_info', 'approved', 'issued', 'denied', 'closed', 'revoked', 'withdrawn', 'expired', 'cancelled'];
+  mockApi.mockReset();
+  serveApi(mockApi, {
+    'GET /api/permits': statuses.map((status, i) => ({
+      id: i + 1, permit_number: `PRM-${i + 1}`, status, permit_kind: i % 2 ? 'annual_license' : 'permit', assigned_to: i < 3 ? 'clerk' : '',
+      applicant_name: i < 6 ? 'Ann' : 'Bo', workflow_steps: [], statutory_clock: { started: i === 1 },
+    })),
+  });
+  render(<PermitsReviewPage me={{ id: 1, username: 'clerk' }} onNavigate={vi.fn()} />);
+  await screen.findByText('PRM-1');
+  const shown = () => screen.queryAllByText(/^PRM-\d+$/).length;
+  await expectNumbersToMatchRows(screen.getByLabelText('Status'), shown);
+  fireEvent.change(screen.getByLabelText('Search Permits'), { target: { value: 'ann' } });
+  await expectNumbersToMatchRows(screen.getByLabelText('Status'), shown);
 });

@@ -18,6 +18,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
+import { expectNumbersToMatchRows } from '../../test/filters.js';
 import ActionGavel from '../ActionGavel.jsx';
 import ActionItemsPage from '../ActionItemsPage.jsx';
 import { ToastProvider } from '../toast.jsx';
@@ -98,4 +99,32 @@ it('shows nothing of one person to the next', async () => {
   mockApi.mockImplementation(() => new Promise(() => {}));
   rerender(<ToastProvider><ActionItemsPage me={{ id: 2 }} /></ToastProvider>);
   expect(screen.queryByText('Item a')).not.toBeInTheDocument();
+});
+
+it('shows as many items as each filter says, with a search or without', async () => {
+  serve([
+    item('a', 'urgent'), item('b'), { ...item('c'), category: 'agendas' }, { ...item('d', 'urgent'), category: 'agendas', title: 'Other' },
+    { ...item('e'), category: 'residency' },
+  ]);
+  render(<ToastProvider><ActionItemsPage me={me} /></ToastProvider>);
+  await screen.findByText('Item a');
+  const shown = () => screen.queryAllByRole('button', { name: /^Resolve (?!All)/ }).length;
+  const group = (name) => screen.getByRole('group', { name });
+  await expectNumbersToMatchRows(group('Severity'), shown);
+  await expectNumbersToMatchRows(group('Category'), shown);
+  fireEvent.click(within(group('Severity')).getByRole('button', { name: /Urgent/ }));
+  await expectNumbersToMatchRows(group('Category'), shown);
+  fireEvent.click(within(group('Category')).getByRole('button', { name: /All/ }));
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'item' } });
+  await expectNumbersToMatchRows(group('Severity'), shown);
+});
+
+it('resolves a long list in batches that the server takes', async () => {
+  serve(Array.from({ length: 230 }, (_, i) => item(`k${i}`)));
+  render(<ToastProvider><ActionItemsPage me={me} /></ToastProvider>);
+  fireEvent.click(await screen.findByRole('button', { name: 'Resolve All' }));
+  fireEvent.click(within(await screen.findByRole('dialog', { name: 'Resolve the 230 action items shown here?' })).getByRole('button', { name: 'Resolve' }));
+  await screen.findByText('All caught up!');
+  const sizes = mockApi.mock.calls.filter(([path]) => path.endsWith('/resolve-all')).map(([, o]) => JSON.parse(o.body).item_keys.length);
+  expect(sizes).toEqual([100, 100, 30]);
 });

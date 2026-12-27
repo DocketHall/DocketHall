@@ -81,7 +81,7 @@ describe('ActionItemsPage', () => {
     expect(onNavigate).toHaveBeenCalledWith('#permits-review/1');
 
     // Reset filter and resolve one item
-    fireEvent.click(screen.getByRole('button', { name: 'All Severities' }));
+    fireEvent.click(screen.getByRole('button', { name: 'All Severities (2)' }));
     expect(screen.getByText('Park Trail Grant Resolution')).toBeInTheDocument();
 
     const resolveButtons = screen.getAllByRole('button', { name: /^Resolve (?!All)/ });

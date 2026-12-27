@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import FilterChips from '../../../../core/FilterChips.jsx';
 import React from 'react';
 import { formatDateOnly } from '../../../../core/api.js';
 import EmptyState from '../../../../core/EmptyState.jsx';
@@ -79,27 +80,13 @@ export function ResourceSection({ resources, categories: resourceCategories, res
           <div className="between wraps-row">
             <h2 className="card-title">Local Business &amp; Community Resource Directory</h2>
             {(resourceCategories.length > 1 || resourceCat) && (
-              <div className="cluster">
-                <button
-                  type="button"
-                  aria-pressed={resourceCat === ''}
-                  className={`category-chip${resourceCat === '' ? ' active' : ''}`}
-                  onClick={() => setResourceCat('')}
-                >
-                  All Categories
-                </button>
-                {resourceCategories.map((cat) => (
-                  <button
-                    key={cat}
-                    type="button"
-                    aria-pressed={resourceCat === cat}
-                    className={`category-chip${resourceCat === cat ? ' active' : ''}`}
-                    onClick={() => setResourceCat(cat)}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
+              <FilterChips
+                label="Business category"
+                className="cluster"
+                choices={[{ id: '', label: 'All Categories' }, ...resourceCategories.map((cat) => ({ id: cat, label: cat }))]}
+                value={resourceCat}
+                onChange={setResourceCat}
+              />
             )}
           </div>
           {resources.length === 0 ? (

@@ -21,7 +21,9 @@ import React from 'react';
 import type { ActionItem } from './componentTypes.js';
 import { readableDates } from './api.js';
 import { isUrgent } from './actionItems.js';
-import { CATEGORY_LABELS, formatRelativeTime } from './actionItemsUtils.js';
+import { formatRelativeTime } from './actionItemsUtils.js';
+import FilterChips from './FilterChips.jsx';
+import type { FilterChoice } from './filterChoices.js';
 import BusyButton from './BusyButton.jsx';
 
 interface ActionGavelItemProps {
@@ -34,7 +36,7 @@ interface ActionGavelItemProps {
 interface ActionGavelPanelProps {
   items: ActionItem[];
   visibleItems: ActionItem[];
-  categories: string[];
+  categories: FilterChoice<ActionItem>[];
   filter: string;
   onFilter: (category: string) => void;
   loading: boolean;
@@ -148,24 +150,8 @@ export default function ActionGavelPanel({
         </div>
       </div>
 
-      {categories.length > 1 && (
-        <div
-          className="cluster gap-below-sm"
-        >
-          <button type="button" className={`category-chip${filter === 'all' ? ' active' : ''}`} aria-pressed={filter === 'all'} onClick={() => onFilter('all')}>
-            All ({items.length})
-          </button>
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              className={`category-chip${filter === cat ? ' active' : ''}`} aria-pressed={filter === cat}
-              onClick={() => onFilter(cat)}
-            >
-              {(CATEGORY_LABELS as Record<string, string>)[cat] || cat}
-            </button>
-          ))}
-        </div>
+      {categories.length > 2 && (
+        <FilterChips label="Category" className="cluster gap-below-sm" choices={categories} rows={items} value={filter} onChange={onFilter} />
       )}
 
       <div className="stack-md">

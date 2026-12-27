@@ -16,6 +16,7 @@
  */
 
 
+import FilterChips from '../../../core/FilterChips.jsx';
 import React, { type CSSProperties, type FormEventHandler } from 'react';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { BlogCategory, CategoryForm, CommentQueue, QueuedComment } from './types.js';
@@ -250,24 +251,17 @@ export function BlogCommentsTab({ commentsError = '', commentData, commentFilter
         <div className="card">
           <div className="between wraps-head">
             <h2 className="flush">Resident Comment Moderation</h2>
-            <div className="actions" role="group" aria-label="Filter comments by status">
-              {[
-                { key: 'pending', label: `Pending (${commentData.counts.pending || 0})` },
-                { key: 'approved', label: `Approved (${commentData.counts.approved || 0})` },
-                { key: 'rejected', label: `Rejected (${commentData.counts.rejected || 0})` },
-                { key: 'all', label: 'All' },
-              ].map((opt) => (
-                <button
-                  key={opt.key}
-                  type="button"
-                  aria-pressed={commentFilter === opt.key}
-                  className={`category-chip${commentFilter === opt.key ? ' active' : ''}`}
-                  onClick={() => setCommentFilter(opt.key)}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+            <FilterChips
+              label="Filter comments by status"
+              choices={[
+                { id: 'pending', label: 'Pending', count: commentData.counts.pending || 0 },
+                { id: 'approved', label: 'Approved', count: commentData.counts.approved || 0 },
+                { id: 'rejected', label: 'Rejected', count: commentData.counts.rejected || 0 },
+                { id: 'all', label: 'All' },
+              ]}
+              value={commentFilter}
+              onChange={setCommentFilter}
+            />
           </div>
 
           {commentsError ? (
