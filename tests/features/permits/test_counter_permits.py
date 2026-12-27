@@ -69,6 +69,13 @@ def test_an_applicants_typed_address_is_still_not_trusted(admin_client, applican
     assert to(sent, "someone.else@example.com") == []
 
 
+def not_yet_verified(app):
+    """A resident who may be given a permit only later, so that entering the permit does not do it."""
+    resident = sign_up(app).user
+    sql("UPDATE users SET email_verified = FALSE WHERE id = %s", resident["id"])
+    return resident
+
+
 def owner_after_linking(permit):
     from app.db import pool
     from app.modules.permits.whose_permit import link_counter_applications
@@ -80,8 +87,9 @@ def owner_after_linking(permit):
 
 def test_only_the_verified_resident_of_the_address_gets_a_counter_permit(admin_client, api_app, clerk):
     sign_up(api_app)  # somebody else, with another address
-    resident = sign_up(api_app).user
+    resident = not_yet_verified(api_app)
     permit = make_permit(admin_client, clerk, applicant_email=resident["email"].upper())
+    sql("UPDATE users SET email_verified = TRUE WHERE id = %s", resident["id"])
     for wrong, right in (("email_verified = FALSE", "email_verified = TRUE"), ("is_active = FALSE", "is_active = TRUE"),
                          ("role = 'non_admin_staff'", "role = 'applicant'")):
         sql(f"UPDATE users SET {wrong} WHERE id = %s", resident["id"])
@@ -94,10 +102,11 @@ def test_only_the_verified_resident_of_the_address_gets_a_counter_permit(admin_c
 
 
 def test_a_permit_of_a_resident_or_without_a_typed_address_is_not_given_away(admin_client, applicant_client, api_app, clerk):
-    resident = sign_up(api_app).user
+    resident = not_yet_verified(api_app)
     theirs = make_permit(admin_client, applicant_client, applicant_email=resident["email"])
     sql("UPDATE permits SET applicant_email_set_by = 'admin' WHERE id = %s", theirs["id"])
-    assert owner_after_linking(theirs) != resident["id"]
     unproven = make_permit(admin_client, clerk, applicant_email=resident["email"])
     sql("UPDATE permits SET applicant_email_set_by = '' WHERE id = %s", unproven["id"])
+    sql("UPDATE users SET email_verified = TRUE WHERE id = %s", resident["id"])
+    assert owner_after_linking(theirs) != resident["id"]
     assert owner_after_linking(unproven) == clerk.user["id"]

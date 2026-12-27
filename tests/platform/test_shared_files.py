@@ -6,6 +6,7 @@ import pytest
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.platform import another_city, store, stored
 from tests.support.pdf_files import small_pdf
+from tests.support.questions import agree
 
 
 @pytest.fixture()
@@ -23,18 +24,18 @@ def shared_survey(admin_client):
 
 def test_a_parcel_keeps_its_survey_when_the_permit_is_deleted(admin_client, shared_survey):
     permit, parcel, key, survey = shared_survey
-    ok(admin_client.delete(f"/api/permits/{permit['id']}"))
+    ok(agree(admin_client, "DELETE", f"/api/permits/{permit['id']}"))
     assert key in stored()
     assert admin_client.get(f"/api/permits/surveys/{survey}/download").status_code == 200
-    ok(admin_client.delete(f"/api/permits/parcels/{parcel['id']}?delete_surveys=true"))
+    ok(agree(admin_client, "DELETE", f"/api/permits/parcels/{parcel['id']}"))
     assert key not in stored()
 
 
 def test_a_permit_keeps_its_document_when_the_parcel_is_deleted(admin_client, shared_survey):
     permit, parcel, key, _ = shared_survey
-    ok(admin_client.delete(f"/api/permits/parcels/{parcel['id']}?delete_surveys=true"))
+    ok(agree(admin_client, "DELETE", f"/api/permits/parcels/{parcel['id']}"))
     assert key in stored()
-    ok(admin_client.delete(f"/api/permits/{permit['id']}"))
+    ok(agree(admin_client, "DELETE", f"/api/permits/{permit['id']}"))
     assert key not in stored()
 
 

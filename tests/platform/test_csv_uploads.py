@@ -19,6 +19,7 @@ import pytest
 from fastapi import HTTPException
 
 from tests.support.payments import sql
+from tests.support.questions import agree
 
 MB_5 = 5 * 1024 * 1024
 
@@ -35,9 +36,10 @@ IMPORTS = {
 
 
 def _send(admin, kind, name, encoding="utf-8", after=""):
+    """The answer to the file, with a yes to the question that some imports ask."""
     url, heading, others, _ = IMPORTS[kind]
     text = f"{','.join(others)},{heading}\n{','.join(others.values())},{name}{after}\n"
-    return admin.post(url, files={"file": ("a.csv", text.encode(encoding), "text/csv")})
+    return agree(admin, "POST", url, files={"file": ("a.csv", text.encode(encoding), "text/csv")})
 
 
 @pytest.mark.parametrize("kind", IMPORTS)
