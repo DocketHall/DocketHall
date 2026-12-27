@@ -65,6 +65,8 @@ export default function DialogShell({
     e.stopPropagation();
   };
   const skipSecondEnter = (e: KeyboardEvent) => {
+    // Another key in between, such as Tab: whoever pressed it has seen the dialog.
+    if (e.key !== 'Enter') openedAt.current = -Infinity;
     // A held key repeats. In a box of several lines Enter only makes a new line.
     if (e.key === 'Enter' && (e.repeat || justOpened()) && !(e.target as Element).matches('textarea')) e.preventDefault();
   };

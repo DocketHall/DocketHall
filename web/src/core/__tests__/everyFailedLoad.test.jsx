@@ -36,7 +36,8 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-async function open(address, Page, props) {
+async function open(address, component, props) {
+  const Page = component;
   window.history.replaceState(null, '', `/app/${address}`);
   render(<ToastProvider><Suspense fallback={null}><Page me={ME} user={ME} onNavigate={() => {}} {...props} /></Suspense></ToastProvider>);
   await screen.findAllByRole('button', { name: 'Try Again' }, { timeout: 4000 });

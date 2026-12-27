@@ -134,6 +134,14 @@ describe('the second press of whoever clicks or presses Enter twice', () => {
     expect(closed).toHaveBeenCalledTimes(1);
   });
 
+  it('is meant when another key came in between, such as Tab', () => {
+    render(<ModalDialog ariaLabel="D" onClose={() => {}}><button type="button">Do it</button></ModalDialog>);
+    const button = screen.getByRole('button', { name: 'Do it' });
+    expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(false);
+    fireEvent.keyDown(button, { key: 'Tab' });
+    expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true);
+  });
+
   it('is a press like any other when it is a single one, and writes a new line in a long box', () => {
     const closed = vi.fn();
     render(<ModalDialog ariaLabel="D" onClose={closed}><textarea aria-label="Notes" /></ModalDialog>);
