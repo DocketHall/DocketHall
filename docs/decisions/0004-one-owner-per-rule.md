@@ -127,6 +127,7 @@ When you change a rule:
 - **A question says nothing that changes by itself**, such as the hours left until a meeting. A question that reads differently is asked again, and the reason that was typed is lost. Name the time itself.
 - **Going past a check needs a reason** of at least 8 characters, which is kept in the log with the person's name.
 - **`tests/rules/test_asks_first.py` checks it.** A route that deletes, merges, publishes, emails a group or moves money calls `ask_first`, or stands on a list there with the control that undoes it or the screen that asks.
+- **The second press of a double click never answers a question or closes a dialog** that the first one opened (`web/src/core/DialogShell.tsx`).
 - Asking is not a permission check. Check first that the person may do it at all.
 
 ## Consequences

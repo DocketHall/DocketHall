@@ -16,7 +16,7 @@
  */
 
 import React, { useEffect, useRef } from 'react';
-import type { CSSProperties, ReactNode, RefObject } from 'react';
+import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { attachDialogA11y } from './a11y.js';
 
@@ -30,12 +30,18 @@ export interface DialogShellProps {
   children?: ReactNode;
 }
 
+/** The longest that the two presses of a double click are apart. */
+const DOUBLE_PRESS_MS = 500;
+
 /**
  * Accessible modal dialog overlay providing focus entry, Tab focus trapping,
  * Escape-to-close, focus restoration on unmount, and backdrop dismissal.
  *
  * It closes at once. Only a question uses it as it is, because what is typed there is an answer and
  * not work to lose. Everything else is a ModalDialog, which asks about changes first.
+ *
+ * Whoever clicks twice, or presses Enter twice, meant the button that opened it. The second press lands
+ * on a dialog they have not seen yet, so it neither closes it nor answers it.
  *
  * Rendered through a portal so a dialog opened inside a page <form> is not nested in
  * it, and submit events are stopped here because React bubbles them through portals.
@@ -50,12 +56,25 @@ export default function DialogShell({
   const ref = fieldsRef || own;
   const onCloseRef = useRef(onClose);
   const pressStartedOnBackdrop = useRef(false);
+  const openedAt = useRef(0);
+  const justOpened = () => performance.now() - openedAt.current < DOUBLE_PRESS_MS;
+
+  const skipSecondClick = (e: MouseEvent) => {
+    if (e.detail < 2 || !justOpened()) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  const skipSecondEnter = (e: KeyboardEvent) => {
+    // A held key repeats. In a box of several lines Enter only makes a new line.
+    if (e.key === 'Enter' && (e.repeat || justOpened()) && !(e.target as Element).matches('textarea')) e.preventDefault();
+  };
 
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
 
   useEffect(() => {
+    openedAt.current = performance.now();
     return attachDialogA11y(ref.current, () => onCloseRef.current?.());
   }, [ref]);
 
@@ -71,7 +90,14 @@ export default function DialogShell({
       className={className}
       style={style}
       onSubmit={(e) => e.stopPropagation()}
-      onMouseDown={(e) => { pressStartedOnBackdrop.current = e.target === e.currentTarget; }}
+      onKeyDownCapture={skipSecondEnter}
+      onMouseDownCapture={skipSecondClick}
+      onClickCapture={skipSecondClick}
+      onMouseDown={(e) => {
+        pressStartedOnBackdrop.current = e.target === e.currentTarget;
+        // Pressing beside the card would take the focus out of the dialog.
+        if (pressStartedOnBackdrop.current) e.preventDefault();
+      }}
       onClick={(e) => {
         // Ignore a text selection that merely ended on the backdrop.
         if (e.target === e.currentTarget && pressStartedOnBackdrop.current) onCloseRef.current?.();

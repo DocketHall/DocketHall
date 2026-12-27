@@ -16,13 +16,13 @@
  */
 
 import React, { useState } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import CloseDialogButton from '../CloseDialogButton.jsx';
 import { ConfirmDialogHost, confirmAction } from '../ConfirmDialog.jsx';
 import ModalDialog, { useDialog } from '../ModalDialog.jsx';
 import ModalHeader from '../ModalHeader.jsx';
-import { hasUnsavedChanges, markSaved, watchUnsavedChanges } from '../unsavedChanges.js';
+import { discardUnsavedChanges, hasUnsavedChanges, markSaved, watchUnsavedChanges } from '../unsavedChanges.js';
 
 describe('ModalDialog', () => {
   function ModalHarness() {
@@ -85,6 +85,51 @@ describe('forms and backdrop', () => {
     fireEvent.mouseDown(backdrop);
     fireEvent.click(backdrop);
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the second press of whoever clicks or presses Enter twice', () => {
+  const opens = [
+    ['a dialog', (closed) => render(<ModalDialog ariaLabel="D" onClose={closed}><button type="button" onClick={closed}>Do it</button></ModalDialog>)],
+    ['a question', (closed) => {
+      render(<ConfirmDialogHost />);
+      act(() => { confirmAction({ title: 'Refund?', confirmLabel: 'Do it' }).then(closed); });
+    }],
+  ];
+  afterEach(() => vi.useRealTimers());
+
+  it.each(opens)('neither closes nor answers %s that the first one opened', async (_what, open) => {
+    vi.useFakeTimers({ toFake: ['performance'] });
+    const closed = vi.fn();
+    open(closed);
+    const backdrop = screen.getByRole('dialog');
+    const button = screen.getByRole('button', { name: 'Do it' });
+    const clickTwice = (el, detail) => {
+      fireEvent.mouseDown(el, { detail });
+      fireEvent.click(el, { detail });
+    };
+    clickTwice(backdrop, 2);
+    clickTwice(button, 2);
+    expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(false);
+    await act(async () => {});
+    expect(closed).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(600);
+    expect(fireEvent.keyDown(button, { key: 'Enter' })).toBe(true);
+    expect(fireEvent.keyDown(button, { key: 'Enter', repeat: true })).toBe(false);
+    clickTwice(button, 2);
+    await act(async () => {});
+    expect(closed).toHaveBeenCalledTimes(1);
+  });
+
+  it('is a press like any other when it is a single one, and writes a new line in a long box', () => {
+    const closed = vi.fn();
+    render(<ModalDialog ariaLabel="D" onClose={closed}><textarea aria-label="Notes" /></ModalDialog>);
+    expect(fireEvent.keyDown(screen.getByLabelText('Notes'), { key: 'Enter' })).toBe(true);
+    const backdrop = screen.getByRole('dialog');
+    fireEvent.mouseDown(backdrop, { detail: 1 });
+    fireEvent.click(backdrop, { detail: 1 });
+    expect(closed).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -165,6 +210,24 @@ describe('changes that are not saved', () => {
     type('Notes', 'Old');
     type('Page field', 'typed behind the dialog');
     click('Cancel');
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('keep the focus in the dialog when they are kept', async () => {
+    show();
+    type('Notes', 'New');
+    const backdrop = screen.getByRole('dialog', { name: 'Edit case' });
+    expect(fireEvent.mouseDown(backdrop)).toBe(false); // a press that is let through puts the focus nowhere
+    screen.getByLabelText('Notes').blur();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await answer('Keep editing');
+    expect(backdrop).toContainElement(document.activeElement);
+  });
+
+  it('close the dialog when they are discarded by going back', () => {
+    const { onClose } = show();
+    type('Notes', 'New');
+    discardUnsavedChanges();
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

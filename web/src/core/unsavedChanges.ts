@@ -177,8 +177,10 @@ export function hasUnsavedChanges(to = '') {
  * own words; otherwise use guardNavigation.
  */
 export function discardUnsavedChanges(to = '') {
+  // Listed first: a dialog declares the fields that are forgotten here.
+  const declaredNow = declaredAtRisk(to);
   for (const el of fieldsAtRisk(to)) baselines.delete(el);
-  for (const entry of declaredAtRisk(to)) {
+  for (const entry of declaredNow) {
     entry.discarded = true;
     entry.discard?.();
   }
