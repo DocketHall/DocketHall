@@ -18,6 +18,7 @@
 /* The other ways to sign in: one click as a demo role, or with a Microsoft account. */
 
 import React from 'react';
+import MicrosoftLogo from '../core/MicrosoftLogo.jsx';
 import { publicFetch } from '../core/publicFetch.js';
 import { clearClientSessionCaches,  } from '../core/api.js';
 
@@ -91,12 +92,7 @@ export function MicrosoftSignIn({ safeNext }: { safeNext: string }) {
         href={`/api/auth/o365/login?next=${encodeURIComponent(safeNext)}`}
         className="btn"
       >
-        <svg width="21" height="21" viewBox="0 0 21 21" aria-hidden="true" className="gap-right">
-          <rect x="1" y="1" width="9" height="9" fill="#f25022" />
-          <rect x="11" y="1" width="9" height="9" fill="#7fba00" />
-          <rect x="1" y="11" width="9" height="9" fill="#00a4ef" />
-          <rect x="11" y="11" width="9" height="9" fill="#ffb900" />
-        </svg>
+        <MicrosoftLogo />
         <span>Sign in with Microsoft</span>
       </a>
     </div>
