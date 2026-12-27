@@ -64,7 +64,7 @@ def test_permit_settings(admin_client):
 def test_permit_fees(admin_client, applicant_client):
     permit = make_permit(admin_client, applicant_client)["id"]
     url = f"/api/permits/{permit}/fees"
-    ok(admin_client.post(url, json={"entry_type": "fee", "description": "Review", "amount_dollars": 10}), 201)
+    ok(agree(admin_client, "POST", url, json={"entry_type": "fee", "description": "Review", "amount_dollars": 10}), 201)
     entry = sql("SELECT max(id) FROM permit_fee_entries WHERE permit_id = %s", permit)[0]
     ok(admin_client.patch(f"{url}/{entry}", json={"amount_dollars": 12}))
     ok(agree(admin_client, "DELETE", f"{url}/{entry}"))
