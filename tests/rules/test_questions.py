@@ -91,7 +91,6 @@ def test_the_server_asks_every_question_about_money():
 # Files that encrypt something, but not a setting that a person replaces.
 _NOT_A_SAVED_SECRET = {
     "crypto.py": "does the encrypting",
-    "migrations.py": "encrypts what an old release kept as plain text",
     "outbox.py": "encrypts the messages that wait to be sent",
     "sign_in/two_factor_routes.py": "refuses a new two-factor code while one is on",
 }

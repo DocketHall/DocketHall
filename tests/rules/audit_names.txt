@@ -278,7 +278,6 @@ permits.link_deleted
 [permit_parcels]
 permits.parcel_added
 permits.parcel_deleted
-permits.parcel_merged
 permits.parcel_updated
 permits.parcels_import_csv
 

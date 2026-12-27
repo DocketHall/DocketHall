@@ -176,7 +176,7 @@ def test_a_name_that_must_be_unique_is_so_whatever_its_capitals():
     text = "\n".join(_python().values())
     alone = re.findall(r"^\s+(\w+)\s+TEXT (?:NOT NULL )?UNIQUE", text, re.M)
     together = [name.strip() for names in re.findall(r"^\s+UNIQUE \(([\w, ]+)\)", text, re.M) for name in names.split(",")]
-    any_case = set(re.findall(r"UNIQUE INDEX[^;]*?\((?:LOWER|UPPER)\((\w+)\)\)", text)) | set(re.findall(r'Name\("\w+", "(\w+)"', text))
+    any_case = set(re.findall(r"UNIQUE INDEX[^;]*?\([^;]*?(?:LOWER|UPPER)\((\w+)\)\)", text)) | set(re.findall(r'Name\("\w+", "(\w+)"', text))
     assert set(alone + together) - any_case == _EXACT & set(alone + together), "Make the index with unique_names.OneOfEach."
 
 

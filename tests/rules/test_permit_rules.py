@@ -148,8 +148,8 @@ def test_no_permit_screen_words_whether_somebody_was_emailed():
 def test_the_ledger_decides_whether_a_permit_is_paid_or_waived():
     """Setting the word alone left $100 due on a "waived" permit, which was then asked for by email."""
     writes = r"(?s)UPDATE permits SET (?:(?!WHERE).)*?payment_status = "
-    # A cancelled purchase gives its whole price back, and `migrations.py` corrected old permits once.
-    assert files_with(APP, writes) == {f"modules/permits/{name}.py" for name in ("fees", "sold_permits", "migrations")}
+    # A cancelled purchase gives its whole price back.
+    assert files_with(APP, writes) == {f"modules/permits/{name}.py" for name in ("fees", "sold_permits")}
     by_hand = files_with(PERMITS, r"set_status_without_ledger\(")
     assert by_hand == {"fees.py", "edits.py"}, "Only for a permit with no fee lines"
 

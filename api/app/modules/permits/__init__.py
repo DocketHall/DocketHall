@@ -193,7 +193,7 @@ BACKUP_TABLES: list[BackupTable] = [
         [
             "id", "contractor_id", "doc_category", "title", "filename",
             "content_type", "size_bytes", "object_key", "uploaded_by",
-            "revision_round", "is_superseded", "created_at",
+            "revision_round", "is_superseded", "checklist_item", "created_at",
         ],
         set(),
         True,
