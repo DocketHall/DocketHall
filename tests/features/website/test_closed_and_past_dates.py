@@ -15,16 +15,10 @@
 
 """Staff see which forms have closed and which notices have stopped showing, and closed bids are not counted as open."""
 
-from datetime import timedelta
 
+from tests.support.days import day
 from tests.support.payments import ok, sql
 from tests.support.questions import agree
-
-
-def day(offset: int) -> str:
-    from app.civic_time import city_today
-
-    return (city_today() + timedelta(days=offset)).isoformat()
 
 
 def test_the_staff_list_says_which_forms_have_closed(admin_client):

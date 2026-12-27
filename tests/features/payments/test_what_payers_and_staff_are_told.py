@@ -22,8 +22,9 @@ from datetime import timedelta
 
 import pytest
 
+from tests.support.days import day
 from tests.support.mailbox import working_mail
-from tests.support.payments import days_ago, make_account, make_bill, ok, sql, upload, upload_confirmed
+from tests.support.payments import make_account, make_bill, ok, sql, upload, upload_confirmed
 from tests.support.permits import pdf_text
 from tests.support.questions import agree, question as asked
 
@@ -43,7 +44,7 @@ def pay(admin, bill, amount="30"):
 
 
 def overdue(admin, **over):
-    return make_bill(admin, bill_type="misc", due_date=days_ago(60), payer_email="pat@example.com", **over)
+    return make_bill(admin, bill_type="misc", due_date=day(-60), payer_email="pat@example.com", **over)
 
 
 def charge(admin):
@@ -102,7 +103,7 @@ def test_a_partly_paid_statement_asks_for_the_rest(admin_client):
 def test_a_statement_with_its_late_fee_names_no_later_price(admin_client):
     ok(admin_client.put("/api/utilities/settings", json={"late_fee_mode": "flat", "late_fee_flat": 15}))
     bill = ok(agree(admin_client, "POST", "/api/utilities/generate-bill", json={
-        "account_id": make_account(admin_client)["id"], "due_date": days_ago(9),
+        "account_id": make_account(admin_client)["id"], "due_date": day(-9),
         "line_items_override": [{"label": "WATER", "amount": "$100.00"}]}), 201)
     ok(agree(admin_client, "POST", "/api/utilities/apply-late-fees?send_emails=false"))
     text = paper(admin_client, bill).upper()
@@ -178,8 +179,8 @@ def test_a_partly_paid_bill_is_listed_on_the_day_of_its_latest_payment(admin_cli
     for _ in range(3):
         pay(admin_client, bill, "10")
     ids = sql("SELECT array_agg(id ORDER BY id) FROM bill_transactions WHERE bill_id = %s", bill["id"])[0]
-    for number, day in zip(ids, ("2026-03-01", "2026-03-05", "2026-03-09"), strict=True):
-        sql("UPDATE bill_transactions SET created_at = %s WHERE id = %s", f"{day} 18:00+00", number)
+    for number, paid in zip(ids, ("2026-03-01", "2026-03-05", "2026-03-09"), strict=True):
+        sql("UPDATE bill_transactions SET created_at = %s WHERE id = %s", f"{paid} 18:00+00", number)
     assert reconciled(admin_client, bill)["Paid At"].startswith("2026-03-09")
     assert reconciled(admin_client, bill)["Payment Method"] == "Check"
     assert reconciled(admin_client, bill, date_from="2026-03-09", date_to="2026-03-09")

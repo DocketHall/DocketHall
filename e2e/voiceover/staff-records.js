@@ -1,4 +1,5 @@
 import { expect } from '@playwright/test';
+import { day } from '../fixtures/days.js';
 
 /** Records of their own for the staff tasks, so that no test depends on what another one saved. */
 const HEADERS = { 'X-Requested-With': 'fetch' };
@@ -29,14 +30,14 @@ export async function newWorkOrder(page) {
 }
 
 export async function newAgenda(page, title, ...items) {
-  let agenda = await post(page, '/api/agendas', { title, body: 'City Council', meeting_date: '2027-03-01' });
+  let agenda = await post(page, '/api/agendas', { title, body: 'City Council', meeting_date: day(60) });
   for (const item of items) agenda = await post(page, `/api/agendas/${agenda.id}/items`, { title: item });
   return agenda;
 }
 
 export const newBill = (page) => post(page, '/api/payments/bills', {
   bill_type: 'utility', account_number: '900-01', payer_name: 'Sam Sample', service_address: '12 Test Street',
-  amount_due: '$40.00', due_date: '2027-03-01',
+  amount_due: '$40.00', due_date: day(60),
 });
 
 /** Start from the settings of a new site, whatever an earlier run saved. */

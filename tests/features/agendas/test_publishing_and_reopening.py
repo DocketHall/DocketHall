@@ -202,7 +202,7 @@ def test_the_demo_publishes_without_telling_anyone(admin_client, listeners, monk
 
 
 def test_every_changed_detail_of_a_published_agenda_is_recorded(clerk, admin_client):
-    agenda = make_agenda(admin_client, title="June", meeting_time="")["id"]
+    agenda = make_agenda(admin_client, title="June", meeting_date="2027-03-01", meeting_time="")["id"]
     finalize(admin_client, agenda)
     body = next(b for b in ok(admin_client.get("/api/agendas/preferences"))["bodies"] if b != "City Council")
     changed = patch_agenda(clerk, agenda, title=" July ", body=body, meeting_date="2027-07-01", meeting_time="19:00")

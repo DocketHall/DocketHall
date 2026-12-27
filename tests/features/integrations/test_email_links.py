@@ -19,9 +19,10 @@ import json
 import pytest
 
 from tests.support.backup import make_chapter, make_section
+from tests.support.days import day
 from tests.support.mailbox import working_mail
 from tests.support.permits import PDF
-from tests.support.payments import days_ago, make_bill, ok, sql, uid
+from tests.support.payments import make_bill, ok, sql, uid
 from tests.support.questions import agree
 
 DESK = "desk@example.com"
@@ -71,7 +72,7 @@ def test_a_comment_that_waits_for_approval(admin_client, anon_client, body):
 
 
 def test_a_past_due_bill(admin_client, body):
-    ref = make_bill(admin_client, due_date=days_ago(60), payer_email="pat@example.com")["reference_number"]
+    ref = make_bill(admin_client, due_date=day(-60), payer_email="pat@example.com")["reference_number"]
     ok(agree(admin_client, "POST", "/api/payments/bills/apply-late-fees", json={"bill_type": "citation", "send_emails": True, "flat_fee": "$5.00"}))
     assert "is past due" in body("pat@example.com") and leads_to(body("pat@example.com"), f"/pay?ref={ref}")
 

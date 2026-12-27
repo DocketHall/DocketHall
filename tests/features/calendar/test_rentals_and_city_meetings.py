@@ -15,24 +15,20 @@
 
 """A facility that the city uses for a meeting or event cannot be rented for those hours, and staff are told of clashes."""
 
-from datetime import timedelta
 
 import pytest
 
-from app.civic_time import city_today, parse_clock
+from app.civic_time import parse_clock
 from app.dates import in_words
 from app.modules.reservations.city_use import is_at, span
 
 from tests.support.assistant import agreed, done
+from tests.support.days import day
 from tests.support.payments import ok, sql
 from tests.support.questions import agree, question
 
 URL = "/api/calendar"
 HERE = "Town Hall (12 Oak Street)"
-
-
-def day(days=30):
-    return (city_today() + timedelta(days=days)).isoformat()
 
 
 @pytest.fixture()

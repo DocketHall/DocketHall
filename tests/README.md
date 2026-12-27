@@ -17,6 +17,7 @@ Frontend tests live beside the code in `web/src/`; see [their README](../web/src
 ./scripts/test-docker.sh                                  # everything, with PostgreSQL
 ./scripts/test-docker.sh tests/features/payments          # one feature
 PYTEST_WORKERS=0 ./scripts/test-docker.sh                 # one process, for a debugger
+TEST_DAYS_AHEAD=400 ./scripts/test-docker.sh tests/features/agendas   # as it will run in 400 days
 pytest -m "not db"                                        # quick run, no database
 ```
 
@@ -35,6 +36,7 @@ Tests run in random order. The seed is printed first; repeat an order with `-p r
 - Test what the app does: send a request or call the function, then check the result. Do not check that some text appears in the source.
 - The database and stored files return to their just-installed state before every test, so create what you need and do not clean up.
 - Put a permission or security test beside the feature it protects.
+- Count a day that must be in the future from today, with `day` in `support/days.py`: a meeting on a fixed day becomes short notice, and then a meeting in the past. A day that has passed can be fixed. `TEST_DAYS_AHEAD` finds what would stop working. It does not change the age of files, so the two tests that look at one fail under it: `test_purging_unused_files.py` and the interrupted upgrade in `test_shared_rules.py`.
 
 ## Planted bugs
 

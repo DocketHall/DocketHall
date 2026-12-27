@@ -17,12 +17,12 @@
 """Rules that the screens applied and the assistant once did not. Each tool now calls what the screen's route calls."""
 
 import re
-from datetime import timedelta
 
 import pytest
 
 from tests.support.agendas import get_agenda, make_agenda
 from tests.support.assistant import ADMIN, act, agreed, done, refused, run, sql, staff
+from tests.support.days import day
 from tests.support.mail import collect, to
 from tests.support.outbox import deliver
 from tests.support.payments import make_permit
@@ -32,15 +32,6 @@ pytestmark = pytest.mark.usefixtures("admin_client")
 
 def logged(action):
     return [target for (target,) in sql("SELECT target_id FROM core_audit_log WHERE action = %s ORDER BY id", action)]
-
-
-def day(ahead):
-    """A day that many days from today in the city."""
-    from app.civic_time import city_today
-    from app.db import pool
-
-    with pool.connection() as conn:
-        return (city_today(conn) + timedelta(days=ahead)).isoformat()
 
 
 # ------------------------------------------------------------------ the public site

@@ -29,7 +29,8 @@ from app.payments.bill_fields import BillLineItemIn
 from pydantic import ValidationError
 
 from app.words import in_sentence
-from tests.support.payments import account, days_ago, make_account, make_bill, ok, post_bill, sql
+from tests.support.days import day
+from tests.support.payments import account, make_account, make_bill, ok, post_bill, sql
 from tests.support.questions import agree
 from tests.support.rows import row
 
@@ -307,19 +308,19 @@ def test_a_due_date_without_dashes_is_refused(admin_client):
 
 
 def test_a_due_date_cannot_be_moved_into_the_past(admin_client):
-    bill = make_bill(admin_client, due_date=days_ago(-5))
+    bill = make_bill(admin_client, due_date=day(5))
     url = f"/api/payments/bills/{bill['id']}"
-    refused = admin_client.patch(url, json={"due_date": days_ago(1)})
+    refused = admin_client.patch(url, json={"due_date": day(-1)})
     assert refused.status_code == 400
     assert [(e["loc"], e["msg"]) for e in refused.json()["detail"]] == [(["body", "due_date"], "The due date cannot be in the past")]
-    assert ok(admin_client.patch(url, json={"due_date": days_ago(0)}))["due_date"] == days_ago(0)
+    assert ok(admin_client.patch(url, json={"due_date": day(-0)}))["due_date"] == day(-0)
 
 
 def test_an_overdue_bill_can_be_changed_with_the_date_it_has(admin_client):
     bill = make_bill(admin_client)
-    sql("UPDATE municipal_bills SET due_date = %s WHERE id = %s", days_ago(9), bill["id"])
-    saved = ok(admin_client.patch(f"/api/payments/bills/{bill['id']}", json={"due_date": days_ago(9), "notes": "Called"}))
-    assert (saved["due_date"], saved["notes"]) == (days_ago(9), "Called")
+    sql("UPDATE municipal_bills SET due_date = %s WHERE id = %s", day(-9), bill["id"])
+    saved = ok(admin_client.patch(f"/api/payments/bills/{bill['id']}", json={"due_date": day(-9), "notes": "Called"}))
+    assert (saved["due_date"], saved["notes"]) == (day(-9), "Called")
 
 
 def test_amounts_over_a_thousand_have_a_comma(admin_client):

@@ -20,7 +20,8 @@ import pytest
 
 from app import stripe_api
 from app.words import words_for
-from tests.support.payments import clerk, days_ago, deliver, event, make_bill, make_permit, ok, sql, turn_off, upload
+from tests.support.days import day
+from tests.support.payments import clerk, deliver, event, make_bill, make_permit, ok, sql, turn_off, upload
 from tests.support.questions import agree
 
 BILLS = "/api/payments/bills"
@@ -102,7 +103,7 @@ def test_lists_and_totals_hold_only_the_departments_bills(admin_client, permissi
 
 
 def test_late_fees_can_be_charged_only_by_the_department(admin_client):
-    bill = make_bill(admin_client, bill_type="utility", due_date=days_ago(5))
+    bill = make_bill(admin_client, bill_type="utility", due_date=day(-5))
     citations = clerk("citations.manage")
     assert agree(citations, "POST", f"{BILLS}/apply-late-fees", json={"bill_type": "utility"}).status_code == 403
     assert ok(agree(citations, "POST", f"{BILLS}/apply-late-fees", json={"bill_type": "citation"}))["applied"] == 0

@@ -24,15 +24,13 @@ import pytest
 from app.db import pool
 from app.modules.citations.bills import bill_fine
 
+from tests.support.days import day
 from tests.support.payments import make_bill, ok, post_bill, sql, turn_off
 from tests.support.questions import agree
 
 
 def _uid() -> str:
     return uuid.uuid4().hex[:8].upper()
-
-def _days_ago(days: int) -> str:
-    return (date.today() - timedelta(days=days)).isoformat()
 
 def _get_bill(client, bill_id: int) -> dict:
     with pool.connection() as conn:
@@ -150,7 +148,7 @@ def test_resaving_a_complaint_keeps_late_fees_and_hearing_adjustments(admin_clie
     bill_id, amount, _ = _citation(complaint)
     assert amount == 5000
     admin_client.patch(f"/api/payments/bills/{bill_id}", json={"service_address": "2 Elm St"})
-    sql("UPDATE municipal_bills SET due_date = %s WHERE id = %s", _days_ago(5), bill_id)
+    sql("UPDATE municipal_bills SET due_date = %s WHERE id = %s", day(-5), bill_id)
     agree(admin_client, "POST", "/api/payments/bills/apply-late-fees", json={"bill_type": "citation", "flat_fee": "10.00"})
     assert _citation(complaint)[1] == 6000
 

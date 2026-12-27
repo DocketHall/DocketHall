@@ -18,6 +18,7 @@
 
 import pytest
 
+from tests.support.days import day
 from tests.support.payments import ok, sql
 from tests.support.permits import make_contractor
 from tests.support.questions import agree
@@ -130,7 +131,7 @@ def test_an_unknown_status_is_reported_and_the_row_changes_nothing(admin_client)
 def test_the_contractor_template_imports_an_insured_contractor(admin_client):
     template = admin_client.get("/api/permits/contractors/import-template.csv").text
     assert ok(agree(admin_client, "POST", "/api/permits/contractors/import-csv", files={"file": ("t.csv", template, "text/csv")}))["imported"] == 1
-    assert _insured_until("BC-10421") == "2027-06-30"
+    assert _insured_until("BC-10421") == day(365)
 
 
 def _history(license_number):

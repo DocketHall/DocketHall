@@ -16,7 +16,7 @@
 """CSV imports of parcels, contractors and past permits."""
 import re
 import uuid
-from datetime import date
+from datetime import date, timedelta
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from psycopg import sql
 
@@ -134,6 +134,7 @@ def import_parcels_csv(
 
 @router.get("/contractors/import-template.csv")
 def download_contractor_import_template(_: dict = Depends(require_licensing_staff)):
+    next_year = (city_today() + timedelta(days=365)).isoformat()  # the sample must import, and insurance that ended does not
     lines = [
         [
             "license_number", "business_name", "license_type", "contact_name", "email", "phone", "address",
@@ -141,7 +142,7 @@ def download_contractor_import_template(_: dict = Depends(require_licensing_staf
         ],
         [
             "BC-10421", "North Star Builders", "General Contractor", "Sam Lee", "bids@northstar.example", "555-0100",
-            "100 Main St", "2027-12-31", "2027-06-30", "active",
+            "100 Main St", next_year, next_year, "active",
         ],
     ]
     return csv_download("contractors_import_template.csv", lines, log=None)

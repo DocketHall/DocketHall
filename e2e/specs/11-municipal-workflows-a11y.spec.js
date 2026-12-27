@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { attachErrorListeners, assertA11yClean } from '../fixtures/assertions.js';
 import { loginAsAdmin, API_CSRF_HEADERS } from '../fixtures/auth.js';
+import { day } from '../fixtures/days.js';
 
 const MINIMAL_PDF = Buffer.from(
   '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n' +
@@ -106,7 +107,7 @@ test.describe('Oakridge Core Clerk & Resident Workflows + WCAG 2.1 AA', () => {
       data: {
         title: `Oakridge Regular Meeting ${Date.now()}`,
         body: 'City Council',
-        meeting_date: '2026-12-29',
+        meeting_date: day(5),
         meeting_time: '18:30',
       },
     });

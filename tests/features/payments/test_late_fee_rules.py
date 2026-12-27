@@ -15,14 +15,14 @@
 """Late fee rules: who is charged, what is refused, and when the emails go out."""
 
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
 
 import pytest
 from pydantic import ValidationError
 
 from app.money import format_cents
+from tests.support.days import day
 from tests.support.outbox import mail_settings
-from tests.support.payments import account, days_ago, make_account, make_bill, ok, sql, turn_off
+from tests.support.payments import account, make_account, make_bill, ok, sql, turn_off
 from tests.support.questions import agree, question as asked
 
 BILLS = "/api/payments/bills/apply-late-fees"
@@ -31,14 +31,7 @@ AUTOMATIC = "/api/payments/automation-settings"
 
 
 def overdue(admin, bill_type="citation", **over):
-    return make_bill(admin, bill_type=bill_type, due_date=days_ago(60), payer_email="pat@example.com", **over)
-
-
-def city_days_ago(days):
-    """By the city's own calendar, which can be a day behind the server's."""
-    from app.civic_time import city_today
-
-    return (city_today() - timedelta(days=days)).isoformat()
+    return make_bill(admin, bill_type=bill_type, due_date=day(-60), payer_email="pat@example.com", **over)
 
 
 def due(bill):
@@ -147,7 +140,7 @@ def test_an_unpaid_bill_is_reminded_about_again_after_thirty_days(admin_client, 
     reminded = []
     for days in (29, 30):
         sql("UPDATE municipal_bills SET statement_meta = jsonb_build_object('last_delinquency_notice_date', %s::text) WHERE id = %s",
-            city_days_ago(days), bill["id"])
+            day(-days), bill["id"])
         reminded.append(payments.run_daily_late_fees_and_delinquency()["delinquency_notices"])
     assert reminded == [0, 1]
 
@@ -159,7 +152,7 @@ def test_reminders_go_out_for_unpaid_bills_once_the_citys_days_have_passed(admin
     bill = overdue(admin_client)
     # Already charged, so the run can only remind: a late fee notice would count as the reminder.
     sql("UPDATE municipal_bills SET due_date = %s, payment_status = %s, late_fee_applied = TRUE WHERE id = %s",
-        city_days_ago(days), status, bill["id"])
+        day(-days), status, bill["id"])
     automatic(admin_client, delinquency_notice_days=10)
     assert payments.run_daily_late_fees_and_delinquency()["delinquency_notices"] == reminders
 

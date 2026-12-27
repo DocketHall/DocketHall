@@ -23,7 +23,6 @@ import time
 import urllib.error
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
 
 from tests.support.questions import agree
 from tests.support.waiting import blocked_sessions, wait_until
@@ -151,13 +150,6 @@ def account(account_id) -> dict:
     """What is stored for a utility account."""
     row = sql("SELECT row_to_json(a) FROM utility_accounts a WHERE id = %s", account_id)
     return row and row[0]
-
-
-def days_ago(days) -> str:
-    """A day counted from today in the city, as the site does: UTC is already on tomorrow in the evening."""
-    from app.civic_time import city_today
-
-    return (city_today() - timedelta(days=days)).isoformat()
 
 
 def upload(client, url, text, **form):

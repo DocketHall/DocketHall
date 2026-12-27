@@ -21,9 +21,10 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
-from app.field_errors import CONTACT_NEEDED
 from app.dates import in_words
+from app.field_errors import CONTACT_NEEDED
 from tests.support.assistant import done
+from tests.support.days import day
 from tests.support.outbox import mail_settings, waiting_mail
 from tests.support.payments import make_reservation, ok, sql
 from tests.support.permits import sign_up
@@ -33,10 +34,6 @@ from tests.support.website import from_address, limit_visitors
 
 URL = "/api/calendar"
 PUBLIC = f"{URL}/reservations/public"
-
-
-def day(days=30):
-    return (date.today() + timedelta(days=days)).isoformat()
 
 
 def said(days=30):
@@ -81,8 +78,6 @@ def mail():
 @pytest.mark.parametrize(("fields", "message"), [
     ({"requester_phone": " "}, CONTACT_NEEDED),
     ({"event_date": "soon"}, "Reservation date must be YYYY-MM-DD"),
-    ({"event_date": day(-3)}, "Reservation date cannot be in the past"),
-    ({"event_date": day(400)}, "Reservations cannot be requested more than 365 days in advance"),
     ({"rental_mode": "hourly", "start_time": "10:00"}, "Start time and end time are required for hourly rentals"),
     ({"rental_mode": "hourly", "start_time": "ten", "end_time": "12:00"}, "Start time must be HH:MM"),
     ({"rental_mode": "hourly", "start_time": "10:00", "end_time": "25:00"}, "End time must be a valid 24-hour time"),
@@ -92,6 +87,14 @@ def mail():
 def test_what_is_refused(anon_client, hall, fields, message):
     assert refusal(ask(anon_client, hall, **fields)) == (400, message)
     assert sql("SELECT count(*) FROM facility_reservations") == (0,)
+
+
+@pytest.mark.parametrize(("ahead", "message"), [
+    (-1, "Reservation date cannot be in the past"),
+    (366, "Reservations cannot be requested more than 365 days in advance"),
+])
+def test_a_day_that_is_past_or_too_far_off_is_refused(anon_client, hall, ahead, message):
+    assert refusal(ask(anon_client, hall, event_date=day(ahead))) == (400, message)
 
 
 def test_the_fields_that_are_wrong_are_named(anon_client, hall):

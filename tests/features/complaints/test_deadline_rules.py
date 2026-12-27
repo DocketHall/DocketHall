@@ -15,12 +15,12 @@
 
 """When a records request, complaint or permit counts as late, and what the list and the digest say about it."""
 
-from datetime import timedelta
 
 import pytest
 from app.dates import in_words
 
 from tests.support.complaints import staff
+from tests.support.days import day
 from tests.support.payments import ok, sql
 from tests.support.questions import agree
 
@@ -29,13 +29,6 @@ DEFAULTS = [
     ("foia_deadline", "FOIA / Public Records Statutory Deadline", "records", 10, 3),
     ("permit_review", "Permit Review Stalled Threshold", "permits", 14, 3),
 ]
-
-
-def day(days):
-    """The city's date this many days from today."""
-    from app.civic_time import city_today
-
-    return (city_today() + timedelta(days=days)).isoformat()
 
 
 def noon(days):

@@ -17,6 +17,7 @@
 
 import uuid
 
+from tests.support.days import day
 from tests.support.questions import agree
 
 # A meeting that the public can still write about and sign up to speak at.
@@ -26,7 +27,7 @@ HELD = "2026-03-01"
 
 
 def make_agenda(client, *item_titles, **fields):
-    body = {"title": f"Meeting {uuid.uuid4().hex[:6]}", "body": "City Council", "meeting_date": "2027-03-01", **fields}
+    body = {"title": f"Meeting {uuid.uuid4().hex[:6]}", "body": "City Council", "meeting_date": day(60), **fields}
     res = client.post("/api/agendas", json=body)
     assert res.status_code == 201, res.text
     agenda = res.json()

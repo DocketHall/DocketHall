@@ -15,23 +15,18 @@
 
 """The dates a notice and a visit accept, and the size of file a case takes."""
 
-from datetime import timedelta
 
 import pytest
-from app.civic_time import city_today
 from app.dates import in_words
 
 from tests.support.clock import set_clock
 from tests.support.complaints import attach, file_complaint, stored
+from tests.support.days import day
 from tests.support.payments import ok, sql
 from tests.support.questions import agree
 from tests.support.uploads import limit_size, refusal
 
 URL = "/api/complaints"
-
-
-def day(offset):
-    return (city_today() + timedelta(days=offset)).isoformat()
 
 
 @pytest.fixture()

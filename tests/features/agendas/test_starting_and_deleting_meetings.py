@@ -18,6 +18,7 @@ import json
 
 import pytest
 
+from app.dates import in_words
 from tests.support.agendas import finalize, get_agenda, make_agenda, patch_agenda
 from tests.support.complaints import audits, staff, stored
 from tests.support.payments import ok, sql
@@ -42,10 +43,10 @@ def test_deleting_a_meeting_keeps_the_items_that_are_nowhere_else(admin_client):
     ok(admin_client.post("/api/agendas/backlog", json={"title": "Earlier"}), 201)
 
     assert ok(agree(admin_client, "DELETE", f"/api/agendas/{agenda['id']}")) == {
-        "deleted": True, "id": agenda["id"], "moved_to_backlog": 4, "folder": "From: June (1 Mar 2027)"}
+        "deleted": True, "id": agenda["id"], "moved_to_backlog": 4, "folder": f"From: June ({in_words(agenda['meeting_date'])})"}
     kept = {i["title"]: i for i in backlog(admin_client)}
     assert set(kept) == {"Call them", "Earlier", "Paving", "Followed up", "Parks", "Follow-up"}
-    assert kept["Paving"]["folder"] == "From: June (1 Mar 2027)"
+    assert kept["Paving"]["folder"] == f"From: June ({in_words(agenda['meeting_date'])})"
     assert (kept["Paving"]["target_body"], kept["Paving"]["todo_status"]) == ("City Council", "open")
     positions = dict(tuple(sql("SELECT json_object_agg(title, position) FROM agenda_items WHERE agenda_id IS NULL"))[0])
     assert positions["Earlier"] < positions["Paving"] < positions["Parks"]
@@ -164,4 +165,4 @@ def test_the_passage_history_lists_ordinances_and_resolutions(admin_client):
     assert items[0] == {
         "item_id": agenda["items"][3]["id"], "ordinance_number": "ORD-9", "title": "Rental rules", "minutes_action": "",
         "minutes_motion_by": "", "minutes_second_by": "", "minutes_vote": "3-0", "minutes_roll_call": [],
-        "agenda_id": agenda["id"], "agenda_title": "June", "body": "City Council", "meeting_date": "2027-03-01"}
+        "agenda_id": agenda["id"], "agenda_title": "June", "body": "City Council", "meeting_date": agenda["meeting_date"]}

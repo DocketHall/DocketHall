@@ -1,18 +1,13 @@
 """What a citation entered by hand must say: how much, for what, against whom and by when."""
 
-from datetime import timedelta
 
 import pytest
 
-from app.civic_time import city_today
 from tests.support.assistant import done, refused
+from tests.support.days import day
 from tests.support.payments import make_bill, ok, sql
 
 BILLS = "/api/payments/bills"
-
-
-def day(offset):
-    return (city_today() + timedelta(days=offset)).isoformat()
 
 
 def enter(admin, **over):

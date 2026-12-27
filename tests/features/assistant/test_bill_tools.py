@@ -21,6 +21,7 @@ import re
 import pytest
 
 from tests.support.assistant import ADMIN, done, refused, sql, staff, while_uncommitted
+from tests.support.days import day
 
 pytestmark = pytest.mark.usefixtures("admin_client")
 
@@ -53,10 +54,11 @@ def test_a_bill_cannot_be_changed_to_an_impossible_amount(bill, amount):
 
 @pytest.mark.parametrize("tool,prefix", BILLS)
 def test_a_new_bill_is_saved_with_a_clean_amount_and_a_number_nobody_can_guess(tool, prefix):
-    refs = [done(tool, payer_name="Pat", description="Parking", amount_due="$1,234.5", due_date="2027-05-01")["reference_number"] for _ in range(2)]
+    due = day(60)
+    refs = [done(tool, payer_name="Pat", description="Parking", amount_due="$1,234.5", due_date=due)["reference_number"] for _ in range(2)]
     assert all(re.fullmatch(rf"{prefix}-\d{{5,}}-[0-9A-F]{{8}}", r) for r in refs), refs
     assert refs[0][-8:] != refs[1][-8:]
-    assert saved(refs[0]) == (123450, None, "unpaid", "2027-05-01")
+    assert saved(refs[0]) == (123450, None, "unpaid", due)
 
 
 @pytest.mark.parametrize("due", ["02/30/2027", "2027-02-30", "soon"])

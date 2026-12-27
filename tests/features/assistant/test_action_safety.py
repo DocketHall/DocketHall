@@ -30,6 +30,7 @@ from app.db import pool
 from app.modules.permits import ai_reviews
 
 from tests.support.assistant import agreed
+from tests.support.days import day
 
 GEMINI = "gemini-3.8-flash"
 
@@ -409,7 +410,7 @@ def test_paid_bill_cannot_be_changed(run):
 def test_reservation_decision_uses_the_calendar_rules(run, me):
     name = f"Shelter {uuid.uuid4().hex[:8]}"
     run("create_facility", name=name)
-    made = run("create_facility_reservation", facility_name=name, event_date="2027-07-04", requester_name="Pat", requester_phone="555-0100")
+    made = run("create_facility_reservation", facility_name=name, event_date=day(60), requester_name="Pat", requester_phone="555-0100")
     listed = run("list_facility_reservations", query=name)["reservations"]
     assert [r["id"] for r in listed] == [made["reservation_id"]]
     assert agreed("decide_facility_reservation", me, reservation_id=made["reservation_id"], status="denied")["status"] == "declined"

@@ -2,7 +2,8 @@
 
 from datetime import timedelta
 
-from tests.support.payments import account, days_ago, make_account, make_bill, ok, sql
+from tests.support.days import day
+from tests.support.payments import account, make_account, make_bill, ok, sql
 from tests.support.questions import agree
 
 CERTIFY = "/api/utilities/tax-certification/certify"
@@ -46,8 +47,8 @@ def test_a_bill_that_is_not_past_due_cannot_be_certified(admin_client):
 
 def test_only_the_past_due_part_of_a_statement_is_certified(admin_client):
     made = make_account(admin_client, parcel_id="PAR-1")
-    old = _statement(admin_client, made, days_ago(60), "100")
-    new = _statement(admin_client, made, days_ago(-30), "30", "20")
+    old = _statement(admin_client, made, day(-60), "100")
+    new = _statement(admin_client, made, day(30), "30", "20")
     ok(admin_client.post(f"/api/payments/bills/{new['id']}/record-payment", json={"payment_amount": "10"}))
     assert _listed(admin_client) == {made["account_number"]: 90}
     ok(agree(admin_client, "POST", f"{CERTIFY}?year=2030"))
@@ -59,7 +60,7 @@ def test_only_the_past_due_part_of_a_statement_is_certified(admin_client):
     assert meta["after_due_date_amount"] == "$52.50"  # 50 still owed, plus the 5% late fee
     # A year later what is left has not become two debts: the roll lists what is still owed, once.
     # Two days, not one: the city's date can still be a day behind the server's.
-    sql("UPDATE municipal_bills SET due_date = %s WHERE id = %s", days_ago(2), new["id"])
+    sql("UPDATE municipal_bills SET due_date = %s WHERE id = %s", day(-2), new["id"])
     ok(agree(admin_client, "POST", f"{CERTIFY}?year=2031"))
     assert account(made["id"])["previous_balance"] == 0
     assert _bill(new["id"])[0] == "certified_to_tax"
@@ -67,7 +68,7 @@ def test_only_the_past_due_part_of_a_statement_is_certified(admin_client):
 
 def test_a_statement_with_no_charges_of_its_own_is_closed_by_certification(admin_client):
     made = make_account(admin_client, parcel_id="PAR-1", previous_balance=80)
-    carried = _statement(admin_client, made, days_ago(-30))
+    carried = _statement(admin_client, made, day(30))
     assert _listed(admin_client) == {made["account_number"]: 80}
     ok(agree(admin_client, "POST", f"{CERTIFY}?year=2030"))
     assert _bill(carried["id"])[0] == "certified_to_tax"
@@ -76,14 +77,14 @@ def test_a_statement_with_no_charges_of_its_own_is_closed_by_certification(admin
 
 def test_a_credit_brought_forward_lowers_what_is_not_yet_due(admin_client):
     made = make_account(admin_client, parcel_id="PAR-1", previous_balance=-30)
-    _statement(admin_client, made, days_ago(-30), "50")
+    _statement(admin_client, made, day(30), "50")
     sql("UPDATE utility_accounts SET previous_balance = previous_balance + 25 WHERE id = %s", made["id"])
     assert _listed(admin_client) == {made["account_number"]: 25}
 
 
 def test_a_bill_that_is_not_a_statement_counts_its_whole_amount(admin_client):
     made = make_account(admin_client, parcel_id="PAR-1", previous_balance=15)
-    bill = make_bill(admin_client, bill_type="utility", account_number=made["account_number"], due_date=days_ago(-5))
+    bill = make_bill(admin_client, bill_type="utility", account_number=made["account_number"], due_date=day(5))
     # Staff can no longer save lines that do not add up, but an older bill may hold them.
     sql("UPDATE municipal_bills SET line_items = %s::jsonb WHERE id = %s", '[{"label": "Part", "amount": "$1.00"}]', bill["id"])
     assert _listed(admin_client) == {made["account_number"]: 15}

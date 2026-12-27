@@ -50,7 +50,7 @@ def make_record(admin) -> int:
 @pytest.fixture()
 def documents(admin_client) -> dict[str, int]:
     """One of each kind, by its number."""
-    agenda = make_agenda(admin_client, "Budget", title="Council")
+    agenda = make_agenda(admin_client, "Budget", title="Council", meeting_date="2027-03-01")
     return {
         **{kind: upload(admin_client, agenda, kind) for kind in AGENDA_FILES},
         "notice": make_notice(admin_client),

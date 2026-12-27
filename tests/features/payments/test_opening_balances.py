@@ -3,8 +3,9 @@
 import pytest
 
 from app import stripe_api
+from tests.support.days import day
 from tests.support.questions import agree
-from tests.support.payments import WEBHOOK_SECRET, account, days_ago, deliver, event, make_account, make_bill, ok
+from tests.support.payments import WEBHOOK_SECRET, account, deliver, event, make_account, make_bill, ok
 
 BILLS = "/api/payments/bills"
 
@@ -27,7 +28,7 @@ def owed(made, opening):
 
 @pytest.fixture()
 def bill(admin_client, made, owed):
-    new = make_bill(admin_client, bill_type="utility", account_number=made["account_number"], due_date=days_ago(40))
+    new = make_bill(admin_client, bill_type="utility", account_number=made["account_number"], due_date=day(-40))
     assert owed() == 100
     return f"{BILLS}/{new['id']}", new["id"]
 

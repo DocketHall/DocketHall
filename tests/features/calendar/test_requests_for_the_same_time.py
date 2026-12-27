@@ -15,21 +15,16 @@
 
 """Staff who are about to approve a rental are told who else has asked for the same time."""
 
-from datetime import timedelta
 
 import pytest
 
-from app.civic_time import city_today
 
 from tests.support.assistant import agreed, done
+from tests.support.days import day
 from tests.support.payments import ok, sql
 from tests.support.questions import agree, question
 
 URL = "/api/calendar"
-
-
-def day(days=30):
-    return (city_today() + timedelta(days=days)).isoformat()
 
 
 @pytest.fixture()

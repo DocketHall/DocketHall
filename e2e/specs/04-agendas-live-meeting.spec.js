@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { attachErrorListeners } from '../fixtures/assertions.js';
 import { loginAsAdmin, API_CSRF_HEADERS } from '../fixtures/auth.js';
+import { day } from '../fixtures/days.js';
 import { send } from '../fixtures/staffTasks.js';
 
 test.describe('Agendas, Backlog, Council & Live Meeting Mode', () => {
@@ -27,7 +28,7 @@ test.describe('Agendas, Backlog, Council & Live Meeting Mode', () => {
 
     const created = await page.request.post('/api/agendas', {
       headers: API_CSRF_HEADERS,
-      data: { title: 'E2E Live Meeting Test', body: governingBody, meeting_date: '2026-12-22' },
+      data: { title: 'E2E Live Meeting Test', body: governingBody, meeting_date: day(5) },
     });
     expect(created.status()).toBe(201);
     const agenda = await created.json();

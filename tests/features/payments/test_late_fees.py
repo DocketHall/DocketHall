@@ -33,6 +33,7 @@ from fastapi import HTTPException
 from pydantic import ValidationError
 import pytest
 
+from tests.support.days import day
 from tests.support.paths import REPO
 from app.payments.bills import _BILL_COLS
 from app.modules.utilities.common import _SETTINGS_COLS
@@ -60,9 +61,6 @@ def _create_account(client, number: str, **over) -> dict:
 def _create_bill(client, **over) -> dict:
     body = {"bill_type": "citation", "payer_name": "Pat Payer", "amount_due": "$100.00", **over}
     return post_bill(client, body)
-
-def _days_ago(days: int) -> str:
-    return (date.today() - timedelta(days=days)).isoformat()
 
 REPO_ROOT = REPO
 
@@ -110,7 +108,7 @@ def test_generate_bill_rejects_an_unreadable_due_date(admin_client):
 
 
 def test_late_fees_charge_only_the_requested_bill_type_and_only_when_staff_agree(admin_client):
-    due = _days_ago(5)
+    due = day(-5)
     citation = _create_bill(admin_client, due_date=due)
     others = [_create_bill(admin_client, bill_type=t, due_date=due) for t in ("utility", "license", "misc")]
     url = "/api/payments/bills/apply-late-fees"
@@ -131,7 +129,7 @@ def test_contested_citations_get_no_late_fee_or_overdue_notice(admin_client, mon
     sent: list[str] = []
     monkeypatch.setattr("app.mail.send_direct_email", lambda _to, subject, *_a, **_k: sent.append(subject) or 1)
     monkeypatch.setattr(late_fees, "is_module_enabled", lambda _m: True)
-    due = _days_ago(60)
+    due = day(-60)
     contested = _create_bill(admin_client, due_date=due, payer_email="a@example.com")
     plain = _create_bill(admin_client, due_date=due, payer_email="b@example.com")
     admin_client.patch(f"/api/payments/bills/{contested['id']}", json={"dispute_status": "contested"})
@@ -152,7 +150,7 @@ def test_contested_citations_get_no_late_fee_or_overdue_notice(admin_client, mon
             for days, expected in ((1, 0), (late_fees.DELINQUENCY_NOTICE_REPEAT_DAYS, 1)):
                 conn.execute(
                     "UPDATE municipal_bills SET statement_meta = statement_meta || jsonb_build_object('last_delinquency_notice_date', %s::text) WHERE id = %s",
-                    (_days_ago(days + (days > 1)), plain["id"]),
+                    (day(-days - (days > 1)), plain["id"]),
                 )
                 conn.commit()
                 payments.run_daily_late_fees_and_delinquency()
@@ -175,7 +173,7 @@ def test_flat_plus_percentage_late_fee_is_kept_and_charged(admin_client):
 
         acct = _create_account(admin_client, f"BOTH-{_uid()}")
         bill = agree(admin_client, "POST", "/api/utilities/generate-bill",
-            json={"account_id": acct["id"], "due_date": _days_ago(3), "line_items_override": [{"label": "Water", "amount": "100.00"}]},
+            json={"account_id": acct["id"], "due_date": day(-3), "line_items_override": [{"label": "Water", "amount": "100.00"}]},
         ).json()
         assert bill["statement_meta"]["after_due_date_amount"] == "$120.00"
         asked(admin_client.post("/api/utilities/apply-late-fees"))

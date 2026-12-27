@@ -17,15 +17,14 @@
 """What staff change on a case: its fields, stage, visits and link to the City Code, and what the history says."""
 
 import io
-from datetime import timedelta
 
 import pytest
 from pypdf import PdfReader
 
-from app.civic_time import city_today
 from app.dates import in_words
 from app.words import in_sentence
 from tests.support.complaints import audits, file_complaint
+from tests.support.days import day
 from tests.support.modules import leave_out, switch_off
 from tests.support.payments import ok, sql
 from tests.support.questions import agree, question
@@ -37,10 +36,6 @@ URL = "/api/complaints"
 def case(anon_client):
     """The address of a new complaint."""
     return f"{URL}/{file_complaint(anon_client, subject_property_address='12 Elm St')['id']}"
-
-
-def day(offset):
-    return (city_today() + timedelta(days=offset)).isoformat()
 
 
 def change(admin, case, **fields):

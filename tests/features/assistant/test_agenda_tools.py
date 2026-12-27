@@ -20,6 +20,7 @@ import pytest
 
 from tests.support.agendas import finalize, get_agenda, make_agenda
 from tests.support.assistant import ADMIN, agreed, done, plain, refused, sql, staff, while_uncommitted
+from tests.support.days import day
 from tests.support.payments import make_permit
 
 
@@ -34,7 +35,7 @@ def permit(admin_client):
 
 @pytest.fixture()
 def proposal(admin_client):
-    return done("propose_agenda_item", title="Dog park", description="Add one", target_date="2027-03-01")["submission_id"]
+    return done("propose_agenda_item", title="Dog park", description="Add one", target_date=day(60))["submission_id"]
 
 
 def test_a_finalized_agenda_keeps_its_items_and_their_sections(admin_client, permit, proposal):

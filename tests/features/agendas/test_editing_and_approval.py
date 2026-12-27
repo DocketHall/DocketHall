@@ -301,7 +301,7 @@ def test_assigning_a_todo_through_the_service_keeps_recurring_ones(admin_client)
     from app.modules.agendas.backlog import assign_backlog_item_to_agenda
 
     user = {"username": "clerk", "role": "admin", "id": None}
-    agenda_id = make_agenda(admin_client)["id"]
+    agenda_id = make_agenda(admin_client, meeting_date="2027-03-01")["id"]
     monthly = add_todo(admin_client, f"Monthly report {uuid.uuid4().hex[:6]}", recurrence="monthly", target_date="2027-03-01")
     once = add_todo(admin_client, f"One-off {uuid.uuid4().hex[:6]}")
     admin_client.post(
