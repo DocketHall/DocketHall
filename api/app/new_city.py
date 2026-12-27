@@ -22,7 +22,8 @@ from collections.abc import Iterable
 from psycopg import sql
 
 from . import (
-    audit, docs, integrations, job_runs, migrations, notifications, outbox, registry, sla, subscriptions, webhooks,
+    audit, docs, integrations, job_runs, migrations, newsletter_digests, notifications, outbox, registry, sla,
+    subscriptions, webhooks,
 )
 from .auth import schema as auth
 from .locks import AdvisoryLock
@@ -39,7 +40,7 @@ SHARED_TABLES = "".join(
     part.TABLES
     for part in (
         migrations, site_settings, auth, audit, job_runs, integrations, webhooks, outbox, sla, payments, subscriptions,
-        docs, notifications, registry, pdf_accessibility,
+        newsletter_digests, docs, notifications, registry, pdf_accessibility,
     )
 )
 _SHARED_DEFAULTS = (site_settings.add_defaults, auth.add_defaults, payments.add_defaults, pdf_accessibility.add_defaults)

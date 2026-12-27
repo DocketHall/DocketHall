@@ -47,6 +47,7 @@ from . import (
     startup,
     storage,
     subscriptions,
+    newsletter_digests,
     tenancy,
     updates,
     users,
@@ -174,6 +175,8 @@ app.include_router(residency_routes.my_router)
 app.include_router(residency_routes.router)
 app.include_router(notifications.router)
 app.include_router(subscriptions.router)
+app.include_router(newsletter_digests.router)
+app.include_router(newsletter_digests.public_router)
 app.include_router(docs.router)
 app.include_router(backup.router)
 app.include_router(registry_routes.router)

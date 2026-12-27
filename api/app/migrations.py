@@ -393,6 +393,34 @@ MIGRATIONS: tuple[Migration, ...] = (
             CHECK (kind IN ('payment', 'refund', 'void', 'moved_out', 'moved_in'));
         """,
     ),
+    Migration(
+        "0020",
+        "newsletter_issues",
+        """
+        CREATE TABLE IF NOT EXISTS newsletter_issues (
+            id              BIGSERIAL PRIMARY KEY,
+            slug            TEXT NOT NULL UNIQUE,
+            topic           TEXT NOT NULL DEFAULT 'announcements',
+            subject         TEXT NOT NULL,
+            subtitle        TEXT NOT NULL DEFAULT '',
+            window_start    DATE NOT NULL,
+            window_end      DATE NOT NULL,
+            sections_json   JSONB NOT NULL DEFAULT '[]'::jsonb,
+            rendered_html   TEXT NOT NULL DEFAULT '',
+            rendered_text   TEXT NOT NULL DEFAULT '',
+            status          TEXT NOT NULL DEFAULT 'draft'
+                CONSTRAINT newsletter_issues_status_allowed CHECK (status IN ('draft', 'scheduled', 'sent')),
+            scheduled_for   TIMESTAMPTZ,
+            sent_at         TIMESTAMPTZ,
+            recipient_count INTEGER NOT NULL DEFAULT 0,
+            created_by      TEXT NOT NULL DEFAULT '',
+            sent_by         TEXT NOT NULL DEFAULT '',
+            created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+            updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+        CREATE INDEX IF NOT EXISTS newsletter_issues_status_idx ON newsletter_issues (status, window_start DESC);
+        """,
+    ),
 )
 
 

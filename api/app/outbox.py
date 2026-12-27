@@ -149,7 +149,7 @@ def _send_email(msg: dict) -> None:
     if not smtp:
         raise _SendFailed("Outgoing email is turned off or incomplete")
     host, port, sender, password, username = smtp
-    html_body = email_layout.render_email_html(
+    html_body = msg.get("html_body") or email_layout.render_email_html(
         msg["body"],
         subject=msg["subject"],
         branding=branding,
