@@ -27,6 +27,7 @@ from ...dates import in_words, parse_optional_date
 from ...field_errors import field_error
 from ...money import money_text, require_fee
 from ...phone_numbers import validate_optional_phone
+from .activity import log_activity
 from .loading import clean_planning_data, get_permit_or_404, link_counter_applications
 from .notices import (
     build_payment_context,
@@ -294,15 +295,8 @@ def log_permit_activity(
     changes: list[str], notes_changed: bool,
 ) -> None:
     if changes or notes_changed:
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, %s, %s, %s)",
-            (
-                permit_id,
-                ", ".join(changes) if changes else "Review Updated",
-                user["username"],
-                (body.review_notes or "").strip(),
-            ),
+        log_activity(
+            conn, permit_id, ", ".join(changes) if changes else "Review Updated", user["username"], (body.review_notes or "").strip(),
         )
 
 

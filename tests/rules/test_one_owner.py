@@ -173,3 +173,17 @@ def test_a_contractors_registration_is_changed_in_one_place():
     found = {name for name, tree in _trees().items() if "UPDATE contractor_licenses" in ast.unparse(tree)
              or any("contractor_licenses" in ast.unparse(call) for call in _calls(tree, "update_row"))}
     assert found == {"modules/permits/contractor_changes.py"}, "Use contractor_changes.save_contractor"
+
+
+def test_each_history_is_written_in_one_place():
+    owners = {"permit_activity_log": "modules/permits/activity.py", "code_revisions": "modules/codification/queries.py"}
+    for table, owner in owners.items():
+        found = {name for name, tree in _trees().items() if f"INSERT INTO {table}" in ast.unparse(tree)
+                 or any(table in ast.unparse(call) for call in _calls(tree, "insert_row"))}
+        assert found == {owner}
+
+
+def test_a_permits_number_is_made_in_one_place():
+    found = {name for name, tree in _trees().items() for node in ast.walk(tree)
+             if isinstance(node, ast.JoinedStr) and ast.unparse(node)[2:].startswith("PRM-{")}
+    assert found == {"modules/permits/application_queries.py"}, "Use application_queries.give_number"

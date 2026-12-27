@@ -25,6 +25,7 @@ from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
 from ...mail import send_direct_email
+from .activity import log_activity
 from .notices import (
     notify_permit_staff,
     own_address,
@@ -189,11 +190,7 @@ def _record_review_request(conn: Conn, permit_id: int, user: dict, who: str, mes
         (permit_id, user["username"], user["role"], msg_body),
     )
     act_note = f"To {who}" + (f": {message[:100]}" if message else "")
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-        "VALUES (%s, 'Sent for Review', %s, %s)",
-        (permit_id, user["username"], act_note),
-    )
+    log_activity(conn, permit_id, "Sent for Review", user["username"], act_note)
     return act_note
 
 
@@ -304,11 +301,7 @@ def add_workflow_step(
             ).format(done_at),
             (permit_id, body.step_name.strip(), body.department.strip(), body.assigned_to.strip(), body.status, body.notes.strip()),
         )
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, 'Workflow Step Added', %s, %s)",
-            (permit_id, user["username"], body.step_name.strip()),
-        )
+        log_activity(conn, permit_id, "Workflow Step Added", user["username"], body.step_name.strip())
         record_audit(user["username"], "permits.workflow_step_added", "permits", str(permit_id), body.step_name.strip(), conn=conn)
         reviewer_email = ""
         reviewer_dept = body.department.strip()
@@ -444,10 +437,8 @@ def _ask_for_revisions(conn: Conn, permit: dict, step_name: str, username: str, 
         (message, permit["id"]),
     )
     _record_status_change(conn, permit, "needs_info", username)
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-        "VALUES (%s, 'Revisions Required', %s, %s)",
-        (permit["id"], username, f"Step '{step_name}' requested revisions" + (f": {message}" if message else "")),
+    log_activity(
+        conn, permit["id"], "Revisions Required", username, f"Step '{step_name}' requested revisions" + (f": {message}" if message else ""),
     )
     return resolve_applicant_email(conn, permit)
 
@@ -482,11 +473,7 @@ def update_workflow_step(
     with pool.connection() as conn, conn.transaction():
         conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
         before, row = _change_step(conn, permit_id, step_id, body)
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, 'Workflow Updated', %s, %s)",
-            (permit_id, user["username"], f"{row['step_name']} -> {row['status']}"),
-        )
+        log_activity(conn, permit_id, "Workflow Updated", user["username"], f"{row['step_name']} -> {row['status']}")
         changed = _step_change_summary(before, row)
         if changed:
             record_audit(user["username"], "permits.workflow_step_updated", "permits", str(permit_id), changed, conn=conn)

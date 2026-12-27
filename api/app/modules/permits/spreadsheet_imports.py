@@ -31,6 +31,7 @@ from ...field_errors import error_text
 from ...db import pool
 from ...money import parse_fee_cents
 from ...rows import Conn, require_row, returned_row
+from .activity import log_activity
 from . import queries
 from .contractor_changes import save_contractor
 from .contractors import contractor_update_summary, refuse_approving_expired_license
@@ -295,10 +296,7 @@ def _revocation_reason(r: dict[str, str], status: str) -> str:
 
 def _record_past_revocation(conn: Conn, number: str, reason: str, username: str) -> None:
     permit_id = require_row(queries.permit_by_number(conn, number))["id"]
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) VALUES (%s, 'Revoked', %s, %s)",
-        (permit_id, username, reason),
-    )
+    log_activity(conn, permit_id, "Revoked", username, reason)
     record_audit(
         username, "permit.status_changed", "permits", number,
         f"{number}: imported as revoked. Reason: {reason}", conn=conn,

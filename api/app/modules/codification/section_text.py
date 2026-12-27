@@ -37,6 +37,7 @@ from ...rate_limit import is_rate_limiting_enabled, rate_limiter
 from ...rows import Conn, Row, returned_row
 from ...storage import document_bucket, document_storage, staged_object
 from ...tenancy import get_current_tenant_slug, tenant_object_key
+from .queries import insert_revision
 from .import_saving import upsert_section_tree
 from .parser import (
     clean_pdf_pages,
@@ -152,11 +153,11 @@ def _save_extracted_text(
         "UPDATE code_sections SET object_key = %s, node_type = %s, body = %s, ordinance_ref = %s, effective_date = %s, article = %s, updated_at = now() WHERE id = %s",
         (obj_key, next_ntype, found.body, next_ord, next_eff, next_art, section_id),
     )
-    conn.execute(
-        "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-        (section_id, next_ord, next_eff, f"Uploaded & auto-extracted PDF: {orig_name}", old["body"], found.body, user["username"]),
-    )
+    insert_revision(conn, {
+        "section_id": section_id, "ordinance_number": next_ord, "effective_date": next_eff,
+        "change_summary": f"Uploaded & auto-extracted PDF: {orig_name}", "previous_body": old["body"], "new_body": found.body,
+        "edited_by": user["username"],
+    })
     if not found.children:
         return next_ord, next_eff, 0
     stats: dict[str, Any] = {"sections_created": 0, "sections_updated": 0, "sections_skipped": 0, "children_created": 0, "children_updated": 0, "warnings": []}
@@ -167,10 +168,9 @@ def _save_extracted_text(
 
 def _attach_pdf_only(conn: Conn, section_id: int, obj_key: str, orig_name: str, user: dict) -> None:
     conn.execute("UPDATE code_sections SET object_key = %s, updated_at = now() WHERE id = %s", (obj_key, section_id))
-    conn.execute(
-        "INSERT INTO code_revisions (section_id, change_summary, edited_by) VALUES (%s, %s, %s)",
-        (section_id, f"Uploaded PDF: {orig_name}", user["username"]),
-    )
+    insert_revision(conn, {
+        "section_id": section_id, "change_summary": f"Uploaded PDF: {orig_name}", "edited_by": user["username"],
+    })
 
 
 def _save_section_pdf(
@@ -436,11 +436,11 @@ def reformat_section_body(
                 "UPDATE code_sections SET body = %s, ordinance_ref = %s, effective_date = %s, updated_at = now() WHERE id = %s RETURNING updated_at",
                 (cleaned, next_ord, next_eff, section_id),
             ))[0]
-            conn.execute(
-                "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
-                "VALUES (%s, %s, %s, 'Reformatted code text', %s, %s, %s)",
-                (section_id, next_ord, next_eff, cur_body, cleaned, user["username"]),
-            )
+            insert_revision(conn, {
+                "section_id": section_id, "ordinance_number": next_ord, "effective_date": next_eff,
+                "change_summary": "Reformatted code text", "previous_body": cur_body, "new_body": cleaned,
+                "edited_by": user["username"],
+            })
             record_audit(
                 user["username"],
                 "codification.section_reformatted",
@@ -497,11 +497,11 @@ def split_section_into_children_endpoint(
                 "UPDATE code_sections SET node_type = 'series', body = %s, ordinance_ref = %s, effective_date = %s, updated_at = now() WHERE id = %s RETURNING updated_at",
                 (preamble, next_ord, next_eff, section_id),
             ))[0]
-            conn.execute(
-                "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                (section_id, next_ord, next_eff, f"Split into {len(children)} child sections ({scheme})", cur_body, preamble, user["username"]),
-            )
+            insert_revision(conn, {
+                "section_id": section_id, "ordinance_number": next_ord, "effective_date": next_eff,
+                "change_summary": f"Split into {len(children)} child sections ({scheme})", "previous_body": cur_body,
+                "new_body": preamble, "edited_by": user["username"],
+            })
             stats: dict[str, Any] = {"sections_created": 0, "sections_updated": 0, "sections_skipped": 0, "children_created": 0, "children_updated": 0, "warnings": []}
             upsert_section_tree(conn, chap_id, children, section_id, True, user, stats, {}, "")
             created = stats["children_created"]

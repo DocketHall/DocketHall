@@ -265,6 +265,16 @@ def insert_revision(conn: Conn, values: dict) -> None:
     insert_row(conn, "code_revisions", values)
 
 
+def insert_publishing_revisions(conn: Conn, section_ids: list[int], *, publish: bool, by: str) -> None:
+    """Call it before the change: only the sections that will change get a line in their history."""
+    conn.execute(
+        "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, edited_by) "
+        "SELECT id, ordinance_ref, effective_date, %s, %s FROM code_sections "
+        "WHERE id = ANY(%s) AND is_published IS DISTINCT FROM %s",
+        ("Published" if publish else "Unpublished", by, section_ids, publish),
+    )
+
+
 def lock_section(conn: Conn, section_id: int) -> int | None:
     """Lock the section. Returns its chapter, or None when there is no such section."""
     row = conn.execute("SELECT chapter_id FROM code_sections WHERE id = %s FOR UPDATE", (section_id,)).fetchone()

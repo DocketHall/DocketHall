@@ -22,6 +22,7 @@ from ...money import parse_fee_cents
 from ...payable import UNDERPAID, Charge, PayableItem, PayableKind
 from ...registry import is_module_enabled
 from ...rows import Conn
+from .activity import log_activity
 from . import status_changes
 from .fees import compute_permit_ledger_cents
 from .loading import check_permit_access
@@ -73,11 +74,7 @@ def _record_full_permit_payment(
         "WHERE permit_id = %s AND entry_type = 'fee' AND status = 'unpaid'",
         (item_id,),
     )
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-        "VALUES (%s, 'Payment Received', 'stripe', %s)",
-        (item_id, f"Paid online via Stripe ({session_id})"),
-    )
+    log_activity(conn, item_id, "Payment Received", "stripe", f"Paid online via Stripe ({session_id})")
     status_changes.maybe_auto_issue_permit(conn, item_id, "stripe")
     return True
 
@@ -108,10 +105,8 @@ def _record_partial_permit_payment(
         "VALUES (%s, 'payment', 'Online payment via Stripe', %s, 'stripe', %s, 'stripe', 'paid', now())",
         (item_id, recorded_cents, session_id),
     )
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-        "VALUES (%s, 'Partial Payment Received', 'stripe', %s)",
-        (item_id, f"Partial payment (${recorded_cents / 100:,.2f}) received online via Stripe ({session_id})"),
+    log_activity(
+        conn, item_id, "Partial Payment Received", "stripe", f"Partial payment (${recorded_cents / 100:,.2f}) received online via Stripe ({session_id})",
     )
     return True
 

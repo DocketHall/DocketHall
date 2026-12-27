@@ -19,6 +19,8 @@ A rule is written once, on the server where that is possible, and everything els
 | How many wrong numbers a visitor may try | `api/app/lookup_guard.py` |
 | Who may open a permit | `check_permit_access` in `api/app/modules/permits/loading.py` |
 | Changing a contractor's registration, and who may no longer do so online | `api/app/modules/permits/contractor_changes.py` |
+| A permit's history, and a permit's number | `api/app/modules/permits/activity.py`, `api/app/modules/permits/application_queries.py` |
+| The history of a section of the City Code | `insert_revision` in `api/app/modules/codification/queries.py` |
 | Reading an uploaded spreadsheet: encoding, headings, extra columns, limits | `read_csv_upload` in `api/app/csv_utils.py` |
 | Whether a stored file is still used, before it is deleted | `api/app/file_use.py`, from the columns modules list in `Files.stored` |
 

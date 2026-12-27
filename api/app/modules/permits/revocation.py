@@ -16,6 +16,7 @@
 """What follows when a permit is taken back or refused."""
 from __future__ import annotations
 
+from .activity import log_activity
 from ...audit import record_audit
 from ...payments.bill_queries import restore_revocation_waivers, waive_for_revocation
 from ...rows import Conn, Row
@@ -30,11 +31,7 @@ def cancel_scheduled_inspections(conn: Conn, permit_id: int, *, actor: str, perm
     ).fetchall()
     for row in rows:
         note = f"{row['inspection_type']} -> cancelled (permit {permit_status})"
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, 'Inspection Updated', %s, %s)",
-            (permit_id, actor, note),
-        )
+        log_activity(conn, permit_id, "Inspection Updated", actor, note)
         record_audit(actor, "permits.inspection_updated", "permits", str(permit_id), note, conn=conn)
 
 

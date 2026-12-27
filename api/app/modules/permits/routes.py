@@ -29,6 +29,7 @@ from ...csv_utils import MOST_ROWS, Downloaded, csv_download, rows_that_fit
 from ...db import pool
 from ...mail import send_direct_email
 from ...registry import require_public_card_enabled
+from .activity import log_activity
 from . import queries
 from .documents import document_category
 from .loading import _PERMIT_COLS, check_permit_access, get_permit_or_404, hydrate_permits
@@ -258,7 +259,7 @@ def edit_permit(permit_id: int, body: PermitPatchIn, user: dict, *, request: Req
                 override_inspections=body.override_inspections,
                 override_reason=body.override_reason,
                 set_expiration=body.expires_at is None,
-                log_activity=False,
+                in_history=False,
             )
         changes = confirm_parcel(conn, permit_id, body, cur, user)
         email_changes: list[str] = []
@@ -354,11 +355,7 @@ def review_as_built(
                 "WHERE id = %s",
                 (user["username"], permit_id),
             )
-            conn.execute(
-                "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-                "VALUES (%s, 'As-Built Approved', %s, %s)",
-                (permit_id, user["username"], notes_txt or "As-built drawing approved."),
-            )
+            log_activity(conn, permit_id, "As-Built Approved", user["username"], notes_txt or "As-built drawing approved.")
             record_audit(user["username"], "permits.as_built_approve", "permits", permit_id, f"Approved As-Built for {cur['permit_number']}", conn=conn)
         else:
             conn.execute(
@@ -367,10 +364,8 @@ def review_as_built(
                 "WHERE id = %s",
                 (permit_id,),
             )
-            conn.execute(
-                "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-                "VALUES (%s, 'As-Built Revisions Requested', %s, %s)",
-                (permit_id, user["username"], notes_txt or "Revisions requested on as-built drawing."),
+            log_activity(
+                conn, permit_id, "As-Built Revisions Requested", user["username"], notes_txt or "Revisions requested on as-built drawing.",
             )
             record_audit(user["username"], "permits.as_built_revision", "permits", permit_id, f"Requested As-Built revisions for {cur['permit_number']}", conn=conn)
         updated = get_permit_or_404(conn, permit_id, include_internal=True)

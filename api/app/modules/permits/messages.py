@@ -22,6 +22,7 @@ from ...auth.sessions import require_permission
 from ...db import pool
 from ...mail import send_direct_email
 from ...public_names import staff_name
+from .activity import log_activity
 from .notices import (
     notify_permit_staff,
     own_address,
@@ -77,11 +78,7 @@ def add_permit_message(permit_id: int, body: PermitMessageIn, user: dict, *, req
             "VALUES (%s, %s, %s, %s, %s)",
             (permit_id, user["username"], user["role"], internal, text),
         )
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, %s, %s, %s)",
-            (permit_id, "Internal Note Added" if internal else "Message Sent", user["username"], text[:120]),
-        )
+        log_activity(conn, permit_id, "Internal Note Added" if internal else "Message Sent", user["username"], text[:120])
         # audit-exempt: two-way permit messaging logged in permit_activity_log
         updated = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         notify_permit_staff(

@@ -18,19 +18,18 @@
 """Applying for a permit: what an application needs, its limits, and what happens when it is submitted."""
 
 import json
-import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 
 from fastapi import HTTPException
 
 from ...env import settings as env_settings
-from ...civic_time import city_today
 from ...auth.roles import has_permission
 from ...db import pool
 from ...email_addresses import validate_optional_email
 from ...field_errors import field_error
 from ...mail import send_direct_email, send_notification_email
+from .activity import log_activity
 from . import application_queries as queries
 from .sold_permits import refuse_if_sold_by_module
 from .loading import check_permit_access, get_permit_or_404, link_counter_applications
@@ -133,7 +132,7 @@ def _note_contractor_problems(conn: Conn, permit_id: int, contractor_id: int | N
         return
     found = check_contractor_compliance(conn, contractor_license, contractor_id=contractor_id)
     if found["matched"] and not found["compliant"]:
-        queries.log_activity(conn, permit_id, "Contractor Compliance Warning", username, "; ".join(found["issues"]))
+        log_activity(conn, permit_id, "Contractor Compliance Warning", username, "; ".join(found["issues"]))
 
 
 def _first_reviewers(conn: Conn, permit_id: int) -> list[tuple[str, str]]:
@@ -160,7 +159,7 @@ def finalize_permit_submission(
     seed_permit_workflow_steps(conn, permit_id, t_row["workflow_template"], t_row["kind"] or "construction")
     link_counter_applications(conn, permit_id=permit_id)
     _charge_submission_fees(conn, permit_id, t_row, u_row, user["username"])
-    queries.log_activity(conn, permit_id, "Submitted", user["username"], f"{t_row['name']} — {u_row['name']}")
+    log_activity(conn, permit_id, "Submitted", user["username"], f"{t_row['name']} — {u_row['name']}")
     _note_contractor_problems(conn, permit_id, contractor_id, contractor_license, user["username"])
     return _first_reviewers(conn, permit_id)
 
@@ -295,10 +294,9 @@ def _check_application(conn: Conn, body: PermitCreateIn, user: dict, is_mgr: boo
 
 def _save_application(conn: Conn, body: PermitCreateIn, checked: _Checked, user: dict, is_mgr: bool) -> tuple[int, str]:
     """Save the permit and its links. Returns its id and number."""
-    year = city_today(conn).year
     contractor_id, contractor_name, contractor_license = checked.contractor
     permit_id = queries.insert_permit(conn, {
-        "permit_number": f"PRM-{year}-{uuid.uuid4().hex[:8].upper()}",  # until the id is known
+        "permit_number": queries.number_until_saved(),
         "applicant_user_id": user["id"],
         "applicant_username": user["username"],
         "permit_type_id": checked.ptype["id"],
@@ -326,8 +324,7 @@ def _save_application(conn: Conn, body: PermitCreateIn, checked: _Checked, user:
         "custom_data": json.dumps(checked.custom_data),
         "applicant_email_set_by": user["username"] if is_mgr and body.applicant_email.strip() else "",
     })
-    number = f"PRM-{year}-{permit_id:04d}"
-    queries.set_number(conn, permit_id, number)
+    number = queries.give_number(conn, permit_id)
     if body.prerequisite_permit_id is not None:
         queries.link_permits(conn, body.prerequisite_permit_id, permit_id, "enables")
     if body.related_permit_id is not None and body.related_permit_id != body.prerequisite_permit_id:
@@ -349,7 +346,7 @@ def apply_for_permit(
         checked = _check_application(conn, body, user, is_mgr)
         permit_id, number = _save_application(conn, body, checked, user, is_mgr)
         if body.save_as_draft:
-            queries.log_activity(conn, permit_id, "Draft Saved", user["username"], checked.title)
+            log_activity(conn, permit_id, "Draft Saved", user["username"], checked.title)
             return get_permit_or_404(conn, permit_id, include_internal=is_mgr)
 
         contractor_id, _, contractor_license = checked.contractor
@@ -407,7 +404,7 @@ def record_application_corrections(conn: Conn, before: dict, after: dict, userna
     changed = [f for f in _CORRECTABLE_FIELDS if (before.get(f) or "") != (after.get(f) or "")]
     if not changed:
         return
-    queries.log_activity(
+    log_activity(
         conn, after["id"], "Application Corrected", username,
         "\n".join(f"{f.replace('_', ' ').title()}: {shown(before.get(f))} -> {shown(after.get(f))}" for f in changed),
     )

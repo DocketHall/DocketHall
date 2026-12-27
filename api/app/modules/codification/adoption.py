@@ -20,6 +20,7 @@ from fastapi import HTTPException
 
 from ...offers import AdoptedText, CodeAdoption
 from ...rows import Conn, returned_row
+from .queries import insert_revision
 from .published import section_publicly_visible
 from .services import announce_section_update, require_number_free, require_text_to_publish
 
@@ -61,12 +62,10 @@ def adopt_into_code(conn: Conn, text: AdoptedText, *, edited_by: str) -> tuple[i
             ),
         ))["id"]
         action = "created"
-    conn.execute(
-        "INSERT INTO code_revisions "
-        "(section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-        (section_id, text.ordinance_number, text.effective_date, text.change_summary, previous_body, new_body, edited_by),
-    )
+    insert_revision(conn, {
+        "section_id": section_id, "ordinance_number": text.ordinance_number, "effective_date": text.effective_date,
+        "change_summary": text.change_summary, "previous_body": previous_body, "new_body": new_body, "edited_by": edited_by,
+    })
     if text.is_published:
         require_text_to_publish(conn, section_id)
     # Subscribers hear of it as they do of an edit made in the City Code editor.

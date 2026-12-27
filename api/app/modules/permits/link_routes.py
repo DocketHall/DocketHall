@@ -27,6 +27,7 @@ from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
+from .activity import log_activity
 from .loading import check_permit_access, get_permit_or_404
 from .models import PermitLinkIn
 from .schema import FINISHED_PERMIT_STATUSES
@@ -91,11 +92,7 @@ def add_permit_link(
             "VALUES (%s, %s, %s, %s) ON CONFLICT (source_permit_id, target_permit_id, link_type) DO NOTHING",
             (src_id, tgt_id, ltype, body.notes.strip()),
         )
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, 'Linked Permit', %s, %s)",
-            (permit_id, user["username"], f"{body.relationship} -> {other['permit_number']}"),
-        )
+        log_activity(conn, permit_id, "Linked Permit", user["username"], f"{body.relationship} -> {other['permit_number']}")
         record_audit(
             user["username"],
             "permits.link_added",
@@ -138,11 +135,7 @@ def delete_permit_link(
             if other:
                 check_permit_access(other, user, "Cannot remove a link to another applicant's permit")
         conn.execute("DELETE FROM permit_links WHERE id = %s", (link_id,))
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, 'Unlinked Permit', %s, %s)",
-            (permit_id, user["username"], f"Removed {link['link_type']} link #{link_id}"),
-        )
+        log_activity(conn, permit_id, "Unlinked Permit", user["username"], f"Removed {link['link_type']} link #{link_id}")
         record_audit(
             user["username"],
             "permits.link_deleted",

@@ -26,6 +26,7 @@ from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
 from ...rows import Conn, Row
+from .queries import insert_publishing_revisions
 from .bulk_workers import _reextract_single_section, _split_or_reformat_row
 from .pictures import collect_section_image_keys
 from .published import publicly_visible_ids
@@ -77,12 +78,7 @@ def _set_published(conn: Conn, action: str, raw_ids: list[int], target_ids: list
     target_ids = sorted(set(target_ids) - {r["id"] for r in empty})
     visible_before = publicly_visible_ids(conn, target_ids) if pub_val else set()
     # The history of each section that changes says when, and by whom.
-    conn.execute(
-        "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, edited_by) "
-        "SELECT id, ordinance_ref, effective_date, %s, %s FROM code_sections "
-        "WHERE id = ANY(%s) AND is_published IS DISTINCT FROM %s",
-        ("Published" if pub_val else "Unpublished", user["username"], target_ids, pub_val),
-    )
+    insert_publishing_revisions(conn, target_ids, publish=pub_val, by=user["username"])
     res = conn.execute(
         "UPDATE code_sections SET is_published = %s, updated_at = now() WHERE id = ANY(%s)",
         (pub_val, target_ids),

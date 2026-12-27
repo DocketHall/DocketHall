@@ -31,6 +31,7 @@ from ...db import pool
 from ...mail import send_direct_email
 from ...registry import is_feature_enabled
 from ...rows import Conn, Row
+from .activity import log_activity
 from . import queries
 from .notices import (
     notify_permit_staff,
@@ -312,11 +313,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
         if result in ("failed", "partial"):
             _withdraw_certificate_override(conn, permit_id)
         happened = _added(result, is_mgr)
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, %s, %s, %s)",
-            (permit_id, happened, user["username"], body.inspection_type.strip() + _open_items(result, checklist)),
-        )
+        log_activity(conn, permit_id, happened, user["username"], body.inspection_type.strip() + _open_items(result, checklist))
         record_audit(user["username"], "permits.inspection_added", "permits", str(permit_id), f"{body.inspection_type.strip()} ({result})", conn=conn)
         updated = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         notify_permit_staff(
@@ -411,14 +408,9 @@ def edit_inspection(
             raise HTTPException(status_code=404, detail="Inspection not found")
         confirmed = bool(before and before["awaiting_confirmation"] and body.confirm)
         newly_passed = row["result"] == "passed" and before is not None and before["result"] != "passed"
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) VALUES (%s, %s, %s, %s)",
-            (
-                permit_id,
-                "Inspection Confirmed" if confirmed else "Inspection Updated",
-                user["username"],
-                f"{row['inspection_type']} -> {row['result']}" + (_open_items("passed", row["checklist"]) if newly_passed else ""),
-            ),
+        log_activity(
+            conn, permit_id, "Inspection Confirmed" if confirmed else "Inspection Updated", user["username"],
+            f"{row['inspection_type']} -> {row['result']}" + (_open_items("passed", row["checklist"]) if newly_passed else ""),
         )
         record_audit(user["username"], "permits.inspection_updated", "permits", str(permit_id), f"{row['inspection_type']} -> {row['result']}", conn=conn)
         if row["result"] in ("failed", "partial") and before and before["result"] != row["result"]:

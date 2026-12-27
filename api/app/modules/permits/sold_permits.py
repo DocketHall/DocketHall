@@ -21,15 +21,15 @@ purchase are saved together.
 from __future__ import annotations
 
 import json
-import uuid
 
 from fastapi import HTTPException
 
 from ...audit import record_audit
-from ...civic_time import city_today
 from ...offers import PermitSales, SoldPermit
 from ...registry import permit_types_sold_by_modules
 from ...rows import Conn, Row, returned_row
+from .activity import log_activity
+from .application_queries import give_number, number_until_saved
 from .revocation import follow_permit_status
 
 
@@ -46,7 +46,6 @@ def issue_sold_permit(conn: Conn, sold: SoldPermit, *, actor: str) -> int | None
     ptype = conn.execute("SELECT id, name, kind FROM permit_types WHERE id = %s", (sold.permit_type_id,)).fetchone()
     if not ptype:
         return None
-    year = city_today(conn).year
     permit_id = returned_row(conn.execute(
         "INSERT INTO permits "
         "(permit_number, permit_type_id, permit_type_name, permit_use_name, applicant_name, applicant_email, "
@@ -55,13 +54,12 @@ def issue_sold_permit(conn: Conn, sold: SoldPermit, *, actor: str) -> int | None
         "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'issued', %s, 'paid', %s, %s::jsonb, now(), %s) "
         "RETURNING id",
         (
-            f"PRM-{year}-{uuid.uuid4().hex[:8].upper()}", ptype["id"], ptype["name"], sold.use_name,
+            number_until_saved(), ptype["id"], ptype["name"], sold.use_name,
             sold.holder_name, sold.holder_email, sold.holder_phone, sold.address, sold.description, sold.accepted_terms,
             f"${sold.price_cents / 100:,.2f}", ptype["kind"], json.dumps(sold.answers), sold.expires_on,
         ),
     ))[0]
-    number = f"PRM-{year}-{permit_id:04d}"
-    conn.execute("UPDATE permits SET permit_number = %s WHERE id = %s", (number, permit_id))
+    number = give_number(conn, permit_id)
     conn.execute(
         "INSERT INTO permit_fee_entries "
         "(permit_id, entry_type, description, amount_cents, recorded_by, status, paid_at) "
@@ -74,11 +72,7 @@ def issue_sold_permit(conn: Conn, sold: SoldPermit, *, actor: str) -> int | None
         "VALUES (%s, 'payment', %s, %s, %s, %s, %s, 'paid', now())",
         (permit_id, f"{sold.source} payment", sold.price_cents, sold.payment_method, sold.payment_ref, actor),
     )
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-        "VALUES (%s, 'Issued', %s, %s)",
-        (permit_id, actor, f"Issued for a paid {sold.source.lower()}."),
-    )
+    log_activity(conn, permit_id, "Issued", actor, f"Issued for a paid {sold.source.lower()}.")
     record_audit(
         actor, "permit.created", "permits", number, f"{number}: issued for a paid {sold.source.lower()}", conn=conn
     )
@@ -115,11 +109,7 @@ def revoke_sold_permit(
         )
         # A spot's whole price comes back, so the permit no longer counts as paid.
         conn.execute("UPDATE permits SET payment_status = 'refunded' WHERE id = %s", (permit_id,))
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-        "VALUES (%s, 'Revoked', %s, %s)",
-        (permit_id, actor, cancelled),
-    )
+    log_activity(conn, permit_id, "Revoked", actor, cancelled)
 
 
 def _type_exists(conn: Conn, permit_type_id: int) -> bool:

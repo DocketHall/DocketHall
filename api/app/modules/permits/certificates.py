@@ -30,6 +30,7 @@ from ...pdf.letterhead import letterhead_html
 from ...pdf.ua import blank, data_table_html, esc, kv_table_html, qr_img_html, render_pdf_ua
 from ...pdf_accessibility.status import other_format_html
 from ...rows import Conn, Row
+from .activity import log_activity
 from .certificate_rule import has_certificate_status, latest_inspections, missing_pass
 from .inspections import require_inspections_enabled
 from .visit_rules import APPLICANT_NOTE
@@ -78,10 +79,7 @@ def issue_certificate_without_passing(
             "certificate_override_at = now(), updated_at = now() WHERE id = %s",
             (body.reason, user["username"], permit_id),
         )
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) VALUES (%s, %s, %s, %s)",
-            (permit_id, "Certificate Issued Without Passing Inspections", user["username"], body.reason),
-        )
+        log_activity(conn, permit_id, "Certificate Issued Without Passing Inspections", user["username"], body.reason)
         record_audit(
             user["username"], "permits.certificate_override", "permits", str(permit_id),
             f"Issued the certificate of occupancy for {permit['permit_number']} without passing inspections. Reason: {body.reason}",

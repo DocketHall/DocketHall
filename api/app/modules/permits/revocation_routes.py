@@ -22,6 +22,7 @@ from ...auth.sessions import require_permission
 from ...db import pool
 from ...field_errors import field_error
 from ...rows import Conn
+from .activity import log_activity
 from .loading import get_permit_or_404
 from .notices import notify_permit_staff
 from .revocation import follow_permit_status, reopen_license_bills
@@ -56,10 +57,7 @@ def _locked_permit(conn: Conn, permit_id: int) -> dict:
 
 def _record(conn: Conn, permit: dict, status: str, action: str, reason: str, username: str) -> None:
     """The activity log, which only staff see, and the audit log."""
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) VALUES (%s, %s, %s, %s)",
-        (permit["id"], action, username, reason),
-    )
+    log_activity(conn, permit["id"], action, username, reason)
     record_audit(
         username, "permit.status_changed", "permits", permit["permit_number"],
         f"{permit['permit_number']}: {permit['status']} -> {status}. Reason: {reason}", conn=conn,

@@ -30,6 +30,7 @@ from ...db import pool
 from ...offers import AgendaBacklog, BacklogItem
 from ...registry import find_offer, needs_permission
 from ...rows import Conn
+from .activity import log_activity
 from .loading import get_permit_or_404
 from .printed import clock_text, day_text
 from ...pdf.letterhead import letterhead_html
@@ -170,10 +171,7 @@ def agenda_text(permit: dict) -> tuple[str, str]:
 
 def record_agenda_push(conn: Conn, permit: dict, user: dict, action: str, note: str) -> None:
     conn.execute("UPDATE permits SET updated_at = now() WHERE id = %s", (permit["id"],))
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) VALUES (%s, %s, %s, %s)",
-        (permit["id"], action, user["username"], note),
-    )
+    log_activity(conn, permit["id"], action, user["username"], note)
     record_audit(user["username"], "permits.pushed_to_agenda", "permits", str(permit["id"]), note, conn=conn)
 
 

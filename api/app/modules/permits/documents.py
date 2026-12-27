@@ -41,6 +41,7 @@ from ...storage import (
     validate_document_upload,
 )
 from ...tenancy import tenant_object_key
+from .activity import log_activity
 from . import permit_pdf, queries, surveys
 from .file_downloads import send_private_file
 from .loading import check_permit_access, get_permit_or_404
@@ -151,11 +152,7 @@ def _record_document(conn: Conn, doc: _Upload, item_name: str, username: str) ->
         (doc.permit_id, doc.category, doc.title, doc.filename, doc.content_type, doc.size, doc.sha256, doc.object_key, username, doc.inspection_id, max(1, doc.revision_round), item_name),
     )
     conn.execute("UPDATE permits SET updated_at = now() WHERE id = %s", (doc.permit_id,))
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-        "VALUES (%s, 'Document Uploaded', %s, %s)",
-        (doc.permit_id, username, f"{doc.category}: {doc.filename}"),
-    )
+    log_activity(conn, doc.permit_id, "Document Uploaded", username, f"{doc.category}: {doc.filename}")
 
 
 def _file_uploaded_survey(conn: Conn, permit: dict, doc: _Upload, user: dict) -> None:
@@ -191,11 +188,7 @@ def _submit_as_built(conn: Conn, permit: dict, doc: _Upload, username: str) -> l
         "UPDATE permits SET as_built_status = 'under_review', updated_at = now() WHERE id = %s",
         (doc.permit_id,),
     )
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-        "VALUES (%s, 'As-Built Submitted', %s, %s)",
-        (doc.permit_id, username, f"As-built drawing uploaded ({doc.filename}); awaiting review."),
-    )
+    log_activity(conn, doc.permit_id, "As-Built Submitted", username, f"As-built drawing uploaded ({doc.filename}); awaiting review.")
     condition, params = as_built_approver_filter(permit.get("as_built_approver_role") or "")
     approver_rows = conn.execute(
         f"SELECT email FROM users WHERE is_active = TRUE AND email <> '' AND {condition}", params
@@ -405,11 +398,7 @@ def delete_permit_document(
             (permit_id, object_key_to_remove),
         )
         conn.execute("UPDATE permits SET updated_at = now() WHERE id = %s", (permit_id,))
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, 'Document Removed', %s, %s)",
-            (permit_id, user["username"], f"{row['doc_category']}: {row['title']} ({row['filename']})"),
-        )
+        log_activity(conn, permit_id, "Document Removed", user["username"], f"{row['doc_category']}: {row['title']} ({row['filename']})")
         record_audit(
             user["username"],
             "permits.document_deleted",

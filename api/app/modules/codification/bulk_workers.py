@@ -29,6 +29,7 @@ from ...storage import document_bucket, document_storage
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
+from .queries import insert_revision
 from .parser import (
     clean_pdf_pages,
     extract_ordinance_metadata,
@@ -112,19 +113,11 @@ def _reextract_single_section(
             "UPDATE code_sections SET node_type = %s, article = %s, body = %s, ordinance_ref = %s, effective_date = %s, updated_at = now() WHERE id = %s",
             (next_ntype, next_art, next_body, next_ord, next_eff, sec_id),
         )
-        conn.execute(
-            "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-            (
-                sec_id,
-                next_ord,
-                next_eff,
-                f"Auto-imported from linked PDF ({'OCR, ' if used_ocr else ''}{len(next_kids)} child sections)",
-                cur_body or "",
-                next_body,
-                user["username"],
-            ),
-        )
+        insert_revision(conn, {
+            "section_id": sec_id, "ordinance_number": next_ord, "effective_date": next_eff,
+            "change_summary": f"Auto-imported from linked PDF ({'OCR, ' if used_ocr else ''}{len(next_kids)} child sections)",
+            "previous_body": cur_body or "", "new_body": next_body, "edited_by": user["username"],
+        })
         if next_kids:
             upsert_section_tree(conn, chap_id, next_kids, sec_id, True, user, tree_stats, {}, "")
     return (True, used_ocr)
@@ -160,11 +153,11 @@ def _split_or_reformat_row(
                     "UPDATE code_sections SET node_type = 'series', body = %s, ordinance_ref = %s, effective_date = %s, updated_at = now() WHERE id = %s",
                     (preamble, next_ord, next_eff, sec_id),
                 )
-                conn.execute(
-                    "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                    (sec_id, next_ord, next_eff, f"Split monolith into {len(split_kids)} child sections ({scheme})", cur_body, preamble, user["username"]),
-                )
+                insert_revision(conn, {
+                    "section_id": sec_id, "ordinance_number": next_ord, "effective_date": next_eff,
+                    "change_summary": f"Split monolith into {len(split_kids)} child sections ({scheme})", "previous_body": cur_body,
+                    "new_body": preamble, "edited_by": user["username"],
+                })
                 upsert_section_tree(conn, chap_id, split_kids, sec_id, True, user, tree_stats, {}, "")
             return "split"
     if allow_reformat:
@@ -178,11 +171,11 @@ def _split_or_reformat_row(
                     "UPDATE code_sections SET body = %s, ordinance_ref = %s, effective_date = %s, updated_at = now() WHERE id = %s",
                     (cleaned, next_ord, next_eff, sec_id),
                 )
-                conn.execute(
-                    "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
-                    "VALUES (%s, %s, %s, 'Batch reformatted code text', %s, %s, %s)",
-                    (sec_id, next_ord, next_eff, cur_body, cleaned, user["username"]),
-                )
+                insert_revision(conn, {
+                    "section_id": sec_id, "ordinance_number": next_ord, "effective_date": next_eff,
+                    "change_summary": "Batch reformatted code text", "previous_body": cur_body, "new_body": cleaned,
+                    "edited_by": user["username"],
+                })
             return "reformatted"
     return "skipped"
 

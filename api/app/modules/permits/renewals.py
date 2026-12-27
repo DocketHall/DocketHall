@@ -16,7 +16,6 @@
 """Renewing one permit, and generating recurring renewals."""
 import json
 import re
-import uuid
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field, field_validator
 from datetime import timedelta
@@ -30,6 +29,8 @@ from ...db import pool
 from ...payments.bill_queries import insert_bill_if_new
 from ...mail import send_direct_email, send_notification_email
 from ...registry import is_feature_enabled, is_module_enabled, permit_types_sold_by_modules, permits_sold_by_modules
+from .activity import log_activity
+from .application_queries import give_number, number_until_saved
 from .sold_permits import refuse_if_sold_by_module
 from .related_records import revoked_renewals
 from .notices import (
@@ -109,8 +110,6 @@ def renew_permit(
         custom_data = validate_submission_fields(t_row, src)
         fee_val = u_row["fee_amount"] or src.get("fee_amount") or ""
 
-        year = city_today(conn).year
-        temp_num = f"PRM-{year}-{uuid.uuid4().hex[:8].upper()}"
         row = returned_row(conn.execute(
             "INSERT INTO permits "
             "(permit_number, applicant_user_id, applicant_username, "
@@ -122,7 +121,7 @@ def renew_permit(
             "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'submitted', %s, %s, %s, %s::jsonb, %s) "
             "RETURNING id",
             (
-                temp_num,
+                number_until_saved(),
                 src["applicant_user_id"] or user["id"],
                 src["applicant_username"] or user["username"],
                 t_row["id"],
@@ -151,11 +150,11 @@ def renew_permit(
             ),
         ))
         new_id = row["id"]
-        final_num = f"PRM-{year}-{new_id:04d}"
+        final_num = give_number(conn, new_id)
         conn.execute(
-            "UPDATE permits n SET permit_number = %s, parcel_verified_by = s.parcel_verified_by, "
+            "UPDATE permits n SET parcel_verified_by = s.parcel_verified_by, "
             "applicant_email_set_by = s.applicant_email_set_by FROM permits s WHERE n.id = %s AND s.id = %s",
-            (final_num, new_id, permit_id),
+            (new_id, permit_id),
         )
         initial_reviewer_emails = applications.finalize_permit_submission(
             conn,
@@ -166,11 +165,7 @@ def renew_permit(
             contractor_id=src.get("contractor_id"),
             contractor_license=src.get("contractor_license") or "",
         )
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, 'Renewal Submitted', %s, %s)",
-            (new_id, user["username"], f"Renewed from {src['permit_number']}"),
-        )
+        log_activity(conn, new_id, "Renewal Submitted", user["username"], f"Renewed from {src['permit_number']}")
         record_audit(user["username"], "permits.renewed", "permits", str(new_id), f"Renewed from {src['permit_number']}", conn=conn)
         result = get_permit_or_404(conn, new_id, include_internal=has_permission(user, "permits.manage"))
         applicant_email = resolve_applicant_email(conn, result)

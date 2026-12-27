@@ -21,6 +21,7 @@ from fastapi import HTTPException
 from typing import Any
 
 from ...money import exact, parse_fee_cents, round_dollars
+from .activity import log_activity
 from .schema import DEFAULT_VALUATION_BRACKETS, FINISHED_PERMIT_STATUSES, UNCOLLECTED_PERMIT_STATUSES
 from ...rows import Conn
 
@@ -331,8 +332,6 @@ def remove_superseded_fees(conn: Conn, permit_id: int, username: str) -> None:
     ).fetchall()
     if not removed:
         return
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-        "VALUES (%s, 'Fees Replaced', %s, %s)",
-        (permit_id, username, "; ".join(f"{r['description']} (${r['amount_cents'] / 100:,.2f})" for r in removed)),
+    log_activity(
+        conn, permit_id, "Fees Replaced", username, "; ".join(f"{r['description']} (${r['amount_cents'] / 100:,.2f})" for r in removed),
     )

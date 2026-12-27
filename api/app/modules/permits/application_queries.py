@@ -16,6 +16,9 @@
 """The SQL behind applying for a permit. The rules are in applications."""
 from __future__ import annotations
 
+import uuid
+
+from ...civic_time import city_today
 from ...rows import Conn, Row, returned_row
 from ...writes import insert_row
 from .schema import FINISHED_PERMIT_STATUSES
@@ -66,8 +69,15 @@ def insert_permit(conn: Conn, values: dict) -> int:
     return insert_row(conn, "permits", values)["id"]
 
 
-def set_number(conn: Conn, permit_id: int, number: str) -> None:
+def number_until_saved() -> str:
+    """A permit's number is made from its id, and a row has to have a number before it has an id."""
+    return uuid.uuid4().hex
+
+
+def give_number(conn: Conn, permit_id: int) -> str:
+    number = f"PRM-{city_today(conn).year}-{permit_id:04d}"
     conn.execute("UPDATE permits SET permit_number = %s WHERE id = %s", (number, permit_id))
+    return number
 
 
 def set_quoted_fee(conn: Conn, permit_id: int, fee: str) -> None:
@@ -96,13 +106,6 @@ def insert_unpaid_fee(conn: Conn, permit_id: int, category: str, description: st
         "(permit_id, entry_type, category, description, amount_cents, status, recorded_by) "
         "VALUES (%s, 'fee', %s, %s, %s, 'unpaid', %s)",
         (permit_id, category, description, cents, recorded_by),
-    )
-
-
-def log_activity(conn: Conn, permit_id: int, action: str, username: str, note: str) -> None:
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) VALUES (%s, %s, %s, %s)",
-        (permit_id, action, username, note),
     )
 
 

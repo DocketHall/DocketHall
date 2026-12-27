@@ -26,6 +26,7 @@ from ...field_errors import field_error
 from ...mail import send_direct_email
 from ...money import format_cents
 from ...registry import is_feature_enabled
+from .activity import log_activity
 from .contractors import check_contractor_compliance
 from .loading import get_permit_or_404
 from .notices import applicant_notice_allowed, build_payment_context, payment_request_text, resolve_applicant_email
@@ -198,9 +199,8 @@ def _record_overrides(
             conn=conn,
         )
     if reason:
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) VALUES (%s, %s, %s, %s)",
-            (permit["id"], f"{done} With Override", username, f"{reason} (Overrode: {'; '.join(what for _, what in overridden)})"),
+        log_activity(
+            conn, permit["id"], f"{done} With Override", username, f"{reason} (Overrode: {'; '.join(what for _, what in overridden)})",
         )
 
 
@@ -232,7 +232,7 @@ def apply_permit_status_change(
     override_inspections: bool = False,
     override_reason: str | None = None,
     set_expiration: bool = True,
-    log_activity: bool = True,
+    in_history: bool = True,
 ) -> dict:
     """Change a permit's status under the same rules everywhere.
 
@@ -286,11 +286,8 @@ def apply_permit_status_change(
                 permit_id,
             ),
         )
-        if log_activity:
-            conn.execute(
-                "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) VALUES (%s, %s, %s, %s)",
-                (permit_id, f"Status -> {new_status}" if changed else "Review Updated", user["username"], notes or ""),
-            )
+        if in_history:
+            log_activity(conn, permit_id, f"Status -> {new_status}" if changed else "Review Updated", user["username"], notes or "")
     if new_status == "issued":
         maybe_trigger_as_built_pending(conn, permit_id)
     if changed:
@@ -475,10 +472,8 @@ def maybe_auto_issue_permit(conn: Conn, permit_id: int, actor_username: str) -> 
             ).fetchone()
             if permit["missing_documents"] and not held_before:
                 _tell_applicant_about_missing_documents(conn, permit)
-            conn.execute(
-                "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-                "VALUES (%s, 'Auto-Issue Held', %s, %s)",
-                (permit_id, actor_username, f"Payment received, but staff must issue this permit: {blocker}"),
+            log_activity(
+                conn, permit_id, "Auto-Issue Held", actor_username, f"Payment received, but staff must issue this permit: {blocker}",
             )
             return False
         conn.execute(
@@ -491,10 +486,8 @@ def maybe_auto_issue_permit(conn: Conn, permit_id: int, actor_username: str) -> 
             "WHERE permit_id = %s AND status IN ('pending', 'in_progress')",
             (permit_id,),
         )
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, 'Auto-Issued on Payment', %s, 'Fixed-fee permit automatically issued upon payment confirmation.')",
-            (permit_id, actor_username),
+        log_activity(
+            conn, permit_id, "Auto-Issued on Payment", actor_username, "Fixed-fee permit automatically issued upon payment confirmation.",
         )
         # The actor is whoever recorded the payment: a staff member, or "stripe" for one made online.
         record_audit(

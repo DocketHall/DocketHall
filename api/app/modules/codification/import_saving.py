@@ -30,6 +30,7 @@ from ...pdf_accessibility.companions import mark_companion_stale_if_changed
 from ...rows import Conn, Row, returned_row
 from ...storage import document_bucket, document_storage, staged_object
 from ...tenancy import tenant_object_key
+from .queries import insert_revision
 from .import_matching import (
     IncomingSection,
     chapters_by_prefix,
@@ -169,14 +170,11 @@ def _update_section(
         # It was hidden by the section above it; the import moved it somewhere public
         conn.execute("UPDATE code_sections SET is_published = FALSE WHERE id = %s", (sec_id,))
     if values["body"] != (existing["body"] or "") or values["title"] != existing["title"]:
-        conn.execute(
-            "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s)",
-            (
-                sec_id, values["ordinance_ref"], values["effective_date"], f"Imported PDF ({section.source_filename})",
-                existing["body"], values["body"], user["username"],
-            ),
-        )
+        insert_revision(conn, {
+            "section_id": sec_id, "ordinance_number": values["ordinance_ref"], "effective_date": values["effective_date"],
+            "change_summary": f"Imported PDF ({section.source_filename})", "previous_body": existing["body"],
+            "new_body": values["body"], "edited_by": user["username"],
+        })
     return values["body"].split() != (existing["body"] or "").split()
 
 
@@ -192,14 +190,10 @@ def _insert_section(
             section.ordinance_ref, section.effective_date, section.source_pdf_url, sort_order, is_published,
         ),
     ))[0]
-    conn.execute(
-        "INSERT INTO code_revisions (section_id, ordinance_number, effective_date, change_summary, new_body, edited_by) "
-        "VALUES (%s, %s, %s, %s, %s, %s)",
-        (
-            sec_id, section.ordinance_ref, section.effective_date, f"Created from PDF ({section.source_filename})",
-            section.body, user["username"],
-        ),
-    )
+    insert_revision(conn, {
+        "section_id": sec_id, "ordinance_number": section.ordinance_ref, "effective_date": section.effective_date,
+        "change_summary": f"Created from PDF ({section.source_filename})", "new_body": section.body, "edited_by": user["username"],
+    })
     return sec_id
 
 

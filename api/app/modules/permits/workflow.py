@@ -17,6 +17,7 @@
 from fastapi import HTTPException
 from typing import Any
 
+from .activity import log_activity
 from .schema import DEFAULT_LICENSE_WORKFLOW_TEMPLATE, DEFAULT_WORKFLOW_TEMPLATE
 from ...audit import record_audit
 from ...rows import Conn, returned_row
@@ -79,11 +80,7 @@ def reopen_on_applicant_resubmission(conn: Conn, permit_id: int, actor_username:
     if first_assignee:
         conn.execute("UPDATE permits SET assigned_to = %s WHERE id = %s", (first_assignee, permit_id))
     clear_answered_request(conn, permit_id, actor_username)
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-        "VALUES (%s, 'Applicant Resubmitted', %s, 'needs_info -> under_review')",
-        (permit_id, actor_username),
-    )
+    log_activity(conn, permit_id, "Applicant Resubmitted", actor_username, "needs_info -> under_review")
     return True
 
 
@@ -96,10 +93,7 @@ def clear_answered_request(conn: Conn, permit_id: int, actor_username: str) -> N
     if not asked:
         return
     conn.execute("UPDATE permits SET review_notes = '' WHERE id = %s", (permit_id,))
-    conn.execute(
-        "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) VALUES (%s, 'Change Request Closed', %s, %s)",
-        (permit_id, actor_username, asked),
-    )
+    log_activity(conn, permit_id, "Change Request Closed", actor_username, asked)
 
 
 _AS_BUILT_ROLE_LABELS = {
@@ -148,10 +142,6 @@ def maybe_trigger_as_built_pending(conn: Conn, permit_id: int) -> bool:
             "UPDATE permits SET as_built_status = 'pending_submission', updated_at = now() WHERE id = %s",
             (permit_id,),
         )
-        conn.execute(
-            "INSERT INTO permit_activity_log (permit_id, action, actor_username, note) "
-            "VALUES (%s, 'As-Built Required', 'system', 'As-built drawing submission is now required before closing.')",
-            (permit_id,),
-        )
+        log_activity(conn, permit_id, "As-Built Required", "system", "As-built drawing submission is now required before closing.")
         return True
     return False
