@@ -61,9 +61,6 @@ INSPECTION_RESULTS = ("scheduled", "passed", "failed", "partial", "cancelled")
 DEFAULT_WORKFLOW_TEMPLATE = [
     {"step_name": "Staff Review & Approval", "department": "Permits", "assigned_to": ""},
 ]
-DEFAULT_LICENSE_WORKFLOW_TEMPLATE = [
-    {"step_name": "Staff Review & Approval", "department": "Permits", "assigned_to": ""},
-]
 
 TABLES = """
 CREATE TABLE permit_portal_settings (

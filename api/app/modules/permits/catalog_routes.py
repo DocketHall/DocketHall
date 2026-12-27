@@ -145,7 +145,7 @@ def _saving_catalog_entry(kind: str):
 def _check_new_reviewers(conn: Conn, type_id: int, steps: list[dict]) -> None:
     """A reviewer who has left does not stop staff from saving the other steps."""
     row = conn.execute("SELECT workflow_template FROM permit_types WHERE id = %s", (type_id,)).fetchone()
-    saved = {s["assigned_to"] for s in effective_workflow_template(row["workflow_template"], "")} if row else set()
+    saved = {s["assigned_to"] for s in effective_workflow_template(row["workflow_template"])} if row else set()
     require_reviewers(conn, *(s["assigned_to"] for s in steps if s["assigned_to"] not in saved))
 
 
@@ -196,7 +196,7 @@ def create_permit_type(body: PermitTypeIn, user: dict = Depends(require_permissi
         "expiration_rule": row["expiration_rule"],
         "required_fields": list(row["required_fields"]) if isinstance(row["required_fields"], list) else [],
         "custom_fields": list(row["custom_fields"]) if isinstance(row["custom_fields"], list) else [],
-        "workflow_template": effective_workflow_template(row["workflow_template"], row["kind"] or "construction"),
+        "workflow_template": effective_workflow_template(row["workflow_template"]),
         "pricing_mode": row["pricing_mode"] or "quote_required",
         "base_fee_cents": row["base_fee_cents"],
         "state_surcharge_cents": int(row["state_surcharge_cents"] or 0),
@@ -270,7 +270,7 @@ def update_permit_type(type_id: int, body: PermitTypePatch, user: dict = Depends
         "expiration_rule": row["expiration_rule"],
         "required_fields": list(row["required_fields"]) if isinstance(row["required_fields"], list) else [],
         "custom_fields": list(row["custom_fields"]) if isinstance(row["custom_fields"], list) else [],
-        "workflow_template": effective_workflow_template(row["workflow_template"], row["kind"] or "construction"),
+        "workflow_template": effective_workflow_template(row["workflow_template"]),
         "pricing_mode": row["pricing_mode"] or "quote_required",
         "base_fee_cents": row["base_fee_cents"],
         "state_surcharge_cents": int(row["state_surcharge_cents"] or 0),

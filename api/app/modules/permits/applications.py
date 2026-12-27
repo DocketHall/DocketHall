@@ -155,7 +155,7 @@ def finalize_permit_submission(
     contractor_license: str = "",
 ) -> list[Reviewer]:
     """Seed workflow steps, create upfront fee entries, log submission, and return reviewer emails."""
-    seed_permit_workflow_steps(conn, permit_id, t_row["workflow_template"], t_row["kind"] or "construction")
+    seed_permit_workflow_steps(conn, permit_id, t_row["workflow_template"])
     link_counter_applications(conn, permit_id=permit_id)
     _charge_submission_fees(conn, permit_id, t_row, u_row, user["username"])
     log_activity(conn, permit_id, "Submitted", user["username"], f"{t_row['name']} — {u_row['name']}")

@@ -92,7 +92,7 @@ def load_catalog(conn: Conn, active_only: bool) -> dict:
             "expiration_rule": r["expiration_rule"] or "none",
             "required_fields": list(r["required_fields"]) if isinstance(r["required_fields"], list) else ["property_address"],
             "custom_fields": list(r["custom_fields"]) if isinstance(r["custom_fields"], list) else [],
-            "workflow_template": effective_workflow_template(r["workflow_template"], r["kind"] or "construction"),
+            "workflow_template": effective_workflow_template(r["workflow_template"]),
             "pricing_mode": r["pricing_mode"] or "quote_required",
             "base_fee_cents": r["base_fee_cents"],
             "state_surcharge_cents": int(r["state_surcharge_cents"] or 0),

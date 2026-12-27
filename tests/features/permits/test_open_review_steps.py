@@ -129,13 +129,22 @@ def test_a_step_keeps_the_day_it_was_finished_until_it_is_opened_again(admin_cli
             assert finished(status=done)
 
 
-@pytest.mark.parametrize("kind", ["annual_license", "construction"])
-def test_a_type_without_usable_steps_gets_the_default_for_its_kind(api_app, kind):
-    from app.modules.permits.schema import DEFAULT_LICENSE_WORKFLOW_TEMPLATE, DEFAULT_WORKFLOW_TEMPLATE
+def test_a_step_is_changed_only_on_its_own_permit_and_the_log_says_what_changed(admin_client, applicant_client):
+    permit, other = (make_permit(admin_client, applicant_client) for _ in range(2))
+    set_steps(permit, "pending", "in_progress")
+    first, second = sql("SELECT array_agg(id ORDER BY id) FROM permit_workflow_steps WHERE permit_id = %s", permit["id"])[0]
+    sql("UPDATE permit_workflow_steps SET notes = 'Call first' WHERE id = %s", first)
+    assert admin_client.patch(f"/api/permits/{other['id']}/workflow/{second}", json={"status": "na"}).status_code == 404
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/workflow/{second}", json={"status": "in_progress"}))  # as it was
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/workflow/{second}", json={"status": "approved"}))
+    said = "SELECT array_agg(summary) FROM core_audit_log WHERE action = 'permits.workflow_step_updated'"
+    assert sql(said) == (["Fire Marshal -> approved"],)
+
+
+def test_a_type_without_usable_steps_gets_the_default_step(api_app):
+    from app.modules.permits.schema import DEFAULT_WORKFLOW_TEMPLATE
     from app.modules.permits.workflow import effective_workflow_template
 
-    default = DEFAULT_LICENSE_WORKFLOW_TEMPLATE if kind == "annual_license" else DEFAULT_WORKFLOW_TEMPLATE
-    assert DEFAULT_LICENSE_WORKFLOW_TEMPLATE != DEFAULT_WORKFLOW_TEMPLATE
     unusable = ["Look", None, {"step_name": " "}, {"department": "Zoning"}]
-    assert effective_workflow_template(unusable, kind) == default
-    assert effective_workflow_template([*unusable, {"step_name": " Look "}], kind) == [{"step_name": "Look", "department": "", "assigned_to": ""}]
+    assert effective_workflow_template(unusable) == DEFAULT_WORKFLOW_TEMPLATE
+    assert effective_workflow_template([*unusable, {"step_name": " Look "}]) == [{"step_name": "Look", "department": "", "assigned_to": ""}]

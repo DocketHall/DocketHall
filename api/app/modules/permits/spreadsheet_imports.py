@@ -276,11 +276,11 @@ def download_permit_import_template(_: dict = Depends(require_permission("permit
     return csv_download("permits_import_template.csv", lines, log=None)
 
 
-def _add_review_steps(conn: Conn, number: str, status: str, kind: str) -> None:
+def _add_review_steps(conn: Conn, number: str, status: str) -> None:
     """An imported permit that is still under review gets the usual steps."""
     if status in UNDECIDED_PERMIT_STATUSES:
         permit_id = require_row(queries.permit_by_number(conn, number))["id"]
-        seed_permit_workflow_steps(conn, permit_id, None, kind, waits_for_applicant=status == "needs_info")
+        seed_permit_workflow_steps(conn, permit_id, None, waits_for_applicant=status == "needs_info")
 
 
 def _permit_choices(r: dict[str, str]) -> list[str]:
@@ -418,7 +418,7 @@ def import_historical_permits_csv(
                 _record_past_revocation(conn, pnum, reason, user["username"])
             if paid_cents:
                 _record_past_payment(conn, pnum, paid_cents, user["username"])
-            _add_review_steps(conn, pnum, st, pkind)
+            _add_review_steps(conn, pnum, st)
             imported += 1
         _ask_before_importing("permit(s)", imported, 0, skipped)
     record_audit(user["username"], "permits.import_csv", "permits", "csv_import", f"Imported {imported} historical permit(s), skipped {skipped}")

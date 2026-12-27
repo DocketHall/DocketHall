@@ -18,18 +18,18 @@ from fastapi import HTTPException
 from typing import Any
 
 from .activity import log_activity
-from .schema import DEFAULT_LICENSE_WORKFLOW_TEMPLATE, DEFAULT_WORKFLOW_TEMPLATE
+from .schema import DEFAULT_WORKFLOW_TEMPLATE
 from ...auth.staff import staff_who_may
 from ...rows import Conn, returned_row
 
-def effective_workflow_template(raw_template: Any, kind: str) -> list[dict]:
+def effective_workflow_template(raw_template: Any) -> list[dict]:
     """The steps a new permit starts with: the ones the city set up for its type, or else the default step."""
     steps = [
         {key: str(s.get(key) or "").strip() for key in ("step_name", "department", "assigned_to")}
         for s in (raw_template if isinstance(raw_template, list) else [])
         if isinstance(s, dict) and str(s.get("step_name") or "").strip()
     ]
-    return steps or list(DEFAULT_LICENSE_WORKFLOW_TEMPLATE if kind == "annual_license" else DEFAULT_WORKFLOW_TEMPLATE)
+    return steps or list(DEFAULT_WORKFLOW_TEMPLATE)
 
 
 OPEN_STEP_STATUSES = ("pending", "in_progress", "revisions_required")
@@ -40,7 +40,7 @@ def open_review_steps(permit: dict) -> list[dict]:
 
     The default step does not count until it is assigned: approving the permit is that review.
     """
-    default = [(s["step_name"], s["department"], s["assigned_to"]) for s in effective_workflow_template(None, permit["permit_kind"])]
+    default = [(s["step_name"], s["department"], s["assigned_to"]) for s in DEFAULT_WORKFLOW_TEMPLATE]
     return [
         s for s in permit["workflow_steps"]
         if s["status"] in OPEN_STEP_STATUSES and (s["step_name"], s["department"], s["assigned_to"]) not in default
@@ -56,13 +56,13 @@ def end_open_steps(conn: Conn, permit_id: int) -> None:
 
 
 def seed_permit_workflow_steps(
-    conn: Conn, permit_id: int, raw_template: Any, kind: str, *, waits_for_applicant: bool = False
+    conn: Conn, permit_id: int, raw_template: Any, *, waits_for_applicant: bool = False
 ) -> None:
     can_review = {u["username"] for u in staff_who_may(conn, "permits.manage")}
     # A step whose reviewer has left is for whoever takes it.
     steps = [
         {**step, "assigned_to": step["assigned_to"] if step["assigned_to"] in can_review else ""}
-        for step in effective_workflow_template(raw_template, kind)
+        for step in effective_workflow_template(raw_template)
     ]
     first_status = "revisions_required" if waits_for_applicant else "in_progress"
     for idx, step in enumerate(steps):
