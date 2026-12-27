@@ -80,13 +80,42 @@ def email_promotions(conn: Conn, promoted: list[Promotion], program: Row) -> Non
         )
 
 
+def _ended_fee_note(registration: Row) -> str:
+    if registration["payment_status"] == "paid":
+        return "You paid a fee. Contact City Hall about a refund."
+    return "Do not pay the fee."
+
+
+_NEWS = {
+    "confirmed": "You have a place in {}.",
+    "waitlisted": "You are on the waitlist for {}, and have no place now. We will email you if one opens.",
+    "cancelled": "Your registration for {} is cancelled.",
+}
+
+
+def email_new_status(conn: Conn, registration: Row, program: Row, *, why: str = "") -> int:
+    """Tell a participant that they got or lost their place. Answers how many messages will be sent."""
+    status = registration["status"]
+    lines = [_NEWS[status].format(program["title"]), why, "", f"Registration #: {registration['registration_number']}"]
+    if status == "cancelled":
+        lines.append(_ended_fee_note(registration))
+    elif status == "confirmed" and parse_fee_cents(registration["fee_amount"]) > 0:
+        lines.append(f"Fee: {shown_fee(registration['fee_amount'])} ({PAYMENT_WORDS[registration['payment_status']]})")
+    return send_direct_email(
+        to_emails=[registration["contact_email"]],
+        subject=f"Program Registration {registration['registration_number']} {status.title()} — {program['title']}",
+        body="\n".join(line for n, line in enumerate(lines) if line or n == 2) + "\n",
+        link_path=program_path(program["id"], ""),
+        conn=conn,
+    )
+
+
 def email_cancellations(conn: Conn, registrants: list[Row], program: Row) -> None:
     for r in registrants:
-        paid = "\nYou paid a fee. Contact City Hall about a refund." if r["payment_status"] == "paid" else "\nDo not pay the fee."
         send_direct_email(
             to_emails=[r["contact_email"]],
             subject=f"Program Cancelled: {r['registration_number']} — {program['title']}",
-            body=f"The city has cancelled {program['title']}.\n\nRegistration #: {r['registration_number']}{paid}\n",
+            body=f"The city has cancelled {program['title']}.\n\nRegistration #: {r['registration_number']}\n{_ended_fee_note(r)}\n",
             link_path=program_path(program["id"], ""),
             conn=conn,
         )

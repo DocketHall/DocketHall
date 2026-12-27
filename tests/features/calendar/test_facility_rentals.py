@@ -23,10 +23,12 @@ import pytest
 
 from app.dates import in_words
 from tests.support.assistant import done
-from tests.support.outbox import mail_settings
+from tests.support.outbox import mail_settings, waiting_mail
 from tests.support.payments import make_reservation, ok, sql
 from tests.support.permits import sign_up
 from tests.support.platform import while_changing
+from tests.support.questions import agree
+from tests.support.questions import question
 from tests.support.website import from_address, limit_visitors
 
 URL = "/api/calendar"
@@ -66,19 +68,10 @@ def change(admin, made, **fields):
 @pytest.fixture()
 def mail():
     """Turns outgoing mail on, with the office told of requests. Returns the (address, subject, body) of what waits to be sent."""
-    from app.crypto import decrypt_secret
-    from app.db import pool
-
     mail_settings()
     sql("INSERT INTO core_integrations (provider, enabled, config) VALUES ('email_routing', TRUE, %s::jsonb)",
         json.dumps({"calendar_reservation_requested": {"extra_emails": "office@example.com"}}))
-
-    def waiting():
-        with pool.connection() as conn:
-            found = conn.execute("SELECT payload FROM core_outbox WHERE kind = 'email' ORDER BY id").fetchall()
-        return [(m["to"][0], m["subject"], m["body"]) for m in (json.loads(decrypt_secret(r["payload"])) for r in found)]
-
-    return waiting
+    return waiting_mail
 
 
 # ------------------------------------------------------------------ asking
@@ -489,16 +482,50 @@ def test_a_capacity_saved_in_words_does_not_stop_other_changes(admin_client, hal
     assert ok(admin_client.patch(f"{URL}/facilities/{hall}", json={"capacity": ""}))["capacity"] == ""
 
 
-def test_the_staff_list_counts_the_reservations_that_go_with_a_facility(admin_client, hall):
+def test_deleting_a_facility_names_what_goes_with_it_and_tells_those_still_to_come(admin_client, hall, mail):
     made = [("approved", 0), ("pending", 1), ("unconfirmed", 2), ("declined", 3), ("cancelled", 4), ("approved", -1), ("unconfirmed", 5)]
     for n, (status, days) in enumerate(made):
         sql("INSERT INTO facility_reservations (facility_id, facility_name, reservation_number, event_date, requester_name, status, "
-            "confirm_expires_at) VALUES (%s, 'Hall', %s, %s, 'Kim', %s, now() + interval '1 day')",
-            hall, f"RES-{n}", _city_day(days), status)
+            "requester_email, confirm_expires_at) VALUES (%s, 'Hall', %s, %s, 'Kim', %s, %s, now() + interval '1 day')",
+            hall, f"RES-{n}", _city_day(days), status, "" if n == 2 else f"kim{n}@example.com")
     sql("UPDATE facility_reservations SET confirm_expires_at = now() - interval '1 day' WHERE reservation_number = 'RES-6'")
-    empty = add_hall(admin_client, "Annex")
-    counts = {f["id"]: (f["reservation_count"], f["upcoming_reservation_count"]) for f in ok(admin_client.get(f"{URL}/facilities"))}
-    assert counts == {hall: (6, 3), empty: (0, 0)}
+    asked = question(admin_client.delete(f"{URL}/facilities/{hall}"))
+    assert (asked["title"], asked["because"]) == ("Delete the facility “Hall”?", [
+        "Its reservations are deleted with it: 6, of which 3 still to come.",
+        "2 people are emailed that their reservation is cancelled. 1 gave no email address, so tell them yourself.",
+        "This cannot be undone."])
+    assert mail() == []
+    ok(agree(admin_client, "DELETE", f"{URL}/facilities/{hall}"))
+    assert [(to, subject) for to, subject, _ in mail()] == [
+        ("kim0@example.com", "[DocketHall] Reservation RES-0 Cancelled"), ("kim1@example.com", "[DocketHall] Reservation RES-1 Cancelled")]
+
+
+def test_an_empty_facility_is_deleted_after_one_plain_question(admin_client, hall):
+    assert question(admin_client.delete(f"{URL}/facilities/{hall}"))["because"] == ["This cannot be undone."]
+
+
+@pytest.mark.parametrize(("status", "days", "told"), [
+    ("approved", 0, True), ("pending", 3, True), ("unconfirmed", 3, True), ("approved", -1, False), ("declined", 3, False), ("cancelled", 3, False)])
+def test_whoever_still_counts_on_a_deleted_reservation_is_told(admin_client, mail, status, days, told):
+    """Deleting used to tell nobody, though cancelling did."""
+    made = make_reservation(status=status)
+    sql("UPDATE facility_reservations SET event_date = %s WHERE id = %s", _city_day(days), made["id"])
+    asked = question(admin_client.delete(f"{URL}/reservations/{made['id']}"))
+    line = "pat@example.com is emailed that it is cancelled."
+    assert (asked["title"], line in asked["because"]) == (f"Delete reservation {made['number']}?", told)
+    ok(agree(admin_client, "DELETE", f"{URL}/reservations/{made['id']}"))
+    assert [subject for _, subject, _ in mail()] == [f"[DocketHall] Reservation {made['number']} Cancelled"] * told
+
+
+@pytest.mark.parametrize(("email", "on", "line"), [
+    ("", True, "No email address was given, so tell them yourself."),
+    ("pat@example.com", False, "Outgoing email is not set up, so tell them yourself.")])
+def test_the_question_does_not_promise_an_email_that_cannot_go(admin_client, email, on, line):
+    if on:
+        mail_settings()
+    made = make_reservation(email=email)
+    sql("UPDATE facility_reservations SET event_date = %s WHERE id = %s", _city_day(1), made["id"])
+    assert line in question(admin_client.delete(f"{URL}/reservations/{made['id']}"))["because"]
 
 
 def _city_day(days):
@@ -556,14 +583,14 @@ def facility_of(made) -> int:
 def test_deleting_a_facility_looks_only_at_its_own_reservations(admin_client):
     paid = make_reservation(payment_status="paid")
     unpaid = make_reservation()
-    ok(admin_client.delete(f"{URL}/facilities/{facility_of(unpaid)}"))
+    ok(agree(admin_client, "DELETE", f"{URL}/facilities/{facility_of(unpaid)}"))
     assert [f["id"] for f in ok(admin_client.get(f"{URL}/facilities"))] == [facility_of(paid)]
 
 
 def test_deleting_a_reservation_looks_only_at_that_one(admin_client):
     paid = make_reservation(payment_status="paid")
     unpaid = make_reservation()
-    ok(admin_client.delete(f"{URL}/reservations/{unpaid['id']}"))
+    ok(agree(admin_client, "DELETE", f"{URL}/reservations/{unpaid['id']}"))
     assert sql("SELECT array_agg(id) FROM facility_reservations")[0] == [paid["id"]]
 
 

@@ -25,6 +25,7 @@ import pytest
 
 from tests.support.complaints import audits
 from tests.support.payments import make_reservation, ok, sql
+from tests.support.questions import agree
 
 URL = "/api/calendar/programs"
 
@@ -175,7 +176,7 @@ def test_what_someone_paid_for_is_not_deleted(admin_client, anon_client, path, w
 def test_deleting_a_program_removes_its_unpaid_registrations(admin_client, anon_client):
     program = _staff_program(admin_client)["id"]
     _join(anon_client, program)
-    assert ok(admin_client.delete(f"{URL}/{program}")) == {"deleted": True, "id": program}
+    assert ok(agree(admin_client, "DELETE", f"{URL}/{program}")) == {"deleted": True, "id": program}
     assert sql("SELECT count(*) FROM program_registrations") == (0,)
     _refused(admin_client.delete(f"{URL}/{program}"), 404, "Program not found")
 

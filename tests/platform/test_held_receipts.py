@@ -23,7 +23,7 @@ import pytest
 from app.civic_time import city_today
 from tests.support.agendas import COMING, finalize, make_agenda
 from tests.support.mail import collect, to
-from tests.support.payments import make_bill, make_registration, ok, sql, uid
+from tests.support.payments import make_bill, ok, sql, uid
 from tests.support.permits import sign_up
 
 ADDRESS = "pat@example.com"
@@ -142,12 +142,3 @@ def test_only_categories_that_were_typed_are_listed(api_client):
     sql("INSERT INTO repository_documents (title, category) VALUES ('Lease', 'Leases'), ('Loose', '')")
     with pool.connection() as conn:
         assert record_categories(conn) == ["Leases"]
-
-
-def test_a_registration_is_paid_only_by_its_own_payment(admin_client, anon_client):
-    from app.db import pool
-    from app.modules.reservations.program_queries import registration_is_paid
-
-    owed, paid = (make_registration(admin_client, anon_client, payment_status=status) for status in ("unpaid", "paid"))
-    with pool.connection() as conn:
-        assert (registration_is_paid(conn, owed["id"]), registration_is_paid(conn, paid["id"])) == (False, True)

@@ -30,8 +30,8 @@ type Roster = ReturnType<typeof useProgramRoster>;
 
 export default function ProgramRoster({
   headingRef: rosterHeadingRef, rosterProg, roster, rosterPg, rosterError, loadingRoster, busyRegId,
-  loadRoster, changeStatus, updateRegistration, onClose,
-}: Pick<Roster, 'roster' | 'rosterPg' | 'rosterError' | 'loadingRoster' | 'busyRegId' | 'loadRoster' | 'changeStatus' | 'updateRegistration'> & {
+  loadRoster, updateRegistration, onClose,
+}: Pick<Roster, 'roster' | 'rosterPg' | 'rosterError' | 'loadingRoster' | 'busyRegId' | 'loadRoster' | 'updateRegistration'> & {
   headingRef: Ref<HTMLHeadingElement>;
   rosterProg: Program;
   onClose: () => void;
@@ -75,7 +75,7 @@ export default function ProgramRoster({
             </thead>
             <tbody>
               {rosterPg.pageItems.map((r) => (
-                <RosterRow key={r.id} registration={r} busyRegId={busyRegId} changeStatus={changeStatus} updateRegistration={updateRegistration} />
+                <RosterRow key={r.id} registration={r} busyRegId={busyRegId} updateRegistration={updateRegistration} />
               ))}
             </tbody>
           </DataTable>

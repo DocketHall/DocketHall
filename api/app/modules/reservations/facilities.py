@@ -21,6 +21,8 @@ import re
 from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
+from ...announcements import who_is_told
+from ...ask_first import ask_to_delete
 from ...civic_time import city_today
 from ...db import pool
 from ...field_errors import field_error
@@ -28,6 +30,7 @@ from ...money import require_fee, require_plain_amount
 from ...rows import Row
 from . import queries
 from .models import FacilityIn, FacilityPatch
+from .reservations import is_open, tell_cancelled
 
 
 def require_capacity(typed: str, field: str) -> None:
@@ -64,19 +67,8 @@ def _cleaned(body: FacilityIn | FacilityPatch) -> dict:
 
 
 def list_facilities() -> list[dict]:
-    """For staff, each with the number of its reservations, which are deleted with it."""
     with pool.connection() as conn:
-        counts = queries.reservation_counts(conn, city_today(conn))
-        rows = queries.all_facilities(conn)
-    none = {"reservations": 0, "upcoming": 0}
-    return [
-        {
-            **facility_dict(r),
-            "reservation_count": counts.get(r["id"], none)["reservations"],
-            "upcoming_reservation_count": counts.get(r["id"], none)["upcoming"],
-        }
-        for r in rows
-    ]
+        return [facility_dict(r) for r in queries.all_facilities(conn)]
 
 
 def create_facility(body: FacilityIn) -> dict:
@@ -119,7 +111,7 @@ def update_facility(facility_id: int, body: FacilityPatch) -> dict:
 
 
 def delete_facility(facility_id: int) -> str:
-    """Delete a facility that nobody has paid for. Returns its name."""
+    """Delete a facility that nobody has paid for, and tell those with a reservation still to come. Returns its name."""
     with pool.connection() as conn, conn.transaction():
         facility = queries.lock_facility(conn, facility_id)
         if not facility:
@@ -128,5 +120,12 @@ def delete_facility(facility_id: int) -> str:
             raise HTTPException(
                 status_code=409, detail="Cannot delete a facility with paid reservations; deactivate it instead"
             )
+        booked = queries.reservations_of(conn, facility_id)
+        coming = [r for r in booked if is_open(r, city_today(conn))]
+        ask_to_delete(f"the facility “{facility['name']}”", because=[
+            f"Its reservations are deleted with it: {len(booked)}, of which {len(coming)} still to come." if booked else "",
+            who_is_told(conn, [r["requester_email"] for r in coming], "that their reservation is cancelled"),
+        ])
+        tell_cancelled(conn, coming)
         queries.delete_facility(conn, facility_id)
     return facility["name"]

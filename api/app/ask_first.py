@@ -82,6 +82,11 @@ def ask_first(
     raise AskFirst(question, " ".join([title, *lines]))
 
 
+def ask_to_delete(what: str, *, because: Sequence[str] = ()) -> None:
+    """Ask before `what`, such as "reservation RES-1", is deleted for good. `because` says what else goes or who is told."""
+    ask_first("delete", f"Delete {what}?", because=[*because, "This cannot be undone."], button="Delete", danger=True)
+
+
 def read_answers(header: str) -> _Answers:
     """The answers a request carries. Anything malformed counts as no answer, so the question is asked again."""
     try:

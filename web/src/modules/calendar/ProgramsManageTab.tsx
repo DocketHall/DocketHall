@@ -42,7 +42,7 @@ export default function ProgramsManageTab({ onCountChange }: { onCountChange?: (
   const { loading, loadError, reload: loadPrograms } = useLoad(fetchPrograms, 'Programs could not be loaded', { quiet: true });
   const {
     rosterProg, setRosterProg, roster, rosterPg, loadingRoster, rosterError, busyRegId,
-    loadRoster, openRoster, updateRegistration, changeStatus,
+    loadRoster, openRoster, updateRegistration,
   } = useProgramRoster(loadPrograms);
 
   const {
@@ -93,7 +93,6 @@ export default function ProgramsManageTab({ onCountChange }: { onCountChange?: (
           loadingRoster={loadingRoster}
           busyRegId={busyRegId}
           loadRoster={loadRoster}
-          changeStatus={changeStatus}
           updateRegistration={updateRegistration}
           onClose={() => setRosterProg(null)}
         />

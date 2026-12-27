@@ -28,13 +28,18 @@ from ...db import pool
 from ...money import parse_fee_cents
 from ...rows import Conn, Row
 from . import program_queries as queries
-from .program_mail import Promotion, email_promotions
+from .program_mail import Promotion, email_new_status, email_promotions
 
 # How long an unpaid or unconfirmed spot is held, and how long for a free spot confirmed by email.
 HOLD_DAYS = 7
 EMAIL_CONFIRM_DAYS = 3
 # How long a place, or a turn on the waitlist, is kept for somebody who has not yet opened the emailed link.
 UNCONFIRMED_DAYS = 1
+
+
+def is_current(conn: Conn, program: Row) -> bool:
+    """Whether a place in it still means something: it was not cancelled, and is not over."""
+    return program["status"] != "cancelled" and (program["end_date"] or program["start_date"]) >= city_today(conn)
 
 
 def new_token() -> str:
@@ -62,6 +67,8 @@ def release_expired_holds(conn: Conn, program: Row) -> list[Promotion]:
             "system", "calendar.registration_expire", "program_registrations", str(r["id"]),
             f"Released unconfirmed registration {r['registration_number']}", conn=conn,
         )
+        if r["contact_verified"]:  # An address that nobody confirmed gets no more email.
+            email_new_status(conn, r, program, why="It was not paid or confirmed in time.")
     return promote_waitlist(conn, program) if expired else []
 
 

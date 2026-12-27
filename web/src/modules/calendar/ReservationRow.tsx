@@ -177,7 +177,6 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
                 danger: true,
                 onClick: async () => {
                   const restore = holdFocus();
-                  if (!(await confirmAction(`Delete reservation ${r.reservation_number}?`))) return;
                   await api(`/api/calendar/reservations/${r.id}`, { method: 'DELETE' });
                   await loadAll();
                   announce(`Deleted reservation ${r.reservation_number}`);

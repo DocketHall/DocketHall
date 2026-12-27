@@ -86,6 +86,10 @@ def reported_by(conn: Conn, email: str, limit: int) -> list[Row]:
     ).fetchall()
 
 
+def lock_order(conn: Conn, order_id: int) -> Row | None:
+    return conn.execute(f"SELECT {_ORDER_COLS} FROM public_works_orders WHERE id = %s FOR UPDATE", (order_id,)).fetchone()
+
+
 def update_order(conn: Conn, order_id: int, changes: dict) -> Row | None:
     return update_row(conn, "public_works_orders", changes, {"id": order_id}, _ORDER_COLS)
 

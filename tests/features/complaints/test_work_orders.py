@@ -122,6 +122,8 @@ def test_the_email_to_a_reporter_repeats_nothing_they_typed(admin_client, anon_c
     assert order["work_order_number"] in subject and order["work_order_number"] in body
     said = {"in_progress": "has started work on", "completed": "has finished the work for", "cancelled": "has cancelled"}
     assert said[status] in body and "Crew is booked" in body
+    ok(admin_client.patch(f"{URL}/{order['id']}", json={"status": status, "assigned_crew": "Crew 2"}))
+    assert len(told) == 1, "saved again with the same status, nothing new has happened"
 
 
 @pytest.mark.parametrize("pin,line", [

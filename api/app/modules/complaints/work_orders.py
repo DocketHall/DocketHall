@@ -33,7 +33,7 @@ from ...document_privacy import without_private_details
 from ...field_errors import field_error
 from ...mail import send_notification_email
 from ...public_limits import may_email_staff
-from ...rows import Conn, Row
+from ...rows import Conn, Row, require_row
 from ...storage import (
     WORK_ORDER_PHOTO, StoredFile, document_bucket, document_storage, open_stored_file, staged_object,
     validate_document_upload,
@@ -236,17 +236,19 @@ def _tell_reporter(conn: Conn, row: Row) -> None:
 def edit_work_order(wo_id: int, body: WorkOrderPatch, user: dict) -> dict:
     """Change a work order, and tell the person who reported it when work starts or ends."""
     changes = _order_changes(body)
-    next_status = changes.get("status")
     with pool.connection() as conn, conn.transaction():
+        before = queries.lock_order(conn, wo_id)
+        if not before:
+            raise HTTPException(status_code=404, detail="Work order not found")
+        # Saved again with the same status, nothing new has happened.
+        new_status = changes.get("status") if changes.get("status") != before["status"] else None
         if body.asset_record_id is not None or body.asset_id is not None:
             changes |= _linked_asset(conn, body.asset_record_id, body.asset_id or "")
         try:
-            row = queries.update_order(conn, wo_id, changes)
+            row = require_row(queries.update_order(conn, wo_id, changes))
         except ForeignKeyViolation as exc:
             raise HTTPException(status_code=400, detail="Referenced municipal asset not found") from exc
-        if not row:
-            raise HTTPException(status_code=404, detail="Work order not found")
-        if next_status == "completed" and row["asset_record_id"]:
+        if new_status == "completed" and row["asset_record_id"]:
             queries.mark_maintained(conn, row["asset_record_id"])
         record_audit(
             user["username"],
@@ -256,9 +258,9 @@ def edit_work_order(wo_id: int, body: WorkOrderPatch, user: dict) -> dict:
             f"Updated {row['work_order_number']} -> {row['status']}",
             conn=conn,
         )
-        if next_status == "completed":
+        if new_status == "completed":
             webhooks.dispatch_webhook_event("work_order.completed", {"id": row["id"], "work_order_number": row["work_order_number"], "category": row["category"], "location": row["location"]}, conn=conn)
-        if row["reporter_email"] and "@" in row["reporter_email"] and next_status in ("in_progress", "completed", "cancelled"):
+        if row["reporter_email"] and "@" in row["reporter_email"] and new_status in ("in_progress", "completed", "cancelled"):
             _tell_reporter(conn, row)
     return _row_to_wo(row)
 

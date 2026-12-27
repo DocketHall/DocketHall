@@ -16,13 +16,17 @@
 """Facility reservations once they are made: looking one up, and what staff do with them."""
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date
 
 from fastapi import HTTPException, Request
 
+from ...announcements import who_is_told
+from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today, is_federal_holiday
+from ...dates import in_words
 from ...db import pool
 from ...field_errors import field_error
 from ...lookup_guard import NumberGuard
@@ -125,10 +129,15 @@ def other_requests(conn: Conn, row: Row, today: date) -> str:
     return f"{', '.join(names[:-1])} and {names[-1]} also ask for this time."
 
 
+def is_open(row: Row, today: date) -> bool:
+    """Whether somebody still counts on it: it was neither declined nor cancelled, and its day has not passed."""
+    return row["status"] in ("unconfirmed", "pending", "approved") and row["event_date"] >= today
+
+
 def _holiday_note(row: Row, today: date) -> str:
     """Staff may still approve: a city may well rent on a holiday, though its offices are closed."""
     day = row["event_date"]
-    if row["status"] not in ("unconfirmed", "pending", "approved") or day < today or not is_federal_holiday(day):
+    if not is_open(row, today) or not is_federal_holiday(day):
         return ""
     return "That day is a federal holiday, when city offices may be closed."
 
@@ -138,7 +147,7 @@ def _city_overlap(conn: Conn, row: Row, today: date) -> str:
 
     A meeting with no place set may be in this facility, so it is named for every request that day.
     """
-    if row["status"] not in ("unconfirmed", "pending", "approved") or row["event_date"] < today:
+    if not is_open(row, today):
         return ""
     name = queries.facility_name(conn, row["facility_id"])
     gathering = gathering_during(conn, name, row["event_date"], row["rental_mode"], row["start_time"], row["end_time"])
@@ -271,13 +280,27 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict) -> dict:
 
 
 def delete_reservation(reservation_id: int) -> str:
-    """Delete a reservation that is not paid. Returns its number."""
+    """Delete a reservation that is not paid, and tell whoever still counted on it. Returns its number."""
     with pool.connection() as conn, conn.transaction():
         row = _lock(conn, reservation_id, with_facility=False)
         if (row["payment_status"] or "").lower() == "paid":
             raise HTTPException(status_code=409, detail="Cannot delete a paid reservation")
+        number = row["reservation_number"]
+        open_still = is_open(row, city_today(conn))
+        ask_to_delete(f"reservation {number}", because=[
+            f"{row['facility_name']} on {in_words(row['event_date'])}, for {row['requester_name']}.",
+            who_is_told(conn, [row["requester_email"]], "that it is cancelled") if open_still else "",
+        ])
+        if open_still:
+            tell_cancelled(conn, [row])
         queries.delete_reservation(conn, reservation_id)
-    return row["reservation_number"]
+    return number
+
+
+def tell_cancelled(conn: Conn, rows: Sequence[Row]) -> None:
+    """Tell the people whose reservations are deleted, before they are."""
+    for row in rows:
+        tell_new_status({**reservation_dict(row), "status": "cancelled"}, conn=conn)
 
 
 def reservation_request_items(cur: Cursor) -> list[dict]:

@@ -80,6 +80,10 @@ def program_with_counts(conn: Conn, program_id: int) -> Row:
     return returned_row(conn.execute(_PROGRAM_WITH_COUNTS + "WHERE p.id = %s GROUP BY p.id", (program_id,)))
 
 
+def count_all_registrations(conn: Conn, program_id: int) -> int:
+    return returned_row(conn.execute("SELECT COUNT(*) AS n FROM program_registrations WHERE program_id = %s", (program_id,)))["n"]
+
+
 def program_title(conn: Conn, program_id: int) -> str | None:
     row = conn.execute("SELECT title FROM recreation_programs WHERE id = %s", (program_id,)).fetchone()
     return row["title"] if row else None
@@ -131,7 +135,7 @@ def programs_with_expired_holds(conn: Conn, today: date) -> list[int]:
 def cancel_expired_holds(conn: Conn, program_id: int) -> list[Row]:
     return conn.execute(
         "UPDATE program_registrations r SET status = 'cancelled', updated_at = now() "
-        "WHERE r.program_id = %s AND " + _TIME_RAN_OUT + " RETURNING r.id, r.registration_number",
+        "WHERE r.program_id = %s AND " + _TIME_RAN_OUT + " RETURNING r.id, r.registration_number, r.status, r.contact_email, r.contact_verified, r.payment_status, r.fee_amount",
         (program_id,),
     ).fetchall()
 
@@ -271,10 +275,10 @@ def registration_by_number(conn: Conn, number: str) -> Row | None:
 
 
 def active_registrants(conn: Conn, program_id: int) -> list[Row]:
-    """Those with a place or a turn on the waitlist who gave an email address."""
+    """Those with a place or a turn on the waitlist."""
     return conn.execute(
         "SELECT registration_number, contact_email, payment_status FROM program_registrations "
-        "WHERE program_id = %s AND status IN ('confirmed', 'waitlisted') AND contact_email <> '' ORDER BY id",  # harmless: the mailer drops ""
+        "WHERE program_id = %s AND status IN ('confirmed', 'waitlisted') ORDER BY id",
         (program_id,),
     ).fetchall()
 
@@ -314,16 +318,11 @@ def program_of_registration(conn: Conn, registration_id: int) -> int | None:
     return row["program_id"] if row else None
 
 
-def lock_registration_status(conn: Conn, registration_id: int) -> str | None:
-    """The registration's status, with its row locked. Lock its program first, as every request does."""
-    row = conn.execute("SELECT status FROM program_registrations WHERE id = %s FOR UPDATE", (registration_id,)).fetchone()
-    return row["status"] if row else None
-
-
-def registration_is_paid(conn: Conn, registration_id: int) -> bool:
+def lock_registration(conn: Conn, registration_id: int) -> Row | None:
+    """The registration, with its row locked. Lock its program first, as every request does."""
     return conn.execute(
-        "SELECT 1 FROM program_registrations WHERE id = %s AND payment_status = 'paid'", (registration_id,)
-    ).fetchone() is not None
+        "SELECT " + _REGISTRATION_COLS + " FROM program_registrations WHERE id = %s FOR UPDATE", (registration_id,)
+    ).fetchone()
 
 
 def update_registration(conn: Conn, registration_id: int, changes: dict, *, keep_place: bool) -> Row:

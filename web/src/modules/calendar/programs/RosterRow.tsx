@@ -23,7 +23,7 @@ import type { RosterRegistration } from '../types.js';
 
 type Roster = ReturnType<typeof useProgramRoster>;
 
-export default function RosterRow({ registration: r, busyRegId, changeStatus, updateRegistration }: Pick<Roster, 'busyRegId' | 'changeStatus' | 'updateRegistration'> & {
+export default function RosterRow({ registration: r, busyRegId, updateRegistration }: Pick<Roster, 'busyRegId' | 'updateRegistration'> & {
   registration: RosterRegistration;
 }) {
   return (
@@ -42,11 +42,11 @@ export default function RosterRow({ registration: r, busyRegId, changeStatus, up
       <td>
         <select
           aria-label={`Status for ${r.participant_name}`}
-          title="Saves when changed"
+          title="Saves when changed, and emails the participant"
           data-focus-key={`reg-status-${r.id}`}
           value={r.status}
           aria-disabled={busyRegId === r.id || undefined}
-          onChange={(e) => changeStatus(r, e.target.value)}
+          onChange={(e) => updateRegistration(r, { status: e.target.value })}
           className="inline-select"
         >
           <option value="confirmed">Confirmed</option>

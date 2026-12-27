@@ -26,6 +26,7 @@ from datetime import datetime
 from .ask_first import ask_first
 from .civic_time import city_timezone
 from .dates import date_and_time
+from .mail import is_set_up
 from .rows import Conn
 from .subscriptions import count_recipients, notify_topic_subscribers, topic_label
 
@@ -40,6 +41,30 @@ def who_is_emailed(conn: Conn, topic: str) -> str:
         return f"This emails nobody now: no one is signed up for {about}, or outgoing email is off."
     people = "1 person" if count == 1 else f"{count} people"
     return f"This emails {people} signed up for {about}. A sent email cannot be recalled."
+
+
+def who_is_told(conn: Conn, emails: Sequence[str], what: str = "about it") -> str:
+    """The line of a question that says which of the people it is about are emailed. "" in `emails` is a missing address."""
+    given = [email for email in emails if email]
+    if not emails:
+        return ""
+    if not given:
+        return "No email address was given, so tell them yourself."
+    if not is_set_up(conn):
+        return "Outgoing email is not set up, so tell them yourself."
+    who = given[0] if len(emails) == 1 else "1 person" if len(given) == 1 else f"{len(given)} people"
+    line = f"{who} {'is' if len(given) == 1 else 'are'} emailed {what}."
+    missing = len(emails) - len(given)
+    return f"{line} {missing} gave no email address, so tell them yourself." if missing else line
+
+
+def was_told(email: str, sent: object) -> str:
+    """The same afterwards, for the answer of a change that emails one person. `sent` is what the mailer answered."""
+    if sent:
+        return f"{email} was emailed."
+    if not email:
+        return "No email address was given, so tell them yourself."
+    return "No email was sent, because outgoing email is not set up. Tell them yourself."
 
 
 def _was_published(conn: Conn, topic: str, item_id: int) -> bool:

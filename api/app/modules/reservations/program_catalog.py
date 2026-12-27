@@ -21,14 +21,16 @@ from datetime import date
 from fastapi import HTTPException
 
 from ...dates import parse_optional_date, require_order
+from ...announcements import who_is_told
+from ...ask_first import ask_first, ask_to_delete
 from ...civic_time import city_today
 from ...db import pool
 from ...money import require_fee
-from ...rows import Row
+from ...rows import Conn, Row
 from . import program_queries as queries
 from .program_mail import Promotion, email_cancellations, email_promotions
 from .program_models import ProgramIn, ProgramPatch
-from .program_places import promote_waitlist, sweep_expired_holds
+from .program_places import is_current, promote_waitlist, sweep_expired_holds
 
 _TEXTS = {"category", "description", "instructor", "location", "age_group", "schedule_summary", "fee_amount"}
 _SETTINGS = {"capacity", "is_public", "status"}
@@ -129,6 +131,18 @@ def _read_changes(body: ProgramPatch) -> dict:
     return changes
 
 
+def _ask_to_cancel(conn: Conn, program: Row, registrants: list[Row]) -> None:
+    paid = any(r["payment_status"] == "paid" for r in registrants)
+    ask_first(
+        "cancel", f"Cancel the program “{program['title']}”?", button="Cancel Program", danger=True,
+        because=[
+            f"Registrations on its roster: {len(registrants)}.",
+            who_is_told(conn, [r["contact_email"] for r in registrants], "that it is cancelled"),
+            "Paid fees are not refunded by this." if paid else "",
+        ],
+    )
+
+
 def update_program(program_id: int, body: ProgramPatch) -> dict:
     """Save the changes. New places go to the waitlist, whose registration numbers are added to the answer."""
     changes = _read_changes(body)
@@ -142,6 +156,11 @@ def update_program(program_id: int, body: ProgramPatch) -> dict:
         dates = ("start_date", "end_date", "registration_deadline")
         if stored and any(name in changes and changes[name] != stored[name] for name in dates):
             _check_dates(*(changes.get(name, stored[name]) for name in dates))
+        registrants: list[Row] = []
+        if stored and body.status == "cancelled" and is_current(conn, stored):
+            registrants = queries.active_registrants(conn, program_id)
+            if registrants:
+                _ask_to_cancel(conn, stored, registrants)
         program = queries.update_program(conn, program_id, changes)
         if not program:
             raise HTTPException(status_code=404, detail="Program not found")
@@ -149,15 +168,14 @@ def update_program(program_id: int, body: ProgramPatch) -> dict:
             promoted = promote_waitlist(conn, program)
         result = _program_dict(queries.program_with_counts(conn, program_id))
         email_promotions(conn, promoted, program)
-        if stored and body.status == "cancelled" and stored["status"] != "cancelled":
-            email_cancellations(conn, queries.active_registrants(conn, program_id), program)
+        email_cancellations(conn, registrants, program)
     if promoted:
         result["promoted_registration_numbers"] = [p.number for p in promoted]
     return result
 
 
 def delete_program(program_id: int) -> str:
-    """Delete a program that nobody has paid for. Returns its title."""
+    """Delete a program that nobody has paid for, and tell those who counted on it. Returns its title."""
     with pool.connection() as conn, conn.transaction():
         program = queries.lock_program(conn, program_id)
         if not program:
@@ -166,5 +184,12 @@ def delete_program(program_id: int) -> str:
             raise HTTPException(
                 status_code=409, detail="Cannot delete a program with paid registrations; cancel or close it instead"
             )
+        registrants = queries.active_registrants(conn, program_id) if is_current(conn, program) else []
+        count = queries.count_all_registrations(conn, program_id)
+        ask_to_delete(f"the program “{program['title']}”", because=[
+            f"Its registrations are deleted with it: {count}." if count else "",
+            who_is_told(conn, [r["contact_email"] for r in registrants], "that it is cancelled"),
+        ])
+        email_cancellations(conn, registrants, program)
         queries.delete_program(conn, program_id)
     return program["title"]

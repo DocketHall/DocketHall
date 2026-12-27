@@ -29,3 +29,9 @@ def agree(client, method: str, url: str, *, reason: str = "", **request):
         answers[question["key"]] = {"seen": question["seen"], "reason": reason}
         res = client.request(method, url, headers={**headers, "X-Confirmed": quote(json.dumps(answers))}, **request)
     return res
+
+
+def question(res) -> dict:
+    """What the server asks before it goes on."""
+    assert res.status_code == 409 and "question" in res.json(), res.text
+    return res.json()["question"]

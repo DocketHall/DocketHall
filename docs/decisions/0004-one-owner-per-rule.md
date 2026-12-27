@@ -35,6 +35,8 @@ A rule is written once, on the server where that is possible, and everything els
 | What staff write for each other never reaches the public; a message to somebody has a field of its own | `tell_new_status` in `reservations/reservation_mail.py`; checked everywhere by `tests/rules/test_private_notes.py` |
 | A file staff add to a complaint is confidential, and is made public only after a question | `_ask_to_publish` in `complaints/documents.py` |
 | Publishing asks first and says how many people it emails; subscribers are emailed once, the first time | `api/app/announcements.py` |
+| Whoever loses a reservation or a place in a program is told, by every route, and the question says who | `who_is_told` and `was_told` in `api/app/announcements.py`; the emails in `reservations/reservation_mail.py` and `program_mail.py` |
+| Deleting for good asks first | `ask_to_delete` in `api/app/ask_first.py` |
 | What a request to reserve a facility needs, and who is told of it | `reservations/reservation_requests.py` |
 | What status a reservation may move to, and what a restored one goes back to | `reservations/reservations.py` |
 | Whether an agenda is final, what may still change then, and who changes approved minutes | `api/app/modules/agendas/finality.py`; for the screens, `backlog/agendaRules.ts` |
