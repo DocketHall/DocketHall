@@ -79,10 +79,12 @@ def _short_notice(conn: Conn, agenda: Row | dict, posted: datetime) -> str:
 
 def ask_to_publish(conn: Conn, agenda: Row | dict, *, goes_out: datetime | None = None) -> str:
     """Ask before an agenda is finalized, now or on a schedule. Short notice of a meeting still to come needs a reason."""
-    late = _short_notice(conn, agenda, goes_out or city_now(conn))
+    day = agenda["meeting_date"]
+    over = f"The meeting was on {in_words(day)}." if day and day < city_today(conn) else ""
+    late = "" if over else _short_notice(conn, agenda, goes_out or city_now(conn))
     return announcements.ask_to_publish(
-        conn, _TOPIC, agenda["id"], f'the agenda "{agenda["title"]}"', goes_out=goes_out, verb="Finalize", because=[late],
-        reason="Why it is posted with less notice" if late and agenda["meeting_date"] >= city_today(conn) else "",
+        conn, _TOPIC, agenda["id"], f'the agenda "{agenda["title"]}"', goes_out=goes_out, verb="Finalize", because=[over or late],
+        reason="Why it is posted with less notice" if late else "",
     )
 
 

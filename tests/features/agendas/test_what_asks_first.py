@@ -145,11 +145,12 @@ def _in(days):
         return (city_today(conn) + timedelta(days=days)).isoformat()
 
 
-@pytest.mark.parametrize(("days", "late", "reason"), [(0, True, True), (1, True, True), (30, False, False), (-3, True, False)])
+@pytest.mark.parametrize(("days", "late", "reason"), [(0, True, True), (1, True, True), (30, False, False), (-3, False, False)])
 def test_less_notice_than_promised_needs_a_reason_while_the_meeting_is_to_come(admin_client, days, late, reason):
     agenda = make_agenda(admin_client, meeting_date=_in(days), meeting_time="18:00")["id"]
     asked = question(admin_client.patch(f"/api/agendas/{agenda}", json={"status": "Finalized Agendas"}))
     assert any("less notice than the 72 hours the city gives" in line for line in asked["because"]) is late
+    assert any(line.startswith("The meeting was on ") for line in asked["because"]) is (days < 0)
     assert bool(asked["reason"]) is reason
     finalize(admin_client, agenda)
 
