@@ -151,6 +151,8 @@ export interface AgendaPreferences {
   other_notes: string;
   footer_disclosures: string;
   bodies: string[];
+  /** The ones among them that a council member can propose an item to. */
+  proposal_bodies: string[];
   sections: string[];
   categories: AgendaCategory[];
   posting_notice_hours: number;

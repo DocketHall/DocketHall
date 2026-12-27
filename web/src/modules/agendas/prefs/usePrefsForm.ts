@@ -25,6 +25,7 @@ type PrefsInput = Partial<Omit<AgendaPreferences, 'posting_notice_hours'>> & { p
 
 /** Preferences in the form the page edits and sends them. */
 function toForm(prefs: PrefsInput) {
+  const bodies = Array.isArray(prefs.bodies) ? prefs.bodies : [];
   return {
     include_item_cover_sheets: !!prefs.include_item_cover_sheets,
     include_page_numbers: !!prefs.include_page_numbers,
@@ -33,7 +34,8 @@ function toForm(prefs: PrefsInput) {
     meeting_time: toTimeInputValue(prefs.meeting_time),
     other_notes: (prefs.other_notes || '').trim(),
     footer_disclosures: (prefs.footer_disclosures || '').trim(),
-    bodies: Array.isArray(prefs.bodies) ? prefs.bodies : [],
+    bodies,
+    proposal_bodies: bodies.filter((b) => prefs.proposal_bodies?.includes(b)),
     sections: Array.isArray(prefs.sections) ? prefs.sections : [],
     categories: (prefs.categories || []).map((c) => ({ name: c.name, warn_on_leave: !!c.warn_on_leave })),
     posting_notice_hours: Number(prefs.posting_notice_hours ?? 72),
@@ -50,6 +52,7 @@ export default function usePrefsForm() {
   const [otherNotes, setOtherNotes] = useState('');
   const [footerDisclosures, setFooterDisclosures] = useState('');
   const [bodies, setBodies] = useState<string[]>([]);
+  const [proposalBodies, setProposalBodies] = useState<string[]>([]);
   const [sections, setSections] = useState<string[]>([]);
   const [categories, setCategories] = useState<AgendaCategory[]>([]);
   const [newBody, setNewBody] = useState('');
@@ -76,6 +79,7 @@ export default function usePrefsForm() {
     setOtherNotes(form.other_notes);
     setFooterDisclosures(form.footer_disclosures);
     setBodies(form.bodies);
+    setProposalBodies(form.proposal_bodies);
     setSections(form.sections);
     setCategories(form.categories);
     setPostingNoticeHours(String(form.posting_notice_hours));
@@ -102,6 +106,7 @@ export default function usePrefsForm() {
       other_notes: otherNotes,
       footer_disclosures: footerDisclosures,
       bodies,
+      proposal_bodies: proposalBodies,
       sections,
       categories,
       posting_notice_hours: postingNoticeHours,
@@ -110,6 +115,8 @@ export default function usePrefsForm() {
     const changed = Object.fromEntries(Object.entries(form).filter(
       ([name, value]) => JSON.stringify(value) !== JSON.stringify(savedRef.current![name as keyof typeof form]),
     ));
+    // The server chooses for new bodies when it is not told, so it is told what the page shows.
+    if (changed.bodies) changed.proposal_bodies = form.proposal_bodies;
     if (!Object.keys(changed).length) {
       setMsg({ text: 'No changes to save.', isError: false });
       return;
@@ -130,7 +137,7 @@ export default function usePrefsForm() {
   return {
     coverSheets, setCoverSheets, pageNumbers, setPageNumbers, cityName, setCityName,
     meetingLocation, setMeetingLocation, meetingTime, setMeetingTime, otherNotes, setOtherNotes,
-    footerDisclosures, setFooterDisclosures, bodies, setBodies, sections, setSections,
+    footerDisclosures, setFooterDisclosures, bodies, setBodies, proposalBodies, setProposalBodies, sections, setSections,
     categories, setCategories, newBody, setNewBody, newSection, setNewSection, newCatName, setNewCatName,
     newCatWarn, setNewCatWarn, postingNoticeHours, setPostingNoticeHours,
     msg, loaded, loadErr, saving, storedTime, loadPrefs, handleSave,

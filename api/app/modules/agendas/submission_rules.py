@@ -24,7 +24,9 @@ from ...mail import send_direct_email
 from ...rows import Conn, Row, returned_row
 from ...storage import document_bucket, document_storage
 from ...tenancy import tenant_object_key
+from ...civic_time import city_today
 from .finality import AGENDA_IS_OPEN, final_category_names, require_agenda_not_finalized
+from .helpers import load_preferences
 from .schema import CopySource
 
 
@@ -32,16 +34,20 @@ class DeclineSubmissionIn(BaseModel):
     review_note: str = Field(default="", max_length=1000)
 
 
-OPEN_COUNCIL_AGENDA_WHERE = f"STRPOS(LOWER(body), 'council') > 0 AND {AGENDA_IS_OPEN}"
+def agendas_open_to_proposals(conn: Conn) -> list[Row]:
+    """The upcoming meetings, soonest first, that a proposal may ask for: of a body that takes proposals, and not final."""
+    return conn.execute(
+        "SELECT id, title, body, meeting_date FROM agendas "
+        "WHERE LOWER(body) = ANY(SELECT LOWER(name) FROM unnest(%s::text[]) AS name) "
+        f"  AND (meeting_date IS NULL OR meeting_date >= %s) AND {AGENDA_IS_OPEN} "
+        "ORDER BY meeting_date ASC NULLS LAST, id DESC",
+        (load_preferences(conn)["proposal_bodies"], city_today(conn), final_category_names(conn)),
+    ).fetchall()
 
 
 def require_target_agenda_available(conn: Conn, agenda_id: int) -> None:
-    """Raise 400 unless the agenda is a council agenda that is still open for new items."""
-    row = conn.execute(
-        f"SELECT 1 FROM agendas WHERE id = %s AND {OPEN_COUNCIL_AGENDA_WHERE}",
-        (agenda_id, final_category_names(conn)),
-    ).fetchone()
-    if not row:
+    """Raise 400 unless a proposal may ask for this agenda."""
+    if all(row["id"] != agenda_id for row in agendas_open_to_proposals(conn)):
         raise HTTPException(status_code=400, detail="Selected target agenda is not available")
 
 

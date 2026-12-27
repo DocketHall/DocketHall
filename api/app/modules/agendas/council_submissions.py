@@ -36,9 +36,8 @@ from ...mail import send_direct_email, send_notification_email
 from ...paging import Limit, Offset, cut_page
 from ...rows import Conn, returned_row
 from .helpers import get_council_or_staff_user
-from .finality import final_category_names
 from .queries import insert_submission, own_submissions, submissions_to_review, update_submission
-from .submission_rules import OPEN_COUNCIL_AGENDA_WHERE, require_target_agenda_available
+from .submission_rules import agendas_open_to_proposals, require_target_agenda_available
 from ...words import counted
 
 
@@ -69,15 +68,9 @@ class CouncilSubmissionPatch(BaseModel):
 
 @router.get("/council/targets")
 def list_council_target_agendas(_: dict = Depends(get_council_or_staff_user)):
-    """Return minimal info (id, title, meeting_date) for open council agendas as submission targets."""
-    sql = (
-        "SELECT id, title, body, meeting_date "
-        "FROM agendas "
-        f"WHERE {OPEN_COUNCIL_AGENDA_WHERE} "
-        "ORDER BY meeting_date ASC NULLS LAST, id DESC"
-    )
+    """Return minimal info (id, title, body, meeting_date) for the agendas that a proposal may ask for."""
     with pool.connection() as conn:
-        rows = conn.execute(sql, (final_category_names(conn),)).fetchall()
+        rows = agendas_open_to_proposals(conn)
     return [
         {
             "id": r["id"],

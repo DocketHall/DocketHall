@@ -68,7 +68,7 @@ def _files_to_copy(sub_id: int) -> list[Row]:
 def _lock_pending_submission(conn: Conn, sub_id: int) -> Row:
     sub = conn.execute(
         "SELECT id, title, description, section, recommended_motion, fiscal_impact, "
-        "       target_date, status, submitted_by "
+        "       target_agenda_id, target_date, status, submitted_by "
         "FROM council_submissions WHERE id = %s FOR UPDATE",
         (sub_id,),
     ).fetchone()
@@ -93,10 +93,8 @@ def _agenda_for_submission(conn: Conn, body: AcceptSubmissionIn, sub: Row, user:
             detail="Select an existing agenda or provide a title for a new agenda",
         )
     prefs = load_preferences(conn)
-    council_body = next(
-        (b for b in prefs["bodies"] if "council" in b.lower()),
-        prefs["bodies"][0] if prefs["bodies"] else "City Council",
-    )
+    asked_for = conn.execute("SELECT body FROM agendas WHERE id = %s", (sub["target_agenda_id"],)).fetchone()
+    meeting_body = asked_for["body"] if asked_for else (prefs["proposal_bodies"] or prefs["bodies"])[0]
     default_status = (
         prefs["categories"][0]["name"] if prefs.get("categories") else "In-Progress Agendas"
     )
@@ -104,7 +102,7 @@ def _agenda_for_submission(conn: Conn, body: AcceptSubmissionIn, sub: Row, user:
     arow = returned_row(conn.execute(
         "INSERT INTO agendas (title, body, meeting_date, meeting_time, status, created_by) "
         "VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
-        (new_title, council_body, mdate, prefs["meeting_time"], default_status, user["id"]),
+        (new_title, meeting_body, mdate, prefs["meeting_time"], default_status, user["id"]),
     ))
     log_agenda_event(conn, arow["id"], "created", user["username"], "From council submission")
     return arow["id"]

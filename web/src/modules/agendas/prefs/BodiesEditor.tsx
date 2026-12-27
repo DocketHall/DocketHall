@@ -27,7 +27,8 @@ interface BodiesEditorProps {
 
 /** Governing bodies an agenda can belong to. */
 export default function BodiesEditor({ prefs }: BodiesEditorProps) {
-  const { bodies, setBodies, newBody, setNewBody } = prefs;
+  const { bodies, setBodies, newBody, setNewBody, proposalBodies, setProposalBodies } = prefs;
+  const setTakesProposals = (name: string, takes: boolean) => setProposalBodies(prev => [...prev.filter(b => b !== name), ...(takes ? [name] : [])]);
   return (
     <>
       <h2 className="panel-title">Governing Bodies</h2>
@@ -60,8 +61,22 @@ export default function BodiesEditor({ prefs }: BodiesEditorProps) {
         value={newBody}
         onChange={setNewBody}
         names={bodies}
-        onAdd={(name) => setBodies(prev => [...prev, name])}
+        onAdd={(name) => {
+          setBodies(prev => [...prev, name]);
+          // A council starts as one that takes proposals, as in api/app/modules/agendas/preferences.py.
+          setTakesProposals(name, /council/i.test(name));
+        }}
       />
+      <fieldset className="plain-fieldset gap-below">
+        <legend>Bodies that take proposals</legend>
+        <p className="muted flush-top small-text">Council and board members can propose an agenda item for an upcoming meeting of these bodies.</p>
+        {bodies.map(b => (
+          <label key={b} className="check-option">
+            <input type="checkbox" checked={proposalBodies.includes(b)} onChange={(e) => setTakesProposals(b, e.target.checked)} />
+            {b}
+          </label>
+        ))}
+      </fieldset>
     </>
   );
 }

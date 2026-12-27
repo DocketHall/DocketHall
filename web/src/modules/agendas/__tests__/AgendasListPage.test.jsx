@@ -168,7 +168,7 @@ describe('agenda actions', () => {
     routes = {
       '/api/agendas': () => agendas,
       '/api/agendas/preferences': {
-        bodies: ['Town Council', 'Planning Board'], sections: [], posting_notice_hours: 72, meeting_time: '18:00',
+        bodies: ['Town Council', 'Planning Board'], proposal_bodies: ['Town Council'], sections: [], posting_notice_hours: 72, meeting_time: '18:00',
         categories: [{ name: 'In-Progress Agendas', warn_on_leave: false }, { name: 'Finalized Agendas', warn_on_leave: true }],
       },
       '/api/agendas/templates': [{ id: 5, name: 'Hearing', body: 'Planning Board', meeting_time: '19:30', item_count: 4 }],
@@ -321,12 +321,12 @@ describe('agenda actions', () => {
     const ACCEPT = 'Accept & Add: Fix the park';
     const target = 'Assign agenda for Fix the park';
 
-    it('suggests the agenda of the requested date and offers only open council agendas', async () => {
+    it('suggests the agenda of the requested date and offers only open meetings of bodies that take proposals', async () => {
       await open('queue', ACCEPT);
       const select = screen.getByLabelText(target);
       expect(select).toHaveValue('2');
       expect(within(select).getAllByRole('option').map((o) => o.value)).toEqual(['1', '2', '__new__']);
-      expect(within(select).getByRole('option', { name: /July Meeting/ })).toHaveTextContent('(1 Jul 2090)');
+      expect(within(select).getByRole('option', { name: /July Meeting/ })).toHaveTextContent('July Meeting (Town Council, 1 Jul 2090)');
       expect(screen.getByText(/^Some future agenda · /)).toHaveTextContent('1 Jul 2090');
     });
 

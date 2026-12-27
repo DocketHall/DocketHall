@@ -34,6 +34,7 @@ class CopySource:
 
 STAFF_ROLES = {"admin_staff", "admin"}
 DEFAULT_BODIES = ["City Council", "Parks Committee", "Planning Commission"]
+DEFAULT_PROPOSAL_BODIES = ["City Council"]
 DEFAULT_SECTIONS = ["Opening", "Consent", "Old Business", "New Business", "Public Hearing", "Closing"]
 DEFAULT_CATEGORIES = [
     {"name": "In-Progress Agendas", "warn_on_leave": False},

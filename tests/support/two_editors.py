@@ -173,6 +173,7 @@ LINES = {
     ("season", "fields"): _QUESTIONS,
     ("blog post", "tags"): ["parks", "water", "roads"],
     ("agenda preferences", "bodies"): ["City Council", "Parks Board", "Planning"],
+    ("agenda preferences", "proposal_bodies"): ["City Council", "Parks Board", "Planning"],
     ("agenda preferences", "sections"): ["Opening", "Consent", "Closing"],
     ("agenda preferences", "categories"): [{"name": name} for name in ("Drafts", "Ready", "In-Progress Agendas")],
     ("complaint settings", "ordinance_presets"): ["Noise", "Weeds", "Parking"],
@@ -185,6 +186,7 @@ LINES = {
 # a missing name, a part that is not there, letters outside English.
 AWKWARD = {
     "bodies": ["City Council", "Año “Nuevo” Committee"],
+    "proposal_bodies": ["City Council", "Año “Nuevo” Committee"],
     "categories": [{"name": "In-Progress Agendas"}, {"name": "Finalized Agendas", "warn_on_leave": None}],
     "checklist": [{"item": "Footing", "status": "pass"}, {"item": "", "status": "na", "notes": None}],
     "custom_data": {"roof": "Metal", "size": 12.0, "Año": ""},
