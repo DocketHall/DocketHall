@@ -40,7 +40,7 @@ LAYERS = {
         rows saved_secrets search_words separate_process slugs stand_ins storage tenancy tenant_state tool_call two_editors unique_names untrusted_text web_addresses words writes
     """,
     "services": """
-        announcements auth body_guard confirm_pages feature_gate file_use integration_queries integrations job_runs lookup_guard mail mail_server module_answers module_checks module_parts module_queries notification_items offers outbox
+        announcements auth body_guard confirm_pages email_layout feature_gate file_use integration_queries integrations job_runs lookup_guard mail mail_server module_answers module_checks module_parts module_queries notification_items offers outbox
         payable payment_links payment_receipts pdf pdf_accessibility positions public_limits public_names rate_limit receipts registry registry_models registry_routes reserve_links residency saved_contact site_settings
         stripe_api subscriptions subscriptions_models told tool_helpers user_queries webhook_delivery webhooks
     """,
