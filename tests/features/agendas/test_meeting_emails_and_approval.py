@@ -42,7 +42,7 @@ def preferences(admin, **values):
 def test_the_published_agenda_email_gives_the_date_time_and_place(admin_client, sent):
     preferences(admin_client, meeting_location="Town Hall, 5 Elm St", meeting_time="18:00")
     reader = subscribe("agendas")
-    for own_time, said in (("19:30", "19:30"), ("", "18:00")):
+    for own_time, said in (("19:30", "7:30 PM"), ("", "6:00 PM")):
         sent.clear()
         finalize(admin_client, make_agenda(admin_client, meeting_date=COMING, meeting_time=own_time)["id"])
         (mail,) = to(sent, reader)

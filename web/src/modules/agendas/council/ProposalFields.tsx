@@ -18,8 +18,8 @@
 import React from 'react';
 import Field from '../../../core/Field.jsx';
 import type { Submission, TargetAgenda } from '../types.js';
+import { meetingChoice } from './proposalFields.js';
 import type { ProposalDraft } from './proposalFields.js';
-import { formatDateOnly } from '../../../core/format.js';
 
 interface ProposalFieldsProps {
   fields: ProposalDraft;
@@ -49,7 +49,7 @@ export default function ProposalFields({ fields, setField, editing, targets }: P
               <option value={editing.target_agenda_id}>{editing.target_agenda_title || 'Previously requested agenda'} (no longer open)</option>
             )}
             {targets.map(a => (
-              <option key={a.id} value={a.id}>{a.meeting_date ? `${a.title} (${formatDateOnly(a.meeting_date)})` : a.title}</option>
+              <option key={a.id} value={a.id}>{meetingChoice(a)}</option>
             ))}
           </select>
         </div>

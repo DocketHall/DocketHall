@@ -31,8 +31,8 @@ export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, 
   onDeleted?: (permit: PermitDetail) => void;
   showToast: ShowToast;
 }) {
-  /** The server asks for the reason. */
-  const change = async (action: 'revoke' | 'reinstate', done: string) => {
+  /** The server asks first. */
+  const change = async (action: 'revoke' | 'reinstate' | 'withdraw', done: string) => {
     try {
       const updated = await api<PermitDetail>(`/api/permits/${permit.id}/${action}`, { method: 'POST' });
       showToast(withTold(`${done} ${permit.permit_number}`, updated), 'ok');
@@ -82,6 +82,12 @@ export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, 
         }
         window.open(`/api/permits/${permit.id}/certificate-of-occupancy`, '_blank', 'noopener,noreferrer');
       },
+    },
+    {
+      key: 'withdraw',
+      label: 'Withdraw Application',
+      hidden: !permit.can_withdraw,
+      onClick: () => change('withdraw', 'Withdrew'),
     },
     {
       key: 'revoke',

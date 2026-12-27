@@ -141,9 +141,9 @@ BACKUP_TABLES: list[BackupTable] = [
         "agenda_preferences",
         [
             "id", "include_item_cover_sheets", "include_page_numbers", "meeting_location", "meeting_time",
-            "other_notes", "footer_disclosures", "bodies", "sections", "categories", "posting_notice_hours", "updated_at",
+            "other_notes", "footer_disclosures", "bodies", "proposal_bodies", "sections", "categories", "posting_notice_hours", "updated_at",
         ],
-        {"bodies", "sections", "categories"},
+        {"bodies", "proposal_bodies", "sections", "categories"},
         False,
     ),
 ]

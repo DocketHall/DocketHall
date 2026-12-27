@@ -58,7 +58,7 @@ def test_a_published_workshop_before_the_meeting_on_the_calendar_is_the_next_mee
     workshop = meeting(admin_client, "Workshop", "2030-01-06", meeting_time="18:00")
 
     assert next_one() == {
-        "id": None, "agenda_id": workshop, "title": "City Council: Workshop", "event_date": "2030-01-06", "start_time": "18:00",
+        "id": None, "agenda_id": workshop, "title": "City Council: Workshop", "event_date": "2030-01-06", "start_time": "6:00 PM",
         "location": "", "category": "Public Meeting", "description": ""}
     on_the_calendar = [i["title"] for i in ok(anon_client.get("/api/calendar/public", params={"month": "2030-01"}))["items"]]
     assert listed() == ["Office closed", "City Council: Workshop", "Regular Meeting"] == on_the_calendar[1:]

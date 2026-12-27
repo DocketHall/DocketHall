@@ -112,7 +112,8 @@ def test_a_dismissed_bill_that_was_paid_forgives_nothing(admin_client, bill):
     ok(admin_client.patch(url(bill), json={"dispute_status": "contested"}))
     sql("UPDATE municipal_bills SET amount_paid_cents = 10000 WHERE id = %s", bill["id"])
     question = asked(admin_client.patch(url(bill), json={"dispute_status": "dismissed", "payment_status": "waived"}))
-    assert (question["button"], len(question["because"])) == ("Save the decision", 1)
+    assert (question["button"], len(question["because"])) == ("Save the decision", 2)
+    assert question["because"][0].startswith("$100.00 was already paid.")
 
 
 def test_an_upheld_contest_can_be_decided_again_so_nothing_is_asked(admin_client, bill):

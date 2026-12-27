@@ -16,12 +16,14 @@
  */
 
 import type { AccountPart } from '../componentTypes.js';
+import { hasPermission, type Holder } from '../roles.js';
 
 /**
  * What each module adds to My Account, from src/modules/<module id>/account.jsx. Each may export:
  *   - order: its place on the page
  *   - feature: a switch of the module that all of this follows
  *   - needs: the module that must be on, when it is another one
+ *   - permission: what a person needs for all of this
  *   - tiles(data): [{ label, value, detail, to | tab }]
  *   - tab: { id, label, list, Card }, a tab with the items of `list` in the summary. Card gets { user, items }.
  *   - links(data) and manages: buttons to its own pages, and what they are for, such as "permit applications"
@@ -35,7 +37,9 @@ const PARTS = Object.entries(import.meta.glob<Omit<AccountPart, 'moduleId'>>('..
   .map(([path, part]) => ({ moduleId: path.split('/').at(-2)!, ...part }))  // the pattern puts a folder there
   .sort((a, b) => a.order - b.order);
 
-/** The parts whose switch is on. */
-export const switchedOnParts = (isOn: (moduleId: string, feature: string) => boolean) => PARTS.filter((part) => !part.feature || isOn(part.moduleId, part.feature));
+/** The parts whose switch is on, and which this person has the permission for. */
+export const partsFor = (me: Holder, isOn: (moduleId: string, feature: string) => boolean) => PARTS.filter((part) => (
+  (!part.feature || isOn(part.moduleId, part.feature)) && (!part.permission || hasPermission(me, part.permission))
+));
 
 export const isInstalled = (part: { needs?: string; moduleId: string }, enabledModules: string[]) => enabledModules.includes(part.needs || part.moduleId);

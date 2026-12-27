@@ -16,12 +16,12 @@
  */
 
 import { viewerTime } from '../../core/cityTime.js';
-import { formatDateOnly } from '../../core/format.js';
+import { formatDateOnly, formatTime } from '../../core/format.js';
 
-/** "1 Mar 2027, 08:00" from a city-local "YYYY-MM-DDTHH:MM", without shifting time zones. */
+/** "1 Mar 2027, 8:00 AM" from a city-local "YYYY-MM-DDTHH:MM", without shifting time zones. */
 export function wallTime(value: string) {
   const [day, time = '00:00'] = String(value).split('T');
-  return `${formatDateOnly(day)}, ${time.slice(0, 5)}`;
+  return `${formatDateOnly(day)}, ${formatTime(time)}`;
 }
 
 /** Dates alone when a period covers whole days. */
@@ -31,5 +31,5 @@ export function span(period: { starts_at: string; ends_at: string }) {
   return `${formatDateOnly(period.starts_at)} to ${formatDateOnly(period.ends_at)}`;
 }
 
-/** "15:45", in the buyer's own time zone, from a moment. */
+/** "3:45 PM", in the buyer's own time zone, from a moment. */
 export const clockTime = (moment: number | string | Date) => viewerTime(new Date(moment));

@@ -17,7 +17,7 @@
 import json
 import logging
 import re
-from datetime import date, time
+from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
@@ -25,14 +25,13 @@ from fastapi.responses import Response
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
-from ...civic_time import city_today
+from ...civic_time import city_today, clock_in_words
 from ...db import pool
 from ...offers import AgendaBacklog, BacklogItem
 from ...registry import find_offer, needs_permission
 from ...rows import Conn
 from .activity import log_activity
 from .loading import get_permit_or_404
-from .printed import clock_text
 from ...pdf.letterhead import letterhead_html
 from ...pdf.ua import data_table_html, esc, esc_lines, render_pdf_ua
 from ...pdf_accessibility.status import other_format_html
@@ -62,7 +61,7 @@ def _property_words(address: object, district: object) -> str:
 def _hearing_letter(permit: dict, owner: dict, letterhead: str, comments_to: str, other_format: str, *, first: bool) -> str:
     pd = permit["planning_data"]
     parcel = f" (Parcel: {esc(owner['parcel_id'])})" if owner.get("parcel_id") else ""
-    when = f"{in_words(pd['public_hearing_date'])}, {clock_text(time.fromisoformat(pd['hearing_time']))}"
+    when = f"{in_words(pd['public_hearing_date'])}, {clock_in_words(pd['hearing_time'])}"
     return (
         f'<section class="{"" if first else "page-break "}new-numbering">'
         f"{letterhead}"

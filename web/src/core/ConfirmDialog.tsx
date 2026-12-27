@@ -75,7 +75,8 @@ function ConfirmDialog({
   title,
   message,
   confirmLabel,
-  cancelLabel = 'Cancel',
+  // "Cancel" beside "Cancel Inspection" would read as the same thing.
+  cancelLabel = confirmLabel.startsWith('Cancel') ? 'Go Back' : 'Cancel',
   extraLabel,
   danger = false,
   promptLabel,

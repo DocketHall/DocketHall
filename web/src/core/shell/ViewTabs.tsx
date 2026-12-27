@@ -41,10 +41,10 @@ export default function ViewTabs({ effectiveNavView, setNavView, activeSection, 
   const showMember = () => {
     setNavView('member');
     const clean = hash.split('?')[0];
-    const isMemberRoute = activeSection === 'my-account'
-      || memberModuleMenus.some((m) => m.items.some((it) => it.section === activeSection || it.section === clean));
+    const inMenu = (section: string) => memberModuleMenus.some((m) => m.items.some((it) => it.section === section));
+    const isMemberRoute = activeSection === 'my-account' || inMenu(activeSection) || inMenu(clean);
     if (!isMemberRoute) {
-      if (activeSection === 'permits-review') navigate('#my-permits');
+      if (activeSection === 'permits-review' && inMenu('my-permits')) navigate('#my-permits');
       else if (activeSection === 'complaints-manage') navigate('#my-complaints');
       else navigate('#my-account');
     }

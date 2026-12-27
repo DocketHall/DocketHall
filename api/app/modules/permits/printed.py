@@ -16,17 +16,12 @@
 """How dates, times and payment are worded on printed permit papers."""
 from __future__ import annotations
 
-from datetime import date, time
+from datetime import date
 
 from ...dates import in_words
 from ...pdf.lists import has_typed_list, typed_html
 from ...pdf.ua import esc_lines
 from ...words import words_for
-
-
-def clock_text(value: time) -> str:
-    """18:30"""
-    return f"{value:%H:%M}"
 
 
 def money_was_received(summary: dict) -> bool:

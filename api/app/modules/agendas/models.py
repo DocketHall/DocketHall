@@ -22,7 +22,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, field_validator
 
 from ...bounded_types import RequiredText, validate_jsonb_payload
-from .schema import DEFAULT_BODIES, DEFAULT_CATEGORIES, DEFAULT_SECTIONS
+from .schema import DEFAULT_BODIES, DEFAULT_CATEGORIES, DEFAULT_PROPOSAL_BODIES, DEFAULT_SECTIONS
 
 
 class AgendaIn(BaseModel):
@@ -239,6 +239,7 @@ class AgendaPreferencesIn(BaseModel):
     other_notes: str = Field(default="", max_length=20000)
     footer_disclosures: str = Field(default="", max_length=20000)
     bodies: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=lambda: list(list(DEFAULT_BODIES)), max_length=200)
+    proposal_bodies: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=lambda: list(DEFAULT_PROPOSAL_BODIES), max_length=200)
     sections: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=lambda: list(list(DEFAULT_SECTIONS)), max_length=200)
     categories: list[AgendaCategoryIn] = Field(default_factory=lambda: [AgendaCategoryIn.model_validate(c) for c in DEFAULT_CATEGORIES], max_length=100)
     posting_notice_hours: int = Field(default=72, ge=0, le=720)

@@ -127,6 +127,7 @@ ALLOWED = """
     PATCH /api/permits/{permit_id}/fees/{entry_id}
     POST /api/permits/{permit_id}/inspections
     PATCH /api/permits/{permit_id}/inspections/{insp_id}
+    POST /api/permits/{permit_id}/inspections/{insp_id}/cancel
     POST /api/permits/{permit_id}/links
     POST /api/permits/{permit_id}/messages
     POST /api/permits/{permit_id}/push-to-agenda
@@ -137,6 +138,7 @@ ALLOWED = """
     POST /api/permits/{permit_id}/send-for-review
     POST /api/permits/{permit_id}/submit
     PUT /api/permits/{permit_id}/watchers
+    POST /api/permits/{permit_id}/withdraw
     POST /api/permits/{permit_id}/workflow
     PATCH /api/permits/{permit_id}/workflow/{step_id}
     POST /api/platform/tenants

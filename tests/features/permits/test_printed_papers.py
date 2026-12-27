@@ -198,7 +198,7 @@ def test_each_hearing_letter_says_when_where_and_where_to_write_and_starts_at_pa
     first, second, roster = pages(admin_client, permit, "neighbor-notices-pdf")
     for letter, name in ((first, "Pat"), (second, "Sam")):
         assert letter.startswith("City of Oakridge") and f"Dear {name}," in letter
-        assert "Hearing: 12 Jan 2099, 18:30 Place: Council Chambers 1 Town Sq" in letter
+        assert "Hearing: 12 Jan 2099, 6:30 PM Place: Council Chambers 1 Town Sq" in letter
         assert "Send written comments to: planning@oakridge.example" in letter
         assert letter.endswith("Page 1")
     assert roster.endswith("Page 1")
@@ -254,7 +254,7 @@ def test_the_summary_keeps_typed_lines_and_prints_local_times(admin_client, appl
     with fitz.open(stream=applicant_client.get(f"/api/permits/{permit['id']}/pdf").content, filetype="pdf") as doc:
         lines = [line.strip() for page in doc for line in page.get_text().splitlines()]
     assert {"First line", "Second line", "Note one", "Note two"} <= set(lines)
-    assert "12 Jan 2027, 18:05" in lines
+    assert "12 Jan 2027, 6:05 PM" in lines
 
 
 @pytest.mark.parametrize(("expires", "shown"), [("2027-03-01", "Expires 1 Mar 2027"), (None, "Expires No expiration date")])

@@ -95,6 +95,7 @@ def test_partial_payments_refunds_transactions_and_auto_late_fees(admin_client):
             "payer_email": "pat@example.com",
             "description": "Water Bill",
             "amount_due": "$100.00",
+            "send_email": True,
         },
     )
     assert bill.status_code == 201, bill.text

@@ -33,7 +33,7 @@ describe('payment links and contractor view', () => {
   });
 
   const sampleAccount = {
-    user: { id: 10, username: 'resident1', role: 'applicant', email: 'res@example.com' },
+    user: { id: 10, username: 'resident1', role: 'applicant', permissions: ['permits.submit'], email: 'res@example.com' },
     enabled_modules: ['permits', 'complaints', 'calendar', 'reservations', 'records', 'communications'],
     stripe_enabled: false,
     external_payment_url: 'https://secure.cpteller.com/terminal/portal/?op=DEMO_PORTAL_OP',
@@ -53,6 +53,18 @@ describe('payment links and contractor view', () => {
     form_submissions: [],
     subscriptions: [],
   };
+
+  it('shows permits only to those who may apply for them', async () => {
+    mockApi.mockResolvedValue(sampleAccount);
+    const { unmount } = render(<MyAccountPage me={sampleAccount.user} onNavigate={vi.fn()} />);
+    expect(await screen.findByText('Open Permits')).toBeInTheDocument();
+    unmount();
+    render(<MyAccountPage me={{ ...sampleAccount.user, permissions: [] }} onNavigate={vi.fn()} />);
+    expect(await screen.findByText(/Unpaid Fees \(2\)/)).toBeInTheDocument();
+    expect(screen.queryByText('Open Permits')).toBeNull();
+    expect(screen.queryByText('Upcoming Inspections')).toBeNull();
+    expect(screen.queryByRole('button', { name: /My Permits/ })).toBeNull();
+  });
 
   it('says which parts could not be loaded, and tries again', async () => {
     mockApi.mockResolvedValueOnce({ ...sampleAccount, permits: [], unavailable: ['Permits & Inspections'] });
@@ -132,6 +144,17 @@ describe('fees, profile and forms', () => {
     expect(await screen.findByText('Action Required: Unpaid Fees (1)')).toBeInTheDocument();
     expect(screen.getByText('$1,060.00')).toBeInTheDocument();
     expect(screen.getByText('Block Party Form')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['pat', 'You sign in with your username, pat, or with this address.'],
+    ['old@example.com', 'You sign in with this address.'],
+  ])('says before a change which address signs in after it (%s)', async (username, said) => {
+    mockApi.mockResolvedValue({ ...account, user: { ...account.user, username } });
+    render(<MyAccountPage onNavigate={vi.fn()} />);
+    const box = await screen.findByLabelText('Email address');
+    expect(box).toHaveAccessibleDescription(`${said} After you change it, only the new address signs in, not the old one.`);
+    expect(screen.getByText('Signed in as', { exact: false })).not.toHaveTextContent('old@example.com');
   });
 
   it('sends only the profile fields that changed', async () => {

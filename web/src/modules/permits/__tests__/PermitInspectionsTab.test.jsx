@@ -61,6 +61,28 @@ describe('naming an inspector', () => {
   });
 });
 
+describe('an applicant cancels a visit', () => {
+  const open = { ...permit, inspections: [{ ...framing, can_cancel: true }, { ...framing, id: 2, inspection_type: 'Footing', can_cancel: false }] };
+  const button = (name) => screen.queryByRole('button', { name: `Cancel inspection ${name}` });
+
+  it('where the server allows it, and says who was emailed', async () => {
+    const after = { ...open, inspections: [{ ...framing, result: 'cancelled', can_cancel: false }], told: 'pat@example.com was emailed.' };
+    await show({ [`POST ${INSPECTIONS}/1/cancel`]: after }, open, false);
+    expect(button('Footing')).toBeNull();
+    fireEvent.click(button('Framing'));
+    await message('Framing cancelled. pat@example.com was emailed.');
+    expect(button('Framing')).toBeNull();
+    expect(screen.queryByRole('columnheader', { name: 'Actions' })).toBeNull();
+  });
+
+  it('and reads why not when it is refused', async () => {
+    await show({ [`POST ${INSPECTIONS}/1/cancel`]: new Error('The day of this inspection has come') }, open, false);
+    fireEvent.click(button('Framing'));
+    await message('The day of this inspection has come');
+    expect(button('Framing')).toBeInTheDocument();
+  });
+});
+
 describe('scheduling an inspection', () => {
   it('sends the date, window, inspector and notes', async () => {
     await show({ [`POST ${INSPECTIONS}`]: { ...permit, inspections: [framing, { ...framing, id: 2, inspection_type: 'Footing' }] } });

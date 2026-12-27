@@ -68,6 +68,7 @@ export interface AccountPart {
   order: number;
   feature?: string;
   needs?: string;
+  permission?: string;
   unpaid?: (data: AccountData) => UnpaidItem[];
   tab?: { id: string; label: string; list: string; Card: ComponentType<AccountCardProps> };
   page?: { id: string; label: string; title: string; text: string; Page: ComponentType<{ userEmail: string }> };

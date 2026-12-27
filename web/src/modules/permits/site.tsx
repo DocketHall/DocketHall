@@ -56,7 +56,7 @@ export default {
     'field-inspector': 'inspector', 'permits-reports': 'reports',
   },
   actionLabels: { permits: 'Permits' },
-  accountLinks: [{ order: 10, icon: 'permits', label: 'My Permits', section: 'my-permits' }],
+  accountLinks: [{ order: 10, icon: 'permits', label: 'My Permits', section: 'my-permits', permission: 'permits.submit' }],
   tabs: [
     {
       id: 'permits',

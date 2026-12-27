@@ -19,7 +19,7 @@ from __future__ import annotations
 from fastapi import HTTPException
 
 from ...dates import in_words
-from ...civic_time import city_today
+from ...civic_time import city_today, clock_in_words
 from ...db import pool
 from ...money import shown_fee
 from ...rows import Conn, Row
@@ -75,8 +75,8 @@ def list_facility_reservations_tool(call: ToolCall) -> ToolResult:
                     "other_requests": other_requests(conn, r, today),
                     "facility_name": r["facility_name"],
                     "event_date": r["event_date"].isoformat() if r["event_date"] else None,
-                    "start_time": r["start_time"],
-                    "end_time": r["end_time"],
+                    "start_time": clock_in_words(r["start_time"]),
+                    "end_time": clock_in_words(r["end_time"]),
                     "event_title": wrap_untrusted(r["event_title"]),
                     "requester_name": wrap_untrusted(r["requester_name"]),
                     "status": r["status"],

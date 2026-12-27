@@ -82,12 +82,12 @@ describe('formatDateOnly', () => {
   });
 
   it('is followed by a 24-hour clock for a moment', () => {
-    expect(formatDate(new Date(2027, 0, 6, 18, 0).toISOString())).toBe('6 Jan 2027, 18:00');
+    expect(formatDate(new Date(2027, 0, 6, 18, 0).toISOString())).toBe('6 Jan 2027, 6:00 PM');
     expect(formatLocalDate(new Date(2027, 8, 30, 0, 5).toISOString())).toBe('30 Sep 2027');
   });
 
   it('shows times however they were typed', () => {
-    expect(['6:30 PM', '12:05 AM', '18:00', 'Noon', '', null].map(formatTime)).toEqual(['18:30', '00:05', '18:00', 'Noon', '', '']);
+    expect(['6:30 PM', '12:05 AM', '18:00', 'Noon', '', null].map(formatTime)).toEqual(['6:30 PM', '12:05 AM', '6:00 PM', 'Noon', '', '']);
   });
 });
 

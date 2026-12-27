@@ -27,13 +27,14 @@ interface ProposalsCardProps {
   submissions: Submission[];
   subsErr: string;
   agendas: AgendaSummary[];
+  proposalBodies: string[];
   categories: AgendaCategory[];
   loadAll: () => Promise<void>;
   loadSubs: () => Promise<void>;
   onNavigate: (hash: string) => void;
 }
 
-export default function ProposalsCard({ submissions, subsErr, agendas, categories, loadAll, loadSubs, onNavigate }: ProposalsCardProps) {
+export default function ProposalsCard({ submissions, subsErr, agendas, proposalBodies, categories, loadAll, loadSubs, onNavigate }: ProposalsCardProps) {
   return (
     <div className="card">
       <div className="between wraps-head">
@@ -57,7 +58,7 @@ export default function ProposalsCard({ submissions, subsErr, agendas, categorie
           </thead>
           <tbody>
             {submissions.map(s => (
-              <SubmissionRow key={s.id} sub={s} agendas={agendas} categories={categories} onReloadAll={loadAll} onReloadSubs={loadSubs} />
+              <SubmissionRow key={s.id} sub={s} agendas={agendas} proposalBodies={proposalBodies} categories={categories} onReloadAll={loadAll} onReloadSubs={loadSubs} />
             ))}
           </tbody>
         </DataTable>

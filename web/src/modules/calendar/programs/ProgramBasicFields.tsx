@@ -52,7 +52,7 @@ export default function ProgramBasicFields({ form, setForm, categories }: {
       </div>
       <div>
         <label htmlFor="programsmanagetab-schedule-summary" className="muted hint-label">Schedule Summary</label>
-        <input id="programsmanagetab-schedule-summary" value={form.schedule_summary} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, schedule_summary: value })); }} placeholder="e.g. Sat 09:00 - 11:00" />
+        <input id="programsmanagetab-schedule-summary" value={form.schedule_summary} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, schedule_summary: value })); }} placeholder="e.g. Sat 9:00 AM to 11:00 AM" />
       </div>
     </>
   );

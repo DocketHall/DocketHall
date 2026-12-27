@@ -16,20 +16,23 @@
  */
 
 import React from 'react';
-import type { RefundState } from '../componentTypes.js';
+import type { PaymentState } from '../componentTypes.js';
 
-export default function RefundFields({ payment }: { payment: RefundState }) {
-  const { refundReason, setRefundReason, cancelDebt, setCancelDebt, isFullRefund } = payment;
+export default function RefundFields({ payment }: { payment: PaymentState }) {
+  const { refundReason, setRefundReason, cancelDebt, setCancelDebt, isFullRefund, paymentBill } = payment;
+  const waived = paymentBill?.payment_status === 'waived';
   return (
     <div className="field">
       <label htmlFor="pay-modal-reason">Refund Reason (optional)</label>
       <input id="pay-modal-reason" value={refundReason} onChange={(e) => setRefundReason(e.target.value)} placeholder="e.g. Overpayment / Returned check" />
-      <label className="check-option gap-above-sm">
-        <input type="checkbox" checked={cancelDebt && isFullRefund} disabled={!isFullRefund} onChange={(e) => setCancelDebt(e.target.checked)} />
-        Also cancel this bill (nothing more is owed)
-      </label>
+      {!waived && (
+        <label className="check-option gap-above-sm">
+          <input type="checkbox" checked={cancelDebt && isFullRefund} disabled={!isFullRefund} onChange={(e) => setCancelDebt(e.target.checked)} />
+          Also cancel this bill (nothing more is owed)
+        </label>
+      )}
       <p className="muted subtitle">
-        Otherwise the refunded amount is owed again.
+        {waived ? 'This bill is waived. The refunded amount is not owed again.' : 'Otherwise the refunded amount is owed again.'}
       </p>
     </div>
   );

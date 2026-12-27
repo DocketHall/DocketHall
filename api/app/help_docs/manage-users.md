@@ -45,6 +45,8 @@ The Actions menu in each row offers these:
 
 The **Two-Factor Sign-In** tab turns on a second sign-in code for your own administrator account. You need an authenticator app.
 
+If you change somebody's email address, they sign in with the new one from then on. The old one no longer works, and nobody else can use it for an account when it was also their username.
+
 ## How to undo it
 
 Disable an account instead of deleting it when someone leaves. **Delete** cannot be undone.

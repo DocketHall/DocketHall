@@ -63,7 +63,7 @@ export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'age
   const showToast = useToast();
   const form = useNewAgenda(onNavigate);
   const {
-    agendas, bodies, categories, templates, submissions, dueBacklogCount, loaded, loading, loadError, reload,
+    agendas, bodies, proposalBodies, categories, templates, submissions, dueBacklogCount, loaded, loading, loadError, reload,
     subsErr, loadSubs, loadAll,
   } = useAgendaListData({
     backlogOn, proposalsOn, onBadge, setBody: form.setBody, setMeetingTime: form.setMeetingTime,
@@ -149,6 +149,7 @@ export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'age
               submissions={submissions}
               subsErr={subsErr}
               agendas={agendas}
+              proposalBodies={proposalBodies}
               categories={categories}
               loadAll={loadAll}
               loadSubs={loadSubs}

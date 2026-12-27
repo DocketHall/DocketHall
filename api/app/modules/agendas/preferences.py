@@ -63,6 +63,15 @@ def _clean_names(field: str, value: list[str]) -> list[str]:
     return names
 
 
+def _proposal_bodies_among(bodies: list[str], before: dict) -> list[str]:
+    """Which of the new bodies take proposals when nobody said: those that did, and a new one that is a council.
+
+    So a council that is taken off the list and added under another name still gets its proposals.
+    """
+    known, taking = ({name.lower() for name in before[field]} for field in ("bodies", "proposal_bodies"))
+    return [b for b in bodies if b.lower() in taking or (b.lower() not in known and "council" in b.lower())]
+
+
 def _clean_categories(value: list) -> list[dict]:
     warns = {c.name.strip(): bool(c.warn_on_leave) for c in reversed(value)}  # The first of two with one name counts.
     clean_categories = [
@@ -95,7 +104,7 @@ def update_preferences(body: AgendaPreferencesIn, user: dict = Depends(get_staff
     category_names: set[str] = set()
     for field in body.model_fields_set:
         value = getattr(body, field)
-        if field in ("bodies", "sections"):
+        if field in ("bodies", "proposal_bodies", "sections"):
             updates[field] = Jsonb(_clean_names(field, value))
         elif field == "categories":
             categories = _clean_categories(value)
@@ -107,6 +116,8 @@ def update_preferences(body: AgendaPreferencesIn, user: dict = Depends(get_staff
     with pool.connection() as conn:
         if "categories" in updates:
             _require_categories_in_use(conn, category_names)
+        if "bodies" in updates and "proposal_bodies" not in updates:
+            updates["proposal_bodies"] = Jsonb(_proposal_bodies_among(updates["bodies"].obj, load_preferences(conn)))
         if "city_name" in updates:
             save_preference_columns(conn, {"city_name": updates.pop("city_name")})
         save_agenda_settings(conn, updates, shown=lambda _: load_preferences(conn))

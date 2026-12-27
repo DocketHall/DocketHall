@@ -36,7 +36,9 @@ The request is added to your permit and shows "requested, not confirmed" until s
 
 ## How to undo it
 
-You cannot cancel or move an inspection yourself. Send a message from **Status & Messages**, or contact City Hall.
+Until the day of the visit, select **Cancel** beside it on the **Inspections** tab, then **Cancel Inspection**. This works for a request and for a confirmed visit. It cannot be brought back, but you can ask for a new one.
+
+On the day of the visit, contact City Hall. You cannot move a visit yourself: cancel it and ask for another day, or send a message from **Status & Messages**.
 
 ## If something goes wrong
 

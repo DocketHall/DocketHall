@@ -35,6 +35,20 @@ def waits_for_release(email: str, amount_cents: int | None) -> bool:
 
 
 
+def is_past_due(conn: Conn, due_date: str) -> bool:
+    return bool(due_date) and due_date < city_today(conn).isoformat()
+
+
+def paid_before_decision(bill: Row, *, to_staff: bool) -> str:
+    """What to say of money that was paid on a bill whose contest the city granted, or "". Only staff can give it back."""
+    if not bill["amount_paid_cents"] or bill["dispute_status"] not in ("dismissed", "waived"):
+        return ""
+    paid = f"{format_cents(bill['amount_paid_cents'])} was already paid"
+    if to_staff:
+        return f"{paid}. It stays on record and is not given back by this. To give it back, use Refund on the bill afterwards."
+    return f"{paid}. This decision does not refund it by itself. Contact City Hall about that money."
+
+
 def citations_site() -> str:
     """The city's site, when people can look up a citation there without signing in."""
     return mail.email_base_url() if is_public_card_enabled("citations") else ""
@@ -69,7 +83,7 @@ def email_new_bill(
     citation = bill_type == "citation"
     about = f" for {description}" if description else ""
     # An imported bill, or a statement released late, can be overdue already.
-    overdue = " That date has passed, so it is past due now." if due_date and due_date < city_today(conn).isoformat() else ""
+    overdue = " That date has passed, so it is past due now." if is_past_due(conn, due_date) else ""
     paragraphs = [
         f"Hello {name or 'Resident'},",
         f"The city has {'changed' if changed else 'issued'} {'citation' if citation else 'bill'} {reference_number}{about}. "

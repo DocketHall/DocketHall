@@ -17,6 +17,7 @@
 from psycopg.types.json import Jsonb
 
 from .. import mail
+from ..auth.usernames import sign_in_name
 from ..rows import Conn, Row, returned_row
 
 
@@ -98,18 +99,21 @@ def tell_password_changed(conn: Conn, user_id: int, *, by_staff: bool = False) -
     )
 
 
-def tell_email_changed(conn: Conn, before: Row) -> None:
+def tell_email_changed(conn: Conn, before: Row, new_email: str) -> None:
     """Warn the address that an account had until now, in case somebody else changed it.
 
     One that nobody confirmed may belong to a stranger.
     """
     if not (before["email"] and before["email_verified"]):
         return
+    signs_in = "This address does not sign in any more."
+    if sign_in_name(before["username"], new_email).lower() == before["email"].lower():  # it has no address now
+        signs_in = "The name that signs in stays the same."
     mail.send_direct_email(
         [before["email"]],
         "Your account's email address was changed",
         f"The email address of the DocketHall account {before['username']} was just changed. Its messages no longer come here. "
-        "The name that signs in stays the same.\n\nIf you did not expect this, tell City Hall.",
+        f"{signs_in}\n\nIf you did not expect this, tell City Hall.",
         conn=conn,
     )
 

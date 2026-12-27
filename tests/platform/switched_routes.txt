@@ -115,6 +115,7 @@ GET /api/permits/inspections/queue
 POST /api/permits/{permit_id}/inspections
 PATCH /api/permits/{permit_id}/inspections/{insp_id}
 DELETE /api/permits/{permit_id}/inspections/{insp_id}
+POST /api/permits/{permit_id}/inspections/{insp_id}/cancel
 GET /api/permits/{permit_id}/certificate-of-occupancy
 POST /api/permits/{permit_id}/certificate-of-occupancy
 

@@ -79,7 +79,7 @@ export default function AttendanceCard({
         </div>
         <div className="field gap-below">
           <label htmlFor="minutes-notes">General Meeting Notes / Call to Order &amp; Adjournment</label>
-          <textarea id="minutes-notes" rows={2} placeholder="Called to order at 18:30; adjourned at 20:15." value={values.minutes_notes} onChange={(e) => setValues({ minutes_notes: e.target.value })} />
+          <textarea id="minutes-notes" rows={2} placeholder="Called to order at 6:30 PM; adjourned at 8:15 PM." value={values.minutes_notes} onChange={(e) => setValues({ minutes_notes: e.target.value })} />
         </div>
         <div className="actions">
           <BusyButton type="submit" className="btn sm primary" busy={savingMeta}>Save Attendance &amp; Notes</BusyButton>

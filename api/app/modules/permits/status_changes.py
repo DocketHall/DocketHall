@@ -29,6 +29,8 @@ from ...registry import is_feature_enabled
 from ...told import was_told, who_is_told
 from .activity import log_activity
 from .contractors import check_contractor_compliance
+from .fees import permit_payment_received
+from .holder_rules import why_not_withdraw
 from .loading import get_permit_or_404
 from .notices import applicant_notice_allowed, build_payment_context, payment_request_text
 from .visit_rules import visits_cancelled
@@ -191,6 +193,36 @@ def reopen_on_applicant_resubmission(conn: Conn, permit: dict, username: str) ->
     resume_steps_after_revisions(conn, permit["id"])
     clear_answered_request(conn, permit["id"], username)
     notify_permit_status_change(change, conn=conn)
+
+
+def _ask_before_withdrawing(conn: Conn, permit: dict) -> None:
+    bill, owed = permit["fee_on_bill"], permit["fee_summary"]["balance_due_cents"]
+    paid = permit_payment_received(conn, permit["id"]) or bool(bill and bill["payment_status"] in ("paid", "partial"))
+    ask_first(
+        "permits.withdraw", f"Withdraw application {permit['permit_number']}?",
+        because=[
+            "The city stops its review, and no permit is issued.",
+            visits_cancelled(permit),
+            f"The unpaid {format_cents(owed)} is no longer asked for." if owed > 0 else "",
+            f"Bill {bill['reference_number']} stays open. Contact City Hall about it." if bill and bill["owed_cents"] else "",
+            "This does not refund what is already paid. The city decides about refunds: contact City Hall." if paid else "",
+            "You cannot undo this. To go ahead later, you would send in a new application.",
+        ],
+        button="Withdraw Application", danger=True,
+    )
+
+
+def withdraw_by_applicant(conn: Conn, permit: dict, username: str) -> str:
+    """The applicant takes the application back. Answers in words whether they were emailed."""
+    if refusal := why_not_withdraw(permit["status"], permit["purchased"]):
+        raise HTTPException(status_code=409, detail=refusal)
+    _ask_before_withdrawing(conn, permit)
+    change = move_permit(
+        conn, permit, "withdrawn", username,
+        log=("Applicant Withdrew", f"{in_sentence('permit_status', permit['status'])} -> {in_sentence('permit_status', 'withdrawn')}"),
+        why=" (by the applicant)",
+    )
+    return notify_permit_status_change(change, conn=conn)
 
 
 def _issued_lines(conn: Conn, permit_id: int) -> list[str]:

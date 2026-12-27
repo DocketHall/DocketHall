@@ -35,7 +35,7 @@ A rule is written once, on the server where that is possible, and everything els
 | Reading a typed date or time, and an end that is before its start | `api/app/dates.py`; `require_day_on_show` in `api/app/civic_time.py` for what is shown until a day |
 | What a search finds: each typed word, in any order, with % and _ as typed | `each_word` and `has_every_word` in `api/app/search_words.py`; `find_entries` in `api/app/audit.py` for the audit log; for lists already in the browser `web/src/core/searchWords.ts` |
 | How long a search may be | `Search` in `api/app/paging.py`; in the browser `SEARCH_LENGTH` in `web/src/core/searchWords.ts` |
-| The username of a new account: its shape, and the names nobody may have | `api/app/auth/usernames.py` |
+| The username of a new account: its shape, and the names nobody may have. Which username or address signs in, and whether an address is free | `api/app/auth/usernames.py` |
 | The city's name in front of the subject of an email, and of a text message | `_tagged` in `api/app/outbox.py` |
 | The names that records carry in place of a person, such as "system", and whether a record names an account | `api/app/stand_ins.py` |
 | A web address that staff type in for a link | `web_address` in `api/app/web_addresses.py` |
@@ -61,6 +61,7 @@ A rule is written once, on the server where that is possible, and everything els
 | Which permits wait for review, for the city or for a decision | the `…_PERMIT_STATUSES` in `api/app/modules/permits/schema.py` |
 | Nobody is emailed about their own action, or twice about one event | `actor` and `not_to` of `send_notification_email` in `api/app/mail.py`; `actor` cannot be left out |
 | Who may decide on an as-built drawing, and what can be renewed | the server sends `as_built_deciders` (`permits/reviewers.py`) and `renewable` with the permit |
+| What applicants may withdraw or cancel themselves, and until when | `api/app/modules/permits/holder_rules.py`; the server sends `can_withdraw` with the permit and `can_cancel` with a visit |
 | A contractor's license number is used once | `unused_license_number` in `api/app/modules/permits/contractor_changes.py` |
 | When a certificate needs a reason, and asking for it | `api/app/modules/permits/certificate_rule.py` |
 | The question before a bill or fee is marked paid or waived | `ask_to_mark_paid` and `ask_to_waive` in `api/app/payment_receipts.py`; for late fees `_ask_to_charge` in `api/app/payments/late_fees.py` |
@@ -107,6 +108,7 @@ A rule is written once, on the server where that is possible, and everything els
 | Loading a screen again after the assistant changed something | `web/src/core/assistantChanges.ts` |
 | Asking the server from a page that anyone may open | `web/src/core/publicFetch.ts` |
 | A register that staff keep (contractors, rental and fire programs) | `web/src/modules/permits/useRegister.ts` |
+| Which boards take proposals, and which of their meetings a proposal may ask for | `api/app/modules/agendas/preferences.py` and `submission_rules.py` |
 | The form for a new to-do of the clerk | `web/src/modules/agendas/backlog/TodoFields.tsx` and `useTodoForm.ts` |
 | Filling a public form when the server says who is signed in | `useLateContact` in `web/src/core/contactPrefill.ts` |
 

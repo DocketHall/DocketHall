@@ -86,6 +86,16 @@ describe('looking up and paying', () => {
     expect(JSON.parse(sent[1].body).document_url).toBe('/pay?ref=UTIL-1');
   });
 
+  it.each([['unpaid', '', true], ['partial', '', true], ['partial', 'contested', false], ['paid', '', false], ['waived', '', false]])(
+    'offers to contest a citation that is %s, with contest "%s": %s', async (payment_status, dispute_status, offered) => {
+      responses['/api/payments/bills/public-lookup'] = { body: [{ ...BILL, bill_type: 'citation', payment_status, dispute_status }] };
+      render(<PayBillsPublicTab />);
+      fireEvent.change(screen.getByLabelText(/Account # or Reference/), { target: { value: 'A-1' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Look Up Balance' }));
+      await screen.findByRole('link', { name: /UTIL-1/ });
+      expect(Boolean(screen.queryByRole('button', { name: 'Contest citation UTIL-1' }))).toBe(offered);
+    });
+
   it('offers one accessible version request for the list, after Pay Online', async () => {
     const second = { ...BILL, id: 2, reference_number: 'UTIL-2' };
     responses['/api/payments/bills/public-lookup'] = { body: [BILL, second] };

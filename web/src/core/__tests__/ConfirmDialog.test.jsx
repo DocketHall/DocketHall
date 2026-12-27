@@ -21,7 +21,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { confirmAction, useConfirmDialog } from '../ConfirmDialog.jsx';
 import { ToastProvider } from '../toast.jsx';
 
-function ConfirmHarness({ onResult, promptRequired }) {
+function ConfirmHarness({ onResult, promptRequired, confirmLabel = 'Save Template' }) {
   const { askConfirm, confirmDialog } = useConfirmDialog();
   return (
     <div>
@@ -33,7 +33,7 @@ function ConfirmHarness({ onResult, promptRequired }) {
             promptLabel: 'Template name',
             promptDefault: 'Council Template',
             promptRequired,
-            confirmLabel: 'Save Template',
+            confirmLabel,
           });
           onResult(val);
         }}
@@ -61,6 +61,14 @@ describe('ConfirmDialog', () => {
       expect(onResult).toHaveBeenCalledWith('Regular Meeting Template');
     });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it.each([['Cancel Inspection', 'Go Back'], ['Delete Inspection', 'Cancel']])('beside "%s", the button that changes nothing is "%s"', async (confirmLabel, stay) => {
+    const onResult = vi.fn();
+    render(<ConfirmHarness onResult={onResult} confirmLabel={confirmLabel} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Open Prompt' }));
+    fireEvent.click(screen.getByRole('button', { name: stay }));
+    await waitFor(() => expect(onResult).toHaveBeenCalledWith(null));
   });
 
   it('keeps a prompt that needs an answer open while it is blank', () => {

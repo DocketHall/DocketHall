@@ -24,6 +24,7 @@ from psycopg import sql
 from ..search_words import each_word
 from ..writes import insert_row, insert_row_if_new, update_row
 from ..rows import Conn, Row, require_row, returned_row
+from .bill_status import OPEN_BILL_STATUSES
 
 BILL_COLS = (
     "id, reference_number, bill_type, account_number, payer_name, payer_email, "
@@ -33,6 +34,11 @@ BILL_COLS = (
     "gl_account_code, statement_meta, "
     "mail_provider, mail_job_id, mail_status, mailed_at, notice_held"
 )
+# A utility statement that staff are still to email, after checking it.
+TO_BE_EMAILED = "notice_held AND payer_email <> ''"
+# Nobody has told this customer what they owe: not by email, and no letter went out. One without an address for email
+# gets paper, and nobody records here when that went out.
+NOT_SENT_YET = f"{TO_BE_EMAILED} AND (mailed_at IS NULL OR mail_status = 'canceled')"
 # What a row of an imported file sets on a bill.
 IMPORTED_COLS = (
     "bill_type, account_number, payer_name, payer_email, service_address, description, amount_due_cents, due_date"
@@ -226,7 +232,7 @@ def restore_revocation_waivers(conn: Conn, reference_start: str) -> list[Row]:
 def contest_bill(
     conn: Conn, bill_type: str, reference_number: str, reason: str, *, contact_email: str, contact_phone: str
 ) -> Row | None:
-    """Mark an unpaid bill as contested. None if there is none of this type and number, or it was contested before.
+    """Mark a bill that is still owed, all or in part, as contested. None if there is none of this type and number, or it was contested before.
 
     How to reach the person who contests is kept apart from ``payer_email``, which opens the bill to its owner's account.
     """
@@ -234,11 +240,11 @@ def contest_bill(
         sql.SQL(
             "UPDATE municipal_bills SET dispute_status = 'contested', dispute_notes = %s, "
             "dispute_contact_email = %s, dispute_contact_phone = %s, updated_at = now() "
-            "WHERE UPPER(reference_number) = %s AND bill_type = %s AND payment_status = 'unpaid' "
+            "WHERE UPPER(reference_number) = %s AND bill_type = %s AND payment_status = ANY(%s) "
             "  AND COALESCE(dispute_status, '') = '' "
             "RETURNING {}"
         ).format(sql.SQL(BILL_COLS)),
-        (reason, contact_email, contact_phone, reference_number, bill_type),
+        (reason, contact_email, contact_phone, reference_number, bill_type, list(OPEN_BILL_STATUSES)),
     ).fetchone()
 
 

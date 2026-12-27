@@ -26,11 +26,11 @@ afterEach(() => { setCityZone(here); vi.useRealTimers(); });
 
 describe('the clock of the city', () => {
   it('writes moments by the clock of the city, wherever they are read', () => {
-    expect(formatDate('2027-01-07T02:30:00Z')).toBe('6 Jan 2027, 20:30');
+    expect(formatDate('2027-01-07T02:30:00Z')).toBe('6 Jan 2027, 8:30 PM');
     expect(formatLocalDate('2027-01-07T02:30:00Z')).toBe('6 Jan 2027');
     setCityZone('Asia/Tokyo');
-    expect(formatDate('2027-01-07T02:30:00Z')).toBe('7 Jan 2027, 11:30');
-    expect(formatDate('2027-01-07T15:00:00Z')).toBe('8 Jan 2027, 00:00');
+    expect(formatDate('2027-01-07T02:30:00Z')).toBe('7 Jan 2027, 11:30 AM');
+    expect(formatDate('2027-01-07T15:00:00Z')).toBe('8 Jan 2027, 12:00 AM');
   });
 
   it('knows the day in the city', () => {
@@ -59,7 +59,7 @@ describe('the clock of the city', () => {
   it('keeps the last zone when a name is missing or unknown', () => {
     setCityZone('');
     setCityZone('Nowhere/Town');
-    expect(formatDate('2027-01-07T02:30:00Z')).toBe('6 Jan 2027, 20:30');
+    expect(formatDate('2027-01-07T02:30:00Z')).toBe('6 Jan 2027, 8:30 PM');
   });
 
   it('names the day of the week without shifting it', () => {

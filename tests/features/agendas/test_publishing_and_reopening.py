@@ -207,12 +207,14 @@ def test_every_changed_detail_of_a_published_agenda_is_recorded(clerk, admin_cli
     body = next(b for b in ok(admin_client.get("/api/agendas/preferences"))["bodies"] if b != "City Council")
     changed = patch_agenda(clerk, agenda, title=" July ", body=body, meeting_date="2027-07-01", meeting_time="19:00")
     note = (f"title: June → July; governing body: City Council → {body}; "
-            "meeting date: 2027-03-01 → 2027-07-01; meeting time: (none) → 19:00")
+            "meeting date: 1 Mar 2027 → 1 Jul 2027; meeting time: (none) → 7:00 PM")
     assert changed["amended_at"] and changed["title"] == "July"
     assert log(agenda)[-1] == ("details_amended", note)
     assert audited(agenda)[-1] == ("agenda.details_amended", f"Amended finalized agenda #{agenda}: {note}")
     patch_agenda(clerk, agenda, meeting_time="")
-    assert log(agenda)[-1] == ("details_amended", "meeting time: 19:00 → (none)")
+    assert log(agenda)[-1] == ("details_amended", "meeting time: 7:00 PM → (none)")
+    patch_agenda(clerk, agenda, title="6:15 PM Budget Meeting")
+    assert log(agenda)[-1] == ("details_amended", "title: July → 6:15 PM Budget Meeting")
 
 
 @pytest.mark.parametrize("fields", [{"title": " June "}, {"title": "June"}, {"minutes_notes": "Called to order"},

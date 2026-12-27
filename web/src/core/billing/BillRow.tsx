@@ -21,7 +21,7 @@ import type { BillRecord } from '../componentTypes.js';
 import ActionMenu from '../ActionMenu.jsx';
 import StatusBadge from '../StatusBadge.jsx';
 import { formatDateOnly } from '../api.js';
-import { OPEN_BILL_STATUSES, billPdfLabel, takesPayment } from '../billPayments.js';
+import { OPEN_BILL_STATUSES, amountToCents, billPdfLabel, takesPayment } from '../billPayments.js';
 import { inWords } from '../words.js';
 
 interface BillRowProps {
@@ -77,7 +77,7 @@ export default function BillRow({ bill: b, onRecordPayment: handleRecordPayment,
           items={[
             { label: 'PDF', ariaLabel: billPdfLabel(b.payment_status, b.reference_number), href: `/api/payments/bills/${b.id}/receipt.pdf`, target: '_blank', rel: 'noreferrer', hidden: !OPEN_BILL_STATUSES.includes(b.payment_status) },
             { label: 'Mark Paid', hidden: !OPEN_BILL_STATUSES.includes(b.payment_status), onClick: () => handleSetStatus(b, 'paid') },
-            { label: 'Refund', hidden: !['paid', 'partial'].includes(b.payment_status), onClick: () => handleRecordPayment(b, 'refund') },
+            { label: 'Refund', hidden: !['paid', 'partial'].includes(b.payment_status) && !(b.payment_status === 'waived' && amountToCents(b.amount_paid)), onClick: () => handleRecordPayment(b, 'refund') },
             { label: 'Waive', hidden: b.payment_status !== 'unpaid', onClick: () => handleSetStatus(b, 'waived') },
             { label: 'Reopen', hidden: !['paid', 'waived', 'refunded'].includes(b.payment_status), onClick: () => handleReopen(b) },
             { label: 'New Bill for This Payer', hidden: !onBillAgain, onClick: () => onBillAgain?.(b) },

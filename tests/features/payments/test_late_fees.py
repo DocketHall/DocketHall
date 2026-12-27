@@ -223,6 +223,7 @@ class LateFeesTests(unittest.TestCase):
                     res.fetchone.return_value = row(**{**columns, "late_fee_mode": "flat", "late_fee_flat": 10.0})
                 else:
                     res.fetchall.return_value = []
+                    res.fetchone.return_value = row(n=0)
                 return res
 
         fake_pool = MagicMock()
@@ -262,7 +263,7 @@ class LateFeesTests(unittest.TestCase):
 
         email_mock = MagicMock()
         deferred_emails: list[tuple[str, str, str]] = []
-        with patch("app.mail.send_direct_email", email_mock):
+        with patch("app.mail.send_direct_email", email_mock), patch("app.mail.is_set_up", return_value=True):
             applied = late_fees.apply_late_fees_impl(
                 _LateFeeRaceConn(),
                 flat_cents=1000,

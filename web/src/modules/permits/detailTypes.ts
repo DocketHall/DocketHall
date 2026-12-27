@@ -187,6 +187,8 @@ export interface Inspection {
   /** What the visit is now: the result, or how far a visit still to come has got. */
   state: 'requested' | 'planned' | InspectionResult;
   state_words: string;
+  /** The reader asked for it and may still cancel it. False for staff who manage permits. */
+  can_cancel: boolean;
   notes: string;
   checklist: ChecklistEntry[];
   signature_data: string;
@@ -378,6 +380,8 @@ export interface PermitDetail {
   revoked_from_status: PermitStatus | '';
   /** It came with a purchase, so it is revoked by cancelling that. False for applicants. */
   purchased: boolean;
+  /** The reader applied for it and may still take it back. False for staff who manage permits. */
+  can_withdraw: boolean;
   custom_data: CustomData;
   planning_data: PlanningData;
   as_built_status: 'not_required' | 'pending_submission' | 'under_review' | 'approved' | 'revision_requested';

@@ -78,7 +78,7 @@ export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills:
       showToast(
         res.applied
           ? `Applied late fees to ${counted(res.applied, 'overdue bill')} (${res.emailed} emailed)`
-          : `No overdue bills of type "${inWords('bill_type', lateFeeType)}" need a late fee`,
+          : `No overdue bills of type "${inWords('bill_type', lateFeeType)}" need a late fee${res.left_out ? `. ${res.left_out}` : ''}`,
         'ok',
       );
       await loadBills();

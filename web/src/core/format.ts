@@ -20,16 +20,16 @@ import { cityClock } from './cityTime.js';
 const ONLY_A_DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** "18:00" in the city, at this moment. */
-export const shortTime = (at: Date): string => cityClock(at).time;
+/** "6:00 PM" in the city, at this moment. */
+export const shortTime = (at: Date): string => formatTime(cityClock(at).time);
 
-/** A moment by the city's clock, such as "6 Jan 2027, 18:00". */
+/** A moment by the city's clock, such as "6 Jan 2027, 6:00 PM". */
 export function formatDate(iso: string | null | undefined): string {
   if (!iso) return 'Never';
   const at = new Date(iso);
   if (ONLY_A_DAY.test(String(iso)) || Number.isNaN(at.getTime())) return formatDateOnly(iso);
   const { day, time } = cityClock(at);
-  return `${formatDateOnly(day)}, ${time}`;
+  return `${formatDateOnly(day)}, ${formatTime(time)}`;
 }
 
 /** The day in the city of a moment. `formatDateOnly` keeps the day as written, which in UTC is tomorrow in a US evening. */
@@ -53,7 +53,7 @@ export function formatDateOnly(value: string | null | undefined, empty = ''): st
   return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}`;
 }
 
-// The same readings as `parse_clock` in api/app/civic_time.py; tests/fixtures/clock_times.json holds both to it.
+// The same readings as `parse_clock` in api/app/civic_time.py; tests/fixtures/written_alike.json holds both to it.
 const CLOCK_RE = /^(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*(?:([ap])\.?\s*m\b\.?)?/i;
 
 /** The first time in free text ("10:30 PM", "19:00", "7 pm") as "22:30", the value of a time box. "" when there is none. */
@@ -69,9 +69,10 @@ export function toTimeInputValue(str: string | null | undefined): string {
   return `${String(hour).padStart(2, '0')}:${minutes || '00'}`;
 }
 
-/** A stored time as people read it, "18:00". Text that is not a time is returned unchanged. */
+/** A stored time as people read it, "6:00 PM". Text that is not a time is returned unchanged. */
 export function formatTime(str: string | null | undefined): string {
-  return toTimeInputValue(str) || (str || '').trim();
+  const [hour, minutes] = toTimeInputValue(str).split(':');
+  return minutes ? `${Number(hour) % 12 || 12}:${minutes} ${Number(hour) < 12 ? 'AM' : 'PM'}` : (str || '').trim();
 }
 
 /**

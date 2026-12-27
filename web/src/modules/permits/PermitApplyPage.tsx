@@ -78,6 +78,9 @@ function useSelection(catalog: { types?: CatalogType[]; uses?: CatalogUse[] }, t
 // Parcel, owner and value: an annual license asks for them only when its type requires one.
 const PROPERTY_FIELDS = ['parcel_id', 'owner_name', 'estimated_value', 'contractor_name', 'contractor_license'];
 
+/** A draft entered from the queue waits under My Permits, which not all staff have. */
+const canSaveDraft = (me: UserPayload | null, fromQueue?: boolean) => !fromQueue || hasPermission(me, 'permits.submit');
+
 interface PermitApplyPageProps {
   initialTypeId?: number | null;
   initialUseId?: number | null;
@@ -181,7 +184,7 @@ export default function PermitApplyPage({ initialTypeId = null, initialUseId = n
                 fields={picksContractor ? { contractor_name: 'perm-contractor-select', contractor_license: 'perm-contractor-select' } : undefined}
               />
             )}
-            <SubmitSection form={form} unavailable={selectedType?.comes_with_purchase} onSaveDraft={() => saveOrSubmit(true)} />
+            <SubmitSection form={form} unavailable={selectedType?.comes_with_purchase} canSaveDraft={canSaveDraft(me, fromQueue)} onSaveDraft={() => saveOrSubmit(true)} />
           </div>
           </div>
           {form.checking && (

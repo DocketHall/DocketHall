@@ -31,7 +31,7 @@ export default function FooterFields({ form, setField }: { form: BrandingForm; s
         <textarea
           id="pref-footer-text"
           rows={2}
-          placeholder="e.g. City Hall · 101 Main St · Mon–Fri 08:00–16:30 · (555) 123-4567"
+          placeholder="e.g. City Hall · 101 Main St · Mon–Fri 8:00 AM–4:30 PM · (555) 123-4567"
           value={form.footer_text}
           onChange={(e) => setField('footer_text', e.target.value)}
         />

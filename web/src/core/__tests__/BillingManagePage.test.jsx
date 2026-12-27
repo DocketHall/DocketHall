@@ -59,6 +59,13 @@ describe('BillingManagePage', () => {
     expect(screen.queryByRole('button', { name: 'Record Payment for bill UTIL-2' })).toBeNull();
   });
 
+  it.each([['$40.00', true], ['$0.00', false]])('offers a refund on a waived bill with %s paid: %s', async (amount_paid, offered) => {
+    serve({ '/api/payments/bills': [{ ...BILL, payment_status: 'waived', amount_paid }] });
+    renderBilling();
+    fireEvent.click(await screen.findByRole('button', { name: 'More actions for bill UTIL-1' }));
+    expect(Boolean(screen.queryByRole('menuitem', { name: 'Refund' }))).toBe(offered);
+  });
+
   it('starts a payment at the remaining balance', async () => {
     const path = '/api/payments/bills/1/record-payment';
     serve({ '/api/payments/bills': [BILL], [`POST ${path}`]: {} });
@@ -90,6 +97,15 @@ describe('BillingManagePage', () => {
     expect(screen.queryByRole('menuitem', { name: /Delete/ })).toBeNull();
     fireEvent.click(screen.getByRole('menuitem', { name: /Reopen/ }));
     await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/api/payments/bills/1/reopen', { method: 'POST' }));
+  });
+
+  it('says that a refund on a waived bill is not owed again', async () => {
+    serve({ '/api/payments/bills': [{ ...BILL, payment_status: 'waived', amount_paid: '$40.00', balance_due: '$0.00' }] });
+    renderBilling();
+    await more(/Refund/);
+    expect(screen.getByText(/The refunded amount is not owed again/)).toBeInTheDocument();
+    expect(screen.queryByText(/Otherwise the refunded amount/)).toBeNull();
+    expect(screen.queryByLabelText(/Also cancel this bill/)).toBeNull();
   });
 
   it('cancels the debt on a full refund only when staff choose to', async () => {
@@ -125,6 +141,14 @@ describe('BillingManagePage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Apply Late Fees to Overdue Bills' }));
     expect(await screen.findByText(said)).toBeInTheDocument();
     expect(mockApi.mock.calls.find(([p]) => p === path)[1].body).toEqual({ bill_type: 'citation', flat_fee: expect.any(String), send_emails: false });
+  });
+
+  it('says which overdue statements were left out when nothing was charged', async () => {
+    const left_out = '1 overdue statement is left out until emailed to the customer.';
+    serve({ 'POST /api/payments/bills/apply-late-fees': { applied: 0, emailed: 0, left_out } });
+    renderBilling({ initialTab: 'tools', fixedBillType: 'citation' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Apply Late Fees to Overdue Bills' }));
+    expect(await screen.findByText(`No overdue bills of type "Municipal Citation" need a late fee. ${left_out}`)).toBeInTheDocument();
   });
 
   it('starts a new bill with the payer of an earlier one', async () => {

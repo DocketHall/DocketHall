@@ -18,13 +18,14 @@
 import type { ElementType } from 'react';
 import type { Features } from './features.js';
 import type { JsonAnswer } from './types.js';
+import { hasPermission, type Holder } from './roles.js';
 
 /**
  * What each module shows on the pages every city shares, from src/modules/<module id>/site.jsx. These files load
  * with every page, so they hold only text, icons and lazy imports. Each may export:
  *   - icons: { [id]: { color, bg, border, glyph } }, and sectionIcons: { [staff page]: icon id }
  *   - actionLabels: { [category]: label } for Action Items
- *   - accountLinks: links to a person's own things, in the account menu
+ *   - accountLinks: links to a person's own things, in the account menu, each with the `permission` it needs
  *   - switchesWhenOff: the switches to assume while the module is off, for pages it shares with another module
  *   - tabs: its pages on the public site. See PublicTab.
  *   - footer: links in the footer, under one of its headings
@@ -94,7 +95,9 @@ const merged = (key: 'icons' | 'sectionIcons' | 'actionLabels') => Object.assign
 export const ICONS: NonNullable<SitePart['icons']> = merged('icons');
 export const SECTION_ICONS: Record<string, string> = merged('sectionIcons');
 export const ACTION_LABELS: Record<string, string> = merged('actionLabels');
-export const ACCOUNT_LINKS = inOrder((part) => part.accountLinks);
+const ACCOUNT_LINKS = inOrder((part) => part.accountLinks);
+/** The links that this person has the permission for. */
+export const accountLinksFor = (me: Holder) => ACCOUNT_LINKS.filter((link) => hasPermission(me, link.permission));
 export const FOOTER_LINKS = inOrder((part) => part.footer);
 export const FLOATING_TOOLS = inOrder((part) => part.floating);
 export const PUBLIC_TABS: PublicTab[] = inOrder((part) => part.tabs);

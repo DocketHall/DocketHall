@@ -16,7 +16,7 @@ Anyone who can look up the citation. No account is needed. The city must allow o
 
 ## Before you start
 
-The citation must be unpaid and not already contested. Have its number and one more detail from it, and an email address or phone number where the city can reach you. Check the citation or the [city code](/code) for any deadline.
+The citation must still be owed, in whole or in part, and not already contested. If you paid part of it, you can still contest it. The city decides whether to give that money back. Have its number and one more detail from it, and an email address or phone number where the city can reach you. Check the citation or the [city code](/code) for any deadline.
 
 ## Steps
 
@@ -39,7 +39,7 @@ You cannot withdraw a contest online. Contact City Hall.
 
 ## If something goes wrong
 
-- There is no **Contest** button: the citation may be paid, already contested, or your city takes disputes another way. Contact City Hall.
+- There is no **Contest** button: the citation may be fully paid, already contested, or your city takes disputes another way. Contact City Hall.
 - "Enter an email address or a phone number, so that the city can reply to you": fill in at least one of them.
 - "Citation has already been contested": the city already has your request.
 

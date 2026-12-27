@@ -84,7 +84,7 @@ describe('changing agenda settings', () => {
   const DOC_TEMPLATES = '/api/agendas/doc-templates';
   const saved = {
     include_item_cover_sheets: true, include_page_numbers: false, city_name: 'Oakridge', meeting_location: 'Town Hall', meeting_time: '18:00',
-    other_notes: '', footer_disclosures: '', bodies: ['Town Council', 'Planning Board'], sections: ['Consent', 'New Business'],
+    other_notes: '', footer_disclosures: '', bodies: ['Town Council', 'Planning Board'], proposal_bodies: ['Town Council'], sections: ['Consent', 'New Business'],
     categories: [{ name: 'In-Progress Agendas', warn_on_leave: false }, { name: 'Finalized Agendas', warn_on_leave: true }], posting_notice_hours: 72,
   };
   let meetingTemplates;
@@ -188,9 +188,43 @@ describe('changing agenda settings', () => {
     await waitFor(() => expect(spoken()).toHaveTextContent('Preferences saved.'));
     expect(sentBodies(mockApi, 'PUT', PREFS)).toEqual([{
       bodies: ['Town Council', 'Parks Board'],
+      proposal_bodies: ['Town Council'],
       sections: ['New Business', 'Closed Session'],
       categories: [{ name: 'In-Progress Agendas', warn_on_leave: true }, { name: 'Posted', warn_on_leave: true }],
     }]);
+  });
+
+  it('chooses the bodies that take proposals', async () => {
+    await open('structure', 'Save Preferences');
+    const taking = () => within(screen.getByRole('group', { name: 'Bodies that take proposals' })).getAllByRole('checkbox').map((b) => [b.parentElement.textContent, b.checked]);
+    expect(taking()).toEqual([['Town Council', true], ['Planning Board', false]]);
+    fireEvent.click(screen.getByLabelText('Planning Board'));
+    save();
+    await waitFor(() => expect(sentBodies(mockApi, 'PUT', PREFS)).toEqual([{ proposal_bodies: ['Town Council', 'Planning Board'] }]));
+  });
+
+  it('a new council takes proposals, another body does not, and a removed one is gone', async () => {
+    await open('structure', 'Save Preferences');
+    for (const name of ['Youth Council', 'Parks Board']) {
+      fill('Add governing body (e.g. Finance Committee)', name);
+      fireEvent.click(button('Add Body'));
+    }
+    fireEvent.click(button('Remove Town Council'));
+    save();
+    await waitFor(() => expect(sentBodies(mockApi, 'PUT', PREFS)).toEqual([{
+      bodies: ['Planning Board', 'Youth Council', 'Parks Board'], proposal_bodies: ['Youth Council'],
+    }]));
+  });
+
+  it('says so when a new council takes none', async () => {
+    await open('structure', 'Save Preferences');
+    fill('Add governing body (e.g. Finance Committee)', 'Youth Council');
+    fireEvent.click(button('Add Body'));
+    fireEvent.click(screen.getByLabelText('Youth Council'));
+    save();
+    await waitFor(() => expect(sentBodies(mockApi, 'PUT', PREFS)).toEqual([{
+      bodies: ['Town Council', 'Planning Board', 'Youth Council'], proposal_bodies: ['Town Council'],
+    }]));
   });
 
   it.each([

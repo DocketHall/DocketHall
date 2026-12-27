@@ -36,9 +36,9 @@ def test_a_stored_date_is_put_in_words(stored, said):
     assert in_words(stored) == said
 
 
-def test_a_moment_has_the_day_and_a_24_hour_clock():
-    assert date_and_time(datetime(2027, 1, 6, 18, 0)) == "6 Jan 2027, 18:00"
-    assert date_and_time(datetime(2027, 9, 30, 0, 5)) == "30 Sep 2027, 00:05"
+def test_a_moment_has_the_day_and_a_12_hour_clock():
+    assert date_and_time(datetime(2027, 1, 6, 18, 0)) == "6 Jan 2027, 6:00 PM"
+    assert date_and_time(datetime(2027, 9, 30, 0, 5)) == "30 Sep 2027, 12:05 AM"
 
 
 def test_only_whole_dates_within_text_are_rewritten():

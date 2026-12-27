@@ -19,6 +19,7 @@ import React, { useId, useEffect, useState } from 'react';
 import type { Navigate } from './componentTypes.js';
 import SetupWizardModal from './SetupWizardModal.jsx';
 import { focusElement } from './useViewFocus.js';
+import { hasPermission, type Holder } from './roles.js';
 
 interface GuideLink {
   label: string;
@@ -26,6 +27,8 @@ interface GuideLink {
 }
 
 interface Guide {
+  /** What a person needs for these steps. */
+  permission?: string;
   title: string;
   subtitle: string;
   steps: { bold: string; text: string; link?: GuideLink; after?: string; link2?: GuideLink; after2?: string }[];
@@ -276,6 +279,7 @@ const SECTION_GUIDES: Record<string, Guide> = {
     ],
   },
   'permits-apply': {
+    permission: 'permits.submit',
     title: 'Getting Started with Permit Applications',
     subtitle: 'Apply online for building, zoning, electrical, or sign permits.',
     steps: [
@@ -284,6 +288,7 @@ const SECTION_GUIDES: Record<string, Guide> = {
     ],
   },
   'my-permits': {
+    permission: 'permits.submit',
     title: 'Getting Started with My Permits',
     subtitle: 'Track submitted permit applications, messages from reviewers, and inspection results.',
     steps: [
@@ -315,20 +320,27 @@ const SECTION_GUIDES: Record<string, Guide> = {
   },
 };
 
+/** The guide of a page, for those who may do what it says. */
+function guideFor(section: string, me: Holder): Guide | undefined {
+  const guide = SECTION_GUIDES[section];
+  return guide?.permission && !hasPermission(me, guide.permission) ? undefined : guide;
+}
+
 interface GettingStartedCardProps {
   section: string;
   onNavigate?: Navigate;
+  me?: Holder;
   isAdmin?: boolean;
   setupDone?: boolean;
 }
 
-export default function GettingStartedCard({ section: page, onNavigate, isAdmin = false, setupDone = false }: GettingStartedCardProps) {
+export default function GettingStartedCard({ section: page, onNavigate, me, isAdmin = false, setupDone = false }: GettingStartedCardProps) {
   // One guide covers every tab of a page.
   const section = SECTION_GUIDES[page] ? page : String(page || '').split('/')[0];
   const canUseSetupWizard = isAdmin && section !== 'my-account' && (!setupDone || section === 'preferences-general');
   const [open, setOpen] = useState(false);
   const bodyId = useId();
-  const guide = SECTION_GUIDES[section];
+  const guide = guideFor(section, me);
   const storageKey = `dockethall.quickStartDismissed.${section}`;
 
   const [dismissed, setDismissed] = useState(() => {

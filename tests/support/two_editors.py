@@ -148,7 +148,7 @@ LISTS |= dict.fromkeys(("target_days", "grace_days", "capacity", "water_min_char
 LISTS |= {"installed_date": ("2019-05-01", "2019-06-01"), "start_time": ("17:00", "18:00"), "sales_close_at": ("2040-05-01T15:00", "2040-06-01T15:00")}
 
 # How the question says the first of them, where that is not how it is sent.
-SAID = {_DAYS[0]: "1 May 2040", _TIMES[0]: "1 Mar 2040", "2040-05-01T15:00": "1 May 2040, 15:00", "2019-05-01": "1 May 2019", 7500: "$75.00"}
+SAID = {_DAYS[0]: "1 May 2040", _TIMES[0]: "1 Mar 2040", "2040-05-01T15:00": "1 May 2040, 3:00 PM", "17:00": "5:00 PM", "2019-05-01": "1 May 2019", 7500: "$75.00"}
 # A form sends an amount in dollars, and gets it in cents.
 _SENT_AS = {"amount_cents": "amount_dollars"}
 
@@ -173,6 +173,7 @@ LINES = {
     ("season", "fields"): _QUESTIONS,
     ("blog post", "tags"): ["parks", "water", "roads"],
     ("agenda preferences", "bodies"): ["City Council", "Parks Board", "Planning"],
+    ("agenda preferences", "proposal_bodies"): ["City Council", "Parks Committee", "Planning Commission"],
     ("agenda preferences", "sections"): ["Opening", "Consent", "Closing"],
     ("agenda preferences", "categories"): [{"name": name} for name in ("Drafts", "Ready", "In-Progress Agendas")],
     ("complaint settings", "ordinance_presets"): ["Noise", "Weeds", "Parking"],
@@ -185,6 +186,7 @@ LINES = {
 # a missing name, a part that is not there, letters outside English.
 AWKWARD = {
     "bodies": ["City Council", "Año “Nuevo” Committee"],
+    "proposal_bodies": ["City Council", "Año “Nuevo” Committee"],
     "categories": [{"name": "In-Progress Agendas"}, {"name": "Finalized Agendas", "warn_on_leave": None}],
     "checklist": [{"item": "Footing", "status": "pass"}, {"item": "", "status": "na", "notes": None}],
     "custom_data": {"roof": "Metal", "size": 12.0, "Año": ""},

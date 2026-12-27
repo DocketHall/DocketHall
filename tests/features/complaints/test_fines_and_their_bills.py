@@ -101,12 +101,12 @@ def in_the_bell(client):
     return [i["key"] for i in items if i["key"].startswith("citation-contested-")]
 
 
-def test_the_bell_lists_only_unpaid_contested_citations(admin_client):
-    waiting = add_contested()
+def test_the_bell_lists_only_contested_citations_that_are_still_owed(admin_client):
+    waiting = [add_contested(), add_contested(payment="partial")]
     add_contested(kind="utility")
     add_contested(dispute="")
     add_contested(payment="paid")
-    assert in_the_bell(admin_client) == [f"citation-contested-{waiting}"]
+    assert sorted(in_the_bell(admin_client)) == sorted(f"citation-contested-{made}" for made in waiting)
 
 
 @pytest.mark.parametrize(("permission", "role"), [

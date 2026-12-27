@@ -26,6 +26,7 @@ import { holdFocus } from '../../../core/holdFocus.js';
 import { useRowDraft } from '../../../core/useRowDraft.js';
 import RowActions from '../../../core/RowActions.jsx';
 import { isAgendaFinalized } from '../backlog/agendaRules.js';
+import { meetingChoice } from '../council/proposalFields.js';
 import SubmissionFileLink from './SubmissionFileLink.jsx';
 import type { AgendaCategory, AgendaSummary, Submission, SubmissionDoc } from '../types.js';
 
@@ -61,17 +62,18 @@ function acceptedText(sub: Submission) {
 interface SubmissionRowProps {
   sub: Submission;
   agendas: AgendaSummary[];
+  proposalBodies: string[];
   categories?: AgendaCategory[];
   onReloadAll: () => Promise<void>;
   onReloadSubs: () => Promise<void>;
 }
 
-export default function SubmissionRow({ sub, agendas, categories = [], onReloadAll, onReloadSubs }: SubmissionRowProps) {
+export default function SubmissionRow({ sub, agendas, proposalBodies, categories = [], onReloadAll, onReloadSubs }: SubmissionRowProps) {
   const showToast = useToast();
   const { askConfirm, confirmDialog } = useConfirmDialog();
   const editableAgendas = agendas.filter(a => !isAgendaFinalized(a, categories));
-  const councilAgendas = editableAgendas.filter(a => (a.body || '').toLowerCase().includes('council'));
-  const targetOptions = councilAgendas.length ? councilAgendas : editableAgendas;
+  const takingProposals = editableAgendas.filter(a => proposalBodies.includes(a.body));
+  const targetOptions = takingProposals.length ? takingProposals : editableAgendas;
 
   const defaultSel = defaultAssignment(sub, targetOptions);
 
@@ -135,9 +137,9 @@ export default function SubmissionRow({ sub, agendas, categories = [], onReloadA
           <>
             <select aria-label={`Assign agenda for ${sub.title}`} className="min-lg max-lg" value={selAgenda} onChange={(e) => setSelAgenda(e.target.value)}>
               {targetOptions.map(a => (
-                <option key={a.id} value={a.id}>{a.title}{a.meeting_date ? ` (${formatDateOnly(a.meeting_date)})` : ''}</option>
+                <option key={a.id} value={a.id}>{meetingChoice(a)}</option>
               ))}
-              <option value="__new__">+ Create new council agenda…</option>
+              <option value="__new__">+ Create new agenda…</option>
             </select>
             {selAgenda === '__new__' && (
               <div className="gap-above-sm stack-sm">

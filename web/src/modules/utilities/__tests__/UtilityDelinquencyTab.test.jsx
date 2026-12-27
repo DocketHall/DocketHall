@@ -36,6 +36,13 @@ describe('late fee preview and certified roll', () => {
     mockApi.mockReset();
   });
 
+  it('says which overdue statements were left out when nothing was charged', async () => {
+    serve({ 'POST /api/utilities/apply-late-fees': { applied: 0, emailed: 0, left_out: '2 overdue statements are left out until emailed to the customer.' } });
+    render(<ToastProvider><UtilityDelinquencyTab settings={null} /></ToastProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: /Apply Late Fees/ }));
+    expect(await screen.findByText('No overdue utility bills need a late fee. 2 overdue statements are left out until emailed to the customer.')).toBeInTheDocument();
+  });
+
   it.each([[4, 'Applied late fees to 4 overdue utility bills (2 emailed)'], [0, 'No overdue utility bills need a late fee']])('says what applying late fees did to %s bills', async (applied, said) => {
     serve({ 'POST /api/utilities/apply-late-fees': { applied, emailed: 2 } });
     render(<ToastProvider><UtilityDelinquencyTab settings={{ late_fee_mode: 'both', late_fee_flat: 15, late_penalty_pct: 5 }} /></ToastProvider>);

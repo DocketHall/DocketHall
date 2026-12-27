@@ -35,6 +35,7 @@ from .finality import is_council_finalized
 from .office_files import MAX_PART_BYTES, MAX_PARTS, MAX_TOTAL_BYTES, OfficeFileTooLarge, is_readable_office_file
 from .schema import (
     DEFAULT_BODIES,
+    DEFAULT_PROPOSAL_BODIES,
     DEFAULT_CATEGORIES,
     DEFAULT_SECTIONS,
     _SAFE_NAME_RE,
@@ -449,7 +450,7 @@ def _load_agenda_settings(conn: Conn) -> dict:
     row = conn.execute(
         "SELECT include_item_cover_sheets, include_page_numbers, "
         "       meeting_location, meeting_time, other_notes, "
-        "       footer_disclosures, bodies, sections, categories, posting_notice_hours "
+        "       footer_disclosures, bodies, proposal_bodies, sections, categories, posting_notice_hours "
         "FROM agenda_preferences WHERE id = 1"
     ).fetchone()
     if not row:
@@ -461,6 +462,7 @@ def _load_agenda_settings(conn: Conn) -> dict:
             "other_notes": "",
             "footer_disclosures": "",
             "bodies": list(DEFAULT_BODIES),
+            "proposal_bodies": list(DEFAULT_PROPOSAL_BODIES),
             "sections": list(DEFAULT_SECTIONS),
             "categories": [dict(c) for c in DEFAULT_CATEGORIES],
             "posting_notice_hours": 72,
@@ -473,6 +475,8 @@ def _load_agenda_settings(conn: Conn) -> dict:
     ]
     if not cats:
         cats = [dict(c) for c in DEFAULT_CATEGORIES]
+    bodies = list(row["bodies"]) if row["bodies"] else list(DEFAULT_BODIES)
+    take_proposals = {name.lower() for name in row["proposal_bodies"]}
     return {
         "include_item_cover_sheets": bool(row["include_item_cover_sheets"]),
         "include_page_numbers": bool(row["include_page_numbers"]),
@@ -480,7 +484,9 @@ def _load_agenda_settings(conn: Conn) -> dict:
         "meeting_time": row["meeting_time"],
         "other_notes": row["other_notes"],
         "footer_disclosures": row["footer_disclosures"],
-        "bodies": list(row["bodies"]) if row["bodies"] else list(DEFAULT_BODIES),
+        "bodies": bodies,
+        # A body that was removed takes no proposals either.
+        "proposal_bodies": [name for name in bodies if name.lower() in take_proposals],
         "sections": list(row["sections"]) if row["sections"] is not None else list(DEFAULT_SECTIONS),
         "categories": cats,
         "posting_notice_hours": int(row["posting_notice_hours"]) if row["posting_notice_hours"] is not None else 72,

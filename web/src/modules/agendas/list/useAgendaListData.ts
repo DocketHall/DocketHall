@@ -36,6 +36,7 @@ interface ListSource {
 export default function useAgendaListData({ backlogOn, proposalsOn, onBadge, setBody, setMeetingTime }: ListSource) {
   const [agendas, setAgendas] = useState<AgendaSummary[]>([]);
   const [bodies, setBodies] = useState<string[]>([]);
+  const [proposalBodies, setProposalBodies] = useState<string[]>([]);
   const [categories, setCategories] = useState([
     { name: 'In-Progress Agendas', warn_on_leave: false },
     { name: 'Finalized Agendas', warn_on_leave: true },
@@ -69,6 +70,7 @@ export default function useAgendaListData({ backlogOn, proposalsOn, onBadge, set
     setAgendas(list);
     const bList = Array.isArray(prefs.bodies) ? prefs.bodies : [];
     setBodies(bList);
+    setProposalBodies(prefs.proposal_bodies || []);
     setBody(prev => (prev && bList.includes(prev) ? prev : (bList[0] || '')));
     const cats = Array.isArray(prefs.categories) && prefs.categories.length
       ? prefs.categories.map((c: AgendaCategory) => ({ name: c.name, warn_on_leave: !!c.warn_on_leave }))
@@ -96,7 +98,7 @@ export default function useAgendaListData({ backlogOn, proposalsOn, onBadge, set
   useAssistantChanges(loadAll);
 
   return {
-    agendas, bodies, categories, templates, submissions, dueBacklogCount, loaded, loading, loadError, reload,
+    agendas, bodies, proposalBodies, categories, templates, submissions, dueBacklogCount, loaded, loading, loadError, reload,
     subsErr, loadSubs, loadAll,
   };
 }

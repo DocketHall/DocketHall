@@ -20,8 +20,8 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import type { ApplicationForm } from './useApplicationFields.js';
 
 /** The end of the form. Nothing is sent from here: the next page shows the answers first. */
-export default function SubmitSection({ form, unavailable, onSaveDraft }: {
-  form: ApplicationForm; unavailable?: boolean; onSaveDraft: () => void;
+export default function SubmitSection({ form, unavailable, canSaveDraft, onSaveDraft }: {
+  form: ApplicationForm; unavailable?: boolean;  canSaveDraft: boolean; onSaveDraft: () => void;
 }) {
   const { submitting, correcting } = form;
   return (
@@ -29,9 +29,11 @@ export default function SubmitSection({ form, unavailable, onSaveDraft }: {
       <BusyButton type="submit" className="btn primary" busy={submitting} unavailable={unavailable}>
         Check Your Answers
       </BusyButton>
-      <BusyButton type="button" className="btn" busy={submitting} unavailable={unavailable} onClick={onSaveDraft}>
-        {submitting ? 'Saving…' : correcting ? 'Save for Later' : 'Save Draft'}
-      </BusyButton>
+      {canSaveDraft && (
+        <BusyButton type="button" className="btn" busy={submitting} unavailable={unavailable} onClick={onSaveDraft}>
+          {submitting ? 'Saving…' : correcting ? 'Save for Later' : 'Save Draft'}
+        </BusyButton>
+      )}
     </div>
   );
 }

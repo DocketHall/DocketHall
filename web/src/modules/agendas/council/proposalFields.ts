@@ -15,7 +15,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { Submission } from '../types.js';
+import { formatDateOnly } from '../../../core/format.js';
+import type { Submission, TargetAgenda } from '../types.js';
+
+/** A meeting in a list to choose from. Two boards can hold a "Regular Meeting" on one day. */
+export const meetingChoice = ({ title, body, meeting_date }: Pick<TargetAgenda, 'title' | 'body' | 'meeting_date'>) => (
+  `${title} (${[body, formatDateOnly(meeting_date)].filter(Boolean).join(', ')})`
+);
 
 export const BLANK_PROPOSAL = {
   title: '',

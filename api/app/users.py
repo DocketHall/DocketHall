@@ -23,7 +23,7 @@ from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from .auth.usernames import refuse_reserved_username, require_plain_username
+from .auth.usernames import address_taken, refuse_reserved_username, require_plain_username
 from .bounded_types import Email
 from .audit import record_audit
 from .auth.roles import ROLE_PRESET_PERMISSIONS, effective_permissions
@@ -39,6 +39,7 @@ from .auth.session_queries import drop_verification_tokens
 from .auth.config import require_not_demo_mode
 from .sign_in import account_writes
 from .email_addresses import checked_email
+from .field_errors import field_error
 from .db import pool
 from . import user_queries
 from .positions import positions_for
@@ -173,8 +174,9 @@ def _new_account_names(body: CreateUserIn) -> tuple[str, str]:
         raise HTTPException(status_code=400, detail="Username or email address is required")
     if "@" in username:
         username = checked_email(username)
-        if not clean_email:
-            clean_email = username
+        if clean_email and clean_email.lower() != username.lower():
+            raise field_error("A username that is an email address must be the account's own address", "username")
+        clean_email = username
     else:
         require_plain_username(username)
     refuse_reserved_username(username)
@@ -234,13 +236,8 @@ def create_user(body: CreateUserIn, admin: dict = Depends(require_admin_recent_r
     invited = False
     try:
         with pool.connection() as conn, conn.transaction():
-            if clean_email:
-                dup = conn.execute(
-                    "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) AND email <> ''",
-                    (clean_email,),
-                ).fetchone()
-                if dup:
-                    raise HTTPException(status_code=409, detail="Email address is already registered")
+            if address_taken(conn, clean_email):
+                raise HTTPException(status_code=409, detail="Email address is already registered")
             row = _insert_user(conn, body, username, clean_email, clean_perms, password)
             if base_url:
                 invitation = _invitation(conn, row, base_url)
@@ -287,13 +284,8 @@ def _lock_account_to_change(conn: Conn, user_id: int, body: UpdateUserIn) -> Row
 
 def _takes_new_address(conn: Conn, existing: Row, user_id: int, admin_id: int, new_email: str) -> bool:
     """Whether the address changes. Refuses one that is taken or that this administrator may not set."""
-    if new_email:
-        dup = conn.execute(
-            "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) AND email <> '' AND id <> %s",
-            (new_email, user_id),
-        ).fetchone()
-        if dup:
-            raise HTTPException(status_code=409, detail="Email address is already registered")
+    if address_taken(conn, new_email, by_other_than=user_id):
+        raise HTTPException(status_code=409, detail="Email address is already registered")
     if new_email.lower() == (existing["email"] or "").strip().lower():
         return False
     if existing["role"] == "admin" and user_id != admin_id:
@@ -354,7 +346,7 @@ def change_account(user_id: int, body: UpdateUserIn, admin: dict) -> dict:
                 "COALESCE(last_name, '') AS last_name",
             )
             if email_changed:
-                account_writes.tell_email_changed(conn, existing)
+                account_writes.tell_email_changed(conn, existing, new_email or "")
             if email_changed or body.is_active is False:
                 drop_verification_tokens(conn, user_id)
                 user_queries.drop_reset_tokens(conn, user_id)

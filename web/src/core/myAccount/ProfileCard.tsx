@@ -25,6 +25,7 @@ import { EMAIL_LENGTH, PHONE_LENGTH } from '../contactLimits.js';
 
 interface ProfileCardProps {
   account: { profile: Profile; setProfile: Setter<Profile> };
+  username: string;
   actions: {
     handleSaveProfile: (event: FormEvent<HTMLFormElement>) => void;
     profileError?: unknown;
@@ -32,9 +33,11 @@ interface ProfileCardProps {
   };
 }
 
-export default function ProfileCard({ account, actions }: ProfileCardProps) {
+export default function ProfileCard({ account, username, actions }: ProfileCardProps) {
   const { profile, setProfile } = account;
   const { handleSaveProfile, profileError, savingProfile } = actions;
+  // As api/app/auth/usernames.py: a username that is an email address does not sign in once the address is another.
+  const signsIn = username.includes('@') ? 'You sign in with this address.' : `You sign in with your username, ${username}, or with this address.`;
   const field = (name: string) => ({
     name,
     value: profile[name],
@@ -56,7 +59,7 @@ export default function ProfileCard({ account, actions }: ProfileCardProps) {
           </Field>
         </div>
         <div className="field-row">
-          <Field label="Email address">
+          <Field label="Email address" hint={`${signsIn} After you change it, only the new address signs in, not the old one.`}>
             <input {...field('email')} type="email" autoComplete="email" maxLength={EMAIL_LENGTH} />
           </Field>
           <Field label="Phone (optional)" hint="Fills in the phone number on forms.">

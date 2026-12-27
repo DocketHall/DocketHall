@@ -51,6 +51,7 @@ function menu() {
 const offered = (name) => screen.queryByRole('menuitem', { name });
 
 describe.each([
+  ['withdraw', { ...permit, can_withdraw: true }, 'Withdraw Application', 'Withdrew PRM-2026-0042', { ...permit, status: 'withdrawn', can_withdraw: false }],
   ['revoke', permit, 'Revoke Permit', 'Revoked PRM-2026-0042', revoked],
   ['reinstate', revoked, 'Reinstate Permit', 'Reinstated PRM-2026-0042', permit],
 ])('to %s a permit', (action, start, button, done, result) => {
@@ -77,7 +78,13 @@ describe.each([
   });
 });
 
-describe('which of the two is offered', () => {
+describe('which of them is offered', () => {
+  it.each([true, false])('withdrawing, when the server says so: %s', (can_withdraw) => {
+    show({ ...permit, can_withdraw }, { isManager: false });
+    menu();
+    expect(Boolean(offered('Withdraw Application'))).toBe(can_withdraw);
+  });
+
   it.each([
     ['an approved permit', { ...permit, status: 'approved' }, true, false],
     ['a closed permit', { ...permit, status: 'closed' }, false, false],

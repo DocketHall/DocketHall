@@ -38,7 +38,7 @@ def test_late_fees_count_no_email_while_mail_is_off(admin_client):
     overdue(admin_client)
     body = {"bill_type": "citation", "flat_fee": "5", "send_emails": True}
     assert "Nobody will be emailed." in asked(admin_client.post(f"{BILLS}/apply-late-fees", json=body))["because"]
-    assert ok(agree(admin_client, "POST", f"{BILLS}/apply-late-fees", json=body)) == {"applied": 1, "emailed": 0}
+    assert ok(agree(admin_client, "POST", f"{BILLS}/apply-late-fees", json=body)) == {"applied": 1, "emailed": 0, "left_out": ""}
 
 
 def test_a_reminder_that_was_not_queued_is_not_recorded(admin_client):

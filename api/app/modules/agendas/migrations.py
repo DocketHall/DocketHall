@@ -152,4 +152,15 @@ MIGRATIONS = (
     # Two templates with one name cannot be told apart in the list.
     OneOfEach("0009", "one_template_of_each_name", names=(Name("agenda_templates", "name"), Name("document_templates", "name"))),
     Migration("0010", "folder_dates_in_words", _write_folder_dates_in_words, repeat_on_restore=True),
+    Migration(
+        "0011", "bodies_that_take_proposals",
+        """ALTER TABLE agenda_preferences ADD COLUMN proposal_bodies JSONB NOT NULL DEFAULT '["City Council"]'::jsonb""",
+    ),
+    # Until then a body took proposals when "council" was in its name.
+    Migration("0012", "councils_take_proposals", """
+        UPDATE agenda_preferences SET proposal_bodies = COALESCE((
+            SELECT jsonb_agg(name ORDER BY place) FROM jsonb_array_elements_text(bodies) WITH ORDINALITY AS b (name, place)
+            WHERE STRPOS(LOWER(name), 'council') > 0
+        ), '[]'::jsonb)
+    """, repeat_on_restore=True),
 )

@@ -62,9 +62,9 @@ describe('events and lists', () => {
   });
 
   it('marks a reservation that a meeting collides with', async () => {
-    reservations = [reservation(1, { city_conflict: 'Overlaps “Parks Committee” from 18:00 to 20:00' })];
+    reservations = [reservation(1, { city_conflict: 'Overlaps “Parks Committee” from 6:00 PM to 8:00 PM' })];
     show('reservations');
-    expect(await screen.findByText('Overlaps “Parks Committee” from 18:00 to 20:00')).toBeInTheDocument();
+    expect(await screen.findByText('Overlaps “Parks Committee” from 6:00 PM to 8:00 PM')).toBeInTheDocument();
   });
 
   it.each([['city_conflict', '“Regular Meeting” meets that day, and no Meeting Location is set.'], ['other_requests', 'RES-6 (sent earlier) also asks for this time.']])('shows a clash (%s) in the list, and leaves the question to the server', async (field, note) => {

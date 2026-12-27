@@ -33,7 +33,7 @@ def daily_run(admin_client, monkeypatch):
 
 
 def _overdue(admin, bill_type="citation"):
-    return make_bill(admin, bill_type=bill_type, due_date="2020-01-01", payer_email="pat@example.com")["id"]
+    return make_bill(admin, bill_type=bill_type, due_date="2020-01-01", payer_email="pat@example.com", send_email=True)["id"]
 
 
 @pytest.mark.parametrize(("module", "bill_type"), [("utilities", "utility"), ("citations", "citation")])

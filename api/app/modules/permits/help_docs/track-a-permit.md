@@ -31,13 +31,22 @@ To get a permit's PDF in another form, select **Request an accessible version**.
 
 Without signing in, go to [Check Permit Status](/permits#permit-status) and search by permit number or property address.
 
+### Withdraw your application
+
+You can take back an application until its permit is issued.
+
+1. Open the application. Under **More permit actions**, select **Withdraw Application**.
+2. Read what will happen, then select **Withdraw Application** again.
+
+The city stops its review, and visits still to come are cancelled. A fee you have not paid is no longer asked for. Money you have already paid is not refunded by this: the city decides about refunds, so contact City Hall.
+
 ## What happens next
 
 City staff can read your message. A message does not send your application back: if the city asked for changes, it stays **Needs Info** until you select **Send Back to City**. You also get email when the status changes, if the city has email set up.
 
 ## How to undo it
 
-Nothing to undo. A message cannot be taken back once sent. **Renew** asks first, because you cannot withdraw the new application yourself.
+Nothing to undo. A message cannot be taken back once sent. **Renew** and **Withdraw Application** ask first. You can withdraw a renewal like any other application. A withdrawn application cannot be brought back: send in a new one.
 
 ## If something goes wrong
 
@@ -45,7 +54,7 @@ Nothing to undo. A message cannot be taken back once sent. **Renew** asks first,
 - "Your permits could not be loaded.": select **Try Again**.
 - There is no **Renew** button and the list says "To renew, contact City Hall.": a renewal of this permit was revoked. Only city staff can start another one.
 - Your permit says **Revoked**: it is no longer valid. The reason is at the top of the open permit and in the email the city sent. Contact City Hall if you think it is a mistake. A renewal of it that was still waiting for a decision is **Denied**.
-- You want to withdraw an application you already sent: there is no button for this. Contact City Hall, where staff can mark it **Withdrawn**.
+- There is no **Withdraw Application** under **More permit actions**: the permit is already issued, the application is finished, or the permit came with a purchase. Contact City Hall. A draft was never sent in, so delete it instead.
 
 ## Related
 
