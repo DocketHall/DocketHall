@@ -67,6 +67,7 @@ def test_long_tag_text_is_accepted(admin_client):
     assert len(tags) > 50
     post = _post(admin_client, "Tagged", tags=tags)
     assert len(post["tags"]) == 6
+    assert post["notify_on_publish"] is False, "It is out now, so nothing is left to announce"
     res = admin_client.patch(f"/api/blog/posts/{post['id']}", json={"tags": tags + ", seniors"})
     assert res.status_code == 200, res.text
     assert "seniors" in res.json()["tags"]

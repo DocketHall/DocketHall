@@ -85,7 +85,7 @@ def test_a_notice_cannot_be_printed_before_it_is_issued(admin_client, case):
 def test_the_notice_says_what_the_city_saw_and_not_what_the_complaint_said(admin_client, case):
     sql("UPDATE complaints SET conduct_description = 'I see it from my kitchen window next door'")
     for blank in ("", "  "):
-        assert issue(admin_client, case, observed_violation=blank).status_code == 400
+        assert issue(admin_client, case, observed_violation=blank).status_code == 422
     ok(issue(admin_client, case))
     text = printed(admin_client, case)
     assert "Boards and tires by the garage" in text and "kitchen window" not in text

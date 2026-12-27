@@ -63,10 +63,9 @@ def add_post(body: PostIn, user: dict) -> dict:
     """Add a blog post, and announce it if it is out now."""
     require_not_demo_mode("Creating blog posts")
     title = body.title
-    now = datetime.now(UTC)
     publish_at = _publish_time(body.publish_at)
     pending = ""
-    if body.is_published and publish_at > now:
+    if body.is_published and publish_at > datetime.now(UTC):
         pending = "subscribers" if body.notify_subscribers else "staff"
     values = {
         "category_id": body.category_id,
