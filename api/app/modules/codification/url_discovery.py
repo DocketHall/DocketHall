@@ -187,7 +187,7 @@ def _read_zip_pdf(zf: zipfile.ZipFile, info: zipfile.ZipInfo, label: str, total_
         return None
     try:
         with zf.open(info, "r") as fh:
-            data = fh.read()  # never more than the size the archive states, which was checked
+            data = fh.read(info.file_size)  # checked above
     except (zipfile.BadZipFile, zlib.error, EOFError, OSError, RuntimeError, NotImplementedError):
         warnings.append(f"{label}: skipped (damaged, encrypted, or unsupported entry)")
         return None
