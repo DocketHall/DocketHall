@@ -70,8 +70,9 @@ NAMED = [
                       "doc_id": "repository_documents", "file_id": "repository_files"}),
     ("/api/residency/verified", {"request_id": "ended_verifications"}),
     ("/api/residency", {"request_id": "address_verifications"}),
-    ("/api/subscriptions", {"sub_id": "public_subscriptions"}),
+    ("/api/subscriptions/bulletins", {"slug": "newsletter_issues.slug"}),
     ("/api/subscriptions/digests", {"issue_id": "newsletter_issues"}),
+    ("/api/subscriptions", {"sub_id": "public_subscriptions"}),
     ("/api/users", {"user_id": "users"}),
     ("/api/utilities", {"account_id": "utility_accounts", "batch_id": "municipal_bills.batch_id", "bill_id": "municipal_bills"}),
 ]
@@ -255,9 +256,10 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
     for table in ("city_board_members", "city_directory_entries", "city_faqs", "city_locations", "city_community_resources"):
         new(table)
     new("public_subscriptions", topic="news", email="reader@example.com")
-    new(
+    numbered(
         "newsletter_issues",
-        slug="2026-12-20",
+        "slug",
+        f"bulletin-{uid().lower()}",
         topic="announcements",
         subject="Weekly Update",
         window_start="2026-12-20",

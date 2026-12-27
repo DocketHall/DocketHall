@@ -72,6 +72,7 @@ ALWAYS_OPEN = """
     GET /api/public/share-card
     POST /api/register
     GET /api/ready
+    GET /api/subscriptions/bulletins/{slug}
     GET /api/subscriptions/confirm
     POST /api/subscriptions/confirm
     POST /api/subscriptions/subscribe

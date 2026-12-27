@@ -86,7 +86,13 @@ class DigestUpdateIn(BaseModel):
 
 
 def _date_label(start: date, end: date) -> str:
-    return f"{dates.shown_date(start)} \u2013 {dates.shown_date(end)}"
+    return f"{dates.long_date(start)} \u2013 {dates.long_date(end)}"
+
+
+def _not_in_demo(action: str):
+    def _dep() -> None:
+        require_not_demo_mode(action)
+    return _dep
 
 
 def _default_sections(note: str = "") -> list[dict]:
@@ -181,7 +187,7 @@ def list_digests(_: dict = Depends(require_admin)):
     return {"digests": [_issue_dict(r) for r in rows]}
 
 
-@router.post("/digests/build")
+@router.post("/digests/build", dependencies=[Depends(_not_in_demo("Creating weekly digest draft"))])
 def build_digest(body: DigestBuildIn, user: dict = Depends(require_admin)):
     require_not_demo_mode("Creating weekly digest draft")
     if body.window_end < body.window_start:

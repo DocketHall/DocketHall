@@ -49,6 +49,7 @@ GET /api/public/performance.csv
 GET /api/public/share-card
 GET /api/records/public/files/{file_id}/download
 GET /api/records/requests/public-download/{request_number}
+GET /api/subscriptions/bulletins/{slug}
 GET /api/subscriptions/confirm
 POST /api/subscriptions/confirm
 GET /api/subscriptions/unsubscribe
