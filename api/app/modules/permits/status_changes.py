@@ -13,11 +13,10 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Changing a permit's status: the gates, expiry and automatic issue."""
+"""Changing a permit's status, its expiry and automatic issue on payment."""
 from datetime import date, timedelta
 import logging
 from fastapi import HTTPException
-from typing import Any
 
 from ...audit import record_audit
 from ...civic_time import city_today
@@ -34,7 +33,8 @@ from .whose_permit import resolve_applicant_email
 from .revocation import follow_permit_status
 from .schema import PERMIT_STATUSES
 from .status_emails import status_news
-from .workflow import maybe_trigger_as_built_pending
+from .holds import ask_to_go_past, holding_back
+from .workflow import end_open_steps, maybe_trigger_as_built_pending
 from ... import webhooks
 from ...rows import Conn
 
@@ -51,158 +51,6 @@ def _expiration_for_rule(conn: Conn, permit_type_id: int | None) -> date | None:
     if rule == "one_year":
         return city_today(conn) + timedelta(days=365)
     return None
-
-
-def _balance_overrides(permit: dict, override_unpaid_balance: bool) -> list[tuple[str, str]]:
-    """Raise when money is owed on `permit`; otherwise what was overridden to close it."""
-    summary = permit.get("fee_summary") or {}
-    # A denied permit's unpaid fees are due again once it is closed instead.
-    bal_cents = int(summary.get("balance_due_cents") or 0) + int(summary.get("not_collected_cents") or 0)
-    if bal_cents <= 0:
-        return []
-    if not override_unpaid_balance:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Balance due of ${bal_cents / 100:,.2f} remains unpaid. Record payment or check the override option to close.",
-        )
-    return [("permits.balance_override", f"a balance of ${bal_cents / 100:,.2f} was unpaid")]
-
-
-def _unfinished_inspection_overrides(permit: dict, override_inspections: bool) -> list[tuple[str, str]]:
-    """Raise when an inspection failed or is still to come, or there was no final one; otherwise what was overridden."""
-    issues = " ".join(permit["closing_inspection_issues"])
-    if not issues:
-        return []
-    if not override_inspections:
-        raise HTTPException(
-            status_code=400,
-            detail=f"{issues} Finish the inspections, or check the inspections override to close the permit anyway.",
-        )
-    return [("permits.inspections_override", f"its inspections were unfinished: {issues.rstrip('.')}")]
-
-
-def _closing_overrides(permit: dict, override_unpaid_balance: bool, override_inspections: bool) -> list[tuple[str, str]]:
-    """Raise when `permit` may not be closed; otherwise what was overridden to close it."""
-    if permit.get("requires_as_built") and permit.get("as_built_status") != "approved":
-        raise HTTPException(status_code=400, detail="Waiting on approved As-Built drawing.")
-    owed = _balance_overrides(permit, override_unpaid_balance)
-    return owed + _unfinished_inspection_overrides(permit, override_inspections)
-
-
-def _prerequisite_and_escrow_overrides(permit: dict, override_gates: bool) -> list[tuple[str, str]]:
-    """Raise when a prerequisite or escrow deposit holds issuance; otherwise what was overridden."""
-    unmet: list[str] = []
-    if permit.get("unmet_prerequisites"):
-        prereq_list = ", ".join(p["permit_number"] for p in permit["unmet_prerequisites"])
-        if not override_gates:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Prerequisite permit(s) must be approved before issuance: {prereq_list}",
-            )
-        unmet.append(f"prerequisite permit(s) not approved: {prereq_list}")
-    escrow_due = int((permit.get("fee_summary") or {}).get("escrow_due_cents") or 0)
-    if escrow_due > 0:
-        if not override_gates:
-            raise HTTPException(
-                status_code=400,
-                detail=f"An escrow deposit of ${escrow_due / 100:,.2f} is required before issuance. Record it under Fees & Escrow.",
-            )
-        unmet.append(f"escrow deposit of ${escrow_due / 100:,.2f} not received")
-    return [("permits.gates_override", "; ".join(unmet))] if unmet else []
-
-
-def _compliance_overrides(conn: Conn, permit: dict, override_compliance: bool) -> list[tuple[str, str]]:
-    """Raise when the contractor fails the compliance check; otherwise what was overridden."""
-    cid = permit.get("contractor_id")
-    lic = permit.get("contractor_license") or ""
-    if cid is None and not lic:
-        return []
-    comp = check_contractor_compliance(conn, lic, contractor_id=cid)
-    if not comp["matched"] or comp["compliant"]:
-        return []
-    if not override_compliance:
-        raise HTTPException(
-            status_code=400,
-            detail="Contractor Compliance Gate failed before issuance: " + "; ".join(comp["issues"]),
-        )
-    return [("permits.compliance_override", f"the contractor failed the compliance check: {'; '.join(comp['issues'])}")]
-
-
-def _document_overrides(permit: dict, override_gates: bool) -> list[tuple[str, str]]:
-    """Raise when required documents are missing; otherwise what was overridden."""
-    missing = ", ".join(permit["missing_documents"])
-    if not missing:
-        return []
-    if not override_gates:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Required documents are missing: {missing}. Add them, or override the check and give a reason.",
-        )
-    return [("permits.gates_override", f"required documents were missing: {missing}")]
-
-
-def _enforce_status_gates(
-    conn: Conn,
-    permit: dict,
-    new_status: str,
-    *,
-    override_compliance: bool = False,
-    override_gates: bool = False,
-    override_unpaid_balance: bool = False,
-    override_inspections: bool = False,
-) -> list[tuple[str, str]]:
-    """Raise HTTP 400 when `permit` may not move to `new_status`.
-
-    Returns what the override flags let through, as (audit action, what was wrong) pairs.
-    """
-    if new_status == "closed":
-        return _closing_overrides(permit, override_unpaid_balance, override_inspections)
-    if new_status not in ("approved", "issued"):
-        return []
-    documents = _document_overrides(permit, override_gates)
-    if new_status == "approved":
-        return documents
-    gates = _prerequisite_and_escrow_overrides(permit, override_gates)
-    return documents + gates + _compliance_overrides(conn, permit, override_compliance)
-
-
-def _unpaid_too(permit: dict, new_status: str, overridden: list[tuple[str, str]]) -> list[tuple[str, str]]:
-    """What was unpaid when a permit was issued past a check, for the log. An unpaid fee alone does not hold a permit."""
-    if new_status != "issued" or not overridden:
-        return []
-    cents = permit["fee_summary"]["balance_due_cents"]
-    return [("permits.gates_override", f"a balance of ${cents / 100:,.2f} was unpaid")] if cents > 0 else []
-
-
-def _reason_for_override(new_status: str, overridden: list[tuple[str, str]], override_reason: str | None) -> str:
-    """Why staff approved or issued past what held the permit. "" when nothing held it, or when it is being closed."""
-    if new_status not in ("approved", "issued") or not overridden:
-        return ""
-    reason = (override_reason or "").strip()
-    if not reason:
-        raise field_error("Enter a reason for overriding the issuance checks.", "override_reason")
-    return reason
-
-
-def _record_overrides(
-    conn: Conn, permit: dict, new_status: str, overridden: list[tuple[str, str]], reason: str, username: str
-) -> None:
-    """The audit log says what was overridden. The permit's activity log, which only staff see, says why."""
-    done = new_status.title()
-    because = f". Reason: {reason}" if reason else ""
-    for action, what in overridden:
-        record_audit(
-            username,
-            action,
-            "permits",
-            str(permit["id"]),
-            f"{done} {permit['permit_number']} although {what}{because}",
-            conn=conn,
-        )
-    if reason:
-        log_activity(
-            conn, permit["id"], f"{done} With Override", username, f"{reason} (Overrode: {'; '.join(what for _, what in overridden)})",
-        )
 
 
 def _refuse_change_of_revoked(status: str) -> None:
@@ -227,18 +75,13 @@ def apply_permit_status_change(
     user: dict,
     *,
     review_notes: str | None = None,
-    override_compliance: bool = False,
-    override_gates: bool = False,
-    override_unpaid_balance: bool = False,
-    override_inspections: bool = False,
-    override_reason: str | None = None,
     set_expiration: bool = True,
     in_history: bool = True,
 ) -> dict:
     """Change a permit's status under the same rules everywhere.
 
-    Approving or issuing past anything that holds the permit needs `override_reason`.
-    Run inside a transaction. Raises HTTPException (400 or 404) when the change is not allowed.
+    Staff are asked first when something holds the permit back (`holds.py`).
+    Run inside a transaction. Raises HTTPException when the change is not allowed.
     Nothing is emailed here: pass the returned dict to `notify_permit_status_change` after commit.
     """
     if new_status not in PERMIT_STATUSES:
@@ -251,21 +94,10 @@ def apply_permit_status_change(
     _refuse_withdrawing_denied(previous, new_status)
     changed = previous != new_status
     notes = review_notes.strip() if review_notes is not None else None
-    overridden: list[tuple[str, str]] = []
-    if changed:
-        overridden = _enforce_status_gates(
-            conn,
-            permit,
-            new_status,
-            override_compliance=override_compliance,
-            override_gates=override_gates,
-            override_unpaid_balance=override_unpaid_balance,
-            override_inspections=override_inspections,
-        )
     if new_status == "denied" and not (notes or permit["review_notes"]):
         raise field_error("Enter the reason for the denial in Review Notes, which the applicant reads.", "review_notes")
-    reason = _reason_for_override(new_status, overridden, override_reason)
-    overridden = overridden + _unpaid_too(permit, new_status, overridden)
+    if changed:
+        ask_to_go_past(conn, permit, new_status, user["username"])
     new_exp = None
     if changed and new_status == "issued" and set_expiration and not permit.get("expires_at"):
         new_exp = _expiration_for_rule(conn, permit.get("permit_type_id"))
@@ -301,14 +133,7 @@ def apply_permit_status_change(
             f"{permit['permit_number']}: {previous} -> {new_status}",
             conn=conn,
         )
-    _record_overrides(conn, permit, new_status, overridden, reason, user["username"])
-    return _describe_status_change(
-        conn,
-        permit,
-        new_status,
-        notes=notes,
-        balance_overridden=any(action == "permits.balance_override" for action, _ in overridden),
-    )
+    return _describe_status_change(conn, permit, new_status, notes=notes)
 
 
 def _issued_lines(conn: Conn, permit_id: int) -> list[str]:
@@ -337,9 +162,7 @@ def _standing_note(permit: dict, new_status: str) -> str:
     return permit["review_notes"] if new_status in ("needs_info", "denied", "approved") and not answered else ""
 
 
-def _describe_status_change(
-    conn: Conn, permit: dict, new_status: str, *, notes: str | None = None, balance_overridden: bool = False
-) -> dict:
+def _describe_status_change(conn: Conn, permit: dict, new_status: str, *, notes: str | None = None) -> dict:
     """What `notify_permit_status_change` needs. `permit` is as it was before the change."""
     return {
         "id": permit["id"],
@@ -348,7 +171,6 @@ def _describe_status_change(
         "previous_status": permit["status"],
         "status": new_status,
         "changed": permit["status"] != new_status,
-        "balance_overridden": balance_overridden,
         "applicant_email": resolve_applicant_email(conn, permit),
         "issued_lines": _issued_lines(conn, permit["id"]) if new_status == "issued" else [],
         # Applicants see the review notes on the permit; the email carries them when they need to act on them.
@@ -389,23 +211,11 @@ def notify_permit_status_change(change: dict, *, payment_text: str = "", conn: C
         )
 
 
-def _auto_issue_blocker(conn: Conn, permit: dict, type_template: Any) -> str:
+def _auto_issue_blocker(conn: Conn, permit: dict) -> str:
     """Why a paid permit still needs a person before it is issued, or ""."""
-    if permit["missing_documents"]:
-        return f"Missing documents: {', '.join(permit['missing_documents'])}"
-    try:
-        _enforce_status_gates(conn, permit, "issued")
-    except HTTPException as exc:
-        return str(exc.detail)
-    # Every permit gets a default step; only steps the city set up or assigned to someone hold it back.
-    has_own_steps = isinstance(type_template, list) and bool(type_template)
-    waiting = [
-        s["step_name"]
-        for s in permit["workflow_steps"]
-        if s["status"] in ("pending", "in_progress", "revisions_required") and (has_own_steps or s["assigned_to"])
-    ]
-    if waiting:
-        return f"Review not finished: {', '.join(waiting)}"
+    if held := holding_back(conn, permit, "issued"):
+        return " ".join(held)
+    # Staff may issue to a contractor the city does not know. Without a person to look, the permit waits.
     if (
         permit["contractor_id"] is None and (permit["contractor_name"] or permit["contractor_license"])
         and not check_contractor_compliance(conn, permit["contractor_license"])["matched"]
@@ -446,7 +256,7 @@ def _announce_auto_issue(conn: Conn, permit: dict) -> None:
 
 def maybe_auto_issue_permit(conn: Conn, permit_id: int, actor_username: str) -> bool:
     row = conn.execute(
-        "SELECT p.status, p.payment_status, p.permit_type_id, pt.pricing_mode, pt.auto_issue_on_payment, pt.workflow_template "
+        "SELECT p.status, p.payment_status, p.permit_type_id, pt.pricing_mode, pt.auto_issue_on_payment "
         "FROM permits p LEFT JOIN permit_types pt ON pt.id = p.permit_type_id "
         "WHERE p.id = %s",
         (permit_id,),
@@ -458,7 +268,6 @@ def maybe_auto_issue_permit(conn: Conn, permit_id: int, actor_username: str) -> 
     type_id = row["permit_type_id"]
     pricing_mode = row["pricing_mode"]
     auto_issue = row["auto_issue_on_payment"]
-    type_template = row["workflow_template"]
     if (
         pricing_mode == "fixed_instant"
         and bool(auto_issue)
@@ -466,7 +275,7 @@ def maybe_auto_issue_permit(conn: Conn, permit_id: int, actor_username: str) -> 
         and cur_status in ("submitted", "under_review", "in_review", "approved")
     ):
         permit = get_permit_or_404(conn, permit_id)
-        blocker = _auto_issue_blocker(conn, permit, type_template)
+        blocker = _auto_issue_blocker(conn, permit)
         if blocker:
             held_before = conn.execute(
                 "SELECT 1 FROM permit_activity_log WHERE permit_id = %s AND action = 'Auto-Issue Held' LIMIT 1", (permit_id,)
@@ -482,11 +291,7 @@ def maybe_auto_issue_permit(conn: Conn, permit_id: int, actor_username: str) -> 
             "expires_at = COALESCE(expires_at, %s), updated_at = now() WHERE id = %s",
             (_expiration_for_rule(conn, type_id), permit_id),
         )
-        conn.execute(
-            "UPDATE permit_workflow_steps SET status = 'na', completed_at = now() "
-            "WHERE permit_id = %s AND status IN ('pending', 'in_progress')",
-            (permit_id,),
-        )
+        end_open_steps(conn, permit_id)
         log_activity(
             conn, permit_id, "Auto-Issued on Payment", actor_username, "Fixed-fee permit automatically issued upon payment confirmation.",
         )

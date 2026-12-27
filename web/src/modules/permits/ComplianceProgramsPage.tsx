@@ -16,7 +16,6 @@
  */
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api } from '../../core/api.js';
 import { validationError } from '../../core/http.js';
@@ -79,7 +78,6 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }: C
   const [busy, setBusy] = useState(false);
   const [recording, setRecording] = useState<ComplianceProgram | null>(null);
   const showToast = useToast();
-  const { askConfirm, confirmDialog } = useConfirmDialog();
 
   const loadSeqRef = useRef(0);
   const load = useCallback(async () => {
@@ -163,20 +161,8 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }: C
   };
 
   const issueAnyway = async (p: ComplianceProgram) => {
-    const reason = await askConfirm({
-      title: 'Issue the certificate anyway?',
-      message: `${p.property_address} has not passed its latest inspection. The certificate will say so, and your name and reason are kept in the audit log.`,
-      promptLabel: 'Reason for issuing it',
-      confirmLabel: 'Issue Certificate',
-      danger: true,
-    });
-    if (typeof reason !== 'string') return;
-    if (!reason.trim()) {
-      showToast('Enter a reason to issue the certificate.', 'error');
-      return;
-    }
     try {
-      await api(`/api/permits/compliance-programs/${p.id}/certificate`, { method: 'POST', body: JSON.stringify({ reason: reason.trim() }) });
+      await api(`/api/permits/compliance-programs/${p.id}/certificate`, { method: 'POST' });
       showToast('Certificate issued. Open it from the list.', 'ok');
       await load();
     } catch (err) {
@@ -248,7 +234,6 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }: C
         />
       )}
 
-      {confirmDialog}
       {recording && (
         <RecordInspectionDialog
           program={recording}

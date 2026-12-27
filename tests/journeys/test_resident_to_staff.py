@@ -490,7 +490,7 @@ def test_permit_full_lifecycle_resident_to_co(admin_client, applicant_client, an
     quoted = admin_client.patch(f"/api/permits/{pid}", json={"fee_amount": "$75.00"})
     assert quoted.status_code == 200, quoted.text
     unpaid_close = admin_client.patch(f"/api/permits/{pid}", json={"status": "closed"})
-    assert unpaid_close.status_code == 400
+    assert unpaid_close.status_code == 409
     assert "balance" in unpaid_close.json()["detail"].lower()
     balance = admin_client.get(f"/api/permits/{pid}").json()["fee_summary"]["balance_due_cents"]
     paid = admin_client.post(
@@ -500,7 +500,7 @@ def test_permit_full_lifecycle_resident_to_co(admin_client, applicant_client, an
     assert paid.status_code == 201, paid.text
 
     no_final = admin_client.patch(f"/api/permits/{pid}", json={"status": "closed"})
-    assert no_final.status_code == 400
+    assert no_final.status_code == 409
     assert "No final inspection is recorded." in no_final.json()["detail"]
     final = admin_client.post(f"/api/permits/{pid}/inspections", json={"inspection_type": "Final", "result": "passed"})
     assert final.status_code == 201, final.text

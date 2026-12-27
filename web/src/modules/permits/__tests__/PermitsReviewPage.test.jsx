@@ -161,11 +161,9 @@ describe('reviewing a permit', () => {
       expect(screen.getByText('742 Evergreen Terrace')).toBeInTheDocument();
     });
 
-    // Update status to issued (triggers readiness check because fee is unpaid)
+    // Update status to issued
     const statusSelect = screen.getByDisplayValue('Submitted');
     fireEvent.change(statusSelect, { target: { value: 'issued' } });
-    expect(screen.getByText(/Issuance Readiness Check/i)).toBeInTheDocument();
-    fireEvent.click(screen.getByLabelText(/Override readiness/i));
     fireEvent.click(screen.getByRole('button', { name: /Save Review/i }));
 
     await waitFor(() => {

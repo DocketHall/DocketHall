@@ -67,7 +67,7 @@ export default function VisitResult({ ins, checklist, isManager, patchInspection
       {requested && (
         <div className="gap-above-sm">
           <button type="button" className="btn sm primary" aria-label={`Confirm ${ins.inspection_type} visit`}
-            onClick={() => patchInspection(ins, { confirm: true })}>
+            onClick={() => patchInspection(ins, { accept_request: true })}>
             Confirm
           </button>
         </div>

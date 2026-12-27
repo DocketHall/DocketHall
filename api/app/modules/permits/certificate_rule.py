@@ -15,6 +15,8 @@
 
 """Whether a permit has a certificate of occupancy. The certificate routes and every permit sent to a screen ask here."""
 
+from ...ask_first import ask_first
+
 
 def latest_inspections(inspections: list[dict]) -> list[dict]:
     """The latest inspection of each type. A cancelled one counts only when the type has no other: it was never done."""
@@ -50,3 +52,12 @@ def certificate_state(status: str, inspections: list[dict], override_at: object,
     if not missing_pass(inspections):
         return "passed"
     return "override" if override_at else "needs_reason"
+
+
+def ask_to_issue_certificate(what: str, because: list[str]) -> str:
+    """The reason for a certificate that the inspections do not support. The paper says that they do not."""
+    return ask_first(
+        "permits.certificate", f"Issue the certificate for {what} anyway?",
+        because=[*because, "The certificate will say that it was issued without a pass. Your name and reason go in the audit log."],
+        button="Issue Certificate", danger=True, reason="Reason for issuing it",
+    )

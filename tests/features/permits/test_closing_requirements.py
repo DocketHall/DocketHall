@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 from tests.support.pdf_files import small_pdf
+from tests.support.questions import agree
 
 
 
@@ -82,7 +83,7 @@ def test_dynamic_fee_seeding_auto_issue_and_close_balance_gate(admin_client, app
     assert pay.json()["status"] == "issued"
     assert pay.json()["fee_summary"]["balance_due_cents"] == 0
 
-    # 3. Clerk adds a consultant fee -> balance due becomes $50.00; closing without override is blocked
+    # 3. Clerk adds a consultant fee -> balance due becomes $50.00; closing asks first
     cons = admin_client.post(
         f"/api/permits/{pid}/fees",
         json={
@@ -97,10 +98,10 @@ def test_dynamic_fee_seeding_auto_issue_and_close_balance_gate(admin_client, app
     cons_id = next(e["id"] for e in cons.json()["fee_entries"] if e["category"] == "consultant")
 
     blocked_close = admin_client.patch(f"/api/permits/{pid}", json={"status": "closed"})
-    assert blocked_close.status_code == 400
-    assert "Balance due" in blocked_close.json()["detail"]
+    assert blocked_close.status_code == 409
+    assert "A balance of $50.00 is unpaid." in blocked_close.json()["detail"]
 
-    # Adjust consultant fee amount via PATCH, then close with override_unpaid_balance=True
+    # Adjust consultant fee amount via PATCH, then close with a written reason
     adj = admin_client.patch(
         f"/api/permits/{pid}/fees/{cons_id}",
         json={"amount_dollars": 75.00, "description": "Revised Engineering Review"},
@@ -108,10 +109,7 @@ def test_dynamic_fee_seeding_auto_issue_and_close_balance_gate(admin_client, app
     assert adj.status_code == 200, adj.text
     assert adj.json()["fee_summary"]["balance_due_cents"] == 7500
 
-    ok_close = admin_client.patch(
-        f"/api/permits/{pid}",
-        json={"status": "closed", "override_unpaid_balance": True},
-    )
+    ok_close = agree(admin_client, "PATCH", f"/api/permits/{pid}", json={"status": "closed"}, reason="Written off")
     assert ok_close.status_code == 200, ok_close.text
     assert ok_close.json()["status"] == "closed"
 

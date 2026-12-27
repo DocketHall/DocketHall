@@ -45,3 +45,12 @@ def test_only_the_field_inspectors_screen_sends_what_a_device_kept():
 def test_whose_permit_it_is_is_decided_in_one_place():
     compares_address_with_account = r"(?i)lower\(trim\((\w+\.)?applicant_email\)\)|applicant_email_set_by[\"']\]"
     assert files_with(APP, compares_address_with_account) == {"modules/permits/whose_permit.py"}
+
+
+def test_only_holds_decides_what_holds_a_permit_back():
+    """Approving, issuing and closing ask `holding_back`. A second list lets one way through what another stops."""
+    owner = {"holds.py"}
+    assert files_with(PERMITS, r"permits\.go_past|With Override") <= owner
+    assert files_with(PERMITS, r"holding_back\(") <= owner | {"status_changes.py"}
+    assert files_with(PERMITS, r"override_(gates|compliance|unpaid_balance|inspections)") == set()
+    assert files_with(WEB, r"override_(gates|compliance|unpaid|inspections|reason)|ReadinessCheck", "*.ts*") == set()

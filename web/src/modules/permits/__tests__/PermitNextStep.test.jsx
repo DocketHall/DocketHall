@@ -37,19 +37,6 @@ describe('staff next step', () => {
     ]));
   });
 
-  it.each([
-    ['under_review', [step(2, 'in_progress')], 'Approve Application'],
-    ['approved', [], 'Issue Permit'],
-  ])('offers neither approval nor issue of a %s permit while documents are missing', (status, steps, button) => {
-    const at = { id: 5, status, workflow_steps: steps, missing_documents: ['Design Plans', 'Land Survey / Photos'] };
-    const { rerender } = render(<PermitNextStep permit={at} onUpdated={vi.fn()} />);
-    expect(screen.queryByRole('button', { name: button })).toBeNull();
-    expect(screen.getByText(/Missing required documents: Design Plans, Land Survey \/ Photos\./)).toBeInTheDocument();
-    rerender(<PermitNextStep permit={{ ...at, missing_documents: [] }} onUpdated={vi.fn()} />);
-    expect(screen.getByRole('button', { name: button })).toBeInTheDocument();
-    expect(screen.queryByText(/Missing required documents/)).toBeNull();
-  });
-
   it('says when the listed fee has not been assessed', () => {
     render(<PermitNextStep permit={{ id: 5, status: 'approved', workflow_steps: [], unassessed_listed_fee: '$100.00' }} onUpdated={vi.fn()} />);
     expect(screen.getByText(/This item lists a fee of \$100\.00, and none has been assessed\./)).toBeInTheDocument();

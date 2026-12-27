@@ -316,6 +316,7 @@ permits.inspection_added
 permits.inspection_updated
 permits.ledger_config_updated
 permits.link_added
+permits.override
 permits.pushed_to_agenda
 permits.renewed
 permits.report_export

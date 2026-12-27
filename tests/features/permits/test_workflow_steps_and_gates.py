@@ -19,6 +19,8 @@ from __future__ import annotations
 
 import pytest
 
+from tests.support.questions import agree
+
 
 def test_permit_configurable_workflow_and_revision_loop(admin_client, applicant_client):
     """Permit types support configurable workflows with automatic handoffs and applicant revision loops."""
@@ -214,12 +216,9 @@ def test_issuance_blocked_by_unmet_prerequisite_unless_overridden(admin_client, 
     child_id = child.json()["id"]
 
     blocked = admin_client.patch(f"/api/permits/{child_id}", json={"status": "issued"})
-    assert blocked.status_code == 400
-    assert "Prerequisite" in blocked.json()["detail"]
+    assert blocked.status_code == 409
+    assert "A permit that must come first is not approved" in blocked.json()["detail"]
 
-    overridden = admin_client.patch(
-        f"/api/permits/{child_id}",
-        json={"status": "issued", "override_gates": True, "override_reason": "Variance heard last week"},
-    )
+    overridden = agree(admin_client, "PATCH", f"/api/permits/{child_id}", json={"status": "issued"}, reason="Variance heard last week")
     assert overridden.status_code == 200
     assert overridden.json()["status"] == "issued"

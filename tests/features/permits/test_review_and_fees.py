@@ -25,6 +25,7 @@ from datetime import date, timedelta
 
 import pytest
 from tests.support.pdf_files import small_pdf
+from tests.support.payments import sql
 from tests.support.platform import stored
 from tests.support.questions import agree
 
@@ -137,8 +138,8 @@ def test_permit_with_unpaid_quoted_fee_cannot_be_closed_without_override(admin_c
     p = _permit(admin_client, fee="$50.00")
     assert p["fee_summary"]["balance_due_cents"] == 5000
     res = admin_client.patch(f"/api/permits/{p['id']}", json={"status": "closed"})
-    assert res.status_code == 400 and "$50.00" in res.json()["detail"]
-    _ok(admin_client.patch(f"/api/permits/{p['id']}", json={"status": "closed", "override_unpaid_balance": True}))
+    assert res.status_code == 409 and "$50.00" in res.json()["detail"]
+    _ok(agree(admin_client, "PATCH", f"/api/permits/{p['id']}", json={"status": "closed"}, reason="Written off"))
 
 
 def test_counter_payment_is_stored_as_paid_and_cannot_be_deleted(admin_client):
@@ -186,9 +187,9 @@ def test_issued_permit_can_be_edited_after_the_contractor_lapses(admin_client):
     assert out["project_description"] == "Updated"
     _ok(admin_client.patch(f"/api/permits/{p['id']}", json={"status": "issued", "review_notes": "same status"}))
 
-    # Issuing is still blocked.
+    # Issuing still asks first.
     p2 = _permit(admin_client, contractor_id=ctr["id"])
-    assert admin_client.patch(f"/api/permits/{p2['id']}", json={"status": "issued"}).status_code == 400
+    assert admin_client.patch(f"/api/permits/{p2['id']}", json={"status": "issued"}).status_code == 409
     assert admin_client.get(f"/api/permits/{p2['id']}").json()["status"] == "submitted"
 
 
@@ -203,10 +204,11 @@ def test_shared_status_change_applies_gates_dates_and_log(admin_client, db):
     p = _permit(admin_client, catalog=cat, prerequisite_permit_id=prereq["id"])
     with pool.connection() as conn, pytest.raises(HTTPException) as exc, conn.transaction():
         apply_permit_status_change(conn, p["id"], "issued", user)
-    assert exc.value.status_code == 400 and prereq["permit_number"] in exc.value.detail
+    assert exc.value.status_code == 409 and prereq["permit_number"] in exc.value.detail
 
+    sql("UPDATE permits SET status = 'approved' WHERE id = %s", prereq["id"])
     with pool.connection() as conn, conn.transaction():
-        change = apply_permit_status_change(conn, p["id"], "issued", user, override_gates=True, override_reason="Agreed by phone", review_notes="Approved by phone")
+        change = apply_permit_status_change(conn, p["id"], "issued", user, review_notes="Approved by phone")
     assert change["changed"] and change["previous_status"] == "submitted"
     out = admin_client.get(f"/api/permits/{p['id']}").json()
     assert out["status"] == "issued" and out["issued_at"] and out["expires_at"] and out["review_notes"] == "Approved by phone"

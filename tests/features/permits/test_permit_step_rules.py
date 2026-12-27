@@ -124,20 +124,21 @@ def test_a_permit_is_closed_over_unfinished_inspections_only_on_purpose(admin_cl
     issues = [issue] if issue else []
     assert ok(admin_client.get(f"/api/permits/{permit['id']}"))["closing_inspection_issues"] == issues
     assert ok(applicant_client.get(f"/api/permits/{permit['id']}"))["closing_inspection_issues"] == []
-    closing = {"status": "closed", "override_unpaid_balance": True}
+    sql("DELETE FROM permit_fee_entries WHERE permit_id = %s", permit["id"])
+    sql("UPDATE permits SET fee_amount = '' WHERE id = %s", permit["id"])
+    asked = change(admin_client, permit, status="closed")
+    assert asked.status_code == (409 if issue else 200) and issue in asked.text, asked.text
     if issue:
-        refused = change(admin_client, permit, **closing)
-        assert refused.status_code == 400 and issue in refused.text
-    ok(change(admin_client, permit, **closing, **({"override_inspections": True} if issue else {})))
-    logged = sql("SELECT summary FROM core_audit_log WHERE action = 'permits.inspections_override'")
-    assert (logged is not None and issue.rstrip(".") in logged[0]) if issue else logged is None
+        ok(agree(admin_client, "PATCH", f"/api/permits/{permit['id']}", json={"status": "closed"}, reason="Seen from the road"))
+        assert issue in sql("SELECT summary FROM core_audit_log WHERE action = 'permits.override'")[0]
 
 
 def test_inspections_do_not_hold_a_closing_while_they_are_switched_off(admin_client, applicant_client):
     permit = permit_with_status(admin_client, applicant_client, "issued")
     ok(visit(admin_client, permit, result="failed", notes="Seen"), 201)
     ok(admin_client.patch("/api/modules/admin/permits", json={"features": {"inspections": False}}))
-    ok(change(admin_client, permit, status="closed", override_unpaid_balance=True))
+    asked = change(admin_client, permit, status="closed")
+    assert "did not pass" not in asked.text
 
 
 def test_a_denied_application_cannot_be_withdrawn(admin_client, applicant_client):

@@ -79,11 +79,11 @@ def test_a_manager_must_give_a_reason_and_the_certificate_does_not_say_the_work_
         sql("DELETE FROM permit_inspections WHERE permit_id = %s", permit["id"])
     url = f"/api/permits/{permit['id']}/certificate-of-occupancy"
     assert admin_client.get(f"{url}?force=true").status_code == 400
-    assert admin_client.post(url, json={"reason": "  "}).status_code == 422
-    assert applicant_client.post(url, json={"reason": "Let me in"}).status_code == 403
+    assert admin_client.post(url).status_code == 409
+    assert agree(applicant_client, "POST", url, reason="Let me in").status_code == 403
     assert audits("permits.certificate_override") == []
 
-    assert ok(admin_client.post(url, json={"reason": "Temporary use agreed"}))["certificate_override_at"]
+    assert ok(agree(admin_client, "POST", url, reason="Temporary use agreed"))["certificate_override_at"]
     (who, *_), = audits("permits.certificate_override")
     summary = sql("SELECT summary FROM core_audit_log WHERE action = 'permits.certificate_override'")[0]
     assert who == admin_client.get("/api/me").json()["username"] and "Temporary use agreed" in summary
@@ -99,10 +99,10 @@ def test_a_manager_must_give_a_reason_and_the_certificate_does_not_say_the_work_
 def test_once_every_inspection_passes_the_certificate_says_so(admin_client, applicant_client):
     permit = permit_with_status(admin_client, applicant_client, "issued")
     url = f"/api/permits/{permit['id']}/certificate-of-occupancy"
-    ok(admin_client.post(url, json={"reason": "Temporary use agreed"}))
+    ok(agree(admin_client, "POST", url, reason="Temporary use agreed"))
     inspect(admin_client, permit, "passed")
     assert CERTIFIED in words(applicant_client, permit, "certificate-of-occupancy")
-    assert admin_client.post(url, json={"reason": "Again"}).status_code == 409
+    assert agree(admin_client, "POST", url, reason="Again").status_code == 409
 
 
 def test_the_certificate_lists_the_inspections_that_passed(admin_client, applicant_client):
@@ -136,7 +136,7 @@ def test_the_permit_tells_the_screens_whether_there_is_a_certificate(admin_clien
     assert told() == [state, state]
     assert applicant_client.get(f"{url}/certificate-of-occupancy").status_code == (200 if state == "passed" else 400)
     if state == "needs_reason":
-        ok(admin_client.post(f"{url}/certificate-of-occupancy", json={"reason": "Temporary use agreed"}))
+        ok(agree(admin_client, "POST", f"{url}/certificate-of-occupancy", reason="Temporary use agreed"))
         assert told() == ["override", "override"]
         assert applicant_client.get(f"{url}/certificate-of-occupancy").status_code == 200
 
@@ -169,14 +169,14 @@ def test_giving_a_reason_does_not_wait_for_work_on_another_permit(admin_client, 
     # The other permit is let go before the thread is waited for, so a failure cannot hang the test.
     with ThreadPoolExecutor(1) as thread, psycopg.connect(conninfo()) as someone_else:
         someone_else.execute("SELECT 1 FROM permits WHERE id = %s FOR UPDATE", (other["id"],))
-        sent = thread.submit(admin_client.post, url, json={"reason": "Temporary use agreed"})
+        sent = thread.submit(agree, admin_client, "POST", url, reason="Temporary use agreed")
         assert sent.result(timeout=15).status_code == 200
 
 
 def test_a_permit_that_is_not_issued_gets_no_certificate(admin_client, applicant_client):
     permit = make_permit(admin_client, applicant_client)
     assert permit["certificate_of_occupancy"] == ""
-    assert admin_client.post(f"/api/permits/{permit['id']}/certificate-of-occupancy", json={"reason": "Hurry"}).status_code == 400
+    assert agree(admin_client, "POST", f"/api/permits/{permit['id']}/certificate-of-occupancy", reason="Hurry").status_code == 400
 
 
 # ------------------------------------------------------------------ hearing letters
@@ -340,11 +340,11 @@ def test_a_certificate_issued_with_a_reason_ends_when_an_inspection_fails_later(
     permit = permit_with_status(admin_client, applicant_client, "issued")
     url = f"/api/permits/{permit['id']}/certificate-of-occupancy"
     for result in ("failed", "partial"):
-        ok(admin_client.post(url, json={"reason": "Temporary use agreed"}))
+        ok(agree(admin_client, "POST", url, reason="Temporary use agreed"))
         assert applicant_client.get(url).status_code == 200
         inspect(admin_client, permit, result)
         assert applicant_client.get(url).status_code == 400, result
-    ok(admin_client.post(url, json={"reason": "Agreed again"}))
+    ok(agree(admin_client, "POST", url, reason="Agreed again"))
     inspect(admin_client, permit, "scheduled", "Framing")
     assert applicant_client.get(url).status_code == 200
     visit = sql("SELECT max(id) FROM permit_inspections WHERE permit_id = %s", permit["id"])[0]
@@ -359,7 +359,7 @@ def test_only_a_new_bad_result_of_the_same_permit_ends_a_certificate_issued_with
     permit, other = (permit_with_status(admin_client, applicant_client, "issued") for _ in range(2))
     inspect(admin_client, permit, "failed")
     for each in (permit, other):
-        ok(admin_client.post(f"/api/permits/{each['id']}/certificate-of-occupancy", json={"reason": "Temporary use agreed"}))
+        ok(agree(admin_client, "POST", f"/api/permits/{each['id']}/certificate-of-occupancy", reason="Temporary use agreed"))
     visit = sql("SELECT max(id) FROM permit_inspections WHERE permit_id = %s", permit["id"])[0]
     for change in ({"notes": "Rail is loose"}, {"result": "passed"}):
         ok(agree(admin_client, "PATCH", f"/api/permits/{permit['id']}/inspections/{visit}", json=change))

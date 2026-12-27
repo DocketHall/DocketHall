@@ -331,137 +331,26 @@ describe('staff actions', () => {
     });
   });
 
-  describe('issuing', () => {
-    const gated = {
-      ...permit,
-      unmet_prerequisites: [{ permit_number: 'PRM-41', permit_type_name: 'Variance', status: 'submitted' }],
-      workflow_steps: [{ id: 1, step_name: 'Plan check', status: 'in_progress' }, { id: 2, step_name: 'Zoning', status: 'approved' }],
-    };
-    const blockedContractor = { '/api/permits/contractors/check?contractor_id=7': { matched: true, compliant: false, issues: ['License expired on 2020-01-31'], contractor: { id: 7 } } };
-
-    it('lists what is missing and waits for the override', async () => {
-      await show(gated, { ...blockedContractor, [`PATCH ${PERMIT}`]: { ...gated, status: 'issued' } });
-      type('Status', 'issued');
-      const list = within(screen.getByText('Issuance Readiness Check:').parentElement).getAllByRole('listitem').map((li) => li.textContent);
-      expect(list).toEqual([
-        'Unmet prerequisite permit(s): PRM-41',
-        'Contractor compliance blocked: License expired on 2020-01-31',
-        'Assessed fee ($40.00) is still unpaid',
-        '1 workflow step(s) not yet approved',
-      ]);
-      blocked(saveReview());
-      fireEvent.click(saveReview());
-      await act(async () => {});
-      expect(callsTo(PERMIT, 'PATCH')).toHaveLength(0);
-      check('Override readiness & compliance checks and issue anyway');
-      type('Reason for Override (required)', ' Variance heard last week ');
-      fireEvent.click(saveReview());
-      await message('Updated PRM-2026-0042');
-      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([
-        { status: 'issued', override_compliance: true, override_gates: true, override_reason: 'Variance heard last week' },
-      ]);
-    });
-
-    it.each([
-      ['approved', 'Approval Readiness Check:', 'Override readiness checks and approve anyway'],
-      ['issued', 'Issuance Readiness Check:', 'Override readiness & compliance checks and issue anyway'],
-    ])('holds a permit from being %s while a document is missing', async (status, heading, override) => {
-      const lacking = { ...settled, missing_documents: ['Design Plans'] };
+  describe('a decision that something holds back', () => {
+    it.each(['approved', 'issued', 'closed'])('is sent as chosen (%s), and the server asks', async (status) => {
+      const lacking = { ...settled, missing_documents: ['Design Plans'], fee_summary: { balance_due_cents: 4000 } };
       await show(lacking, { [`PATCH ${PERMIT}`]: { ...lacking, status } });
       type('Status', status);
-      expect(within(screen.getByText(heading).parentElement).getAllByRole('listitem').map((li) => li.textContent))
-        .toEqual(['Required documents are missing: Design Plans']);
-      blocked(saveReview());
-      check(override);
-      type('Reason for Override (required)', 'On paper');
       fireEvent.click(saveReview());
       await message('Updated PRM-2026-0042');
-      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([
-        { status, override_compliance: true, override_gates: true, override_reason: 'On paper' },
-      ]);
+      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ status }]);
     });
 
-    it('will not override a check without a reason', async () => {
-      await show(gated, {});
+    it('keeps the form as typed when the question is not answered', async () => {
+      await show(settled, { [`PATCH ${PERMIT}`]: fail(409, 'Required documents are missing: Design Plans.') });
       type('Status', 'issued');
-      check('Override readiness & compliance checks and issue anyway');
-      type('Reason for Override (required)', '   ');
       fireEvent.click(saveReview());
-      await act(async () => {});
-      const field = screen.getByLabelText('Reason for Override (required)');
-      expect(field).toHaveAttribute('aria-invalid', 'true');
-      expect(field).toHaveAccessibleDescription(/Enter a reason for overriding the issuance checks\./);
-      expect(callsTo(PERMIT, 'PATCH')).toHaveLength(0);
-    });
-
-    it('asks for a reason when only the server knows what holds the permit', async () => {
-      const refusal = Object.assign(fail(400, 'Enter a reason for overriding the issuance checks.'), {
-        detail: [{ loc: ['body', 'override_reason'], msg: 'Enter a reason for overriding the issuance checks.' }],
-      });
-      await show({ ...settled, workflow_steps: gated.workflow_steps }, { [`PATCH ${PERMIT}`]: () => Promise.reject(refusal) });
-      type('Status', 'issued');
-      check('Override readiness & compliance checks and issue anyway');
-      expect(screen.queryByLabelText('Reason for Override (required)')).toBeNull();
-      fireEvent.click(saveReview());
-      expect(await screen.findByLabelText('Reason for Override (required)')).toBeInTheDocument();
-    });
-
-    it('needs no override when nothing is missing', async () => {
-      await show(settled, { [`PATCH ${PERMIT}`]: issued });
-      type('Status', 'issued');
-      expect(screen.queryByText('Issuance Readiness Check:')).toBeNull();
-      fireEvent.click(saveReview());
-      await message('Updated PRM-2026-0042');
-      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ status: 'issued' }]);
-    });
-
-    it('asks for the override again at the next status change', async () => {
-      await show(gated, { [`PATCH ${PERMIT}`]: patched(gated) });
-      type('Status', 'issued');
-      check('Override readiness & compliance checks and issue anyway');
-      type('Status', 'approved');
-      fireEvent.click(saveReview());
-      await message('Updated PRM-2026-0042');
-      await waitFor(() => ready(saveReview()));
-      type('Status', 'issued');
-      expect(screen.getByRole('checkbox', { name: /^Override readiness/ })).not.toBeChecked();
-      blocked(saveReview());
+      expect(await screen.findByText(/Required documents are missing/)).toBeInTheDocument();
+      expect(screen.getByLabelText('Status')).toHaveValue('issued');
     });
   });
 
   describe('closing', () => {
-    it('with an unpaid balance waits for the override', async () => {
-      const owing = { ...issued, fee_summary: { balance_due_cents: 4000 } };
-      await show(owing, { [`PATCH ${PERMIT}`]: { ...owing, status: 'closed' } });
-      type('Status', 'closed');
-      expect(screen.getByText('Unpaid Balance Warning:').parentElement).toHaveTextContent('Balance due of $40.00 remains unpaid.');
-      blocked(saveReview());
-      check('Override unpaid balance and close permit anyway');
-      fireEvent.click(saveReview());
-      await message('Updated PRM-2026-0042');
-      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ status: 'closed', override_unpaid_balance: true }]);
-    });
-
-    it('a denied permit counts what was not collected', async () => {
-      await show({ ...issued, status: 'denied', fee_summary: { balance_due_cents: 0, not_collected_cents: 4000 } });
-      type('Status', 'closed');
-      expect(screen.getByText('Unpaid Balance Warning:').parentElement).toHaveTextContent('Balance due of $40.00 remains unpaid.');
-      blocked(saveReview());
-    });
-
-    it('with unfinished inspections waits for the override', async () => {
-      const unfinished = { ...certified, closing_inspection_issues: ['No final inspection is recorded.'] };
-      await show(unfinished, { [`PATCH ${PERMIT}`]: { ...unfinished, status: 'closed' } });
-      expect(screen.queryByRole('button', { name: 'Mark Permit Closed' })).toBeNull();
-      type('Status', 'closed');
-      expect(screen.getByText('Unfinished Inspections:').parentElement).toHaveTextContent('No final inspection is recorded.');
-      blocked(saveReview());
-      check('Override inspections and close permit anyway');
-      fireEvent.click(saveReview());
-      await message('Updated PRM-2026-0042');
-      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ status: 'closed', override_inspections: true }]);
-    });
-
     it('says when a permit for work never had an inspection, and still closes it', async () => {
       await show({ ...issued, permit_kind: 'construction', inspections: [] }, { [`PATCH ${PERMIT}`]: patched(issued) });
       expect(screen.queryByText(/No inspection was ever recorded/)).toBeNull();
@@ -481,11 +370,11 @@ describe('staff actions', () => {
       expect(screen.queryByText(/No inspection was ever recorded/)).toBeNull();
     });
 
-    it('waits for the as-built drawing', async () => {
-      await show({ ...issued, requires_as_built: true, as_built_status: 'under_review' });
+    it('says that it waits for the as-built drawing', async () => {
+      await show({ ...issued, requires_as_built: true, as_built_status: 'under_review' }, { [`PATCH ${PERMIT}`]: fail(400, 'Waiting on approved As-Built drawing.') });
       type('Status', 'closed');
-      blocked(saveReview());
-      expect(saveReview()).toHaveAttribute('title', 'Waiting on approved As-Built drawing.');
+      fireEvent.click(saveReview());
+      expect(await screen.findByText('Waiting on approved As-Built drawing.')).toBeInTheDocument();
     });
 
     it('is offered once the server says the inspections passed', async () => {
@@ -803,23 +692,16 @@ describe('staff actions', () => {
       expect(screen.queryByRole('menuitem', { name: CERTIFICATE }) !== null).toBe(offered);
     });
 
-    it('asks for a reason before issuing a certificate without passed inspections', async () => {
-      const failed = { ...issued, inspections: [{ id: 1, inspection_type: 'Final', result: 'failed' }] };
+    it('issues a certificate without passed inspections once the server has a reason, then opens it', async () => {
+      const failed = { ...issued, inspections: [{ id: 1, inspection_type: 'Final', result: 'failed' }], certificate_of_occupancy: 'needs_reason' };
       const CERT = `${PERMIT}/certificate-of-occupancy`;
-      await show(failed, { [`POST ${CERT}`]: { ...failed, certificate_of_occupancy: 'override' } });
+      await show(failed, { [`POST ${CERT}`]: fail(409, 'Not every inspection on this permit has passed.') });
       choose(CERTIFICATE);
-      expect(await screen.findByRole('dialog')).toHaveTextContent('Not every inspection on this permit has passed.');
-      await cancelled();
+      await message('Not every inspection on this permit has passed.');
       expect(open).not.toHaveBeenCalled();
+      serve({ [`POST ${CERT}`]: { ...failed, certificate_of_occupancy: 'override' } });
       choose(CERTIFICATE);
-      await answer('Issue Certificate');
-      await message('Enter a reason to issue the certificate.');
-      expect(open).not.toHaveBeenCalled();
-      choose(CERTIFICATE);
-      fireEvent.change(await screen.findByLabelText('Reason for issuing it'), { target: { value: ' Agreed ' } });
-      await answer('Issue Certificate');
       await waitFor(() => expect(open).toHaveBeenCalledWith(CERT, '_blank', 'noopener,noreferrer'));
-      expect(sentBodies(mockApi, 'POST', CERT)).toEqual([{ reason: 'Agreed' }]);
     });
 
     it('opens a certificate that was already issued without asking again', async () => {
@@ -832,20 +714,12 @@ describe('staff actions', () => {
     const outstanding = { missing_documents: ['Survey'], fee_summary: { balance_due_cents: 4000 } };
     const told = 'Missing documents: Survey. Unpaid balance: $40.00.';
 
-    it('says what is missing and unpaid before it is opened', async () => {
+    it('says what is missing and unpaid beside the certificate, and opens it without a question', async () => {
       await show({ ...issued, ...outstanding, certificate_of_occupancy: 'passed' });
       expect(screen.getByText('All Inspections Passed:').parentElement).toHaveTextContent(told);
       choose(CERTIFICATE);
-      expect(await screen.findByRole('dialog')).toHaveTextContent(told);
-      expect(open).not.toHaveBeenCalled();
-      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Open Certificate' }));
       await waitFor(() => expect(open).toHaveBeenCalledTimes(1));
-    });
-
-    it('says it beside the reason for issuing it anyway', async () => {
-      await show({ ...issued, ...outstanding, certificate_of_occupancy: 'needs_reason' });
-      choose(CERTIFICATE);
-      expect(await screen.findByRole('dialog')).toHaveTextContent(told);
+      expect(screen.queryByRole('dialog')).toBeNull();
     });
 
     it('has no certificate before the permit is issued', async () => {

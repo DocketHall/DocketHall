@@ -251,11 +251,6 @@ def edit_permit(permit_id: int, body: PermitPatchIn, user: dict, *, request: Req
                 next_status,
                 user,
                 review_notes=body.review_notes if notes_changed else None,
-                override_compliance=body.override_compliance,
-                override_gates=body.override_gates,
-                override_unpaid_balance=body.override_unpaid_balance,
-                override_inspections=body.override_inspections,
-                override_reason=body.override_reason,
                 set_expiration=body.expires_at is None,
                 in_history=False,
             )
@@ -267,9 +262,6 @@ def edit_permit(permit_id: int, body: PermitPatchIn, user: dict, *, request: Req
             email_changes.append("Review Notes updated")
         if cur["status"] == "needs_info" and next_status not in ("needs_info", "denied") and not notes_changed:
             clear_answered_request(conn, permit_id, user["username"])
-        if status_change and status_change["balance_overridden"]:
-            changes.append("Closed with Unpaid Balance Override")
-            email_changes.append("Closed with unpaid balance override")
         if next_status == "issued":
             maybe_trigger_as_built_pending(conn, permit_id)
         log_permit_activity(conn, permit_id, body, user, changes, notes_changed)

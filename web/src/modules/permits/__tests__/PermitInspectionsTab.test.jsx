@@ -129,7 +129,7 @@ describe('inspection results', () => {
     await show({ [`PATCH ${INSPECTIONS}/1`]: patched }, { ...permit, inspections: [{ ...framing, awaiting_confirmation: true }] });
     expect(screen.getByRole('option', { name: 'Requested' })).toBeInTheDocument();
     click('Confirm Framing visit');
-    await waitFor(() => expect(sentBodies(mockApi, 'PATCH', `${INSPECTIONS}/1`)).toEqual([{ confirm: true }]));
+    await waitFor(() => expect(sentBodies(mockApi, 'PATCH', `${INSPECTIONS}/1`)).toEqual([{ accept_request: true }]));
   });
 
   it('takes no result before the day of the visit', async () => {

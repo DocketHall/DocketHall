@@ -20,6 +20,7 @@ from .activity import log_activity
 from ...audit import record_audit
 from ...payments.bill_queries import restore_revocation_waivers, waive_for_revocation
 from ...rows import Conn, Row
+from .workflow import end_open_steps
 
 
 def cancel_scheduled_inspections(conn: Conn, permit_id: int, *, actor: str, permit_status: str) -> None:
@@ -41,6 +42,8 @@ def follow_permit_status(conn: Conn, permit_id: int, status: str, *, actor: str)
     # final visit.
     if status in ("denied", "withdrawn", "revoked"):
         cancel_scheduled_inspections(conn, permit_id, actor=actor, permit_status=status)
+    if status == "issued":
+        end_open_steps(conn, permit_id)
     if status == "revoked":
         _waive_license_bills(conn, permit_id, actor=actor)
 

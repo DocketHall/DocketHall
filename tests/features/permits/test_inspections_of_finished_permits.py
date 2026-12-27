@@ -17,6 +17,7 @@
 
 import pytest
 from tests.support.payments import make_permit, ok, sql
+from tests.support.questions import agree
 
 
 def with_visits(admin, applicant):
@@ -69,5 +70,5 @@ def test_scheduled_inspections_are_cancelled_and_kept(admin_client, applicant_cl
 
 def test_closing_a_permit_leaves_its_final_inspection(admin_client, applicant_client):
     permit = with_visits(admin_client, applicant_client)
-    ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"status": "closed", "override_unpaid_balance": True, "override_inspections": True}))
+    ok(agree(admin_client, "PATCH", f"/api/permits/{permit['id']}", json={"status": "closed"}, reason="Seen from the road"))
     assert queued(admin_client, permit) == ["Final"]

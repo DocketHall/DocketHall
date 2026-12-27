@@ -62,15 +62,12 @@ describe('ComplianceProgramsPage', () => {
     await waitFor(() => expect(callsTo(path, 'POST')).toHaveLength(1));
   });
 
-  it('lets an administrator issue a certificate with a reason', async () => {
+  it('lets an administrator ask for a certificate without a pass, and the server asks why', async () => {
     serve({ [LIST]: [failed], [`POST ${CERT}`]: failed });
     render(<ComplianceProgramsPage me={{ role: 'admin' }} />);
     fireEvent.click(await screen.findByRole('button', { name: 'More actions for compliance program for 9 Elm' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: /certificate anyway/i }));
-    fireEvent.change(await screen.findByLabelText('Reason for issuing it'), { target: { value: ' Agreed ' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Issue Certificate' }));
     await waitFor(() => expect(callsTo(CERT, 'POST')).toHaveLength(1));
-    expect(bodyOf(callsTo(CERT, 'POST')[0])).toEqual({ reason: 'Agreed' });
   });
 
   it('shows other staff no certificate until the property passes', async () => {

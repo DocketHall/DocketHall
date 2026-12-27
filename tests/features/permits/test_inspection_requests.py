@@ -169,7 +169,7 @@ def test_a_request_waits_in_action_items_until_it_has_an_inspector(admin_client,
     sent.clear()
     ok(admin_client.patch(url, json={"inspector": "Lee"}))
     assert (len(requests(admin_client)), sent) == (1, [])  # naming an inspector confirms nothing
-    ok(admin_client.patch(url, json={"confirm": True}))
+    ok(admin_client.patch(url, json={"accept_request": True}))
     assert requests(admin_client) == []
     assert len(sent) == 1 and "is confirmed for 16 Mar 2026" in sent[0]
     # Another inspector, or a note, changes nothing the applicant is waiting for.
@@ -215,7 +215,7 @@ def test_a_change_touches_only_the_inspection_it_names_on_its_own_permit(admin_c
     wrong = admin_client.patch(f"/api/permits/{other['id']}/inspections/{first}", json={"inspector": "Lee"})
     assert wrong.status_code == 404, wrong.text
     # Nothing of another permit's inspection is read either: confirming one with no date would otherwise be a 400.
-    unread = admin_client.patch(f"/api/permits/{other['id']}/inspections/{first}", json={"confirm": True})
+    unread = admin_client.patch(f"/api/permits/{other['id']}/inspections/{first}", json={"accept_request": True})
     assert unread.status_code == 404, unread.text
     ok(admin_client.patch(f"/api/permits/{permit['id']}/inspections/{second}", json={"inspector": "Sam"}))
 
@@ -232,7 +232,7 @@ def test_the_email_after_a_visit_is_made_gives_no_date_to_come(admin_client, per
 
 def test_a_visit_cannot_be_confirmed_until_it_has_a_date(admin_client, applicant_client, permit):
     made = ok(ask(applicant_client, permit), 201)["inspections"][-1]
-    res = admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}", json={"confirm": True})
+    res = admin_client.patch(f"/api/permits/{permit['id']}/inspections/{made['id']}", json={"accept_request": True})
     assert (res.status_code, res.json()["detail"]) == (400, "Choose the date of the visit before you confirm it.")
 
 

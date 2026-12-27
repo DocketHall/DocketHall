@@ -20,6 +20,7 @@ from app.dates import in_words
 from tests.support.clock import set_clock
 from tests.support.payments import clerk, ok, sql
 from tests.support.permits import catch_mail, make_contractor, pdf_text
+from tests.support.questions import agree
 
 URL = "/api/permits/compliance-programs"
 
@@ -109,10 +110,10 @@ def test_a_property_that_has_not_passed_gets_a_certificate_only_from_an_administ
     for client in (admin_client, manager):
         refused = client.get(url)
         assert refused.status_code == 400 and "must pass its inspection" in refused.text
-    assert manager.post(url, json={"reason": "Let me"}).status_code == 403
-    assert admin_client.post(url, json={"reason": "  "}).status_code == 422
+    assert agree(manager, "POST", url, reason="Let me").status_code == 403
+    assert admin_client.post(url).status_code == 409
     assert admin_client.get(url).status_code == 400
-    ok(admin_client.post(url, json={"reason": "Repairs agreed"}))
+    ok(agree(admin_client, "POST", url, reason="Repairs agreed"))
     text = pdf_text(manager.get(url).content)
     assert "doesnothaveapassingresult" in text and "Repairsagreed" not in text
     assert "Repairs agreed" in sql("SELECT summary FROM core_audit_log WHERE action = 'permits.compliance_certificate_override'")[0]
@@ -121,15 +122,15 @@ def test_a_property_that_has_not_passed_gets_a_certificate_only_from_an_administ
 def test_a_new_result_ends_the_administrators_decision(admin_client):
     made = program(admin_client)
     url = f"{URL}/{made['id']}/certificate"
-    ok(admin_client.post(url, json={"reason": "Repairs agreed"}))
+    ok(agree(admin_client, "POST", url, reason="Repairs agreed"))
     ok(admin_client.patch(f"{URL}/{made['id']}", json={"notes": "Call first"}))
     assert admin_client.get(url).status_code == 200
     ok(admin_client.patch(f"{URL}/{made['id']}", json={"last_result": "failed"}))
     assert admin_client.get(url).status_code == 400
-    ok(admin_client.post(url, json={"reason": "Repairs agreed"}))
+    ok(agree(admin_client, "POST", url, reason="Repairs agreed"))
     inspect(admin_client, made, "passed")
     assert "doesnothaveapassingresult" not in pdf_text(admin_client.get(url).content)
-    assert admin_client.post(url, json={"reason": "Again"}).status_code == 409
+    assert agree(admin_client, "POST", url, reason="Again").status_code == 409
     inspect(admin_client, made, "failed")
     assert admin_client.get(url).status_code == 400
 

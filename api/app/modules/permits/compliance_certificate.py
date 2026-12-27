@@ -30,10 +30,10 @@ from ...pdf.letterhead import letterhead_html
 from ...pdf.ua import esc, kv_table_html, render_pdf_ua
 from ...pdf_accessibility.status import other_format_html
 from ...rows import Row
+from .certificate_rule import ask_to_issue_certificate
 from .certificates import qr_verification_html, verify_url
 from .compliance_rows import row_to_comp_program
 from .licensing_staff import require_licensing_staff
-from .models import CertificateOverrideIn
 from .printed import agent_text, day_text, last_inspection_text, overdue_text
 from .queries import _COMP_COLS
 
@@ -90,7 +90,7 @@ def _render_certificate_pdf(p: dict, letterhead: str, check_url: str, today: dat
 
 @router.post("/compliance-programs/{prog_id}/certificate")
 def issue_compliance_certificate_without_passing(
-    prog_id: int, body: CertificateOverrideIn, admin: dict = Depends(require_admin),
+    prog_id: int, admin: dict = Depends(require_admin),
 ):
     """Let the certificate be printed although the property has not passed. The reason goes in the audit log."""
     with pool.connection() as conn:
@@ -102,16 +102,17 @@ def issue_compliance_certificate_without_passing(
             raise HTTPException(status_code=404, detail="Compliance program not found")
         if _has_passed(cur):
             raise HTTPException(status_code=409, detail="This property has passed. Open the certificate; no reason is needed.")
+        reason = ask_to_issue_certificate(cur["property_address"], ["The property has not passed its latest inspection."])
         number = cur["certificate_number"] or new_number(city_today(conn).year, prog_id)
         row = conn.execute(
             "UPDATE recurring_compliance_programs SET certificate_number = %s, certificate_override_reason = %s, "
             "certificate_override_by = %s, certificate_override_at = now(), updated_at = now() "
             f"WHERE id = %s RETURNING {_COMP_COLS}",
-            (number, body.reason, admin["username"], prog_id),
+            (number, reason, admin["username"], prog_id),
         ).fetchone()
         record_audit(
             admin["username"], "permits.compliance_certificate_override", "recurring_compliance_programs", str(prog_id),
-            f"Issued compliance certificate {number} for {cur['property_address']} without a passed inspection. Reason: {body.reason}",
+            f"Issued compliance certificate {number} for {cur['property_address']} without a passed inspection. Reason: {reason}",
             conn=conn,
         )
         return row_to_comp_program(row, city_today(conn))

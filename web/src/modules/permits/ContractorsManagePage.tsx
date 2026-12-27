@@ -40,7 +40,7 @@ export default function ContractorsManagePage({ initialTab = '' }: { initialTab?
         <div>
           <h1 className="flush">Contractors &amp; Licenses</h1>
           <p className="muted subtitle">
-            Track contractor licenses, liability insurance, and surety bonds. A permit naming a non-compliant license is flagged when submitted and cannot be issued unless staff override the check.
+            Track contractor licenses, liability insurance, and surety bonds. A permit naming a non-compliant license is flagged when submitted and is issued only when staff give a reason.
           </p>
         </div>
         <div className="cluster-center">

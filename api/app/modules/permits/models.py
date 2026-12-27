@@ -23,10 +23,6 @@ from pydantic import BaseModel, Field, field_validator
 from ...bounded_types import Email, Phone, RequiredText, validate_jsonb_payload
 from ...money import read_cents, require_one_amount
 
-class CertificateOverrideIn(BaseModel):
-    reason: RequiredText = Field(max_length=2000)
-
-
 class ValuationBracketIn(BaseModel):
     max_valuation: float | None = Field(default=None, gt=0.0, le=1_000_000_000.0, allow_inf_nan=False)
     base_fee: float = Field(default=0.0, ge=0.0, le=1_000_000.0, allow_inf_nan=False)
@@ -263,11 +259,6 @@ class PermitPatchIn(BaseModel):
     project_name: str | None = Field(default=None, max_length=500)
     custom_data: dict[str, Any] | None = Field(default=None, max_length=100)
     planning_data: dict[str, Any] | None = Field(default=None, max_length=50)
-    override_compliance: bool = False
-    override_gates: bool = False
-    override_unpaid_balance: bool = False
-    override_inspections: bool = False  # closes with inspections unfinished
-    override_reason: str | None = Field(default=None, max_length=2000)  # needed when issuing past a check
     parcel_verified: bool | None = None
 
 
@@ -438,7 +429,7 @@ class InspectionPatch(BaseModel):
     signature_data: str | None = Field(default=None, max_length=MAX_SIGNATURE_CHARS)
     signed_by: str | None = Field(default=None, max_length=1000)
     # Staff confirm the day an applicant asked for. Naming an inspector does not.
-    confirm: bool = False
+    accept_request: bool = False
 
     @field_validator("signature_data")
     @classmethod

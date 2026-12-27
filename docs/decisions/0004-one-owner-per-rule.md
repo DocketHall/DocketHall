@@ -44,6 +44,8 @@ A rule is written once, on the server where that is possible, and everything els
 | Whether an agenda is final, what may still change then, and who changes approved minutes | `api/app/modules/agendas/finality.py`; for the screens, `backlog/agendaRules.ts` |
 | Whose permit it is when staff typed it in, and the address for the applicant | `api/app/modules/permits/whose_permit.py` |
 | What a permit inspection needs before it gets a result: a reason, or a yes to open checklist items | `api/app/modules/permits/visit_rules.py`; `tabs/visitReason.ts` repeats the reason rule for work without a connection |
+| What holds a permit back from approval, issue and closing, and going past it | `api/app/modules/permits/holds.py` |
+| When a certificate needs a reason, and asking for it | `api/app/modules/permits/certificate_rule.py` |
 
 When you change a rule:
 

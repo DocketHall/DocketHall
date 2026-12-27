@@ -61,7 +61,7 @@ def test_escrow_is_required_before_issuance_and_stays_out_of_the_fee(admin_clien
     summary = permit["fee_summary"]
     assert (summary["escrow_due_cents"], summary["balance_due_cents"]) == (350000, 0)
     refused = admin_client.patch(url, json={"status": "issued"})
-    assert refused.status_code == 400 and "$3,500.00" in refused.json()["detail"]
+    assert refused.status_code == 409 and "$3,500.00" in refused.json()["detail"]
 
     deposit = {"entry_type": "escrow_deposit", "description": "Check", "amount_dollars": 3500}
     assert admin_client.post(f"{url}/fees", json=deposit).status_code == 201

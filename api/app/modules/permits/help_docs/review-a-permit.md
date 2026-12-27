@@ -71,7 +71,7 @@ The permit goes back to **Approved** or **Issued**, as it was, and the bills tha
 - Approving a step starts the next one and emails its assignee.
 - Issuing sets the expiration date, if the category has an automatic one, and asks for an as-built drawing if the category requires it.
 - Under **More permit actions** you can open the receipt and, once issued or closed, the certificate: **Certificate of Occupancy PDF** for items marked **Gives occupancy certificate** in the catalog, and **Certificate of Completion PDF** for the others. **Permit PDF** is beside it.
-- If documents are missing or money is unpaid, you are told before the certificate opens.
+- If documents are missing or money is unpaid, the notice above the tabs says so.
 - If an inspection failed, is missing, or was cancelled and not done again, you must give a reason before the certificate is issued. After a permit is reinstated, that includes the inspections its revocation cancelled. The certificate then lists the results and does not say that the work passed. Your name and reason go in the audit log. The applicant can then download the same certificate. If an inspection fails after that, the certificate is no longer offered until you give a reason again. Before that, the applicant is offered it only if every inspection has passed. If the city turns off **Permit Inspections**, there are no certificates of occupancy.
 - What an applicant writes when asking for an inspection starts with **From the applicant:** and is not printed on the certificate.
 - Certificates of occupancy and hearing letters end with how to get another format. The words come from the accessibility contact in [**PDF Accessibility**](/app/pdf-accessibility). Until that has a phone number or email, they give City Hall's phone number, and are left out if there is none.
@@ -84,10 +84,8 @@ Set **Status** back and select **Save Review**. To undo a revocation, reinstate 
 
 ## If something goes wrong
 
-- **Issuance Readiness Check** lists what is in the way: a missing required document, a prerequisite permit, contractor compliance, an unpaid fee, escrow or unfinished steps. Fix it, or check **Override readiness & compliance checks and issue anyway** if you have authority to. When a missing document, a prerequisite permit, contractor compliance or escrow holds the permit, you must also fill in **Reason for Override**. Staff can read it in the permit's activity log and the audit log. If money was unpaid when you issued it, the amount is logged with your reason. Applicants cannot.
-- **Approval Readiness Check** lists the required documents still missing. Add them under **Documents**, or check **Override readiness checks and approve anyway** and fill in **Reason for Override**. Issuing the permit later asks again.
-- "Balance due of $… remains unpaid": record the payment, or check **Override unpaid balance and close permit anyway**.
-- **Unfinished Inspections** lists what is open when you close a permit: finish the inspections, or check **Override inspections and close permit anyway**. The override goes in the audit log.
+- "Approve permit … anyway?", "Issue permit … anyway?" or "Close permit … anyway?": the question lists everything in the way. A missing required document or an unfinished review step holds an approval. A prerequisite permit, escrow and contractor compliance also hold the issue. An unpaid balance and unfinished inspections hold the closing. Settle them, or give a reason and go on. Staff can read the reason in the permit's activity log and the audit log; applicants cannot. Issuing the permit later asks again.
+- The one step every permit starts with holds nothing until you assign it to somebody. Steps your city set up for the permit type, and steps you added, always do.
 - "Waiting on approved As-Built drawing.": it must be approved before closing.
 - "This permit is revoked. Its status changes only when it is reinstated, with a reason.": see above.
 - "Another renewal (…) of the same permit stands": a newer renewal was started after the revocation, so the old one cannot be reinstated.

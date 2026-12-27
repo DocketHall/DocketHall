@@ -111,30 +111,6 @@ function useRoleData(permit: PermitDetail, isManager: boolean | undefined, watch
   return { staffUsers, paymentsEnabled, setPaymentsEnabled, externalPayUrl, payInstructions, aiState, setAiState, aiError, setAiError };
 }
 
-/** Choices about one status change or one permit, cleared when that changes. */
-function useDecisionState(permit: PermitDetail) {
-  const [overrideChecks, setOverrideChecks] = useState(false);
-  const [overrideUnpaidBalance, setOverrideUnpaidBalance] = useState(false);
-  const [overrideReason, setOverrideReason] = useState('');
-  const [editingDetails, setEditingDetails] = useState(false);
-
-  // Overrides are a decision about one status change, so they never carry over to the next.
-  useEffect(() => {
-    setOverrideChecks(false);
-    setOverrideUnpaidBalance(false);
-    setOverrideReason('');
-  }, [permit.id, permit.status]);
-
-  useEffect(() => {
-    setEditingDetails(false);
-  }, [permit.id]);
-
-  return {
-    overrideChecks, setOverrideChecks, overrideUnpaidBalance, setOverrideUnpaidBalance,
-    overrideReason, setOverrideReason, editingDetails, setEditingDetails,
-  };
-}
-
 /** The linked contractor's standing, and the contractors a manager can choose from. */
 function useContractorData(permit: PermitDetail, isManager: boolean | undefined, contractorsOn: boolean, watch: Watch) {
   const [contractorCheck, setContractorCheck] = useState<ContractorCheck | null>(null);
@@ -203,9 +179,12 @@ export function usePermitData({ permit, isManager, contractorsOn, onUpdated }: {
 }) {
   const [lookupFailures, watch] = useLookupFailures();
   const role = useRoleData(permit, isManager, watch);
-  const decisions = useDecisionState(permit);
+  const [editingDetails, setEditingDetails] = useState(false);
+  useEffect(() => {
+    setEditingDetails(false);
+  }, [permit.id]);
   const contractor = useContractorData(permit, isManager, contractorsOn, watch);
   const catalog = useCatalogData(permit, role.setPaymentsEnabled, watch);
   usePaymentRefresh(permit.id, onUpdated, watch);
-  return { ...role, ...decisions, ...contractor, ...catalog, lookupFailures };
+  return { ...role, ...contractor, ...catalog, editingDetails, setEditingDetails, lookupFailures };
 }

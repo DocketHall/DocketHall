@@ -93,7 +93,7 @@ def test_a_license_number_somebody_registered_does_not_hold_up_permits_until_sta
     ok(admin_client.patch(f"{REGISTRY}/{taken['id']}", json={"notes": "Called them", "status": "pending"}))
     assert names_the_number() == ((None, "Real Builders", number.lower()), 200)
     ok(admin_client.patch(f"{REGISTRY}/{taken['id']}", json={"status": "suspended"}))
-    assert names_the_number() == ((taken["id"], "Not Them", number), 400)
+    assert names_the_number() == ((taken["id"], "Not Them", number), 409)
 
 
 def test_a_reviewed_contractor_cannot_leave_the_check_by_changing_something(admin_client, applicant_client, taken):

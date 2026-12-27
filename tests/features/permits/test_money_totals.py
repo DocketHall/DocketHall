@@ -19,6 +19,7 @@ import pytest
 
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import pdf_text, set_status, sign_up
+from tests.support.questions import agree
 
 UNCOLLECTED = ["denied", "withdrawn", "revoked", "cancelled"]
 
@@ -82,8 +83,8 @@ def test_a_denied_permit_owes_its_fee_again_when_it_is_closed_instead(admin_clie
     set_status(permit, "denied")
     url = f"/api/permits/{permit['id']}"
     refused = admin_client.patch(url, json={"status": "closed"})
-    assert refused.status_code == 400 and "$100.00 remains unpaid" in refused.json()["detail"], refused.text
-    ok(admin_client.patch(url, json={"status": "closed", "override_unpaid_balance": True}))
+    assert refused.status_code == 409 and "A balance of $100.00 is unpaid." in refused.json()["detail"], refused.text
+    ok(agree(admin_client, "PATCH", url, json={"status": "closed"}, reason="Written off"))
     assert owed(admin_client, permit) == (10000, 0)
 
 

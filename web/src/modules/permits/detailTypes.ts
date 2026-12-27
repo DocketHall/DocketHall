@@ -194,7 +194,7 @@ export interface Inspection {
 /** What PATCH /inspections/{id} accepts from these screens. The server turns an unknown status into pending. */
 export interface InspectionChanges {
   result?: string;
-  confirm?: boolean;
+  accept_request?: boolean;
   scheduled_date?: string;
   requested_window?: string;
   inspector?: string;

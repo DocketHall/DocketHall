@@ -19,8 +19,17 @@
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { api, formatMoney } from '../../../core/api.js';
-import { openAtCertificate } from './issuanceIssues.js';
 import type { PermitDetail, ShowToast } from '../detailTypes.js';
+
+/** What a certificate does not wait for, but staff should know before they give one out. */
+function openAtCertificate(permit: PermitDetail) {
+  const missing = permit.missing_documents || [];
+  const balance = Number(permit.fee_summary?.balance_due_cents || 0);
+  return [
+    ...(missing.length > 0 ? [`Missing documents: ${missing.join(', ')}.`] : []),
+    ...(balance > 0 ? [`Unpaid balance: ${formatMoney(balance / 100)}.`] : []),
+  ].join(' ');
+}
 
 /** Shown once every inspection of an issued permit has passed, the final one included. */
 export default function CloseoutNotice({ permit, inspectionsEnabled = true, busy, setBusy, onUpdated, showToast }: {
@@ -44,8 +53,7 @@ export default function CloseoutNotice({ permit, inspectionsEnabled = true, busy
       <BusyButton
         type="button"
         className="btn sm primary"
-        busy={busy || (permit.requires_as_built && permit.as_built_status !== 'approved')}
-        title={permit.requires_as_built && permit.as_built_status !== 'approved' ? 'Waiting on approved As-Built drawing.' : undefined}
+        busy={busy}
         onClick={async () => {
           setBusy(true);
           try {

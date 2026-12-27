@@ -166,7 +166,7 @@ def _check_change(conn: Conn, body: InspectionPatch, before: Row, permit: dict) 
         require_reason(result, checklist, before["notes"] if body.notes is None else body.notes)
     day = before["scheduled_date"] if body.scheduled_date is None else body.scheduled_date.strip()
     moved = day != before["scheduled_date"]
-    if body.confirm:
+    if body.accept_request:
         if not day:
             raise HTTPException(status_code=400, detail="Choose the date of the visit before you confirm it.")
         _require_day_to_come(conn, day)
@@ -369,7 +369,7 @@ def edit_inspection(
         ).fetchone()
         if before:
             _check_change(conn, body, before, permit)
-        answered = body.confirm or body.result in (*_VISIT_MADE, "cancelled")
+        answered = body.accept_request or body.result in (*_VISIT_MADE, "cancelled")
         applicant_email = resolve_applicant_email(conn, permit)
         comp_clause = sql.SQL("")
         if body.result in ("passed", "failed", "partial"):
@@ -407,7 +407,7 @@ def edit_inspection(
         ).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Inspection not found")
-        confirmed = bool(before and before["awaiting_confirmation"] and body.confirm)
+        confirmed = bool(before and before["awaiting_confirmation"] and body.accept_request)
         newly_passed = row["result"] == "passed" and before is not None and before["result"] != "passed"
         log_activity(
             conn, permit_id, "Inspection Confirmed" if confirmed else "Inspection Updated", user["username"],

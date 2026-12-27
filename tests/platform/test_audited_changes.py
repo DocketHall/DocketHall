@@ -102,7 +102,7 @@ def test_compliance_programs(admin_client):
     url = "/api/permits/compliance-programs"
     program = ok(admin_client.post(url, json={"property_address": "1 Main St"}), 201)["id"]
     ok(admin_client.patch(f"{url}/{program}", json={"notes": "Call first"}))
-    ok(admin_client.post(f"{url}/{program}/certificate", json={"reason": "Agreed"}))
+    ok(agree(admin_client, "POST", f"{url}/{program}/certificate", reason="Agreed by phone"))
     ok(admin_client.post(f"{url}/{program}/record-inspection", json={"result": "passed"}))
     ok(admin_client.delete(f"{url}/{program}"))
     target = "recurring_compliance_programs"

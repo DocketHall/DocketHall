@@ -31,11 +31,11 @@ from ...pdf.ua import blank, data_table_html, esc, kv_table_html, qr_img_html, r
 from ...pdf_accessibility.status import other_format_html
 from ...rows import Conn, Row
 from .activity import log_activity
-from .certificate_rule import has_certificate_status, latest_inspections, missing_pass
+from .certificate_rule import ask_to_issue_certificate, has_certificate_status, latest_inspections, missing_pass
+from .holds import unfinished_business
 from .inspections import require_inspections_enabled
 from .visit_rules import APPLICANT_NOTE
 from .loading import check_permit_access, get_permit_or_404
-from .models import CertificateOverrideIn
 from .printed import contractor_text, day_text, last_inspection_text, local_day_text, overdue_text, pair_text
 from ...pdf.file_names import named_for_title
 
@@ -63,7 +63,6 @@ def _require_issued(permit: dict) -> None:
 @router.post("/{permit_id}/certificate-of-occupancy")
 def issue_certificate_without_passing(
     permit_id: int,
-    body: CertificateOverrideIn,
     user: dict = Depends(require_permission("permits.manage")),
 ):
     """Issue the certificate although an inspection failed or is missing. The reason goes in the audit log."""
@@ -72,17 +71,19 @@ def issue_certificate_without_passing(
         conn.execute("SELECT 1 FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
         permit = get_permit_or_404(conn, permit_id)
         _require_issued(permit)
-        if not missing_pass(permit["inspections"]):
+        missing = missing_pass(permit["inspections"])
+        if not missing:
             raise HTTPException(status_code=409, detail="Every inspection has passed. Open the certificate; no reason is needed.")
+        reason = ask_to_issue_certificate(f"permit {permit['permit_number']}", [missing, *unfinished_business(permit)])
         conn.execute(
             "UPDATE permits SET certificate_override_reason = %s, certificate_override_by = %s, "
             "certificate_override_at = now(), updated_at = now() WHERE id = %s",
-            (body.reason, user["username"], permit_id),
+            (reason, user["username"], permit_id),
         )
-        log_activity(conn, permit_id, "Certificate Issued Without Passing Inspections", user["username"], body.reason)
+        log_activity(conn, permit_id, "Certificate Issued Without Passing Inspections", user["username"], reason)
         record_audit(
             user["username"], "permits.certificate_override", "permits", str(permit_id),
-            f"Issued the certificate of occupancy for {permit['permit_number']} without passing inspections. Reason: {body.reason}",
+            f"Issued the certificate of occupancy for {permit['permit_number']} without passing inspections. Reason: {reason}",
             conn=conn,
         )
         return get_permit_or_404(conn, permit_id)

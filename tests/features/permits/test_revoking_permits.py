@@ -128,7 +128,7 @@ def test_a_missing_permit_is_not_found(admin_client):
 def test_the_status_of_a_revoked_permit_changes_only_by_reinstating(admin_client, issued):
     ok(revoke(admin_client, issued))
     for status in ("submitted", "approved", "issued", "denied", "closed", "withdrawn"):
-        res = admin_client.patch(f"/api/permits/{issued['id']}", json={"status": status, "override_gates": True})
+        res = admin_client.patch(f"/api/permits/{issued['id']}", json={"status": status})
         refused(res, 409, "This permit is revoked.")
     assert admin_client.patch(f"/api/permits/{issued['id']}", json={"status": "revoked"}).status_code == 400
     assert stored(issued) == ("revoked", WHY, "issued")
