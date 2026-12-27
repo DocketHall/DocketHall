@@ -20,9 +20,9 @@ from fastapi import Request
 
 from .env import settings as env_settings
 from . import mail_server, outbox, tenancy
-from .auth.roles import effective_permissions, has_permission
+from .auth.staff import staff_who_may
 from .db import pool
-from .registry import module_of_event, staff_permission_for_unchosen
+from .registry import module_of_event, permissions_for_alerts, staff_permission_for_unchosen
 from .rows import Conn
 
 logger = logging.getLogger(__name__)
@@ -49,18 +49,6 @@ def should_show_gavel_event(routing: dict, event_key: str, user_id: int, has_def
     return True
 
 
-def _staff_with(conn: Conn, permission: str) -> list[str]:
-    """The addresses of the active staff who have this permission."""
-    rows = conn.execute(
-        "SELECT email, role, permissions FROM users WHERE is_active = TRUE AND email <> '' "
-        "AND role NOT IN ('applicant', 'read_only') ORDER BY id"
-    ).fetchall()
-    return [
-        r["email"].strip() for r in rows
-        if has_permission({"permissions": effective_permissions(r["role"], r["permissions"])}, permission)
-    ]
-
-
 def resolve_event_recipients(conn: Conn, event_key: str) -> list[str]:
     routing = load_notification_routing(conn)
     saved = routing.get(event_key)
@@ -68,21 +56,11 @@ def resolve_event_recipients(conn: Conn, event_key: str) -> list[str]:
     if ev.get("email_enabled") is False:
         return []
 
-    recipients: list[str] = []
-    seen: set[str] = set()
-
-    user_ids = [int(uid) for uid in (ev.get("user_ids") or []) if isinstance(uid, int) or str(uid).isdigit()]
-    if user_ids:
-        u_rows = conn.execute(
-            "SELECT email FROM users WHERE id = ANY(%s) AND is_active = TRUE AND email <> '' "
-            "AND role NOT IN ('applicant', 'read_only')",
-            (user_ids,),
-        ).fetchall()
-        for (em,) in u_rows:
-            clean = (em or "").strip()
-            if clean and clean.lower() not in seen:
-                seen.add(clean.lower())
-                recipients.append(clean)
+    user_ids = {int(uid) for uid in (ev.get("user_ids") or []) if isinstance(uid, int) or str(uid).isdigit()}
+    # Somebody chosen earlier may have lost their access since.
+    may_be_told = staff_who_may(conn, *permissions_for_alerts(event_key.split("_")[0])) if user_ids else []
+    recipients = list({u["email"].lower(): u["email"] for u in may_be_told if u["id"] in user_ids and u["email"]}.values())
+    seen = {email.lower() for email in recipients}
 
     for raw_em in (ev.get("extra_emails") or "").split(","):
         clean = raw_em.strip()
@@ -92,7 +70,7 @@ def resolve_event_recipients(conn: Conn, event_key: str) -> list[str]:
 
     permission = staff_permission_for_unchosen(event_key)
     if permission and not user_ids and not (ev.get("extra_emails") or "").strip():
-        return _staff_with(conn, permission)
+        return [u["email"] for u in staff_who_may(conn, permission) if u["email"]]
     return recipients
 
 

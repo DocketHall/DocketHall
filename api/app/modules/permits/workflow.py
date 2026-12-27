@@ -18,9 +18,9 @@ from fastapi import HTTPException
 from typing import Any
 
 from .activity import log_activity
-from ...search_words import containing
 from .schema import DEFAULT_LICENSE_WORKFLOW_TEMPLATE, DEFAULT_WORKFLOW_TEMPLATE
-from ...rows import Conn, returned_row
+from ...auth.staff import staff_who_may
+from ...rows import Conn, Row, returned_row
 
 def effective_workflow_template(raw_template: Any, kind: str) -> list[dict]:
     """The steps a new permit starts with: the ones the city set up for its type, or else the default step."""
@@ -58,7 +58,12 @@ def end_open_steps(conn: Conn, permit_id: int) -> None:
 def seed_permit_workflow_steps(
     conn: Conn, permit_id: int, raw_template: Any, kind: str, *, waits_for_applicant: bool = False
 ) -> None:
-    steps = effective_workflow_template(raw_template, kind)
+    can_review = {u["username"] for u in staff_who_may(conn, "permits.manage")}
+    # A step whose reviewer has left is for whoever takes it.
+    steps = [
+        {**step, "assigned_to": step["assigned_to"] if step["assigned_to"] in can_review else ""}
+        for step in effective_workflow_template(raw_template, kind)
+    ]
     first_status = "revisions_required" if waits_for_applicant else "in_progress"
     for idx, step in enumerate(steps):
         status = first_status if idx == 0 else "pending"
@@ -107,13 +112,13 @@ _AS_BUILT_ROLE_LABELS = {
 }
 
 
-def as_built_approver_filter(approver_role: str) -> tuple[str, tuple]:
-    """SQL condition and parameters selecting the staff who hold an as-built approver role."""
-    key = (approver_role or "city_engineer").strip().lower()
-    return (
-        "(LOWER(title) LIKE %s OR (%s = 'clerk' AND role IN ('admin', 'admin_staff')))",
-        (containing(key.replace("_", " ")), key),
-    )
+def as_built_approvers(conn: Conn, approver_role: str) -> list[Row]:
+    """The staff whose job is to decide on as-built drawings of this kind."""
+    key = approver_role.strip().lower() or "city_engineer"
+    return [
+        u for u in staff_who_may(conn, "permits.manage")
+        if key.replace("_", " ") in (u["title"] or "").lower() or (key == "clerk" and u["role"] in ("admin", "admin_staff"))
+    ]
 
 
 def require_as_built_approver(conn: Conn, permit: dict, user: dict) -> None:
@@ -121,8 +126,7 @@ def require_as_built_approver(conn: Conn, permit: dict, user: dict) -> None:
     if user.get("role") == "admin":
         return
     role = permit.get("as_built_approver_role") or "city_engineer"
-    condition, params = as_built_approver_filter(role)
-    if not conn.execute(f"SELECT 1 FROM users WHERE id = %s AND is_active = TRUE AND {condition}", (user["id"], *params)).fetchone():
+    if user["id"] not in {u["id"] for u in as_built_approvers(conn, role)}:
         raise HTTPException(
             status_code=403,
             detail=f"As-built drawings for this permit type are reviewed by the {_AS_BUILT_ROLE_LABELS.get(role, role)} or an administrator",

@@ -115,12 +115,12 @@ def test_a_permit_with_nothing_owing_closes_without_a_question(admin_client, app
 
 def test_other_edits_sent_with_a_status_change_are_audited(admin_client, applicant_client):
     permit, _ = held_permit(admin_client, applicant_client)
-    patch(admin_client, permit, "under_review", assigned_to="pat", owner_name="Sam Owner")
+    patch(admin_client, permit, "under_review", assigned_to="admin", owner_name="Sam Owner")
     patch(admin_client, permit, "approved", review_notes="Looks right")
     patch(admin_client, permit, "issued")  # nothing but the status
     number = permit["permit_number"]
     assert summaries("permit.updated") == [
-        f"{number}: Assigned -> pat, Application Details Updated (owner name)",
+        f"{number}: Assigned -> admin, Application Details Updated (owner name)",
         f"{number}: Review notes updated",
     ]
     assert len(summaries("permit.status_changed")) == 3

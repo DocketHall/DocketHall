@@ -64,21 +64,17 @@ export default function WorkflowStepForm({ permit, staffUsers, busy, setBusy, on
       </div>
       <div className="field field-grow">
         <label htmlFor="permitworkflowtab-assignee">Assignee</label>
-        {staffUsers.length > 0 ? (
-          <select id="permitworkflowtab-assignee"
-            name="assigned_to" value={wfAssign}
-            onChange={(e) => setWfAssign(e.target.value)}
-          >
-            <option value="">Unassigned</option>
-            {staffUsers.map((u) => (
-              <option key={u.id} value={u.username}>
-                {u.title ? `${u.title} (${u.username})` : u.username}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <input id="permitworkflowtab-assignee" placeholder="e.g. City Engineer" name="assigned_to" value={wfAssign} onChange={(e) => setWfAssign(e.target.value)} />
-        )}
+        <select id="permitworkflowtab-assignee"
+          name="assigned_to" value={wfAssign}
+          onChange={(e) => setWfAssign(e.target.value)}
+        >
+          <option value="">Unassigned</option>
+          {staffUsers.map((u) => (
+            <option key={u.id} value={u.username}>
+              {u.title ? `${u.title} (${u.username})` : u.username}
+            </option>
+          ))}
+        </select>
       </div>
       <BusyButton type="submit" className="btn sm primary" busy={busy}>Add Step</BusyButton>
     </form>

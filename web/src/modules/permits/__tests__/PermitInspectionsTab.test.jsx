@@ -50,13 +50,13 @@ const patched = (o) => ({ ...permit, inspections: [{ ...framing, ...JSON.parse(o
 beforeEach(() => { mockApi.mockReset(); });
 
 describe('naming an inspector', () => {
-  const staffUsers = [{ id: 1, username: 'pat', can_manage_permits: true }, { id: 2, username: 'sam', can_manage_permits: false }];
+  const staffUsers = [{ id: 1, username: 'pat' }];
 
-  it.each([['Pat', false], ['Pta', true]])('warns of a name no account has: %s', async (inspector, warned) => {
+  it.each([['Pat', false], ['Pta', true]])('warns of a name no permit staff have: %s', async (inspector, warned) => {
     serveApi(mockApi, {});
     render(<ToastProvider><Tab initial={{ ...permit, inspections: [{ ...framing, inspector }] }} staffUsers={staffUsers} isManager /></ToastProvider>);
     await act(async () => {});
-    expect(Boolean(screen.queryByText(/No staff account has this name/))).toBe(warned);
+    expect(Boolean(screen.queryByText(/Nobody who can manage permits has this name/))).toBe(warned);
     expect([...document.querySelectorAll('#permit-inspector-names option')].map((o) => o.value)).toEqual(['pat']);
   });
 });

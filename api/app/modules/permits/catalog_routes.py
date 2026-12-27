@@ -31,11 +31,12 @@ from ...db import pool
 from ...registry import require_public_card_enabled
 from .loading import load_catalog, load_settings
 from .fees import check_bracket_order, normalize_valuation_brackets
+from .reviewers import require_reviewers
 from .workflow import effective_workflow_template
 from .custom_fields import clean_custom_fields, clean_required_fields, clean_workflow_template
 from .models import PermitTypeIn, PermitTypePatch, PermitUseIn, PermitUsePatch, PortalSettingsIn
 from .response_models import CatalogOut
-from ...rows import returned_row
+from ...rows import Conn, returned_row
 
 router = APIRouter()
 
@@ -140,6 +141,13 @@ def _saving_catalog_entry(kind: str):
         raise HTTPException(status_code=404, detail="Permit type not found") from exc
 
 
+def _check_new_reviewers(conn: Conn, type_id: int, steps: list[dict]) -> None:
+    """A reviewer who has left does not stop staff from saving the other steps."""
+    row = conn.execute("SELECT workflow_template FROM permit_types WHERE id = %s", (type_id,)).fetchone()
+    saved = {s["assigned_to"] for s in effective_workflow_template(row["workflow_template"], "")} if row else set()
+    require_reviewers(conn, *(s["assigned_to"] for s in steps if s["assigned_to"] not in saved))
+
+
 @router.post("/admin/types", status_code=201)
 def create_permit_type(body: PermitTypeIn, user: dict = Depends(require_permission("permits.manage"))):
     name = body.name
@@ -147,6 +155,7 @@ def create_permit_type(body: PermitTypeIn, user: dict = Depends(require_permissi
     c_fields = clean_custom_fields(body.custom_fields) or []
     wf_steps = clean_workflow_template(body.workflow_template) or []
     with _saving_catalog_entry("type"), pool.connection() as conn:
+        require_reviewers(conn, *(s["assigned_to"] for s in wf_steps))
         row = returned_row(conn.execute(
             "INSERT INTO permit_types "
             "(name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields, workflow_template, "
@@ -204,6 +213,7 @@ def update_permit_type(type_id: int, body: PermitTypePatch, user: dict = Depends
     clean_wf = clean_workflow_template(body.workflow_template)
     base_fee_set = "base_fee_cents" in body.model_fields_set
     with _saving_catalog_entry("type"), pool.connection() as conn:
+        _check_new_reviewers(conn, type_id, clean_wf or [])
         row = conn.execute(
             "UPDATE permit_types SET "
             "name = COALESCE(%s, name), "

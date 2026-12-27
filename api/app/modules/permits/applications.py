@@ -38,6 +38,7 @@ from .whose_permit import link_counter_applications, resolve_applicant_email
 from .fees import remove_quoted_fee_entry, sync_permit_fee_totals, quoted_fee_for_submission
 from .value_fees import SURCHARGE_DESCRIPTION, VALUATION_MODE, charge_by_value, surcharge_by_value
 from .contractors import check_contractor_compliance, refuse_expired_insurance, resolve_contractor_link
+from .reviewers import Reviewer, reviewer_of_step
 from .workflow import seed_permit_workflow_steps
 from .custom_fields import REQUIRED_FIELD_LABELS, clean_custom_data, validate_custom_data
 from .models import PermitCreateIn
@@ -136,15 +137,10 @@ def _note_contractor_problems(conn: Conn, permit_id: int, contractor_id: int | N
         log_activity(conn, permit_id, "Contractor Compliance Warning", username, "; ".join(found["issues"]))
 
 
-def _first_reviewers(conn: Conn, permit_id: int) -> list[tuple[str, str]]:
-    """The address of each staff member named on a step in progress, and what they review for."""
-    reviewers: list[tuple[str, str]] = []
-    for step in queries.assigned_steps_in_progress(conn, permit_id):
-        member = queries.active_staff_member(conn, step["assigned_to"])
-        email = (member["email"] or "").strip() if member else ""
-        if member and email:
-            reviewers.append((email, (step["department"] or "").strip() or (member["title"] or "").strip() or step["step_name"]))
-    return reviewers
+def _first_reviewers(conn: Conn, permit_id: int) -> list[Reviewer]:
+    """Who has to be told that the first steps are theirs."""
+    found = (reviewer_of_step(conn, step) for step in queries.assigned_steps_in_progress(conn, permit_id))
+    return [reviewer for reviewer in found if reviewer]
 
 
 def finalize_permit_submission(
@@ -155,7 +151,7 @@ def finalize_permit_submission(
     user: dict,
     contractor_id: int | None = None,
     contractor_license: str = "",
-) -> list[tuple[str, str]]:
+) -> list[Reviewer]:
     """Seed workflow steps, create upfront fee entries, log submission, and return reviewer emails."""
     seed_permit_workflow_steps(conn, permit_id, t_row["workflow_template"], t_row["kind"] or "construction")
     link_counter_applications(conn, permit_id=permit_id)
@@ -187,7 +183,7 @@ def send_submission_emails(
     result: dict,
     applicant_email: str,
     pay_ctx: dict,
-    initial_reviewer_emails: list[tuple[str, str]],
+    initial_reviewer_emails: list[Reviewer],
     *,
     conn: Conn | None = None,
 ) -> None:

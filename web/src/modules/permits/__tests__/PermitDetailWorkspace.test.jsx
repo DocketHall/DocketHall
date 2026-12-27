@@ -263,9 +263,9 @@ describe('staff actions', () => {
   const issued = { ...settled, status: 'issued', certificate_of_occupancy: 'needs_reason' };
   const certified = { ...issued, certificate_of_occupancy: 'passed' };
   const staff = [
-    { id: 1, username: 'pat', role: 'admin_staff', title: 'City Engineer', email: 'pat@example.com', can_manage_permits: true },
-    { id: 2, username: 'sam', role: 'non_admin_staff', title: '', email: '', can_manage_permits: false },
-    { id: 3, username: 'lee', role: 'admin_staff', title: 'Planner', email: 'lee@example.com', can_manage_permits: true },
+    { id: 1, username: 'pat', role: 'admin_staff', title: 'City Engineer', email: 'pat@example.com' },
+    { id: 2, username: 'sam', role: 'non_admin_staff', title: '', email: '' },
+    { id: 3, username: 'lee', role: 'admin_staff', title: 'Planner', email: 'lee@example.com' },
   ];
 
   /** Shows the page as the permit list does: the saved permit replaces the one on screen. */
@@ -310,13 +310,6 @@ describe('staff actions', () => {
       expect(sentBodies(mockApi, 'POST', `${PERMIT}/send-for-review`)).toEqual([{ user_ids: [1, 3], message: 'Check the driveway' }]);
       expect(screen.queryByText('Send Permit for Staff Review')).toBeNull();
       await waitFor(() => expect(screen.getByLabelText('Status')).toHaveValue('under_review'));
-    });
-
-    it('warns about staff who cannot open permits', async () => {
-      await show(permit);
-      click('Request Review');
-      check(/^sam \(non_admin_staff\)/);
-      expect(screen.getByRole('alert')).toHaveTextContent('sam does not have the permission Review Permits & Manage Permit Catalog and');
     });
 
     it('keeps the message when it is refused', async () => {

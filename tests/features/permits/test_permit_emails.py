@@ -56,7 +56,7 @@ def test_nobody_is_emailed_about_their_own_action(people, sent):
 def test_approving_the_last_step_and_the_permit_is_one_change_and_one_email(people, sent):
     permit, acting, watching, owner = people
     sql("DELETE FROM permit_workflow_steps WHERE permit_id = %s", permit["id"])
-    add_step(acting, permit, assigned_to="pat", status="in_progress")
+    add_step(acting, permit, assigned_to="admin", status="in_progress")
     step = sql("SELECT id FROM permit_workflow_steps WHERE permit_id = %s", permit["id"])[0]
     sent.clear()
     url = f"/api/permits/{permit['id']}"
@@ -70,7 +70,7 @@ def test_approving_the_last_step_and_the_permit_is_one_change_and_one_email(peop
 def test_a_question_answered_with_no_leaves_the_step_open(people):
     permit, acting, _, _ = people
     for name in ("Plan check", "Fire"):
-        add_step(acting, permit, step_name=name, assigned_to="pat", status="in_progress")
+        add_step(acting, permit, step_name=name, assigned_to="admin", status="in_progress")
     step = sql("SELECT min(id) FROM permit_workflow_steps WHERE permit_id = %s AND step_name = 'Plan check'", permit["id"])[0]
     assert acting.patch(f"/api/permits/{permit['id']}", json={"status": "approved", "approves_step": step}).status_code == 409
     assert sql("SELECT status FROM permit_workflow_steps WHERE id = %s", step)[0] == "in_progress"

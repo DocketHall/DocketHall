@@ -89,7 +89,7 @@ Set **Status** back and select **Save Review**. To undo a revocation, reinstate 
 - "Waiting on approved As-Built drawing.": it must be approved before closing.
 - "This permit is revoked. Its status changes only when it is reinstated, with a reason.": see above.
 - "Another renewal (…) of the same permit stands": a newer renewal was started after the revocation, so the old one cannot be reinstated.
-- A colleague cannot open the permit: the **Missing Permit Permission** warning means an administrator must give them access.
+- A colleague is not in the list: only staff who can manage permits can review, watch or be assigned one. An administrator gives them the permission **Review Permits & Manage Permit Catalog** under [**Users**](/app/users).
 
 ## Related
 

@@ -196,8 +196,8 @@ describe('reviewing a permit', () => {
       ],
     };
     const staffList = [
-      { id: 10, username: 'jsmith', role: 'non_admin_staff', title: 'City Engineer', email: 'jsmith@city.gov', can_manage_permits: false },
-      { id: 11, username: 'mlee', role: 'admin_staff', title: 'City Planner', email: 'mlee@city.gov', can_manage_permits: true },
+      { id: 10, username: 'jsmith', role: 'non_admin_staff', title: 'City Engineer', email: 'jsmith@city.gov' },
+      { id: 11, username: 'mlee', role: 'admin_staff', title: 'City Planner', email: 'mlee@city.gov' },
     ];
 
     mockApi.mockImplementation(async (path, opts) => {
@@ -262,7 +262,6 @@ describe('reviewing a permit', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Request Review' }));
     fireEvent.click(screen.getByLabelText(/City Engineer \(jsmith\)/));
-    expect(screen.getByText(/Missing Permit Permission:/i)).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText('City Planner (mlee)'));
     fireEvent.change(screen.getByLabelText(/Optional Message/i), { target: { value: 'Check setback' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send & Notify (2)' }));

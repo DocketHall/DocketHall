@@ -129,14 +129,6 @@ def assigned_steps_in_progress(conn: Conn, permit_id: int) -> list[Row]:
     ).fetchall()
 
 
-def active_staff_member(conn: Conn, username: str) -> Row | None:
-    return conn.execute(
-        "SELECT email, title FROM users WHERE username = %s AND is_active = TRUE "
-        "AND role NOT IN ('applicant', 'read_only')",
-        (username,),
-    ).fetchone()
-
-
 def link_permits(conn: Conn, source_id: int, target_id: int, link_type: str) -> None:
     conn.execute(
         "INSERT INTO permit_links (source_permit_id, target_permit_id, link_type) "

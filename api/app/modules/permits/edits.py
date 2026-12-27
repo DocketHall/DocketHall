@@ -39,6 +39,7 @@ from .notices import (
 from .fees import override_assessed_fee
 from .value_fees import recharge_after_value_change
 from .contractors import next_contractor_link
+from .reviewers import require_reviewers
 from .status_changes import notify_permit_status_change
 from .custom_fields import clean_custom_data
 from .models import PermitDraftPatchIn, PermitPatchIn, validate_estimate
@@ -112,6 +113,8 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
     if body.assessment_final_date is not None:
         final_date = parse_optional_date(body.assessment_final_date, "Assessment final date must be YYYY-MM-DD")
         conn.execute("UPDATE permits SET assessment_final_date = %s WHERE id = %s", (final_date, permit_id))
+    if body.assigned_to is not None and body.assigned_to.strip() != cur["assigned_to"]:
+        require_reviewers(conn, *(name.strip() for name in body.assigned_to.split(",")))
     # Before the update below, so that a payment status sent with the new fee wins over the recomputed one.
     next_fee = body.fee_amount.strip() if body.fee_amount is not None else None
     if next_fee is not None and next_fee != cur["fee_amount"]:

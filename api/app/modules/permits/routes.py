@@ -23,7 +23,7 @@ from ...file_use import remove_unused_files
 from ...search_words import each_word
 from ...civic_time import CITY_TODAY_SQL
 from ...audit import record_audit
-from ...auth.roles import effective_permissions, has_permission
+from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...csv_utils import MOST_ROWS, Downloaded, csv_download, rows_that_fit
@@ -39,6 +39,7 @@ from .fees import permit_payment_received
 from .workflow import clear_answered_request, maybe_trigger_as_built_pending, require_as_built_approver
 from .status_changes import apply_permit_status_change
 from .models import AsBuiltReviewIn, PermitPatchIn, WorkflowStepPatch
+from .reviewers import reviewers
 from .review_steps import change_step, sync_assigned_to_from_workflow
 from .schema import DECIDED_PERMIT_STATUSES, FINISHED_PERMIT_STATUSES, PAYMENT_STATUSES, PERMIT_STATUSES
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
@@ -103,27 +104,10 @@ def list_my_permits(
 
 @router.get("/staff-users")
 def list_permit_staff_users(_: dict = Depends(require_permission("permits.manage"))):
-    """Return active staff users (with title, role, email, and permit permission flag) for review routing."""
+    """The staff who can be asked to review a permit, watch it or make its inspections."""
     with pool.connection() as conn:
-        rows = conn.execute(
-            "SELECT id, username, role, title, email, permissions FROM users "
-            "WHERE is_active = TRUE AND role NOT IN ('applicant', 'read_only') "
-            "ORDER BY username"
-        ).fetchall()
-    return [
-        {
-            "id": r["id"],
-            "username": r["username"],
-            "role": r["role"],
-            "title": r["title"] or "",
-            "email": r["email"] or "",
-            "can_manage_permits": (
-                "*" in effective_permissions(r["role"], list(r["permissions"]) if r["permissions"] else [])
-                or "permits.manage" in effective_permissions(r["role"], list(r["permissions"]) if r["permissions"] else [])
-            ),
-        }
-        for r in rows
-    ]
+        rows = reviewers(conn)
+    return [{key: r[key] or "" for key in ("id", "username", "role", "title", "email")} for r in rows]
 
 
 _ACTIVE_STEP_SQL = (

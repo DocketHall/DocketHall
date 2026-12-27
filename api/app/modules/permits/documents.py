@@ -48,7 +48,7 @@ from .loading import check_permit_access, get_permit_or_404
 from .notices import notify_permit_staff, own_address
 from .schema import FINISHED_PERMIT_STATUSES, PERMIT_DOC_CATEGORIES
 from .surveys import find_or_create_parcel_for_permit
-from .workflow import as_built_approver_filter
+from .workflow import as_built_approvers
 
 MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 MAX_DOCS_PER_PERMIT = env_settings.max_docs_per_permit
@@ -188,12 +188,10 @@ def _submit_as_built(conn: Conn, permit: dict, doc: _Upload, username: str) -> l
         "UPDATE permits SET as_built_status = 'under_review', updated_at = now() WHERE id = %s",
         (doc.permit_id,),
     )
-    log_activity(conn, doc.permit_id, "As-Built Submitted", username, f"As-built drawing uploaded ({doc.filename}); awaiting review.")
-    condition, params = as_built_approver_filter(permit.get("as_built_approver_role") or "")
-    approver_rows = conn.execute(
-        f"SELECT email FROM users WHERE is_active = TRUE AND email <> '' AND {condition}", params
-    ).fetchall()
-    return [r["email"].strip() for r in approver_rows if r["email"] and r["email"].strip()]
+    log_activity(
+        conn, doc.permit_id, "As-Built Submitted", username, f"As-built drawing uploaded ({doc.filename}); awaiting review.",
+    )
+    return [u["email"] for u in as_built_approvers(conn, permit.get("as_built_approver_role") or "") if u["email"]]
 
 
 def _announce_upload(conn: Conn, updated: dict, doc: _Upload, approver_emails: list[str], user: dict, request: Request) -> None:

@@ -116,6 +116,18 @@ def test_someone_who_lost_their_access_is_dropped_at_the_next_save(admin_client)
     assert saved["rules"]["permits_new"]["user_ids"] == [stays.user_id]
 
 
+def test_someone_who_lost_their_access_is_not_emailed_even_before_the_next_save(admin_client):
+    from app.db import pool
+    from app.mail import resolve_event_recipients
+
+    stays, leaves = staff("permits.manage"), staff("permits.manage")
+    ok(route(admin_client, user_ids=[stays.user_id, leaves.user_id], extra_emails="desk@example.com"))
+    sql("UPDATE users SET permissions = '[]' WHERE id = %s", leaves.user_id)
+    with pool.connection() as conn:
+        told = resolve_event_recipients(conn, "permits_new")
+    assert told == [sql("SELECT email FROM users WHERE id = %s", stays.user_id)[0], "desk@example.com"]
+
+
 def test_the_deadline_digest_is_offered_to_those_who_see_deadlines(admin_client):
     settings, records, calendar = staff("settings.manage"), staff("records.manage"), staff("calendar.manage")
     offered = {u["id"] for u in ok(admin_client.get(OFFERED, params={"module_id": "sla"}))}
@@ -125,8 +137,8 @@ def test_the_deadline_digest_is_offered_to_those_who_see_deadlines(admin_client)
 def test_a_permission_that_an_event_names_counts_as_access(monkeypatch):
     from types import SimpleNamespace
 
-    from app.integrations import notification_routing
+    from app import registry
 
     alerts = SimpleNamespace(everyone_unless_chosen={"streets_hole": "streets.crew", "parks_tree": "parks.crew"}, deadlines=())
-    monkeypatch.setattr(notification_routing, "modules_shown", lambda: [SimpleNamespace(alerts=alerts)])
-    assert notification_routing._working_permissions("streets") == {"streets.manage", "streets.crew"}
+    monkeypatch.setattr(registry, "modules_shown", lambda: [SimpleNamespace(alerts=alerts)])
+    assert registry.permissions_for_alerts("streets") == {"streets.manage", "streets.crew"}

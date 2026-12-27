@@ -27,6 +27,7 @@ from .fees import has_payable_fee
 from .loading import load_settings
 from ... import mail
 from ... import rate_limit
+from ...auth.staff import staff_who_may
 from ...rows import Conn
 
 
@@ -90,14 +91,11 @@ def notify_permit_staff(
     )
 
     group_emails = {e.lower() for e in mail.resolve_event_recipients(conn, event_key)} | {actor_email.lower()}
-    w_rows = conn.execute(
-        "SELECT u.email FROM permit_watchers pw "
-        "JOIN users u ON u.id = pw.user_id "
-        "WHERE pw.permit_id = %s AND u.is_active = TRUE AND u.email <> '' "
-        "AND u.role NOT IN ('applicant', 'read_only')",
-        (permit["id"],),
-    ).fetchall()
-    watcher_emails = [r["email"].strip() for r in w_rows if r["email"] and r["email"].strip().lower() not in group_emails]
+    watching = {r["user_id"] for r in conn.execute("SELECT user_id FROM permit_watchers WHERE permit_id = %s", (permit["id"],))}
+    watcher_emails = [
+        u["email"] for u in staff_who_may(conn, "permits.manage")
+        if u["id"] in watching and u["email"] and u["email"].lower() not in group_emails
+    ]
     if watcher_emails:
         send_direct_email(
             watcher_emails,

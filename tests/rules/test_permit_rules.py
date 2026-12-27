@@ -62,3 +62,9 @@ def test_a_permit_changes_status_in_one_place():
     # Sending in a draft is an application, with a receipt and a webhook of its own.
     assert files_with(APP, writes) == {"modules/permits/status_changes.py", "modules/permits/application_routes.py"}
     assert files_with(APP, r"dispatch_webhook_event\(\s*\"permit.status_changed") == {"modules/permits/status_changes.py"}
+
+
+def test_who_may_be_given_work_is_asked_in_one_place():
+    """An "active staff" query without the permission sends people links that they cannot open."""
+    active_staff = r"(?s)is_active = TRUE[^;]{0,120}role NOT IN \('applicant'"
+    assert files_with(APP, active_staff) == {"auth/staff.py"}

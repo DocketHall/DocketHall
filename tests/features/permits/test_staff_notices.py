@@ -21,8 +21,10 @@ import pytest
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import catch_mail, sign_up
 
-ROLES = [("admin_staff", True), ("applicant", False), ("read_only", False)]
-people = pytest.mark.parametrize(("role", "is_staff"), ROLES)
+# An employee without the permission, or a resident with it, cannot open the permit and is not told about it.
+KINDS = [("admin_staff", (), True), ("non_admin_staff", ("permits.manage",), True), ("non_admin_staff", (), False),
+         ("applicant", ("permits.manage",), False), ("read_only", ("permits.manage",), False)]
+people = pytest.mark.parametrize(("role", "permissions", "is_staff"), KINDS)
 
 
 def step(client, permit, **body):
@@ -33,51 +35,101 @@ def last_step(permit):
     return sql("SELECT id FROM permit_workflow_steps WHERE permit_id = %s ORDER BY id DESC", permit["id"])[0]
 
 
+def assign(client, permit, person):
+    """A step given to this person, whether or not they may have one."""
+    step(client, permit)
+    sql("UPDATE permit_workflow_steps SET assigned_to = %s WHERE id = %s", person.user["username"], last_step(permit))
+
+
 def was_mailed(mail, person):
     return any(person.user["email"] in to for to, _, _ in mail)
 
 
 @people
-def test_watchers(admin_client, applicant_client, api_app, monkeypatch, role, is_staff):
+def test_watchers(admin_client, applicant_client, api_app, monkeypatch, role, permissions, is_staff):
     permit = make_permit(admin_client, applicant_client)
-    person = sign_up(api_app, role)
+    person = sign_up(api_app, role, *permissions)
     url = f"/api/permits/{permit['id']}"
-    ok(admin_client.put(f"{url}/watchers", json={"user_ids": [person.user["id"]]}))
+    res = admin_client.put(f"{url}/watchers", json={"user_ids": [person.user["id"]]})
+    assert res.status_code == (200 if is_staff else 400), res.text
     assert sql("SELECT count(*) FROM permit_watchers WHERE permit_id = %s", permit["id"]) == (int(is_staff),)
-    # Someone who lost their staff role may still be on the list.
+    # Someone who lost their access may still be on the list.
     sql("INSERT INTO permit_watchers (permit_id, user_id) VALUES (%s, %s) ON CONFLICT DO NOTHING", permit["id"], person.user["id"])
     mail = catch_mail(monkeypatch)
     step(admin_client, permit)
     assert was_mailed(mail, person) == is_staff
+    ok(admin_client.put(f"{url}/watchers", json={"user_ids": [person.user["id"]]}))  # already chosen: dropped, not refused
+    assert sql("SELECT count(*) FROM permit_watchers WHERE permit_id = %s", permit["id"]) == (int(is_staff),)
 
 
 @people
-def test_sending_for_review(admin_client, applicant_client, api_app, monkeypatch, role, is_staff):
+def test_sending_for_review(admin_client, applicant_client, api_app, monkeypatch, role, permissions, is_staff):
     permit = make_permit(admin_client, applicant_client)
-    person = sign_up(api_app, role)
+    person = sign_up(api_app, role, *permissions)
     mail = catch_mail(monkeypatch)
     res = admin_client.post(f"/api/permits/{permit['id']}/send-for-review", json={"user_ids": [person.user["id"]]})
-    assert res.status_code == (200 if is_staff else 404)
+    assert res.status_code == (200 if is_staff else 400)
     assert was_mailed(mail, person) == is_staff
 
 
 @people
 @pytest.mark.parametrize("how", ["added in progress", "started", "next in line"])
-def test_steps(admin_client, applicant_client, api_app, monkeypatch, role, is_staff, how):
+def test_steps(admin_client, applicant_client, api_app, monkeypatch, role, permissions, is_staff, how):
     permit = make_permit(admin_client, applicant_client)
-    person = sign_up(api_app, role)
+    person = sign_up(api_app, role, *permissions)
     name = person.user["username"]
     url = f"/api/permits/{permit['id']}/workflow"
     sql("DELETE FROM permit_workflow_steps WHERE permit_id = %s", permit["id"])
     mail = catch_mail(monkeypatch)
+    if not is_staff:
+        # Refused now. An older step may still name them.
+        refused = admin_client.post(url, json={"step_name": "Plan check", "assigned_to": name, "status": "in_progress"})
+        assert refused.status_code == 400 and refused.json()["detail"][0]["loc"][-1] == "assigned_to", refused.text
     if how == "added in progress":
-        step(admin_client, permit, assigned_to=name, status="in_progress")
+        if is_staff:
+            step(admin_client, permit, assigned_to=name, status="in_progress")
     elif how == "started":
-        step(admin_client, permit, assigned_to=name)
+        assign(admin_client, permit, person)
         ok(admin_client.patch(f"{url}/{last_step(permit)}", json={"status": "in_progress"}))
     else:
         step(admin_client, permit)
         first = last_step(permit)
-        step(admin_client, permit, assigned_to=name)
+        assign(admin_client, permit, person)
         ok(admin_client.patch(f"{url}/{first}", json={"status": "approved"}))
     assert was_mailed(mail, person) == is_staff
+
+
+@people
+def test_a_step_or_permit_is_assigned_only_to_somebody_who_can_open_it(admin_client, applicant_client, api_app, role, permissions, is_staff):
+    permit = make_permit(admin_client, applicant_client)
+    name = sign_up(api_app, role, *permissions).user["username"]
+    wanted = 200 if is_staff else 400
+    url = f"/api/permits/{permit['id']}"
+    assert admin_client.patch(f"{url}/workflow/{last_step(permit)}", json={"assigned_to": name}).status_code == wanted
+    assert admin_client.patch(url, json={"assigned_to": f"admin, {name}"}).status_code == wanted
+    assert admin_client.patch(f"{url}/workflow/{last_step(permit)}", json={"assigned_to": ""}).status_code == 200
+
+
+def test_a_name_on_a_step_that_has_since_left_does_not_stop_other_changes(admin_client, applicant_client):
+    permit = make_permit(admin_client, applicant_client)
+    sql("UPDATE permit_workflow_steps SET assigned_to = 'gone' WHERE permit_id = %s", permit["id"])
+    ok(admin_client.patch(f"/api/permits/{permit['id']}/workflow/{last_step(permit)}", json={"assigned_to": "gone", "notes": "Call them"}))
+
+
+@people
+def test_the_screens_offer_the_same_people(admin_client, api_app, role, permissions, is_staff):
+    name = sign_up(api_app, role, *permissions).user["username"]
+    assert (name in {u["username"] for u in ok(admin_client.get("/api/permits/staff-users"))}) == is_staff
+
+
+def test_a_permit_type_names_only_reviewers_but_keeps_one_who_left(admin_client, applicant_client, api_app):
+    reviewer = sign_up(api_app, "non_admin_staff", "permits.manage").user
+    type_id = make_permit(admin_client, applicant_client)["permit_type_id"]
+    url = f"/api/permits/admin/types/{type_id}"
+    steps = [{"step_name": "Check", "department": "", "assigned_to": reviewer["username"]}]
+    ok(admin_client.patch(url, json={"workflow_template": steps}))
+    assert admin_client.patch(url, json={"workflow_template": [*steps, {"step_name": "Two", "assigned_to": "nobody_here"}]}).status_code == 400
+    new = {"name": "Porch", "workflow_template": [{"step_name": "Two", "assigned_to": "nobody_here"}]}
+    assert admin_client.post("/api/permits/admin/types", json=new).status_code == 400
+    sql("UPDATE users SET is_active = FALSE WHERE id = %s", reviewer["id"])
+    ok(admin_client.patch(url, json={"workflow_template": [*steps, {"step_name": "Two", "assigned_to": ""}]}))

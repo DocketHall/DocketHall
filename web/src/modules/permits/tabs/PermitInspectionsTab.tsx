@@ -61,7 +61,7 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
       {isManager && <p id="inspection-autosave-hint" className="muted">Result and checklist status save as soon as you change them, and a date, window or inspector when you leave the box. A visit can be given a result from its date on.</p>}
       {isManager && (
         <datalist id="permit-inspector-names">
-          {staffUsers.filter((s) => s.can_manage_permits).map((s) => <option key={s.id} value={s.username} />)}
+          {staffUsers.map((s) => <option key={s.id} value={s.username} />)}
         </datalist>
       )}
       <InspectionScheduling permit={permit} isManager={isManager} busy={busy} setBusy={setBusy} onUpdated={onUpdated} />
@@ -109,7 +109,7 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
                         />
                       ) : (ins.inspector || '—')}
                       {isManager && namesNobody(ins.inspector || '', staffUsers) && (
-                        <div className="text-warn fine-print">No staff account has this name, so the visit is in nobody’s Assigned to Me list.</div>
+                        <div className="text-warn fine-print">Nobody who can manage permits has this name, so the visit is in nobody’s Assigned to Me list.</div>
                       )}
                     </td>
                     <td>

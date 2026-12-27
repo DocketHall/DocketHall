@@ -22,6 +22,7 @@ from ...audit import record_audit
 from ...rows import Conn, Row, returned_row
 from .activity import log_activity
 from .models import WorkflowStepPatch
+from .reviewers import require_reviewers
 
 
 def sync_assigned_to_from_workflow(conn: Conn, permit_id: int) -> None:
@@ -49,6 +50,8 @@ def _write_step(conn: Conn, permit_id: int, step_id: int, body: WorkflowStepPatc
     ).fetchone()
     if not before:
         raise HTTPException(status_code=404, detail="Workflow step not found")
+    if body.assigned_to is not None and body.assigned_to.strip() != before["assigned_to"]:
+        require_reviewers(conn, body.assigned_to.strip())
     comp_clause = sql.SQL("")
     if body.status in ("approved", "na"):
         comp_clause = sql.SQL(", completed_at = COALESCE(completed_at, now())")

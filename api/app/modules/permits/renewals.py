@@ -46,7 +46,7 @@ from .loading import check_permit_access, get_permit_or_404, load_settings
 from . import applications
 from .applications import validate_submission_fields
 from .schema import FAILED_RENEWAL_STATUSES, FINISHED_PERMIT_STATUSES
-from .workflow_routes import send_review_request_email
+from .reviewers import send_review_request_email
 from ...money import format_cents, parse_fee_cents
 from ...rows import Conn, returned_row
 from ...dates import in_words

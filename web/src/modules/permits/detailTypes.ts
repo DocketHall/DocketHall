@@ -411,7 +411,6 @@ export interface StaffUser {
   role: string;
   title: string;
   email: string;
-  can_manage_permits: boolean;
 }
 
 export interface ContractorDocument {
