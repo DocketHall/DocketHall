@@ -16,6 +16,7 @@
  */
 
 
+import { withTold } from '../../../core/mailStatus.js';
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { api, formatMoney } from '../../../core/api.js';
@@ -62,7 +63,7 @@ export default function CloseoutNotice({ permit, inspectionsEnabled = true, busy
               body: JSON.stringify({ status: 'closed' }),
             });
             onUpdated(updated);
-            showToast(`Closed ${permit.permit_number}`, 'ok');
+            showToast(withTold(`Closed ${permit.permit_number}`, updated), 'ok');
           } catch (err) {
             showToast((err as Error).message, 'error');
           } finally {

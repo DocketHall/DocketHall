@@ -142,15 +142,10 @@ describe('inspection results', () => {
     expect(screen.getByText('requested, not confirmed')).toBeInTheDocument();
   });
 
-  it('removes an inspection only after confirmation', async () => {
-    await show({ [`DELETE ${INSPECTIONS}/1`]: { ...permit, inspections: [] } });
+  it('removes an inspection, and says whether the applicant was emailed', async () => {
+    await show({ [`DELETE ${INSPECTIONS}/1`]: { ...permit, inspections: [], told: 'pat@example.com was emailed.' } });
     click('Remove inspection Framing');
-    expect(await screen.findByRole('dialog', { name: 'Remove the Framing inspection and its checklist?' })).toBeInTheDocument();
-    await answer('Cancel');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(mockApi).not.toHaveBeenCalled();
-    click('Remove inspection Framing');
-    await answer('Remove');
+    await message('Framing removed. pat@example.com was emailed.');
     expect(await screen.findByText('No inspections scheduled yet.')).toBeInTheDocument();
     expect(apiCalls(mockApi, 'DELETE', `${INSPECTIONS}/1`)).toHaveLength(1);
   });

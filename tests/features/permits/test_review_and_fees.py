@@ -341,7 +341,7 @@ def test_property_profile_excludes_similar_addresses(admin_client):
     assert admin_client.get("/api/permits/parcels/profile", params={"address": "5 (rear) Main+St."}).status_code == 200
 
 
-def test_parcel_with_surveys_needs_an_explicit_choice(admin_client, db):
+def test_deleting_a_parcel_says_how_many_surveys_go_with_it(admin_client, db):
     _, parcel = _parcel(admin_client, address="9 Survey Rd")
     up = admin_client.post(
         f"/api/permits/parcels/{parcel['id']}/surveys",
@@ -351,11 +351,11 @@ def test_parcel_with_surveys_needs_an_explicit_choice(admin_client, db):
     assert up.status_code == 201, up.text
     key = db("SELECT object_key FROM property_surveys WHERE property_id = %s", (parcel["id"],))[0][0]
     res = admin_client.delete(f"/api/permits/parcels/{parcel['id']}")
-    assert res.status_code == 409 and "1 survey" in res.json()["detail"]
+    assert res.status_code == 409 and "Deleted with it: 1 survey." in res.json()["question"]["because"]
     assert db("SELECT COUNT(*) FROM property_surveys WHERE property_id = %s", (parcel["id"],)) == [(1,)]
 
     assert key in stored()
-    _ok(admin_client.delete(f"/api/permits/parcels/{parcel['id']}?delete_surveys=true"))
+    _ok(agree(admin_client, "DELETE", f"/api/permits/parcels/{parcel['id']}"))
     assert key not in stored()
 
 
@@ -375,7 +375,7 @@ def test_renewals_bill_only_recent_annual_licenses(admin_client, db, sent):
     assert not ids & {construction["id"], stale["id"], renewed["id"]}
 
     sent.clear()
-    _ok(admin_client.post("/api/permits/renewals/generate", json={"days_ahead": 30}))
+    _ok(agree(admin_client, "POST", "/api/permits/renewals/generate", json={"days_ahead": 30}))
     mail = next(m for m in sent if due["permit_number"] in m["subject"])
     assert "sign in to My Account" in mail["body"] and mail["link_path"] == "/app/my-account"
 

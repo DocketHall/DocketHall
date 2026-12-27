@@ -283,8 +283,6 @@ describe('staff actions', () => {
   const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
   const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
   const check = (name) => fireEvent.click(screen.getByRole('checkbox', { name }));
-  const answer = async (name) => fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
-  const cancelled = async () => { await answer('Cancel'); await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull()); };
   const saveReview = () => screen.getByRole('button', { name: 'Save Review' });
   const blocked = (button) => expect(button).toHaveAttribute('aria-disabled', 'true');
   const ready = (button) => expect(button).not.toHaveAttribute('aria-disabled');
@@ -582,14 +580,9 @@ describe('staff actions', () => {
       expect(screen.getByLabelText('Select Permit')).toHaveValue('41');
     });
 
-    it('removes a link only after confirmation', async () => {
+    it('removes a link, which can be added again, without asking', async () => {
       await show({ ...settled, linked_permits: links }, { [`DELETE ${PERMIT}/links/5`]: { ...settled, linked_permits: [] } });
       click('Unlink permit PRM-41');
-      expect(await screen.findByRole('dialog', { name: 'Remove the link to PRM-41?' })).toBeInTheDocument();
-      await cancelled();
-      expect(callsTo(`${PERMIT}/links/5`, 'DELETE')).toHaveLength(0);
-      click('Unlink permit PRM-41');
-      await answer('Unlink');
       await message('Link removed');
       expect(callsTo(`${PERMIT}/links/5`, 'DELETE')).toHaveLength(1);
       expect(screen.queryByText('PRM-41')).toBeNull();
@@ -767,18 +760,12 @@ describe('across the workspace', () => {
     expect(screen.getByRole('tab', { name: /^Fees/ })).toHaveAttribute('aria-selected', 'true');
   });
 
-  it('deletes the permit only after confirmation', async () => {
+  it('deletes the permit', async () => {
     serve({ 'DELETE /api/permits/42': {} });
     const onDeleted = vi.fn();
     await show(permit, { onDeleted });
-    const choose = () => { click('More permit actions'); fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Permit' })); };
-    const answer = async (name) => fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
-    choose();
-    await answer('Cancel');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(callsTo('/api/permits/42', 'DELETE')).toHaveLength(0);
-    choose();
-    await answer('Delete');
+    click('More permit actions');
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete Permit' }));
     await waitFor(() => expect(onDeleted).toHaveBeenCalledWith(permit));
   });
 

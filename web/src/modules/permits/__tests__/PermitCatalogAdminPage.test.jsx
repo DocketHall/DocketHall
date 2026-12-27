@@ -133,15 +133,10 @@ describe('permit categories', () => {
     expect(screen.getByLabelText('New Permit Category')).toHaveValue('Dock');
   });
 
-  it('removes a category only after confirmation', async () => {
+  it('removes a category', async () => {
     const catalog = serveCatalog({}, { [`DELETE ${TYPE}`]: () => { catalog.types = [golfCart]; return { deleted: true, id: 1 }; } });
     await show();
     click('Remove Category Building');
-    expect(await screen.findByRole('dialog', { name: 'Remove category "Building" and its items?' })).toBeInTheDocument();
-    await cancelled();
-    expect(callsTo(TYPE, 'DELETE')).toHaveLength(0);
-    click('Remove Category Building');
-    await answer('Remove');
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Expand Building' })).toBeNull());
     expect(callsTo(TYPE, 'DELETE')).toHaveLength(1);
   });
@@ -150,7 +145,6 @@ describe('permit categories', () => {
     serveCatalog({}, { [`DELETE ${TYPE}`]: new Error('Deleting permit types is off in the demo') });
     await show();
     click('Remove Category Building');
-    await answer('Remove');
     await message('Deleting permit types is off in the demo');
     expect(screen.getByRole('button', { name: 'Expand Building' })).toBeInTheDocument();
   });
@@ -435,15 +429,10 @@ describe('permit items', () => {
     expect(cells(rows()[0])[1]).toBe('$75.00Charged on submission: $150.00');
   });
 
-  it('deletes an item only after confirmation', async () => {
+  it('deletes an item', async () => {
     const catalog = serveCatalog({}, { [`DELETE ${USES}/7`]: () => { catalog.uses = [garage]; return { deleted: true, id: 7 }; } });
     await open();
     click('Delete permit type Deck');
-    expect(await screen.findByRole('dialog', { name: 'Delete "Deck" from the catalog?' })).toBeInTheDocument();
-    await cancelled();
-    expect(callsTo(`${USES}/7`, 'DELETE')).toHaveLength(0);
-    click('Delete permit type Deck');
-    await answer('Delete');
     await waitFor(() => expect(screen.queryByText('Deck')).toBeNull());
     expect(callsTo(`${USES}/7`, 'DELETE')).toHaveLength(1);
   });
@@ -483,15 +472,10 @@ describe('valuation fee brackets', () => {
     expect([1, 2, 3].map((n) => screen.getByLabelText(`Bracket ${n} base fee`).value)).toEqual([String(tier.base_fee), '0', '77']);
   });
 
-  it('asks before the standard preset replaces them, and does not save by itself', async () => {
+  it('puts the standard preset in the form without saving it', async () => {
     serveCatalog();
     await show();
     click('Load Standard Tiered Preset');
-    expect(await screen.findByRole('dialog', { name: /Replace the 1 bracket\(s\)/ })).toBeInTheDocument();
-    await cancelled();
-    expect(screen.getByLabelText('Bracket 1 base fee')).toHaveValue(50);
-    click('Load Standard Tiered Preset');
-    await answer('Replace Brackets');
     expect(await screen.findByLabelText('Bracket 8 max valuation')).toHaveValue(null);
     expect(brackets()).toEqual([]);
   });
@@ -502,7 +486,6 @@ describe('valuation fee brackets', () => {
     type('Bracket 1 base fee', '60');
     click('Expand Building');
     click('Delete permit type Deck');
-    await answer('Delete');
     await waitFor(() => expect(callsTo(CATALOG, 'GET')).toHaveLength(2));
     await act(async () => {});
     expect(screen.getByLabelText('Bracket 1 base fee')).toHaveValue(60);

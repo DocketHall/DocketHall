@@ -47,7 +47,7 @@ def test_nonexistent_ids_return_404_not_500(admin_client):
     assert admin_client.get(f"/api/agendas/{missing}/minutes.pdf").status_code == 404
     assert admin_client.delete(f"/api/agendas/{missing}/minutes-pdf").status_code == 404
     assert admin_client.get(f"/api/permits/{missing}").status_code == 404
-    assert admin_client.delete(f"/api/permits/{missing}").status_code == 404
+    assert agree(admin_client, "DELETE", f"/api/permits/{missing}").status_code == 404
     assert admin_client.patch(f"/api/complaints/{missing}", json={"status": "resolved"}).status_code == 404
     assert admin_client.patch(f"/api/records/requests/{missing}", json={"status": "fulfilled"}).status_code == 404
     assert admin_client.patch(f"/api/calendar/reservations/{missing}", json={"status": "approved"}).status_code == 404

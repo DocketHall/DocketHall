@@ -18,14 +18,51 @@ from datetime import date, timedelta
 from fastapi import HTTPException
 from psycopg import sql
 
+from ...ask_first import ask_first
 from ...auth.roles import has_permission
 from ...civic_time import city_today
 from ...dates import long_date
 from ...field_errors import field_error
-from ...rows import Conn
+from ...rows import Conn, Row, returned_row
+from .schema import UNDECIDED_PERMIT_STATUSES
 
 def _insurance_expired(expires: date | None, today: date) -> bool:
     return expires is not None and expires < today
+
+
+def ask_before_stopping(conn: Conn, contractor: Row, new_status: str | None) -> None:
+    """Suspending or revoking stops somebody's work. `contractor` is as it was before."""
+    if new_status not in ("suspended", "revoked") or contractor["status"] in (new_status, "revoked"):
+        return
+    waiting = returned_row(conn.execute(
+        "SELECT COUNT(*) FROM permits WHERE contractor_id = %s AND status = ANY(%s)",
+        (contractor["id"], list(UNDECIDED_PERMIT_STATUSES)),
+    ))[0]
+    revoked = new_status == "revoked"
+    ask_first(
+        "permits.stop_contractor",
+        f"{'Revoke' if revoked else 'Suspend'} the registration of {contractor['business_name']} ({contractor['license_number']})?",
+        because=[
+            f"Permits still waiting for a decision that name this contractor: {waiting}. They are held back." if waiting else "",
+            "Unpaid registration renewal bills are waived until the registration is reinstated." if revoked else "",
+            "The contractor is not emailed.",
+        ],
+        button=f"{'Revoke' if revoked else 'Suspend'} Registration", danger=True,
+    )
+
+
+def ask_before_back_to_review(contractor: Row, what: str) -> None:
+    """A contractor whose registration is approved loses that by changing what the city checked, until staff look again."""
+    if contractor["status"] != "active":
+        return
+    ask_first(
+        "permits.contractor_back_to_review", f"Send {what} for review?",
+        because=[
+            f"The registration of {contractor['business_name']} is approved now. It goes back to pending until city staff approve it again.",
+            "You cannot take this back yourself.",
+        ],
+        button="Send for Review",
+    )
 
 
 def refuse_expired_insurance(conn: Conn, contractor_id: int | None) -> None:

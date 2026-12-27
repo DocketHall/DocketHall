@@ -21,12 +21,10 @@ import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import FormError from '../../core/FormError.jsx';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import type { UpcomingRenewals } from './types.js';
-import { mailIsSetUp } from '../../core/mailStatus.js';
 import MailOffNote from '../../core/MailOffNote.jsx';
 
 const NOTHING: Omit<UpcomingRenewals, 'days_ahead'> = { summary: { total: 0, business_licenses: 0, compliance_programs: 0, contractors: 0 }, items: [] };
@@ -72,16 +70,6 @@ export default function RenewalsPage() {
   const [generateError, setGenerateError] = useState<unknown>(null);
 
   async function handleGenerate() {
-    let emails = '';
-    if (sendEmails) {
-      emails = (await mailIsSetUp()) === false
-        ? '. Outgoing email is not set up, so no notice will be emailed'
-        : ' and email a notice for each one that has an address';
-    }
-    if (!(await confirmAction({
-      message: `Create ${pendingCount} renewal bill(s)${emails}?`,
-      confirmLabel: 'Generate Bills',
-    }))) return;
     setGenerateError(null);
     setGenerating(true);
     try {

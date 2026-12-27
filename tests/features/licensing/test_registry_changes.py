@@ -20,6 +20,7 @@ import pytest
 
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import PDF, make_contractor, stored_files
+from tests.support.questions import agree
 
 URL = "/api/permits/contractors"
 
@@ -108,6 +109,6 @@ def test_deleting_a_contractor_leaves_the_others_and_their_files(admin_client):
     ok(admin_client.post(f"{URL}/{kept}/coi", files={"file": ("coi.pdf", PDF, "application/pdf")}), 201)
     # Registered after the upload, and with no file of its own.
     gone = make_contractor(admin_client)["id"]
-    ok(admin_client.delete(f"{URL}/{gone}"))
+    ok(agree(admin_client, "DELETE", f"{URL}/{gone}"))
     assert sql("SELECT array_agg(id) FROM contractor_licenses")[0] == [kept]
     assert len(stored_files(f"contractors/{kept}/")) == 1

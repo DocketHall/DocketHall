@@ -23,6 +23,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from psycopg.errors import ForeignKeyViolation, UniqueViolation
 
 from ...web_addresses import web_address
+from ...ask_first import ask_to_delete, goes_too
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
@@ -284,6 +285,14 @@ def update_permit_type(type_id: int, body: PermitTypePatch, user: dict = Depends
 def delete_permit_type(type_id: int, user: dict = Depends(require_permission("permits.manage"))):
     require_not_demo_mode("Deleting permit types")
     with pool.connection() as conn:
+        found = conn.execute(
+            "SELECT name, (SELECT COUNT(*) FROM permit_uses WHERE permit_type_id = t.id) AS items FROM permit_types t WHERE id = %s", (type_id,)
+        ).fetchone()
+        if found:
+            ask_to_delete(f"the category {found['name']}", because=[
+                goes_too((found["items"], "item")),
+                "Permits already applied for stay, but cannot be renewed.",
+            ])
         row = conn.execute("DELETE FROM permit_types WHERE id = %s RETURNING id, name", (type_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Permit type not found")
@@ -387,6 +396,11 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
 def delete_permit_use(use_id: int, user: dict = Depends(require_permission("permits.manage"))):
     require_not_demo_mode("Deleting permit uses")
     with pool.connection() as conn:
+        found = conn.execute("SELECT name FROM permit_uses WHERE id = %s", (use_id,)).fetchone()
+        if found:
+            ask_to_delete(f"the item {found['name']}", because=[
+                "Permits already applied for stay, but cannot be renewed.",
+            ])
         row = conn.execute("DELETE FROM permit_uses WHERE id = %s RETURNING id, name", (use_id,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Permit use not found")

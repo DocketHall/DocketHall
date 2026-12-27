@@ -28,6 +28,7 @@ from tests.support.paths import REPO
 from tests.support.payments import ok, sql
 from tests.support.permits import permit_with_status, set_status
 from tests.support.rows import row
+from tests.support.questions import agree
 
 REPO_ROOT = REPO
 
@@ -54,7 +55,7 @@ class _FakeConnBase:
 
 
 def renew(client, permit):
-    return client.post(f"/api/permits/{permit['id']}/renew")
+    return agree(client, "POST", f"/api/permits/{permit['id']}/renew")
 
 
 @pytest.mark.parametrize("status", ["approved", "issued", "closed", "expired", "draft", "submitted", "under_review", "needs_info", "denied", "withdrawn"])

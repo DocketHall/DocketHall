@@ -29,6 +29,7 @@ from app import stripe_api
 from tests.support.assistant import sql
 from tests.support.mailbox import working_mail
 from tests.support.pdf_files import small_pdf
+from tests.support.questions import agree
 
 
 def _setup(admin_client, **period_overrides):
@@ -488,7 +489,7 @@ def test_a_spot_permit_cannot_be_applied_for_or_renewed_without_a_spot(admin_cli
         "application_received": True, "answers": {str(spots["1"]): {"color": "blue"}},
     })
     permit_id = sold.json()["bookings"][0]["permit_id"]
-    assert admin_client.post(f"/api/permits/{permit_id}/renew").status_code == 409
+    assert agree(admin_client, "POST", f"/api/permits/{permit_id}/renew").status_code == 409
 
     # Turning the map off gives the ordinary application back.
     assert admin_client.patch(f"/api/calendar/spots/maps/{map_id}", json={"is_active": False}).status_code == 200

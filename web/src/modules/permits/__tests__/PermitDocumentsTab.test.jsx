@@ -16,7 +16,7 @@
  */
 
 import React, { useState } from 'react';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, serveApi } from '../../../test/api.js';
 import { ToastProvider } from '../../../core/toast.jsx';
@@ -41,7 +41,6 @@ const show = async (routes = {}, initial = permit, isManager = true, me = null) 
 };
 const message = (text) => waitFor(() => expect(document.getElementById('toast-container')).toHaveTextContent(text));
 const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
-const answer = async (name) => fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
 
 beforeEach(() => { mockApi.mockReset(); });
 
@@ -94,15 +93,9 @@ describe('permit documents', () => {
     expect(apiCalls(mockApi, 'PATCH', `${DOCUMENTS}/5/supersede`)).toHaveLength(2);
   });
 
-  it('removes a document only after confirmation', async () => {
+  it('removes a document', async () => {
     await show({ [`DELETE ${DOCUMENTS}/5`]: { ...permit, documents: [] } });
     click('Remove Site plan');
-    expect(await screen.findByRole('dialog', { name: 'Remove "Site plan"?' })).toHaveTextContent('The file is deleted permanently.');
-    await answer('Cancel');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(mockApi).not.toHaveBeenCalled();
-    click('Remove Site plan');
-    await answer('Remove');
     expect(await screen.findByText('No documents uploaded yet.')).toBeInTheDocument();
     expect(apiCalls(mockApi, 'DELETE', `${DOCUMENTS}/5`)).toHaveLength(1);
   });
@@ -119,7 +112,6 @@ describe('permit documents', () => {
   it('says why a document could not be removed', async () => {
     await show({ [`DELETE ${DOCUMENTS}/5`]: new Error('Documents cannot be removed') });
     click('Remove Site plan');
-    await answer('Remove');
     await message('Documents cannot be removed');
     expect(screen.getByText('Site plan')).toBeInTheDocument();
   });

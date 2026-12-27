@@ -15,7 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
 import FileCheckNote from '../../../core/FileCheckNote.jsx';
 import type { Contractor, ContractorDocument, ShowToast } from '../detailTypes.js';
@@ -62,7 +61,6 @@ export default function ContractorDocRow({ c, d, load, showToast }: {
         className="btn sm danger"
         aria-label={`Remove document ${d.title || d.filename || ''}`}
         onClick={async () => {
-          if (!(await confirmAction({ message: `Remove "${d.filename || d.title || 'this document'}" from ${c.business_name}? The file is deleted permanently.`, confirmLabel: 'Remove', danger: true }))) return;
           await api(`/api/permits/contractors/${c.id}/documents/${d.id}`, { method: 'DELETE' });
           showToast('Document removed', 'ok');
           await load();

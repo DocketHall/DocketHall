@@ -20,6 +20,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg.errors import UniqueViolation
 
 from ...file_use import remove_unused_files
+from ...ask_first import ask_to_delete, goes_too
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
@@ -103,22 +104,21 @@ def update_parcel(parcel_pk: int, body: ParcelPatch, user: dict = Depends(requir
 @router.delete("/parcels/{parcel_pk}")
 def delete_parcel(
     parcel_pk: int,
-    delete_surveys: bool = False,
     user: dict = Depends(require_permission("permits.manage")),
 ):
     require_not_demo_mode("Deleting parcels")
     with pool.connection() as conn, conn.transaction():
-        if not conn.execute("SELECT id FROM permit_parcels WHERE id = %s FOR UPDATE", (parcel_pk,)).fetchone():
+        parcel = conn.execute("SELECT parcel_id, address FROM permit_parcels WHERE id = %s FOR UPDATE", (parcel_pk,)).fetchone()
+        if not parcel:
             raise HTTPException(status_code=404, detail="Parcel not found")
         survey_keys = [
             r["object_key"]
             for r in conn.execute("SELECT object_key FROM property_surveys WHERE property_id = %s", (parcel_pk,)).fetchall()
         ]
-        if survey_keys and not delete_surveys:
-            raise HTTPException(
-                status_code=409,
-                detail=f"This parcel has {len(survey_keys)} survey record(s), which would be deleted with it.",
-            )
+        ask_to_delete(
+            f"parcel {parcel['parcel_id']}" + (f" ({parcel['address']})" if parcel["address"] else ""),
+            because=[goes_too((len(survey_keys), "survey"))],
+        )
         row = conn.execute("DELETE FROM permit_parcels WHERE id = %s RETURNING id, parcel_id, address", (parcel_pk,)).fetchone()
         if not row:
             raise HTTPException(status_code=404, detail="Parcel not found")

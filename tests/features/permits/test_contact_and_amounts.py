@@ -21,6 +21,7 @@ import pytest
 
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.permits import make_contractor, set_status
+from tests.support.questions import agree
 
 
 def blamed(res):
@@ -84,7 +85,7 @@ def test_contractors_and_property_agents_need_a_phone_that_can_be_dialed(admin_c
     assert blamed(admin_client.post("/api/permits/contractors", json=body)) == ["phone"]
     assert blamed(admin_client.patch(f"/api/permits/contractors/{contractor['id']}", json={"phone": "none"})) == ["phone"]
     assert blamed(applicant_client.post("/api/permits/contractors/mine", json=body)) == ["phone"]
-    assert blamed(applicant_client.patch("/api/permits/contractors/mine", json={"phone": "none"})) == ["phone"]
+    assert blamed(agree(applicant_client, "PATCH", "/api/permits/contractors/mine", json={"phone": "none"})) == ["phone"]
     program = {"property_address": "1 Main St", "local_agent_phone": "ask at desk"}
     assert blamed(admin_client.post("/api/permits/compliance-programs", json=program)) == ["local_agent_phone"]
 

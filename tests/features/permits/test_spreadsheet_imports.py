@@ -20,6 +20,7 @@ import pytest
 
 from tests.support.payments import ok, sql
 from tests.support.permits import make_contractor
+from tests.support.questions import agree
 
 IMPORTS = {
     "parcels/import-csv": ("permit_parcels", "parcel_id,address", "{n},{n} Elm St"),
@@ -56,7 +57,7 @@ def test_a_row_with_a_bad_email_address_is_reported_and_left_out(admin_client, p
 
 def _import_contractors(admin, header, *rows):
     text = "\n".join([header, *rows])
-    return ok(admin.post("/api/permits/contractors/import-csv", files={"file": ("a.csv", text, "text/csv")}))
+    return ok(agree(admin, "POST", "/api/permits/contractors/import-csv", files={"file": ("a.csv", text, "text/csv")}))
 
 
 def _insured_until(license_number):
@@ -128,7 +129,7 @@ def test_an_unknown_status_is_reported_and_the_row_changes_nothing(admin_client)
 
 def test_the_contractor_template_imports_an_insured_contractor(admin_client):
     template = admin_client.get("/api/permits/contractors/import-template.csv").text
-    assert ok(admin_client.post("/api/permits/contractors/import-csv", files={"file": ("t.csv", template, "text/csv")}))["imported"] == 1
+    assert ok(agree(admin_client, "POST", "/api/permits/contractors/import-csv", files={"file": ("t.csv", template, "text/csv")}))["imported"] == 1
     assert _insured_until("BC-10421") == "2027-06-30"
 
 
@@ -166,7 +167,7 @@ def test_an_import_is_recorded_in_each_contractors_history(admin_client):
 def test_a_status_changed_on_screen_is_named_in_the_history(admin_client):
     contractor = make_contractor(admin_client, license_number="L-9")
     url = f"/api/permits/contractors/{contractor['id']}"
-    ok(admin_client.patch(url, json={"status": "suspended"}))
+    ok(agree(admin_client, "PATCH", url, json={"status": "suspended"}))
     ok(admin_client.patch(url, json={"phone": "555-0100"}))
     assert _history("L-9")[1:] == [
         f"permits.contractor_update: Updated contractor #{contractor['id']}: status active -> suspended",
@@ -176,7 +177,7 @@ def test_a_status_changed_on_screen_is_named_in_the_history(admin_client):
 
 def _import_permits(admin, *rows):
     text = "\n".join(["permit_number,applicant_name,status,payment_status,permit_kind,revocation_reason", *rows])
-    return ok(admin.post("/api/permits/import-csv", files={"file": ("a.csv", text, "text/csv")}))
+    return ok(agree(admin, "POST", "/api/permits/import-csv", files={"file": ("a.csv", text, "text/csv")}))
 
 
 def _old_permit(number):
@@ -229,7 +230,7 @@ def test_blank_cells_in_a_past_permit_have_defaults(admin_client):
 
 def _import_fees(admin, *rows):
     text = "\n".join(["permit_number,applicant_name,fee_amount,payment_status", *rows])
-    return ok(admin.post("/api/permits/import-csv", files={"file": ("a.csv", text, "text/csv")}))
+    return ok(agree(admin, "POST", "/api/permits/import-csv", files={"file": ("a.csv", text, "text/csv")}))
 
 
 def _money(number):

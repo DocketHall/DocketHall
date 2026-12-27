@@ -17,14 +17,16 @@
 import pytest
 
 from tests.support.clock import set_clock
+from tests.support.outbox import mail_settings
 from tests.support.payments import ok, sql
 from tests.support.permits import catch_mail, make_contractor, make_expiring_license
+from tests.support.questions import agree
 
 URL = "/api/permits/renewals"
 
 
 def generate(admin, **over):
-    return ok(admin.post(f"{URL}/generate", json={"send_emails": False, **over}))
+    return ok(agree(admin, "POST", f"{URL}/generate", json={"send_emails": False, **over}))
 
 
 def bills():
@@ -78,3 +80,23 @@ def test_the_notice_names_the_day_the_fee_and_the_bill(admin_client, monkeypatch
     assert to == ["oak@example.com"]
     for part in ("due for renewal on 10 Jul 2028", "Renewal Fee: $120.00", f"REN-CTR-{contractor}-2028"):
         assert part in body
+
+
+def test_the_bills_are_counted_and_added_up_before_they_are_made(admin_client):
+    sql("INSERT INTO contractor_licenses (license_number, business_name, email, license_expires_at) "
+        "VALUES ('L-1', 'Fence Co', 'fence@example.com', CURRENT_DATE + 5), ('L-2', 'Deck Co', '', CURRENT_DATE + 5)")
+    body = {"default_contractor_fee": "80.50"}
+    mail_settings()
+    question = admin_client.post("/api/permits/renewals/generate", json=body).json()["question"]
+    assert question["title"] == "Create 2 renewal bill(s) for $161.00 in all?"
+    assert question["because"] == ["People emailed a notice of their bill: 1."]
+    assert sql("SELECT (SELECT count(*) FROM municipal_bills), (SELECT count(*) FROM core_outbox)") == (0, 0)
+    done = ok(agree(admin_client, "POST", "/api/permits/renewals/generate", json=body))
+    assert (done["created_bills"], done["emailed"]) == (2, 1)
+    # Nothing is left to bill, so there is nothing to ask.
+    assert ok(admin_client.post("/api/permits/renewals/generate", json=body))["created_bills"] == 0
+    # The nightly job has nobody to ask.
+    sql("INSERT INTO contractor_licenses (license_number, business_name, license_expires_at) VALUES ('L-3', 'Dock Co', CURRENT_DATE + 5)")
+    from app.modules.permits.renewals import run_recurring_renewals
+
+    assert run_recurring_renewals()["created_bills"] == 1

@@ -32,6 +32,7 @@ from tests.support.one_of_each import PDF_SOURCES, add, kinds_named, one_of_each
 from tests.support.payments import ok, sql
 from tests.support.platform import MISSING_ID, another_city, browser, operations, sign_up, stored
 from tests.support.platform import outside_calls_blocked  # noqa: F401
+from tests.support.questions import agree
 
 # These name a setting that every city has, or a city itself, and not a record that belongs to someone.
 NOT_RECORDS = {
@@ -310,8 +311,8 @@ def test_a_council_member_changes_only_their_own_proposal(api_app):
     held = ok(mine.post(f"{url}/documents", **paper), 201)["id"]
     assert colleague.patch(url, json={"title": "Bench"}).status_code == 403
     assert colleague.post(f"{url}/documents", **paper).status_code == 403
-    assert colleague.delete(f"{url}/documents/{held}").status_code == 403
-    assert colleague.delete(url).status_code == 403
+    assert agree(colleague, "DELETE", f"{url}/documents/{held}").status_code == 403
+    assert agree(colleague, "DELETE", url).status_code == 403
     assert proposal not in [p["id"] for p in ok(colleague.get("/api/agendas/council/submissions"))]
     assert sql("SELECT title, (SELECT count(*) FROM council_submission_documents WHERE submission_id = s.id) "
                "FROM council_submissions s WHERE id = %s", proposal) == ("Crosswalk", 1)

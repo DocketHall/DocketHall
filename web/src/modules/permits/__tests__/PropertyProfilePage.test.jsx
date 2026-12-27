@@ -259,23 +259,15 @@ describe('property records', () => {
     expect(screen.getByLabelText('Lot')).toHaveValue('4');
   });
 
-  it('asks before the details are saved under another parcel ID', async () => {
+  it('saves the details under another parcel ID, and says that the first parcel is unchanged', async () => {
     const copy = { ...elm, id: 7, parcel_id: 'P-7' };
     await show({ [`POST ${PARCELS}`]: copy, [`GET ${PARCELS}/profile?parcel_id=P-7&address=1+Elm+St`]: { ...empty, parcel: copy } }, { initialParcel: 'P-1' });
     await opened('1 Elm St');
     click('Edit Property');
     type('Parcel ID (required)', 'P-7');
     click('Save Property');
-    const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent('Parcel P-1 stays unchanged.');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(apiCalls(mockApi, 'POST', PARCELS)).toHaveLength(0);
-    expect(screen.getByLabelText('Parcel ID (required)')).toHaveValue('P-7');
-    click('Save Property');
-    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Add Parcel' }));
-    await message('Saved parcel P-7');
-    // Every detail goes along, because this creates a separate parcel.
+    await message('Saved parcel P-7. Parcel P-1 is unchanged.');
+    // Every detail goes along, because this creates a separate parcel. The server refuses P-7 when it is on file already.
     expect(sentBodies(mockApi, 'POST', PARCELS)).toEqual([expect.objectContaining({ parcel_id: 'P-7', address: '1 Elm St', owner_name: 'Pat', lot: '4' })]);
   });
 

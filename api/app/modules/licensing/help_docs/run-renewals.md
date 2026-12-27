@@ -26,7 +26,7 @@ The server also does this by itself once a day, looking 60 days ahead, with emai
 2. Choose the **Lookahead Window**. Items that expired in the last 90 days are included.
 3. Set **Default License Fee ($)**, **Default Inspection Fee ($)** and **Default Contractor Fee ($)**.
 4. Leave **Send Email Notices** checked to email each payer who has an address.
-5. Read the list, then select **Generate Renewal Bills & Notices** and confirm.
+5. Read the list, then select **Generate Renewal Bills & Notices**. You are told how many bills there are, what they add up to and how many people are emailed. Nothing is made until you confirm.
 
 ## What happens next
 

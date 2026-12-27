@@ -128,13 +128,13 @@ def change_a_registration(client, admin, resident):
 def renew_a_permit(client, admin, resident):
     permit = make_permit(admin, resident)["id"]
     sql("UPDATE permits SET status = 'approved' WHERE id = %s", permit)
-    ok(client.post(f"/api/permits/{permit}/renew"), 201)
+    ok(agree(client, "POST", f"/api/permits/{permit}/renew"), 201)
     return "Renewal Application"
 
 
 def upload_an_insurance_certificate(client, admin, resident):
     _register(client)
-    ok(client.post("/api/permits/contractors/mine/coi", files={"file": ("coi.pdf", small_pdf(), "application/pdf")}), 201)
+    ok(agree(client, "POST", "/api/permits/contractors/mine/coi", files={"file": ("coi.pdf", small_pdf(), "application/pdf")}), 201)
     return "Contractor COI Uploaded"
 
 

@@ -17,6 +17,7 @@
 import pytest
 
 from tests.support.payments import sql
+from tests.support.questions import agree
 
 HEADER = "license_number,business_name,email"
 
@@ -28,7 +29,7 @@ HEADER = "license_number,business_name,email"
 ])
 def test_a_row_with_more_columns_than_the_header_is_explained(admin_client, path, header, row):
     def send(text):
-        return admin_client.post(f"/api/permits/{path}", files={"file": ("a.csv", text, "text/csv")})
+        return agree(admin_client, "POST", f"/api/permits/{path}", files={"file": ("a.csv", text, "text/csv")})
 
     refused = send(f"{header}\n{row}\n{row.replace('9', '8')},extra\n")
     assert refused.status_code == 400, refused.text

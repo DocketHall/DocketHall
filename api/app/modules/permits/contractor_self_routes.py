@@ -31,6 +31,7 @@ from .contractor_changes import may_email_staff_about, refuse_barred_contractor,
 from .contractor_uploads import store_contractor_document
 from .contractors import (
     _CONTRACTOR_COLS,
+    ask_before_back_to_review,
     attach_contractor_documents,
     row_to_contractor,
 )
@@ -180,6 +181,8 @@ def update_my_contractor_profile(
             changes["license_checked"] = False
         changes["email"] = _own_contact_email(user, body.email, cur["email"].strip())
         row = save_contractor(conn, cur["id"], changes)
+        if compliance_changed:
+            ask_before_back_to_review(cur, "these changes")  # after everything that could refuse the change
         c = row_to_contractor(row, city_today(conn))
         if not has_permission(user, "permits.manage"):
             c["notes"] = ""
@@ -224,6 +227,7 @@ async def upload_my_contractor_coi(
                     status_code=400,
                     detail=f"Maximum of {MAX_SELF_CONTRACTOR_DOCS} uploaded documents per contractor reached",
                 )
+            ask_before_back_to_review(cur, "this insurance certificate")
             return cid_val
 
     cid = await run_in_threadpool(_find_contractor_preflight)

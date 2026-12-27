@@ -14,6 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Renewing one permit, and generating recurring renewals."""
+from collections.abc import Callable
 import json
 import re
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -21,6 +22,7 @@ from pydantic import BaseModel, Field, field_validator
 from datetime import timedelta
 
 from ...civic_time import city_today
+from ...ask_first import ask_first
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode, is_demo_mode
@@ -109,6 +111,14 @@ def renew_permit(
 
         custom_data = validate_submission_fields(t_row, src)
         fee_val = u_row["fee_amount"] or src.get("fee_amount") or ""
+        ask_first(
+            "permits.renew", f"Renew permit {src['permit_number']}?",
+            because=[
+                f"A new application for {t_row['name']} — {u_row['name']} is sent to the city with the details of this permit.",
+                f"Its listed fee is {fee_val}." if fee_val else "",
+            ],
+            button="Renew",
+        )
 
         row = returned_row(conn.execute(
             "INSERT INTO permits "
@@ -358,6 +368,21 @@ def _visible_renewals(items: list[dict]) -> list[dict]:
     ]
 
 
+def _nobody_to_ask(_bills: list[dict], _emailed: int) -> None:
+    """The nightly job goes ahead."""
+
+
+def _ask_before_billing(bills: list[dict], emailed: int) -> None:
+    if not bills:
+        return
+    total = sum(parse_fee_cents(bill["bill_amount"]) for bill in bills)
+    ask_first(
+        "permits.renewal_bills", f"Create {len(bills)} renewal bill(s) for {format_cents(total)} in all?",
+        because=f"People emailed a notice of their bill: {emailed}." if emailed else "Nobody is emailed.",
+        button="Create Bills",
+    )
+
+
 def run_recurring_renewals(
     days_ahead: int = 60,
     *,
@@ -366,7 +391,12 @@ def run_recurring_renewals(
     default_contractor_fee: str = "100.00",
     send_emails: bool = True,
     actor_username: str = "system",
+    agree: Callable[[list[dict], int], None] = _nobody_to_ask,
 ) -> dict:
+    """Bill every license, program and registration that runs out soon, and email its holder.
+
+    `agree` sees the new bills and how many people are emailed, and may still raise: then none of it is kept.
+    """
     if not is_module_enabled("permits") or is_demo_mode():
         return {
             "days_ahead": days_ahead,
@@ -387,7 +417,7 @@ def run_recurring_renewals(
         )
         has_bills = conn.execute("SELECT to_regclass('municipal_bills')").fetchone()
         bills_ok = bool(has_bills and has_bills[0])
-        created_bills = 0
+        new_bills: list[dict] = []
         skipped_existing = 0
         emailed = 0
         fee_defaults = {
@@ -420,10 +450,10 @@ def run_recurring_renewals(
                 if not inserted:
                     skipped_existing += 1
                     continue
-                created_bills += 1
                 it["bill_exists"] = True
                 it["payment_status"] = "unpaid"
                 it["bill_amount"] = amt
+                new_bills.append(it)
 
             if send_emails and bills_ok and it["email"]:
                 pending_emails.append((
@@ -441,11 +471,12 @@ def run_recurring_renewals(
         for recipient, subject, body_txt in pending_emails:
             if send_direct_email([recipient], subject, body_txt, link_path="/app/my-account", conn=conn):
                 emailed += 1
+        agree(new_bills, emailed)
 
     return {
         "days_ahead": days_ahead,
         "total_upcoming": len(items),
-        "created_bills": created_bills,
+        "created_bills": len(new_bills),
         "skipped_existing": skipped_existing,
         "emailed": emailed,
         "items": items,
@@ -484,6 +515,7 @@ def generate_recurring_renewals(
         default_contractor_fee=body.default_contractor_fee,
         send_emails=body.send_emails,
         actor_username=user["username"],
+        agree=_ask_before_billing,
     )
     record_audit(
         user["username"],

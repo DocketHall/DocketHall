@@ -40,25 +40,22 @@ describe('ComplianceProgramsPage', () => {
   const LIST = 'GET /api/permits/compliance-programs';
   const CERT = '/api/permits/compliance-programs/3/certificate';
 
-  it.each([[true, 'The local agent was emailed the corrections'], [false, 'Nobody was emailed: tell the owner yourself']])('says whether the agent was told: %s', async (emailed, words) => {
-    serve({ [LIST]: [failed], 'POST /api/permits/compliance-programs/3/record-inspection': { ...failed, agent_emailed: emailed } });
+  it('says whether the agent was emailed, as the server puts it', async () => {
+    serve({ [LIST]: [failed], 'POST /api/permits/compliance-programs/3/record-inspection': { ...failed, told: 'ann@example.com was emailed.' } });
     render(<ToastProvider><ComplianceProgramsPage /></ToastProvider>);
     fireEvent.click(await screen.findByRole('button', { name: 'Record inspection for 9 Elm' }));
     fireEvent.change(screen.getByLabelText('Result (required)'), { target: { value: 'failed' } });
     fireEvent.change(screen.getByLabelText(/^Notes \(required/), { target: { value: 'No smoke alarm' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Result' }));
-    await waitFor(() => expect(document.getElementById('toast-container')).toHaveTextContent(words));
+    await waitFor(() => expect(document.getElementById('toast-container')).toHaveTextContent('Inspection recorded as failed. ann@example.com was emailed.'));
   });
 
-  it('asks before it emails reminders', async () => {
+  it('sends reminders, and leaves the question to the server', async () => {
     const path = '/api/permits/compliance-programs/send-reminders';
-    serve({ [LIST]: [failed], 'GET /api/permits/compliance-programs/reminders-due': { to_email: 1, without_email: 0 }, [`POST ${path}`]: { sent_count: 1, skipped_count: 0 } });
+    serve({ [LIST]: [failed], [`POST ${path}`]: { sent_count: 1, skipped_count: 0 } });
     render(<ToastProvider><ComplianceProgramsPage /></ToastProvider>);
     await screen.findByRole('button', { name: 'Record inspection for 9 Elm' });
     fireEvent.click(screen.getByRole('button', { name: /Send 30-Day Reminders/ }));
-    expect(await screen.findByRole('dialog')).toHaveTextContent('This sends 1 reminder email at once.');
-    expect(callsTo(path, 'POST')).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Send Reminders' }));
     await waitFor(() => expect(callsTo(path, 'POST')).toHaveLength(1));
   });
 

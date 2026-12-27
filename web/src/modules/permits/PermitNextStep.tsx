@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { withTold } from '../../core/mailStatus.js';
 import React, { useState } from 'react';
 import { api, formatMoney } from '../../core/api.js';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -23,6 +24,8 @@ import { useToast } from '../../core/toast.jsx';
 import { REVIEW_STATUSES } from './statuses.js';
 import RequestChangesForm from './RequestChangesForm.jsx';
 import type { PermitRecord } from './types.js';
+
+type Emailed = { told?: string };
 
 const OPEN = ['pending', 'in_progress', 'revisions_required'];
 
@@ -70,14 +73,15 @@ export default function PermitNextStep<P = PermitRecord>({ permit, onUpdated, on
   const next = nextStep(permit);
   if (!next) return null;
 
-  const patch = (path: string, body: { status: string; approves_step?: number }) => api<P>(`/api/permits/${permit.id}${path}`, { method: 'PATCH', body: JSON.stringify(body) });
-  const run = async (work: () => Promise<void>, done: string) => {
+  const patch = (path: string, body: { status: string; approves_step?: number }) => api<P & Emailed>(`/api/permits/${permit.id}${path}`, { method: 'PATCH', body: JSON.stringify(body) });
+  const run = async (work: () => Promise<P & Emailed>, done: string) => {
     if (busy) return;
     setBusy(true);
     setError(null);
     try {
-      await work();
-      showToast(done, 'ok');
+      const updated = await work();
+      onUpdated(updated);
+      showToast(withTold(done, updated), 'ok');
     } catch (err) {
       setError(err);
     } finally {
@@ -85,10 +89,10 @@ export default function PermitNextStep<P = PermitRecord>({ permit, onUpdated, on
     }
   };
   // Only offered when there is a step.
-  const approveStep = async () => onUpdated(await patch(`/workflow/${next.step!.id}`, { status: 'approved' }));
+  const approveStep = () => patch(`/workflow/${next.step!.id}`, { status: 'approved' });
   // One press is one change, so that nothing is saved when the server's question is answered with no.
-  const approve = async () => onUpdated(await patch('', { status: 'approved', ...(next.step && { approves_step: next.step.id }) }));
-  const setStatus = async (status: string) => onUpdated(await patch('', { status }));
+  const approve = () => patch('', { status: 'approved', ...(next.step && { approves_step: next.step.id }) });
+  const setStatus = (status: string) => patch('', { status });
 
   const unassessed = permit.unassessed_listed_fee || '';
   const text = nextStepText(next, unassessed);
@@ -98,11 +102,12 @@ export default function PermitNextStep<P = PermitRecord>({ permit, onUpdated, on
       <div className="between wraps">
         <div>
           <strong>Next step:</strong> {text}
+          {['approve', 'issue', 'waiting'].includes(next.kind) && ' The applicant is emailed when you go on.'}
           {unassessed && ` This item lists a fee of ${unassessed}, and none has been assessed. Add it under Fees & Escrow if it applies.`}
         </div>
         <div className="actions">
           {next.kind === 'review' && (
-            <BusyButton type="button" className="btn sm primary" busy={busy} onClick={() => run(() => approveStep(), 'Step approved')}>Approve This Step</BusyButton>
+            <BusyButton type="button" className="btn sm primary" busy={busy} onClick={() => run(approveStep, 'Step approved')}>Approve This Step</BusyButton>
           )}
           {next.kind === 'approve' && (
             <BusyButton type="button" className="btn sm primary" busy={busy} onClick={() => run(approve, 'Application approved')}>

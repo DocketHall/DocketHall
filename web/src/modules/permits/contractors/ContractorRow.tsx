@@ -15,9 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { withTold } from '../../../core/mailStatus.js';
 import React, { useState } from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api, formatDateOnly } from '../../../core/api.js';
 import RowActions from '../../../core/RowActions.jsx';
 import ContractorDocs from './ContractorDocs.jsx';
@@ -30,12 +30,10 @@ export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractor
   const [approving, setApproving] = useState(false);
   const name = c.business_name || c.license_number;
   const approve = async () => {
-    const message = `Approve the registration of ${name}? Check its documents first, and that the person who registered works for this contractor.`;
-    if (!(await confirmAction({ message, confirmLabel: 'Approve' }))) return;
     setApproving(true);
     try {
-      await api(`/api/permits/contractors/${c.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'active' }) });
-      showToast(`${name} approved`, 'ok');
+      const approved = await api<Contractor>(`/api/permits/contractors/${c.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'active' }) });
+      showToast(withTold(`${name} approved`, approved), 'ok');
       await load();
     } catch (err) {
       showToast((err as Error).message, 'error');
@@ -65,9 +63,12 @@ export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractor
         {c.status === 'pending' && (
           <div className="cluster-center gap-below-sm">
             <span className="badge draft">Pending approval</span>
-            <BusyButton type="button" className="btn sm primary" busy={approving} aria-label={`Approve ${name}`} onClick={approve}>
+            <BusyButton type="button" className="btn sm primary" busy={approving} aria-label={`Approve ${name}`} aria-describedby={`approve-hint-${c.id}`} onClick={approve}>
               Approve
             </BusyButton>
+            <span id={`approve-hint-${c.id}`} className="muted fine-print">
+              Check the documents first, and that the person who registered works for this contractor. Approving emails the contractor.
+            </span>
           </div>
         )}
         {c.compliant ? (
@@ -120,7 +121,6 @@ export default function ContractorRow({ c, vm }: { c: Contractor; vm: Contractor
             className="btn sm danger"
             aria-label={`Delete contractor ${c.business_name || c.license_number}`}
             onClick={async () => {
-              if (!(await confirmAction(`Delete license "${c.license_number}"?`))) return;
               await api(`/api/permits/contractors/${c.id}`, { method: 'DELETE' });
               await load();
             }}

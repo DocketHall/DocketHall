@@ -22,6 +22,7 @@ from psycopg import sql
 
 from ...file_use import remove_unused_files
 from ...search_words import each_word
+from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
@@ -32,11 +33,13 @@ from ...db import pool
 from ...mail import send_direct_email
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 from ...rows import returned_row
+from ...told import was_told
 from . import contractor_document_routes, contractor_self_routes, queries
 from .contractor_changes import save_contractor, typed_changes, unused_license_number
 from .contractors import (
     _CONTRACTOR_COLS,
     approval_email,
+    ask_before_stopping,
     attach_contractor_documents,
     check_contractor_compliance,
     contractor_update_summary,
@@ -230,11 +233,15 @@ def edit_contractor(contractor_id: int, body: ContractorPatch, user: dict) -> di
             conn, changes.get("license_expires_at", cur["license_expires_at"]), was=cur["status"], becomes=new_status or cur["status"],
         )
         row = save_contractor(conn, contractor_id, changes)
+        ask_before_stopping(conn, cur, new_status)  # after everything that could refuse the change
         follow_contractor_status(conn, contractor_id, new_status or cur["status"], actor=user["username"])
         contractor = row_to_contractor(row, city_today(conn))
-        if cur["status"] == "pending" and row["status"] == "active" and row["email"]:
+        if cur["status"] == "pending" and row["status"] == "active":
             subject, text = approval_email(contractor)
-            send_direct_email([row["email"]], subject, text, link_path="/app/my-account/contractor", conn=conn)
+            sent = bool(row["email"]) and send_direct_email(
+                [row["email"]], subject, text, link_path="/app/my-account/contractor", conn=conn,
+            )
+            contractor["told"] = was_told(row["email"], sent)
         record_audit(user["username"], "permits.contractor_update", "contractor_licenses", str(contractor_id), contractor_update_summary(contractor_id, cur["status"], row["status"]), conn=conn)
     return contractor
 
@@ -253,11 +260,15 @@ def delete_contractor(contractor_id: int, user: dict = Depends(require_licensing
     require_not_demo_mode("Deleting contractors")
     with pool.connection() as conn, conn.transaction():
         lic_row = conn.execute(
-            "SELECT coi_object_key FROM contractor_licenses WHERE id = %s FOR UPDATE",
+            "SELECT coi_object_key, license_number, business_name FROM contractor_licenses WHERE id = %s FOR UPDATE",
             (contractor_id,),
         ).fetchone()
         if not lic_row:
             raise HTTPException(status_code=404, detail="Contractor license not found")
+        ask_to_delete(
+            f"the registration of {lic_row['business_name']} (license {lic_row['license_number']})",
+            because=["Its documents are deleted too. Permits that name this contractor stay."],
+        )
         doc_keys = [
             r["object_key"]
             for r in conn.execute(

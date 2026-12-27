@@ -21,6 +21,7 @@ import pytest
 
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import attach, catch_mail, set_status, sign_up
+from tests.support.questions import agree
 
 
 @pytest.fixture()
@@ -78,6 +79,6 @@ def test_applicants_can_remove_their_own_file_from_a_draft(admin_client, applica
     mine, citys = (r[0] for r in sql("SELECT array_agg(ARRAY[id] ORDER BY id) FROM permit_documents WHERE permit_id = %s", draft["id"])[0])
     sent = catch_mail(monkeypatch)
     url = f"/api/permits/{draft['id']}/documents"
-    assert [d["id"] for d in ok(applicant_client.delete(f"{url}/{mine}"))["documents"]] == [citys]
-    assert applicant_client.delete(f"{url}/{citys}").status_code == 403
+    assert [d["id"] for d in ok(agree(applicant_client, "DELETE", f"{url}/{mine}"))["documents"]] == [citys]
+    assert agree(applicant_client, "DELETE", f"{url}/{citys}").status_code == 403
     assert sent == []  # the city has not received the application

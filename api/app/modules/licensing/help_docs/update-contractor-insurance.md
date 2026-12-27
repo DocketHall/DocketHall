@@ -28,7 +28,7 @@ Have the new dates, numbers and certificate. First [register](register-as-a-cont
 
 ## What happens next
 
-Changes to license, business name, insurance or bond, and new certificates, set your registration to pending until staff verify them. Changes to contact details only do not.
+Changes to license, business name, insurance or bond, and new certificates, set your registration to pending until staff verify them. If it is approved now, you are asked first. Changes to contact details only do not.
 
 **Business Email** can only be changed to the verified email address of your account.
 

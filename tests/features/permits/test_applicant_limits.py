@@ -20,6 +20,7 @@ import pytest
 
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import attach, permit_with_status, sign_up
+from tests.support.questions import agree
 
 
 def link(client, permit, other, relationship="related"):
@@ -28,7 +29,7 @@ def link(client, permit, other, relationship="related"):
 
 def unlink(client, permit):
     link_id = sql("SELECT id FROM permit_links WHERE source_permit_id = %s OR target_permit_id = %s", permit["id"], permit["id"])[0]
-    return client.delete(f"/api/permits/{permit['id']}/links/{link_id}")
+    return agree(client, "DELETE", f"/api/permits/{permit['id']}/links/{link_id}")
 
 
 @pytest.mark.parametrize("status", ["denied", "withdrawn", "expired", "closed", "revoked", "cancelled"])

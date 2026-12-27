@@ -20,6 +20,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg import sql
 
+from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...civic_time import city_today
@@ -28,6 +29,7 @@ from ...db import pool
 from ...field_errors import field_error
 from ...mail import send_direct_email
 from ...rows import Conn, returned_row
+from ...told import was_told
 from . import compliance_certificate, queries
 from .compliance_rows import row_to_comp_program
 from .licensing_staff import require_licensing_staff
@@ -181,9 +183,9 @@ def update_compliance_program(
     return row_to_comp_program(row, city_today())
 
 
-def _tell_agent_of_failure(conn: Conn, program: dict) -> bool:
-    """Email what must be corrected, and by when, to the one address a program has. False when there is none, or email is off."""
-    return send_direct_email(
+def _tell_agent_of_failure(conn: Conn, program: dict) -> str:
+    """Email what must be corrected, and by when, to the one address a program has. Answers whether they were emailed."""
+    sent = send_direct_email(
         [program["local_agent_email"]],
         f"[DocketHall] {program['program_type']} Inspection Not Passed — {program['property_address']}",
         f"Hello {program['local_agent_name'] or program['owner_name'] or 'Property Representative'},\n\n"
@@ -194,7 +196,8 @@ def _tell_agent_of_failure(conn: Conn, program: dict) -> bool:
         f"It is due by {in_words(program['next_inspection_date'])}.",
         link_path="/directory",
         conn=conn,
-    ) > 0
+    )
+    return was_told(program["local_agent_email"], sent)
 
 
 def save_compliance_inspection(prog_id: int, body: ComplianceRecordInspectionIn, user: dict) -> dict:
@@ -237,7 +240,7 @@ def save_compliance_inspection(prog_id: int, body: ComplianceRecordInspectionIn,
         ))
         saved = row_to_comp_program(row, city_today(conn))
         if res == "failed":
-            saved["agent_emailed"] = _tell_agent_of_failure(conn, saved)
+            saved["told"] = _tell_agent_of_failure(conn, saved)
     record_audit(user["username"], "permits.compliance_inspect", "recurring_compliance_programs", str(prog_id), f"Program #{prog_id} -> {res}")
     return saved
 
@@ -258,7 +261,12 @@ router.include_router(compliance_certificate.router)
 @router.delete("/compliance-programs/{prog_id}")
 def delete_compliance_program(prog_id: int, user: dict = Depends(require_licensing_staff)):
     require_not_demo_mode("Deleting compliance programs")
-    with pool.connection() as conn:
+    with pool.connection() as conn, conn.transaction():
+        program = conn.execute(
+            "SELECT program_type, property_address FROM recurring_compliance_programs WHERE id = %s", (prog_id,)
+        ).fetchone()
+        if program:
+            ask_to_delete(f"the {program['program_type']} program for {program['property_address']}")
         row = conn.execute(
             "DELETE FROM recurring_compliance_programs WHERE id = %s RETURNING id, property_address",
             (prog_id,),

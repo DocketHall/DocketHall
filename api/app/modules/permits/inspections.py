@@ -21,6 +21,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from psycopg import sql
 
 from ...env import settings as env_settings
+from ...ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
 from ...civic_time import city_today, is_business_day
 from ...dates import in_words, parse_optional_date
@@ -32,10 +33,9 @@ from ...mail import send_direct_email
 from ...registry import is_feature_enabled
 from ...rows import Conn, Row
 from .activity import log_activity
+from ...told import was_told, who_is_told
 from . import queries
-from .notices import (
-    notify_permit_staff,
-)
+from .notices import notify_permit_staff
 from .whose_permit import resolve_applicant_email
 from .loading import check_permit_access, get_permit_or_404
 from .workflow import maybe_trigger_as_built_pending
@@ -322,8 +322,8 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
             request=request,
             conn=conn,
         )
-        if is_mgr and applicant_email:
-            send_direct_email(
+        if is_mgr:
+            sent = bool(applicant_email) and send_direct_email(
                 [applicant_email],
                 f"[DocketHall] {happened} — Permit {permit['permit_number']}",
                 _result_text(
@@ -335,6 +335,7 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
                 link_path=f"/app{own_permit_link(permit_id)}",
                 conn=conn,
             )
+            updated["told"] = was_told(applicant_email, sent)
     return updated
 
 
@@ -365,6 +366,8 @@ def edit_inspection(
         ).fetchone()
         if before:
             _check_change(conn, body, before, permit)
+            if body.result == "cancelled" and before["result"] != "cancelled":
+                _ask_before_cancelling(conn, permit, before)
         answered = body.accept_request or body.result in (*_VISIT_MADE, "cancelled")
         applicant_email = resolve_applicant_email(conn, permit)
         comp_clause = sql.SQL("")
@@ -427,14 +430,15 @@ def edit_inspection(
         # Checklist ticks and notes are saved many times per visit; email only when the outcome or time changes, or staff
         # confirm a request.
         notice = _change_notice(permit, before, row, confirmed=confirmed) if before else ""
-        if applicant_email and notice:
-            send_direct_email(
+        if notice:
+            sent = bool(applicant_email) and send_direct_email(
                 [applicant_email],
                 f"[DocketHall] Inspection {'Confirmed' if confirmed else 'Updated (' + visit_state(row).title() + ')'} — Permit {permit['permit_number']}",
                 notice,
                 link_path=f"/app{own_permit_link(permit_id)}",
                 conn=conn,
             )
+            updated["told"] = was_told(applicant_email, sent)
     return updated
 
 
@@ -449,17 +453,38 @@ def update_inspection(
     return edit_inspection(permit_id, insp_id, body, user, request=request)
 
 
-def _tell_applicant_of_removal(conn: Conn, permit: dict, visit: Row) -> None:
+def _when(visit: Row) -> str:
+    return f" on {in_words(visit['scheduled_date'])}" if visit["scheduled_date"] else ""
+
+
+def _ask_before_cancelling(conn: Conn, permit: dict, visit: Row) -> None:
+    ask_first(
+        "permits.cancel_inspection",
+        f"Cancel the {visit['inspection_type']} inspection{_when(visit)} for permit {permit['permit_number']}?",
+        because=who_is_told(conn, [resolve_applicant_email(conn, permit)], "that it is cancelled"),
+        button="Cancel Inspection", danger=True,
+    )
+
+
+def _ask_before_removing(conn: Conn, permit: dict, visit: Row) -> None:
+    waiting = [resolve_applicant_email(conn, permit)] if visit_state(visit) in STATES_TO_COME else []
+    ask_to_delete(
+        f"the {visit['inspection_type']} inspection{_when(visit)} from permit {permit['permit_number']}",
+        because=["Its result, notes and checklist are deleted too.", who_is_told(conn, waiting, "that it is cancelled")],
+    )
+
+
+def _tell_applicant_of_removal(conn: Conn, permit: dict, visit: Row) -> str:
     """Somebody may be waiting for the inspector. To them, a visit taken off the permit is a cancelled one."""
     address = resolve_applicant_email(conn, permit)
-    if address:
-        send_direct_email(
-            [address],
-            f"[DocketHall] Inspection Cancelled — Permit {permit['permit_number']}",
-            _result_text(_named(permit, visit), "cancelled", "", [], ""),
-            link_path=f"/app{own_permit_link(permit['id'])}",
-            conn=conn,
-        )
+    sent = bool(address) and send_direct_email(
+        [address],
+        f"[DocketHall] Inspection Cancelled — Permit {permit['permit_number']}",
+        _result_text(_named(permit, visit), "cancelled", "", [], ""),
+        link_path=f"/app{own_permit_link(permit['id'])}",
+        conn=conn,
+    )
+    return was_told(address, sent)
 
 
 @router.delete("/{permit_id}/inspections/{insp_id}")
@@ -472,6 +497,13 @@ def delete_inspection(
     require_not_demo_mode("Deleting permit inspections")
     require_inspections_enabled()
     with pool.connection() as conn, conn.transaction():
+        visit = conn.execute(
+            "SELECT inspection_type, result, scheduled_date, awaiting_confirmation FROM permit_inspections "
+            "WHERE id = %s AND permit_id = %s FOR UPDATE",
+            (insp_id, permit_id),
+        ).fetchone()
+        if visit:
+            _ask_before_removing(conn, get_permit_or_404(conn, permit_id), visit)
         row = conn.execute(
             "DELETE FROM permit_inspections WHERE id = %s AND permit_id = %s RETURNING inspection_type, result, scheduled_date, awaiting_confirmation",
             (insp_id, permit_id),
@@ -497,5 +529,5 @@ def delete_inspection(
                 conn=conn,
             )
             if visit_state(row) in STATES_TO_COME:
-                _tell_applicant_of_removal(conn, updated, row)
+                updated["told"] = _tell_applicant_of_removal(conn, updated, row)
     return updated

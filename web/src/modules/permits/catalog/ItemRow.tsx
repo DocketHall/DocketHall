@@ -16,7 +16,6 @@
  */
 
 import { moneyText } from '../../../core/money.js';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api, formatMoney } from '../../../core/api.js';
 import { upfrontFeeCents } from '../permitFees.js';
 import RowActions from '../../../core/RowActions.jsx';
@@ -75,7 +74,6 @@ export default function ItemRow({ u, vm }: { u: PermitUse; vm: PermitCategory })
             className="btn sm danger"
             aria-label={`Delete permit type ${u.name}`}
             onClick={async () => {
-              if (!(await confirmAction({ message: `Delete "${u.name}" from the catalog?`, confirmLabel: 'Delete', danger: true }))) return;
               await api(`/api/permits/admin/uses/${u.id}`, { method: 'DELETE' });
               await onReload();
             }}

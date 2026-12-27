@@ -19,6 +19,7 @@ import pytest
 
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.permits import PDF, attach, catch_mail, make_contractor, permit_with_status, set_status, sign_up
+from tests.support.questions import agree
 
 
 def call(function, *args):
@@ -41,16 +42,16 @@ def test_an_applicant_removes_a_file_only_while_their_own_permit_is_open(admin_c
     for permit in (approved, waiting):
         ok(attach(applicant_client, permit), 201)
     set_status(approved, "approved")
-    assert applicant_client.delete(f"/api/permits/{approved['id']}/documents/{documents_of(approved)[0]}").status_code == 400
-    assert applicant_client.delete(f"/api/permits/{waiting['id']}/documents/999999").status_code == 404
-    ok(applicant_client.delete(f"/api/permits/{waiting['id']}/documents/{documents_of(waiting)[0]}"))
+    assert agree(applicant_client, "DELETE", f"/api/permits/{approved['id']}/documents/{documents_of(approved)[0]}").status_code == 400
+    assert agree(applicant_client, "DELETE", f"/api/permits/{waiting['id']}/documents/999999").status_code == 404
+    ok(agree(applicant_client, "DELETE", f"/api/permits/{waiting['id']}/documents/{documents_of(waiting)[0]}"))
 
 
 def test_staff_remove_a_file_only_through_its_own_permit(admin_client, applicant_client):
     mine, other = two_permits(admin_client, applicant_client)
     ok(attach(admin_client, mine), 201)
     number = documents_of(mine)[0]
-    assert admin_client.delete(f"/api/permits/{other['id']}/documents/{number}").status_code == 404
+    assert agree(admin_client, "DELETE", f"/api/permits/{other['id']}/documents/{number}").status_code == 404
     assert documents_of(mine) == [number]
 
 
@@ -177,7 +178,7 @@ def test_removing_one_contractor_file_keeps_the_others(admin_client):
     contractor = make_contractor(admin_client)["id"]
     contractor_file(contractor, "bond.pdf")
     second = contractor_file(contractor, "license.pdf")
-    ok(admin_client.delete(f"/api/permits/contractors/{contractor}/documents/{second}"))
+    ok(agree(admin_client, "DELETE", f"/api/permits/contractors/{contractor}/documents/{second}"))
     assert sql("SELECT array_agg(filename) FROM contractor_documents")[0] == ["bond.pdf"]
 
 
@@ -212,7 +213,7 @@ def test_only_a_changed_license_or_insurance_detail_needs_approval_again(admin_c
     sql(f"UPDATE contractor_licenses SET status = 'active', user_id = %s, {field} = %s WHERE id = %s", user_id, stored, contractor)
 
     def save(value):
-        answer = ok(applicant_client.patch("/api/permits/contractors/mine", json={field: value}))["contractor"]
+        answer = ok(agree(applicant_client, "PATCH", "/api/permits/contractors/mine", json={field: value}))["contractor"]
         return answer["status"], answer[field]
 
     assert save(stored) == ("active", stored)

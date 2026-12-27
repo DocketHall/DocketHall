@@ -173,7 +173,7 @@ def test_as_built_requirement_and_signoff_workflow(admin_client, applicant_clien
     assert any(it["key"] == f"permit-as-built-{pid}" for it in gavel)
 
     # Request revisions -> revision_requested
-    rev = admin_client.post(
+    rev = agree(admin_client, "POST",
         f"/api/permits/{pid}/as-built/review",
         json={"action": "request_revisions", "notes": "Missing culvert invert elevation"},
     )
@@ -181,7 +181,7 @@ def test_as_built_requirement_and_signoff_workflow(admin_client, applicant_clien
     assert rev.json()["as_built_status"] == "revision_requested"
 
     # Approve As-Built -> approved; closing now succeeds
-    app = admin_client.post(
+    app = agree(admin_client, "POST",
         f"/api/permits/{pid}/as-built/review",
         json={"action": "approve", "notes": "Verified elevations"},
     )

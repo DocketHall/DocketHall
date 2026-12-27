@@ -391,8 +391,8 @@ export interface PermitDetail {
   certificate_name?: string;
   /** What is unfinished about its inspections, in sentences. Closing it then needs the override. Empty for applicants. */
   closing_inspection_issues?: string[];
-  /** Only in the answer to a message staff sent the applicant. */
-  message_emailed?: boolean;
+  /** Only in the answer to a change that is news to the applicant. Whether they were emailed, in words. */
+  told?: string;
   statutory_clock: StatutoryClockData;
   linked_permits: LinkedPermit[];
   unmet_prerequisites: LinkedPermit[];
@@ -434,6 +434,8 @@ export interface ContractorDocument {
 
 /** A whole registration, as staff and its own holder get it. */
 export interface Contractor {
+  /** Only in the answer to an approval. */
+  told?: string;
   id: number;
   license_number: string;
   business_name: string;

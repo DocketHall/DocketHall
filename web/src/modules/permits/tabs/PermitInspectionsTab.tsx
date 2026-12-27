@@ -15,12 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { withTold } from '../../../core/mailStatus.js';
 import React, { useState } from 'react';
 import { api, formatDateOnly } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import InspectionScheduling from './InspectionScheduling.jsx';
 import InspectionChecklist from './InspectionChecklist.jsx';
 import VisitDay from './VisitDay.jsx';
@@ -46,10 +46,12 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
 
   async function patchInspection(ins: Inspection, body: InspectionChanges) {
     try {
-      onUpdated(await api<PermitDetail>(`/api/permits/${permit.id}/inspections/${ins.id}`, {
+      const updated = await api<PermitDetail>(`/api/permits/${permit.id}/inspections/${ins.id}`, {
         method: 'PATCH',
         body: JSON.stringify(body),
-      }));
+      });
+      onUpdated(updated);
+      if (updated.told) showToast(withTold(`${ins.inspection_type} saved`, updated), 'ok');
     } catch (err) {
       showToast((err as Error).message, 'error');
     }
@@ -58,7 +60,7 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
   return (
     <div className="card">
       <h2>Inspections &amp; Field Checklists</h2>
-      {isManager && <p id="inspection-autosave-hint" className="muted">Result and checklist status save as soon as you change them, and a date, window or inspector when you leave the box. A visit can be given a result from its date on.</p>}
+      {isManager && <p id="inspection-autosave-hint" className="muted">Result and checklist status save as soon as you change them, and a date, window or inspector when you leave the box. A visit can be given a result from its date on. The applicant is emailed when a result or the day changes.</p>}
       {isManager && (
         <datalist id="permit-inspector-names">
           {staffUsers.map((s) => <option key={s.id} value={s.username} />)}
@@ -130,8 +132,9 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
                           className="btn sm danger"
                           aria-label={`Remove inspection ${ins.inspection_type || ins.id}`}
                           onClick={async () => {
-                            if (!(await confirmAction({ message: `Remove the ${ins.inspection_type} inspection and its checklist?`, confirmLabel: 'Remove', danger: true }))) return;
-                            onUpdated(await api<PermitDetail>(`/api/permits/${permit.id}/inspections/${ins.id}`, { method: 'DELETE' }));
+                            const updated = await api<PermitDetail>(`/api/permits/${permit.id}/inspections/${ins.id}`, { method: 'DELETE' });
+                            onUpdated(updated);
+                            showToast(withTold(`${ins.inspection_type} removed`, updated), 'ok');
                           }}
                         >
                           Remove

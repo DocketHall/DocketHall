@@ -377,7 +377,7 @@ def test_cross_user_isolation_and_rbac_boundaries(admin_client, applicant_client
     # Applicant cannot view or modify someone else's permit
     assert applicant_client.get(f"/api/permits/{other_pid}").status_code == 403
     assert applicant_client.patch(f"/api/permits/{other_pid}", json={"status": "issued"}).status_code == 403
-    assert applicant_client.delete(f"/api/permits/{other_pid}").status_code == 403
+    assert agree(applicant_client, "DELETE", f"/api/permits/{other_pid}").status_code == 403
 
     # Anonymous & applicant cannot access staff-only utility/forms/subscriptions admin endpoints
     for client in (anon_client, applicant_client):
@@ -546,7 +546,7 @@ def test_permit_renewal_workflow(admin_client, applicant_client):
     orig_id = created.json()["id"]
     admin_client.patch(f"/api/permits/{orig_id}", json={"status": "issued"})
 
-    renewed = applicant_client.post(f"/api/permits/{orig_id}/renew")
+    renewed = agree(applicant_client, "POST", f"/api/permits/{orig_id}/renew")
     assert renewed.status_code == 201, renewed.text
     r_data = renewed.json()
     assert r_data["id"] != orig_id

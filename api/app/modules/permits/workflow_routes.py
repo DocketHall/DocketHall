@@ -18,6 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from psycopg import sql
 from pydantic import BaseModel, Field
 
+from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
@@ -146,12 +147,13 @@ def send_permit_for_review(
                 _open_review_step(conn, permit_id, step_name, dept_label, target_username, msg)
 
         sync_assigned_to_from_workflow(conn, permit_id)
-        if permit["status"] == "submitted":
-            notify_permit_status_change(move_permit(conn, permit, "under_review", user["username"]), conn=conn)
+        change = move_permit(conn, permit, "under_review", user["username"]) if permit["status"] == "submitted" else None
 
         act_note = _record_review_request(conn, permit_id, user, ", ".join(recipient_labels), msg)
         record_audit(user["username"], "permits.sent_for_review", "permits", str(permit_id), act_note, conn=conn)
         updated = get_permit_or_404(conn, permit_id, include_internal=True)
+        if change:
+            updated["told"] = notify_permit_status_change(change, conn=conn)
         for target_email, dept_label in email_targets:
             send_review_request_email(
                 target_email,
@@ -265,18 +267,19 @@ def update_workflow_step(
         row = change_step(conn, permit_id, step_id, body, user["username"])
         cur_permit = get_permit_or_404(conn, permit_id)
         mine = None  # the step that somebody now has to review
+        change = None
         if body.status in ("approved", "na"):
             mine = start_next_step(conn, permit_id, step_id)
             if cur_permit["status"] == "submitted":
                 change = move_permit(conn, cur_permit, "under_review", user["username"])
-                notify_permit_status_change(change, conn=conn)
         elif body.status == "in_progress":
             mine = row
         elif body.status == "revisions_required" and cur_permit["status"] in ("submitted", "under_review"):
             change = _ask_for_revisions(conn, cur_permit, row["step_name"], user["username"], (body.applicant_message or "").strip())
-            notify_permit_status_change(change, conn=conn)
         sync_assigned_to_from_workflow(conn, permit_id)
         updated = get_permit_or_404(conn, permit_id, include_internal=has_permission(user, "permits.manage"))
+        if change:
+            updated["told"] = notify_permit_status_change(change, conn=conn)
         reviewer = reviewer_of_step(conn, mine)
         notify_permit_staff(
             "permits_activity",
@@ -304,6 +307,11 @@ def delete_workflow_step(
 ):
     require_not_demo_mode("Deleting permit workflow steps")
     with pool.connection() as conn, conn.transaction():
+        step = conn.execute(
+            "SELECT step_name FROM permit_workflow_steps WHERE id = %s AND permit_id = %s", (step_id, permit_id),
+        ).fetchone()
+        if step:
+            ask_to_delete(f"the review step {step['step_name']}", because=["Its notes and its decision are deleted too."])
         row = conn.execute(
             "DELETE FROM permit_workflow_steps WHERE id = %s AND permit_id = %s RETURNING step_name",
             (step_id, permit_id),

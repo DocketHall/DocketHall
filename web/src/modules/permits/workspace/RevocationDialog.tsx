@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { withTold } from '../../../core/mailStatus.js';
 import React, { useId, useState } from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -77,7 +78,7 @@ export default function RevocationDialog({ action, permit, onClose, onUpdated, s
       const updated = await api<PermitDetail>(`/api/permits/${permit.id}/${action}`, {
         method: 'POST', body: JSON.stringify({ reason: reason.trim() }),
       });
-      showToast(`${words.done} ${permit.permit_number}`, 'ok');
+      showToast(withTold(`${words.done} ${permit.permit_number}`, updated), 'ok');
       onUpdated(updated);
       onClose();
     } catch (err) {

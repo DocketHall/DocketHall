@@ -18,6 +18,7 @@
 
 from tests.support.payments import clerk, make_permit, ok
 from tests.support.permits import PDF, make_contractor
+from tests.support.questions import agree
 
 URL = "/api/permits/contractors"
 
@@ -37,7 +38,7 @@ def test_each_contractor_keeps_its_own_certificate(admin_client):
     document = upload(admin_client, first, "first.pdf")["documents"][0]["id"]
     upload(admin_client, second, "second.pdf")
     assert certificates(admin_client) == {first: "first.pdf", second: "second.pdf"}
-    ok(admin_client.delete(f"{URL}/{first}/documents/{document}"))
+    ok(agree(admin_client, "DELETE", f"{URL}/{first}/documents/{document}"))
     assert certificates(admin_client) == {first: "", second: "second.pdf"}
 
 

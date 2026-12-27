@@ -25,6 +25,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Uplo
 from fastapi.concurrency import run_in_threadpool
 
 from ...file_use import remove_unused_files
+from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
@@ -385,6 +386,9 @@ def delete_permit_document(
                 raise HTTPException(status_code=404, detail="Document not found")
             if (doc_owner["uploaded_by"] or "") != user["username"]:
                 raise HTTPException(status_code=403, detail="You can only remove documents that you uploaded")
+        doc = conn.execute("SELECT title FROM permit_documents WHERE id = %s AND permit_id = %s", (doc_id, permit_id)).fetchone()
+        if doc:
+            ask_to_delete(f"the document {doc['title']} from permit {permit['permit_number']}")
         row = conn.execute(
             "DELETE FROM permit_documents WHERE id = %s AND permit_id = %s "
             "RETURNING object_key, doc_category, title, filename",

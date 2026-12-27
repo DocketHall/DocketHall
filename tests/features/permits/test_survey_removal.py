@@ -18,6 +18,7 @@
 
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.pdf_files import small_pdf
+from tests.support.questions import agree
 
 
 def test_removing_a_survey_document_removes_it_from_the_property(admin_client, applicant_client):
@@ -33,5 +34,5 @@ def test_removing_a_survey_document_removes_it_from_the_property(admin_client, a
     lookup = f"/api/permits/surveys/lookup?parcel_id={parcel_id}"
     assert ok(admin_client.get(lookup))["count"] == 2
     wrong = sql("SELECT id FROM permit_documents WHERE permit_id = %s AND title = 'Wrong lot'", permit["id"])[0]
-    ok(admin_client.delete(f"/api/permits/{permit['id']}/documents/{wrong}"))
+    ok(agree(admin_client, "DELETE", f"/api/permits/{permit['id']}/documents/{wrong}"))
     assert ok(admin_client.get(lookup))["count"] == 1

@@ -15,7 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { STANDARD_TIERED_BRACKETS } from './constants.js';
@@ -45,9 +44,7 @@ export default function ValuationBracketsCard({ vm }: { vm: CatalogAdmin }) {
             <button
               type="button"
               className="btn sm"
-              onClick={async () => {
-                const count = (settings.valuation_brackets || []).length;
-                if (count && !(await confirmAction({ message: `Replace the ${count} bracket(s) below with the standard preset?`, confirmLabel: 'Replace Brackets', danger: true }))) return;
+              onClick={() => {
                 setSettings(s => ({ ...s, valuation_brackets: STANDARD_TIERED_BRACKETS.map(b => ({ ...b })) }));
               }}
             >

@@ -30,7 +30,7 @@ from .schema import (
     REVOCABLE_PERMIT_STATUSES,
     REVOCATION_REASON_LIMIT,
 )
-from .status_changes import apply_permit_status_change, move_permit, notify_permit_status_change
+from .status_changes import move_permit, notify_permit_status_change
 
 router = APIRouter()
 
@@ -53,16 +53,20 @@ def _locked_permit(conn: Conn, permit_id: int) -> dict:
     return get_permit_or_404(conn, permit_id)
 
 
-def _move(conn: Conn, permit: dict, status: str, action: str, reason: str, username: str, request: Request) -> None:
-    """Change the status, keep the reason in both logs, and tell the holder, the webhooks and the staff who follow permits."""
+def _move(conn: Conn, permit: dict, status: str, action: str, reason: str, username: str, request: Request) -> str:
+    """Change the status, keep the reason in both logs, and tell the holder, the webhooks and the staff who follow permits.
+
+    Answers in words whether the holder was emailed.
+    """
     change = move_permit(
         conn, permit, status, username,
         log=(action, reason), why=f". Reason: {reason}", notes=reason if status == "revoked" else "",
     )
-    notify_permit_status_change(change, conn=conn)
+    told = notify_permit_status_change(change, conn=conn)
     notify_permit_staff(
         "permits_activity", permit, f"Permit {action}", f"Reason: {reason}", username, request=request, conn=conn
     )
+    return told
 
 
 def _deny_waiting_renewals(conn: Conn, permit: dict, user: dict) -> None:
@@ -72,14 +76,15 @@ def _deny_waiting_renewals(conn: Conn, permit: dict, user: dict) -> None:
     denied if the license is reinstated: the license is then due again, and can be renewed afresh.
     """
     waiting = conn.execute(
-        "SELECT id FROM permits WHERE renewed_from_id = %s AND status <> ALL(%s) ORDER BY id",
+        "SELECT id FROM permits WHERE renewed_from_id = %s AND status <> ALL(%s) ORDER BY id FOR UPDATE",
         (permit["id"], list(DECIDED_PERMIT_STATUSES)),
     ).fetchall()
     note = f"The license that this application renews, {permit['permit_number']}, was revoked."
     for row in waiting:
-        change = apply_permit_status_change(conn, row["id"], "denied", user, review_notes=note)
-        if change:  # harmless: the renewals found are not denied yet
-            notify_permit_status_change(change, conn=conn)
+        # Staff were told of this before they revoked the license, so they are not asked again.
+        renewal = get_permit_or_404(conn, row["id"])
+        conn.execute("UPDATE permits SET review_notes = %s, reviewed_by = %s WHERE id = %s", (note, user["username"], row["id"]))
+        notify_permit_status_change(move_permit(conn, renewal, "denied", user["username"], notes=note), conn=conn)
 
 
 @router.post("/{permit_id}/revoke")
@@ -103,9 +108,9 @@ def revoke_permit(
             "UPDATE permits SET revocation_reason = %s, revoked_from_status = %s, reviewed_by = %s WHERE id = %s",
             (reason, permit["status"], user["username"], permit_id),
         )
-        _move(conn, permit, "revoked", "Revoked", reason, user["username"], request)
+        told = _move(conn, permit, "revoked", "Revoked", reason, user["username"], request)
         _deny_waiting_renewals(conn, permit, user)
-        return get_permit_or_404(conn, permit_id)
+        return {**get_permit_or_404(conn, permit_id), "told": told}
 
 
 def _refuse_second_renewal(conn: Conn, permit: dict) -> None:
@@ -148,5 +153,5 @@ def reinstate_permit(
             (user["username"], permit_id),
         )
         reopen_license_bills(conn, permit_id, actor=user["username"])
-        _move(conn, permit, previous, "Reinstated", reason, user["username"], request)
-        return get_permit_or_404(conn, permit_id)
+        told = _move(conn, permit, previous, "Reinstated", reason, user["username"], request)
+        return {**get_permit_or_404(conn, permit_id), "told": told}

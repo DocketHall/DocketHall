@@ -26,6 +26,7 @@ import type { ApplicationForm } from './useApplicationFields.js';
 
 function confirmWithout(missing: string[]) {
   return confirmAction({
+    title: 'Submit without all documents?',
     message: `This application is missing: ${missing.join(', ')}. The city cannot finish its review without ${missing.length === 1 ? 'it' : 'them'}. You can submit now and add documents later.`,
     confirmLabel: 'Submit Without Documents',
   });

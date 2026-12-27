@@ -114,7 +114,7 @@ def test_a_new_registration_counts_once_staff_approve_it(admin_client, applicant
     assert check(admin_client, mine)["issues"] == ["The registration is waiting for city review"]
     ok(admin_client.patch(f"{URL}/{mine['id']}", json={"status": "active"}))
     assert (check(admin_client, mine)["compliant"], offered()) == (True, [mine["id"]])
-    ok(admin_client.patch(f"{URL}/{mine['id']}", json={"status": "suspended"}))
+    ok(agree(admin_client, "PATCH", f"{URL}/{mine['id']}", json={"status": "suspended"}))
     assert (check(admin_client, mine)["compliant"], offered()) == (False, [])
     assert admin_client.patch(f"{URL}/{mine['id']}", json={"status": "fine"}).status_code == 400
 
@@ -143,7 +143,7 @@ def test_an_expired_license_cannot_be_approved(admin_client, monkeypatch):
     assert ok(admin_client.patch(url, json={"status": "active", "license_expires_at": "2026-07-11"}))["status"] == "active"
     set_clock(monkeypatch, "2026-07-12T18:00:00+00:00")
     ok(admin_client.patch(url, json={"notes": "Expired since"}))  # already active, so this approves nothing
-    ok(admin_client.patch(url, json={"status": "suspended"}))
+    ok(agree(admin_client, "PATCH", url, json={"status": "suspended"}))
     refusal(admin_client.patch(url, json={"status": "active"}))
 
 
@@ -181,7 +181,7 @@ def test_only_licensing_staff_who_work_with_permits_manage_registrations(admin_c
         for method, path, body in calls:
             assert client.request(method, path, json=body).status_code == answer, (method, path)
     assert sql("SELECT status, (SELECT count(*) FROM contractor_licenses) FROM contractor_licenses") == ("active", 1)
-    ok(clerk("licensing.manage", "permits.manage").patch(one, json={"status": "suspended"}))
+    ok(agree(clerk("licensing.manage", "permits.manage"), "PATCH", one, json={"status": "suspended"}))
 
 
 def test_reminders_go_to_those_whose_papers_end_within_30_days(admin_client, monkeypatch):
@@ -190,7 +190,7 @@ def test_reminders_go_to_those_whose_papers_end_within_30_days(admin_client, mon
         make_contractor(admin_client, email=f"{name}@example.com", insurance_expires_at=last_day)
     make_contractor(admin_client, insurance_expires_at="2026-07-09")  # has no address
     mail = catch_mail(monkeypatch)
-    done = ok(admin_client.post(f"{URL}/send-reminders"))
+    done = ok(agree(admin_client, "POST", f"{URL}/send-reminders"))
     assert (done["sent_count"], done["skipped_count"]) == (4, 1)
     assert {to: "expired on 9 Jul 2026" in body for (to,), _, body in mail} == {
         "ended@example.com": True, "today@example.com": False, "soon@example.com": False, "none@example.com": False}

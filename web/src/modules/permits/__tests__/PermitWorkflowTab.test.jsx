@@ -52,7 +52,6 @@ const show = async (routes = {}, initial = permit, props = {}) => {
 const message = (text) => waitFor(() => expect(document.getElementById('toast-container')).toHaveTextContent(text));
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
-const answer = async (name) => fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name }));
 const steps = (changed) => ({ ...permit, workflow_steps: [{ ...intake, ...changed }, planCheck] });
 
 beforeEach(() => { mockApi.mockReset(); });
@@ -137,15 +136,9 @@ describe('review steps', () => {
     expect(screen.getByLabelText('Review Step (required)')).toHaveValue('Drainage');
   });
 
-  it('removes a step only after confirmation', async () => {
+  it('removes a step', async () => {
     await show({ [`DELETE ${WORKFLOW}/2`]: { ...permit, workflow_steps: [intake] } });
     click('Remove workflow step Plan check');
-    expect(await screen.findByRole('dialog', { name: 'Remove the review step "Plan check"?' })).toBeInTheDocument();
-    await answer('Cancel');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(mockApi).not.toHaveBeenCalled();
-    click('Remove workflow step Plan check');
-    await answer('Remove');
     await waitFor(() => expect(screen.queryByText('Plan check')).toBeNull());
     expect(apiCalls(mockApi, 'DELETE', `${WORKFLOW}/2`)).toHaveLength(1);
   });
@@ -180,8 +173,11 @@ describe('messages', () => {
     expect(screen.getByText(/needs info -> under review/)).toBeInTheDocument();
   });
 
-  it.each([[true, 'Message sent and emailed to the applicant'], [false, 'not emailed']])('says whether the applicant was emailed: %s', async (emailed, words) => {
-    await show({ [`POST ${MESSAGES}`]: { ...permit, message_emailed: emailed } });
+  it.each([
+    ['pat@example.com was emailed.', 'Message saved on the permit. pat@example.com was emailed.'],
+    [undefined, 'Message saved on the permit'],
+  ])('says whether the applicant was emailed: %s', async (told, words) => {
+    await show({ [`POST ${MESSAGES}`]: { ...permit, told } });
     type('Write a message (required)', 'Ready on Friday');
     click('Send Message');
     await waitFor(() => expect(document.body).toHaveTextContent(words));

@@ -23,6 +23,7 @@ from app.modules.permits.schema import INSPECTION_RESULTS, STORED_PERMIT_STATUSE
 from app.modules.permits.status_emails import status_news
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import attach, catch_mail, permit_with_status
+from tests.support.questions import agree
 
 
 @pytest.mark.parametrize("status", STORED_PERMIT_STATUSES)
@@ -83,7 +84,7 @@ def test_an_as_built_decision_says_what_to_do(admin_client, applicant_client, mo
     sql("UPDATE permits SET as_built_status = 'under_review', applicant_email = 'alex@example.com', applicant_email_set_by = 'admin' WHERE id = %s", permit["id"])
     ok(attach(admin_client, permit, "As-Built"), 201)
     mail = catch_mail(monkeypatch)
-    ok(admin_client.post(f"/api/permits/{permit['id']}/as-built/review", json={"action": action, "notes": notes}))
+    ok(agree(admin_client, "POST", f"/api/permits/{permit['id']}/as-built/review", json={"action": action, "notes": notes}))
     (body,) = [body for to, _, body in mail if to == ["alex@example.com"]]
     assert said in body and "status is now" not in body and ("Notes from the city" in body) == bool(notes)
 

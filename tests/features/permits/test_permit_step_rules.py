@@ -143,12 +143,12 @@ def test_inspections_do_not_hold_a_closing_while_they_are_switched_off(admin_cli
 
 def test_a_denied_application_cannot_be_withdrawn(admin_client, applicant_client):
     denied, open_one = make_permit(admin_client, applicant_client), make_permit(admin_client, applicant_client)
-    ok(change(admin_client, denied, status="denied", review_notes="Not allowed here."))
+    ok(agree(admin_client, "PATCH", f"/api/permits/{denied['id']}", json={"status": "denied", "review_notes": "Not allowed here."}))
     refused = change(admin_client, denied, status="withdrawn")
     assert refused.status_code == 409 and "nothing left to withdraw" in refused.text
     assert ok(admin_client.get(f"/api/permits/{denied['id']}"))["status"] == "denied"
     ok(change(admin_client, denied, status="under_review"))
-    ok(change(admin_client, open_one, status="withdrawn"))
+    ok(agree(admin_client, "PATCH", f"/api/permits/{open_one['id']}", json={"status": "withdrawn"}))
 
 
 # ------------------------------------------------------------------ what the applicant is emailed
@@ -177,11 +177,11 @@ def test_a_message_reaches_the_applicant_of_a_permit_staff_entered(admin_client,
     permit = entered_by_staff(admin_client)
     url = f"/api/permits/{permit['id']}/messages"
     sent.clear()
-    assert ok(admin_client.post(url, json={"body": "Please call"}), 201)["message_emailed"] is True
+    assert ok(admin_client.post(url, json={"body": "Please call"}), 201)["told"] == "alex@example.com was emailed."
     (mail,) = to(sent, "alex@example.com")
     assert "Please call" in mail["body"]
     sent.clear()
-    assert "message_emailed" not in ok(admin_client.post(url, json={"body": "Look again", "is_internal": True}), 201)
+    assert "told" not in ok(admin_client.post(url, json={"body": "Look again", "is_internal": True}), 201)
     assert to(sent, "alex@example.com") == []
 
 
@@ -189,23 +189,23 @@ def test_the_sender_learns_that_nobody_was_emailed(admin_client, api_app, sent):
     without = entered_by_staff(admin_client, "")
     set_address = "UPDATE permits SET applicant_email = '', applicant_phone = '555-010-0100' WHERE id = %s"
     sql(set_address, without["id"])
-    assert ok(admin_client.post(f"/api/permits/{without['id']}/messages", json={"body": "Hello"}), 201)["message_emailed"] is False
+    assert ok(admin_client.post(f"/api/permits/{without['id']}/messages", json={"body": "Hello"}), 201)["told"] == "No email address was given, so tell them yourself."
     told, _ = act("send_permit_message", {"permit_number": without["permit_number"], "body": "Hello"}, ADMIN)
-    assert "not emailed" in told["note"]
+    assert told["note"] == "No email address was given, so tell them yourself."
     # Staff who apply for themselves are not emailed their own words.
     clerk = sign_up(api_app, "non_admin_staff", "permits.manage", "permits.submit")
     own = entered_by_staff(clerk, clerk.user["email"].upper())
     sent.clear()
-    assert ok(clerk.post(f"/api/permits/{own['id']}/messages", json={"body": "Mine"}), 201)["message_emailed"] is False
+    assert "told" not in ok(clerk.post(f"/api/permits/{own['id']}/messages", json={"body": "Mine"}), 201)
     assert not [m for m in sent if any(a.lower() == clerk.user["email"] for a in m["to"])]
 
 
 def test_the_sender_learns_that_an_email_did_not_go_out(admin_client, monkeypatch):
     permit = entered_by_staff(admin_client)
     monkeypatch.setattr("app.modules.permits.messages.send_direct_email", lambda *_args, **_more: 0)
-    assert ok(admin_client.post(f"/api/permits/{permit['id']}/messages", json={"body": "Hello"}), 201)["message_emailed"] is False
+    assert ok(admin_client.post(f"/api/permits/{permit['id']}/messages", json={"body": "Hello"}), 201)["told"].startswith("No email was sent")
 
 
 def test_an_applicant_is_not_told_about_email(admin_client, applicant_client, sent):
     permit = make_permit(admin_client, applicant_client)
-    assert "message_emailed" not in ok(applicant_client.post(f"/api/permits/{permit['id']}/messages", json={"body": "Hi"}), 201)
+    assert "told" not in ok(applicant_client.post(f"/api/permits/{permit['id']}/messages", json={"body": "Hi"}), 201)

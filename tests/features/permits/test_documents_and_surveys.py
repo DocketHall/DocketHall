@@ -18,6 +18,7 @@ import pytest
 
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.permits import PDF, attach, catch_mail, permit_with_status, sign_up, stored_files
+from tests.support.questions import agree
 
 
 def make_parcel(admin, parcel_id):
@@ -51,9 +52,9 @@ def test_applicants_can_only_remove_their_own_files(admin_client, applicant_clie
         ok(attach(client, permit), 201)
     mine, also_mine, staff = sql("SELECT array_agg(id ORDER BY id) FROM permit_documents WHERE permit_id = %s", permit["id"])[0]
     url = f"/api/permits/{permit['id']}/documents"
-    assert applicant_client.delete(f"{url}/{staff}").status_code == 403
-    ok(applicant_client.delete(f"{url}/{mine}"))
-    ok(admin_client.delete(f"{url}/{also_mine}"))
+    assert agree(applicant_client, "DELETE", f"{url}/{staff}").status_code == 403
+    ok(agree(applicant_client, "DELETE", f"{url}/{mine}"))
+    ok(agree(admin_client, "DELETE", f"{url}/{also_mine}"))
 
 
 @pytest.mark.parametrize(("before", "after"), [

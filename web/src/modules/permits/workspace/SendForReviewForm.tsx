@@ -16,6 +16,7 @@
  */
 
 
+import { withTold } from '../../../core/mailStatus.js';
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -86,7 +87,7 @@ export default function SendForReviewForm({
           setSendUserIds([]);
           setSendReviewOpen(false);
           onUpdated(updated);
-          showToast('Permit sent for review', 'ok');
+          showToast(withTold('Permit sent for review', updated), 'ok');
         } catch (err) {
           setSendError(err);
         } finally {

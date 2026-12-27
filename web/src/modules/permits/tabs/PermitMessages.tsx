@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { withTold } from '../../../core/mailStatus.js';
 import React, { useMemo, useState } from 'react';
 import { api, formatDate, readableDates } from '../../../core/api.js';
 import EmptyState from '../../../core/EmptyState.jsx';
@@ -127,12 +128,7 @@ export default function PermitMessages({ permit, isManager, busy, setBusy, onUpd
               method: 'POST',
               body: JSON.stringify({ body: msgText.trim(), is_internal: isManager && msgInternal }),
             });
-            if (updated.message_emailed !== undefined) {
-              showToast(updated.message_emailed
-                ? 'Message sent and emailed to the applicant'
-                : 'Message saved on the permit, but not emailed: there is no address to use, or email is off. Contact the applicant another way.',
-              updated.message_emailed ? 'ok' : 'error');
-            }
+            showToast(withTold(isManager && msgInternal ? 'Note saved' : 'Message saved on the permit', updated), 'ok');
             setMsgText('');
             setMsgInternal(false);
             onUpdated(updated);

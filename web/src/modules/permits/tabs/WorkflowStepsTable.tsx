@@ -19,7 +19,6 @@ import React from 'react';
 import { api } from '../../../core/api.js';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { InlineEditable } from '../../../core/InlineEditable.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
@@ -128,7 +127,6 @@ export default function WorkflowStepsTable({ permit, workflow, isManager, staffU
                       aria-label={`Remove workflow step ${w.step_name || w.id}`}
                       busy={busy}
                       onClick={async () => {
-                        if (!(await confirmAction({ message: `Remove the review step "${w.step_name}"?`, confirmLabel: 'Remove', danger: true }))) return;
                         onUpdated(await api<PermitDetail>(`/api/permits/${permit.id}/workflow/${w.id}`, { method: 'DELETE' }));
                       }}
                     >

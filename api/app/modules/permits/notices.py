@@ -15,7 +15,7 @@
 
 """Messages to applicants and staff, and payment requests."""
 import logging
-from fastapi import Request
+from fastapi import HTTPException, Request
 
 from ...money import money_text
 from ... import tenancy
@@ -43,6 +43,16 @@ def applicant_notice_allowed(email: str) -> bool:
     tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
     allowed, _, _ = rate_limit.rate_limiter.check("permit_applicant_email", f"{tenant}:{email.strip().lower()}", 10, 3600)
     return allowed
+
+
+def refuse_repeat(key: str, what: str) -> None:
+    """Refuse a second batch of the same messages within five minutes. Ask your question first, or the answer is refused."""
+    if not rate_limit.is_rate_limiting_enabled():
+        return
+    tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
+    allowed, _, _ = rate_limit.rate_limiter.check(key, tenant, 1, 300)
+    if not allowed:
+        raise HTTPException(status_code=429, detail=f"{what} recently sent. Please wait a few minutes before retrying.")
 
 
 def notify_permit_staff(
@@ -198,10 +208,10 @@ def send_permit_payment_request(
     *,
     balance_due_text: str = "",
     conn: Conn | None = None,
-) -> None:
-    """Email a payment request to the applicant when a payable fee is set."""
+) -> bool:
+    """Email a payment request to the applicant when a payable fee is set. Answers whether it was emailed."""
     if not applicant_email or not pay_ctx.get("payable"):
-        return
+        return False
     pnum = permit.get("permit_number") or f"#{permit.get('id')}"
     amt_label = balance_due_text or _payment_amount_text(permit)
     lines = [
@@ -210,10 +220,10 @@ def send_permit_payment_request(
         f"for {permit.get('property_address', '')}.",
         *_payment_instruction_lines(pay_ctx),
     ]
-    send_direct_email(
+    return send_direct_email(
         [applicant_email],
         f"[DocketHall] Payment Request for Permit {pnum}: {amt_label}",
         "\n\n".join(lines),
         link_path=f"/app{own_permit_link(permit['id'])}",
         conn=conn,
-    )
+    ) > 0

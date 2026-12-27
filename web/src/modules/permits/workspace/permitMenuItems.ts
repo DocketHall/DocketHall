@@ -16,7 +16,6 @@
  */
 
 
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api, PERMIT_PREFILL_STORAGE_KEY } from '../../../core/api.js';
 import { pushAppUrl } from '../../../core/useUrlTab.js';
 import { REVOCABLE_STATUSES } from '../statuses.js';
@@ -92,11 +91,6 @@ export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, 
       label: 'Delete Permit',
       hidden: !isManager || !onDeleted,
       onClick: async () => {
-        if (!(await confirmAction({
-          message: `Delete permit ${permit.permit_number}? Its documents, fees and history are deleted permanently. To keep the record, set its status to Withdrawn or Closed instead. A permit with money on record cannot be deleted.`,
-          confirmLabel: 'Delete',
-          danger: true,
-        }))) return;
         try {
           await api(`/api/permits/${permit.id}`, { method: 'DELETE' });
           showToast(`Deleted ${permit.permit_number}`, 'ok');

@@ -16,7 +16,6 @@
  */
 
 import React from 'react';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { api, formatDateOnly } from '../../core/api.js';
@@ -103,7 +102,6 @@ function ComplianceProgramRow({ p, me, load, onRecord, onEdit, onIssueAnyway }: 
             className="btn sm danger"
             aria-label={`Delete compliance program for ${p.property_address}`}
             onClick={async () => {
-              if (!(await confirmAction(`Delete compliance program for "${p.property_address}"?`))) return;
               await api(`/api/permits/compliance-programs/${p.id}`, { method: 'DELETE' });
               await load();
             }}

@@ -17,6 +17,7 @@
 
 from tests.support.payments import ok, sql
 from tests.support.permits import make_expiring_license
+from tests.support.questions import agree
 
 REFUSAL = "The renewal of this permit was revoked. Contact City Hall to renew it."
 
@@ -24,8 +25,8 @@ REFUSAL = "The renewal of this permit was revoked. Contact City Hall to renew it
 def billed_license(admin, applicant):
     """A license that is due, with its renewal bill and a renewal the holder sent in."""
     permit_id, year = make_expiring_license(admin, applicant)
-    ok(admin.post("/api/permits/renewals/generate", json={"send_emails": False}))
-    renewal = ok(applicant.post(f"/api/permits/{permit_id}/renew"), 201)
+    ok(agree(admin, "POST", "/api/permits/renewals/generate", json={"send_emails": False}))
+    renewal = ok(agree(applicant, "POST", f"/api/permits/{permit_id}/renew"), 201)
     return permit_id, f"REN-LIC-{permit_id}-{year}", renewal
 
 
@@ -60,9 +61,9 @@ def test_after_a_revoked_renewal_only_staff_can_renew_and_the_fee_is_waived(admi
     assert summary == f"{reference}: waived, the renewal of this license was revoked"
     assert listed(applicant_client, permit_id) is True
     assert permit_id not in upcoming(admin_client)
-    refused = applicant_client.post(f"/api/permits/{permit_id}/renew")
+    refused = agree(applicant_client, "POST", f"/api/permits/{permit_id}/renew")
     assert (refused.status_code, refused.json()["detail"]) == (403, REFUSAL)
-    ok(admin_client.post(f"/api/permits/{permit_id}/renew"), 201)
+    ok(agree(admin_client, "POST", f"/api/permits/{permit_id}/renew"), 201)
 
 
 def test_a_cancelled_renewal_leaves_the_license_due(admin_client, applicant_client):
@@ -71,7 +72,7 @@ def test_a_cancelled_renewal_leaves_the_license_due(admin_client, applicant_clie
     assert listed(applicant_client, permit_id) is False
     assert permit_id in upcoming(admin_client)
     assert bill_status(reference) == "unpaid"
-    ok(applicant_client.post(f"/api/permits/{permit_id}/renew"), 201)
+    ok(agree(applicant_client, "POST", f"/api/permits/{permit_id}/renew"), 201)
 
 
 def test_revoking_a_license_waives_the_bill_to_renew_it(admin_client, applicant_client):

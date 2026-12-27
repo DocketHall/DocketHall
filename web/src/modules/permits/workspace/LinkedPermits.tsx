@@ -20,7 +20,6 @@ import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import StatusBadge, { formatStatusLabel } from '../../../core/StatusBadge.jsx';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
 import type { LinkedPermit as Link, PermitDetail, ShowToast } from '../detailTypes.js';
 
@@ -59,7 +58,6 @@ function LinkedPermit({ lp, permit, busy, setBusy, onUpdated, showToast }: Panel
         busy={busy}
         aria-label={`Unlink permit ${lp.permit_number}`}
         onClick={async () => {
-          if (!(await confirmAction({ message: `Remove the link to ${lp.permit_number}?`, confirmLabel: 'Unlink', danger: true }))) return;
           setBusy(true);
           try {
             const updated = await api<PermitDetail>(`/api/permits/${permit.id}/links/${lp.link_id}`, { method: 'DELETE' });

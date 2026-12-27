@@ -115,3 +115,31 @@ def test_a_used_license_number_is_refused_in_one_place():
     for name in ("contractor_routes.py", "contractor_self_routes.py"):
         text = (PERMITS / name).read_text(encoding="utf-8")
         assert "UniqueViolation" not in text and text.count("with unused_license_number(") == 1, name
+
+
+# Route files whose deletions ask nothing, and why.
+UNASKED_DELETIONS = {
+    "link_routes.py": "the link can be added again",
+    "fee_routes.py": "a ledger line is money, which asks in its own way",
+}
+
+
+def test_every_deletion_asks_on_the_server():
+    """The screens asked in ten wordings, and the assistant and other programs were never asked."""
+    for path in PERMITS.glob("*.py"):
+        for route in path.read_text(encoding="utf-8").split("@router.delete(")[1:]:
+            body = route.split("\n@router.")[0]
+            assert re.search(r"\bask_\w+\(|_ask_\w+\(", body) or path.name in UNASKED_DELETIONS, f"{path.name}: {body[:80]}"
+
+
+def test_a_permit_screen_asks_only_about_what_it_alone_knows():
+    """Unsaved rows, photos still on the phone and documents not attached yet. The server asks about everything else."""
+    assert files_with(WEB, r"\bconfirmAction\(", "*.ts*") == {
+        "apply/useSaveApplication.ts", "catalog/CustomFieldsEditor.tsx", "catalog/WorkflowTemplateEditor.tsx",
+        "inspector/FieldPhotos.tsx", "tabs/FeeLedgerTable.tsx",
+    }
+
+
+def test_no_permit_screen_words_whether_somebody_was_emailed():
+    """The server says it in `told`, and `withTold` shows it."""
+    assert files_with(WEB, r"was emailed|not emailed|yourself'", "*.ts*") == set()

@@ -18,6 +18,7 @@ from datetime import date, timedelta
 import logging
 from fastapi import HTTPException
 
+from ...ask_first import ask_first
 from ...audit import record_audit
 from ...civic_time import city_today
 from ...dates import shown_date
@@ -25,6 +26,7 @@ from ...field_errors import field_error
 from ...mail import send_direct_email
 from ...money import format_cents
 from ...registry import is_feature_enabled
+from ...told import was_told, who_is_told
 from .activity import log_activity
 from .contractors import check_contractor_compliance
 from .loading import get_permit_or_404
@@ -54,6 +56,10 @@ def _expiration_for_rule(conn: Conn, permit_type_id: int | None) -> date | None:
     return None
 
 
+# status: (what staff do, what the applicant is emailed). Revoking has its own page, with a reason.
+ENDED_BY_STAFF = {"denied": ("Deny", "the denial and its reason"), "withdrawn": ("Withdraw", "that it was withdrawn")}
+
+
 def _refuse_change_of_revoked(status: str) -> None:
     if status == "revoked":
         raise HTTPException(
@@ -67,6 +73,23 @@ def _refuse_withdrawing_denied(status: str, new_status: str) -> None:
         raise HTTPException(
             status_code=409, detail="This application was denied, so there is nothing left to withdraw. The denial and its reason stay on record.",
         )
+
+
+def _ask_before_ending(conn: Conn, permit: dict, new_status: str) -> None:
+    """Denying and withdrawing end an application. The status can be set back, but the email and the visits cannot."""
+    if new_status not in ENDED_BY_STAFF:
+        return
+    verb, what = ENDED_BY_STAFF[new_status]
+    visits = sum(1 for visit in permit["inspections"] if visit["result"] == "scheduled")
+    ask_first(
+        "permits.end", f"{verb} permit {permit['permit_number']}?",
+        because=[
+            who_is_told(conn, [resolve_applicant_email(conn, permit)], what),
+            f"{visits} inspection{'s' if visits > 1 else ''} still to come will be cancelled." if visits else "",
+            "Changing the status back later does not take back the email or restore an inspection.",
+        ],
+        button=f"{verb} Permit", danger=True,
+    )
 
 
 def move_permit(
@@ -141,6 +164,7 @@ def apply_permit_status_change(
     if new_status == "denied" and not (notes or permit["review_notes"]):
         raise field_error("Enter the reason for the denial in Review Notes, which the applicant reads.", "review_notes")
     ask_to_go_past(conn, permit, new_status, user["username"])
+    _ask_before_ending(conn, permit, new_status)
     conn.execute(
         "UPDATE permits SET review_notes = COALESCE(%s, review_notes), reviewed_by = %s WHERE id = %s",
         (notes if review_notes is not None else None, user["username"], permit_id),
@@ -213,30 +237,32 @@ def tell_webhooks_of_status(change: dict, *, conn: Conn) -> None:
     )
 
 
-def notify_permit_status_change(change: dict, *, payment_text: str = "", conn: Conn) -> None:
-    """Tell the webhooks and the applicant about a change that `move_permit` made."""
+def notify_permit_status_change(change: dict, *, payment_text: str = "", conn: Conn) -> str:
+    """Tell the webhooks and the applicant about a change that `move_permit` made. Answers in words whether the applicant was emailed."""
     tell_webhooks_of_status(change, conn=conn)
-    if change["applicant_email"]:
-        headline, happened, next_step = status_news(
-            change["status"], change["previous_status"], f"{change['permit_number']} ({change['property_address']})", change["step"]
-        )
-        paragraphs = [happened]
-        if change["applicant_note"]:
-            heading = "Reason for the revocation" if change["status"] == "revoked" else "Notes from the city"
-            paragraphs.append(f"{heading}:\n{change['applicant_note']}")
-        if payment_text:
-            paragraphs.append(payment_text)
-        if next_step:
-            paragraphs.append(next_step)
-        if change["status"] == "issued":
-            paragraphs.extend(change["issued_lines"])
-        send_direct_email(
-            [change["applicant_email"]],
-            f"[DocketHall] Permit {change['permit_number']}: {headline}",
-            "\n\n".join(paragraphs),
-            link_path=f"/app{own_permit_link(change['id'])}",
-            conn=conn,
-        )
+    if not change["applicant_email"]:
+        return was_told("", None)
+    headline, happened, next_step = status_news(
+        change["status"], change["previous_status"], f"{change['permit_number']} ({change['property_address']})", change["step"]
+    )
+    paragraphs = [happened]
+    if change["applicant_note"]:
+        heading = "Reason for the revocation" if change["status"] == "revoked" else "Notes from the city"
+        paragraphs.append(f"{heading}:\n{change['applicant_note']}")
+    if payment_text:
+        paragraphs.append(payment_text)
+    if next_step:
+        paragraphs.append(next_step)
+    if change["status"] == "issued":
+        paragraphs.extend(change["issued_lines"])
+    sent = send_direct_email(
+        [change["applicant_email"]],
+        f"[DocketHall] Permit {change['permit_number']}: {headline}",
+        "\n\n".join(paragraphs),
+        link_path=f"/app{own_permit_link(change['id'])}",
+        conn=conn,
+    )
+    return was_told(change["applicant_email"], sent)
 
 
 def _auto_issue_blocker(conn: Conn, permit: dict) -> str:

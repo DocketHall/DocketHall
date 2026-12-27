@@ -17,7 +17,6 @@
 
 import { useState } from 'react';
 import { api } from '../../../core/api.js';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { changedRecordFields } from '../../../core/recordForm.js';
 import type { FormEvent } from 'react';
 import type { Parcel, ShowToast } from '../detailTypes.js';
@@ -39,16 +38,12 @@ export function useParcelSave({ editingParcel, setEditingParcel, openParcel, loa
     const { original, ...values } = editingParcel;
     // Another ID adds another parcel; it does not rename this one. The server refuses an ID that exists.
     const changed = original && pid === original.parcel_id ? original : null;
-    if (original && !changed && !(await confirmAction({
-      message: `Add parcel ${pid} with these details? Parcel ${original.parcel_id} stays unchanged.`,
-      confirmLabel: 'Add Parcel',
-    }))) return;
     setSavingParcel(true);
     try {
       const saved = changed
         ? await api<Parcel>(`/api/permits/parcels/${changed.id}`, { method: 'PATCH', body: JSON.stringify(changedRecordFields(values, changed)) })
         : await api<Parcel>('/api/permits/parcels', { method: 'POST', body: JSON.stringify({ ...values, parcel_id: pid }) });
-      showToast(`Saved parcel ${saved.parcel_id}`, 'ok');
+      showToast(`Saved parcel ${saved.parcel_id}${original && !changed ? `. Parcel ${original.parcel_id} is unchanged.` : ''}`, 'ok');
       setEditingParcel(null);
       loadParcels();
       openParcel(saved.parcel_id || '', saved.address || '');

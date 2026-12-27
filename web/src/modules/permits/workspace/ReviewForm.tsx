@@ -16,6 +16,7 @@
  */
 
 
+import { withTold } from '../../../core/mailStatus.js';
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -44,7 +45,7 @@ function StatusAndReviewers({ permit, status, setReview, outstandingTags, setSen
           value={status}
           onChange={setReview('status')}
           disabled={permit.status === 'revoked'}
-          aria-describedby={permit.status === 'revoked' ? 'permitdetailworkspace-status-hint' : undefined}
+          aria-describedby="permitdetailworkspace-status-hint"
         >
           {KEPT_STATUSES.includes(permit.status) && <option value={permit.status}>{formatStatusLabel(permit.status)}</option>}
           <option value="submitted">Submitted</option>
@@ -56,9 +57,9 @@ function StatusAndReviewers({ permit, status, setReview, outstandingTags, setSen
           <option value="closed">Closed</option>
           {permit.status !== 'denied' && <option value="withdrawn">Withdrawn</option>}
         </select>
-        {permit.status === 'revoked' && (
-          <span id="permitdetailworkspace-status-hint" className="muted fine-print">The status of a revoked permit changes only by reinstating it.</span>
-        )}
+        <span id="permitdetailworkspace-status-hint" className="muted fine-print">
+          {permit.status === 'revoked' ? 'The status of a revoked permit changes only by reinstating it.' : 'Saving a new status emails the applicant.'}
+        </span>
       </div>
       <div className="field field-grow">
         <div className="field-label"><h2 className="plain-heading">Active Reviewers</h2></div>
@@ -158,7 +159,7 @@ async function saveReview({ permit, review, setReviewError, setBusy, onUpdated, 
   try {
     const updated = await api<PermitDetail>(`/api/permits/${permit.id}`, { method: 'PATCH', body: JSON.stringify(changed) });
     review.markSaved();
-    showToast(`Updated ${permit.permit_number}`, 'ok');
+    showToast(withTold(`Updated ${permit.permit_number}`, updated), 'ok');
     onUpdated(updated);
   } catch (err) {
     setReviewError(err);

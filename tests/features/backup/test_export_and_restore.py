@@ -34,6 +34,7 @@ from app.backup import archive, export, offsite, restore, tables
 from app.db import pool
 from tests.support.accounts import choose_own_password
 from tests.support.rows import row as db_row
+from tests.support.questions import agree
 
 
 class _FakeResult:
@@ -197,8 +198,8 @@ def test_backup_export_and_import_restores_all_stored_data(admin_client):  # noq
     # Delete the test rows while full preset is active, then switch to starter preset
     # (which disables licensing & codification) to simulate a fresh minimal instance
     contractor_id = contractor_res.json()["id"]
-    assert admin_client.delete(f"/api/permits/contractors/{contractor_id}").status_code == 200
-    assert admin_client.delete(f"/api/permits/compliance-programs/{comp_id}").status_code == 200
+    assert agree(admin_client, "DELETE", f"/api/permits/contractors/{contractor_id}").status_code == 200
+    assert agree(admin_client, "DELETE", f"/api/permits/compliance-programs/{comp_id}").status_code == 200
 
     try:
         assert admin_client.post("/api/modules/admin/preset", json={"preset": "starter"}).status_code == 200

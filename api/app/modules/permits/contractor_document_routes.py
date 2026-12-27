@@ -18,6 +18,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from psycopg import sql
 
 from ...file_use import remove_unused_files
+from ...ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
@@ -114,6 +115,11 @@ def delete_contractor_document(
     with pool.connection() as conn, conn.transaction():
         if not conn.execute("SELECT id FROM contractor_licenses WHERE id = %s FOR UPDATE", (contractor_id,)).fetchone():
             raise HTTPException(status_code=404, detail="Contractor license not found")
+        doc = conn.execute(
+            "SELECT filename FROM contractor_documents WHERE id = %s AND contractor_id = %s", (doc_id, contractor_id),
+        ).fetchone()
+        if doc:
+            ask_to_delete(f"the file {doc['filename']}")
         row = conn.execute(
             "DELETE FROM contractor_documents WHERE id = %s AND contractor_id = %s RETURNING object_key, filename",
             (doc_id, contractor_id),
@@ -159,13 +165,14 @@ def delete_contractor_coi(
     require_not_demo_mode("Deleting contractor certificates of insurance")
     with pool.connection() as conn, conn.transaction():
         cur = conn.execute(
-            "SELECT coi_object_key FROM contractor_licenses WHERE id = %s FOR UPDATE",
+            "SELECT coi_object_key, business_name FROM contractor_licenses WHERE id = %s FOR UPDATE",
             (contractor_id,),
         ).fetchone()
         if not cur:
             raise HTTPException(status_code=404, detail="Contractor license not found")
         old_key = cur["coi_object_key"] or ""
         if old_key:
+            ask_to_delete(f"the insurance certificate of {cur['business_name']}")
             conn.execute(
                 "DELETE FROM contractor_documents WHERE contractor_id = %s AND object_key = %s",
                 (contractor_id, old_key),

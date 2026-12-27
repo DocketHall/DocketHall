@@ -16,10 +16,9 @@
  */
 
 import React, { type Dispatch, type SetStateAction } from 'react';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
-import { api, type ApiError } from '../../core/api.js';
+import { api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
@@ -135,15 +134,7 @@ export default function ParcelDirectory({
                     className="btn sm danger"
                     aria-label={`Delete parcel ${pr.parcel_id}`}
                     onClick={async () => {
-                      if (!(await confirmAction({ message: `Delete parcel ${pr.parcel_id} from the directory?`, confirmLabel: 'Delete', danger: true }))) return;
-                      try {
-                        await api(`/api/permits/parcels/${pr.id}`, { method: 'DELETE' });
-                      } catch (caught) {
-                        const err = caught as ApiError; // what api() rejects with
-                        if (err.status !== 409) throw err;
-                        if (!(await confirmAction({ message: err.message, confirmLabel: 'Delete Parcel and Surveys', danger: true }))) return;
-                        await api(`/api/permits/parcels/${pr.id}?delete_surveys=true`, { method: 'DELETE' });
-                      }
+                      await api(`/api/permits/parcels/${pr.id}`, { method: 'DELETE' });
                       await loadParcels(parcelQuery);
                     }}
                   >

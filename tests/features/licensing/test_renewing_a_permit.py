@@ -25,10 +25,11 @@ from tests.support.mail import collect, to
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import catch_mail, permit_with_status, sign_up
 from tests.support.waiting import blocked_sessions, wait_until
+from tests.support.questions import agree
 
 
 def renew(admin, permit):
-    return admin.post(f"/api/permits/{permit['id']}/renew")
+    return agree(admin, "POST", f"/api/permits/{permit['id']}/renew")
 
 
 def add_use(admin, permit):

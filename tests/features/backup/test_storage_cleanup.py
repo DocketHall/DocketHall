@@ -22,6 +22,7 @@ import io
 from app.storage import document_bucket, document_storage
 from PIL import Image
 from tests.support.pdf_files import small_pdf
+from tests.support.questions import agree
 
 
 def _make_png_bytes() -> bytes:
@@ -146,7 +147,7 @@ def test_contractor_delete_cleans_documents(admin_client):
     ]
     assert len(contractor_keys) == 1
 
-    del_res = admin_client.delete(f"/api/permits/contractors/{cid}")
+    del_res = agree(admin_client, "DELETE", f"/api/permits/contractors/{cid}")
     assert del_res.status_code == 200, del_res.text
 
     after = admin_client.get("/api/backup/storage?grace_hours=0")

@@ -170,7 +170,7 @@ def test_paid_draft_keeps_its_type_and_owes_only_the_difference(admin_client, ap
     draft = _paid_draft(admin_client, applicant_client, cheap)
     refused = applicant_client.patch(f"/api/permits/{draft['id']}/draft", json=dear)
     assert refused.status_code == 409, refused.text
-    assert applicant_client.delete(f"/api/permits/{draft['id']}").status_code == 409
+    assert agree(applicant_client, "DELETE", f"/api/permits/{draft['id']}").status_code == 409
 
     # The payment counts once: the fee is settled and is not asked for again.
     done = _ok(applicant_client.post(f"/api/permits/{draft['id']}/submit", json={"accepted_terms": True}))

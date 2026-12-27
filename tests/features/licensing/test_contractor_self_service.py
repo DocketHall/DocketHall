@@ -19,8 +19,9 @@
 import pytest
 
 from tests.support.payments import ok, sql, uid
-from tests.support.permits import PDF, catch_mail, during, make_contractor, stored_files
+from tests.support.permits import catch_mail, during, make_contractor, PDF, stored_files
 from tests.support.website import limit_visitors
+from tests.support.questions import agree
 
 MINE = "/api/permits/contractors/mine"
 
@@ -109,7 +110,7 @@ def test_removing_the_coi_retires_every_certificate(admin_client):
     for category in ("COI", "Certificate of Insurance", "License"):
         sql("INSERT INTO contractor_documents (contractor_id, doc_category, filename, object_key) VALUES (%s, %s, 'old.pdf', %s)",
             contractor, category, f"contractors/{uid()}")
-    ok(admin_client.delete(f"{url}/coi"))
+    ok(agree(admin_client, "DELETE", f"{url}/coi"))
     left = sql("SELECT jsonb_object_agg(doc_category, is_superseded), count(*) FROM contractor_documents WHERE contractor_id = %s", contractor)
     assert left == ({"COI": True, "Certificate of Insurance": True, "License": False}, 3)
     assert not stored_files(f"contractors/{contractor}/")
@@ -147,7 +148,7 @@ def test_reminders_wait_until_staff_have_reviewed_the_registration(admin_client,
 
     def reminded():
         mail.clear()
-        ok(admin_client.post("/api/permits/contractors/send-reminders"))
+        ok(agree(admin_client, "POST", "/api/permits/contractors/send-reminders"))
         return [to for to, _, _ in mail].count([email])
 
     ok(applicant_client.patch(MINE, json={"email": email, "insurance_expires_at": "2020-01-01"}))

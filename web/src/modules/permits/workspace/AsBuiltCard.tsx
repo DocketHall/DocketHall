@@ -16,6 +16,7 @@
  */
 
 
+import { withTold } from '../../../core/mailStatus.js';
 import React, { useState } from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
@@ -85,7 +86,7 @@ function StaffReview({ permit, busy, setBusy, onUpdated, showToast, asBuiltNote,
       });
       setAsBuiltNote('');
       onUpdated(updated);
-      showToast(done, 'ok');
+      showToast(withTold(done, updated), 'ok');
     } catch (err) {
       setReviewError(err);
     } finally {

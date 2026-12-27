@@ -20,9 +20,10 @@
 import pytest
 
 from tests.support.payments import ok, sql
+from tests.support.questions import agree
 
 def send(admin, path, *lines):
-    return ok(admin.post(f"/api/permits/{path}", files={"file": ("a.csv", "\n".join(lines), "text/csv")}))
+    return ok(agree(admin, "POST", f"/api/permits/{path}", files={"file": ("a.csv", "\n".join(lines), "text/csv")}))
 
 
 def test_a_contractor_row_needs_a_known_status(admin_client):

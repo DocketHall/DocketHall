@@ -12,7 +12,6 @@ vi.mock('../../ai_assistant/AiAssistantBar.jsx', () => ({
 }));
 
 describe('parcel directory', () => {
-  const fail = (status, message) => Object.assign(new Error(message), { status });
   const bodyOf = (call) => JSON.parse(call[1].body);
   const callsTo = (path, method) => apiCalls(mockApi, method, path);
   const serve = (routes) => serveApi(mockApi, routes);
@@ -24,19 +23,15 @@ describe('parcel directory', () => {
     serve({});
   });
 
-  it('asks again before removing a parcel that has surveys', async () => {
+  it('deletes a parcel in one request, whatever hangs on it', async () => {
     serve({
       'GET /api/permits': [],
       'GET /api/permits/parcels?q=': [{ id: 4, parcel_id: 'P-4' }],
-      'DELETE /api/permits/parcels/4': () => { throw fail(409, 'This parcel has 2 survey record(s), which would be deleted with it.'); },
     });
     render(<><ConfirmDialogHost /><PermitsReviewPage onNavigate={vi.fn()} /></>);
     fireEvent.click(screen.getByRole('button', { name: 'Parcel Directory' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Delete parcel P-4' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
-    expect(await screen.findByText(/2 survey record/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Parcel and Surveys' }));
-    await waitFor(() => expect(callsTo('/api/permits/parcels/4?delete_surveys=true', 'DELETE')).toHaveLength(1));
+    await waitFor(() => expect(callsTo('/api/permits/parcels/4', 'DELETE')).toHaveLength(1));
   });
 
   it('does not say a list is empty before it has been read', async () => {

@@ -1,8 +1,7 @@
 import React from 'react';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, serveApi } from '../../../test/api.js';
-import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import MyPermitsPage from '../MyPermitsPage.jsx';
 import { findRowAction } from '../../../test/rowMenu.js';
 
@@ -37,13 +36,11 @@ beforeEach(() => {
 });
 
 describe('MyPermitsPage', () => {
-  it('asks before deleting a draft', async () => {
+  it('deletes a draft', async () => {
     serve({ 'GET /api/permits/mine': [{ ...permit, status: 'draft' }] });
-    render(<><ConfirmDialogHost /><MyPermitsPage onNavigate={vi.fn()} /></>);
+    render(<MyPermitsPage onNavigate={vi.fn()} />);
     fireEvent.click(await findRowAction(/Delete draft permit/));
-    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
-    await act(async () => {});
-    expect(callsTo('/api/permits/42', 'DELETE')).toHaveLength(0);
+    await waitFor(() => expect(callsTo('/api/permits/42', 'DELETE')).toHaveLength(1));
   });
 
   it('shows a load failure instead of an empty list', async () => {

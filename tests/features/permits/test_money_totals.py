@@ -152,7 +152,7 @@ def test_a_permit_with_money_on_record_is_not_deleted(admin_client, applicant_cl
     ok(entry(admin_client, permit, kind, 100), 201)
     if kind == "payment":
         ok(entry(admin_client, permit, "refund", 100), 201)
-    refused = admin_client.delete(f"/api/permits/{permit['id']}")
+    refused = agree(admin_client, "DELETE", f"/api/permits/{permit['id']}")
     assert refused.status_code == 409 and "Withdrawn or Closed" in refused.json()["detail"], refused.text
     assert seen(admin_client, permit)["fee_entries"]
 
@@ -160,7 +160,7 @@ def test_a_permit_with_money_on_record_is_not_deleted(admin_client, applicant_cl
 def test_a_permit_without_money_is_deleted(admin_client, applicant_client):
     permit = make_permit(admin_client, applicant_client)
     ok(entry(admin_client, permit, "waiver", 100), 201)
-    assert admin_client.delete(f"/api/permits/{permit['id']}").status_code in (200, 204)
+    assert agree(admin_client, "DELETE", f"/api/permits/{permit['id']}").status_code in (200, 204)
     assert admin_client.get(f"/api/permits/{permit['id']}").status_code == 404
 
 

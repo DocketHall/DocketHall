@@ -21,6 +21,7 @@ from app import ai_assistant
 from app.ai_assistant import confirmations
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import catch_mail, make_expiring_license, permit_with_status, set_status, sign_up
+from tests.support.questions import agree
 
 WHY = "The work does not match the approved plans."
 BACK = "Inspector read the wrong lot."
@@ -130,7 +131,7 @@ def test_the_status_of_a_revoked_permit_changes_only_by_reinstating(admin_client
     for status in ("submitted", "approved", "issued", "denied", "closed", "withdrawn"):
         res = admin_client.patch(f"/api/permits/{issued['id']}", json={"status": status})
         refused(res, 409, "This permit is revoked.")
-    assert admin_client.patch(f"/api/permits/{issued['id']}", json={"status": "revoked"}).status_code == 400
+    assert agree(admin_client, "PATCH", f"/api/permits/{issued['id']}", json={"status": "revoked"}).status_code == 400
     assert stored(issued) == ("revoked", WHY, "issued")
     ok(admin_client.patch(f"/api/permits/{issued['id']}", json={"review_notes": "Kept on file."}))
 
@@ -203,7 +204,7 @@ def test_an_ordinary_status_email_does_not_speak_of_revocation(admin_client, iss
     sql("UPDATE permits SET applicant_email = 'holder@example.com', applicant_email_set_by = 'admin', "
         "review_notes = 'See the file.' WHERE id = %s", issued["id"])
     sent = catch_mail(monkeypatch)
-    ok(admin_client.patch(f"/api/permits/{issued['id']}", json={"status": "denied"}))
+    ok(agree(admin_client, "PATCH", f"/api/permits/{issued['id']}", json={"status": "denied"}))
     [mail] = [body for to, _, body in sent if to == ["holder@example.com"]]
     assert "Notes from the city:\nSee the file." in mail
     assert "revocation" not in mail
@@ -230,12 +231,12 @@ def test_a_payment_does_not_issue_a_revoked_permit(admin_client, applicant_clien
 def billed_license(admin, applicant):
     """A license that is due, with its renewal bill."""
     permit_id, year = make_expiring_license(admin, applicant)
-    ok(admin.post("/api/permits/renewals/generate", json={"send_emails": False}))
+    ok(agree(admin, "POST", "/api/permits/renewals/generate", json={"send_emails": False}))
     return {"id": permit_id}, f"REN-LIC-{permit_id}-{year}"
 
 
 def renewal_of(admin, permit, status="issued"):
-    renewal = ok(admin.post(f"/api/permits/{permit['id']}/renew"), 201)
+    renewal = ok(agree(admin, "POST", f"/api/permits/{permit['id']}/renew"), 201)
     set_status(renewal, status)
     return renewal
 
@@ -280,7 +281,7 @@ def test_revoking_a_renewal_is_final_until_it_is_reinstated(admin_client, applic
 
     ok(revoke(admin_client, renewal))
     assert bill(reference) == "waived"
-    refused(applicant_client.post(f"/api/permits/{license_['id']}/renew"), 403, "Contact City Hall")
+    refused(agree(applicant_client, "POST", f"/api/permits/{license_['id']}/renew"), 403, "Contact City Hall")
 
     ok(reinstate(admin_client, renewal))
     assert bill(reference) == "unpaid"
@@ -345,7 +346,7 @@ def test_a_renewal_waiting_for_a_decision_is_denied_with_the_license(admin_clien
     assert bill(reference) == "unpaid"
     due = ok(admin_client.get("/api/permits/renewals/upcoming"))["items"]
     assert license_["id"] in [i["source_id"] for i in due if i["category"] == "business_license"]
-    ok(applicant_client.post(f"/api/permits/{license_['id']}/renew"), 201)
+    ok(agree(applicant_client, "POST", f"/api/permits/{license_['id']}/renew"), 201)
 
 
 @pytest.mark.parametrize("decided", ["approved", "issued", "closed", "withdrawn", "expired", "cancelled"])

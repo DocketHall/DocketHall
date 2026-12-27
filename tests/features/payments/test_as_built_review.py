@@ -18,10 +18,11 @@ import pytest
 
 from tests.support.payments import clerk, make_permit, meanwhile, ok, sql
 from tests.support.permits import sign_up
+from tests.support.questions import agree
 
 
 def review(client, permit, action="approve"):
-    return client.post(f"/api/permits/{permit['id']}/as-built/review", json={"action": action})
+    return agree(client, "POST", f"/api/permits/{permit['id']}/as-built/review", json={"action": action})
 
 
 def drawing(permit, category="As-Built", superseded=False):
@@ -43,7 +44,7 @@ def test_the_applicant_reads_what_to_revise_until_a_new_drawing_arrives(admin_cl
     permit = make_permit(admin_client, applicant_client)
     url = f"/api/permits/{permit['id']}"
     for note in ("Show the culvert.", "Show both culverts."):
-        ok(admin_client.post(f"{url}/as-built/review", json={"action": "request_revisions", "notes": note}))
+        ok(agree(admin_client, "POST", f"{url}/as-built/review", json={"action": "request_revisions", "notes": note}))
     assert ok(applicant_client.get(url))["as_built_note"] == "Show both culverts."
     drawing(permit)
     assert ok(review(admin_client, permit))["as_built_note"] == ""

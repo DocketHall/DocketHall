@@ -18,6 +18,7 @@ import pytest
 from app.dates import in_words
 
 from tests.support.clock import set_clock
+from tests.support.outbox import mail_settings
 from tests.support.payments import clerk, ok, sql
 from tests.support.permits import catch_mail, make_contractor, pdf_text
 from tests.support.questions import agree
@@ -74,7 +75,7 @@ def test_an_inspection_is_due_30_days_ahead_and_late_after_its_day(admin_client,
     listed, = ok(admin_client.get(URL))
     assert (listed["id"], listed["due_status"]) == (made["id"], due)
     mail = catch_mail(monkeypatch)
-    assert ok(admin_client.post(f"{URL}/send-reminders"))["sent_count"] == len(mail) == (due in ("overdue", "due_soon"))
+    assert ok(agree(admin_client, "POST", f"{URL}/send-reminders"))["sent_count"] == len(mail) == (due in ("overdue", "due_soon"))
     assert all("12 Elm St" in body and in_words(next_day) in body for _, _, body in mail)
 
 
@@ -141,7 +142,7 @@ def test_a_property_that_failed_is_reminded_of_its_reinspection(admin_client, mo
     inspect(admin_client, made, "failed")
     set_clock(monkeypatch, "2028-02-01T18:00:00+00:00")
     mail = catch_mail(monkeypatch)
-    assert ok(admin_client.post(f"{URL}/send-reminders"))["recipients"] == ["agent@example.com"]
+    assert ok(agree(admin_client, "POST", f"{URL}/send-reminders"))["recipients"] == ["agent@example.com"]
     (_, subject, body), = mail
     assert "Reinspection Due" in subject and "reinspection for 12 Elm St is due soon" in body and "1 Mar 2028" in body
 
@@ -206,17 +207,17 @@ def test_a_failed_inspection_says_why_and_the_agent_is_told(admin_client, monkey
     mail = catch_mail(monkeypatch)
     refused = admin_client.post(f"{URL}/{made['id']}/record-inspection", json={"result": "failed", "inspected_date": "2028-01-31", "notes": " "})
     assert refused.status_code == 400 and "what must be corrected" in refused.text and mail == []
-    assert inspect(admin_client, made, "failed")["agent_emailed"] is True
+    assert inspect(admin_client, made, "failed")["told"] == "agent@example.com was emailed."
     ((addresses, subject, body),) = mail
     assert addresses == ["agent@example.com"] and "Not Passed" in subject and body.startswith("Hello Al Agent,")
     for part in ("12 Elm St did not pass its Fire Safety inspection on 31 Jan 2028", "No smoke alarm", "due by 1 Mar 2028"):
         assert part in body, part
-    assert "agent_emailed" not in inspect(admin_client, made, "passed", "2028-02-20")
+    assert "told" not in inspect(admin_client, made, "passed", "2028-02-20")
     assert len(mail) == 1
 
 
 def test_staff_learn_that_a_failed_inspection_reached_nobody(admin_client):
-    assert inspect(admin_client, program(admin_client), "failed")["agent_emailed"] is False
+    assert inspect(admin_client, program(admin_client), "failed")["told"] == "No email address was given, so tell them yourself."
 
 
 def test_a_certificate_number_from_before_is_kept(admin_client):
@@ -225,13 +226,16 @@ def test_a_certificate_number_from_before_is_kept(admin_client):
     assert inspect(admin_client, made, "passed")["certificate_number"] == "CMP-2025-0003"
 
 
-def test_staff_see_how_many_reminders_would_go_out(admin_client, monkeypatch):
+def test_staff_see_how_many_reminders_go_out_before_they_do(admin_client, monkeypatch):
     for day, email in (("2030-01-10", "a@example.com"), ("2030-02-14", "b@example.com"), ("2030-02-15", "c@example.com"),
                        ("2030-01-20", ""), ("", "d@example.com")):
         program(admin_client, next_inspection_date=day, local_agent_email=email)
-    assert ok(admin_client.get(f"{URL}/reminders-due")) == {"to_email": 2, "without_email": 1}
     mail = catch_mail(monkeypatch)
-    ok(admin_client.post(f"{URL}/send-reminders"))
+    mail_settings()
+    question = admin_client.post(f"{URL}/send-reminders").json()["question"]
+    assert question["title"] == "Email a reminder to 2 local agent(s) now?"
+    assert question["because"] == ["Due as well, but without an email address: 1."] and mail == []
+    ok(agree(admin_client, "POST", f"{URL}/send-reminders"))
     assert sorted(to for (to,), _, _ in mail) == ["a@example.com", "b@example.com"]
 
 
@@ -239,4 +243,14 @@ def test_staff_see_how_many_contractors_would_be_reminded(admin_client):
     for over in ({"email": "a@example.com", "license_expires_at": "2030-01-20"}, {"license_expires_at": "2030-01-20"},
                  {"email": "b@example.com", "license_expires_at": "2099-01-01"}, {"email": "c@example.com", "status": "revoked"}):
         make_contractor(admin_client, **over)
-    assert ok(admin_client.get("/api/permits/contractors/reminders-due")) == {"to_email": 1, "without_email": 1}
+    mail_settings()
+    question = admin_client.post("/api/permits/contractors/send-reminders").json()["question"]
+    assert (question["title"], question["because"]) == (
+        "Email a reminder to 1 contractor(s) now?", ["Due as well, but without an email address: 1."]
+    )
+
+
+def test_nobody_is_asked_about_reminders_that_go_to_nobody(admin_client):
+    make_contractor(admin_client, license_expires_at="2030-01-20")
+    done = ok(admin_client.post("/api/permits/contractors/send-reminders"))
+    assert (done["sent_count"], done["skipped_count"], done["unsent_count"]) == (0, 1, 0)

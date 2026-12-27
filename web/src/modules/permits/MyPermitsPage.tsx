@@ -20,7 +20,6 @@ import { api, formatMoney, formatDateOnly } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
-import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import PermitDetailWorkspace from './PermitDetailWorkspace.jsx';
@@ -119,7 +118,6 @@ function draftActions(p: PermitDetail, { openPermit, onNavigate, showToast, load
         className="btn sm danger"
         aria-label={`Delete draft permit ${p.permit_number}`}
         onClick={async () => {
-          if (!(await confirmAction({ message: `Delete draft ${p.permit_number}? Its answers and documents are deleted permanently.`, confirmLabel: 'Delete', danger: true }))) return;
           await api(`/api/permits/${p.id}`, { method: 'DELETE' });
           showToast(`Draft ${p.permit_number} deleted`, 'ok');
           await loadPermits();

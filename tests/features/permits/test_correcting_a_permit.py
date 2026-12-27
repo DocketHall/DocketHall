@@ -20,6 +20,7 @@ import pytest
 
 from tests.support.payments import make_permit, ok
 from tests.support.permits import attach, catch_mail
+from tests.support.questions import agree
 
 ADDED = {"workflow": ({"step_name": "Plan check"}, "workflow_steps", "step_name"),
          "inspections": ({"inspection_type": "Framing"}, "inspections", "inspection_type")}
@@ -41,9 +42,9 @@ def test_a_step_or_inspection_can_be_removed_from_its_own_permit_only(admin_clie
         return [e["id"] for e in ok(admin_client.get(f"/api/permits/{permit['id']}"))[listed]]
 
     before = ids()
-    ok(admin_client.delete(f"/api/permits/{other['id']}/{kind}/{entry['id']}"))
+    ok(agree(admin_client, "DELETE", f"/api/permits/{other['id']}/{kind}/{entry['id']}"))
     assert ids() == before
-    after = [e["id"] for e in ok(admin_client.delete(f"{url}/{entry['id']}"))[listed]]
+    after = [e["id"] for e in ok(agree(admin_client, "DELETE", f"{url}/{entry['id']}"))[listed]]
     assert after == ids() == [i for i in before if i != entry["id"]]
 
 

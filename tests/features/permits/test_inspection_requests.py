@@ -379,7 +379,7 @@ def test_taking_a_visit_that_is_still_to_come_off_the_permit_tells_the_applicant
     number = ok(ask(admin_client, permit, "2026-03-11"), 201)["inspections"][-1]["id"]
     sql("UPDATE permit_inspections SET result = %s WHERE id = %s", result, number)
     sent = catch_mail(monkeypatch)
-    ok(admin_client.delete(f"/api/permits/{permit['id']}/inspections/{number}"))
+    ok(agree(admin_client, "DELETE", f"/api/permits/{permit['id']}/inspections/{number}"))
     holder = [m for m in sent if m[0] != "permits_activity"]
     assert len(holder) == int(told)
     if told:

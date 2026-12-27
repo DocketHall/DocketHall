@@ -4,6 +4,7 @@ import uuid
 import pytest
 
 from tests.support.payments import ok
+from tests.support.questions import agree
 
 
 def _add(admin) -> dict:
@@ -28,7 +29,7 @@ def test_a_contractor_cannot_take_a_license_number_in_other_letter_case(admin_cl
     if not mine:
         body = {"license_number": f"OWN-{tag}", "business_name": f"Own {tag}"}
         ok(applicant_client.post("/api/permits/contractors/mine", json=body), 201)
-    res = applicant_client.patch("/api/permits/contractors/mine", json={"license_number": other["license_number"].lower()})
+    res = agree(applicant_client, "PATCH", "/api/permits/contractors/mine", json={"license_number": other["license_number"].lower()})
     assert res.status_code == 409, res.text
     for field in ("license_number", "business_name"):
         res = applicant_client.patch("/api/permits/contractors/mine", json={field: "  "})

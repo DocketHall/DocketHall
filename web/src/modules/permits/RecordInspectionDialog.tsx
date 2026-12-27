@@ -33,8 +33,8 @@ const RESULT_EFFECTS: Record<string, string> = {
 interface RecordInspectionDialogProps {
   program: Pick<ComplianceProgram, 'id' | 'program_type' | 'property_address' | 'inspector'>;
   onClose: () => void;
-  /** Whether the agent was emailed is only told of a failed inspection. */
-  onSaved: (result: string, agentEmailed?: boolean) => unknown;
+  /** `answer` says of a failed inspection whether the agent got an email. */
+  onSaved: (result: string, answer: { told?: string } | null) => unknown;
 }
 
 export default function RecordInspectionDialog({ program, onClose, onSaved }: RecordInspectionDialogProps) {
@@ -56,7 +56,7 @@ export default function RecordInspectionDialog({ program, onClose, onSaved }: Re
     setError(null);
     let saved;
     try {
-      saved = await api<{ agent_emailed?: boolean } | null>(`/api/permits/compliance-programs/${program.id}/record-inspection`, {
+      saved = await api<{ told?: string } | null>(`/api/permits/compliance-programs/${program.id}/record-inspection`, {
         method: 'POST',
         body: JSON.stringify(form),
       });
@@ -65,7 +65,7 @@ export default function RecordInspectionDialog({ program, onClose, onSaved }: Re
       setBusy(false);
       return;
     }
-    await onSaved(form.result, saved?.agent_emailed);
+    await onSaved(form.result, saved);
   };
 
   return (

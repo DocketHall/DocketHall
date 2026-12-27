@@ -431,14 +431,14 @@ def send_permit_message_tool(args: dict, user: dict) -> tuple[dict, dict | None]
         return {"ok": False, "error": f"Permit {pnum} not found"}, None
     internal = bool(args.get("is_internal"))
     posted = add_permit_message(permit["id"], PermitMessageIn(body=text_arg(args, "body"), is_internal=internal), user)
-    unsent = posted.get("message_emailed") is False
+    told = posted.get("told", "")
     return (
         {
             "ok": True, "permit_id": permit["id"], "permit_number": permit["permit_number"], "is_internal": internal,
-            **({"note": "It was not emailed to the applicant: there is no address to use, or email is off."} if unsent else {}),
+            **({"note": told} if told else {}),
         },
         {"summary": f"Posted {'internal note' if internal else 'message'} on permit {permit['permit_number']}"
-         + (". It was not emailed to the applicant" if unsent else ""), "route": "/app/permits-review"},
+         + (f". {told}" if told else ""), "route": "/app/permits-review"},
     )
 
 

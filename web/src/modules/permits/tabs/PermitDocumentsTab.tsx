@@ -18,7 +18,6 @@
 import React, { useState } from 'react';
 import { api, formatSize } from '../../../core/api.js';
 import EmptyState from '../../../core/EmptyState.jsx';
-import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import DocumentChecklist from '../DocumentChecklist.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
@@ -120,10 +119,7 @@ export default function PermitDocumentsTab({ permit, isManager, me = null, onUpd
                     type="button"
                     className="btn sm danger"
                     aria-label={`Remove ${d.title}`}
-                    onClick={async () => {
-                      if (!(await confirmAction({ message: `Remove "${d.title}"? The file is deleted permanently.`, confirmLabel: 'Remove', danger: true }))) return;
-                      await change(d.id, 'DELETE');
-                    }}
+                    onClick={() => change(d.id, 'DELETE')}
                   >
                     Remove
                   </button>

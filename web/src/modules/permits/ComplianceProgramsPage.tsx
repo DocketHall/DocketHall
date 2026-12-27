@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { withTold } from '../../core/mailStatus.js';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { handleTabListKeyDown } from '../../core/a11y.js';
 import { api } from '../../core/api.js';
@@ -33,7 +34,6 @@ import type { UserPayload } from '../../core/types.js';
 import type { ComplianceForm, ComplianceProgram } from './types.js';
 import { reminderSummary, type ReminderResult } from '../../core/sentCount.js';
 import MailOffNote from '../../core/MailOffNote.jsx';
-import { confirmReminders } from './confirmReminders.js';
 
 const COMPLIANCE_TABS = ['directory', 'add'];
 
@@ -194,7 +194,6 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }: C
             className="btn sm"
             onClick={async () => {
               try {
-                if (!(await confirmReminders('/api/permits/compliance-programs/reminders-due', showToast))) return;
                 const res = await api<ReminderResult>('/api/permits/compliance-programs/send-reminders', { method: 'POST' });
                 const done = reminderSummary(res);
                 showToast(done.message, done.type);
@@ -238,10 +237,9 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }: C
         <RecordInspectionDialog
           program={recording}
           onClose={() => setRecording(null)}
-          onSaved={async (result, agentEmailed) => {
+          onSaved={async (result, answer) => {
             setRecording(null);
-            const told = result === 'failed' ? (agentEmailed ? '. The local agent was emailed the corrections' : '. Nobody was emailed: tell the owner yourself') : '';
-            showToast(result === 'passed' ? 'Inspection passed & next due date advanced' : `Inspection recorded as ${result}${told}`, 'ok');
+            showToast(result === 'passed' ? 'Inspection passed & next due date advanced' : withTold(`Inspection recorded as ${result}`, answer), 'ok');
             await load();
           }}
         />

@@ -27,6 +27,7 @@ from ...dates import in_words, parse_optional_date
 from ...field_errors import field_error
 from ...money import money_text, require_fee
 from ...phone_numbers import validate_optional_phone
+from ...told import was_told
 from .activity import log_activity
 from .loading import clean_planning_data, get_permit_or_404
 from .notices import (
@@ -315,11 +316,14 @@ def send_permit_update_notices(
     fee_changed = body.fee_amount is not None and body.fee_amount.strip() != cur["fee_amount"]
     approved = bool(status_change) and next_status == "approved"
     pay_ctx = build_payment_context(conn, result) if fee_changed or approved else {"payable": False}
+    told = ""  # stays empty when nothing here is news to the applicant
     if status_change:
         owed = f"{payment_request_text(result, pay_ctx)}{escrow_notice(result)}".strip() if approved else ""
-        notify_permit_status_change(status_change, payment_text=owed, conn=conn)
+        told = notify_permit_status_change(status_change, payment_text=owed, conn=conn)
     if fee_changed and not approved and pay_ctx["payable"] and applicant_email:
-        send_permit_payment_request(applicant_email, result, pay_ctx, conn=conn)
+        told = was_told(applicant_email, send_permit_payment_request(applicant_email, result, pay_ctx, conn=conn))
+    if told:
+        result["told"] = told
     if email_changes:
         action_summary = f"Status: {(body.status or '').replace('_', ' ')}" if status_changed else "Details Updated"
         notify_permit_staff(
