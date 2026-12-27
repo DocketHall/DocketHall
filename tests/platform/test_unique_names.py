@@ -21,7 +21,9 @@ from app.db import pool
 from app.modules.agendas.migrations import MIGRATIONS as AGENDAS
 from app.modules.codification.migrations import MIGRATIONS as CODE
 from app.modules.permits.migrations import MIGRATIONS as PERMITS
-from app.unique_names import one_of_each
+from app.modules.reservations.migrations import MIGRATIONS as RESERVATIONS
+from app.registry import module_migrations
+from app.unique_names import OneOfEach
 from tests.support.payments import ok, sql
 from tests.support.questions import agree
 
@@ -155,5 +157,27 @@ def test_the_update_joins_parcels_with_one_id(conn):
 
 def test_the_index_is_made_when_nothing_is_there(conn):
     conn.execute("DROP INDEX reservable_facilities_name_any_case_uniq")
-    one_of_each(conn, "reservable_facilities", "name")
+    _run(conn, RESERVATIONS, "one_facility_of_each_name")
     assert sql("SELECT count(*) FROM core_audit_log WHERE action = 'system.renamed_duplicate'") == (0,)
+
+
+def test_a_license_index_from_before_is_replaced(conn):
+    conn.execute(
+        "DROP INDEX contractor_licenses_license_number_any_case_uniq; "
+        "CREATE UNIQUE INDEX contractor_licenses_number_any_case_uniq ON contractor_licenses (LOWER(license_number))"
+    )
+    _run(conn, PERMITS, "one_license_of_each_number")
+    made = conn.execute("SELECT indexname FROM pg_indexes WHERE tablename = 'contractor_licenses' AND indexname LIKE '%%any_case%%'").fetchall()
+    assert [row["indexname"] for row in made] == ["contractor_licenses_license_number_any_case_uniq"]
+
+
+def test_every_index_that_ignores_capitals_is_made_by_one_of_each(conn):
+    """Otherwise a backup from before the index could not be restored if two of its names differ only in capitals."""
+    found = conn.execute(
+        "SELECT indexrelid::regclass::text AS name FROM pg_index WHERE indisunique AND pg_get_indexdef(indexrelid) ~* '(lower|upper|citext)' "
+        "AND indexrelid IN (SELECT oid FROM pg_class WHERE relnamespace = current_schema()::regnamespace)"
+    ).fetchall()
+    known = {name.index for migration in module_migrations() if isinstance(migration, OneOfEach) for name in migration.names}
+    # These have been there since the first release, so no backup holds two. The last is not of a city.
+    assert {row["name"] for row in found} == known | {
+        "users_lower_email_uniq", "users_lower_username_uniq", "utility_accounts_account_number_upper_idx", "platform_tenants_domain_idx"}

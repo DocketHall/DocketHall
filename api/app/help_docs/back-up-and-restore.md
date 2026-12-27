@@ -44,6 +44,8 @@ Anything the restore could not keep is listed on the screen under **Set these up
 
 If the archive was made without some stored files, the screen says so after the restore and lists them. Keep the old system and its backups until you have those files.
 
+A backup made by an older version may hold two names or numbers that differ only in capitals, such as parcels R-12 and r-12. A restore changes them as the update did: parcels with one ID are joined, and any other later name gets a number after it, such as "Town Hall (2)". The Audit Log lists each change.
+
 Encrypted snapshots end in `.zip.enc`. Keep the archive password in a password manager, not only on this server: without it nobody can open them. To restore one, choose the file and enter the password under **Archive Password (if encrypted)**. After you change the password, older snapshots still need the old one. **Download Full Archive (.zip)** is never encrypted.
 
 Offsite snapshots do not include user accounts or the addresses people saved under **My Account**. Restoring one keeps the accounts that are on that installation. Keep full archives as well.

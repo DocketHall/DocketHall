@@ -15,16 +15,22 @@
 
 """Names and numbers of which a city has only one, whatever the capitals: ``R-12`` and ``r-12`` are the same parcel.
 
-The database refuses a second one, by an index on LOWER(column) that ``one_of_each`` makes. The code answers
+The database refuses a second one, by an index on LOWER(column) that a ``OneOfEach`` migration makes. The code answers
 ``UniqueViolation`` with status 409 and does not look first: two people could add the same name at once.
+
+A backup from before the migration may hold two of a name. A restore takes the index away, puts the rows in and applies
+the migration again, so they are renamed as they were in the city itself.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
 from itertools import chain, count
 
 from psycopg import sql
 
 from .audit import record_audit
+from .migrations import Migration
 from .rows import Conn
 
 
@@ -35,12 +41,26 @@ def first_free(conn: Conn, table: str, column: str, number: str) -> str:
     return next(choice for choice in choices if not conn.execute(taken, (choice,)).fetchone())
 
 
-def one_of_each(conn: Conn, table: str, column: str, *, within: str | None = None) -> None:
+@dataclass(frozen=True)
+class Name:
+    """A column whose text no two rows share. ``within`` is the column to which that is limited, such as the chapter of
+    a section. Empty names are not compared."""
+
+    table: str
+    column: str
+    within: str | None = None
+
+    @property
+    def index(self) -> str:
+        return f"{self.table}_{self.column}_any_case_uniq"
+
+
+def _keep_one_of_each(conn: Conn, name: Name) -> None:
     """Make the index. Of rows that already share a name, the oldest keeps it and the others get a number after it.
 
-    ``within`` is the column to which the rule is limited, such as the chapter of a section. The Audit Log says what was
-    renamed. Empty names are not compared.
+    The Audit Log says what was renamed.
     """
+    table, column, within = name.table, name.column, name.within
     group = sql.Identifier(within) if within else sql.SQL("0")
     rows = conn.execute(
         sql.SQL("SELECT id, {0} AS name, LOWER({0}) AS lowered, {1} AS inside FROM {2} WHERE {0} <> '' ORDER BY id").format(
@@ -63,7 +83,26 @@ def one_of_each(conn: Conn, table: str, column: str, *, within: str | None = Non
         record_audit("system", "system.renamed_duplicate", table, row["id"], f"Renamed '{old}' to '{old + ending}': another had that name", conn=conn)
     conn.execute(
         sql.SQL("CREATE UNIQUE INDEX {} ON {} ({}LOWER({})) WHERE {} <> ''").format(
-            sql.Identifier(f"{table}_{column}_any_case_uniq"), sql.Identifier(table),
+            sql.Identifier(name.index), sql.Identifier(table),
             sql.SQL("{}, ").format(group) if within else sql.SQL(""), sql.Identifier(column), sql.Identifier(column),
         )
     )
+
+
+@dataclass(frozen=True)
+class OneOfEach(Migration):
+    """The migration that gives these names their indexes. ``first`` runs before it, such as to join rows with one name."""
+
+    up: str | Callable = ""
+    repeat_on_restore: bool = True
+    names: tuple[Name, ...] = ()
+    first: Callable[[Conn], None] | None = None
+
+    def apply(self, conn: Conn) -> None:
+        if self.first:
+            self.first(conn)
+        for name in self.names:
+            _keep_one_of_each(conn, name)
+
+    def make_way(self, conn: Conn) -> None:
+        conn.execute(sql.SQL("DROP INDEX {}").format(sql.SQL(", ").join(sql.Identifier(name.index) for name in self.names)))

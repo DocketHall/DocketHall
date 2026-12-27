@@ -75,6 +75,12 @@ class Migration:
         else:
             conn.execute(self.up)
 
+    def make_way(self, conn: Conn) -> None:
+        """Take away what would refuse rows from before this migration, just before a restore puts them in.
+
+        Only for one with ``repeat_on_restore``: ``apply`` then puts it back.
+        """
+
 
 def _encrypt_stored_secrets(conn: Conn) -> None:
     """Some earlier versions saved passwords and keys as they were typed."""

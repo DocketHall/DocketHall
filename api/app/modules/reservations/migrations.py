@@ -15,13 +15,7 @@
 
 """Changes to the tables of facilities and programs since they were first released."""
 from ...migrations import Migration
-from ...rows import Conn
-from ...unique_names import one_of_each
-
-def _one_facility_of_each_name(conn: Conn) -> None:
-    """Two facilities with one name cannot be told apart in the list."""
-    one_of_each(conn, "reservable_facilities", "name")
-
+from ...unique_names import Name, OneOfEach
 
 MIGRATIONS = (
     Migration(
@@ -37,7 +31,8 @@ MIGRATIONS = (
         ALTER TABLE program_registrations ADD COLUMN contact_verified BOOLEAN NOT NULL DEFAULT FALSE;
         """,
     ),
-    Migration("0002", "one_facility_of_each_name", _one_facility_of_each_name),
+    # Two facilities with one name cannot be told apart in the list.
+    OneOfEach("0002", "one_facility_of_each_name", names=(Name("reservable_facilities", "name"),)),
     Migration(
         "0003",
         "remember_that_it_was_approved",

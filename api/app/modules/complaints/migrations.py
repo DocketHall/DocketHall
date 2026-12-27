@@ -15,13 +15,7 @@
 
 """Changes to the tables of complaints and code enforcement since they were first released."""
 from ...migrations import Migration
-from ...rows import Conn
-from ...unique_names import one_of_each
-
-def _one_asset_tag_of_each(conn: Conn) -> None:
-    """A work order finds its asset by the tag, whatever the capitals."""
-    one_of_each(conn, "municipal_assets", "asset_tag")
-
+from ...unique_names import Name, OneOfEach
 
 MIGRATIONS = (
     Migration(
@@ -46,5 +40,6 @@ MIGRATIONS = (
         ALTER TABLE public_works_orders ADD COLUMN photo_filename TEXT NOT NULL DEFAULT '';
         """,
     ),
-    Migration("0003", "one_asset_tag_of_each", _one_asset_tag_of_each),
+    # A work order finds its asset by the tag, whatever the capitals.
+    OneOfEach("0003", "one_asset_tag_of_each", names=(Name("municipal_assets", "asset_tag"),)),
 )

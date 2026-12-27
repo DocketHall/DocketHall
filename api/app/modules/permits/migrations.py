@@ -21,7 +21,7 @@ from psycopg import sql
 from ...audit import record_audit
 from ...migrations import Migration
 from ...rows import Conn, returned_row
-from ...unique_names import one_of_each
+from ...unique_names import Name, OneOfEach
 from .fees import compute_permit_ledger_cents, with_quoted_fee
 
 
@@ -64,12 +64,8 @@ def _merge_parcels(conn: Conn) -> None:
             )
 
 
-def _one_parcel_and_permit_type_of_each(conn: Conn) -> None:
-    """Parcels are looked up whatever the capitals of their ID."""
-    _merge_parcels(conn)
-    one_of_each(conn, "permit_parcels", "parcel_id")
-    one_of_each(conn, "permit_types", "name")
-    one_of_each(conn, "permit_uses", "name", within="permit_type_id")
+def _drop_first_license_index(conn: Conn) -> None:
+    conn.execute("DROP INDEX IF EXISTS contractor_licenses_number_any_case_uniq")
 
 
 MIGRATIONS = (
@@ -122,10 +118,8 @@ MIGRATIONS = (
     Migration(
         "0005",
         "license_number_any_case",
-        # Licenses are looked up whatever the letter case, so no two may differ only in that.
-        """
-        CREATE UNIQUE INDEX contractor_licenses_number_any_case_uniq ON contractor_licenses (LOWER(license_number));
-        """,
+        # This made an index that stopped at two numbers that differ only in capitals. 0012 makes it and numbers them.
+        "",
     ),
     Migration(
         "0006",
@@ -171,5 +165,10 @@ MIGRATIONS = (
         """,
     ),
     Migration("0010", "paid_only_when_the_ledger_says_so", _paid_only_when_the_ledger_says_so, repeat_on_restore=True),
-    Migration("0011", "one_parcel_and_permit_type_of_each", _one_parcel_and_permit_type_of_each),
+    # Parcels are looked up whatever the capitals of their ID.
+    OneOfEach("0011", "one_parcel_and_permit_type_of_each", names=(
+        Name("permit_parcels", "parcel_id"), Name("permit_types", "name"), Name("permit_uses", "name", within="permit_type_id"),
+    ), first=_merge_parcels),
+    # Licenses are looked up whatever the capitals. A city may have the index that 0005 used to make.
+    OneOfEach("0012", "one_license_of_each_number", names=(Name("contractor_licenses", "license_number"),), first=_drop_first_license_index),
 )

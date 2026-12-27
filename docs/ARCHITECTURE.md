@@ -177,7 +177,7 @@ A module that is added to the app later gets its tables, and the rows it starts 
 
 A table cannot be made with a foreign key to another module's table, since either module may be missing. The module lists it in `table_links` instead, and it is added once both tables are there. The column is emptied when the other row is deleted.
 
-Add a new table or column to the backup tables too (`tests/rules/test_database.py` checks this). When an older backup is restored, a column it does not have takes its default. A migration that changes data can set `repeat_on_restore`, to run again on what was restored. If a column is renamed or converted, convert it when an older archive is restored.
+Add a new table or column to the backup tables too (`tests/rules/test_database.py` checks this). When an older backup is restored, a column it does not have takes its default. A migration that changes data can set `repeat_on_restore`, to run again on what was restored. If it also makes an index that older rows may break, it takes the index away first in `make_way`, as `OneOfEach` in `unique_names.py` does. If a column is renamed or converted, convert it when an older archive is restored.
 
 The database itself refuses unknown statuses and types, negative amounts and references to missing rows. A new status or type needs a migration that widens its rule before any code writes it.
 
