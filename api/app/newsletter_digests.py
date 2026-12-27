@@ -34,7 +34,7 @@ from .auth.config import require_not_demo_mode
 from .auth.sessions import require_admin
 from .db import pool
 from .email_addresses import validate_optional_email
-from .rows import Conn
+from .rows import Conn, returned_row
 from .site_settings.queries import load_site_settings
 
 router = APIRouter(prefix="/api/subscriptions", tags=["subscriptions"])
@@ -252,12 +252,12 @@ def build_digest(body: DigestBuildIn, user: dict = Depends(require_admin)):
     with pool.connection() as conn, conn.transaction():
         sections = _build_sections(conn, body.window_start, body.window_end, note=body.note)
         slug = _make_slug(conn, body.window_start)
-        row = conn.execute(
+        row = returned_row(conn.execute(
             "INSERT INTO newsletter_issues (slug, topic, subject, subtitle, window_start, window_end, sections_json, created_by) "
             "VALUES (%s, %s, %s, %s, %s, %s, %s::jsonb, %s) RETURNING *",
             (slug, body.topic.strip() or "announcements", subject, subtitle,
              body.window_start, body.window_end, json.dumps(sections), user["username"]),
-        ).fetchone()
+        ))
         record_audit(
             user["username"], "subscription.digest_built", "newsletter_issues", str(row["id"]),
             f"Built digest draft '{slug}'", conn=conn,
@@ -277,11 +277,11 @@ def update_digest(issue_id: int, body: DigestUpdateIn, user: dict = Depends(requ
         subtitle = body.subtitle.strip() if body.subtitle is not None else row["subtitle"]
         topic = body.topic.strip() if body.topic is not None else row["topic"]
         sections = json.dumps(body.sections) if body.sections is not None else json.dumps(row["sections_json"])
-        updated = conn.execute(
+        updated = returned_row(conn.execute(
             "UPDATE newsletter_issues SET subject = %s, subtitle = %s, topic = %s, sections_json = %s::jsonb, "
             "updated_at = now() WHERE id = %s RETURNING *",
             (subject, subtitle, topic, sections, issue_id),
-        ).fetchone()
+        ))
         record_audit(
             user["username"], "subscription.digest_updated", "newsletter_issues", str(issue_id),
             f"Updated digest draft '{updated['slug']}'", conn=conn,
