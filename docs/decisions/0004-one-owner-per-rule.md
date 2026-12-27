@@ -37,6 +37,7 @@ When you change a rule:
 - **The title is the question** and names the record: "Delete permit PRM-12?". The text says what will happen. The button says what is done, never "OK" or "Confirm".
 - **Red** is for what destroys something or cannot be taken back.
 - **Going past a check needs a reason** of at least 8 characters, which is kept in the log with the person's name.
+- **`tests/rules/test_asks_first.py` checks it.** A route that deletes, merges, publishes, emails a group or moves money calls `ask_first`, or stands on a list there with the control that undoes it or the screen that asks.
 - Asking is not a permission check. Check first that the person may do it at all.
 
 ## Consequences

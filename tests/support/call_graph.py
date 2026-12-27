@@ -1,0 +1,85 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Which function of the server uses which, read from the code without running it.
+
+It follows names and imports. It does not follow a function kept in a table, such as what one module offers another.
+"""
+
+import ast
+import re
+from functools import cache
+
+from tests.support.paths import REPO
+
+APP = REPO / "api" / "app"
+_Function = ast.FunctionDef | ast.AsyncFunctionDef
+
+
+@cache
+def _functions() -> dict[str, tuple[_Function, dict[str, str]]]:
+    """Every function at the top of a file, by "file.py:name", with what the names in that file stand for."""
+    found = {}
+    for path in sorted(APP.rglob("*.py")):
+        name, tree = path.relative_to(APP).as_posix(), ast.parse(path.read_text(encoding="utf-8"))
+        here = [node for node in tree.body if isinstance(node, _Function)]
+        names = {node.name: f"{name}:{node.name}" for node in here}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.level:
+                folder = path.parents[node.level - 1] / (node.module or "").replace(".", "/")
+                for alias in node.names:
+                    module, inside = folder.with_suffix(".py"), folder / f"{alias.name}.py"
+                    if inside.is_file():
+                        names[alias.asname or alias.name] = inside.relative_to(APP).as_posix()
+                    elif module.is_file():
+                        names[alias.asname or alias.name] = f"{module.relative_to(APP).as_posix()}:{alias.name}"
+        found.update({f"{name}:{node.name}": (node, names) for node in here})
+    return found
+
+
+@cache
+def _calls(function: str) -> frozenset[str]:
+    node, names = _functions()[function]
+    called = set()
+    for part in ast.walk(node):
+        if isinstance(part, ast.Name) and part.id in names:
+            called.add(names[part.id])
+        elif isinstance(part, ast.Attribute) and isinstance(part.value, ast.Name) and part.value.id in names:
+            called.add(f"{names[part.value.id]}:{part.attr}")
+    return frozenset(called & _functions().keys())
+
+
+def reaches(function: str, target: str) -> bool:
+    """Whether `function` uses `target`, itself or through the functions it calls."""
+    seen, waiting = set(), [function]
+    while waiting:
+        now = waiting.pop()
+        if now == target:
+            return True
+        if now not in seen:
+            seen.add(now)
+            waiting += _calls(now)
+    return False
+
+
+@cache
+def routes() -> dict[str, str]:
+    """Every route by its function, "file.py:name", with its method and the address as written there."""
+    found = {}
+    for function, (node, _) in _functions().items():
+        for decorator in node.decorator_list:
+            if match := re.match(r"\w*router\.(get|post|put|patch|delete)\('([^']*)'", ast.unparse(decorator)):
+                found[function] = f"{match[1].upper()} {match[2]}"
+    return found
