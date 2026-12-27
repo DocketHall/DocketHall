@@ -24,11 +24,12 @@ from ....env import settings as env_settings
 from ....pdf.lists import has_typed_list, typed_html
 from ....separate_process import page_counts
 from ....pdf.ua import blank, divider, qr_img_html
+from ..vote_rules import roll_call_words
 
 logger = logging.getLogger(__name__)
 # Raise this whenever a packet template or converter changes, so stored finalized packets are rendered again.
 # Approved minutes are deliberately left out of it (see _agenda_pdf_cache_key).
-PDF_RENDERER_VERSION = 20  # harmless: any new number has the stored packets drawn again
+PDF_RENDERER_VERSION = 21  # harmless: any new number has the stored packets drawn again
 # Roughly 1500 pages of text; later attachments are listed with a note instead of being copied in.
 _MAX_PACKET_HTML_CHARS = 4_000_000
 _DATA_URI_RE = re.compile(r'data:[^"]+')
@@ -368,8 +369,10 @@ def resolve_minutes_base_url() -> str:
 
 
 def _minutes_actions(item: dict) -> list[str]:
-    """What was done on an item: the action, who moved and seconded it, and the vote."""
+    """What was done on an item: the ordinance it is, the action, who moved and seconded it, and who voted how."""
     actions = []
+    if item.get("ordinance_number"):
+        actions.append(f"<strong>Ordinance or resolution:</strong> {escape_html(item['ordinance_number'])}")
     if item.get("minutes_action"):
         actions.append(f"<strong>Action:</strong> {escape_html(item['minutes_action'])}")
     if item.get("minutes_motion_by"):
@@ -381,6 +384,8 @@ def _minutes_actions(item: dict) -> list[str]:
         actions.append(f"<strong>Second:</strong> {escape_html(item['minutes_second_by'])}")
     if item.get("minutes_vote"):
         actions.append(f"<strong>Vote:</strong> {escape_html(item['minutes_vote'])}")
+    if roll_call := roll_call_words(item.get("minutes_roll_call")):
+        actions.append(f"<strong>Roll call:</strong> {escape_html(roll_call)}")
     return actions
 
 

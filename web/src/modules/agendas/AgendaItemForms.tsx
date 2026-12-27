@@ -16,7 +16,7 @@
  */
 
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { isAgendaFinalized } from './backlog/agendaRules.js';
 import { api, formatDateOnly, todayIso } from '../../core/api.js';
 import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
@@ -90,11 +90,38 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
   const [title, setTitle] = useState(item.title || '');
   const [effectiveDate, setEffectiveDate] = useState('');
   const [body, setBody] = useState('');
+  // What is in the box now, for the templates that load while someone types, and the text a template put there.
+  const bodyRef = useRef('');
+  const templateTextRef = useRef('');
   const [busy, setBusy] = useState(false);
   const [tplMsg, setTplMsg] = useState('');
   const [err, setErr] = useState<unknown>('');
   useSpokenMessage(tplMsg);
   const { askConfirm, confirmDialog } = useConfirmDialog();
+
+  function changeBody(text: string) {
+    bodyRef.current = text;
+    setBody(text);
+  }
+
+  function fillFrom(template: DocumentTemplate) {
+    templateTextRef.current = template.body_template || '';
+    setSelectedTplId(String(template.id));
+    setDocKind(template.doc_kind || 'resolution');
+    changeBody(templateTextRef.current);
+  }
+
+  async function chooseTemplate(id: string) {
+    const template = templates.find((t) => String(t.id) === id);
+    if (!template) { setSelectedTplId(id); return; }
+    const typed = bodyRef.current.trim() && bodyRef.current !== templateTextRef.current;
+    if (typed && !(await askConfirm({
+      title: `Replace the text with the template “${template.name}”?`,
+      message: 'What you typed in Body is lost.',
+      confirmLabel: 'Replace Text',
+    }))) return;
+    fillFrom(template);
+  }
 
   async function ensureTemplates() {
     if (loaded) return;
@@ -102,12 +129,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
     try {
       const list = await api('/api/agendas/doc-templates');
       setTemplates(list || []);
-      if (list?.length && !body) {
-        const first = list[0];
-        setSelectedTplId(String(first.id));
-        setDocKind(first.doc_kind || 'resolution');
-        setBody(first.body_template || '');
-      }
+      if (list?.length && !bodyRef.current) fillFrom(list[0]);
     } catch (error) {
       setLoaded(false);
       setErr(error);
@@ -138,6 +160,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
       });
       setTemplates((prev) => [...prev, created]);
       setSelectedTplId(String(created.id));
+      templateTextRef.current = body;
       setTplMsg(`Saved template "${created.name}".`);
     } catch (error) {
       setErr(error);
@@ -154,6 +177,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
         body: JSON.stringify({ doc_kind: docKind, body_template: body }),
       });
       setTemplates((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+      templateTextRef.current = body;
       setTplMsg(`Updated template "${updated.name}".`);
     } catch (error) {
       setErr(error);
@@ -196,14 +220,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
             id={`tpl-sel-${item.id}`}
             value={selectedTplId}
             onClick={ensureTemplates}
-            onChange={(e) => {
-              setSelectedTplId(e.target.value);
-              const tpl = templates.find((t) => String(t.id) === e.target.value);
-              if (tpl) {
-                setDocKind(tpl.doc_kind || 'resolution');
-                setBody(tpl.body_template || '');
-              }
-            }}
+            onChange={(e) => chooseTemplate(e.target.value)}
           >
             <option value="">-- Choose template --</option>
             {templates.map((t) => (
@@ -226,7 +243,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
       </div>
       <div className="field gap-below">
         <label htmlFor={`tpl-body-${item.id}`}>Body (supports {'{{city_name}}'}, {'{{doc_number}}'}, {'{{title}}'}, {'{{meeting_date}}'}, {'{{effective_date}}'}, {'{{passed_date}}'}, {'{{effective_clause}}'}, {'{{city_name_caps}}'}) (required)</label>
-        <textarea id={`tpl-body-${item.id}`} rows={7} required value={body} onChange={(e) => setBody(e.target.value)} />
+        <textarea id={`tpl-body-${item.id}`} rows={7} required value={body} onChange={(e) => changeBody(e.target.value)} />
       </div>
       <div className="actions wraps">
         <BusyButton type="submit" className="btn sm primary" busy={busy}>

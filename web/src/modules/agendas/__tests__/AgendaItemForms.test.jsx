@@ -111,6 +111,41 @@ describe('drafting a document from a template', () => {
     expect(onGenerated).not.toHaveBeenCalled();
   });
 
+  const BODY = /^Body \(supports/;
+
+  it('keeps what was typed while the templates were loading', async () => {
+    let loaded;
+    routes[TEMPLATES] = () => new Promise((resolve) => { loaded = () => resolve(templates); });
+    render(<InlineTemplateDocForm agenda={agenda} item={item} onGenerated={vi.fn()} />);
+    const body = screen.getByLabelText(BODY);
+    fireEvent.focus(body);
+    fireEvent.change(body, { target: { value: 'My own words' } });
+    await waitFor(() => expect(loaded).toBeTruthy());
+    loaded();
+    await screen.findByRole('option', { name: 'Plain resolution (resolution)' });
+    expect(body).toHaveValue('My own words');
+    expect(screen.getByLabelText('Template')).toHaveValue('');
+  });
+
+  it('asks before a template replaces typed text, and not when nothing was typed', async () => {
+    routes[TEMPLATES] = templates;
+    render(<InlineTemplateDocForm agenda={agenda} item={item} onGenerated={vi.fn()} />);
+    const body = screen.getByLabelText(BODY);
+    fireEvent.focus(body);
+    await waitFor(() => expect(body).toHaveValue('WHEREAS {{title}}'));
+    fill('Template', '2');
+    await waitFor(() => expect(body).toHaveValue('BE IT ORDAINED'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.change(body, { target: { value: 'My own words' } });
+    fill('Template', '1');
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(body).toHaveValue('My own words');
+    fill('Template', '1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Replace Text' }));
+    await waitFor(() => expect(body).toHaveValue('WHEREAS {{title}}'));
+  });
+
   it('shows why the templates did not load and tries again on the next visit', async () => {
     routes[TEMPLATES] = new Error('Templates offline');
     render(<InlineTemplateDocForm agenda={agenda} item={item} onGenerated={vi.fn()} />);

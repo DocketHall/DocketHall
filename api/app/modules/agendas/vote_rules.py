@@ -30,6 +30,16 @@ SAME_PERSON = "The person who made the motion cannot also second it"
 NOT_PASSED = "A motion passes only with more ayes than nays: a tie fails. Record another result, such as Failed"
 
 
+_VOTES = {"aye": "Aye", "nay": "Nay", "abstain": "Abstain", "absent": "Absent"}
+
+
+def roll_call_words(roll_call: object) -> str:
+    """Who voted how, such as "Aye: Lee, Ito; Nay: Kim". Members with no recorded vote are left out."""
+    entries = [e for e in roll_call if isinstance(e, dict) and e.get("member")] if isinstance(roll_call, list) else []
+    voted = {label: [str(e["member"]) for e in entries if e.get("vote") == vote] for vote, label in _VOTES.items()}
+    return "; ".join(f"{label}: {', '.join(members)}" for label, members in voted.items() if members)
+
+
 def _count(body: ItemPatch, saved: Row) -> tuple[int, int] | None:
     """The ayes and nays as they will be saved: from the roll call, or else from the typed tally."""
     roll_call = saved["minutes_roll_call"] if body.minutes_roll_call is None else body.minutes_roll_call

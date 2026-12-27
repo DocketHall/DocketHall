@@ -40,6 +40,8 @@ from .schema import (
     _SAFE_NAME_RE,
 )
 
+from .vote_rules import roll_call_words
+
 
 def _is_agenda_staff(user: dict) -> bool:
     return has_permission(user, "agendas.manage")
@@ -102,9 +104,8 @@ def clear_item_minutes(conn: Conn, item_id: int) -> str:
         for label, value in zip(("Action", "Vote", "Motion", "Second", "Notes"), row[:5], strict=True)
         if value
     ]
-    roll_call = row["minutes_roll_call"] if isinstance(row["minutes_roll_call"], list) else []
-    if roll_call:
-        parts.append("Roll call: " + ", ".join(f"{e.get('member')} {e.get('vote')}" for e in roll_call))
+    if roll_call := roll_call_words(row["minutes_roll_call"]):
+        parts.append(f"Roll call: {roll_call}")
     return "Recorded outcome cleared on move. " + "; ".join(parts) if parts else ""
 
 
