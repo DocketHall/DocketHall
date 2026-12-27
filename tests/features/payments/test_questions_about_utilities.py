@@ -27,6 +27,11 @@ def test_a_statement_import_says_how_many_and_how_much(admin_client):
     assert ok(agree(admin_client, "POST", IMPORT, files={"file": ("a.csv", text, "text/csv")}), 201)["created_count"] == 2
 
 
+def test_one_statement_is_named_as_one(admin_client):
+    question = asked(upload(admin_client, IMPORT, "account_number,customer_name,previous_balance\nN-1,Pat,10\n"))
+    assert (question["title"], question["because"][0]) == ("Create 1 statement from this file?", "It is $10.00.")
+
+
 def test_an_import_where_no_row_can_be_billed_asks_nothing(admin_client):
     res = upload_confirmed(admin_client, IMPORT, "account_number,customer_name\n,Pat\n")
     assert ok(res, 201)["created_count"] == 0

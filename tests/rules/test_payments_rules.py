@@ -78,7 +78,7 @@ def test_whoever_records_money_on_a_bill_tells_what_waits_for_it():
         if name != "payments/paid_bills.py":  # the permit is locked before the bill
             assert text.count(" go_on_if_paid(") == text.count(" lock_before_payment("), name
     callers = {name for name, text in _app_files() if "go_on_if_paid(" in text}
-    assert callers == {"payments/paid_bills.py", "payments/bills.py", "payments/bill_checkout.py"}
+    assert callers == {"payments/paid_bills.py", "payments/bills.py", "payments/bill_checkout.py", "payments/bill_imports.py"}
 
 
 def test_a_statement_that_is_undone_gives_back_what_it_carried():

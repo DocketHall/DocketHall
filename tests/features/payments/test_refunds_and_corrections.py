@@ -341,8 +341,8 @@ def test_a_bill_that_earlier_payments_still_cover_is_not_reopened(admin_client):
     bill = _create_bill(admin_client)
     _pay(admin_client, bill, "60")
     _pay(admin_client, bill, "10")
-    res = admin_client.patch(f"/api/payments/bills/{bill['id']}", json={"amount_due": "50"})
-    assert res.json()["payment_status"] == "paid", res.text
+    # Once a bill could be lowered below what was paid on it.
+    sql("UPDATE municipal_bills SET amount_due_cents = 5000, payment_status = 'paid' WHERE id = %s", bill["id"])
     refused = _reopen(admin_client, bill)
     assert refused.status_code == 409 and "Earlier payments" in refused.json()["detail"], refused.text
 

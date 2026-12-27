@@ -22,7 +22,7 @@ import pytest
 from app import stripe_api
 from tests.features.licensing.test_renewal_bills import generate, now_costs
 from tests.support.outbox import mail_settings, waiting_mail
-from tests.support.payments import WEBHOOK_SECRET, deliver, event, make_bill, make_permit, ok, sql
+from tests.support.payments import WEBHOOK_SECRET, deliver, event, make_bill, make_permit, ok, sql, upload_confirmed
 from tests.support.permits import make_expiring_license, set_status
 from tests.support.questions import agree, question as asked
 from tests.support.waiting import blocked_sessions, wait_until
@@ -195,3 +195,15 @@ def test_a_payment_locks_only_the_renewal_that_waits_for_it(admin_client, applic
         with pool.connection() as second:
             free = second.execute("SELECT id FROM permits WHERE id = ANY(%s) FOR UPDATE SKIP LOCKED", ([pid, other],)).fetchall()
     assert [row["id"] for row in free] == [other]
+
+
+@pytest.mark.parametrize("way", ["edit", "import"])
+def test_lowering_the_bill_to_what_was_paid_issues_the_renewal(admin_client, renewal, way):
+    pid, reference, bill_id = renewal
+    pay(admin_client, bill_id, "30")
+    if way == "edit":
+        ok(admin_client.patch(f"/api/payments/bills/{bill_id}", json={"amount_due": "30"}))
+    else:
+        ok(upload_confirmed(admin_client, "/api/payments/bills/import-csv", f"reference_number,bill_type,payer_name,amount_due\n{reference},license,Pat,30\n"))
+    assert sql("SELECT payment_status FROM municipal_bills WHERE id = %s", bill_id) == ("paid",)
+    assert seen(admin_client, pid)["status"] == "issued"

@@ -21,7 +21,7 @@ import type { BillRecord } from '../componentTypes.js';
 import ActionMenu from '../ActionMenu.jsx';
 import StatusBadge from '../StatusBadge.jsx';
 import { formatDateOnly } from '../api.js';
-import { OPEN_BILL_STATUSES, billPdfLabel } from '../billPayments.js';
+import { OPEN_BILL_STATUSES, billPdfLabel, takesPayment } from '../billPayments.js';
 import { inWords } from '../words.js';
 
 interface BillRowProps {
@@ -67,7 +67,7 @@ export default function BillRow({ bill: b, onRecordPayment: handleRecordPayment,
             <span className="sr-only"> (opens in new tab)</span>
           </a>
         )}
-        {OPEN_BILL_STATUSES.includes(b.payment_status) && (
+        {takesPayment(b) && (
           <button type="button" className="btn sm" aria-label={`Record Payment for bill ${b.reference_number}`} onClick={() => handleRecordPayment(b, 'payment')}>
             Record Payment
           </button>

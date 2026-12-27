@@ -78,19 +78,21 @@ def insert_bill_if_new(conn: Conn, values: dict) -> Row | None:
 def upsert_open_bill(conn: Conn, values: dict) -> Row | None:
     """Add the bill, or change the one with this reference number. None if that one is already settled.
 
-    The amount changes only while nothing has been paid.
+    Only what an open bill asks for can change, and with it the status of a partly paid one.
     """
     return conn.execute(
         "INSERT INTO municipal_bills "
         "(reference_number, bill_type, account_number, payer_name, payer_email, "
-        " service_address, description, amount_due_cents, due_date, created_by) "
+        " service_address, description, amount_due_cents, due_date, created_by, payment_status) "
         "VALUES (%(reference_number)s, %(bill_type)s, %(account_number)s, %(payer_name)s, %(payer_email)s, "
-        " %(service_address)s, %(description)s, %(amount_due_cents)s, %(due_date)s, %(created_by)s) "
+        " %(service_address)s, %(description)s, %(amount_due_cents)s, %(due_date)s, %(created_by)s, %(payment_status)s) "
         "ON CONFLICT (reference_number) DO UPDATE SET "
         "bill_type = EXCLUDED.bill_type, account_number = EXCLUDED.account_number, "
         "payer_name = EXCLUDED.payer_name, payer_email = EXCLUDED.payer_email, "
         "service_address = EXCLUDED.service_address, description = EXCLUDED.description, "
-        "amount_due_cents = CASE WHEN municipal_bills.payment_status = 'unpaid' THEN EXCLUDED.amount_due_cents ELSE municipal_bills.amount_due_cents END, "
+        "amount_due_cents = CASE WHEN municipal_bills.payment_status IN ('unpaid', 'partial') THEN EXCLUDED.amount_due_cents ELSE municipal_bills.amount_due_cents END, "
+        "paid_at = CASE WHEN municipal_bills.payment_status = 'partial' AND EXCLUDED.payment_status = 'paid' THEN now() ELSE municipal_bills.paid_at END, "
+        "payment_status = CASE WHEN municipal_bills.payment_status = 'partial' THEN EXCLUDED.payment_status ELSE municipal_bills.payment_status END, "
         "due_date = EXCLUDED.due_date, updated_at = now() "
         "WHERE municipal_bills.payment_status NOT IN ('paid', 'certified_to_tax', 'rolled_over') "
         f"RETURNING reference_number, payment_status, amount_paid_cents, {IMPORTED_COLS}",
@@ -131,9 +133,17 @@ def find_bills(
 def locked_bill_by_reference(conn: Conn, reference_number: str) -> Row | None:
     """The bill with exactly this number, in the same capitals. Lock its utility account first."""
     return conn.execute(
-        f"SELECT id, payment_status, {IMPORTED_COLS} FROM municipal_bills WHERE reference_number = %s FOR UPDATE",
+        f"SELECT id, payment_status, amount_paid_cents, line_items, {IMPORTED_COLS} FROM municipal_bills WHERE reference_number = %s FOR UPDATE",
         (reference_number,),
     ).fetchone()
+
+
+def partly_paid_bills(conn: Conn, reference_numbers: Iterable[str]) -> list[int]:
+    """The ids of those with these numbers that are paid in part."""
+    rows = conn.execute(
+        "SELECT id FROM municipal_bills WHERE reference_number = ANY(%s) AND payment_status = 'partial' ORDER BY id", (list(reference_numbers),),
+    ).fetchall()
+    return [row["id"] for row in rows]
 
 
 def change_charge(

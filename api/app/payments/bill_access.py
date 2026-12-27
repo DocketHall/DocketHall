@@ -33,6 +33,7 @@ from ..registry import is_module_enabled
 from ..rows import Conn, Row
 from .bill_fields import BillType
 from .bill_kinds import bill_kinds, find_bill_kind, types_in_use
+from .bill_status import late_fee_cents
 from .bill_queries import BILL_COLS
 
 
@@ -100,8 +101,7 @@ def _clean_proof(value: str) -> str:
 def _bill_amounts_cents(row: Row) -> set[int]:
     """Amounts a customer may read off this bill: billed, still owed, and billed before a late fee."""
     due = row["amount_due_cents"] or 0
-    items = row["line_items"] if isinstance(row["line_items"], list) else []
-    late = sum(read_cents(i.get("amount")) or 0 for i in items if isinstance(i, dict) and i.get("label") == "Past-Due Late Fee")
+    late = late_fee_cents(row)
     paid = row["amount_paid_cents"] or 0
     return {c for c in (due, due - late, due - paid) if c > 0}
 

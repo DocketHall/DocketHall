@@ -9,7 +9,7 @@
 
 import { formatDateOnly } from '../../../core/api.js';
 import StatusBadge from '../../../core/StatusBadge.jsx';
-import { OPEN_BILL_STATUSES, remainingCents, billPdfLabel } from '../../../core/billPayments.js';
+import { OPEN_BILL_STATUSES, remainingCents, billPdfLabel, takesPayment } from '../../../core/billPayments.js';
 import { centsToAmount } from '../../../core/money.js';
 import RowActions from '../../../core/RowActions.jsx';
 import type { UtilityBill } from '../types.js';
@@ -39,19 +39,21 @@ export default function BillRow({ b, stripeEnabled, setPaymentBill, setPayAmount
       <td>{b.mail_status ? <StatusBadge kind="mail_status" status={b.mail_status} /> : '—'}</td>
       <td>
         <RowActions label={`More actions for bill ${b.reference_number}`}>
+        {takesPayment(b) && (
+          <button
+            type="button"
+            className="btn sm primary"
+            aria-label={`Record Payment for bill ${b.reference_number}`}
+            onClick={() => {
+              setPaymentBill(b);
+              setPayAmount(centsToAmount(remainingCents(b)));
+            }}
+          >
+            Record Payment
+          </button>
+        )}
         {OPEN_BILL_STATUSES.includes(b.payment_status) && (
           <>
-            <button
-              type="button"
-              className="btn sm primary"
-              aria-label={`Record Payment for bill ${b.reference_number}`}
-              onClick={() => {
-                setPaymentBill(b);
-                setPayAmount(centsToAmount(remainingCents(b)));
-              }}
-            >
-              Record Payment
-            </button>
             {stripeEnabled && (
               <button
                 type="button"

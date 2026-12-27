@@ -408,7 +408,7 @@ def _ask_before_billing(bills: list[dict], new_accounts: int, rolled_over: int) 
         "import_statements",
         f"Create {counted(len(bills), 'statement')} from this file?",
         because=[
-            f"They add up to {format_cents(total)}.",
+            f"{'It is' if len(bills) == 1 else 'They add up to'} {format_cents(total)}.",
             f"{counted(new_accounts, 'new account')} will be added." if new_accounts else "",
             f"{counted(rolled_over, 'earlier statement')} not paid in full will be closed, and what is owed carried over." if rolled_over else "",
             "This cannot be undone as a whole. Nobody is emailed yet.",

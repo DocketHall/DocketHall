@@ -48,6 +48,17 @@ beforeEach(() => {
 });
 
 describe('BillingManagePage', () => {
+  it('records a payment on a statement for nothing, and not on another paid bill', async () => {
+    const paid = { ...BILL, payment_status: 'paid', balance_due: '$0.00' };
+    serve({ '/api/payments/bills': [
+      { ...paid, amount_due: '$0.00', amount_paid: '$0.00' }, { ...paid, id: 2, reference_number: 'UTIL-2', amount_paid: '$1,100.00' },
+    ] });
+    renderBilling();
+    fireEvent.click(await screen.findByRole('button', { name: 'Record Payment for bill UTIL-1' }));
+    expect(screen.getByLabelText('Payment Amount (required)')).toHaveValue('0.00');
+    expect(screen.queryByRole('button', { name: 'Record Payment for bill UTIL-2' })).toBeNull();
+  });
+
   it('starts a payment at the remaining balance', async () => {
     const path = '/api/payments/bills/1/record-payment';
     serve({ '/api/payments/bills': [BILL], [`POST ${path}`]: {} });

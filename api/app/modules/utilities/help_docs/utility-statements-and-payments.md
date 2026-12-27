@@ -45,7 +45,7 @@ If a box titled **Disputed and Refunded Payments** appears, the payer disputed a
 - The status and the account balance update at once.
 - The ledger records who took the payment.
 - Recording a refund does not send money back. Return it yourself, or through your payment provider. For a card payment, refund it in Stripe.
-- A statement that comes to $0.00 shows as paid.
+- A statement that comes to $0.00 shows as paid. **Record Payment** still works on it once: you are asked first, and all of the payment becomes credit on the account.
 
 ## How to undo it
 

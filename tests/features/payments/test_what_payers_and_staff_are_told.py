@@ -125,7 +125,7 @@ def test_an_import_changes_existing_bills_only_once_staff_confirm(admin_client, 
     before = saved()
     new = "IMP-3,citation,,Ann,ann@example.com,,Parking,5,\n"
     question = asked(upload(admin_client, IMPORT, CHANGED + new, send_emails="true"))
-    assert question["title"] == "Import 3 bills and change 1 that you already have?"
+    assert question["title"] == "Import 1 bill and change 1 bill that you already have?"
     assert question["because"] == [
         "2 emails will be sent to payers.",
         "Row 2, IMP-1: Payer: Pat → blank; Email: blank → new@example.com; Address: blank → 12 Elm St; "

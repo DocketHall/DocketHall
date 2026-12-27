@@ -39,7 +39,7 @@ from ..registry import is_feature_enabled, is_module_enabled, module_bill_kinds
 from .account_balances import carry_charge_forward, lock_utility_accounts
 from .bill_kinds import GENERAL_KINDS, find_bill_kind
 from .bill_access import lookup_hint
-from .bill_status import owed_cents
+from .bill_status import LATE_FEE_LABEL, owed_cents
 from .bills import BillType, _BILL_COLS, pay_link, require_bill_type_permission, require_billing_staff
 from .models import BillingAutomationOut, LateFeesOut
 from ..rows import Conn
@@ -83,7 +83,7 @@ def _charge_late_fee(conn: Conn, row, fee_cents: int) -> str | None:
     cur_cents = row["amount_due_cents"] or 0
     new_total_cents = cur_cents + fee_cents
     items = list(row["line_items"] or []) or [{"label": row["description"] or "Principal Balance", "amount": format_cents(cur_cents)}]
-    items.append({"label": "Past-Due Late Fee", "amount": format_cents(fee_cents)})
+    items.append({"label": LATE_FEE_LABEL, "amount": format_cents(fee_cents)})
     updated = conn.execute(
         "UPDATE municipal_bills SET amount_due_cents = %s, line_items = %s::jsonb, late_fee_applied = TRUE, updated_at = now() "
         "WHERE id = %s AND late_fee_applied = FALSE AND payment_status IN ('unpaid', 'partial') RETURNING id",

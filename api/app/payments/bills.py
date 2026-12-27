@@ -57,6 +57,7 @@ from .bill_fields import (
     BillType as BillType,
     PaymentMethod,
     check_citation_amount,
+    check_covers_paid,
     check_due_date,
     check_line_items,
     check_new_citation,
@@ -64,7 +65,7 @@ from .bill_fields import (
     due_date_text,
 )
 from .bill_kinds import find_bill_kind, public_bill_types
-from .bill_status import GIVEN_UP_BILL_STATUSES, OPEN_BILL_STATUSES, SETTLED_BILL_STATUSES, open_status, overpaid_cents, owed_cents, unpaid_cents
+from .bill_status import GIVEN_UP_BILL_STATUSES, OPEN_BILL_STATUSES, SETTLED_BILL_STATUSES, open_status, overpaid_cents, owed_cents, takes_payment, unpaid_cents
 from .bill_queries import BILL_COLS, find_bills, insert_bill, insert_numbered_bill
 from .carried_debt import give_back, has_later_payment, is_partly_certified
 from .paid_bills import go_on_if_paid, lock_before_payment
@@ -138,10 +139,9 @@ def _lock_bill_for_edit(conn: Conn, bill_id: int, body: BillPatchIn, user: dict)
         require_bill_type_permission(user, body.bill_type)
         refuse_new_bills_while_off(body.bill_type)
     cur_status = (existing["payment_status"] or "").strip().lower()
-    if cur_status in SETTLED_BILL_STATUSES and any(
-        v is not None
-        for v in (body.amount_due, body.amount_paid, body.payment_status, body.line_items, body.bill_type)
-    ):
+    may_be_paid = takes_payment(existing) and body.payment_status in (None, cur_status)
+    paying = () if may_be_paid else (body.amount_paid, body.payment_status)
+    if cur_status in SETTLED_BILL_STATUSES and any(v is not None for v in (body.amount_due, body.line_items, body.bill_type, *paying)):
         raise HTTPException(
             status_code=409,
             detail=f"The amount and payment status cannot be changed, because this bill is {in_sentence('bill_status', cur_status)}",
@@ -352,7 +352,7 @@ def _ask_before_closing(conn: Conn, before: Row, row: Row, paid_cents: int, *, d
         )
     elif before["payment_status"] in OPEN_BILL_STATUSES and row["payment_status"] == "waived":
         ask_to_waive(conn, record, owed, told_when_waived(row), but=but)
-    elif before["payment_status"] in OPEN_BILL_STATUSES and row["payment_status"] == "paid":
+    elif takes_payment(before) and row["payment_status"] == "paid":
         ask_to_mark_paid(conn, record, paid_cents, row["payer_email"], where_the_rest_goes(conn, row, overpaid_cents(row)))
 
 
@@ -395,6 +395,7 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
         prev_paid = existing["amount_paid_cents"] or 0
         new_paid = prev_paid if typed_paid is None else typed_paid
         new_due = (existing["amount_due_cents"] or 0) if due_cents is None else due_cents
+        check_covers_paid(due_cents, min(prev_paid, new_paid))
         if body.payment_status == "paid":
             new_paid = max(new_paid, new_due)
         # A utility statement's total also carries a balance that is not a line.
@@ -421,7 +422,7 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
             # Less than before is a correction, for which there is no receipt.
             told = _send_receipt(conn, row, new_paid - prev_paid, row["payment_method"] or "")
         credit = follow_bill(conn, existing, row)
-        if new_paid > prev_paid:
+        if takes_payment(existing):
             go_on_if_paid(conn, row, actor=user["username"])
         if decided:
             told = _email_decision(row, existing, _staff_notes(body.dispute_notes, existing["dispute_notes"]), conn=conn)
@@ -535,7 +536,7 @@ def apply_bill_payment(
     if not r:
         return None
     cur_status = (r["payment_status"] or "").strip().lower()
-    if cur_status not in OPEN_BILL_STATUSES:
+    if not takes_payment(r):
         raise HTTPException(status_code=409, detail=f"No payment can be recorded, because this bill is {in_sentence('bill_status', cur_status)}")
     due_cents = r["amount_due_cents"] or 0
     prev_paid = r["amount_paid_cents"] or 0

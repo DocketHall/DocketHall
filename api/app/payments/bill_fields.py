@@ -25,7 +25,7 @@ from ..bounded_types import Email, RequiredText
 from ..field_errors import field_error
 from ..money import format_cents, read_cents, read_signed_cents
 from ..words import PAID_BY, words_for
-from .bill_status import owed_cents
+from .bill_status import less_than_paid, owed_cents
 
 
 BillType = Literal["utility", "citation", "license", "misc"]
@@ -217,6 +217,12 @@ def check_due_date(due_date: str, today: date) -> None:
     """Refuse a due date that would make the bill overdue at once. No due date is fine."""
     if due_date and date.fromisoformat(due_date) < today:
         raise field_error("The due date cannot be in the past", "due_date")
+
+
+def check_covers_paid(due_cents: int | None, paid_cents: int) -> None:
+    """Refuse a new amount below what stays paid. None is an amount that is not changed."""
+    if due_cents is not None and (problem := less_than_paid(due_cents, paid_cents)):
+        raise field_error(problem, "amount_due")
 
 
 def check_line_items(line_items: list[BillLineItemIn] | None, total_cents: int) -> None:

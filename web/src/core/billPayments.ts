@@ -20,6 +20,11 @@ import { inWords } from './words.js';
 
 export const OPEN_BILL_STATUSES = ['unpaid', 'partial'];
 
+/** Whether staff can record a payment: also on a statement for nothing, which is saved as paid and turns all of it into credit. */
+export const takesPayment = (bill: { payment_status: string; amount_due: string; amount_paid?: string }) =>
+  OPEN_BILL_STATUSES.includes(bill.payment_status)
+  || (bill.payment_status === 'paid' && !amountToCents(bill.amount_due) && !amountToCents(bill.amount_paid));
+
 // The server heads the PDF "Billing Receipt" only when the city has the money, and "Bill" otherwise.
 const hasReceipt = (status: string) => status === 'paid' || status === 'refunded';
 

@@ -249,7 +249,8 @@ describe('utility batches', () => {
   it('starts a payment at the remaining balance and lists rejected import rows', async () => {
     serve({
       'GET /api/payments/bills': [{ id: 3, reference_number: 'UTIL-3', account_number: 'A', amount_due: '$1,100.00', balance_due: '$1,000.00', amount_paid: '$100.00', payment_status: 'partial' },
-        { id: 4, reference_number: 'UTIL-4', account_number: 'A', amount_due: '$5.00', balance_due: '$0.00', payment_status: 'rolled_over' }],
+        { id: 4, reference_number: 'UTIL-4', account_number: 'A', amount_due: '$5.00', balance_due: '$0.00', payment_status: 'rolled_over' },
+        { id: 5, reference_number: 'UTIL-5', account_number: 'A', amount_due: '$0.00', amount_paid: '$0.00', balance_due: '$0.00', payment_status: 'paid' }],
       'POST /api/utilities/import-csv': { batch_id: 'B2', created_count: 1, errors: [{ row: 4, account_number: 'A-9', error: 'Invalid due_date' }] },
     });
     show(<UtilityBillingWorkspace initialTab="batch" />);
@@ -261,6 +262,8 @@ describe('utility batches', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Record Payment for bill UTIL-3' })).toHaveFocus());
     expect(screen.queryByRole('button', { name: 'Record Payment for bill UTIL-4' })).toBeNull();
+    // A statement for nothing takes a payment, which becomes credit.
+    expect(screen.getByRole('button', { name: 'Record Payment for bill UTIL-5' })).toBeInTheDocument();
 
     const input = screen.getByLabelText('Meter readings CSV file');
     fireEvent.change(input, { target: { files: [new File(['x'], 'u.csv', { type: 'text/csv' })] } });

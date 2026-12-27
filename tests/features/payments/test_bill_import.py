@@ -19,7 +19,9 @@ import re
 import pytest
 
 from app import registry
+from tests.support.days import day
 from tests.support.payments import account, clerk, make_account, make_bill, meanwhile, ok, sql, upload, upload_confirmed
+from tests.support.questions import agree, question
 from tests.support.uploads import EMPTY, limit_size, refusal
 
 URL = "/api/payments/bills/import-csv"
@@ -330,9 +332,9 @@ def test_rows_for_nobody_are_named_before_they_are_saved(admin_client):
     rows = f"{columns}IMP-1,citation,,Pat,,35\nIMP-2,citation,,,1 Elm St,35\nIMP-3,citation,A-1,,,35\nIMP-4,citation,,,,35\n"
     asked = upload(admin_client, URL, rows)
     assert asked.status_code == 409
-    question = asked.json()["question"]
-    assert question["because"] == ["Row 5, IMP-4: no payer and no address."]
-    assert (question["title"], question["button"], question["danger"]) == ("Import 4 bills?", "Import", False)
+    said = asked.json()["question"]
+    assert said["because"] == ["Row 5, IMP-4: no payer and no address."]
+    assert (said["title"], said["button"], said["danger"]) == ("Import 4 bills?", "Import", False)
     assert bill("IMP-1") is None
     assert ok(upload_confirmed(admin_client, URL, rows))["created"] == 4
     assert upload(admin_client, URL, "\n".join(rows.splitlines()[:4]).replace("IMP-", "NEW-")).status_code == 200
@@ -342,12 +344,93 @@ def test_rows_for_nobody_are_named_before_they_are_saved(admin_client):
     assert asked.json()["question"]["because"][-2:] == ["Row 21, MANY-19: no payer and no address.", "2 more rows without a payer or an address."]
 
 
-def test_the_amount_of_a_partly_paid_bill_is_not_dropped_in_silence(admin_client):
-    bill = make_bill(admin_client, amount_due="$30.00")
-    ok(admin_client.post(f"/api/payments/bills/{bill['id']}/record-payment", json={"payment_amount": "$10.00", "payment_method": "cash"}))
-    head = "reference_number,bill_type,payer_name,amount_due\n"
-    row = f"{bill['reference_number']},{bill['bill_type']},{bill['payer_name']},"
-    res = ok(upload_confirmed(admin_client, "/api/payments/bills/import-csv", head + row + "5.00\n"))
-    assert "Part of this bill is paid" in res["errors"][0]["error"]
-    res = ok(upload_confirmed(admin_client, "/api/payments/bills/import-csv", head + row + "30.00\n"))
-    assert res["errors"] == []
+HEAD = "reference_number,bill_type,payer_name,amount_due\n"
+
+
+def money(reference) -> tuple:
+    return sql("SELECT payment_status, amount_due_cents, COALESCE(amount_paid_cents, 0), paid_at IS NOT NULL FROM municipal_bills WHERE reference_number = %s", reference)
+
+
+@pytest.fixture()
+def part_paid(admin_client):
+    """A license fee of $100 with $40 paid."""
+    made = make_bill(admin_client, bill_type="license", reference_number="LIC-1")
+    ok(admin_client.post(f"/api/payments/bills/{made['id']}/record-payment", json={"payment_amount": "40"}))
+    return f"/api/payments/bills/{made['id']}"
+
+
+def imported(client, amount):
+    [problem] = ok(upload_confirmed(client, URL, f"{HEAD}LIC-1,license,Pat Payer,{amount}\n"))["errors"] or [None]
+    return problem and problem["error"]
+
+
+def edited(client, amount, url):
+    res = client.patch(url, json={"amount_due": amount})
+    return None if res.status_code == 200 else res.json()["detail"][0]["msg"] if isinstance(res.json()["detail"], list) else res.json()["detail"]
+
+
+@pytest.mark.parametrize("way", ["import", "edit"])
+def test_a_partly_paid_bill_cannot_ask_for_less_than_was_paid(admin_client, part_paid, way):
+    def change(amount):
+        return imported(admin_client, amount) if way == "import" else edited(admin_client, amount, part_paid)
+
+    why = "$40.00 was already paid on this bill, so it cannot ask for less. Refund the difference first"
+    assert change("39.99") == (f"{why}. Nothing in this row was changed" if way == "import" else why)
+    assert money("LIC-1") == ("partial", 10000, 4000, False)
+    assert change("120") is None
+    assert money("LIC-1") == ("partial", 12000, 4000, False)
+    assert change("40") is None
+    assert money("LIC-1") == ("paid", 4000, 4000, True)
+
+
+def test_a_wrong_payment_can_be_lowered_with_the_amount(admin_client, part_paid):
+    ok(agree(admin_client, "PATCH", part_paid, json={"amount_due": "30", "amount_paid": "30"}))
+    assert money("LIC-1") == ("paid", 3000, 3000, True)
+
+
+def test_the_question_says_that_a_lower_amount_settles_the_bill(admin_client, part_paid):
+    asked = question(upload(admin_client, URL, f"{HEAD}LIC-1,license,Pat Payer,40\n"))
+    assert asked["title"] == "Change 1 bill that you already have?"
+    assert asked["because"][0].endswith("Amount due: $100.00 → $40.00; Status: Partly paid → Paid")
+
+
+def test_a_waived_bill_keeps_its_money_when_its_details_are_imported(admin_client, part_paid):
+    ok(agree(admin_client, "PATCH", part_paid, json={"payment_status": "waived"}))
+    assert imported(admin_client, "5") is None
+    assert money("LIC-1") == ("waived", 10000, 4000, False)
+
+
+@pytest.fixture()
+def late(admin_client):
+    """A bill of $60 with a late fee of $5."""
+    made = make_bill(admin_client, bill_type="license", reference_number="LIC-1", amount_due="60", due_date=day(-60), payer_email="pat@example.com")
+    ok(agree(admin_client, "POST", "/api/payments/bills/apply-late-fees", json={"bill_type": "license", "flat_fee": "5"}))
+    return made
+
+
+def late_row(late, amount):
+    columns = ("payer_name", "payer_email", "service_address", "description", "due_date")
+    return f"reference_number,bill_type,{','.join(columns)},amount_due\nLIC-1,license,{','.join(late[c] for c in columns)},{amount}\n"
+
+
+def test_the_same_file_again_leaves_a_late_fee_on_the_bill(admin_client, late, sent):
+    sent.clear()
+    assert ok(upload(admin_client, URL, late_row(late, 60), send_emails="true"))["updated"] == 1  # without a question
+    assert (money("LIC-1"), sent) == (("unpaid", 6500, 0, False), [])
+
+
+def test_a_new_amount_goes_under_the_late_fee_and_both_are_named(admin_client, late):
+    asked = question(upload(admin_client, URL, late_row(late, 70)))
+    assert asked["because"] == [
+        "Row 2, LIC-1: Amount due: $65.00 ($60.00 and a late fee of $5.00) → $75.00 ($70.00 and a late fee of $5.00)"]
+    ok(upload_confirmed(admin_client, URL, late_row(late, 70)))
+    assert money("LIC-1") == ("unpaid", 7500, 0, False)
+    assert bill("LIC-1")["late_fee_applied"]
+
+
+def test_a_payment_is_compared_with_the_amount_and_the_late_fee_together(admin_client, late):
+    ok(admin_client.post(f"/api/payments/bills/{late['id']}/record-payment", json={"payment_amount": "50"}))
+    assert ok(upload(admin_client, URL, late_row(late, 60)))["errors"] == []
+    assert "$50.00 was already paid" in ok(upload(admin_client, URL, late_row(late, "44.99")))["errors"][0]["error"]
+    ok(upload_confirmed(admin_client, URL, late_row(late, 45)))
+    assert money("LIC-1") == ("paid", 5000, 5000, True)

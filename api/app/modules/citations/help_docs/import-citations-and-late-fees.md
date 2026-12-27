@@ -30,7 +30,7 @@ To import:
 3. Put `citation` in `bill_type` on every row. A row with a blank or misspelled type is not imported.
 4. Choose your file. Check **Email notices** only if people should be emailed now.
 5. Select **Import CSV**.
-6. If the file changes citations you already have, you are asked first. Read each change, old value first, then select **Import and change these bills**, or **Cancel** to import nothing. The question also names each row that has neither a payer nor an address. You are also asked before more than one person is emailed.
+6. If the file changes citations you already have, you are asked first. Read each change, old value first, then select **Import these changes**, or **Cancel** to import nothing. The question also names each row that has neither a payer nor an address. You are also asked before more than one person is emailed.
 7. Read any rows that were not imported.
 
 To add late fees:
@@ -42,7 +42,7 @@ To add late fees:
 
 ## What happens next
 
-- A row with a new or blank `reference_number` creates a citation. A row matching an existing number updates it, so include all its details: a blank cell clears what was there. The audit log keeps the old and new values. The amount changes only if the citation is unpaid.
+- A row with a new or blank `reference_number` creates a citation. A row matching an existing number updates it, so include all its details: a blank cell clears what was there. The audit log keeps the old and new values. The amount can change while the citation is open, but not to less than was already paid. A late fee added here is not in your file: it stays, on top of the file's amount, and the question names both.
 - Paid bills are left alone.
 - A due date in the past is accepted, for older citations. If one of those is emailed, the email says that it is past due.
 - With **Email notices** checked, at most 200 emails are sent per file.

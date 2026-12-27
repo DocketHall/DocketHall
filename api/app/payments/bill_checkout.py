@@ -27,7 +27,7 @@ from ..registry import find_payable_kind, is_module_enabled
 from ..rows import Conn, Row, require_row
 from .account_balances import follow_bill, lock_utility_accounts
 from .bill_access import require_bill_number
-from .bill_status import open_status, owed_cents
+from .bill_status import open_status, owed_cents, takes_payment
 from .bill_kinds import find_bill_kind, public_bill_types
 from .bill_queries import BILL_COLS
 from .paid_bills import go_on_if_paid, lock_before_payment
@@ -41,11 +41,10 @@ def _mark_bill_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents
     lock_utility_accounts(conn, bill_id=item_id)
     prev = conn.execute(
         f"SELECT {BILL_COLS} FROM municipal_bills "
-        "WHERE id = %s AND payment_status IN ('unpaid', 'partial') "
-        "FOR UPDATE",
+        "WHERE id = %s FOR UPDATE",
         (item_id,),
     ).fetchone()
-    if not prev:
+    if not prev or not takes_payment(prev):
         return False
     due_cents = prev["amount_due_cents"] or 0
     prev_paid_cents = prev["amount_paid_cents"] or 0
@@ -73,15 +72,16 @@ def _mark_bill_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents
 
 
 def _current_statement_for_rolled_over_bill(conn: Conn, bill_id: int) -> int | None:
-    """The open statement that now carries the balance of a rolled-over utility bill."""
-    row = conn.execute(
-        "SELECT n.id FROM municipal_bills o JOIN municipal_bills n "
+    """The statement that now carries the balance of a rolled-over utility bill: an open one, or else one for nothing."""
+    later = conn.execute(
+        "SELECT n.id, n.payment_status, n.amount_due_cents, n.amount_paid_cents FROM municipal_bills o JOIN municipal_bills n "
         "ON n.bill_type = 'utility' AND UPPER(n.account_number) = UPPER(o.account_number) AND n.id > o.id "
         "WHERE o.id = %s AND o.bill_type = 'utility' AND o.payment_status = 'rolled_over' AND o.account_number <> '' "
-        "AND n.payment_status IN ('unpaid', 'partial') ORDER BY n.id DESC LIMIT 1",
+        "ORDER BY n.id DESC",
         (bill_id,),
-    ).fetchone()
-    return row[0] if row else None
+    ).fetchall()
+    taking = sorted((bill for bill in later if takes_payment(bill)), key=lambda bill: bill["payment_status"] == "paid")
+    return taking[0]["id"] if taking else None
 
 
 def _is_staff_or_owner(user: dict | None, row: Row) -> bool:
