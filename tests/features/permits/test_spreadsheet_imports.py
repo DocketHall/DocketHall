@@ -197,6 +197,13 @@ def test_a_past_permit_keeps_the_status_in_the_spreadsheet(admin_client, status)
     assert _old_permit("OLD-1") == (status, "refunded", "annual_license", status in ("issued", "closed"))
 
 
+@pytest.mark.parametrize(("status", "steps"), [
+    ("needs_info", ["revisions_required"]), ("submitted", ["in_progress"]), ("under_review", ["in_progress"]), ("closed", None)])
+def test_an_undecided_past_permit_starts_with_the_step_that_fits_its_status(admin_client, status, steps):
+    _import_permits(admin_client, f"OLD-1,Pat,{status},paid,construction,")
+    assert sql("SELECT array_agg(status) FROM permit_workflow_steps") == (steps,)
+
+
 def test_a_past_revoked_permit_says_why(admin_client):
     answer = _import_permits(
         admin_client, "OLD-1,Pat,revoked,,,", "OLD-2,Pat,revoked,,,   ", f"OLD-3,Pat,revoked,,,{'x' * 2001}",
