@@ -24,6 +24,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
 from ..two_editors import ask_before_overwriting, changed_since_opened
+from .language_tag import LanguageTag
 from ..rows import Conn, Row, returned_row
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
@@ -122,7 +123,7 @@ def _same_document(conn: Conn, source_type: str, source_id: int, sha256: str) ->
 
 class CompanionUpsertIn(BaseModel):
     title: str = Field("", max_length=240)
-    language: str = Field("en-US", max_length=24)
+    language: LanguageTag = "en-US"
     html_content: str = Field(..., min_length=1, max_length=_MAX_HTML_BYTES)
     source_object_key: str = Field("", max_length=500)  # ignored: the server records the stored file's own key
     source_sha256: str = Field("", max_length=128)  # hash of the file the HTML was made from, checked against the stored one

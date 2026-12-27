@@ -51,6 +51,7 @@ from .check_report import (
     with_strict_result,
 )
 from .check_tags import analyze_structure, resolve_object, table_needs_headers, untagged_pages
+from .languages import is_language_tag
 from .picture_pages import is_mostly_picture, is_picture_with_typing
 
 logger = logging.getLogger("pdf_check_worker")
@@ -200,6 +201,8 @@ def _language_check(root: Any) -> dict[str, str]:
     """Document Language (WCAG 3.1.1)."""
     lang = str(root.get("/Lang") or "").strip()[:80]
     label = "Document Language (WCAG 3.1.1)"
+    if lang and not is_language_tag(lang):
+        return check_result("language", label, "fail", f'"{lang}" is not a language code. Screen readers need one such as en-US.')
     if lang:
         return check_result("language", label, "pass", f'Document language tag is set ("{lang}").')
     return check_result("language", label, "fail", "Missing /Lang tag on PDF catalog. Screen readers need a primary language (e.g. en-US).")

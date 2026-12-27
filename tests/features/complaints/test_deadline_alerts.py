@@ -123,10 +123,35 @@ def test_escalation_addresses_are_checked_when_saved(admin_client, given, status
 
 
 def test_the_digest_can_be_sent_once_in_five_minutes(admin_client, mail, monkeypatch):
+    from app import sla
+
     add_late("complaints")
     limit_rates(monkeypatch)
-    assert [admin_client.post("/api/sla/run-digest").status_code for _ in range(2)] == [200, 429]
+    monkeypatch.setattr(sla, "is_set_up", lambda conn: True)
+    monkeypatch.setattr(sla, "resolve_event_recipients", lambda conn, event: [])
+    ok(admin_client.post("/api/sla/run-digest"))
+    mail.clear()
+    # It told nobody, so it does not count once somebody is chosen.
+    monkeypatch.setattr(sla, "resolve_event_recipients", lambda conn, event: ["clerk@example.com"])
+    assert [agree(admin_client, "POST", "/api/sla/run-digest").status_code for _ in range(2)] == [200, 429]
     assert len(mail) == 1
+
+
+@pytest.mark.parametrize(("sent", "status"), [
+    ({"target_days": 10, "warning_days": 10}, 400), ({"warning_days": 14}, 400), ({"target_days": 3}, 400),
+    ({"target_days": 10, "warning_days": 9}, 200), ({"warning_days": 13}, 200), ({"enabled": False}, 200),
+])
+def test_a_warning_starts_after_the_case_does(admin_client, sent, status):
+    sql("UPDATE core_sla_rules SET target_days = 14, warning_days = 3 WHERE rule_key = 'permit_review'")
+    res = admin_client.patch("/api/sla/rules/permit_review", json=sent)
+    assert res.status_code == status, res.text
+    if status == 400:
+        assert res.json()["detail"][0]["loc"] == ["body", "warning_days"]
+
+
+def test_a_rule_saved_with_a_long_warning_can_still_be_turned_off(admin_client):
+    sql("UPDATE core_sla_rules SET target_days = 5, warning_days = 30 WHERE rule_key = 'permit_review'")
+    ok(admin_client.patch("/api/sla/rules/permit_review", json={"enabled": False}))
 
 
 @pytest.mark.parametrize(("rule", "chosen", "people"), [

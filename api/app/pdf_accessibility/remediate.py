@@ -23,7 +23,7 @@ import io
 import logging
 import os
 import re
-from typing import Any, NamedTuple
+from typing import Annotated, Any, NamedTuple
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
@@ -45,6 +45,7 @@ from ..pdf.check_report import is_placeholder_title, named_pages
 from ..pdf.ocr import extract_pdf_document
 from ..pdf.limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
 from ..separate_process import PdfJobError, UnreadablePdfError, run_job
+from .language_tag import LanguageTag
 from ..rows import Conn
 from . import stored_files
 from .stored_audit import _audit_report, _check_slot, _load_audit_context, _scan_audit_targets
@@ -303,7 +304,7 @@ def _ocr_slot(work: str) -> Iterator[None]:
 async def remediate_uploaded_pdf(
     file: UploadFile = File(...),
     title: str = Form("", max_length=240),
-    language: str = Form("", max_length=24),
+    language: Annotated[LanguageTag, Form()] = "",
     run_ocr: bool = Form(True),
     _: dict = Depends(require_document_staff),
 ):
@@ -382,7 +383,7 @@ class AuditRemediateIn(BaseModel):
     source_type: str = Field(..., max_length=1000)
     source_id: int
     title: str = Field("", max_length=240)
-    language: str = Field("", max_length=24)
+    language: LanguageTag = ""
     run_ocr: bool = True
 
 

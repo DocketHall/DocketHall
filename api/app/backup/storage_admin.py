@@ -24,6 +24,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from psycopg.errors import UndefinedTable
 from pydantic import BaseModel, Field
 
+from ..paging import Search
 from ..storage import document_bucket, document_storage, removals
 from ..audit import record_audit
 from ..auth.sessions import require_infra_admin, require_recent_reauth
@@ -288,7 +289,7 @@ def _waiting_removals() -> list[dict]:
 @router.get("/storage")
 def list_storage_objects(
     status: str = Query("all", pattern="^(all|orphaned|referenced|recent)$"),
-    q: str = Query("", max_length=200),
+    q: Search = "",
     grace_hours: int = Query(24, ge=0, le=720),
     _: dict = Depends(require_infra_admin),
 ):

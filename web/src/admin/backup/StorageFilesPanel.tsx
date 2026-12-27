@@ -25,6 +25,7 @@ import StorageFilesTable from './StorageFilesTable.jsx';
 import WaitingRemovals from './WaitingRemovals.jsx';
 import type { StorageItem, StorageSummary, StorageListing, PurgeResult, WaitingRemoval } from './types.js';
 import { counted } from '../../core/words.js';
+import { SEARCH_LENGTH } from '../../core/searchWords.js';
 
 export default function StorageFilesPanel() {
   const showToast = useToast();
@@ -159,6 +160,7 @@ export default function StorageFilesPanel() {
             <option value={168}>Grace window: 7 days</option>
           </select>
           <input aria-label="Filter by key, module, or reference"
+            maxLength={SEARCH_LENGTH}
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}

@@ -107,7 +107,7 @@ export default function UploadTab(props: UploadProps) {
         Check a PDF before you post it. You can convert it to a web page, or set its title and language and add text to scanned pages.
       </p>
       <form noValidate onSubmit={handleUploadHtml} className="single-column column-narrow">
-        <FormError error={uploadError} fields={{ file: 'pdf-a11y-file', title: 'pdf-a11y-title' }} />
+        <FormError error={uploadError} fields={{ file: 'pdf-a11y-file', title: 'pdf-a11y-title', language: 'pdfaccessibilitypage-language' }} />
         <div>
           <label htmlFor="pdf-a11y-file" className="muted hint-label">PDF File<RequiredMark /></label>
           <FileInput id="pdf-a11y-file" ref={fileRef} kind="pdf_to_check" required onChange={handleFileSelected} className="w-full" />

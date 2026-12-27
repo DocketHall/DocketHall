@@ -37,7 +37,8 @@ from .module_parts import DeadlineRule
 from .registry import get_all_registered_modules, is_feature_enabled, is_module_enabled, modules_shown
 from . import rate_limit, tenancy
 from .rows import Conn
-from .ask_first import ask_first
+from .ask_first import ask_first, counted
+from .field_errors import field_error
 from .two_editors import ask_before_overwriting
 
 logger = logging.getLogger(__name__)
@@ -232,6 +233,19 @@ def list_sla_rules(user: dict = Depends(_require_sla_viewer)):
     return {"rules": rules}
 
 
+def _require_warning_inside_target(conn: Conn, rule_key: str, body: SlaRulePatch) -> None:
+    """A warning that starts before the case does says nothing: every case would have one."""
+    if body.target_days is None and body.warning_days is None:
+        return
+    row = conn.execute("SELECT target_days, warning_days FROM core_sla_rules WHERE rule_key = %s FOR UPDATE", (rule_key,)).fetchone()
+    if not row:
+        return
+    target = row["target_days"] if body.target_days is None else body.target_days
+    warning = row["warning_days"] if body.warning_days is None else body.warning_days
+    if warning >= target:
+        raise field_error(f"Warn fewer days ahead than the target, which is {counted(target, 'day')}", "warning_days")
+
+
 @router.patch("/rules/{rule_key}")
 def update_sla_rule(
     rule_key: str,
@@ -247,6 +261,7 @@ def update_sla_rule(
         raise HTTPException(status_code=404, detail="SLA rule not found")
     with pool.connection() as conn:
         ask_before_overwriting(conn, "core_sla_rules", body.model_dump(exclude_none=True), {"rule_key": rule_key}, logged=("sla_rule", rule_key))
+        _require_warning_inside_target(conn, rule_key, body)
         row = conn.execute(
             "UPDATE core_sla_rules SET "
             "target_days = COALESCE(%s, target_days), "
@@ -366,7 +381,8 @@ def trigger_sla_digest(
             because="They also get it by themselves every day. A sent email cannot be recalled.", button="Send Digest",
         )
 
-    if rate_limit.is_rate_limiting_enabled():
+    # A press that emails nobody may be repeated once somebody is chosen.
+    if people and rate_limit.is_rate_limiting_enabled():
         tenant = (tenancy.get_current_tenant_slug() or "default").lower().strip()
         allowed, _, _ = rate_limit.rate_limiter.check("sla_escalation_digest", tenant, 1, 300)
         if not allowed:

@@ -30,6 +30,7 @@ from defusedxml.ElementTree import fromstring as safe_fromstring
 
 from ..words import counted
 from .check_report import check_result, is_placeholder_alt, is_placeholder_title, score_report
+from .languages import is_language_tag
 
 logger = logging.getLogger("pdf_check_worker")
 
@@ -121,9 +122,10 @@ def _office_language(meta: dict[str, str], styles, body, slides: list) -> str:
 
 def _office_language_check(ext: str, language: str) -> dict[str, str]:
     label = "Document Language (WCAG 3.1.1)"
-    if language:
+    if language and is_language_tag(language):
         return check_result("language", label, "pass", f'Language is set ("{language}").')
-    return check_result("language", label, "warn" if ext == ".xlsx" else "fail", "No language is set for the document.")
+    problem = f'"{language[:80]}" is not a language code. Screen readers need one such as en-US.' if language else "No language is set for the document."
+    return check_result("language", label, "warn" if ext == ".xlsx" else "fail", problem)
 
 
 def _picture_descriptions(ext: str, picture_parts: list) -> list[str]:

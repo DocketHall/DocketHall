@@ -303,7 +303,7 @@ def remediation_request_items(bell: Bell) -> list[ActionItem]:
             "severity": "urgent" if is_overdue else "standard",
             "title": f"Accessible version of {snippet(doc_title, 64)}",
             "detail": f"Requested{who}{due_txt} · status: {in_sentence('document_request_status', req_status)}",
-            "route": "#pdf-accessibility?tab=requests",
+            "route": "#pdf-accessibility/requests",
             "created_at": created_at.isoformat() if created_at else "",
         })
     return items

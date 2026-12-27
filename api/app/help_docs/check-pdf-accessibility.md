@@ -41,7 +41,7 @@ Automatic checks can find nothing in a file that a screen reader user still cann
 2. On the **Stored Files** tab, select **Rescan PDFs**.
 3. Read the findings. Select **Check More PDFs** to go further.
 4. Select **Fix metadata and OCR** beside a PDF to set the title and add text to scanned pages. This does not add headings or table structure. A message shows what changed and what is still wrong.
-   - A fix does not guess the document's language, and it does not make headings or bookmarks.
+   - A language you enter must be a real code, such as en-US or es. A fix does not guess the document's language, and it does not make headings or bookmarks.
    - Text read from a scanned page can be wrong. Check names, amounts and dates.
    - A title that does not match the record can mean that the wrong file was attached.
    - A scan with a typed stamp or filing line on it gains the words of the scan, and the typed words stay as they are. A photo with a caption usually gains nothing.

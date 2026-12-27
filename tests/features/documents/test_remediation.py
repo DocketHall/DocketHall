@@ -567,3 +567,13 @@ def test_no_result_is_emailed_before_a_request_is_finished(admin_client, anon_cl
     req = anon_client.post("/api/pdf/public/remediation-requests", json={"document_title": "Budget", "requester_email": "pat@example.com"}).json()
     res = admin_client.patch(f"/api/pdf/remediation-requests/{req['id']}", json={"status": "in_progress"})
     assert res.status_code == 200 and res.json()["result_emailed"] is False and sent == []
+
+
+@pytest.mark.parametrize(("typed", "status"), [("es", 200), ("en-US", 200), ("hmn", 200), ("english", 422), ("xx", 422), ("en-", 422)])
+def test_the_language_of_a_pdf_is_a_real_one(admin_client, typed, status):
+    """A screen reader takes its pronunciation from it."""
+    res = agree(admin_client, "POST", "/api/pdf/remediate", data={"title": "Budget", "language": typed, "run_ocr": "false"},
+                files={"file": ("budget.pdf", _make_bare_pdf(["Selectable text of the budget."]), "application/pdf")})
+    assert res.status_code == status, res.text
+    if status == 422:
+        assert res.json()["detail"][0]["loc"] == ["body", "language"]
