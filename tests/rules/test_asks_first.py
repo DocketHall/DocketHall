@@ -15,7 +15,7 @@
 
 """An action that cannot be undone, or that reaches many people, asks first: docs/decisions/0004-one-owner-per-rule.md.
 
-Each risky route calls `ask_first`, or stands in one of the three lists below. A new one fails until it does.
+Each risky route calls `ask_first`, or stands in one of the two lists below. A new one fails until it does.
 """
 
 import re

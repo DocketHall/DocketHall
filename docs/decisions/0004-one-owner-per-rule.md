@@ -65,12 +65,13 @@ A rule is written once, on the server where that is possible, and everything els
 | Reading and writing a dollar amount | `api/app/money.py`; in the browser `web/src/core/money.ts` |
 | The city's own payment page, with what is owed filled in | `api/app/payment_links.py`; in the browser `web/src/core/paymentUrl.ts` |
 | Billed, collected and outstanding in the accounting report | Whoever keeps the record, as a `LedgerLine` (`api/app/payable.py`); the report only adds up |
+| One question for one action: where the server asks, the screen does not | `tests/rules/test_questions.py` finds a screen that does |
 | Asking before a saved key, password or secret is replaced or cleared | `api/app/saved_secrets.py` |
 | What waits for a person, and how many | `notifications.pending_action_items`; the web app keeps one copy in `core/actionItems.ts` |
 | A filter that shows a number, and the rows it leaves | `core/filterChoices.ts` and `core/FilterChips.tsx` |
 | Words for a stored code, such as a status | `api/app/words.py`; the web app has a copy, `core/words.json`, which a test compares with it |
 | How a day or a moment is written, and whose clock | `api/app/dates.py` and `api/app/civic_time.py`; in the web app `core/format.ts` and `core/cityTime.ts` |
-| A moment in a CSV file | `csv_moment` in `api/app/csv_utils.py`, and `core/csv.ts` for the files the browser makes |
+| A moment in a CSV file | `csv_moment` in `api/app/csv_utils.py` |
 | Attaching a file that fails the accessibility checks | `api/app/pdf_accessibility/companions.py` |
 | What the server and the web app must write alike | the samples in `tests/fixtures/written_alike.json` |
 | A choice in a row that is not saved yet | `core/useRowDraft.ts`; a box that saves when it is left is `core/RowTextBox.tsx` |

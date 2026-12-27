@@ -61,9 +61,9 @@ def _calls(function: str) -> frozenset[str]:
     return frozenset(called & _functions().keys())
 
 
-def reaches(function: str, target: str) -> bool:
-    """Whether `function` uses `target`, itself or through the functions it calls."""
-    seen, waiting = set(), [function]
+def reaches(function: str, target: str, *, leaving_out: str = "") -> bool:
+    """Whether `function` uses `target`, itself or through the functions it calls, apart from one of them."""
+    seen, waiting = {leaving_out}, [function]
     while waiting:
         now = waiting.pop()
         if now == target:

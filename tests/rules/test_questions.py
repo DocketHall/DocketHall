@@ -17,7 +17,12 @@
 
 import re
 
+import pytest
+from fastapi.routing import iter_route_contexts
+
+from tests.support.call_graph import reaches
 from tests.support.paths import REPO
+from tests.support.screen_questions import matches, questions_of, requests_after_a_question
 
 APP = REPO / "api" / "app"
 WEB = REPO / "web" / "src"
@@ -98,3 +103,78 @@ def test_what_saves_a_secret_asks_before_the_old_one_is_lost():
         if re.search(r"\bencrypt_(?:secret|config_secrets)\(", text) and "ask_to_replace_secrets(" not in text
     }
     assert found == _NOT_A_SAVED_SECRET.keys(), "Call saved_secrets.ask_to_replace_secrets() before you save it."
+
+
+# This one is about the file that was chosen, which no screen can know beforehand.
+_ABOUT_THE_FILE = "pdf_accessibility/companions.py:_go_past_the_checks"
+
+
+def _routes_that_ask() -> list[tuple[str, str]]:
+    """The method and the full path of each route that can ask."""
+    from app.main import app
+
+    found = []
+    for route in iter_route_contexts(app.routes):
+        if (function := getattr(route, "endpoint", None)) and function.__module__.startswith("app."):
+            name = f"{function.__module__.removeprefix('app.').replace('.', '/')}.py:{function.__name__}"
+            path = name if (APP / name.split(":")[0]).is_file() else name.replace(".py:", "/__init__.py:")
+            if reaches(path, "ask_first.py:ask_first", leaving_out=_ABOUT_THE_FILE):
+                found += [(method, route.path) for method in route.methods or ()]
+    return found
+
+
+# A screen that asks about something else than the server does, before the same request. Each with what it asks about.
+_ASKS_ABOUT_SOMETHING_ELSE = {
+    "modules/agendas/live/useClerkActions.ts asks before PATCH /api/agendas/*":
+        "warns that another day's meeting is open; the server asks about changes to a final agenda",
+}
+
+
+def _asked_twice(screens: dict[str, str], asking: list[tuple[str, str]]) -> list[str]:
+    """Where a screen asks and then sends a request about which the server asks as well."""
+    shared = frozenset({"confirmAction"}).union(*(questions_of(text)[1] for text in screens.values()))
+    return sorted({
+        f"{name} asks before {method} {address}"
+        for name, text in screens.items()
+        for _, _, requests in requests_after_a_question(text, shared | questions_of(text)[0])
+        for method, address in requests
+        if any(method == verb and matches(address, route) for verb, route in asking)
+    })
+
+
+def test_a_screen_does_not_ask_before_a_request_that_the_server_asks_about():
+    screens = {
+        str(p.relative_to(WEB)): p.read_text(encoding="utf-8") for p in WEB.rglob("*.ts*")
+        if "__tests__" not in p.parts and p.name != "ConfirmDialog.tsx"
+    }
+    asking = _routes_that_ask()
+    assert ("POST", "/api/codification/sections/bulk-action") in asking and ("POST", "/api/backup/import") in asking
+    assert _asked_twice(screens, asking) == sorted(_ASKS_ABOUT_SOMETHING_ELSE), (
+        "Is the person asked the same twice? Then delete the question on the screen: the server words it. "
+        "If the screen asks about something else, name it in the list with what that is.")
+
+
+_ASKS = "if (!(await confirmAction({ title: `Delete ${x}?`, danger: true }))) return;"
+
+
+@pytest.mark.parametrize("screen", [
+    f"const go = async () => {{ {_ASKS} try {{ await api(`/api/things/${{thing.id}}`, {{ method: 'DELETE' }}); }} finally {{ done(); }} }};",
+    f"function go({{ thing }}: Props): Promise<void> {{ if (thing) {{ {_ASKS} }} return api<Thing>(`/api/things/${{thing.id}}?x=1`, {{ method: 'DELETE' }}); }}",
+    f"const BASE = '/api/things'; const go = async () => {{ {_ASKS} const url = `${{BASE}}/${{id}}`; await apiFetch(url, {{ method: 'DELETE' }}); }};",
+    f"const send = async () => {{ await api(`/api/things/${{id}}`, {{ method: 'DELETE' }}); }};\nconst go = async () => {{ {_ASKS} await send(); }};",
+    "export function sure(x: string) { return confirmAction({ title: x }); }\n"
+    "const go = async () => { if (!(await sure('a'))) return; await api(`/api/things/${id}`, { method: 'DELETE' }); };",
+])
+def test_the_check_finds_a_question_that_is_asked_twice(screen):
+    assert len(_asked_twice({"a.ts": screen}, [("DELETE", "/api/things/{thing_id}")])) == 1
+    for other in (("PATCH", "/api/things/{thing_id}"), ("DELETE", "/api/things"), ("DELETE", "/api/things/{thing_id}/files")):
+        assert _asked_twice({"a.ts": screen}, [other]) == []
+
+
+@pytest.mark.parametrize("screen", [
+    f"const other = async () => {{ {_ASKS} setX(''); }};\nconst go = async () => {{ await api(`/api/things/${{id}}`, {{ method: 'DELETE' }}); }};",
+    f"const go = async () => {{ await api(`/api/things/${{id}}`, {{ method: 'DELETE' }}); {_ASKS} setX(''); }};",
+    "const go = async () => { await api(`/api/things/${id}`, { method: 'DELETE' }); };",
+])
+def test_the_check_leaves_alone_a_question_about_something_else(screen):
+    assert _asked_twice({"a.ts": screen}, [("DELETE", "/api/things/{thing_id}")]) == []
