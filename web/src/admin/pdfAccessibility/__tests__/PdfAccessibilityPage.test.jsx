@@ -18,6 +18,7 @@
 import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { openedHeader } from '../../../core/openedText.js';
 import { jsonResponse } from '../../../test/fetch.js';
 import PdfAccessibilityPage from '../PdfAccessibilityPage.jsx';
 
@@ -872,6 +873,23 @@ describe('PDF accessibility staff actions', () => {
       expect(screen.getByLabelText('Resolution note for request 5')).toHaveValue('Mailed a copy (edited by Lee)');
       expect(sent('PATCH', `${LIST}/5`)).toEqual({ status: 'declined', resolution_note: 'Mailed a copy' });
       await waitFor(() => expect(screen.getByRole('heading', { name: 'Requests for Accessible Versions' })).toHaveFocus());
+      await settle();
+    });
+
+    it('says what the note was when the person began to type, also after the list was loaded again', async () => {
+      const both = (note) => ({ items: [ask({ resolution_note: note }), ask({ id: 6 })] });
+      await openRequests({ [`GET ${LIST}`]: both('Called back'), [`PATCH ${LIST}/5`]: { result_emailed: false }, [`PATCH ${LIST}/6`]: { result_emailed: false } });
+      type('Resolution note for request 5', 'My note');
+      answers[`GET ${LIST}`] = both('Their note');
+      press('Start request 6');
+      expect(await screen.findByText(/^Request #6 is now/)).toBeInTheDocument();
+      await settle();
+      type('Resolution note for request 5', 'My longer note');
+      press('Start request 5');
+      expect(await screen.findByText(/^Request #5 is now/)).toBeInTheDocument();
+      const marks = (id) => requests('PATCH', `${LIST}/${id}`).map(({ headers }) => new Headers(headers).get('X-Opened'));
+      expect(marks(5)).toEqual([openedHeader({ resolution_note: 'Called back' })['X-Opened']]);
+      expect(marks(6)).toEqual([null]);
       await settle();
     });
 

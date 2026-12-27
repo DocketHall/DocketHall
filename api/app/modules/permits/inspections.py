@@ -367,7 +367,7 @@ def edit_inspection(
             (insp_id, permit_id),
         ).fetchone()
         if before:
-            ask_before_overwriting(conn, "permit_inspections", body.model_dump(exclude_none=True), {"id": insp_id}, logged=("permits", permit_id))
+            ask_before_overwriting(conn, "permit_inspections", body.model_dump(exclude_none=True), {"id": insp_id})
             _check_change(conn, body, before, permit)
             if body.result == "cancelled" and before["result"] != "cancelled":
                 _ask_before_cancelling(conn, permit, before)

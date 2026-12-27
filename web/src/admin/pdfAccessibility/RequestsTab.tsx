@@ -89,8 +89,8 @@ function Request({ r, reqNoteById, setReqNoteById, updateRequestStatus }: Reques
             type="text"
             aria-label={`Resolution note for request ${r.id}`}
             placeholder="Resolution note (optional)"
-            value={reqNoteById[r.id] ?? r.resolution_note ?? ''}
-            onChange={(e) => { const { value } = e.target; setReqNoteById((prev) => ({ ...prev, [r.id]: value })); }}
+            value={reqNoteById[r.id]?.text ?? r.resolution_note ?? ''}
+            onChange={(e) => { const { value } = e.target; setReqNoteById((prev) => ({ ...prev, [r.id]: { text: value, was: prev[r.id]?.was ?? r.resolution_note ?? '' } })); }}
             className="field-md small-text"
           />
         </label>

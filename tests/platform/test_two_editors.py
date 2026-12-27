@@ -29,7 +29,8 @@ from tests.support.two_editors import AWKWARD, EDITORS, LISTS, MINE, OWN_FORMS, 
 
 TITLE = "This was changed after you opened it. Replace the other text with yours?"
 # The log keeps no entry of its own for these, or keeps it under the meeting or by another name.
-_NOT_NAMED = {"agenda item", "agenda paper", "backlog item", "agenda preferences", "meeting and minutes", "council proposal", "document template"}
+# A part of a permit is logged under the permit, so the last entry can be about another part.
+_NOT_NAMED = {"review step", "inspection", "fee", "agenda item", "agenda paper", "backlog item", "agenda preferences", "meeting and minutes", "council proposal", "document template"}
 
 
 @pytest.fixture
@@ -164,7 +165,7 @@ def test_what_the_form_was_opened_with_is_what_the_server_compares(kind, filled,
     whole = {field: value for field, value in record.items() if field in columns} if form.editor.method == "PUT" else {}
     res = admin_client.request(form.editor.method, form.save_url, headers=opened(record), json={**form.also, **whole, name: LISTS.get(name, (0, MINE))[1]})
     assert compared, (res.status_code, res.text)
-    assert [field for fields in compared for field in fields if field in columns] == []
+    assert [field for fields in compared for field in fields if field.partition(".")[0] in columns] == []
     ok(res)
 
 
@@ -257,16 +258,33 @@ def test_planning_details_and_form_answers_are_compared_one_by_one(admin_client,
         before = {mine_name: "", their_name: ""}
         ok(lee.patch(url, json={whole: {their_name: THEIRS}}))
         # A form that sends every answer back would replace the one that this person never saw.
-        asked = question(admin_client.patch(url, json={whole: {mine_name: MINE, their_name: ""}}, headers=opened(before)))
+        asked = question(admin_client.patch(url, json={whole: {mine_name: MINE, their_name: ""}}, headers=opened({whole: before})))
         assert asked["title"] == TITLE and lee.user["username"] in asked["because"][0]
         assert asked["because"][1].endswith(f"now says: “{THEIRS}”")
-        ok(admin_client.patch(url, json={whole: {mine_name: MINE, their_name: THEIRS}}, headers=opened(before)))
+        ok(admin_client.patch(url, json={whole: {mine_name: MINE, their_name: THEIRS}}, headers=opened({whole: before})))
         # An answer that only the other person's form had is not sent, and stays.
         ok(lee.patch(url, json={whole: {their_name: "Metal"}}))
-        ok(admin_client.patch(url, json={whole: {mine_name: THEIRS}}, headers=opened({mine_name: MINE})))
+        ok(admin_client.patch(url, json={whole: {mine_name: THEIRS}}, headers=opened({whole: {mine_name: MINE}})))
         assert ok(admin_client.get(url))[whole].items() >= {mine_name: THEIRS, their_name: "Metal"}.items()
     # An answer that has the name of a detail of the permit is not that detail.
     ok(admin_client.patch(url, json={"owner_name": MINE}, headers=opened({"owner_name": ok(admin_client.get(url))["owner_name"]})))
+
+
+def test_an_applicants_answers_are_compared_and_kept_one_by_one(admin_client, applicant_client):
+    permit = make_permit(admin_client, applicant_client)
+    sql("UPDATE permits SET status = 'draft', custom_data = %s WHERE id = %s", json.dumps({"roof": "Slate", "site": "Flat"}), permit["id"])
+    url, read = f"/api/permits/{permit['id']}/draft", f"/api/permits/{permit['id']}"
+    before = ok(applicant_client.get(read))
+    ok(admin_client.patch(url, json={"custom_data": {"roof": "Metal", "owner_name": "Lee"}}))
+    # Another answer than the one that was changed asks nothing, and loses nothing.
+    ok(applicant_client.patch(url, json={"custom_data": {"site": "Steep"}, "owner_name": MINE}, headers=opened(before)))
+    assert ok(applicant_client.get(read))["custom_data"] == {"roof": "Metal", "owner_name": "Lee", "site": "Steep"}
+
+    asked = question(applicant_client.patch(url, json={"custom_data": {"roof": "Tiles"}}, headers=opened(before)))
+    assert asked["title"] == TITLE and asked["because"][0] == "Roof now says: “Metal”"
+    ok(agree(applicant_client, "PATCH", url, json={"custom_data": {"roof": "Tiles"}}, headers=opened(before)))
+    ok(applicant_client.patch(url, json={"project_name": "Porch"}))  # a save without answers
+    assert ok(applicant_client.get(read))["custom_data"] == {"roof": "Tiles", "owner_name": "Lee", "site": "Steep"}
 
 
 def test_an_applicant_is_told_of_the_change_but_not_who_made_it(admin_client, applicant_client):

@@ -16,6 +16,8 @@
  */
 
 import { api } from '../../../core/api.js';
+import { openedParts } from '../../../core/openedText.js';
+import { changedRecordFields } from '../../../core/recordForm.js';
 import type { PermitDetail } from '../detailTypes.js';
 import type { ApplicationForm } from './useApplicationFields.js';
 
@@ -52,14 +54,22 @@ type Payload = ReturnType<typeof buildPayload>;
 const prerequisiteOf = (permit: PermitDetail) => (permit.linked_permits || []).find((l) => l.direction === 'prerequisite') || null;
 
 async function updateDraft(form: ApplicationForm, payload: Payload) {
-  const { draftId, prerequisitePermitId, savedPrerequisite, setSavedPrerequisite, openedPermit, setOpenedPermit } = form;
+  const { draftId, prerequisitePermitId, savedPrerequisite, setSavedPrerequisite, openedPermit, setOpenedPermit, setCustomData } = form;
+  const { custom_data: answers, ...details } = payload;
+  const custom_data = changedRecordFields(answers, openedPermit?.custom_data);
+  const body = { ...details, custom_data };
   const saved = await api<PermitDetail>(`/api/permits/${draftId}/draft`, {
     method: 'PATCH',
     body: JSON.stringify(prerequisitePermitId === String(savedPrerequisite?.permit_id ?? '')
-      ? payload
-      : { ...payload, prerequisite_permit_id: prerequisitePermitId ? Number(prerequisitePermitId) : null }),
-    opened: openedPermit && Object.fromEntries(Object.keys(payload).map((name) => [name, openedPermit[name as keyof Payload]])),
+      ? body
+      : { ...body, prerequisite_permit_id: prerequisitePermitId ? Number(prerequisitePermitId) : null }),
+    opened: openedPermit && {
+      ...Object.fromEntries(Object.keys(details).map((name) => [name, openedPermit[name as keyof typeof details]])),
+      ...openedParts('custom_data', custom_data, openedPermit.custom_data),
+    },
   });
+  // The answers of somebody else come into the form, and what was typed while this ran stays.
+  setCustomData((now) => ({ ...saved.custom_data, ...changedRecordFields(now, answers) }));
   setOpenedPermit(saved);
   setSavedPrerequisite(prerequisiteOf(saved));
   return saved;

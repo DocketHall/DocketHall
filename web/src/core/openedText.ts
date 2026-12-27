@@ -50,6 +50,15 @@ export function mark(value: JsonAnswer): string | null {
   return crc32(isEmpty ? '' : String(text).replaceAll('\r\n', '\n').replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, ''));
 }
 
+/**
+ * What the changed parts of one stored value held, such as the answers to a form: for `opened`, beside the other fields.
+ * A part that `opened` does not have was empty.
+ */
+export function openedParts(whole: string, changed: object, opened: object | null | undefined): Record<string, JsonAnswer> {
+  const before = (opened || {}) as Record<string, JsonAnswer>;
+  return Object.fromEntries(Object.keys(changed).map((name) => [`${whole}.${name}`, before[name] ?? '']));
+}
+
 /** The header that says what the fields held. */
 export function openedHeader(opened: object): HeadersInit {
   const marks = Object.entries(opened).map(([name, value]) => [name, mark(value)]).filter(([, made]) => made);

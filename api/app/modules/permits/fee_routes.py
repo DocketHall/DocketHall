@@ -349,7 +349,7 @@ def update_fee_entry(
         if not existing:
             raise HTTPException(status_code=404, detail="Fee ledger entry not found")
         _require_mutable_fee_entry(existing["entry_type"], existing["payment_method"], action="modify")
-        ask_before_overwriting(conn, "permit_fee_entries", body.model_dump(exclude_none=True), {"id": entry_id}, logged=("permits", permit_id))
+        ask_before_overwriting(conn, "permit_fee_entries", body.model_dump(exclude_none=True), {"id": entry_id})
         marks_paid = existing["entry_type"] == "fee" and existing["status"] != "paid" and new_status == "paid"
         paid_cents = _amount_marking_paid(body, marks_paid)
         ask_before_waiving(conn, permit_id, _newly_waived(existing, new_cents, new_status), existing["description"])

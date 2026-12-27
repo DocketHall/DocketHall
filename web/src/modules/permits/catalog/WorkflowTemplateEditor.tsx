@@ -26,7 +26,7 @@ import { DEFAULT_WORKFLOW_STEPS } from './constants.js';
 import type { PermitType, StaffUser, TemplateStep } from '../detailTypes.js';
 
 export default function WorkflowTemplateEditor({ permitType, onSave }: {
-  permitType: PermitType; onSave: (next: TemplateStep[]) => Promise<unknown>;
+  permitType: PermitType; onSave: (next: TemplateStep[], was: TemplateStep[]) => Promise<unknown>;
 }) {
   const steps = Array.isArray(permitType.workflow_template) ? permitType.workflow_template : [];
   const [stepName, setStepName] = useState('');
@@ -45,7 +45,7 @@ export default function WorkflowTemplateEditor({ permitType, onSave }: {
   const save = async (next: TemplateStep[]) => {
     setSaveError(null);
     try {
-      await onSave(next);
+      await onSave(next, steps);
       return true;
     } catch (err) {
       setSaveError(err);

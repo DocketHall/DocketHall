@@ -597,7 +597,7 @@ describe('staff actions', () => {
       click('Save Form Responses');
       await message('Application form responses saved');
       expect(sentBodies(mockApi, 'PATCH', PERMIT)).toEqual([{ custom_data: { depth: '6 ft' } }]);
-      expect(apiCalls(mockApi, 'PATCH', PERMIT)[0][1].opened).toEqual({ depth: '4 ft', lot: 'corner' });
+      expect(apiCalls(mockApi, 'PATCH', PERMIT)[0][1].opened).toEqual({ 'custom_data.depth': '4 ft' });
     });
 
     it('says that a question without an answer was empty', async () => {
@@ -606,7 +606,7 @@ describe('staff actions', () => {
       fireEvent.change(await screen.findByLabelText('Depth'), { target: { value: '6 ft' } });
       click('Save Form Responses');
       await message('Application form responses saved');
-      expect(apiCalls(mockApi, 'PATCH', PERMIT)[0][1].opened).toEqual({ depth: '' });
+      expect(apiCalls(mockApi, 'PATCH', PERMIT)[0][1].opened).toEqual({ 'custom_data.depth': '' });
     });
 
     it('keeps the answers when saving is refused', async () => {

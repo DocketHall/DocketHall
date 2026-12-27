@@ -32,7 +32,7 @@ const CONTACT_OPTIONS = (
 );
 
 export default function CustomFieldsEditor({ permitType, onSave }: {
-  permitType: PermitType; onSave: (next: CustomField[]) => Promise<unknown>;
+  permitType: PermitType; onSave: (next: CustomField[], was: CustomField[]) => Promise<unknown>;
 }) {
   const fields = Array.isArray(permitType.custom_fields) ? permitType.custom_fields : [];
   const [section, setSection] = useState('');
@@ -41,13 +41,15 @@ export default function CustomFieldsEditor({ permitType, onSave }: {
   const [req, setReq] = useState(false);
   const [editIdx, setEditIdx] = useState<number | null>(null);
   const [editDraft, setEditDraft] = useState<CustomField | null>(null);
+  // The question as it was when somebody began to edit it: the list may be loaded again before they save.
+  const [editWas, setEditWas] = useState<CustomField | null>(null);
 
   const [saveError, setSaveError] = useState<unknown>(null);
   /** Whether the new list of questions was saved. A refusal is shown with the questions. */
-  const save = async (next: CustomField[]) => {
+  const save = async (next: CustomField[], was = fields) => {
     setSaveError(null);
     try {
-      await onSave(next);
+      await onSave(next, was);
       return true;
     } catch (err) {
       setSaveError(err);
@@ -140,7 +142,7 @@ export default function CustomFieldsEditor({ permitType, onSave }: {
                       className="btn sm primary"
                       onClick={async () => {
                         const next = fields.map((item, i) => (i === idx ? { ...item, ...editDraft } : item));
-                        if (!(await save(next))) return;
+                        if (!(await save(next, fields.map((item, i) => (i === idx ? editWas! : item))))) return;
                         setEditIdx(null);
                         setEditDraft(null);
                       }}
@@ -168,7 +170,7 @@ export default function CustomFieldsEditor({ permitType, onSave }: {
                       type="button"
                       className="btn sm"
                       aria-label={`Edit custom field ${f.label}`}
-                      onClick={() => { setEditIdx(idx); setEditDraft({ ...f }); }}
+                      onClick={() => { setEditIdx(idx); setEditWas(f); setEditDraft({ ...f }); }}
                     >
                       Edit
                     </button>

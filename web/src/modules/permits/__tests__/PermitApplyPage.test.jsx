@@ -456,7 +456,7 @@ describe('filling in an application', () => {
     await submitWithoutDocuments();
     await message('Permit PRM-88 submitted');
     expect(sentBodies(mockApi, 'PATCH', `${PERMITS}/88/draft`)).toEqual([expect.objectContaining({
-      permit_type_id: 1, permit_use_id: 12, applicant_name: 'Pat', property_address: '5 Elm St', project_description: 'Bigger shed', custom_data: { depth: '4 ft' }, accepted_terms: true,
+      permit_type_id: 1, permit_use_id: 12, applicant_name: 'Pat', property_address: '5 Elm St', project_description: 'Bigger shed', custom_data: {}, accepted_terms: true,
     })]);
     expect(apiCalls(mockApi, 'POST', `${PERMITS}/88/submit`)).toHaveLength(1);
     expect(sent()).toHaveLength(0);
@@ -474,6 +474,22 @@ describe('filling in an application', () => {
       await screen.findByRole('heading', { name: /Draft DRAFT-88|Correct Application/ });
     };
     const patched = () => sentBodies(mockApi, 'PATCH', `${PERMITS}/88/draft`);
+
+    it('sends only the changed answers, and takes in what somebody else answered', async () => {
+      await resume({ custom_data: { depth: '4 ft' } });
+      const depth = await screen.findByLabelText(/^Depth/);
+      serveApi(mockApi, { [`PATCH ${PERMITS}/88/draft`]: { ...draft, custom_data: { depth: '6 ft', roof: 'Metal' } } });
+      fireEvent.change(depth, { target: { value: '6 ft' } });
+      click('Save Draft');
+      await waitFor(() => expect(patched()).toHaveLength(1));
+      fireEvent.change(depth, { target: { value: '7 ft' } }); // typed while the first save runs
+      await act(async () => {});
+      expect(depth).toHaveValue('7 ft');
+      click('Save Draft');
+      await waitFor(() => expect(patched()).toHaveLength(2));
+      expect(patched().map((b) => b.custom_data)).toEqual([{ depth: '6 ft' }, { depth: '7 ft' }]);
+      expect(apiCalls(mockApi, 'PATCH', `${PERMITS}/88/draft`).map(([, o]) => o.opened['custom_data.depth'])).toEqual(['4 ft', '6 ft']);
+    });
 
     it('is shown, and the draft itself is not offered', async () => {
       await resume();

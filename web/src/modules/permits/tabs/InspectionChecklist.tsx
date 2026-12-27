@@ -29,7 +29,7 @@ export default function InspectionChecklist({
   permit, ins, cl, docs, isManager, patchInspection, newCheckItem, setNewCheckItem, busy, setBusy, onUpdated,
 }: {
   permit: PermitDetail; ins: Inspection; cl: ChecklistEntry[]; docs: PermitDocument[]; isManager?: boolean;
-  patchInspection: (ins: Inspection, body: InspectionChanges) => Promise<void>;
+  patchInspection: (ins: Inspection, body: InspectionChanges, opened?: Partial<Inspection>) => Promise<void>;
   newCheckItem: string; setNewCheckItem: (item: string) => void; busy: boolean; setBusy: (busy: boolean) => void; onUpdated: (permit: PermitDetail) => void;
 }) {
   const showToast = useToast();
@@ -55,7 +55,7 @@ export default function InspectionChecklist({
                       value={ci.status || 'pending'}
                       onChange={(e) => patchInspection(ins, {
                         checklist: cl.map((x, j) => (j === idx ? { ...x, status: e.target.value } : x)),
-                      })}
+                      }, { checklist: cl })}
                     >
                       <WordOptions kind="checklist_result" />
                     </select>
@@ -64,7 +64,9 @@ export default function InspectionChecklist({
                       <RowTextBox aria-label={`Field note for ${ci.item} (optional)`}
                         placeholder="Field note (optional)"
                         saved={ci.note}
-                        onSave={(note) => patchInspection(ins, { checklist: cl.map((x, k) => (k === idx ? { ...x, note } : x)) })}
+                        onSave={(note, was) => patchInspection(ins, { checklist: cl.map((x, k) => (k === idx ? { ...x, note } : x)) }, {
+                          checklist: cl.map((x, k) => (k === idx && was !== (x.note || '') ? { ...x, note: was } : x)),
+                        })}
                       />
                     </label>
                   </>
@@ -85,7 +87,7 @@ export default function InspectionChecklist({
               if (!newCheckItem.trim()) return;
               await patchInspection(ins, {
                 checklist: [...cl, { item: newCheckItem.trim(), status: 'pending', note: '' }],
-              });
+              }, { checklist: cl });
               setNewCheckItem('');
             }}
           >

@@ -45,13 +45,13 @@ export default function PermitInspectionsTab({ permit, isManager, staffUsers = [
   const inspections = permit.inspections || [];
   const docs = permit.documents || [];
 
-  async function patchInspection(ins: Inspection, body: InspectionChanges) {
+  /** `opened` is what a changed text held when the person began. The result is a menu, which shows what it replaces. */
+  async function patchInspection(ins: Inspection, body: InspectionChanges, opened?: Partial<Inspection>) {
     try {
       const updated = await api<PermitDetail>(`/api/permits/${permit.id}/inspections/${ins.id}`, {
         method: 'PATCH',
         body: JSON.stringify(body),
-        // The result is a menu of its own, which shows what it replaces.
-        opened: { notes: ins.notes, checklist: ins.checklist },
+        opened,
       });
       onUpdated(updated);
       if (updated.told) showToast(withTold(`${ins.inspection_type} saved`, updated), 'ok');

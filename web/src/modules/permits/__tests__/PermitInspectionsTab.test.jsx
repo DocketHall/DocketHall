@@ -171,6 +171,23 @@ describe('the field checklist', () => {
     await act(async () => {});
   });
 
+  it('says what a note held when the person began to type, not what was loaded since', async () => {
+    const theirs = { ...permit, inspections: [{ ...framing, checklist: [{ ...checklist[0], note: 'Their note' }, checklist[1]] }] };
+    await show({ [`PATCH ${INSPECTIONS}/1`]: (o) => (JSON.parse(o.body).inspector ? theirs : patched(o)) });
+    click(/^Checklist/);
+    const note = screen.getByLabelText('Field note for Ties (optional)');
+    fireEvent.change(note, { target: { value: 'My note' } });
+    const inspector = screen.getByLabelText('Inspector of Framing');
+    fireEvent.change(inspector, { target: { value: 'Lee' } });
+    fireEvent.blur(inspector);
+    await act(async () => {});
+    fireEvent.blur(note);
+    await act(async () => {});
+    const [, [, last]] = apiCalls(mockApi, 'PATCH', `${INSPECTIONS}/1`);
+    expect(JSON.parse(last.body).checklist[0].note).toBe('My note');
+    expect(last.opened.checklist).toEqual(checklist);
+  });
+
   it('adds an item', async () => {
     await show({ [`PATCH ${INSPECTIONS}/1`]: patched });
     click(/^Checklist/);

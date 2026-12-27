@@ -267,6 +267,22 @@ describe('form questions', () => {
     expect(questions()).toEqual([[{ ...lot, label: 'Lot area', section: 'Site', type: 'text', required: false }, depth]]);
   });
 
+  it('says what the edited question was when the person began, also after the list was loaded again', async () => {
+    serveCatalog({ types: [{ ...building, custom_fields: [lot, depth] }] });
+    await openEditor();
+    click('Edit custom field Lot size');
+    fireEvent.change(screen.getAllByLabelText('Question / Field Label')[0], { target: { value: 'Lot area' } });
+    const theirs = { ...building, custom_fields: [{ ...lot, label: 'Their label' }, depth] };
+    serveCatalog({ types: [theirs] }, { [`PATCH ${TYPE}`]: theirs });
+    fireEvent.change(screen.getAllByLabelText('Question / Field Label')[1], { target: { value: 'Roof' } });
+    click('+ Add Question');
+    await waitFor(() => expect(questions()).toHaveLength(1));
+    await act(async () => {});
+    click('Save');
+    await waitFor(() => expect(questions()).toHaveLength(2));
+    expect(apiCalls(mockApi, 'PATCH', TYPE)[1][1].opened.custom_fields[0]).toEqual(lot);
+  });
+
   it('removes a question only after confirmation', async () => {
     serveCatalog({ types: [{ ...building, custom_fields: [lot, depth] }] });
     await openEditor();

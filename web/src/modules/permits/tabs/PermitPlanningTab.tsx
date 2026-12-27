@@ -18,6 +18,7 @@
 import React, { useState } from 'react';
 import { useFeature } from '../../../core/features.js';
 import { api } from '../../../core/api.js';
+import { openedParts } from '../../../core/openedText.js';
 import { useToast } from '../../../core/toast.jsx';
 import { useRecordForm } from '../../../core/recordForm.js';
 import BusyButton from '../../../core/BusyButton.jsx';
@@ -99,7 +100,7 @@ export default function PermitPlanningTab({ permit, isManager, onUpdated }: {
               const updated = await api<PermitDetail>(`/api/permits/${permit.id}`, {
                 method: 'PATCH',
                 body: JSON.stringify({ planning_data: plan.changes() }),
-                opened: plan.opened(),
+                opened: openedParts('planning_data', plan.changes(), plan.opened()),
               });
               plan.markSaved();
               onUpdated(updated);

@@ -24,7 +24,7 @@ import { inWords } from '../../../core/words.js';
 /** How a visit came out. Staff enter it from the day of the visit on, and confirm a day an applicant asked for. */
 export default function VisitResult({ ins, checklist, isManager, patchInspection }: {
   ins: Inspection; checklist: ChecklistEntry[]; isManager?: boolean;
-  patchInspection: (ins: Inspection, body: InspectionChanges) => Promise<void>;
+  patchInspection: (ins: Inspection, body: InspectionChanges, opened?: Partial<Inspection>) => Promise<void>;
 }) {
   const { askConfirm, confirmDialog } = useConfirmDialog();
   const requested = ins.state === 'requested';
@@ -49,6 +49,8 @@ export default function VisitResult({ ins, checklist, isManager, patchInspection
             await patchInspection(ins, { result });
             return;
           }
+          // As it is now, not when the answer comes.
+          const { notes } = ins;
           const reason = await askConfirm({
             title: 'What must be corrected?',
             message: `The applicant is emailed that ${ins.inspection_type} did not pass, with your answer.`,
@@ -56,7 +58,7 @@ export default function VisitResult({ ins, checklist, isManager, patchInspection
             promptRequired: true,
             confirmLabel: 'Save and Email',
           });
-          if (reason !== null) await patchInspection(ins, { result, notes: ins.notes ? `${reason}\n${ins.notes}` : reason });
+          if (reason !== null) await patchInspection(ins, { result, notes: notes ? `${reason}\n${notes}` : reason }, { notes });
         }}
       >
         <option value="scheduled">{inWords('inspection_result', ins.result === 'scheduled' ? ins.state : 'scheduled')}</option>

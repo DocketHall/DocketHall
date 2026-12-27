@@ -130,6 +130,12 @@ def test_a_form_marks_the_record_that_the_server_sent():
     assert wrong == [], "pass the record as it was loaded, not what the form makes of it: the server compares with the first"
 
 
+def test_what_was_opened_is_not_read_when_the_form_is_saved():
+    """By then the list can have been loaded again, with the text of somebody else in it."""
+    read_now = re.compile(r"\bopened: \{[^}]*?\b(\w+): (?!opened\b|saved\b)\w+!?\.\1\b")
+    assert [file for file, call in _saves() if read_now.search(call)] == [], "pass what the field held when the person began: `was` of RowTextBox, InlineEditable or useRowDraft"
+
+
 def test_every_form_says_what_it_had_opened():
     long_texts, saves = set().union(*_long_texts().values()), _saves()
     assert len(saves) > 100

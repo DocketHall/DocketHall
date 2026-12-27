@@ -108,7 +108,7 @@ def _words(value: Any) -> str:
 
 
 def _their_text(name: str, stored: Any, new: Any) -> str:
-    label = name.replace("_", " ").capitalize()
+    label = (name.partition(".")[2] or name).replace("_", " ").capitalize()  # "custom_data.roof" is the answer "roof"
     theirs, mine = _words(stored), _words(new)
     if not stored:
         return f"{label} is now empty."
@@ -138,7 +138,8 @@ def ask_before_overwriting(
     """Ask before `changes` replaces what somebody else wrote in this row since the person opened it.
 
     Call it in the transaction that saves. The row stays locked, so nobody comes in between. `logged` is what the audit
-    log calls the record, when that is not the table and the id. `shown` makes of the stored row what the form got.
+    log calls the record, when that is not the table and the id; never the record that this row is a part of, whose
+    entries can be about another part. `shown` makes of the stored row what the form got.
     """
     if not opened_marks().keys() & changes.keys():  # harmless: only spares the query for what would ask nothing
         return

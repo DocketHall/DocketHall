@@ -209,5 +209,6 @@ def opened(record: dict) -> dict[str, str]:
 
     from app.two_editors import HEADER, mark
 
-    marks = {name: mark(_from_the_browser(value)) for name, value in record.items()}
+    parts = {f"{whole}.{name}": part for whole, value in record.items() if isinstance(value, dict) for name, part in value.items()}
+    marks = {name: mark(_from_the_browser(value)) for name, value in (record | parts).items()}
     return {HEADER: ",".join(f"{quote(name)}:{made}" for name, made in marks.items() if made)}

@@ -35,12 +35,15 @@ function linkNote({ web_version_url: url }: RemediationRequest) {
     : ' No web version of this document is published, so the email has no link. A resolution note saying where to get the accessible copy is needed.';
 }
 
+/** A resolution note that is not saved yet, and what was saved when the person began to type. */
+export interface TypedNote { text: string; was: string }
+
 /** Residents' requests for accessible versions. */
 export function useRequests({ reloadIfOpened, showToast }: { reloadIfOpened: () => Promise<void>; showToast: ShowToast }) {
   const [requests, setRequests] = useState<RemediationRequest[]>([]);
   const [requestsErr, setRequestsErr] = useState('');
   const [loadingReqs, setLoadingReqs] = useState(false);
-  const [reqNoteById, setReqNoteById] = useState<Record<string, string>>({});
+  const [reqNoteById, setReqNoteById] = useState<Record<string, TypedNote>>({});
   const [requestResult, setRequestResult] = useState('');
   const requestsHeadingRef = useRef<HTMLHeadingElement>(null);
 
@@ -57,6 +60,7 @@ export function useRequests({ reloadIfOpened, showToast }: { reloadIfOpened: () 
   }, []);
 
   async function updateRequestStatus(reqItem: RemediationRequest, nextStatus: string) {
+    const typed = reqNoteById[reqItem.id] as TypedNote | undefined;
     const question = QUESTIONS[nextStatus];
     if (question && !(await confirmAction({
       ...question,
@@ -73,9 +77,9 @@ export function useRequests({ reloadIfOpened, showToast }: { reloadIfOpened: () 
         body: JSON.stringify({
           status: nextStatus,
           // Only an edited note is sent, so a status change alone never clears the stored one
-          ...(reqItem.id in reqNoteById ? { resolution_note: reqNoteById[reqItem.id] } : {}),
+          ...(typed && { resolution_note: typed.text }),
         }),
-        opened: { resolution_note: reqItem.resolution_note },
+        opened: typed && { resolution_note: typed.was },
       });
       setReqNoteById(({ [reqItem.id]: _sent, ...rest }) => rest);
       const emailed = res?.result_emailed ? `An email was sent to ${reqItem.requester_email}.` : 'No email was sent.';

@@ -25,7 +25,7 @@ from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...db import pool
 from ...rows import Conn, Row
-from ...two_editors import NOT_NAMED, ask_before_overwriting
+from ...two_editors import NOT_NAMED
 from .sold_permits import refuse_if_sold_by_module
 from .loading import check_permit_access, get_permit_or_404
 from .notices import build_payment_context, notify_permit_staff
@@ -34,7 +34,7 @@ from .fees import permit_payment_received
 from .value_fees import recharge_after_value_change
 from .contractors import next_contractor_link, refuse_expired_insurance
 from .status_changes import reopen_on_applicant_resubmission
-from .edits import changed_fields, check_changed_details, describe_form_changes, field_names
+from .edits import ask_about_changes, changed_fields, check_changed_details, describe_form_changes, field_names, with_answers
 from . import application_queries as queries
 from .custom_fields import clean_custom_data
 from .models import PermitCreateIn, PermitDraftPatchIn
@@ -122,7 +122,7 @@ def _write_draft(
     email_changed = next_email is not None and next_email != (cur.get("applicant_email") or "")
 
     next_cid, next_cname, next_clicense = next_contractor_link(conn, body, cur, user)
-    next_custom = clean_custom_data(body.custom_data) if body.custom_data is not None else cur.get("custom_data") or {}
+    next_custom = clean_custom_data(with_answers(cur["custom_data"], body.custom_data) or cur["custom_data"])
     conn.execute(
         "UPDATE permits SET "
         "permit_type_id = %s, permit_use_id = %s, permit_type_name = %s, permit_use_name = %s, "
@@ -206,10 +206,7 @@ def update_draft_permit(
     with pool.connection() as conn, conn.transaction():
         cur = _lock_editable_draft(conn, permit_id, user)
         is_mgr = has_permission(user, "permits.manage")
-        ask_before_overwriting(
-            conn, "permits", body.model_dump(exclude_none=True), {"id": permit_id},
-            logged=("permits", cur["permit_number"]) if is_mgr else NOT_NAMED,
-        )
+        ask_about_changes(conn, body, cur, ("permits", cur["permit_number"]) if is_mgr else NOT_NAMED)
         correcting = cur["status"] == "needs_info"
         t_row, u_row = _chosen_type_and_use(conn, body, cur, correcting)
         next_fee = _fee_after_edit(conn, cur, t_row, u_row, correcting)

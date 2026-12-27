@@ -109,6 +109,10 @@ export default function ContractorProfileCard({ userEmail = '' }: { userEmail?: 
     load();
   }, [load]);
 
+  // The form offers a trade and an email address where the registration has none.
+  const openedProfile = () => Object.fromEntries(Object.entries(record.opened()).map(
+    ([name, value]) => [name, contractor![name as keyof ContractorProfileForm] ? value : '']));
+
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
     setSaveError(null);
@@ -120,7 +124,7 @@ export default function ContractorProfileCard({ userEmail = '' }: { userEmail?: 
     setSaving(true);
     try {
       const res = contractor
-        ? await api<MineResponse>('/api/permits/contractors/mine', { method: 'PATCH', body: JSON.stringify(record.changes()), opened: contractor })
+        ? await api<MineResponse>('/api/permits/contractors/mine', { method: 'PATCH', body: JSON.stringify(record.changes()), opened: openedProfile() })
         : await api<MineResponse>('/api/permits/contractors/mine', { method: 'POST', body: JSON.stringify(form) });
       const next = res?.contractor || null;
       record.markSaved();
