@@ -61,34 +61,25 @@ interface RequestAccessibleVersionButtonProps {
 }
 
 /** The city's accessibility contact, so that asking never depends on this form alone. */
-function useCityContact(open: boolean) {
+function useCityContact() {
   const [contact, setContact] = useState<AccessibilityContact | null>(null);
   useEffect(() => {
-    if (!open) return undefined;
     let active = true;
     publicFetch('/api/pdf/public/accessibility-contact')
       .then((d) => { if (active) setContact(d); })
       .catch(() => {});
     return () => { active = false; };
-  }, [open]);
+  }, []);
   return contact;
 }
 
 /** Who is asking, filled in from what is known about them. */
-function useRequesterDetails(initialContact: ReturnType<typeof loadKnownContact>, me: Me, open: boolean) {
-  const [name, setName] = useState(initialContact.name);
-  const [email, setEmail] = useState(initialContact.email);
-  const [phone, setPhone] = useState(initialContact.phone);
-
-  useEffect(() => {
-    if (open) {
-      const known = loadKnownContact(me);
-      if (known.name) setName(prev => prev || known.name);
-      if (known.email) setEmail(prev => prev || known.email);
-      if (known.phone) setPhone(prev => prev || known.phone);
-    }
-  }, [open, me]);
-
+function useRequesterDetails(me: Me) {
+  // Read on every render: reading also keeps the stored details from going stale.
+  const known = loadKnownContact(me);
+  const [name, setName] = useState(known.name);
+  const [email, setEmail] = useState(known.email);
+  const [phone, setPhone] = useState(known.phone);
   return { name, setName, email, setEmail, phone, setPhone };
 }
 
@@ -159,35 +150,22 @@ function RequestForm({
   );
 }
 
-/**
- * Lets anyone, signed in or not, ask for an accessible copy of a document.
- * Each button names its document, so a list of them can be told apart.
- *
- * Where one button serves several documents, `documents` lists them and the form asks which one is meant.
- */
-export default function RequestAccessibleVersionButton({
-  documentTitle = 'PDF Document',
-  documentUrl = '',
-  sourceType = '',
-  sourceId = null,
-  documents = [],
-  label = 'Request an accessible version',
-  className = 'btn sm',
-  me = null,
-}: RequestAccessibleVersionButtonProps) {
-  // Read on every render: reading also keeps the stored details from going stale.
-  const initialContact = loadKnownContact(me);
-  const [open, setOpen] = useState(false);
+type RequestDialogProps = Required<Omit<RequestAccessibleVersionButtonProps, 'label' | 'className'>> & {
+  onClose: () => void;
+  /** Given the server's words about the request, with its number. */
+  onSent: (message: string) => void;
+};
+
+/** Drawn only while it is open, so that what was typed goes with it. */
+function RequestDialog({ documentTitle, documentUrl, sourceType, sourceId, documents, me, onClose, onSent }: RequestDialogProps) {
   const [busy, setBusy] = useState(false);
   const [notes, setNotes] = useState('');
   const [chosen, setChosen] = useState('');
   const [error, setError] = useState<unknown>(null);
   const [doneMsg, setDoneMsg] = useState('');
-  // Stays beside the button after the dialog closes: the request number is needed to ask about it.
-  const [receipt, setReceipt] = useState('');
   const titleId = useId();
-  const contact = useCityContact(open);
-  const requester = useRequesterDetails(initialContact, me, open);
+  const contact = useCityContact();
+  const requester = useRequesterDetails(me);
   const { name, email, phone } = requester;
 
   async function submit(e: FormEvent) {
@@ -214,7 +192,7 @@ export default function RequestAccessibleVersionButton({
       });
       const message = res?.message || 'Your accessibility request has been submitted.';
       setDoneMsg(message);
-      setReceipt(message);
+      onSent(message);
     } catch (err) {
       setError((err as Error | undefined)?.message ? err : 'Failed to submit accessibility request');
     } finally {
@@ -222,13 +200,56 @@ export default function RequestAccessibleVersionButton({
     }
   }
 
-  function closeModal() {
-    setOpen(false);
-    setDoneMsg('');
-    setError(null);
-    setNotes('');
-    setChosen('');
-  }
+  return (
+    <ModalDialog className="modal-backdrop" ariaLabelledBy={titleId} onClose={onClose} busy={busy}>
+      <div className="modal-card sm">
+        <ModalHeader id={titleId}>Request an Accessible Version</ModalHeader>
+        {doneMsg ? (
+          <div>
+            <SentConfirmation heading={doneMsg}><AskDirectly contact={contact} /></SentConfirmation>
+            <div className="modal-footer">
+              <CloseDialogButton className="btn primary">Close</CloseDialogButton>
+            </div>
+          </div>
+        ) : (
+          <RequestForm
+            {...requester}
+            documentTitle={documentTitle}
+            documents={documents}
+            contact={contact}
+            error={error}
+            busy={busy}
+            chosen={chosen}
+            setChosen={setChosen}
+            notes={notes}
+            setNotes={setNotes}
+            onSubmit={submit}
+          />
+        )}
+      </div>
+    </ModalDialog>
+  );
+}
+
+/**
+ * Lets anyone, signed in or not, ask for an accessible copy of a document.
+ * Each button names its document, so a list of them can be told apart.
+ *
+ * Where one button serves several documents, `documents` lists them and the form asks which one is meant.
+ */
+export default function RequestAccessibleVersionButton({
+  documentTitle = 'PDF Document',
+  documentUrl = '',
+  sourceType = '',
+  sourceId = null,
+  documents = [],
+  label = 'Request an accessible version',
+  className = 'btn sm',
+  me = null,
+}: RequestAccessibleVersionButtonProps) {
+  const [open, setOpen] = useState(false);
+  // Stays beside the button after the dialog closes: the request number is needed to ask about it.
+  const [receipt, setReceipt] = useState('');
 
   return (
     <>
@@ -238,33 +259,16 @@ export default function RequestAccessibleVersionButton({
       </button>
       {receipt && !open && <span className="field-hint">{receipt}</span>}
       {open && (
-        <ModalDialog className="modal-backdrop" ariaLabelledBy={titleId} onClose={closeModal} busy={busy}>
-          <div className="modal-card sm">
-            <ModalHeader id={titleId}>Request an Accessible Version</ModalHeader>
-            {doneMsg ? (
-              <div>
-                <SentConfirmation heading={doneMsg}><AskDirectly contact={contact} /></SentConfirmation>
-                <div className="modal-footer">
-                  <CloseDialogButton className="btn primary">Close</CloseDialogButton>
-                </div>
-              </div>
-            ) : (
-              <RequestForm
-                {...requester}
-                documentTitle={documentTitle}
-                documents={documents}
-                contact={contact}
-                error={error}
-                busy={busy}
-                chosen={chosen}
-                setChosen={setChosen}
-                notes={notes}
-                setNotes={setNotes}
-                onSubmit={submit}
-              />
-            )}
-          </div>
-        </ModalDialog>
+        <RequestDialog
+          documentTitle={documentTitle}
+          documentUrl={documentUrl}
+          sourceType={sourceType}
+          sourceId={sourceId}
+          documents={documents}
+          me={me}
+          onClose={() => setOpen(false)}
+          onSent={setReceipt}
+        />
       )}
     </>
   );

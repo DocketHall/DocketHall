@@ -216,12 +216,7 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate, onBadge }
 
       <AgendaCommentsPanel agendaId={agenda.id} />
 
-      <ImportAgendaDialog
-        open={importOpen}
-        currentAgendaId={agenda.id}
-        onClose={() => setImportOpen(false)}
-        onImported={loadAll}
-      />
+      {importOpen && <ImportAgendaDialog currentAgendaId={agenda.id} onClose={() => setImportOpen(false)} onImported={loadAll} />}
       {confirmDialog}
     </section>
   );

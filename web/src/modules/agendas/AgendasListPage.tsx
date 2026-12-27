@@ -125,7 +125,7 @@ export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'age
         onNavigate={onNavigate}
       />
 
-      <AgendaQuickGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} onNavigate={onNavigate} />
+      {guideOpen && <AgendaQuickGuideModal onClose={() => setGuideOpen(false)} onNavigate={onNavigate} />}
 
       <AgendaListTabs
         tab={tab}

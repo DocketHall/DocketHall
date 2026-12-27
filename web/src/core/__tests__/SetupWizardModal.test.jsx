@@ -24,7 +24,7 @@ describe('SetupWizardModal', () => {
   });
 
   it('saves city branding and seeds legal & accessibility pages', async () => {
-    render(<SetupWizardModal open={true} onClose={vi.fn()} onNavigate={vi.fn()} />);
+    render(<SetupWizardModal onClose={vi.fn()} onNavigate={vi.fn()} />);
 
     await waitFor(() => {
       expect(screen.getByDisplayValue('Millbrook')).toBeInTheDocument();
@@ -50,7 +50,7 @@ describe('SetupWizardModal', () => {
       if (path === '/api/branding' && opts?.method === 'PUT') throw validationError([{ loc: ['body', 'city_title'], msg: 'Use at most 120 characters.' }]);
       return answer(path, opts);
     });
-    render(<SetupWizardModal open onClose={vi.fn()} onNavigate={vi.fn()} />);
+    render(<SetupWizardModal onClose={vi.fn()} onNavigate={vi.fn()} />);
     const name = await screen.findByDisplayValue('Millbrook');
     fireEvent.change(name, { target: { value: 'A very long name' } });
     fireEvent.click(screen.getByRole('button', { name: /Save & Continue/i }));

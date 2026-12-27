@@ -97,7 +97,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
           onSubmit={(e) => draft.submitPublicComment(e, { onRequireAuth, selectedAgendaId, setAgendaDetail })}
         />
       )}
-      <LiveVotingBoardModal agendaId={selectedAgendaId} open={liveBoardOpen} onClose={() => setLiveBoardOpen(false)} />
+      {liveBoardOpen && <LiveVotingBoardModal agendaId={selectedAgendaId} onClose={() => setLiveBoardOpen(false)} />}
     </div>
   );
 }

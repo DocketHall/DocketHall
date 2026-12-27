@@ -30,13 +30,12 @@ import ImportableSections from './import/ImportableSections.jsx';
 import type { Agenda, AgendaSummary } from './types.js';
 
 interface ImportAgendaDialogProps {
-  open: boolean;
   currentAgendaId: number;
   onClose: () => void;
   onImported?: () => Promise<void>;
 }
 
-export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onImported }: ImportAgendaDialogProps) {
+export default function ImportAgendaDialog({ currentAgendaId, onClose, onImported }: ImportAgendaDialogProps) {
   const [others, setOthers] = useState<AgendaSummary[]>([]);
   const [sourceId, setSourceId] = useState('');
   const [srcData, setSrcData] = useState<Agenda | null>(null);
@@ -63,11 +62,11 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
   }, [currentAgendaId]);
 
   useEffect(() => {
-    if (open) loadList();
-  }, [open, loadList]);
+    loadList();
+  }, [loadList]);
 
   useEffect(() => {
-    if (!open || !sourceId) return undefined;
+    if (!sourceId) return undefined;
     let stale = false;
     setSrcData(null);
     setErr('');
@@ -78,7 +77,7 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
       .catch((error) => { if (!stale) setErr(error.message); })
       .finally(() => { if (!stale) setLoading(false); });
     return () => { stale = true; };
-  }, [open, sourceId, reloads]);
+  }, [sourceId, reloads]);
 
   // Never offer items of an agenda other than the one selected.
   const source = !loading && srcData && String(srcData.id) === sourceId ? srcData : null;
@@ -105,8 +104,6 @@ export default function ImportAgendaDialog({ open, currentAgendaId, onClose, onI
       setBusy(false);
     }
   };
-
-  if (!open) return null;
 
   return (
     <ModalDialog className="modal-backdrop" ariaLabelledBy="import-agenda-dialog-title" onClose={onClose}>

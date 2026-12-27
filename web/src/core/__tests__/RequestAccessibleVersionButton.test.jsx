@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { reply, stubFetch } from '../../test/fetch.js';
 import { forgetKnownContact } from '../contactPrefill.js';
+import { ConfirmDialogHost } from '../ConfirmDialog.jsx';
 import RequestAccessibleVersionButton from '../RequestAccessibleVersionButton.jsx';
 import { refuseWithoutContact } from '../../test/contact.js';
 import { CONTACT_NEEDED } from '../contactLimits.js';
@@ -48,6 +49,21 @@ describe('accessible version requests without email', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Enter a valid email address.');
     expect(screen.getByLabelText('Phone')).toBeInTheDocument();
   });
+});
+
+it('keeps nothing that was typed once the dialog is closed', async () => {
+  stubFetch({});
+  render(<><ConfirmDialogHost /><RequestAccessibleVersionButton documentTitle="Budget.pdf" /></>);
+  const open = () => fireEvent.click(screen.getByRole('button', { name: /Request an accessible version/ }));
+  open();
+  const phone = screen.getByLabelText('Phone');
+  phone.focus();
+  fireEvent.change(phone, { target: { value: '555-0100' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  open();
+  expect(screen.getByLabelText('Phone')).toHaveValue('');
 });
 
 describe('what a request must say', () => {

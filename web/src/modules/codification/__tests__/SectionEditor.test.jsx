@@ -182,6 +182,20 @@ describe('City Code section editor', () => {
     expect(JSON.parse(callsTo('PATCH', '/sections/7')[0].body)).toEqual({ title: 'T2' });
   });
 
+  it('opens the image dialog empty, however it was closed', () => {
+    renderEditor();
+    const open = () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Insert Image' }));
+      return within(screen.getByRole('dialog', { name: /Insert Image/ }));
+    };
+    let dialog = open();
+    fireEvent.change(dialog.getByLabelText(/Alternative/), { target: { value: 'Setback diagram' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    dialog = open();
+    expect(dialog.getByLabelText(/Alternative/)).toHaveValue('');
+  });
+
   it('keeps the image dialog out of the section form and accepts only images on this site', async () => {
     const { container } = renderEditor();
     fireEvent.click(screen.getByRole('button', { name: 'Insert Image' }));

@@ -42,6 +42,16 @@ export function useImageInsert({ sectionId, body, setBody, taRef, showToast }: I
   const [imgBusy, setImgBusy] = useState(false);
   const [imgErr, setImgErr] = useState('');
 
+  /** Nothing stays from the last time, however the dialog was closed. */
+  const openImageDialog = () => {
+    setImgFile(null);
+    setImgUrlInput('');
+    setImgAlt('');
+    setImgCaption('');
+    setImgErr('');
+    setImgModalOpen(true);
+  };
+
   const insertImageMarkdown = (url: string, alt: string, caption = '') => {
     // No filler: an empty description is reported to staff by the accessibility check.
     const cleanAlt = (alt || '').replace(/[[\]]/g, '').trim();
@@ -55,11 +65,6 @@ export function useImageInsert({ sectionId, body, setBody, taRef, showToast }: I
     const next = `${src.slice(0, start)}${snippet}${src.slice(end)}`;
     setBody(next);
     setImgModalOpen(false);
-    setImgFile(null);
-    setImgUrlInput('');
-    setImgAlt('');
-    setImgCaption('');
-    setImgErr('');
     requestAnimationFrame(() => {
       if (!taRef.current) return;
       taRef.current.focus();
@@ -112,7 +117,7 @@ export function useImageInsert({ sectionId, body, setBody, taRef, showToast }: I
   };
 
   return {
-    imgModalOpen, setImgModalOpen, setImgFile, imgUrlInput, setImgUrlInput, imgAlt, setImgAlt,
+    openImageDialog, imgModalOpen, setImgModalOpen, setImgFile, imgUrlInput, setImgUrlInput, imgAlt, setImgAlt,
     imgCaption, setImgCaption, imgBusy, imgErr, setImgErr, handleUploadImage, insertFromUrl,
   };
 }

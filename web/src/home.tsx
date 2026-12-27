@@ -335,15 +335,16 @@ function PublicHomePage() {
         </div>
       </main>
 
-      <AuthModal
-        open={authModal.open}
-        initialRegister={authModal.register}
-        initialResetToken={authModal.resetToken}
-        nextUrl={authModal.nextUrl}
-        reason={authModal.reason}
-        demoMode={Boolean(branding.demo_mode)}
-        onClose={() => setAuthModal((prev) => ({ ...prev, open: false, resetToken: '' }))}
-      />
+      {authModal.open && (
+        <AuthModal
+          initialRegister={authModal.register}
+          initialResetToken={authModal.resetToken}
+          nextUrl={authModal.nextUrl}
+          reason={authModal.reason}
+          demoMode={Boolean(branding.demo_mode)}
+          onClose={() => setAuthModal((prev) => ({ ...prev, open: false, resetToken: '' }))}
+        />
+      )}
       {editor.homeEditOpen && <HomeTextDialog editor={editor} branding={branding} />}
       <FloatingTools activeTab={activeTab} enabledModules={enabledModules} publicFeatures={publicFeatures} />
       <PublicFooter branding={branding} onSelectTab={selectTab} isTabAllowed={tabAllowed} features={switches} signedIn={Boolean(me)} />

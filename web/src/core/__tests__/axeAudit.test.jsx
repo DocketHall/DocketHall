@@ -214,7 +214,7 @@ describe('axe-core WCAG 2.2 AA automated audit', () => {
 
     const { container } = render(
       <main>
-        <AuthModal open nextUrl="/app" reason="" onClose={() => {}} />
+        <AuthModal nextUrl="/app" reason="" onClose={() => {}} />
       </main>,
     );
 

@@ -93,7 +93,7 @@ A rule is written once, on the server where that is possible, and everything els
 | What counts as the language of a document | `api/app/pdf/languages.py`; `LanguageTag` in `api/app/pdf_accessibility/language_tag.py` for what is typed |
 | Who is warned that an account's email address or password was changed | `tell_email_changed` and `tell_password_changed` in `api/app/sign_in/account_writes.py` |
 | A choice in a row that is not saved yet | `core/useRowDraft.ts`; a box that saves when it is left is `core/RowTextBox.tsx` |
-| Asking before a dialog loses what was typed in it, however it is closed | `web/src/core/ModalDialog.tsx`, with `CloseDialogButton` and `ModalHeader` for its buttons |
+| Asking before a dialog loses what was typed in it, however it is closed | `web/src/core/ModalDialog.tsx`, with `CloseDialogButton` and `ModalHeader` for its buttons. A dialog is drawn only while it is open, so closing it drops what was typed |
 | Asking before Back, a link or a reload loses what was typed on a page | `web/src/core/unsavedChanges.ts`: `useUnsavedWarning` once for each site, `guardNavigation` for a link. `data-no-unsaved` marks a box that only looks something up |
 | What a person sees once a public form has arrived, with the number they need later | `web/src/core/SentConfirmation.tsx`; `tests/rules/test_public_forms.py` finds a form without it |
 | The email that says a public form has arrived, and its limit for each address | `send_receipt` in `api/app/receipts.py` |

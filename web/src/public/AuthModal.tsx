@@ -45,8 +45,8 @@ const SUBMIT_LABELS = {
   reset: 'Save New Password',
 };
 
-export default function AuthModal({ open, initialRegister, initialResetToken, nextUrl, reason, demoMode, onClose }: {
-  open: boolean;
+/** Drawn only while it is open, so that names and passwords go with it. */
+export default function AuthModal({ initialRegister, initialResetToken, nextUrl, reason, demoMode, onClose }: {
   initialRegister?: boolean;
   initialResetToken?: string;
   nextUrl?: string;
@@ -80,15 +80,14 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
 
   // Each step replaces the fields, and often the link that led to it.
   useEffect(() => {
-    if (open) formRef.current?.querySelector('input')?.focus();
-  }, [open, mode, checkingLink]);
+    formRef.current?.querySelector('input')?.focus();
+  }, [mode, checkingLink]);
 
   useEffect(() => {
-    if (!open) return;
     publicFetch('/api/auth/sso-providers')
       .then((d) => setO365Enabled(Boolean(d?.o365_enabled)))
       .catch(() => setO365Enabled(false));
-  }, [open]);
+  }, []);
 
   useEffect(() => {
     if (initialResetToken) {
@@ -99,8 +98,8 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
     }
     setError('');
     setInfo('');
-    setCheckingLink(Boolean(open && initialResetToken));
-    if (!open || !initialResetToken) return undefined;
+    setCheckingLink(Boolean(initialResetToken));
+    if (!initialResetToken) return undefined;
     let gone = false;
     checkResetLink(initialResetToken).then(({ problem, minLength }) => {
       if (gone) return;
@@ -113,9 +112,7 @@ export default function AuthModal({ open, initialRegister, initialResetToken, ne
       setError(`${problem} Ask for a new one below.`);
     });
     return () => { gone = true; };
-  }, [initialRegister, initialResetToken, open]);
-
-  if (!open) return null;
+  }, [initialRegister, initialResetToken]);
 
   const rawNext = safeAppRedirectPath(nextUrl);
   const safeNext = rawNext.includes('#') ? rawNext : `${rawNext}${location.hash || ''}`;

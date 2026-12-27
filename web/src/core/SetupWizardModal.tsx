@@ -97,7 +97,7 @@ function OpenPage({ go, children }: { go: () => void; children: ReactNode }) {
   return <button type="button" className="btn" onClick={() => leave(go)}>{children}</button>;
 }
 
-export default function SetupWizardModal({ open, onClose, onNavigate }: { open: boolean; onClose?: () => void; onNavigate?: Navigate }) {
+export default function SetupWizardModal({ onClose, onNavigate }: { onClose?: () => void; onNavigate?: Navigate }) {
   const showToast = useToast();
   const [step, setStep] = useState(0);
   const [saved, setSaved] = useState<CityForm | null>(null);
@@ -126,15 +126,12 @@ export default function SetupWizardModal({ open, onClose, onNavigate }: { open: 
   }, []);
 
   useEffect(() => {
-    if (!open) return;
     loadBranding();
     setEmailStatus('checking');
     api('/api/integrations/email')
       .then((e) => setEmailStatus(e?.configured ? 'configured' : 'missing'))
       .catch(() => setEmailStatus('unknown'));
-  }, [open, loadBranding]);
-
-  if (!open) return null;
+  }, [loadBranding]);
 
   const goTo = (page: string) => { onClose?.(); onNavigate?.(page); };
 

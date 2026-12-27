@@ -78,6 +78,12 @@ const DIALOG_CLOSE = [
   { selector: "JSXAttribute[name.name='aria-label'][value.value='Close dialog']", message: 'Use ModalHeader from core/. Its close button asks before changes are lost.' },
 ];
 
+const KEPT_BY_DIALOG = 'Give the dialog its own component, drawn only while it is open. What was typed in it must go when it closes.';
+const DIALOG_STATE = [
+  { selector: "LogicalExpression > JSXElement[openingElement.name.name='ModalDialog'] JSXOpeningElement[name.name=/^(input|select|textarea|form|Field|\\w*Form|\\w*Fields)$/]", message: KEPT_BY_DIALOG },
+  { selector: "Program:has(ImportDeclaration[source.value=/\\/ModalDialog/]) IfStatement[test.operator='!'][test.argument.name='open'] > ReturnStatement", message: KEPT_BY_DIALOG },
+];
+
 const SPOKEN_CODE = {
   selector: "CallExpression[callee.name='announce'] > TemplateLiteral > :matches(MemberExpression[property.name='status'], Identifier[name='status'])",
   message: 'A screen reader would say the code. Use inWords() from core/words.js.',
@@ -135,7 +141,7 @@ const LATE_CONTACT = {
 
 /** The files that own what the others may not write for themselves. */
 const OWNERS = ['src/core/contactPrefill.ts', 'src/core/{http,publicFetch}.ts', 'src/core/assistantChanges.ts', 'src/core/safeUrl.{js,ts}', 'src/core/{FilterChips,SearchForm,Tag,RequiredMark,TabList,LoadError}.tsx', 'src/core/shell/ViewTabs.tsx', 'src/core/{ModalHeader,ModalDialog,ConfirmDialog,ReauthDialog}.tsx'];
-const ONE_OWNER = [...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE, SPOKEN_CODE, ...SUBMIT_BUTTON, BADGE, ...REQUIRED_MARK, TABS, TRY_AGAIN, ASSISTANT, FETCH, LATE_CONTACT];
+const ONE_OWNER = [...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE, ...DIALOG_STATE, SPOKEN_CODE, ...SUBMIT_BUTTON, BADGE, ...REQUIRED_MARK, TABS, TRY_AGAIN, ASSISTANT, FETCH, LATE_CONTACT];
 
 export default [
   { ignores: ['dist/**', 'node_modules/**', 'scripts/**'] },

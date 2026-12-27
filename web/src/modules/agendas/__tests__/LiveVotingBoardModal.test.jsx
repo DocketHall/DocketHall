@@ -37,13 +37,13 @@ describe('messages', () => {
     routes['/api/agendas/public/1/live-board'] = () => jsonResponse({
       agenda_title: 'March Meeting', live_board_active: false, active_item: { id: 1, position: 1, title: 'Item', minutes_roll_call: [] },
     });
-    render(<LiveVotingBoardModal agendaId={1} open onClose={vi.fn()} />);
+    render(<LiveVotingBoardModal agendaId={1} onClose={vi.fn()} />);
     expect(await screen.findByText(/Votes appear here while the clerk is broadcasting/)).toBeInTheDocument();
   });
 
   it('shows readable text for a validation error', async () => {
     routes['/api/agendas/public/1/live-board'] = () => jsonResponse({ detail: [{ msg: 'Bad agenda id' }] }, 422);
-    render(<LiveVotingBoardModal agendaId={1} open onClose={vi.fn()} />);
+    render(<LiveVotingBoardModal agendaId={1} onClose={vi.fn()} />);
     expect(await screen.findByText('Bad agenda id')).toBeInTheDocument();
   });
 });
@@ -58,7 +58,7 @@ describe('announcements', () => {
   it('announces the next item and each vote on the voting board', async () => {
     let board = { active_item: { position: 1, title: 'Roll call', minutes_roll_call: [] } };
     stubFetch({ '/api/agendas/public/3/live-board': () => reply(board) });
-    render(<LiveVotingBoardModal agendaId={3} open onClose={() => {}} />);
+    render(<LiveVotingBoardModal agendaId={3} onClose={() => {}} />);
     const region = screen.getByTestId('board-announcement');
     await screen.findByText('Roll call');
     expect(region).toHaveTextContent('');

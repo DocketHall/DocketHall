@@ -28,7 +28,7 @@ afterEach(() => vi.restoreAllMocks());
 const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
 
 it('carries the email typed for sign-in to the forgot-password and create-account steps', () => {
-  render(<AuthModal open nextUrl="/app" reason="" onClose={() => {}} />);
+  render(<AuthModal nextUrl="/app" reason="" onClose={() => {}} />);
   fireEvent.change(screen.getByLabelText(/^Email or Username/), { target: { value: 'pat@example.com' } });
 
   click('Forgot password?');
@@ -45,7 +45,7 @@ const withResetLink = (check) => {
   globalThis.fetch.mockImplementation(async (path) => (path === '/api/password-reset/check'
     ? check()
     : { ok: true, status: 200, json: async () => ({}) }));
-  render(<AuthModal open initialResetToken="abc" nextUrl="/app" reason="" onClose={() => {}} />);
+  render(<AuthModal initialResetToken="abc" nextUrl="/app" reason="" onClose={() => {}} />);
 };
 const answer = (problem, more = {}) => async () => ({ ok: true, status: 200, json: async () => ({ problem, ...more }) });
 
@@ -70,7 +70,7 @@ it.each([
 });
 
 it('does not put a username in the email box', () => {
-  render(<AuthModal open nextUrl="/app" reason="" onClose={() => {}} />);
+  render(<AuthModal nextUrl="/app" reason="" onClose={() => {}} />);
   fireEvent.change(screen.getByLabelText(/^Email or Username/), { target: { value: 'pat' } });
   click('New here? Create an account');
   expect(screen.getByLabelText(/^Email Address/)).toHaveValue('');
@@ -80,7 +80,7 @@ it('asks for a name when creating an account, and sends it', async () => {
   globalThis.fetch.mockImplementation(async (path) => (path === '/api/register'
     ? { ok: false, status: 422, json: async () => ({ detail: [{ loc: ['body', 'first_name'], msg: 'Value error, Enter your name' }] }) }
     : { ok: true, status: 200, json: async () => ({}) }));
-  render(<AuthModal open initialRegister nextUrl="/app" reason="" onClose={() => {}} />);
+  render(<AuthModal initialRegister nextUrl="/app" reason="" onClose={() => {}} />);
   expect(screen.getByLabelText(/^First Name/)).toBeRequired();
   expect(screen.getByLabelText(/^Last Name/)).not.toBeRequired();
   const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -101,7 +101,7 @@ it('says beside the email box that an address is not valid', async () => {
   globalThis.fetch.mockImplementation(async (path) => (path === '/api/register'
     ? { ok: false, status: 422, json: async () => ({ detail: [{ type: 'value_error', loc: ['body', 'email'], msg: 'Value error, Please enter a valid email address' }] }) }
     : { ok: true, status: 200, json: async () => ({}) }));
-  render(<AuthModal open initialRegister nextUrl="/app" reason="" onClose={() => {}} />);
+  render(<AuthModal initialRegister nextUrl="/app" reason="" onClose={() => {}} />);
   for (const [label, value] of [[/^First Name/, 'Pat'], [/^Email Address/, 'pat@city'], [/^Password/, 'A-long-password-1']]) {
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
   }

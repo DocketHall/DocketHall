@@ -193,6 +193,30 @@ describe('public entry page', () => {
     expect(screen.queryByRole('heading', { name: 'Page not found' })).toBeNull();
   });
 
+  it('keeps no password or name after the dialog for them is closed', async () => {
+    await openHome('/');
+    const open = async (name) => {
+      fireEvent.click((await screen.findAllByRole('button', { name }))[0]);
+      return within(await screen.findByRole('dialog'));
+    };
+    const fill = (field, value) => { field.focus(); fireEvent.change(field, { target: { value } }); };
+    let dialog = await open('Create Account');
+    fill(dialog.getByLabelText(/^First Name/), 'Pat');
+    fill(dialog.getByLabelText(/^Password/), 'Another-Long-Secret-7');
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    dialog = await open('Create Account');
+    expect(dialog.getByLabelText(/^First Name/)).toHaveValue('');
+    expect(dialog.getByLabelText(/^Password/)).toHaveValue('');
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    dialog = await open('Sign In');
+    fill(dialog.getByLabelText(/^Password/), 'Another-Long-Secret-7');
+    fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+    dialog = await open('Sign In');
+    expect(dialog.getByLabelText(/^Password/)).toHaveValue('');
+  });
+
   it('asks before Back or a link of the site loses what was typed', async () => {
     modules = () => jsonResponse({ enabled: ['complaints'], features: {} });
     await openHome('/complaints');

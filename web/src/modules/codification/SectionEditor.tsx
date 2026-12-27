@@ -67,9 +67,8 @@ export function SectionEditor({ section, allSectionsMap, onBack, onSaved }: Sect
   const { handleExtract, handlePdfUpload } = useSectionPdf({ section, form, status, refreshAfterSave, showToast });
 
   const openImageDialog = () => {
-    image.setImgErr('');
     setPreviewMode(false);
-    image.setImgModalOpen(true);
+    image.openImageDialog();
   };
 
   return (

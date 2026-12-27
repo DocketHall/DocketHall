@@ -131,7 +131,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab }:
           />
         )}
       </div>
-      <LiveVotingBoardModal agendaId={agenda.id} open={boardOpen} onClose={() => setBoardOpen(false)} />
+      {boardOpen && <LiveVotingBoardModal agendaId={agenda.id} onClose={() => setBoardOpen(false)} />}
     </div>
   );
 }

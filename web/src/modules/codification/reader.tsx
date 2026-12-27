@@ -87,14 +87,15 @@ function PublicCityCode() {
         <CodeLibraryViewer branding={branding} standalone me={me} />
       </main>
       <PublicFooter branding={branding} signedIn={Boolean(me)} />
-      <AuthModal
-        open={authState.open}
-        initialRegister={authState.register}
-        nextUrl={authState.nextUrl}
-        reason={authState.reason}
-        demoMode={Boolean(branding.demo_mode)}
-        onClose={() => setAuthState((s) => ({ ...s, open: false }))}
-      />
+      {authState.open && (
+        <AuthModal
+          initialRegister={authState.register}
+          nextUrl={authState.nextUrl}
+          reason={authState.reason}
+          demoMode={Boolean(branding.demo_mode)}
+          onClose={() => setAuthState((s) => ({ ...s, open: false }))}
+        />
+      )}
     </div>
   );
 }

@@ -58,7 +58,7 @@ describe('import dialog', () => {
       finishFirst = () => resolve({ id: 1, items: [{ id: 11, position: 1, title: 'March item', section: '' }] });
     });
     routes['GET /api/agendas/2'] = () => ({ id: 2, items: [{ id: 22, position: 1, title: 'April item', section: '' }] });
-    render(<ImportAgendaDialog open currentAgendaId={3} onClose={vi.fn()} />);
+    render(<ImportAgendaDialog currentAgendaId={3} onClose={vi.fn()} />);
     await waitFor(() => expect(finishFirst).toBeTruthy());
     fireEvent.change(screen.getByLabelText('Source Agenda'), { target: { value: '2' } });
     await screen.findByText('1. April item');

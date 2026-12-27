@@ -415,9 +415,7 @@ export default function GettingStartedCard({ section: page, onNavigate, isAdmin 
       </p>
       </div>
       )}
-      {canUseSetupWizard && (
-        <SetupWizardModal open={wizardOpen} onClose={() => setWizardOpen(false)} onNavigate={onNavigate} />
-      )}
+      {wizardOpen && <SetupWizardModal onClose={() => setWizardOpen(false)} onNavigate={onNavigate} />}
     </div>
   );
 }

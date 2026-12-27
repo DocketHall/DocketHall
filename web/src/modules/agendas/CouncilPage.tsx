@@ -197,7 +197,7 @@ export default function CouncilPage({ onNavigate, staffView = false }: CouncilPa
           </button>
         </div>
       </div>
-      <AgendaQuickGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
+      {guideOpen && <AgendaQuickGuideModal onClose={() => setGuideOpen(false)} />}
 
       <div className="card">
         <h2 ref={formHeadingRef} tabIndex={-1}>{editingId !== null ? 'Edit Proposed Agenda Item' : 'Submit an Agenda Item'}</h2>

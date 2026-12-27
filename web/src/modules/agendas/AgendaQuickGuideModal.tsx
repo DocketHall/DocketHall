@@ -21,15 +21,12 @@ import CloseDialogButton from '../../core/CloseDialogButton.jsx';
 import ModalHeader from '../../core/ModalHeader.jsx';
 
 interface AgendaQuickGuideModalProps {
-  open: boolean;
   onClose: () => void;
   onNavigate?: (hash: string) => void;
 }
 
 /** Without `onNavigate` the preferences are named, not linked. */
-export default function AgendaQuickGuideModal({ open, onClose, onNavigate }: AgendaQuickGuideModalProps) {
-  if (!open) return null;
-
+export default function AgendaQuickGuideModal({ onClose, onNavigate }: AgendaQuickGuideModalProps) {
   return (
     <ModalDialog
       className="modal-backdrop"
