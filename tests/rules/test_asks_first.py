@@ -41,40 +41,8 @@ _SCREEN_ASKS = {
     "integrations/google_cloud.py:delete_google_cloud_config": "admin/integrations/useGoogleSettings.ts",
     "integrations/print_mail.py:delete_print_mail_config": "admin/integrations/usePrintMail.ts",
     "integrations/smtp_settings.py:delete_email_config": "admin/integrations/useEmailSettings.ts",
-    "modules/agendas/backlog.py:delete_backlog_item": "modules/agendas/backlog/BacklogItemActions.tsx",
-    "modules/agendas/backlog.py:delete_backlog_document": "modules/agendas/backlog/BacklogItemDocs.tsx",
-    "modules/agendas/captions.py:delete_media_captions": "modules/agendas/detail/MeetingDetailsForm.tsx",
-    "modules/agendas/comments.py:delete_agenda_comment": "modules/agendas/detail/AgendaCommentsPanel.tsx",
-    "modules/agendas/council_submissions.py:delete_council_submission": "modules/agendas/CouncilPage.tsx",
-    "modules/agendas/item_documents.py:delete_document": "modules/agendas/items/DocumentRow.tsx",
-    "modules/agendas/items.py:delete_item": "modules/agendas/items/ItemActions.tsx",
-    "modules/agendas/preferences.py:delete_template": "modules/agendas/prefs/MeetingTemplatesCard.tsx",
-    "modules/agendas/preferences.py:delete_doc_template": "modules/agendas/prefs/DocumentTemplatesCard.tsx",
-    "modules/agendas/submission_documents.py:remove_council_submission_document": "modules/agendas/CouncilPage.tsx",
-    "modules/agendas/uploaded_pdfs.py:clear_uploaded_agenda_packet_pdf": "modules/agendas/detail/AgendaMoreActions.tsx",
-    "modules/agendas/uploaded_pdfs.py:clear_uploaded_minutes_pdf": "modules/agendas/detail/AgendaMoreActions.tsx",
-    "modules/calendar/routes.py:delete_calendar_event": "modules/calendar/EventRow.tsx",
     "modules/codification/routes.py:delete_chapter": "modules/codification/admin/ChapterActions.tsx",
     "modules/codification/routes.py:delete_section": "modules/codification/admin/SectionRows.tsx",
-    "modules/communications/blog/routes.py:delete_category": "modules/communications/blog/BlogCategoryList.tsx",
-    "modules/communications/blog/routes.py:delete_category_image": "modules/communications/blog/BlogSecondaryTabs.tsx",
-    "modules/communications/blog/routes.py:delete_post": "modules/communications/blog/BlogPostRow.tsx",
-    "modules/communications/blog/routes.py:delete_post_image": "modules/communications/blog/BlogPostImageField.tsx",
-    "modules/communications/blog/routes.py:delete_comment": "modules/communications/blog/BlogSecondaryTabs.tsx",
-    "modules/communications/directory/routes.py:delete_contact": "modules/communications/directory/manage/ContactsTab.tsx",
-    "modules/communications/directory/routes.py:delete_faq": "modules/communications/directory/manage/FaqsTab.tsx",
-    "modules/communications/directory/routes.py:delete_resource": "modules/communications/directory/manage/ResourcesTab.tsx",
-    "modules/communications/directory/routes.py:delete_board_member": "modules/communications/directory/manage/BoardsTab.tsx",
-    "modules/communications/directory/routes.py:delete_location": "modules/communications/directory/manage/LocationsTab.tsx",
-    "modules/communications/forms/routes.py:delete_form": "modules/communications/forms/manage/FormsList.tsx",
-    "modules/communications/notices/routes.py:delete_notice": "modules/communications/notices/manage/PostRow.tsx",
-    "modules/communications/pages/routes.py:delete_page": "modules/communications/pages/InfoPagesTab.tsx",
-    "modules/communications/pages/routes.py:delete_quick_link": "modules/communications/pages/QuickLinksTab.tsx",
-    "modules/complaints/assets.py:delete_asset": "modules/complaints/AssetsManageTab.tsx",
-    "modules/complaints/enforcement.py:delete_complaint_document": "modules/complaints/manage/useDocumentActions.ts",
-    "modules/complaints/enforcement.py:delete_complaint": "modules/complaints/manage/useCaseActions.ts",
-    "modules/complaints/public.py:delete_work_order": "modules/complaints/ComplaintsSecondaryTabs.tsx",
-    "modules/complaints/staff_routes.py:delete_reinspection": "modules/complaints/manage/useCaseEntryActions.ts",
     "modules/gallery/routes.py:delete_album": "modules/gallery/useAlbumActions.ts",
     "modules/gallery/routes.py:delete_photo": "modules/gallery/usePhotoActions.ts",
     "modules/permits/catalog_routes.py:delete_permit_type": "modules/permits/catalog/CategoryHeader.tsx",
@@ -88,11 +56,6 @@ _SCREEN_ASKS = {
     "modules/permits/link_routes.py:delete_permit_link": "modules/permits/workspace/LinkedPermits.tsx",
     "modules/permits/routes.py:delete_permit": "modules/permits/MyPermitsPage.tsx",
     "modules/permits/workflow_routes.py:delete_workflow_step": "modules/permits/tabs/WorkflowStepsTable.tsx",
-    "modules/records/document_routes.py:delete_record": "modules/records/useRecordActions.ts",
-    "modules/records/document_routes.py:delete_record_file": "modules/records/useRecordActions.ts",
-    "modules/records/request_routes.py:delete_foia_request": "modules/records/FoiaRequestsTab.tsx",
-    "modules/reservations/program_routes.py:delete_program": "modules/calendar/programs/useProgramEditor.ts",
-    "modules/reservations/routes.py:delete_facility": "modules/calendar/prefs/FacilityRow.tsx",
     "modules/spots/routes.py:delete_map": "modules/spots/SpotMapsPanel.tsx",
     "modules/spots/routes.py:delete_group": "modules/spots/SpotMapsPanel.tsx",
     "modules/spots/routes.py:delete_period": "modules/spots/SpotPeriodsPanel.tsx",
@@ -137,24 +100,10 @@ _DO_NOT_ASK_YET = {
     "modules/permits/spreadsheet_imports.py:import_contractors_csv",
     "modules/permits/spreadsheet_imports.py:import_historical_permits_csv",
     "modules/permits/spreadsheet_imports.py:import_parcels_csv",
-    # agendas, records, reservations, news and email to subscribers
-    "modules/agendas/item_filing.py:adopt_ordinance_to_code",
-    "modules/agendas/live_meeting.py:delete_staff_speaker",
-    "modules/agendas/routes.py:delete_agenda",
-    "modules/agendas/routes.py:update_agenda",
-    "modules/communications/blog/routes.py:create_post",
-    "modules/communications/blog/routes.py:update_post",
-    "modules/communications/notices/routes.py:create_notice",
-    "modules/communications/notices/routes.py:update_notice",
-    "modules/records/document_routes.py:create_record",
-    "modules/records/document_routes.py:update_record",
-    "modules/reservations/program_routes.py:update_program_registration",
-    "modules/reservations/routes.py:delete_reservation",
-    "modules/reservations/routes.py:update_reservation",
+    # reservations of spots
     "modules/spots/routes.py:cancel_booking",
     "modules/spots/routes.py:release_unpaid_order",
     "modules/spots/routes.py:release_unpaid_orders",
-    "subscriptions.py:send_email_bulletin",
     # administration and the City Code
     "backup/archive.py:import_archive",
     "backup/offsite.py:trigger_retention_policies",
@@ -172,6 +121,11 @@ _DO_NOT_ASK_YET = {
     "sla.py:trigger_sla_digest",
 }
 # ============================================================================================= end of the list to shorten
+
+# Asks in a function that another module offers, which reaches() cannot follow.
+_ASKS_THROUGH_AN_OFFER = {
+    "modules/agendas/item_filing.py:adopt_ordinance_to_code": "modules/codification/adoption.py:adopt_into_code",
+}
 
 # Forgives or moves money by a change of status, which neither its name nor its address says.
 _MONEY = {
@@ -201,13 +155,13 @@ def _is_risky(function: str, route: str) -> bool:
 
 def test_a_risky_route_asks_first_or_says_why_not():
     risky = {function for function, route in routes().items() if _is_risky(function, route)}
-    asks = {function for function in risky if reaches(function, "ask_first.py:ask_first")}
+    asks = {function for function in risky if reaches(_ASKS_THROUGH_AN_OFFER.get(function, function), "ask_first.py:ask_first")}
     listed = [*_UNDONE_BY, *_SCREEN_ASKS, *_DO_NOT_ASK_YET]
     assert len(listed) == len(set(listed)), "One route stands in two lists"
     missing = sorted(risky - asks - set(listed))
     assert not missing, f"Call ask_first(), or name the control that undoes it in _UNDONE_BY: {missing}"
     assert not (gone := sorted(set(listed) - risky)), f"Not a risky route any more, take it off its list: {gone}"
-    assert not (now := sorted(asks & _DO_NOT_ASK_YET)), f"This one asks now, take it off the list to shorten: {now}"
+    assert not (now := sorted(asks & {*_DO_NOT_ASK_YET, *_SCREEN_ASKS})), f"The server asks now, take it off its list: {now}"
 
 
 def test_the_screen_does_ask_before_a_plain_delete():
