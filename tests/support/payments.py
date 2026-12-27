@@ -23,7 +23,7 @@ import time
 import urllib.error
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, timedelta
+from datetime import timedelta
 
 from tests.support.waiting import blocked_sessions, wait_until
 
@@ -153,7 +153,10 @@ def account(account_id) -> dict:
 
 
 def days_ago(days) -> str:
-    return (date.today() - timedelta(days=days)).isoformat()
+    """A day counted from today in the city, as the site does: UTC is already on tomorrow in the evening."""
+    from app.civic_time import city_today
+
+    return (city_today() - timedelta(days=days)).isoformat()
 
 
 def upload(client, url, text, **form):
