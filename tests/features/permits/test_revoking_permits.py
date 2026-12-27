@@ -19,6 +19,7 @@ import pytest
 
 from app import ai_assistant
 from app.ai_assistant import confirmations
+from app.words import in_sentence
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import catch_mail, make_expiring_license, permit_with_status, set_status, sign_up
 from tests.support.questions import agree, question
@@ -351,7 +352,7 @@ def test_a_renewal_waiting_for_a_decision_is_denied_with_the_license(admin_clien
     assert (denied["status"], denied["review_notes"]) == ("denied", note)
     assert [i["result"] for i in denied["inspections"]] == ["cancelled"]
     assert [e["amount_cents"] for e in denied["fee_entries"] if e["entry_type"] == "payment"] == [10000]
-    assert f"{renewal['permit_number']}: {waiting} -> denied" in audited(renewal)
+    assert f"{renewal['permit_number']}: {in_sentence('permit_status', waiting)} -> denied" in audited(renewal)
     assert logged(renewal, "Status -> denied") == [("admin", note)]
     [mail] = [body for _, subject, body in sent if subject.endswith(f"Permit {renewal['permit_number']}: Denied")]
     assert f"Notes from the city:\n{note}" in mail

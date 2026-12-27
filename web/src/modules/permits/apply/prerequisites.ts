@@ -15,8 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 import type { LinkCandidate, SavedPrerequisite } from './useApplicationFields.js';
+import { inWords } from '../../../core/words.js';
 
 /** The permits this one can depend on: the one already saved with the draft, then the applicant's others. */
 export function prerequisiteChoices({ savedPrerequisite, linkCandidates, draftId }: {
@@ -30,5 +30,5 @@ export function prerequisiteChoices({ savedPrerequisite, linkCandidates, draftId
 }
 
 export function permitName(permit: Omit<LinkCandidate, 'id'>) {
-  return `${permit.permit_number} — ${permit.permit_type_name} (${formatStatusLabel(permit.status)})${permit.project_name ? ` [${permit.project_name}]` : ''}`;
+  return `${permit.permit_number} — ${permit.permit_type_name} (${inWords('permit_status', permit.status)})${permit.project_name ? ` [${permit.project_name}]` : ''}`;
 }

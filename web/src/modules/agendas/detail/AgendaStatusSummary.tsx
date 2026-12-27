@@ -18,6 +18,7 @@
 import React from 'react';
 import { toTimeInputValue, formatDate } from '../../../core/api.js';
 import type { Agenda, AgendaLogEntry } from '../types.js';
+import { cityMoment } from '../../../core/cityTime.js';
 
 interface AgendaStatusSummaryProps {
   agenda: Agenda;
@@ -33,7 +34,7 @@ export default function AgendaStatusSummary({ agenda, showFinalized, logs, defau
   if (showFinalized && agenda.finalized_at && agenda.meeting_date) {
     const finMs = new Date(agenda.finalized_at).getTime();
     const timePart = toTimeInputValue(agenda.meeting_time || defaultMeetingTime) || '00:00';
-    const mtgMs = new Date(`${agenda.meeting_date}T${timePart}:00`).getTime();
+    const mtgMs = cityMoment(`${agenda.meeting_date}T${timePart}`).getTime();
     if (!Number.isNaN(finMs) && !Number.isNaN(mtgMs)) {
       const hrs = Math.floor((mtgMs - finMs) / (1000 * 60 * 60)); // whole hours: 71.5 is not 72
       const meets = postingNoticeHours <= 0 || hrs >= postingNoticeHours;

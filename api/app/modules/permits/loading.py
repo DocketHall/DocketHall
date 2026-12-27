@@ -33,7 +33,8 @@ from .fees import normalize_valuation_brackets, owed_on_fee_line, permit_fee_tot
 from .schema import _DEFAULT_PORTAL_SETTINGS, FINISHED_PERMIT_STATUSES, RENEWABLE_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
 from .visit_rules import closing_issues
 from .whose_permit import entered_for_others
-from .reviewers import as_built_deciders, as_built_job, reviewers
+from .reviewers import as_built_deciders, reviewers
+from ...words import words_for
 from .workflow import effective_workflow_template
 from ...registry import is_feature_enabled, permit_types_sold_by_modules, permits_sold_by_modules
 
@@ -228,7 +229,7 @@ def _permit_fields(r: Row, include_internal: bool, type_info: dict, today: date)
         "requires_as_built": bool(type_info.get("requires_as_built", False)),
         "as_built_requirements_text": type_info.get("as_built_requirements_text", ""),
         "as_built_approver_role": type_info.get("as_built_approver_role", "city_engineer"),
-        "as_built_approver_job": as_built_job(type_info.get("as_built_approver_role", "")),
+        "as_built_approver_job": words_for("as_built_approver", type_info.get("as_built_approver_role") or "city_engineer"),
         "certificate_override_at": r["certificate_override_at"].isoformat() if r["certificate_override_at"] else None,
         "statutory_clock": compute_statutory_clock(r["planning_data"], r["status"], today),
     }

@@ -29,18 +29,20 @@ from ..money import format_cents, require_amount
 from ..payment_receipts import bill_name
 from ..told import who_is_told
 from .account_balances import follow_bill, lock_utility_accounts
+from .bill_fields import PaymentMethod
 from .bill_status import OPEN_BILL_STATUSES, open_status, unpaid_cents
 from .bills import _BILL_COLS, bill_types_allowed_for, require_bill_type_permission, require_billing_staff, row_to_bill, apply_bill_payment
 from ..stripe_api import load_stripe_row
 from .models import BillOut, OkOut, UnappliedPaymentOut
 from ..rows import returned_row
+from ..words import in_sentence
 
 
 router = APIRouter()
 
 class RefundIn(BaseModel):
     refund_amount: str = Field(..., max_length=32)
-    refund_method: str = Field(default="check", max_length=64)
+    refund_method: PaymentMethod = Field(default="check", max_length=64)
     refund_ref: str = Field(default="", max_length=128)
     reason: str = Field(default="", max_length=500)
     cancel_debt: bool = Field(default=False, description="Close the bill as refunded instead of reopening the debt")
@@ -53,7 +55,7 @@ def record_bill_refund(
     user: dict = Depends(require_billing_staff),
 ):
     refund_cents = require_amount(body.refund_amount, "refund_amount")
-    method = body.refund_method.strip() or "check"
+    method = body.refund_method
     ref = body.refund_ref.strip()
     reason = body.reason.strip()
     with pool.connection() as conn, conn.transaction():
@@ -134,7 +136,7 @@ def reopen_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
         require_bill_type_permission(user, r["bill_type"])
         cur_status = (r["payment_status"] or "").strip().lower()
         if cur_status not in ("paid", "waived", "refunded"):
-            raise HTTPException(status_code=409, detail=f"Cannot reopen a {cur_status} bill")
+            raise HTTPException(status_code=409, detail=f"This bill cannot be reopened, because it is {in_sentence('bill_status', cur_status)}")
         due_cents = r["amount_due_cents"] or 0
         paid_cents = r["amount_paid_cents"] or 0
         void_cents, last = 0, None
@@ -181,7 +183,7 @@ def reopen_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
         follow_bill(conn, r, row)
         record_audit(
             user["username"], "bill.reopened", "municipal_bills", str(bill_id),
-            f"{row['reference_number']}: {cur_status} -> {next_status}, voided {format_cents(void_cents)} ({reason})", conn=conn,
+            f"{row['reference_number']}: {in_sentence('bill_status', cur_status)} -> {in_sentence('bill_status', next_status)}, voided {format_cents(void_cents)} ({reason})", conn=conn,
         )
     return row_to_bill(row, include_private=True)
 

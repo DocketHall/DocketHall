@@ -16,8 +16,9 @@
  */
 
 import { useContext } from 'react';
-import { CategoriesContext, STATUSES } from './recordFields.js';
+import { CategoriesContext } from './recordFields.js';
 import type { RecordForm } from './recordFields.js';
+import WordOptions from '../../core/WordOptions.jsx';
 
 /** The grid of short fields on the new-record form. */
 export default function NewRecordFields({ newForm, setNewForm }: {
@@ -60,9 +61,7 @@ export default function NewRecordFields({ newForm, setNewForm }: {
           value={newForm.status}
           onChange={(e) => setNewForm({ ...newForm, status: e.target.value })}
         >
-          {STATUSES.map((s) => (
-            <option key={s} value={s}>{s}</option>
-          ))}
+          <WordOptions kind="record_status" />
         </select>
       </label>
       <label>

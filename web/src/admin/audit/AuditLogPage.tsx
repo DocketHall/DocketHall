@@ -18,7 +18,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { api, formatDate, readableDates } from '../../core/api.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
-import { formatStatusLabel } from '../../core/StatusBadge.jsx';
 import { useToast } from '../../core/toast.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import LoadError from '../../core/LoadError.jsx';
@@ -42,6 +41,9 @@ interface AuditPage {
   has_more: boolean;
 }
 
+/** The name of an action or a table, such as "Permits Fee Added". */
+const titled = (name: string) => name.replace(/[._]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
+
 export default function AuditLogPage() {
   const showToast = useToast();
   const [items, setItems] = useState<AuditEvent[]>([]);
@@ -55,7 +57,7 @@ export default function AuditLogPage() {
   const [loadingMore, setLoadingMore] = useState(false);
   const pg = usePagination(items, 25);
 
-  const categoryLabel = (type: string) => categoryNames[type] || formatStatusLabel(type);
+  const categoryLabel = (type: string) => categoryNames[type] || titled(type);
 
   const reqSeqRef = useRef(0);
 
@@ -168,7 +170,7 @@ export default function AuditLogPage() {
                   <td data-label="Time" className="muted nowrap">{formatDate(ev.created_at)}</td>
                   <td data-label="Actor"><strong>{ev.actor_username || 'system'}</strong></td>
                   <td data-label="Category"><span className="badge neutral">{categoryLabel(ev.target_type)}</span></td>
-                  <td data-label="Action" className="nowrap">{formatStatusLabel(ev.action.replace(/\./g, ' '))}</td>
+                  <td data-label="Action" className="nowrap">{titled(ev.action)}</td>
                   <td data-label="Summary">{readableDates(ev.summary) || ev.target_id || '—'}</td>
                 </tr>
               ))}

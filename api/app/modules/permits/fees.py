@@ -24,6 +24,7 @@ from ...money import exact, round_dollars, read_cents, format_cents
 from .activity import log_activity
 from .schema import DEFAULT_VALUATION_BRACKETS, FINISHED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
 from ...rows import Conn, Row
+from ...words import in_sentence
 
 def normalize_valuation_brackets(raw: Any) -> list[dict]:
     """Normalize and sort configurable valuation fee brackets, falling back to defaults when empty."""
@@ -305,7 +306,7 @@ def override_assessed_fee(conn: Conn, permit_id: int, status: str, new_fee: str,
     if target == assessed:
         return True
     if (status or "").strip().lower() in FINISHED_PERMIT_STATUSES:
-        raise HTTPException(status_code=409, detail=f"Cannot change the fee on a {status} permit")
+        raise HTTPException(status_code=409, detail=f"Cannot change the fee on a {in_sentence('permit_status', status)} permit")
     # The state surcharge and plan check fees are reported separately, so the city's share cannot go below zero.
     fixed = sum(int(r["amount_cents"] or 0) for r in rows if r["entry_type"] == "fee" and r["category"] in ("state_surcharge", "plan_check"))
     if target <= 0 or target < fixed:

@@ -39,6 +39,7 @@ from . import queries
 from .balances import BACKWARDS_READING, dropped_debt_message, drops_debt
 from .common import to_decimal, row_to_account, row_to_settings
 from .models import GenerateBillIn, MeterReadingIn
+from .billed_periods import service_period, statement_description
 from .rates import LineItemOverrideIn, late_fee_label, late_fee_on, RatesMissing, calculate_utility_charges, line_items_total, rates_note
 
 
@@ -216,16 +217,14 @@ def _customer_details(customer: _Customer, account: dict | None) -> dict:
 
 
 def _service_period(body: GenerateBillIn) -> str:
-    """As the CSV upload writes it. One date alone stands for both."""
     start, end = (
         date_text(getattr(body, field), "Enter the date as YYYY-MM-DD", field=field) for field in ("service_period_from", "service_period_to")
     )
     require_order(start, end, "The service period ends before it starts", "service_period_to")
-    return f"From: {start or end} To: {end or start}" if start or end else ""
+    return service_period(start, end)
 
 
 def _insert_statement(conn: Conn, customer: _Customer, charges: _Charges, statement_meta: dict, username: str) -> Row:
-    period = statement_meta["service_period"]
     return insert_bill(
         conn,
         {
@@ -235,7 +234,7 @@ def _insert_statement(conn: Conn, customer: _Customer, charges: _Charges, statem
             "payer_name": customer.name,
             "payer_email": customer.email,
             "service_address": customer.service_address,
-            "description": f"Utility Statement ({period})" if period else "Utility Statement",
+            "description": statement_description(statement_meta["service_period"]),
             "amount_due_cents": read_cents(charges.total_due),
             "due_date": statement_meta["due_date"],
             "line_items": Jsonb(charges.line_items),

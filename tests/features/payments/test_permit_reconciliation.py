@@ -60,17 +60,27 @@ def test_each_permit_with_a_fee_is_a_line_after_the_bills(admin_client, applican
     rows = exported(admin_client)
     assert [r["Reference #"] for r in rows] == [bill["reference_number"], marked, partly, unpaid]
     paid = {r["Reference #"]: (r["Total Billed"], r["Collected"], r["Payment Status"], r["Paid At"][:10]) for r in rows[1:]}
-    assert paid[unpaid] == ("$100.00", "$0.00", "unpaid", "")
-    assert paid[partly][:3] == ("$80.00", "$40.00", "unpaid") and paid[partly][3]
-    assert paid[marked] == ("$30.00", "$30.00", "paid", "2026-03-05")
+    assert paid[unpaid] == ("$100.00", "$0.00", "Unpaid", "")
+    assert paid[partly][:3] == ("$80.00", "$40.00", "Unpaid") and paid[partly][3]
+    assert paid[marked] == ("$30.00", "$30.00", "Paid", "2026-03-05")
     line = rows[-1]
     use, kind, address = sql("SELECT permit_use_name, permit_type_name, property_address FROM permits WHERE permit_number = %s", unpaid)
     assert line == {
-        "Reference #": unpaid, "Bill Type": "permit", "GL Account Code": "GL-P", "Account #": "P-1",
+        "Reference #": unpaid, "Bill Type": "Permit", "GL Account Code": "GL-P", "Account #": "P-1",
         "Payer Name": "Alex Applicant", "Service Address": address, "Description": f"{kind} - {use}",
-        "Total Billed": "$100.00", "Collected": "$0.00", "Outstanding": "$100.00", "Payment Status": "unpaid", "Paid At": "",
-        "Payment Method": "permit", "Payment Ref": unpaid,
+        "Total Billed": "$100.00", "Collected": "$0.00", "Outstanding": "$100.00", "Payment Status": "Unpaid", "Paid At": "",
+        "Payment Method": "", "Payment Ref": "",
     }
+
+
+def test_the_file_says_how_a_permit_was_paid_and_when_by_the_clocks_in_the_city(admin_client, permits):
+    _unpaid, partly, marked = permits
+    sql("UPDATE permit_fee_entries SET payment_method = 'check', reference_number = '77' WHERE amount_cents = 3000")
+    sql("UPDATE permit_fee_entries SET payment_method = 'stripe', reference_number = 'cs_1' WHERE amount_cents IN (5000, 1000)")
+    entry({"id": sql("SELECT id FROM permits WHERE permit_number = %s", partly)[0]}, "payment", 100, "2026-01-02 12:00+00")
+    lines = {r["Reference #"]: (r["Paid At"], r["Payment Method"], r["Payment Ref"]) for r in exported(admin_client, bill_type="permit")}
+    assert lines[partly] == ("2026-02-01 23:30", "Online card payment", "cs_1")
+    assert lines[marked] == ("2026-03-05 06:00", "Check", "77")
 
 
 def test_the_report_can_be_narrowed_by_type_and_status(admin_client, permits):

@@ -23,7 +23,6 @@ export const WEB_ONLY_TYPES = ['record', 'notice'];
 /** One name for each state, wherever staff see it. */
 export const TRIAGE_LABELS: Record<string, string> = { active: 'Active', archive_candidate: 'Archive candidate', archived_exempt: 'Exempt' };
 export const WEB_VERSION_LABELS: Record<string, string> = { draft: 'draft, not published', approved: 'published', stale: 'out of date' };
-export const REQUEST_LABELS: Record<string, string> = { open: 'Open', in_progress: 'In progress', fulfilled: 'Fulfilled', declined: 'Declined' };
 
 export const EXEMPTION_CONDITIONS: Record<ExemptionType, [string, string][]> = {
   archived_web: [

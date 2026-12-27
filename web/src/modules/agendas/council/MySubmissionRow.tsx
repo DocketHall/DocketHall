@@ -75,7 +75,7 @@ export default function MySubmissionRow({
     >
       <td>{s.title}</td>
       <td>{reqText}</td>
-      <td>{s.item_removed ? <span className="badge disabled">Item removed</span> : <StatusBadge status={s.status} />}</td>
+      <td>{s.item_removed ? <span className="badge disabled">Item removed</span> : <StatusBadge kind="council_submission_status" status={s.status} />}</td>
       <td>
         <div className="muted" style={{ fontSize: '.85rem', marginBottom: docs.length ? '.35rem' : 0 }}>
           {decisionText(s)}

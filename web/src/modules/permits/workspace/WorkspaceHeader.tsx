@@ -62,7 +62,7 @@ export default function WorkspaceHeader({
       <div className="cluster-center">
         <button type="button" className="btn sm" onClick={onBack}><span aria-hidden="true">←</span> Back to Permits</button>
         <h1 className="flush large-text" ref={headingRef} tabIndex={-1}>{permit.permit_number} — {permit.permit_type_name}: {permit.permit_use_name}{permit.property_address ? ` at ${permit.property_address}` : ''}</h1>
-        <StatusBadge status={permit.status} />
+        <StatusBadge kind="permit_status" status={permit.status} />
         {outstandingTags.map((t) => (
           <span
             key={t.id}

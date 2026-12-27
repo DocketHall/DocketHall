@@ -24,6 +24,7 @@ from pypdf import PdfReader
 
 from app.civic_time import city_today
 from app.dates import in_words
+from app.words import in_sentence
 from tests.support.complaints import audits, file_complaint
 from tests.support.modules import leave_out, switch_off
 from tests.support.payments import ok, sql
@@ -107,7 +108,7 @@ def test_closing_a_case_records_when_and_why(admin_client, case):
 def test_asking_for_a_hearing_moves_the_case_unless_staff_choose_a_status(admin_client, case):
     asked = change(admin_client, case, hearing_requested=True)
     assert (asked["status"], bool(asked["hearing_requested_at"])) == ("hearing_requested", True)
-    assert asked["activity"][0]["note"] == "Status set to hearing_requested; Public hearing requested"
+    assert asked["activity"][0]["note"] == "Status set to hearing requested; Public hearing requested"
     assert change(admin_client, case, hearing_requested=True, status="council_review")["status"] == "council_review"
 
 
@@ -148,7 +149,7 @@ def test_what_a_visit_does_to_the_case(admin_client, case, visit, status, stage)
     assert after["reinspection_date"] == (when if visit["outcome"] == "scheduled" else "")
     assert bool(after["resolved_at"]) == (status == "resolved")
     assert [(r["inspect_date"], r["inspector"]) for r in after["reinspections"]] == [(when, "admin")]
-    assert after["activity"][0]["note"] == f"Reinspection ({in_words(when)}): {visit['outcome'].replace('_', ' ')}"
+    assert after["activity"][0]["note"] == f"Reinspection ({in_words(when)}): {in_sentence('reinspection_outcome', visit['outcome'])}"
 
 
 @pytest.mark.parametrize("outcome", ["in_compliance", "non_compliant"])
@@ -173,7 +174,7 @@ def test_reopening_a_case_takes_back_how_it_ended_but_keeps_it_in_the_history(ad
     reopened = change(admin_client, case, status="investigating", **resent)
     assert (reopened["final_resolution"], reopened["resolved_at"]) == ("", "")
     assert [a["note"] for a in reopened["activity"]][:2] == [
-        "Status set to investigating", f"Case reopened. It was {status} before: Owner mowed"]
+        "Status set to investigating", f"Case reopened. It was {in_sentence('complaint_status', status)} before: Owner mowed"]
 
 
 def test_new_words_typed_while_reopening_a_case_are_kept(admin_client, case):
@@ -186,7 +187,7 @@ def test_asking_for_a_hearing_reopens_a_closed_case(admin_client, case):
     sql("UPDATE complaints SET status = 'dismissed', resolved_at = now()")
     asked = change(admin_client, case, hearing_requested=True)
     assert (asked["status"], asked["resolved_at"]) == ("hearing_requested", "")
-    assert asked["activity"][1]["note"] == "Case reopened. It was dismissed before"
+    assert asked["activity"][1]["note"] == "Case reopened. It was dismissed / no violation before"
 
 
 def test_a_closed_case_that_stays_closed_keeps_how_it_ended(admin_client, case):
@@ -252,7 +253,7 @@ def test_a_case_is_not_closed_without_saying_how_it_ended(admin_client, case, st
     assert refused.status_code == 400
     [problem] = refused.json()["detail"]
     assert problem["loc"][-1] == "final_resolution"
-    assert problem["msg"] == f"Say in Final Resolution how the case ended before marking it {status}"
+    assert problem["msg"] == f"Say in Final Resolution how the case ended before marking it {in_sentence('complaint_status', status)}"
     after = ok(admin_client.get(case))
     assert (after["status"], after["resolved_at"]) == ("submitted", "")
 

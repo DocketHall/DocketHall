@@ -31,6 +31,7 @@ import type { useToast } from '../../core/toast.jsx';
 import type { useRecordLists } from './useRecordLists.js';
 import type { EditingFoia, FoiaRequest } from './types.js';
 import { UPLOAD_TYPES } from '../../core/uploadTypes.js';
+import WordOptions from '../../core/WordOptions.jsx';
 
 export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showToast }: {
   list: ReturnType<typeof useRecordLists>['foiaList'];
@@ -129,11 +130,7 @@ export default function FoiaRequestsTab({ list, canManage, setEditingFoia, showT
                           showToast(withTold('FOIA request updated', updated), 'ok');
                         }}
                       >
-                        <option value="submitted">Submitted</option>
-                        <option value="in_review">In Review</option>
-                        <option value="ready">Ready for Pickup</option>
-                        <option value="fulfilled">Fulfilled</option>
-                        <option value="denied">Denied / Exempt</option>
+                        <WordOptions kind="records_request_status" />
                       </select>
                       {canManage && (
                         <RowActions label={`More actions for FOIA request ${fr.request_number}`}>

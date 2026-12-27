@@ -40,7 +40,7 @@ describe('UnappliedPaymentsCard', () => {
     const onResolved = vi.fn();
     render(<UnappliedPaymentsCard onResolved={onResolved} />);
     expect(await screen.findByText('bill is waived')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Resolve payment of $50.00 for UTIL-1' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Resolve payment of $50.00 for Bill UTIL-1' }));
     fireEvent.change(screen.getByLabelText(/^Bill reference #/), { target: { value: ' UTIL-2 ' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(onResolved).toHaveBeenCalled());

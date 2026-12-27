@@ -75,7 +75,7 @@ def test_going_under_review_tells_the_applicant_and_the_webhooks(api_app, admin_
     (mail,) = [m for m in to(sent, HOLDER) if "Under Review" in m["subject"]]
     assert "is being reviewed by city staff" in mail["body"] and f"/app#my-permits/{permit['id']}" in mail["body"]
     assert hooks() == 1
-    assert "-> under_review" in audited(permit)
+    assert "-> under review" in audited(permit)
 
 
 @pytest.mark.parametrize("status", ["approved", "na"])

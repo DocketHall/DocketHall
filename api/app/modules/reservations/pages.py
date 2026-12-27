@@ -61,7 +61,7 @@ def meeting_location_items(conn: Conn) -> list[ActionItem]:
         "title": "Set the Meeting Location in the agenda preferences",
         "detail": (
             f"Without it, residents can rent the room where “{meetings[0].title}” meets on "
-            f"{in_words(meetings[0].day.isoformat())}."
+            f"{in_words(meetings[0].day)}."
         ),
         "route": "#preferences-agenda",
         "created_at": "",
@@ -123,5 +123,5 @@ def account_registrations(page: AccountPage) -> list[AccountItem]:
         if status == "confirmed" and r["payment_status"] == "unpaid" and parse_fee_cents(r["fee_amount"]) > 0:
             detail += f" Fee {shown_fee(r['fee_amount'])} not paid."
         href = program_path(r["program_id"], r["title"]) if r["is_public"] and not cancelled else ""
-        items.append(AccountItem(r["title"], detail, status, href))
+        items.append(AccountItem(r["title"], detail, status, href, "registration_status"))
     return items

@@ -24,7 +24,8 @@ def _meeting_paper_title(paper: str) -> str:
     """SQL for the name of a packet or minutes. The date tells the meetings of one body apart."""
     return (
         f"title || ' — {paper}' || CASE WHEN meeting_date IS NULL OR position(meeting_date::text in title) > 0 "
-        "THEN '' ELSE ' (' || meeting_date::text || ')' END"
+        "OR position(to_char(meeting_date, 'FMDD Mon YYYY') in title) > 0 "
+        "THEN '' ELSE ' (' || to_char(meeting_date, 'FMDD Mon YYYY') || ')' END"
     )
 
 

@@ -24,20 +24,14 @@ import NoticeResponseForm from './NoticeResponseForm.jsx';
 import type { UserPayload } from '../../../../core/types.js';
 import type { Notice } from '../../types.js';
 import type { NoticeResponseState } from './useNoticeResponse.js';
-
-const CATEGORY_LABELS: Record<string, string> = {
-  news: 'City News',
-  public_notice: 'Public Notice',
-  bid: 'Bid / RFP',
-  job: 'Job Opening',
-};
+import { inWords } from '../../../../core/words.js';
 
 function NoticeSummary({ n }: { n: Notice }) {
   return (
     <>
       <div className="between gap-below-sm">
         <div className="cluster-center">
-          <span className="badge neutral">{CATEGORY_LABELS[n.category] || n.category}</span>
+          <span className="badge neutral">{inWords('notice_category', n.category)}</span>
           {n.is_pinned && <span className="badge tone-warn">Pinned</span>}
           {n.department && <span className="muted small-text">{n.department}</span>}
         </div>

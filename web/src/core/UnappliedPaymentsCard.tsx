@@ -117,7 +117,7 @@ export default function UnappliedPaymentsCard({ onResolved }: { onResolved?: () 
                   <button
                     type="button"
                     className="btn sm"
-                    aria-label={`Resolve payment of ${p.amount} for ${p.reference_number || p.item_type}`}
+                    aria-label={`Resolve payment of ${p.amount} for ${paidItemLabel(p)}`}
                     onClick={() => {
                       setResolving(p);
                       setForm({ action: 'apply_to_bill', reference_number: '', note: '' });

@@ -19,6 +19,7 @@
  * types.ts.
  */
 
+import type { WordKind } from './words.js';
 import type { ComponentType, Dispatch, FormEvent, Ref, SetStateAction } from 'react';
 import type { Page } from './shell/resolveRoute.js';
 import type { SavedAddress } from './savedAddresses.js';
@@ -52,7 +53,7 @@ export interface AccountUser extends Omit<UserPayload, 'id' | 'email' | 'first_n
 export interface ModuleList {
   id: string;
   label: string;
-  items: { title: string; detail: string; status: string; href: string }[];
+  items: { title: string; detail: string; status: string; status_kind: WordKind; href: string }[];
 }
 
 export interface AccountCardProps {

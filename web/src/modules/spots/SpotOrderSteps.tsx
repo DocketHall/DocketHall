@@ -17,7 +17,8 @@
 
 import React from 'react';
 import { formatCents } from '../../core/money.js';
-import { span, wallDay } from './saleDates.js';
+import { span } from './saleDates.js';
+import { formatDateOnly } from '../../core/format.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import PayOnlineLink from './PayOnlineLink.jsx';
@@ -41,7 +42,7 @@ export function ReservedStep({ order, headingRef, error, busy, onReserveAnother,
   const sale = order.period;
   return (
     <div className="form-stack">
-      <h3 ref={headingRef}>Reserved. Pay {formatCents(order.total_cents)} by {wallDay(order.pay_by)}</h3>
+      <h3 ref={headingRef}>Reserved. Pay {formatCents(order.total_cents)} by {formatDateOnly(order.pay_by)}</h3>
       <p>If you do not pay by then, the spot goes back on sale.</p>
       <SpotNames bookings={order.bookings} />
       <PayOnlineLink order={order} />

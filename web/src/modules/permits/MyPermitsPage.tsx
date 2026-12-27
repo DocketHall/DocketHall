@@ -36,6 +36,7 @@ import { guardNavigation } from '../../core/unsavedChanges.js';
 import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
 import { hasPermission } from '../../core/roles.js';
 import type { Me, PermitDetail, PortalSettings, ShowToast } from './detailTypes.js';
+import { todayIso } from '../../core/cityTime.js';
 
 interface MyPermitsPageProps {
   modulesMeta?: { id: string; features?: { inspections?: boolean } | null }[];
@@ -46,11 +47,8 @@ interface MyPermitsPageProps {
 
 export function permitExpiryInfo(expiresAt: string | null | undefined) {
   if (!expiresAt) return null;
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const exp = new Date(`${expiresAt}T00:00:00`);
-  if (Number.isNaN(exp.getTime())) return null;
-  const diffDays = Math.ceil((exp.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+  const diffDays = (Date.parse(expiresAt) - Date.parse(todayIso())) / 86400000;
+  if (Number.isNaN(diffDays)) return null;
   if (diffDays < 0) return { label: `Expired (${formatDateOnly(expiresAt)})`, cls: 'badge disabled' };
   if (diffDays <= 30) return { label: `Expires in ${diffDays}d (${formatDateOnly(expiresAt)})`, cls: 'badge draft' };
   return { label: `Expires ${formatDateOnly(expiresAt)}`, cls: 'muted' };
@@ -198,7 +196,7 @@ function PermitRow({ p, me, context }: { p: PermitDetail; me: Me | null; context
       <td>{p.permit_type_name}</td>
       <td>{p.permit_use_name}</td>
       <td>
-        <StatusBadge status={p.status} />
+        <StatusBadge kind="permit_status" status={p.status} />
         {(() => {
           const exp = permitExpiryInfo(p.expires_at);
           return exp && exp.cls !== 'muted'

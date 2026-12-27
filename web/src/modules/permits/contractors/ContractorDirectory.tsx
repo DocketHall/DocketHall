@@ -19,6 +19,7 @@ import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import ContractorRow from './ContractorRow.jsx';
 import type { Contractors } from './useContractors.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 export default function ContractorDirectory({ vm }: { vm: Contractors }) {
   const { items, q, setQ, statusFilter, setStatusFilter, loadError, load, setLoadError, loaded } = vm;
@@ -35,11 +36,7 @@ export default function ContractorDirectory({ vm }: { vm: Contractors }) {
             <span>Status Filter</span>
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
             <option value="">All Statuses</option>
-            <option value="active">Active</option>
-            <option value="pending">Pending</option>
-            <option value="suspended">Suspended</option>
-            <option value="expired">Expired</option>
-            <option value="revoked">Revoked</option>
+            <WordOptions kind="contractor_status" />
           </select>
           </label>
         </div>

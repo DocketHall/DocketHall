@@ -32,6 +32,7 @@ from .activity import log_activity
 from .loading import check_permit_access, get_permit_or_404
 from .models import PermitLinkIn
 from .schema import FINISHED_PERMIT_STATUSES
+from ...words import in_sentence, words_for
 
 router = APIRouter()
 # Apart from the other link routes: it is registered later, with the routes that search across permits.
@@ -58,7 +59,7 @@ def add_permit_link(
             if cur["status"] in FINISHED_PERMIT_STATUSES:
                 raise HTTPException(
                     status_code=400,
-                    detail=f"Cannot link permits on a {cur['status']} permit",
+                    detail=f"Cannot link permits on a {in_sentence('permit_status', cur['status'])} permit",
                 )
             if body.relationship in ("enables", "enabled_by") and cur["status"] != "draft":
                 raise HTTPException(
@@ -93,13 +94,13 @@ def add_permit_link(
             "VALUES (%s, %s, %s, %s) ON CONFLICT (source_permit_id, target_permit_id, link_type) DO NOTHING",
             (src_id, tgt_id, ltype, body.notes.strip()),
         )
-        log_activity(conn, permit_id, "Linked Permit", user["username"], f"{body.relationship} -> {other['permit_number']}")
+        log_activity(conn, permit_id, "Linked Permit", user["username"], f"{words_for('permit_link', body.relationship)} -> {other['permit_number']}")
         record_audit(
             user["username"],
             "permits.link_added",
             "permits",
             str(permit_id),
-            f"{body.relationship} -> {other['permit_number']}",
+            f"{words_for('permit_link', body.relationship)} -> {other['permit_number']}",
             conn=conn,
         )
         return get_permit_or_404(conn, permit_id, include_internal=is_mgr)

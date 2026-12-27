@@ -21,7 +21,6 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
 import FormError from '../../../core/FormError.jsx';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
-import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 import { responseFileTitle } from '../responseFile.js';
 import { NO_REPLY, type useFoiaRequest } from './useFoiaRequest.js';
 import SentConfirmation from '../../../core/SentConfirmation.jsx';
@@ -29,6 +28,7 @@ import type { ChangeEvent } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import { receiptNote } from '../../../core/receiptNote.js';
 import { useLinkedHeading } from '../../../core/useLinkedHeading.js';
+import { inWords } from '../../../core/words.js';
 
 type Foia = ReturnType<typeof useFoiaRequest>;
 
@@ -110,7 +110,7 @@ function FoiaStatusLookup({ foia, me }: { foia: Foia; me?: UserPayload | null })
       {foiaLookupRes && (
         <div className="form-success">
           <p>
-            <span className="reference">{foiaLookupRes.request_number}</span>: {formatStatusLabel(foiaLookupRes.status)} (Due {formatDateOnly(foiaLookupRes.due_date, '—')})
+            <span className="reference">{foiaLookupRes.request_number}</span>: {inWords('records_request_status', foiaLookupRes.status)} (Due {formatDateOnly(foiaLookupRes.due_date, '—')})
           </p>
           {foiaLookupRes.fee_estimate && <p>Estimated fee: {foiaLookupRes.fee_estimate}</p>}
           {foiaLookupRes.response_notes && <p className="preserve-lines">The city’s answer: {foiaLookupRes.response_notes}</p>}

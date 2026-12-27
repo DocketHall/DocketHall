@@ -21,6 +21,7 @@ import type { FormEvent } from 'react';
 import type { ReinspectionDraft } from './caseForms.js';
 import type { Complaint } from '../types.js';
 import { formatDateOnly } from '../../../core/format.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 export default function ReinspectionForm({ selected, reinspForm, setReinspForm, onSubmit, busy, error }: {
   selected: Complaint;
@@ -51,10 +52,7 @@ export default function ReinspectionForm({ selected, reinspForm, setReinspForm, 
         value={reinspForm.outcome}
         onChange={(e) => setReinspForm({ ...reinspForm, outcome: e.target.value })}
       >
-        <option value="scheduled">Scheduled Reinspection</option>
-        <option value="in_compliance">In Compliance</option>
-        <option value="non_compliant">Still Non-Compliant</option>
-        <option value="extended">Deadline Extended</option>
+        <WordOptions kind="reinspection_outcome" />
       </select>
       <label className="labelled-field">
         <span>Field observations / notes</span>

@@ -125,7 +125,7 @@ export default function CaseForm({
             <span key={order.id}>
               {n > 0 && ', '}
               <a href={`/app/complaints-manage/work_orders?edit=order-${order.id}`}>{order.work_order_number}</a>
-              {' '}<StatusBadge status={order.status} />
+              {' '}<StatusBadge kind="work_order_status" status={order.status} />
             </span>
           ))}
         </p>

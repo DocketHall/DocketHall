@@ -67,6 +67,9 @@ A rule is written once, on the server where that is possible, and everything els
 | Billed, collected and outstanding in the accounting report | Whoever keeps the record, as a `LedgerLine` (`api/app/payable.py`); the report only adds up |
 | What waits for a person, and how many | `notifications.pending_action_items`; the web app keeps one copy in `core/actionItems.ts` |
 | A filter that shows a number, and the rows it leaves | `core/filterChoices.ts` and `core/FilterChips.tsx` |
+| Words for a stored code, such as a status | `api/app/words.py`; the web app has a copy, `core/words.json`, which a test compares with it |
+| How a day or a moment is written, and whose clock | `api/app/dates.py` and `api/app/civic_time.py`; in the web app `core/format.ts` and `core/cityTime.ts` |
+| What the server and the web app must write alike | the samples in `tests/fixtures/written_alike.json` |
 | A choice in a row that is not saved yet | `core/useRowDraft.ts`; a box that saves when it is left is `core/RowTextBox.tsx` |
 
 When you change a rule:

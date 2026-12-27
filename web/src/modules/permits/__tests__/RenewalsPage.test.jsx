@@ -79,7 +79,7 @@ describe('upcoming renewals', () => {
     expect(screen.queryByText(/already has a renewal bill|nothing to bill/)).toBeNull();
     const [, first, second, third] = within(await screen.findByRole('table')).getAllByRole('row');
     expect(cells(first)).toEqual(['Rental Inspection', 'COMP-6', 'Patcafe@example.com', '1 Nov 2026', 'Expired (12d)', 'Not generated (default fee)']);
-    expect(cells(second)).toEqual(['Contractor Registration', 'GC-7', 'Sam Electric—', '31 Dec 2026', 'In 3d', 'REN-CTR-7-2026 (paid)']);
+    expect(cells(second)).toEqual(['Contractor Registration', 'GC-7', 'Sam Electric—', '31 Dec 2026', 'In 3d', 'REN-CTR-7-2026 (Paid)']);
     expect(cells(third)).toEqual(['Annual License', 'LIC-5', 'Oakridge Cafe1 Elm St', '31 Dec 2026', 'In 45d', 'Not generated ($120.50)']);
     for (const [label, count] of [['Total Upcoming (60d)', '3'], ['Annual Licenses', '11'], ['Rental / Fire Inspections', '22'], ['Contractor Registrations', '33']]) {
       expect(screen.getByText(label).closest('.card')).toHaveTextContent(`${label}${count}`);
@@ -153,7 +153,7 @@ describe('generating renewal bills', () => {
     type('Default Inspection Fee ($)', '80.00');
     type('Default Contractor Fee ($)', '90.00');
     fireEvent.click(generate());
-    expect(await screen.findByText('REN-LIC-5-2026 (unpaid)')).toBeInTheDocument();
+    expect(await screen.findByText('REN-LIC-5-2026 (Unpaid)')).toBeInTheDocument();
     expect(sentBodies(mockApi, 'POST', GENERATE)).toEqual([{
       days_ahead: 60, default_license_fee: '120.00', default_compliance_fee: '80.00', default_contractor_fee: '90.00', send_emails: true,
     }]);

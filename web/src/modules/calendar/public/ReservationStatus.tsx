@@ -23,6 +23,7 @@ import StatusBadge from '../../../core/StatusBadge.jsx';
 import { feeWithTotal, hasPayableFee, shownFee } from '../../../core/money.js';
 import LiveStatus from '../../../core/LiveStatus.jsx';
 import type { useReservationLookup } from './useReservationLookup.js';
+import { inWords } from '../../../core/words.js';
 
 export default function ReservationStatus({ lookup, paymentsEnabled, busy }: {
   lookup: ReturnType<typeof useReservationLookup>; paymentsEnabled: boolean; busy: boolean;
@@ -50,10 +51,10 @@ export default function ReservationStatus({ lookup, paymentsEnabled, busy }: {
         {resLookupRes && (
           <>
           <strong>{resLookupRes.reservation_number}</strong> — {resLookupRes.facility_name} on {formatDateOnly(resLookupRes.event_date)}{' '}
-          <StatusBadge status={resLookupRes.status} />{' '}
+          <StatusBadge kind="reservation_status" status={resLookupRes.status} />{' '}
           <span className="badge">
             {resLookupRes.payment_status === 'waived' && !hasPayableFee(resLookupRes.fee_amount)
-              ? 'No fee' : `${resLookupRes.payment_status} (${shownFee(resLookupRes.fee_amount) || '$0.00'})`}
+              ? 'No fee' : `${inWords('payment_status', resLookupRes.payment_status)} (${shownFee(resLookupRes.fee_amount) || '$0.00'})`}
           </span>
           {paymentsEnabled && resLookupRes.id && resLookupRes.status === 'approved'
             && resLookupRes.payment_status === 'unpaid' && hasPayableFee(resLookupRes.fee_amount) && (

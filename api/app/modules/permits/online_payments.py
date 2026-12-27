@@ -28,6 +28,7 @@ from .fees import compute_permit_ledger_cents, with_quoted_fee
 from .loading import check_permit_access
 from .whose_permit import resolve_applicant_email
 from .schema import UNCREDITED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
+from ...words import in_sentence
 
 
 def permit_balance_cents(conn: Conn, permit_id: int, fallback_fee_amount: str) -> int:
@@ -140,11 +141,11 @@ def _refuse_unpayable_permit(payment_status: str, status: str | None) -> None:
     if payment_status == "waived":
         raise HTTPException(status_code=400, detail="This permit fee has been waived")
     if payment_status != "unpaid":
-        raise HTTPException(status_code=400, detail=f"Cannot pay a permit with payment status '{payment_status}'")
+        raise HTTPException(status_code=400, detail=f"Cannot pay a permit with payment status '{in_sentence('payment_status', payment_status)}'")
     if (status or "").strip().lower() == "draft":
         raise HTTPException(status_code=400, detail="Submit this permit application before paying its fee")
     if (status or "").strip().lower() in UNPAYABLE_PERMIT_STATUSES:
-        raise HTTPException(status_code=400, detail=f"Cannot pay a {status} permit")
+        raise HTTPException(status_code=400, detail=f"Cannot pay a {in_sentence('permit_status', status)} permit")
 
 
 def _permit_charge(conn: Conn, item_id: int, _reference_number: str, user: dict | None, base: str) -> Charge:

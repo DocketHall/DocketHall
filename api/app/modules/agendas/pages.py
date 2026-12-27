@@ -66,7 +66,7 @@ def search(conn: Conn, words: str) -> list[dict]:
         "ORDER BY a.meeting_date DESC NULLS LAST, a.id DESC LIMIT 6",
         {"like": containing(words), "query": words, "starts": word_starts(words), "words": each_word(words)},
     ).fetchall():
-        meta = " · ".join(x for x in (r["body"], r["meeting_date"].isoformat() if r["meeting_date"] else "") if x)
+        meta = " · ".join(x for x in (r["body"], in_words(r["meeting_date"])) if x)
         snippet = " ".join((r["snippet"] or "").split())
         subtitle = f"{meta} — {snippet}" if (meta and snippet) else (snippet or meta)
         results.append({

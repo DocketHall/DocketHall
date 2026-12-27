@@ -144,6 +144,7 @@ def _open_reviews(conn: Conn, last_day: Callable[[datetime], date]) -> list[Open
             detail=r["permit_type_name"] or "Permit Review",
             status=r["status"],
             due=last_day(r["touched_at"]),
+            status_kind="permit_status",
         )
         for r in rows
     ]

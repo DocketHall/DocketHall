@@ -25,7 +25,8 @@ export {
 } from './http.js';
 export {
   categoryBadgeClass, formatDate, formatDateOnly, formatLocalDate, formatSize, formatTime, readableDates,
-  todayIso, toTimeInputValue,
+  toTimeInputValue,
 } from './format.js';
 export { formatMoney } from './money.js';
 export { downloadBackupArchive, downloadOffsiteSnapshot } from './downloads.js';
+export { todayIso } from './cityTime.js';

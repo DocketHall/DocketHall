@@ -22,6 +22,7 @@ import FormError from '../FormError.jsx';
 import ModalDialog from '../ModalDialog.jsx';
 import ModalHeader from '../ModalHeader.jsx';
 import RefundFields from './RefundFields.jsx';
+import WordOptions from '../WordOptions.jsx';
 
 export default function RecordPaymentDialog({ payment }: { payment: PaymentState }) {
   const {
@@ -49,10 +50,7 @@ export default function RecordPaymentDialog({ payment }: { payment: PaymentState
           <div className="field">
             <label htmlFor="pay-modal-method">Method</label>
             <select id="pay-modal-method" value={payMethod} onChange={(e) => setPayMethod(e.target.value)}>
-              <option value="check">Check</option>
-              <option value="cash">Cash</option>
-              <option value="ach">ACH / Bank Transfer</option>
-              <option value="card">Card</option>
+              <WordOptions kind="payment_method" only={['check', 'cash', 'ach', 'card']} />
             </select>
           </div>
           <div className="field">

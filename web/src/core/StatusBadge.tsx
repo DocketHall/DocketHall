@@ -17,8 +17,12 @@
 
 import React from 'react';
 import type { CSSProperties, ReactNode } from 'react';
+import { inWords } from './words.js';
+import type { WordKind } from './words.js';
 
 interface StatusBadgeProps {
+  /** Which list of words the status comes from. */
+  kind: WordKind;
   status?: unknown;
   variant?: string;
   label?: ReactNode;
@@ -96,20 +100,13 @@ const STATUS_VARIANT_MAP: Record<string, string> = {
   withdrawn: 'neutral',
 };
 
-export function formatStatusLabel(status: unknown) {
-  if (!status) return 'Unknown';
-  return String(status)
-    .replace(/[_-]+/g, ' ')
-    .replace(/\b\w/g, (ch) => ch.toUpperCase());
-}
-
 /**
  * Semantic status pill mapping domain statuses to accessible CSS badge variants.
  */
-export default function StatusBadge({ status, variant, label, className = '', style }: StatusBadgeProps) {
+export default function StatusBadge({ kind, status, variant, label, className = '', style }: StatusBadgeProps) {
   const key = String(status || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
   const resolvedVariant = variant || STATUS_VARIANT_MAP[key] || 'neutral';
-  const text = label ?? formatStatusLabel(status);
+  const text = label ?? (status ? inWords(kind, status) : 'Unknown');
   return (
     <span
       className={`badge ${resolvedVariant}${className ? ` ${className}` : ''}`}

@@ -20,6 +20,7 @@ import FormError from '../../../core/FormError.jsx';
 import { LICENSE_TYPES, EMPTY_FORM } from './constants.js';
 import ContractorDocs from './ContractorDocs.jsx';
 import type { Contractors } from './useContractors.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 export default function ContractorForm({ vm }: { vm: Contractors }) {
   const { editHeadingRef, editId, handleSave, saveError, form, setForm, busy, setEditId, setTab, editingContractor } = vm;
@@ -46,11 +47,7 @@ export default function ContractorForm({ vm }: { vm: Contractors }) {
           <div className="field field-sm">
             <label htmlFor="ctr-status">Status</label>
             <select id="ctr-status" value={form.status} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, status: value })); }}>
-              <option value="active">Active</option>
-              <option value="pending">Pending</option>
-              <option value="suspended">Suspended</option>
-              <option value="expired">Expired</option>
-              <option value="revoked">Revoked</option>
+              <WordOptions kind="contractor_status" />
             </select>
           </div>
         </div>

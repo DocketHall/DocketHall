@@ -32,6 +32,7 @@ from .schema import (
 from .status_changes import move_permit, notify_permit_status_change
 from .visit_rules import visits_cancelled
 from .whose_permit import resolve_applicant_email
+from ...words import words_for
 
 router = APIRouter()
 
@@ -100,7 +101,7 @@ def _ask_before_reinstating(conn: Conn, permit: dict) -> str:
     return ask_first(
         "permits.reinstate", f"Reinstate permit {permit['permit_number']}?",
         because=[
-            f"The permit goes back to {permit['revoked_from_status'].title()}. Bills that the revocation waived are opened again.",
+            f"The permit goes back to {words_for('permit_status', permit['revoked_from_status'])}. Bills that the revocation waived are opened again.",
             who_is_told(conn, [resolve_applicant_email(conn, permit)], "that the revocation is withdrawn"),
             "Cancelled inspections stay cancelled, so schedule them again.",
         ],

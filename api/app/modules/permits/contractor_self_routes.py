@@ -37,6 +37,7 @@ from .contractors import (
 )
 from .models import ContractorSelfPatchIn, ContractorSelfRegisterIn
 from .links import staff_contractor_link
+from ...words import in_sentence
 
 router = APIRouter()
 
@@ -187,7 +188,7 @@ def update_my_contractor_profile(
         if not has_permission(user, "permits.manage"):
             c["notes"] = ""
         attach_contractor_documents(conn, [c])
-        record_audit(user["username"], "permits.contractor_self_update", "contractor_licenses", str(c["id"]), f"{c['license_number']} (status={c['status']})", conn=conn)
+        record_audit(user["username"], "permits.contractor_self_update", "contractor_licenses", str(c["id"]), f"{c['license_number']} ({in_sentence('contractor_status', c['status'])})", conn=conn)
         if compliance_changed and may_email_staff_about(c["id"]):
             send_notification_email(
                 "permits_submitted",

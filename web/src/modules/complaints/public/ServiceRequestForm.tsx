@@ -21,7 +21,6 @@ import AddressPicker from '../../../core/AddressPicker.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
 import FormError from '../../../core/FormError.jsx';
-import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 import SentConfirmation from '../../../core/SentConfirmation.jsx';
 import type { Resident } from '../types.js';
 import type { ChangeEvent } from 'react';
@@ -29,6 +28,7 @@ import type { useServiceRequest } from './useServiceRequest.js';
 import { receiptNote } from '../../../core/receiptNote.js';
 import { useLinkedHeading } from '../../../core/useLinkedHeading.js';
 import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
+import { inWords } from '../../../core/words.js';
 
 type Service = ReturnType<typeof useServiceRequest>;
 
@@ -59,7 +59,7 @@ function ServiceRequestTracker({ service }: { service: Service }) {
       {woLookupRes && (
         <div className="form-success">
           <p>
-            <span className="reference">{woLookupRes.work_order_number}</span>: {formatStatusLabel(woLookupRes.status)}
+            <span className="reference">{woLookupRes.work_order_number}</span>: {inWords('work_order_status', woLookupRes.status)}
             {' '}({woLookupRes.category}{woLookupRes.assigned_crew ? ` · ${woLookupRes.assigned_crew}` : ''})
           </p>
           {woLookupRes.completion_notes && <p className="preserve-lines">The city’s answer: {woLookupRes.completion_notes}</p>}

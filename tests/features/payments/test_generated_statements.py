@@ -105,7 +105,7 @@ def test_the_account_fills_in_what_is_not_typed(admin_client):
     assert {k: saved[k] for k in ("bill_type", "account_number", "payer_name", "payer_email", "service_address", "description",
                                   "amount_due_cents", "due_date", "payment_status", "gl_account_code", "created_by")} == {
         "bill_type": "utility", "account_number": "A-77", "payer_name": "Pat Payer", "payer_email": "pat@example.com",
-        "service_address": "1 Main St", "description": f"Utility Statement ({period})", "amount_due_cents": 2000,
+        "service_address": "1 Main St", "description": "Utility Statement (From: 1 Sep 2026 To: 30 Nov 2026)", "amount_due_cents": 2000,
         "due_date": "2027-01-05", "payment_status": "unpaid", "gl_account_code": "GL-CITY", "created_by": "admin",
     }
     assert saved["statement_meta"] == {

@@ -21,6 +21,7 @@ import EmptyState from '../../../core/EmptyState.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import { formatDateOnly } from '../../../core/api.js';
 import type { PropertyProfile } from '../detailTypes.js';
+import { inWords } from '../../../core/words.js';
 
 export default function ComplianceCard({ profile }: { profile: PropertyProfile }) {
   return (
@@ -40,8 +41,8 @@ export default function ComplianceCard({ profile }: { profile: PropertyProfile }
                 <td><strong>{cp.program_type}</strong> ({cp.unit_count} unit{cp.unit_count === 1 ? '' : 's'})</td>
                 <td>{cp.owner_name || '—'} {cp.local_agent_name ? `· Agent: ${cp.local_agent_name}` : ''}</td>
                 <td>{formatDateOnly(cp.next_inspection_date, '—')}</td>
-                <td>{cp.last_result}</td>
-                <td><StatusBadge status={cp.due_status} /></td>
+                <td>{inWords('compliance_result', cp.last_result)}</td>
+                <td><StatusBadge kind="compliance_due" status={cp.due_status} /></td>
               </tr>
             ))}
           </tbody>

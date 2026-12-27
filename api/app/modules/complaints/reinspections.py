@@ -33,6 +33,7 @@ from .case_view import load_staff_case
 from .casework import tell_of_status
 from .models import ReinspectionIn
 from .schema import VALID_REINSPECTION_OUTCOMES
+from ...words import in_sentence
 
 
 def waiting_cases(limit: int, offset: int) -> list[dict]:
@@ -117,14 +118,14 @@ def add_visit(complaint_id: int, body: ReinspectionIn, user: dict) -> dict:
         if not closed:
             _move_case_on(conn, complaint_id, outcome, visit_date, resolve=body.resolve_if_compliant)
         queries.add_activity(
-            conn, complaint_id, "reinspection", user["username"], f"Reinspection ({in_words(visit_date)}): {outcome.replace('_', ' ')}"
+            conn, complaint_id, "reinspection", user["username"], f"Reinspection ({in_words(visit_date)}): {in_sentence('reinspection_outcome', outcome)}"
         )
         record_audit(
             user["username"],
             "complaints.reinspection_added",
             "complaints",
             str(complaint_id),
-            f"Added reinspection ({outcome}) on {in_words(visit_date)}",
+            f"Added reinspection ({in_sentence('reinspection_outcome', outcome)}) on {in_words(visit_date)}",
             conn=conn,
         )
         row = queries.case_row(conn, complaint_id)

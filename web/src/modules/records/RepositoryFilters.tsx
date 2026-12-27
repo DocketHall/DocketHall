@@ -16,8 +16,9 @@
  */
 
 import { useContext } from 'react';
-import { CategoriesContext, STATUSES } from './recordFields.js';
+import { CategoriesContext } from './recordFields.js';
 import type { useRecordLists } from './useRecordLists.js';
+import WordOptions from '../../core/WordOptions.jsx';
 
 /** Renewal alert and the search and filter bar above the repository list. */
 export default function RepositoryFilters({ filters }: { filters: ReturnType<typeof useRecordLists>['filters'] }) {
@@ -74,9 +75,7 @@ export default function RepositoryFilters({ filters }: { filters: ReturnType<typ
           onChange={(e) => setStatusFilter(e.target.value)}
         >
           <option value="">All Statuses</option>
-          {STATUSES.map((s) => (
-            <option key={s} value={s}>{s}</option>
-          ))}
+          <WordOptions kind="record_status" />
         </select>
         <label className="check-label">
           <input

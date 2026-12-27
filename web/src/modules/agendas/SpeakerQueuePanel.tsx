@@ -25,6 +25,7 @@ import FormError from '../../core/FormError.jsx';
 import { holdFocus } from '../../core/holdFocus.js';
 import type { FormEvent } from 'react';
 import type { AgendaItem, Speaker, StaffSpeaker } from './types.js';
+import { inWords } from '../../core/words.js';
 
 interface SpeakerQueuePanelProps {
   agendaId: number;
@@ -127,7 +128,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
                 <strong>{s.queue_place ? `#${s.queue_place} ` : ''}{s.speaker_name}</strong>
                 {s.item_title ? <span className="muted"> · {s.item_title}</span> : null}
                 <span className={`badge ${s.status === 'speaking' ? 'active' : 'draft'} gap-left`}>
-                  {s.status}
+                  {inWords('speaker_status', s.status)}
                 </span>
                 {(s.organization || s.topic_note) && (
                   <div className="muted wrap-anywhere">

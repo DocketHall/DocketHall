@@ -24,6 +24,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import type { Agenda, AgendaItem, DocumentTemplate, UpdateAgenda } from './types.js';
 import { useSpokenMessage } from '../../core/useSpokenMessage.js';
+import { inWords } from '../../core/words.js';
 
 /** What each form for an item of an agenda is given. */
 interface ItemFormProps {
@@ -224,7 +225,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
           >
             <option value="">-- Choose template --</option>
             {templates.map((t) => (
-              <option key={t.id} value={t.id}>{t.name} ({t.doc_kind})</option>
+              <option key={t.id} value={t.id}>{t.name} ({inWords('agenda_document', t.doc_kind)})</option>
             ))}
           </select>
         </div>

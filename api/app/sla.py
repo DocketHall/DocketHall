@@ -133,6 +133,7 @@ def _alerts_of(conn: Conn, module_id: str, supplied: DeadlineRule, rule: dict, t
             "title": case.title,
             "detail": case.detail,
             "status": case.status,
+            "status_kind": case.status_kind,
             "assigned_to": case.assigned_to,
             "due_date": case.due.isoformat(),
             "days_remaining": days_rem,

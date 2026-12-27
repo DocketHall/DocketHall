@@ -29,6 +29,7 @@ from ....registry import require_public_card_enabled
 from . import answering, definitions, submissions
 from .models import FormIn, FormPatch, FormSubmitIn, SubmissionPatch
 from ....pdf.file_names import named_for_title
+from ....words import in_sentence
 
 router = APIRouter(prefix="/api/forms", tags=["forms"])
 
@@ -99,7 +100,7 @@ def list_form_submissions(
 def update_submission(sub_id: int, body: SubmissionPatch, user: dict = Depends(require_permission("forms.manage"))):
     require_not_demo_mode("Updating form submissions")
     changed = submissions.update(sub_id, body)
-    record_audit(user["username"], "form.submission_update", "form_submission", str(sub_id), f"Updated submission #{sub_id} (status={changed['status']})")
+    record_audit(user["username"], "form.submission_update", "form_submission", str(sub_id), f"Updated submission #{sub_id} ({in_sentence('form_response_status', changed['status'])})")
     return changed
 
 

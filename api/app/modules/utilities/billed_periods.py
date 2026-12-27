@@ -20,7 +20,7 @@ import re
 from collections.abc import Iterable
 from typing import NamedTuple
 
-from ...dates import iso_date
+from ...dates import dates_in, iso_date
 from ...rows import Conn
 
 _SERVICE_PERIOD = re.compile(r"From:(.*?)To:(.*)")
@@ -112,3 +112,14 @@ class BilledUsage:
                     f"Not billed again: bill {reference_number} already covers this usage{when}. "
                     "To replace that bill, delete or waive it first."
                 )
+
+
+def service_period(first: str | None, last: str | None) -> str:
+    """The days a statement covers, as they are stored with it. Raises ValueError."""
+    period = _period(first, last)
+    return f"From: {period[0]} To: {period[1]}" if period else ""
+
+
+def statement_description(period: str) -> str:
+    """What a statement is called on the bill, in lists and in emails."""
+    return f"Utility Statement ({dates_in(period)})" if period else "Utility Statement"

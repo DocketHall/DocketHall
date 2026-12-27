@@ -42,6 +42,7 @@ from .exemptions import is_public_document
 from .models import AccessibilityContactOut, RemediationRequestReceiptOut
 from .request_emails import send_receipt, send_result, tell_staff
 from .status import get_accessibility_contact
+from ..words import in_sentence
 
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
 
@@ -268,7 +269,7 @@ def update_remediation_request(
         "pdf.remediation_request_update",
         "pdf_remediation_request",
         str(request_id),
-        f"Updated PDF accessibility request #{request_id} to {new_status}",
+        f"Updated PDF accessibility request #{request_id} to {in_sentence('document_request_status', new_status)}",
     )
     return result
 
@@ -297,7 +298,7 @@ def remediation_request_items(bell: Bell) -> list[ActionItem]:
             "badge": "Overdue a11y request" if is_overdue else "Accessibility request",
             "severity": "urgent" if is_overdue else "standard",
             "title": f"Accessible version of {snippet(doc_title, 64)}",
-            "detail": f"Requested{who}{due_txt} · status: {req_status.replace('_', ' ')}",
+            "detail": f"Requested{who}{due_txt} · status: {in_sentence('document_request_status', req_status)}",
             "route": "#pdf-accessibility?tab=requests",
             "created_at": created_at.isoformat() if created_at else "",
         })

@@ -33,6 +33,7 @@ from .work_orders import find_orders
 from ...tool_call import ToolCall, ToolResult
 from ...tool_helpers import id_by_number, sent_args, text_arg
 from ...untrusted_text import wrap_untrusted
+from ...words import in_sentence
 
 
 def anonymous_without_a_name(args: dict) -> dict:
@@ -157,7 +158,7 @@ def update_complaint_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     row = edit_complaint(complaint_id, ComplaintPatchIn.model_validate(fields), user)
     return (
         {"ok": True, "complaint_id": complaint_id, "complaint_number": row["complaint_number"], "status": row["status"]},
-        {"summary": f"Updated complaint {row['complaint_number']} ({row['status']})", "route": "/app/complaints-manage"},
+        {"summary": f"Updated complaint {row['complaint_number']} ({in_sentence('complaint_status', row['status'])})", "route": "/app/complaints-manage"},
     )
 
 
@@ -192,5 +193,5 @@ def update_work_order_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     row = edit_work_order(wo_id, WorkOrderPatch.model_validate(fields), user)
     return (
         {"ok": True, "work_order_id": row["id"], "work_order_number": row["work_order_number"], "status": row["status"]},
-        {"summary": f"Updated work order {row['work_order_number']} ({row['status']})", "route": "/app/complaints-manage/work_orders"},
+        {"summary": f"Updated work order {row['work_order_number']} ({in_sentence('work_order_status', row['status'])})", "route": "/app/complaints-manage/work_orders"},
     )

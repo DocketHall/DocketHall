@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import WordOptions from '../../../core/WordOptions.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import Pagination from '../../../core/Pagination.jsx';
@@ -45,10 +46,7 @@ export default function BlogPostList({ data, startEditPost, closeDeletedPost }: 
           </select>
           <select aria-label="Status Filter" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="keep-size">
             <option value="">All Statuses</option>
-            <option value="published">Published</option>
-            <option value="draft">Draft</option>
-            <option value="scheduled">Scheduled</option>
-            <option value="expired">Expired</option>
+            <WordOptions kind="post_state" />
           </select>
           <input aria-label="Search posts or tags"
             placeholder="Search posts or tags…"

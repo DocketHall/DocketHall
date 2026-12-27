@@ -28,6 +28,7 @@ from app.payments import bills as bills_mod
 from app.payments.bill_fields import BillLineItemIn
 from pydantic import ValidationError
 
+from app.words import in_sentence
 from tests.support.payments import account, days_ago, make_account, make_bill, ok, post_bill, sql
 from tests.support.questions import agree
 from tests.support.rows import row
@@ -136,7 +137,7 @@ def test_the_money_on_a_settled_bill_cannot_be_changed(admin_client, status):
     sql("UPDATE municipal_bills SET payment_status = %s WHERE id = %s", status, bill["id"])
     for change in ({"amount_due": "1"}, {"amount_paid": "1"}, {"payment_status": "unpaid"}, {"line_items": []}, {"bill_type": "misc"}):
         res = admin_client.patch(url, json=change)
-        assert res.status_code == 409 and status.replace("_", " ") in res.json()["detail"], change
+        assert res.status_code == 409 and in_sentence("bill_status", status) in res.json()["detail"], change
     assert admin_client.delete(url).status_code == 409
     ok(admin_client.patch(url, json={"notes": "Called the customer"}))
 

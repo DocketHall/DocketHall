@@ -17,6 +17,7 @@
 from typing import Any
 
 from ...rows import Row
+from ...words import in_sentence
 from .queries import now_unless_set
 
 CLOSED = frozenset({"resolved", "dismissed"})
@@ -56,4 +57,4 @@ def status_changes(prev: Row, status: str) -> Changes:
 def reopening_note(prev: Row) -> str:
     """For the public history, which showed the resolution while the case was closed."""
     was = (prev["final_resolution"] or "").strip()
-    return f"Case reopened. It was {prev['status']} before" + (f": {was}" if was else "")
+    return f"Case reopened. It was {in_sentence('complaint_status', prev['status'])} before" + (f": {was}" if was else "")

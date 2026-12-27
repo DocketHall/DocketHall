@@ -36,6 +36,7 @@ from .facilities import require_capacity
 from .models import RESERVATION_STATUSES, FacilityIn, PublicReservationIn, ReservationPatch
 from .reservation_requests import enter_request
 from .reservations import edit_reservation, other_requests
+from ...words import in_sentence
 
 
 def find_active_facility(conn: Conn, name: str) -> Row | None:
@@ -187,7 +188,7 @@ def decide_facility_reservation_tool(args: dict, user: dict) -> tuple[dict, dict
             "city_warning": row.get("city_conflict", ""),
             "other_requests": row.get("other_requests", ""),
         },
-        {"summary": f"Set reservation {row['reservation_number']} to {row['status']}", "route": "/app/calendar-manage"},
+        {"summary": f"Set reservation {row['reservation_number']} to {in_sentence('reservation_status', row['status'])}", "route": "/app/calendar-manage"},
     )
 
 

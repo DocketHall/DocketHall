@@ -23,6 +23,7 @@ import { amountToCents } from '../../core/billPayments.js';
 import { formatCents } from '../../core/money.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import type { CitationBill } from './types.js';
+import { inWords } from '../../core/words.js';
 
 export default function CitationHearingQueue({
   filter,
@@ -93,7 +94,7 @@ export default function CitationHearingQueue({
                   <td align="right">{formatCents(amountToCents(c.amount_due))}</td>
                   <td>
                     <span className={`badge ${c.dispute_status === 'dismissed' ? 'published' : 'draft'}`}>
-                      {c.dispute_status}
+                      {inWords('dispute_status', c.dispute_status)}
                     </span>
                   </td>
                   <td className="excerpt keep-lines">

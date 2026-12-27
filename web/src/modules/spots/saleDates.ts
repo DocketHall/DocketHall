@@ -15,29 +15,21 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { shortDay, shortTime } from '../../core/format.js';
+import { viewerTime } from '../../core/cityTime.js';
+import { formatDateOnly } from '../../core/format.js';
 
 /** "1 Mar 2027, 08:00" from a city-local "YYYY-MM-DDTHH:MM", without shifting time zones. */
 export function wallTime(value: string) {
-  const [d, t] = String(value).split('T');
-  const [y, m, day] = d.split('-').map(Number);
-  const [h, min] = (t || '00:00').split(':').map(Number);
-  const at = new Date(y, m - 1, day, h, min);
-  return `${shortDay(at)}, ${shortTime(at)}`;
-}
-
-/** "8 Mar 2027" from "YYYY-MM-DD". */
-export function wallDay(value: string) {
-  const [y, m, d] = String(value).slice(0, 10).split('-').map(Number);
-  return shortDay(new Date(y, m - 1, d));
+  const [day, time = '00:00'] = String(value).split('T');
+  return `${formatDateOnly(day)}, ${time.slice(0, 5)}`;
 }
 
 /** Dates alone when a period covers whole days. */
 export function span(period: { starts_at: string; ends_at: string }) {
   const wholeDays = period.starts_at.endsWith('T00:00') && period.ends_at.endsWith('T23:59');
   if (!wholeDays) return `${wallTime(period.starts_at)} to ${wallTime(period.ends_at)}`;
-  return `${wallDay(period.starts_at)} to ${wallDay(period.ends_at)}`;
+  return `${formatDateOnly(period.starts_at)} to ${formatDateOnly(period.ends_at)}`;
 }
 
 /** "15:45", in the buyer's own time zone, from a moment. */
-export const clockTime = (moment: number | string | Date) => shortTime(new Date(moment));
+export const clockTime = (moment: number | string | Date) => viewerTime(new Date(moment));

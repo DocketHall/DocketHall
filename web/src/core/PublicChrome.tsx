@@ -26,6 +26,7 @@ import CivicAppLauncher from './CivicAppLauncher.jsx';
 import { safeHttpUrl } from './safeUrl.js';
 import { publicRequest } from './publicRequest.js';
 import { FOOTER_LINKS } from './siteParts.js';
+import { todayIso } from './cityTime.js';
 
 const ALERT_THEMES: Record<string, { bg: string; border: string; color: string }> = {
   danger: { bg: 'var(--cd-red-50)', border: 'var(--cd-red-500)', color: 'var(--cd-red-800)' },
@@ -192,7 +193,7 @@ export function PublicFooter({ branding, onSelectTab, isTabAllowed, features = {
       </div>
       <div className="doormat-legal">
         <div className="keep-lines">
-          <div>&copy; {new Date().getFullYear()} {cityTitle || 'DocketHall Public Portal'}</div>
+          <div>&copy; {todayIso().slice(0, 4)} {cityTitle || 'DocketHall Public Portal'}</div>
           {footerText && <div>{footerText}</div>}
         </div>
         <ul>

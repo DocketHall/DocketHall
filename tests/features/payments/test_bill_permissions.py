@@ -19,6 +19,7 @@ import json
 import pytest
 
 from app import stripe_api
+from app.words import words_for
 from tests.support.payments import clerk, days_ago, deliver, event, make_bill, make_permit, ok, sql, turn_off, upload
 from tests.support.questions import agree
 
@@ -97,7 +98,7 @@ def test_lists_and_totals_hold_only_the_departments_bills(admin_client, permissi
     assert {b["bill_type"] for b in ok(staff.get(BILLS))} == types
     assert {g["gl_account_code"] for g in ok(staff.get("/api/payments/reconciliation"))["summary"]} == types
     exported = staff.get("/api/payments/reconciliation.csv").text.splitlines()[1:]
-    assert {line.split(",")[1] for line in exported} == types
+    assert {line.split(",")[1] for line in exported} == {words_for("bill_type", kind) for kind in types}
 
 
 def test_late_fees_can_be_charged_only_by_the_department(admin_client):

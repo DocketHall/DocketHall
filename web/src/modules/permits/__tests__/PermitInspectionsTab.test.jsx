@@ -186,7 +186,7 @@ describe('the field checklist', () => {
   it('can only be read by applicants', async () => {
     await show({}, permit, false);
     click(/^Checklist/);
-    expect(screen.getByText('Anchors').parentElement).toHaveTextContent('Anchorspending');
+    expect(screen.getByText('Anchors').parentElement).toHaveTextContent('AnchorsPending');
     expect(screen.queryByLabelText('Status of Anchors')).toBeNull();
     expect(screen.queryByLabelText('Add custom checklist item')).toBeNull();
     expect(screen.queryByLabelText('Result of Framing')).toBeNull();

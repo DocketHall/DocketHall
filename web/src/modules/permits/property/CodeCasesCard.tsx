@@ -19,8 +19,9 @@ import { formatDateOnly } from '../../../core/api.js';
 import React from 'react';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
-import StatusBadge, { formatStatusLabel } from '../../../core/StatusBadge.jsx';
+import StatusBadge from '../../../core/StatusBadge.jsx';
 import type { PropertyProfile } from '../detailTypes.js';
+import { inWords } from '../../../core/words.js';
 
 export default function CodeCasesCard({ profile, onNavigate }: { profile: PropertyProfile; onNavigate: (hash: string) => void }) {
   return (
@@ -39,8 +40,8 @@ export default function CodeCasesCard({ profile, onNavigate }: { profile: Proper
               <tr key={ce.id}>
                 <td><strong>{ce.complaint_number}</strong></td>
                 <td>{ce.ordinance_section || '—'}</td>
-                <td><span className="badge neutral">{formatStatusLabel(ce.enforcement_stage)}</span></td>
-                <td><StatusBadge status={ce.status} /></td>
+                <td><span className="badge neutral">{inWords('enforcement_stage', ce.enforcement_stage)}</span></td>
+                <td><StatusBadge kind="complaint_status" status={ce.status} /></td>
                 <td className="muted">{formatDateOnly(ce.reinspection_date || ce.nov_compliance_deadline, '—')}</td>
                 <td>
                   <button type="button" className="btn sm" aria-label={`Open code enforcement case ${ce.complaint_number || ce.id}`} onClick={() => onNavigate(`#complaints-manage/${ce.id}`)}>Open</button>

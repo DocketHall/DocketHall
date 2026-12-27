@@ -19,11 +19,11 @@ import { formatDateOnly } from '../../../core/api.js';
 import React from 'react';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
-import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 import SurveyForm from './SurveyForm.jsx';
 import FileCheckNote from '../../../core/FileCheckNote.jsx';
 import type { PropertyProfile } from '../detailTypes.js';
 import type { SurveyUpload } from './useSurveyUpload.js';
+import { inWords } from '../../../core/words.js';
 
 export default function SurveysCard({ profile, survey }: { profile: PropertyProfile; survey: SurveyUpload }) {
   const { showSurveyForm, setShowSurveyForm } = survey;
@@ -55,7 +55,7 @@ export default function SurveysCard({ profile, survey }: { profile: PropertyProf
             {profile.surveys!.map((s) => ( // not empty, so there
               <tr key={s.id}>
                 <td>{formatDateOnly(s.survey_date, 'Not given')}</td>
-                <td><span className="badge neutral">{formatStatusLabel(s.survey_type || 'other')}</span></td>
+                <td><span className="badge neutral">{inWords('survey_type', s.survey_type || 'other')}</span></td>
                 <td>{s.surveyor_name || '—'}</td>
                 <td>{s.permit_number || 'Historical Upload'}</td>
                 <td>

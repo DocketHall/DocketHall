@@ -16,8 +16,8 @@
  */
 
 import { formatDate } from '../../core/api.js';
-import { toDatetimeLocalValue } from '../../core/formFields.js';
 import type { AlbumFields, NewPhotoFields, Photo, PhotoFields } from './types.js';
+import { cityMoment, toCityInput } from '../../core/cityTime.js';
 
 export const EMPTY_ALBUM: AlbumFields = {
   title: '',
@@ -56,7 +56,7 @@ export function photoToForm(p: Photo) {
     caption: p.caption || '',
     credit: p.credit || '',
     is_published: Boolean(p.is_published),
-    publish_at: toDatetimeLocalValue(p.publish_at),
+    publish_at: toCityInput(p.publish_at),
     expires_at: (p.expires_at || '').slice(0, 10),
   };
 }
@@ -68,7 +68,7 @@ export function photoPayload(form: PhotoFields) {
     caption: form.caption.trim(),
     credit: form.credit.trim(),
     is_published: Boolean(form.is_published),
-    publish_at: form.publish_at ? new Date(form.publish_at).toISOString() : null,
+    publish_at: form.publish_at ? cityMoment(form.publish_at).toISOString() : null,
     expires_at: form.expires_at || null,
   };
 }

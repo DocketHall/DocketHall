@@ -81,7 +81,7 @@ describe('drafting a document from a template', () => {
     render(<InlineTemplateDocForm agenda={agenda} item={item} onGenerated={onGenerated} />);
     expect(mockApi).not.toHaveBeenCalled();
     fireEvent.focus(screen.getByLabelText('Template'));
-    await screen.findByRole('option', { name: 'Street ordinance (ordinance)' });
+    await screen.findByRole('option', { name: 'Street ordinance (Ordinance)' });
     return onGenerated;
   };
   const body = () => screen.getByLabelText(/^Body \(supports/);
@@ -122,7 +122,7 @@ describe('drafting a document from a template', () => {
     fireEvent.change(body, { target: { value: 'My own words' } });
     await waitFor(() => expect(loaded).toBeTruthy());
     loaded();
-    await screen.findByRole('option', { name: 'Plain resolution (resolution)' });
+    await screen.findByRole('option', { name: 'Plain resolution (Resolution)' });
     expect(body).toHaveValue('My own words');
     expect(screen.getByLabelText('Template')).toHaveValue('');
   });
@@ -155,7 +155,7 @@ describe('drafting a document from a template', () => {
     // Showing the error moves focus into the form, which may already have started another try.
     await waitFor(() => {
       fireEvent.click(screen.getByLabelText('Template'));
-      expect(screen.getByRole('option', { name: 'Plain resolution (resolution)' })).toBeInTheDocument();
+      expect(screen.getByRole('option', { name: 'Plain resolution (Resolution)' })).toBeInTheDocument();
     });
   });
 

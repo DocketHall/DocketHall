@@ -22,6 +22,7 @@ import RowActions from '../../core/RowActions.jsx';
 import RowTextBox from '../../core/RowTextBox.jsx';
 import { api } from '../../core/api.js';
 import type { RunAction, StaffSpotBooking, StaffSpotOrder, StaffSpotPeriod } from './types.js';
+import { inWords } from '../../core/words.js';
 
 const BASE = '/api/calendar/spots';
 
@@ -44,13 +45,13 @@ export default function SpotReservationsTable({ rows, loaded, period, busy, run,
             <tbody>
               {rows.map(({ o, b }) => (
                 <tr key={b.id}>
-                  <td><strong>{b.map_name} {b.spot_label}</strong><div className="muted">{b.status}</div></td>
+                  <td><strong>{b.map_name} {b.spot_label}</strong><div className="muted">{inWords('spot_status', b.status)}</div></td>
                   <td>{o.buyer_name}<div className="muted">{o.buyer_email} {o.buyer_phone}</div><div className="muted">{o.buyer_address}</div></td>
                   <td>
                     {Object.entries(b.answers).filter(([, v]) => v).map(([k, v]) => <div key={k} className="muted">{period.fields.find((f) => f.key === k)?.label || k}: {v}</div>)}
                     {o.has_attachment && <a href={`${BASE}/orders/${o.id}/attachment`}>Download {o.attachment_name}</a>}
                   </td>
-                  <td>{o.payment_status.replace('_', ' ')}<div className="muted">{o.payment_method} {o.payment_method === 'stripe' ? '' : o.payment_ref}</div></td>
+                  <td>{inWords('payment_status', o.payment_status)}<div className="muted">{o.payment_method && inWords('payment_method', o.payment_method)} {o.payment_method === 'stripe' ? '' : o.payment_ref}</div></td>
                   <td>
                     <RowTextBox
                       aria-label={`Sticker or ticket number for ${b.map_name} ${b.spot_label}`}

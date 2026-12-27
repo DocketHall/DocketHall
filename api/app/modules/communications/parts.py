@@ -28,6 +28,7 @@ from ...notification_items import ActionItem, Bell, table_exists
 from ...registry import is_feature_enabled, is_public_card_enabled
 from ...rows import Conn, returned_row
 from ...search_words import each_word
+from ...words import words_for
 
 
 def _search_pages(conn: Conn, words: str) -> list[dict]:
@@ -81,7 +82,7 @@ def _search_notices(conn: Conn, words: str) -> list[dict]:
             "tier": RECORD,
             "module_label": "Notice / News",
             "title": r["title"],
-            "subtitle": r["summary"] or r["category"].replace("_", " ").title(),
+            "subtitle": r["summary"] or words_for("notice_category", r["category"]),
             "tab": "notices",
             "slug": str(r["id"]),
         })

@@ -19,9 +19,9 @@ import { useCallback, useRef, useState } from 'react';
 import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { fetchAllPages } from '../../core/fetchAllPages.js';
-import { REQUEST_LABELS } from './constants.js';
 import type { RemediationRequest, UpdatedRemediationRequest } from './types.js';
 import type { ShowToast } from '../../core/toast.jsx';
+import { inWords } from '../../core/words.js';
 
 const QUESTIONS: Partial<Record<string, [string, string]>> = {
   fulfilled: ['Mark this request fulfilled?', 'Mark fulfilled'],
@@ -79,7 +79,7 @@ export function useRequests({ reloadIfOpened, showToast }: { reloadIfOpened: () 
       });
       setReqNoteById(({ [reqItem.id]: _sent, ...rest }) => rest);
       const emailed = res?.result_emailed ? `An email was sent to ${reqItem.requester_email}.` : 'No email was sent.';
-      setRequestResult(`Request #${reqItem.id} is now: ${REQUEST_LABELS[nextStatus]}.${title ? ` ${emailed}` : ''}`);
+      setRequestResult(`Request #${reqItem.id} is now: ${inWords('document_request_status', nextStatus)}.${title ? ` ${emailed}` : ''}`);
       // The pressed button is removed with the status change, so keep focus nearby
       requestsHeadingRef.current?.focus();
       await loadRequests();

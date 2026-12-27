@@ -35,6 +35,7 @@ from .queries import find_request_by_number, matching_requests
 from .requests import FOIA_STATUSES, edit_foia_request
 from .models import FoiaRequestPatch, RecordCreateIn, RecordPatchIn
 from .documents import add_record, edit_record, readable_file, search_records
+from ...words import in_sentence
 
 logger = logging.getLogger(__name__)
 
@@ -130,7 +131,7 @@ def update_foia_request_tool(args: dict, user: dict) -> tuple[dict, dict | None]
     row = edit_foia_request(found["id"], FoiaRequestPatch(**fields), user)
     return (
         {"ok": True, "request_id": row["id"], "request_number": row["request_number"], "status": row["status"]},
-        {"summary": f"Updated FOIA {row['request_number']} ({row['status']})", "route": "/app/records-repo"},
+        {"summary": f"Updated FOIA {row['request_number']} ({in_sentence('records_request_status', row['status'])})", "route": "/app/records-repo"},
     )
 
 

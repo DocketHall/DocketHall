@@ -22,6 +22,7 @@ import FormError from '../../core/FormError.jsx';
 import SpotAnswerFields from './SpotAnswerFields.jsx';
 import type { ChangeEvent, Dispatch, FormEvent, SetStateAction } from 'react';
 import type { PaperSale, SpotAnswers, StaffSpotPeriod } from './types.js';
+import WordOptions from '../../core/WordOptions.jsx';
 
 /** Records an application brought in on paper, for the spots selected on the diagram. */
 export default function SpotPaperSaleForm({ period, chosen, spotLabels, sale, setSale, answers, setAnswers, saleError, busy, onSubmit }: {
@@ -59,8 +60,7 @@ export default function SpotPaperSaleForm({ period, chosen, spotLabels, sale, se
         <div className="field-row">
           <Field label="Paid by">
             <select name="payment_method" {...typed('payment_method')}>
-              <option value="check">Check</option>
-              <option value="cash">Cash</option>
+              <WordOptions kind="payment_method" only={['check', 'cash']} />
             </select>
           </Field>
           <Field label={sale.payment_method === 'check' ? 'Check number' : 'Receipt number'} required={sale.payment_method === 'check'}>

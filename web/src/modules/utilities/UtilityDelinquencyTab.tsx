@@ -24,6 +24,7 @@ import LoadError from '../../core/LoadError.jsx';
 import LateFeeAgingCard from './LateFeeAgingCard.jsx';
 import TaxRollRule from './TaxRollRule.jsx';
 import type { TaxRoll, Thrown, UtilitySettings } from './types.js';
+import { todayIso } from '../../core/cityTime.js';
 
 // The most accounts the server puts in one tax roll PDF.
 const ACCOUNTS_PER_PDF = 3000;
@@ -42,7 +43,7 @@ export default function UtilityDelinquencyTab({ settings }: { settings: UtilityS
   const lateFeesOn = useFeature('utilities', 'late_fees');
   const showToast = useToast();
   const rollHeading = useRef<HTMLHeadingElement | null>(null);
-  const [year, setYear] = useState(String(new Date().getFullYear()));
+  const [year, setYear] = useState(todayIso().slice(0, 4));
   const [roll, setRoll] = useState<TaxRoll>({ items: [], count: 0, total_certified: 0 });
   const [applyingLate, setApplyingLate] = useState(false);
   const [certifying, setCertifying] = useState(false);
@@ -171,7 +172,7 @@ export default function UtilityDelinquencyTab({ settings }: { settings: UtilityS
                     <td>{it.service_address || '—'}</td>
                     <td><code>{it.account_number}</code></td>
                     <td>{it.customer_name}</td>
-                    <td><StatusBadge status={it.status} /></td>
+                    <td><StatusBadge kind="utility_account_status" status={it.status} /></td>
                     <td>{formatMoney(Number(it.utility_balance || 0))}</td>
                     <td>{formatMoney(Number(it.admin_fee || 0))}</td>
                     <td><strong>{formatMoney(Number(it.total_certified || 0))}</strong></td>

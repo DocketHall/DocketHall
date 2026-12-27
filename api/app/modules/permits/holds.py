@@ -28,6 +28,7 @@ from ...rows import Conn
 from .activity import log_activity
 from .contractors import check_contractor_compliance
 from .workflow import open_review_steps
+from ...words import words_for
 
 
 def _documents(permit: dict) -> list[str]:
@@ -100,6 +101,6 @@ def ask_to_go_past(conn: Conn, permit: dict, new_status: str, username: str) -> 
     past = " ".join(held)
     record_audit(
         username, "permits.override", "permits", str(permit["id"]),
-        f"{new_status.title()} {number} although: {past} Reason: {reason}", conn=conn,
+        f"{words_for('permit_status', new_status)} {number} although: {past} Reason: {reason}", conn=conn,
     )
-    log_activity(conn, permit["id"], f"{new_status.title()} With Override", username, f"{reason} (Overrode: {past})")
+    log_activity(conn, permit["id"], f"{words_for('permit_status', new_status)} With Override", username, f"{reason} (Overrode: {past})")

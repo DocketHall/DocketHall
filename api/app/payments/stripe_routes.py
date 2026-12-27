@@ -57,6 +57,7 @@ from .bill_checkout import payable_kind
 from .reversals import is_for_this_city, record_reversals
 from .stripe_key import account_status, confirm_saved_key
 from ..dates import in_words
+from ..words import in_sentence
 
 
 logger = logging.getLogger(__name__)
@@ -232,7 +233,7 @@ def _hold_unapplied_payment(
     kind = payable_kind(item_type)
     item = (kind.describe(conn, item_id) if kind else None) or PayableItem("", "no longer on file")
     reference = item.reference
-    reason = reason or item.problem or f"{item_type.replace('_', ' ')} is {item.status}"
+    reason = reason or item.problem or f"{in_sentence('paid_item', item_type)} is {item.status}"
     bill_type = ""
     if item_type == "bill":
         row = conn.execute("SELECT bill_type FROM municipal_bills WHERE id = %s", (item_id,)).fetchone()
@@ -291,7 +292,7 @@ def _settle_captured_payment(
                 reference, reason, bill_type = held
                 mail.send_notification_email(
                     "payment_unapplied",
-                    f"[DocketHall] Online payment needs attention: {reference or item_type}",
+                    f"[DocketHall] Online payment needs attention: {reference or in_sentence('paid_item', item_type)}",
                     f"A payment of {format_cents(amount_cents)} was received but could not be credited ({reason}).\n"
                     f"Payment session: {session_id}\nApply it to a bill or refund it in Stripe.",
                     link_path=f"/app/{bill_ledger_route(bill_type)}",
@@ -333,7 +334,7 @@ def _email_receipt(item_type: str, item_id: int, cents: int, currency: str, paye
             item = kind.describe(conn, item_id)
             if not item:  # harmless: what was just paid for is there, and the error without it is only logged
                 return
-            what = f"{item_type.replace('_', ' ')} {item.reference}"
+            what = f"{in_sentence('paid_item', item_type)} {item.reference}"
             mail.send_direct_email(
                 [item.email.strip() or payer_email.strip()],
                 f"[DocketHall] Payment receipt: {what}",

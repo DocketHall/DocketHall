@@ -21,6 +21,7 @@ import { formatCents } from '../../../core/money.js';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import type { ReactNode } from 'react';
 import type { PermitDetail } from '../detailTypes.js';
+import { inWords } from '../../../core/words.js';
 
 function Fact({ term, strong = false, children }: { term: string; strong?: boolean; children?: ReactNode }) {
   return (
@@ -38,7 +39,7 @@ export default function PermitSummary({ permit, inspectionsEnabled }: { permit: 
     <aside className="card permit-summary-card" aria-label="Permit Summary">
       <h2>Permit Summary</h2>
       <dl className="list-grid flush">
-        <Fact term="Status"><StatusBadge status={permit.status} /></Fact>
+        <Fact term="Status"><StatusBadge kind="permit_status" status={permit.status} /></Fact>
         <Fact term="Applicant" strong>{permit.applicant_name || '—'}</Fact>
         <Fact term="Permit #" strong>{permit.permit_number || `#${permit.id}`}</Fact>
         {permit.parcel_id && <Fact term="Parcel">{permit.parcel_id}</Fact>}
@@ -52,7 +53,7 @@ export default function PermitSummary({ permit, inspectionsEnabled }: { permit: 
         {permit.requires_as_built && (
           <Fact term="As-Built Drawing">
             {permit.as_built_status && permit.as_built_status !== 'not_required'
-              ? permit.as_built_status.replace('_', ' ')
+              ? inWords('as_built_status', permit.as_built_status)
               : 'Required at final'}
           </Fact>
         )}

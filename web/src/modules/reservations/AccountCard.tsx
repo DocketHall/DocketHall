@@ -59,12 +59,12 @@ export default function AccountCard({ user, items: reservations }: { user: { ema
                     {r.rental_mode === 'hourly' && r.start_time ? ` (${formatTime(r.start_time)}–${formatTime(r.end_time)})` : ' (Full Day)'}
                   </td>
                   <td>
-                    {statusBadge(r.status)}
+                    {statusBadge('reservation_status', r.status)}
                     {r.status === 'unconfirmed' && <div className="muted">Open the link we emailed you to finish this request.</div>}
                   </td>
                   <td>
                     {shownFee(r.fee_amount) || 'Free'}{' '}
-                    {hasPayableFee(r.fee_amount) && statusBadge(r.payment_status)}
+                    {hasPayableFee(r.fee_amount) && statusBadge('payment_status', r.payment_status)}
                   </td>
                 </tr>
               ))}

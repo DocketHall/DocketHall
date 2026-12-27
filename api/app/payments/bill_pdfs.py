@@ -47,6 +47,7 @@ from ..registry import is_feature_enabled
 from ..site_settings.contact import city_hall
 from ..pdf_accessibility.status import other_format_html
 from ..pdf.file_names import named_for_title
+from ..words import words_for
 
 router = APIRouter()
 
@@ -294,8 +295,8 @@ def render_bill_pdf(
 
     details = [
         ("Reference #", bill["reference_number"]),
-        ("Type", bill["bill_type"].upper()),
-        ("Status", bill["payment_status"].upper()),
+        ("Type", words_for("bill_type", bill["bill_type"])),
+        ("Status", words_for("bill_status", bill["payment_status"])),
     ]
     citation = bill.get("bill_type") == "citation"
     if issued:
@@ -310,7 +311,7 @@ def render_bill_pdf(
     if bill.get("due_date"):
         details.append(("Due Date", in_words(bill["due_date"])))
     if bill.get("dispute_status"):
-        details.append(("Dispute / Hearing Status", bill["dispute_status"].upper()))
+        details.append(("Dispute / Hearing Status", words_for("dispute_status", bill["dispute_status"])))
 
     items = bill.get("line_items") or [{"label": bill.get("description") or "Municipal Charge", "amount": bill.get("amount_due")}]
     rows = [[str(it.get("label") or "Charge"), str(it.get("amount") or "")] for it in items]

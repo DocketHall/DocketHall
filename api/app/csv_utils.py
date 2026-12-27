@@ -20,7 +20,9 @@ import io
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException, Response
 
@@ -43,12 +45,20 @@ def csv_safe(val: Any) -> Any:
     return val
 
 
+def csv_moment(moment: datetime | None, zone: ZoneInfo) -> str:
+    """When something happened, by the clocks in the city, as a spreadsheet reads and sorts it: "2026-12-24 19:30"."""
+    return moment.astimezone(zone).replace(tzinfo=None).isoformat(" ", "minutes") if moment else ""
+
+
 class _SafeCsvWriter:
     def __init__(self, buf: Any) -> None:
         self._w = csv.writer(buf)
 
     def writerow(self, row: Iterable[Any]) -> Any:
-        return self._w.writerow([csv_safe(c) for c in row])
+        cells = list(row)
+        if any(isinstance(cell, datetime) for cell in cells):
+            raise TypeError("Write a moment with csv_moment(), or the file shows it by the clock of the server")
+        return self._w.writerow([csv_safe(cell) for cell in cells])
 
     def writerows(self, rows: Iterable[Iterable[Any]]) -> None:
         for row in rows:

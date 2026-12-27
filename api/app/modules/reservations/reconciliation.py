@@ -76,7 +76,7 @@ def _line(r: Row, cents: int) -> LedgerLine:
         outstanding_cents=cents if status == "unpaid" else 0,
         payment_status=status,
         paid_at=r["counted_at"] if paid else None,
-        payment_method="card" if r["session_id"] else "",
+        payment_method="stripe" if r["session_id"] else "",
         payment_ref=r["session_id"] or "",
     )
 

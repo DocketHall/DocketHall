@@ -41,6 +41,7 @@ def _open_requests(conn: Conn, last_day: Callable[[datetime], date]) -> list[Ope
             status=r["status"],
             due=saved_date(r["due_date"]) or last_day(r["created_at"]),
             assigned_to=r["assigned_to"],
+            status_kind="records_request_status",
         )
         for r in rows
     ]

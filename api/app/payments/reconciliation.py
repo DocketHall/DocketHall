@@ -21,9 +21,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from psycopg import sql
 
 from ..dates import date_text
-from ..civic_time import CITY_TIMEZONE_SQL
+from ..civic_time import CITY_TIMEZONE_SQL, city_timezone
 from ..auth.roles import has_permission
-from ..csv_utils import Downloaded, csv_download
+from ..csv_utils import Downloaded, csv_download, csv_moment
 from ..db import pool
 from ..payable import FeeLines, LedgerLine
 from ..registry import get_all_registered_modules, is_module_enabled
@@ -36,6 +36,7 @@ from .bills import (
 )
 from ..money import format_cents
 from .models import ReconciliationOut
+from ..words import words_for
 
 router = APIRouter()
 
@@ -187,6 +188,7 @@ def export_gl_reconciliation_csv(
     """Export accounting reconciliation batch CSV with GL account codes."""
 
     items = _query_reconciliation_rows(date_from, date_to, bill_type, payment_status, user=user)
+    zone = city_timezone()
     lines: list[list] = [[
         "Reference #", "Bill Type", "GL Account Code", "Account #",
         "Payer Name", "Service Address", "Description",
@@ -195,11 +197,11 @@ def export_gl_reconciliation_csv(
     ]]
     for line in items:
         lines.append([
-            line.reference_number, line.bill_type, line.gl_account_code, line.account_number,
+            line.reference_number, words_for("bill_type", line.bill_type), line.gl_account_code, line.account_number,
             line.payer_name, line.service_address, line.description,
             format_cents(line.billed_cents), format_cents(line.collected_cents), format_cents(line.outstanding_cents),
-            line.payment_status,
-            line.paid_at.isoformat() if line.paid_at else "", line.payment_method, line.payment_ref,
+            words_for("payment_status", line.payment_status),
+            csv_moment(line.paid_at, zone), words_for("payment_method", line.payment_method), line.payment_ref,
         ])
     return csv_download("dockethall-gl-reconciliation.csv", lines, log=Downloaded(
         user["username"], "payments.reconciliation_export", "municipal_bills", "", f"Exported {len(items)} reconciliation row(s) as CSV",

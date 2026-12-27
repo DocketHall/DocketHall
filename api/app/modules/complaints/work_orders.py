@@ -52,6 +52,7 @@ from .numbers import ORDER_NUMBERS
 from .queries import lock_case_number, now_unless_set
 from .status_emails import work_order_news
 from .links import work_order_link
+from ...words import in_sentence
 
 WO_PRIORITIES = ("low", "normal", "high", "emergency")
 WO_STATUSES = ("open", "assigned", "in_progress", "completed", "cancelled")
@@ -205,7 +206,7 @@ def _ask_for_another(conn: Conn, complaint_id: int) -> None:
     if made:
         ask_first(
             "another_order", f"Create another work order for complaint {number}?", button="Create Another",
-            because=[f"{o['work_order_number']} was made from it already, and is {o['status'].replace('_', ' ')}." for o in made],
+            because=[f"{o['work_order_number']} was made from it already, and is {in_sentence('work_order_status', o['status'])}." for o in made],
         )
 
 
@@ -286,7 +287,7 @@ def edit_work_order(wo_id: int, body: WorkOrderPatch, user: dict) -> dict:
             "complaints.wo_update",
             "public_works_orders",
             str(wo_id),
-            f"Updated {row['work_order_number']} -> {row['status']}",
+            f"Updated {row['work_order_number']} -> {in_sentence('work_order_status', row['status'])}",
             conn=conn,
         )
         if new_status == "completed":

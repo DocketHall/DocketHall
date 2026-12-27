@@ -22,6 +22,7 @@ import { formatDateOnly } from '../api.js';
 import { remainingCents } from '../billPayments.js';
 import { formatCents } from '../money.js';
 import { statusBadge } from './statusBadge.jsx';
+import { inWords } from '../words.js';
 
 export default function AccountBillsCard({ user, bills }: { user: AccountUser; bills: AccountBill[] }) {
   return (
@@ -54,7 +55,7 @@ export default function AccountBillsCard({ user, bills }: { user: AccountUser; b
               {bills.map(b => (
                 <tr key={b.id}>
                   <td><strong>{b.reference_number}</strong></td>
-                  <td>{b.bill_type}</td>
+                  <td>{inWords('bill_type', b.bill_type)}</td>
                   <td>{b.account_number || b.service_address || '—'}</td>
                   <td>{b.description || '—'}</td>
                   <td>
@@ -62,7 +63,7 @@ export default function AccountBillsCard({ user, bills }: { user: AccountUser; b
                     {b.payment_status === 'partial' && <div>Still due: {formatCents(remainingCents(b))}</div>}
                   </td>
                   <td>{formatDateOnly(b.due_date, '—')}</td>
-                  <td>{statusBadge(b.payment_status)}</td>
+                  <td>{statusBadge('bill_status', b.payment_status)}</td>
                 </tr>
               ))}
             </tbody>

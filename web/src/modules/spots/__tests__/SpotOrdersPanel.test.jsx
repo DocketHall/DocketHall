@@ -98,7 +98,7 @@ describe('seeing who has a spot', () => {
     expect(row).toHaveTextContent('pat@home.example 555-0100');
     expect(row).toHaveTextContent('Boat name: Skipper');
     expect(row).not.toHaveTextContent('Color');
-    expect(row).toHaveTextContent('check 2211');
+    expect(row).toHaveTextContent('Check 2211');
     expect(within(row).getByRole('link', { name: 'Download license.pdf' })).toHaveAttribute('href', '/api/calendar/spots/orders/501/attachment');
   });
 
@@ -313,7 +313,7 @@ describe('changing a reservation', () => {
     expect(number()).toHaveValue('9001');
     routes[`POST ${CANCEL}`] = () => { routes[ORDERS] = [order({ status: 'cancelled', payment_status: 'refunded', bookings: [booking({ status: 'cancelled' })] })]; return {}; };
     send();
-    expect(await screen.findByText('refunded')).toBeInTheDocument();
+    expect(await screen.findByText('Refunded')).toBeInTheDocument();
     expect(calls('POST', CANCEL).at(-1)[1].body).toEqual({ refund: true, refund_ref: '9001' });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });

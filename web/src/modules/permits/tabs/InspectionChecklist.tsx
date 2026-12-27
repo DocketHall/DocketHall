@@ -21,6 +21,8 @@ import { api, formatSize } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import type { ChecklistEntry, Inspection, InspectionChanges, PermitDetail, PermitDocument } from '../detailTypes.js';
 import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
+import { inWords } from '../../../core/words.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 /** The row under an inspection with its field checklist and attached photos. */
 export default function InspectionChecklist({
@@ -55,10 +57,7 @@ export default function InspectionChecklist({
                         checklist: cl.map((x, j) => (j === idx ? { ...x, status: e.target.value } : x)),
                       })}
                     >
-                      <option value="pending">Pending</option>
-                      <option value="pass">Pass</option>
-                      <option value="fail">Fail</option>
-                      <option value="na">N/A</option>
+                      <WordOptions kind="checklist_result" />
                     </select>
                     <label className="labelled-field">
                       <span>Field note</span>
@@ -71,7 +70,7 @@ export default function InspectionChecklist({
                   </>
                 ) : (
                   <span className={`badge ${ci.status === 'pass' ? 'active' : (ci.status === 'fail' ? 'disabled' : 'draft')}`}>
-                    {ci.status || 'pending'}
+                    {inWords('checklist_result', ci.status || 'pending')}
                   </span>
                 )}
               </div>

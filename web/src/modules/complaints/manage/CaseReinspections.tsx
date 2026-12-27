@@ -20,6 +20,7 @@ import ReinspectionForm from './ReinspectionForm.jsx';
 import type { ReinspectionDraft } from './caseForms.js';
 import type { useCaseEntryActions } from './useCaseEntryActions.js';
 import type { Complaint } from '../types.js';
+import { inWords } from '../../../core/words.js';
 
 export default function CaseReinspections({ selected, canDelete, reinspForm, setReinspForm, error, actions }: {
   selected: Complaint;
@@ -49,7 +50,7 @@ export default function CaseReinspections({ selected, canDelete, reinspForm, set
           {selected.reinspections!.map((ri) => (
             <div key={ri.id} className="surface box-pad head-row">
               <span>
-                <strong>{ri.outcome === 'extended' ? 'New deadline ' : ''}{formatDateOnly(ri.inspect_date, 'TBD')}</strong> · <span className="badge draft">{ri.outcome.replace('_', ' ')}</span> ({ri.inspector})
+                <strong>{ri.outcome === 'extended' ? 'New deadline ' : ''}{formatDateOnly(ri.inspect_date, 'TBD')}</strong> · <span className="badge draft">{inWords('reinspection_outcome', ri.outcome)}</span> ({ri.inspector})
                 {ri.notes ? ` — ${ri.notes}` : ''}
               </span>
               {canDelete && (

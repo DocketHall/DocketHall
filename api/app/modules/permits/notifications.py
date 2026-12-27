@@ -23,6 +23,7 @@ from ...notification_items import ActionItem, Bell, permit_label, snippet
 from .visit_rules import visit_state
 from .schema import FINISHED_PERMIT_STATUSES
 from .links import own_permit_link, staff_permit_link
+from ...words import in_sentence
 
 
 def resident_permit_items(bell: Bell, has_messages: bool) -> list[ActionItem]:
@@ -84,7 +85,7 @@ def resident_permit_items(bell: Bell, has_messages: bool) -> list[ActionItem]:
                 "badge": "Issued" if status == "issued" else "Approved",
                 "severity": "standard",
                 "title": label,
-                "detail": f"Your permit has been {status}.",
+                "detail": f"Your permit has been {in_sentence('permit_status', status)}.",
                 "route": own_permit_link(pid),
                 "created_at": ts,
             })

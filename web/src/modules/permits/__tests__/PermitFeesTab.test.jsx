@@ -59,8 +59,8 @@ describe('the fee ledger', () => {
   it('shows each entry and the totals', async () => {
     await show();
     const [, first, second] = screen.getAllByRole('row');
-    expect(within(first).getAllByRole('cell').map((c) => c.textContent).slice(1, 6)).toEqual(['FeeEngineer', 'Plan review', 'unpaid', '—', '$125.50']);
-    expect(within(second).getAllByRole('cell').map((c) => c.textContent).slice(1, 6)).toEqual(['Payment', 'Counter payment', '—', 'Check · 1042', '$50.00']);
+    expect(within(first).getAllByRole('cell').map((c) => c.textContent).slice(1, 6)).toEqual(['Fee AssessedEngineer', 'Plan review', 'Unpaid', '—', '$125.50']);
+    expect(within(second).getAllByRole('cell').map((c) => c.textContent).slice(1, 6)).toEqual(['Payment Received', 'Counter payment', '—', 'Check · 1042', '$50.00']);
     for (const [label, amount] of [['Fees Assessed', '$251.00'], ['Paid', '$50.00'], ['Waived', '$1.00'], ['Balance Due', '$200.00']]) {
       expect(screen.getByText(label, { selector: 'div' }).parentElement).toHaveTextContent(`${label}${amount}`);
     }
@@ -211,7 +211,7 @@ describe('changing a fee', () => {
   it('waives a fee, and leaves the question to the server', async () => {
     await show({ [`PATCH ${FEES}/1`]: { ...permit, fee_entries: [{ ...plan, status: 'waived' }] } });
     click('Waive fee Plan review');
-    expect(await screen.findByText('waived')).toBeInTheDocument();
+    expect(await screen.findByText('Waived', { selector: '.badge' })).toBeInTheDocument();
     expect(sentBodies(mockApi, 'PATCH', `${FEES}/1`)).toEqual([{ status: 'waived' }]);
     await message('Fee item waived');
   });

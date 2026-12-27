@@ -21,13 +21,13 @@ from psycopg import sql
 
 from ...file_use import remove_unused_files
 from ...search_words import each_word
-from ...civic_time import CITY_TODAY_SQL
+from ...civic_time import CITY_TODAY_SQL, city_timezone
 from ...ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
-from ...csv_utils import MOST_ROWS, Downloaded, csv_download, rows_that_fit
+from ...csv_utils import MOST_ROWS, Downloaded, csv_download, csv_moment, rows_that_fit
 from ...db import pool
 from ...mail import send_direct_email
 from ...registry import require_public_card_enabled
@@ -57,6 +57,7 @@ from .edits import (
     save_permit_fields,
     send_permit_update_notices,
 )
+from ...words import words_for
 
 router = APIRouter()
 
@@ -176,6 +177,7 @@ def export_permits_csv(
         ).fetchall()
     rows, cut = rows_that_fit(rows)
 
+    zone = city_timezone()
     lines: list[list] = [[
         "Permit Number", "Status", "Permit Type", "Permit Use",
         "Applicant Name", "Applicant Email", "Property Address", "Parcel ID",
@@ -183,12 +185,12 @@ def export_permits_csv(
     ]]
     for r in rows:
         lines.append([
-            r["permit_number"], r["status"], r["permit_type_name"], r["permit_use_name"],
+            r["permit_number"], words_for("permit_status", r["status"]), r["permit_type_name"], r["permit_use_name"],
             r["applicant_name"], r["applicant_email"], r["property_address"], r["parcel_id"],
-            r["fee_amount"], r["payment_status"], r["assigned_to"],
-            r["issued_at"].isoformat() if r["issued_at"] else "",
+            r["fee_amount"], words_for("payment_status", r["payment_status"]), r["assigned_to"],
+            csv_moment(r["issued_at"], zone),
             r["expires_at"].isoformat() if r["expires_at"] else "",
-            r["created_at"].isoformat() if r["created_at"] else "",
+            csv_moment(r["created_at"], zone),
         ])
     return csv_download("permits_export.csv", lines, cut_short=cut, log=Downloaded(
         user["username"], "permits.export", "permits", "", f"Exported {len(rows)} permit(s) as CSV",

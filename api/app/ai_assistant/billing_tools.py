@@ -31,6 +31,7 @@ from ..payments.bills import (
 )
 from ..tool_call import ToolCall, ToolHandler, ToolResult
 from ..tool_helpers import cents_arg, date_arg, sent_args, text_arg
+from ..words import PAID_BY
 
 
 def _module_refusal(bill_type: str) -> str | None:
@@ -67,9 +68,8 @@ def _record_bill_payment(call: ToolCall) -> ToolResult:
         return {"ok": False, "error": refusal}, None
     pay_cents = cents_arg(args, "amount_paid")
     method = str(args.get("payment_method") or "check").strip().lower()
-    valid_methods = ("cash", "check", "card", "ach", "stripe", "online", "money_order", "other")
-    if method not in valid_methods:
-        return {"ok": False, "error": f"Invalid payment_method '{method}'. Must be one of: {', '.join(valid_methods)}"}, None
+    if method not in PAID_BY:
+        return {"ok": False, "error": f"Invalid payment_method '{method}'. Must be one of: {', '.join(PAID_BY)}"}, None
     pref = str(args.get("payment_ref") or "").strip()
     notes = str(args.get("notes") or "").strip()
     try:

@@ -21,6 +21,7 @@ import { useToast } from '../../../core/toast.jsx';
 import { useLoad } from '../../../core/useLoad.js';
 import { DEFAULT_LEDGER_CFG } from './constants.js';
 import type { LedgerConfig } from './constants.js';
+import { todayIso } from '../../../core/cityTime.js';
 
 export interface LedgerRowData {
   permit_number: string;
@@ -128,7 +129,7 @@ export interface ReportSummary {
 export type PermitReports = ReturnType<typeof usePermitReports>;
 
 export function usePermitReports() {
-  const currentYear = new Date().getFullYear();
+  const currentYear = Number(todayIso().slice(0, 4));
   const [data, setData] = useState<ReportSummary | null>(null);
   const [doliYear, setDoliYear] = useState(currentYear);
   const [doliQuarter, setDoliQuarter] = useState('0');

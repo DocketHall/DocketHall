@@ -23,6 +23,8 @@ import LoadError from '../../core/LoadError.jsx';
 import RowActions from '../../core/RowActions.jsx';
 import { ASSET_CATEGORIES } from './assetCategories.js';
 import type { Asset } from './types.js';
+import { formatDateOnly } from '../../core/format.js';
+import { inWords } from '../../core/words.js';
 
 export default function AssetInventory({
   assets,
@@ -98,8 +100,8 @@ export default function AssetInventory({
                     {a.location && <div className="muted">{a.location}</div>}
                   </td>
                   <td className="small-text nowrap">
-                    <StatusBadge status={a.status} />{' '}
-                    <span className="badge">{a.condition}</span>
+                    <StatusBadge kind="asset_status" status={a.status} />{' '}
+                    <span className="badge">{inWords('asset_condition', a.condition)}</span>
                   </td>
                   <td className="small-text">
                     {a.maintenance_interval_days > 0 ? (
@@ -107,7 +109,7 @@ export default function AssetInventory({
                         Every {a.maintenance_interval_days}d
                         {a.next_maintenance_due && (
                           <div style={{ color: a.is_pm_due ? 'var(--cd-red-800)' : 'inherit', fontWeight: a.is_pm_due ? 700 : 400 }}>
-                            Due: {a.next_maintenance_due}{a.is_pm_due ? ' (OVERDUE)' : ''}
+                            Due: {formatDateOnly(a.next_maintenance_due)}{a.is_pm_due ? ' (OVERDUE)' : ''}
                           </div>
                         )}
                       </div>

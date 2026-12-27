@@ -56,6 +56,7 @@ from ...tool_helpers import (
     text_arg,
 )
 from ...untrusted_text import wrap_untrusted
+from ...words import in_sentence
 
 BLOG = PublicSection("blog", staff=("blog.manage",))
 DIRECTORY = PublicSection("directory", staff=("directory.manage",))
@@ -457,10 +458,6 @@ def _notice_category(args: dict) -> Literal["news", "public_notice", "bid", "job
     return categories.get(raw, "public_notice")
 
 
-# The names the Notices screen uses for each category.
-_NOTICE_NAMES = {"news": "news post", "public_notice": "public notice", "bid": "bid / RFP", "job": "job posting"}
-
-
 def create_notice_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     title, summary = text_arg(args, "title"), text_arg(args, "summary")
     require_new_title("city_notices", title, "notice", "update_notice", has_slug=False)
@@ -476,7 +473,7 @@ def create_notice_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     )
     return (
         {"ok": True, "notice_id": row["id"], "title": row["title"], "category": row["category"], "is_published": row["is_published"]},
-        {"summary": f"Created {_NOTICE_NAMES[row['category']]} ({_state(row['is_published'])}): {row['title']}", "route": "/app/notices-manage"},
+        {"summary": f"Created {in_sentence('notice_category', row['category'])} ({_state(row['is_published'])}): {row['title']}", "route": "/app/notices-manage"},
     )
 
 

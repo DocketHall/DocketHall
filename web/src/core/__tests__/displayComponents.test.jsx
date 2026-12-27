@@ -27,7 +27,7 @@ describe('badges, breadcrumbs, loading and empty states', () => {
   it('Shared UI primitives render accessible semantics', () => {
     render(
       <div>
-        <StatusBadge status="under_review" />
+        <StatusBadge kind="permit_status" status="under_review" />
         <Breadcrumb items={[{ label: 'Home', href: '/' }, { label: 'Permits' }]} />
         <LoadingSkeleton variant="table" label="Loading permits" />
         <EmptyState title="No items" description="Try changing filters." />

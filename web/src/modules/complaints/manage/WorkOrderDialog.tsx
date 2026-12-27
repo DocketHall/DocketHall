@@ -29,6 +29,7 @@ import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import type { useToast } from '../../../core/toast.jsx';
 import type { WorkOrderForm } from './caseForms.js';
 import type { WorkOrder } from '../types.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 /** The work order open in the dialog: what staff can edit, and which one it is. */
 export type EditingWorkOrder = WorkOrderForm & Pick<WorkOrder, 'id' | 'work_order_number'>;
@@ -102,10 +103,7 @@ export default function WorkOrderDialog({
             <div className="field min-sm">
               <label htmlFor="wo-edit-prio">Priority</label>
               <select id="wo-edit-prio" value={editingWo.priority} onChange={(e) => { const { value } = e.target; setEditingWo((f) => ({ ...f!, priority: value })); }}>
-                <option value="low">Low</option>
-                <option value="normal">Normal</option>
-                <option value="high">High</option>
-                <option value="emergency">Emergency</option>
+                <WordOptions kind="work_order_priority" only={['low', 'normal', 'high', 'emergency']} />
               </select>
             </div>
           </div>

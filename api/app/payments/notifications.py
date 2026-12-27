@@ -21,6 +21,7 @@ from ..auth import roles as auth_roles
 from ..notification_items import ActionItem, Bell, snippet
 from .bills import bill_types_allowed_for, bill_ledger_route
 from ..stripe_api import KEY_REJECTED
+from ..words import words_for
 
 
 def unapplied_payment_items(bell: Bell) -> list[ActionItem]:
@@ -41,7 +42,7 @@ def unapplied_payment_items(bell: Bell) -> list[ActionItem]:
             "category": "billing",
             "badge": "Payment Not Credited",
             "severity": "urgent",
-            "title": f"{format_cents(r['amount_cents'])} · {ref_num or r['item_type'].replace('_', ' ')}",
+            "title": f"{format_cents(r['amount_cents'])} · {ref_num or words_for('paid_item', r['item_type'])}",
             "detail": snippet(r["reason"]) or "Apply this payment to a bill or refund it in Stripe.",
             "route": f"#{bill_ledger_route(r['bill_type'])}",
             "created_at": created_at.isoformat() if created_at else "",
@@ -63,7 +64,7 @@ def payment_reversal_items(bell: Bell) -> list[ActionItem]:
             "category": "billing",
             "badge": {"dispute": "Payment Disputed", "refund_failed": "Refund Failed"}.get(r["kind"], "Refunded in Stripe"),
             "severity": "urgent",
-            "title": f"{format_cents(r['amount_cents'])} · {r['reference_number'] or r['item_type'].replace('_', ' ')}",
+            "title": f"{format_cents(r['amount_cents'])} · {r['reference_number'] or words_for('paid_item', r['item_type'])}",
             "detail": snippet(r["reason"]) or "Decide what this changes in DocketHall.",
             "route": f"#{bill_ledger_route(r['bill_type'])}",
             "created_at": r["created_at"].isoformat(),

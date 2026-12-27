@@ -19,6 +19,7 @@ from __future__ import annotations
 from ...dates import in_words
 from ...notification_items import ActionItem, Bell, snippet
 from .packet_queue import MAX_ATTEMPTS
+from ...words import words_for
 
 
 def council_proposal_items(bell: Bell) -> list[ActionItem]:
@@ -146,7 +147,7 @@ def speaker_items(bell: Bell) -> list[ActionItem]:
             "badge": "Speaker Sign-Up",
             "severity": "standard",
             "title": f"{sname} · {atitle or f'Agenda #{aid}'}",
-            "detail": f"Stance: {stance}" + (f" — {snippet(topic)}" if topic else ""),
+            "detail": f"Stance: {words_for('speaker_stance', stance)}" + (f" — {snippet(topic)}" if topic else ""),
             "route": f"#agendas/{aid}/live",
             "created_at": created_at.isoformat() if created_at else "",
         })

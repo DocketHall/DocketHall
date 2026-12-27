@@ -181,6 +181,7 @@ def test_a_partly_paid_bill_is_listed_on_the_day_of_its_latest_payment(admin_cli
     for number, day in zip(ids, ("2026-03-01", "2026-03-05", "2026-03-09"), strict=True):
         sql("UPDATE bill_transactions SET created_at = %s WHERE id = %s", f"{day} 18:00+00", number)
     assert reconciled(admin_client, bill)["Paid At"].startswith("2026-03-09")
+    assert reconciled(admin_client, bill)["Payment Method"] == "Check"
     assert reconciled(admin_client, bill, date_from="2026-03-09", date_to="2026-03-09")
     assert not reconciled(admin_client, bill, date_from="2026-03-10")
     assert not reconciled(admin_client, bill, date_to="2026-03-08")
@@ -219,8 +220,8 @@ def waive(admin, bill):
 
 
 @pytest.mark.parametrize(("kind", "subject", "noun"), [
-    ("citation", "Citation", "citation"), ("utility", "Utility Bill", "bill"),
-    ("license", "License Bill", "bill"), ("misc", "Bill", "bill")])
+    ("citation", "Municipal Citation", "citation"), ("utility", "Utility Bill", "bill"),
+    ("license", "License Renewal", "bill"), ("misc", "Misc. Fee", "bill")])
 def test_the_payer_is_told_once_that_a_bill_was_waived(admin_client, mail, kind, subject, noun):
     bill = make_bill(admin_client, bill_type=kind, description="Weeds", payer_email="pat@example.com")
     pay(admin_client, bill)

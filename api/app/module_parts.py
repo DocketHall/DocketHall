@@ -275,6 +275,8 @@ class AccountItem:
     status: str = ""
     # An address on this site.
     href: str = ""
+    # The list in app/words.py that the status is in.
+    status_kind: str = ""
 
 
 @dataclass(frozen=True)
@@ -353,6 +355,8 @@ class OpenCase:
     status: str
     due: date
     assigned_to: str = ""
+    # The list in app/words.py that the status is in.
+    status_kind: str = ""
 
 
 @dataclass(frozen=True)

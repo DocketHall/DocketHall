@@ -17,8 +17,9 @@
 
 import React from 'react';
 import { formatDate } from '../../../core/api.js';
-import { ComplaintStatusBadge, isClosedStatus } from '../constants.jsx';
+import { isClosedStatus } from '../constants.jsx';
 import type { Complaint } from '../types.js';
+import StatusBadge from '../../../core/StatusBadge.jsx';
 
 export default function ComplaintCard({ c, isSel, onOpen }: { c: Complaint; isSel: boolean; onOpen: (complaint: Complaint) => void }) {
   return (
@@ -34,7 +35,7 @@ export default function ComplaintCard({ c, isSel, onOpen }: { c: Complaint; isSe
           >
             {c.complaint_number}
           </button>
-          <ComplaintStatusBadge status={c.status} />
+          <StatusBadge kind="complaint_status" status={c.status} />
         </div>
         <div className="card-subject wrap-anywhere">
           {c.subject_property_address || c.subject_person_name || '—'}

@@ -16,6 +16,7 @@
  */
 
 import { readCents } from './money.js';
+import { inWords } from './words.js';
 
 export const OPEN_BILL_STATUSES = ['unpaid', 'partial'];
 
@@ -31,29 +32,11 @@ export const billPagePath = (reference: string) => (reference ? `/pay?ref=${enco
 export const billDocumentTitle = (status: string, reference: string) =>
   `${hasReceipt(status) ? 'Receipt for bill' : 'Bill'} ${reference}`;
 
-export const BILL_STATUS_LABELS: Record<string, string> = {
-  unpaid: 'Unpaid',
-  partial: 'Partially paid',
-  paid: 'Paid',
-  waived: 'Waived',
-  refunded: 'Refunded & cancelled',
-  rolled_over: 'Rolled over to next statement',
-  certified_to_tax: 'Certified to property tax',
-};
-
-const ITEM_LABELS: Record<string, string> = {
-  bill: 'Bill',
-  permit: 'Permit',
-  reservation: 'Facility reservation',
-  program_registration: 'Program registration',
-};
-
 /** What an online payment was for, such as "Bill UTIL-1", or "Garden plot #3" for something a module sells. */
 export function paidItemLabel({ item_type: type, item_id: id, reference_number: reference }: {
   item_type: string; item_id: number | string | null; reference_number?: string | null;
 }) {
-  const label = ITEM_LABELS[type] || type.charAt(0).toUpperCase() + type.slice(1).replace(/_/g, ' ');
-  return `${label} ${reference || `#${id}`}`;
+  return `${inWords('paid_item', type)} ${reference || `#${id}`}`;
 }
 
 /** Read a stored amount such as "$1,234.50" as whole cents. */

@@ -18,6 +18,7 @@
 import FormError from '../../../core/FormError.jsx';
 import { PERMIT_FIELD_OPTIONS } from './constants.js';
 import type { PermitCategory } from './usePermitCategory.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 export default function CategoryEditForm({ vm }: { vm: PermitCategory }) {
   const { saveCat, categoryError, catName, setCatName, catKind, setCatKind, catExp, setCatExp, catDesc, setCatDesc, catPricingMode, setCatPricingMode, catBaseFee, setCatBaseFee, catSurcharge, setCatSurcharge, catAutoIssue, setCatAutoIssue, catRequiresAsBuilt, setCatRequiresAsBuilt, catAsBuiltRole, setCatAsBuiltRole, catAsBuiltReqText, setCatAsBuiltReqText, permitType, catReqFields, setCatReqFields, setEditingCat } = vm;
@@ -82,10 +83,7 @@ export default function CategoryEditForm({ vm }: { vm: PermitCategory }) {
             <div className="field field-grow">
               <label htmlFor="permitcatalogadminpage-approver-role">Approver Role</label>
               <select id="permitcatalogadminpage-approver-role" value={catAsBuiltRole} onChange={(e) => setCatAsBuiltRole(e.target.value)}>
-                <option value="city_engineer">City Engineer</option>
-                <option value="building_inspector">Building Inspector</option>
-                <option value="zoning_admin">Zoning Admin</option>
-                <option value="clerk">Clerk</option>
+                <WordOptions kind="as_built_approver" />
               </select>
             </div>
           )}

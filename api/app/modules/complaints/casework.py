@@ -38,6 +38,7 @@ from .messages import complaint_link
 from .models import ComplaintPatchIn
 from .schema import VALID_ENFORCEMENT_STAGES, VALID_STATUSES
 from .status_emails import complaint_news
+from ...words import in_sentence
 
 _MAX_FINE_CENTS = 100_000_000
 _TEXTS = (
@@ -138,7 +139,7 @@ def _check_explained(row: Row, prev: Row) -> None:
         return
     if row["status"] != prev["status"] or (prev["final_resolution"] or "").strip():
         raise field_error(
-            f"Say in Final Resolution how the case ended before marking it {row['status']}", "final_resolution"
+            f"Say in Final Resolution how the case ended before marking it {in_sentence('complaint_status', row['status'])}", "final_resolution"
         )
 
 
@@ -175,7 +176,7 @@ def _what_changed(prev: Row, row: Row, *, status_changed: bool, hearing_requeste
     """What the history says of the edit; empty when nothing the public should hear of changed."""
     parts = []
     if status_changed:
-        parts.append(f"Status set to {row['status']}")
+        parts.append(f"Status set to {in_sentence('complaint_status', row['status'])}")
     if row["final_resolution"] and row["final_resolution"] != prev["final_resolution"]:
         parts.append("Final resolution updated")
     if row["investigation_report"] != prev["investigation_report"]:

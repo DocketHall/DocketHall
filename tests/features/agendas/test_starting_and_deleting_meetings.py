@@ -42,10 +42,10 @@ def test_deleting_a_meeting_keeps_the_items_that_are_nowhere_else(admin_client):
     ok(admin_client.post("/api/agendas/backlog", json={"title": "Earlier"}), 201)
 
     assert ok(agree(admin_client, "DELETE", f"/api/agendas/{agenda['id']}")) == {
-        "deleted": True, "id": agenda["id"], "moved_to_backlog": 4, "folder": "From: June (2027-03-01)"}
+        "deleted": True, "id": agenda["id"], "moved_to_backlog": 4, "folder": "From: June (1 Mar 2027)"}
     kept = {i["title"]: i for i in backlog(admin_client)}
     assert set(kept) == {"Call them", "Earlier", "Paving", "Followed up", "Parks", "Follow-up"}
-    assert kept["Paving"]["folder"] == "From: June (2027-03-01)"
+    assert kept["Paving"]["folder"] == "From: June (1 Mar 2027)"
     assert (kept["Paving"]["target_body"], kept["Paving"]["todo_status"]) == ("City Council", "open")
     positions = dict(tuple(sql("SELECT json_object_agg(title, position) FROM agenda_items WHERE agenda_id IS NULL"))[0])
     assert positions["Earlier"] < positions["Paving"] < positions["Parks"]

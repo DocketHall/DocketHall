@@ -25,6 +25,7 @@ from ...dates import long_date
 from ...field_errors import field_error
 from ...rows import Conn, Row, returned_row
 from .schema import UNDECIDED_PERMIT_STATUSES
+from ...words import in_sentence
 
 def _insurance_expired(expires: date | None, today: date) -> bool:
     return expires is not None and expires < today
@@ -143,7 +144,7 @@ def approval_email(contractor: dict) -> tuple[str, str]:
 def contractor_update_summary(contractor_id: int, was: str, became: str) -> str:
     """What the audit log says about a changed registration."""
     summary = f"Updated contractor #{contractor_id}"
-    return summary if was == became else f"{summary}: status {was} -> {became}"
+    return summary if was == became else f"{summary}: status {in_sentence('contractor_status', was)} -> {in_sentence('contractor_status', became)}"
 
 
 def row_to_contractor(r, today: date) -> dict:
@@ -153,7 +154,7 @@ def row_to_contractor(r, today: date) -> dict:
     ins_exp = r["insurance_expires_at"]
     bond_exp = r["bond_expires_at"]
     if status != "active":
-        issues.append("The registration is waiting for city review" if status == "pending" else f"The registration is {status}")
+        issues.append("The registration is waiting for city review" if status == "pending" else f"The registration is {in_sentence('contractor_status', status)}")
     if lic_exp is not None and lic_exp < today:
         issues.append(f"License expired on {long_date(lic_exp)}")
     if _insurance_expired(ins_exp, today):

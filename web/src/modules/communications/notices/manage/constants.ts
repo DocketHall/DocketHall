@@ -16,19 +16,13 @@
  */
 
 import type { Notice, NoticeDraft } from '../../types.js';
+import { wordChoices } from '../../../../core/words.js';
 
 export const PAGE_SIZE = 200;
 
 export const NOTICE_TABS = ['list', 'create', 'notifications'];
 
-export const NOTICE_CATEGORIES = [
-  { value: 'news', label: 'City News' },
-  { value: 'public_notice', label: 'Public Notice' },
-  { value: 'bid', label: 'Bid / RFP' },
-  { value: 'job', label: 'Job Opening' },
-];
-
-export const CATEGORY_LABELS: Record<string, string> = Object.fromEntries(NOTICE_CATEGORIES.map((c) => [c.value, c.label]));
+export const NOTICE_CATEGORIES = wordChoices('notice_category');
 
 export const EMPTY_FORM: NoticeDraft = {
   title: '',

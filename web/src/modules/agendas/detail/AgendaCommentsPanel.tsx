@@ -23,6 +23,7 @@ import { api } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
 import type { StaffComment } from '../types.js';
+import { inWords } from '../../../core/words.js';
 
 interface AgendaCommentsPanelProps {
   agendaId: number;
@@ -103,7 +104,7 @@ export default function AgendaCommentsPanel({ agendaId }: AgendaCommentsPanelPro
                   )}
                   {c.item_title && <span className="muted gap-left small-text">Re: {c.item_title}</span>}
                   <span className={`badge ${c.status === 'hidden' ? 'draft' : 'final'} gap-left`}>
-                    {c.status}
+                    {inWords('agenda_comment_status', c.status)}
                   </span>
                 </div>
                 <div className="actions">

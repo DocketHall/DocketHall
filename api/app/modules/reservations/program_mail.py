@@ -21,12 +21,13 @@ from urllib.parse import urlencode
 
 
 from ...mail import send_direct_email, send_notification_email
-from ...money import parse_fee_cents, shown_fee
+from ...money import parse_fee_cents
 from ...rate_limit import check_public_confirm_email_rate_limit
 from ...rows import Conn, Row
 from .links import program_path
+from .reservation_mail import fee_as_sent
 from ...dates import in_words
-from .reservation_mail import PAYMENT_WORDS
+from ...words import words_for
 
 
 @dataclass(frozen=True)
@@ -100,10 +101,10 @@ def email_new_status(conn: Conn, registration: Row, program: Row, *, why: str = 
     if status == "cancelled":
         lines.append(_ended_fee_note(registration))
     elif status == "confirmed" and parse_fee_cents(registration["fee_amount"]) > 0:
-        lines.append(f"Fee: {shown_fee(registration['fee_amount'])} ({PAYMENT_WORDS[registration['payment_status']]})")
+        lines.append(f"Fee: {fee_as_sent(registration['fee_amount'], registration['payment_status'])}")
     return send_direct_email(
         to_emails=[registration["contact_email"]],
-        subject=f"Program Registration {registration['registration_number']} {status.title()} — {program['title']}",
+        subject=f"Program Registration {registration['registration_number']} {words_for('registration_status', status)} — {program['title']}",
         body="\n".join(line for n, line in enumerate(lines) if line or n == 2) + "\n",
         link_path=program_path(program["id"], ""),
         conn=conn,
@@ -148,8 +149,8 @@ def email_registrant(conn: Conn, registration: Row, program: Row, *, hold_days: 
             f"Registration Number: {number}\n"
             f"Program: {program['title']}\n"
             f"Schedule: {program['schedule_summary'] or in_words(program['start_date'])}\n"
-            f"Status: {status.title() if hold_days is None else 'Held'}\n"
-            f"Fee: {shown_fee(fee)} ({PAYMENT_WORDS[registration['payment_status']]})\n\n"
+            f"Status: {words_for('registration_status', status) if hold_days is None else 'Held'}\n"
+            f"Fee: {fee_as_sent(fee, registration['payment_status'])}\n\n"
             f"{note}\n"
         ),
         link_path=_program_link(program["id"], token),
@@ -161,7 +162,7 @@ def tell_staff(conn: Conn, registration: Row, program: Row, *, duplicate: bool, 
     send_notification_email(
         "calendar_program_registration",
         f"[DocketHall] New Program Registration: {registration['registration_number']} — {program['title']}",
-        f"Participant: {registration['participant_name']}\nStatus: {registration['status'].title()}\n"
+        f"Participant: {registration['participant_name']}\nStatus: {words_for('registration_status', registration['status'])}\n"
         f"Contact: {registration['contact_email'] or registration['contact_phone']}"
         + ("\nPossible duplicate: this name and contact are already registered." if duplicate else ""),
         link_path="/app#calendar-manage/programs",

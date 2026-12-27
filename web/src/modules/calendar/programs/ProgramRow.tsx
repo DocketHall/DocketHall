@@ -47,7 +47,7 @@ export default function ProgramRow({ program: p, openRoster, startEdit, deletePr
         {p.waitlist_count > 0 && <div className="muted small-text">Waitlist: {p.waitlist_count}</div>}
       </td>
       <td className="small-text nowrap">{shownFee(p.fee_amount)}</td>
-      <td><StatusBadge status={p.status} /></td>
+      <td><StatusBadge kind="program_status" status={p.status} /></td>
       <td className="nowrap">
         <RowActions label={`More actions for program ${p.title || p.name}`} focusGroup="program-delete">
           <button type="button" className="btn sm primary" aria-label={`Roster (${p.enrolled_count + p.waitlist_count}): ${p.title}`} data-focus-key={`roster-${p.id}`} onClick={() => openRoster(p)}>

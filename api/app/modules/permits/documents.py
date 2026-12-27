@@ -51,6 +51,7 @@ from .schema import FINISHED_PERMIT_STATUSES, PERMIT_DOC_CATEGORIES
 from .surveys import find_or_create_parcel_for_permit
 from .reviewers import as_built_approvers, reviewers
 from .links import staff_permit_link
+from ...words import in_sentence
 
 MAX_PERMIT_DOC_BYTES = env_settings.max_permit_doc_bytes
 MAX_DOCS_PER_PERMIT = env_settings.max_docs_per_permit
@@ -104,7 +105,7 @@ def _check_upload_allowed(conn: Conn, permit: dict, user: dict, inspection_id: i
     if not has_permission(user, "permits.manage") and permit["status"] in FINISHED_PERMIT_STATUSES:
         raise HTTPException(
             status_code=400,
-            detail=f"Documents cannot be uploaded to a {permit['status']} permit",
+            detail=f"Documents cannot be uploaded to a {in_sentence('permit_status', permit['status'])} permit",
         )
     doc_count_row = conn.execute(
         "SELECT COUNT(*) FROM permit_documents WHERE permit_id = %s",

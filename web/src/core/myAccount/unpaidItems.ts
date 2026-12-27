@@ -19,6 +19,7 @@ import { billPagePath, remainingCents } from '../billPayments.js';
 
 import type { AccountPart } from '../componentTypes.js';
 import type { AccountData, UnpaidItem } from './types.js';
+import { inWords } from '../words.js';
 
 const billItems = (data: AccountData): UnpaidItem[] => (data.bills || [])
   .filter((b) => remainingCents(b) > 0)
@@ -28,7 +29,7 @@ const billItems = (data: AccountData): UnpaidItem[] => (data.bills || [])
     item_id: b.id,
     bill_type: b.bill_type,
     reference_number: b.reference_number,
-    label: `${b.bill_type.toUpperCase()} ${b.reference_number}`,
+    label: `${inWords('bill_type', b.bill_type)} ${b.reference_number}`,
     detail: b.description || b.service_address || (b.account_number ? `Account ${b.account_number}` : ''),
     amount_cents: remainingCents(b),
     service_address: b.service_address || '',

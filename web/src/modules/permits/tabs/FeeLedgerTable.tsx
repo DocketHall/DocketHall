@@ -19,16 +19,15 @@ import React, { useState } from 'react';
 import { api, formatDate } from '../../../core/api.js';
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
-import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { validationError } from '../../../core/http.js';
 import { centsToAmount, formatCents, readCents } from '../../../core/money.js';
 import RowActions from '../../../core/RowActions.jsx';
-import { FEE_CATEGORY_LABELS } from './feeLedgerFormat.js';
 import MarkPaidForm from './MarkPaidForm.jsx';
 import type { FeeEntry, PermitDetail } from '../detailTypes.js';
+import { inWords } from '../../../core/words.js';
 
 /** The itemized entries, where staff adjust, waive or remove them. */
 export default function FeeLedgerTable({ permit, entries, isManager, busy, setBusy, onUpdated }: {
@@ -76,10 +75,10 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
               <tr key={fe.id}>
                 <td>{formatDate(fe.created_at)}</td>
                 <td>
-                  <span className="badge neutral">{formatStatusLabel(fe.entry_type)}</span>
+                  <span className="badge neutral">{inWords('fee_entry', fe.entry_type)}</span>
                   {fe.entry_type === 'fee' && fe.category && (
                     <span className="badge gap-left">
-                      {FEE_CATEGORY_LABELS[fe.category] || fe.category}
+                      {inWords('fee_category', fe.category)}
                     </span>
                   )}
                 </td>
@@ -131,11 +130,11 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
                 <td>
                   {fe.entry_type === 'fee' ? (
                     <span className={`badge ${fe.status === 'paid' ? 'ok' : (fe.status === 'waived' ? 'draft' : 'warn')}`}>
-                      {fe.status || 'unpaid'}
+                      {inWords('payment_status', fe.status || 'unpaid')}
                     </span>
                   ) : '—'}
                 </td>
-                <td className="muted">{[fe.payment_method, fe.reference_number].filter(Boolean).join(' · ') || '—'}</td>
+                <td className="muted">{[fe.payment_method && inWords('payment_method', fe.payment_method), fe.reference_number].filter(Boolean).join(' · ') || '—'}</td>
                 <td className="amount-cell">{formatCents(fe.amount_cents)}</td>
                 {isManager && (
                   <td>

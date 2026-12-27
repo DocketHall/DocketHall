@@ -83,7 +83,7 @@ export default function SlaAlertsCard({
                   <div>{a.title}</div>
                   <div className="muted small-text">{a.detail}</div>
                 </td>
-                <td data-label="Status"><StatusBadge status={a.status} /></td>
+                <td data-label="Status"><StatusBadge kind={a.status_kind} status={a.status} /></td>
                 <td data-label="Due Date">{formatDateOnly(a.due_date)}</td>
                 <td data-label="SLA State">
                   {a.severity === 'overdue' ? (

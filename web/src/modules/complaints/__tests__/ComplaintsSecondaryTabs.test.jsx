@@ -70,10 +70,10 @@ describe('WorkOrdersTab', () => {
 describe('ReinspectionQueueTab', () => {
   it('marks an overdue case and opens it', () => {
     const onOpen = vi.fn();
-    const items = [{ id: 9, complaint_number: 'CMP-9', enforcement_stage: 'notice_of_violation', is_overdue: true }];
+    const items = [{ id: 9, complaint_number: 'CMP-9', enforcement_stage: 'formal_nov', is_overdue: true }];
     render(<ReinspectionQueueTab list={{ ...loaded, items }} onOpen={onOpen} />);
     expect(screen.getByText('Overdue')).toBeInTheDocument();
-    expect(screen.getByText('Notice Of Violation')).toBeInTheDocument();
+    expect(screen.getByText('Formal Notice of Violation')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Open reinspection CMP-9' }));
     expect(onOpen).toHaveBeenCalledWith(9);
   });

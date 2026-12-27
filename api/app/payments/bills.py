@@ -55,6 +55,7 @@ from .bill_fields import (
     BillIn,
     BillPatchIn,
     BillType as BillType,
+    PaymentMethod,
     check_citation_amount,
     check_due_date,
     check_line_items,
@@ -70,6 +71,7 @@ from ..paging import cut_page
 from .models import BillOut, DeletedOut, PublicBillOut
 from ..told import was_told, who_is_told
 from ..rows import Conn, Row, returned_row
+from ..words import in_sentence
 
 
 router = APIRouter()
@@ -142,7 +144,7 @@ def _lock_bill_for_edit(conn: Conn, bill_id: int, body: BillPatchIn, user: dict)
     ):
         raise HTTPException(
             status_code=409,
-            detail=f"The amount and payment status of a {cur_status.replace('_', ' ')} bill cannot be changed",
+            detail=f"The amount and payment status cannot be changed, because this bill is {in_sentence('bill_status', cur_status)}",
         )
     return existing
 
@@ -454,7 +456,7 @@ def delete_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
 
 class RecordPaymentIn(BaseModel):
     payment_amount: str = Field(..., max_length=32)
-    payment_method: str = Field(default="check", max_length=64)
+    payment_method: PaymentMethod = Field(default="check", max_length=64)
     payment_ref: str = Field(default="", max_length=128)
 
 
@@ -516,7 +518,7 @@ def apply_bill_payment(
         return None
     cur_status = (r["payment_status"] or "").strip().lower()
     if cur_status not in OPEN_BILL_STATUSES:
-        raise HTTPException(status_code=409, detail=f"Cannot record payment on a {cur_status.replace('_', ' ')} bill")
+        raise HTTPException(status_code=409, detail=f"No payment can be recorded, because this bill is {in_sentence('bill_status', cur_status)}")
     due_cents = r["amount_due_cents"] or 0
     prev_paid = r["amount_paid_cents"] or 0
     if due_cents > 0:
@@ -561,7 +563,7 @@ def record_partial_or_full_payment(
 ):
     # audit-exempt: _apply_bill_payment calls record_audit()
     pay_cents = require_amount(body.payment_amount, "payment_amount")
-    method = body.payment_method.strip() or "check"
+    method = body.payment_method
     ref = body.payment_ref.strip()
     with pool.connection() as conn, conn.transaction():
         brow = conn.execute("SELECT bill_type FROM municipal_bills WHERE id = %s", (bill_id,)).fetchone()

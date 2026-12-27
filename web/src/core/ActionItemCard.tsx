@@ -79,7 +79,7 @@ export default function ActionItemCard({ item: it, busyKey, onOpenRoute, onResol
         <button
           type="button"
           className="btn sm primary"
-          aria-label={`Open ${it.title}`}
+          aria-label={`Open ${readableDates(it.title)}`}
           onClick={() => onOpenRoute(it.route)}
         >
           Open &rarr;
@@ -88,7 +88,7 @@ export default function ActionItemCard({ item: it, busyKey, onOpenRoute, onResol
           type="button"
           className="btn sm"
           busy={busyKey === it.key}
-          aria-label={`Resolve ${it.title}`}
+          aria-label={`Resolve ${readableDates(it.title)}`}
           data-resolve=""
           onClick={(e) => onResolve(it, e.currentTarget)}
         >

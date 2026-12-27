@@ -19,6 +19,7 @@ import { todayIso } from '../../../core/api.js';
 import { useConfirmDialog } from '../../../core/ConfirmDialog.jsx';
 import { needsReason } from './visitReason.js';
 import type { ChecklistEntry, Inspection, InspectionChanges } from '../detailTypes.js';
+import { inWords } from '../../../core/words.js';
 
 /** How a visit came out. Staff enter it from the day of the visit on, and confirm a day an applicant asked for. */
 export default function VisitResult({ ins, checklist, isManager, patchInspection }: {
@@ -58,11 +59,11 @@ export default function VisitResult({ ins, checklist, isManager, patchInspection
           if (reason !== null) await patchInspection(ins, { result, notes: ins.notes ? `${reason}\n${ins.notes}` : reason });
         }}
       >
-        <option value="scheduled">{{ requested: 'Requested', planned: 'Planned' }[ins.state as string] || 'Scheduled'}</option>
-        <option value="passed" disabled={toCome}>Passed</option>
-        <option value="failed" disabled={toCome}>Failed</option>
-        <option value="partial" disabled={toCome}>Partial</option>
-        <option value="cancelled">Cancelled</option>
+        <option value="scheduled">{inWords('inspection_result', ins.result === 'scheduled' ? ins.state : 'scheduled')}</option>
+        <option value="passed" disabled={toCome}>{inWords('inspection_result', 'passed')}</option>
+        <option value="failed" disabled={toCome}>{inWords('inspection_result', 'failed')}</option>
+        <option value="partial" disabled={toCome}>{inWords('inspection_result', 'partial')}</option>
+        <option value="cancelled">{inWords('inspection_result', 'cancelled')}</option>
       </select>
       {requested && (
         <div className="gap-above-sm">

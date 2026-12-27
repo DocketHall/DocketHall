@@ -32,12 +32,13 @@ from ...registry import find_offer, needs_permission
 from ...rows import Conn
 from .activity import log_activity
 from .loading import get_permit_or_404
-from .printed import clock_text, day_text
+from .printed import clock_text
 from ...pdf.letterhead import letterhead_html
 from ...pdf.ua import data_table_html, esc, esc_lines, render_pdf_ua
 from ...pdf_accessibility.status import other_format_html
 from ...site_settings.queries import load_site_settings
 from ...pdf.file_names import named_for_title
+from ...dates import in_words
 
 logger = logging.getLogger(__name__)
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -61,12 +62,12 @@ def _property_words(address: object, district: object) -> str:
 def _hearing_letter(permit: dict, owner: dict, letterhead: str, comments_to: str, other_format: str, *, first: bool) -> str:
     pd = permit["planning_data"]
     parcel = f" (Parcel: {esc(owner['parcel_id'])})" if owner.get("parcel_id") else ""
-    when = f"{day_text(pd['public_hearing_date'])}, {clock_text(time.fromisoformat(pd['hearing_time']))}"
+    when = f"{in_words(pd['public_hearing_date'])}, {clock_text(time.fromisoformat(pd['hearing_time']))}"
     return (
         f'<section class="{"" if first else "page-break "}new-numbering">'
         f"{letterhead}"
         "<h1>Notice of Public Hearing — Zoning &amp; Land Use</h1>"
-        f'<p class="meta">Date: {day_text(city_today())}</p>'
+        f'<p class="meta">Date: {in_words(city_today())}</p>'
         f"<p><strong>To:</strong> {esc(owner.get('name') or 'Property Owner')}<br/>"
         f"{esc(owner.get('address') or '')}{parcel}</p>"
         f"<p>Dear {esc(owner.get('name') or 'Neighbor')},</p>"

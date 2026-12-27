@@ -42,6 +42,7 @@ from .documents import optional_iso_date
 from .models import FoiaRequestIn, FoiaRequestPatch
 from ...dates import in_words
 from .links import request_link
+from ...words import in_sentence, words_for
 
 FOIA_STATUSES = ("submitted", "in_review", "ready", "fulfilled", "denied")
 
@@ -234,7 +235,7 @@ def edit_foia_request(req_id: int, body: FoiaRequestPatch, user: dict) -> dict:
             if norm_status == "denied":
                 _ask_to_deny(conn, row)
             told = email_requester(row, conn=conn)
-    record_audit(user["username"], "records.foia_update", "public_records_requests", req_id, f"Updated {row['request_number']} -> {row['status']}")
+    record_audit(user["username"], "records.foia_update", "public_records_requests", req_id, f"Updated {row['request_number']} -> {in_sentence('records_request_status', row['status'])}")
     return {**request_answer(row), "told": told}
 
 
@@ -246,7 +247,7 @@ def requests_as_csv(username: str) -> Response:
     for r in rows:
         lines.append([
             r["request_number"], r["requester_name"], r["requester_email"], r["subject"], r["assigned_to"],
-            r["due_date"], r["status"], r["requester_phone"],
+            r["due_date"], words_for("records_request_status", r["status"]), r["requester_phone"],
         ])
     return csv_download("foia-requests.csv", lines, cut_short=cut, log=Downloaded(
         username, "records.foia_export", "public_records_requests", "", f"Exported {len(rows)} records request(s) as CSV",

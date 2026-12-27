@@ -23,13 +23,14 @@ from .dates import in_words
 from .money import format_cents, parse_fee_cents
 from .rows import Conn
 from .told import was_told, who_is_told
+from .words import in_sentence
 
 
 def email_payment_receipt(conn: Conn, email: str, what: str, cents: int, method: str = "") -> str:
     """Queue a receipt with the payment, on its transaction. Answers whether the payer was told, or "" when no money came in."""
     if cents <= 0:
         return ""
-    how = f" by {method.strip().replace('_', ' ')}" if method.strip() else ""
+    how = f" by {in_sentence('payment_method', method.strip())}" if method.strip() else ""
     return was_told(email, mail.send_direct_email(
         [email],
         f"[DocketHall] Payment receipt: {what}",

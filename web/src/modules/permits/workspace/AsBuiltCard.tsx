@@ -23,6 +23,7 @@ import FormError from '../../../core/FormError.jsx';
 import { api, formatDate } from '../../../core/api.js';
 import type { Me, PermitDetail, ShowToast } from '../detailTypes.js';
 import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
+import { inWords } from '../../../core/words.js';
 
 interface Card {
   permit: PermitDetail; busy: boolean; setBusy: (busy: boolean) => void; onUpdated: (permit: PermitDetail) => void; showToast: ShowToast;
@@ -121,7 +122,7 @@ export default function AsBuiltCard({ permit, me = null, isManager, busy, setBus
         <div>
           <strong>As-Built Drawing Verification:</strong>{' '}
           <span className={`badge ${permit.as_built_status === 'approved' ? 'ok' : (permit.as_built_status === 'under_review' ? 'review' : 'warn')}`}>
-            {(permit.as_built_status || 'pending_submission').replace('_', ' ')}
+            {inWords('as_built_status', permit.as_built_status || 'pending_submission')}
           </span>
           {permit.as_built_approved_by && (
             <span className="muted aside-link fine-print">

@@ -606,7 +606,7 @@ describe('staff work on complaints', () => {
       type('Field observations / notes', 'Quiet now');
       fireEvent.click(screen.getByLabelText('Resolve case'));
       press('Log');
-      expect(await screen.findByText(/Quiet now/)).toHaveTextContent('2 Apr 2026 · in compliance (sam) — Quiet now');
+      expect(await screen.findByText(/Quiet now/)).toHaveTextContent('2 Apr 2026 · In Compliance (sam) — Quiet now');
       expect(sent('POST', `${CASE}/reinspections`)).toEqual({ inspect_date: '2026-04-02', inspector: 'sam', outcome: 'in_compliance', notes: 'Quiet now', resolve_if_compliant: true });
       expect(screen.getByLabelText('Status')).toHaveValue('resolved');
       expect(screen.getByLabelText('Field observations / notes')).toHaveValue('');

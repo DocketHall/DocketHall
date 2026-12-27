@@ -56,16 +56,6 @@ class Reviewer(NamedTuple):
     department: str
 
 
-_AS_BUILT_JOBS = {
-    "building_inspector": "Building Inspector", "city_engineer": "City Engineer", "zoning_admin": "Zoning Admin", "clerk": "clerk",
-}
-
-
-def as_built_job(role: str) -> str:
-    """What the permit type calls the person who approves its as-built drawings."""
-    return _AS_BUILT_JOBS[role or "city_engineer"]
-
-
 def as_built_approvers(staff: list[Row], role: str) -> list[Row]:
     """Those of `reviewers` whose job is to decide on as-built drawings of this kind. They are told of a new one."""
     key = role or "city_engineer"

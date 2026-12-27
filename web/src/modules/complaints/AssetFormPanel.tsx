@@ -23,6 +23,7 @@ import { ASSET_CATEGORIES } from './assetCategories.js';
 import type { Dispatch, FormEvent, Ref, SetStateAction } from 'react';
 import type { AssetForm } from './AssetsManageTab.jsx';
 import type { Asset } from './types.js';
+import WordOptions from '../../core/WordOptions.jsx';
 
 export default function AssetFormPanel({
   editingId,
@@ -76,20 +77,13 @@ export default function AssetFormPanel({
             <div>
               <label htmlFor="assetsmanagetab-status" className="muted hint-label">Status</label>
               <select id="assetsmanagetab-status" className="input" value={form.status} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, status: value })); }}>
-                <option value="operational">Operational</option>
-                <option value="needs_maintenance">Needs Maintenance</option>
-                <option value="out_of_service">Out of Service</option>
-                <option value="retired">Retired</option>
+                <WordOptions kind="asset_status" />
               </select>
             </div>
             <div>
               <label htmlFor="assetsmanagetab-condition" className="muted hint-label">Condition</label>
               <select id="assetsmanagetab-condition" className="input" value={form.condition} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, condition: value })); }}>
-                <option value="excellent">Excellent</option>
-                <option value="good">Good</option>
-                <option value="fair">Fair</option>
-                <option value="poor">Poor</option>
-                <option value="critical">Critical</option>
+                <WordOptions kind="asset_condition" />
               </select>
             </div>
             <div>

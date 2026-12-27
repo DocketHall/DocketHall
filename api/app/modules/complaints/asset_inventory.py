@@ -34,6 +34,7 @@ from ...unique_names import first_free
 from . import work_order_queries as queries
 from .models import AssetIn, AssetPatch, WorkOrderIn
 from .work_orders import create_work_order_row
+from ...dates import long_date
 
 _DATES = ("installed_date", "warranty_expires", "last_maintained_at")
 
@@ -195,7 +196,7 @@ def order_due_maintenance(user: dict) -> list[dict]:
                     asset_id=a["asset_tag"],
                     asset_record_id=a["id"],
                     location=a["location"],
-                    description=f"Scheduled preventive maintenance for {a['name']} ({a['asset_tag']}) — due {a['next_maintenance_due'].isoformat()}.",
+                    description=f"Scheduled preventive maintenance for {a['name']} ({a['asset_tag']}) — due {long_date(a['next_maintenance_due'])}.",
                     priority="normal",
                 ),
             )

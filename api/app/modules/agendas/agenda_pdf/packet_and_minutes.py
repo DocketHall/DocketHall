@@ -66,8 +66,9 @@ from .... import tenancy
 
 def meeting_title(agenda: dict, kind: str, untitled: str = "Meeting Agenda") -> str:
     """For the title bar, with the date: every regular meeting of a body has the same name. A name may give it already."""
-    name, date = agenda.get("title") or untitled, agenda.get("meeting_date")
-    return f"{name} — {kind}" + (f" ({date})" if date and str(date) not in name else "")
+    name, day = agenda.get("title") or untitled, str(agenda.get("meeting_date") or "")
+    given = day in name or in_words(day) in name
+    return f"{name} — {kind}" + ("" if given else f" ({in_words(day)})")
 
 
 def _page_of(anchor: str) -> str:

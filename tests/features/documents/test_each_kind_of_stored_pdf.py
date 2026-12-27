@@ -80,8 +80,8 @@ def test_the_audit_lists_every_kind_in_a_fixed_order(admin_client, documents):
     ]
     titles = {t["source_type"]: t["title"] for t in listed}
     assert titles["agenda_document"]
-    assert titles["agenda_packet"] == "Council — Packet (2027-03-01)"
-    assert titles["agenda_minutes"] == "Council — Minutes (2027-03-01)"
+    assert titles["agenda_packet"] == "Council — Packet (1 Mar 2027)"
+    assert titles["agenda_minutes"] == "Council — Minutes (1 Mar 2027)"
     assert titles["notice"] == "Hearing" and titles["codification"] == "§9.01 — Fences"
     assert titles["record"]
     for target in listed:
@@ -113,7 +113,7 @@ def test_every_file_is_compared_with_the_name_of_its_record(admin_client, monkey
         ok(admin_client.get(AUDIT, params={"module": "Agendas" if kind == "agenda_document" else "City Notices"}))
         assert asked["a.pdf"] == ("a.pdf" if kind == "agenda_document" else "Hearing")
     ok(admin_client.get(AUDIT))
-    assert asked["packet.pdf"] == "Council — Packet (2027-03-01)" and asked["minutes.pdf"] == "Council — Minutes (2027-03-01)"
+    assert asked["packet.pdf"] == "Council — Packet (1 Mar 2027)" and asked["minutes.pdf"] == "Council — Minutes (1 Mar 2027)"
     assert asked["9.01.pdf"] == "§9.01 — Fences" and asked["lease.pdf"]
 
 

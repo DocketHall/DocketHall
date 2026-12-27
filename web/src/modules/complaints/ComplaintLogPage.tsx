@@ -27,13 +27,15 @@ import { pushAppUrl } from '../../core/useUrlTab.js';
 import LoadError from '../../core/LoadError.jsx';
 import { useDetailFromUrl } from '../../core/useDetailFromUrl.js';
 import { usePagedList } from '../../core/usePagedList.js';
-import { COMPLAINT_STATUSES, ComplaintStatusBadge, isClosedStatus } from './constants.jsx';
+import { isClosedStatus } from './constants.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { isPdf } from '../../core/isPdf.js';
 import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
 import type { Ref } from 'react';
 import type { Complaint, ComplaintDocument } from './types.js';
+import StatusBadge from '../../core/StatusBadge.jsx';
+import { inWords, wordChoices } from '../../core/words.js';
 
 const LOG_PAGE_SIZE = 100;
 
@@ -59,9 +61,7 @@ function LogFilters({ q, setQ, statusFilter, setStatusFilter }: FiltersProps) {
         onChange={(e) => setStatusFilter(e.target.value)}
       >
         <option value="">All Statuses</option>
-        {COMPLAINT_STATUSES.filter((s) => s.value !== 'submitted').map((s) => (
-          <option key={s.value} value={s.value}>{s.label}</option>
-        ))}
+        {wordChoices('complaint_status').filter((s) => s.value !== 'submitted').map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
       </select>
     </div>
   );
@@ -115,7 +115,7 @@ function LogTable({ rows, selectedId, onSelect }: LogTableProps) {
             </td>
             <td>{c.ordinance_section || '—'}</td>
             <td>
-              <ComplaintStatusBadge status={c.status} />
+              <StatusBadge kind="complaint_status" status={c.status} />
             </td>
             <td className="excerpt">
               {c.final_resolution ? (
@@ -165,7 +165,7 @@ function PublicDocuments({ selected, documents }: { selected: Complaint; documen
               {d.filename}
             <span className="sr-only"> (opens in new tab)</span></a>{' '}
             <span className="muted small-text">
-              ({d.doc_category}, {formatSize(d.size_bytes)})
+              ({inWords('complaint_document', d.doc_category)}, {formatSize(d.size_bytes)})
             </span>
             {isPdf(d) && (
               <>{' '}<RequestAccessibleVersionButton documentTitle={`${d.filename} (complaint ${selected.complaint_number})`} documentUrl={`/api/complaints/documents/${d.id}/download?complaint_number=${encodeURIComponent(selected.complaint_number)}`} /></>
@@ -193,7 +193,7 @@ function CaseDetail({ selected, headingRef, novOn, onClose }: CaseDetailProps) {
           Close
         </button>
       </div>
-      <div><ComplaintStatusBadge status={selected.status} /></div>
+      <div><StatusBadge kind="complaint_status" status={selected.status} /></div>
 
       <div className="list-grid small-text">
         <div><strong>Property / Location:</strong> {selected.subject_property_address || '—'}</div>

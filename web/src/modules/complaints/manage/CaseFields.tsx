@@ -15,9 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { ASSISTING_AGENCIES, COMPLAINT_STATUSES, ENFORCEMENT_STAGES } from '../constants.jsx';
+import { ASSISTING_AGENCIES } from '../constants.jsx';
 import type { CaseEditForm } from './caseForms.js';
 import type { CodeSection } from '../types.js';
+import { wordChoices } from '../../../core/words.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 /** Stages that only say again what the status says, so they are not chosen by hand. */
 const STAGES_SET_BY_STATUS = ['formal_nov', 'closed'];
@@ -83,9 +85,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
           value={editForm.status}
           onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
         >
-          {COMPLAINT_STATUSES.map((s) => (
-            <option key={s.value} value={s.value}>{s.label}</option>
-          ))}
+          <WordOptions kind="complaint_status" />
         </select>
       </label>
       <label>
@@ -128,7 +128,7 @@ export default function CaseFields({ editForm, setEditForm, codeSections, codeSe
             value={editForm.enforcement_stage}
             onChange={(e) => setEditForm({ ...editForm, enforcement_stage: e.target.value })}
           >
-            {ENFORCEMENT_STAGES.filter((st) => !STAGES_SET_BY_STATUS.includes(st.value) || st.value === editForm.enforcement_stage).map((st) => (
+            {wordChoices('enforcement_stage').filter((st) => !STAGES_SET_BY_STATUS.includes(st.value) || st.value === editForm.enforcement_stage).map((st) => (
               <option key={st.value} value={st.value}>{st.value === 'intake' ? 'No step taken yet' : st.label}</option>
             ))}
           </select>

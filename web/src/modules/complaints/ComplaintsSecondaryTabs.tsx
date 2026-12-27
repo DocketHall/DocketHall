@@ -21,7 +21,6 @@ import { withTold } from '../../core/mailStatus.js';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
-import { formatStatusLabel } from '../../core/StatusBadge.jsx';
 import { api, formatDateOnly } from '../../core/api.js';
 import LoadError from '../../core/LoadError.jsx';
 import { useOrdinancePresets } from './useOrdinancePresets.js';
@@ -36,6 +35,8 @@ import { orderToEdit } from './manage/caseForms.js';
 import type { IntakeForm } from './manage/caseForms.js';
 import type { EditingWorkOrder } from './manage/WorkOrderDialog.jsx';
 import type { WorkOrder, ReinspectionDue } from './types.js';
+import { inWords } from '../../core/words.js';
+import WordOptions from '../../core/WordOptions.jsx';
 
 type ShowToast = ReturnType<typeof useToast>;
 
@@ -71,11 +72,7 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, canDelete
               <input type="search" aria-label="Search work orders" placeholder="Search work orders…" value={search} onChange={(e) => setSearch(e.target.value)} className="min-lg" />
               <select aria-label="Filter work orders by status" className="fit-width" value={status} onChange={(e) => setStatus(e.target.value)}>
                 <option value="">All Statuses</option>
-                <option value="open">Open</option>
-                <option value="assigned">Assigned</option>
-                <option value="in_progress">In Progress</option>
-                <option value="completed">Completed</option>
-                <option value="cancelled">Cancelled</option>
+                <WordOptions kind="work_order_status" />
               </select>
             </div>
           )}
@@ -101,7 +98,7 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, canDelete
               <tbody>
                 {shown.map((wo) => (
                   <tr key={wo.id}>
-                    <td className="small-text"><strong>{wo.work_order_number}</strong><div className="muted small-text">{wo.priority}</div></td>
+                    <td className="small-text"><strong>{wo.work_order_number}</strong><div className="muted small-text">{inWords('work_order_priority', wo.priority)}</div></td>
                     <td className="small-text">{wo.category}{wo.asset_id && <div className="muted small-text">Asset: {wo.asset_id}</div>}</td>
                     <td className="small-text"><WorkOrderPlace wo={wo} /><div className="muted small-text">{wo.description}</div>
                       <WorkOrderReporter wo={wo} />
@@ -128,11 +125,7 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, canDelete
                           showToast(withTold('Work order updated', updated), 'ok');
                         }}
                       >
-                        <option value="open">Open</option>
-                        <option value="assigned">Assigned</option>
-                        <option value="in_progress">In Progress</option>
-                        <option value="completed">Completed</option>
-                        <option value="cancelled">Cancelled</option>
+                        <WordOptions kind="work_order_status" />
                       </select>
                       <RowActions label={`More actions for work order ${wo.work_order_number}`} focusGroup="work-order">
                         <button
@@ -203,7 +196,7 @@ export function ReinspectionQueueTab({ list, onOpen }: { list: ListState & { ite
                       {rq.is_overdue && <span className="badge disabled gap-left">Overdue</span>}
                     </td>
                     <td>{rq.subject_property_address || '—'}</td>
-                    <td><span className="badge neutral">{formatStatusLabel(rq.enforcement_stage)}</span></td>
+                    <td><span className="badge neutral">{inWords('enforcement_stage', rq.enforcement_stage)}</span></td>
                     <td>{formatDateOnly(rq.reinspection_date, '—')}</td>
                     <td>{formatDateOnly(rq.nov_compliance_deadline, '—')}</td>
                     <td>
@@ -246,9 +239,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
                 value={oralForm.intake_channel}
                 onChange={(e) => setOralForm({ ...oralForm, intake_channel: e.target.value })}
               >
-                <option value="oral">Oral (Phone / In-Person)</option>
-                <option value="written">Written</option>
-                <option value="anonymous">Anonymous</option>
+                <WordOptions kind="intake_channel" />
               </select>
             </label>
             <label>

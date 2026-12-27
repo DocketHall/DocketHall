@@ -21,10 +21,11 @@ import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { api } from '../../../core/api.js';
-import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 import type { ChangeEvent } from 'react';
 import type { PermitDetail, RecordForm, ShowToast } from '../detailTypes.js';
 import type { ReviewValues } from './usePermitForms.js';
+import { inWords } from '../../../core/words.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 type SetReview = (key: keyof ReviewValues) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => void;
 type Tags = { id: number; label: string }[];
@@ -47,15 +48,9 @@ function StatusAndReviewers({ permit, status, setReview, outstandingTags, setSen
           disabled={permit.status === 'revoked'}
           aria-describedby="permitdetailworkspace-status-hint"
         >
-          {KEPT_STATUSES.includes(permit.status) && <option value={permit.status}>{formatStatusLabel(permit.status)}</option>}
-          <option value="submitted">Submitted</option>
-          <option value="under_review">Under Review</option>
-          <option value="needs_info">Needs Info</option>
-          <option value="approved">Approved</option>
-          <option value="issued">Issued</option>
-          <option value="denied">Denied</option>
-          <option value="closed">Closed</option>
-          {permit.status !== 'denied' && <option value="withdrawn">Withdrawn</option>}
+          {KEPT_STATUSES.includes(permit.status) && <option value={permit.status}>{inWords('permit_status', permit.status)}</option>}
+          <WordOptions kind="permit_status" only={['submitted', 'under_review', 'needs_info', 'approved', 'issued', 'denied', 'closed']} />
+          {permit.status !== 'denied' && <WordOptions kind="permit_status" only={['withdrawn']} />}
         </select>
         <span id="permitdetailworkspace-status-hint" className="muted fine-print">
           {permit.status === 'revoked' ? 'The status of a revoked permit changes only by reinstating it.' : 'Saving a new status emails the applicant.'}
@@ -99,10 +94,7 @@ function FeeAndDates({ form, savedPayStatus, setReview }: { form: ReviewValues; 
         <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-payment-status">Payment Status</label>
           <select id="permitdetailworkspace-payment-status" name="payment_status" value={payStatus} onChange={setReview('payment_status')} aria-describedby="permitdetailworkspace-payment-status-hint">
-            <option value="unpaid">Unpaid</option>
-            {savedPayStatus === 'paid' && <option value="paid">Paid</option>}
-            <option value="waived">Waived</option>
-            {savedPayStatus === 'refunded' && <option value="refunded">Refunded</option>}
+            <WordOptions kind="payment_status" only={['unpaid', 'paid', 'waived', 'refunded'].filter((code) => code === savedPayStatus || code === 'unpaid' || code === 'waived')} />
           </select>
           <span id="permitdetailworkspace-payment-status-hint" className="muted fine-print">A permit shows as paid once payments under Fees &amp; Escrow cover the fee.</span>
         </div>

@@ -264,7 +264,7 @@ def test_program_roster_export_audits_and_sets_nosniff(admin_client, anon_client
     heading, line = csv.reader(io.StringIO(resp.content.decode("utf-8-sig")))
     assert heading == ["Registration #", "Participant", "Age", "Guardian", "Email", "Phone",
                        "Emergency Contact", "Status", "Fee", "Payment Status", "Notes", "Registered At"]
-    assert line[:11] == [made["registration_number"], "Child", "8", "'=Parent", "", "555-0100", "", "confirmed", "$0.00", "waived", ""]
+    assert line[:11] == [made["registration_number"], "Child", "8", "'=Parent", "", "555-0100", "", "Confirmed", "$0.00", "Waived", ""]
     assert audits("calendar.program_roster") == [
         ("admin", "calendar.program_roster_export", "recreation_programs", str(program))]
     _refused(admin_client.get(f"{URL}/999999/registrations/export"), 404, "Program not found")

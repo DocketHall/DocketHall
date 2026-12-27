@@ -54,6 +54,7 @@ from .case_view import fetch_activity, fetch_docs, load_staff_case, serialize_pr
 from .filing import hash_upload_token
 from .numbers import CASE_NUMBERS
 from .schema import _SAFE_FILENAME_RE, MAX_COMPLAINT_DOC_BYTES, VALID_DOC_CATEGORIES
+from ...words import in_sentence
 
 MAX_PUBLIC_COMPLAINT_DOCS = 10
 _NEEDS_PRIVATE = "Confidential document requires complaints.view_private"
@@ -170,7 +171,7 @@ def _record(complaint_id: int, sender: Sender, document: dict) -> dict:
         })
         queries.touch_case(conn, complaint_id)
         queries.add_activity(
-            conn, complaint_id, "document_uploaded", uploader, f"Uploaded {category}: {name}",
+            conn, complaint_id, "document_uploaded", uploader, f"Uploaded {in_sentence('complaint_document', category)}: {name}",
             is_internal=is_confidential or sender.needs_review,
         )
         record_audit(
@@ -178,7 +179,7 @@ def _record(complaint_id: int, sender: Sender, document: dict) -> dict:
             "complaints.document_uploaded",
             "complaints",
             str(complaint_id),
-            f"Uploaded {category} document '{name}' (confidential={is_confidential})",
+            f"Uploaded {in_sentence('complaint_document', category)} '{name}' (confidential={is_confidential})",
             conn=conn,
         )
         return _case_for(conn, complaint_id, sender)

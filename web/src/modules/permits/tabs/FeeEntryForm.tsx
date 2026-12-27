@@ -22,8 +22,9 @@ import { centsToAmount } from '../../../core/money.js';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
-import { FEE_CATEGORY_LABELS, paymentMessage } from './feeLedgerFormat.js';
+import { paymentMessage } from './feeLedgerFormat.js';
 import type { PermitDetail } from '../detailTypes.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 /** Adds one fee, payment, refund, escrow movement or waiver to the ledger. */
 export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, onUpdated }: {
@@ -94,21 +95,14 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, 
       <div className="field field-grow">
         <label htmlFor={`fee-entry-type-${permit.id}`}>Entry Type</label>
         <select id={`fee-entry-type-${permit.id}`} name="entry_type" value={feeType} onChange={(e) => chooseType(e.target.value)}>
-          <option value="fee">Fee Assessed</option>
-          <option value="payment">Payment Received</option>
-          <option value="refund">Payment Refund / Correction</option>
-          <option value="escrow_deposit">Escrow Deposit</option>
-          <option value="escrow_refund">Escrow Refund / Release</option>
-          <option value="waiver">Fee Waiver / Credit</option>
+          <WordOptions kind="fee_entry" only={['fee', 'payment', 'refund', 'escrow_deposit', 'escrow_refund', 'waiver']} />
         </select>
       </div>
       {feeType === 'fee' && (
         <div className="field field-grow">
           <label htmlFor={`fee-cat-${permit.id}`}>Category</label>
           <select id={`fee-cat-${permit.id}`} name="category" value={feeCategory} onChange={(e) => setFeeCategory(e.target.value)}>
-            {Object.entries(FEE_CATEGORY_LABELS).map(([k, lbl]) => (
-              <option key={k} value={k}>{lbl}</option>
-            ))}
+            <WordOptions kind="fee_category" />
           </select>
         </div>
       )}

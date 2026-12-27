@@ -23,6 +23,8 @@ import RowActions from '../../core/RowActions.jsx';
 import { PROGRAM_TYPES } from './ComplianceProgramForm.jsx';
 import type { UserPayload } from '../../core/types.js';
 import type { ComplianceProgram } from './types.js';
+import { inWords } from '../../core/words.js';
+import WordOptions from '../../core/WordOptions.jsx';
 
 type Viewer = Pick<UserPayload, 'role'> | null | undefined;
 
@@ -57,12 +59,12 @@ function ComplianceProgramRow({ p, me, load, onRecord, onEdit, onIssueAnyway }: 
           {p.due_status === 'due_soon' && <span className="badge draft">Due in {p.days_until_due}d</span>}
           {p.due_status === 'ok' && <span className="badge active">On Schedule</span>}
           {p.due_status !== 'overdue' && p.due_status !== 'due_soon' && p.due_status !== 'ok' && (
-            <span className="badge disabled">{p.due_status.replace('_', ' ')}</span>
+            <span className="badge disabled">{inWords('compliance_due', p.due_status)}</span>
           )}
         </div>
       </td>
       <td className="small-text">
-        <div>{p.last_result} {p.last_inspected_date ? `(${formatDateOnly(p.last_inspected_date)})` : ''}</div>
+        <div>{inWords('compliance_result', p.last_result)} {p.last_inspected_date ? `(${formatDateOnly(p.last_inspected_date)})` : ''}</div>
         {p.certificate_state !== 'needs_reason' && (
           <a href={`/api/permits/compliance-programs/${p.id}/certificate`} target="_blank" rel="noreferrer">
             Cert {p.certificate_number || `PROG-${p.id}`} PDF
@@ -150,10 +152,7 @@ export default function ComplianceProgramList({
             <span>Status Filter</span>
             <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="">All Statuses</option>
-              <option value="active">Active</option>
-              <option value="non_compliant">Non-Compliant</option>
-              <option value="suspended">Suspended</option>
-              <option value="inactive">Inactive</option>
+              <WordOptions kind="compliance_status" />
             </select>
           </label>
         </div>

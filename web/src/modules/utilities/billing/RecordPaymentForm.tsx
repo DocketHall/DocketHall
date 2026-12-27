@@ -12,6 +12,7 @@ import FormError from '../../../core/FormError.jsx';
 import RequiredMark from '../../../core/RequiredMark.jsx';
 import type { Ref } from 'react';
 import type { UtilityViewModel } from './useUtilityActions.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 export default function RecordPaymentForm({ vm, headingRef }: { vm: UtilityViewModel; headingRef: Ref<HTMLHeadingElement> }) {
   // BatchBilling shows this form only while a bill is chosen.
@@ -26,10 +27,7 @@ export default function RecordPaymentForm({ vm, headingRef }: { vm: UtilityViewM
         <label className="field">
           <span>Method</span>
           <select value={payMethod} onChange={(e) => setPayMethod(e.target.value)}>
-            <option value="check">Check</option>
-            <option value="ach">ACH / Direct Withdrawal</option>
-            <option value="cash">Cash</option>
-            <option value="card">Card (Counter)</option>
+            <WordOptions kind="payment_method" only={['check', 'ach', 'cash', 'card']} />
           </select>
         </label>
         <label className="field"><span>Check / Reference #</span><input name="payment_ref" maxLength={128} value={payRef} onChange={(e) => setPayRef(e.target.value)} /></label>

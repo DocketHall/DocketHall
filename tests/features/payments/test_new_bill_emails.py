@@ -29,7 +29,7 @@ def sent(api_client, monkeypatch):
     return collect(monkeypatch)
 
 
-@pytest.mark.parametrize(("kind", "called"), [("citation", "Citation"), ("utility", "Utility Bill"), ("license", "License Bill"), ("misc", "Bill")])
+@pytest.mark.parametrize(("kind", "called"), [("citation", "Municipal Citation"), ("utility", "Utility Bill"), ("license", "License Renewal"), ("misc", "Misc. Fee")])
 def test_a_bill_entered_by_staff(admin_client, sent, kind, called):
     bill = make_bill(admin_client, bill_type=kind, send_email=True, payer_email="dana@example.com", due_date="2099-03-05", description="Water")
     (mail,) = to(sent, "dana@example.com")

@@ -115,7 +115,7 @@ def answered_since_sent_back(conn: Conn, permit_id: int, username: str) -> bool:
         "SELECT 1 FROM permit_activity_log WHERE permit_id = %s AND actor_username = %s "
         "AND action IN ('Application Corrected', 'Document Uploaded', 'Document Removed', 'Message Sent') "
         "AND id > COALESCE((SELECT max(id) FROM permit_activity_log WHERE permit_id = %s "  # harmless: that entry is no answer itself
-        "AND (action = 'Revisions Required' OR strpos(action, 'Status -> needs_info') > 0)), 0) LIMIT 1",
+        "AND (action = 'Revisions Required' OR strpos(action, 'Status -> needs info') > 0)), 0) LIMIT 1",
         (permit_id, username, permit_id),
     ).fetchone() is not None
 

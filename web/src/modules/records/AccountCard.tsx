@@ -56,7 +56,7 @@ export default function AccountCard({ user, items: recordsRequests }: { user: Us
                   <td><strong>{req.request_number}</strong></td>
                   <td>{req.subject}</td>
                   <td>{req.department}</td>
-                  <td>{statusBadge(req.status)}</td>
+                  <td>{statusBadge('records_request_status', req.status)}</td>
                   <td>{formatDateOnly(req.due_date, '—')}</td>
                   <td>
                     {req.fulfillment_filename && (req.status === 'ready' || req.status === 'fulfilled') ? (

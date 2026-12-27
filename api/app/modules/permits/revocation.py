@@ -22,6 +22,7 @@ from ...audit import record_audit
 from ...payments.bill_queries import restore_revocation_waivers, waive_for_revocation
 from ...rows import Conn, Row
 from .renewal_bills import license_bill_start
+from ...words import in_sentence
 
 
 def cancel_scheduled_inspections(conn: Conn, permit_id: int, *, actor: str, permit_status: str) -> None:
@@ -32,7 +33,7 @@ def cancel_scheduled_inspections(conn: Conn, permit_id: int, *, actor: str, perm
         (permit_id,),
     ).fetchall()
     for row in rows:
-        note = f"{row['inspection_type']} -> cancelled (permit {permit_status})"
+        note = f"{row['inspection_type']} -> cancelled (permit {in_sentence('permit_status', permit_status)})"
         log_activity(conn, permit_id, "Inspection Updated", actor, note)
         record_audit(actor, "permits.inspection_updated", "permits", str(permit_id), note, conn=conn)
 

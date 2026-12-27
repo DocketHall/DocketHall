@@ -243,7 +243,7 @@ def test_the_requester_is_told_of_a_new_status_once(admin_client, mail):
     ((to, subject, body),) = mail()
     assert (to, subject) == ("pat@example.com", f"[DocketHall] Reservation {made['number']} Approved")
     assert f"Your reservation ({made['number']}) for Hall on {said(0)} (Full Day / 24hrs) is approved." in body
-    assert "Fee: $80.00 (not paid yet)\n\nMessage from the city: Bring the key back\n\nHow to pay" in body and "window" not in body
+    assert "Fee: $80.00 (unpaid)\n\nMessage from the city: Bring the key back\n\nHow to pay" in body and "window" not in body
     assert f"How to pay $80.00:\n- In person or by mail: contact City Hall and give reservation number {made['number']}." in body
     assert "/reserve/facility-" in body
 
@@ -251,7 +251,7 @@ def test_the_requester_is_told_of_a_new_status_once(admin_client, mail):
 def test_a_restored_request_is_waiting_again(admin_client, mail):
     ok(change(admin_client, make_reservation(status="declined"), status="restored"))
     ((_, _, body),) = mail()
-    assert "(Full Day / 24hrs) is waiting for city staff to review it.\nFee: $80.00 (not paid yet)" in body
+    assert "(Full Day / 24hrs) is waiting for city staff to review it.\nFee: $80.00 (unpaid)" in body
 
 
 @pytest.mark.parametrize(("status", "said_so"), [("declined", "was declined."), ("cancelled", "is cancelled.")])
@@ -313,7 +313,7 @@ def test_a_fee_typed_without_a_dollar_sign_is_shown_as_an_amount(admin_client, a
     link = next(word for word in body.split() if "confirm?token=" in word)
     assert "(Fee: $75.00 + $100.00 deposit)" in anon_client.get(link.removeprefix("https://city.example")).text
     ok(change(admin_client, made, status="approved"))
-    assert "Fee: $75.00 + $100.00 deposit (not paid yet)" in mail()[-1][2]
+    assert "Fee: $75.00 + $100.00 deposit (unpaid)" in mail()[-1][2]
 
 
 @pytest.mark.parametrize(("before", "allowed"), [
@@ -575,7 +575,7 @@ def test_the_bell_shows_requests_that_wait(admin_client):
     make_reservation(status="approved")
     items = [i for i in ok(admin_client.get("/api/notifications/pending"))["items"] if i["key"].startswith("reservation-")]
     assert [(i["key"], i["title"], i["detail"], i["route"]) for i in items] == [
-        (f"reservation-{made['id']}", f"{made['number']} · Hall ({date.today()})", "Requested by Pat", "#calendar-manage/reservations")]
+        (f"reservation-{made['id']}", f"{made['number']} · Hall ({in_words(date.today())})", "Requested by Pat", "#calendar-manage/reservations")]
 
 
 def test_a_search_shows_what_the_list_shows(admin_client):

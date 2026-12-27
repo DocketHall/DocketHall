@@ -163,7 +163,7 @@ describe('permit workspace', () => {
     render(show({ ...permit, fee_entries }));
     fireEvent.click(screen.getByRole('tab', { name: /Fees/ }));
     expect(screen.queryByRole('button', { name: 'Remove ledger entry Check' })).toBeNull();
-    expect(screen.getByRole('option', { name: 'Payment Refund / Correction' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Refund / Correction' })).toBeInTheDocument();
     await act(async () => {});
   });
 

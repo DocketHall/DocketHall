@@ -49,5 +49,5 @@ def account_items(page: AccountPage) -> list[AccountItem]:
             detail += f" To keep it, open the link we emailed you by {_time(r['hold_expires_at'].astimezone(tz))}."
         # The page closes with the season.
         href = f"/reserve/{period_link_name(r['link_name'], r['name'])}" if r["has_page"] else ""
-        items.append(AccountItem(r["name"], detail, r["status"], href))
+        items.append(AccountItem(r["name"], detail, r["status"], href, "spot_status"))
     return items

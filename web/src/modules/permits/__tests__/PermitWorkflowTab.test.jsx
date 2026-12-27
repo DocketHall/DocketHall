@@ -145,7 +145,7 @@ describe('review steps', () => {
 
   it('can only be read by applicants', async () => {
     await show({}, permit, { isManager: false, staffUsers: [] });
-    expect(within(screen.getByRole('table', { name: 'Permit workflow' })).getAllByRole('row')[1]).toHaveTextContent('IntakeZoningpatin progressCheck the setback');
+    expect(within(screen.getByRole('table', { name: 'Permit workflow' })).getAllByRole('row')[1]).toHaveTextContent('IntakeZoningpatIn ProgressCheck the setback');
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Send Message']);
     expect(screen.queryByRole('combobox')).toBeNull();
   });
@@ -162,15 +162,6 @@ describe('messages', () => {
     expect(bodies()).toEqual(['When will it be ready?', 'Fee -> $50', 'Waiting on survey']);
     click('Messages (2)');
     expect(bodies()).toEqual(['When will it be ready?', 'Waiting on survey']);
-  });
-
-  it('writes the stored statuses of the activity log in words', async () => {
-    const log = [['Status -> under_review', 'needs_info -> under_review'], ['Step -> revisions_required', ''], ['Step -> na', '']]
-      .map(([action, words], id) => ({ id, action, actor: 'sam', note: words, created_at: '2026-04-03T12:00:00Z' }));
-    await show({}, { ...permit, activity_log: log });
-    click('All Activity (5)');
-    for (const text of ['Status -> under review', 'Step -> revisions required', 'Step -> not applicable']) expect(screen.getByText(text)).toBeInTheDocument();
-    expect(screen.getByText(/needs info -> under review/)).toBeInTheDocument();
   });
 
   it.each([

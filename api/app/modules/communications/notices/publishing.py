@@ -23,6 +23,7 @@ from ....db import pool
 from ....mail import send_notification_email
 from ....registry import is_module_enabled
 from ....rows import Conn, Row
+from ....words import in_sentence
 
 _TOPIC = "notices"
 
@@ -53,7 +54,7 @@ def announce(conn: Conn, notice: Row, article: str, *, actor: str) -> None:
     send_notification_email(
         "notices_published",
         f"[DocketHall] {notice['title']}",
-        f"{article} {notice['category'].replace('_', ' ')} was published: {notice['title']}\n\n{notice['summary'] or ''}",
+        f"{article} {in_sentence('notice_category', notice['category'])} was published: {notice['title']}\n\n{notice['summary'] or ''}",
         link_path=f"/#notices/{notice['id']}",
         conn=conn,
         actor=actor,

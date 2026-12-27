@@ -157,17 +157,17 @@ describe('property records', () => {
         inspections: [{ id: 3, permit_number: 'PRM-42', inspection_type: 'Footing', scheduled_date: '2026-04-02', inspector: 'Sam', result: 'passed', notes: '' }],
         surveys: [{ id: 8, survey_type: 'as_built', survey_date: '2019-05-06', surveyor_name: 'Oakridge Surveying', permit_number: '' }],
         compliance_programs: [{ id: 5, program_type: 'Rental', unit_count: 2, owner_name: 'Pat', local_agent_name: 'Sam', next_inspection_date: '2027-01-02', last_result: 'passed', due_status: 'current' }],
-        code_enforcement: [{ id: 6, complaint_number: 'C-6', ordinance_section: '12.3', enforcement_stage: 'notice_of_violation', status: 'open', reinspection_date: '2026-07-08' }],
+        code_enforcement: [{ id: 6, complaint_number: 'C-6', ordinance_section: '12.3', enforcement_stage: 'formal_nov', status: 'council_review', reinspection_date: '2026-07-08' }],
       },
     }, { initialParcel: 'P-1' });
     await opened('1 Elm St');
     const row = (table) => within(screen.getByRole('table', { name: table })).getAllByRole('row')[1];
     expect(row('Permits')).toHaveTextContent('PRM-42Building — DeckElm Co (GC-1)Issued4 Mar 2026');
-    expect(row('Field Inspections')).toHaveTextContent('PRM-42Footing2 Apr 2026Sampassed—');
-    expect(row('Surveys on file')).toHaveTextContent('6 May 2019As BuiltOakridge SurveyingHistorical Upload');
+    expect(row('Field Inspections')).toHaveTextContent('PRM-42Footing2 Apr 2026SamPassed—');
+    expect(row('Surveys on file')).toHaveTextContent('6 May 2019As-BuiltOakridge SurveyingHistorical Upload');
     expect(screen.getByRole('link', { name: /^Download PDF/ })).toHaveAttribute('href', '/api/permits/surveys/8/download');
-    expect(row('Recurring Compliance Programs')).toHaveTextContent('Rental (2 units)Pat · Agent: Sam2 Jan 2027passed');
-    expect(row('Code Enforcement Cases')).toHaveTextContent('C-612.3');
+    expect(row('Recurring Compliance Programs')).toHaveTextContent('Rental (2 units)Pat · Agent: Sam2 Jan 2027Passed');
+    expect(row('Code Enforcement Cases')).toHaveTextContent('C-612.3Formal Notice of ViolationCouncil / Board Review');
     click('Open permit PRM-42');
     click('Open code enforcement case C-6');
     expect(onNavigate.mock.calls).toEqual([['#permits-review/42'], ['#complaints-manage/6']]);

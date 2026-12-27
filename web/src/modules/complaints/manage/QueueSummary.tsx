@@ -16,8 +16,8 @@
  */
 
 import { averageDays } from '../../../core/averageDays.js';
-import { COMPLAINT_STATUSES } from '../constants.jsx';
 import type { QueueStatsData } from '../types.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 export function QueueStats({ stats }: { stats: QueueStatsData }) {
   return (
@@ -66,9 +66,7 @@ export function QueueFilters({ q, setQ, statusFilter, setStatusFilter }: {
         onChange={(e) => setStatusFilter(e.target.value)}
       >
         <option value="">All Statuses</option>
-        {COMPLAINT_STATUSES.map((s) => (
-          <option key={s.value} value={s.value}>{s.label}</option>
-        ))}
+        <WordOptions kind="complaint_status" />
       </select>
     </div>
   );

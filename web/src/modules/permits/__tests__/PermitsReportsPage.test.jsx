@@ -62,7 +62,7 @@ const assessorRow = {
 };
 const inspectorRow = {
   permit_number: 'PRM-9', property_address: '7 Elm St', contact: 'Sam / Oakridge Builders', permit_type: 'Building — Addition', issued_date: '2026-02-03',
-  pending_inspections: 'Framing (2026-06-20) [Pat]', as_built_status: 'pending submission',
+  pending_inspections: 'Framing (2026-06-20) [Pat]', as_built_status: 'Pending Submission',
 };
 
 const serve = (routes) => serveApi(mockApi, {
@@ -309,7 +309,7 @@ describe('the assessor permit log', () => {
     await show();
     const table = await screen.findByRole('table', { name: 'Assessor Permit Log' });
     const rows = within(table).getAllByRole('row');
-    expect(cells(rows[1])).toEqual(['PRM-8', '5 Jan 2026', 'closed', '4 Mar 2026', 'Deck', '9 Jan 2026', 'Pat', '6 Elm St', '$8,000.00', 'New deck', '—']);
+    expect(cells(rows[1])).toEqual(['PRM-8', '5 Jan 2026', 'Closed', '4 Mar 2026', 'Deck', '9 Jan 2026', 'Pat', '6 Elm St', '$8,000.00', 'New deck', '—']);
     expect(rows[2]).toHaveTextContent('Total Project Value (1 permits)$8,500.00');
   });
 

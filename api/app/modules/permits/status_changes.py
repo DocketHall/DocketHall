@@ -41,6 +41,7 @@ from .workflow import clear_answered_request, end_open_steps, maybe_trigger_as_b
 from ... import webhooks
 from ...rows import Conn
 from .links import own_permit_link
+from ...words import in_sentence
 
 logger = logging.getLogger(__name__)
 
@@ -121,7 +122,7 @@ def move_permit(
         "expires_at = COALESCE(expires_at, %s::date), updated_at = now() WHERE id = %s",
         (new_status, new_status == "issued", new_status == "closed", expires, permit_id),
     )
-    action, note = log or (f"Status -> {new_status}", notes)
+    action, note = log or (f"Status -> {in_sentence('permit_status', new_status)}", notes)
     if action:
         log_activity(conn, permit_id, action, actor, note)
     if newly_issued:
@@ -130,7 +131,7 @@ def move_permit(
     follow_permit_status(conn, permit_id, new_status, actor=actor)
     record_audit(
         actor, "permit.status_changed", "permits", permit["permit_number"],
-        f"{permit['permit_number']}: {previous} -> {new_status}{why}", conn=conn,
+        f"{permit['permit_number']}: {in_sentence('permit_status', previous)} -> {in_sentence('permit_status', new_status)}{why}", conn=conn,
     )
     return _describe_status_change(conn, permit, new_status, notes=notes, step=step)
 
@@ -177,7 +178,7 @@ def reopen_on_applicant_resubmission(conn: Conn, permit: dict, username: str) ->
     """The applicant sent back what the city asked them to change. Review goes on where it stopped."""
     change = move_permit(
         conn, permit, "under_review", username,
-        log=("Applicant Resubmitted", "needs_info -> under_review"), why=" (applicant sent it back)",
+        log=("Applicant Resubmitted", f"{in_sentence('permit_status', 'needs_info')} -> {in_sentence('permit_status', 'under_review')}"), why=" (applicant sent it back)",
     )
     resume_steps_after_revisions(conn, permit["id"])
     clear_answered_request(conn, permit["id"], username)

@@ -25,13 +25,6 @@ export interface Ledger {
   lines: string;
 }
 
-export const BILL_TYPE_LABELS: Record<string, string> = {
-  utility: 'Utility Bill',
-  citation: 'Municipal Citation',
-  license: 'License Renewal',
-  misc: 'Misc. Fee',
-};
-
 export const BILLS_PAGE_SIZE = 200;
 
 // Wording for each ledger. `types` are the bill types it lists and can create.

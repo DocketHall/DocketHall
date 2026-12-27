@@ -22,6 +22,7 @@ import DataTable from '../../../core/DataTable.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import type { PermitReports } from './usePermitReports.js';
+import { inWords } from '../../../core/words.js';
 
 export default function AssessorLog({ vm }: { vm: PermitReports }) {
   const { assessorQs, assessorDateField, setAssessorDateField, assessorStart, setAssessorStart, assessorEnd, setAssessorEnd, assessorStatus, setAssessorStatus, assessorLoading, listErrors, loadAssessor, assessorRows, assessorTotalValue, assessorCut } = vm;
@@ -99,7 +100,7 @@ export default function AssessorLog({ vm }: { vm: PermitReports }) {
                 <tr key={r.permit_number}>
                   <td><strong>{r.permit_number}</strong></td>
                   <td>{formatDateOnly(r.file_date, '—')}</td>
-                  <td>{r.status || '—'}</td>
+                  <td>{r.status ? inWords('permit_status', r.status) : '—'}</td>
                   <td>{formatDateOnly(r.closed_date, '—')}</td>
                   <td>{r.permit_type || r.work_type || '—'}</td>
                   <td>{formatDateOnly(r.permit_date || r.issued_date, '—')}</td>

@@ -20,10 +20,10 @@ import { permitExpiryInfo } from './MyPermitsPage.jsx';
 import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
 import { rowsFor } from '../../core/filterChoices.js';
 import type { FilterChoice } from '../../core/filterChoices.js';
-import { formatStatusLabel } from '../../core/StatusBadge.jsx';
 import { CITY_ACTION_STATUSES, DECIDED_STATUSES, FINISHED_STATUSES } from './statuses.js';
 import type { UserPayload } from '../../core/types.js';
 import type { PermitRecord, ReviewTag } from './types.js';
+import { inWords } from '../../core/words.js';
 
 const STATUSES = [
   'submitted', 'under_review', 'needs_info', 'approved', 'issued', 'denied', 'closed', 'revoked', 'withdrawn', 'expired', 'cancelled',
@@ -58,7 +58,7 @@ export const queueChoices = (me?: Viewer): FilterChoice<PermitRecord>[] => [
   { id: 'statutory_clock', label: 'Planning / Statutory Clocks', test: (p) => Boolean(p.statutory_clock?.started) },
   { id: 'expiring', label: 'Expiring Soon / Expired', test: isExpiring },
   { id: 'annual_license', label: 'Annual Licenses Only', test: (p) => p.permit_kind === 'annual_license' },
-  ...STATUSES.map((id) => ({ id, label: formatStatusLabel(id), test: (p: PermitRecord) => p.status === id })),
+  ...STATUSES.map((id) => ({ id, label: inWords('permit_status', id), test: (p: PermitRecord) => p.status === id })),
 ];
 
 /** The permits that the search box leaves. */

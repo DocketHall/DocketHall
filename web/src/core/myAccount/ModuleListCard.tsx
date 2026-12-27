@@ -30,7 +30,7 @@ export default function ModuleListCard({ list }: { list: ModuleList }) {
           <li key={`${i}|${item.title}`} className="gap-below-sm">
             {safeHttpUrl(item.href) ? <a href={safeHttpUrl(item.href)}>{item.title}</a> : <strong>{item.title}</strong>}
             {item.detail && <span className="muted"> {item.detail}</span>}{' '}
-            {item.status && statusBadge(item.status)}
+            {item.status && statusBadge(item.status_kind, item.status)}
           </li>
         ))}
       </ul>

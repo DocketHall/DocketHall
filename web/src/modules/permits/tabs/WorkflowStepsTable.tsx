@@ -23,6 +23,8 @@ import { InlineEditable } from '../../../core/InlineEditable.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import type { PermitDetail, StaffUser, WorkflowStep } from '../detailTypes.js';
+import { inWords } from '../../../core/words.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 /** Every review step; staff change its assignee, status and notes in place. */
 export default function WorkflowStepsTable({ permit, workflow, isManager, staffUsers, busy, setBusy, patchStepStatus, onUpdated }: {
@@ -91,15 +93,11 @@ export default function WorkflowStepsTable({ permit, workflow, isManager, staffU
                       aria-describedby="workflow-autosave-hint"
                       onChange={(e) => { if (!busy) patchStepStatus(w.id, e.target.value); }}
                     >
-                      <option value="pending">Pending</option>
-                      <option value="in_progress">In Progress</option>
-                      <option value="approved">Approved</option>
-                      <option value="revisions_required">Revisions Required</option>
-                      <option value="na">N/A</option>
+                      <WordOptions kind="review_step_status" />
                     </select>
                   ) : (
                     <span className={`badge ${w.status === 'approved' ? 'active' : (w.status === 'revisions_required' ? 'disabled' : 'draft')}`}>
-                      {w.status.replace('_', ' ')}
+                      {inWords('review_step_status', w.status)}
                     </span>
                   )}
                 </td>

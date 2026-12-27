@@ -19,12 +19,12 @@
 import { moneyText } from '../../../core/money.js';
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
-import { formatStatusLabel } from '../../../core/StatusBadge.jsx';
 import { formatDateOnly } from '../../../core/api.js';
 import { permitExpiryInfo } from '../MyPermitsPage.jsx';
 import { buildPaymentUrl } from '../../../core/paymentUrl.js';
 import { owedCents } from '../permitFees.js';
 import type { PermitDetail } from '../detailTypes.js';
+import { inWords } from '../../../core/words.js';
 
 function Expiry({ expiresAt }: { expiresAt: string }) {
   const exp = permitExpiryInfo(expiresAt);
@@ -90,7 +90,7 @@ function PayFee({ permit, paymentsEnabled, externalPayUrl, payInstructions, amou
 export default function ApplicantStatus({ permit, ...pay }: Payment) {
   return (
     <div className="record-facts">
-      <div><strong>Status:</strong> {formatStatusLabel(permit.status)}</div>
+      <div><strong>Status:</strong> {inWords('permit_status', permit.status)}</div>
       <div><strong>Fee:</strong> {moneyText(permit.fee_amount) || 'TBD'} ({permit.payment_text})</div>
       <PayFee permit={permit} {...pay} />
       {permit.expires_at && <Expiry expiresAt={permit.expires_at} />}

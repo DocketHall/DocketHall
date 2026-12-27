@@ -342,7 +342,7 @@ def test_a_paid_place_entered_by_staff_is_held_for_a_week(admin_client, mail):
     assert (to, subject) == ("kim@example.com", f"Program Registration {made['registration_number']} — Swim")
     assert body == (
         f"Hello,\n\nRegistration Number: {made['registration_number']}\nProgram: Swim\nSchedule: Mondays\nStatus: Held\n"
-        "Fee: $25.00 (not paid yet)\n\nYour spot is held for 7 days. Pay the fee online or at City Hall to keep it.\n"
+        "Fee: $25.00 (unpaid)\n\nYour spot is held for 7 days. Pay the fee online or at City Hall to keep it.\n"
         f"\n\nOpen it online: https://city.example/reserve/program-{pid}")
     assert office == (
         "office@example.com", f"[DocketHall] New Program Registration: {made['registration_number']} — Swim",
@@ -355,7 +355,7 @@ def test_a_free_place_is_held_one_day_for_the_emailed_link(admin_client, anon_cl
     made = ok(join(anon_client, pid, email="kim@example.com"), 201)
     assert (made["payment_status"], made["confirmation_emailed"], hold_days(made)) == ("waived", True, 1)
     body = mail()[0][2]
-    assert "Schedule: 1 Jun 2099\nStatus: Held\nFee: Free (nothing to pay)\n" in body
+    assert "Schedule: 1 Jun 2099\nStatus: Held\nFee: Free\n" in body
     assert "Your spot is held for 1 day. Open the link below and choose Confirm My Spot to keep it." in body
     token = body.split("&confirm_registration=")[1]
     assert f"/reserve/program-{pid}?program={pid}&" in body
@@ -752,7 +752,7 @@ def test_a_fee_typed_without_a_dollar_sign_is_shown_as_an_amount(admin_client, a
     parent = sign_up(api_app)
     ok(join(parent, program(admin_client, fee_amount="25"), email=parent.user["email"], phone=""), 201)
     [body] = [text for _, subject, text in mail() if subject.startswith("Program Registration ")]
-    assert "Fee: $25.00 (not paid yet)" in body
+    assert "Fee: $25.00 (unpaid)" in body
     lists = ok(parent.get("/api/my-account/summary"))["module_lists"]
     [detail] = [i["detail"] for m in lists if m["id"] == "reservations" for i in m["items"]]
     assert detail.endswith("Fee $25.00 not paid.")
@@ -761,7 +761,7 @@ def test_a_fee_typed_without_a_dollar_sign_is_shown_as_an_amount(admin_client, a
 @pytest.mark.parametrize(("start", "after", "subject", "said"), [
     ("confirmed", "cancelled", "Cancelled", "Your registration for Swim is cancelled.\n\nRegistration #: {}\nDo not pay the fee."),
     ("confirmed", "waitlisted", "Waitlisted", "You are on the waitlist for Swim, and have no place now."),
-    ("waitlisted", "confirmed", "Confirmed", "You have a place in Swim.\n\nRegistration #: {}\nFee: $25.00 (not paid yet)"),
+    ("waitlisted", "confirmed", "Confirmed", "You have a place in Swim.\n\nRegistration #: {}\nFee: $25.00 (unpaid)"),
     ("waitlisted", "cancelled", "Cancelled", "Your registration for Swim is cancelled."),
 ])
 def test_a_participant_is_told_of_a_new_status_once(admin_client, mail, start, after, subject, said):

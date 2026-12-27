@@ -28,7 +28,7 @@ Have the amount and the check or receipt number. A denied, closed, revoked, with
    - **Fee Waiver / Credit**: an amount you forgive.
    - **Escrow Deposit**: a refundable deposit received.
    - **Escrow Refund / Release**: a deposit you gave back.
-   - **Payment Refund / Correction**: money you returned, or a payment entered by mistake.
+   - **Refund / Correction**: money you returned, or a payment entered by mistake.
    A **Payment Received** larger than the balance asks you to confirm with **Record overpayment**. The amount over then shows under **Balance Due**.
 4. When money for one fee arrives, select **Mark Paid** on it. **Amount Paid ($)** starts at what is still owed on the fee. Enter **How It Was Paid** and **Reference Number**, then select **Record Payment**. A smaller amount leaves the rest owing.
 5. To change an unpaid fee, select **Adjust**, edit it and select **Save**. To forgive it, select **Waive**. Waiving, refunding and removing an entry ask you to confirm first.
@@ -49,7 +49,7 @@ Have the amount and the check or receipt number. A denied, closed, revoked, with
 
 ## How to undo it
 
-Unpaid fees, waivers and escrow lines can be taken out with **Remove**. Removing a waiver puts the fees back to unpaid unless payments cover them. A payment cannot be removed: record a **Payment Refund / Correction**. Online card payments cannot be changed here. Recording a refund does not send money back to a card or bank; do that with your payment processor or by check. The form says so when you choose a refund.
+Unpaid fees, waivers and escrow lines can be taken out with **Remove**. Removing a waiver puts the fees back to unpaid unless payments cover them. A payment cannot be removed: record a **Refund / Correction**. Online card payments cannot be changed here. Recording a refund does not send money back to a card or bank; do that with your payment processor or by check. The form says so when you choose a refund.
 
 ## If something goes wrong
 

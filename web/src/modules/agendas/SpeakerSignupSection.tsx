@@ -28,12 +28,8 @@ import type { FormEvent } from 'react';
 import type { UserPayload } from '../../core/types.js';
 import type { AgendaItem, Speaker } from './types.js';
 import { receiptNote } from '../../core/receiptNote.js';
-
-const STANCE_LABELS = {
-  in_favor: 'In Favor',
-  opposed: 'Opposed',
-  neutral: 'Neutral / Info',
-};
+import { inWords } from '../../core/words.js';
+import WordOptions from '../../core/WordOptions.jsx';
 
 interface SpeakerSignupSectionProps {
   agendaId: number;
@@ -171,8 +167,8 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
                 {s.item_title ? ` · ${s.item_title}` : ' · General Public Comment'}
               </span>
               <span>
-                <span className="badge">{STANCE_LABELS[s.stance as keyof typeof STANCE_LABELS] /* any other stance finds no label */ || s.stance}</span>{' '}
-                <StatusBadge status={s.status} />
+                <span className="badge">{inWords('speaker_stance', s.stance)}</span>{' '}
+                <StatusBadge kind="speaker_status" status={s.status} />
               </span>
             </div>
           ))}
@@ -210,9 +206,7 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
             </Field>
             <Field label="Your stance">
               <select name="stance" value={stance} onChange={(e) => setStance(e.target.value)}>
-                <option value="neutral">Neutral / Informational</option>
-                <option value="in_favor">In Favor</option>
-                <option value="opposed">Opposed</option>
+                <WordOptions kind="speaker_stance" />
               </select>
             </Field>
           </div>

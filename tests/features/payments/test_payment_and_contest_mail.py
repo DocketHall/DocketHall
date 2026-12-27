@@ -87,7 +87,7 @@ def test_permits_reservations_and_programs_are_receipted(admin_client, applicant
     paid(anon_client, "program_registration", camp["id"], 5000)
     assert [(m[0], m[1]) for m in receipts(mail)] == [
         (me["email"], f"[DocketHall] Payment receipt: permit {permit['permit_number']}"),
-        ("renter@example.com", f"[DocketHall] Payment receipt: reservation {hall['number']}"),
+        ("renter@example.com", f"[DocketHall] Payment receipt: facility reservation {hall['number']}"),
         ("parent@example.com", f"[DocketHall] Payment receipt: program registration {camp['number']}"),
     ]
 

@@ -48,6 +48,7 @@ from .visit_rules import (
 )
 from ...paging import PAGE_SIZE, Limit, Offset, cut_page
 from .links import own_permit_link
+from ...words import in_sentence, words_for
 
 router = APIRouter()
 
@@ -309,9 +310,9 @@ def schedule_inspection(permit_id: int, body: InspectionIn, user: dict, *, reque
         if result in ("failed", "partial"):
             _withdraw_certificate_override(conn, permit_id)
         state = visit_state({"result": result, "awaiting_confirmation": not is_mgr, "scheduled_date": body.scheduled_date.strip()})
-        happened = f"Inspection {state.title()}"
+        happened = f"Inspection {words_for('inspection_result', state)}"
         log_activity(conn, permit_id, happened, user["username"], body.inspection_type + _open_items(result, checklist))
-        record_audit(user["username"], "permits.inspection_added", "permits", str(permit_id), f"{body.inspection_type} ({result})", conn=conn)
+        record_audit(user["username"], "permits.inspection_added", "permits", str(permit_id), f"{body.inspection_type} ({in_sentence('inspection_result', result)})", conn=conn)
         updated = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         notify_permit_staff(
             "permits_activity",
@@ -410,9 +411,9 @@ def edit_inspection(
         newly_passed = row["result"] == "passed" and before is not None and before["result"] != "passed"
         log_activity(
             conn, permit_id, "Inspection Confirmed" if confirmed else "Inspection Updated", user["username"],
-            f"{row['inspection_type']} -> {row['result']}" + (_open_items("passed", row["checklist"]) if newly_passed else ""),
+            f"{row['inspection_type']} -> {in_sentence('inspection_result', row['result'])}" + (_open_items("passed", row["checklist"]) if newly_passed else ""),
         )
-        record_audit(user["username"], "permits.inspection_updated", "permits", str(permit_id), f"{row['inspection_type']} -> {row['result']}", conn=conn)
+        record_audit(user["username"], "permits.inspection_updated", "permits", str(permit_id), f"{row['inspection_type']} -> {in_sentence('inspection_result', row['result'])}", conn=conn)
         if row["result"] in ("failed", "partial") and before and before["result"] != row["result"]:
             _withdraw_certificate_override(conn, permit_id)
         if row["result"] == "passed":
@@ -421,7 +422,7 @@ def edit_inspection(
         notify_permit_staff(
             "permits_activity",
             updated,
-            f"Inspection Updated ({visit_state(row).title()})",
+            f"Inspection Updated ({words_for('inspection_result', visit_state(row))})",
             f"{row['inspection_type']}: {state_words(row)}",
             user["username"],
             request=request,
@@ -433,7 +434,7 @@ def edit_inspection(
         if notice:
             sent = bool(applicant_email) and send_direct_email(
                 [applicant_email],
-                f"[DocketHall] Inspection {'Confirmed' if confirmed else 'Updated (' + visit_state(row).title() + ')'} — Permit {permit['permit_number']}",
+                f"[DocketHall] Inspection {'Confirmed' if confirmed else 'Updated (' + words_for('inspection_result', visit_state(row)) + ')'} — Permit {permit['permit_number']}",
                 notice,
                 link_path=f"/app{own_permit_link(permit_id)}",
                 conn=conn,

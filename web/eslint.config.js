@@ -32,6 +32,18 @@ const COUNTED_FILTERS = [
     message: 'Use FilterSelect from core/, which counts and shows the rows with the same test.',
   },
 ];
+// A stored code such as "needs_info" is not for people.
+const CODE = '/^(status|payment_status|payment_method|dispute_status|bill_type|item_type|entry_type|result|last_result|condition|priority|stance|outcome|enforcement_stage|doc_kind|due_status|as_built_status|survey_type|todo_status)$/';
+const CODE_WORDS = [
+  `:matches(JSXElement, JSXFragment) > JSXExpressionContainer > MemberExpression[computed=false][property.name=${CODE}]:not([object.name=/^(agenda|action)$/])`,
+  `:matches(JSXElement, JSXFragment) > JSXExpressionContainer > LogicalExpression[operator='||'] > MemberExpression.left[computed=false][property.name=${CODE}]`,
+  `CallExpression[callee.property.name=/^(replace|replaceAll|toUpperCase)$/] > MemberExpression.callee > MemberExpression[property.name=${CODE}]`,
+].map((selector) => ({ selector, message: 'This shows a stored code. Use inWords, inSentence or WordOptions from core/.' }));
+// The clock of a visitor's computer is not the city's.
+const OWN_CLOCK = [
+  'CallExpression[callee.property.name=/^(getHours|getMinutes|getDate|setHours|toLocaleDateString|toLocaleTimeString)$/]',
+  "MemberExpression[property.name='getFullYear'] > NewExpression[callee.name='Date'][arguments.length=0]",
+].map((selector) => ({ selector, message: "This reads the visitor's clock. Use core/cityTime.ts or core/format.ts." }));
 // A row that keeps its own copy of a saved value goes on showing it after a cancel, a failure or somebody else's change.
 const ROW_COPIES = {
   selector: "JSXAttribute[name.name='defaultValue'] > JSXExpressionContainer",
@@ -97,11 +109,11 @@ export default [
   {
     files: ['src/**/*.{js,jsx,ts,tsx}'],
     ignores: ['src/core/safeUrl.{js,ts}', 'src/core/FilterChips.tsx', 'src/**/*.test.{js,jsx,ts,tsx}', 'src/**/__tests__/**'],
-    rules: { 'no-restricted-syntax': ['error', ...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ROW_COPIES] },
+    rules: { 'no-restricted-syntax': ['error', ...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ROW_COPIES] },
   },
   {
     files: ['src/**/*{Row,Rows,Table,List}.tsx'],
-    rules: { 'no-restricted-syntax': ['error', ...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ROW_COPIES, ROW_STATE] },
+    rules: { 'no-restricted-syntax': ['error', ...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ROW_COPIES, ROW_STATE] },
   },
   {
     // Nothing outside a module's folder imports from it. Each exception is two modules that share their pages.

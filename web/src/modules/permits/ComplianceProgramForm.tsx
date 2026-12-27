@@ -20,6 +20,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import { todayIso } from '../../core/api.js';
 import type { ComplianceForm } from './types.js';
+import WordOptions from '../../core/WordOptions.jsx';
 
 export const PROGRAM_TYPES = [
   'Rental Housing',
@@ -108,10 +109,7 @@ export default function ComplianceProgramForm({ form, setForm, editId, headingRe
           <div className="field field-sm">
             <label htmlFor="cp-status">Program Status</label>
             <select id="cp-status" value={form.status} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, status: value })); }}>
-              <option value="active">Active</option>
-              <option value="non_compliant">Non-Compliant</option>
-              <option value="suspended">Suspended</option>
-              <option value="inactive">Inactive</option>
+              <WordOptions kind="compliance_status" />
             </select>
           </div>
         </div>

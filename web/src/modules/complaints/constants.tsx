@@ -15,19 +15,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import SharedStatusBadge from '../../core/StatusBadge.jsx';
-
-export const COMPLAINT_STATUSES = [
-  { value: 'submitted', label: 'Submitted' },
-  { value: 'investigating', label: 'Investigating' },
-  { value: 'informal_resolution', label: 'Informal Resolution' },
-  { value: 'notice_of_violation', label: 'Notice of Violation' },
-  { value: 'hearing_requested', label: 'Hearing Requested' },
-  { value: 'council_review', label: 'Council / Board Review' },
-  { value: 'resolved', label: 'Resolved' },
-  { value: 'dismissed', label: 'Dismissed / No Violation' },
-];
-
 export const ORDINANCE_PRESETS = [
   'Zoning / Land Use',
   'Property Maintenance / Nuisance',
@@ -44,19 +31,5 @@ export const ASSISTING_AGENCIES = [
   'City Council',
 ];
 
-export const ENFORCEMENT_STAGES = [
-  { value: 'intake', label: 'Intake / Triage' },
-  { value: 'courtesy_warning', label: 'Courtesy Warning' },
-  { value: 'formal_nov', label: 'Formal Notice of Violation' },
-  { value: 'reinspection', label: 'Reinspection Pending / Follow-Up' },
-  { value: 'citation', label: 'Administrative Citation / Fine' },
-  { value: 'abatement', label: 'Hearing / City Abatement' },
-  { value: 'closed', label: 'Closed / In Compliance' },
-];
-
 /** Whether nothing more is to be done on a case. */
 export const isClosedStatus = (status?: string) => status === 'resolved' || status === 'dismissed';
-
-export function ComplaintStatusBadge({ status }: { status?: string }) {
-  return <SharedStatusBadge status={status} label={COMPLAINT_STATUSES.find((s) => s.value === status)?.label} />;
-}

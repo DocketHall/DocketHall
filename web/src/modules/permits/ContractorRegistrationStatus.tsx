@@ -17,6 +17,7 @@
 
 import React from 'react';
 import type { ContractorRegistration } from './types.js';
+import { inWords } from '../../core/words.js';
 
 /** The heading of a contractor's registration, with where it stands and what is missing. */
 export default function ContractorRegistrationStatus({ contractor }: { contractor?: ContractorRegistration | null }) {
@@ -33,7 +34,7 @@ export default function ContractorRegistrationStatus({ contractor }: { contracto
         </div>
         {contractor && (
           <span className={`badge ${contractor.status === 'active' ? 'active' : contractor.status === 'pending' ? 'draft' : 'disabled'}`}>
-            {contractor.status}
+            {inWords('contractor_status', contractor.status)}
           </span>
         )}
       </div>

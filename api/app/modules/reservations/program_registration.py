@@ -31,6 +31,7 @@ from ...lookup_guard import NumberGuard
 from ...money import parse_fee_cents
 from ...public_limits import visitor_key
 from ...rows import Conn, Row
+from ...words import in_sentence
 from . import program_queries as queries
 from .program_mail import email_promotions, email_registrant, tell_staff
 from .program_models import PublicProgramRegisterIn
@@ -115,7 +116,7 @@ def _lock_open_program(conn: Conn, program_id: int) -> Row:
     if not program or not program["is_public"]:
         raise HTTPException(status_code=404, detail="Program not found")
     if program["status"] != "open":
-        raise HTTPException(status_code=400, detail=f"Registration is currently {program['status']} for this program")
+        raise HTTPException(status_code=400, detail=f"Registration is currently {in_sentence('program_status', program['status'])} for this program")
     if program["end_date"] and program["end_date"] < city_today(conn):
         raise HTTPException(status_code=400, detail="This program has ended")
     if program["registration_deadline"] and program["registration_deadline"] < city_today(conn):

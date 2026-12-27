@@ -144,6 +144,7 @@ def _open_cases(conn: Conn, last_day: Callable[[datetime], date]) -> list[OpenCa
             status=r["status"],
             due=min([last_day(r["created_at"]), *(day for day in own if day)]),
             assigned_to=r["assigned_to"],
+            status_kind="complaint_status",
         ))
     return cases
 
@@ -218,6 +219,7 @@ def account_orders(page: AccountPage) -> list[AccountItem]:
             f"311 request {r['work_order_number']}",
             " · ".join(part for part in (r["category"], r["location"]) if part),
             r["status"],
+            status_kind="work_order_status",
         )
         for r in rows
     ]

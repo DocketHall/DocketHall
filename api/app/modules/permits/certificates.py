@@ -36,8 +36,10 @@ from .holds import unfinished_business
 from .inspections import require_inspections_enabled
 from .visit_rules import APPLICANT_NOTE
 from .loading import check_permit_access, get_permit_or_404
-from .printed import contractor_text, day_text, last_inspection_text, local_day_text, overdue_text, pair_text
+from .printed import contractor_text, last_inspection_text, overdue_text, pair_text
 from ...pdf.file_names import named_for_title
+from ...words import words_for
+from ...dates import day_in_words, in_words
 
 router = APIRouter()
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -119,19 +121,19 @@ def get_certificate_of_occupancy(
 def _certificate_html(conn: Conn, permit: dict, *, passed: bool) -> str:
     """The certificate. Without ``passed`` it lists every latest result and never says that the work passed."""
     tz = city_timezone(conn)
-    issued_on = day_text(city_today(conn)) if passed else local_day_text(permit["certificate_override_at"], tz)
+    issued_on = in_words(city_today(conn)) if passed else day_in_words(permit["certificate_override_at"], tz)
     rows = [
         ("Property Address", permit["property_address"] or "Not recorded"),
         ("Parcel ID / Owner", pair_text(permit["parcel_id"], permit["owner_name"], ("Parcel ID", "Owner"))),
         ("Applicant", permit["applicant_name"] or "Not recorded"),
         ("Permit Type / Use", f"{permit['permit_type_name']} — {permit['permit_use_name']}"),
         ("Contractor", contractor_text(permit["contractor_name"], permit["contractor_license"])),
-        ("Permit Issued", local_day_text(permit["issued_at"], tz) or "Not recorded"),
+        ("Permit Issued", day_in_words(permit["issued_at"], tz) or "Not recorded"),
         ("Certificate Date", issued_on),
     ]
 
     def when(i: dict) -> str:
-        return local_day_text(i["completed_at"], tz) or day_text(i["scheduled_date"]) or "Not recorded"
+        return day_in_words(i["completed_at"], tz) or in_words(i["scheduled_date"]) or "Not recorded"
 
     def inspector_note(i: dict) -> str:
         return "Passed" if i["notes"].startswith(APPLICANT_NOTE) else i["notes"] or "Passed"
@@ -147,7 +149,7 @@ def _certificate_html(conn: Conn, permit: dict, *, passed: bool) -> str:
     else:
         title, text = permit["certificate_name"], _OVERRIDE_TEXT
         latest = [
-            [i["inspection_type"], when(i), i["inspector"] or "Not recorded", (i["result"] or "Not recorded").capitalize()]
+            [i["inspection_type"], when(i), i["inspector"] or "Not recorded", words_for("inspection_result", i["result"]) or "Not recorded"]
             for i in latest_inspections(permit["inspections"])
         ]
         inspections = "<h2>Latest Inspection Results</h2>" + (
@@ -221,9 +223,9 @@ def verify_printed_record(code: str = Query("", max_length=64)):
             "No permit or certificate in the city's records has this code. Check the whole address under the QR code, or ask the city.",
             status_code=404,
         )
-    status = found["status"].replace("_", " ").capitalize()
+    status = words_for("permit_status", found["status"])
     text = f"This is in the city's records. Address: {found['property_address'] or 'none given'}. Status now: {status}."
     if found["last_result"]:  # a compliance certificate, which can stop holding while its program stays active
-        text += f" Last inspection: {last_inspection_text(day_text(found['last_inspected_date']), found['last_result'])}."
+        text += f" Last inspection: {last_inspection_text(in_words(found['last_inspected_date']), found['last_result'])}."
         text += overdue_text(found["next_inspection_date"], today)
     return email_link_page(found["name"], text)

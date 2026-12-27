@@ -57,7 +57,7 @@ export default function ChapterCard({ chapter: c, view, selection, showToast, se
             <span aria-hidden="true">{isChapOpen ? '▾' : '▸'}</span>
             <span className="badge neutral">{c.code_prefix}</span>
             <span>{c.title}</span>
-            <StatusBadge status={c.is_published !== false ? 'published' : 'hidden'} />
+            <StatusBadge kind="publication" status={c.is_published !== false ? 'published' : 'hidden'} />
             <span className="muted">({(c.sections || []).length} top-level)</span>
           </button>
         </div>

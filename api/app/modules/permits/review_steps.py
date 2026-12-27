@@ -23,6 +23,7 @@ from ...rows import Conn, Row, returned_row
 from .activity import log_activity
 from .models import WorkflowStepPatch
 from .reviewers import require_reviewers
+from ...words import in_sentence
 
 
 def sync_assigned_to_from_workflow(conn: Conn, permit_id: int) -> None:
@@ -73,7 +74,7 @@ def _write_step(conn: Conn, permit_id: int, step_id: int, body: WorkflowStepPatc
 
 
 def step_words(status: str) -> str:
-    return "not applicable" if status == "na" else status.replace("_", " ")
+    return in_sentence("review_step_status", status)
 
 
 def _step_change_summary(before: Row, after: Row) -> str:
@@ -85,13 +86,13 @@ def _step_change_summary(before: Row, after: Row) -> str:
         changes.append("notes changed")
     if not changes and after["status"] == before["status"]:
         return ""
-    return "; ".join([f"{after['step_name']} -> {after['status']}", *changes])
+    return "; ".join([f"{after['step_name']} -> {step_words(after['status'])}", *changes])
 
 
 def change_step(conn: Conn, permit_id: int, step_id: int, body: WorkflowStepPatch, username: str) -> Row:
     """Change one step, and start the next one when it is finished. Returns the step as it is now."""
     before, row = _write_step(conn, permit_id, step_id, body)
-    log_activity(conn, permit_id, "Workflow Updated", username, f"{row['step_name']} -> {row['status']}")
+    log_activity(conn, permit_id, "Workflow Updated", username, f"{row['step_name']} -> {step_words(row['status'])}")
     changed = _step_change_summary(before, row)
     if changed:
         record_audit(username, "permits.workflow_step_updated", "permits", str(permit_id), changed, conn=conn)

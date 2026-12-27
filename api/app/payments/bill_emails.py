@@ -24,6 +24,7 @@ from ..registry import is_feature_enabled, is_public_card_enabled
 from ..site_settings.contact import city_hall
 from ..told import was_told
 from .bill_access import lookup_hint, pay_link
+from ..words import words_for
 from .bill_status import unpaid_cents
 
 
@@ -32,7 +33,6 @@ def waits_for_release(email: str, amount_cents: int | None) -> bool:
     return bool(email) and (amount_cents or 0) > 0
 
 
-_SUBJECTS = {"citation": "Citation", "utility": "Utility Bill", "license": "License Bill", "misc": "Bill"}
 
 
 def citations_site() -> str:
@@ -79,7 +79,7 @@ def email_new_bill(
         paragraphs.append(_how_to_contest(conn, reference_number))
     return bool(mail.send_direct_email(
         [email],
-        f"[DocketHall] New {_SUBJECTS[bill_type]} — {reference_number}",
+        f"[DocketHall] New {words_for('bill_type', bill_type)} — {reference_number}",
         "\n\n".join(paragraphs),
         link_path=pay_link(reference_number),
         conn=conn,
@@ -101,7 +101,7 @@ def email_waived(conn: Conn, bill: Row) -> str:
     citation = bill["bill_type"] == "citation"
     return was_told(email, mail.send_direct_email(
         [email],
-        f"[DocketHall] {_SUBJECTS[bill['bill_type']]} waived — {ref}",
+        f"[DocketHall] {words_for('bill_type', bill['bill_type'])} waived — {ref}",
         f"Hello {bill['payer_name'] or 'Resident'},\n\n"
         f"The city has waived {'citation' if citation else 'bill'} {ref}{about}. "
         f"You no longer owe the {format_cents(owed)} that was left to pay.\n\n"

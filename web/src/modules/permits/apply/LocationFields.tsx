@@ -22,6 +22,7 @@ import ParcelAutocompleteInput from '../ParcelAutocompleteInput.jsx';
 import type { Me, Parcel, SurveyLookup } from '../detailTypes.js';
 import type { ApplicationForm } from './useApplicationFields.js';
 import type { Labels } from './applicationLabels.js';
+import { inSentence } from '../../../core/words.js';
 
 function ParcelLookup({ form }: { form: ApplicationForm }) {
   const { parcelSearch, setParcelSearch, setPropertyAddress, setBuildingName, setSuiteName, setParcelId, setOwnerName } = form;
@@ -89,7 +90,7 @@ export default function LocationFields({ form, isReq, labels, isAnnualLicense, s
 
       {surveyNotice && (
         <div role="status" className="survey-notice">
-          City Hall has a {surveyNotice.year || 'recent'} {(surveyNotice.survey_type || 'property').replace('_', ' ')} survey on file for this property—check with staff before ordering a new one.
+          City Hall has a {surveyNotice.year || 'recent'} {surveyNotice.survey_type ? inSentence('survey_type', surveyNotice.survey_type) : 'property'} survey on file for this property—check with staff before ordering a new one.
         </div>
       )}
     </>

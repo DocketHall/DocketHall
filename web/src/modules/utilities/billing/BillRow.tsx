@@ -8,10 +8,11 @@
  */
 
 import { formatDateOnly } from '../../../core/api.js';
-import { BILL_STATUS_LABELS, OPEN_BILL_STATUSES, remainingCents, billPdfLabel } from '../../../core/billPayments.js';
+import { OPEN_BILL_STATUSES, remainingCents, billPdfLabel } from '../../../core/billPayments.js';
 import { centsToAmount } from '../../../core/money.js';
 import RowActions from '../../../core/RowActions.jsx';
 import type { UtilityBill } from '../types.js';
+import { inWords } from '../../../core/words.js';
 
 export default function BillRow({ b, stripeEnabled, setPaymentBill, setPayAmount, handlePayOnline, handleEmailBill }: {
   b: UtilityBill;
@@ -33,7 +34,7 @@ export default function BillRow({ b, stripeEnabled, setPaymentBill, setPayAmount
         {b.amount_paid && <div className="muted small-text">Paid: {b.amount_paid}</div>}
       </td>
       <td>{/* A status with no label of its own is shown as it is. */}
-        {(BILL_STATUS_LABELS as Record<string, string>)[b.payment_status] || b.payment_status}</td>
+        {inWords('bill_status', b.payment_status)}</td>
       <td>
         {b.mail_status ? (
           <span className={`badge ${b.mail_status === 'delivered' ? 'ok' : (['failed', 'returned', 'canceled'].includes(b.mail_status) ? 'danger' : 'review')}`}>

@@ -19,13 +19,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useResultAnnouncement } from '../../../public/useResultAnnouncement.js';
 import { publicJson } from '../../../public/publicJson.js';
 import type { CalendarItem, Facility, PublicCalendar } from '../types.js';
+import { todayIso } from '../../../core/cityTime.js';
 
 /** The month on screen (or the one facility of a request page), its facilities, and the day picked. */
 export function useCalendarData({ single, facilityId }: { single: boolean; facilityId: number | null }) {
-  const [month, setMonth] = useState(() => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-  });
+  const [month, setMonth] = useState(() => todayIso().slice(0, 7));
   const [data, setData] = useState<PublicCalendar>({ facilities: [], items: [], booked_slots: [] });
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -63,7 +61,7 @@ export function useCalendarData({ single, facilityId }: { single: boolean; facil
   const setEvDate = useCallback((iso: string) => {
     pickDate(iso);
     const year = Number(iso.slice(0, 4));
-    const thisYear = new Date().getFullYear();
+    const thisYear = Number(todayIso().slice(0, 4));
     if (iso.length === 10 && year >= thisYear && year <= thisYear + 2) setMonth(iso.slice(0, 7));
   }, []);
 
@@ -75,7 +73,7 @@ export function useCalendarData({ single, facilityId }: { single: boolean; facil
 
   const [yr, mo] = month.split('-').map(Number);
   const firstDow = new Date(yr, mo - 1, 1).getDay();
-  const daysInMonth = new Date(yr, mo, 0).getDate();
+  const daysInMonth = new Date(Date.UTC(yr, mo, 0)).getUTCDate();
   const monthLabel = new Date(yr, mo - 1, 1).toLocaleString(undefined, { month: 'long', year: 'numeric' });
   const cells: (number | null)[] = [...Array(firstDow).fill(null), ...Array.from({ length: daysInMonth }, (_, i) => i + 1)];
   while (cells.length % 7) cells.push(null);

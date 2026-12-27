@@ -37,7 +37,7 @@ from ...payments.bill_emails import waits_for_release
 from ...payments.bill_queries import insert_bill, roll_over_earlier_statements
 from ...payments.mailing_addresses import split_city_line
 from .balances import BACKWARDS_READING, dropped_debt_message, drops_debt, lock_utility_accounts
-from .billed_periods import BilledUsage, Usage, usage_of_row
+from .billed_periods import BilledUsage, Usage, service_period, statement_description, usage_of_row
 from .common import INSIDE, OUTSIDE, _SETTINGS_COLS, require_utilities_staff, row_to_settings
 from .queries import is_outside_city
 from .rates import OutsideRatesMissing, ZeroRate, late_fee_label, calculate_utility_charges, rates_note
@@ -308,14 +308,11 @@ def _save_imported_bill(conn: Conn, row: dict, checked: _ImportRow, settings: di
     """Add the statement and roll the account's earlier unpaid ones into it. Staff release its email later."""
     calc, account_number, due_date = checked.calc, checked.account_number, checked.due_date
     customer_name, customer_email = checked.customer_name, checked.customer_email
-    sp_from = row.get("service_period_from", "")
-    sp_to = row.get("service_period_to", "")
-    service_period = f"From: {sp_from} To: {sp_to}".strip() if (sp_from or sp_to) else ""
+    period = service_period(row.get("service_period_from"), row.get("service_period_to"))
     service_addr = row.get("service_address") or row.get("mailing_address_line1", "")
-    statement_meta = _imported_statement_meta(row, checked, settings, batch_id, service_period)
+    statement_meta = _imported_statement_meta(row, checked, settings, batch_id, period)
 
     ref = f"UTIL-{uuid.uuid4().hex[:8].upper()}"
-    desc = f"Utility Statement ({service_period})" if service_period else "Utility Statement"
     br = insert_bill(
         conn,
         {
@@ -325,7 +322,7 @@ def _save_imported_bill(conn: Conn, row: dict, checked: _ImportRow, settings: di
             "payer_name": customer_name,
             "payer_email": customer_email,
             "service_address": service_addr,
-            "description": desc,
+            "description": statement_description(period),
             "amount_due_cents": read_cents(calc["total_due_display"]),
             "due_date": due_date,
             "line_items": Jsonb(calc["line_items"]),

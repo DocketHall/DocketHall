@@ -911,7 +911,7 @@ describe('PDF accessibility staff actions', () => {
       window.history.replaceState(null, '', '/app/pdf-accessibility');
       routes.push(['GET', LIST, () => jsonResponse({ items: [ask({ status: 'in_progress' })] })]);
       render(<PdfAccessibilityPage canAnswerRequests />);
-      expect(await screen.findByText('In progress')).toBeInTheDocument();
+      expect(await screen.findByText('In Progress')).toBeInTheDocument();
       expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Accessibility Requests', 'Check a File']);
       expect(screen.getByRole('tabpanel')).toHaveAccessibleName('Accessibility Requests');
       expect(calls.some((c) => c.url.includes('/audit') || c.url.includes('/settings'))).toBe(false);

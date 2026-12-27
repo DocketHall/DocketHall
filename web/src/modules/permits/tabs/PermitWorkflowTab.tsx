@@ -25,6 +25,7 @@ import WorkflowStepsTable from './WorkflowStepsTable.jsx';
 import PermitMessages from './PermitMessages.jsx';
 import { FINISHED_STATUSES } from '../statuses.js';
 import type { PermitDetail, StaffUser } from '../detailTypes.js';
+import { inSentence } from '../../../core/words.js';
 
 export function outstandingReviewTags(permit: Partial<Pick<PermitDetail, 'status' | 'workflow_steps'>> | null | undefined) {
   // Nothing is waited for on a finished permit, whatever its steps were left at.
@@ -70,7 +71,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
         body: JSON.stringify({ status: nextStatus }),
       });
       onUpdated(updated);
-      showToast(`Workflow step updated to ${nextStatus.replace('_', ' ')}`, 'ok');
+      showToast(`Workflow step updated to ${inSentence('review_step_status', nextStatus)}`, 'ok');
     } catch (err) {
       showToast((err as Error).message || 'Failed to update workflow step', 'error');
     } finally {

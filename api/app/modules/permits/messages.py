@@ -31,6 +31,7 @@ from .whose_permit import resolve_applicant_email
 from .loading import check_permit_access, get_permit_or_404
 from .schema import FINISHED_PERMIT_STATUSES
 from .links import own_permit_link
+from ...words import in_sentence
 from .models import (
     PermitMessageIn,
 )
@@ -57,7 +58,7 @@ def add_permit_message(permit_id: int, body: PermitMessageIn, user: dict, *, req
         if not is_mgr and permit["status"] in FINISHED_PERMIT_STATUSES:
             raise HTTPException(
                 status_code=400,
-                detail=f"Cannot post messages on a {permit['status']} permit",
+                detail=f"Cannot post messages on a {in_sentence('permit_status', permit['status'])} permit",
             )
         if not is_mgr:
             msg_row = conn.execute(

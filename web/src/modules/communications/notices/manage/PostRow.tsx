@@ -21,8 +21,8 @@ import { holdFocus } from '../../../../core/holdFocus.js';
 import RowActions from '../../../../core/RowActions.jsx';
 import FileCheckNote from '../../../../core/FileCheckNote.jsx';
 import { isOfficeFile } from '../../../../core/fileProblems.js';
-import { CATEGORY_LABELS } from './constants.js';
 import type { Notice } from '../../types.js';
+import { inWords } from '../../../../core/words.js';
 
 interface PostRowProps {
   n: Notice;
@@ -43,7 +43,7 @@ export default function PostRow({ n, startEdit, openResponses, loadItems }: Post
           <FileCheckNote url={`/api/notices/${n.id}/attachment/accessibility?v=${encodeURIComponent(n.updated_at || '')}`} name={n.attachment_filename!} />
         )}
       </td>
-      <td><span className="badge neutral">{CATEGORY_LABELS[n.category] || n.category}</span></td>
+      <td><span className="badge neutral">{inWords('notice_category', n.category)}</span></td>
       <td className="muted small-text">
         {n.deadline_at ? `Due: ${formatDateOnly(n.deadline_at)}` : '—'}
         {n.expires_at ? ` · Hides: ${formatDateOnly(n.expires_at)}` : ''}

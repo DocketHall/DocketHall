@@ -21,7 +21,7 @@ import type { BillTools } from '../componentTypes.js';
 import BusyButton from '../BusyButton.jsx';
 import FormError from '../FormError.jsx';
 import RequiredMark from '../RequiredMark.jsx';
-import { BILL_TYPE_LABELS } from './constants.js';
+import WordOptions from '../WordOptions.jsx';
 
 export default function LateFeeForm({ fixedBillType, ledger, tools }: { fixedBillType: string; ledger: Ledger; tools: BillTools }) {
   const hasTypeChoice = ledger.types.length > 1;
@@ -37,7 +37,7 @@ export default function LateFeeForm({ fixedBillType, ledger, tools }: { fixedBil
         <label htmlFor="late-fee-type">Bill Type *</label>
         <select id="late-fee-type" required value={lateFeeType} onChange={e => setLateFeeType(e.target.value)}>
           <option value="">Choose a type…</option>
-          {ledger.types.map((k) => <option key={k} value={k}>{(BILL_TYPE_LABELS as Record<string, string>)[k]}</option>)}
+          <WordOptions kind="bill_type" only={ledger.types} />
         </select>
       </div>
     )}

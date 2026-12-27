@@ -25,6 +25,7 @@ from ...rows import Conn
 from . import queries
 from .finality import is_final, minutes_locked
 from .publishing import withdraw_agenda
+from ...dates import long_date
 
 
 @dataclass(frozen=True)
@@ -67,7 +68,7 @@ def delete_agenda(conn: Conn, agenda_id: int, user: dict) -> DeletedAgenda:
     folder = ""
     if kept:
         date = agenda["meeting_date"]
-        folder = f"From: {agenda['title']}" + (f" ({date.isoformat()})" if date else "")
+        folder = f"From: {agenda['title']}" + (f" ({long_date(date)})" if date else "")
         _move_to_backlog(conn, kept, folder, agenda["body"])
     queries.delete_agenda(conn, agenda_id)
     return DeletedAgenda(agenda["title"], len(kept), folder, keys)

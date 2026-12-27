@@ -29,6 +29,7 @@ from ...payment_receipts import bill_name
 from ...told import who_is_told
 from ...rows import Conn
 from .queries import locked_citation_of_complaint
+from ...words import in_sentence
 
 # How a bill that can no longer be changed from the case is described to staff.
 _FIXED = {"partial": "partly paid", "paid": "paid", "waived": "waived", "refunded": "refunded"}
@@ -75,7 +76,7 @@ def bill_fine(
             existing = None
         elif status != "unpaid":
             raise field_error(
-                f"Citation bill {existing['reference_number']} is {_FIXED.get(status, status.replace('_', ' '))}, "
+                f"Citation bill {existing['reference_number']} is {_FIXED.get(status, in_sentence('bill_status', status))}, "
                 "so the fine cannot be changed here. Refund or adjust that bill in the Citations Ledger.",
                 "citation_amount",
                 status_code=409,

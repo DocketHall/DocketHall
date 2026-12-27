@@ -23,6 +23,7 @@ import { holdFocus } from '../../../core/holdFocus.js';
 import { useSpokenMessage } from '../../../core/useSpokenMessage.js';
 import type { FormEvent } from 'react';
 import type { Agenda, UpdateAgenda } from '../types.js';
+import { cityMoment } from '../../../core/cityTime.js';
 
 /** Publishing an agenda at a later time: setting it, seeing it and cancelling it. */
 export default function SchedulePublishing({ agenda, setAgenda }: { agenda: Agenda; setAgenda: UpdateAgenda }) {
@@ -53,7 +54,7 @@ export default function SchedulePublishing({ agenda, setAgenda }: { agenda: Agen
 
   const schedule = (e: FormEvent) => {
     e.preventDefault();
-    const at = new Date(when);
+    const at = cityMoment(when);
     if (!(at.getTime() > Date.now())) {
       setErr('Choose a date and time that have not passed.');
       return;
@@ -72,7 +73,7 @@ export default function SchedulePublishing({ agenda, setAgenda }: { agenda: Agen
           </BusyButton>
         </p>
       ) : (
-        <p className="muted small-text">Set a time, by your computer’s clock, to publish this agenda and email subscribers.</p>
+        <p className="muted small-text">Set a time, by the city’s clock, to publish this agenda and email subscribers.</p>
       )}
       <form onSubmit={schedule} className="actions wraps">
         <label className="labelled-field" htmlFor="agenda-publish-at">

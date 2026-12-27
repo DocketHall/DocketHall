@@ -32,6 +32,8 @@ from ...rows import Conn, Row
 from .report_common import BAD_DATE
 from .report_pdf import render_landscape_table_pdf
 from .schema import CITY_ACTION_PERMIT_STATUSES
+from ...words import words_for
+from ...dates import shown_date
 
 router = APIRouter()
 
@@ -72,7 +74,7 @@ def _scheduled_inspections(conn: Conn, permit_ids: list[int], insp_filter: str) 
         insp_name = row["inspector"]
         if insp_filter and insp_name and insp_filter.lower() not in insp_name.lower():
             continue
-        lbl = row["inspection_type"] + (f" ({sdate})" if sdate else "") + (f" [{insp_name}]" if insp_name else "")
+        lbl = row["inspection_type"] + (f" ({shown_date(sdate)})" if sdate else "") + (f" [{insp_name}]" if insp_name else "")
         pending.setdefault(row["permit_id"], []).append(lbl)
     return pending
 
@@ -87,7 +89,7 @@ def _inspector_row(r: Row, pending: list[str], tz: ZoneInfo) -> dict:
         "scope_summary": r["project_description"] or "",
         "issued_date": r["issued_at"].astimezone(tz).date().isoformat() if r["issued_at"] else "",
         "pending_inspections": "; ".join(pending),
-        "as_built_status": (r["as_built_status"] or "not_required").replace("_", " "),
+        "as_built_status": words_for("as_built_status", r["as_built_status"] or "not_required"),
         "latest_note": r["review_notes"] or "",
         "status": r["status"] or "",
     }

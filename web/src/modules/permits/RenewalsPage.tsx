@@ -27,6 +27,7 @@ import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import type { UpcomingRenewals } from './types.js';
 import MailOffNote from '../../core/MailOffNote.jsx';
+import { inWords } from '../../core/words.js';
 
 const NOTHING: Omit<UpcomingRenewals, 'days_ahead'> = { summary: { total: 0, business_licenses: 0, compliance_programs: 0, contractors: 0 }, items: [] };
 
@@ -207,7 +208,7 @@ export default function RenewalsPage() {
                   <td>
                     {it.bill_exists ? (
                       <span className={`badge ${it.payment_status === 'paid' ? 'final' : ''}`}>
-                        {it.bill_reference}{it.payment_status ? ` (${it.payment_status})` : ''}
+                        {it.bill_reference}{it.payment_status ? ` (${inWords('bill_status', it.payment_status)})` : ''}
                       </span>
                     ) : (
                       <span className="muted small-text">Not generated ({it.fee_cents === null ? 'default fee' : formatCents(it.fee_cents)})</span>

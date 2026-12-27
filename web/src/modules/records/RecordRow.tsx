@@ -54,7 +54,7 @@ export default function RecordRow({ rec, selected, openDetail }: {
       <td className="nowrap">
         {formatDateOnly(rec.expiration_date, '—')}
       </td>
-      <td><StatusBadge status={rec.status} /></td>
+      <td><StatusBadge kind="record_status" status={rec.status} /></td>
       {!selected && <td>{(rec.files || []).length}</td>}
     </tr>
   );

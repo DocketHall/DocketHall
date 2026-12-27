@@ -29,6 +29,7 @@ from .bill_access import require_bill_number
 from .bill_status import open_status, owed_cents
 from .bill_kinds import find_bill_kind, public_bill_types
 from .bills import bill_types_allowed_for, load_verified_public_bill
+from ..words import words_for
 
 
 def _mark_bill_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> bool:
@@ -138,7 +139,7 @@ def _bill_charge(conn: Conn, item_id: int, reference_number: str, user: dict | N
     cents = owed_cents(row)
     if cents <= 0:
         raise HTTPException(status_code=400, detail="No payable dollar amount is set on this bill")
-    desc = f"{row['bill_type'].title()} {row['reference_number']}" + (f" — {row['description']}" if row["description"] else "")
+    desc = f"{words_for('bill_type', row['bill_type'])} {row['reference_number']}" + (f" — {row['description']}" if row["description"] else "")
     # The pay page shows this bill again on return, to whoever could open it before. The number alone opens nothing.
     ref = quote(row["reference_number"], safe="")
     success_url = f"{base}/?payment=success&session_id={{CHECKOUT_SESSION_ID}}&ref={ref}#pay"

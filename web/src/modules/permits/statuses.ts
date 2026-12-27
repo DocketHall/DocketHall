@@ -41,9 +41,3 @@ export const REVOCABLE_STATUSES: string[] = ['approved', 'issued'] satisfies Per
 
 /** A missing document still holds the application. */
 export const NOT_ISSUED_STATUSES = ['draft', ...UNDECIDED_STATUSES, 'approved'];
-
-/** An entry of the activity log, where a change of status is kept as its stored words: "Status -> needs_info". */
-export function codesInWords(entry: string): string {
-  return entry.replace(/\b(under_review|needs_info|in_progress|revisions_required)\b/g, (code) => code.replace('_', ' '))
-    .replace(/-> na\b/g, '-> not applicable');
-}

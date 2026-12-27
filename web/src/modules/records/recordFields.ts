@@ -71,8 +71,6 @@ export const requestToEdit = (fr: FoiaRequest): EditingFoia => ({
   response_notes: fr.response_notes || '',
 });
 
-export const STATUSES = ['active', 'pending', 'expired', 'archived', 'superseded'];
-
 export const EMPTY_FORM: RecordForm = {
   doc_number: '',
   category: 'Contract',

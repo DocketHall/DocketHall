@@ -20,17 +20,19 @@ import type { InputHTMLAttributes } from 'react';
 import { useRowDraft } from './useRowDraft.js';
 
 type RowTextBoxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'defaultValue' | 'onChange' | 'onBlur'> & {
+  'aria-label': string;
   saved: string | null | undefined;
   /** Called with the text without spaces around it, when the box is left and the text has changed. */
   onSave: (next: string) => unknown;
 };
 
 /** A text box in a row that saves by itself when it is left. */
-export default function RowTextBox({ saved, onSave, ...input }: RowTextBoxProps) {
+export default function RowTextBox({ 'aria-label': label, saved, onSave, ...input }: RowTextBoxProps) {
   const draft = useRowDraft(saved || '');
   return (
     <input
       {...input}
+      aria-label={label}
       value={draft.value}
       onChange={(e) => draft.set(e.target.value)}
       onBlur={() => {

@@ -18,6 +18,7 @@
 import RowTextBox from '../../../../core/RowTextBox.jsx';
 import { formatDate } from '../../../../core/api.js';
 import type { CityForm, FormSubmission, SubmissionStatus } from '../../types.js';
+import WordOptions from '../../../../core/WordOptions.jsx';
 
 const NOT_FORWARDED: Record<string, string> = {
   waiting: 'Waiting to be forwarded by email',
@@ -58,9 +59,7 @@ export default function ResponseRow({ s, selectedForm, updateSubmission }: Respo
           className="keep-size"
           onChange={(e) => updateSubmission(s.id, { status: STATUS_OPTIONS[e.target.value] })}
         >
-          <option value="new">New</option>
-          <option value="reviewed">Reviewed</option>
-          <option value="archived">Archived</option>
+          <WordOptions kind="form_response_status" />
         </select>
         <a
           className="btn sm gap-left"

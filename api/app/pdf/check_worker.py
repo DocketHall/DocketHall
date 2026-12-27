@@ -77,7 +77,8 @@ _TITLE_DATE_RE = re.compile(
     r"(?<!\d)(?:(?P<y1>(?:19|20)\d\d)[-_./](?P<m1>\d{1,2})[-_./](?P<d1>\d{1,2})"
     r"|(?P<m2>\d{1,2})[-_./](?P<d2>\d{1,2})[-_./](?P<y2>(?:19|20)\d\d)"
     r"|(?P<m3>[01]\d)(?P<d3>[0-3]\d)(?P<y3>(?:19|20)\d\d)"
-    rf"|\b(?P<m4>{_MONTH})\.?\s+(?P<d4>\d{{1,2}})(?:st|nd|rd|th)?,?\s+(?P<y4>(?:19|20)\d\d))(?!\d)",
+    rf"|\b(?P<m4>{_MONTH})\.?\s+(?P<d4>\d{{1,2}})(?:st|nd|rd|th)?,?\s+(?P<y4>(?:19|20)\d\d)"
+    rf"|(?P<d5>\d{{1,2}})\s+(?P<m5>{_MONTH})\.?\s+(?P<y5>(?:19|20)\d\d))(?!\d)",
     re.IGNORECASE,
 )
 _MEETING_PAPER_RE = re.compile(r"\b(?:agenda|packet|minutes|meeting)\b", re.IGNORECASE)
@@ -87,7 +88,7 @@ def _title_dates(value: str) -> tuple[set[tuple[int, int, int]], str]:
     """The full dates in a title, and the title without them."""
     dates = set()
     for match in _TITLE_DATE_RE.finditer(value):
-        year, month, day = next((match[f"y{n}"], match[f"m{n}"], match[f"d{n}"]) for n in "1234" if match[f"y{n}"])
+        year, month, day = next((match[f"y{n}"], match[f"m{n}"], match[f"d{n}"]) for n in "12345" if match[f"y{n}"])
         number = int(month) if month.isdigit() else [m[:3] for m in _MONTHS].index(month[:3].lower()) + 1
         dates.add((int(year), number, int(day)))
     return dates, _TITLE_DATE_RE.sub(" ", value)

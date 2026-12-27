@@ -20,6 +20,8 @@ import FileCheckNote from '../../../core/FileCheckNote.jsx';
 import type { useDocumentActions } from './useDocumentActions.js';
 import type { Complaint, ComplaintDocument } from '../types.js';
 import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
+import { inWords } from '../../../core/words.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 function DocStatusBadges({ doc }: { doc: ComplaintDocument }) {
   const badge = (label: string, background: string, color: string) => (
@@ -56,11 +58,7 @@ export default function CaseDocuments({ selected, canDelete, docCategory, setDoc
           value={docCategory}
           onChange={(e) => setDocCategory(e.target.value)}
         >
-          <option value="investigation_report">Investigation Report</option>
-          <option value="notice_of_violation">Notice of Violation</option>
-          <option value="evidence">Evidence / Photo</option>
-          <option value="correspondence">Correspondence</option>
-          <option value="other">Other</option>
+          <WordOptions kind="complaint_document" />
         </select>
         <label className="check-option">
           <input
@@ -95,7 +93,7 @@ export default function CaseDocuments({ selected, canDelete, docCategory, setDoc
             {d.filename}
           <span className="sr-only"> (opens in new tab)</span></a>{' '}
           <span className="muted">
-            ({d.doc_category}, {formatSize(d.size_bytes)})
+            ({inWords('complaint_document', d.doc_category)}, {formatSize(d.size_bytes)})
           </span>
           <DocStatusBadges doc={d} />
           <FileCheckNote url={`/api/complaints/documents/${d.id}/accessibility`} name={d.filename} />

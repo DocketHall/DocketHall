@@ -21,12 +21,12 @@ import EmptyState from '../../../core/EmptyState.jsx';
 import LoadError from '../../../core/LoadError.jsx';
 import Pagination from '../../../core/Pagination.jsx';
 import { publicFetch } from '../../../core/publicFetch.js';
-import { COMPLAINT_STATUSES } from '../constants.jsx';
 import ComplaintCard from './ComplaintCard.jsx';
 import ComplaintDetail from './ComplaintDetail.jsx';
 import type { FormEvent } from 'react';
 import type { Complaint, Thrown } from '../types.js';
 import type { useComplaintLog } from './useComplaintLog.js';
+import { wordChoices } from '../../../core/words.js';
 
 type LogState = ReturnType<typeof useComplaintLog>;
 type ItemChange = (slug: string) => void;
@@ -72,7 +72,7 @@ function LogFilters({ log }: { log: LogState }) {
       <input aria-label="Search complaints" className="field-lg" placeholder="Search complaint #, property, ordinance, resolution…" value={q} onChange={(e) => setQ(e.target.value)} />
       <select aria-label="Filter complaints by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
         <option value="">All Statuses</option>
-        {COMPLAINT_STATUSES.filter((s) => s.value !== 'submitted').map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
+        {wordChoices('complaint_status').filter((s) => s.value !== 'submitted').map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
       </select>
     </div>
   );

@@ -25,6 +25,8 @@ import { holdFocus } from '../../../core/holdFocus.js';
 import { useLoad } from '../../../core/useLoad.js';
 import type { DocumentTemplate } from '../types.js';
 import { useSpokenMessage } from '../../../core/useSpokenMessage.js';
+import { inWords } from '../../../core/words.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 /** A template as the edit form holds it: the kind is whatever the list of choices answers. */
 type TemplateDraft = Omit<DocumentTemplate, 'doc_kind'> & { doc_kind: string };
@@ -93,10 +95,7 @@ export default function DocumentTemplatesCard() {
                     <div className="field field-sm">
                       <label htmlFor="agendaprefspage-kind">Kind</label>
                       <select id="agendaprefspage-kind" value={editing.doc_kind} onChange={(e) => setEditing({ ...editing, doc_kind: e.target.value })}>
-                        <option value="resolution">resolution</option>
-                        <option value="ordinance">ordinance</option>
-                        <option value="proclamation">proclamation</option>
-                        <option value="memo">memo</option>
+                        <WordOptions kind="agenda_document" />
                       </select>
                     </div>
                   </div>
@@ -113,7 +112,7 @@ export default function DocumentTemplatesCard() {
               ) : (
                 <div className="between align-top">
                   <div>
-                    <strong>{t.name}</strong> <span className="badge">{t.doc_kind}</span>
+                    <strong>{t.name}</strong> <span className="badge">{inWords('agenda_document', t.doc_kind)}</span>
                     {t.description && <div className="muted subtitle">{t.description}</div>}
                   </div>
                   <div className="actions">
@@ -173,10 +172,7 @@ export default function DocumentTemplatesCard() {
             <div className="field field-sm">
               <label htmlFor="agendaprefspage-kind-2">Kind</label>
               <select id="agendaprefspage-kind-2" value={newKind} onChange={(e) => setNewKind(e.target.value)}>
-                <option value="resolution">resolution</option>
-                <option value="ordinance">ordinance</option>
-                <option value="proclamation">proclamation</option>
-                <option value="memo">memo</option>
+                <WordOptions kind="agenda_document" />
               </select>
             </div>
           </div>

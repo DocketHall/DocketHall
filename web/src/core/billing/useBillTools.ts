@@ -19,9 +19,9 @@ import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { api } from '../api.js';
 import { useToast } from '../toast.jsx';
-import { BILL_TYPE_LABELS } from './constants.js';
 import type { Ledger } from './constants.js';
 import type { JsonAnswer } from '../types.js';
+import { inWords } from '../words.js';
 
 /** CSV import and late fees. Held by the page so that results survive a change of tab. */
 export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills: () => unknown }) {
@@ -78,7 +78,7 @@ export function useBillTools({ ledger, loadBills }: { ledger: Ledger; loadBills:
       showToast(
         res.applied
           ? `Applied late fees to ${res.applied} overdue bill(s) (${res.emailed} emailed)`
-          : `No overdue bills of type "${BILL_TYPE_LABELS[lateFeeType] || lateFeeType}" need a late fee`,
+          : `No overdue bills of type "${inWords('bill_type', lateFeeType)}" need a late fee`,
         'ok',
       );
       await loadBills();

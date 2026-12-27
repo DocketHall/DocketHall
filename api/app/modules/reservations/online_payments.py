@@ -27,6 +27,7 @@ from ...payable import UNDERPAID, Charge, PayableItem, PayableKind, is_verified_
 from ...registry import is_feature_enabled, is_module_enabled, is_public_card_enabled
 from ...rows import Conn, Row
 from .links import registration_page, reservation_page
+from ...words import in_sentence
 
 
 def _mark_reservation_paid(conn: Conn, item_id: int, _session_id: str, paid_amount_cents: int | None) -> int | None:
@@ -126,7 +127,7 @@ def _program_registration_charge(conn: Conn, item_id: int, reference_number: str
     if row["payment_status"] == "waived":
         raise HTTPException(status_code=400, detail="This program registration fee has been waived")
     if row["status"] in ("cancelled", "declined"):
-        raise HTTPException(status_code=400, detail=f"Cannot pay a {row['status']} program registration")
+        raise HTTPException(status_code=400, detail=f"Cannot pay a {in_sentence('registration_status', row['status'])} program registration")
     if row["status"] != "confirmed":
         raise HTTPException(status_code=400, detail="Waitlisted registrations cannot be paid until confirmed")
     cents = parse_fee_cents(row["fee_amount"])
@@ -161,7 +162,7 @@ def _reservation_charge(conn: Conn, item_id: int, reference_number: str, user: d
     if row["payment_status"] == "waived":
         raise HTTPException(status_code=400, detail="This reservation fee has been waived")
     if row["status"] in ("cancelled", "declined"):
-        raise HTTPException(status_code=400, detail=f"Cannot pay a {row['status']} reservation")
+        raise HTTPException(status_code=400, detail=f"Cannot pay a {in_sentence('reservation_status', row['status'])} reservation")
     if row["status"] not in ("approved", "confirmed"):
         raise HTTPException(status_code=400, detail="Reservation must be approved by staff before payment")
     cents = parse_fee_cents(row["fee_amount"])

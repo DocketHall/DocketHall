@@ -22,6 +22,7 @@ from ...field_errors import field_error
 from ...rows import Row
 from .certificate_rule import latest_inspections
 from .inspection_checklists import inspects_permitted_work
+from ...words import in_sentence
 
 # Put before what an applicant wrote, so that it is never taken for an inspector's words.
 APPLICANT_NOTE = "From the applicant: "
@@ -48,7 +49,7 @@ def visit_state(visit: Row | dict) -> str:
 def state_words(visit: Row | dict) -> str:
     """The same, as lists and papers say it."""
     state = visit_state(visit)
-    return {"requested": "requested, not confirmed", "planned": "planned, no date yet", "partial": "passed in part"}.get(state, state)
+    return {"requested": "requested, not confirmed", "planned": "planned, no date yet"}.get(state) or in_sentence("inspection_result", state)
 
 
 # Visits still to be made, by `visit_state`.

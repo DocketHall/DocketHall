@@ -39,6 +39,7 @@ from .bill_queries import (
 )
 from .bill_access import BillType, refuse_new_bills_while_off
 from .bill_emails import email_new_bill
+from ..words import in_sentence
 from .bill_status import SETTLED_BILL_STATUSES
 from .bills import ALL_BILL_TYPES, require_bill_type_permission
 
@@ -182,7 +183,7 @@ def _save_row(conn: Conn, bill: _ImportRow, user: dict) -> _Saved:
     if existing:
         require_bill_type_permission(user, existing["bill_type"])
         if (existing["payment_status"] or "").strip().lower() in SETTLED_BILL_STATUSES:
-            raise _RowProblem(f"Bill is already {existing['payment_status']} and was not changed")
+            raise _RowProblem(f"Bill is already {in_sentence('bill_status', existing['payment_status'])} and was not changed")
     kept = upsert_open_bill(conn, _bill_values(bill, user["username"]))
     if not kept:
         raise _RowProblem("Bill is already settled and was not changed")

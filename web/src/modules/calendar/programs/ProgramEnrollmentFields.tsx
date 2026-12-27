@@ -18,6 +18,7 @@
 import React from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { ProgramDraft } from './programForm.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 /** Dates, capacity, fee and status. */
 export default function ProgramEnrollmentFields({ form, setForm }: { form: ProgramDraft; setForm: Dispatch<SetStateAction<ProgramDraft>> }) {
@@ -50,9 +51,7 @@ export default function ProgramEnrollmentFields({ form, setForm }: { form: Progr
       <div>
         <label htmlFor="programsmanagetab-status" className="muted hint-label">Status</label>
         <select id="programsmanagetab-status" value={form.status} onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, status: value })); }}>
-          <option value="open">Open</option>
-          <option value="closed">Closed</option>
-          <option value="cancelled">Cancelled</option>
+          <WordOptions kind="program_status" />
         </select>
       </div>
     </>

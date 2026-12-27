@@ -15,9 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { toDatetimeLocalValue } from '../../../core/formFields.js';
 import type { CSSProperties } from 'react';
 import type { BlogCategory, BlogPost, CategoryForm, PostForm } from './types.js';
+import { cityMoment, toCityInput } from '../../../core/cityTime.js';
 export const BLOG_TABS = ['posts', 'categories', 'comments', 'settings'];
 
 export const COMMENT_POLICY_OPTIONS = [
@@ -103,7 +103,7 @@ export function postToForm(p: BlogPost): PostForm {
     lead_in: p.lead_in || '',
     body: p.body || '',
     tags_text: Array.isArray(p.tags) ? p.tags.join(', ') : '',
-    publish_at: toDatetimeLocalValue(p.publish_at),
+    publish_at: toCityInput(p.publish_at),
     expires_at: p.expires_at || '',
     is_featured: Boolean(p.is_featured),
     is_published: Boolean(p.is_published),
@@ -126,7 +126,7 @@ export function postPayload(form: PostForm) {
     lead_in: form.lead_in.trim(),
     body: form.body.trim(),
     tags: form.tags_text,
-    publish_at: form.publish_at ? new Date(form.publish_at).toISOString() : null,
+    publish_at: form.publish_at ? cityMoment(form.publish_at).toISOString() : null,
     expires_at: form.expires_at || null,
     is_featured: Boolean(form.is_featured),
     is_published: Boolean(form.is_published),

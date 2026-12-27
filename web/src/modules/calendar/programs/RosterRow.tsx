@@ -20,6 +20,8 @@ import { formatDate } from '../../../core/api.js';
 import { shownFee } from '../../../core/money.js';
 import type useProgramRoster from './useProgramRoster.js';
 import type { RosterRegistration } from '../types.js';
+import { inWords } from '../../../core/words.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 type Roster = ReturnType<typeof useProgramRoster>;
 
@@ -49,9 +51,7 @@ export default function RosterRow({ registration: r, busyRegId, updateRegistrati
           onChange={(e) => updateRegistration(r, { status: e.target.value })}
           className="inline-select"
         >
-          <option value="confirmed">Confirmed</option>
-          <option value="waitlisted">Waitlisted</option>
-          <option value="cancelled">Cancelled</option>
+          <WordOptions kind="registration_status" only={['confirmed', 'waitlisted', 'cancelled']} />
         </select>
         {r.hold_expires_at && (
           <div className="muted help-text">
@@ -78,9 +78,8 @@ export default function RosterRow({ registration: r, busyRegId, updateRegistrati
           onChange={(e) => updateRegistration(r, { payment_status: e.target.value })}
           className="inline-select"
         >
-          <option value="unpaid">Unpaid ({shownFee(r.fee_amount)})</option>
-          <option value="paid">Paid</option>
-          <option value="waived">Waived</option>
+          <option value="unpaid">{inWords('payment_status', 'unpaid')} ({shownFee(r.fee_amount)})</option>
+          <WordOptions kind="payment_status" only={['paid', 'waived']} />
         </select>
       </td>
     </tr>

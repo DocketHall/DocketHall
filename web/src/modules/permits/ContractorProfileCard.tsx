@@ -27,6 +27,7 @@ import ContractorProfileFields from './ContractorProfileFields.jsx';
 import ContractorRegistrationStatus from './ContractorRegistrationStatus.jsx';
 import type { ContractorProfileForm, ContractorRegistration } from './types.js';
 import { UPLOAD_TYPES } from '../../core/uploadTypes.js';
+import { inSentence } from '../../core/words.js';
 
 const EMPTY_PROFILE: ContractorProfileForm = {
   license_number: '',
@@ -175,7 +176,7 @@ export default function ContractorProfileCard({ userEmail = '' }: { userEmail?: 
       <ContractorRegistrationStatus contractor={contractor} />
       {locked && (
         <p id="self-ctr-locked" className="box-warn box-pad-sm gap-below text-warn">
-          Your registration is {contractor.status}, so it cannot be changed or given new documents online. Contact City Hall for reinstatement.
+          Your registration is {inSentence('contractor_status', contractor.status)}, so it cannot be changed or given new documents online. Contact City Hall for reinstatement.
         </p>
       )}
 

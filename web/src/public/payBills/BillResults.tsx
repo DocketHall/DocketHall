@@ -19,11 +19,12 @@ import React from 'react';
 import DataTable from '../../core/DataTable.jsx';
 import { formatDateOnly } from '../../core/api.js';
 import RequestAccessibleVersionButton from '../../core/RequestAccessibleVersionButton.jsx';
-import { BILL_STATUS_LABELS, billDocumentTitle, billPagePath, remainingCents } from '../../core/billPayments.js';
+import { billDocumentTitle, billPagePath, remainingCents } from '../../core/billPayments.js';
 import { formatCents } from '../../core/money.js';
 import BillActions from './BillActions.jsx';
 import type { BillActionsShared } from './BillActions.jsx';
 import type { PublicBill } from './types.js';
+import { inWords } from '../../core/words.js';
 
 function BillCells({ bill: b }: { bill: PublicBill }) {
   return (
@@ -33,7 +34,7 @@ function BillCells({ bill: b }: { bill: PublicBill }) {
         {b.late_fee_applied && <div><span className="badge draft">Late Fee Added</span></div>}
         {b.dispute_status === 'contested' && <div><span className="badge draft">Hearing Requested</span></div>}
       </td>
-      <td>{b.bill_type}</td>
+      <td>{inWords('bill_type', b.bill_type)}</td>
       <td>{b.account_number || b.service_address || '—'}</td>
       <td>
         <div>{b.description || '—'}</div>
@@ -51,7 +52,7 @@ function BillCells({ bill: b }: { bill: PublicBill }) {
       </td>
       <td>
         <span className={`badge ${b.payment_status === 'paid' ? 'active' : (b.payment_status === 'waived' ? 'draft' : 'disabled')}`}>
-          {BILL_STATUS_LABELS[b.payment_status] || b.payment_status}
+          {inWords('bill_status', b.payment_status)}
         </span>
       </td>
     </>

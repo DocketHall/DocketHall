@@ -24,6 +24,7 @@ import StatusBadge from '../../../core/StatusBadge.jsx';
 import { holdText } from './programRegistrationText.js';
 import type useProgramStatusLookup from './useProgramStatusLookup.js';
 import type { PublicRegistration } from '../types.js';
+import { inWords } from '../../../core/words.js';
 
 export default function ProgramStatusLookup({
   lookupNum, setLookupNum, lookupRes, lookupErr, lookupBusy, checkStatus, showPay, paying, startPayment,
@@ -51,10 +52,10 @@ export default function ProgramStatusLookup({
         {lookupRes && (
           <>
           <strong>{lookupRes.registration_number}</strong> — {lookupRes.program_title}{' '}
-          <StatusBadge status={lookupRes.status} />{' '}
+          <StatusBadge kind="registration_status" status={lookupRes.status} />{' '}
           <span className="badge">
             {lookupRes.payment_status === 'waived' && !hasPayableFee(lookupRes.fee_amount)
-              ? 'No fee' : `${lookupRes.payment_status} (${shownFee(lookupRes.fee_amount) || '$0.00'})`}
+              ? 'No fee' : `${inWords('payment_status', lookupRes.payment_status)} (${shownFee(lookupRes.fee_amount) || '$0.00'})`}
           </span>
           {lookupRes.program_cancelled && <div>The city cancelled this program. If you paid a fee, contact City Hall about a refund.</div>}
           {lookupRes.hold_expires_at && <div className="help-text">{holdText(lookupRes)}</div>}

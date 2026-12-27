@@ -16,20 +16,29 @@
 """What a bill is made of: the requests that add and change one, its amounts and dates, and how it is shown."""
 
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from ..dates import date_text
 from ..bounded_types import Email, RequiredText
 from ..field_errors import field_error
 from ..money import format_cents, read_cents, read_signed_cents
+from ..words import PAID_BY, words_for
 from .bill_status import owed_cents
 
 
 BillType = Literal["utility", "citation", "license", "misc"]
 
 
+def _known_method(code: str) -> str:
+    method = code.strip().lower().replace(" ", "_") or "check"
+    if method not in PAID_BY:
+        raise ValueError(f"Choose how it was paid: {', '.join(words_for('payment_method', known) for known in PAID_BY)}")
+    return method
+
+
+PaymentMethod = Annotated[str, AfterValidator(_known_method)]
 BillStatus = Literal["unpaid", "paid", "waived"]
 
 
@@ -86,7 +95,7 @@ class BillPatchIn(BaseModel):
     amount_due: str | None = Field(default=None, max_length=32)
     due_date: str | None = Field(default=None, max_length=32)
     payment_status: BillStatus | None = None
-    payment_method: str | None = Field(default=None, max_length=64)
+    payment_method: PaymentMethod | None = Field(default=None, max_length=64)
     payment_ref: str | None = Field(default=None, max_length=128)
     notes: str | None = Field(default=None, max_length=2000)
     amount_paid: str | None = Field(default=None, max_length=32)

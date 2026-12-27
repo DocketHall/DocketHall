@@ -40,6 +40,7 @@ from .city_use import gathering_during, hours_overlap, unplaced_meetings, when_t
 from .models import ReservationPatch
 from .reservation_mail import tell_new_status
 from .reservation_rules import find_reservation_conflict
+from ...words import in_sentence
 
 _NUMBERS = NumberGuard("reservations", r"RES-[0-9]{4}-[0-9]{4,}-[0-9A-F]{8}")
 
@@ -303,7 +304,7 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict) -> dict:
         "calendar.reservation_update",
         "facility_reservations",
         str(res_id),
-        f"Updated reservation {updated['reservation_number']} (status={updated['status']}, payment={updated['payment_status']})"
+        f"Updated reservation {updated['reservation_number']} ({in_sentence('reservation_status', updated['status'])}, {in_sentence('payment_status', updated['payment_status'])})"
         + (f"; told the renter: {message}" if message else "")
         + (f"; approved over a clash: {why}" if why else ""),
     )
@@ -338,13 +339,12 @@ def reservation_request_items(bell: Bell) -> list[ActionItem]:
     """Facility reservations waiting for approval, for the notification bell."""
     items: list[ActionItem] = []
     for r in queries.newest_requests(bell):
-        date_str = r["event_date"].isoformat() if r["event_date"] else ""
         items.append({
             "key": f"reservation-{r['id']}",
             "category": "calendar",
             "badge": "Reservation",
             "severity": "standard",
-            "title": f"{r['reservation_number']} · {r['facility_name'] or 'Facility'} ({date_str})",
+            "title": f"{r['reservation_number']} · {r['facility_name'] or 'Facility'} ({in_words(r['event_date'])})",
             "detail": f"Requested by {r['requester_name']}" + (f" for {r['event_title']}" if r["event_title"] else ""),
             "route": "#calendar-manage/reservations",
             "created_at": r["created_at"].isoformat() if r["created_at"] else "",

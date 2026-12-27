@@ -25,6 +25,7 @@ import type { EditingReservation } from './ReservationEditDialog.jsx';
 import type { useReservationActions } from './useReservationActions.js';
 import type { Reservation } from './types.js';
 import { shownFee } from '../../core/money.js';
+import WordOptions from '../../core/WordOptions.jsx';
 
 type Patch = ReturnType<typeof useReservationActions>['patchReservation'];
 
@@ -91,13 +92,11 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
           aria-disabled={busyResId === r.id || undefined}
           onChange={(e) => patchReservation(r, { payment_status: e.target.value }, 'Payment status updated')}
         >
-          <option value="unpaid">Unpaid</option>
-          <option value="paid">Paid</option>
-          <option value="waived">Waived</option>
+          <WordOptions kind="payment_status" only={['unpaid', 'paid', 'waived']} />
         </select>
       </td>
       <td>
-        <StatusBadge status={r.status} label={r.status === 'unconfirmed' ? 'Waiting for email confirmation' : undefined}
+        <StatusBadge kind="reservation_status" status={r.status}
           style={r.status === 'unconfirmed' ? { whiteSpace: 'normal' } : undefined} />
       </td>
       <td>

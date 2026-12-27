@@ -22,6 +22,7 @@ import MonthGrid from './MonthGrid.jsx';
 import { kindLabel } from './labels.js';
 import type { useCalendarData } from './useCalendarData.js';
 import type { CalendarItem } from '../types.js';
+import { weekday } from '../../../core/cityTime.js';
 
 type Calendar = ReturnType<typeof useCalendarData>;
 
@@ -45,7 +46,7 @@ function DayDetails({ calendar }: { calendar: Calendar }) {
       {evDate && evDate.startsWith(month) && (
         <section aria-labelledby="cal-day-heading" className="gap-above-sm">
           <h2 id="cal-day-heading" className="panel-title">
-            {new Date(`${evDate}T00:00:00`).toLocaleDateString('en-US', { weekday: 'long' })}, {formatDateOnly(evDate)}
+            {weekday(evDate)}, {formatDateOnly(evDate)}
           </h2>
           {(itemsByDay[evDate] || []).length === 0 ? (
             <p className="muted flush">Nothing is scheduled on this day.</p>

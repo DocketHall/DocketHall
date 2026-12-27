@@ -21,7 +21,7 @@ from datetime import date, datetime, timedelta
 
 from fastapi import HTTPException
 
-from ...dates import date_and_time, in_words, long_date, parse_date
+from ...dates import in_words, long_date, parse_date
 from ...told import who_is_told
 from ...ask_first import ask_first
 from ...audit import record_audit
@@ -177,17 +177,8 @@ def issue_notice(complaint_id: int, body: NoticeOfViolationIn, user: dict) -> di
     return {**case, "told": told}
 
 
-def _in_words(saved: str) -> str:
-    """5 Jan 2026, 14:30, for a saved date with or without a time. Text that is no date stays as it is."""
-    try:
-        when = datetime.fromisoformat(saved)
-    except ValueError:
-        return saved
-    return date_and_time(when) if "T" in saved else long_date(when)
-
-
 def _hearing_text(issued: date, days: int, settings: dict) -> str:
-    last_day = _in_words((issued + timedelta(days=days)).isoformat())
+    last_day = in_words((issued + timedelta(days=days)).isoformat())
     return (
         f"You have the right to request a public hearing before the {settings['hearing_body']} "
         f"within {days} {'day' if days == 1 else 'days'} of this Notice. The last day to ask is {last_day}.\n"
@@ -224,9 +215,9 @@ def notice_pdf(complaint_id: int) -> tuple[bytes, str]:
     facts = [
         *[(label, value) for label, value in named if value],
         ("Ordinance Cited", cited or "None cited"),
-        ("Date of Violation", _in_words(c["nov_violation_datetime"]) or "Not recorded"),
-        ("Compliance Deadline", _in_words(c["nov_compliance_deadline"]) or "None set"),
-        ("Next Reinspection", _in_words(c["reinspection_date"]) or "None scheduled"),
+        ("Date of Violation", in_words(c["nov_violation_datetime"]) or "Not recorded"),
+        ("Compliance Deadline", in_words(c["nov_compliance_deadline"]) or "None set"),
+        ("Next Reinspection", in_words(c["reinspection_date"]) or "None scheduled"),
         ("Administrative Citation", c["citation_amount"] if fined else "None assessed"),
         ("Issuing Official", c["nov_issuing_official"] or "City Code Enforcement"),
     ]
@@ -240,7 +231,7 @@ def notice_pdf(complaint_id: int) -> tuple[bytes, str]:
     body = (
         f"{letterhead}"
         f"<h1>{esc(title)}</h1>"
-        f'<p class="meta">Case Number: <strong>{esc(c['complaint_number'])}</strong> · Date Issued: {_in_words(issued.isoformat())}</p>'
+        f'<p class="meta">Case Number: <strong>{esc(c['complaint_number'])}</strong> · Date Issued: {long_date(issued)}</p>'
         f"{kv_table_html(facts, caption='Case Summary')}"
         f"{code_html}"
         "<h2>Observed Violation</h2>"

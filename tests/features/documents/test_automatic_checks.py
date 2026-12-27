@@ -103,11 +103,11 @@ def test_what_fails_is_a_blocker_too():
 
 
 @pytest.mark.parametrize(("title", "record", "disagree"), [
-    ("City Council Packet March 3, 2026", "Regular meeting — Packet (2026-04-07)", True),
-    ("City Council Agenda 4/7/2026", "Regular meeting — Packet (2026-04-07)", False),
-    ("City Council Agenda", "City Council Regular Meeting — Packet (2026-04-07)", False),
-    ("Minutes of March 3, 2026, approved April 7, 2026", "Council — Minutes (2026-03-03)", False),
-    ("Planning Commission Agenda", "Parks Committee — Packet (2026-04-07)", True),
+    ("City Council Packet March 3, 2026", "Regular meeting — Packet (7 Apr 2026)", True),
+    ("City Council Agenda 4/7/2026", "Regular meeting — Packet (7 Apr 2026)", False),
+    ("City Council Agenda", "City Council Regular Meeting — Packet (7 Apr 2026)", False),
+    ("Minutes of March 3, 2026, approved April 7, 2026", "Council — Minutes (3 Mar 2026)", False),
+    ("Planning Commission Agenda", "Parks Committee — Packet (7 Apr 2026)", True),
     ("Fee schedule, adopted 2025-12-01", "Fee schedule from 2026-01-01", False),
 ])
 def test_titles_of_another_meeting_or_body_disagree(title, record, disagree):

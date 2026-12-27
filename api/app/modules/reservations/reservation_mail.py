@@ -30,6 +30,7 @@ from ...site_settings.contact import city_hall
 from .links import facility_path
 from ...civic_time import clock_in_words
 from ...dates import in_words
+from ...words import in_sentence, words_for
 
 CONFIRM_LINK_HOURS = 24
 
@@ -112,21 +113,25 @@ _WHAT_HAPPENED = {
     "declined": "was declined",
     "cancelled": "is cancelled",
 }
-PAYMENT_WORDS = {"unpaid": "not paid yet", "paid": "paid", "waived": "nothing to pay"}
+
+
+def fee_as_sent(fee: str, payment_status: str) -> str:
+    """A fee and whether it is paid. Where there is nothing to pay, as with "Free", only the fee."""
+    return f"{shown_fee(fee)} ({in_sentence('payment_status', payment_status)})" if parse_fee_cents(fee) else shown_fee(fee)
 
 
 def _fee_line(res: dict) -> str:
     """The fee, unless the reservation ended before it was paid: then nobody owes it."""
     if res["status"] in ("cancelled", "declined") and res["payment_status"] != "paid":
         return ""
-    return f"\nFee: {shown_fee(res['fee_amount'])} ({PAYMENT_WORDS[res['payment_status']]})"
+    return f"\nFee: {fee_as_sent(res['fee_amount'], res['payment_status'])}"
 
 
 def tell_new_status(res: dict, *, message: str = "", conn: Conn) -> bool:
     """Email the renter, with what staff wrote to them. False when no message could be sent. Staff notes never go in here."""
     return bool(send_direct_email(
         [res["requester_email"]],
-        f"[DocketHall] Reservation {res['reservation_number']} {res['status'].title()}",
+        f"[DocketHall] Reservation {res['reservation_number']} {words_for('reservation_status', res['status'])}",
         f"Your reservation ({res['reservation_number']}) for {res['facility_name']} on {reservation_when(res)} "
         f"{_WHAT_HAPPENED[res['status']]}."
         + _fee_line(res)

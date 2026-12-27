@@ -192,7 +192,7 @@ def test_staff_see_the_phone_number_wherever_they_read_an_answer(admin_client, a
     form = make_form(admin_client, forward_emails="clerk@example.com")
     made = ok(answer(anon_client, form, submitter_name="Pat", submitter_phone="651-555-0142"), 201)
     assert ok(admin_client.get(f"/api/forms/{form}/submissions"))[0]["submitter_phone"] == "651-555-0142"
-    assert "Pat,,651-555-0142,new" in admin_client.get(f"/api/forms/{form}/submissions.csv").text
+    assert "Pat,,651-555-0142,New" in admin_client.get(f"/api/forms/{form}/submissions.csv").text
     assert "651-555-0142" in pdf_text(admin_client.get(f"/api/forms/submissions/{made['id']}/pdf").content)
     assert ["Submitted By: Pat (651-555-0142)" in body for to, _, body in mail() if to == "clerk@example.com"] == [True]
 

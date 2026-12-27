@@ -41,9 +41,11 @@ def _fee_lines(conn: Conn, date_from: str, date_to: str, payment_status: str) ->
         sql.SQL(
             "SELECT p.id, p.permit_number, p.status, p.fee_amount, p.payment_status, p.parcel_id, p.applicant_name, "
             "p.property_address, p.permit_type_name || ' - ' || p.permit_use_name AS description, "
-            "u.gl_account_code, e.paid_at "
+            "u.gl_account_code, e.paid_at, last.payment_method, last.reference_number "
             "FROM permits p LEFT JOIN permit_uses u ON u.id = p.permit_use_id "
             "LEFT JOIN (SELECT permit_id, MAX(paid_at) AS paid_at FROM permit_fee_entries GROUP BY permit_id) e ON e.permit_id = p.id "
+            "LEFT JOIN LATERAL (SELECT payment_method, reference_number FROM permit_fee_entries "
+            "WHERE permit_id = p.id AND entry_type = 'payment' ORDER BY paid_at DESC NULLS LAST, id DESC LIMIT 1) last ON TRUE "
             "WHERE {where} ORDER BY p.id DESC"
         ).format(where=sql.SQL(" AND ").join(clauses)),
         tuple(params),
@@ -67,8 +69,8 @@ def _line(permit: Row, totals: dict[str, int]) -> LedgerLine:
         outstanding_cents=totals["balance_due_cents"],
         payment_status=permit["payment_status"],
         paid_at=permit["paid_at"],
-        payment_method="permit",
-        payment_ref=permit["permit_number"],
+        payment_method=permit["payment_method"] or "",
+        payment_ref=permit["reference_number"] or "",
     )
 
 

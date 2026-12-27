@@ -62,6 +62,7 @@ from .public_hearing import agenda_text, permit_for_agenda, record_agenda_push
 from .routes import edit_permit
 from .schema import INSPECTION_RESULTS
 from .sold_permits import refuse_if_sold_by_module
+from ...words import in_sentence
 
 logger = logging.getLogger(__name__)
 
@@ -277,7 +278,7 @@ def update_permit_status_tool(args: dict, user: dict) -> tuple[dict, dict | None
     )
     return (
         {"ok": True, "permit_id": changed["id"], "permit_number": changed["permit_number"], "status": changed["status"]},
-        {"summary": f"Updated {changed['permit_number']} status to {changed['status'].replace('_', ' ')}", "route": "/app/permits-review"},
+        {"summary": f"Updated {changed['permit_number']} status to {in_sentence('permit_status', changed['status'])}", "route": "/app/permits-review"},
     )
 
 
@@ -416,7 +417,7 @@ def update_inspection_tool(args: dict, user: dict) -> tuple[dict, dict | None]:
     result = fields.get("result", found["result"])
     return (
         {"ok": True, "inspection_id": insp_id, "inspection_type": found["inspection_type"], "result": result},
-        {"summary": f"Updated inspection #{insp_id} ({found['inspection_type']}: {result})", "route": "/app/field-inspector"},
+        {"summary": f"Updated inspection #{insp_id} ({found['inspection_type']}: {in_sentence('inspection_result', result)})", "route": "/app/field-inspector"},
     )
 
 

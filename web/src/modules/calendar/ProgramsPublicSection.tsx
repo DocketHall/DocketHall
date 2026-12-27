@@ -33,6 +33,7 @@ import type { ChangeEvent, FormEvent } from 'react';
 import type { RegistrationNotice } from './public/RegistrationMessage.jsx';
 import type { Program, PublicRegistration } from './types.js';
 import { receiptNote } from '../../core/receiptNote.js';
+import { inSentence } from '../../core/words.js';
 
 const EMPTY_REG = {
   participant_name: '',
@@ -165,7 +166,7 @@ export default function ProgramsPublicSection({ me = null, stripeEnabled = false
         isError: false,
         text: d.hold_expires_at
           ? `${d.registration_number}: ${d.participant_name} is registered for ${d.program_title}. ${holdText(d)} ${receiptNote(d.receipt_held_back, regForm.contact_email)}`.trim()
-          : `${d.registration_number}: ${d.participant_name} is ${d.status} for ${d.program_title}. ${holdText(d)} ${receiptNote(d.receipt_held_back, regForm.contact_email)}`.trim(),
+          : `${d.registration_number}: ${d.participant_name} is ${inSentence('registration_status', d.status)} for ${d.program_title}. ${holdText(d)} ${receiptNote(d.receipt_held_back, regForm.contact_email)}`.trim(),
       });
       setSelectedProg(null);
       setRegForm({

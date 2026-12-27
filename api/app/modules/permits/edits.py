@@ -49,6 +49,7 @@ from .models import PermitDraftPatchIn, PermitPatchIn, validate_estimate
 from .whose_permit import link_counter_applications
 from .surveys import file_permit_surveys
 from ...rows import Conn, returned_row
+from ...words import in_sentence
 
 
 def check_changed_details(body: PermitDraftPatchIn | PermitPatchIn, cur: dict) -> None:
@@ -276,11 +277,11 @@ def describe_decision_changes(
 ) -> None:
     """Status, money and assignment changes, for the activity log and the staff email."""
     if body.status is not None and body.status != cur["status"]:
-        changes.append(f"Status -> {body.status}")
-        email_changes.append(f"Status: {body.status.replace('_', ' ')} (was {cur['status'].replace('_', ' ')})")
+        changes.append(f"Status -> {in_sentence('permit_status', body.status)}")
+        email_changes.append(f"Status: {in_sentence('permit_status', body.status)} (was {in_sentence('permit_status', cur['status'])})")
     if saved["payment_status"] != cur["payment_status"]:
-        changes.append(f"Payment -> {saved['payment_status']}")
-        email_changes.append(f"Payment Status: {saved['payment_status'].replace('_', ' ')} (was {cur['payment_status'].replace('_', ' ')})")
+        changes.append(f"Payment -> {in_sentence('payment_status', saved['payment_status'])}")
+        email_changes.append(f"Payment Status: {in_sentence('payment_status', saved['payment_status'])} (was {in_sentence('payment_status', cur['payment_status'])})")
     if body.fee_amount is not None and saved["fee_amount"] != cur["fee_amount"]:
         changes.append(f"Fee -> {money_text(body.fee_amount)}")
         email_changes.append(f"Fee Amount: {money_text(body.fee_amount)}")
@@ -347,7 +348,7 @@ def send_permit_update_notices(
     if told:
         result["told"] = told
     if email_changes:
-        action_summary = f"Status: {(body.status or '').replace('_', ' ')}" if status_changed else "Details Updated"
+        action_summary = f"Status: {in_sentence('permit_status', body.status)}" if status_changed else "Details Updated"
         notify_permit_staff(
             "permits_updated",
             result,

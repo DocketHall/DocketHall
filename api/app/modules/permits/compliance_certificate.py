@@ -33,8 +33,10 @@ from .certificate_rule import ask_to_issue_certificate
 from .certificates import qr_verification_html, verify_url
 from .compliance_rows import has_passed, row_to_comp_program
 from .licensing_staff import require_licensing_staff
-from .printed import agent_text, day_text, last_inspection_text, overdue_text
+from .printed import agent_text, last_inspection_text, overdue_text
 from .queries import _COMP_COLS
+from ...words import in_sentence, words_for
+from ...dates import in_words
 
 router = APIRouter()
 
@@ -54,7 +56,7 @@ def _warnings(p: dict, today: date) -> str:
     due = date.fromisoformat(p["next_inspection_date"]) if p["next_inspection_date"] else None
     text = overdue_text(due, today)
     if p["status"] in ("suspended", "inactive"):
-        text += f" The city's inspection program for this property is {p['status']}."
+        text += f" The city's inspection program for this property is {in_sentence('compliance_status', p['status'])}."
     return f"<p><strong>{esc(text.strip())}</strong></p>" if text else ""
 
 
@@ -67,10 +69,10 @@ def _render_certificate_pdf(p: dict, letterhead: str, check_url: str, today: dat
         ("Parcel ID / Units", f"{p['parcel_id'] or 'Not recorded'} / {p['unit_count']} unit(s)"),
         ("Property Owner", p["owner_name"] or "Not recorded"),
         ("Local Agent", agent_text(p["local_agent_name"], p["local_agent_phone"])),
-        ("Last Inspection", last_inspection_text(day_text(p["last_inspected_date"]), p["last_result"])),
+        ("Last Inspection", last_inspection_text(in_words(p["last_inspected_date"]), p["last_result"])),
         ("Inspector", p["inspector"] or "Not recorded"),
-        ("Next Inspection Due", day_text(p["next_inspection_date"]) or "No date set"),
-        ("Status", p["status"].replace("_", " ").title()),
+        ("Next Inspection Due", in_words(p["next_inspection_date"]) or "No date set"),
+        ("Status", words_for("compliance_status", p["status"])),
     ]
     verify_label = f"Compliance Certificate {cert_num} — {p['property_address']}"
     body = (

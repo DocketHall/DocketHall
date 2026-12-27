@@ -19,8 +19,9 @@ import React from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import { api } from '../../core/api.js';
 import { formatCents } from '../../core/money.js';
-import { wallDay } from './saleDates.js';
+import { formatDateOnly } from '../../core/api.js';
 import type { ReceivedPayment, RunAction, StaffSpotOrder, StaffSpotPeriod } from './types.js';
+import WordOptions from '../../core/WordOptions.jsx';
 
 const BASE = '/api/calendar/spots';
 
@@ -45,8 +46,7 @@ export default function SpotAwaitingPayment({ awaiting, period, received, setRec
         <div className="field">
           <label htmlFor="spot-received-method">Paid by</label>
           <select id="spot-received-method" value={received.payment_method} onChange={(e) => setReceived({ ...received, payment_method: e.target.value })}>
-            <option value="check">Check</option>
-            <option value="cash">Cash</option>
+            <WordOptions kind="payment_method" only={['check', 'cash']} />
           </select>
         </div>
         <div className="field">
@@ -57,7 +57,7 @@ export default function SpotAwaitingPayment({ awaiting, period, received, setRec
       <ul>
         {awaiting.map((o) => (
           <li key={o.id} className="gap-below-sm">
-            <strong>{o.buyer_name}</strong>: {o.bookings.map((b) => `${b.map_name} ${b.spot_label}`).join(', ')} · {formatCents(o.total_cents)} due {wallDay(o.pay_by)}{' '}
+            <strong>{o.buyer_name}</strong>: {o.bookings.map((b) => `${b.map_name} ${b.spot_label}`).join(', ')} · {formatCents(o.total_cents)} due {formatDateOnly(o.pay_by)}{' '}
             <BusyButton className="btn sm primary" busy={busy} aria-label={`Record payment from ${o.buyer_name}`} onClick={async () => {
               if (await run(() => api(`${BASE}/orders/${o.id}/payment`, { method: 'POST', body: received }), 'Payment recorded')) setReceived({ ...received, payment_ref: '' });
             }}>Record payment</BusyButton>{' '}

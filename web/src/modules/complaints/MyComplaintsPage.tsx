@@ -22,7 +22,6 @@ import EmptyState from '../../core/EmptyState.jsx';
 import { useToast } from '../../core/toast.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import { usePagedList } from '../../core/usePagedList.js';
-import { ComplaintStatusBadge } from './constants.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import FormError from '../../core/FormError.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
@@ -82,7 +81,7 @@ export default function MyComplaintsPage({ onNavigate, initialId }: { onNavigate
               >
                 <div className="between">
                   <h2 id={`my-report-${c.id}`} tabIndex={-1} className="plain-heading">{c.complaint_number} — {c.subject_property_address || c.ordinance_section || 'Complaint'}</h2>
-                  <ComplaintStatusBadge status={c.status} />
+                  <StatusBadge kind="complaint_status" status={c.status} />
                 </div>
                 <div className="muted small-text">
                   Filed {formatDate(c.created_at)} · Ordinance: {c.ordinance_section || 'Unspecified'}
@@ -169,7 +168,7 @@ export default function MyComplaintsPage({ onNavigate, initialId }: { onNavigate
                 <h3 className="plain-heading">{r.work_order_number}</h3>
                 <div className="muted small-text">{[r.category, r.location].filter(Boolean).join(' · ')}</div>
               </div>
-              <StatusBadge status={r.status} />
+              <StatusBadge kind="work_order_status" status={r.status} />
             </div>
           ))}
         </div>

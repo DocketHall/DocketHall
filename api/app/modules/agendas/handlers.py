@@ -37,6 +37,7 @@ from ...tool_helpers import (
     require_screen_limits,
 )
 from ...untrusted_text import wrap_untrusted
+from ...words import in_sentence
 from . import helpers, member_names, queries, text_search
 from .backlog import assign_backlog_item_to_agenda
 from .council_submissions import CouncilSubmissionIn, CouncilSubmissionPatch
@@ -408,7 +409,7 @@ def update_todo_tool(call: ToolCall) -> ToolResult:
         return {"ok": False, "error": f"Backlog todo #{tid} not found"}, None
     return (
         {"ok": True, "todo_id": row["id"], "title": row["title"], "todo_status": row["todo_status"]},
-        {"tool": name, "summary": f"Updated todo '{row['title']}' ({row['todo_status']})", "route": "/app/backlog"},
+        {"tool": name, "summary": f"Updated todo '{row['title']}' ({in_sentence('todo_status', row['todo_status'])})", "route": "/app/backlog"},
     )
 
 

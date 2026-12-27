@@ -20,6 +20,7 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import type { SurveyUpload } from './useSurveyUpload.js';
 import { UPLOAD_TYPES } from '../../../core/uploadTypes.js';
+import WordOptions from '../../../core/WordOptions.jsx';
 
 export default function SurveyForm({ survey }: { survey: SurveyUpload }) {
   const {
@@ -36,11 +37,7 @@ export default function SurveyForm({ survey }: { survey: SurveyUpload }) {
         <div className="field field-sm">
           <label htmlFor="propertyprofilepage-survey-type">Survey Type</label>
           <select id="propertyprofilepage-survey-type" name="survey_type" value={surveyType} onChange={(e) => setSurveyType(e.target.value)}>
-            <option value="boundary">Boundary</option>
-            <option value="topographic">Topographic</option>
-            <option value="as_built">As-Built</option>
-            <option value="wetland_shoreland">Wetland / Shoreland</option>
-            <option value="other">Other</option>
+            <WordOptions kind="survey_type" />
           </select>
         </div>
         <div className="field field-sm">

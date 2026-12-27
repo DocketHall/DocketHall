@@ -23,6 +23,7 @@ import ModalDialog from '../../core/ModalDialog.jsx';
 import FormError from '../../core/FormError.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import type { ComplianceProgram } from './types.js';
+import WordOptions from '../../core/WordOptions.jsx';
 
 const RESULT_EFFECTS: Record<string, string> = {
   passed: 'Moves the next due date forward by one cycle and issues a compliance certificate.',
@@ -81,9 +82,7 @@ export default function RecordInspectionDialog({ program, onClose, onSaved }: Re
           <label htmlFor="record-inspection-result">Result (required)</label>
           <select id="record-inspection-result" name="result" required value={form.result} onChange={set('result')}>
             <option value="">Choose a result…</option>
-            <option value="passed">Passed</option>
-            <option value="conditional">Conditional</option>
-            <option value="failed">Failed</option>
+            <WordOptions kind="compliance_result" only={['passed', 'conditional', 'failed']} />
           </select>
           {form.result && <small className="muted">{RESULT_EFFECTS[form.result]}</small>}
         </div>

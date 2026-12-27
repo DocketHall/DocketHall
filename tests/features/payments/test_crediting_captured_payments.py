@@ -62,7 +62,7 @@ def test_a_second_payment_for_a_paid_reservation_is_held(admin_client):
     assert _settle("reservation", reservation["id"], _session(), 8000) == "applied"
     assert _settle("reservation", reservation["id"], second, 8000) == "unapplied"
     [kept] = held(admin_client, second)
-    assert (kept["amount_cents"], kept["reason"]) == (8000, "reservation is paid")
+    assert (kept["amount_cents"], kept["reason"]) == (8000, "facility reservation is paid")
 
 
 def test_too_little_for_a_reservation_is_held_and_leaves_it_owing(admin_client):
@@ -120,7 +120,7 @@ def test_money_for_something_no_longer_on_file_is_held(admin_client):
     session = _session()
     assert _settle("reservation", 999999999, session, 100) == "unapplied"
     [kept] = [p for p in ok(admin_client.get("/api/payments/unapplied")) if p["session_id"] == session]
-    assert kept["reason"] == "reservation is no longer on file"
+    assert kept["reason"] == "facility reservation is no longer on file"
 
 
 def test_money_for_a_rolled_over_statement_skips_a_newer_one_that_is_settled(admin_client):

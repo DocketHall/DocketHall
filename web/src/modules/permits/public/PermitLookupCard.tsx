@@ -111,7 +111,7 @@ export default function PermitLookupCard() {
                   <td><strong>{p.permit_number}</strong></td>
                   <td>{p.permit_type_name} — {p.permit_use_name}</td>
                   <td>{p.property_address || '—'}</td>
-                  <td><StatusBadge status={p.status} /></td>
+                  <td><StatusBadge kind="permit_status" status={p.status} /></td>
                 </tr>
               ))}
             </tbody>

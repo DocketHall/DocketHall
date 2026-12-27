@@ -45,6 +45,7 @@ from .helpers import get_staff_user
 from .participation import SIGNUP_CLOSED, meeting_of, speakers_open
 from .answers import LiveBoardOut, PublicSpeakerOut
 from .member_names import with_public_names
+from ...words import in_sentence, words_for
 
 router = APIRouter()
 
@@ -241,7 +242,7 @@ def public_speaker_signup(agenda_id: int, body: PublicSpeakerIn, request: Reques
             send_notification_email(
                 "agendas_speaker_signup",
                 f"[DocketHall] New Speaker Sign-up: {name}",
-                f"Agenda #{agenda_id}\nSpeaker: {name}\nStance: {body.stance}\nTopic: {body.topic_note.strip() or 'General'}",
+                f"Agenda #{agenda_id}\nSpeaker: {name}\nStance: {words_for('speaker_stance', body.stance)}\nTopic: {body.topic_note.strip() or 'General'}",
                 link_path=f"/app#agendas/{agenda_id}/live",
                 conn=conn,
                 actor="",
@@ -495,7 +496,7 @@ def update_staff_speaker(
         if not row:
             raise HTTPException(status_code=404, detail="Speaker not found")
         full = conn.execute(_SPEAKER_SELECT + "WHERE s.id = %s", (speaker_id,)).fetchone()
-    record_audit(user["username"], "agenda.speaker_update", "agendas", str(agenda_id), f"Updated speaker #{speaker_id} ({body.status or 'edit'})")
+    record_audit(user["username"], "agenda.speaker_update", "agendas", str(agenda_id), f"Updated speaker #{speaker_id} ({in_sentence('speaker_status', body.status) if body.status else 'edit'})")
     return _row_to_speaker(full, include_contact=True)
 
 

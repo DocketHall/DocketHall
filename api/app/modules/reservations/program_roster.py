@@ -20,7 +20,8 @@ from __future__ import annotations
 import re
 
 from fastapi import HTTPException, Response
-from ...csv_utils import Downloaded, csv_download
+from ...civic_time import city_timezone
+from ...csv_utils import Downloaded, csv_download, csv_moment
 from ...told import was_told, who_is_told
 from ...ask_first import ask_first
 from ...db import pool
@@ -33,6 +34,7 @@ from .program_mail import Promotion, email_new_status, email_promotions
 from .program_models import RegistrationPatch
 from .program_places import is_current, promote_waitlist, sweep_expired_holds
 from .program_registration import registration_dict
+from ...words import in_sentence, words_for
 
 _CSV_COLUMNS = {
     "registration_number": "Registration #", "participant_name": "Participant", "participant_age": "Age",
@@ -50,6 +52,11 @@ def list_registrations(program_id: int, limit: int, offset: int) -> list[dict]:
         return [registration_dict(r, program=r) for r in queries.registrations_of_program(conn, program_id, limit, offset)]
 
 
+def _cell(registration: Row, column: str) -> object:
+    kind = {"status": "registration_status", "payment_status": "payment_status"}.get(column)
+    return words_for(kind, registration[column]) if kind else registration[column]
+
+
 def roster_csv(program_id: int, username: str) -> Response:
     """The roster of a program as a spreadsheet."""
     with pool.connection() as conn:
@@ -57,9 +64,10 @@ def roster_csv(program_id: int, username: str) -> Response:
         if title is None:
             raise HTTPException(status_code=404, detail="Program not found")
         rows = queries.roster(conn, program_id)
+    zone = city_timezone()
     lines: list[list] = [[*_CSV_COLUMNS.values(), "Registered At"]]
     for r in rows:
-        lines.append([*(r[column] for column in _CSV_COLUMNS), r["created_at"].isoformat()])
+        lines.append([*(_cell(r, column) for column in _CSV_COLUMNS), csv_moment(r["created_at"], zone)])
     safe_slug = re.sub(r"[^A-Za-z0-9_-]+", "_", title).strip("_") or f"program_{program_id}"
     return csv_download(f"{safe_slug}_roster.csv", lines, log=Downloaded(
         username, "calendar.program_roster_export", "recreation_programs", str(program_id), f"Exported roster CSV ({len(rows)} row(s)) for '{title}'",
@@ -151,7 +159,7 @@ def program_registration_items(bell: Bell) -> list[ActionItem]:
             "badge": "Program Reg",
             "severity": "standard",
             "title": f"{r['registration_number']} · {r['title']}",
-            "detail": f"{r['participant_name']} ({r['status']})",
+            "detail": f"{r['participant_name']} ({in_sentence('registration_status', r['status'])})",
             "route": "#calendar-manage/programs",
             "created_at": r["created_at"].isoformat(),
         }

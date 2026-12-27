@@ -57,13 +57,15 @@ from .notices import (
 from .whose_permit import resolve_applicant_email
 from .credit_notices import tell_applicant_of_credit, tell_applicant_of_edit
 from .loading import check_permit_access, get_permit_or_404, load_settings
-from .printed import day_text, local_day_text, money_was_received
+from .printed import money_was_received
 from .schema import FINISHED_PERMIT_STATUSES
 from .status_changes import maybe_auto_issue_permit
 from ...pdf.letterhead import letterhead_html
 from ...pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
 from ...rows import Conn, Row, require_row, returned_row
 from ...pdf.file_names import named_for_title
+from ...words import in_sentence, words_for
+from ...dates import day_in_words, in_words
 
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 router = APIRouter()
@@ -80,7 +82,7 @@ def _lock_mutable_permit(conn: Conn, permit_id: int, *, settles: bool = False) -
         raise HTTPException(status_code=404, detail="Permit not found")
     status = (row["status"] or "").strip().lower()
     if status in FINISHED_PERMIT_STATUSES and not settles:
-        detail = f"Cannot add or change charges on a {status} permit. Payments, refunds and waivers can still be recorded."
+        detail = f"Cannot add or change charges on a {in_sentence('permit_status', status)} permit. Payments, refunds and waivers can still be recorded."
         raise HTTPException(status_code=409, detail=detail)
 
 
@@ -205,7 +207,7 @@ def _announce_entry(
     notify_permit_staff(
         "permits_activity",
         permit,
-        f"Fee Ledger: {entry.entry_type.replace('_', ' ').title()}",
+        f"Fee Ledger: {words_for('fee_entry', entry.entry_type)}",
         f"{entry.description} ({format_cents(entry.cents)})",
         username,
         request=request,
@@ -263,7 +265,7 @@ def record_fee_entry(
         told = _send_receipt(conn, permit_id, paid_cents if paid_fee else (cents if etype == "payment" else 0), body.payment_method)
         if etype in ("payment", "waiver") or paid_fee:
             maybe_auto_issue_permit(conn, permit_id, user["username"])
-        log_activity(conn, permit_id, f"Ledger: {etype.replace('_', ' ').title()}", user["username"], f"{desc} ({format_cents(cents)})")
+        log_activity(conn, permit_id, f"Ledger: {words_for('fee_entry', etype)}", user["username"], f"{desc} ({format_cents(cents)})")
         record_audit(user["username"], f"permits.fee_{etype}", "permits", permit_id, f"{desc} ({format_cents(cents)})", conn=conn)
         updated = get_permit_or_404(conn, permit_id, include_internal=True)
         _announce_entry(conn, updated, entry, user["username"], request)
@@ -380,15 +382,15 @@ def update_fee_entry(
         if marks_paid:
             maybe_auto_issue_permit(conn, permit_id, user["username"])
         log_activity(
-            conn, permit_id, "Ledger Entry Updated", user["username"], f"{row['description']} ({format_cents(row['amount_cents'])}, {row['status']})",
+            conn, permit_id, "Ledger Entry Updated", user["username"], f"{row['description']} ({format_cents(row['amount_cents'])}, {in_sentence('payment_status', row['status'])})",
         )
-        record_audit(user["username"], "permits.fee_updated", "permits", permit_id, f"{row['description']} ({format_cents(row['amount_cents'])}, {row['status']})", conn=conn)
+        record_audit(user["username"], "permits.fee_updated", "permits", permit_id, f"{row['description']} ({format_cents(row['amount_cents'])}, {in_sentence('payment_status', row['status'])})", conn=conn)
         updated = get_permit_or_404(conn, permit_id, include_internal=True)
         notify_permit_staff(
             "permits_activity",
             updated,
             "Fee Ledger Entry Updated",
-            f"{row['description']} ({format_cents(row['amount_cents'])}, {row['status'].replace('_', ' ')})",
+            f"{row['description']} ({format_cents(row['amount_cents'])}, {in_sentence('payment_status', row['status'])})",
             user["username"],
             request=request,
             conn=conn,
@@ -468,8 +470,8 @@ def get_permit_receipt_pdf(
         tz = city_timezone()
         t_rows = [
             [
-                local_day_text(e.get("created_at"), tz) or "Not recorded",
-                e["entry_type"].replace("_", " ").title(),
+                day_in_words(e.get("created_at"), tz) or "Not recorded",
+                words_for("fee_entry", e["entry_type"]),
                 e["description"],
                 " / ".join(x for x in (e.get("payment_method"), e.get("reference_number")) if x) or "None",
                 format_cents(e['amount_cents']),
@@ -494,7 +496,7 @@ def get_permit_receipt_pdf(
     ]
     body = (
         f"{letterhead}<h1>{title}</h1>"
-        f'<p class="meta">Permit Number: <strong>{esc(permit['permit_number'] or "")}</strong> · Printed: {day_text(city_today())}</p>'
+        f'<p class="meta">Permit Number: <strong>{esc(permit['permit_number'] or "")}</strong> · Printed: {in_words(city_today())}</p>'
         f"{kv_table_html(meta_rows, caption='Permit Details')}"
         f"{ledger_html}"
         "<h2>Summary</h2>"

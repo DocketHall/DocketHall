@@ -20,10 +20,10 @@ import BusyButton from '../../core/BusyButton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { safeHttpUrl } from '../../core/safeUrl.js';
 import { formatDateOnly } from '../../core/format.js';
-import { REQUEST_LABELS } from './constants.js';
 import LoadError from '../../core/LoadError.jsx';
 import type { RemediationRequest } from './types.js';
 import type { useRequests } from './useRequests.js';
+import { inWords } from '../../core/words.js';
 
 const BADGES: Partial<Record<string, string>> = { fulfilled: 'active', open: 'disabled' };
 
@@ -70,7 +70,7 @@ function Request({ r, reqNoteById, setReqNoteById, updateRequestStatus }: Reques
       <div className="between wraps">
         <strong>{r.document_title}</strong>
         <span className={`badge ${BADGES[r.status] || 'draft'}`}>
-          {REQUEST_LABELS[r.status] || r.status}
+          {inWords('document_request_status', r.status)}
         </span>
       </div>
       <ReplyTo r={r} />

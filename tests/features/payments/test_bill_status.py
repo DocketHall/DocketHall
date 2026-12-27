@@ -17,6 +17,7 @@
 
 import pytest
 
+from app.words import in_sentence
 from tests.support.payments import make_bill, ok, sql
 from tests.support.questions import agree
 
@@ -60,4 +61,4 @@ def test_a_bill_that_is_not_open_takes_no_payment(admin_client, status):
     bill = a_bill(admin_client)
     sql("UPDATE municipal_bills SET payment_status = %s WHERE id = %s", status, bill["id"])
     refused = admin_client.post(f"{BILLS}/{bill['id']}/record-payment", json={"payment_amount": "5"})
-    assert (refused.status_code, refused.json()["detail"]) == (409, f"Cannot record payment on a {status.replace('_', ' ')} bill")
+    assert (refused.status_code, refused.json()["detail"]) == (409, f"No payment can be recorded, because this bill is {in_sentence('bill_status', status)}")

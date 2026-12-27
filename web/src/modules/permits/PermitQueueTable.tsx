@@ -60,7 +60,7 @@ function PermitQueueRow({ p, busy, setBusy, loadAll, setSelectedId, showToast }:
         {p.parcel_id && <div className="muted small-text">Parcel: {p.parcel_id}</div>}
       </td>
       <td>
-        <StatusBadge status={p.status} />
+        <StatusBadge kind="permit_status" status={p.status} />
         {p.missing_documents && p.missing_documents.length > 0 && UNDECIDED_STATUSES.includes(p.status) && (
           <div className="gap-above-sm"><span className="badge draft">Missing: {p.missing_documents.join(', ')}</span></div>
         )}
