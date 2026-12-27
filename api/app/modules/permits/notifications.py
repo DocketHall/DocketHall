@@ -22,7 +22,7 @@ from ...dates import in_words
 from ...notification_items import ActionItem, Bell, permit_label, snippet
 from .visit_rules import visit_state
 from .schema import FINISHED_PERMIT_STATUSES
-from .links import own_permit_link, staff_permit_link
+from .links import own_permit_link, staff_contractor_link, staff_permit_link
 from ...words import in_sentence
 
 
@@ -300,6 +300,25 @@ def as_built_items(bell: Bell) -> list[ActionItem]:
             "created_at": updated_at.isoformat() if updated_at else "",
         })
     return items
+
+
+def pending_contractor_items(bell: Bell) -> list[ActionItem]:
+    """Contractors who registered themselves and wait for staff to approve them."""
+    return [
+        {
+            "key": f"contractor-{r['id']}",
+            "category": "permits",
+            "badge": "New Contractor",
+            "severity": "standard",
+            "title": f"{r['business_name']} ({r['license_number']})",
+            "detail": "Registered online and waiting for approval.",
+            "route": staff_contractor_link(r["id"]),
+            "created_at": r["created_at"].isoformat(),
+        }
+        for r in bell.rows_waiting(
+            "SELECT id, business_name, license_number, created_at FROM contractor_licenses WHERE status = 'pending' ORDER BY id DESC"
+        )
+    ]
 
 
 def permit_feedback_items(bell: Bell) -> list[ActionItem]:

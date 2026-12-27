@@ -85,13 +85,18 @@ def _reject_taken(request: Request | None, detail: str) -> None:
     raise HTTPException(status_code=409, detail=detail)
 
 
+def _taken(username: str, clean_email: str) -> str:
+    """Somebody who gives only an email address signs in with it, and never saw a username."""
+    return "Email address is already registered" if username.lower() == clean_email.lower() else "Username is already taken"
+
+
 def _refuse_taken_names(conn: Conn, request: Request | None, username: str, clean_email: str) -> None:
         dup_user = conn.execute(
             "SELECT 1 FROM users WHERE LOWER(username) = LOWER(%s) LIMIT 1",
             (username,),
         ).fetchone()
         if dup_user:
-            _reject_taken(request, "Username is already taken")
+            _reject_taken(request, _taken(username, clean_email))
         if clean_email:
             dup = conn.execute(
                 "SELECT 1 FROM users WHERE LOWER(email) = LOWER(%s) AND email <> ''",
@@ -123,7 +128,7 @@ def _create_applicant_account(
         constraint = getattr(getattr(exc, "diag", None), "constraint_name", "") or ""
         if "email" in constraint.lower() or "email" in str(exc).lower():
             raise HTTPException(status_code=409, detail="Email address is already registered") from exc
-        raise HTTPException(status_code=409, detail="Username is already taken") from exc
+        raise HTTPException(status_code=409, detail=_taken(username, clean_email)) from exc
     return token
 
 

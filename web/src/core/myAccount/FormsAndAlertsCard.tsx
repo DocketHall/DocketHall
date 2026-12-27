@@ -31,7 +31,7 @@ export default function FormsAndAlertsCard({ user, parts, data }: { user: Accoun
       {subscriptions.length === 0 ? (
         <p className="muted">
           No active email subscriptions{user.email ? ` for ${user.email}` : ''}.{' '}
-          <a href="/notices">Subscribe to city alerts →</a>
+          <a href="/?alerts">Subscribe to city alerts →</a>
         </p>
       ) : (
         <div className="cluster">

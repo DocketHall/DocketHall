@@ -243,8 +243,8 @@ class UsersTests(unittest.TestCase):
             def execute(self, q, params=()):
                 s = q if isinstance(q, str) else q.as_string(None)
                 executed.append((s, params))
-                if s.startswith("SELECT id, role, email FROM users"):
-                    return _FakeResult(row=db_row(id=2, role="admin_staff", email="staff@example.com"))
+                if s.startswith("SELECT id, role, username, email, email_verified FROM users"):
+                    return _FakeResult(row=db_row(id=2, role="admin_staff", username="staff1", email="staff@example.com", email_verified=False))
                 if s.startswith('UPDATE "users" SET'):
                     return _FakeResult(row=db_row(
                         id=2, username="staff1", role="read_only", is_active=True, created_at=None, last_login_at=None,
@@ -335,11 +335,11 @@ class UsersTests(unittest.TestCase):
                 self._calls += 1
                 s = q if isinstance(q, str) else q.as_string(None)
                 res = MagicMock()
-                if "SELECT id, role, email FROM users WHERE id = %s FOR UPDATE" in s:
-                    res.fetchone.return_value = row(id=2, role="applicant", email="old@example.com")
+                if "SELECT id, role, username, email, email_verified FROM users WHERE id = %s FOR UPDATE" in s:
+                    res.fetchone.return_value = row(id=2, role="applicant", username="pat", email="old@example.com", email_verified=False)
                     return res
-                if "SELECT email FROM users" in s:
-                    res.fetchone.return_value = row(email="old@example.com")
+                if "SELECT username, email, email_verified FROM users" in s:
+                    res.fetchone.return_value = row(username="pat", email="old@example.com", email_verified=False)
                     return res
                 if "SELECT 1 FROM users WHERE LOWER(email)" in s:
                     res.fetchone.return_value = None

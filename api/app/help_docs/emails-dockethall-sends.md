@@ -53,12 +53,13 @@ Each new request for an accessible version of a document is emailed to the **Con
 | --- | --- |
 | Account created, or verification resent | The account owner |
 | Password changed | The account owner |
+| Email address of an account changed | The address it had before, if that one was verified |
 | Request for an accessible version received, fulfilled or declined | The person who asked, if they gave an email address |
 | Password reset requested | The account owner. The link lasts 30 minutes |
 | Alert signup | The person, to confirm |
 | Public speaker sign-up | The person, with a link to cancel |
 | Agenda finalized, or withdrawn before its meeting; public record published | Confirmed subscribers |
-| City Code changed, unless its email box is unticked | Confirmed subscribers |
+| City Code section published for the first time, or changed while public, unless its email box is unticked | Confirmed subscribers |
 | Notice or blog post published, while its email box is ticked | Confirmed subscribers |
 | Contractor registration received, or approved. The second says what is missing when permits still cannot be issued | The contractor |
 | Bulletin sent | Confirmed subscribers |
@@ -75,7 +76,7 @@ Each new request for an accessible version of a document is emailed to the **Con
 | Complaint or work order update, staff message | The person who reported it |
 | Reservation request, confirmation or status change | The person booking |
 | Program registration, or a waitlist opening | The person registered |
-| Spot reservation payment due, received or confirmed | The buyer |
+| Spot reservation payment due, received, confirmed, cancelled or released | The buyer |
 | Job application or plan-holder registration received, with its number | The person who sent it, if they gave an email address |
 | Form sent | The submitter, and anyone the form forwards to |
 | New bill entered or utility statement made, late fee or overdue notice. A late fee notice counts as the overdue notice, so one bill does not get both on the same day | The payer, when the bill has an email address |

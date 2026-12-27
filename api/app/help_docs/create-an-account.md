@@ -39,7 +39,7 @@ You cannot delete your account yourself. Contact City Hall. Your saved addresses
 
 ## If something goes wrong
 
-- "Username is already taken": you may already have an account. [Sign in](sign-in.md) or [reset your password](reset-your-password.md).
+- "Email address is already registered": you may already have an account. [Sign in](sign-in.md) or [reset your password](reset-your-password.md).
 - "Password is too common; choose a stronger password": pick a longer or less obvious one.
 - "Too many attempts. Please wait a minute.": wait, then try again.
 - No email arrives: check your spam folder. Then open [**My Account**](/app/my-account) and select **Send Another Link** (**Verify Email** if none has been sent). An earlier link still works until it is 24 hours old.

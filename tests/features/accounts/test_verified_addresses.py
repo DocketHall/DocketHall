@@ -135,6 +135,8 @@ def test_staff_approve_an_address_from_its_proof(resident, clerk):
     assert not is_stored(key) and proof_key(resident) == "", "The proof is not kept"
     assert clerk.get(f"{RESIDENCY}/requests/{request['id']}/proof").status_code == 404
     [kept] = ok(clerk.get(f"{RESIDENCY}/verified"))["people"]
+    for words, people in (("oak lee", 1), ("LEE  pat", 1), ("oak elm", 0)):
+        assert len(ok(clerk.get(f"{RESIDENCY}/verified", params={"search": words}))["people"]) == people
     assert kept["proof_kind"] == "photo_id" and kept["decided_by"] and kept["decided_on"], "What staff saw, who and when are kept"
     assert now["until"] == kept["expires_on"] != "", "The resident sees how long it lasts"
 

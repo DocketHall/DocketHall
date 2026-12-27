@@ -276,7 +276,7 @@ def _lock_account_to_change(conn: Conn, user_id: int, body: UpdateUserIn) -> Row
         "SELECT id FROM users WHERE role = 'admin' AND is_active = TRUE ORDER BY id FOR UPDATE"
     ).fetchall() if body.is_active is False else []
     existing = conn.execute(
-        "SELECT id, role, email FROM users WHERE id = %s FOR UPDATE", (user_id,)
+        "SELECT id, role, username, email, email_verified FROM users WHERE id = %s FOR UPDATE", (user_id,)
     ).fetchone()
     if not existing:
         raise HTTPException(status_code=404, detail="User not found")
@@ -355,6 +355,8 @@ def change_account(user_id: int, body: UpdateUserIn, admin: dict) -> dict:
                 "COALESCE(email_verified, FALSE) AS email_verified, COALESCE(first_name, '') AS first_name, "
                 "COALESCE(last_name, '') AS last_name",
             )
+            if email_changed:
+                account_writes.tell_email_changed(conn, existing)
             if email_changed or body.is_active is False:
                 drop_verification_tokens(conn, user_id)
                 user_queries.drop_reset_tokens(conn, user_id)

@@ -89,7 +89,7 @@ function BusinessFields({ form, setForm, userEmail }: FieldsProps & { userEmail?
             value={form.email}
           />
           <small id="self-ctr-email-hint" className="muted">
-            Renewal reminders go here. Only the verified email address of your account can be used.
+            Renewal reminders go here. Only the verified email address of your account can be used{userEmail ? '' : ', so verify yours at the top of this page first'}.
           </small>
           {userEmail && form.email.toLowerCase() !== userEmail.toLowerCase() && (
             <button type="button" className="btn sm" onClick={() => setForm({ ...form, email: userEmail })}>Use {userEmail}</button>

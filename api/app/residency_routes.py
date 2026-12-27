@@ -22,7 +22,7 @@ import urllib.parse
 import uuid
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from pydantic import BaseModel, Field
 
 from .bounded_types import RequiredText
@@ -36,7 +36,7 @@ from .db import pool
 from .field_errors import field_error
 from .mail import send_direct_email
 from .offers import AddressRecord, AddressRecords
-from .paging import Limit, Offset, cut_pages
+from .paging import Limit, Offset, Search, cut_pages
 from .rate_limit import rate_limiter
 from .registry import find_offers
 from .rows import Conn, Row
@@ -230,7 +230,7 @@ def list_requests(
 
 @router.get("/verified")
 def list_verified(
-    response: Response, search: str = Query("", max_length=200), limit: Limit = 50, offset: Offset = 0,
+    response: Response, search: Search = "", limit: Limit = 50, offset: Offset = 0,
     _: dict = Depends(require_permission("residents.verify")),
 ):
     with pool.connection() as conn:

@@ -43,6 +43,9 @@ interface MyAccountPageProps {
   initialTab?: string;
 }
 
+/** The address that messages may go to. */
+const confirmedEmail = (user: AccountUser) => (user.email_verified && user.email) || '';
+
 export default function MyAccountPage({ me, onNavigate, initialTab = '' }: MyAccountPageProps) {
   const features = useContext(FeaturesContext);
   const switchedOn = useMemo<AccountPart[]>(() => switchedOnParts((moduleId: string, key: string) => isFeatureOn(features, moduleId, key)), [features]);
@@ -92,7 +95,7 @@ export default function MyAccountPage({ me, onNavigate, initialTab = '' }: MyAcc
           <h1 className="flush">{page.title}</h1>
           <p className="muted subtitle">{page.text}</p>
         </div>
-        <page.Page userEmail={user.email || ''} />
+        <page.Page userEmail={confirmedEmail(user)} />
       </div>
     );
   }

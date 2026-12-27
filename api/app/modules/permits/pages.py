@@ -30,6 +30,7 @@ from ...search_words import each_word
 from .fees import fee_totals_by_permit
 from .notifications import (
     as_built_items,
+    pending_contractor_items,
     permit_feedback_items,
     resident_permit_items,
     routed_step_items,
@@ -185,6 +186,7 @@ def action_items(bell: Bell) -> list[ActionItem]:
         # Not again those listed above for the person's department.
         listed = {item["route"] for item in items}
         items += [item for item in unassigned_review_items(bell) if item["route"] not in listed]
+        items += pending_contractor_items(bell)
     if bell.shows("permits_updated", "permits.manage"):
         items += as_built_items(bell)
         if is_feature_enabled("permits", "inspections"):

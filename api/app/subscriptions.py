@@ -298,7 +298,7 @@ def _send_confirmation(email: str, subs: list[tuple[int, str, str, bool]], base:
             )
         return bool(send_direct_email(
             [email],
-            "[DocketHall] Confirm Your Public Email Alert Subscription",
+            "[DocketHall] Confirm Your Public Email Alert Subscription" if pending else "[DocketHall] Your Public Email Alerts",
             msg_body,
             conn=conn,
             expires_in=timedelta(hours=_CONFIRM_LINK_HOURS),
@@ -307,7 +307,8 @@ def _send_confirmation(email: str, subs: list[tuple[int, str, str, bool]], base:
 
 def _subscribe_answer(email: str, count: int, email_sent: bool, held_back: bool) -> str:
     if email_sent:
-        return f"Confirmation email sent to {email} for {counted(count, 'alert topic')}."
+        # It does not say what the address receives already: anybody can type it.
+        return f"We emailed {email} about {'this alert topic' if count == 1 else f'these {count} alert topics'}. New alerts start when you confirm them from that email."
     if held_back:
         return (
             f"We already sent several confirmation emails to {email}. "

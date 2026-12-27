@@ -125,3 +125,10 @@ def test_my_account_says_whether_a_link_was_emailed(api_client, monkeypatch, mai
     link_for(holder)
     sql("UPDATE users SET email_verified = TRUE WHERE id = %s", holder["id"])
     assert waiting() is False
+
+
+def test_somebody_who_gave_only_an_email_is_not_told_about_a_username(api_client):
+    ok(register(username="pat@example.com"), 201)
+    ok(register(username="sam", email="sam@example.com"), 201)
+    assert register(username="PAT@example.com").json()["detail"] == "Email address is already registered"
+    assert register(username="sam", email="other@example.com").json()["detail"] == "Username is already taken"

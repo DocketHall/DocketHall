@@ -23,6 +23,7 @@ from unittest.mock import patch
 
 import pytest
 
+from tests.support.payments import ok, sql
 from tests.support.questions import agree
 
 _PNG_1X1 = (
@@ -233,7 +234,7 @@ def test_subscribe_reports_whether_an_email_was_sent(anon_client, smtp, allowed,
         res = anon_client.post("/api/subscriptions/subscribe", json={"email": "sub@example.com", "topics": ["notices"]})
     assert res.status_code == 200, res.text
     assert res.json()["email_sent"] is sent
-    assert res.json()["message"].startswith("Confirmation email sent") is sent
+    assert res.json()["message"].startswith("We emailed sub@example.com about this alert topic.") is sent
 
 
 def test_location_coordinates_can_be_cleared_and_omitted_ones_stay(admin_client):
@@ -262,3 +263,19 @@ def test_directory_names_cannot_be_blanked(admin_client, path, body, field):
     assert res.status_code == 422
     rows = admin_client.get(f"/api/directory/{path}").json()
     assert next(r for r in rows if r["id"] == made["id"])[field] == body[field]
+
+
+def test_somebody_who_gets_the_alerts_already_is_not_asked_to_confirm(anon_client):
+    sql("INSERT INTO public_subscriptions (email, topic, token, is_active) VALUES ('sub@example.com', 'notices', 't1', TRUE)")
+    said, subjects = [], []
+    for topics in (["notices"], ["notices", "agendas"]):
+        with (
+            patch("app.mail_server.get_smtp_config", return_value=_SMTP),
+            patch("app.subscriptions.get_smtp_config", return_value=_SMTP),
+            patch("app.subscriptions.send_direct_email", return_value=1) as mail,
+        ):
+            said.append(ok(anon_client.post("/api/subscriptions/subscribe", json={"email": "sub@example.com", "topics": topics}))["message"])
+        subjects.append(mail.call_args.args[1])
+    assert subjects == ["[DocketHall] Your Public Email Alerts", "[DocketHall] Confirm Your Public Email Alert Subscription"]
+    # What the visitor reads does not tell them which alerts the address has.
+    assert all("New alerts start when you confirm them" in text for text in said)

@@ -63,8 +63,8 @@ export default function AccountHeader({ user, displayName, parts, loading, load,
         {Boolean(user.email) && !user.email_verified && (
           <div className="tone-warn box-pad-sm gap-above-sm small-text">
             {user.verification_sent
-              ? <>We emailed a link to <strong>{user.email}</strong>. Open it within 24 hours and choose Confirm to link {['bills', ...matches, 'form submissions'].join(', ')}, and Microsoft 365 SSO.</>
-              : <>Verify <strong>{user.email}</strong> to link {['bills', ...matches, 'form submissions'].join(', ')}, and Microsoft 365 SSO.</>}
+              ? <>We emailed a link to <strong>{user.email}</strong>. Open it within 24 hours and choose Confirm to link {['bills', ...matches, 'form submissions'].join(', ')}, and to sign in with Microsoft 365.</>
+              : <>Verify <strong>{user.email}</strong> to link {['bills', ...matches, 'form submissions'].join(', ')}, and to sign in with Microsoft 365.</>}
           </div>
         )}
       </div>

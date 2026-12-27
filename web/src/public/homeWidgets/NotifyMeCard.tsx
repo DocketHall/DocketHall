@@ -61,6 +61,12 @@ export default function NotifyMeCard({ t = (k) => k, me = null }: {
   // The card is on screen before the server has said who is signed in. Only typing outranks that.
   useLateContact(me, (known) => { if (!typed.current) setEmail(known.email); });
 
+  // My Account links here with `?alerts`.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (topics.length && new URLSearchParams(location.search).has('alerts')) headingRef.current?.focus();
+  }, [topics]);
+
   if (failed) return <MissingPart>Email alert sign-up could not be loaded.</MissingPart>;
 
   if (!topics.length) return null;
@@ -100,7 +106,7 @@ export default function NotifyMeCard({ t = (k) => k, me = null }: {
     <div className="card">
       <div className="card-band icon-row">
         <ServiceIcon id="alerts" size={20} badge />
-        <h2 className="card-title">{t('Public Email Alerts')}</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="card-title">{t('Public Email Alerts')}</h2>
       </div>
       <div>
           <p className="muted small-text gap-below flush-top">

@@ -90,10 +90,14 @@ describe('payment links and contractor view', () => {
 
   it('renders standalone Contractor Registration view when initialTab=contractor', async () => {
     mockApi.mockResolvedValue(sampleAccount);
-    render(<MyAccountPage me={sampleAccount.user} onNavigate={vi.fn()} initialTab="contractor" />);
+    const { rerender } = render(<MyAccountPage me={sampleAccount.user} onNavigate={vi.fn()} initialTab="contractor" />);
 
     expect(await screen.findByText('Contractor Registration')).toBeInTheDocument();
-    expect(screen.getByTestId('contractor-profile-card')).toHaveTextContent('res@example.com');
+    // Only a confirmed address may be a contractor's, so another one is not filled in.
+    expect(screen.getByTestId('contractor-profile-card')).not.toHaveTextContent('res@example.com');
+    mockApi.mockResolvedValue({ ...sampleAccount, user: { ...sampleAccount.user, email_verified: true } });
+    rerender(<MyAccountPage key="again" me={sampleAccount.user} onNavigate={vi.fn()} initialTab="contractor" />);
+    await waitFor(() => expect(screen.getByTestId('contractor-profile-card')).toHaveTextContent('res@example.com'));
   });
 });
 

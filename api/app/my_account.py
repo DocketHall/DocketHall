@@ -32,6 +32,7 @@ from .audit import record_audit
 from .auth.sessions import verify_recent_reauth_for_user, issue_email_verification_token, require_authenticated
 from .auth.config import require_not_demo_mode
 from .auth.session_queries import drop_verification_tokens, verification_waiting
+from .sign_in import account_writes
 from .user_queries import drop_reset_tokens
 from .crypto import decrypt_secret
 from .db import pool
@@ -107,7 +108,7 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
         with pool.connection() as conn, conn.transaction():
             # Locked until the update commits, so the comparison cannot go stale.
             saved = require_row(conn.execute(
-                "SELECT email FROM users WHERE id = %s FOR UPDATE", (user_id,)
+                "SELECT username, email, email_verified FROM users WHERE id = %s FOR UPDATE", (user_id,)
             ).fetchone())
             cur_email = saved["email"] or ""
             email_changed = new_email is not None and new_email.lower() != cur_email.strip().lower()
@@ -133,6 +134,7 @@ def update_my_profile(body: ProfileUpdateIn, request: Request, user: dict = Depe
             if email_changed:
                 drop_verification_tokens(conn, user_id)
                 drop_reset_tokens(conn, user_id)
+                account_writes.tell_email_changed(conn, saved)
     except UniqueViolation as exc:
         raise HTTPException(status_code=409, detail="Email address is already in use") from exc
     record_audit(user["username"], "user.profile_updated", "users", user["id"], "Updated account profile")
