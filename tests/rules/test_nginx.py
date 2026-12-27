@@ -15,6 +15,7 @@
 
 """Rules for the nginx settings that no request to the API could show."""
 
+import json
 import re
 import unittest
 
@@ -167,3 +168,15 @@ def test_one_address_can_keep_only_so_many_requests_open(name):
     assert blocks
     for body in (*blocks, server):
         assert "limit_conn open_conn 200;" in body, body
+
+
+@pytest.mark.parametrize("name", NGINX_CONFIGS)
+def test_a_file_above_the_limit_gets_an_answer_in_the_form_of_the_api(name):
+    """Else the person sees nginx's own page, or a message without a reason."""
+    conf = read_nginx_config(name)
+    assert conf.count("error_page 413 = @too_large;") == 1
+    answer = re.search(r"location @too_large \{\s*default_type application/json;\s*return 413 '(.*?)';", conf)[1]
+    assert json.loads(answer) == {"detail": "The file is too large."}
+    # A location with an error_page of its own takes none from the server, so none of those may take uploads.
+    for block in re.findall(r"^    location [^\n]*\{\n.*?^    \}", conf, re.S | re.M):
+        assert "error_page" not in block or "client_max_body_size" not in block, block
