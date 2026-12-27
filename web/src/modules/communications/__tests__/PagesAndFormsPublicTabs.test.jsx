@@ -52,6 +52,14 @@ describe('FormsPublicTab', () => {
     expect(screen.queryByText('That form was not found.')).toBeNull();
   });
 
+  it('says that the poll in the address has closed', async () => {
+    routes['/api/forms/public'] = reply([poll]);
+    routes['/api/forms/public/7/closed'] = reply({ title: 'Bridge name poll', closed_on: '2026-03-02' });
+    render(<FormsPublicTab initialItemId="7" />);
+    expect((await screen.findByText('Bridge name poll is closed.')).closest('p')).toHaveTextContent('It took answers until 2 Mar 2026.');
+    expect(screen.queryByText('That form was not found.')).toBeNull();
+  });
+
   it('names the question above each poll result', async () => {
     routes['/api/forms/public'] = reply([poll]);
     render(<FormsPublicTab initialItemId="1" />);

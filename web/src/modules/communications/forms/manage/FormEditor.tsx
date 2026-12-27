@@ -28,7 +28,7 @@ export default function FormEditor({ vm }: { vm: FormsVm }) {
     <div className="card">
       <h2 ref={editHeadingRef} tabIndex={-1}>{editingId ? 'Edit Form / Poll' : 'Create New Form or Opinion Poll'}</h2>
       <form onSubmit={saveForm}>
-        <FormError error={saveError} fields={{ title: 'frm-title', form_kind: 'frm-kind', closes_at: 'frm-closes', description: 'frm-desc', forward_emails: 'frm-forward' }} />
+        <FormError error={saveError} fields={{ title: 'frm-title', label: 'frm-question', form_kind: 'frm-kind', closes_at: 'frm-closes', description: 'frm-desc', forward_emails: 'frm-forward' }} />
         <div className="row gap-below">
           <Field label="Title" className="field-main" required>
             <input id="frm-title" value={formDraft.title} onChange={(e) => { const { value } = e.target; setFormDraft((d) => ({ ...d, title: value })); }} />

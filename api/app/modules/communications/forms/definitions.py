@@ -68,6 +68,15 @@ def public_forms() -> list[dict]:
         return [_form_dict(r, results=shown_results(conn, r)) for r in queries.open_forms(conn, city_today(conn))]
 
 
+def closed_form(form_id: int) -> dict:
+    """What to say to somebody who opens the link of a form or poll that has ended."""
+    with pool.connection() as conn:
+        form = queries.closed_form(conn, form_id, city_today(conn))
+    if not form:
+        raise HTTPException(status_code=404, detail="Form or poll not found")
+    return {"title": form["title"], "closed_on": form["closes_at"].isoformat()}
+
+
 def lock_open_form(conn: Conn, form_id: int) -> Row:
     """The form, locked until the answer is saved, while the public may answer it."""
     form = queries.lock_open_form(conn, form_id, city_today(conn))
@@ -120,7 +129,7 @@ def create(body: FormIn, username: str) -> dict:
         "fields": json.dumps(fields),
         "allow_anonymous": body.allow_anonymous,
         "show_poll_results": body.show_poll_results,
-        "closes_at": parse_optional_date(body.closes_at),
+        "closes_at": parse_optional_date(body.closes_at, field="closes_at"),
         "is_public": body.is_public,
         "sort_order": body.sort_order,
         "created_by": username,
@@ -140,7 +149,7 @@ def create(body: FormIn, username: str) -> dict:
 def _changes(body: FormPatch) -> dict[str, object]:
     """The columns to write: those that were sent. Only the closing date can be cleared."""
     fields = clean_fields(body.fields) if body.fields is not None else None
-    closes: date | None = parse_optional_date(body.closes_at)
+    closes: date | None = parse_optional_date(body.closes_at, field="closes_at")
     sent = {
         "title": body.title,
         "form_kind": body.form_kind,

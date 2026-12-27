@@ -16,7 +16,11 @@
 """Blog categories: each has its own header, comment policy and place in the RSS feed."""
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+
 from fastapi import HTTPException
+from psycopg.errors import UniqueViolation
 
 from ....announcements import ask_to_show, note_public
 from ....ask_first import ask_to_delete, goes_too
@@ -34,6 +38,14 @@ def _typed(body: CategoryIn | CategoryPatch) -> dict:
     return {field: value.strip() if isinstance(value, str) else value for field, value in body if value is not None}
 
 
+@contextmanager
+def _one_of_each_name() -> Iterator[None]:
+    try:
+        yield
+    except UniqueViolation:
+        raise HTTPException(status_code=409, detail="A category with that name already exists.") from None
+
+
 def all_categories() -> list[dict]:
     with pool.connection() as conn:
         rows = queries.all_categories(conn)
@@ -44,14 +56,16 @@ def add_category(body: CategoryIn) -> dict:
     values = _typed(body)
     with pool.connection() as conn:
         values["slug"] = queries.unique_slug(conn, "blog_categories", body.slug or values["name"], "category")
-        return row_to_category(queries.insert_category(conn, values))
+        with _one_of_each_name():
+            return row_to_category(queries.insert_category(conn, values))
 
 
 def change_category(category_id: int, body: CategoryPatch) -> dict:
     changes = _typed(body)
     with pool.connection() as conn, conn.transaction():
         before = queries.lock_category(conn, category_id)
-        row = queries.update_category(conn, category_id, changes)
+        with _one_of_each_name():
+            row = queries.update_category(conn, category_id, changes)
         if not before or not row:
             raise HTTPException(status_code=404, detail="Blog category not found")
         if row["is_public"] and not before["is_public"]:

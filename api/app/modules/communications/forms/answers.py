@@ -62,6 +62,11 @@ class PublicFormOut(PublicAnswer):
     poll_results: PollResultsOut | None
 
 
+class ClosedFormOut(PublicAnswer):
+    title: str
+    closed_on: str
+
+
 class FormReceiptOut(PublicAnswer):
     id: int
     form_id: int

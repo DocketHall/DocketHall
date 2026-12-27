@@ -34,6 +34,8 @@ import NotFoundNote from '../../core/NotFoundNote.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { loadKnownContact, useLateContact, saveKnownContact } from '../../core/contactPrefill.js';
 import RichTextContent from '../../core/RichTextContent.jsx';
+import { usePublicResource } from '../../core/usePublicResource.js';
+import { formatDateOnly } from '../../core/format.js';
 import QuickLinks from './pages/QuickLinks.jsx';
 import AccessibilityResults from './pages/AccessibilityResults.jsx';
 import type { Dispatch, FormEvent, RefObject, SetStateAction } from 'react';
@@ -44,6 +46,7 @@ import { receiptNote } from '../../core/receiptNote.js';
 import ContactHint from '../../core/ContactHint.jsx';
 import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
 import { counted } from '../../core/words.js';
+import { SEARCH_LENGTH } from '../../core/searchWords.js';
 
 interface TabProps {
   me?: Partial<UserPayload> | null;
@@ -204,6 +207,7 @@ export function PagesPublicTab({ me = null, initialItemId = '', onItemChange }: 
             Browse city guides, resident information, and community resources.
           </p>
           <input
+            maxLength={SEARCH_LENGTH}
             aria-label="Search city info pages"
             placeholder="Search city info…"
             value={q}
@@ -390,6 +394,18 @@ function ResponseForm({ form, signedIn, needsSignIn, draft, error, busy, onSubmi
   );
 }
 
+/** The address names a form that is not open: it has closed, or there is none. */
+function MissingForm({ id }: { id: string }) {
+  const { data: closed, loading } = usePublicResource(`/api/forms/public/${encodeURIComponent(id)}/closed`);
+  if (loading) return null;
+  if (!closed) return <NotFoundNote what="form" />;
+  return (
+    <p className="box-info box-pad" role="status">
+      <strong>{closed.title} is closed.</strong> It took answers until {formatDateOnly(closed.closed_on)}.
+    </p>
+  );
+}
+
 interface ActiveFormPanelProps extends ResponseFormProps {
   headingRef: RefObject<HTMLHeadingElement | null>;
   /** The answer just sent: its number, and whether the email about it was held back. */
@@ -540,7 +556,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
           Submit city applications, data requests, and vote in community polls.
         </p>
         {initialItemId && !loading && !loadError && !forms.some((f) => String(f.id) === initialItemId) && (
-          <NotFoundNote what="form" />
+          <MissingForm id={initialItemId} />
         )}
         <FormList loading={loading} loadError={loadError} forms={forms} activeFormId={activeFormId} onRetry={loadForms} onOpen={openForm} />
       </div>

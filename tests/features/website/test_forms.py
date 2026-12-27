@@ -256,7 +256,7 @@ class FormsTests(unittest.TestCase):
             [row(title="Test Form", fields=fields)],
             [row(
                 id=1, submitter_name="Alice", submitter_email="a@example.com", submitter_phone="",
-                responses={"name": "Alice", "imp": {"roof": 1200}}, status="new", created_at=now,
+                responses={"name": "Alice", "imp": {"roof": 1200}}, status="new", staff_notes="", created_at=now,
             )],
         ])
 

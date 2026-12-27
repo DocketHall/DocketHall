@@ -24,7 +24,7 @@ from fastapi.responses import Response
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
 from ....auth.sessions import current_user, require_permission
-from .answers import FormReceiptOut, PublicFormOut
+from .answers import ClosedFormOut, FormReceiptOut, PublicFormOut
 from ....registry import require_public_card_enabled
 from . import answering, definitions, submissions
 from .models import FormIn, FormPatch, FormSubmitIn, SubmissionPatch
@@ -49,6 +49,11 @@ def _download(content: bytes, media_type: str, disposition: str) -> Response:
 @router.get("/public", dependencies=[Depends(require_public_card_enabled("forms"))], response_model=list[PublicFormOut], response_model_exclude_unset=True)
 def list_public_forms():
     return definitions.public_forms()
+
+
+@router.get("/public/{form_id}/closed", dependencies=[Depends(require_public_card_enabled("forms"))], response_model=ClosedFormOut)
+def get_closed_form(form_id: int):
+    return definitions.closed_form(form_id)
 
 
 @router.post("/public/{form_id}/submit", status_code=201, dependencies=[Depends(require_public_card_enabled("forms"))], response_model=FormReceiptOut, response_model_exclude_unset=True)

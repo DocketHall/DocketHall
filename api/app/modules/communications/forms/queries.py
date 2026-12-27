@@ -47,6 +47,13 @@ def open_forms(conn: Conn, today: date) -> list[Row]:
     ).fetchall()
 
 
+def closed_form(conn: Conn, form_id: int, today: date) -> Row | None:
+    """A public form that took answers until a day that has passed."""
+    return conn.execute(
+        "SELECT title, closes_at FROM city_forms WHERE id = %s AND is_public AND closes_at < %s", (form_id, today)
+    ).fetchone()
+
+
 def lock_open_form(conn: Conn, form_id: int, today: date) -> Row | None:
     return conn.execute(
         sql.SQL("SELECT {} FROM city_forms WHERE id = %s AND {} FOR UPDATE").format(sql.SQL(FORM_COLS), sql.SQL(_IS_OPEN)),
@@ -148,7 +155,7 @@ def submissions_page(conn: Conn, form_id: int, limit: int, offset: int) -> list[
 
 def submissions_to_export(conn: Conn, form_id: int, limit: int) -> list[Row]:
     return conn.execute(
-        "SELECT id, submitter_name, submitter_email, submitter_phone, responses, status, created_at "
+        "SELECT id, submitter_name, submitter_email, submitter_phone, responses, status, staff_notes, created_at "
         "FROM city_form_submissions WHERE form_id = %s ORDER BY id DESC LIMIT %s",
         (form_id, limit),
     ).fetchall()

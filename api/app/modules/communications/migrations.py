@@ -16,6 +16,7 @@
 
 """Changes to the tables of the website and communications since they were first made."""
 from ...migrations import Migration
+from ...unique_names import Name, OneOfEach
 
 MIGRATIONS = (
     Migration("0001", "form_answer_forwarding", """
@@ -83,4 +84,5 @@ MIGRATIONS = (
         ALTER TABLE city_notices ALTER COLUMN notify_subscribers SET DEFAULT FALSE;
         UPDATE city_notices SET notify_subscribers = FALSE WHERE NOT is_published;
     """),
+    OneOfEach("0011", "one_blog_category_of_each_name", names=(Name("blog_categories", "name"),)),
 )

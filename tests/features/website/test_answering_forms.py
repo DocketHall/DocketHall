@@ -21,6 +21,7 @@ import secrets
 import pytest
 
 from app.field_errors import CONTACT_NEEDED
+from tests.support.days import day
 from tests.support.outbox import mail_settings
 from tests.support.payments import ok, sql
 from tests.support.questions import agree
@@ -116,7 +117,7 @@ def test_staff_read_the_answers_in_the_pdf_and_spreadsheet(admin_client, anon_cl
     form = make_form(admin_client, *FIELDS)
     made = ok(answer(anon_client, form, ANSWERS, submitter_name="Pat"), 201)
     header, *lines = admin_client.get(f"/api/forms/{form}/submissions.csv").content.decode("utf-8-sig").splitlines()
-    assert header == "ID,Submitted,Name,Email,Phone,Status,Name,Story,Count,Day,Color,Park,Before,Surfaces"
+    assert header == "ID,Submitted,Name,Email,Phone,Status,Name,Story,Count,Day,Color,Park,Before,Surfaces,Staff Notes"
     assert "yes: Twice" in lines[-1] and '{""Garage"": {""existing"": ""200""}}' in lines[-1]
     text = pdf_text(admin_client.get(f"/api/forms/submissions/{made['id']}/pdf").content)
     for part in ("Survey", f"Submission#{made['id']}", "Pat", "YES—Twice", "Garage"):
@@ -382,6 +383,24 @@ def test_wrong_forms_are_not_saved(admin_client):
         (admin_client.patch("/api/forms/submissions/999999", json={"status": "new"}), 404, "Submission not found"),
     ):
         assert (call.status_code, call.json()["detail"]) == (status, detail)
+
+
+@pytest.mark.parametrize(("over", "status"), [
+    ({"closes_at": "2020-01-02"}, 200), ({"closes_at": "2020-01-02", "is_public": False}, 404), ({}, 404), ({"closes_at": day(0)}, 404),
+])
+def test_the_link_of_a_closed_form_says_that_it_has_closed(admin_client, anon_client, over, status):
+    form = make_form(admin_client, **over)
+    res = anon_client.get(f"/api/forms/public/{form}/closed")
+    assert res.status_code == status
+    if status == 200:
+        assert res.json() == {"title": "Survey", "closed_on": "2020-01-02"}
+
+
+def test_the_spreadsheet_has_the_notes_of_staff(admin_client, anon_client):
+    form = make_form(admin_client, FIELDS[0])
+    number = ok(answer(anon_client, form, {"name": "Pat"}), 201)["id"]
+    ok(admin_client.patch(f"/api/forms/submissions/{number}", json={"staff_notes": "Called back"}))
+    assert admin_client.get(f"/api/forms/{form}/submissions.csv").text.rstrip().endswith(",Pat,Called back")
 
 
 def test_an_answer_is_marked_and_a_deleted_form_takes_its_answers_along(admin_client, anon_client):

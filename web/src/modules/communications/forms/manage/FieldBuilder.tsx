@@ -39,6 +39,7 @@ export default function FieldBuilder({ vm }: { vm: FormsVm }) {
       <label className="labelled-field">
         <span>Question / Field Label</span>
         <input aria-label="Question / Field Label"
+          id="frm-question"
           placeholder="Question / Field Label"
           value={fLabel}
           onChange={(e) => setFLabel(e.target.value)}

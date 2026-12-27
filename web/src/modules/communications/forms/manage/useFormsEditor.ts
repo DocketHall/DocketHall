@@ -18,7 +18,7 @@
 import { useCallback, useEffect, type FormEvent, type RefObject } from 'react';
 import type { CityForm, FormField, FormSubmission } from '../../types.js';
 import type { useFormsData } from './useFormsData.js';
-import { api } from '../../../../core/api.js';
+import { api, missingError } from '../../../../core/api.js';
 import { changedFields } from '../../../../core/formFields.js';
 import { announce } from '../../../../core/announce.js';
 import { onLocationChange } from '../../../../core/router.js';
@@ -103,7 +103,11 @@ export function useFormsEditor(
   };
 
   const commitDraftField = () => {
-    if (!fLabel.trim()) return;
+    setSaveError(null);
+    if (!fLabel.trim()) {
+      setSaveError(missingError('label'));
+      return;
+    }
     setFormDraft((d) => {
       const current = Array.isArray(d.fields) ? d.fields : [];
       if (editingFieldIdx !== null && editingFieldIdx >= 0 && editingFieldIdx < current.length) {
@@ -150,7 +154,6 @@ export function useFormsEditor(
     e.preventDefault();
     setSaveError(null);
     if (busy) return;
-    if (!formDraft.title.trim()) return;
     const hasPendingOptions = fOptionList.some((s) => s.trim().length > 0);
     if (!fLabel.trim() && (fType === 'select' || fType === 'radio') && hasPendingOptions) {
       setSaveError('Please enter a Question / Field Label for your options before saving.');

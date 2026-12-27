@@ -83,12 +83,13 @@ def as_csv(form_id: int, username: str) -> Response:
         rows, cut = rows_that_fit(queries.submissions_to_export(conn, form_id, MOST_ROWS + 1))
     questions = [q for q in questions_on(form) if isinstance(q, dict) and q.get("key")]
     zone = city_timezone()
-    lines: list[list] = [["ID", "Submitted", "Name", "Email", "Phone", "Status", *[q.get("label", q["key"]) for q in questions]]]
+    lines: list[list] = [["ID", "Submitted", "Name", "Email", "Phone", "Status", *[q.get("label", q["key"]) for q in questions], "Staff Notes"]]
     for r in rows:
         answers = _answers_in(r)
         lines.append([
             r["id"], csv_moment(r["created_at"], zone), r["submitter_name"], r["submitter_email"],
             r["submitter_phone"], words_for("form_response_status", r["status"]), *[answer_text(answers.get(q["key"], "")) for q in questions],
+            r["staff_notes"],
         ])
     return csv_download(f"form-{form_id}-submissions.csv", lines, cut_short=cut, log=Downloaded(
         username, "form.submissions_export", "city_forms", str(form_id), f"Exported {counted(len(rows), 'submission')} CSV for '{form['title']}'",

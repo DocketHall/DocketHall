@@ -87,7 +87,7 @@ def test_the_question_about_a_picture_names_the_one_that_goes(admin_client, kind
 
 def test_whether_a_post_is_public_depends_on_its_own_category(admin_client):
     for shown in (True, False, True):
-        category = _insert("blog_categories", slug=uid(), name="Parks", is_public=shown)
+        category = _insert("blog_categories", slug=uid(), name=uid(), is_public=shown)
         post = _insert("blog_posts", category_id=category, slug=uid(), title="Spring", is_published=True)
         assert question(admin_client.delete(f"/api/blog/posts/{post}"))["because"] == [PUBLIC] * shown + [FINAL]
 
