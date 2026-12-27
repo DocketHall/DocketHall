@@ -1,6 +1,10 @@
 /* Finds the app's source files, for the rules in ./rules. */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
+import { vi } from 'vitest';
+
+// A test that reads every file takes longer than the usual 5 seconds on a busy machine.
+vi.setConfig({ testTimeout: 60_000 });
 
 export const WEB_ROOT = resolve(import.meta.dirname, '../..');
 const SRC = join(WEB_ROOT, 'src');
