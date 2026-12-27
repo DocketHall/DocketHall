@@ -166,6 +166,15 @@ def test_approving_an_application_explains_the_prior_balance(admin_client):
     assert agree(admin_client, "POST", url).status_code == 200
 
 
+def test_replacing_an_account_that_owes_nothing_does_not_speak_of_a_balance(admin_client):
+    number, address = f"PRI-{_uid()}", f"{_uid()} Oak St"
+    _create_account(admin_client, number, service_address=address, previous_balance=0)
+    pending = _create_account(admin_client, f"APP-{_uid()}", service_address=address, status="pending")
+    refused = admin_client.post(f"/api/utilities/accounts/{pending['id']}/approve")
+    assert refused.status_code == 409
+    assert number in refused.json()["detail"] and "unpaid balance" not in refused.json()["detail"]
+
+
 def test_utility_account_transfer_and_application_flow(admin_client, applicant_client):
     # 1. Create initial active account for Meter M-100 at 10 Elm St
     r1 = admin_client.post(
