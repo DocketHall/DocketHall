@@ -98,3 +98,29 @@ def test_parcel_crud_and_property_profile(admin_client):
     assert profile.json().get("parcel", {}).get("parcel_id") == pid
 
     assert agree(admin_client, "DELETE", f"/api/permits/parcels/{parcel_pk}").status_code in (200, 204)
+
+
+def test_parcels_map_reports_null_open_code_cases_when_counting_fails(admin_client, monkeypatch):
+    from types import SimpleNamespace
+    from app.modules.permits import parcel_views
+
+    pid = f"P-{uuid.uuid4().hex[:6].upper()}"
+    created = admin_client.post(
+        "/api/permits/parcels",
+        json={"parcel_id": pid, "address": "200 Civic Way", "owner_name": "City Test"},
+    )
+    assert created.status_code == 201, created.text
+    parcel_pk = created.json()["id"]
+
+    def fail_open_by_address(_conn):
+        raise RuntimeError("complaints table unavailable")
+
+    monkeypatch.setattr(parcel_views, "find_offer", lambda _proto: SimpleNamespace(open_by_address=fail_open_by_address))
+    try:
+        res = admin_client.get("/api/permits/parcels/map")
+        assert res.status_code == 200, res.text
+        match = [p for p in res.json() if p["parcel_id"] == pid]
+        assert len(match) == 1
+        assert match[0]["open_code_cases"] is None
+    finally:
+        agree(admin_client, "DELETE", f"/api/permits/parcels/{parcel_pk}")

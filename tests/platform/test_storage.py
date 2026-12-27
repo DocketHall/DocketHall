@@ -454,3 +454,29 @@ def test_an_upload_of_no_length_stores_an_empty_file(tmp_path):
 def test_a_file_needs_a_name():
     with pytest.raises(ValueError, match="required"):
         TenantStorage._scope_key("")
+
+
+def test_failed_removal_queue_respects_backoff_and_scopes_each_key(api_client):
+    from app.db import pool
+    from app.storage import removals
+
+    with pool.connection() as conn:
+        conn.execute(
+            "INSERT INTO storage_removals (object_key, next_attempt_at) VALUES "
+            "('default/a.pdf', now() - interval '1 minute'), "
+            "('default/b.pdf', now() - interval '1 minute')"
+        )
+        removals.put_off(conn, "default/b.pdf", "OSError: busy")
+        assert removals.due(conn, 10) == ["default/a.pdf"]
+        a_row = conn.execute(
+            "SELECT attempts, last_error FROM storage_removals WHERE object_key = 'default/a.pdf'"
+        ).fetchone()
+        b_row = conn.execute(
+            "SELECT attempts, last_error FROM storage_removals WHERE object_key = 'default/b.pdf'"
+        ).fetchone()
+        assert (a_row["attempts"], a_row["last_error"]) == (0, "")
+        assert (b_row["attempts"], b_row["last_error"]) == (1, "OSError: busy")
+
+        removals.forget(conn, ["default/a.pdf"])
+        remaining = [r["object_key"] for r in removals.waiting(conn, 10)]
+        assert remaining == ["default/b.pdf"]
