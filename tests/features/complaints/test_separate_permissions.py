@@ -16,8 +16,6 @@
 
 """Cases, work orders, deleting for good and the 311 settings are each a permission of their own."""
 
-import json
-
 import pytest
 
 from tests.support.complaints import file_complaint, staff

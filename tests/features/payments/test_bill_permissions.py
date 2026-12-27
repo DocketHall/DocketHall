@@ -14,8 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """Which staff may see and change which bills."""
 
-import json
-
 import pytest
 
 from app import stripe_api
